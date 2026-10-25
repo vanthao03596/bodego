@@ -1,0 +1,124 @@
+import { createLink } from '@tanstack/react-router'
+import type { ComponentPropsWithRef, ReactNode } from 'react'
+
+import type { SortDirection } from '../api/types'
+import { cn } from '../lib/utils'
+import { ArrowDownIcon, ArrowUpIcon, SortIcon } from './icons'
+import { buttonStyles } from './styles'
+import type { ButtonStyleProps } from './styles'
+
+/*
+ * Styled anchors wrapped with `createLink`. The wrapped components accept every
+ * `<Link>` prop with full inference, so `to`, `params` and `search` are checked
+ * against the route tree exactly as they are on `<Link>` itself.
+ */
+
+type AnchorProps = ComponentPropsWithRef<'a'>
+
+/*
+ * The router marks a link active (`aria-current="page"`) when the current URL
+ * contains its target. For action links such as "Clear filters" or "Close",
+ * which point at a subset of the current URL, that is always true and
+ * misleading, so these components drop it.
+ */
+
+function ButtonAnchor({
+  variant,
+  size,
+  className,
+  'aria-current': _ariaCurrent,
+  ...props
+}: AnchorProps & ButtonStyleProps) {
+  return <a className={cn(buttonStyles({ variant, size }), className)} {...props} />
+}
+
+export const ButtonLink = createLink(ButtonAnchor)
+
+/** One option in a segmented control. Styling keys off the router's own `data-status="active"`. */
+function SegmentAnchor({ className, ...props }: AnchorProps) {
+  return (
+    <a
+      className={cn(
+        'inline-flex h-7 items-center rounded px-2.5 text-sm font-medium text-gray-600 transition-colors hover:text-gray-900',
+        'data-[status=active]:bg-white data-[status=active]:text-gray-900 data-[status=active]:shadow-sm',
+        'dark:text-gray-400 dark:hover:text-gray-100 dark:data-[status=active]:bg-gray-700 dark:data-[status=active]:text-white',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export const SegmentLink = createLink(SegmentAnchor)
+
+export function SegmentedControl({
+  label,
+  className,
+  children,
+}: {
+  label: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={cn(
+        'inline-flex items-center gap-0.5 rounded-md bg-gray-100 p-0.5 dark:bg-gray-800',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+/**
+ * A toggle chip for multi-select filters. Selection is passed in explicitly:
+ * the link points at the *toggled* state, so the router's active state would be inverted.
+ */
+function FilterChipAnchor({ selected, className, ...props }: AnchorProps & { selected: boolean }) {
+  return (
+    <a
+      className={cn(
+        'inline-flex h-7 items-center rounded-full border px-3 text-sm font-medium transition-colors',
+        selected
+          ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500'
+          : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-gray-500',
+        className,
+      )}
+      {...props}
+      aria-current={selected ? 'true' : undefined}
+    />
+  )
+}
+
+export const FilterChipLink = createLink(FilterChipAnchor)
+
+function SortAnchor({
+  direction,
+  className,
+  children,
+  'aria-current': _ariaCurrent,
+  ...props
+}: AnchorProps & { direction: SortDirection | false }) {
+  const Indicator = direction === 'asc' ? ArrowUpIcon : direction === 'desc' ? ArrowDownIcon : SortIcon
+  return (
+    <a
+      className={cn(
+        'group inline-flex items-center gap-1 hover:text-gray-900 dark:hover:text-gray-100',
+        direction && 'text-gray-900 dark:text-gray-100',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      <Indicator
+        className={cn('size-3.5', !direction && 'opacity-40 group-hover:opacity-100')}
+      />
+    </a>
+  )
+}
+
+export const SortLink = createLink(SortAnchor)

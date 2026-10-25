@@ -1,0 +1,70 @@
+const locale = 'en-US'
+
+const money = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' })
+const moneyCompact = new Intl.NumberFormat(locale, {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
+const count = new Intl.NumberFormat(locale)
+const countCompact = new Intl.NumberFormat(locale, {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
+const percent = new Intl.NumberFormat(locale, {
+  style: 'percent',
+  maximumFractionDigits: 1,
+  signDisplay: 'exceptZero',
+})
+const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' })
+const shortDate = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' })
+const weekdayDate = new Intl.DateTimeFormat(locale, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+})
+const dateTime = new Intl.DateTimeFormat(locale, {
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+
+export const formatMoney = (cents: number) => money.format(cents / 100)
+export const formatMoneyCompact = (cents: number) => moneyCompact.format(cents / 100)
+export const formatCount = (value: number) => count.format(value)
+export const formatCountCompact = (value: number) => countCompact.format(value)
+export const formatDate = (iso: string) => date.format(new Date(iso))
+export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
+
+/** Formats a `YYYY-MM-DD` key as a local date (parsing it directly would read it as UTC). */
+function fromDateKey(key: string) {
+  const [year, month, day] = key.split('-').map(Number)
+  return new Date(year, month - 1, day)
+}
+export const formatDayShort = (key: string) => shortDate.format(fromDateKey(key))
+export const formatDayLong = (key: string) => weekdayDate.format(fromDateKey(key))
+
+const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+  ['year', 365 * 86_400],
+  ['month', 30 * 86_400],
+  ['week', 7 * 86_400],
+  ['day', 86_400],
+  ['hour', 3_600],
+  ['minute', 60],
+]
+
+export function formatRelative(iso: string) {
+  const seconds = (Date.parse(iso) - Date.now()) / 1000
+  for (const [unit, size] of units) {
+    if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit)
+  }
+  return 'just now'
+}
+
+export function formatChange(current: number, previous: number) {
+  if (previous === 0) return current === 0 ? 'No change' : 'New'
+  return percent.format((current - previous) / previous)
+}
