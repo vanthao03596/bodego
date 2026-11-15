@@ -83,15 +83,14 @@ export function createResource<TItem extends { id: Id }, TCreate = never, TUpdat
   }
 
   /**
-   * Brings the cache up to date after a successful write. Lists that aren't on
-   * screen are dropped, so the next visit loads them fresh instead of flashing
-   * a stale page first. Every other query is marked stale, because other
-   * resources (a dashboard, say) may include this one's data. The queries on
-   * screen refetch now unless `refetchActive` is false, which a delete needs:
-   * the deleted record is still on screen and would refetch into a 404.
+   * Call after a successful write. Every cached query is invalidated, because
+   * other resources (a dashboard, say) may include this one's data. Loaders
+   * fetch invalidated data again before showing it (`lib/route-loading.ts`),
+   * so no page opens with outdated values. The queries on screen refetch now
+   * unless `refetchActive` is false, which a delete needs: the deleted record
+   * is still on screen and would refetch into a 404.
    */
   async function invalidate(queryClient: QueryClient, { refetchActive = true } = {}) {
-    queryClient.removeQueries({ queryKey: keys.lists, type: 'inactive' })
     await queryClient.invalidateQueries({ refetchType: refetchActive ? 'active' : 'none' })
   }
 

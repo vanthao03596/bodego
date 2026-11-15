@@ -160,20 +160,28 @@ and [Reliable Query Prefetching with TanStack Router](https://tkdodo.eu/blog/rel
 
 - Each route builds the query options it needs in its `context` function from
   `params` and `loaderDeps`; child routes inherit them.
-- Loaders call `queryClient.query({ ...options, staleTime: 'static' })`: cached
-  data returns at once, anything missing is fetched before the route renders.
+- Loaders call `loadQuery(queryClient, options)` (`src/lib/route-loading.ts`):
+  cached data returns at once however old it is, and the component refreshes
+  it in the background; data that is missing, or that a write invalidated, is
+  fetched before the route renders. (`staleTime: 'static'` on its own, as in the
+  router guide, would also serve invalidated data, so a page could open with
+  values a save had just changed.) The router's `defaultStaleReloadMode:
+  'blocking'` makes revisits wait for the loader too, instead of rendering the
+  previous result while it reloads in the background.
 - Components read the same options with `Route.useRouteContext()` and
   `useSuspenseQuery`, so they can't ask for different data than was prefetched.
 - `defaultPreload: 'intent'` loads a route's code and data on hover or focus.
-- The dashboard starts its "latest users" request without awaiting it; that
-  card has its own loading and error states.
+- The dashboard starts its "latest users" request with `deferQuery` and doesn't
+  wait for it; that card has its own loading and error states, and shows its
+  loading state rather than invalidated rows.
 
-**After a write.** Mutations call `resource.invalidate(queryClient)`. It drops
-cached lists that aren't on screen (so the next visit doesn't flash a stale
-page), marks everything else stale, and refetches what's on screen. A delete
-passes `refetchActive: false`, because the deleted record is still on screen
-until the page navigates away. Navigation after a save happens in the `mutate`
-call's own callback.
+**After a write.** Mutations call `resource.invalidate(queryClient)`, which
+invalidates every query (other resources, like the dashboard, may include the
+changed data) and refetches what's on screen. Every other page then loads fresh
+data before it shows, so nothing opens with outdated values. A delete passes
+`refetchActive: false`, because the deleted record is still on screen until the
+page navigates away. Navigation after a save happens in the `mutate` call's own
+callback.
 
 **Pending and error boundaries.** A list's toolbar lives in a parent route and
 its results in a child route, so changing a filter reloads only the results:

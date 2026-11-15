@@ -1,4 +1,4 @@
-import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
@@ -21,6 +21,7 @@ import {
   formatDayShort,
   formatRelative,
 } from '../../lib/format'
+import { deferQuery, loadQuery } from '../../lib/route-loading'
 import { useIsRefreshing } from '../../lib/use-is-refreshing'
 import { cn, errorMessage } from '../../lib/utils'
 
@@ -51,12 +52,10 @@ export const Route = createFileRoute('/_app/dashboard')({
   }),
   loader: async ({ context }) => {
     // Started first and not awaited: the page renders as soon as the summary
-    // arrives, and the latest users card fills in afterwards. That card shows
-    // its own error, so a failure here is ignored.
-    void context.queryClient.query(context.latestUsersQueryOptions).catch(noop)
-    // `staleTime: 'static'` returns cached data right away, even old data; the
-    // component then refreshes it in the background if it's stale.
-    await context.queryClient.query({ ...context.summaryQueryOptions, staleTime: 'static' })
+    // arrives, and the latest users card fills in afterwards with its own
+    // loading and error states.
+    deferQuery(context.queryClient, context.latestUsersQueryOptions)
+    await loadQuery(context.queryClient, context.summaryQueryOptions)
   },
   head: () => ({ meta: [{ title: pageTitle('Dashboard') }] }),
   pendingComponent: DashboardPending,

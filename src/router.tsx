@@ -29,6 +29,11 @@ export const router = createRouter({
   // TanStack Query owns the data and decides when it's stale, so every preload
   // and navigation runs the loaders and lets the query cache dedupe the work.
   defaultPreloadStaleTime: 0,
+  // Revisiting a route waits for its loader instead of rendering the previous
+  // result first. Loaders answer from the query cache at once, so this only
+  // waits when a write invalidated the data (see `lib/route-loading.ts`);
+  // without it, the page would show the outdated values and fix them later.
+  defaultStaleReloadMode: 'blocking',
   // Show a route's pending component only if loading takes longer than a
   // second, and then keep it up for at least half a second to avoid flicker.
   defaultPendingMs: 1000,

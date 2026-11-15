@@ -10,6 +10,7 @@ import { usersResource } from '../../../features/users/api'
 import { RoleBadge, UserStatusBadge } from '../../../features/users/badges'
 import type { User, UserSortKey } from '../../../features/users/model'
 import { formatDate } from '../../../lib/format'
+import { loadQuery } from '../../../lib/route-loading'
 import { useIsRefreshing } from '../../../lib/use-is-refreshing'
 import { cn } from '../../../lib/utils'
 
@@ -20,7 +21,7 @@ export const Route = createFileRoute('/_app/users/')({
   loaderDeps: ({ search }) => search,
   context: ({ deps }) => ({ usersQueryOptions: usersResource.queries.list(deps) }),
   loader: async ({ context }) => {
-    await context.queryClient.query({ ...context.usersQueryOptions, staleTime: 'static' })
+    await loadQuery(context.queryClient, context.usersQueryOptions)
   },
   pendingComponent: () => <ListSkeleton />,
   component: UsersResults,

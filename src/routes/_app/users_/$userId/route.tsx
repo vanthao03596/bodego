@@ -13,6 +13,7 @@ import { pageTitle } from '../../../../config/app'
 import { usersResource } from '../../../../features/users/api'
 import { RoleBadge, UserStatusBadge } from '../../../../features/users/badges'
 import type { User } from '../../../../features/users/model'
+import { loadQuery } from '../../../../lib/route-loading'
 import { parseIdParam } from '../../../../lib/routing'
 import { errorMessage } from '../../../../lib/utils'
 
@@ -33,10 +34,20 @@ export const Route = createFileRoute('/_app/users_/$userId')({
     userQueryOptions: usersResource.queries.detail(userId),
   }),
   // Rejects with `notFound()` for an unknown id. Returned so `head` can use the name.
-  loader: ({ context }) =>
-    context.queryClient.query({ ...context.userQueryOptions, staleTime: 'static' }),
-  head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.name ?? 'User', 'Users') }],
+  loader: ({ context }) => loadQuery(context.queryClient, context.userQueryOptions),
+  // `loaderData` outlives a failed reload (the user was deleted, say), so the
+  // name is only used while the latest load succeeded.
+  head: ({ match, loaderData }) => ({
+    meta: [
+      {
+        title: pageTitle(
+          match.status === 'notFound'
+            ? 'User not found'
+            : (match.status === 'success' && loaderData?.name) || 'User',
+          'Users',
+        ),
+      },
+    ],
   }),
   pendingComponent: UserPending,
   notFoundComponent: () => (
