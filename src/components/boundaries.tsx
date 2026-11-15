@@ -4,7 +4,8 @@ import type { ErrorComponentProps } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { ApiError } from '../api/client'
+import { homeLink } from '../config/navigation'
+import { ApiError } from '../lib/api/errors'
 import { errorMessage } from '../lib/utils'
 import { Button } from './button'
 import { RefreshIcon } from './icons'
@@ -14,7 +15,7 @@ import { Spinner } from './ui'
 /**
  * Default error boundary for every route. Because boundaries are per route, a
  * failing loader only replaces its own part of the page; layouts above it
- * (navigation, toolbars, the order list next to a failed detail) keep working.
+ * (navigation, toolbars) keep working.
  */
 export function RouteErrorPanel({ error }: ErrorComponentProps) {
   const router = useRouter()
@@ -86,8 +87,8 @@ export function NotFoundPanel({
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{description}</p>
       <div className="mt-5">
         {action ?? (
-          <ButtonLink to="/dashboard" variant="secondary">
-            Back to the dashboard
+          <ButtonLink {...homeLink} variant="secondary">
+            Go to the home page
           </ButtonLink>
         )}
       </div>
@@ -101,8 +102,8 @@ export function NotFoundScreen() {
       title="Page not found"
       description="The address may be mistyped, or the page has moved."
       action={
-        <ButtonLink to="/dashboard" variant="primary">
-          Go to the dashboard
+        <ButtonLink {...homeLink} variant="primary">
+          Go to the home page
         </ButtonLink>
       }
     />

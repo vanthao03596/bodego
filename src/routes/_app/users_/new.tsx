@@ -1,0 +1,59 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { createFileRoute } from '@tanstack/react-router'
+
+import { ArrowLeftIcon } from '../../../components/icons'
+import { ButtonLink } from '../../../components/links'
+import { PageHeader } from '../../../components/ui'
+import { pageTitle } from '../../../config/app'
+import { usersResource } from '../../../features/users/api'
+import type { UserFormValues } from '../../../features/users/model'
+import { UserForm } from '../../../features/users/user-form'
+
+export const Route = createFileRoute('/_app/users_/new')({
+  head: () => ({ meta: [{ title: pageTitle('New user', 'Users') }] }),
+  component: NewUserPage,
+})
+
+const blankUser: UserFormValues = { name: '', email: '', role: 'viewer', status: 'invited' }
+
+function NewUserPage() {
+  const navigate = Route.useNavigate()
+  const queryClient = useQueryClient()
+
+  const create = useMutation({
+    mutationFn: usersResource.api.create,
+    // Keeps the cache correct. Leaving the page is UI work, so it goes in the
+    // `mutate` call's own callback below.
+    onSuccess: () => usersResource.invalidate(queryClient),
+  })
+
+  return (
+    <div className="space-y-6">
+      <ButtonLink to="/users" variant="ghost" size="sm" className="-ml-2.5">
+        <ArrowLeftIcon />
+        All users
+      </ButtonLink>
+      <PageHeader title="New user" description="They can sign in once their status is Active." />
+      <UserForm
+        initialValues={blankUser}
+        submitLabel={create.isPending || create.isSuccess ? 'Creating' : 'Create user'}
+        // Stays locked after a successful save, until the navigation away unmounts the form.
+        saving={create.isPending || create.isSuccess}
+        error={create.error}
+        cancel={<ButtonLink to="/users">Cancel</ButtonLink>}
+        onSubmit={(values) =>
+          create.mutate(values, {
+            onSuccess: (user) =>
+              navigate({
+                to: '/users/$userId',
+                params: { userId: user.id },
+                // Back from the new user returns to the list, not to an empty form.
+                replace: true,
+                ignoreBlocker: true,
+              }),
+          })
+        }
+      />
+    </div>
+  )
+}

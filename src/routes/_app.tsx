@@ -3,17 +3,19 @@ import {
   Link,
   Outlet,
   createFileRoute,
-  linkOptions,
   redirect,
   useNavigate,
   useRouter,
 } from '@tanstack/react-router'
 
-import { auth, useSessionUser } from '../auth'
-import { CustomersIcon, DashboardIcon, OrdersIcon, SignOutIcon } from '../components/icons'
+import { SignOutIcon } from '../components/icons'
 import { NetworkMenu } from '../components/network-menu'
 import { buttonStyles } from '../components/styles'
 import { Avatar } from '../components/ui'
+import { appConfig } from '../config/app'
+import { env } from '../config/env'
+import { homeLink, navigation } from '../config/navigation'
+import { auth, useSessionUser } from '../lib/auth/auth'
 
 /** Pathless layout: guards every route below it and renders the app shell. */
 export const Route = createFileRoute('/_app')({
@@ -25,14 +27,6 @@ export const Route = createFileRoute('/_app')({
   component: AppLayout,
 })
 
-// `linkOptions` type-checks each entry against the route tree while keeping
-// the extra `label` and `icon` fields for rendering.
-const navigation = linkOptions([
-  { to: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
-  { to: '/customers', label: 'Customers', icon: CustomersIcon },
-  { to: '/orders', label: 'Orders', icon: OrdersIcon },
-])
-
 const navLinkStyles =
   'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 data-[status=active]:bg-gray-100 data-[status=active]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100 dark:data-[status=active]:bg-gray-800 dark:data-[status=active]:text-white'
 
@@ -40,8 +34,8 @@ function AppLayout() {
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-gray-200 bg-white px-3 py-4 md:flex dark:border-gray-800 dark:bg-gray-900">
-        <Link to="/dashboard" className="px-2.5 text-sm font-semibold tracking-tight">
-          Acme Admin
+        <Link {...homeLink} className="px-2.5 text-sm font-semibold tracking-tight">
+          {appConfig.name}
         </Link>
         <nav aria-label="Main" className="mt-6 grid gap-0.5">
           {navigation.map(({ label, icon: Icon, ...options }) => (
@@ -64,7 +58,7 @@ function AppLayout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1">
-            <NetworkMenu />
+            {env.useMockApi && <NetworkMenu />}
             <UserMenu />
           </div>
         </header>

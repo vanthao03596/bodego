@@ -1,8 +1,6 @@
-import { useId } from 'react'
 import type { ComponentPropsWithRef, ReactNode } from 'react'
 
 import { cn, initials } from '../lib/utils'
-import { inputStyles } from './styles'
 
 export function PageHeader({
   title,
@@ -134,21 +132,40 @@ export function EmptyState({
   )
 }
 
-export function SelectField({
-  label,
+/** Label and value pairs, e.g. the fields of a record on its detail page. */
+export function DescriptionList({
+  items,
   className,
-  children,
-  ...props
-}: ComponentPropsWithRef<'select'> & { label: string }) {
-  const id = useId()
+}: {
+  items: ReadonlyArray<{ label: string; value: ReactNode }>
+  className?: string
+}) {
   return (
-    <div className={cn('flex flex-col gap-1', className)}>
-      <label htmlFor={id} className="text-xs font-medium text-gray-600 dark:text-gray-400">
-        {label}
-      </label>
-      <select id={id} className={cn(inputStyles, 'pr-8')} {...props}>
-        {children}
-      </select>
-    </div>
+    <dl className={cn('grid gap-4 text-sm sm:grid-cols-2', className)}>
+      {items.map((item) => (
+        <div key={item.label} className="min-w-0">
+          <dt className="text-gray-500 dark:text-gray-400">{item.label}</dt>
+          <dd className="mt-0.5 break-words">{item.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** A generic pending state for a list or table. */
+export function ListSkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <Card className="divide-y divide-gray-100 dark:divide-gray-800" aria-busy="true">
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="flex items-center gap-3 px-4 py-3">
+          <Skeleton className="size-8 rounded-full" />
+          <div className="flex-1 space-y-1.5">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3.5 w-56 max-w-full" />
+          </div>
+          <Skeleton className="h-5 w-16" />
+        </div>
+      ))}
+    </Card>
   )
 }

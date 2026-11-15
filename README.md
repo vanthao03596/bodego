@@ -1,111 +1,203 @@
-# Acme Admin
+# Admin starter
 
-A small store admin (dashboard, customers, orders) built with TanStack Router,
-TanStack Query, React 19, Zod 4 and Tailwind CSS 4. The data comes from an in-memory mock API
-with adjustable latency and failure injection, so it runs with no backend.
+A starting point for admin dashboards, built with TanStack Router, TanStack
+Query, React 19, Zod 4 and Tailwind CSS 4. It ships with sign-in, an app shell,
+a placeholder dashboard and one complete CRUD resource (Users) to copy from.
+`pnpm dev` runs against an in-memory mock API, so it works before any backend exists.
 
 ```sh
 pnpm install
-pnpm dev        # http://localhost:3000, sign in with any name
+pnpm dev        # http://localhost:3000, any email and password sign in
 pnpm build      # production build, then a full type-check
 pnpm typecheck
 ```
 
-## Route tree
-
-File-based routes in `src/routes`. The Vite plugin generates
-`src/routeTree.gen.ts` (don't edit it) and splits every route's components into
-their own chunk (`autoCodeSplitting: true` in `vite.config.js`).
+## Project layout
 
 ```
-__root.tsx                       router context type, progress bar, root error/404
-index.tsx                        /  -> redirects to /dashboard
-login.tsx                        /login?redirect=...
-_app.tsx                         pathless: auth guard (beforeLoad) + app shell
-_app/dashboard.tsx               /dashboard?range=&metric=
-_app/customers/route.tsx         /customers   search schema + toolbar
-_app/customers/index.tsx         /customers   results (loaderDeps -> context -> loader)
-_app/customers_/$customerId/     /customers/$customerId (un-nested from the list layout)
-  route.tsx                        typed numeric param, loader, tabs
-  index.tsx                        overview
-  edit.tsx                         form with an unsaved-changes blocker
-_app/orders/route.tsx            /orders      search schema + toolbar
-_app/orders/_list.tsx            pathless: list data, renders the detail beside it
-_app/orders/_list/index.tsx      "no order selected"
-_app/orders/_list/$orderId.tsx   /orders/$orderId
+src/
+  config/
+    app.ts              app name, locale, currency, localStorage prefix
+    env.ts              typed VITE_* variables
+    navigation.ts       sidebar entries and the home page
+  lib/
+    api/http.ts         the HTTP client: base URL, auth header, errors, Zod-validated responses
+    api/errors.ts       ApiError (status + per-field messages)
+    api/types.ts        Page<T>, QueryParams, SortDirection
+    auth/               session store (token + user) and login/logout
+    crud/resource.ts    createResource(): endpoints, query keys, query options, cache refresh
+    crud/list-search.ts createListSearch(): q/sort/dir/page/pageSize + filters, in the URL
+    use-zod-form.ts     small form state around a Zod schema
+    format.ts           number and date formatters
+  components/           generic UI: DataTable, ListFooter, form fields, dialogs, boundaries...
+  features/
+    users/              model (schemas, labels), api (resource), badges, form
+    dashboard/          summary schema and query
+  routes/               file-based routes (see below)
+  mocks/                the mock API; delete it once a real backend exists
 ```
+
+Routes:
+
+```
+__root.tsx                    router context type, progress bar, root error/404
+index.tsx                     /  -> redirects to the home page
+login.tsx                     /login?redirect=...
+_app.tsx                      pathless: auth guard (beforeLoad) + app shell
+_app/dashboard.tsx            /dashboard?range=
+_app/users/route.tsx          /users        search schema + toolbar
+_app/users/index.tsx          /users        results table (loaderDeps -> context -> loader)
+_app/users_/new.tsx           /users/new    create form
+_app/users_/$userId/route.tsx /users/:id    loader, header, tabs, delete
+_app/users_/$userId/index.tsx               overview tab
+_app/users_/$userId/edit.tsx                edit tab, with an unsaved-changes guard
+```
+
+The Vite plugin generates `src/routeTree.gen.ts` (don't edit it) and splits each
+route into its own chunk.
+
+## Connecting a real backend
+
+1. Copy `.env.example` to `.env.local` and set:
+   - `VITE_API_MOCK=false`
+   - `VITE_API_URL`: a full URL (`https://api.example.com`), or `/api` plus
+     `API_PROXY_TARGET=http://localhost:8080` to proxy through the dev server and avoid CORS.
+2. Make the backend follow the conventions below, or adapt the client in the
+   few places noted.
+3. Delete `src/mocks/` and `src/components/network-menu.tsx`, and the
+   `NetworkMenu` line in `src/routes/_app.tsx`.
+
+Without `VITE_API_MOCK`, the mock is on for `pnpm dev` and off for `pnpm build`.
+
+### API conventions
+
+| Request | Response |
+| --- | --- |
+| `POST /auth/login` `{ email, password }` | `{ token, user: { id, name, email } }` |
+| `GET /things?q=&sort=&dir=asc\|desc&page=&pageSize=&<filter>=` | `{ items, total, page, pageSize, pageCount }` |
+| `GET /things/:id` | the item, or 404 |
+| `POST /things` | the created item |
+| `PATCH /things/:id` | the updated item |
+| `DELETE /things/:id` | any body, ignored |
+| any error | status code + `{ message?, fieldErrors?: { [field]: message } }` |
+
+- Requests carry `Authorization: Bearer <token>`. A 401 on any of them signs the
+  user out and sends them to the login page, which returns them afterwards.
+- Filters with several values repeat the key: `?status=active&status=invited`.
+- `fieldErrors` (from a 409 or 422) show next to the matching form fields.
+
+Where to change them if your API differs:
+
+| Convention | Place |
+| --- | --- |
+| Auth header, error body, query encoding, base URL | `src/lib/api/http.ts` |
+| Login path and response shape | `src/lib/auth/auth.ts`, `sessionSchema` in `session.ts` |
+| List page shape | `pageSchema` in `src/lib/api/types.ts` |
+| CRUD paths and methods (PATCH vs PUT) | `src/lib/crud/resource.ts` |
+
+Every response is validated with a Zod schema. When the backend sends something
+else, the request fails with a readable message and the details are logged to
+the console, instead of breaking somewhere deep in a component.
+
+The session token is kept in localStorage. If your backend can use an httpOnly
+cookie instead, prefer it (see the note in `src/lib/auth/session.ts`).
+
+## Adding a resource
+
+Use `features/users` and `routes/_app/users*` as the template. For a resource
+called "projects":
+
+1. **Model**, `src/features/projects/model.ts`: the item schema
+   (`projectSchema`), the input schema for create and update
+   (`projectInputSchema`, with user-facing messages), the sort keys, and labels
+   for any enums.
+2. **API**, `src/features/projects/api.ts`:
+   ```ts
+   export const projectsResource = createResource({
+     key: 'projects',
+     path: '/projects',
+     schema: projectSchema,
+     input: { create: projectInputSchema, update: projectInputSchema },
+   })
+   ```
+   Leave out `input` for a read-only resource. Endpoints that aren't CRUD get
+   a `queryOptions` written by hand, like `features/dashboard/api.ts`.
+3. **List**: copy `routes/_app/users/route.tsx` (search schema via
+   `createListSearch`, toolbar) and `users/index.tsx` (columns for `DataTable`,
+   `ListFooter`).
+4. **Create, detail and edit**: copy `routes/_app/users_/`, and a form component
+   like `features/users/user-form.tsx`. Drop `params.parse` if ids are strings.
+5. **Navigation**: add `{ to: '/projects', label: 'Projects', icon: ... }` to
+   `src/config/navigation.ts`.
+6. **Mock** (optional, while the backend isn't ready): seed rows and
+   `crudRoutes({...})` in `src/mocks/projects.ts`, then register them in
+   `src/mocks/index.ts`.
+
+Run `pnpm typecheck` as you go. Links, params and search params are all
+checked against the route tree, so a wrong path or a missing param is a compile error.
 
 ## How it fits together
 
 **Type-safe links and navigation.** `src/router.tsx` registers the router type,
 so every `<Link>`, `navigate()`, `redirect()` and `useSearch()` is checked
-against the route tree: unknown paths, missing params, a string where a numeric
-id belongs, or an unknown search value are compile errors. Styled links are made
-with `createLink` (`src/components/links.tsx`) and keep the same checking; the
-sidebar uses `linkOptions`. The one untyped navigation is the post-login
-`?redirect=`, which is a runtime URL; it is checked to be a same-origin path
-first (`src/lib/routing.ts`).
+against the route tree. Styled links are made with `createLink`
+(`src/components/links.tsx`) and keep the same checking; the sidebar and the
+home link use `linkOptions`. Generic components that render links (`DataTable`
+sort headers, `Pagination`, `ListFooter`) take a `render...Link` callback, so
+the page writes the link with its own route and the checking still applies. The
+one untyped navigation is the post-login `?redirect=`, which is checked to be a
+same-origin path first (`src/lib/routing.ts`).
 
-**Params and search schemas.** `$customerId` and `$orderId` are parsed to
-numbers once, in `params.parse`; a non-numeric id throws `notFound()`. Each list
-validates its search params with a Zod schema where every field has
-`.default()` and `.catch()`, so links only pass what they change, and a
-hand-edited URL falls back to defaults instead of erroring.
-`stripSearchParams` keeps default values out of the URL.
+**URL state.** Search, filters, sort, page, page size, the dashboard range and
+the active tab all live in the URL, so any screen can be bookmarked, shared, or
+restored with Back. `createListSearch` gives every field a `.default()` and a
+`.catch()`, so links only pass what they change and a hand-edited URL falls back
+to defaults. `stripSearchParams` keeps default values out of the URL.
 
-**URL state.** Filters, sort, page, page size, table/cards view, dashboard
-range and chart metric, the selected order and the active customer tab all live
-in the URL, so any screen can be bookmarked, shared, or restored with Back.
-Params that only change presentation (`view`, `metric`) are left out of
-`loaderDeps`, so switching them doesn't refetch.
-
-**Data loading with TanStack Query.** The router coordinates and TanStack
-Query caches, following the router's
-[TanStack Query guide](https://tanstack.com/router/latest/docs/integrations/query)
+**Data loading.** The router coordinates and TanStack Query caches, following
+[the router's TanStack Query guide](https://tanstack.com/router/latest/docs/integrations/query)
 and [Reliable Query Prefetching with TanStack Router](https://tkdodo.eu/blog/reliable-query-prefetching-with-tanstack-router):
 
-- `src/router.tsx` creates the `QueryClient`, puts it on the router context
-  and wraps the app in `QueryClientProvider` through `Wrap`.
-  `defaultPreloadStaleTime: 0` hands every preload and navigation to the query
-  cache, which decides what's fresh (`staleTime: 30_000`).
-- `src/api/queries.ts` holds the `queryOptions` for every read endpoint.
-- Each route builds the options it needs in its `context` function from
-  `params` and `loaderDeps`. That function only re-runs when they change, and
-  child routes inherit its result.
-- Loaders read those options from `context` and call
-  `queryClient.query({ ...options, staleTime: 'static' })`: cached data returns
-  at once, anything missing is fetched before the route renders.
-- Components read the same options with `Route.useRouteContext()` and pass them
-  to `useSuspenseQuery`, so they can't ask for different data than the loader
-  prefetched.
-- `ensureQueryData`, `fetchQuery` and `prefetchQuery` are deprecated in
-  TanStack Query 5, so nothing here uses them. `queryClient.query()` replaces
-  all three.
+- Each route builds the query options it needs in its `context` function from
+  `params` and `loaderDeps`; child routes inherit them.
+- Loaders call `queryClient.query({ ...options, staleTime: 'static' })`: cached
+  data returns at once, anything missing is fetched before the route renders.
+- Components read the same options with `Route.useRouteContext()` and
+  `useSuspenseQuery`, so they can't ask for different data than was prefetched.
+- `defaultPreload: 'intent'` loads a route's code and data on hover or focus.
+- The dashboard starts its "latest users" request without awaiting it; that
+  card has its own loading and error states.
 
-`defaultPreload: 'intent'` starts loading a route's code and data on hover or
-focus. The dashboard starts its slower "latest orders" request without awaiting
-it, and that card reads it with `useQuery` and shows its own loading and error
-states. Mutations use `useMutation`: its `onSuccess` calls
-`queryClient.invalidateQueries()`, which refetches what's on screen before the
-mutation settles, and navigating away after a save happens in the `mutate`
+**After a write.** Mutations call `resource.invalidate(queryClient)`. It drops
+cached lists that aren't on screen (so the next visit doesn't flash a stale
+page), marks everything else stale, and refetches what's on screen. A delete
+passes `refetchActive: false`, because the deleted record is still on screen
+until the page navigates away. Navigation after a save happens in the `mutate`
 call's own callback.
 
-**Pending and error boundaries.** Each list's toolbar lives in a parent route
-and its results in a child route. When a filter changes, only the results
-reload: short reloads dim the old results, and loads over a second show that
-route's skeleton, while the search box stays mounted and focused. Error,
-not-found and pending UI are per route, so a failed order panel leaves the list
-beside it working. Retry calls `router.invalidate()`. That re-runs the loaders,
-which refetch the failed queries, and the error panel resets TanStack Query's
-error boundary as the router guide recommends.
+**Pending and error boundaries.** A list's toolbar lives in a parent route and
+its results in a child route, so changing a filter reloads only the results:
+short reloads dim the old results, loads over a second show the route's
+skeleton, and the search box keeps focus. Error, not-found and pending UI are per
+route. Retry re-runs the loaders, which refetch the failed queries. Loaders don't
+retry, so a route's error panel shows at once. That's also why the `QueryClient`
+has no `retry` default: one would apply to loaders too.
+
+**Forms.** `useZodForm` validates with the same schema the API layer sends, and
+shows server `fieldErrors` next to their fields. Messages only change on submit,
+and a failed submit moves focus to the first invalid field (attach
+`form.formRef` to the `<form>`). `UnsavedChangesGuard` asks
+before leaving a dirty form, both for in-app navigation and for closing the tab.
 
 ## Trying the boundaries
 
-Use **Network** in the header to slow the mock API down (up to about 3 s) or
-make requests fail, then browse. Slow loads show the pending skeletons; failures
-show the error panels with a retry button. Loaders don't retry, so a route's
-error panel appears right away. Queries that components start themselves (the
-dashboard's latest orders card, or its "Try again") use TanStack Query's
-default of 3 retries, so that card shows its error only after the retries.
-The TanStack Query devtools sit in the bottom-left corner. `/orders/abc` and `/customers/999999`
-show the not-found states.
+With the mock API, the **Mock API** menu in the header slows requests down (up
+to about 3 s) or makes them fail. Slow loads show the pending skeletons; failures
+show the error panels with a retry button. `/users/abc` and `/users/999999` show
+the not-found states. Signing in with the email of a disabled seeded user shows a
+login error. The TanStack Query and Router devtools sit in the bottom corners.
+
+## Not included yet
+
+Role-based access control, i18n, a code generator for new resources, and a
+visual design beyond plain Tailwind defaults.

@@ -1,4 +1,4 @@
-import type { SortDirection } from '../api/types'
+import type { SortDirection } from './api/types'
 
 /**
  * Clicking the sorted column flips its direction; clicking another column

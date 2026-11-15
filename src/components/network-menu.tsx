@@ -2,11 +2,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { useId, useState, useSyncExternalStore } from 'react'
 
-import { network } from '../api/client'
+import { network } from '../mocks/network'
 import { Button } from './button'
+import { SelectField } from './form-fields'
 import { NetworkIcon, RefreshIcon } from './icons'
 import { buttonStyles } from './styles'
-import { SelectField, Spinner } from './ui'
+import { Spinner } from './ui'
 
 const latencyOptions = [
   { value: 0, label: 'Instant' },
@@ -21,7 +22,7 @@ const failureOptions = [
   { value: 1, label: 'Every request' },
 ]
 
-/** Developer controls for the mock API: latency and failure injection. */
+/** Developer controls for the mock API: latency and failure injection. Only shown in mock mode. */
 export function NetworkMenu() {
   const settings = useSyncExternalStore(network.subscribe, network.getSettings)
   const queryClient = useQueryClient()
@@ -50,7 +51,7 @@ export function NetworkMenu() {
         className={buttonStyles({ variant: 'ghost', size: 'sm' })}
       >
         <NetworkIcon />
-        <span className="hidden sm:inline">Network</span>
+        <span className="hidden sm:inline">Mock API</span>
         {degraded && (
           <span className="size-2 rounded-full bg-amber-500">
             <span className="sr-only">(simulation active)</span>
@@ -62,7 +63,7 @@ export function NetworkMenu() {
         popover="auto"
         className="inset-auto top-16 right-4 m-0 w-72 rounded-lg border border-gray-200 bg-white p-4 text-gray-900 shadow-lg dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
       >
-        <h2 className="text-sm font-semibold">Simulated network</h2>
+        <h2 className="text-sm font-semibold">Mock API network</h2>
         <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
           Applies to every mock API call. Slow responses show pending boundaries; failures show
           error boundaries.

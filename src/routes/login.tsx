@@ -1,12 +1,16 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { z } from 'zod'
 
-import { auth, useSessionUser } from '../auth'
 import { Button } from '../components/button'
-import { inputStyles } from '../components/styles'
+import { TextField } from '../components/form-fields'
 import { Spinner } from '../components/ui'
+import { appConfig, pageTitle } from '../config/app'
+import { env } from '../config/env'
+import { homeLink } from '../config/navigation'
+import { auth, useSessionUser } from '../lib/auth/auth'
 import { safeRedirectPath } from '../lib/routing'
 import { errorMessage } from '../lib/utils'
 
@@ -24,29 +28,34 @@ export const Route = createFileRoute('/login')({
     const destination = safeRedirectPath(search.redirect)
     throw destination
       ? redirect({ href: destination, replace: true })
-      : redirect({ to: '/dashboard', replace: true })
+      : redirect({ ...homeLink, replace: true })
   },
-  head: () => ({ meta: [{ title: 'Sign in · Acme Admin' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Sign in') }] }),
   component: LoginPage,
 })
 
 function LoginPage() {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const search = Route.useSearch()
   const user = useSessionUser()
-  const inputId = useId()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const name = new FormData(event.currentTarget).get('name')
-    if (typeof name !== 'string' || !name.trim()) return
+    const data = new FormData(event.currentTarget)
+    const email = data.get('email')
+    const password = data.get('password')
+    if (typeof email !== 'string' || typeof password !== 'string') return
 
     setSubmitting(true)
     setError(null)
     try {
-      await auth.login(name)
+      await auth.login({ email: email.trim(), password })
+      // Nothing cached from an earlier session may show to this one.
+      queryClient.clear()
+      router.clearCache()
       await router.invalidate()
     } catch (cause) {
       setError(errorMessage(cause))
@@ -59,27 +68,32 @@ function LoginPage() {
   return (
     <main className="grid min-h-dvh place-items-center px-4">
       <div className="w-full max-w-sm">
-        <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">Acme Admin</p>
+        <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">{appConfig.name}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">Sign in</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           {search.redirect
             ? 'Sign in to continue to the page you asked for.'
-            : 'This is a demo: any name signs you in.'}
+            : 'Sign in with your work account.'}
+          {env.useMockApi && ' The mock API accepts any email and password.'}
         </p>
 
         <form onSubmit={onSubmit} className="mt-6 grid gap-4">
-          <fieldset disabled={busy} className="grid gap-1.5">
-            <label htmlFor={inputId} className="text-sm font-medium">
-              Your name
-            </label>
-            <input
-              id={inputId}
-              name="name"
-              autoComplete="name"
-              placeholder="Ada Lovelace"
+          <fieldset disabled={busy} className="grid gap-4">
+            <TextField
+              label="Email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
               required
               autoFocus
-              className={inputStyles}
+            />
+            <TextField
+              label="Password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
             />
           </fieldset>
           {error && (

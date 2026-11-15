@@ -3,9 +3,10 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { HeadContent, Outlet, createRootRouteWithContext } from '@tanstack/react-router'
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 
-import type { Auth } from '../auth'
 import { NotFoundScreen, RootErrorScreen } from '../components/boundaries'
 import { NavigationProgress } from '../components/navigation-progress'
+import { appConfig } from '../config/app'
+import type { Auth } from '../lib/auth/auth'
 
 /** Everything loaders and `beforeLoad` can read from `context`. Provided in `src/router.tsx`. */
 export interface RouterContext {
@@ -14,7 +15,7 @@ export interface RouterContext {
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-  head: () => ({ meta: [{ title: 'Acme Admin' }] }),
+  head: () => ({ meta: [{ title: appConfig.name }] }),
   component: RootLayout,
   errorComponent: RootErrorScreen,
   notFoundComponent: NotFoundScreen,

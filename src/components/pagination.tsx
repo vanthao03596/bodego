@@ -5,7 +5,7 @@ import { cn } from '../lib/utils'
 import { ChevronLeftIcon, ChevronRightIcon } from './icons'
 
 /** Props to spread onto the caller's `<Link>`. */
-interface PageLinkProps {
+export interface PageLinkProps {
   className: string
   children: ReactNode
   'aria-current'?: 'page'
@@ -14,7 +14,7 @@ interface PageLinkProps {
   activeOptions: { exact: true }
 }
 
-interface PaginationProps {
+export interface PaginationProps {
   page: number
   pageCount: number
   /**

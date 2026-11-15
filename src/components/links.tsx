@@ -1,7 +1,7 @@
 import { createLink } from '@tanstack/react-router'
 import type { ComponentPropsWithRef, ReactNode } from 'react'
 
-import type { SortDirection } from '../api/types'
+import type { SortDirection } from '../lib/api/types'
 import { cn } from '../lib/utils'
 import { ArrowDownIcon, ArrowUpIcon, SortIcon } from './icons'
 import { buttonStyles } from './styles'
@@ -122,3 +122,28 @@ function SortAnchor({
 }
 
 export const SortLink = createLink(SortAnchor)
+
+/** One tab of a section whose tabs are nested routes. Styling keys off `data-status="active"`. */
+function TabAnchor({ className, ...props }: AnchorProps) {
+  return (
+    <a
+      className={cn(
+        '-mb-px border-b-2 border-transparent px-1 pb-2.5 text-sm font-medium text-gray-600 hover:text-gray-900',
+        'data-[status=active]:border-blue-600 data-[status=active]:text-gray-900',
+        'dark:text-gray-400 dark:hover:text-gray-100 dark:data-[status=active]:border-blue-400 dark:data-[status=active]:text-white',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export const TabLink = createLink(TabAnchor)
+
+export function Tabs({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <nav aria-label={label} className="flex gap-6 border-b border-gray-200 dark:border-gray-800">
+      {children}
+    </nav>
+  )
+}

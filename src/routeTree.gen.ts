@@ -12,16 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as AppCustomersRouteRouteImport } from './routes/_app/customers/route'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
-import { Route as AppOrdersRouteRouteImport } from './routes/_app/orders/route'
-import { Route as AppCustomersIndexRouteImport } from './routes/_app/customers/index'
-import { Route as AppCustomersCustomerIdRouteRouteImport } from './routes/_app/customers_/$customerId/route'
-import { Route as AppOrdersListRouteImport } from './routes/_app/orders/_list'
-import { Route as AppCustomersCustomerIdIndexRouteImport } from './routes/_app/customers_/$customerId/index'
-import { Route as AppCustomersCustomerIdEditRouteImport } from './routes/_app/customers_/$customerId/edit'
-import { Route as AppOrdersListIndexRouteImport } from './routes/_app/orders/_list/index'
-import { Route as AppOrdersListOrderIdRouteImport } from './routes/_app/orders/_list/$orderId'
+import { Route as AppUsersRouteRouteImport } from './routes/_app/users/route'
+import { Route as AppUsersIndexRouteImport } from './routes/_app/users/index'
+import { Route as AppUsersUserIdRouteRouteImport } from './routes/_app/users_/$userId/route'
+import { Route as AppUsersNewRouteImport } from './routes/_app/users_/new'
+import { Route as AppUsersUserIdIndexRouteImport } from './routes/_app/users_/$userId/index'
+import { Route as AppUsersUserIdEditRouteImport } from './routes/_app/users_/$userId/edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -37,137 +34,108 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppCustomersRouteRoute = AppCustomersRouteRouteImport.update({
-  id: '/customers',
-  path: '/customers',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => AppRoute,
 } as any)
-const AppOrdersRouteRoute = AppOrdersRouteRouteImport.update({
-  id: '/orders',
-  path: '/orders',
+const AppUsersRouteRoute = AppUsersRouteRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => AppRoute,
 } as any)
-const AppCustomersIndexRoute = AppCustomersIndexRouteImport.update({
+const AppUsersIndexRoute = AppUsersIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AppCustomersRouteRoute,
+  getParentRoute: () => AppUsersRouteRoute,
 } as any)
-const AppCustomersCustomerIdRouteRoute =
-  AppCustomersCustomerIdRouteRouteImport.update({
-    id: '/customers_/$customerId',
-    path: '/customers/$customerId',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppOrdersListRoute = AppOrdersListRouteImport.update({
-  id: '/_list',
-  getParentRoute: () => AppOrdersRouteRoute,
+const AppUsersUserIdRouteRoute = AppUsersUserIdRouteRouteImport.update({
+  id: '/users_/$userId',
+  path: '/users/$userId',
+  getParentRoute: () => AppRoute,
 } as any)
-const AppCustomersCustomerIdIndexRoute =
-  AppCustomersCustomerIdIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AppCustomersCustomerIdRouteRoute,
-  } as any)
-const AppCustomersCustomerIdEditRoute =
-  AppCustomersCustomerIdEditRouteImport.update({
-    id: '/edit',
-    path: '/edit',
-    getParentRoute: () => AppCustomersCustomerIdRouteRoute,
-  } as any)
-const AppOrdersListIndexRoute = AppOrdersListIndexRouteImport.update({
+const AppUsersNewRoute = AppUsersNewRouteImport.update({
+  id: '/users_/new',
+  path: '/users/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUsersUserIdIndexRoute = AppUsersUserIdIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AppOrdersListRoute,
+  getParentRoute: () => AppUsersUserIdRouteRoute,
 } as any)
-const AppOrdersListOrderIdRoute = AppOrdersListOrderIdRouteImport.update({
-  id: '/$orderId',
-  path: '/$orderId',
-  getParentRoute: () => AppOrdersListRoute,
+const AppUsersUserIdEditRoute = AppUsersUserIdEditRouteImport.update({
+  id: '/edit',
+  path: '/edit',
+  getParentRoute: () => AppUsersUserIdRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/customers': typeof AppCustomersRouteRouteWithChildren
-  '/orders': typeof AppOrdersRouteRouteWithChildren
+  '/users': typeof AppUsersRouteRouteWithChildren
   '/dashboard': typeof AppDashboardRoute
-  '/customers/$customerId': typeof AppCustomersCustomerIdRouteRouteWithChildren
-  '/customers/': typeof AppCustomersIndexRoute
-  '/customers/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
-  '/orders/$orderId': typeof AppOrdersListOrderIdRoute
-  '/customers/$customerId/': typeof AppCustomersCustomerIdIndexRoute
-  '/orders/': typeof AppOrdersListIndexRoute
+  '/users/$userId': typeof AppUsersUserIdRouteRouteWithChildren
+  '/users/new': typeof AppUsersNewRoute
+  '/users/': typeof AppUsersIndexRoute
+  '/users/$userId/edit': typeof AppUsersUserIdEditRoute
+  '/users/$userId/': typeof AppUsersUserIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/orders': typeof AppOrdersListIndexRoute
   '/dashboard': typeof AppDashboardRoute
-  '/customers': typeof AppCustomersIndexRoute
-  '/customers/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
-  '/orders/$orderId': typeof AppOrdersListOrderIdRoute
-  '/customers/$customerId': typeof AppCustomersCustomerIdIndexRoute
+  '/users/new': typeof AppUsersNewRoute
+  '/users': typeof AppUsersIndexRoute
+  '/users/$userId/edit': typeof AppUsersUserIdEditRoute
+  '/users/$userId': typeof AppUsersUserIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
-  '/_app/customers': typeof AppCustomersRouteRouteWithChildren
-  '/_app/orders': typeof AppOrdersRouteRouteWithChildren
+  '/_app/users': typeof AppUsersRouteRouteWithChildren
   '/_app/dashboard': typeof AppDashboardRoute
-  '/_app/customers_/$customerId': typeof AppCustomersCustomerIdRouteRouteWithChildren
-  '/_app/orders/_list': typeof AppOrdersListRouteWithChildren
-  '/_app/customers/': typeof AppCustomersIndexRoute
-  '/_app/customers_/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
-  '/_app/orders/_list/$orderId': typeof AppOrdersListOrderIdRoute
-  '/_app/customers_/$customerId/': typeof AppCustomersCustomerIdIndexRoute
-  '/_app/orders/_list/': typeof AppOrdersListIndexRoute
+  '/_app/users_/$userId': typeof AppUsersUserIdRouteRouteWithChildren
+  '/_app/users_/new': typeof AppUsersNewRoute
+  '/_app/users/': typeof AppUsersIndexRoute
+  '/_app/users_/$userId/edit': typeof AppUsersUserIdEditRoute
+  '/_app/users_/$userId/': typeof AppUsersUserIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/login'
-    | '/customers'
-    | '/orders'
+    | '/users'
     | '/dashboard'
-    | '/customers/$customerId'
-    | '/customers/'
-    | '/customers/$customerId/edit'
-    | '/orders/$orderId'
-    | '/customers/$customerId/'
-    | '/orders/'
+    | '/users/$userId'
+    | '/users/new'
+    | '/users/'
+    | '/users/$userId/edit'
+    | '/users/$userId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/login'
-    | '/orders'
     | '/dashboard'
-    | '/customers'
-    | '/customers/$customerId/edit'
-    | '/orders/$orderId'
-    | '/customers/$customerId'
+    | '/users/new'
+    | '/users'
+    | '/users/$userId/edit'
+    | '/users/$userId'
   id:
     | '__root__'
     | '/'
     | '/_app'
     | '/login'
-    | '/_app/customers'
-    | '/_app/orders'
+    | '/_app/users'
     | '/_app/dashboard'
-    | '/_app/customers_/$customerId'
-    | '/_app/orders/_list'
-    | '/_app/customers/'
-    | '/_app/customers_/$customerId/edit'
-    | '/_app/orders/_list/$orderId'
-    | '/_app/customers_/$customerId/'
-    | '/_app/orders/_list/'
+    | '/_app/users_/$userId'
+    | '/_app/users_/new'
+    | '/_app/users/'
+    | '/_app/users_/$userId/edit'
+    | '/_app/users_/$userId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -199,13 +167,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/customers': {
-      id: '/_app/customers'
-      path: '/customers'
-      fullPath: '/customers'
-      preLoaderRoute: typeof AppCustomersRouteRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/dashboard': {
       id: '/_app/dashboard'
       path: '/dashboard'
@@ -213,131 +174,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDashboardRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/orders': {
-      id: '/_app/orders'
-      path: '/orders'
-      fullPath: '/orders'
-      preLoaderRoute: typeof AppOrdersRouteRouteImport
+    '/_app/users': {
+      id: '/_app/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof AppUsersRouteRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/customers/': {
-      id: '/_app/customers/'
+    '/_app/users/': {
+      id: '/_app/users/'
       path: '/'
-      fullPath: '/customers/'
-      preLoaderRoute: typeof AppCustomersIndexRouteImport
-      parentRoute: typeof AppCustomersRouteRoute
+      fullPath: '/users/'
+      preLoaderRoute: typeof AppUsersIndexRouteImport
+      parentRoute: typeof AppUsersRouteRoute
     }
-    '/_app/customers_/$customerId': {
-      id: '/_app/customers_/$customerId'
-      path: '/customers/$customerId'
-      fullPath: '/customers/$customerId'
-      preLoaderRoute: typeof AppCustomersCustomerIdRouteRouteImport
+    '/_app/users_/$userId': {
+      id: '/_app/users_/$userId'
+      path: '/users/$userId'
+      fullPath: '/users/$userId'
+      preLoaderRoute: typeof AppUsersUserIdRouteRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/orders/_list': {
-      id: '/_app/orders/_list'
-      path: ''
-      fullPath: '/orders'
-      preLoaderRoute: typeof AppOrdersListRouteImport
-      parentRoute: typeof AppOrdersRouteRoute
+    '/_app/users_/new': {
+      id: '/_app/users_/new'
+      path: '/users/new'
+      fullPath: '/users/new'
+      preLoaderRoute: typeof AppUsersNewRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/_app/customers_/$customerId/': {
-      id: '/_app/customers_/$customerId/'
+    '/_app/users_/$userId/': {
+      id: '/_app/users_/$userId/'
       path: '/'
-      fullPath: '/customers/$customerId/'
-      preLoaderRoute: typeof AppCustomersCustomerIdIndexRouteImport
-      parentRoute: typeof AppCustomersCustomerIdRouteRoute
+      fullPath: '/users/$userId/'
+      preLoaderRoute: typeof AppUsersUserIdIndexRouteImport
+      parentRoute: typeof AppUsersUserIdRouteRoute
     }
-    '/_app/customers_/$customerId/edit': {
-      id: '/_app/customers_/$customerId/edit'
+    '/_app/users_/$userId/edit': {
+      id: '/_app/users_/$userId/edit'
       path: '/edit'
-      fullPath: '/customers/$customerId/edit'
-      preLoaderRoute: typeof AppCustomersCustomerIdEditRouteImport
-      parentRoute: typeof AppCustomersCustomerIdRouteRoute
-    }
-    '/_app/orders/_list/': {
-      id: '/_app/orders/_list/'
-      path: '/'
-      fullPath: '/orders/'
-      preLoaderRoute: typeof AppOrdersListIndexRouteImport
-      parentRoute: typeof AppOrdersListRoute
-    }
-    '/_app/orders/_list/$orderId': {
-      id: '/_app/orders/_list/$orderId'
-      path: '/$orderId'
-      fullPath: '/orders/$orderId'
-      preLoaderRoute: typeof AppOrdersListOrderIdRouteImport
-      parentRoute: typeof AppOrdersListRoute
+      fullPath: '/users/$userId/edit'
+      preLoaderRoute: typeof AppUsersUserIdEditRouteImport
+      parentRoute: typeof AppUsersUserIdRouteRoute
     }
   }
 }
 
-interface AppCustomersRouteRouteChildren {
-  AppCustomersIndexRoute: typeof AppCustomersIndexRoute
+interface AppUsersRouteRouteChildren {
+  AppUsersIndexRoute: typeof AppUsersIndexRoute
 }
 
-const AppCustomersRouteRouteChildren: AppCustomersRouteRouteChildren = {
-  AppCustomersIndexRoute: AppCustomersIndexRoute,
+const AppUsersRouteRouteChildren: AppUsersRouteRouteChildren = {
+  AppUsersIndexRoute: AppUsersIndexRoute,
 }
 
-const AppCustomersRouteRouteWithChildren =
-  AppCustomersRouteRoute._addFileChildren(AppCustomersRouteRouteChildren)
-
-interface AppOrdersListRouteChildren {
-  AppOrdersListOrderIdRoute: typeof AppOrdersListOrderIdRoute
-  AppOrdersListIndexRoute: typeof AppOrdersListIndexRoute
-}
-
-const AppOrdersListRouteChildren: AppOrdersListRouteChildren = {
-  AppOrdersListOrderIdRoute: AppOrdersListOrderIdRoute,
-  AppOrdersListIndexRoute: AppOrdersListIndexRoute,
-}
-
-const AppOrdersListRouteWithChildren = AppOrdersListRoute._addFileChildren(
-  AppOrdersListRouteChildren,
+const AppUsersRouteRouteWithChildren = AppUsersRouteRoute._addFileChildren(
+  AppUsersRouteRouteChildren,
 )
 
-interface AppOrdersRouteRouteChildren {
-  AppOrdersListRoute: typeof AppOrdersListRouteWithChildren
+interface AppUsersUserIdRouteRouteChildren {
+  AppUsersUserIdEditRoute: typeof AppUsersUserIdEditRoute
+  AppUsersUserIdIndexRoute: typeof AppUsersUserIdIndexRoute
 }
 
-const AppOrdersRouteRouteChildren: AppOrdersRouteRouteChildren = {
-  AppOrdersListRoute: AppOrdersListRouteWithChildren,
+const AppUsersUserIdRouteRouteChildren: AppUsersUserIdRouteRouteChildren = {
+  AppUsersUserIdEditRoute: AppUsersUserIdEditRoute,
+  AppUsersUserIdIndexRoute: AppUsersUserIdIndexRoute,
 }
 
-const AppOrdersRouteRouteWithChildren = AppOrdersRouteRoute._addFileChildren(
-  AppOrdersRouteRouteChildren,
-)
-
-interface AppCustomersCustomerIdRouteRouteChildren {
-  AppCustomersCustomerIdEditRoute: typeof AppCustomersCustomerIdEditRoute
-  AppCustomersCustomerIdIndexRoute: typeof AppCustomersCustomerIdIndexRoute
-}
-
-const AppCustomersCustomerIdRouteRouteChildren: AppCustomersCustomerIdRouteRouteChildren =
-  {
-    AppCustomersCustomerIdEditRoute: AppCustomersCustomerIdEditRoute,
-    AppCustomersCustomerIdIndexRoute: AppCustomersCustomerIdIndexRoute,
-  }
-
-const AppCustomersCustomerIdRouteRouteWithChildren =
-  AppCustomersCustomerIdRouteRoute._addFileChildren(
-    AppCustomersCustomerIdRouteRouteChildren,
-  )
+const AppUsersUserIdRouteRouteWithChildren =
+  AppUsersUserIdRouteRoute._addFileChildren(AppUsersUserIdRouteRouteChildren)
 
 interface AppRouteChildren {
-  AppCustomersRouteRoute: typeof AppCustomersRouteRouteWithChildren
-  AppOrdersRouteRoute: typeof AppOrdersRouteRouteWithChildren
+  AppUsersRouteRoute: typeof AppUsersRouteRouteWithChildren
   AppDashboardRoute: typeof AppDashboardRoute
-  AppCustomersCustomerIdRouteRoute: typeof AppCustomersCustomerIdRouteRouteWithChildren
+  AppUsersUserIdRouteRoute: typeof AppUsersUserIdRouteRouteWithChildren
+  AppUsersNewRoute: typeof AppUsersNewRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppCustomersRouteRoute: AppCustomersRouteRouteWithChildren,
-  AppOrdersRouteRoute: AppOrdersRouteRouteWithChildren,
+  AppUsersRouteRoute: AppUsersRouteRouteWithChildren,
   AppDashboardRoute: AppDashboardRoute,
-  AppCustomersCustomerIdRouteRoute:
-    AppCustomersCustomerIdRouteRouteWithChildren,
+  AppUsersUserIdRouteRoute: AppUsersUserIdRouteRouteWithChildren,
+  AppUsersNewRoute: AppUsersNewRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
