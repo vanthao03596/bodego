@@ -1,11 +1,5 @@
 import { noop } from '@tanstack/react-query'
-import type {
-  DefaultError,
-  QueryClient,
-  QueryExecuteOptions,
-  QueryKey,
-  StaleTime,
-} from '@tanstack/react-query'
+import type { DefaultError, QueryClient, QueryExecuteOptions, QueryKey } from '@tanstack/react-query'
 
 /*
  * How route loaders read TanStack Query data. Every loader goes through one of
@@ -16,13 +10,12 @@ import type {
  * - Data a write invalidated is the exception. It's fetched again before the
  *   page shows it, so a page never opens with values that a save just changed.
  *
- * `staleTime: 'static'` alone (the router guide's example) ignores
- * invalidation entirely, which is why it isn't used directly.
+ * `staleTime: Infinity` gives exactly that: cached data never goes stale with
+ * time, but invalidation still marks it stale. (`staleTime: 'static'`, the
+ * router guide's example, ignores invalidation entirely.) This is the approach
+ * the TanStack Query maintainer suggests for loaders that must not serve
+ * invalidated data: https://github.com/TanStack/query/discussions/6424
  */
-
-function loaderStaleTime(query: { state: { isInvalidated: boolean } }): StaleTime {
-  return query.state.isInvalidated ? 0 : 'static'
-}
 
 /** Resolves with the query's data: from the cache, or fetched first if missing or invalidated. */
 export function loadQuery<
@@ -36,7 +29,7 @@ export function loadQuery<
   queryClient: QueryClient,
   options: QueryExecuteOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey, TPageParam>,
 ) {
-  return queryClient.query({ ...options, staleTime: loaderStaleTime })
+  return queryClient.query({ ...options, staleTime: Infinity })
 }
 
 /**
