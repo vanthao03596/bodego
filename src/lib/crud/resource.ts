@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query'
+import { hashKey, mutationOptions, queryOptions } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { notFound } from '@tanstack/react-router'
 import type { z } from 'zod'
@@ -31,6 +31,10 @@ interface ResourceOptions<TItem extends { id: Id }, TCreate, TUpdate> {
  * Read endpoints are exposed as `queryOptions`. A route builds the ones it needs
  * in its `context` function, its loader prefetches them, and its components read
  * the same options, so the two can't ask for different data.
+ *
+ * Write endpoints are exposed as `mutations`, options for `useMutation` that
+ * also bring the cache up to date. POST and PATCH must answer with the complete
+ * saved item, because it's cached as that item's detail.
  */
 export function createResource<TItem extends { id: Id }, TCreate = never, TUpdate = TCreate>(
   options: ResourceOptions<TItem, TCreate, TUpdate>,
@@ -83,16 +87,72 @@ export function createResource<TItem extends { id: Id }, TCreate = never, TUpdat
   }
 
   /**
-   * Call after a successful write. Every cached query is invalidated, because
-   * other resources (a dashboard, say) may include this one's data. Loaders
-   * fetch invalidated data again before showing it (`lib/route-loading.ts`),
-   * so no page opens with outdated values. The queries on screen refetch now
-   * unless `refetchActive` is false, which a delete needs: the deleted record
-   * is still on screen and would refetch into a 404.
+   * Marks cached data out of date after a write. `mutations` below call it for
+   * create, update and delete; call it yourself after any other write (an
+   * "archive" or "resend invite" endpoint, say).
+   *
+   * Every cached query is invalidated, because other resources (a dashboard,
+   * say) may include this one's data. Loaders fetch invalidated data again
+   * before showing it (`lib/route-loading.ts`), so no page opens with outdated
+   * values. The queries on screen refetch now. `except` leaves one record's
+   * detail query alone.
    */
-  async function invalidate(queryClient: QueryClient, { refetchActive = true } = {}) {
-    await queryClient.invalidateQueries({ refetchType: refetchActive ? 'active' : 'none' })
+  async function invalidate(queryClient: QueryClient, { except }: { except?: TItem['id'] } = {}) {
+    const exceptHash = except === undefined ? undefined : hashKey(keys.detail(except))
+    await queryClient.invalidateQueries({ predicate: (query) => query.queryHash !== exceptHash })
   }
 
-  return { key, keys, api, queries, invalidate }
+  /**
+   * After a create or update. The API answers with the saved item, so it goes
+   * straight into the cache as that item's detail: the page that shows it next
+   * opens without another request. Everything else is invalidated.
+   */
+  async function saved(queryClient: QueryClient, item: TItem) {
+    const { queryKey } = queries.detail(item.id)
+    // A fetch that started before the save would put the old values back when it lands.
+    await queryClient.cancelQueries({ queryKey, exact: true })
+    queryClient.setQueryData(queryKey, item)
+    await invalidate(queryClient, { except: item.id })
+  }
+
+  /**
+   * After a delete. The deleted record is still on screen, so its detail query
+   * is marked out of date but not refetched (that would be a 404). Once the
+   * page has moved on, remove it from the cache:
+   * `queryClient.removeQueries({ queryKey: keys.detail(id), exact: true })`.
+   */
+  async function removed(queryClient: QueryClient, id: TItem['id']) {
+    const queryKey = keys.detail(id)
+    await queryClient.cancelQueries({ queryKey, exact: true })
+    await queryClient.invalidateQueries({ queryKey, exact: true, refetchType: 'none' })
+    await invalidate(queryClient, { except: id })
+  }
+
+  /**
+   * Options for `useMutation`. Each one keeps the cache correct in its own
+   * `onSuccess`, which finishes before the mutation settles. A page adds what
+   * happens next (navigating away, say) in the `mutate` call's callbacks:
+   *
+   *   const save = useMutation(resource.mutations.update(id))
+   *   save.mutate(values, { onSuccess: () => navigate(...) })
+   */
+  const mutations = {
+    create: () =>
+      mutationOptions({
+        mutationFn: (values: TCreate) => api.create(values),
+        onSuccess: (item, _values, _onMutateResult, { client }) => saved(client, item),
+      }),
+    update: (id: TItem['id']) =>
+      mutationOptions({
+        mutationFn: (values: TUpdate) => api.update(id, values),
+        onSuccess: (item, _values, _onMutateResult, { client }) => saved(client, item),
+      }),
+    remove: (id: TItem['id']) =>
+      mutationOptions({
+        mutationFn: () => api.remove(id),
+        onSuccess: (_data, _variables, _onMutateResult, { client }) => removed(client, id),
+      }),
+  }
+
+  return { key, keys, api, queries, mutations, invalidate }
 }

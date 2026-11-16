@@ -25,7 +25,7 @@ src/
     api/errors.ts       ApiError (status + per-field messages)
     api/types.ts        Page<T>, QueryParams, SortDirection
     auth/               session store (token + user) and login/logout
-    crud/resource.ts    createResource(): endpoints, query keys, query options, cache refresh
+    crud/resource.ts    createResource(): endpoints, query keys, query and mutation options
     crud/list-search.ts createListSearch(): q/sort/dir/page/pageSize + filters, in the URL
     use-zod-form.ts     small form state around a Zod schema
     format.ts           number and date formatters
@@ -76,11 +76,14 @@ Without `VITE_API_MOCK`, the mock is on for `pnpm dev` and off for `pnpm build`.
 | `POST /auth/login` `{ email, password }` | `{ token, user: { id, name, email } }` |
 | `GET /things?q=&sort=&dir=asc\|desc&page=&pageSize=&<filter>=` | `{ items, total, page, pageSize, pageCount }` |
 | `GET /things/:id` | the item, or 404 |
-| `POST /things` | the created item |
-| `PATCH /things/:id` | the updated item |
+| `POST /things` | the created item, complete (as `GET /things/:id` would return it) |
+| `PATCH /things/:id` | the updated item, complete |
 | `DELETE /things/:id` | any body, ignored |
 | any error | status code + `{ message?, fieldErrors?: { [field]: message } }` |
 
+- The item a `POST` or `PATCH` returns is cached as that item's detail and shown
+  without fetching it again. If your API returns something else from a write,
+  change `saved()` in `src/lib/crud/resource.ts` to only invalidate.
 - Requests carry `Authorization: Bearer <token>`. A 401 on any of them signs the
   user out and sends them to the login page, which returns them afterwards.
 - Filters with several values repeat the key: `?status=active&status=invited`.
@@ -120,8 +123,10 @@ called "projects":
      input: { create: projectInputSchema, update: projectInputSchema },
    })
    ```
-   Leave out `input` for a read-only resource. Endpoints that aren't CRUD get
-   a `queryOptions` written by hand, like `features/dashboard/api.ts`.
+   Leave out `input` for a read-only resource. The result has `queries` (list,
+   detail) for loaders and components, and `mutations` (create, update, remove)
+   for `useMutation`. Endpoints that aren't CRUD get a `queryOptions` written
+   by hand, like `features/dashboard/api.ts`.
 3. **List**: copy `routes/_app/users/route.tsx` (search schema via
    `createListSearch`, toolbar) and `users/index.tsx` (columns for `DataTable`,
    `ListFooter`).
@@ -177,16 +182,27 @@ and [Reliable Query Prefetching with TanStack Router](https://tkdodo.eu/blog/rel
   wait for it; that card has its own loading and error states, and shows its
   loading state rather than invalidated rows.
 
-**After a write.** Mutations call `resource.invalidate(queryClient)`, which
-invalidates every query (other resources, like the dashboard, may include the
-changed data) and refetches what's on screen. Every other page then loads fresh
-data before it shows, so nothing opens with outdated values. A delete passes
-`refetchActive: false`, because the deleted record is still on screen until the
-page navigates away. Navigation after a save happens in the `mutate` call's own
-callback. A save that changes loader data (the edit page's document title) also
-calls `router.invalidate()` with a `filter` for that one route: an invalidated
+**After a write.** Pages pass `resource.mutations.create()`, `.update(id)` or
+`.remove(id)` to `useMutation`. Each one keeps the cache correct in its own
+`onSuccess`:
+
+- Create and update put the item from the response into the cache as that
+  item's detail, so the page that shows it next opens without another request.
+  A fetch of that item still in flight is cancelled first, so an older response
+  can't overwrite the saved values.
+- Every other query is invalidated (other resources, like the dashboard, may
+  include the changed data), and the ones on screen refetch. Every other page
+  then loads fresh data before it shows, so nothing opens with outdated values.
+- A delete doesn't refetch the deleted record, which is still on screen until
+  the page navigates away. After navigating, the page removes it from the cache
+  (`queryClient.removeQueries`), so Back shows the not-found panel.
+
+Navigation after a save happens in the `mutate` call's own callback. A save that
+changes loader data (the edit page's document title) also calls
+`router.invalidate()` there, with a `filter` for that one route: an invalidated
 route shows its pending skeleton at once on its next visit, so invalidating
-every route would flash the list's skeleton.
+every route would flash the list's skeleton. A write that isn't create, update
+or delete calls `resource.invalidate(queryClient)` in its own `onSuccess`.
 
 **Pending and error boundaries.** A list's toolbar lives in a parent route and
 its results in a child route, so changing a filter reloads only the results:

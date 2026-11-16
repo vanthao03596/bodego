@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { ArrowLeftIcon } from '../../../components/icons'
@@ -18,14 +18,11 @@ const blankUser: UserFormValues = { name: '', email: '', role: 'viewer', status:
 
 function NewUserPage() {
   const navigate = Route.useNavigate()
-  const queryClient = useQueryClient()
 
-  const create = useMutation({
-    mutationFn: usersResource.api.create,
-    // Keeps the cache correct. Leaving the page is UI work, so it goes in the
-    // `mutate` call's own callback below.
-    onSuccess: () => usersResource.invalidate(queryClient),
-  })
+  // Keeps the cache correct, and caches the new user from the response, so
+  // their page opens without a request. Leaving the page is UI work, so it
+  // goes in the `mutate` call's own callback below.
+  const create = useMutation(usersResource.mutations.create())
 
   return (
     <div className="space-y-6">

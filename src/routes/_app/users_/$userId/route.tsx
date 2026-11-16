@@ -108,11 +108,8 @@ function DeleteUserButton({ user }: { user: User }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  const remove = useMutation({
-    mutationFn: () => usersResource.api.remove(user.id),
-    // The deleted user is still on screen, so nothing refetches until the page has moved on.
-    onSuccess: () => usersResource.invalidate(queryClient, { refetchActive: false }),
-  })
+  // The deleted user is still on screen, so their query isn't refetched.
+  const remove = useMutation(usersResource.mutations.remove(user.id))
   const busy = remove.isPending || remove.isSuccess
 
   return (
@@ -138,8 +135,17 @@ function DeleteUserButton({ user }: { user: User }) {
           }}
           onConfirm={() =>
             remove.mutate(undefined, {
-              // Skips the unsaved-changes prompt if the edit tab is open.
-              onSuccess: () => navigate({ to: '/users', ignoreBlocker: true }),
+              onSuccess: async () => {
+                // Skips the unsaved-changes prompt if the edit tab is open.
+                await navigate({ to: '/users', ignoreBlocker: true })
+                // Off screen now, so dropping the cached user can't refetch
+                // into a 404. Going Back to their page then shows the
+                // not-found panel, never the deleted user.
+                queryClient.removeQueries({
+                  queryKey: usersResource.keys.detail(user.id),
+                  exact: true,
+                })
+              },
             })
           }
         />
