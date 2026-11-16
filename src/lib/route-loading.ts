@@ -1,5 +1,6 @@
 import { noop } from '@tanstack/react-query'
 import type { DefaultError, QueryClient, QueryExecuteOptions, QueryKey } from '@tanstack/react-query'
+import { isNotFound } from '@tanstack/react-router'
 
 /*
  * How route loaders read TanStack Query data. Every loader goes through one of
@@ -9,16 +10,25 @@ import type { DefaultError, QueryClient, QueryExecuteOptions, QueryKey } from '@
  *   the background (`useSuspenseQuery` with the client's `staleTime`).
  * - Data a write invalidated is the exception. It's fetched again before the
  *   page shows it, so a page never opens with values that a save just changed.
+ * - If that fetch fails, the page shows the cached data instead of an error
+ *   panel, and a toast says it may be out of date (`QueryCache` `onError` in
+ *   `src/router.tsx`). A record that no longer exists (`notFound()`) is never
+ *   shown: the route's not-found panel renders instead.
  *
  * `staleTime: Infinity` gives exactly that: cached data never goes stale with
  * time, but invalidation still marks it stale. (`staleTime: 'static'`, the
- * router guide's example, ignores invalidation entirely.) This is the approach
- * the TanStack Query maintainer suggests for loaders that must not serve
- * invalidated data: https://github.com/TanStack/query/discussions/6424
+ * router guide's example, ignores invalidation entirely.) Invalidated data is
+ * stale for every other `staleTime`, so passing one is enough; no need to check
+ * `isInvalidated` by hand, as the TanStack Query maintainer answered in
+ * https://github.com/TanStack/query/discussions/6424
  */
 
-/** Resolves with the query's data: from the cache, or fetched first if missing or invalidated. */
-export function loadQuery<
+/**
+ * Resolves with the query's data: from the cache, or fetched first if missing or
+ * invalidated. When fetching invalidated data fails, resolves with the cached
+ * data anyway, unless the record no longer exists.
+ */
+export async function loadQuery<
   TQueryFnData,
   TError = DefaultError,
   TData = TQueryFnData,
@@ -28,8 +38,15 @@ export function loadQuery<
 >(
   queryClient: QueryClient,
   options: QueryExecuteOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey, TPageParam>,
-) {
-  return queryClient.query({ ...options, staleTime: Infinity })
+): Promise<TData> {
+  try {
+    return await queryClient.query({ ...options, staleTime: Infinity })
+  } catch (error) {
+    // A failed fetch keeps the query's previous data.
+    const cached = queryClient.getQueryState(options.queryKey)?.data as TQueryData | undefined
+    if (cached === undefined || isNotFound(error)) throw error
+    return options.select ? options.select(cached) : (cached as unknown as TData)
+  }
 }
 
 /**

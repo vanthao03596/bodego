@@ -1,12 +1,32 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createRouter } from '@tanstack/react-router'
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createRouter, isNotFound } from '@tanstack/react-router'
 
 import { NotFoundPanel, PendingPanel, RouteErrorPanel } from './components/boundaries'
+import { toast } from './components/toaster'
 import { onUnauthorized } from './lib/api/http'
 import { auth } from './lib/auth/auth'
+import { errorMessage } from './lib/utils'
 import { routeTree } from './routeTree.gen'
 
 export const queryClient = new QueryClient({
+  // A failed fetch of a query that already has data leaves that data on screen:
+  // a background refresh, or a loader falling back to cached data
+  // (`lib/route-loading.ts`). Without this toast, nothing would say it may be
+  // out of date. A query with no data fails into its route's error panel or its
+  // card's error state instead.
+  queryCache: new QueryCache({
+    onError: (error, query) => {
+      if (query.state.data === undefined) return
+      if (isNotFound(error)) {
+        // Read by a loader (nothing on screen uses it yet): the route shows its
+        // not-found panel, so there's no outdated record to warn about.
+        if (query.getObserversCount() === 0) return
+        toast.error('Something on this page no longer exists. What you see is out of date.')
+        return
+      }
+      toast.error(`Couldn't refresh this page: ${errorMessage(error)} What you see may be out of date.`)
+    },
+  }),
   defaultOptions: {
     queries: {
       // Data loaded on hover or focus is still fresh when the click lands, so

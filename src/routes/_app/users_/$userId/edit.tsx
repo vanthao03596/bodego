@@ -23,8 +23,13 @@ function EditUser() {
       // Refetches what's on screen (this user) before the mutation settles, so
       // the overview shows the saved values immediately.
       await usersResource.invalidate(queryClient)
-      // The document title comes from loader data, so the loaders run again too.
-      await router.invalidate()
+      // The document title comes from this user's loader data, so that loader
+      // runs again too. Only that one: an invalidated route shows its pending
+      // skeleton at once on the next visit, without waiting `defaultPendingMs`,
+      // so invalidating every route would flash the users list's skeleton.
+      await router.invalidate({
+        filter: (match) => match.routeId === '/_app/users_/$userId' && match.params.userId === user.id,
+      })
     },
   })
   const saving = save.isPending || save.isSuccess

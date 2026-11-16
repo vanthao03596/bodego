@@ -5,6 +5,7 @@ import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 
 import { NotFoundScreen, RootErrorScreen } from '../components/boundaries'
 import { NavigationProgress } from '../components/navigation-progress'
+import { Toaster } from '../components/toaster'
 import { appConfig } from '../config/app'
 import type { Auth } from '../lib/auth/auth'
 
@@ -27,6 +28,7 @@ function RootLayout() {
       <HeadContent />
       <NavigationProgress />
       <Outlet />
+      <Toaster />
       <ReactQueryDevtools buttonPosition="bottom-left" />
       <TanStackRouterDevtools position="bottom-right" />
     </>

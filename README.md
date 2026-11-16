@@ -167,7 +167,9 @@ and [Reliable Query Prefetching with TanStack Router](https://tkdodo.eu/blog/rel
   router guide, would also serve invalidated data, so a page could open with
   values a save had just changed.) The router's `defaultStaleReloadMode:
   'blocking'` makes revisits wait for the loader too, instead of rendering the
-  previous result while it reloads in the background.
+  previous result while it reloads in the background. If fetching invalidated
+  data fails, the loader returns the cached data rather than failing the page,
+  except for a record that no longer exists, which shows the not-found panel.
 - Components read the same options with `Route.useRouteContext()` and
   `useSuspenseQuery`, so they can't ask for different data than was prefetched.
 - `defaultPreload: 'intent'` loads a route's code and data on hover or focus.
@@ -181,7 +183,10 @@ changed data) and refetches what's on screen. Every other page then loads fresh
 data before it shows, so nothing opens with outdated values. A delete passes
 `refetchActive: false`, because the deleted record is still on screen until the
 page navigates away. Navigation after a save happens in the `mutate` call's own
-callback.
+callback. A save that changes loader data (the edit page's document title) also
+calls `router.invalidate()` with a `filter` for that one route: an invalidated
+route shows its pending skeleton at once on its next visit, so invalidating
+every route would flash the list's skeleton.
 
 **Pending and error boundaries.** A list's toolbar lives in a parent route and
 its results in a child route, so changing a filter reloads only the results:
@@ -189,7 +194,11 @@ short reloads dim the old results, loads over a second show the route's
 skeleton, and the search box keeps focus. Error, not-found and pending UI are per
 route. Retry re-runs the loaders, which refetch the failed queries. Loaders don't
 retry, so a route's error panel shows at once. That's also why the `QueryClient`
-has no `retry` default: one would apply to loaders too.
+has no `retry` default: one would apply to loaders too. When a fetch fails but
+the page still shows cached data (a background refresh, or a loader falling back
+to the cache), a toast says it may be out of date (`QueryCache` `onError` in
+`src/router.tsx`, after the query's retries), as described in
+[React Query Error Handling](https://tkdodo.eu/blog/react-query-error-handling).
 
 **Forms.** `useZodForm` validates with the same schema the API layer sends, and
 shows server `fieldErrors` next to their fields. Messages only change on submit,
