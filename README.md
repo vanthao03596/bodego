@@ -2,7 +2,8 @@
 
 A starting point for admin dashboards, built with TanStack Router, TanStack
 Query, React 19, Zod 4 and Tailwind CSS 4. It ships with sign-in, an app shell,
-a placeholder dashboard and one complete CRUD resource (Users) to copy from.
+a placeholder dashboard and two complete CRUD resources to copy from: Users, and
+Projects, which refer to users.
 `pnpm dev` runs against an in-memory mock API, so it works before any backend exists.
 
 ```sh
@@ -32,6 +33,7 @@ src/
   components/           generic UI: DataTable, ListFooter, form fields, dialogs, boundaries...
   features/
     users/              model (schemas, labels), api (resource), badges, form
+    projects/           the same for a resource that refers to another (its owner, a user)
     dashboard/          summary schema and query
   routes/               file-based routes (see below)
   mocks/                the mock API; delete it once a real backend exists
@@ -49,8 +51,9 @@ _app/users/route.tsx          /users        search schema + toolbar
 _app/users/index.tsx          /users        results table (loaderDeps -> context -> loader)
 _app/users_/new.tsx           /users/new    create form
 _app/users_/$userId/route.tsx /users/:id    loader, header, tabs, delete
-_app/users_/$userId/index.tsx               overview tab
+_app/users_/$userId/index.tsx               overview tab, with a card of the user's projects
 _app/users_/$userId/edit.tsx                edit tab, with an unsaved-changes guard
+_app/projects/, _app/projects_/             the same six routes for /projects
 ```
 
 The Vite plugin generates `src/routeTree.gen.ts` (don't edit it) and splits each
@@ -107,20 +110,21 @@ cookie instead, prefer it (see the note in `src/lib/auth/session.ts`).
 
 ## Adding a resource
 
-Use `features/users` and `routes/_app/users*` as the template. For a resource
-called "projects":
+Use `features/users` and `routes/_app/users*` as the template, or
+`features/projects` and `routes/_app/projects*` if the resource refers to
+another one. For a resource called "invoices":
 
-1. **Model**, `src/features/projects/model.ts`: the item schema
-   (`projectSchema`), the input schema for create and update
-   (`projectInputSchema`, with user-facing messages), the sort keys, and labels
+1. **Model**, `src/features/invoices/model.ts`: the item schema
+   (`invoiceSchema`), the input schema for create and update
+   (`invoiceInputSchema`, with user-facing messages), the sort keys, and labels
    for any enums.
-2. **API**, `src/features/projects/api.ts`:
+2. **API**, `src/features/invoices/api.ts`:
    ```ts
-   export const projectsResource = createResource({
-     key: 'projects',
-     path: '/projects',
-     schema: projectSchema,
-     input: { create: projectInputSchema, update: projectInputSchema },
+   export const invoicesResource = createResource({
+     key: 'invoices',
+     path: '/invoices',
+     schema: invoiceSchema,
+     input: { create: invoiceInputSchema, update: invoiceInputSchema },
    })
    ```
    Leave out `input` for a read-only resource. The result has `queries` (list,
@@ -132,11 +136,30 @@ called "projects":
    `ListFooter`).
 4. **Create, detail and edit**: copy `routes/_app/users_/`, and a form component
    like `features/users/user-form.tsx`. Drop `params.parse` if ids are strings.
-5. **Navigation**: add `{ to: '/projects', label: 'Projects', icon: ... }` to
+5. **Navigation**: add `{ to: '/invoices', label: 'Invoices', icon: ... }` to
    `src/config/navigation.ts`.
 6. **Mock** (optional, while the backend isn't ready): seed rows and
-   `crudRoutes({...})` in `src/mocks/projects.ts`, then register them in
+   `crudRoutes({...})` in `src/mocks/invoices.ts`, then register them in
    `src/mocks/index.ts`.
+
+**A resource that refers to another** (a project has an owner, who is a user).
+Projects show the three places this touches:
+
+- The item schema has the referenced record joined in
+  (`owner: { id, name } | null`), and the input schema sends its id (`ownerId`).
+  The list and detail pages then need no second request, and a save's response
+  already carries the new owner's name. The mock does the join in `present`.
+- A form field that picks the reference loads its options like any other route
+  data: the route puts their `queryOptions` in `context`, the loader waits for
+  them, and the form reads them (`routes/_app/projects_/new.tsx`). Projects offer
+  the admins, who fit a plain select; a reference with many candidates needs a
+  search box instead.
+- The other resource's pages can show the relation too. A user's page lists
+  their projects in a card that loads after the page (`deferQuery`).
+
+Nothing has to declare that projects depend on users. Every write invalidates
+every query, so renaming or deleting a user reloads the projects pages before
+they show again.
 
 Run `pnpm typecheck` as you go. Links, params and search params are all
 checked against the route tree, so a wrong path or a missing param is a compile error.

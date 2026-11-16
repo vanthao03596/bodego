@@ -13,10 +13,16 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppProjectsRouteRouteImport } from './routes/_app/projects/route'
 import { Route as AppUsersRouteRouteImport } from './routes/_app/users/route'
+import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects/index'
+import { Route as AppProjectsProjectIdRouteRouteImport } from './routes/_app/projects_/$projectId/route'
+import { Route as AppProjectsNewRouteImport } from './routes/_app/projects_/new'
 import { Route as AppUsersIndexRouteImport } from './routes/_app/users/index'
 import { Route as AppUsersUserIdRouteRouteImport } from './routes/_app/users_/$userId/route'
 import { Route as AppUsersNewRouteImport } from './routes/_app/users_/new'
+import { Route as AppProjectsProjectIdIndexRouteImport } from './routes/_app/projects_/$projectId/index'
+import { Route as AppProjectsProjectIdEditRouteImport } from './routes/_app/projects_/$projectId/edit'
 import { Route as AppUsersUserIdIndexRouteImport } from './routes/_app/users_/$userId/index'
 import { Route as AppUsersUserIdEditRouteImport } from './routes/_app/users_/$userId/edit'
 
@@ -39,9 +45,30 @@ const AppDashboardRoute = AppDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjectsRouteRoute = AppProjectsRouteRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppUsersRouteRoute = AppUsersRouteRouteImport.update({
   id: '/users',
   path: '/users',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppProjectsRouteRoute,
+} as any)
+const AppProjectsProjectIdRouteRoute =
+  AppProjectsProjectIdRouteRouteImport.update({
+    id: '/projects_/$projectId',
+    path: '/projects/$projectId',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsNewRoute = AppProjectsNewRouteImport.update({
+  id: '/projects_/new',
+  path: '/projects/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppUsersIndexRoute = AppUsersIndexRouteImport.update({
@@ -59,6 +86,18 @@ const AppUsersNewRoute = AppUsersNewRouteImport.update({
   path: '/users/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjectsProjectIdIndexRoute =
+  AppProjectsProjectIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppProjectsProjectIdRouteRoute,
+  } as any)
+const AppProjectsProjectIdEditRoute =
+  AppProjectsProjectIdEditRouteImport.update({
+    id: '/edit',
+    path: '/edit',
+    getParentRoute: () => AppProjectsProjectIdRouteRoute,
+  } as any)
 const AppUsersUserIdIndexRoute = AppUsersUserIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -73,21 +112,31 @@ const AppUsersUserIdEditRoute = AppUsersUserIdEditRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/projects': typeof AppProjectsRouteRouteWithChildren
   '/users': typeof AppUsersRouteRouteWithChildren
   '/dashboard': typeof AppDashboardRoute
+  '/projects/$projectId': typeof AppProjectsProjectIdRouteRouteWithChildren
   '/users/$userId': typeof AppUsersUserIdRouteRouteWithChildren
+  '/projects/new': typeof AppProjectsNewRoute
   '/users/new': typeof AppUsersNewRoute
+  '/projects/': typeof AppProjectsIndexRoute
   '/users/': typeof AppUsersIndexRoute
+  '/projects/$projectId/edit': typeof AppProjectsProjectIdEditRoute
   '/users/$userId/edit': typeof AppUsersUserIdEditRoute
+  '/projects/$projectId/': typeof AppProjectsProjectIdIndexRoute
   '/users/$userId/': typeof AppUsersUserIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/dashboard': typeof AppDashboardRoute
+  '/projects/new': typeof AppProjectsNewRoute
   '/users/new': typeof AppUsersNewRoute
+  '/projects': typeof AppProjectsIndexRoute
   '/users': typeof AppUsersIndexRoute
+  '/projects/$projectId/edit': typeof AppProjectsProjectIdEditRoute
   '/users/$userId/edit': typeof AppUsersUserIdEditRoute
+  '/projects/$projectId': typeof AppProjectsProjectIdIndexRoute
   '/users/$userId': typeof AppUsersUserIdIndexRoute
 }
 export interface FileRoutesById {
@@ -95,12 +144,18 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/_app/projects': typeof AppProjectsRouteRouteWithChildren
   '/_app/users': typeof AppUsersRouteRouteWithChildren
   '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/projects_/$projectId': typeof AppProjectsProjectIdRouteRouteWithChildren
   '/_app/users_/$userId': typeof AppUsersUserIdRouteRouteWithChildren
+  '/_app/projects_/new': typeof AppProjectsNewRoute
   '/_app/users_/new': typeof AppUsersNewRoute
+  '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/users/': typeof AppUsersIndexRoute
+  '/_app/projects_/$projectId/edit': typeof AppProjectsProjectIdEditRoute
   '/_app/users_/$userId/edit': typeof AppUsersUserIdEditRoute
+  '/_app/projects_/$projectId/': typeof AppProjectsProjectIdIndexRoute
   '/_app/users_/$userId/': typeof AppUsersUserIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -108,33 +163,49 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/projects'
     | '/users'
     | '/dashboard'
+    | '/projects/$projectId'
     | '/users/$userId'
+    | '/projects/new'
     | '/users/new'
+    | '/projects/'
     | '/users/'
+    | '/projects/$projectId/edit'
     | '/users/$userId/edit'
+    | '/projects/$projectId/'
     | '/users/$userId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/login'
     | '/dashboard'
+    | '/projects/new'
     | '/users/new'
+    | '/projects'
     | '/users'
+    | '/projects/$projectId/edit'
     | '/users/$userId/edit'
+    | '/projects/$projectId'
     | '/users/$userId'
   id:
     | '__root__'
     | '/'
     | '/_app'
     | '/login'
+    | '/_app/projects'
     | '/_app/users'
     | '/_app/dashboard'
+    | '/_app/projects_/$projectId'
     | '/_app/users_/$userId'
+    | '/_app/projects_/new'
     | '/_app/users_/new'
+    | '/_app/projects/'
     | '/_app/users/'
+    | '/_app/projects_/$projectId/edit'
     | '/_app/users_/$userId/edit'
+    | '/_app/projects_/$projectId/'
     | '/_app/users_/$userId/'
   fileRoutesById: FileRoutesById
 }
@@ -174,11 +245,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDashboardRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects': {
+      id: '/_app/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof AppProjectsRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/users': {
       id: '/_app/users'
       path: '/users'
       fullPath: '/users'
       preLoaderRoute: typeof AppUsersRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/': {
+      id: '/_app/projects/'
+      path: '/'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof AppProjectsIndexRouteImport
+      parentRoute: typeof AppProjectsRouteRoute
+    }
+    '/_app/projects_/$projectId': {
+      id: '/_app/projects_/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof AppProjectsProjectIdRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects_/new': {
+      id: '/_app/projects_/new'
+      path: '/projects/new'
+      fullPath: '/projects/new'
+      preLoaderRoute: typeof AppProjectsNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/users/': {
@@ -202,6 +301,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUsersNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects_/$projectId/': {
+      id: '/_app/projects_/$projectId/'
+      path: '/'
+      fullPath: '/projects/$projectId/'
+      preLoaderRoute: typeof AppProjectsProjectIdIndexRouteImport
+      parentRoute: typeof AppProjectsProjectIdRouteRoute
+    }
+    '/_app/projects_/$projectId/edit': {
+      id: '/_app/projects_/$projectId/edit'
+      path: '/edit'
+      fullPath: '/projects/$projectId/edit'
+      preLoaderRoute: typeof AppProjectsProjectIdEditRouteImport
+      parentRoute: typeof AppProjectsProjectIdRouteRoute
+    }
     '/_app/users_/$userId/': {
       id: '/_app/users_/$userId/'
       path: '/'
@@ -219,6 +332,17 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppProjectsRouteRouteChildren {
+  AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+}
+
+const AppProjectsRouteRouteChildren: AppProjectsRouteRouteChildren = {
+  AppProjectsIndexRoute: AppProjectsIndexRoute,
+}
+
+const AppProjectsRouteRouteWithChildren =
+  AppProjectsRouteRoute._addFileChildren(AppProjectsRouteRouteChildren)
+
 interface AppUsersRouteRouteChildren {
   AppUsersIndexRoute: typeof AppUsersIndexRoute
 }
@@ -230,6 +354,22 @@ const AppUsersRouteRouteChildren: AppUsersRouteRouteChildren = {
 const AppUsersRouteRouteWithChildren = AppUsersRouteRoute._addFileChildren(
   AppUsersRouteRouteChildren,
 )
+
+interface AppProjectsProjectIdRouteRouteChildren {
+  AppProjectsProjectIdEditRoute: typeof AppProjectsProjectIdEditRoute
+  AppProjectsProjectIdIndexRoute: typeof AppProjectsProjectIdIndexRoute
+}
+
+const AppProjectsProjectIdRouteRouteChildren: AppProjectsProjectIdRouteRouteChildren =
+  {
+    AppProjectsProjectIdEditRoute: AppProjectsProjectIdEditRoute,
+    AppProjectsProjectIdIndexRoute: AppProjectsProjectIdIndexRoute,
+  }
+
+const AppProjectsProjectIdRouteRouteWithChildren =
+  AppProjectsProjectIdRouteRoute._addFileChildren(
+    AppProjectsProjectIdRouteRouteChildren,
+  )
 
 interface AppUsersUserIdRouteRouteChildren {
   AppUsersUserIdEditRoute: typeof AppUsersUserIdEditRoute
@@ -245,16 +385,22 @@ const AppUsersUserIdRouteRouteWithChildren =
   AppUsersUserIdRouteRoute._addFileChildren(AppUsersUserIdRouteRouteChildren)
 
 interface AppRouteChildren {
+  AppProjectsRouteRoute: typeof AppProjectsRouteRouteWithChildren
   AppUsersRouteRoute: typeof AppUsersRouteRouteWithChildren
   AppDashboardRoute: typeof AppDashboardRoute
+  AppProjectsProjectIdRouteRoute: typeof AppProjectsProjectIdRouteRouteWithChildren
   AppUsersUserIdRouteRoute: typeof AppUsersUserIdRouteRouteWithChildren
+  AppProjectsNewRoute: typeof AppProjectsNewRoute
   AppUsersNewRoute: typeof AppUsersNewRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppProjectsRouteRoute: AppProjectsRouteRouteWithChildren,
   AppUsersRouteRoute: AppUsersRouteRouteWithChildren,
   AppDashboardRoute: AppDashboardRoute,
+  AppProjectsProjectIdRouteRoute: AppProjectsProjectIdRouteRouteWithChildren,
   AppUsersUserIdRouteRoute: AppUsersUserIdRouteRouteWithChildren,
+  AppProjectsNewRoute: AppProjectsNewRoute,
   AppUsersNewRoute: AppUsersNewRoute,
 }
 

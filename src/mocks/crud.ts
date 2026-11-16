@@ -24,6 +24,12 @@ interface CrudMockOptions<TItem extends { id: number }, TCreate, TUpdate> {
   unique?: ReadonlyArray<keyof TItem & string>
   create: { schema: z.ZodType<TCreate>; build: (values: TCreate, id: number) => TItem }
   update: { schema: z.ZodType<TUpdate>; apply: (row: TItem, values: TUpdate) => TItem }
+  /**
+   * Turns a stored row into the response body, e.g. to join in a referenced
+   * record (`ownerId` becomes `owner: { id, name }`). Rows are sent as stored
+   * when left out. Searching, filtering and sorting work on the stored rows.
+   */
+  present?: (row: TItem) => unknown
 }
 
 function intParam(value: string | null, fallback: number, min: number, max: number) {
@@ -77,6 +83,7 @@ export function crudRoutes<TItem extends { id: number }, TCreate, TUpdate>(
 ): Array<MockRoute> {
   const { path, label, rows, searchText, filters, sorts, unique = [] } = options
   const itemPath = `${path}/:id`
+  const present = options.present ?? ((row: TItem): unknown => row)
 
   const find = (id: string) => {
     const row = rows.find((candidate) => String(candidate.id) === id)
@@ -113,17 +120,18 @@ export function crudRoutes<TItem extends { id: number }, TCreate, TUpdate>(
           }),
       )
       if (read) matches.sort(compareBy(read, dir))
-      return paginate(matches, page, pageSize)
+      const result = paginate(matches, page, pageSize)
+      return { ...result, items: result.items.map(present) }
     }),
 
-    route('GET', itemPath, ({ params }) => find(params.id)),
+    route('GET', itemPath, ({ params }) => present(find(params.id))),
 
     route('POST', path, ({ body }) => {
       const id = rows.reduce((max, row) => Math.max(max, row.id), 0) + 1
       const row = options.create.build(parseBody(options.create.schema, body), id)
       assertUnique(row)
       rows.push(row)
-      return row
+      return present(row)
     }),
 
     route('PATCH', itemPath, ({ params, body }) => {
@@ -131,7 +139,7 @@ export function crudRoutes<TItem extends { id: number }, TCreate, TUpdate>(
       const next = options.update.apply(row, parseBody(options.update.schema, body))
       assertUnique(next)
       rows[rows.indexOf(row)] = next
-      return next
+      return present(next)
     }),
 
     route('DELETE', itemPath, ({ params }) => {

@@ -1,5 +1,6 @@
 import { authRoutes } from './auth'
 import { dashboardRoutes } from './dashboard'
+import { projectRoutes } from './projects'
 import { createMockTransport } from './server'
 import { userRoutes } from './users'
 
@@ -8,4 +9,9 @@ import { userRoutes } from './users'
  * `pnpm dev`). Data lives in memory and resets on reload. Once a real backend
  * exists, delete this folder and the `NetworkMenu`, and set `VITE_API_MOCK=false`.
  */
-export const mockTransport = createMockTransport([...authRoutes, ...userRoutes, ...dashboardRoutes])
+export const mockTransport = createMockTransport([
+  ...authRoutes,
+  ...userRoutes,
+  ...projectRoutes,
+  ...dashboardRoutes,
+])
