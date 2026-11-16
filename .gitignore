@@ -3,3 +3,6 @@ node_modules
 dist
 dist-ssr
 *.local
+dist-e2e
+test-results
+playwright-report

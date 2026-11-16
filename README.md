@@ -11,6 +11,8 @@ pnpm install
 pnpm dev        # http://localhost:3000, any email and password sign in
 pnpm build      # production build, then a full type-check
 pnpm typecheck
+pnpm test       # unit tests (Vitest)
+pnpm test:e2e   # browser tests (Playwright); see "Tests"
 ```
 
 ## Project layout
@@ -252,6 +254,33 @@ to about 3 s) or makes them fail. Slow loads show the pending skeletons; failure
 show the error panels with a retry button. `/users/abc` and `/users/999999` show
 the not-found states. Signing in with the email of a disabled seeded user shows a
 login error. The TanStack Query and Router devtools sit in the bottom corners.
+
+## Tests
+
+**Unit tests** (`pnpm test`, Vitest, `src/**/*.test.ts`) cover the data layer
+without a browser: `createResource` (what each write does to the cache) and the
+loader helpers in `lib/route-loading.ts`. They stub `fetch` per test with
+`src/test/api-stub.ts`, which also lets a test decide when a request answers,
+e.g. to check that a response from before a save can't overwrite the saved item.
+
+**Browser tests** (`pnpm test:e2e`, Playwright, `e2e/`) run the real app from a
+production build against the mock API. Run `pnpm exec playwright install chromium`
+once first. The mock's data lives in the page, so every test starts from the same
+seed. They cover create, edit and delete for both resources, failed saves, a
+failed reload, and one resource's writes showing on another's pages.
+
+Most of them end with the same check: after a write, no page shows the value
+from before it, not even for a moment. `watchFor(page, text)` in `e2e/support.ts`
+records every page that showed `text`, on each DOM change, so a page that
+rendered outdated data and then fixed it still fails the test.
+
+Two things to know when writing more:
+
+- Navigate inside the app (links, Back) once a test has data to keep.
+  `page.goto` reloads the page, which resets the mock data and the cache.
+- A navigation changes the URL first and keeps the previous page on screen
+  until the next one has loaded. Wait for something on the new page, not for
+  the URL, before reading from it.
 
 ## Not included yet
 
