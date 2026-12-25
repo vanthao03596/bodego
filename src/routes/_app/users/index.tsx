@@ -74,7 +74,11 @@ function UsersResults() {
   // A bookmarked page number can outlive the data behind it.
   if (data.pageCount > 0 && data.page > data.pageCount) {
     return (
-      <Navigate from={Route.fullPath} search={(prev) => ({ ...prev, page: data.pageCount })} replace />
+      <Navigate
+        from={Route.fullPath}
+        search={(prev) => ({ ...prev, page: data.pageCount })}
+        replace
+      />
     )
   }
 
@@ -84,7 +88,10 @@ function UsersResults() {
         title="No users match"
         description="Try a different search, or clear the filters."
         action={
-          <ButtonLink from={Route.fullPath} search={({ sort, dir, pageSize }) => ({ sort, dir, pageSize })}>
+          <ButtonLink
+            from={Route.fullPath}
+            search={({ sort, dir, pageSize }) => ({ sort, dir, pageSize })}
+          >
             Clear filters
           </ButtonLink>
         }
@@ -101,13 +108,19 @@ function UsersResults() {
         rowKey={(user) => user.id}
         sort={{ sort: search.sort, dir: search.dir }}
         renderSortLink={(next, props) => (
-          <SortLink {...props} from={Route.fullPath} search={(prev) => ({ ...prev, ...next, page: 1 })} />
+          <SortLink
+            {...props}
+            from={Route.fullPath}
+            search={(prev) => ({ ...prev, ...next, page: 1 })}
+          />
         )}
       />
       <ListFooter
         result={data}
         noun={{ one: 'user', other: 'users' }}
-        onPageSizeChange={(pageSize) => navigate({ search: (prev) => ({ ...prev, pageSize, page: 1 }) })}
+        onPageSizeChange={(pageSize) =>
+          navigate({ search: (prev) => ({ ...prev, pageSize, page: 1 }) })
+        }
         renderPageLink={(page, props) => (
           <Link {...props} from={Route.fullPath} search={(prev) => ({ ...prev, page })} />
         )}

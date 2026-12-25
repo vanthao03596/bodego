@@ -1,7 +1,7 @@
 # Admin starter
 
 A starting point for admin dashboards, built with TanStack Router, TanStack
-Query, React 19, Zod 4 and Tailwind CSS 4. It ships with sign-in, an app shell,
+Query, React Hook Form, React 19, Zod 4 and Tailwind CSS 4. It ships with sign-in, an app shell,
 a placeholder dashboard and one complete CRUD resource (Users) to copy from.
 `pnpm dev` runs against an in-memory mock API, so it works before any backend exists.
 
@@ -11,6 +11,8 @@ pnpm dev        # http://localhost:3000, any email and password sign in
 pnpm build      # production build, then a full type-check
 pnpm typecheck
 pnpm test       # Vitest, once; pnpm test:watch re-runs on change
+pnpm lint       # oxlint; pnpm lint:fix applies the safe fixes
+pnpm format     # oxfmt; pnpm format:check only reports
 ```
 
 ## Project layout
@@ -28,7 +30,7 @@ src/
     auth/               session store (token + user) and login/logout
     crud/resource.ts    createResource(): endpoints, query keys, query and mutation options
     crud/list-search.ts createListSearch(): q/sort/dir/page/pageSize + filters, in the URL
-    use-zod-form.ts     small form state around a Zod schema
+    use-zod-form.ts     React Hook Form + Zod, with the options every form here needs
     format.ts           number and date formatters
   components/           generic UI: DataTable, ListFooter, form fields, dialogs, boundaries...
   features/
@@ -74,15 +76,15 @@ Without `VITE_API_MOCK`, the mock is on for `pnpm dev` and off for `pnpm build`.
 
 ### API conventions
 
-| Request | Response |
-| --- | --- |
-| `POST /auth/login` `{ email, password }` | `{ token, user: { id, name, email } }` |
-| `GET /things?q=&sort=&dir=asc\|desc&page=&pageSize=&<filter>=` | `{ items, total, page, pageSize, pageCount }` |
-| `GET /things/:id` | the item, or 404 |
-| `POST /things` | the created item, complete (as `GET /things/:id` would return it) |
-| `PATCH /things/:id` with only the changed fields | the updated item, complete |
-| `DELETE /things/:id` | any body, ignored |
-| any error | status code + `{ message?, fieldErrors?: { [field]: message } }` |
+| Request                                                        | Response                                                          |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `POST /auth/login` `{ email, password }`                       | `{ token, user: { id, name, email } }`                            |
+| `GET /things?q=&sort=&dir=asc\|desc&page=&pageSize=&<filter>=` | `{ items, total, page, pageSize, pageCount }`                     |
+| `GET /things/:id`                                              | the item, or 404                                                  |
+| `POST /things`                                                 | the created item, complete (as `GET /things/:id` would return it) |
+| `PATCH /things/:id` with only the changed fields               | the updated item, complete                                        |
+| `DELETE /things/:id`                                           | any body, ignored                                                 |
+| any error                                                      | status code + `{ message?, fieldErrors?: { [field]: message } }`  |
 
 - The item a `POST` or `PATCH` returns is cached as that item's detail and shown
   without fetching it again. If your API returns something else from a write,
@@ -94,12 +96,12 @@ Without `VITE_API_MOCK`, the mock is on for `pnpm dev` and off for `pnpm build`.
 
 Where to change them if your API differs:
 
-| Convention | Place |
-| --- | --- |
-| Auth header, error body, query encoding, base URL | `src/lib/api/http.ts` |
-| Login path and response shape | `src/lib/auth/auth.ts`, `sessionSchema` in `session.ts` |
-| List page shape | `pageSchema` in `src/lib/api/types.ts` |
-| CRUD paths and methods (PATCH vs PUT) | `src/lib/crud/resource.ts` |
+| Convention                                        | Place                                                   |
+| ------------------------------------------------- | ------------------------------------------------------- |
+| Auth header, error body, query encoding, base URL | `src/lib/api/http.ts`                                   |
+| Login path and response shape                     | `src/lib/auth/auth.ts`, `sessionSchema` in `session.ts` |
+| List page shape                                   | `pageSchema` in `src/lib/api/types.ts`                  |
+| CRUD paths and methods (PATCH vs PUT)             | `src/lib/crud/resource.ts`                              |
 
 Every response is validated with a Zod schema. When the backend sends something
 else, the request fails with a readable message and the details are logged to
@@ -220,18 +222,29 @@ to the cache), a toast says it may be out of date (`QueryCache` `onError` in
 `src/router.tsx`, after the query's retries), as described in
 [React Query Error Handling](https://tkdodo.eu/blog/react-query-error-handling).
 
-**Forms.** `useZodForm` validates with the same schema the API layer sends, and
-shows server `fieldErrors` next to their fields. Messages only change on submit,
-and a failed submit moves focus to the first invalid field (attach
-`form.formRef` to the `<form>`). `UnsavedChangesGuard` asks
-before leaving a dirty form, both for in-app navigation and for closing the tab.
+**Forms.** Forms use [React Hook Form](https://react-hook-form.com) through
+`useZodForm` (`src/lib/use-zod-form.ts`), which returns everything `useForm` does
+plus `submit` for the `<form>`:
 
-The form only stores the user's edits. Untouched fields follow the record, also
-when a background refresh changes it, and `validate()` returns `changes` (the
-edited fields) next to `values` (all of them). Updates send `changes`, so saving
-a form that was open for a while doesn't undo what someone else saved to another
-field. If your API replaces the whole record (PUT), send `values` and have the
-backend reject outdated versions.
+- It validates with the same Zod schema the API layer sends. Messages appear on
+  submit and update as the user corrects a field; focus moves to the first one.
+- Server `fieldErrors` show next to their fields the same way.
+- Fields the user hasn't edited follow the record, also when a background refresh
+  changes it. `onSubmit(values, changes)` gets every field and only the edited
+  ones. Creates send `values`; updates send `changes`, so saving a form that was
+  open for a while doesn't undo what someone else saved to another field. If your
+  API replaces the whole record (PUT), send `values` and have the backend reject
+  outdated versions. `changes` works per top-level field: editing one line of an
+  array sends the whole array.
+
+Spread `register('name')` onto `TextField`, `TextareaField` and `SelectField`. Wrap
+components with their own value and change props, like `ChoiceField`, in
+`Controller` (`features/users/user-form.tsx` shows both). Rows that can be added
+and removed use `useFieldArray` with the form's `control`. The login page has no
+state to manage, so it reads its `FormData` directly.
+
+`UnsavedChangesGuard` asks before leaving an edited form, both for in-app
+navigation and for closing the tab.
 
 **Session.** `src/router.tsx` reacts to the signed-in user changing, whichever
 way it happens (signing in or out, a 401, another tab): it clears the query and
@@ -244,8 +257,19 @@ Vitest runs the `*.test.ts(x)` files in jsdom. Unit tests sit next to the code
 they cover. `src/test/app.test.tsx` starts the real router with a stubbed `fetch`
 (`src/test/app.tsx`), for behaviour that spans routes, session, cache and forms.
 Keep tests out of `src/routes/`, where every file becomes a route. The CI
-workflow (`.github/workflows/ci.yml`) runs the tests, the build and the
-type-check on every pull request and on `main`.
+workflow (`.github/workflows/ci.yml`) runs lint, the format check, the tests, the
+build and the type-check on every pull request and on `main`.
+
+## Linting and formatting
+
+[oxlint](https://oxc.rs/docs/guide/usage/linter) and
+[oxfmt](https://oxc.rs/docs/guide/usage/formatter), configured in `.oxlintrc.json`
+and `.oxfmtrc.json`. ESLint isn't an option for now: typescript-eslint doesn't
+support TypeScript 7. The lint rules cover correctness, React hooks, accessibility,
+unhandled promises, and TanStack's own rules for Query and Router; oxfmt also sorts
+Tailwind classes. When a rule is wrong for one line, disable it there and say why:
+`// oxlint-disable-next-line rule -- reason`. In VS Code, the recommended Oxc
+extension shows problems and formats on save.
 
 ## Trying the boundaries
 

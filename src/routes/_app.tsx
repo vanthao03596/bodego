@@ -1,10 +1,4 @@
-import {
-  Link,
-  Outlet,
-  createFileRoute,
-  redirect,
-  useNavigate,
-} from '@tanstack/react-router'
+import { Link, Outlet, createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 
 import { SignOutIcon } from '../components/icons'
 import { NetworkMenu } from '../components/network-menu'

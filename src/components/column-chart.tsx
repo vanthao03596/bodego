@@ -96,8 +96,11 @@ export function ColumnChart({ title, data, formatValue, formatTick }: ColumnChar
           ))}
         </div>
 
+        {/* One tab stop for the whole chart; the arrow keys move between its columns. */}
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
         <div
           role="group"
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
           aria-label={`${title}. Use the arrow keys to read each value.`}
           aria-describedby={readoutId}

@@ -15,7 +15,14 @@ describe('createListSearch', () => {
   })
 
   it('keeps valid values', () => {
-    const search = { q: 'ann', sort: 'createdAt', dir: 'desc', page: 3, pageSize: 50, role: 'admin' }
+    const search = {
+      q: 'ann',
+      sort: 'createdAt',
+      dir: 'desc',
+      page: 3,
+      pageSize: 50,
+      role: 'admin',
+    }
     expect(schema.parse(search)).toEqual(search)
   })
 

@@ -1,5 +1,10 @@
 import { noop } from '@tanstack/react-query'
-import type { DefaultError, QueryClient, QueryExecuteOptions, QueryKey } from '@tanstack/react-query'
+import type {
+  DefaultError,
+  QueryClient,
+  QueryExecuteOptions,
+  QueryKey,
+} from '@tanstack/react-query'
 import { isNotFound } from '@tanstack/react-router'
 
 /*

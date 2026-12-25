@@ -6,11 +6,13 @@ import { createRandom } from './random'
 const DAY = 24 * 60 * 60 * 1000
 const random = createRandom(20_261_115)
 
+// oxfmt-ignore
 const firstNames = [
   'Ava', 'Liam', 'Maya', 'Noah', 'Zoe', 'Ethan', 'Isla', 'Lucas', 'Nora', 'Owen',
   'Ruby', 'Felix', 'Hana', 'Leo', 'Mila', 'Arjun', 'Sofia', 'Kai', 'Elena', 'Omar',
   'Priya', 'Jonas', 'Chloe', 'Mateo',
 ]
+// oxfmt-ignore
 const lastNames = [
   'Nguyen', 'Patel', 'Garcia', 'Kim', 'Müller', 'Rossi', 'Okafor', 'Silva', 'Cohen',
   'Tanaka', 'Dubois', 'Larsen', 'Novak', 'Haddad', 'Walsh', 'Moreno', 'Ivanova',
@@ -25,10 +27,7 @@ function createUsers(count: number): Array<User> {
   const drafts = Array.from({ length: count }, () => {
     const first = random.pick(firstNames)
     const last = random.pick(lastNames)
-    const handle = `${first}.${last}`
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
+    const handle = `${first}.${last}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     const seen = (handles.get(handle) ?? 0) + 1
     handles.set(handle, seen)
     // Skewed toward recent sign-ups, so the dashboard shows a growing user base.

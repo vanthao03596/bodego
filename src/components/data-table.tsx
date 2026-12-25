@@ -62,13 +62,17 @@ export function DataTable<TRow, TSortKey extends string = never>({
           <tr>
             {columns.map((column) => {
               const { sortKey } = column
-              const direction = sort && sortKey !== undefined && sort.sort === sortKey ? sort.dir : false
+              const direction =
+                sort && sortKey !== undefined && sort.sort === sortKey ? sort.dir : false
               return (
                 <th
                   key={column.id}
                   scope="col"
                   aria-sort={ariaSort(direction)}
-                  className={cn('px-4 py-2.5 font-medium', column.align === 'right' && 'text-right')}
+                  className={cn(
+                    'px-4 py-2.5 font-medium',
+                    column.align === 'right' && 'text-right',
+                  )}
                 >
                   {sort && sortKey !== undefined && renderSortLink
                     ? renderSortLink(nextSort(sort, sortKey, column.sortFirst ?? 'asc'), {
