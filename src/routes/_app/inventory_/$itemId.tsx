@@ -1,0 +1,171 @@
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { useState } from 'react'
+
+import { NotFoundPanel } from '../../../components/boundaries'
+import { Button } from '../../../components/button'
+import { DataTable } from '../../../components/data-table'
+import type { Column } from '../../../components/data-table'
+import { ButtonLink } from '../../../components/links'
+import { RecordHeader, RecordPending } from '../../../components/record'
+import { pageTitle } from '../../../config/app'
+import { AdjustDialog } from '../../../features/inventory/adjust-dialog'
+import { inventoryResource } from '../../../features/inventory/api'
+import { movementReason } from '../../../features/inventory/model'
+import type { InventoryItem } from '../../../features/inventory/model'
+import { variantName } from '../../../features/products/model'
+import { useCanEdit } from '../../../lib/auth/auth'
+import { formatCount, formatDateTime } from '../../../lib/format'
+import { loadQuery } from '../../../lib/route-loading'
+import { parseIdParam } from '../../../lib/routing'
+
+const title = (item: InventoryItem) => variantName(item.productTitle, item.variantTitle)
+
+export const Route = createFileRoute('/_app/inventory_/$itemId')({
+  params: {
+    parse: ({ itemId }) => ({ itemId: parseIdParam(itemId) }),
+    stringify: ({ itemId }) => ({ itemId: String(itemId) }),
+  },
+  context: ({ params }) => ({ recordQuery: inventoryResource.queries.detail(params.itemId) }),
+  loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
+  head: ({ loaderData }) => ({
+    meta: [{ title: pageTitle(loaderData ? title(loaderData) : 'Item', 'Inventory') }],
+  }),
+  pendingComponent: RecordPending,
+  notFoundComponent: () => (
+    <NotFoundPanel
+      title="Item not found"
+      description="There's no stock item with that ID. Its product may have been deleted."
+      action={<ButtonLink to="/inventory">Inventory</ButtonLink>}
+    />
+  ),
+  component: InventoryItemPage,
+})
+
+const levelColumns: Array<Column<InventoryItem['levels'][number]>> = [
+  { id: 'location', header: 'Location', cell: (level) => level.location },
+  {
+    id: 'available',
+    header: 'Available',
+    align: 'right',
+    cell: (level) => formatCount(level.available),
+  },
+  {
+    id: 'committed',
+    header: 'To ship',
+    align: 'right',
+    cell: (level) => formatCount(level.committed),
+  },
+  {
+    id: 'unavailable',
+    header: 'Set aside',
+    align: 'right',
+    cell: (level) => formatCount(level.unavailable),
+  },
+  { id: 'onHand', header: 'On hand', align: 'right', cell: (level) => formatCount(level.onHand) },
+]
+
+const stateLabels: Record<string, string> = {
+  available: 'Available',
+  committed: 'To ship',
+  unavailable: 'Set aside',
+  incoming: 'Incoming',
+}
+
+const movementColumns: Array<Column<InventoryItem['movements'][number]>> = [
+  {
+    id: 'createdAt',
+    header: 'When',
+    className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
+    cell: (movement) => formatDateTime(movement.createdAt),
+  },
+  {
+    id: 'reason',
+    header: 'What happened',
+    cell: (movement) => (
+      <>
+        {movementReason(movement.reason)}
+        {movement.orderId !== null && (
+          <>
+            {' '}
+            <Link
+              to="/orders/$orderId"
+              params={{ orderId: movement.orderId }}
+              className="text-blue-600 hover:underline dark:text-blue-400"
+            >
+              {movement.orderNumber}
+            </Link>
+          </>
+        )}
+      </>
+    ),
+  },
+  { id: 'actor', header: 'By', cell: (movement) => movement.actor ?? '' },
+  { id: 'location', header: 'Location', cell: (movement) => movement.location },
+  { id: 'state', header: 'Counted as', cell: ({ state }) => stateLabels[state] ?? state },
+  {
+    id: 'delta',
+    header: 'Change',
+    align: 'right',
+    cell: ({ delta }) => (delta > 0 ? `+${formatCount(delta)}` : formatCount(delta)),
+  },
+  {
+    id: 'after',
+    header: 'After',
+    align: 'right',
+    cell: (movement) => formatCount(movement.quantityAfter),
+  },
+]
+
+function InventoryItemPage() {
+  const { recordQuery } = Route.useRouteContext()
+  const { data: item } = useSuspenseQuery(recordQuery)
+  const [adjusting, setAdjusting] = useState(false)
+  const canEdit = useCanEdit()
+
+  return (
+    <div className="space-y-6">
+      <RecordHeader
+        back={
+          <ButtonLink to="/inventory" variant="ghost" size="sm" className="-ml-2.5">
+            Inventory
+          </ButtonLink>
+        }
+        title={title(item)}
+        description={item.sku && `SKU ${item.sku}`}
+        actions={
+          <>
+            <ButtonLink to="/products/$productId" params={{ productId: item.productId }}>
+              Open product
+            </ButtonLink>
+            {canEdit && item.levels.length > 0 && (
+              <Button variant="primary" onClick={() => setAdjusting(true)}>
+                Adjust stock
+              </Button>
+            )}
+          </>
+        }
+      />
+      <DataTable
+        caption="Stock per location"
+        columns={levelColumns}
+        rows={item.levels}
+        rowKey={(level) => level.locationId}
+      />
+      <section className="space-y-3">
+        <h2 className="text-base font-semibold">History</h2>
+        {item.movements.length === 0 ? (
+          <p className="text-sm text-gray-600 dark:text-gray-400">Nothing has happened yet.</p>
+        ) : (
+          <DataTable
+            caption="Stock history"
+            columns={movementColumns}
+            rows={item.movements}
+            rowKey={(movement) => movement.id}
+          />
+        )}
+      </section>
+      {adjusting && <AdjustDialog item={item} onClose={() => setAdjusting(false)} />}
+    </div>
+  )
+}

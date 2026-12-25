@@ -85,7 +85,7 @@ function UsersResults() {
   if (data.items.length === 0) {
     return (
       <EmptyState
-        title="No users match"
+        title="No staff match"
         description="Try a different search, or clear the filters."
         action={
           <ButtonLink
@@ -102,7 +102,7 @@ function UsersResults() {
   return (
     <div className={cn('space-y-4 transition-opacity', refreshing && 'opacity-60')}>
       <DataTable
-        caption="Users"
+        caption="Staff"
         columns={columns}
         rows={data.items}
         rowKey={(user) => user.id}
@@ -117,7 +117,7 @@ function UsersResults() {
       />
       <ListFooter
         result={data}
-        noun={{ one: 'user', other: 'users' }}
+        noun={{ one: 'person', other: 'people' }}
         onPageSizeChange={(pageSize) =>
           navigate({ search: (prev) => ({ ...prev, pageSize, page: 1 }) })
         }

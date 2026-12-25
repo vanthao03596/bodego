@@ -1,0 +1,383 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"uuid"
+
+	"github.com/vanthao03596/tanstack-admin/api/internal/demo"
+	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+)
+
+type ref struct{ ID int64 }
+
+type orderDetail struct {
+	ID                                               int64
+	Number                                           string
+	FinancialStatus, FulfillmentStatus, ReturnStatus string
+	Total, CurrentTotal, Paid, Refunded, Balance     int64
+	CustomerID                                       *int64
+	Lines                                            []struct {
+		ID, Quantity, Removed, Returned int64
+	}
+	FulfillmentOrders []struct {
+		ID    int64
+		Lines []struct{ ID, Quantity, Remaining int64 }
+	}
+	Fulfillments []struct {
+		ID    int64
+		Lines []struct{ FulfillmentOrderLineID, Returnable int64 }
+	}
+	Returns []struct {
+		ID     int64
+		Status string
+		Lines  []struct{ ID, Quantity, Received int64 }
+	}
+	Transactions []struct {
+		Kind, Status string
+		Amount       int64
+	}
+	Events []struct {
+		Type  string
+		Actor *string
+	}
+}
+
+type quoteBody struct {
+	Subtotal, DiscountTotal, ShippingTotal, TaxTotal, Total int64
+	NeedsShipping                                           bool
+	Codes                                                   []struct {
+		Code, Reason string
+		Applied      bool
+	}
+	ShippingOptions []struct{ MethodID, Price int64 }
+}
+
+const product = `{"title":"Tee","handle":"tee","status":"active","attributes":{"material":"Cotton"},
+	"options":[{"name":"Size","values":["M","L"]}],
+	"variants":[
+		{"optionValues":["M"],"price":100000,"sku":"TEE-M","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false,"weightG":200},
+		{"optionValues":["L"],"price":120000,"sku":"TEE-L","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false,"weightG":220}],
+	"channelIds":[]}`
+
+type productDetail struct {
+	ID       int64
+	Title    string
+	Variants []struct {
+		ID, InventoryItemID, Price int64
+		Title, SKU                 string
+		Available                  int64
+	}
+}
+
+// openShop logs Alice in to a shop with one product, 10 M in stock and one
+// shipping method for 30,000.
+func openShop(t *testing.T) (*browser, productDetail, ref) {
+	t.Helper()
+	b := newTestApp(t).login(t, "alice")
+	var p productDetail
+	b.want(201, "POST", "/v1/products", product).decode(t, &p)
+	var location ref
+	b.want(201, "POST", "/v1/locations", `{"name":"Main","priority":1}`).decode(t, &location)
+	b.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/adjustments", p.Variants[0].InventoryItemID),
+		fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":10,"reason":"received"}`, uuid.New(), location.ID))
+	b.want(201, "POST", "/v1/shipping-zones", `{"name":"VN","regions":[{"country":"VN","city":"*"}],
+		"methods":[{"name":"Standard","active":true,"rateBasis":"flat","freeFrom":null,"minDays":1,"maxDays":3,"rates":[{"fromValue":0,"price":30000}]}]}`)
+	return b, p, location
+}
+
+func draft(variant, quantity, method int64, codes string) string {
+	return fmt.Sprintf(`{"email":"Buyer@example.com","phone":"0901234567","address":{"first_name":"A","last_name":"B","address1":"1 X","city":"HN","country":"VN"},
+		"lines":[{"variantId":%d,"quantity":%d}],"codes":[%s],"shippingMethodId":%d,"paymentMethod":"cod","note":"call first"}`, variant, quantity, codes, method)
+}
+
+// placeOrder creates an order the way the page does: ask the price, then place it.
+func placeOrder(t *testing.T, b *browser, variant, quantity int64) orderDetail {
+	t.Helper()
+	path := "/v1/draft-orders/" + uuid.New().String()
+	var q quoteBody
+	b.want(200, "PUT", path, strings.Replace(draft(variant, quantity, 0, ""), `"shippingMethodId":0`, `"shippingMethodId":null`, 1)).decode(t, &q)
+	if !q.NeedsShipping || len(q.ShippingOptions) != 1 {
+		t.Fatalf("first quote: %+v", q)
+	}
+	b.want(200, "PUT", path, draft(variant, quantity, q.ShippingOptions[0].MethodID, "")).decode(t, &q)
+	b.want(409, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total-1))
+	var o, again orderDetail
+	b.want(201, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total)).decode(t, &o)
+	b.want(201, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total)).decode(t, &again)
+	if o.ID != again.ID || o.Total != q.Total {
+		t.Fatalf("quote %+v, order %+v, again %+v", q, o, again)
+	}
+	b.want(409, "PUT", path, draft(variant, 1, q.ShippingOptions[0].MethodID, ""))
+	return o
+}
+
+func TestOrderFromDraftToRefund(t *testing.T) {
+	b, p, location := openShop(t)
+	o := placeOrder(t, b, p.Variants[0].ID, 3)
+	if o.Total != 360_000 || o.FinancialStatus != "pending" || o.FulfillmentStatus != "unfulfilled" || o.CustomerID == nil { // 300,000 + 10% + 30,000
+		t.Fatalf("placed: %+v", o)
+	}
+	path := fmt.Sprintf("/v1/orders/%d", o.ID)
+	do := func(action, body string) {
+		t.Helper()
+		b.want(200, "POST", path+action, body).decode(t, &o)
+	}
+
+	// One of the three can't be sent. The rest is paid, twice by accident.
+	line := o.FulfillmentOrders[0].Lines[0].ID
+	do("/removals", fmt.Sprintf(`{"key":"%s","items":[{"fulfillmentOrderLineId":%d,"quantity":1}],"restock":true,"reason":"customer"}`, uuid.New(), line))
+	if o.CurrentTotal != 250_000 || o.Lines[0].Removed != 1 {
+		t.Fatalf("after the removal: %+v", o)
+	}
+	pay := fmt.Sprintf(`{"key":"%s","amount":250000,"gateway":"cash"}`, uuid.New())
+	do("/payments", pay)
+	do("/payments", pay)
+	if o.Paid != 250_000 || o.Balance != 0 || o.FinancialStatus != "paid" {
+		t.Fatalf("after paying: %+v", o)
+	}
+	b.want(409, "POST", path+"/payments", strings.Replace(pay, "250000", "1000", 1))
+
+	do("/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":2}],"carrier":"GHN","trackingNumber":"X1"}`,
+		uuid.New(), o.FulfillmentOrders[0].ID, line))
+	if o.FulfillmentStatus != "fulfilled" || o.FulfillmentOrders[0].Lines[0].Remaining != 0 {
+		t.Fatalf("after shipping: %+v", o)
+	}
+	b.want(409, "POST", path+"/cancel", `{"reason":"customer","restock":true}`)
+
+	do("/returns", fmt.Sprintf(`{"key":"%s","items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"too_small"}],"shippingFee":0}`,
+		uuid.New(), o.Fulfillments[0].ID, line))
+	returned := fmt.Sprintf("/returns/%d", o.Returns[0].ID)
+	do(returned+"/receipts", fmt.Sprintf(`{"key":"%s","locationId":%d,"items":[{"returnLineId":%d,"quantity":1,"restock":true}]}`,
+		uuid.New(), location.ID, o.Returns[0].Lines[0].ID))
+	if o.Balance != 110_000 || o.Returns[0].Status != "closed" || o.Lines[0].Returned != 1 || o.Lines[0].Removed != 1 {
+		t.Fatalf("after the return: %+v", o)
+	}
+
+	// A return of one order can't be reached through another.
+	other := placeOrder(t, b, p.Variants[0].ID, 1)
+	b.want(404, "POST", fmt.Sprintf("/v1/orders/%d%s/close", other.ID, returned), "")
+
+	do("/refunds", fmt.Sprintf(`{"key":"%s","amount":110000,"keepOwing":false}`, uuid.New()))
+	if o.Refunded != 110_000 || o.Balance != 0 {
+		t.Fatalf("after the refund: %+v", o)
+	}
+	b.want(422, "POST", path+"/refunds", fmt.Sprintf(`{"key":"%s","amount":999999,"keepOwing":false}`, uuid.New()))
+	for _, e := range o.Events {
+		if e.Type != "order_placed" && e.Type != "order_sale_pending" && (e.Actor == nil || *e.Actor == "") {
+			t.Errorf("nobody is named for %s", e.Type)
+		}
+	}
+
+	do("/archive", `{"archived":true}`)
+	var list struct{ Total int }
+	b.want(200, "GET", "/v1/orders?state=archived&financial=partially_refunded&fulfillment=fulfilled&q=buyer", "").decode(t, &list)
+	if list.Total != 1 {
+		t.Errorf("found %d archived orders", list.Total)
+	}
+
+	b.want(200, "GET", fmt.Sprintf("/v1/products/%d", p.ID), "").decode(t, &p)
+	if p.Variants[0].Available != 8 { // 10, one with the customer, one in the other order.
+		t.Errorf("available = %d", p.Variants[0].Available)
+	}
+	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/cancel", other.ID), `{"reason":"customer","restock":true}`).decode(t, &other)
+	if other.FinancialStatus != "voided" {
+		t.Errorf("after cancelling: %+v", other)
+	}
+}
+
+func TestDraftRefusals(t *testing.T) {
+	b, p, _ := openShop(t)
+	path := "/v1/draft-orders/" + uuid.New().String()
+	var q quoteBody
+	b.want(200, "PUT", path, draft(p.Variants[0].ID, 11, 1, `"NOPE"`)).decode(t, &q)
+	if len(q.Codes) != 1 || q.Codes[0].Applied || q.Codes[0].Reason != "NOT_FOUND" {
+		t.Errorf("codes = %+v", q.Codes)
+	}
+	res := b.want(409, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total))
+	if !strings.Contains(res.body, "enough stock") {
+		t.Error(res.body)
+	}
+	b.want(422, "PUT", path, `{"lines":[],"paymentMethod":"cod"}`)
+	b.want(422, "PUT", path, strings.Replace(draft(p.Variants[0].ID, 1, 1, ""), "0901234567", "12", 1))
+	b.want(404, "POST", "/v1/draft-orders/"+uuid.New().String()+"/place", `{"total":1}`)
+
+	// An order needs a way to reach the customer.
+	noContact := strings.NewReplacer("Buyer@example.com", "", "0901234567", "").Replace(draft(p.Variants[0].ID, 1, 1, ""))
+	b.want(200, "PUT", path, noContact).decode(t, &q)
+	b.want(422, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total))
+}
+
+func TestProducts(t *testing.T) {
+	b, p, _ := openShop(t)
+	path := fmt.Sprintf("/v1/products/%d", p.ID)
+	if p.Variants[0].Title != "M" || p.Variants[1].SKU != "TEE-L" {
+		t.Errorf("created %+v", p)
+	}
+	res := b.want(409, "POST", "/v1/products", product)
+	if !strings.Contains(res.body, `"location":"body.handle"`) {
+		t.Error(res.body)
+	}
+	// Each combination once, and one value for every option.
+	for _, variants := range []string{`[]`, `[{"optionValues":["M"],"price":1,"tracked":true,"requiresShipping":true,"taxable":true,"oversell":false},
+		{"optionValues":["M"],"price":1,"tracked":true,"requiresShipping":true,"taxable":true,"oversell":false}]`} {
+		b.want(422, "POST", "/v1/products", fmt.Sprintf(`{"title":"X","handle":"x","status":"draft","options":[{"name":"Size","values":["M"]}],"variants":%s}`, variants))
+	}
+
+	// A change of the title alone leaves the variants as they are.
+	var after productDetail
+	b.want(200, "PATCH", path, `{"title":"Tee 2"}`).decode(t, &after)
+	if after.Title != "Tee 2" || len(after.Variants) != 2 || after.Variants[0].ID != p.Variants[0].ID || after.Variants[0].Available != 10 {
+		t.Errorf("after the title: %+v", after)
+	}
+
+	// Drop L, add a color; M keeps its identity and its stock.
+	b.want(200, "PATCH", path, fmt.Sprintf(`{"options":[{"name":"Size","values":["M"]},{"name":"Color","values":["Red","Blue"]}],"variants":[
+		{"id":%d,"optionValues":["M","Red"],"price":110000,"sku":"TEE-M","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false},
+		{"optionValues":["M","Blue"],"price":110000,"sku":"TEE-L","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false}]}`, p.Variants[0].ID)).decode(t, &after)
+	if len(after.Variants) != 2 || after.Variants[0].ID != p.Variants[0].ID || after.Variants[0].Available != 10 || after.Variants[1].Title != "M / Blue" {
+		t.Errorf("after the options: %+v", after)
+	}
+
+	b.want(204, "DELETE", path, "")
+	b.want(404, "GET", path, "")
+}
+
+func TestCollections(t *testing.T) {
+	b, p, _ := openShop(t)
+	type collection struct {
+		ID, Total int64
+		Products  []ref
+	}
+	var c collection
+	b.want(201, "POST", "/v1/collections", `{"title":"Cotton","handle":"cotton","matchType":"all",
+		"conditions":[{"field":"attribute","attributeKey":"material","relation":"eq","value":"Cotton"}],"includedIds":[],"excludedIds":[]}`).decode(t, &c)
+	if c.Total != 1 || c.Products[0].ID != p.ID {
+		t.Errorf("created %+v", c)
+	}
+	path := fmt.Sprintf("/v1/collections/%d", c.ID)
+	b.want(200, "PATCH", path, fmt.Sprintf(`{"excludedIds":[%d]}`, p.ID)).decode(t, &c)
+	if c.Total != 0 {
+		t.Errorf("after excluding: %+v", c)
+	}
+	b.want(422, "PATCH", path, `{"conditions":[{"field":"price","relation":"gt","value":"cheap"}]}`)
+	b.want(204, "DELETE", path, "")
+}
+
+func TestDiscounts(t *testing.T) {
+	b, p, _ := openShop(t)
+	var d struct {
+		ID     int64
+		Status string
+		Codes  []string
+	}
+	b.want(201, "POST", "/v1/discounts", `{"title":"Ten","method":"code","kind":"amount_off_order","valueType":"percentage","value":1000,
+		"getsAll":true,"codes":["TEN"],"startsAt":"2020-01-01T00:00:00Z"}`).decode(t, &d)
+	if d.Status != "active" || len(d.Codes) != 1 {
+		t.Errorf("created %+v", d)
+	}
+	b.want(409, "POST", "/v1/discounts", `{"title":"Ten","method":"code","kind":"amount_off_order","valueType":"percentage","value":1000,
+		"getsAll":true,"codes":["ten"],"startsAt":"2020-01-01T00:00:00Z"}`)
+
+	path := "/v1/draft-orders/" + uuid.New().String()
+	var q quoteBody
+	b.want(200, "PUT", path, draft(p.Variants[0].ID, 2, 1, `"ten"`)).decode(t, &q)
+	if q.DiscountTotal != 20_000 || !q.Codes[0].Applied {
+		t.Errorf("quote %+v", q)
+	}
+	b.want(201, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total))
+
+	discount := fmt.Sprintf("/v1/discounts/%d", d.ID)
+	b.want(409, "DELETE", discount, "")
+	b.want(200, "POST", discount+"/end", "").decode(t, &d)
+	if d.Status != "expired" {
+		t.Errorf("after ending: %+v", d)
+	}
+}
+
+func TestCustomers(t *testing.T) {
+	b := newTestApp(t).login(t, "alice")
+	var g ref
+	b.want(201, "POST", "/v1/customer-groups", `{"name":"VIP"}`).decode(t, &g)
+	var c struct {
+		ID       int64
+		Email    *string
+		Phone    *string
+		GroupIDs []int64
+	}
+	b.want(201, "POST", "/v1/customers", fmt.Sprintf(`{"firstName":"An","phone":"0901 234 567","groupIds":[%d]}`, g.ID)).decode(t, &c)
+	if c.Phone == nil || *c.Phone != "+84901234567" || len(c.GroupIDs) != 1 || c.Email != nil {
+		t.Errorf("created %+v", c)
+	}
+	res := b.want(409, "POST", "/v1/customers", `{"firstName":"B","phone":"+84901234567"}`)
+	if !strings.Contains(res.body, "body.phone") {
+		t.Error(res.body)
+	}
+	path := fmt.Sprintf("/v1/customers/%d", c.ID)
+	b.want(200, "PATCH", path, `{"email":"an@example.com","phone":null}`).decode(t, &c)
+	if c.Phone != nil || c.Email == nil {
+		t.Errorf("changed %+v", c)
+	}
+	b.want(204, "DELETE", path, "")
+	b.want(204, "DELETE", fmt.Sprintf("/v1/customer-groups/%d", g.ID), "")
+}
+
+func TestStockCannotGoBelowZero(t *testing.T) {
+	b, p, location := openShop(t)
+	path := fmt.Sprintf("/v1/inventory/%d", p.Variants[0].InventoryItemID)
+	b.want(422, "POST", path+"/adjustments", fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":-11,"reason":"damaged"}`, uuid.New(), location.ID))
+	b.want(409, "DELETE", fmt.Sprintf("/v1/locations/%d", location.ID), "")
+}
+
+func TestDemoShop(t *testing.T) {
+	app := newTestApp(t)
+	shop := &store.Store{DB: app.pool, TaxRateBps: 1000}
+	if err := demo.Fill(t.Context(), app.pool, shop, "VND"); err != nil {
+		t.Fatal(err)
+	}
+	if err := demo.Fill(t.Context(), app.pool, shop, "VND"); err != demo.ErrNotEmpty { //nolint:errorlint // Returned as is.
+		t.Errorf("second time: %v", err)
+	}
+	b := app.login(t, "alice")
+	var s struct {
+		Sales, Orders struct{ Current, Previous int64 }
+		Daily         []struct {
+			Date          string
+			Sales, Orders int64
+		}
+		BestSellers []ref
+	}
+	b.want(200, "GET", "/v1/dashboard/summary?range=30d", "").decode(t, &s)
+	// Each number on the to-do list opens a list with exactly that many rows.
+	var todo struct {
+		Todo struct{ ToShip, Unpaid, Owed, OpenReturns, LowStock int }
+	}
+	b.want(200, "GET", "/v1/dashboard/summary?range=30d", "").decode(t, &todo)
+	for path, want := range map[string]int{
+		"orders?needs=shipping": todo.Todo.ToShip, "orders?needs=payment": todo.Todo.Unpaid, "orders?needs=refund": todo.Todo.Owed,
+		"orders?needs=return": todo.Todo.OpenReturns, "inventory?low=true": todo.Todo.LowStock,
+	} {
+		var list struct{ Total int }
+		b.want(200, "GET", "/v1/"+path, "").decode(t, &list)
+		if list.Total != want || want == 0 {
+			t.Errorf("%s has %d rows, the dashboard says %d", path, list.Total, want)
+		}
+	}
+	var sales, orders int64
+	for _, day := range s.Daily {
+		sales, orders = sales+day.Sales, orders+day.Orders
+	}
+	if len(s.Daily) != 30 || sales != s.Sales.Current || orders != s.Orders.Current || orders == 0 || s.Orders.Previous == 0 || len(s.BestSellers) != 5 {
+		t.Errorf("summary = %+v", s)
+	}
+	// Every list works with every way of sorting that the panel offers.
+	for path, sorts := range map[string][]string{
+		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},
+		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "users": {"name", "email", "createdAt"},
+	} {
+		for _, sort := range sorts {
+			b.want(200, "GET", "/v1/"+path+"?sort="+sort+"&dir=desc&page=1&pageSize=10&q=a", "")
+		}
+	}
+}

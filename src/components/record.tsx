@@ -1,0 +1,172 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { MutationOptions, QueryKey } from '@tanstack/react-query'
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+
+import { useCanEdit } from '../lib/auth/auth'
+import { errorMessage } from '../lib/utils'
+import { BackButton } from './back-button'
+import { Button } from './button'
+import { ConfirmDialog } from './confirm-dialog'
+import { TrashIcon } from './icons'
+import { toast } from './toaster'
+import { Card, CardHeader, Skeleton, Spinner } from './ui'
+import { UnsavedChangesGuard } from './unsaved-changes-guard'
+
+/** The top of a page about one record. */
+export function RecordHeader({
+  back,
+  title,
+  badges,
+  description,
+  actions,
+}: {
+  /** A link to the list, for when there's no page to go back to. */
+  back: ReactNode
+  title: string
+  badges?: ReactNode
+  description?: ReactNode
+  actions?: ReactNode
+}) {
+  return (
+    <div className="space-y-4">
+      <BackButton fallback={back} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
+            {badges}
+          </div>
+          {description && (
+            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{description}</p>
+          )}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+    </div>
+  )
+}
+
+/** One group of fields on a longer form. */
+export function FormSection({
+  title,
+  description,
+  actions,
+  children,
+}: {
+  title: string
+  description?: ReactNode
+  actions?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <Card>
+      <CardHeader title={title} actions={actions} />
+      {description && (
+        <p className="px-5 pt-1 text-sm text-gray-600 dark:text-gray-400">{description}</p>
+      )}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 px-5 pt-4 pb-5">{children}</div>
+    </Card>
+  )
+}
+
+/** Save button, error and the unsaved-changes prompt. Hidden from people who can't save. */
+export function FormFooter({
+  dirty,
+  saving,
+  error,
+  submitLabel,
+}: {
+  dirty: boolean
+  saving: boolean
+  error: Error | null
+  submitLabel: string
+}) {
+  if (!useCanEdit()) return null
+  return (
+    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-4 border-t border-gray-200 bg-gray-50/90 px-1 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-950/90">
+      {error && (
+        <p role="alert" className="min-w-0 flex-1 text-sm text-red-600 dark:text-red-400">
+          Couldn't save: {errorMessage(error)}
+        </p>
+      )}
+      <Button type="submit" variant="primary" disabled={!dirty || saving}>
+        {saving && <Spinner className="size-3.5" />}
+        {submitLabel}
+      </Button>
+      <UnsavedChangesGuard dirty={dirty} saving={saving} />
+    </div>
+  )
+}
+
+/** Deletes the record on screen, after asking. */
+export function DeleteButton({
+  name,
+  description,
+  mutation,
+  queryKey,
+  leave,
+}: {
+  name: string
+  description: string
+  mutation: MutationOptions<void, Error, void>
+  /** The record's own query, dropped from the cache once the page has moved on. */
+  queryKey: QueryKey
+  /** Goes back to the list. Pass `ignoreBlocker: true`. */
+  leave: () => Promise<void>
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const queryClient = useQueryClient()
+  const remove = useMutation(mutation)
+  const busy = remove.isPending || remove.isSuccess
+
+  if (!useCanEdit()) return null
+  return (
+    <>
+      <Button
+        size="sm"
+        className="text-red-700 dark:text-red-400"
+        onClick={() => setConfirming(true)}
+      >
+        <TrashIcon />
+        Delete
+      </Button>
+      {confirming && (
+        <ConfirmDialog
+          title={`Delete ${name}?`}
+          description={description}
+          confirmLabel={busy ? 'Deleting' : 'Delete'}
+          pending={busy}
+          error={remove.error ? errorMessage(remove.error) : undefined}
+          onCancel={() => {
+            setConfirming(false)
+            remove.reset()
+          }}
+          onConfirm={() =>
+            remove.mutate(undefined, {
+              onSuccess: async () => {
+                await leave()
+                // After leaving, so this dialog no longer hides it from screen readers.
+                toast.success(`Deleted ${name}.`)
+                queryClient.removeQueries({ queryKey, exact: true })
+              },
+            })
+          }
+        />
+      )}
+    </>
+  )
+}
+
+export function RecordPending() {
+  return (
+    <div className="space-y-6" role="status" aria-label="Loading">
+      <Skeleton className="h-8 w-20" />
+      <Skeleton className="h-8 w-64" />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Skeleton className="h-72" />
+        <Skeleton className="h-48" />
+      </div>
+    </div>
+  )
+}

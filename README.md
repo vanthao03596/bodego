@@ -1,13 +1,39 @@
-# Admin starter
+# Shop admin
 
-A starting point for admin dashboards, built with TanStack Router, TanStack
-Query, React Hook Form, React 19, Zod 4 and Tailwind CSS 4. It ships with sign-in, an app shell,
-a placeholder dashboard and one complete CRUD resource (Users) to copy from.
-`pnpm dev` runs against an in-memory mock API, so it works before any backend exists.
+An admin panel for an online shop: orders, products, stock, customers, discounts,
+shipping and staff. The frontend is TanStack Router, TanStack Query, React Hook Form,
+React 19, Zod 4 and Tailwind CSS 4. The backend, in [`api/`](api/README.md), is Go
+and Postgres.
+
+## Start
+
+You need Node 24, pnpm, Go 1.27, Docker and make. In one terminal:
+
+```sh
+cd api
+make demo       # once, for an example shop with products and orders
+make run
+```
+
+In another:
 
 ```sh
 pnpm install
-pnpm dev        # http://localhost:3000, any email and password sign in
+pnpm dev        # http://localhost:3000
+```
+
+Sign in as `dev@example.com` with the password `password`. The first person to sign
+in becomes admin and adds the others on the Staff page:
+
+| Role   | Can                                                      |
+| ------ | -------------------------------------------------------- |
+| Viewer | see everything except staff                              |
+| Editor | also change the shop: orders, products, stock, discounts |
+| Admin  | also add and remove staff                                |
+
+Other commands:
+
+```sh
 pnpm build      # production build, then a full type-check
 pnpm typecheck
 pnpm test       # Vitest, once; pnpm test:watch re-runs on change
@@ -15,137 +41,83 @@ pnpm lint       # oxlint; pnpm lint:fix applies the safe fixes
 pnpm format     # oxfmt; pnpm format:check only reports
 ```
 
+To deploy, build one Docker image with the panel and the API in it: see
+[Deploy](api/README.md#deploy).
+
 ## Project layout
 
 ```
+api/                    the Go backend
 src/
   config/
     app.ts              app name, locale, currency, localStorage prefix
-    env.ts              typed VITE_* variables
     navigation.ts       sidebar entries and the home page
   lib/
-    api/http.ts         the HTTP client: base URL, auth header, errors, Zod-validated responses
+    api/http.ts         the HTTP client: errors, Zod-validated responses
     api/errors.ts       ApiError (status + per-field messages)
     api/types.ts        Page<T>, QueryParams, SortDirection
-    auth/               session store (token + user) and login/logout
+    auth/               who is signed in, useCanEdit(), login and logout
     crud/resource.ts    createResource(): endpoints, query keys, query and mutation options
     crud/list-search.ts createListSearch(): q/sort/dir/page/pageSize + filters, in the URL
+    money.ts            amounts: format, read from a text box, Zod fields
     use-zod-form.ts     React Hook Form + Zod, with the options every form here needs
-    format.ts           number and date formatters
-  components/           generic UI: DataTable, ListFooter, form fields, dialogs, boundaries...
-  features/
-    users/              model (schemas, labels), api (resource), badges, form
-    dashboard/          summary schema and query
-  routes/               file-based routes (see below)
-  mocks/                the mock API; delete it once a real backend exists
+  components/           generic UI: lists, record pages, form fields, pickers, dialogs...
+  features/<name>/      model (schemas, labels), api (resource), form and dialogs
+  routes/               file-based routes
   test/                 test setup, and tests that drive the whole app
 ```
 
-Routes:
+Most sections have the same routes, here for products:
 
 ```
-__root.tsx                    router context type, progress bar, root error/404
-index.tsx                     /  -> redirects to the home page
-login.tsx                     /login?redirect=...
-logout.tsx                    /logout       ends the session, then shows the login page
-_app.tsx                      pathless: auth guard (beforeLoad) + app shell
-_app/dashboard.tsx            /dashboard?range=
-_app/users/route.tsx          /users        search schema + toolbar
-_app/users/index.tsx          /users        results table (loaderDeps -> context -> loader)
-_app/users_/new.tsx           /users/new    create form
-_app/users_/$userId/route.tsx /users/:id    loader, header, tabs, delete
-_app/users_/$userId/index.tsx               overview tab
-_app/users_/$userId/edit.tsx                edit tab, with an unsaved-changes guard
+_app/products/route.tsx          /products        search schema + toolbar
+_app/products/index.tsx          /products        results table (loaderDeps -> context -> loader)
+_app/products_/new.tsx           /products/new    create form
+_app/products_/$productId.tsx    /products/:id    the record: edit form, delete
 ```
 
-The Vite plugin generates `src/routeTree.gen.ts` (don't edit it) and splits each
-route into its own chunk.
+Short lists (locations, customer groups) are one page with a dialog. The `_app.tsx`
+layout has the auth guard and the app shell. The Vite plugin generates
+`src/routeTree.gen.ts` (don't edit it) and splits each route into its own chunk.
 
-## Connecting a real backend
-
-1. Copy `.env.example` to `.env.local` and set:
-   - `VITE_API_MOCK=false`
-   - `VITE_API_URL`: a full URL (`https://api.example.com`), or `/api` plus
-     `API_PROXY_TARGET=http://localhost:8080` to proxy through the dev server and avoid CORS.
-2. Make the backend follow the conventions below, or adapt the client in the
-   few places noted.
-3. Delete `src/mocks/` and `src/components/network-menu.tsx`, and the
-   `NetworkMenu` line in `src/routes/_app.tsx`.
-
-Without `VITE_API_MOCK`, the mock is on for `pnpm dev` and off for `pnpm build`.
-
-### API conventions
+## API conventions
 
 | Request                                                        | Response                                                          |
 | -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `POST /auth/login` `{ email, password }`                       | `{ token, user: { id, name, email } }`                            |
 | `GET /things?q=&sort=&dir=asc\|desc&page=&pageSize=&<filter>=` | `{ items, total, page, pageSize, pageCount }`                     |
 | `GET /things/:id`                                              | the item, or 404                                                  |
 | `POST /things`                                                 | the created item, complete (as `GET /things/:id` would return it) |
 | `PATCH /things/:id` with only the changed fields               | the updated item, complete                                        |
-| `DELETE /things/:id`                                           | any body, ignored                                                 |
-| any error                                                      | status code + `{ message?, fieldErrors?: { [field]: message } }`  |
+| `POST /things/:id/<action>`                                    | the changed item, complete                                        |
+| `DELETE /things/:id`                                           | nothing                                                           |
+| any error                                                      | status code + `{ detail, errors?: [{ location, message }] }`      |
 
-- The item a `POST` or `PATCH` returns is cached as that item's detail and shown
-  without fetching it again. If your API returns something else from a write,
-  change `saved()` in `src/lib/crud/resource.ts` to only invalidate.
-- Requests carry `Authorization: Bearer <token>`. A 401 on any of them signs the
-  user out and sends them to the login page, which returns them afterwards.
-- Filters with several values repeat the key: `?status=active&status=invited`.
-- `fieldErrors` (from a 409 or 422) show next to the matching form fields.
-
-Where to change them if your API differs:
-
-| Convention                                        | Place                                                   |
-| ------------------------------------------------- | ------------------------------------------------------- |
-| Auth header, error body, query encoding, base URL | `src/lib/api/http.ts`                                   |
-| Login path and response shape                     | `src/lib/auth/auth.ts`, `sessionSchema` in `session.ts` |
-| List page shape                                   | `pageSchema` in `src/lib/api/types.ts`                  |
-| CRUD paths and methods (PATCH vs PUT)             | `src/lib/crud/resource.ts`                              |
+- The item a write returns is cached as that item's detail and shown without
+  fetching it again.
+- The session is an httpOnly cookie, so the API has to be on the same origin: the
+  dev server proxies `/v1` and `/auth` to `localhost:8080`. A 401 sends the user to
+  the login page, which returns them afterwards.
+- Filters with several values repeat the key: `?status=active&status=draft`.
+- Errors with a `location` such as `body.title` show next to that form field.
+- Amounts are whole numbers of the currency's smallest unit.
 
 Every response is validated with a Zod schema. When the backend sends something
 else, the request fails with a readable message and the details are logged to
 the console, instead of breaking somewhere deep in a component.
 
-The session token is kept in localStorage. If your backend can use an httpOnly
-cookie instead, prefer it (see the note in `src/lib/auth/session.ts`).
+## Adding a section
 
-## Adding a resource
+1. **Model**, `src/features/<name>/model.ts`: the schema of the item, the schema of
+   the form (with user-facing messages), the sort keys, and labels for any enums.
+2. **API**, `src/features/<name>/api.ts`: a `createResource({ key, path, schema })`. Add
+   `row` when the rows of the list have other fields than the item. Endpoints that
+   aren't CRUD get a `queryOptions` written by hand, or `resource.action(id, name)`.
+3. **Pages**: copy `routes/_app/customers*`, the simplest complete example.
+4. **Navigation**: add it to `src/config/navigation.ts`.
 
-Use `features/users` and `routes/_app/users*` as the template. For a resource
-called "projects":
-
-1. **Model**, `src/features/projects/model.ts`: the item schema
-   (`projectSchema`), the input schema for create
-   (`projectInputSchema`, with user-facing messages), its partial version for
-   update (`projectUpdateSchema = projectInputSchema.partial()`), the sort keys,
-   and labels for any enums.
-2. **API**, `src/features/projects/api.ts`:
-   ```ts
-   export const projectsResource = createResource({
-     key: 'projects',
-     path: '/projects',
-     schema: projectSchema,
-     input: { create: projectInputSchema, update: projectUpdateSchema },
-   })
-   ```
-   Leave out `input` for a read-only resource. The result has `queries` (list,
-   detail) for loaders and components, and `mutations` (create, update, remove)
-   for `useMutation`. Endpoints that aren't CRUD get a `queryOptions` written
-   by hand, like `features/dashboard/api.ts`.
-3. **List**: copy `routes/_app/users/route.tsx` (search schema via
-   `createListSearch`, toolbar) and `users/index.tsx` (columns for `DataTable`,
-   `ListFooter`).
-4. **Create, detail and edit**: copy `routes/_app/users_/`, and a form component
-   like `features/users/user-form.tsx`. Drop `params.parse` if ids are strings.
-5. **Navigation**: add `{ to: '/projects', label: 'Projects', icon: ... }` to
-   `src/config/navigation.ts`.
-6. **Mock** (optional, while the backend isn't ready): seed rows and
-   `crudRoutes({...})` in `src/mocks/projects.ts`, then register them in
-   `src/mocks/index.ts`.
-
-Run `pnpm typecheck` as you go. Links, params and search params are all
-checked against the route tree, so a wrong path or a missing param is a compile error.
+Hide what viewers can't do with `useCanEdit()`; the API refuses it either way. Run
+`pnpm typecheck` as you go. Links, params and search params are all checked against
+the route tree, so a wrong path or a missing param is a compile error.
 
 ## How it fits together
 
@@ -184,9 +156,6 @@ and [Reliable Query Prefetching with TanStack Router](https://tkdodo.eu/blog/rel
 - Components read the same options with `Route.useRouteContext()` and
   `useSuspenseQuery`, so they can't ask for different data than was prefetched.
 - `defaultPreload: 'intent'` loads a route's code and data on hover or focus.
-- The dashboard starts its "latest users" request with `deferQuery` and doesn't
-  wait for it; that card has its own loading and error states, and shows its
-  loading state rather than invalidated rows.
 
 **After a write.** Pages pass `resource.mutations.create()`, `.update(id)` or
 `.remove(id)` to `useMutation`. Each one keeps the cache correct in its own
@@ -235,16 +204,13 @@ plus `submit` for the `<form>`:
 - Fields the user hasn't edited follow the record, also when a background refresh
   changes it. `onSubmit(values, changes)` gets every field and only the edited
   ones. Creates send `values`; updates send `changes`, so saving a form that was
-  open for a while doesn't undo what someone else saved to another field. If your
-  API replaces the whole record (PUT), send `values` and have the backend reject
-  outdated versions. `changes` works per top-level field: editing one line of an
+  open for a while doesn't undo what someone else saved to another field. `changes` works per top-level field: editing one line of an
   array sends the whole array.
 
 Spread `register('name')` onto `TextField`, `TextareaField` and `SelectField`. Wrap
 components with their own value and change props, like `ChoiceField`, in
 `Controller` (`features/users/user-form.tsx` shows both). Rows that can be added
-and removed use `useFieldArray` with the form's `control`. The login page has no
-state to manage, so it reads its `FormData` directly.
+and removed use `useFieldArray` with the form's `control`.
 
 `UnsavedChangesGuard` asks before leaving an edited form, both for in-app
 navigation and for closing the tab.
@@ -257,10 +223,10 @@ not by calling `auth.logout()`, so a form with unsaved changes can ask first.
 ## Tests
 
 Vitest runs the `*.test.ts(x)` files in jsdom. Unit tests sit next to the code
-they cover. `src/test/app.test.tsx` starts the real router with a stubbed `fetch`
+they cover. The tests in `src/test/` start the real router with a stubbed `fetch`
 (`src/test/app.tsx`), for behaviour that spans routes, session, cache and forms.
 Keep tests out of `src/routes/`, where every file becomes a route. The CI
-workflow (`.github/workflows/ci.yml`) runs lint, the format check, the tests, the
+workflow (`.github/workflows/ci.yml`; `api.yml` is for the backend) runs lint, the format check, the tests, the
 build and the type-check on every pull request and on `main`.
 
 ## Linting and formatting
@@ -274,15 +240,7 @@ Tailwind classes. When a rule is wrong for one line, disable it there and say wh
 `// oxlint-disable-next-line rule -- reason`. In VS Code, the recommended Oxc
 extension shows problems and formats on save.
 
-## Trying the boundaries
-
-With the mock API, the **Mock API** menu in the header slows requests down (up
-to about 3 s) or makes them fail. Slow loads show the pending skeletons; failures
-show the error panels with a retry button. `/users/abc` and `/users/999999` show
-the not-found states. Signing in with the email of a disabled seeded user shows a
-login error. The TanStack Query and Router devtools sit in the bottom corners.
-
 ## Not included yet
 
-Role-based access control, i18n, a code generator for new resources, and a
-visual design beyond plain Tailwind defaults.
+Product images and descriptions, price lists, managing sales channels, a payment
+provider (staff record payments by hand) and translations of the panel.

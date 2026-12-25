@@ -1,0 +1,143 @@
+// Command api serves the HTTP API and runs its background jobs.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
+	"github.com/vanthao03596/tanstack-admin/api/internal/catalog"
+	"github.com/vanthao03596/tanstack-admin/api/internal/config"
+	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
+	"github.com/vanthao03596/tanstack-admin/api/internal/dashboard"
+	"github.com/vanthao03596/tanstack-admin/api/internal/discount"
+	"github.com/vanthao03596/tanstack-admin/api/internal/httpapi"
+	"github.com/vanthao03596/tanstack-admin/api/internal/inventory"
+	"github.com/vanthao03596/tanstack-admin/api/internal/order"
+	"github.com/vanthao03596/tanstack-admin/api/internal/postgres"
+	"github.com/vanthao03596/tanstack-admin/api/internal/shipping"
+	"github.com/vanthao03596/tanstack-admin/api/internal/staff"
+	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+	"github.com/vanthao03596/tanstack-admin/api/internal/telemetry"
+)
+
+// shutdownGrace must be shorter than the time your platform waits between
+// SIGTERM and SIGKILL (30 seconds on Kubernetes). It applies twice: first to
+// requests, then to jobs.
+const shutdownGrace = 12 * time.Second
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("exit", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run() (err error) {
+	telemetry.SetupLogs(os.Stdout, slog.LevelInfo)
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("invalid settings: %w", err)
+	}
+	telemetry.SetupLogs(os.Stdout, cfg.LogLevel)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	flushTraces, err := telemetry.SetupTraces(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		err = errors.Join(err, flushTraces(flushCtx))
+	}()
+
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	handler, jobs, err := build(ctx, cfg, pool)
+	if err != nil {
+		return err
+	}
+
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Addr)
+	if err != nil {
+		return err
+	}
+	// Jobs outlive the signal: they are stopped after the last request, below.
+	if err := jobs.Start(context.WithoutCancel(ctx)); err != nil {
+		return err
+	}
+	slog.Info("listening", "addr", ln.Addr().String())
+	serveErr := httpapi.Serve(ctx, ln, handler, shutdownGrace)
+
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownGrace)
+	defer cancel()
+	return errors.Join(serveErr, jobs.Stop(stopCtx))
+}
+
+// build connects the features. Add yours here.
+func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handler, *river.Client[pgx.Tx], error) {
+	workers := river.NewWorkers()
+	river.AddWorker(workers, auth.NewCleanupWorker(pool))
+	river.AddWorker(workers, catalog.NewRebuildWorker(pool))
+	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
+		Logger:       slog.Default(),
+		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 10}},
+		Workers:      workers,
+		PeriodicJobs: []*river.PeriodicJob{auth.CleanupSchedule()},
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	sessions, err := auth.New(ctx, pool, auth.Config{
+		Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID, ClientSecret: cfg.OIDCClientSecret,
+		BaseURL: cfg.BaseURL, SessionTTL: cfg.SessionTTL, FirstAdminEmail: cfg.FirstAdminEmail,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		if err := pool.Ping(r.Context()); err != nil {
+			httpapi.WriteProblem(w, http.StatusServiceUnavailable, "database unavailable")
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	api := httpapi.NewAPI(mux, "Shop admin API", "1.0.0", sessions.Components(), sessions.Middleware)
+	sessions.Register(mux, api)
+
+	shop := &store.Store{DB: pool, TaxRateBps: cfg.Shop.TaxRateBps}
+	dashboard.Register(api, pool, cfg.Shop.Timezone)
+	order.Register(api, pool, shop, cfg.Shop.Currency)
+	catalog.Register(api, pool, jobs)
+	inventory.Register(api, pool, shop)
+	customer.Register(api, pool)
+	discount.Register(api, pool)
+	shipping.Register(api, pool)
+	staff.Register(api, pool)
+
+	if cfg.WebDir != "" {
+		mux.Handle("GET /", httpapi.Web(cfg.WebDir))
+	}
+	return httpapi.Wrap(mux), jobs, nil
+}

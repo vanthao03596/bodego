@@ -1,0 +1,376 @@
+package pricing
+
+import (
+	"math/bits"
+	"slices"
+	"sort"
+)
+
+// evaluation là kết quả tính giá khi áp đúng một nhóm khuyến mãi cho trước.
+type evaluation struct {
+	set       uint64    // các chương trình THỰC SỰ giảm được tiền
+	alloc     [][]int64 // alloc[khuyến mãi][dòng]
+	shipOff   []int64   // shipOff[khuyến mãi]
+	tax       []int64
+	goods     int64 // tiền hàng sau giảm giá, chưa thuế
+	shipping  int64 // phí ship trước giảm giá
+	shipFound bool
+	options   []ShippingOption
+	total     int64
+	why       []Reason // vì sao chương trình không giảm được gì
+}
+
+// evaluate áp nhóm khuyến mãi theo thứ tự: giảm theo sản phẩm, giảm cả đơn, phí ship, rồi thuế.
+func (c *calc) evaluate(set uint64) (*evaluation, error) {
+	if e, ok := c.memo[set]; ok {
+		return e, nil
+	}
+	n, m := len(c.in.Discounts), len(c.in.Lines)
+	e := &evaluation{alloc: make([][]int64, n), shipOff: make([]int64, n), tax: make([]int64, m), why: make([]Reason, n)}
+	for i := range e.alloc {
+		e.alloc[i] = make([]int64, m)
+	}
+	left := slices.Clone(c.gross) // tiền còn lại của từng dòng
+
+	c.applyProduct(set, e, left)
+	c.applyOrder(set, e, left)
+
+	e.goods = sum(left)
+	if err := c.applyShipping(set, e); err != nil {
+		return nil, err
+	}
+	for i, l := range c.in.Lines {
+		if l.Taxable {
+			e.tax[i] = percent(left[i], c.in.TaxRateBps)
+		}
+	}
+	for i := range c.in.Discounts {
+		if sum(e.alloc[i])+e.shipOff[i] > 0 {
+			e.set |= 1 << i
+		}
+	}
+	e.total = e.goods + e.shipping - sum(e.shipOff) + sum(e.tax)
+	c.memo[set] = e
+	return e, nil
+}
+
+// applyProduct: mỗi dòng nhận tối đa một chương trình lớp product.
+// Mua X tặng Y giữ chỗ trước, trên cả dòng mua lẫn dòng tặng. Nếu nhường dòng đó cho mã khác mà lợi hơn,
+// phần tìm kiếm ở search.go sẽ thử bỏ chương trình tặng đi, nên ở đây không cần so.
+func (c *calc) applyProduct(set uint64, e *evaluation, left []int64) {
+	taken := make([]bool, len(left))
+
+	type gift struct {
+		i int
+		bxgyResult
+	}
+	var gifts []gift
+	for i := range c.in.Discounts {
+		if d := &c.in.Discounts[i]; set&(1<<i) != 0 && d.Kind == BuyXGetY {
+			r := c.bxgy(d, taken)
+			e.why[i] = r.why
+			gifts = append(gifts, gift{i, r})
+		}
+	}
+	sort.SliceStable(gifts, func(a, b int) bool { return sum(gifts[a].off) > sum(gifts[b].off) })
+	for k, g := range gifts {
+		if k > 0 {
+			g.bxgyResult = c.bxgy(&c.in.Discounts[g.i], taken)
+			e.why[g.i] = g.why
+		}
+		for l := range left {
+			e.alloc[g.i][l] = g.off[l]
+			left[l] -= g.off[l]
+			taken[l] = taken[l] || g.used[l]
+		}
+	}
+
+	// Các mã giảm sản phẩm còn lại: tính riêng từng mã, rồi mỗi dòng chọn mã giảm nhiều nhất.
+	best := make([]int, len(left))
+	bestOff := make([]int64, len(left))
+	for l := range best {
+		best[l] = -1
+	}
+	var active []int
+	for i := range c.in.Discounts {
+		d := &c.in.Discounts[i]
+		if set&(1<<i) == 0 || d.Kind != AmountOffProducts {
+			continue
+		}
+		eligible := c.matching(d.Gets)
+		if e.why[i] = c.minimum(d, eligible, c.gross); e.why[i] != "" {
+			continue
+		}
+		active = append(active, i)
+		for l, off := range c.amountOff(d, func(l int) bool { return eligible[l] && !taken[l] }) {
+			if off > bestOff[l] {
+				best[l], bestOff[l] = i, off
+			}
+		}
+	}
+	for _, i := range active { // tính lại trên đúng các dòng đã thắng: khoản trừ một lần dồn về các dòng này
+		for l, off := range c.amountOff(&c.in.Discounts[i], func(l int) bool { return best[l] == i }) {
+			e.alloc[i][l] = off
+			left[l] -= off
+		}
+		if sum(e.alloc[i]) == 0 {
+			e.why[i] = ReasonNoEffect
+		}
+	}
+}
+
+func (c *calc) amountOff(d *Discount, ok func(int) bool) []int64 {
+	off := make([]int64, len(c.gross))
+	if d.ValueType == Fixed && !d.PerItem {
+		base := make([]int64, len(c.gross))
+		for l := range base {
+			if ok(l) {
+				base[l] = c.gross[l]
+			}
+		}
+		return spread(d.Value, base)
+	}
+	for l, line := range c.in.Lines {
+		switch {
+		case !ok(l):
+		case d.ValueType == Percentage:
+			off[l] = percent(c.gross[l], d.Value)
+		default:
+			off[l] = min(d.Value, line.UnitPrice) * line.Quantity
+		}
+	}
+	return off
+}
+
+type bxgyResult struct {
+	off  []int64
+	used []bool // dòng có tham gia, dù là món mua hay món tặng
+	why  Reason
+}
+
+// bxgy ghép từng bộ "mua X tặng Y". Món mua lấy từ hàng đắt nhất, món tặng lấy từ hàng rẻ nhất,
+// và một món không vừa là món mua vừa là món tặng. Phải có đủ cả món tặng trong giỏ mới tính một bộ.
+func (c *calc) bxgy(d *Discount, taken []bool) bxgyResult {
+	r := bxgyResult{off: make([]int64, len(c.gross)), used: make([]bool, len(c.gross))}
+	buys, gets := c.matching(d.Buys), c.matching(d.Gets)
+	if r.why = c.minimum(d, buys, c.gross); r.why != "" {
+		return r
+	}
+	r.why = ReasonNoMatchingItem
+	if d.BuysQuantity <= 0 || d.GetsQuantity <= 0 {
+		return r
+	}
+	rest := make([]int64, len(c.gross))
+	var buyOrder, getOrder []int
+	for l, line := range c.in.Lines {
+		if taken[l] {
+			continue
+		}
+		rest[l] = line.Quantity
+		if buys[l] {
+			buyOrder = append(buyOrder, l)
+		}
+		if gets[l] {
+			getOrder = append(getOrder, l)
+		}
+	}
+	price := func(l int) int64 { return c.in.Lines[l].UnitPrice }
+	sort.SliceStable(buyOrder, func(a, b int) bool {
+		x, y := buyOrder[a], buyOrder[b]
+		if gets[x] != gets[y] {
+			return !gets[x] // dùng hàng không được tặng trước, để dành hàng tặng
+		}
+		return price(x) > price(y)
+	})
+	sort.SliceStable(getOrder, func(a, b int) bool { return price(getOrder[a]) < price(getOrder[b]) })
+
+	setsLeft := d.UsesPerOrder
+	for {
+		need, give := make([]int64, len(rest)), make([]int64, len(rest))
+		if !pick(buyOrder, d.BuysQuantity, rest, need, give) || !pick(getOrder, d.GetsQuantity, rest, give, need) {
+			break
+		}
+		times := int64(-1) // bộ này lặp lại được mấy lần y hệt, để không phải lặp từng bộ khi giỏ có hàng nghìn món
+		for l := range rest {
+			if u := need[l] + give[l]; u > 0 && (times < 0 || rest[l]/u < times) {
+				times = rest[l] / u
+			}
+		}
+		if d.UsesPerOrder > 0 {
+			times = min(times, setsLeft)
+			setsLeft -= times
+		}
+		for l := range rest {
+			units := give[l] * times
+			rest[l] -= need[l]*times + units
+			r.used[l] = r.used[l] || need[l]+give[l] > 0
+			if d.ValueType == Percentage {
+				r.off[l] += percent(price(l)*units, d.Value)
+			} else {
+				r.off[l] += min(d.Value, price(l)) * units
+			}
+		}
+		if d.UsesPerOrder > 0 && setsLeft == 0 {
+			break
+		}
+	}
+	if sum(r.off) > 0 {
+		r.why = ""
+	} else {
+		clear(r.used)
+	}
+	return r
+}
+
+// pick lấy đủ n món theo thứ tự ưu tiên; other là phần đã lấy cho vai trò còn lại trong cùng bộ.
+func pick(order []int, n int64, rest, into, other []int64) bool {
+	for _, l := range order {
+		k := min(n, rest[l]-other[l])
+		into[l] += k
+		if n -= k; n == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// applyOrder: các mã phần trăm đều tính trên cùng tiền hàng sau giảm sản phẩm (không lãi chồng lãi),
+// rồi mới trừ các mã số tiền cố định. Mỗi khoản được chia xuống dòng theo tỷ lệ tiền còn lại.
+func (c *calc) applyOrder(set uint64, e *evaluation, left []int64) {
+	base := slices.Clone(left)
+	for _, vt := range []ValueType{Percentage, Fixed} {
+		for i := range c.in.Discounts {
+			d := &c.in.Discounts[i]
+			if set&(1<<i) == 0 || d.Kind != AmountOffOrder || d.ValueType != vt {
+				continue
+			}
+			if e.why[i] = c.minimum(d, c.all, base); e.why[i] != "" {
+				continue
+			}
+			amount := d.Value
+			if vt == Percentage {
+				amount = percent(sum(base), d.Value)
+			}
+			e.alloc[i] = spread(amount, left)
+			for l, off := range e.alloc[i] {
+				left[l] -= off
+			}
+			if sum(e.alloc[i]) == 0 {
+				e.why[i] = ReasonNoEffect
+			}
+		}
+	}
+}
+
+func (c *calc) applyShipping(set uint64, e *evaluation) error {
+	if c.needsShipping {
+		opts, err := c.shippingAt(e.goods)
+		if err != nil {
+			return err
+		}
+		e.options = opts
+		for _, o := range opts {
+			if o.MethodID == c.in.ShippingMethodID {
+				e.shipping, e.shipFound = o.Price, true
+			}
+		}
+	}
+	for i := range c.in.Discounts {
+		d := &c.in.Discounts[i]
+		if set&(1<<i) == 0 || d.Kind != FreeShipping {
+			continue
+		}
+		switch {
+		case !c.needsShipping:
+			e.why[i] = ReasonNoMatchingItem
+		case !e.shipFound:
+			e.why[i] = ReasonChooseShipping
+		case d.MinSubtotal > e.goods || d.MinQuantity > c.units(c.all):
+			e.why[i] = ReasonMinimumNotMet
+		case d.MaxShippingPrice != nil && e.shipping > *d.MaxShippingPrice:
+			e.why[i] = ReasonShippingTooBig
+		case e.shipping == 0:
+			e.why[i] = ReasonNoEffect
+		case d.ValueType == Percentage:
+			e.shipOff[i] = percent(e.shipping, d.Value)
+		default:
+			e.shipOff[i] = min(d.Value, e.shipping)
+		}
+	}
+	return nil
+}
+
+// minimum kiểm tra mức mua tối thiểu trên các dòng liên quan.
+func (c *calc) minimum(d *Discount, lines []bool, amount []int64) Reason {
+	var money int64
+	found := false
+	for l, ok := range lines {
+		if ok {
+			money, found = money+amount[l], true
+		}
+	}
+	if !found {
+		return ReasonNoMatchingItem
+	}
+	if money < d.MinSubtotal || c.units(lines) < d.MinQuantity {
+		return ReasonMinimumNotMet
+	}
+	return ""
+}
+
+func (c *calc) units(lines []bool) (n int64) {
+	for l, ok := range lines {
+		if ok {
+			n += c.in.Lines[l].Quantity
+		}
+	}
+	return n
+}
+
+func (c *calc) matching(t Targets) []bool {
+	ok := make([]bool, len(c.in.Lines))
+	for i, l := range c.in.Lines {
+		ok[i] = t.All || slices.Contains(t.ProductIDs, l.ProductID) || slices.Contains(t.VariantIDs, l.VariantID) ||
+			slices.ContainsFunc(l.CollectionIDs, func(id int64) bool { return slices.Contains(t.CollectionIDs, id) })
+	}
+	return ok
+}
+
+// spread chia amount theo tỷ lệ base sao cho tổng khớp tuyệt đối và không dòng nào bị trừ quá số của nó.
+// Phần lẻ dồn cho các dòng có số dư lớn nhất.
+func spread(amount int64, base []int64) []int64 {
+	out := make([]int64, len(base))
+	total := sum(base)
+	if amount = min(amount, total); amount <= 0 {
+		return out
+	}
+	rem := make([]uint64, len(base))
+	order := make([]int, len(base))
+	rest := amount
+	for i, b := range base {
+		hi, lo := bits.Mul64(uint64(amount), uint64(b)) // 128 bit: 10 tỷ × 10 tỷ đã tràn int64
+		q, r := bits.Div64(hi, lo, uint64(total))
+		out[i], rem[i], order[i] = int64(q), r, i
+		rest -= int64(q)
+	}
+	sort.SliceStable(order, func(a, b int) bool { return rem[order[a]] > rem[order[b]] })
+	for _, i := range order[:rest] {
+		out[i]++
+	}
+	return out
+}
+
+// percent tính amount × bps / 10000, làm tròn nửa lên.
+func percent(amount, bps int64) int64 {
+	hi, lo := bits.Mul64(uint64(amount), uint64(bps))
+	lo, carry := bits.Add64(lo, 5000, 0)
+	q, _ := bits.Div64(hi+carry, lo, 10000)
+	return int64(q)
+}
+
+func sum(xs []int64) (s int64) {
+	for _, x := range xs {
+		s += x
+	}
+	return s
+}

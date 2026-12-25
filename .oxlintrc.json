@@ -45,5 +45,5 @@
       "rules": { "typescript/unbound-method": "off" }
     }
   ],
-  "ignorePatterns": ["dist", "src/routeTree.gen.ts"]
+  "ignorePatterns": ["dist", "src/routeTree.gen.ts", "api"]
 }

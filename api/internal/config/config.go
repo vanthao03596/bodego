@@ -1,0 +1,89 @@
+// Package config reads settings from environment variables.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Config holds every setting the API needs. See .env.example for documentation.
+type Config struct {
+	Addr             string
+	BaseURL          string
+	DatabaseURL      string
+	OIDCIssuer       string
+	OIDCClientID     string
+	OIDCClientSecret string
+	SessionTTL       time.Duration
+	LogLevel         slog.Level
+	FirstAdminEmail  string
+	WebDir           string
+	Shop             Shop
+}
+
+// Shop holds the settings of the shop itself.
+type Shop struct {
+	Currency   string // ISO 4217 code. Amounts are in its smallest unit.
+	Timezone   string // Decides when a day starts in reports.
+	TaxRateBps int64  // 1000 = 10%, added on top of prices.
+}
+
+// Load reads the settings through getenv (usually os.Getenv) and reports every
+// problem at once.
+func Load(getenv func(string) string) (Config, error) {
+	var errs []error
+	required := func(key string) string {
+		v := getenv(key)
+		if v == "" {
+			errs = append(errs, fmt.Errorf("%s is required", key))
+		}
+		return v
+	}
+	optional := func(key, fallback string) string {
+		if v := getenv(key); v != "" {
+			return v
+		}
+		return fallback
+	}
+
+	cfg := Config{
+		Addr:             optional("ADDR", ":8080"),
+		BaseURL:          strings.TrimRight(required("BASE_URL"), "/"),
+		DatabaseURL:      required("DATABASE_URL"),
+		OIDCIssuer:       required("OIDC_ISSUER"),
+		OIDCClientID:     required("OIDC_CLIENT_ID"),
+		OIDCClientSecret: required("OIDC_CLIENT_SECRET"),
+		FirstAdminEmail:  optional("FIRST_ADMIN_EMAIL", ""),
+		WebDir:           optional("WEB_DIR", ""),
+		Shop: Shop{
+			Currency: optional("SHOP_CURRENCY", "VND"),
+			Timezone: optional("SHOP_TIMEZONE", "Asia/Ho_Chi_Minh"),
+		},
+	}
+	if u, err := url.Parse(cfg.BaseURL); cfg.BaseURL != "" &&
+		(err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https")) {
+		errs = append(errs, errors.New("BASE_URL must look like https://api.example.com"))
+	}
+	var err error
+	if cfg.SessionTTL, err = time.ParseDuration(optional("SESSION_TTL", "168h")); err != nil || cfg.SessionTTL <= 0 {
+		errs = append(errs, errors.New("SESSION_TTL must be a positive duration such as 168h"))
+	}
+	if err := cfg.LogLevel.UnmarshalText([]byte(optional("LOG_LEVEL", "info"))); err != nil {
+		errs = append(errs, errors.New("LOG_LEVEL must be debug, info, warn or error"))
+	}
+	if len(cfg.Shop.Currency) != 3 {
+		errs = append(errs, errors.New("SHOP_CURRENCY must be a three-letter code such as VND"))
+	}
+	if _, err := time.LoadLocation(cfg.Shop.Timezone); err != nil {
+		errs = append(errs, errors.New("SHOP_TIMEZONE must be a name such as Asia/Ho_Chi_Minh"))
+	}
+	if cfg.Shop.TaxRateBps, err = strconv.ParseInt(optional("SHOP_TAX_RATE_BPS", "1000"), 10, 64); err != nil || cfg.Shop.TaxRateBps < 0 || cfg.Shop.TaxRateBps > 10_000 {
+		errs = append(errs, errors.New("SHOP_TAX_RATE_BPS must be between 0 and 10000 (1000 = 10%)"))
+	}
+	return cfg, errors.Join(errs...)
+}

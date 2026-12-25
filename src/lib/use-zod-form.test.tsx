@@ -47,14 +47,22 @@ describe('useZodForm', () => {
     await replace('Name', '  Bea ')
     expect(status()).toBe('edited')
     await save()
-    expect(onSubmit).toHaveBeenLastCalledWith({ ...ann, name: 'Bea' }, { name: 'Bea' })
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      { ...ann, name: 'Bea' },
+      { name: 'Bea' },
+      expect.any(Function),
+    )
   })
 
   it('counts an edit inside a nested field as a change to that field', async () => {
     render(<TestForm values={ann} />)
     await replace('Tag', 'b')
     await save()
-    expect(onSubmit).toHaveBeenLastCalledWith({ ...ann, tags: ['b'] }, { tags: ['b'] })
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      { ...ann, tags: ['b'] },
+      { tags: ['b'] },
+      expect.any(Function),
+    )
   })
 
   it('updates unedited fields, and keeps edited ones, when the record changes', async () => {

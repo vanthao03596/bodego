@@ -1,0 +1,240 @@
+// Package order shows orders and runs every operation on them. The rules live
+// in the SQL functions behind the store package.
+package order
+
+import (
+	"context"
+	"time"
+
+	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+)
+
+// Row is an order in the list.
+type Row struct {
+	ID                int64      `json:"id"`
+	Number            string     `json:"number"`
+	CreatedAt         time.Time  `json:"createdAt"`
+	Customer          string     `json:"customer" doc:"Name, or the email or phone number when there is none."`
+	Total             int64      `json:"total" doc:"What the order is worth now, after removals and returns."`
+	Balance           int64      `json:"balance" doc:"Above zero the shop owes the customer; below zero the customer still has to pay."`
+	ItemCount         int64      `json:"itemCount"`
+	FinancialStatus   string     `json:"financialStatus"`
+	FulfillmentStatus string     `json:"fulfillmentStatus"`
+	ReturnStatus      string     `json:"returnStatus"`
+	CancelledAt       *time.Time `json:"cancelledAt"`
+	ClosedAt          *time.Time `json:"closedAt"`
+}
+
+// Line is one product in the order, as it was when the customer bought it.
+type Line struct {
+	ID           int64          `json:"id"`
+	ProductID    *int64         `json:"productId"`
+	Title        string         `json:"title"`
+	VariantTitle *string        `json:"variantTitle"`
+	SKU          *string        `json:"sku"`
+	UnitPrice    int64          `json:"unitPrice"`
+	Quantity     int64          `json:"quantity"`
+	Removed      int64          `json:"removed" doc:"Units taken off the order before shipping."`
+	Returned     int64          `json:"returned"`
+	Discount     int64          `json:"discount"`
+	Tax          int64          `json:"tax"`
+	Properties   map[string]any `json:"properties"`
+}
+
+// ShippingLine is the shipping method the customer chose.
+type ShippingLine struct {
+	Title    string `json:"title"`
+	Price    int64  `json:"price"`
+	Discount int64  `json:"discount"`
+}
+
+// AppliedDiscount is a discount as it was when the order was placed.
+type AppliedDiscount struct {
+	Title  string  `json:"title"`
+	Code   *string `json:"code"`
+	Amount int64   `json:"amount"`
+}
+
+// ShipmentLine is one product to ship.
+type ShipmentLine struct {
+	ID        int64 `json:"id"`
+	LineID    int64 `json:"lineId"`
+	Quantity  int64 `json:"quantity"`
+	Remaining int64 `json:"remaining"`
+}
+
+// FulfillmentOrder is what one location still has to ship.
+type FulfillmentOrder struct {
+	ID             int64          `json:"id"`
+	Location       string         `json:"location"`
+	DeliveryMethod string         `json:"deliveryMethod"`
+	Status         string         `json:"status"`
+	Lines          []ShipmentLine `json:"lines" nullable:"false"`
+}
+
+// ShippedLine is one product in a parcel.
+type ShippedLine struct {
+	FulfillmentOrderLineID int64 `json:"fulfillmentOrderLineId"`
+	LineID                 int64 `json:"lineId"`
+	Quantity               int64 `json:"quantity"`
+	Returnable             int64 `json:"returnable"`
+}
+
+// Fulfillment is a parcel that has shipped.
+type Fulfillment struct {
+	ID             int64         `json:"id"`
+	Name           string        `json:"name"`
+	Carrier        *string       `json:"carrier"`
+	TrackingNumber *string       `json:"trackingNumber"`
+	CreatedAt      time.Time     `json:"createdAt"`
+	Lines          []ShippedLine `json:"lines" nullable:"false"`
+}
+
+// ReturnLine is one product the customer sends back.
+type ReturnLine struct {
+	ID            int64   `json:"id"`
+	LineID        int64   `json:"lineId"`
+	Quantity      int64   `json:"quantity"`
+	Received      int64   `json:"received"`
+	Reason        string  `json:"reason"`
+	Note          *string `json:"note"`
+	RestockingFee int64   `json:"restockingFee"`
+}
+
+// Return is a request to send products back.
+type Return struct {
+	ID          int64        `json:"id"`
+	Name        string       `json:"name"`
+	Status      string       `json:"status"`
+	ShippingFee int64        `json:"shippingFee"`
+	CreatedAt   time.Time    `json:"createdAt"`
+	ClosedAt    *time.Time   `json:"closedAt"`
+	Lines       []ReturnLine `json:"lines" nullable:"false"`
+}
+
+// Transaction is money that moved, or was supposed to.
+type Transaction struct {
+	ID        int64     `json:"id"`
+	Kind      string    `json:"kind"`
+	Status    string    `json:"status"`
+	Gateway   string    `json:"gateway"`
+	Amount    int64     `json:"amount"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// Event is one entry of the timeline.
+type Event struct {
+	ID        int64          `json:"id"`
+	Type      string         `json:"type"`
+	Actor     *string        `json:"actor"`
+	Payload   map[string]any `json:"payload"`
+	CreatedAt time.Time      `json:"createdAt"`
+}
+
+// Order has everything the detail page needs.
+type Order struct {
+	ID                int64             `json:"id"`
+	Number            string            `json:"number"`
+	CreatedAt         time.Time         `json:"createdAt"`
+	CancelledAt       *time.Time        `json:"cancelledAt"`
+	CancelReason      *string           `json:"cancelReason"`
+	ClosedAt          *time.Time        `json:"closedAt"`
+	FinancialStatus   string            `json:"financialStatus"`
+	FulfillmentStatus string            `json:"fulfillmentStatus"`
+	ReturnStatus      string            `json:"returnStatus"`
+	Channel           *string           `json:"channel"`
+	Currency          string            `json:"currency"`
+	Note              *string           `json:"note"`
+	CustomerID        *int64            `json:"customerId"`
+	CustomerName      string            `json:"customerName"`
+	Email             *string           `json:"email"`
+	Phone             *string           `json:"phone"`
+	ShippingAddress   *customer.Address `json:"shippingAddress"`
+	Subtotal          int64             `json:"subtotal"`
+	DiscountTotal     int64             `json:"discountTotal"`
+	ShippingTotal     int64             `json:"shippingTotal"`
+	TaxTotal          int64             `json:"taxTotal"`
+	Total             int64             `json:"total" doc:"When the order was placed."`
+	CurrentTotal      int64             `json:"currentTotal" doc:"After removals, returns and adjustments."`
+	Paid              int64             `json:"paid"`
+	Refunded          int64             `json:"refunded"`
+	Balance           int64             `json:"balance" doc:"Above zero the shop owes the customer; below zero the customer still has to pay."`
+
+	Lines             []Line             `json:"lines" nullable:"false" db:"-"`
+	ShippingLines     []ShippingLine     `json:"shippingLines" nullable:"false" db:"-"`
+	Discounts         []AppliedDiscount  `json:"discounts" nullable:"false" db:"-"`
+	FulfillmentOrders []FulfillmentOrder `json:"fulfillmentOrders" nullable:"false" db:"-"`
+	Fulfillments      []Fulfillment      `json:"fulfillments" nullable:"false" db:"-"`
+	Returns           []Return           `json:"returns" nullable:"false" db:"-"`
+	Transactions      []Transaction      `json:"transactions" nullable:"false" db:"-"`
+	Events            []Event            `json:"events" nullable:"false" db:"-"`
+}
+
+const customerName = `coalesce(nullif(concat_ws(' ', c.first_name, c.last_name), ''),
+	nullif(concat_ws(' ', o.shipping_address->>'first_name', o.shipping_address->>'last_name'), ''), o.email, o.phone, '')`
+
+func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
+	o, err := rest.Row[Order](ctx, db, `
+		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status,
+		       ch.name AS channel, o.currency, k.note, o.customer_id, `+customerName+` AS customer_name, o.email, o.phone, o.shipping_address,
+		       o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.balance::bigint
+		FROM orders o JOIN order_balance b ON b.order_id = o.id
+		LEFT JOIN customer c ON c.id = o.customer_id LEFT JOIN channel ch ON ch.id = o.channel_id LEFT JOIN cart k ON k.id = o.cart_id
+		WHERE o.id = $1`, id)
+	if err != nil {
+		return o, err
+	}
+	if o.Lines, err = rest.Rows[Line](ctx, db, `
+		SELECT l.id, l.product_id, l.title, l.variant_title, l.sku, l.unit_price, l.quantity, l.properties,
+		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NULL) AS removed,
+		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NOT NULL) AS returned,
+		       (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.order_line_id = l.id) AS discount,
+		       (SELECT coalesce(sum(t.amount), 0)::bigint FROM tax_line t WHERE t.order_line_id = l.id) AS tax
+		FROM order_line l WHERE l.order_id = $1 ORDER BY l.id`, id); err != nil {
+		return o, err
+	}
+	if o.ShippingLines, err = rest.Rows[ShippingLine](ctx, db, `
+		SELECT s.title, s.price, (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.shipping_line_id = s.id) AS discount
+		FROM order_shipping_line s WHERE s.order_id = $1 ORDER BY s.id`, id); err != nil {
+		return o, err
+	}
+	if o.Discounts, err = rest.Rows[AppliedDiscount](ctx, db, `
+		SELECT d.title, d.code, (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.order_id = d.order_id AND a.index = d.index) AS amount
+		FROM discount_application d WHERE d.order_id = $1 ORDER BY d.index`, id); err != nil {
+		return o, err
+	}
+	if o.FulfillmentOrders, err = rest.Rows[FulfillmentOrder](ctx, db, `
+		SELECT f.id, l.name AS location, f.delivery_method, f.status,
+		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', x.order_line_id, 'quantity', x.quantity, 'remaining', x.remaining_quantity) ORDER BY x.id)
+		        FROM fulfillment_order_line x WHERE x.fulfillment_order_id = f.id) AS lines
+		FROM fulfillment_order f JOIN location l ON l.id = f.location_id WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
+		return o, err
+	}
+	if o.Fulfillments, err = rest.Rows[Fulfillment](ctx, db, `
+		SELECT f.id, f.name, f.carrier, f.tracking_number, f.created_at,
+		       (SELECT json_agg(json_build_object('fulfillmentOrderLineId', x.fulfillment_order_line_id, 'lineId', r.order_line_id,
+		          'quantity', x.quantity, 'returnable', r.returnable) ORDER BY x.fulfillment_order_line_id)
+		        FROM fulfillment_line x JOIN returnable_line r ON r.fulfillment_id = x.fulfillment_id AND r.fulfillment_order_line_id = x.fulfillment_order_line_id
+		        WHERE x.fulfillment_id = f.id) AS lines
+		FROM fulfillment f WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
+		return o, err
+	}
+	if o.Returns, err = rest.Rows[Return](ctx, db, `
+		SELECT r.id, r.name, r.status, r.shipping_fee, r.created_at, r.closed_at,
+		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', l.order_line_id, 'quantity', x.quantity, 'reason', x.reason, 'note', x.note,
+		          'restockingFee', x.restocking_fee,
+		          'received', (SELECT coalesce(sum(quantity), 0) FROM refund_line WHERE return_line_id = x.id)) ORDER BY x.id)
+		        FROM return_line x JOIN fulfillment_order_line l ON l.id = x.fulfillment_order_line_id WHERE x.return_id = r.id) AS lines
+		FROM order_return r WHERE r.order_id = $1 ORDER BY r.id`, id); err != nil {
+		return o, err
+	}
+	if o.Transactions, err = rest.Rows[Transaction](ctx, db, `
+		SELECT id, kind, status, gateway, amount, created_at FROM payment_transaction WHERE order_id = $1 ORDER BY id`, id); err != nil {
+		return o, err
+	}
+	o.Events, err = rest.Rows[Event](ctx, db, `
+		SELECT e.id, e.type, u.name AS actor, e.payload, e.created_at
+		FROM order_event e LEFT JOIN users u ON u.id = e.actor_id WHERE e.order_id = $1 ORDER BY e.id DESC`, id)
+	return o, err
+}

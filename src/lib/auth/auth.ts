@@ -1,33 +1,66 @@
 import { useSyncExternalStore } from 'react'
 
+import { ApiError } from '../api/errors'
 import { http } from '../api/http'
-import { session, sessionSchema } from './session'
+import { SESSION_KEY, session, sessionUserSchema } from './session'
 
-export interface Credentials {
-  email: string
-  password: string
+let loading: Promise<void> | undefined
+
+async function fetchUser() {
+  try {
+    session.set(await http.get('/me', sessionUserSchema, { public: true }))
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error
+    session.set(null)
+  }
 }
 
 /** Read by route guards through router context, and by components directly. */
 export const auth = {
-  getUser: () => session.get()?.user ?? null,
+  getUser: session.get,
   isAuthenticated: () => session.get() !== null,
-  async login(credentials: Credentials) {
-    // Expects `{ token, user }` back. Change the path or `sessionSchema` to match your backend.
-    const result = await http.post('/auth/login', sessionSchema, {
-      body: credentials,
-      public: true,
+  /** Finds out who is signed in. Asks the API once; after that, `session` keeps up by itself. */
+  load() {
+    loading ??= fetchUser().catch((error: unknown) => {
+      loading = undefined // Try again next time.
+      throw error
     })
-    session.set(result)
+    return loading
   },
-  logout() {
+  /** Leaves the app for the identity provider, which comes back to `redirect`. */
+  loginUrl: (redirect: string) => `/auth/login?${new URLSearchParams({ redirect }).toString()}`,
+  async logout() {
+    let response: Response
+    try {
+      response = await fetch('/auth/logout', { method: 'POST' })
+    } catch {
+      throw new ApiError("Could not reach the server, so you're still signed in.", 0)
+    }
+    if (!response.ok) throw new ApiError("Signing out didn't work. Try again.", response.status)
     session.set(null)
   },
+  /** The API said the session is over. */
+  expire: () => session.set(null),
   subscribe: session.subscribe,
 }
 
 export type Auth = typeof auth
 
+// Signing in or out in another tab changes the cookie of this one too. Browsers
+// only fire `storage` in the tabs that didn't make the change; `key` is null
+// when the whole storage was cleared.
+window.addEventListener('storage', (event) => {
+  if (event.key !== SESSION_KEY && event.key !== null) return
+  // If this fails, the next request finds out.
+  fetchUser().catch(() => {})
+})
+
 export function useSessionUser() {
   return useSyncExternalStore(session.subscribe, auth.getUser)
+}
+
+/** Whether the signed-in person may change the shop. The API checks this again. */
+export function useCanEdit() {
+  const role = useSessionUser()?.role
+  return role === 'admin' || role === 'editor'
 }

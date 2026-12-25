@@ -1,8 +1,7 @@
 import { appConfig } from '../config/app'
 
-const { locale, currency } = appConfig
+const { locale } = appConfig
 
-const money = new Intl.NumberFormat(locale, { style: 'currency', currency })
 const count = new Intl.NumberFormat(locale)
 const countCompact = new Intl.NumberFormat(locale, {
   notation: 'compact',
@@ -29,8 +28,6 @@ const dateTime = new Intl.DateTimeFormat(locale, {
 })
 const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
 
-/** Formats an amount in major units (dollars, not cents) in the app currency. */
-export const formatCurrency = (amount: number) => money.format(amount)
 export const formatCount = (value: number) => count.format(value)
 export const formatCountCompact = (value: number) => countCompact.format(value)
 export const formatDate = (iso: string) => date.format(new Date(iso))

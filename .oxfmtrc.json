@@ -5,5 +5,5 @@
   "singleQuote": true,
   // Tailwind's recommended class order, in className and cn().
   "sortTailwindcss": { "stylesheet": "./src/styles.css", "functions": ["cn"] },
-  "ignorePatterns": ["pnpm-lock.yaml", "src/routeTree.gen.ts"]
+  "ignorePatterns": ["pnpm-lock.yaml", "src/routeTree.gen.ts", "api"]
 }

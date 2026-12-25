@@ -40,7 +40,7 @@ export const Route = createFileRoute('/_app/users')({
   validateSearch: usersSearch.schema,
   // Default values stay out of the URL: `/users` and `/users?page=1` are the same link.
   search: { middlewares: [stripSearchParams({ ...usersSearch.defaults, status: [] })] },
-  head: () => ({ meta: [{ title: pageTitle('Users') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Staff') }] }),
   component: UsersLayout,
 })
 
@@ -48,12 +48,12 @@ function UsersLayout() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Users"
-        description="People who can sign in to this workspace."
+        title="Staff"
+        description="People who can sign in here. Viewers only look, editors run the shop, admins also manage staff."
         actions={
           <ButtonLink to="/users/new" variant="primary">
             <PlusIcon />
-            New user
+            Add person
           </ButtonLink>
         }
       />
