@@ -185,7 +185,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			SQL: `SELECT c.id, coalesce(nullif(concat_ws(' ', c.first_name, c.last_name), ''), c.email, c.phone, '') AS name,
 				c.email, c.phone, c.state, c.created_at, ` + totals + `
 				FROM customer c
-				WHERE (strpos(lower(concat_ws(' ', c.first_name, c.last_name, c.email)), lower(@q)) > 0 OR (@phone <> '' AND strpos(c.phone, @phone) > 0))
+				WHERE (strpos(search_text(concat_ws(' ', c.first_name, c.last_name, c.email)), search_text(@q)) > 0 OR (@phone <> '' AND strpos(c.phone, @phone) > 0))
 				AND (cardinality(@state::text[]) = 0 OR c.state = ANY (@state))
 				AND (@group = 0 OR customer_in_group(c.id, @group))`,
 			Args:  pgx.NamedArgs{"phone": phone, "state": append([]string{}, in.State...), "group": in.GroupID},
@@ -244,7 +244,7 @@ func registerGroups(api huma.API, pool *pgxpool.Pool) {
 	}
 	rest.Handle(api, http.MethodGet, "/v1/customer-groups", "List customer groups", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Group]], error) {
 		return rest.Reply(rest.Find[Group](ctx, pool, *in, rest.List{
-			SQL:   selectGroup + ` WHERE strpos(lower(g.name), lower(@q)) > 0`,
+			SQL:   selectGroup + ` WHERE strpos(search_text(g.name), search_text(@q)) > 0`,
 			Sorts: map[string]string{"": "name", "name": "name"},
 		}))
 	})

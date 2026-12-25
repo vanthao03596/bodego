@@ -212,10 +212,11 @@ export const gatewayLabels: Record<Gateway, string> = {
   card: 'Card',
   other: 'Other',
 }
-export const gatewayName = (gateway: string) =>
-  gateways.find((known) => known === gateway)
-    ? gatewayLabels[gateway as Gateway]
-    : readable(gateway)
+export function gatewayName(gateway: string) {
+  if (gateway === 'fake') return 'Online (test)'
+  const known = gateways.find((name) => name === gateway)
+  return known ? gatewayLabels[known] : readable(gateway)
+}
 
 export const cancelReasons = [
   'customer',

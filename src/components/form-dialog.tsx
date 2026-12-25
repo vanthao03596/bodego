@@ -8,6 +8,7 @@ import { Spinner } from './ui'
 interface FormDialogProps {
   title: string
   submitLabel: string
+  cancelLabel?: string
   /** For actions that can't be taken back. */
   danger?: boolean
   wide?: boolean
@@ -28,6 +29,7 @@ interface FormDialogProps {
 export function FormDialog({
   title,
   submitLabel,
+  cancelLabel = 'Cancel',
   danger = false,
   wide = false,
   pending,
@@ -80,7 +82,7 @@ export function FormDialog({
         )}
         <div className="mt-5 flex justify-end gap-2">
           <Button onClick={onClose} disabled={pending}>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button
             type="submit"

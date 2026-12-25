@@ -71,9 +71,33 @@ beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace', 'editor')
   api.on['GET /v1/orders/1'] = () => order
+  api.on['GET /v1/payment-gateway'] = () => ({ name: '' })
 })
 
 describe('an order', () => {
+  it('gives a payment link when the shop has a gateway', async () => {
+    const user = userEvent.setup()
+    const url = 'https://shop.example/pay/abc'
+    api.on['GET /v1/payment-gateway'] = () => ({ name: 'fake' })
+    api.on['POST /v1/orders/1/payment-link'] = () => ({ url })
+    await openApp('/orders/1')
+    await user.click(await button('Payment link'))
+    const dialog = await screen.findByRole('dialog', { name: 'Payment link' })
+    expect(within(dialog).getByLabelText('Address')).toHaveProperty('value', url)
+    await user.click(within(dialog).getByRole('button', { name: 'Copy link' }))
+    await screen.findByText('Copied the payment link.')
+    expect(await navigator.clipboard.readText()).toBe(url)
+  })
+
+  it('has no payment link without a gateway', async () => {
+    await openApp('/orders/1')
+    await button('Record payment')
+    await waitFor(() =>
+      expect(api.requests.some(({ path }) => path === '/v1/payment-gateway')).toBe(true),
+    )
+    expect(screen.queryByRole('button', { name: 'Payment link' })).toBeNull()
+  })
+
   it('records a payment for what is still owed', async () => {
     const user = userEvent.setup()
     api.on['POST /v1/orders/1/payments'] = () => ({

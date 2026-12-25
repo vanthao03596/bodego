@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { http } from '../../lib/api/http'
 import { pageSchema } from '../../lib/api/types'
 import { createResource } from '../../lib/crud/resource'
+import { resizeImage } from '../../lib/resize-image'
 import { productRowSchema, productSchema, variantRowSchema } from './model'
 import type { Product, ProductInput, ProductRow } from './model'
 
@@ -14,12 +15,11 @@ export const productsResource = createResource<
   ProductRow
 >({ key: 'products', path: '/products', schema: productSchema, row: productRowSchema })
 
-const channelSchema = z.object({ id: z.number().int(), name: z.string() })
-
-export const channelsQuery = queryOptions({
-  queryKey: ['channels'],
-  queryFn: ({ signal }) => http.get('/channels', z.array(channelSchema), { signal }),
-})
+/** Stores an image, made smaller first. One that no saved product uses is deleted after a day. */
+export async function uploadImage(file: File) {
+  const body = await resizeImage(file)
+  return http.post('/images', z.object({ id: z.string() }), { body })
+}
 
 const variantPageSchema = pageSchema(variantRowSchema)
 

@@ -37,7 +37,7 @@ func newTestApp(t *testing.T) *testApp {
 	a.url = "http://" + srv.Listener.Addr().String()
 	handler, jobs, err := build(t.Context(), config.Config{
 		BaseURL: a.url, OIDCIssuer: a.idp.URL, OIDCClientID: fakeidp.ClientID, OIDCClientSecret: fakeidp.ClientSecret,
-		FirstAdminEmail: "alice@example.com", SessionTTL: time.Hour,
+		FirstAdminEmail: "alice@example.com", SessionTTL: time.Hour, PaymentGateway: "fake",
 		Shop: config.Shop{Currency: "VND", Timezone: "Asia/Ho_Chi_Minh", TaxRateBps: 1000},
 	}, a.pool)
 	if err != nil {

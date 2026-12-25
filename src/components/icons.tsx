@@ -194,3 +194,15 @@ export const LocationsIcon = (props: IconProps) => (
     <path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z" />
   </Icon>
 )
+
+export const ChannelsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5" />
+  </Icon>
+)
+
+export const PriceListsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M6 3h12v18H6zM9.5 8h5M9.500 12h5M9.500 16h3" />
+  </Icon>
+)

@@ -114,7 +114,7 @@ export function SearchPicker<TData, T, TKey extends QueryKey>({
         role="listbox"
         aria-label={label}
         hidden={!open}
-        className="absolute top-full z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-gray-200 bg-white py-1 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900"
+        className="absolute top-full z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-gray-200 bg-white py-1 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900"
       >
         {found.map(({ key, label: name, detail, item }, position) => (
           // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the input handles the keys

@@ -134,7 +134,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 					SELECT coalesce(sum(available), 0)::bigint AS available, coalesce(sum(committed), 0)::bigint AS committed,
 					       coalesce(sum(unavailable), 0)::bigint AS unavailable, coalesce(sum(on_hand), 0)::bigint AS on_hand
 					FROM stock_level WHERE inventory_item_id = i.id AND (@location = 0 OR location_id = @location)) s
-				WHERE i.tracked AND p.status <> 'archived' AND strpos(lower(concat_ws(' ', p.title, v.title, i.sku)), lower(@q)) > 0
+				WHERE i.tracked AND p.status <> 'archived' AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0
 				AND (NOT @low OR (p.status = 'active' AND s.available <= 5))`,
 			Args:  pgx.NamedArgs{"location": in.LocationID, "low": in.Low},
 			Sorts: map[string]string{"": "product_title", "product": "product_title", "sku": "sku", "available": "available", "onHand": "on_hand"},
@@ -165,7 +165,7 @@ func registerLocations(api huma.API, pool *pgxpool.Pool) {
 	}
 	rest.Handle(api, http.MethodGet, "/v1/locations", "List locations", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Location]], error) {
 		return rest.Reply(rest.Find[Location](ctx, pool, *in, rest.List{
-			SQL:   `SELECT id, name, priority FROM location WHERE strpos(lower(name), lower(@q)) > 0`,
+			SQL:   `SELECT id, name, priority FROM location WHERE strpos(search_text(name), search_text(@q)) > 0`,
 			Sorts: map[string]string{"": "priority", "name": "name", "priority": "priority"},
 		}))
 	})

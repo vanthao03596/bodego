@@ -26,6 +26,7 @@ import (
 	"github.com/vanthao03596/tanstack-admin/api/internal/httpapi"
 	"github.com/vanthao03596/tanstack-admin/api/internal/inventory"
 	"github.com/vanthao03596/tanstack-admin/api/internal/order"
+	"github.com/vanthao03596/tanstack-admin/api/internal/payment"
 	"github.com/vanthao03596/tanstack-admin/api/internal/postgres"
 	"github.com/vanthao03596/tanstack-admin/api/internal/shipping"
 	"github.com/vanthao03596/tanstack-admin/api/internal/staff"
@@ -96,11 +97,12 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	workers := river.NewWorkers()
 	river.AddWorker(workers, auth.NewCleanupWorker(pool))
 	river.AddWorker(workers, catalog.NewRebuildWorker(pool))
+	river.AddWorker(workers, catalog.NewImageCleanupWorker(pool))
 	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Logger:       slog.Default(),
 		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 10}},
 		Workers:      workers,
-		PeriodicJobs: []*river.PeriodicJob{auth.CleanupSchedule()},
+		PeriodicJobs: []*river.PeriodicJob{auth.CleanupSchedule(), catalog.ImageCleanupSchedule()},
 	})
 	if err != nil {
 		return nil, nil, err
@@ -112,6 +114,14 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	})
 	if err != nil {
 		return nil, nil, err
+	}
+
+	gateway, err := payment.NewGateway(cfg.PaymentGateway)
+	if err != nil {
+		return nil, nil, fmt.Errorf("PAYMENT_GATEWAY: %w", err)
+	}
+	if cfg.PaymentGateway == "fake" {
+		slog.WarnContext(ctx, "the fake payment gateway is on: anyone with a payment link can mark that order as paid")
 	}
 
 	mux := http.NewServeMux()
@@ -129,7 +139,8 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	shop := &store.Store{DB: pool, TaxRateBps: cfg.Shop.TaxRateBps}
 	dashboard.Register(api, pool, cfg.Shop.Timezone)
 	order.Register(api, pool, shop, cfg.Shop.Currency)
-	catalog.Register(api, pool, jobs)
+	catalog.Register(mux, api, pool, jobs, cfg.Shop.Currency)
+	payment.Register(mux, api, pool, shop, gateway, cfg.BaseURL)
 	inventory.Register(api, pool, shop)
 	customer.Register(api, pool)
 	discount.Register(api, pool)

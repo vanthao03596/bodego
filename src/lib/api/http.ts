@@ -17,6 +17,7 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export interface RequestOptions {
   query?: QueryParams
+  /** Sent as JSON, except for a file (`Blob`), which goes as it is. */
   body?: unknown
   signal?: AbortSignal
   /** Skips the 401 handling. For asking who is signed in, where 401 means nobody. */
@@ -92,7 +93,9 @@ function toSearchParams(query: QueryParams = {}) {
 async function send(method: HttpMethod, path: string, options: RequestOptions = {}) {
   const { body, signal } = options
   const headers = new Headers({ Accept: 'application/json' })
-  if (body !== undefined) headers.set('Content-Type', 'application/json')
+  const isFile = body instanceof Blob
+  if (isFile) headers.set('Content-Type', 'application/octet-stream')
+  else if (body !== undefined) headers.set('Content-Type', 'application/json')
   const search = toSearchParams(options.query).toString()
   const userId = session.get()?.id
 
@@ -101,7 +104,7 @@ async function send(method: HttpMethod, path: string, options: RequestOptions = 
     response = await fetch(`${API_URL}${path}${search ? `?${search}` : ''}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: isFile ? body : JSON.stringify(body),
       signal,
     })
   } catch (cause) {

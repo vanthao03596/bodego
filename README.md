@@ -95,7 +95,7 @@ layout has the auth guard and the app shell. The Vite plugin generates
 - The item a write returns is cached as that item's detail and shown without
   fetching it again.
 - The session is an httpOnly cookie, so the API has to be on the same origin: the
-  dev server proxies `/v1` and `/auth` to `localhost:8080`. A 401 sends the user to
+  dev server proxies `/v1`, `/auth`, `/images` and `/pay` to `localhost:8080`. A 401 sends the user to
   the login page, which returns them afterwards.
 - Filters with several values repeat the key: `?status=active&status=draft`.
 - Errors with a `location` such as `body.title` show next to that form field.
@@ -242,5 +242,5 @@ extension shows problems and formats on save.
 
 ## Not included yet
 
-Product images and descriptions, price lists, managing sales channels, a payment
-provider (staff record payments by hand) and translations of the panel.
+A real payment provider (there is a fake one to try the flow with, see
+`api/README.md`), refunds through a provider and translations of the panel.

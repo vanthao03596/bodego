@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
+import { Route as AppChannelsRouteImport } from './routes/_app/channels'
 import { Route as AppCollectionsRouteRouteImport } from './routes/_app/collections/route'
 import { Route as AppCustomerGroupsRouteImport } from './routes/_app/customer-groups'
 import { Route as AppCustomersRouteRouteImport } from './routes/_app/customers/route'
@@ -21,6 +22,7 @@ import { Route as AppDiscountsRouteRouteImport } from './routes/_app/discounts/r
 import { Route as AppInventoryRouteRouteImport } from './routes/_app/inventory/route'
 import { Route as AppLocationsRouteImport } from './routes/_app/locations'
 import { Route as AppOrdersRouteRouteImport } from './routes/_app/orders/route'
+import { Route as AppPriceListsRouteRouteImport } from './routes/_app/price-lists/route'
 import { Route as AppProductsRouteRouteImport } from './routes/_app/products/route'
 import { Route as AppShippingRouteImport } from './routes/_app/shipping'
 import { Route as AppUsersRouteRouteImport } from './routes/_app/users/route'
@@ -38,6 +40,9 @@ import { Route as AppInventoryItemIdRouteImport } from './routes/_app/inventory_
 import { Route as AppOrdersIndexRouteImport } from './routes/_app/orders/index'
 import { Route as AppOrdersOrderIdRouteImport } from './routes/_app/orders_/$orderId'
 import { Route as AppOrdersNewRouteImport } from './routes/_app/orders_/new'
+import { Route as AppPriceListsIndexRouteImport } from './routes/_app/price-lists/index'
+import { Route as AppPriceListsPriceListIdRouteImport } from './routes/_app/price-lists_/$priceListId'
+import { Route as AppPriceListsNewRouteImport } from './routes/_app/price-lists_/new'
 import { Route as AppProductsIndexRouteImport } from './routes/_app/products/index'
 import { Route as AppProductsProductIdRouteImport } from './routes/_app/products_/$productId'
 import { Route as AppProductsNewRouteImport } from './routes/_app/products_/new'
@@ -67,6 +72,11 @@ const LogoutRoute = LogoutRouteImport.update({
   id: '/logout',
   path: '/logout',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppChannelsRoute = AppChannelsRouteImport.update({
+  id: '/channels',
+  path: '/channels',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppCollectionsRouteRoute = AppCollectionsRouteRouteImport.update({
   id: '/collections',
@@ -106,6 +116,11 @@ const AppLocationsRoute = AppLocationsRouteImport.update({
 const AppOrdersRouteRoute = AppOrdersRouteRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPriceListsRouteRoute = AppPriceListsRouteRouteImport.update({
+  id: '/price-lists',
+  path: '/price-lists',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProductsRouteRoute = AppProductsRouteRouteImport.update({
@@ -194,6 +209,22 @@ const AppOrdersNewRoute = AppOrdersNewRouteImport.update({
   path: '/orders/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPriceListsIndexRoute = AppPriceListsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppPriceListsRouteRoute,
+} as any)
+const AppPriceListsPriceListIdRoute =
+  AppPriceListsPriceListIdRouteImport.update({
+    id: '/price-lists_/$priceListId',
+    path: '/price-lists/$priceListId',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppPriceListsNewRoute = AppPriceListsNewRouteImport.update({
+  id: '/price-lists_/new',
+  path: '/price-lists/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProductsIndexRoute = AppProductsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -254,8 +285,10 @@ export interface FileRoutesByFullPath {
   '/discounts': typeof AppDiscountsRouteRouteWithChildren
   '/inventory': typeof AppInventoryRouteRouteWithChildren
   '/orders': typeof AppOrdersRouteRouteWithChildren
+  '/price-lists': typeof AppPriceListsRouteRouteWithChildren
   '/products': typeof AppProductsRouteRouteWithChildren
   '/users': typeof AppUsersRouteRouteWithChildren
+  '/channels': typeof AppChannelsRoute
   '/customer-groups': typeof AppCustomerGroupsRoute
   '/dashboard': typeof AppDashboardRoute
   '/locations': typeof AppLocationsRoute
@@ -270,6 +303,8 @@ export interface FileRoutesByFullPath {
   '/inventory/$itemId': typeof AppInventoryItemIdRoute
   '/orders/$orderId': typeof AppOrdersOrderIdRoute
   '/orders/new': typeof AppOrdersNewRoute
+  '/price-lists/$priceListId': typeof AppPriceListsPriceListIdRoute
+  '/price-lists/new': typeof AppPriceListsNewRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/products/new': typeof AppProductsNewRoute
   '/shipping/$zoneId': typeof AppShippingZoneIdRoute
@@ -280,6 +315,7 @@ export interface FileRoutesByFullPath {
   '/discounts/': typeof AppDiscountsIndexRoute
   '/inventory/': typeof AppInventoryIndexRoute
   '/orders/': typeof AppOrdersIndexRoute
+  '/price-lists/': typeof AppPriceListsIndexRoute
   '/products/': typeof AppProductsIndexRoute
   '/users/': typeof AppUsersIndexRoute
   '/users/$userId/edit': typeof AppUsersUserIdEditRoute
@@ -289,6 +325,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/channels': typeof AppChannelsRoute
   '/customer-groups': typeof AppCustomerGroupsRoute
   '/dashboard': typeof AppDashboardRoute
   '/locations': typeof AppLocationsRoute
@@ -302,6 +339,8 @@ export interface FileRoutesByTo {
   '/inventory/$itemId': typeof AppInventoryItemIdRoute
   '/orders/$orderId': typeof AppOrdersOrderIdRoute
   '/orders/new': typeof AppOrdersNewRoute
+  '/price-lists/$priceListId': typeof AppPriceListsPriceListIdRoute
+  '/price-lists/new': typeof AppPriceListsNewRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/products/new': typeof AppProductsNewRoute
   '/shipping/$zoneId': typeof AppShippingZoneIdRoute
@@ -312,6 +351,7 @@ export interface FileRoutesByTo {
   '/discounts': typeof AppDiscountsIndexRoute
   '/inventory': typeof AppInventoryIndexRoute
   '/orders': typeof AppOrdersIndexRoute
+  '/price-lists': typeof AppPriceListsIndexRoute
   '/products': typeof AppProductsIndexRoute
   '/users': typeof AppUsersIndexRoute
   '/users/$userId/edit': typeof AppUsersUserIdEditRoute
@@ -328,8 +368,10 @@ export interface FileRoutesById {
   '/_app/discounts': typeof AppDiscountsRouteRouteWithChildren
   '/_app/inventory': typeof AppInventoryRouteRouteWithChildren
   '/_app/orders': typeof AppOrdersRouteRouteWithChildren
+  '/_app/price-lists': typeof AppPriceListsRouteRouteWithChildren
   '/_app/products': typeof AppProductsRouteRouteWithChildren
   '/_app/users': typeof AppUsersRouteRouteWithChildren
+  '/_app/channels': typeof AppChannelsRoute
   '/_app/customer-groups': typeof AppCustomerGroupsRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/locations': typeof AppLocationsRoute
@@ -344,6 +386,8 @@ export interface FileRoutesById {
   '/_app/inventory_/$itemId': typeof AppInventoryItemIdRoute
   '/_app/orders_/$orderId': typeof AppOrdersOrderIdRoute
   '/_app/orders_/new': typeof AppOrdersNewRoute
+  '/_app/price-lists_/$priceListId': typeof AppPriceListsPriceListIdRoute
+  '/_app/price-lists_/new': typeof AppPriceListsNewRoute
   '/_app/products_/$productId': typeof AppProductsProductIdRoute
   '/_app/products_/new': typeof AppProductsNewRoute
   '/_app/shipping_/$zoneId': typeof AppShippingZoneIdRoute
@@ -354,6 +398,7 @@ export interface FileRoutesById {
   '/_app/discounts/': typeof AppDiscountsIndexRoute
   '/_app/inventory/': typeof AppInventoryIndexRoute
   '/_app/orders/': typeof AppOrdersIndexRoute
+  '/_app/price-lists/': typeof AppPriceListsIndexRoute
   '/_app/products/': typeof AppProductsIndexRoute
   '/_app/users/': typeof AppUsersIndexRoute
   '/_app/users_/$userId/edit': typeof AppUsersUserIdEditRoute
@@ -370,8 +415,10 @@ export interface FileRouteTypes {
     | '/discounts'
     | '/inventory'
     | '/orders'
+    | '/price-lists'
     | '/products'
     | '/users'
+    | '/channels'
     | '/customer-groups'
     | '/dashboard'
     | '/locations'
@@ -386,6 +433,8 @@ export interface FileRouteTypes {
     | '/inventory/$itemId'
     | '/orders/$orderId'
     | '/orders/new'
+    | '/price-lists/$priceListId'
+    | '/price-lists/new'
     | '/products/$productId'
     | '/products/new'
     | '/shipping/$zoneId'
@@ -396,6 +445,7 @@ export interface FileRouteTypes {
     | '/discounts/'
     | '/inventory/'
     | '/orders/'
+    | '/price-lists/'
     | '/products/'
     | '/users/'
     | '/users/$userId/edit'
@@ -405,6 +455,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/logout'
+    | '/channels'
     | '/customer-groups'
     | '/dashboard'
     | '/locations'
@@ -418,6 +469,8 @@ export interface FileRouteTypes {
     | '/inventory/$itemId'
     | '/orders/$orderId'
     | '/orders/new'
+    | '/price-lists/$priceListId'
+    | '/price-lists/new'
     | '/products/$productId'
     | '/products/new'
     | '/shipping/$zoneId'
@@ -428,6 +481,7 @@ export interface FileRouteTypes {
     | '/discounts'
     | '/inventory'
     | '/orders'
+    | '/price-lists'
     | '/products'
     | '/users'
     | '/users/$userId/edit'
@@ -443,8 +497,10 @@ export interface FileRouteTypes {
     | '/_app/discounts'
     | '/_app/inventory'
     | '/_app/orders'
+    | '/_app/price-lists'
     | '/_app/products'
     | '/_app/users'
+    | '/_app/channels'
     | '/_app/customer-groups'
     | '/_app/dashboard'
     | '/_app/locations'
@@ -459,6 +515,8 @@ export interface FileRouteTypes {
     | '/_app/inventory_/$itemId'
     | '/_app/orders_/$orderId'
     | '/_app/orders_/new'
+    | '/_app/price-lists_/$priceListId'
+    | '/_app/price-lists_/new'
     | '/_app/products_/$productId'
     | '/_app/products_/new'
     | '/_app/shipping_/$zoneId'
@@ -469,6 +527,7 @@ export interface FileRouteTypes {
     | '/_app/discounts/'
     | '/_app/inventory/'
     | '/_app/orders/'
+    | '/_app/price-lists/'
     | '/_app/products/'
     | '/_app/users/'
     | '/_app/users_/$userId/edit'
@@ -511,6 +570,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/logout'
       preLoaderRoute: typeof LogoutRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/channels': {
+      id: '/_app/channels'
+      path: '/channels'
+      fullPath: '/channels'
+      preLoaderRoute: typeof AppChannelsRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/collections': {
       id: '/_app/collections'
@@ -566,6 +632,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/orders'
       preLoaderRoute: typeof AppOrdersRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/price-lists': {
+      id: '/_app/price-lists'
+      path: '/price-lists'
+      fullPath: '/price-lists'
+      preLoaderRoute: typeof AppPriceListsRouteRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/products': {
@@ -685,6 +758,27 @@ declare module '@tanstack/react-router' {
       path: '/orders/new'
       fullPath: '/orders/new'
       preLoaderRoute: typeof AppOrdersNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/price-lists/': {
+      id: '/_app/price-lists/'
+      path: '/'
+      fullPath: '/price-lists/'
+      preLoaderRoute: typeof AppPriceListsIndexRouteImport
+      parentRoute: typeof AppPriceListsRouteRoute
+    }
+    '/_app/price-lists_/$priceListId': {
+      id: '/_app/price-lists_/$priceListId'
+      path: '/price-lists/$priceListId'
+      fullPath: '/price-lists/$priceListId'
+      preLoaderRoute: typeof AppPriceListsPriceListIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/price-lists_/new': {
+      id: '/_app/price-lists_/new'
+      path: '/price-lists/new'
+      fullPath: '/price-lists/new'
+      preLoaderRoute: typeof AppPriceListsNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/products/': {
@@ -816,6 +910,17 @@ const AppOrdersRouteRouteWithChildren = AppOrdersRouteRoute._addFileChildren(
   AppOrdersRouteRouteChildren,
 )
 
+interface AppPriceListsRouteRouteChildren {
+  AppPriceListsIndexRoute: typeof AppPriceListsIndexRoute
+}
+
+const AppPriceListsRouteRouteChildren: AppPriceListsRouteRouteChildren = {
+  AppPriceListsIndexRoute: AppPriceListsIndexRoute,
+}
+
+const AppPriceListsRouteRouteWithChildren =
+  AppPriceListsRouteRoute._addFileChildren(AppPriceListsRouteRouteChildren)
+
 interface AppProductsRouteRouteChildren {
   AppProductsIndexRoute: typeof AppProductsIndexRoute
 }
@@ -858,8 +963,10 @@ interface AppRouteChildren {
   AppDiscountsRouteRoute: typeof AppDiscountsRouteRouteWithChildren
   AppInventoryRouteRoute: typeof AppInventoryRouteRouteWithChildren
   AppOrdersRouteRoute: typeof AppOrdersRouteRouteWithChildren
+  AppPriceListsRouteRoute: typeof AppPriceListsRouteRouteWithChildren
   AppProductsRouteRoute: typeof AppProductsRouteRouteWithChildren
   AppUsersRouteRoute: typeof AppUsersRouteRouteWithChildren
+  AppChannelsRoute: typeof AppChannelsRoute
   AppCustomerGroupsRoute: typeof AppCustomerGroupsRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppLocationsRoute: typeof AppLocationsRoute
@@ -874,6 +981,8 @@ interface AppRouteChildren {
   AppInventoryItemIdRoute: typeof AppInventoryItemIdRoute
   AppOrdersOrderIdRoute: typeof AppOrdersOrderIdRoute
   AppOrdersNewRoute: typeof AppOrdersNewRoute
+  AppPriceListsPriceListIdRoute: typeof AppPriceListsPriceListIdRoute
+  AppPriceListsNewRoute: typeof AppPriceListsNewRoute
   AppProductsProductIdRoute: typeof AppProductsProductIdRoute
   AppProductsNewRoute: typeof AppProductsNewRoute
   AppShippingZoneIdRoute: typeof AppShippingZoneIdRoute
@@ -887,8 +996,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppDiscountsRouteRoute: AppDiscountsRouteRouteWithChildren,
   AppInventoryRouteRoute: AppInventoryRouteRouteWithChildren,
   AppOrdersRouteRoute: AppOrdersRouteRouteWithChildren,
+  AppPriceListsRouteRoute: AppPriceListsRouteRouteWithChildren,
   AppProductsRouteRoute: AppProductsRouteRouteWithChildren,
   AppUsersRouteRoute: AppUsersRouteRouteWithChildren,
+  AppChannelsRoute: AppChannelsRoute,
   AppCustomerGroupsRoute: AppCustomerGroupsRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppLocationsRoute: AppLocationsRoute,
@@ -903,6 +1014,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppInventoryItemIdRoute: AppInventoryItemIdRoute,
   AppOrdersOrderIdRoute: AppOrdersOrderIdRoute,
   AppOrdersNewRoute: AppOrdersNewRoute,
+  AppPriceListsPriceListIdRoute: AppPriceListsPriceListIdRoute,
+  AppPriceListsNewRoute: AppPriceListsNewRoute,
   AppProductsProductIdRoute: AppProductsProductIdRoute,
   AppProductsNewRoute: AppProductsNewRoute,
   AppShippingZoneIdRoute: AppShippingZoneIdRoute,

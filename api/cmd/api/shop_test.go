@@ -373,7 +373,7 @@ func TestDemoShop(t *testing.T) {
 	}
 	// Every list works with every way of sorting that the panel offers.
 	for path, sorts := range map[string][]string{
-		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},
+		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "price-lists": {"name", "adjustmentBps"}, "channels": {"name"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},
 		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "users": {"name", "email", "createdAt"},
 	} {
 		for _, sort := range sorts {

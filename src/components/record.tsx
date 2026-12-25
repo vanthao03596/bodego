@@ -74,11 +74,14 @@ export function FormSection({
 export function FormFooter({
   dirty,
   saving,
+  waiting = false,
   error,
   submitLabel,
 }: {
   dirty: boolean
   saving: boolean
+  /** Holds back saving, for example until a file is uploaded. */
+  waiting?: boolean
   error: Error | null
   submitLabel: string
 }) {
@@ -90,11 +93,11 @@ export function FormFooter({
           Couldn't save: {errorMessage(error)}
         </p>
       )}
-      <Button type="submit" variant="primary" disabled={!dirty || saving}>
+      <Button type="submit" variant="primary" disabled={!dirty || saving || waiting}>
         {saving && <Spinner className="size-3.5" />}
         {submitLabel}
       </Button>
-      <UnsavedChangesGuard dirty={dirty} saving={saving} />
+      <UnsavedChangesGuard dirty={dirty || waiting} saving={saving} />
     </div>
   )
 }

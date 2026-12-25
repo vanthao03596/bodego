@@ -79,7 +79,7 @@ func Fill(ctx context.Context, pool *pgxpool.Pool, s *store.Store, currency stri
 		return ErrNotEmpty
 	}
 	d := &shop{Store: s, currency: currency, random: rand.New(rand.NewPCG(1, 2))} //nolint:gosec // Repeatable on purpose.
-	for _, step := range []func(context.Context) error{d.settings, d.products, d.collections, d.customers, d.discounts, d.orders} {
+	for _, step := range []func(context.Context) error{d.settings, d.products, d.collections, d.customers, d.priceLists, d.discounts, d.orders} {
 		if err := step(ctx); err != nil {
 			return err
 		}
@@ -111,11 +111,14 @@ func (d *shop) settings(ctx context.Context) error {
 func (d *shop) products(ctx context.Context) error {
 	for n, p := range products {
 		var id int64
-		if err := d.id(ctx, &id, `INSERT INTO product (title, handle, status, attributes) VALUES ($1, $2, $3, jsonb_build_object('material', $4::text)) RETURNING id`,
-			p.title, p.handle, p.status, p.material); err != nil {
+		if err := d.id(ctx, &id, `INSERT INTO product (title, handle, status, attributes, description) VALUES ($1, $2, $3, jsonb_build_object('material', $4::text), $5) RETURNING id`,
+			p.title, p.handle, p.status, p.material, description(p)); err != nil {
 			return err
 		}
 		if err := d.exec(ctx, `INSERT INTO product_publication (channel_id, product_id) SELECT id, $1::bigint FROM channel WHERE id = $2 OR $1::bigint % 2 = 0`, id, d.channel); err != nil {
+			return err
+		}
+		if err := d.pictures(ctx, id, p); err != nil {
 			return err
 		}
 		position := 0
@@ -141,6 +144,27 @@ func (d *shop) products(ctx context.Context) error {
 					return err
 				}
 			}
+		}
+	}
+	return nil
+}
+
+func description(p product) string {
+	return "<p><strong>" + p.title + "</strong>, chất liệu " + strings.ToLower(p.material) + ", dễ phối đồ và mặc được quanh năm.</p>" +
+		"<ul><li>Đổi trả trong 7 ngày</li><li>Giặt máy ở nhiệt độ thường</li></ul>"
+}
+
+// pictures adds one image for each color.
+func (d *shop) pictures(ctx context.Context, id int64, p product) error {
+	for i, paint := range orNone(p.colors) {
+		data, err := picture(p.title, paint)
+		if err != nil {
+			return err
+		}
+		if err := d.exec(ctx, `WITH i AS (INSERT INTO image (content_type, data) VALUES ('image/png', $2) RETURNING id)
+			INSERT INTO product_image (product_id, image_id, alt, position) SELECT $1, i.id, $3, $4 FROM i`,
+			id, data, strings.Trim(p.title+", "+strings.ToLower(paint), " ,"), i+1); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -208,6 +232,18 @@ func (d *shop) customers(ctx context.Context) error {
 		}
 	}
 	return d.exec(ctx, `INSERT INTO customer_group_member (group_id, customer_id) SELECT g.id, c.id FROM customer_group g, customer c WHERE g.name = 'VIP' AND c.id % 9 = 0`)
+}
+
+func (d *shop) priceLists(ctx context.Context) error {
+	if err := d.exec(ctx, `INSERT INTO price_list (name, currency, adjustment_bps) VALUES ('Giá VIP', $1, -1000), ('Giá Shopee', $1, 500)`, d.currency); err != nil {
+		return err
+	}
+	return d.exec(ctx, `
+		INSERT INTO price_list_assignment (price_list_id, customer_group_id, priority) SELECT l.id, g.id, 10 FROM price_list l, customer_group g WHERE l.name = 'Giá VIP' AND g.name = 'VIP';
+		INSERT INTO price_list_assignment (price_list_id, channel_id, priority) SELECT l.id, c.id, 20 FROM price_list l, channel c WHERE l.name = 'Giá Shopee' AND c.name = 'Shopee';
+		INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) SELECT l.id, v.id, q.min_qty, q.price
+		  FROM price_list l, product_variant v JOIN product p ON p.id = v.product_id, (VALUES (1, 129000), (10, 119000)) AS q(min_qty, price)
+		  WHERE l.name = 'Giá VIP' AND p.handle = 'tui-tote-canvas'`)
 }
 
 func (d *shop) discounts(ctx context.Context) error {

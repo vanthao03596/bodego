@@ -23,6 +23,7 @@ type Config struct {
 	LogLevel         slog.Level
 	FirstAdminEmail  string
 	WebDir           string
+	PaymentGateway   string // Empty turns online payments off.
 	Shop             Shop
 }
 
@@ -60,6 +61,7 @@ func Load(getenv func(string) string) (Config, error) {
 		OIDCClientSecret: required("OIDC_CLIENT_SECRET"),
 		FirstAdminEmail:  optional("FIRST_ADMIN_EMAIL", ""),
 		WebDir:           optional("WEB_DIR", ""),
+		PaymentGateway:   optional("PAYMENT_GATEWAY", ""),
 		Shop: Shop{
 			Currency: optional("SHOP_CURRENCY", "VND"),
 			Timezone: optional("SHOP_TIMEZONE", "Asia/Ho_Chi_Minh"),

@@ -31,7 +31,8 @@ internal/store/      the shop's rules that need the database: carts, placing ord
                      payments, shipping, returns, refunds, stock
 internal/pricing/    discounts, tax and shipping prices; no database
 internal/order/      orders and draft orders over HTTP
-internal/catalog/    products, variants and collections
+internal/catalog/    products, images, collections, sales channels and price lists
+internal/payment/    payment links and gateways
 internal/inventory/  stock and locations
 internal/customer/   customers and groups
 internal/discount/   discounts and codes
@@ -50,11 +51,13 @@ internal/postgres/   connection pool, migrations and test databases
 - **Money and stock move in SQL functions** (`db/migrations/00003_shop_functions.sql`), each in one transaction. `internal/store` calls them, and nothing else should write those tables.
 - **Actions that move money or stock take a `key`.** Sending the same one again changes nothing, so a client can safely retry.
 - **Roles are checked for every route**, by method: viewers read, editors also write, and only admins reach `/v1/users`. `internal/store` itself doesn't check anything.
-- **Payments and refunds are records.** No payment provider is connected, so staff write down what they received or gave back.
+- **Online payments go through a `payment.Gateway`.** The only one so far is `fake` (`PAYMENT_GATEWAY`): its page pretends to pay, and anyone with a payment link can mark that order as paid, so leave it off in a live shop. To connect a real one, implement the interface in `internal/payment` and check the provider's signature before calling `settle`. Payments made another way, and all refunds, are records that staff enter.
+- **Images are stored in Postgres**, so a database backup has them too, and served at `/images/{id}`. The panel makes them smaller before it uploads them. Ones that no product uses are deleted after a day.
+- **Searches ignore accents**, through the SQL function `search_text`.
 - **Handlers can return any error.** Unexpected ones are logged and the client gets a plain 500.
 - **Jobs must be safe to repeat.** River retries failed jobs. Queue them with `InsertTx` in the same transaction as your data.
 - **Every operation has 10 seconds** (`requestTimeout`). Move longer work to a job.
-- **The frontend has to be on the same origin.** The dev server proxies `/v1` and `/auth`, and the Docker image contains the built panel. Writes from other origins are blocked.
+- **The frontend has to be on the same origin.** The dev server proxies `/v1`, `/auth`, `/images` and `/pay`, and the Docker image contains the built panel. Writes from other origins are blocked.
 
 Tests need Postgres (`make up`). Each test gets its own database.
 

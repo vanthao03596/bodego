@@ -137,7 +137,7 @@ func saveMethod(ctx context.Context, tx pgx.Tx, zone int64, m Method) error {
 func Register(api huma.API, pool *pgxpool.Pool) {
 	rest.Handle(api, http.MethodGet, "/v1/shipping-zones", "List shipping zones", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Zone]], error) {
 		return rest.Reply(rest.Find[Zone](ctx, pool, *in, rest.List{
-			SQL: selectZone + ` WHERE strpos(lower(z.name), lower(@q)) > 0`, Sorts: map[string]string{"": "id", "name": "name"},
+			SQL: selectZone + ` WHERE strpos(search_text(z.name), search_text(@q)) > 0`, Sorts: map[string]string{"": "id", "name": "name"},
 		}))
 	})
 	rest.Handle(api, http.MethodGet, "/v1/shipping-zones/{id}", "Get a shipping zone", func(ctx context.Context, in *rest.ID) (*rest.Output[Zone], error) {

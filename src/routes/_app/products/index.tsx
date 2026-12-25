@@ -5,7 +5,7 @@ import type { Column } from '../../../components/data-table'
 import { ListResults } from '../../../components/list'
 import { Badge, ListSkeleton } from '../../../components/ui'
 import { productsResource } from '../../../features/products/api'
-import { productStatusLabels, productStatusTones } from '../../../features/products/model'
+import { imageUrl, productStatusLabels, productStatusTones } from '../../../features/products/model'
 import type { ProductRow, ProductSortKey } from '../../../features/products/model'
 import { formatCount } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
@@ -33,13 +33,25 @@ const columns: Array<Column<ProductRow, ProductSortKey>> = [
     header: 'Product',
     sortKey: 'title',
     cell: (product) => (
-      <Link
-        to="/products/$productId"
-        params={{ productId: product.id }}
-        className="font-medium hover:underline"
-      >
-        {product.title}
-      </Link>
+      <span className="flex items-center gap-3">
+        {product.imageId ? (
+          <img
+            src={imageUrl(product.imageId)}
+            alt=""
+            loading="lazy"
+            className="size-10 shrink-0 rounded border border-gray-200 object-cover dark:border-gray-800"
+          />
+        ) : (
+          <span className="size-10 shrink-0 rounded bg-gray-100 dark:bg-gray-800" />
+        )}
+        <Link
+          to="/products/$productId"
+          params={{ productId: product.id }}
+          className="font-medium hover:underline"
+        >
+          {product.title}
+        </Link>
+      </span>
     ),
   },
   {

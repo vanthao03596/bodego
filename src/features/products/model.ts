@@ -30,8 +30,14 @@ export const productRowSchema = z.object({
   maxPrice: z.number().int().nullable(),
   /** Null when no variant tracks its stock. */
   available: z.number().int().nullable(),
+  /** The main image. */
+  imageId: z.string().nullable(),
 })
 export type ProductRow = z.infer<typeof productRowSchema>
+
+const imageSchema = z.object({ id: z.string(), alt: z.string() })
+export type ProductImage = z.infer<typeof imageSchema>
+export const imageUrl = (id: string) => `/images/${id}`
 
 const optionSchema = z.object({ name: z.string(), values: z.array(z.string()) })
 
@@ -40,6 +46,9 @@ export const productSchema = z.object({
   title: z.string(),
   handle: z.string(),
   status: z.enum(productStatuses),
+  /** HTML, cleaned by the API. */
+  description: z.string(),
+  images: z.array(imageSchema),
   attributes: z.record(z.string(), z.string()),
   options: z.array(optionSchema),
   variants: z.array(
@@ -114,6 +123,8 @@ export const productFormSchema = z.object({
   title: z.string().trim().min(1, 'Enter a title.').max(200, 'Keep it under 200 characters.'),
   handle: handleField,
   status: z.enum(productStatuses),
+  description: z.string().max(50_000, 'This text is too long.'),
+  images: z.array(imageSchema),
   attributes: z
     .array(z.object({ name: z.string().trim(), value: z.string().trim() }))
     .transform((rows, context) => {
@@ -155,6 +166,8 @@ export function toProductForm(product: Product): ProductForm {
     title: product.title,
     handle: product.handle,
     status: product.status,
+    description: product.description,
+    images: product.images,
     attributes: Object.entries(product.attributes).map(([name, value]) => ({ name, value })),
     channelIds: product.channelIds,
     options: product.options,

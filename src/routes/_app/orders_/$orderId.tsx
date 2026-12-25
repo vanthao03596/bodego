@@ -31,6 +31,7 @@ import {
   returnReasonName,
 } from '../../../features/orders/model'
 import type { Order } from '../../../features/orders/model'
+import { PaymentLinkButton } from '../../../features/orders/payment-link'
 import { variantName } from '../../../features/products/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { formatCount, formatDate, formatDateTime } from '../../../lib/format'
@@ -387,6 +388,7 @@ function PaymentCard({
                 Record payment
               </Button>
             )}
+            {order.balance < 0 && <PaymentLinkButton order={order} />}
             {order.paid > order.refunded && (
               <Button
                 variant={order.balance > 0 ? 'primary' : 'secondary'}

@@ -1,5 +1,5 @@
 import { mutationOptions, queryOptions } from '@tanstack/react-query'
-import type { z } from 'zod'
+import { z } from 'zod'
 
 import { http } from '../../lib/api/http'
 import { createResource } from '../../lib/crud/resource'
@@ -70,6 +70,19 @@ export const orderActions = {
     action<Once & { amount: number; keepOwing: boolean; reason: string }>(id, 'refunds'),
   archive: (id: number) => action<{ archived: boolean }>(id, 'archive'),
 }
+
+/** Which gateway takes online payments. No name: the shop has none. */
+export const gatewayQuery = queryOptions({
+  queryKey: ['payment-gateway'],
+  queryFn: ({ signal }) => http.get('/payment-gateway', z.object({ name: z.string() }), { signal }),
+  staleTime: Infinity, // A setting of the server.
+})
+
+/** An order always has the same link. */
+export const makePaymentLink = (id: number) =>
+  mutationOptions({
+    mutationFn: () => http.post(`/orders/${id}/payment-link`, z.object({ url: z.string() })),
+  })
 
 /** An order that staff are entering. It's stored under an id made by the page. */
 export interface Draft {

@@ -1,6 +1,7 @@
 import { linkOptions } from '@tanstack/react-router'
 
 import {
+  ChannelsIcon,
   CollectionsIcon,
   CustomersIcon,
   DashboardIcon,
@@ -9,6 +10,7 @@ import {
   InventoryIcon,
   LocationsIcon,
   OrdersIcon,
+  PriceListsIcon,
   ProductsIcon,
   ShippingIcon,
   UsersIcon,
@@ -29,9 +31,11 @@ export const shopNavigation = linkOptions([
   { to: '/inventory', label: 'Inventory', icon: InventoryIcon },
   { to: '/customers', label: 'Customers', icon: CustomersIcon },
   { to: '/discounts', label: 'Discounts', icon: DiscountsIcon },
+  { to: '/price-lists', label: 'Price lists', icon: PriceListsIcon },
 ])
 
 export const settingsNavigation = linkOptions([
+  { to: '/channels', label: 'Sales channels', icon: ChannelsIcon },
   { to: '/customer-groups', label: 'Customer groups', icon: GroupsIcon },
   { to: '/shipping', label: 'Shipping', icon: ShippingIcon },
   { to: '/locations', label: 'Locations', icon: LocationsIcon },

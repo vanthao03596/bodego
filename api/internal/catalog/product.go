@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"uuid"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -16,26 +17,29 @@ import (
 
 // ProductRow is a product in the list.
 type ProductRow struct {
-	ID           int64  `json:"id"`
-	Title        string `json:"title"`
-	Handle       string `json:"handle"`
-	Status       string `json:"status" enum:"draft,active,archived"`
-	VariantCount int64  `json:"variantCount"`
-	MinPrice     *int64 `json:"minPrice"`
-	MaxPrice     *int64 `json:"maxPrice"`
-	Available    *int64 `json:"available" doc:"Units that can be sold, over all locations. Null when no variant tracks stock."`
+	ID           int64      `json:"id"`
+	Title        string     `json:"title"`
+	Handle       string     `json:"handle"`
+	Status       string     `json:"status" enum:"draft,active,archived"`
+	VariantCount int64      `json:"variantCount"`
+	MinPrice     *int64     `json:"minPrice"`
+	MaxPrice     *int64     `json:"maxPrice"`
+	Available    *int64     `json:"available" doc:"Units that can be sold, over all locations. Null when no variant tracks stock."`
+	ImageID      *uuid.UUID `json:"imageId" doc:"The first image, at /images/{id}."`
 }
 
 // Product is a product with everything the edit page needs.
 type Product struct {
-	ID         int64             `json:"id"`
-	Title      string            `json:"title"`
-	Handle     string            `json:"handle"`
-	Status     string            `json:"status" enum:"draft,active,archived"`
-	Attributes map[string]string `json:"attributes"`
-	Options    []Option          `json:"options" nullable:"false"`
-	Variants   []VariantDetail   `json:"variants" nullable:"false"`
-	ChannelIDs []int64           `json:"channelIds" nullable:"false"`
+	ID          int64             `json:"id"`
+	Title       string            `json:"title"`
+	Handle      string            `json:"handle"`
+	Status      string            `json:"status" enum:"draft,active,archived"`
+	Description string            `json:"description" doc:"HTML that is safe to show as is."`
+	Images      []ProductImage    `json:"images" nullable:"false"`
+	Attributes  map[string]string `json:"attributes"`
+	Options     []Option          `json:"options" nullable:"false"`
+	Variants    []VariantDetail   `json:"variants" nullable:"false"`
+	ChannelIDs  []int64           `json:"channelIds" nullable:"false"`
 }
 
 // Option is something the customer chooses, such as size.
@@ -70,18 +74,21 @@ type VariantDetail struct {
 // ProductFields are the parts of a product that can be edited. Options and
 // variants describe each other, so they are always sent together.
 type ProductFields struct {
-	Title      rest.Field[string]            `json:"title,omitzero" minLength:"1" maxLength:"200"`
-	Handle     rest.Field[string]            `json:"handle,omitzero" pattern:"^[a-z0-9]+(-[a-z0-9]+)*$" maxLength:"200"`
-	Status     rest.Field[string]            `json:"status,omitzero" enum:"draft,active,archived"`
-	Attributes rest.Field[map[string]string] `json:"attributes,omitzero"`
-	ChannelIDs *[]int64                      `json:"channelIds,omitempty"`
-	Options    *[]Option                     `json:"options,omitempty" maxItems:"3"`
-	Variants   *[]Variant                    `json:"variants,omitempty" minItems:"1" maxItems:"500"`
+	Title       rest.Field[string]            `json:"title,omitzero" minLength:"1" maxLength:"200"`
+	Handle      rest.Field[string]            `json:"handle,omitzero" pattern:"^[a-z0-9]+(-[a-z0-9]+)*$" maxLength:"200"`
+	Status      rest.Field[string]            `json:"status,omitzero" enum:"draft,active,archived"`
+	Description rest.Field[string]            `json:"description,omitzero" maxLength:"50000" doc:"HTML. Anything but simple formatting is taken out."`
+	Images      *[]ProductImage               `json:"images,omitempty" maxItems:"30" doc:"In order; the first one is the main image."`
+	Attributes  rest.Field[map[string]string] `json:"attributes,omitzero"`
+	ChannelIDs  *[]int64                      `json:"channelIds,omitempty"`
+	Options     *[]Option                     `json:"options,omitempty" maxItems:"3"`
+	Variants    *[]Variant                    `json:"variants,omitempty" minItems:"1" maxItems:"500"`
 }
 
 func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 	return rest.Row[Product](ctx, db, `
-		SELECT p.id, p.title, p.handle, p.status, p.attributes,
+		SELECT p.id, p.title, p.handle, p.status, p.description, p.attributes,
+		       (SELECT coalesce(json_agg(json_build_object('id', m.image_id, 'alt', m.alt) ORDER BY m.position), '[]') FROM product_image m WHERE m.product_id = p.id) AS images,
 		       (SELECT coalesce(json_agg(json_build_object('name', o.name, 'values',
 		          (SELECT coalesce(json_agg(v.name ORDER BY v.position, v.id), '[]') FROM product_option_value v WHERE v.option_id = o.id))
 		          ORDER BY o.position, o.id), '[]') FROM product_option o WHERE o.product_id = p.id) AS options,
@@ -100,20 +107,16 @@ func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 }
 
 // Register adds the product and collection routes.
-func Register(api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) {
+func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], currency string) {
 	registerCollections(api, pool)
-
-	type channel struct {
-		ID   int64  `json:"id"`
-		Name string `json:"name"`
-	}
-	rest.Handle(api, http.MethodGet, "/v1/channels", "List sales channels", func(ctx context.Context, _ *struct{}) (*rest.Output[[]channel], error) {
-		return rest.Reply(rest.Rows[channel](ctx, pool, `SELECT id, name FROM channel ORDER BY id`))
-	})
+	registerChannels(api, pool)
+	registerPriceLists(api, pool, currency)
+	registerImages(mux, api, pool)
 
 	type listInput struct {
 		rest.ListQuery
-		Status []string `query:"status,explode" enum:"draft,active,archived"`
+		Status    []string `query:"status,explode" enum:"draft,active,archived"`
+		ChannelID int64    `query:"channelId" minimum:"0" doc:"Only products on this channel."`
 	}
 	rest.Handle(api, http.MethodGet, "/v1/products", "List products", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[ProductRow]], error) {
 		return rest.Reply(rest.Find[ProductRow](ctx, pool, in.ListQuery, rest.List{
@@ -122,13 +125,15 @@ func Register(api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) {
 				(SELECT min(price) FROM product_variant v WHERE v.product_id = p.id) AS min_price,
 				(SELECT max(price) FROM product_variant v WHERE v.product_id = p.id) AS max_price,
 				(SELECT sum(coalesce(s.available, 0))::bigint FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id AND i.tracked
-				 LEFT JOIN stock_level s ON s.inventory_item_id = i.id WHERE v.product_id = p.id) AS available
+				 LEFT JOIN stock_level s ON s.inventory_item_id = i.id WHERE v.product_id = p.id) AS available,
+				(SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1) AS image_id
 				FROM product p
-				WHERE (strpos(lower(p.title || ' ' || p.handle), lower(@q)) > 0 OR EXISTS (
+				WHERE (strpos(search_text(p.title || ' ' || p.handle), search_text(@q)) > 0 OR EXISTS (
 					SELECT 1 FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id
-					WHERE v.product_id = p.id AND strpos(lower(i.sku), lower(@q)) > 0))
-				AND (cardinality(@status::text[]) = 0 OR p.status = ANY (@status))`,
-			Args:  pgx.NamedArgs{"status": append([]string{}, in.Status...)},
+					WHERE v.product_id = p.id AND strpos(search_text(i.sku), search_text(@q)) > 0))
+				AND (cardinality(@status::text[]) = 0 OR p.status = ANY (@status))
+				AND (@channel = 0 OR EXISTS (SELECT 1 FROM product_publication x WHERE x.product_id = p.id AND x.channel_id = @channel))`,
+			Args:  pgx.NamedArgs{"status": append([]string{}, in.Status...), "channel": in.ChannelID},
 			Sorts: map[string]string{"": "title", "title": "title", "price": "min_price", "available": "available", "id": "id"},
 		}))
 	})
@@ -148,7 +153,7 @@ func Register(api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) {
 			SQL: `SELECT v.id, p.id AS product_id, p.title AS product_title, v.title, coalesce(i.sku, '') AS sku, v.price, i.tracked,
 				(SELECT coalesce(sum(s.available), 0)::bigint FROM stock_level s WHERE s.inventory_item_id = i.id) AS available
 				FROM product_variant v JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
-				WHERE p.status = 'active' AND strpos(lower(concat_ws(' ', p.title, v.title, i.sku)), lower(@q)) > 0`,
+				WHERE p.status = 'active' AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0`,
 			Sorts: map[string]string{"": "product_title"},
 		}))
 	})
@@ -207,6 +212,8 @@ func productColumns(in ProductFields) *rest.Columns {
 	c.Add("title", in.Title)
 	c.Add("handle", in.Handle)
 	c.Add("status", in.Status)
+	in.Description.Value = cleanHTML(in.Description.Value)
+	c.Add("description", in.Description)
 	c.Add("attributes", in.Attributes)
 	return &c
 }
@@ -217,6 +224,11 @@ func saveProductParts(ctx context.Context, tx pgx.Tx, id int64, in ProductFields
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO product_publication (channel_id, product_id) SELECT unnest($2::bigint[]), $1 ON CONFLICT DO NOTHING`, id, *in.ChannelIDs); err != nil {
+			return err
+		}
+	}
+	if in.Images != nil {
+		if err := saveImages(ctx, tx, id, *in.Images); err != nil {
 			return err
 		}
 	}

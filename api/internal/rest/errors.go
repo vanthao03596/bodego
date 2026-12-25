@@ -33,6 +33,9 @@ var taken = map[string]struct{ field, message string }{
 	"shipping_zone_name_key":           {"name", "Another zone already has this name."},
 	"shipping_zone_region_pkey":        {"regions", "One of these places already belongs to another zone."},
 	"shipping_method_zone_id_name_key": {"methods", "Two methods in one zone can't have the same name."},
+	"channel_name_key":                 {"name", "Another channel already has this name."},
+	"price_list_price_pkey":            {"prices", "The same variant has two prices for the same quantity."},
+	"product_image_pkey":               {"images", "The same image was added twice."},
 	"users_email_key":                  {"email", "Someone with this email already has access."},
 }
 
@@ -41,6 +44,9 @@ var inUse = map[string]string{
 	"discount_redemption_discount_id_fkey":  "This discount was used in orders, so it can't be deleted. End it instead.",
 	"discount_customer_group_group_id_fkey": "A discount is limited to this group. Change that discount first.",
 	"stock_level_location_id_fkey":          "This location has stock records, so it can't be deleted.",
+	"orders_channel_id_fkey":                "Orders or carts came in through this channel, so it can't be deleted.",
+	"cart_channel_id_fkey":                  "Orders or carts came in through this channel, so it can't be deleted.",
+	"product_image_image_id_fkey":           "One of the images no longer exists. Upload it again.",
 	"fulfillment_order_location_id_fkey":    "Orders ship from this location, so it can't be deleted.",
 }
 

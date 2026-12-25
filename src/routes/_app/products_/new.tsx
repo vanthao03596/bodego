@@ -5,7 +5,8 @@ import { ButtonLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
-import { channelsQuery, productsResource } from '../../../features/products/api'
+import { allChannelsQuery } from '../../../features/channels/api'
+import { productsResource } from '../../../features/products/api'
 import { blankVariant } from '../../../features/products/model'
 import type { ProductForm as Values } from '../../../features/products/model'
 import { ProductForm } from '../../../features/products/product-form'
@@ -13,7 +14,7 @@ import { loadQuery } from '../../../lib/route-loading'
 
 export const Route = createFileRoute('/_app/products_/new')({
   loader: async ({ context }) => {
-    await loadQuery(context.queryClient, channelsQuery)
+    await loadQuery(context.queryClient, allChannelsQuery)
   },
   head: () => ({ meta: [{ title: pageTitle('New product', 'Products') }] }),
   pendingComponent: RecordPending,
@@ -24,6 +25,8 @@ const blankProduct: Values = {
   title: '',
   handle: '',
   status: 'draft',
+  description: '',
+  images: [],
   attributes: [],
   channelIds: [],
   options: [],

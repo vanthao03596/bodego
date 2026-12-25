@@ -7,12 +7,14 @@ import { Button } from '../../components/button'
 import { CheckboxGroup, ChoiceField, TextField } from '../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../components/icons'
 import { FormFooter, FormSection } from '../../components/record'
+import { RichTextField } from '../../components/rich-text-field'
 import { inputStyles } from '../../components/styles'
 import { useCanEdit } from '../../lib/auth/auth'
 import { formatCount } from '../../lib/format'
 import { useZodForm } from '../../lib/use-zod-form'
 import { cn } from '../../lib/utils'
-import { channelsQuery } from './api'
+import { allChannelsQuery } from '../channels/api'
+import { ImageField } from './image-field'
 import { productFormSchema, productStatusLabels, productStatuses, toHandle } from './model'
 import type { Product, ProductForm as Values, ProductInput } from './model'
 import {
@@ -47,8 +49,9 @@ export function ProductForm({
   error,
   onSubmit,
 }: ProductFormProps) {
-  const { data: channels } = useSuspenseQuery(channelsQuery)
+  const { data: channels } = useSuspenseQuery(allChannelsQuery)
   const canEdit = useCanEdit()
+  const [uploading, setUploading] = useState(false)
   const {
     register,
     control,
@@ -103,6 +106,20 @@ export function ProductForm({
               error={errors.handle?.message}
               {...register('handle')}
             />
+            <Controller
+              control={control}
+              name="description"
+              render={({ field, fieldState }) => (
+                <RichTextField
+                  label="Description"
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                  disabled={saving || !canEdit}
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
           </FormSection>
           <FormSection title="Visibility">
             <Controller
@@ -127,7 +144,7 @@ export function ProductForm({
                 render={({ field }) => (
                   <CheckboxGroup
                     label="Sales channels"
-                    options={channels}
+                    options={channels.items}
                     value={field.value}
                     onValueChange={field.onChange}
                     empty="There are no channels yet."
@@ -137,6 +154,23 @@ export function ProductForm({
             </div>
           </FormSection>
         </div>
+
+        <FormSection title="Images" description="The first one is shown in lists.">
+          <Controller
+            control={control}
+            name="images"
+            render={({ field, fieldState }) => (
+              <ImageField
+                value={field.value}
+                // From the form, not from this render: uploads finish later.
+                onValueChange={(next) => field.onChange(next(getValues('images')))}
+                onUploading={setUploading}
+                disabled={saving || !canEdit}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+        </FormSection>
 
         <FormSection
           title="Options"
@@ -320,7 +354,13 @@ export function ProductForm({
           </Button>
         </FormSection>
       </fieldset>
-      <FormFooter dirty={isDirty} saving={saving} error={error} submitLabel={submitLabel} />
+      <FormFooter
+        dirty={isDirty}
+        saving={saving}
+        waiting={uploading}
+        error={error}
+        submitLabel={submitLabel}
+      />
     </form>
   )
 }
