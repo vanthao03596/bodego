@@ -1,11 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
 import {
   Link,
   Outlet,
   createFileRoute,
   redirect,
   useNavigate,
-  useRouter,
 } from '@tanstack/react-router'
 
 import { SignOutIcon } from '../components/icons'
@@ -15,7 +13,8 @@ import { Avatar } from '../components/ui'
 import { appConfig } from '../config/app'
 import { env } from '../config/env'
 import { homeLink, navigation } from '../config/navigation'
-import { auth, useSessionUser } from '../lib/auth/auth'
+import { useSessionUser } from '../lib/auth/auth'
+import type { SessionUser } from '../lib/auth/session'
 
 /** Pathless layout: guards every route below it and renders the app shell. */
 export const Route = createFileRoute('/_app')({
@@ -31,6 +30,16 @@ const navLinkStyles =
   'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 data-[status=active]:bg-gray-100 data-[status=active]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100 dark:data-[status=active]:bg-gray-800 dark:data-[status=active]:text-white'
 
 function AppLayout() {
+  const user = useSessionUser()
+
+  // Signed out: the guard above is already on its way to the login page.
+  if (!user) return null
+  // The key starts the pages over when someone else signs in from another tab,
+  // so nothing the previous user loaded or typed carries over.
+  return <AppShell key={user.id} user={user} />
+}
+
+function AppShell({ user }: { user: SessionUser }) {
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-gray-200 bg-white px-3 py-4 md:flex dark:border-gray-800 dark:bg-gray-900">
@@ -59,7 +68,7 @@ function AppLayout() {
           </nav>
           <div className="ml-auto flex items-center gap-1">
             {env.useMockApi && <NetworkMenu />}
-            <UserMenu />
+            <UserMenu user={user} />
           </div>
         </header>
         <main className="flex-1 px-4 py-6 md:px-6">
@@ -70,21 +79,8 @@ function AppLayout() {
   )
 }
 
-function UserMenu() {
-  const user = useSessionUser()
-  const queryClient = useQueryClient()
-  const router = useRouter()
+function UserMenu({ user }: { user: SessionUser }) {
   const navigate = useNavigate()
-
-  if (!user) return null
-
-  const signOut = async () => {
-    auth.logout()
-    await navigate({ to: '/login' })
-    // Drop cached queries and loader data so the next person to sign in starts clean.
-    queryClient.clear()
-    router.clearCache()
-  }
 
   return (
     <div className="flex items-center gap-2 border-l border-gray-200 pl-3 dark:border-gray-800">
@@ -92,7 +88,9 @@ function UserMenu() {
       <span className="hidden text-sm font-medium lg:inline">{user.name}</span>
       <button
         type="button"
-        onClick={signOut}
+        // The session ends in that route, not here, so a form with unsaved
+        // changes can still ask first (see `routes/logout.tsx`).
+        onClick={() => navigate({ to: '/logout' })}
         className={buttonStyles({ variant: 'ghost', size: 'sm' })}
       >
         <SignOutIcon />

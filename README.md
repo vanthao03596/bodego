@@ -10,6 +10,7 @@ pnpm install
 pnpm dev        # http://localhost:3000, any email and password sign in
 pnpm build      # production build, then a full type-check
 pnpm typecheck
+pnpm test       # Vitest, once; pnpm test:watch re-runs on change
 ```
 
 ## Project layout
@@ -35,6 +36,7 @@ src/
     dashboard/          summary schema and query
   routes/               file-based routes (see below)
   mocks/                the mock API; delete it once a real backend exists
+  test/                 test setup, and tests that drive the whole app
 ```
 
 Routes:
@@ -43,6 +45,7 @@ Routes:
 __root.tsx                    router context type, progress bar, root error/404
 index.tsx                     /  -> redirects to the home page
 login.tsx                     /login?redirect=...
+logout.tsx                    /logout       ends the session, then shows the login page
 _app.tsx                      pathless: auth guard (beforeLoad) + app shell
 _app/dashboard.tsx            /dashboard?range=
 _app/users/route.tsx          /users        search schema + toolbar
@@ -77,7 +80,7 @@ Without `VITE_API_MOCK`, the mock is on for `pnpm dev` and off for `pnpm build`.
 | `GET /things?q=&sort=&dir=asc\|desc&page=&pageSize=&<filter>=` | `{ items, total, page, pageSize, pageCount }` |
 | `GET /things/:id` | the item, or 404 |
 | `POST /things` | the created item, complete (as `GET /things/:id` would return it) |
-| `PATCH /things/:id` | the updated item, complete |
+| `PATCH /things/:id` with only the changed fields | the updated item, complete |
 | `DELETE /things/:id` | any body, ignored |
 | any error | status code + `{ message?, fieldErrors?: { [field]: message } }` |
 
@@ -111,16 +114,17 @@ Use `features/users` and `routes/_app/users*` as the template. For a resource
 called "projects":
 
 1. **Model**, `src/features/projects/model.ts`: the item schema
-   (`projectSchema`), the input schema for create and update
-   (`projectInputSchema`, with user-facing messages), the sort keys, and labels
-   for any enums.
+   (`projectSchema`), the input schema for create
+   (`projectInputSchema`, with user-facing messages), its partial version for
+   update (`projectUpdateSchema = projectInputSchema.partial()`), the sort keys,
+   and labels for any enums.
 2. **API**, `src/features/projects/api.ts`:
    ```ts
    export const projectsResource = createResource({
      key: 'projects',
      path: '/projects',
      schema: projectSchema,
-     input: { create: projectInputSchema, update: projectInputSchema },
+     input: { create: projectInputSchema, update: projectUpdateSchema },
    })
    ```
    Leave out `input` for a read-only resource. The result has `queries` (list,
@@ -221,6 +225,27 @@ shows server `fieldErrors` next to their fields. Messages only change on submit,
 and a failed submit moves focus to the first invalid field (attach
 `form.formRef` to the `<form>`). `UnsavedChangesGuard` asks
 before leaving a dirty form, both for in-app navigation and for closing the tab.
+
+The form only stores the user's edits. Untouched fields follow the record, also
+when a background refresh changes it, and `validate()` returns `changes` (the
+edited fields) next to `values` (all of them). Updates send `changes`, so saving
+a form that was open for a while doesn't undo what someone else saved to another
+field. If your API replaces the whole record (PUT), send `values` and have the
+backend reject outdated versions.
+
+**Session.** `src/router.tsx` reacts to the signed-in user changing, whichever
+way it happens (signing in or out, a 401, another tab): it clears the query and
+router caches and re-runs the route guards. Sign out by navigating to `/logout`,
+not by calling `auth.logout()`, so a form with unsaved changes can ask first.
+
+## Tests
+
+Vitest runs the `*.test.ts(x)` files in jsdom. Unit tests sit next to the code
+they cover. `src/test/app.test.tsx` starts the real router with a stubbed `fetch`
+(`src/test/app.tsx`), for behaviour that spans routes, session, cache and forms.
+Keep tests out of `src/routes/`, where every file becomes a route. The CI
+workflow (`.github/workflows/ci.yml`) runs the tests, the build and the
+type-check on every pull request and on `main`.
 
 ## Trying the boundaries
 

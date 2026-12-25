@@ -40,9 +40,24 @@ interface UseZodFormOptions {
   serverError?: unknown
 }
 
+/** What a valid form produces. */
+interface Validated<TOutput> {
+  /** Every field, parsed. For a create. */
+  values: TOutput
+  /**
+   * Only the fields the user changed, parsed. For an update: sending the others
+   * too would undo changes someone else saved while this form was open.
+   */
+  changes: Partial<TOutput>
+}
+
 /**
  * Minimal form state around a Zod schema: values, per-field errors and a dirty
  * flag. `validate()` returns the parsed output, or null after showing errors.
+ *
+ * Only the user's edits are kept as state; every other field shows its
+ * `initialValues`, also when those change while the form is open (a background
+ * refresh of the record, say).
  *
  * Messages come from `validate()` and from `serverError`, and only change on
  * submit: editing a field leaves its message in place until the next one. After
@@ -52,13 +67,14 @@ interface UseZodFormOptions {
  *
  * Kept deliberately small; swap in a form library when a form outgrows it.
  */
-export function useZodForm<TValues extends Record<string, unknown>, TOutput>(
+export function useZodForm<TValues extends Record<string, unknown>, TOutput extends object>(
   schema: z.ZodType<TOutput, TValues>,
   initialValues: NoInfer<TValues>,
   { serverError }: UseZodFormOptions = {},
 ) {
   const formRef = useRef<HTMLFormElement>(null)
-  const [values, setValues] = useState(initialValues)
+  const [edits, setEdits] = useState<Partial<TValues>>({})
+  const values: TValues = { ...initialValues, ...edits }
   const [clientErrors, setClientErrors] = useState<FieldErrors<TValues>>({})
   // Bumped by each failed `validate()`, so focus moves even when the errors are unchanged.
   const [failedValidations, setFailedValidations] = useState(0)
@@ -67,25 +83,32 @@ export function useZodForm<TValues extends Record<string, unknown>, TOutput>(
     formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [failedValidations, serverError])
 
-  const setValue = <TField extends keyof TValues>(field: TField, value: TValues[TField]) =>
-    setValues((current) => ({ ...current, [field]: value }))
+  // Compared with the latest `initialValues`, so a form whose record was just
+  // saved and refetched is clean again.
+  const isChanged = (field: keyof TValues) => !Object.is(values[field], initialValues[field])
+  const dirty = Object.keys(edits).some(isChanged)
 
-  const validate = (): TOutput | null => {
+  const setValue = <TField extends keyof TValues>(field: TField, value: TValues[TField]) =>
+    setEdits((current) => {
+      const next = { ...current }
+      // Typing the original value back undoes the edit.
+      if (Object.is(value, initialValues[field])) delete next[field]
+      else next[field] = value
+      return next
+    })
+
+  const validate = (): Validated<TOutput> | null => {
     const result = schema.safeParse(values)
     if (result.success) {
       setClientErrors({})
-      return result.data
+      const changes: Partial<TOutput> = { ...result.data }
+      for (const key in changes) if (!isChanged(key)) delete changes[key]
+      return { values: result.data, changes }
     }
     setClientErrors(clientFieldErrors(result.error.issues, values))
     setFailedValidations((count) => count + 1)
     return null
   }
-
-  // Compared with the latest `initialValues`, so a form whose record was just
-  // saved and refetched is clean again.
-  const dirty = Object.keys(initialValues).some(
-    (key) => !Object.is(values[key], initialValues[key]),
-  )
 
   return {
     formRef,
@@ -95,7 +118,7 @@ export function useZodForm<TValues extends Record<string, unknown>, TOutput>(
     validate,
     dirty,
     reset: () => {
-      setValues(initialValues)
+      setEdits({})
       setClientErrors({})
     },
   }

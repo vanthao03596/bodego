@@ -40,6 +40,20 @@ function read(): Session | null {
 let current = read()
 const listeners = new Set<() => void>()
 
+function emit() {
+  listeners.forEach((listener) => listener())
+}
+
+// Signing in or out in another tab applies here too. Without this, a tab would
+// keep sending the token it started with, even after someone else signed in.
+// Browsers only fire `storage` in the tabs that didn't make the change; `key` is
+// null when the whole storage was cleared.
+window.addEventListener('storage', (event) => {
+  if (event.key !== STORAGE_KEY && event.key !== null) return
+  current = read()
+  emit()
+})
+
 export const session = {
   get: (): Session | null => current,
   set(next: Session | null) {
@@ -50,7 +64,7 @@ export const session = {
     } catch {
       // Without storage the session simply won't survive a reload.
     }
-    listeners.forEach((listener) => listener())
+    emit()
   },
   subscribe(listener: () => void) {
     listeners.add(listener)

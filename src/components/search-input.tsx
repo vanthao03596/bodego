@@ -22,20 +22,41 @@ export function SearchInput({ label, placeholder, value, onSearch, className }: 
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState(value)
-  const commit = useEffectEvent((next: string) => onSearch(next))
+  // True from a keystroke until its text is handed to `onSearch`. Only then may
+  // the draft replace the URL's value; otherwise the URL wins.
+  const [typing, setTyping] = useState(false)
+  const committed = useRef(value)
 
-  // Follow URL changes made elsewhere (back button, "Clear filters"), but never
-  // overwrite what the user is in the middle of typing.
-  useEffect(() => {
-    if (document.activeElement !== inputRef.current) setDraft(value)
-  }, [value])
+  const type = (text: string) => {
+    setDraft(text)
+    setTyping(true)
+  }
 
-  useEffect(() => {
+  const commit = () => {
     const next = draft.trim()
+    setTyping(false)
     if (next === value) return
-    const timer = setTimeout(() => commit(next), 300)
+    committed.current = next
+    onSearch(next)
+  }
+  const commitAfterPause = useEffectEvent(commit)
+
+  useEffect(() => {
+    if (!typing) return
+    const timer = setTimeout(() => commitAfterPause(), 300)
     return () => clearTimeout(timer)
-  }, [draft, value])
+  }, [typing, draft])
+
+  // Follow URL changes made elsewhere (the back button, "Clear filters"), even
+  // while the box has focus. The one to ignore is our own search landing while
+  // the user already types on.
+  const followUrl = useEffectEvent((next: string) => {
+    if (typing && next === committed.current) return
+    committed.current = next
+    setTyping(false)
+    if (draft.trim() !== next) setDraft(next)
+  })
+  useEffect(() => followUrl(value), [value])
 
   return (
     <form
@@ -43,7 +64,7 @@ export function SearchInput({ label, placeholder, value, onSearch, className }: 
       className={cn('flex flex-col gap-1', className)}
       onSubmit={(event) => {
         event.preventDefault()
-        onSearch(draft.trim())
+        commit()
       }}
     >
       <label htmlFor={id} className="text-xs font-medium text-gray-600 dark:text-gray-400">
@@ -57,11 +78,11 @@ export function SearchInput({ label, placeholder, value, onSearch, className }: 
           type="search"
           value={draft}
           placeholder={placeholder}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => type(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && draft) {
               event.preventDefault()
-              setDraft('')
+              type('')
             }
           }}
           className={cn(inputStyles, 'w-full pr-8 pl-8 [&::-webkit-search-cancel-button]:hidden')}
@@ -71,7 +92,7 @@ export function SearchInput({ label, placeholder, value, onSearch, className }: 
             type="button"
             aria-label="Clear search"
             onClick={() => {
-              setDraft('')
+              type('')
               inputRef.current?.focus()
             }}
             className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
