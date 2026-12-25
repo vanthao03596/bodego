@@ -203,7 +203,10 @@ and [Reliable Query Prefetching with TanStack Router](https://tkdodo.eu/blog/rel
   the page navigates away. After navigating, the page removes it from the cache
   (`queryClient.removeQueries`), so Back shows the not-found panel.
 
-Navigation after a save happens in the `mutate` call's own callback. A save that
+Navigation after a save happens in the `mutate` call's own callback, and so does
+the confirmation: `toast.success(...)` from `src/components/toaster.tsx`. A delete
+shows it after navigating, because screen readers can't announce anything behind
+an open dialog. A save that
 changes loader data (the edit page's document title) also calls
 `router.invalidate()` there, with a `filter` for that one route: an invalidated
 route shows its pending skeleton at once on its next visit, so invalidating

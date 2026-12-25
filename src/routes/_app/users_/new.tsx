@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { ArrowLeftIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
+import { toast } from '../../../components/toaster'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { usersResource } from '../../../features/users/api'
@@ -40,14 +41,16 @@ function NewUserPage() {
         cancel={<ButtonLink to="/users">Cancel</ButtonLink>}
         onSubmit={(values) =>
           create.mutate(values, {
-            onSuccess: (user) =>
-              navigate({
+            onSuccess: async (user) => {
+              toast.success(`Created ${user.name}.`)
+              await navigate({
                 to: '/users/$userId',
                 params: { userId: user.id },
                 // Back from the new user returns to the list, not to an empty form.
                 replace: true,
                 ignoreBlocker: true,
-              }),
+              })
+            },
           })
         }
       />
