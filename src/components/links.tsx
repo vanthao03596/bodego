@@ -103,7 +103,8 @@ function SortAnchor({
   'aria-current': _ariaCurrent,
   ...props
 }: AnchorProps & { direction: SortDirection | false }) {
-  const Indicator = direction === 'asc' ? ArrowUpIcon : direction === 'desc' ? ArrowDownIcon : SortIcon
+  const Indicator =
+    direction === 'asc' ? ArrowUpIcon : direction === 'desc' ? ArrowDownIcon : SortIcon
   return (
     <a
       className={cn(
@@ -114,9 +115,7 @@ function SortAnchor({
       {...props}
     >
       {children}
-      <Indicator
-        className={cn('size-3.5', !direction && 'opacity-40 group-hover:opacity-100')}
-      />
+      <Indicator className={cn('size-3.5', !direction && 'opacity-40 group-hover:opacity-100')} />
     </a>
   )
 }

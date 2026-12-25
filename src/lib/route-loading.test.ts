@@ -6,7 +6,7 @@ import { loadQuery } from './route-loading'
 
 function setup() {
   const queryClient = new QueryClient()
-  const queryFn = vi.fn(async () => 'fresh')
+  const queryFn = vi.fn<() => Promise<string>>(async () => 'fresh')
   return { queryClient, queryFn, options: { queryKey: ['thing'], queryFn } }
 }
 

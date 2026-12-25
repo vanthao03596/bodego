@@ -80,6 +80,7 @@ function LoginPage() {
               autoComplete="email"
               placeholder="you@example.com"
               required
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- signing in is all this page does
               autoFocus
             />
             <TextField

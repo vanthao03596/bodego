@@ -29,7 +29,8 @@ export interface PaginationProps {
 function pageWindow(page: number, pageCount: number): Array<number | 'gap'> {
   const wanted = new Set([1, pageCount, page - 1, page, page + 1])
   if (page <= 3) [2, 3, 4].forEach((n) => wanted.add(n))
-  if (page >= pageCount - 2) [pageCount - 3, pageCount - 2, pageCount - 1].forEach((n) => wanted.add(n))
+  if (page >= pageCount - 2)
+    [pageCount - 3, pageCount - 2, pageCount - 1].forEach((n) => wanted.add(n))
 
   const pages = [...wanted].filter((n) => n >= 1 && n <= pageCount).sort((a, b) => a - b)
   return pages.flatMap((n, index) => (index > 0 && n - pages[index - 1] > 1 ? ['gap', n] : [n]))

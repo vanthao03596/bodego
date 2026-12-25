@@ -24,7 +24,9 @@ export const queryClient = new QueryClient({
         toast.error('Something on this page no longer exists. What you see is out of date.')
         return
       }
-      toast.error(`Couldn't refresh this page: ${errorMessage(error)} What you see may be out of date.`)
+      toast.error(
+        `Couldn't refresh this page: ${errorMessage(error)} What you see may be out of date.`,
+      )
     },
   }),
   defaultOptions: {

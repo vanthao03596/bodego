@@ -56,6 +56,7 @@ export function SearchInput({ label, placeholder, value, onSearch, className }: 
     setTyping(false)
     if (draft.trim() !== next) setDraft(next)
   })
+  // oxlint-disable-next-line react/set-state-in-effect -- the URL is the external system here
   useEffect(() => followUrl(value), [value])
 
   return (

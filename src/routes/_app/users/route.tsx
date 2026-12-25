@@ -77,7 +77,11 @@ function Toolbar() {
         className="w-full sm:w-64"
         // Typing replaces the history entry instead of adding one per keystroke.
         onSearch={(q) =>
-          navigate({ search: (prev) => ({ ...prev, q, page: 1 }), replace: true, resetScroll: false })
+          navigate({
+            search: (prev) => ({ ...prev, q, page: 1 }),
+            replace: true,
+            resetScroll: false,
+          })
         }
       />
       <ChoiceField

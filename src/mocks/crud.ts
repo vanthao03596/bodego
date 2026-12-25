@@ -91,7 +91,11 @@ export function crudRoutes<TItem extends { id: number }, TCreate, TUpdate>(
       if (taken) fieldErrors[field] = `Another ${label.toLowerCase()} already uses this ${field}.`
     }
     if (Object.keys(fieldErrors).length > 0) {
-      throw new ApiError(`This ${label.toLowerCase()} conflicts with an existing one.`, 409, fieldErrors)
+      throw new ApiError(
+        `This ${label.toLowerCase()} conflicts with an existing one.`,
+        409,
+        fieldErrors,
+      )
     }
   }
 
