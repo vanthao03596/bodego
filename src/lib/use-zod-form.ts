@@ -1,125 +1,79 @@
-import { useEffect, useRef, useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect } from 'react'
+import type { SyntheticEvent } from 'react'
+import { useForm } from 'react-hook-form'
+import type { DefaultValues, FieldValues, Path } from 'react-hook-form'
 import type { z } from 'zod'
 
 import { ApiError } from './api/errors'
 
-export type FieldErrors<TValues> = Partial<Record<keyof TValues & string, string>>
-
-function isField<TValues extends object>(
-  values: TValues,
-  key: PropertyKey | undefined,
-): key is keyof TValues & string {
-  return typeof key === 'string' && key in values
-}
-
-/** Per-field messages from a failed request (a 409 or 422), limited to fields this form has. */
-function serverFieldErrors<TValues extends object>(error: unknown, values: TValues) {
-  const errors: FieldErrors<TValues> = {}
-  if (!(error instanceof ApiError)) return errors
-  for (const [field, message] of Object.entries(error.fieldErrors)) {
-    if (isField(values, field)) errors[field] = message
-  }
-  return errors
-}
-
-/** The first message for each field, from a failed `safeParse`. */
-function clientFieldErrors<TValues extends object>(
-  issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>,
-  values: TValues,
-) {
-  const errors: FieldErrors<TValues> = {}
-  for (const issue of issues) {
-    const field = issue.path[0]
-    if (isField(values, field) && !errors[field]) errors[field] = issue.message
-  }
-  return errors
-}
-
-interface UseZodFormOptions {
+interface UseZodFormOptions<TInput extends FieldValues, TOutput> {
+  schema: z.ZodType<TOutput, TInput>
+  /** The record being edited, or blank values for a new one. Give every field a value. */
+  values: NoInfer<TInput>
   /** The last failed submit. Its per-field messages (`ApiError.fieldErrors`) show next to the fields. */
   serverError?: unknown
+  /**
+   * Runs once the values are valid. `values` has every field, parsed, for a
+   * create. `changes` has only the ones the user edited, for an update: sending
+   * the others too would undo changes someone else saved while this form was open.
+   */
+  onSubmit: (values: TOutput, changes: Partial<TOutput>) => void
 }
 
-/** What a valid form produces. */
-interface Validated<TOutput> {
-  /** Every field, parsed. For a create. */
-  values: TOutput
-  /**
-   * Only the fields the user changed, parsed. For an update: sending the others
-   * too would undo changes someone else saved while this form was open.
-   */
-  changes: Partial<TOutput>
+/** `dirtyFields` mirrors the values: `true` for an edited field, nested for objects and arrays. */
+function isDirty(entry: unknown): boolean {
+  if (typeof entry === 'object' && entry !== null) return Object.values(entry).some(isDirty)
+  return entry === true
 }
 
 /**
- * Minimal form state around a Zod schema: values, per-field errors and a dirty
- * flag. `validate()` returns the parsed output, or null after showing errors.
+ * React Hook Form, set up the way every form in this app needs it:
  *
- * Only the user's edits are kept as state; every other field shows its
- * `initialValues`, also when those change while the form is open (a background
- * refresh of the record, say).
+ * - The Zod schema validates, and types both the fields and the submitted values.
+ * - Fields the user hasn't edited follow `values`, also when those change while
+ *   the form is open (a background refresh of the record, say). Edits are kept.
+ * - Per-field messages from the API show like any other error, and focus moves
+ *   to the first one.
  *
- * Messages come from `validate()` and from `serverError`, and only change on
- * submit: editing a field leaves its message in place until the next one. After
- * a failed submit, focus moves to the first element marked `aria-invalid` inside
- * the form `formRef` is attached to (the fields in `components/form-fields.tsx`
- * set it).
- *
- * Kept deliberately small; swap in a form library when a form outgrows it.
+ * Returns everything `useForm` does, so `register`, `Controller`, `useWatch` and
+ * `useFieldArray` work as in its docs, plus `submit` for the `<form>`.
  */
-export function useZodForm<TValues extends Record<string, unknown>, TOutput extends object>(
-  schema: z.ZodType<TOutput, TValues>,
-  initialValues: NoInfer<TValues>,
-  { serverError }: UseZodFormOptions = {},
-) {
-  const formRef = useRef<HTMLFormElement>(null)
-  const [edits, setEdits] = useState<Partial<TValues>>({})
-  const values: TValues = { ...initialValues, ...edits }
-  const [clientErrors, setClientErrors] = useState<FieldErrors<TValues>>({})
-  // Bumped by each failed `validate()`, so focus moves even when the errors are unchanged.
-  const [failedValidations, setFailedValidations] = useState(0)
+export function useZodForm<TInput extends FieldValues, TOutput extends object>({
+  schema,
+  values,
+  serverError,
+  onSubmit,
+}: UseZodFormOptions<TInput, TOutput>) {
+  const form = useForm<TInput, unknown, TOutput>({
+    resolver: zodResolver(schema),
+    // What `reset()` and the first render use; `values` keeps them up to date.
+    defaultValues: values as DefaultValues<TInput>,
+    values,
+    resetOptions: { keepDirtyValues: true },
+  })
+  const { getValues, handleSubmit, setError } = form
+  // Read during render: React Hook Form only tracks the state that a render reads.
+  const { dirtyFields } = form.formState
 
   useEffect(() => {
-    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-  }, [failedValidations, serverError])
+    if (!(serverError instanceof ApiError)) return
+    // Limited to the fields this form has; the message for the form as a whole
+    // is up to the page (`FormError`).
+    Object.entries(serverError.fieldErrors)
+      .filter(([field]) => Object.hasOwn(getValues(), field))
+      .forEach(([field, message], index) => {
+        setError(field as Path<TInput>, { type: 'server', message }, { shouldFocus: index === 0 })
+      })
+  }, [serverError, getValues, setError])
 
-  // Compared with the latest `initialValues`, so a form whose record was just
-  // saved and refetched is clean again.
-  const isChanged = (field: keyof TValues) => !Object.is(values[field], initialValues[field])
-  const dirty = Object.keys(edits).some(isChanged)
+  const submit = (event: SyntheticEvent) =>
+    void handleSubmit((output) => {
+      const changes: Partial<TOutput> = { ...output }
+      const dirty: Record<string, unknown> = dirtyFields
+      for (const key in changes) if (!isDirty(dirty[key])) delete changes[key]
+      onSubmit(output, changes)
+    })(event)
 
-  const setValue = <TField extends keyof TValues>(field: TField, value: TValues[TField]) =>
-    setEdits((current) => {
-      const next = { ...current }
-      // Typing the original value back undoes the edit.
-      if (Object.is(value, initialValues[field])) delete next[field]
-      else next[field] = value
-      return next
-    })
-
-  const validate = (): Validated<TOutput> | null => {
-    const result = schema.safeParse(values)
-    if (result.success) {
-      setClientErrors({})
-      const changes: Partial<TOutput> = { ...result.data }
-      for (const key in changes) if (!isChanged(key)) delete changes[key]
-      return { values: result.data, changes }
-    }
-    setClientErrors(clientFieldErrors(result.error.issues, values))
-    setFailedValidations((count) => count + 1)
-    return null
-  }
-
-  return {
-    formRef,
-    values,
-    errors: { ...serverFieldErrors(serverError, values), ...clientErrors },
-    setValue,
-    validate,
-    dirty,
-    reset: () => {
-      setEdits({})
-      setClientErrors({})
-    },
-  }
+  return { ...form, submit }
 }

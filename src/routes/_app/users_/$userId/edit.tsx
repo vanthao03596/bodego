@@ -22,7 +22,7 @@ function EditUser() {
 
   return (
     <UserForm
-      initialValues={{ name: user.name, email: user.email, role: user.role, status: user.status }}
+      values={{ name: user.name, email: user.email, role: user.role, status: user.status }}
       submitLabel={saving ? 'Saving' : 'Save changes'}
       saving={saving}
       error={save.error}
@@ -44,7 +44,11 @@ function EditUser() {
               filter: (match) =>
                 match.routeId === '/_app/users_/$userId' && match.params.userId === user.id,
             })
-            await navigate({ to: '/users/$userId', params: { userId: user.id }, ignoreBlocker: true })
+            await navigate({
+              to: '/users/$userId',
+              params: { userId: user.id },
+              ignoreBlocker: true,
+            })
           },
         })
       }

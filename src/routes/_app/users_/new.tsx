@@ -32,7 +32,7 @@ function NewUserPage() {
       </ButtonLink>
       <PageHeader title="New user" description="They can sign in once their status is Active." />
       <UserForm
-        initialValues={blankUser}
+        values={blankUser}
         submitLabel={create.isPending || create.isSuccess ? 'Creating' : 'Create user'}
         // Stays locked after a successful save, until the navigation away unmounts the form.
         saving={create.isPending || create.isSuccess}

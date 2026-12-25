@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { ComponentPropsWithRef, ReactNode } from 'react'
+import type { ComponentPropsWithRef, FocusEventHandler, ReactNode, Ref } from 'react'
 
 import { cn, errorMessage } from '../lib/utils'
 import { inputStyles } from './styles'
@@ -67,7 +67,14 @@ export function TextField({ label, error, hint, className, id: idProp, ...props 
 
 type TextareaProps = Omit<ComponentPropsWithRef<'textarea'>, 'className'> & FieldProps
 
-export function TextareaField({ label, error, hint, className, id: idProp, ...props }: TextareaProps) {
+export function TextareaField({
+  label,
+  error,
+  hint,
+  className,
+  id: idProp,
+  ...props
+}: TextareaProps) {
   const generatedId = useId()
   const id = idProp ?? generatedId
   return (
@@ -121,6 +128,10 @@ interface ChoiceFieldProps<T extends string> extends FieldProps {
   /** Adds a first option that clears the value, e.g. "All roles" in a filter. */
   emptyLabel?: string
   disabled?: boolean
+  // What a form library needs besides the value: focus on errors, and touched state.
+  name?: string
+  ref?: Ref<HTMLSelectElement>
+  onBlur?: FocusEventHandler<HTMLSelectElement>
 }
 
 /** A select over a fixed set of string literals, typed end to end (no casting `event.target.value`). */

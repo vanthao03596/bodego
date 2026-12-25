@@ -41,6 +41,8 @@ export function fakeApi() {
     requests: [] as Array<RecordedRequest>,
     /** Tokens that get a 401. */
     revoked: new Set<string>(),
+    /** Emails another user already has: saving one gets a 409. */
+    takenEmails: new Set<string>(),
     /** What `POST /auth/login` answers. */
     login: sessionFor(7, 'Grace'),
   }
@@ -49,7 +51,7 @@ export function fakeApi() {
     const { pathname } = new URL(input, 'http://localhost')
     const method = init.method ?? 'GET'
     const token = new Headers(init.headers).get('Authorization')?.replace('Bearer ', '') ?? null
-    const body: unknown = init.body ? JSON.parse(String(init.body)) : undefined
+    const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
     api.requests.push({ method, path: pathname, token, body })
 
     if (pathname === '/api/auth/login') return json(api.login)
@@ -58,7 +60,13 @@ export function fakeApi() {
       return json({ items: [api.user], total: 1, page: 1, pageSize: 25, pageCount: 1 })
     }
     if (pathname === '/api/users/1') {
-      if (method === 'PATCH') Object.assign(api.user, body)
+      if (method === 'PATCH') {
+        const changes = body as Partial<User>
+        if (changes.email && api.takenEmails.has(changes.email)) {
+          return json({ message: 'Conflict.', fieldErrors: { email: 'Already in use.' } }, 409)
+        }
+        Object.assign(api.user, changes)
+      }
       return json(api.user)
     }
     return json({ message: `No handler for ${method} ${pathname}` }, 404)
