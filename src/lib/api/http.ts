@@ -132,9 +132,10 @@ async function send(method: HttpMethod, path: string, options: RequestOptions = 
       signal: options.signal,
     })
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401 && !options.public) {
-      unauthorizedHandler?.()
-    }
+    // A late 401 for a token that was replaced since (another tab signed in, say)
+    // says nothing about the current session.
+    const rejected = error instanceof ApiError && error.status === 401 && !options.public
+    if (rejected && session.get()?.token === token) unauthorizedHandler?.()
     throw error
   }
 }

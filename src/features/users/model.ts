@@ -25,7 +25,7 @@ export const userSchema = z.object({
 })
 export type User = z.infer<typeof userSchema>
 
-/** What create and update send. The form validates with it too. */
+/** What create sends. The form validates with it too. */
 export const userInputSchema = z.object({
   name: z
     .string()
@@ -38,6 +38,10 @@ export const userInputSchema = z.object({
 })
 export type UserInput = z.output<typeof userInputSchema>
 export type UserFormValues = z.input<typeof userInputSchema>
+
+/** What update sends: only the fields that changed. */
+export const userUpdateSchema = userInputSchema.partial()
+export type UserUpdate = z.output<typeof userUpdateSchema>
 
 export const userRoleLabels: Record<UserRole, string> = {
   admin: 'Admin',

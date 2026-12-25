@@ -1,5 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { z } from 'zod'
@@ -24,7 +23,7 @@ export const Route = createFileRoute('/login')({
   beforeLoad: ({ context, search }) => {
     if (!context.auth.isAuthenticated()) return
     // The one place that decides where a signed-in user lands. Signing in
-    // just invalidates the router, which re-runs this guard.
+    // re-runs this guard (see `auth.subscribe` in `src/router.tsx`).
     const destination = safeRedirectPath(search.redirect)
     throw destination
       ? redirect({ href: destination, replace: true })
@@ -35,8 +34,6 @@ export const Route = createFileRoute('/login')({
 })
 
 function LoginPage() {
-  const router = useRouter()
-  const queryClient = useQueryClient()
   const search = Route.useSearch()
   const user = useSessionUser()
   const [submitting, setSubmitting] = useState(false)
@@ -52,11 +49,8 @@ function LoginPage() {
     setSubmitting(true)
     setError(null)
     try {
+      // The form stays busy until the guard above has moved on to the next page.
       await auth.login({ email: email.trim(), password })
-      // Nothing cached from an earlier session may show to this one.
-      queryClient.clear()
-      router.clearCache()
-      await router.invalidate()
     } catch (cause) {
       setError(errorMessage(cause))
       setSubmitting(false)

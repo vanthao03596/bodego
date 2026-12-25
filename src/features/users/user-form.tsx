@@ -12,7 +12,7 @@ import {
   userStatusLabels,
   userStatuses,
 } from './model'
-import type { UserFormValues, UserInput } from './model'
+import type { UserFormValues, UserInput, UserUpdate } from './model'
 
 interface UserFormProps {
   initialValues: UserFormValues
@@ -23,7 +23,8 @@ interface UserFormProps {
   error: Error | null
   /** A link back, written by the page so it stays type-checked against the route tree. */
   cancel: ReactNode
-  onSubmit: (values: UserInput) => void
+  /** `values` has every field, for a create; `changes` only the edited ones, for an update. */
+  onSubmit: (values: UserInput, changes: UserUpdate) => void
 }
 
 /** Shared by the create and edit pages. The page owns the mutation and the navigation after it. */
@@ -39,8 +40,8 @@ export function UserForm({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const values = form.validate()
-    if (values) onSubmit(values)
+    const valid = form.validate()
+    if (valid) onSubmit(valid.values, valid.changes)
   }
 
   return (

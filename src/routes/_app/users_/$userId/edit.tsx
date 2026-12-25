@@ -31,8 +31,9 @@ function EditUser() {
           Cancel
         </ButtonLink>
       }
-      onSubmit={(values) =>
-        save.mutate(values, {
+      // Only the edited fields, so saving never undoes someone else's change to another one.
+      onSubmit={(_values, changes) =>
+        save.mutate(changes, {
           onSuccess: async () => {
             // The document title comes from this user's loader data, so that
             // loader runs again (it answers from the cache). Only that one: an

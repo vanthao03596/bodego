@@ -1,4 +1,4 @@
-import { userInputSchema } from '../features/users/model'
+import { userInputSchema, userUpdateSchema } from '../features/users/model'
 import type { User, UserRole, UserStatus } from '../features/users/model'
 import { crudRoutes } from './crud'
 import { createRandom } from './random'
@@ -77,7 +77,7 @@ export const userRoutes = crudRoutes({
     build: (values, id) => ({ id, ...values, createdAt: new Date().toISOString() }),
   },
   update: {
-    schema: userInputSchema,
+    schema: userUpdateSchema,
     apply: (user, values) => ({ ...user, ...values }),
   },
 })

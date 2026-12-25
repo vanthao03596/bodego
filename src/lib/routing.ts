@@ -16,7 +16,10 @@ export function parseIdParam(value: string): number {
  */
 export function safeRedirectPath(value: string | undefined): string | undefined {
   if (!value || !value.startsWith('/')) return undefined
-  if (value.startsWith('//') || value.startsWith('/\\')) return undefined
-  if (value === '/login' || value.startsWith('/login?')) return undefined
+  // Browsers drop tabs and newlines from URLs and read `\` as `/`, so either can
+  // hide a `//`. No path the app builds contains them.
+  if (value.startsWith('//') || /[\x00-\x1f\x7f\\]/.test(value)) return undefined
+  // Signing in must not lead back here, or straight to signing out.
+  if (/^\/(login|logout)\/?([?#]|$)/.test(value)) return undefined
   return value
 }
