@@ -47,6 +47,27 @@ describe('editing while someone else changes the record', () => {
   })
 })
 
+describe('a save the API rejects', () => {
+  it('shows and focuses the field, and can be corrected', async () => {
+    const user = userEvent.setup()
+    api.takenEmails.add('taken@example.com')
+    await openApp('/users/1/edit', grace)
+    const email = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Email' })
+    await user.clear(email)
+    await user.type(email, 'taken@example.com')
+    await user.click(await button('Save changes'))
+
+    await screen.findByText('Already in use.')
+    expect(document.activeElement).toBe(email)
+
+    await user.clear(email)
+    await user.type(email, 'free@example.com')
+    expect(screen.queryByText('Already in use.')).toBeNull()
+    await user.click(await button('Save changes'))
+    await screen.findByText('free@example.com', { selector: 'p' })
+  })
+})
+
 describe('signing out', () => {
   it('ends the session and shows the login page', async () => {
     const user = userEvent.setup()
@@ -102,14 +123,17 @@ describe('signing in', () => {
 })
 
 describe('an expired session', () => {
-  it.each(['/users', '/users/1'])('goes to the login page from %s and remembers it', async (path) => {
-    api.revoked.add(grace.token)
-    const { router } = await openApp(path, grace)
+  it.each(['/users', '/users/1'])(
+    'goes to the login page from %s and remembers it',
+    async (path) => {
+      api.revoked.add(grace.token)
+      const { router } = await openApp(path, grace)
 
-    await signInHeading()
-    expect(router.state.location.search).toEqual({ redirect: path })
-    expect(localStorage.getItem(SESSION_KEY)).toBeNull()
-  })
+      await signInHeading()
+      expect(router.state.location.search).toEqual({ redirect: path })
+      expect(localStorage.getItem(SESSION_KEY)).toBeNull()
+    },
+  )
 
   it('goes to the login page when a background refresh is rejected', async () => {
     const { queryClient } = await openApp('/users/1', grace)
@@ -119,6 +143,7 @@ describe('an expired session', () => {
     act(() => void queryClient.invalidateQueries())
 
     await signInHeading()
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull()
   })
 })
 
@@ -134,12 +159,13 @@ describe('another tab', () => {
   })
 
   it('signing in signs this one in', async () => {
-    await openApp('/login?redirect=/users/1', null)
+    const { router } = await openApp('/login?redirect=/users/1', null)
     await signInHeading()
 
     act(() => changeSessionInAnotherTab(grace))
 
     await screen.findByRole('heading', { name: 'Ann Lee' })
+    expect(router.state.location.href).toBe('/users/1')
   })
 
   it('signing in as someone else starts over with their token', async () => {
