@@ -8,6 +8,7 @@ import { Button } from '../../../../components/button'
 import { ConfirmDialog } from '../../../../components/confirm-dialog'
 import { ArrowLeftIcon, TrashIcon } from '../../../../components/icons'
 import { ButtonLink, TabLink, Tabs } from '../../../../components/links'
+import { toast } from '../../../../components/toaster'
 import { Avatar, Skeleton } from '../../../../components/ui'
 import { pageTitle } from '../../../../config/app'
 import { usersResource } from '../../../../features/users/api'
@@ -78,7 +79,7 @@ function UserLayout() {
       <div className="flex flex-wrap items-center gap-4">
         <Avatar name={user.name} size="lg" />
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{user.name}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight break-words">{user.name}</h1>
           <p className="text-sm text-gray-600 dark:text-gray-400">{user.email}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -138,6 +139,8 @@ function DeleteUserButton({ user }: { user: User }) {
               onSuccess: async () => {
                 // Skips the unsaved-changes prompt if the edit tab is open.
                 await navigate({ to: '/users', ignoreBlocker: true })
+                // After leaving, so this dialog no longer hides it from screen readers.
+                toast.success(`Deleted ${user.name}.`)
                 // Off screen now, so dropping the cached user can't refetch
                 // into a 404. Going Back to their page then shows the
                 // not-found panel, never the deleted user.

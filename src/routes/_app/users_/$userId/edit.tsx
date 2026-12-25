@@ -2,6 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 
 import { ButtonLink } from '../../../../components/links'
+import { toast } from '../../../../components/toaster'
 import { usersResource } from '../../../../features/users/api'
 import { UserForm } from '../../../../features/users/user-form'
 
@@ -34,7 +35,8 @@ function EditUser() {
       // Only the edited fields, so saving never undoes someone else's change to another one.
       onSubmit={(_values, changes) =>
         save.mutate(changes, {
-          onSuccess: async () => {
+          onSuccess: async (saved) => {
+            toast.success(`Saved changes to ${saved.name}.`)
             // The document title comes from this user's loader data, so that
             // loader runs again (it answers from the cache). Only that one: an
             // invalidated route shows its pending skeleton at once on the next

@@ -38,6 +38,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 export function fakeApi() {
   const api = {
     user: { ...ann },
+    deleted: false,
     requests: [] as Array<RecordedRequest>,
     /** Tokens that get a 401. */
     revoked: new Set<string>(),
@@ -57,9 +58,19 @@ export function fakeApi() {
     if (pathname === '/api/auth/login') return json(api.login)
     if (!token || api.revoked.has(token)) return json({ message: 'Your session has ended.' }, 401)
     if (pathname === '/api/users') {
-      return json({ items: [api.user], total: 1, page: 1, pageSize: 25, pageCount: 1 })
+      if (method === 'POST') {
+        api.user = { ...ann, ...(body as Partial<User>) }
+        return json(api.user, 201)
+      }
+      const items = api.deleted ? [] : [api.user]
+      const total = items.length
+      return json({ items, total, page: 1, pageSize: 25, pageCount: total })
     }
-    if (pathname === '/api/users/1') {
+    if (pathname === '/api/users/1' && !api.deleted) {
+      if (method === 'DELETE') {
+        api.deleted = true
+        return new Response(null, { status: 204 })
+      }
       if (method === 'PATCH') {
         const changes = body as Partial<User>
         if (changes.email && api.takenEmails.has(changes.email)) {

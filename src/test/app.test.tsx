@@ -47,6 +47,42 @@ describe('editing while someone else changes the record', () => {
   })
 })
 
+describe('success messages', () => {
+  const notifications = () => screen.getByRole('region', { name: 'Notifications' })
+
+  it('confirms a new user', async () => {
+    const user = userEvent.setup()
+    await openApp('/users/new', grace)
+    await user.type(await nameField(), 'Bea Kim')
+    await user.type(screen.getByRole('textbox', { name: 'Email' }), 'bea@example.com')
+    await user.click(await button('Create user'))
+
+    await screen.findByRole('heading', { name: 'Bea Kim' })
+    expect(notifications().textContent).toBe('Created Bea Kim.')
+  })
+
+  it('confirms saved changes, with the new name', async () => {
+    const user = userEvent.setup()
+    await openApp('/users/1/edit', grace)
+    await user.type(await nameField(), ' Jr')
+    await user.click(await button('Save changes'))
+
+    await screen.findByRole('heading', { name: 'Ann Lee Jr' })
+    expect(notifications().textContent).toBe('Saved changes to Ann Lee Jr.')
+  })
+
+  it('confirms a delete, once the dialog is gone', async () => {
+    const user = userEvent.setup()
+    const { router } = await openApp('/users/1', grace)
+    await user.click(await button('Delete'))
+    await user.click(await button('Delete user'))
+
+    await screen.findByText('Deleted Ann Lee.')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(router.state.location.pathname).toBe('/users')
+  })
+})
+
 describe('a save the API rejects', () => {
   it('shows and focuses the field, and can be corrected', async () => {
     const user = userEvent.setup()
@@ -58,6 +94,7 @@ describe('a save the API rejects', () => {
     await user.click(await button('Save changes'))
 
     await screen.findByText('Already in use.')
+    expect(screen.queryByText(/^Saved changes/)).toBeNull()
     expect(document.activeElement).toBe(email)
 
     await user.clear(email)
