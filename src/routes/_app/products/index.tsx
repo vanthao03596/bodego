@@ -1,12 +1,11 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
-import type { Key } from 'react'
 import { ListResults } from '../../../components/list'
 import { ListSkeleton } from '../../../components/ui'
 import { productsResource } from '../../../features/products/api'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { loadQuery } from '../../../lib/route-loading'
+import { useListSelection } from '../../../lib/use-list-selection'
 import { BulkBar } from './-components/bulk'
 import { columns } from './-components/columns'
 
@@ -23,9 +22,9 @@ export const Route = createFileRoute('/_app/products/')({
 function ProductsResults() {
   const { listQueryOptions } = Route.useRouteContext()
   const { data } = useSuspenseQuery(listQueryOptions)
-  const { sort, dir } = Route.useSearch()
+  const search = Route.useSearch()
   const canEdit = useCanEdit()
-  const [selected, setSelected] = useState<ReadonlySet<Key>>(new Set())
+  const selection = useListSelection({ data, search, list: productsResource.api.list })
   return (
     <div className="space-y-4">
       <ListResults
@@ -35,18 +34,10 @@ function ProductsResults() {
         noun="sản phẩm"
         columns={columns}
         rowKey={(product) => product.id}
-        sort={{ sort, dir }}
-        selection={
-          canEdit
-            ? { keys: selected, onChange: setSelected, label: (product) => product.title }
-            : undefined
-        }
+        sort={search}
+        selection={canEdit ? { ...selection, label: (product) => product.title } : undefined}
       />
-      {/* Only products that are on screen count, not those of another page or filter. */}
-      <BulkBar
-        ids={data.items.map(({ id }) => id).filter((id) => selected.has(id))}
-        onClear={() => setSelected(new Set())}
-      />
+      <BulkBar ids={selection.rows.map(({ id }) => id)} selection={selection} />
     </div>
   )
 }

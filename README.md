@@ -159,6 +159,10 @@ on as a tab of their own, and choose which columns they see. Both are kept per p
 API (`src/lib/list-settings.ts`), under the name of the list and the `id` of the columns, so
 don't change those. A column with `startsHidden` waits until someone asks for it.
 
+**Selecting rows.** `useListSelection` (`src/lib/use-list-selection.ts`) holds what is selected
+in a list, with Shift for a range and "Chọn tất cả" for every row that matches the filters, up
+to 500. Ask first (`ConfirmManyDialog`) when a press changes rows of other pages at once.
+
 **Data loading.** The router coordinates and TanStack Query caches, following
 [the router's TanStack Query guide](https://tanstack.com/router/latest/docs/integrations/query)
 and [Reliable Query Prefetching with TanStack Router](https://tkdodo.eu/blog/reliable-query-prefetching-with-tanstack-router):

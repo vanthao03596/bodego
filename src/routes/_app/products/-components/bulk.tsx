@@ -5,24 +5,44 @@ import { Button } from '../../../../components/button'
 import { FormDialog } from '../../../../components/form-dialog'
 import { ChoiceField, SelectField, recordOptions } from '../../../../components/form-fields'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../../../components/menu'
-import { SelectionBar } from '../../../../components/selection-bar'
+import { ConfirmManyDialog, SelectionBar } from '../../../../components/selection-bar'
 import { toast } from '../../../../components/toaster'
 import { allCategoriesQuery } from '../../../../features/categories/api'
 import { allChannelsQuery } from '../../../../features/channels/api'
 import { changeProducts } from '../../../../features/products/api'
 import { productStatusLabels, productStatuses } from '../../../../features/products/model'
+import type { ProductStatus } from '../../../../features/products/model'
 import { formatCount } from '../../../../lib/format'
+import type { BulkSelection } from '../../../../lib/use-list-selection'
 import { errorMessage } from '../../../../lib/utils'
 
 const changed = (count: number) => `Đã cập nhật ${formatCount(count)} sản phẩm.`
 
 /** What can be done to the selected products. */
-export function BulkBar({ ids, onClear }: { ids: Array<number>; onClear: () => void }) {
+export function BulkBar({
+  ids,
+  selection: { clear: onClear, more, beyondPage },
+}: {
+  ids: Array<number>
+  selection: BulkSelection
+}) {
   // The dialog keeps its products: a change can take them off the list behind it.
   const [open, setOpen] = useState<{ name: 'category' | 'channel'; ids: Array<number> } | null>(
     null,
   )
+  const [confirming, setConfirming] = useState<ProductStatus | null>(null)
   const change = useMutation(changeProducts())
+  const changeStatus = (next: ProductStatus) =>
+    change.mutate(
+      { productIds: ids, status: next },
+      {
+        onSuccess: (result) => {
+          toast.success(changed(result.changed))
+          onClear()
+        },
+        onError: (error) => toast.error(errorMessage(error)),
+      },
+    )
   const dialog = {
     ids: open?.ids ?? [],
     onClose: () => setOpen(null),
@@ -34,7 +54,7 @@ export function BulkBar({ ids, onClear }: { ids: Array<number>; onClear: () => v
   return (
     <>
       {ids.length > 0 && (
-        <SelectionBar noun="sản phẩm" count={ids.length} onClear={onClear}>
+        <SelectionBar noun="sản phẩm" count={ids.length} more={more} onClear={onClear}>
           <Menu>
             <MenuTrigger size="sm" disabled={change.isPending}>
               Đổi trạng thái
@@ -44,18 +64,7 @@ export function BulkBar({ ids, onClear }: { ids: Array<number>; onClear: () => v
                 <MenuItem
                   key={status}
                   value={status}
-                  onSelect={() =>
-                    change.mutate(
-                      { productIds: ids, status },
-                      {
-                        onSuccess: (result) => {
-                          toast.success(changed(result.changed))
-                          onClear()
-                        },
-                        onError: (error) => toast.error(errorMessage(error)),
-                      },
-                    )
-                  }
+                  onSelect={() => (beyondPage ? setConfirming(status) : changeStatus(status))}
                 >
                   {productStatusLabels[status]}
                 </MenuItem>
@@ -69,6 +78,13 @@ export function BulkBar({ ids, onClear }: { ids: Array<number>; onClear: () => v
             Kênh bán hàng
           </Button>
         </SelectionBar>
+      )}
+      {confirming && (
+        <ConfirmManyDialog
+          title={`Đổi ${formatCount(ids.length)} sản phẩm thành ${productStatusLabels[confirming]}?`}
+          onConfirm={() => changeStatus(confirming)}
+          onClose={() => setConfirming(null)}
+        />
       )}
       {open?.name === 'category' && <CategoryDialog {...dialog} />}
       {open?.name === 'channel' && <ChannelDialog {...dialog} />}

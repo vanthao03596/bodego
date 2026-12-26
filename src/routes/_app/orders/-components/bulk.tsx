@@ -5,10 +5,11 @@ import type { ReactNode } from 'react'
 import { Button } from '../../../../components/button'
 import { FormDialog } from '../../../../components/form-dialog'
 import { ChoiceField, TextField } from '../../../../components/form-fields'
-import { SelectionBar } from '../../../../components/selection-bar'
+import { ConfirmManyDialog, SelectionBar } from '../../../../components/selection-bar'
 import { toast } from '../../../../components/toaster'
 import { formatCount } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
+import type { BulkSelection } from '../../../../lib/use-list-selection'
 import { useOnceKey } from '../../../../lib/use-once-key'
 import { cn, errorMessage } from '../../../../lib/utils'
 import { batchActions, ordersResource } from '../../../../features/orders/api'
@@ -30,9 +31,16 @@ const canArchive = (order: OrderRow) =>
   order.balance === 0
 
 /** What can be done to the selected orders. Each button counts the orders it's for. */
-export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear: () => void }) {
+export function BulkBar({
+  orders,
+  selection: { clear: onClear, more, beyondPage },
+}: {
+  orders: Array<OrderRow>
+  selection: BulkSelection
+}) {
   // The dialog keeps its orders: shipped ones can leave the list behind it.
   const [open, setOpen] = useState<{ name: 'ship' | 'pay'; orders: Array<OrderRow> } | null>(null)
+  const [confirming, setConfirming] = useState<{ title: string; run: () => void } | null>(null)
   const [slips, setSlips] = useState<Array<Order> | null>(null)
   const queryClient = useQueryClient()
   const archive = useMutation(batchActions.archive())
@@ -58,7 +66,9 @@ export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear:
       {
         onSuccess: ({ results }) => {
           const failed = results.filter(({ error }) => error !== null)
-          if (failed.length > 0) toast.error(failed[0].error ?? '')
+          if (failed.length > 1) {
+            toast.error(`${formatCount(failed.length)} đơn chưa được. Ví dụ: ${failed[0].error}`)
+          } else if (failed.length > 0) toast.error(failed[0].error ?? '')
           else toast.success(message(formatCount(results.length)))
           onClear()
         },
@@ -66,13 +76,22 @@ export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear:
       },
     )
 
+  /** Nobody sees all of these orders before the press, so it asks first. */
+  const ask = (title: string, run: () => void) =>
+    beyondPage ? setConfirming({ title, run }) : run()
+
   const print = async () => {
     try {
-      setSlips(
-        await Promise.all(
-          orders.map(({ id }) => queryClient.fetchQuery(ordersResource.queries.detail(id))),
-        ),
-      )
+      const loaded: Array<Order> = []
+      for (let start = 0; start < orders.length; start += 10) {
+        const part = orders.slice(start, start + 10)
+        loaded.push(
+          ...(await Promise.all(
+            part.map(({ id }) => queryClient.fetchQuery(ordersResource.queries.detail(id))),
+          )),
+        )
+      }
+      setSlips(loaded)
     } catch (error) {
       toast.error(errorMessage(error))
     }
@@ -81,7 +100,7 @@ export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear:
   return (
     <>
       {orders.length > 0 && (
-        <SelectionBar noun="đơn" count={orders.length} onClear={onClear}>
+        <SelectionBar noun="đơn" count={orders.length} more={more} onClear={onClear}>
           {toShip.length > 0 && (
             <Button
               variant="primary"
@@ -96,7 +115,9 @@ export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear:
               size="sm"
               disabled={deliver.isPending}
               onClick={() =>
-                change(deliver, toDeliver, (count) => `Khách của ${count} đơn đã nhận hàng.`)
+                ask(`Khách của ${formatCount(toDeliver.length)} đơn đã nhận hàng?`, () =>
+                  change(deliver, toDeliver, (count) => `Khách của ${count} đơn đã nhận hàng.`),
+                )
               }
             >
               Khách đã nhận ({formatCount(toDeliver.length)})
@@ -114,12 +135,23 @@ export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear:
             <Button
               size="sm"
               disabled={archive.isPending}
-              onClick={() => change(archive, toArchive, (count) => `Đã lưu trữ ${count} đơn.`)}
+              onClick={() =>
+                ask(`Lưu trữ ${formatCount(toArchive.length)} đơn?`, () =>
+                  change(archive, toArchive, (count) => `Đã lưu trữ ${count} đơn.`),
+                )
+              }
             >
               Lưu trữ ({formatCount(toArchive.length)})
             </Button>
           )}
         </SelectionBar>
+      )}
+      {confirming && (
+        <ConfirmManyDialog
+          title={confirming.title}
+          onConfirm={confirming.run}
+          onClose={() => setConfirming(null)}
+        />
       )}
       {open?.name === 'ship' && (
         <ShipManyDialog orders={open.orders} onDone={done} onClose={close} />
