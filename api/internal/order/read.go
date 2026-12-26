@@ -6,6 +6,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
@@ -19,6 +20,7 @@ type Row struct {
 	Phone             *string    `json:"phone" doc:"The order's, or else the recipient's or the customer's."`
 	Total             int64      `json:"total" doc:"What the order is worth now, after removals and returns."`
 	Balance           int64      `json:"balance" doc:"Above zero the shop owes the customer; below zero the customer still has to pay."`
+	Profit            *int64     `json:"profit" doc:"What is left of the products' price after their cost. Null when a cost isn't known, or for people who may not see costs."`
 	ItemCount         int64      `json:"itemCount"`
 	FinancialStatus   string     `json:"financialStatus"`
 	FulfillmentStatus string     `json:"fulfillmentStatus"`
@@ -40,6 +42,7 @@ type Line struct {
 	VariantTitle *string        `json:"variantTitle"`
 	SKU          *string        `json:"sku"`
 	UnitPrice    int64          `json:"unitPrice"`
+	UnitCost     *int64         `json:"unitCost" doc:"What one cost the shop when it was ordered. Null when that isn't known, or for people who may not see costs."`
 	Quantity     int64          `json:"quantity"`
 	Removed      int64          `json:"removed" doc:"Units taken off the order before shipping."`
 	Returned     int64          `json:"returned"`
@@ -141,6 +144,13 @@ type Event struct {
 	CreatedAt time.Time      `json:"createdAt"`
 }
 
+// Profit is what the products of an order bring in and cost, after removals and
+// returns. Shipping, tax and other money given back aren't in it.
+type Profit struct {
+	Goods int64  `json:"goods" doc:"The price of the products after discounts."`
+	Cost  *int64 `json:"cost" doc:"Without what went back into stock. Null when the cost of a product isn't known."`
+}
+
 // Order has everything the detail page needs.
 type Order struct {
 	ID                int64             `json:"id"`
@@ -173,6 +183,7 @@ type Order struct {
 	Refunded          int64             `json:"refunded"`
 	Balance           int64             `json:"balance" doc:"Above zero the shop owes the customer; below zero the customer still has to pay."`
 
+	Profit            *Profit            `json:"profit" db:"-" doc:"Null for people who may not see costs."`
 	Lines             []Line             `json:"lines" nullable:"false" db:"-"`
 	ShippingLines     []ShippingLine     `json:"shippingLines" nullable:"false" db:"-"`
 	Discounts         []AppliedDiscount  `json:"discounts" nullable:"false" db:"-"`
@@ -209,7 +220,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	if o.Lines, err = rest.Rows[Line](ctx, db, `
 		SELECT l.id, l.product_id,
 		       coalesce((SELECT v.image_id FROM product_variant v WHERE v.id = l.variant_id),
-		         (SELECT m.image_id FROM product_image m WHERE m.product_id = l.product_id ORDER BY m.position LIMIT 1))::text AS image_id, l.title, l.variant_title, l.sku, l.unit_price, l.quantity, l.properties,
+		         (SELECT m.image_id FROM product_image m WHERE m.product_id = l.product_id ORDER BY m.position LIMIT 1))::text AS image_id, l.title, l.variant_title, l.sku, l.unit_price, l.unit_cost, l.quantity, l.properties,
 		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NULL) AS removed,
 		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NOT NULL) AS returned,
 		       (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.order_line_id = l.id) AS discount,
@@ -217,8 +228,19 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		FROM order_line l WHERE l.order_id = $1 ORDER BY l.id`, id); err != nil {
 		return o, err
 	}
-	for _, line := range o.Lines {
-		hideProperties(ctx, line.Properties)
+	canSeeCosts := auth.Can(ctx, auth.CostsView)
+	for i := range o.Lines {
+		hideProperties(ctx, o.Lines[i].Properties)
+		if !canSeeCosts {
+			o.Lines[i].UnitCost = nil
+		}
+	}
+	if canSeeCosts {
+		profit, err := rest.Row[Profit](ctx, db, `SELECT goods, cost FROM order_profit WHERE order_id = $1`, id)
+		if err != nil {
+			return o, err
+		}
+		o.Profit = &profit
 	}
 	if o.ShippingLines, err = rest.Rows[ShippingLine](ctx, db, `
 		SELECT s.title, s.price, (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.shipping_line_id = s.id) AS discount

@@ -38,6 +38,7 @@ const order: Order = {
   paid: 0,
   refunded: 0,
   balance: -330_000,
+  profit: null,
   lines: [
     {
       id: 11,
@@ -47,6 +48,7 @@ const order: Order = {
       variantTitle: 'M',
       sku: null,
       unitPrice: 150_000,
+      unitCost: null,
       quantity: 2,
       removed: 0,
       returned: 0,
@@ -212,6 +214,37 @@ describe('an order', () => {
     for (const name of ['Giao hàng', 'Thao tác khác', 'Sửa liên hệ, địa chỉ và ghi chú']) {
       expect(screen.queryByRole('button', { name })).toBeNull()
     }
+  })
+})
+
+describe('the profit of an order', () => {
+  const costs = (unitCost: number | null) => ({
+    ...order,
+    profit: { goods: 300_000, cost: unitCost && unitCost * 2 },
+    lines: [{ ...order.lines[0], unitCost }],
+  })
+
+  it('is what the products leave after their cost', async () => {
+    api.on['GET /v1/orders/1'] = () => costs(90_000)
+    await openApp('/orders/1')
+    const row = (await screen.findByText('Lãi gộp (40%)')).parentElement
+    expect(row?.textContent).toContain('120.000')
+    screen.getByText(/^Giá vốn 90\.000/)
+  })
+
+  it("isn't known without every cost", async () => {
+    api.on['GET /v1/orders/1'] = () => costs(null)
+    await openApp('/orders/1')
+    await screen.findByText('Lãi của đơn')
+    screen.getByText('Chưa có giá vốn')
+    expect(screen.queryByText(/^Lãi gộp/)).toBeNull()
+  })
+
+  it('is left out for people who may not see costs', async () => {
+    await openApp('/orders/1')
+    await screen.findByText('Thanh toán')
+    expect(screen.queryByText('Lãi của đơn')).toBeNull()
+    expect(screen.queryByText(/giá vốn/i)).toBeNull()
   })
 })
 
@@ -465,6 +498,7 @@ describe('lists', () => {
     itemCount: 2,
     total: 330_000,
     balance: 0,
+    profit: null,
   })
 
   it('open an order from anywhere in its row, but not while selecting text', async () => {
@@ -684,6 +718,7 @@ describe('from any page', () => {
           itemCount: 2,
           total: 330_000,
           balance: 0,
+          profit: null,
         } satisfies OrderRow,
       ])
     }

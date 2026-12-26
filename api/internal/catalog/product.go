@@ -69,7 +69,7 @@ type Variant struct {
 	CompareAtPrice *int64     `json:"compareAtPrice" minimum:"0" required:"false"`
 	SKU            string     `json:"sku" maxLength:"64" required:"false"`
 	// Not the same as null, which clears it: a page that never showed the cost must not.
-	UnitCost         rest.Field[int64] `json:"unitCost,omitzero" minimum:"0" doc:"Left out for people who may not see costs. Stays as it is when it's left out."`
+	UnitCost         rest.Field[int64] `json:"unitCost,omitzero" minimum:"0" maximum:"1000000000000" doc:"Left out for people who may not see costs. Stays as it is when it's left out."`
 	WeightG          int32             `json:"weightG" minimum:"0" required:"false"`
 	Tracked          bool              `json:"tracked"`
 	RequiresShipping bool              `json:"requiresShipping"`
