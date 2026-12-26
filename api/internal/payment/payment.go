@@ -17,6 +17,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
 	"golang.org/x/text/currency"
@@ -97,7 +98,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, shop *store.
 			return rest.Reply(info{}, nil)
 		}
 		return rest.Reply(info{gateway.Name()}, nil)
-	})
+	}, auth.Everyone)
 	type link struct {
 		URL string `json:"url"`
 	}
@@ -117,7 +118,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, shop *store.
 		err := pool.QueryRow(ctx, `INSERT INTO payment_link (order_id) VALUES ($1)
 			ON CONFLICT (order_id) DO UPDATE SET order_id = EXCLUDED.order_id RETURNING token::text`, in.ID).Scan(&token)
 		return rest.Reply(link{s.linkURL(token)}, err)
-	})
+	}, auth.Needs(auth.OrdersPay))
 
 	if gateway == nil {
 		return

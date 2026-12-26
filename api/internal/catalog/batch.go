@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -61,5 +62,5 @@ func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 			return nil, err
 		}
 		return &rest.Output[BatchCount]{Body: out}, nil
-	})
+	}, auth.Needs(auth.ProductsEdit))
 }

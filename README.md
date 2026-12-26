@@ -25,11 +25,11 @@ pnpm dev        # http://localhost:3000
 Sign in as `dev@example.com` with the password `password`. The first person to sign
 in becomes admin and adds the others on the Staff page:
 
-| Role   | Can                                                      |
-| ------ | -------------------------------------------------------- |
-| Viewer | see everything except staff                              |
-| Editor | also change the shop: orders, products, stock, discounts |
-| Admin  | also add and remove staff                                |
+| Role                   | Can                                                      |
+| ---------------------- | -------------------------------------------------------- |
+| Người xem (viewer)     | see everything except staff                              |
+| Biên tập viên (editor) | also change the shop: orders, products, stock, discounts |
+| Quản trị viên (admin)  | also add and remove staff                                |
 
 Other commands:
 

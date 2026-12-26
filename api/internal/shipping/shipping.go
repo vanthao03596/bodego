@@ -8,6 +8,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -139,10 +140,10 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		return rest.Reply(rest.Find[Zone](ctx, pool, *in, rest.List{
 			SQL: selectZone + ` WHERE strpos(search_text(z.name), search_text(@q)) > 0`, Sorts: map[string]string{"": "id", "name": rest.ByText("name")},
 		}))
-	})
+	}, auth.Everyone)
 	rest.Handle(api, http.MethodGet, "/v1/shipping-zones/{id}", "Get a shipping zone", func(ctx context.Context, in *rest.ID) (*rest.Output[Zone], error) {
 		return rest.Reply(read(ctx, pool, in.ID))
-	})
+	}, auth.Everyone)
 	rest.Handle(api, http.MethodPost, "/v1/shipping-zones", "Add a shipping zone", func(ctx context.Context, in *rest.Input[ZoneFields]) (*rest.Output[Zone], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			var c rest.Columns
@@ -153,7 +154,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			}
 			return id, saveParts(ctx, tx, id, in.Body)
 		}, read)
-	}, rest.Created)
+	}, rest.Created, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/shipping-zones/{id}", "Change a shipping zone", func(ctx context.Context, in *rest.Change[ZoneFields]) (*rest.Output[Zone], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			var c rest.Columns
@@ -163,8 +164,8 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			}
 			return in.ID, saveParts(ctx, tx, in.ID, in.Body)
 		}, read)
-	})
+	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/shipping-zones/{id}", "Delete a shipping zone", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM shipping_zone WHERE id = $1`, in.ID))
-	})
+	}, auth.Needs(auth.SettingsEdit))
 }

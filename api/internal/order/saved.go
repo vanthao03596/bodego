@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
@@ -80,7 +81,7 @@ func registerSavedDrafts(api huma.API, h handlers) {
 			Args:  pgx.NamedArgs{"phone": customer.PhoneSearch(in.Q), "kind": in.Kind},
 			Sorts: map[string]string{"": "updated_at", "updatedAt": "updated_at", "customer": rest.ByText("customer"), "subtotal": "subtotal"},
 		}))
-	})
+	}, auth.Needs(auth.OrdersView))
 	rest.Handle(api, http.MethodGet, "/v1/draft-orders/{id}", "Get a draft or an abandoned cart", func(ctx context.Context, in *draftID) (*rest.Output[SavedDraft], error) {
 		return rest.Reply(rest.Row[SavedDraft](ctx, h.pool, `
 			SELECT c.id::text AS id, c.draft, c.customer_id, coalesce(`+cartCustomer+`, k.email, k.phone, '') AS customer_name, coalesce(c.email, '') AS email, coalesce(c.phone, '') AS phone,
@@ -91,8 +92,8 @@ func registerSavedDrafts(api huma.API, h handlers) {
 			          'imageId', coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1))) ORDER BY l.id), '[]')
 			        FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN product p ON p.id = v.product_id WHERE l.cart_id = c.id) AS lines
 			FROM cart c LEFT JOIN customer k ON k.id = c.customer_id WHERE c.id = $1 AND c.status = 'active'`, in.ID))
-	})
+	}, auth.Needs(auth.OrdersView))
 	rest.Handle(api, http.MethodDelete, "/v1/draft-orders/{id}", "Delete a draft", func(ctx context.Context, in *draftID) (*struct{}, error) {
 		return nil, rest.Changed(h.pool.Exec(ctx, `DELETE FROM cart WHERE id = $1 AND draft AND status = 'active'`, in.ID))
-	})
+	}, auth.Needs(auth.OrdersEdit))
 }

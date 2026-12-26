@@ -181,7 +181,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			Args:  pgx.NamedArgs{"location": in.LocationID, "low": in.Low},
 			Sorts: map[string]string{"": rest.ByText("product_title"), "product": rest.ByText("product_title"), "sku": "sku", "available": "available", "onHand": "on_hand"},
 		}))
-	})
+	}, auth.Needs(auth.InventoryView))
 
 	type countInput struct{ Body StockCount }
 	rest.Handle(api, http.MethodPost, "/v1/inventory/counts", "Set the stock on hand of several items", func(ctx context.Context, in *countInput) (*rest.Output[StockCountResults], error) {
@@ -194,11 +194,11 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			}
 		}
 		return &rest.Output[StockCountResults]{Body: out}, nil
-	})
+	}, auth.Needs(auth.InventoryAdjust))
 
 	rest.Handle(api, http.MethodGet, "/v1/inventory/{id}", "Get the stock and history of an item", func(ctx context.Context, in *rest.ID) (*rest.Output[Item], error) {
 		return rest.Reply(readItem(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.InventoryView))
 
 	rest.Handle(api, http.MethodPost, "/v1/inventory/{id}/adjustments", "Add or remove stock", func(ctx context.Context, in *rest.Change[Adjustment]) (*rest.Output[Item], error) {
 		if in.Body.Delta == 0 {
@@ -208,7 +208,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			return nil, err
 		}
 		return rest.Reply(readItem(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.InventoryAdjust))
 
 	rest.Handle(api, http.MethodPost, "/v1/inventory/{id}/set-aside", "Set stock aside, or put it back on sale", func(ctx context.Context, in *rest.Change[Reserve]) (*rest.Output[Item], error) {
 		if in.Body.Delta == 0 {
@@ -218,7 +218,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			return nil, err
 		}
 		return rest.Reply(readItem(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.InventoryAdjust))
 }
 
 func registerLocations(api huma.API, pool *pgxpool.Pool) {
@@ -234,18 +234,18 @@ func registerLocations(api huma.API, pool *pgxpool.Pool) {
 			SQL:   `SELECT id, name, priority, pickup FROM location WHERE strpos(search_text(name), search_text(@q)) > 0`,
 			Sorts: map[string]string{"": "priority", "name": rest.ByText("name"), "priority": "priority"},
 		}))
-	})
+	}, auth.Everyone)
 	rest.Handle(api, http.MethodPost, "/v1/locations", "Add a location", func(ctx context.Context, in *rest.Input[LocationFields]) (*rest.Output[Location], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			return columns(in.Body).Insert(ctx, tx, "location")
 		}, readLocation)
-	}, rest.Created)
+	}, rest.Created, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/locations/{id}", "Change a location", func(ctx context.Context, in *rest.Change[LocationFields]) (*rest.Output[Location], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			return in.ID, columns(in.Body).Update(ctx, tx, "location", in.ID)
 		}, readLocation)
-	})
+	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/locations/{id}", "Delete an unused location", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM location WHERE id = $1`, in.ID))
-	})
+	}, auth.Needs(auth.SettingsEdit))
 }

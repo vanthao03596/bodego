@@ -56,7 +56,7 @@ type BatchResult struct {
 }
 
 func registerBatches(api huma.API, h handlers) {
-	batch(api, "/shipments", "Ship everything that's left of several orders", func(in BatchShipment) (ids []int64, run each) {
+	batch(api, "/shipments", "Ship everything that's left of several orders", auth.OrdersShip, func(in BatchShipment) (ids []int64, run each) {
 		for _, item := range in.Items {
 			ids = append(ids, item.OrderID)
 		}
@@ -64,7 +64,7 @@ func registerBatches(api huma.API, h handlers) {
 			return h.shipRest(ctx, in.Key, in.Items[i].OrderID, strings.TrimSpace(in.Carrier), strings.TrimSpace(in.Items[i].TrackingNumber), actor)
 		}
 	})
-	batch(api, "/payments", "Record payments for several orders", func(in BatchPayment) (ids []int64, run each) {
+	batch(api, "/payments", "Record payments for several orders", auth.OrdersPay, func(in BatchPayment) (ids []int64, run each) {
 		for _, item := range in.Items {
 			ids = append(ids, item.OrderID)
 		}
@@ -76,7 +76,7 @@ func registerBatches(api huma.API, h handlers) {
 			return err
 		}
 	})
-	batch(api, "/deliveries", "Mark every parcel of several orders that is on its way as delivered", func(in BatchOrders) (ids []int64, run each) {
+	batch(api, "/deliveries", "Mark every parcel of several orders that is on its way as delivered", auth.OrdersShip, func(in BatchOrders) (ids []int64, run each) {
 		return in.OrderIDs, func(ctx context.Context, i int, actor int64) error {
 			parcels, err := rest.Rows[struct{ ID int64 }](ctx, h.pool, `SELECT id FROM fulfillment WHERE order_id = $1 AND delivery_status = 'in_transit' ORDER BY id`, in.OrderIDs[i])
 			if err != nil {
@@ -90,7 +90,7 @@ func registerBatches(api huma.API, h handlers) {
 			return nil
 		}
 	})
-	batch(api, "/archive", "Archive several orders", func(in BatchOrders) (ids []int64, run each) {
+	batch(api, "/archive", "Archive several orders", auth.OrdersEdit, func(in BatchOrders) (ids []int64, run each) {
 		return in.OrderIDs, func(ctx context.Context, i int, _ int64) error {
 			return h.archive(ctx, in.OrderIDs[i], true)
 		}
@@ -102,7 +102,7 @@ type each func(ctx context.Context, i int, actor int64) error
 
 // batch registers POST /v1/orders/batch<path>. Orders don't wait for each
 // other: one that can't be changed doesn't stop the rest.
-func batch[T any](api huma.API, path, summary string, open func(T) ([]int64, each)) {
+func batch[T any](api huma.API, path, summary string, needed auth.Permission, open func(T) ([]int64, each)) {
 	type input struct{ Body T }
 	rest.Handle(api, http.MethodPost, "/v1/orders/batch"+path, summary, func(ctx context.Context, in *input) (*rest.Output[BatchResults], error) {
 		ids, run := open(in.Body)
@@ -114,7 +114,7 @@ func batch[T any](api huma.API, path, summary string, open func(T) ([]int64, eac
 			}
 		}
 		return &rest.Output[BatchResults]{Body: out}, nil
-	})
+	}, auth.Needs(needed))
 }
 
 // shipRest ships what's left of an order, one parcel for each location.

@@ -6,16 +6,19 @@ import { ButtonLink } from '../../../components/links'
 import { toast } from '../../../components/toaster'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
+import { allRolesQuery } from '../../../features/roles/api'
 import { usersResource } from '../../../features/users/api'
 import type { UserFormValues } from '../../../features/users/model'
+import { loadQuery } from '../../../lib/route-loading'
 import { UserForm } from './-components/user-form'
 
 export const Route = createFileRoute('/_app/users_/new')({
+  loader: ({ context }) => loadQuery(context.queryClient, allRolesQuery),
   head: () => ({ meta: [{ title: pageTitle('Thêm nhân viên', 'Nhân viên') }] }),
   component: NewUserPage,
 })
 
-const blankUser: UserFormValues = { name: '', email: '', role: 'viewer', status: 'invited' }
+const blankUser: UserFormValues = { name: '', email: '', roleId: 0, status: 'invited' }
 
 function NewUserPage() {
   const navigate = Route.useNavigate()

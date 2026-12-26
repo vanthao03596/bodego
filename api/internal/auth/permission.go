@@ -1,0 +1,164 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"net/http"
+	"slices"
+
+	"github.com/danielgtaylor/huma/v2"
+)
+
+// Permission is one thing that a role lets people do. Roles store them, so
+// renaming one takes a migration.
+type Permission string
+
+// The permissions. The panel has their names in src/lib/auth/permissions.ts.
+const (
+	OrdersView   Permission = "orders.view"
+	OrdersEdit   Permission = "orders.edit" // Also entering new ones.
+	OrdersPay    Permission = "orders.pay"
+	OrdersShip   Permission = "orders.ship"
+	OrdersReturn Permission = "orders.return"
+	OrdersCancel Permission = "orders.cancel" // Also removing products that haven't shipped.
+	OrdersRefund Permission = "orders.refund"
+
+	CustomersView   Permission = "customers.view"
+	CustomersEdit   Permission = "customers.edit"
+	CustomersDelete Permission = "customers.delete"
+
+	ProductsView   Permission = "products.view" // Also collections.
+	ProductsEdit   Permission = "products.edit" // Also categories.
+	ProductsDelete Permission = "products.delete"
+
+	InventoryView     Permission = "inventory.view"
+	InventoryAdjust   Permission = "inventory.adjust"
+	InventoryTransfer Permission = "inventory.transfer"
+
+	DiscountsView Permission = "discounts.view" // Also price lists.
+	DiscountsEdit Permission = "discounts.edit"
+
+	ReportsView  Permission = "reports.view"
+	SettingsEdit Permission = "settings.edit" // Channels, shipping, locations and customer groups. Everyone sees them.
+)
+
+// needs says which other permissions one is useless without. An order can't be
+// entered without looking up a customer and a product, for example.
+var needs = map[Permission][]Permission{
+	OrdersView:        nil,
+	OrdersEdit:        {OrdersView, CustomersView, ProductsView},
+	OrdersPay:         {OrdersView},
+	OrdersShip:        {OrdersView},
+	OrdersReturn:      {OrdersView},
+	OrdersCancel:      {OrdersView},
+	OrdersRefund:      {OrdersView},
+	CustomersView:     nil,
+	CustomersEdit:     {CustomersView},
+	CustomersDelete:   {CustomersView},
+	ProductsView:      nil,
+	ProductsEdit:      {ProductsView},
+	ProductsDelete:    {ProductsView},
+	InventoryView:     {ProductsView},
+	InventoryAdjust:   {InventoryView, ProductsView},
+	InventoryTransfer: {InventoryView, ProductsView},
+	DiscountsView:     {ProductsView},
+	DiscountsEdit:     {DiscountsView, ProductsView},
+	ReportsView:       nil,
+	SettingsEdit:      nil,
+}
+
+// Person is the logged-in user.
+type Person struct {
+	ID          int64
+	Email       string
+	Name        string
+	Role        string
+	IsAdmin     bool
+	Permissions []string
+}
+
+// Can tells whether someone's role lets them do this.
+func (p Person) Can(what Permission) bool {
+	return p.IsAdmin || slices.Contains(p.Permissions, string(what))
+}
+
+// Can tells whether the logged-in user may do this, for a rule that depends on
+// more than the route.
+func Can(ctx context.Context, what Permission) bool { return User(ctx).Can(what) }
+
+// all lists what someone may do, so that clients don't need a rule for admins.
+func (p Person) all() []string {
+	if !p.IsAdmin {
+		return p.Permissions
+	}
+	list := []string{}
+	for _, one := range slices.Sorted(maps.Keys(needs)) {
+		list = append(list, string(one))
+	}
+	return list
+}
+
+const accessKey = "access"
+
+// Beside a Permission, the access of an operation can be one of these.
+type special string
+
+const (
+	adminOnly special = "admin"
+	everyone  special = "everyone"
+)
+
+// Needs limits an operation to people whose role has this permission. Every
+// operation says who may use it: with Needs, AdminOnly, Everyone or Public.
+func Needs(what Permission) func(*huma.Operation) {
+	return func(op *huma.Operation) { setAccess(op, what) }
+}
+
+// AdminOnly limits an operation to admins.
+func AdminOnly(op *huma.Operation) { setAccess(op, adminOnly) }
+
+// Everyone opens an operation to all staff: for what is only theirs, and for
+// lists that many forms choose from.
+func Everyone(op *huma.Operation) { setAccess(op, everyone) }
+
+func setAccess(op *huma.Operation, access any) {
+	if op.Metadata == nil {
+		op.Metadata = map[string]any{}
+	}
+	op.Metadata[accessKey] = access
+}
+
+// allowed is false for an operation that doesn't say who may use it.
+func allowed(p Person, op *huma.Operation) bool {
+	switch access := op.Metadata[accessKey].(type) {
+	case Permission:
+		return p.Can(access)
+	case special:
+		return access == everyone || p.IsAdmin
+	}
+	return false
+}
+
+// CheckAccess fails when an operation doesn't say who may use it. Call it after
+// registering all of them.
+func CheckAccess(api huma.API) error {
+	var errs []error
+	for path, item := range api.OpenAPI().Paths {
+		for method, op := range map[string]*huma.Operation{
+			http.MethodGet: item.Get, http.MethodPost: item.Post, http.MethodPut: item.Put,
+			http.MethodPatch: item.Patch, http.MethodDelete: item.Delete,
+		} {
+			if op == nil || isPublic(op) {
+				continue
+			}
+			what, isPermission := op.Metadata[accessKey].(Permission)
+			_, known := needs[what]
+			if _, isSpecial := op.Metadata[accessKey].(special); !isSpecial && (!isPermission || !known) {
+				errs = append(errs, fmt.Errorf("%s %s doesn't say who may use it: pass auth.Needs, auth.AdminOnly or auth.Everyone", method, path))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}

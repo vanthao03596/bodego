@@ -11,6 +11,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -211,10 +212,10 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			Args:  pgx.NamedArgs{"phone": phone, "state": append([]string{}, in.State...), "group": in.GroupID},
 			Sorts: map[string]string{"": "created_at", "name": rest.ByText("name"), "createdAt": "created_at", "orderCount": "order_count", "spent": "spent"},
 		}))
-	})
+	}, auth.Needs(auth.CustomersView))
 	rest.Handle(api, http.MethodGet, "/v1/customers/{id}", "Get a customer", func(ctx context.Context, in *rest.ID) (*rest.Output[Customer], error) {
 		return rest.Reply(read(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.CustomersView))
 	rest.Handle(api, http.MethodPost, "/v1/customers", "Add a customer", func(ctx context.Context, in *rest.Input[Fields]) (*rest.Output[Customer], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			c, err := columns(in.Body)
@@ -230,7 +231,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			}
 			return id, reachable(ctx, tx, id)
 		}, read)
-	}, rest.Created)
+	}, rest.Created, auth.Needs(auth.CustomersEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/customers/{id}", "Change a customer", func(ctx context.Context, in *rest.Change[Fields]) (*rest.Output[Customer], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			c, err := columns(in.Body)
@@ -245,10 +246,10 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			}
 			return in.ID, reachable(ctx, tx, in.ID)
 		}, read)
-	})
+	}, auth.Needs(auth.CustomersEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/customers/{id}", "Delete a customer; their orders stay", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM customer WHERE id = $1`, in.ID))
-	})
+	}, auth.Needs(auth.CustomersDelete))
 }
 
 func registerGroups(api huma.API, pool *pgxpool.Pool) {
@@ -267,18 +268,18 @@ func registerGroups(api huma.API, pool *pgxpool.Pool) {
 			SQL:   selectGroup + ` WHERE strpos(search_text(g.name), search_text(@q)) > 0`,
 			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name")},
 		}))
-	})
+	}, auth.Everyone)
 	rest.Handle(api, http.MethodPost, "/v1/customer-groups", "Add a customer group", func(ctx context.Context, in *rest.Input[GroupFields]) (*rest.Output[Group], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			return groupColumns(in.Body).Insert(ctx, tx, "customer_group")
 		}, readGroup)
-	}, rest.Created)
+	}, rest.Created, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/customer-groups/{id}", "Change a customer group", func(ctx context.Context, in *rest.Change[GroupFields]) (*rest.Output[Group], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			return in.ID, groupColumns(in.Body).Update(ctx, tx, "customer_group", in.ID)
 		}, readGroup)
-	})
+	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/customer-groups/{id}", "Delete a customer group", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM customer_group WHERE id = $1`, in.ID))
-	})
+	}, auth.Needs(auth.SettingsEdit))
 }

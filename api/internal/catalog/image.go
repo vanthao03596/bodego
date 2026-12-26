@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/riverqueue/river"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/httpapi"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
@@ -49,7 +50,7 @@ func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool) {
 	}, rest.Created, func(op *huma.Operation) {
 		op.MaxBodyBytes = maxImageBytes
 		op.BodyReadTimeout = 14 * time.Second // Just under the server's own limit.
-	})
+	}, auth.Needs(auth.ProductsEdit))
 
 	// Public, because the shop's customers see these too. The random ID is the
 	// only way to find one, and its content never changes.

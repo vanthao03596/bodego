@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -37,17 +38,17 @@ func registerCategories(api huma.API, pool *pgxpool.Pool) {
 			SQL:   selectCategory + ` WHERE strpos(search_text(c.name), search_text(@q)) > 0`,
 			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name")},
 		}))
-	})
+	}, auth.Everyone)
 	rest.Handle(api, http.MethodPost, "/v1/categories", "Add a category", func(ctx context.Context, in *rest.Input[CategoryFields]) (*rest.Output[Category], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			return columns(in.Body).Insert(ctx, tx, "category")
 		}, read)
-	}, rest.Created)
+	}, rest.Created, auth.Needs(auth.ProductsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/categories/{id}", "Change a category", func(ctx context.Context, in *rest.Change[CategoryFields]) (*rest.Output[Category], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			return in.ID, columns(in.Body).Update(ctx, tx, "category", in.ID)
 		}, read)
-	})
+	}, auth.Needs(auth.ProductsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/categories/{id}", "Delete a category; its products stay", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		var used bool
 		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM collection_condition WHERE field = 'category' AND value = $1::bigint::text)`, in.ID).Scan(&used); err != nil {
@@ -57,5 +58,5 @@ func registerCategories(api huma.API, pool *pgxpool.Pool) {
 			return nil, rest.Conflict("Có bộ sưu tập chọn sản phẩm theo danh mục này. Hãy sửa bộ sưu tập đó trước.")
 		}
 		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM category WHERE id = $1`, in.ID))
-	})
+	}, auth.Needs(auth.ProductsDelete))
 }

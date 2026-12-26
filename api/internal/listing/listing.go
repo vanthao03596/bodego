@@ -68,7 +68,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}
 		columns, err := rest.Rows[ListColumns](ctx, pool, `SELECT list, ordered, hidden FROM list_columns WHERE user_id = $1 ORDER BY list`, user)
 		return rest.Reply(Settings{views, columns}, err)
-	})
+	}, auth.Everyone)
 
 	rest.Handle(api, http.MethodPost, "/v1/saved-views", "Save a view", func(ctx context.Context, in *rest.Input[NewView]) (*rest.Output[View], error) {
 		return rest.Reply(rest.Row[View](ctx, pool, `INSERT INTO saved_view (user_id, list, name, search) VALUES ($1, $2, $3, $4) RETURNING id, list, name, search`,

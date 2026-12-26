@@ -14,7 +14,7 @@ const acceptInvitation = `-- name: AcceptInvitation :one
 UPDATE users SET issuer = $1::text, subject = $2::text,
     status = CASE status WHEN 'invited' THEN 'active' ELSE status END
 WHERE lower(email) = lower($3::text) AND issuer IS NULL
-RETURNING id, email, name, role, status, issuer, subject, created_at
+RETURNING id, status
 `
 
 type AcceptInvitationParams struct {
@@ -23,29 +23,25 @@ type AcceptInvitationParams struct {
 	Email   string
 }
 
+type AcceptInvitationRow struct {
+	ID     int64
+	Status string
+}
+
 // First login of someone an admin added. Only for a verified email.
-func (q *Queries) AcceptInvitation(ctx context.Context, arg AcceptInvitationParams) (User, error) {
+func (q *Queries) AcceptInvitation(ctx context.Context, arg AcceptInvitationParams) (AcceptInvitationRow, error) {
 	row := q.db.QueryRow(ctx, acceptInvitation, arg.Issuer, arg.Subject, arg.Email)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Email,
-		&i.Name,
-		&i.Role,
-		&i.Status,
-		&i.Issuer,
-		&i.Subject,
-		&i.CreatedAt,
-	)
+	var i AcceptInvitationRow
+	err := row.Scan(&i.ID, &i.Status)
 	return i, err
 }
 
 const createFirstAdmin = `-- name: CreateFirstAdmin :one
-INSERT INTO users (email, name, role, status, issuer, subject)
-SELECT $1::text, $2::text, 'admin', 'active', $3::text, $4::text
+INSERT INTO users (email, name, role_id, status, issuer, subject)
+SELECT $1::text, $2::text, (SELECT id FROM staff_role WHERE is_admin), 'active', $3::text, $4::text
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE issuer IS NOT NULL)
 ON CONFLICT DO NOTHING
-RETURNING id, email, name, role, status, issuer, subject, created_at
+RETURNING id, status
 `
 
 type CreateFirstAdminParams struct {
@@ -55,25 +51,21 @@ type CreateFirstAdminParams struct {
 	Subject string
 }
 
+type CreateFirstAdminRow struct {
+	ID     int64
+	Status string
+}
+
 // Does nothing once anyone is in the table.
-func (q *Queries) CreateFirstAdmin(ctx context.Context, arg CreateFirstAdminParams) (User, error) {
+func (q *Queries) CreateFirstAdmin(ctx context.Context, arg CreateFirstAdminParams) (CreateFirstAdminRow, error) {
 	row := q.db.QueryRow(ctx, createFirstAdmin,
 		arg.Email,
 		arg.Name,
 		arg.Issuer,
 		arg.Subject,
 	)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Email,
-		&i.Name,
-		&i.Role,
-		&i.Status,
-		&i.Issuer,
-		&i.Subject,
-		&i.CreatedAt,
-	)
+	var i CreateFirstAdminRow
+	err := row.Scan(&i.ID, &i.Status)
 	return i, err
 }
 
@@ -114,23 +106,31 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT users.id, users.email, users.name, users.role, users.status, users.issuer, users.subject, users.created_at FROM sessions
+SELECT users.id, users.email, users.name, staff_role.name AS role, staff_role.is_admin, staff_role.permissions FROM sessions
 JOIN users ON users.id = sessions.user_id
+JOIN staff_role ON staff_role.id = users.role_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > now() AND users.status = 'active'
 `
 
-func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (User, error) {
+type GetSessionUserRow struct {
+	ID          int64
+	Email       string
+	Name        string
+	Role        string
+	IsAdmin     bool
+	Permissions []string
+}
+
+func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSessionUserRow, error) {
 	row := q.db.QueryRow(ctx, getSessionUser, tokenHash)
-	var i User
+	var i GetSessionUserRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
 		&i.Name,
 		&i.Role,
-		&i.Status,
-		&i.Issuer,
-		&i.Subject,
-		&i.CreatedAt,
+		&i.IsAdmin,
+		&i.Permissions,
 	)
 	return i, err
 }
@@ -138,7 +138,7 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (User, e
 const signInKnownUser = `-- name: SignInKnownUser :one
 UPDATE users SET name = CASE WHEN $1::text <> '' THEN $1 ELSE name END
 WHERE issuer = $2::text AND subject = $3::text
-RETURNING id, email, name, role, status, issuer, subject, created_at
+RETURNING id, status
 `
 
 type SignInKnownUserParams struct {
@@ -147,19 +147,15 @@ type SignInKnownUserParams struct {
 	Subject string
 }
 
+type SignInKnownUserRow struct {
+	ID     int64
+	Status string
+}
+
 // Someone who has logged in before, matched by the identity provider's stable ID.
-func (q *Queries) SignInKnownUser(ctx context.Context, arg SignInKnownUserParams) (User, error) {
+func (q *Queries) SignInKnownUser(ctx context.Context, arg SignInKnownUserParams) (SignInKnownUserRow, error) {
 	row := q.db.QueryRow(ctx, signInKnownUser, arg.Name, arg.Issuer, arg.Subject)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Email,
-		&i.Name,
-		&i.Role,
-		&i.Status,
-		&i.Issuer,
-		&i.Subject,
-		&i.CreatedAt,
-	)
+	var i SignInKnownUserRow
+	err := row.Scan(&i.ID, &i.Status)
 	return i, err
 }

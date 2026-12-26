@@ -21,7 +21,7 @@ type listSettings struct {
 func TestListSettings(t *testing.T) {
 	app := newTestApp(t)
 	alice := app.login(t, "alice")
-	alice.want(201, "POST", "/v1/users", `{"name":"Bob","email":"bob@example.com","role":"viewer","status":"invited"}`)
+	alice.want(201, "POST", "/v1/users", `{"name":"Bob","email":"bob@example.com","roleId":3,"status":"invited"}`)
 	bob := app.login(t, "bob")
 
 	var view ref

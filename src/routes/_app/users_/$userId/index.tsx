@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { Card, CardHeader, DescriptionList } from '../../../../components/ui'
-import { userRoleLabels, userStatusLabels } from '../../../../features/users/model'
+import { userStatusLabels } from '../../../../features/users/model'
 import { formatDateTime, formatRelative } from '../../../../lib/format'
 
 export const Route = createFileRoute('/_app/users_/$userId/')({
@@ -22,7 +22,7 @@ function UserOverview() {
         items={[
           { label: 'Tên', value: user.name },
           { label: 'Email', value: user.email },
-          { label: 'Vai trò', value: userRoleLabels[user.role] },
+          { label: 'Vai trò', value: user.role },
           { label: 'Trạng thái', value: userStatusLabels[user.status] },
           {
             label: 'Ngày tạo',

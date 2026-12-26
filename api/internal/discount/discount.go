@@ -11,6 +11,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
 )
@@ -261,10 +262,10 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			Args:  pgx.NamedArgs{"method": in.Method, "status": append([]string{}, in.Status...)},
 			Sorts: map[string]string{"": "starts_at", "title": rest.ByText("title"), "startsAt": "starts_at", "usedCount": "used_count"},
 		}))
-	})
+	}, auth.Needs(auth.DiscountsView))
 	rest.Handle(api, http.MethodGet, "/v1/discounts/{id}", "Get a discount", func(ctx context.Context, in *rest.ID) (*rest.Output[Discount], error) {
 		return rest.Reply(read(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.DiscountsView))
 	type searchInput struct {
 		Q string `query:"q" maxLength:"100"`
 	}
@@ -278,7 +279,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			 JOIN inventory_item i ON i.id = v.inventory_item_id
 			 WHERE $1 <> '' AND p.status <> 'archived' AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text($1)) > 0
 			 AND EXISTS (SELECT 1 FROM product_option o WHERE o.product_id = p.id) ORDER BY p.title COLLATE "vi-x-icu", v.position, v.id LIMIT 10)`, in.Q))
-	})
+	}, auth.Needs(auth.DiscountsView))
 	rest.Handle(api, http.MethodPost, "/v1/discounts", "Add a discount", func(ctx context.Context, in *rest.Input[Fields]) (*rest.Output[Discount], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			id, err := columns(in.Body).Insert(ctx, tx, "discount")
@@ -287,7 +288,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			}
 			return id, saveParts(ctx, tx, id, in.Body)
 		}, read)
-	}, rest.Created)
+	}, rest.Created, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/discounts/{id}", "Change a discount", func(ctx context.Context, in *rest.Change[Fields]) (*rest.Output[Discount], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			if err := columns(in.Body).Update(ctx, tx, "discount", in.ID); err != nil {
@@ -295,7 +296,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			}
 			return in.ID, saveParts(ctx, tx, in.ID, in.Body)
 		}, read)
-	})
+	}, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodPost, "/v1/discounts/{id}/end", "End a discount now", func(ctx context.Context, in *rest.ID) (*rest.Output[Discount], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			// One that hasn't started yet would end before its start, which isn't allowed.
@@ -306,8 +307,8 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			}
 			return in.ID, err
 		}, read)
-	})
+	}, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/discounts/{id}", "Delete an unused discount", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM discount WHERE id = $1`, in.ID))
-	})
+	}, auth.Needs(auth.DiscountsEdit))
 }

@@ -149,6 +149,9 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	shipping.Register(api, pool)
 	staff.Register(api, pool)
 	listing.Register(api, pool)
+	if err := auth.CheckAccess(api); err != nil {
+		return nil, nil, err
+	}
 
 	if cfg.WebDir != "" {
 		mux.Handle("GET /", httpapi.Web(cfg.WebDir))

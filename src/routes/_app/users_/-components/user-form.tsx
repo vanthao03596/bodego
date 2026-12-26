@@ -1,18 +1,14 @@
+import { useSuspenseQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Controller } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
-import { ChoiceField, FormError, TextField } from '../../../../components/form-fields'
+import { ChoiceField, FormError, RecordField, TextField } from '../../../../components/form-fields'
 import { Card, BusyLabel } from '../../../../components/ui'
 import { UnsavedChangesGuard } from '../../../../components/unsaved-changes-guard'
 import { useZodForm } from '../../../../lib/use-zod-form'
-import {
-  userInputSchema,
-  userRoleLabels,
-  userRoles,
-  userStatusLabels,
-  userStatuses,
-} from '../../../../features/users/model'
+import { allRolesQuery } from '../../../../features/roles/api'
+import { userInputSchema, userStatusLabels, userStatuses } from '../../../../features/users/model'
 import type { UserFormValues, UserInput, UserUpdate } from '../../../../features/users/model'
 
 interface UserFormProps {
@@ -31,6 +27,7 @@ interface UserFormProps {
 
 /** Shared by the create and edit pages. The page owns the mutation and the navigation after it. */
 export function UserForm({ values, submitLabel, saving, error, cancel, onSubmit }: UserFormProps) {
+  const { data: roles } = useSuspenseQuery(allRolesQuery)
   const {
     register,
     control,
@@ -59,12 +56,12 @@ export function UserForm({ values, submitLabel, saving, error, cancel, onSubmit 
           />
           <Controller
             control={control}
-            name="role"
+            name="roleId"
             render={({ field: { onChange, ...field }, fieldState }) => (
-              <ChoiceField
+              <RecordField
                 label="Vai trò"
-                options={userRoles}
-                labels={userRoleLabels}
+                options={roles.items}
+                hint={roles.items.find(({ id }) => id === field.value)?.description}
                 error={fieldState.error?.message}
                 onValueChange={onChange}
                 {...field}

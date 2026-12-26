@@ -3,18 +3,3 @@
 //   sqlc v1.32.0
 
 package dbgen
-
-import (
-	"time"
-)
-
-type User struct {
-	ID        int64
-	Email     string
-	Name      string
-	Role      string
-	Status    string
-	Issuer    *string
-	Subject   *string
-	CreatedAt time.Time
-}

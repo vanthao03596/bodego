@@ -55,6 +55,7 @@ var inUse = map[string]string{
 	"stock_transfer_from_location_id_fkey":  "Đã có phiếu chuyển kho từ hoặc đến địa điểm này nên không xóa được.",
 	"stock_transfer_to_location_id_fkey":    "Đã có phiếu chuyển kho từ hoặc đến địa điểm này nên không xóa được.",
 	"product_category_id_fkey":              "Danh mục này không còn nữa.",
+	"users_role_id_fkey":                    "Vai trò này không còn nữa, hoặc vẫn còn nhân viên giữ.",
 }
 
 type explanation struct {

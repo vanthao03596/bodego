@@ -9,13 +9,15 @@ import { appConfig } from '../../config/app'
  * synchronously; components subscribe through `useSessionUser` in `auth.ts`.
  */
 
-export const staffRoles = ['admin', 'editor', 'viewer'] as const
-
 export const sessionUserSchema = z.object({
   id: z.number().int(),
   name: z.string().min(1),
   email: z.string(),
-  role: z.enum(staffRoles),
+  /** The name of their role. */
+  role: z.string(),
+  /** May manage staff and roles. */
+  admin: z.boolean(),
+  permissions: z.array(z.string()),
 })
 export type SessionUser = z.infer<typeof sessionUserSchema>
 

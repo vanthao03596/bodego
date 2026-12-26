@@ -1,16 +1,10 @@
 import { Badge } from '../../components/ui'
 import type { BadgeTone } from '../../components/ui'
-import { userRoleLabels, userStatusLabels } from './model'
-import type { UserRole, UserStatus } from './model'
+import { userStatusLabels } from './model'
+import type { User, UserStatus } from './model'
 
-const roleTones: Record<UserRole, BadgeTone> = {
-  admin: 'violet',
-  editor: 'blue',
-  viewer: 'gray',
-}
-
-export function RoleBadge({ role }: { role: UserRole }) {
-  return <Badge tone={roleTones[role]}>{userRoleLabels[role]}</Badge>
+export function RoleBadge({ role, admin }: Pick<User, 'role' | 'admin'>) {
+  return <Badge tone={admin ? 'violet' : 'gray'}>{role}</Badge>
 }
 
 const statusTones: Record<UserStatus, BadgeTone> = {

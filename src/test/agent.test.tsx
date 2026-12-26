@@ -42,7 +42,7 @@ it('an agent can find every control of a form, and fill it in', async () => {
   const saved = await agent.act({ steps: [{ ref: 'Lưu thay đổi', action: 'press' }] })
   expect(saved).toMatchObject({ ok: true })
   await screen.findByRole('heading', { name: 'Ann Marie' })
-  expect(api.user).toMatchObject({ name: 'Ann Marie', role: 'editor' })
+  expect(api.user).toMatchObject({ name: 'Ann Marie', role: 'Biên tập viên' })
 })
 
 it('an agent needs a person to delete', async () => {
