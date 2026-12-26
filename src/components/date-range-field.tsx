@@ -1,13 +1,5 @@
 import { todayDate } from '@ui-sdk/core/date'
 import {
-  CalendarDay,
-  CalendarGrid,
-  CalendarHeading,
-  CalendarNext,
-  CalendarPrevious,
-  CalendarWeekday,
-  CalendarWeekdays,
-  CalendarWeeks,
   DatePicker,
   DatePickerClear,
   DatePickerContent,
@@ -21,7 +13,7 @@ import { appConfig } from '../config/app'
 import { rangePresets } from '../lib/date-ranges'
 import type { DateRange } from '../lib/date-ranges'
 import { useIsPhone } from '../lib/use-is-phone'
-import { ChevronLeftIcon, ChevronRightIcon } from './icons'
+import { CalendarMonths } from './calendar-months'
 
 /** A link can hold only one of the two days: then the range is open on that side. */
 function toRange(from: string | undefined, to: string | undefined, now: string): DateRange | null {
@@ -79,26 +71,9 @@ export function DateRangeField({ label, from, to, onChange }: DateRangeFieldProp
               </DatePickerPreset>
             ))}
           </div>
-          <CalendarPrevious aria-label="Tháng trước">
-            <ChevronLeftIcon />
-          </CalendarPrevious>
-          <CalendarHeading className="first-letter:uppercase" />
-          <CalendarNext aria-label="Tháng sau">
-            <ChevronRightIcon />
-          </CalendarNext>
-          <div className="flex justify-center gap-6">
-            <Month offset={0} />
-            {!phone && <Month offset={1} />}
-          </div>
+          <CalendarMonths count={phone ? 1 : 2} />
         </DatePickerContent>
       </DatePicker>
     </div>
   )
 }
-
-const Month = ({ offset }: { offset: number }) => (
-  <CalendarGrid offset={offset} className="self-start">
-    <CalendarWeekdays>{(index) => <CalendarWeekday index={index} />}</CalendarWeekdays>
-    <CalendarWeeks>{(cell) => <CalendarDay value={cell.date} />}</CalendarWeeks>
-  </CalendarGrid>
-)

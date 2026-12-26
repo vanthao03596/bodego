@@ -1,5 +1,5 @@
 import { RouterProvider } from '@tanstack/react-router'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { onTestFinished, vi } from 'vitest'
 
@@ -32,6 +32,13 @@ export const staff = (
 export async function choose(user: UserEvent, select: HTMLElement, option: string) {
   await user.click(select)
   await user.click(await screen.findByRole('option', { name: option }))
+}
+
+/** Types into a date field, digit by digit: the time if it asks for one, then day, month, year. */
+export async function typeDate(user: UserEvent, label: string, digits: string) {
+  const group = await screen.findByRole('group', { name: label })
+  await user.click(within(group).getAllByRole('spinbutton')[0])
+  await user.keyboard(digits)
 }
 
 interface RecordedRequest {

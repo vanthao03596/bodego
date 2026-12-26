@@ -601,6 +601,15 @@ describe('drafts', () => {
     })
   })
 
+  it('are deleted after asking', async () => {
+    const user = userEvent.setup()
+    api.on[`GET ${path}`] = () => saved
+    api.on[`PUT ${path}`] = () => quote
+    await openApp(`/orders/new?draft=${saved.id}`)
+    await user.click(await button('Xóa'))
+    expect(await screen.findByRole('alertdialog', { name: 'Xóa đơn nháp này?' })).toBeTruthy()
+  })
+
   it("leave a customer's own cart alone and start from a copy", async () => {
     const user = userEvent.setup()
     api.on[`GET ${path}`] = () => ({ ...saved, draft: false })

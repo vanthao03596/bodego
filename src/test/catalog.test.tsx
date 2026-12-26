@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,7 @@ import type { Channel } from '../features/channels/api'
 import type { Customer } from '../features/customers/model'
 import type { PriceList } from '../features/price-lists/model'
 import type { Product, VariantRow } from '../features/products/model'
-import { choose, fakeApi, openApp, staff } from './app'
+import { choose, fakeApi, openApp, staff, typeDate } from './app'
 
 // jsdom can't decode or draw images.
 vi.mock('../lib/resize-image', () => ({ resizeImage: async (file: Blob) => file }))
@@ -136,9 +136,7 @@ describe('a new product', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Website' }))
     expect(screen.queryByLabelText('Bán trên Website từ')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Hẹn ngày bán trên Website' }))
-    fireEvent.change(screen.getByLabelText('Bán trên Website từ'), {
-      target: { value: '2030-01-01T09:00' },
-    })
+    await typeDate(user, 'Bán trên Website từ', '090001012030')
     await user.type(screen.getByLabelText(/^Giá(,|$)/), '100000')
     await user.type(screen.getByLabelText(/^Tồn kho/), '12')
     await user.click(await button('Tạo sản phẩm'))

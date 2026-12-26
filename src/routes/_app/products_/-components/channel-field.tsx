@@ -1,7 +1,8 @@
 import { useState } from 'react'
 
 import { Button } from '../../../../components/button'
-import { CheckboxField, TextField } from '../../../../components/form-fields'
+import { DateField } from '../../../../components/date-field'
+import { CheckboxField } from '../../../../components/form-fields'
 import type { Channel } from '../../../../features/channels/api'
 import type { ProductForm } from '../../../../features/products/model'
 
@@ -55,18 +56,17 @@ export function ChannelField({
               </Button>
             )}
             {chosen && scheduled(id, chosen.publishAt) && (
-              <TextField
+              <DateField
                 label={`Bán trên ${name} từ`}
-                type="datetime-local"
+                pickedTime="00:00"
                 className="ml-6"
                 hint={chosen.publishAt ? undefined : 'Để trống: bán ngay.'}
                 value={chosen.publishAt}
-                onChange={(event) => {
-                  const publishAt = event.target.value
+                onValueChange={(publishAt) =>
                   onValueChange(
                     value.map((other) => (other === chosen ? { ...other, publishAt } : other)),
                   )
-                }}
+                }
               />
             )}
           </div>

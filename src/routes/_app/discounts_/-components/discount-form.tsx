@@ -1,5 +1,6 @@
 import { Controller, useWatch } from 'react-hook-form'
 
+import { FormDateField } from '../../../../components/date-field'
 import {
   FormCheckboxField,
   ChoiceField,
@@ -254,18 +255,20 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
 
         <div className="min-w-0 space-y-6">
           <FormSection title="Thời gian">
-            <TextField
+            <FormDateField
               label="Bắt đầu"
-              type="datetime-local"
+              pickedTime="00:00"
+              control={control}
+              name="startsAt"
               error={errors.startsAt?.message}
-              {...register('startsAt')}
             />
-            <TextField
+            <FormDateField
               label="Kết thúc"
-              type="datetime-local"
+              pickedTime="23:59"
+              control={control}
+              name="endsAt"
               hint="Để trống nếu không có ngày kết thúc."
               error={errors.endsAt?.message}
-              {...register('endsAt')}
             />
           </FormSection>
           <FormSection title="Dùng chung với">

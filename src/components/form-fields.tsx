@@ -20,7 +20,7 @@ import type { Control, FieldPath, FieldPathByValue, FieldValues } from 'react-ho
 
 import { cn, errorMessage } from '../lib/utils'
 
-interface FieldProps {
+export interface FieldProps {
   label: string
   /** Shown under the input in red, and marks the input invalid. */
   error?: string
@@ -30,7 +30,7 @@ interface FieldProps {
   className?: string
 }
 
-function LabelledField({
+export function LabelledField({
   label,
   error,
   hint,
