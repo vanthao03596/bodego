@@ -62,3 +62,11 @@ export function formatChange(current: number, previous: number) {
   if (previous === 0) return current === 0 ? 'No change' : 'New'
   return percent.format((current - previous) / previous)
 }
+
+/** `<input type="datetime-local">` works in local time, without a zone. */
+export function toLocalInput(iso: string | null) {
+  if (!iso) return ''
+  const date = new Date(iso)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}

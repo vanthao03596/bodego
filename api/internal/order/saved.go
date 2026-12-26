@@ -1,0 +1,94 @@
+package order
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+)
+
+// CartRow is a draft or a customer's cart that hasn't become an order.
+type CartRow struct {
+	ID        string    `json:"id"`
+	Draft     bool      `json:"draft" doc:"Entered by staff. False: a customer's own cart."`
+	Customer  string    `json:"customer" doc:"Name, email or phone number, whatever is known."`
+	Contact   string    `json:"contact"`
+	Channel   *string   `json:"channel"`
+	ItemCount int64     `json:"itemCount"`
+	Subtotal  int64     `json:"subtotal" doc:"At today's prices, before discounts, shipping and tax."`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// SavedDraft is everything that was entered in a draft or a cart.
+type SavedDraft struct {
+	ID               string            `json:"id"`
+	Draft            bool              `json:"draft" doc:"False for a customer's own cart: copy it to a new draft, it can't be changed."`
+	CustomerID       *int64            `json:"customerId"`
+	CustomerName     string            `json:"customerName"`
+	Email            string            `json:"email"`
+	Phone            string            `json:"phone"`
+	Address          *customer.Address `json:"address"`
+	BillingAddress   *customer.Address `json:"billingAddress"`
+	ChannelID        *int64            `json:"channelId"`
+	PickupLocationID *int64            `json:"pickupLocationId"`
+	ShippingMethodID *int64            `json:"shippingMethodId"`
+	PaymentMethod    string            `json:"paymentMethod"`
+	Note             string            `json:"note"`
+	Codes            []string          `json:"codes" nullable:"false"`
+	Lines            []SavedLine       `json:"lines" nullable:"false"`
+}
+
+// SavedLine is one product in a SavedDraft.
+type SavedLine struct {
+	VariantID    int64          `json:"variantId"`
+	ProductTitle string         `json:"productTitle"`
+	VariantTitle string         `json:"variantTitle"`
+	Quantity     int64          `json:"quantity"`
+	Properties   map[string]any `json:"properties"`
+}
+
+type draftID struct {
+	ID string `path:"id" format:"uuid"`
+}
+
+const cartCustomer = `nullif(concat_ws(' ', k.first_name, k.last_name), '')`
+
+func registerSavedDrafts(api huma.API, h handlers) {
+	type listInput struct {
+		rest.ListQuery
+		Kind string `query:"kind" enum:"draft,abandoned" default:"draft" doc:"abandoned: carts of customers who can be reached and did nothing for an hour, nor ordered since."`
+	}
+	rest.Handle(api, http.MethodGet, "/v1/draft-orders", "List drafts and abandoned carts", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[CartRow]], error) {
+		return rest.Reply(rest.Find[CartRow](ctx, h.pool, in.ListQuery, rest.List{
+			SQL: `SELECT c.id::text AS id, c.draft, coalesce(` + cartCustomer + `, nullif(concat_ws(' ', c.shipping_address->>'first_name', c.shipping_address->>'last_name'), ''), c.email, c.phone, '') AS customer,
+				coalesce(c.phone, c.email, k.phone, k.email, '') AS contact, h.name AS channel, l.item_count, l.subtotal, c.updated_at
+				FROM cart c LEFT JOIN customer k ON k.id = c.customer_id LEFT JOIN channel h ON h.id = c.channel_id
+				CROSS JOIN LATERAL (SELECT coalesce(sum(x.quantity), 0) AS item_count,
+				    coalesce(sum(x.quantity * variant_price(x.variant_id, x.quantity, c.currency, c.channel_id, c.customer_id)), 0)::bigint AS subtotal
+				  FROM cart_line x WHERE x.cart_id = c.id) l
+				WHERE c.status = 'active' AND l.item_count > 0 AND CASE @kind WHEN 'draft' THEN c.draft
+				  ELSE NOT c.draft AND num_nonnulls(c.email, c.phone, c.customer_id) > 0 AND c.updated_at < now() - interval '1 hour'
+				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND (o.customer_id = c.customer_id OR o.email = c.email OR o.phone = c.phone)) END
+				AND strpos(search_text(concat_ws(' ', k.first_name, k.last_name, c.email, c.phone, c.shipping_address->>'first_name', c.shipping_address->>'last_name', c.note)), search_text(@q)) > 0`,
+			Args:  pgx.NamedArgs{"kind": in.Kind},
+			Sorts: map[string]string{"": "updated_at", "updatedAt": "updated_at", "customer": "customer", "subtotal": "subtotal"},
+		}))
+	})
+	rest.Handle(api, http.MethodGet, "/v1/draft-orders/{id}", "Get a draft or an abandoned cart", func(ctx context.Context, in *draftID) (*rest.Output[SavedDraft], error) {
+		return rest.Reply(rest.Row[SavedDraft](ctx, h.pool, `
+			SELECT c.id::text AS id, c.draft, c.customer_id, coalesce(`+cartCustomer+`, k.email, k.phone, '') AS customer_name, coalesce(c.email, '') AS email, coalesce(c.phone, '') AS phone,
+			       c.shipping_address AS address, c.billing_address, c.channel_id, c.pickup_location_id, c.shipping_method_id,
+			       coalesce(c.payment_method, '') AS payment_method, coalesce(c.note, '') AS note,
+			       ARRAY(SELECT d.code FROM cart_discount_code x JOIN discount_code d ON d.id = x.discount_code_id WHERE x.cart_id = c.id ORDER BY d.id) AS codes,
+			       (SELECT coalesce(json_agg(json_build_object('variantId', l.variant_id, 'productTitle', p.title, 'variantTitle', v.title, 'quantity', l.quantity, 'properties', l.properties) ORDER BY l.id), '[]')
+			        FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN product p ON p.id = v.product_id WHERE l.cart_id = c.id) AS lines
+			FROM cart c LEFT JOIN customer k ON k.id = c.customer_id WHERE c.id = $1 AND c.status = 'active'`, in.ID))
+	})
+	rest.Handle(api, http.MethodDelete, "/v1/draft-orders/{id}", "Delete a draft", func(ctx context.Context, in *draftID) (*struct{}, error) {
+		return nil, rest.Changed(h.pool.Exec(ctx, `DELETE FROM cart WHERE id = $1 AND draft AND status = 'active'`, in.ID))
+	})
+}

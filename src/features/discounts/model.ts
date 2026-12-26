@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
+import { toLocalInput } from '../../lib/format'
 import {
   formatMoney,
   moneyText,
@@ -120,14 +121,6 @@ export const discountSchema = z.object({
   groupIds: z.array(z.number().int()),
 })
 export type Discount = z.infer<typeof discountSchema>
-
-/** `<input type="datetime-local">` works in local time, without a zone. */
-export function toLocalInput(iso: string | null) {
-  if (!iso) return ''
-  const date = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
 
 export const discountFormSchema = z
   .object({

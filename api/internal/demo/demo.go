@@ -79,7 +79,7 @@ func Fill(ctx context.Context, pool *pgxpool.Pool, s *store.Store, currency stri
 		return ErrNotEmpty
 	}
 	d := &shop{Store: s, currency: currency, random: rand.New(rand.NewPCG(1, 2))} //nolint:gosec // Repeatable on purpose.
-	for _, step := range []func(context.Context) error{d.settings, d.products, d.collections, d.customers, d.priceLists, d.discounts, d.orders} {
+	for _, step := range []func(context.Context) error{d.settings, d.products, d.collections, d.customers, d.priceLists, d.discounts, d.orders, d.unfinished} {
 		if err := step(ctx); err != nil {
 			return err
 		}
@@ -91,12 +91,13 @@ func (d *shop) settings(ctx context.Context) error {
 	if err := d.id(ctx, &d.channel, `INSERT INTO channel (name) VALUES ('Website') RETURNING id`); err != nil {
 		return err
 	}
-	if err := d.id(ctx, &d.location, `INSERT INTO location (name, priority) VALUES ('Kho TP.HCM', 1) RETURNING id`); err != nil {
+	if err := d.id(ctx, &d.location, `INSERT INTO location (name, priority, pickup) VALUES ('Kho TP.HCM', 1, true) RETURNING id`); err != nil {
 		return err
 	}
 	return d.exec(ctx, `
 		INSERT INTO channel (name) VALUES ('Shopee'), ('Cửa hàng');
 		INSERT INTO location (name, priority) VALUES ('Kho Hà Nội', 2);
+		INSERT INTO category (name) VALUES ('Áo'), ('Quần'), ('Váy đầm'), ('Phụ kiện');
 		INSERT INTO shipping_zone (name) VALUES ('Toàn quốc'), ('Quốc tế');
 		INSERT INTO shipping_zone_region (country, zone_id) SELECT CASE name WHEN 'Quốc tế' THEN '*' ELSE 'VN' END, id FROM shipping_zone;
 		INSERT INTO shipping_method (zone_id, name, rate_basis, free_from, min_days, max_days)
@@ -111,8 +112,9 @@ func (d *shop) settings(ctx context.Context) error {
 func (d *shop) products(ctx context.Context) error {
 	for n, p := range products {
 		var id int64
-		if err := d.id(ctx, &id, `INSERT INTO product (title, handle, status, attributes, description) VALUES ($1, $2, $3, jsonb_build_object('material', $4::text), $5) RETURNING id`,
-			p.title, p.handle, p.status, p.material, description(p)); err != nil {
+		if err := d.id(ctx, &id, `INSERT INTO product (title, handle, status, attributes, description, category_id)
+			VALUES ($1, $2, $3, jsonb_build_object('material', $4::text), $5, (SELECT id FROM category WHERE name = $6)) RETURNING id`,
+			p.title, p.handle, p.status, p.material, description(p), category(p)); err != nil {
 			return err
 		}
 		if err := d.exec(ctx, `INSERT INTO product_publication (channel_id, product_id) SELECT id, $1::bigint FROM channel WHERE id = $2 OR $1::bigint % 2 = 0`, id, d.channel); err != nil {
@@ -147,6 +149,19 @@ func (d *shop) products(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// category goes by the first word of the title.
+func category(p product) string {
+	switch word, _, _ := strings.Cut(p.title, " "); word {
+	case "Áo":
+		return "Áo"
+	case "Quần":
+		return "Quần"
+	case "Váy", "Đầm":
+		return "Váy đầm"
+	}
+	return "Phụ kiện"
 }
 
 func description(p product) string {
@@ -276,6 +291,42 @@ func (d *shop) orders(ctx context.Context) error {
 	}
 	// The first stock came in before the first order.
 	return d.exec(ctx, `UPDATE stock_movement SET created_at = (SELECT min(created_at) FROM orders) - interval '1 day' WHERE reason = 'initial'`)
+}
+
+// unfinished adds what is still going on: a draft, carts that customers left, and stock on its way.
+func (d *shop) unfinished(ctx context.Context) error {
+	if err := d.exec(ctx, `
+		INSERT INTO cart (customer_id, channel_id, currency, email, phone, shipping_address, payment_method, draft, note, updated_at)
+		  SELECT c.id, CASE WHEN c.id % 4 <> 0 THEN $1::bigint END, $2, c.email, c.phone, a.address, 'bank_transfer', c.id % 4 = 0,
+		         CASE WHEN c.id % 4 = 0 THEN 'Gọi lại sau 17h' END, now() - make_interval(hours => 3 + c.id::int * 5)
+		  FROM customer c JOIN customer_address a ON a.customer_id = c.id AND a.is_default WHERE c.id <= 8`, d.channel, d.currency); err != nil {
+		return err
+	}
+	if err := d.exec(ctx, `INSERT INTO cart_line (cart_id, variant_id, quantity) SELECT c.id, ($1::bigint[])[1 + c.customer_id * 7 % cardinality($1::bigint[])], 1 + c.customer_id % 2
+		FROM cart c WHERE c.status = 'active'`, d.variants); err != nil {
+		return err
+	}
+	var items []int64
+	if err := d.ids(ctx, &items, `SELECT s.inventory_item_id FROM stock_level s WHERE s.location_id = $1 AND s.available >= 20 ORDER BY 1 LIMIT 5`, d.location); err != nil {
+		return err
+	}
+	if len(items) < 5 {
+		return nil
+	}
+	var second int64
+	if err := d.id(ctx, &second, `SELECT id FROM location WHERE id <> $1 LIMIT 1`, d.location); err != nil {
+		return err
+	}
+	if _, err := d.CreateTransfer(ctx, uuid.New().String(), store.Transfer{FromLocationID: d.location, ToLocationID: second, Reference: "Bổ sung kho Hà Nội",
+		ExpectedOn: time.Now().AddDate(0, 0, 3).Format(time.DateOnly), Items: []store.TransferItem{{InventoryItemID: items[0], Quantity: 10}, {InventoryItemID: items[1], Quantity: 8}}}, 0); err != nil {
+		return err
+	}
+	if _, err := d.CreateTransfer(ctx, uuid.New().String(), store.Transfer{ToLocationID: d.location, Reference: "Xưởng may Tân Bình, PO-0142",
+		ExpectedOn: time.Now().AddDate(0, 0, 7).Format(time.DateOnly), Items: []store.TransferItem{{InventoryItemID: items[2], Quantity: 50}, {InventoryItemID: items[3], Quantity: 50}}}, 0); err != nil {
+		return err
+	}
+	_, err := d.SetAside(ctx, uuid.New().String(), d.location, items[4], 3, "quality_check", 0)
+	return err
 }
 
 func (d *shop) order(ctx context.Context, customer int64, age time.Duration) error {

@@ -31,9 +31,9 @@ internal/store/      the shop's rules that need the database: carts, placing ord
                      payments, shipping, returns, refunds, stock
 internal/pricing/    discounts, tax and shipping prices; no database
 internal/order/      orders and draft orders over HTTP
-internal/catalog/    products, images, collections, sales channels and price lists
+internal/catalog/    products, images, collections, categories, sales channels, price lists
 internal/payment/    payment links and gateways
-internal/inventory/  stock and locations
+internal/inventory/  stock, locations and transfers
 internal/customer/   customers and groups
 internal/discount/   discounts and codes
 internal/shipping/   shipping zones and prices
@@ -48,10 +48,11 @@ internal/postgres/   connection pool, migrations and test databases
 ## Good to know
 
 - **Amounts are whole numbers** of the currency's smallest unit. `SHOP_CURRENCY` is VND by default, which has no smaller one. Percentages are in hundredths of a percent.
-- **Money and stock move in SQL functions** (`db/migrations/00003_shop_functions.sql`), each in one transaction. `internal/store` calls them, and nothing else should write those tables.
+- **Money and stock move in SQL functions** (`db/migrations/00003_shop_functions.sql`, some replaced by later migrations), each in one transaction. `internal/store` calls them, and nothing else should write those tables.
 - **Actions that move money or stock take a `key`.** Sending the same one again changes nothing, so a client can safely retry.
 - **Roles are checked for every route**, by method: viewers read, editors also write, and only admins reach `/v1/users`. `internal/store` itself doesn't check anything.
 - **Online payments go through a `payment.Gateway`.** The only one so far is `fake` (`PAYMENT_GATEWAY`): its page pretends to pay, and anyone with a payment link can mark that order as paid, so leave it off in a live shop. To connect a real one, implement the interface in `internal/payment` and check the provider's signature before calling `settle`. Payments made another way, and all refunds, are records that staff enter.
+- **Carts and drafts are the same thing.** An order that staff are entering is a cart with `draft` set. Ones nobody touched for 90 days are dropped. With `SHOP_CANCEL_UNPAID_AFTER`, orders that should have been paid by then are cancelled and their stock is freed.
 - **Images are stored in Postgres**, so a database backup has them too, and served at `/images/{id}`. The panel makes them smaller before it uploads them. Ones that no product uses are deleted after a day.
 - **Searches ignore accents**, through the SQL function `search_text`.
 - **Handlers can return any error.** Unexpected ones are logged and the client gets a plain 500.

@@ -60,6 +60,7 @@ type CollectionFields struct {
 	Conditions  *[]Condition       `json:"conditions,omitempty" maxItems:"30"`
 	IncludedIDs *[]int64           `json:"includedIds,omitempty" maxItems:"1000"`
 	ExcludedIDs *[]int64           `json:"excludedIds,omitempty" maxItems:"1000"`
+	Order       *[]int64           `json:"order,omitempty" maxItems:"200" doc:"Products in the order to show them. The rest comes after them, by title."`
 }
 
 func readCollection(ctx context.Context, db rest.DB, id int64) (Collection, error) {
@@ -70,8 +71,9 @@ func readCollection(ctx context.Context, db rest.DB, id int64) (Collection, erro
 		          ORDER BY k.id), '[]') FROM collection_condition k WHERE k.collection_id = c.id) AS conditions,
 		       (SELECT `+ref+` FROM collection_pick x JOIN product p ON p.id = x.product_id WHERE x.collection_id = c.id AND x.mode = 'include') AS included,
 		       (SELECT `+ref+` FROM collection_pick x JOIN product p ON p.id = x.product_id WHERE x.collection_id = c.id AND x.mode = 'exclude') AS excluded,
-		       (SELECT `+ref+` FROM (SELECT q.* FROM collection_product x JOIN product q ON q.id = x.product_id
-		          WHERE x.collection_id = c.id ORDER BY q.title, q.id LIMIT 200) p) AS products,
+		       (SELECT coalesce(json_agg(json_build_object('id', p.id, 'title', p.title, 'status', p.status) ORDER BY p.position = 0, p.position, p.title, p.id), '[]')
+		        FROM (SELECT q.*, x.position FROM collection_product x JOIN product q ON q.id = x.product_id
+		          WHERE x.collection_id = c.id ORDER BY x.position = 0, x.position, q.title, q.id LIMIT 200) p) AS products,
 		       (SELECT count(*) FROM collection_product x WHERE x.collection_id = c.id) AS total
 		FROM collection c WHERE c.id = $1`, id)
 }
@@ -146,7 +148,10 @@ func saveCollectionParts(ctx context.Context, tx pgx.Tx, id int64, in Collection
 			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `SELECT rebuild_collection($1)`, id)
+	if _, err := tx.Exec(ctx, `SELECT rebuild_collection($1)`, id); err != nil || in.Order == nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `UPDATE collection_product x SET position = coalesce(array_position($2::bigint[], x.product_id), 0) WHERE x.collection_id = $1`, id, *in.Order)
 	return err
 }
 

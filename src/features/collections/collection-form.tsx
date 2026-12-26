@@ -1,15 +1,17 @@
+import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../components/button'
-import { ChoiceField, TextField } from '../../components/form-fields'
-import { CloseIcon, PlusIcon } from '../../components/icons'
+import { ChoiceField, SelectField, TextField } from '../../components/form-fields'
+import { ArrowDownIcon, ArrowUpIcon, CloseIcon, PlusIcon } from '../../components/icons'
 import { FormFooter, FormSection } from '../../components/record'
 import { PickedList, SearchPicker } from '../../components/search-picker'
 import { Badge } from '../../components/ui'
 import { useCanEdit } from '../../lib/auth/auth'
 import { formatCount } from '../../lib/format'
 import { useZodForm } from '../../lib/use-zod-form'
+import { allCategoriesQuery } from '../categories/api'
 import { productSearch } from '../products/api'
 import { productStatusLabels, productStatusTones, toHandle } from '../products/model'
 import {
@@ -46,6 +48,7 @@ export function CollectionForm({
   error,
   onSubmit,
 }: CollectionFormProps) {
+  const { data: categories } = useSuspenseQuery(allCategoriesQuery)
   const canEdit = useCanEdit()
   const {
     register,
@@ -127,6 +130,10 @@ export function CollectionForm({
                           onChange(next)
                           // The old comparison may not exist for this field.
                           if (next) setValue(`conditions.${index}.relation`, relationsOf[next][0])
+                          // Nor does a value that was typed mean a category, or the other way round.
+                          if (next === 'category' || field === 'category') {
+                            setValue(`conditions.${index}.value`, '')
+                          }
                         }}
                         {...props}
                       />
@@ -156,13 +163,31 @@ export function CollectionForm({
                       />
                     )}
                   />
-                  <TextField
-                    label="Value"
-                    autoComplete="off"
-                    className="min-w-32 flex-1"
-                    error={rowErrors?.value?.message}
-                    {...register(`conditions.${index}.value`)}
-                  />
+                  {field === 'category' ? (
+                    <SelectField
+                      key="category"
+                      label="Value"
+                      className="min-w-32 flex-1"
+                      error={rowErrors?.value && 'Choose a category.'}
+                      {...register(`conditions.${index}.value`)}
+                    >
+                      <option value="">Choose</option>
+                      {categories.items.map(({ id, name }) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </SelectField>
+                  ) : (
+                    <TextField
+                      key="text"
+                      label="Value"
+                      autoComplete="off"
+                      className="min-w-32 flex-1"
+                      error={rowErrors?.value?.message}
+                      {...register(`conditions.${index}.value`)}
+                    />
+                  )}
                   <Button
                     variant="ghost"
                     className="mt-5"
@@ -219,35 +244,90 @@ export function CollectionForm({
 
         {collection && (
           <FormSection title={`Products (${formatCount(collection.total)})`}>
-            {isDirty && (
+            {(dirtyFields.conditions ??
+              dirtyFields.included ??
+              dirtyFields.excluded ??
+              dirtyFields.matchType) && (
               <p className="text-sm text-gray-600 dark:text-gray-400">Updates when you save.</p>
             )}
             {collection.total === 0 && (
               <p className="text-sm text-gray-600 dark:text-gray-400">No products yet.</p>
             )}
-            <ul className="grid gap-2 text-sm">
-              {collection.products.map((product) => (
-                <li key={product.id} className="flex items-center justify-between gap-3">
-                  <Link
-                    to="/products/$productId"
-                    params={{ productId: product.id }}
-                    className="min-w-0 truncate hover:underline"
-                  >
-                    {product.title}
-                  </Link>
-                  {product.status !== 'active' && (
-                    <Badge tone={productStatusTones[product.status]}>
-                      {productStatusLabels[product.status]}
-                    </Badge>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <Controller
+              control={control}
+              name="products"
+              render={({ field }) => (
+                <ProductOrder value={field.value} onValueChange={field.onChange} />
+              )}
+            />
+            {collection.total > collection.products.length && (
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                The first {formatCount(collection.products.length)} are listed.
+              </p>
+            )}
           </FormSection>
         )}
       </fieldset>
       <FormFooter dirty={isDirty} saving={saving} error={error} submitLabel={submitLabel} />
     </form>
+  )
+}
+
+/** The products in the order the shop shows them. */
+function ProductOrder({
+  value,
+  onValueChange,
+}: {
+  value: Array<ProductRef>
+  onValueChange: (value: Array<ProductRef>) => void
+}) {
+  const canEdit = useCanEdit()
+  const move = (from: number, to: number) => {
+    const next = [...value]
+    next.splice(to, 0, ...next.splice(from, 1))
+    onValueChange(next)
+  }
+  return (
+    <ol className="grid gap-1 text-sm">
+      {value.map((product, index) => (
+        <li key={product.id} className="flex items-center gap-2">
+          <Link
+            to="/products/$productId"
+            params={{ productId: product.id }}
+            className="min-w-0 flex-1 truncate hover:underline"
+          >
+            {product.title}
+          </Link>
+          {product.status !== 'active' && (
+            <Badge tone={productStatusTones[product.status]}>
+              {productStatusLabels[product.status]}
+            </Badge>
+          )}
+          {canEdit && value.length > 1 && (
+            <span className="flex">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Move ${product.title} up`}
+                disabled={index === 0}
+                onClick={() => move(index, index - 1)}
+              >
+                <ArrowUpIcon />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Move ${product.title} down`}
+                disabled={index === value.length - 1}
+                onClick={() => move(index, index + 1)}
+              >
+                <ArrowDownIcon />
+              </Button>
+            </span>
+          )}
+        </li>
+      ))}
+    </ol>
   )
 }
 

@@ -2,7 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { FormDialog } from '../../components/form-dialog'
-import { TextField } from '../../components/form-fields'
+import { CheckboxField, TextField } from '../../components/form-fields'
 import { SimpleList } from '../../components/simple-list'
 import { toast } from '../../components/toaster'
 import { ListSkeleton } from '../../components/ui'
@@ -36,6 +36,7 @@ function LocationsPage() {
           header: 'Name',
           cell: ({ name }) => <span className="font-medium">{name}</span>,
         },
+        { id: 'pickup', header: 'Pickup', cell: ({ pickup }) => (pickup ? 'Yes' : 'No') },
         { id: 'priority', header: 'Order', align: 'right', cell: ({ priority }) => priority },
       ]}
       remove={locationsResource.mutations.remove}
@@ -61,7 +62,11 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
     formState: { errors, isDirty },
   } = useZodForm({
     schema: locationInputSchema,
-    values: { name: location?.name ?? '', priority: location?.priority ?? 100 },
+    values: {
+      name: location?.name ?? '',
+      priority: location?.priority ?? 100,
+      pickup: location?.pickup ?? false,
+    },
     serverError: save.error,
     onSubmit: (values, changes) =>
       location ? update.mutate(changes, done) : create.mutate(values, done),
@@ -90,6 +95,7 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
         error={errors.priority?.message}
         {...register('priority', { valueAsNumber: true })}
       />
+      <CheckboxField label="Customers can collect orders here" {...register('pickup')} />
     </FormDialog>
   )
 }

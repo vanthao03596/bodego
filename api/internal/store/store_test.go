@@ -53,6 +53,7 @@ func get[T any](t *testing.T, s *Store, sql string, args ...any) (v T) {
 // cart tạo giỏ mới. lines là các cặp (variant, số lượng).
 func (s *Store) cart(t *testing.T, email string, method int64, codes []string, lines ...[2]int64) string {
 	t.Helper()
+	s.exec(t, `INSERT INTO product_publication (channel_id, product_id) SELECT c.id, p.id FROM channel c, product p ON CONFLICT DO NOTHING`)
 	id := get[string](t, s, `INSERT INTO cart (channel_id, currency, email, shipping_address, shipping_method_id, payment_method)
 		VALUES (1, 'VND', $1, '{"first_name": "A", "last_name": "B", "city": "Ho Chi Minh", "country": "VN"}', nullif($2::bigint, 0), 'cod') RETURNING id::text`, email, method)
 	for i, l := range lines {

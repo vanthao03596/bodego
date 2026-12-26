@@ -3,7 +3,16 @@ import type { ReactNode, SyntheticEvent } from 'react'
 
 import { cn, errorMessage } from '../lib/utils'
 import { Button } from './button'
+import { toast } from './toaster'
 import { Spinner } from './ui'
+
+/** For a mutation started by a dialog: closes it and says what happened. */
+export const closeWith = (onClose: () => void, message: string) => ({
+  onSuccess: () => {
+    onClose()
+    toast.success(message)
+  },
+})
 
 interface FormDialogProps {
   title: string

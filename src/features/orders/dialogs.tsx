@@ -1,17 +1,18 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useId, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useState } from 'react'
 
-import { FormDialog } from '../../components/form-dialog'
+import { FormDialog, closeWith } from '../../components/form-dialog'
 import { CheckboxField, ChoiceField, SelectField, TextField } from '../../components/form-fields'
-import { inputStyles } from '../../components/styles'
-import { toast } from '../../components/toaster'
+import { PickedList, SearchPicker } from '../../components/search-picker'
+import { Quantities, useQuantities } from '../../components/quantities'
 import { formatCount } from '../../lib/format'
 import { formatMoney, moneyText, parseMoney } from '../../lib/money'
-import { cn } from '../../lib/utils'
+import { useOnceKey } from '../../lib/use-once-key'
 import { allLocationsQuery } from '../inventory/api'
+import { variantSearch } from '../products/api'
 import { variantName } from '../products/model'
-import { orderActions } from './api'
+import type { VariantRow } from '../products/model'
+import { orderActions, updateTracking } from './api'
 import {
   cancelReasonLabels,
   cancelReasons,
@@ -32,87 +33,9 @@ interface DialogProps {
   onClose: () => void
 }
 
-const useOnceKey = () => useState(() => crypto.randomUUID())[0]
-
-/** Closes the dialog and says what happened. */
-const finish = (onClose: () => void, message: string) => ({
-  onSuccess: () => {
-    onClose()
-    toast.success(message)
-  },
-})
-
 export function lineName(order: Order, lineId: number) {
   const line = order.lines.find(({ id }) => id === lineId)
   return line ? variantName(line.title, line.variantTitle) : 'Product'
-}
-
-interface QuantityRow {
-  key: number
-  label: string
-  max: number
-}
-
-/** How many of each product, as text while typing. Starts with `initial` of each. */
-function useQuantities(rows: ReadonlyArray<QuantityRow>, initial: 'all' | 'none') {
-  const [texts, setTexts] = useState<Record<number, string>>({})
-  const of = (row: QuantityRow) => texts[row.key] ?? (initial === 'all' ? String(row.max) : '0')
-  const chosen = rows.map((row) => ({ row, quantity: Number(of(row) || '0') }))
-  const valid = chosen.every(
-    ({ row, quantity }) => Number.isInteger(quantity) && quantity >= 0 && quantity <= row.max,
-  )
-  return {
-    rows,
-    of,
-    set: (key: number, text: string) => setTexts((prev) => ({ ...prev, [key]: text })),
-    /** The rows with a quantity above zero, or none while something is wrong. */
-    picked: valid ? chosen.filter(({ quantity }) => quantity > 0) : [],
-  }
-}
-
-function Quantities({
-  quantities,
-  children,
-}: {
-  quantities: ReturnType<typeof useQuantities>
-  /** More fields for a row that's chosen. */
-  children?: (row: QuantityRow) => ReactNode
-}) {
-  const id = useId()
-  return (
-    <ul className="grid gap-3">
-      {quantities.rows.map((row) => {
-        const text = quantities.of(row)
-        const quantity = Number(text || '0')
-        const wrong = !Number.isInteger(quantity) || quantity < 0 || quantity > row.max
-        return (
-          <li key={row.key} className="grid gap-2">
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <label htmlFor={`${id}-${row.key}`} className="min-w-0">
-                {row.label}
-              </label>
-              <span className="flex shrink-0 items-center gap-2">
-                <input
-                  id={`${id}-${row.key}`}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  aria-invalid={wrong || undefined}
-                  value={text}
-                  onChange={(event) => quantities.set(row.key, event.target.value)}
-                  onFocus={(event) => event.target.select()}
-                  className={cn(inputStyles, 'w-16 text-right aria-invalid:border-red-500')}
-                />
-                <span className="w-12 text-gray-500 dark:text-gray-400">
-                  of {formatCount(row.max)}
-                </span>
-              </span>
-            </div>
-            {!wrong && quantity > 0 && children?.(row)}
-          </li>
-        )
-      })}
-    </ul>
-  )
 }
 
 /** An amount with its text and value; `amount` is NaN while it isn't one. */
@@ -147,7 +70,7 @@ export function PayDialog({ order, onClose }: DialogProps) {
       onSubmit={() =>
         pay.mutate(
           { key, amount, gateway },
-          finish(onClose, `Recorded a payment of ${formatMoney(amount)}.`),
+          closeWith(onClose, `Recorded a payment of ${formatMoney(amount)}.`),
         )
       }
       onClose={onClose}
@@ -193,7 +116,13 @@ export function ShipDialog({
   const delivered = shipment.deliveryMethod === 'shipping'
   return (
     <FormDialog
-      title={delivered ? `Ship from ${shipment.location}` : 'Hand over'}
+      title={
+        delivered
+          ? `Ship from ${shipment.location}`
+          : shipment.deliveryMethod === 'pickup'
+            ? `Hand over at ${shipment.location}`
+            : 'Hand over'
+      }
       submitLabel={delivered ? 'Mark as shipped' : 'Mark as done'}
       wide
       pending={ship.isPending}
@@ -211,7 +140,7 @@ export function ShipDialog({
             carrier: carrier.trim(),
             trackingNumber: trackingNumber.trim(),
           },
-          finish(onClose, delivered ? 'Marked as shipped.' : 'Marked as done.'),
+          closeWith(onClose, delivered ? 'Marked as shipped.' : 'Marked as done.'),
         )
       }
       onClose={onClose}
@@ -234,6 +163,135 @@ export function ShipDialog({
           />
         </div>
       )}
+    </FormDialog>
+  )
+}
+
+export function AddDialog({ order, onClose }: DialogProps) {
+  const key = useOnceKey()
+  const [variant, setVariant] = useState<VariantRow | null>(null)
+  const [text, setText] = useState('1')
+  const quantity = Number(text)
+  const valid = Number.isInteger(quantity) && quantity > 0 && quantity <= 100_000
+  const add = useMutation(orderActions.addItem(order.id))
+  return (
+    <FormDialog
+      title="Add an item"
+      submitLabel="Add item"
+      wide
+      pending={add.isPending}
+      error={add.error}
+      disabled={!variant || !valid}
+      onSubmit={() =>
+        variant &&
+        add.mutate({ key, variantId: variant.id, quantity }, closeWith(onClose, 'Added the item.'))
+      }
+      onClose={onClose}
+    >
+      <p className="text-sm text-gray-600 dark:text-gray-400">
+        At today's price for this customer, without discounts. The total goes up, and what isn't
+        paid yet shows under Payment.
+      </p>
+      {variant ? (
+        <PickedList
+          items={[variant]}
+          option={({ id, productTitle, title }) => ({
+            key: String(id),
+            label: variantName(productTitle, title),
+          })}
+          onRemove={() => setVariant(null)}
+        />
+      ) : (
+        <SearchPicker
+          label="Product"
+          placeholder="Name or SKU"
+          query={(q) => variantSearch(q, order.channelId)}
+          items={({ items }) => items}
+          option={(found) => ({
+            key: String(found.id),
+            label: variantName(found.productTitle, found.title),
+            detail: `${formatMoney(found.price)}${found.tracked ? `, ${formatCount(found.available)} available` : ''}`,
+          })}
+          onPick={setVariant}
+        />
+      )}
+      <TextField
+        label="Quantity"
+        inputMode="numeric"
+        autoComplete="off"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        error={valid ? undefined : 'Enter how many.'}
+      />
+    </FormDialog>
+  )
+}
+
+export function TrackingDialog({
+  order,
+  parcel,
+  onClose,
+}: DialogProps & { parcel: Order['fulfillments'][number] }) {
+  const [carrier, setCarrier] = useState(parcel.carrier ?? '')
+  const [trackingNumber, setTrackingNumber] = useState(parcel.trackingNumber ?? '')
+  const save = useMutation(updateTracking(order.id, parcel.id))
+  return (
+    <FormDialog
+      title={`Tracking of ${parcel.name}`}
+      submitLabel="Save"
+      pending={save.isPending}
+      error={save.error}
+      onSubmit={() =>
+        save.mutate(
+          { carrier: carrier.trim(), trackingNumber: trackingNumber.trim() },
+          closeWith(onClose, 'Saved the tracking.'),
+        )
+      }
+      onClose={onClose}
+    >
+      <TextField
+        label="Carrier"
+        maxLength={100}
+        value={carrier}
+        onChange={(event) => setCarrier(event.target.value)}
+      />
+      <TextField
+        label="Tracking number"
+        autoComplete="off"
+        maxLength={100}
+        value={trackingNumber}
+        onChange={(event) => setTrackingNumber(event.target.value)}
+      />
+    </FormDialog>
+  )
+}
+
+export function DeclineDialog({
+  order,
+  record,
+  onClose,
+}: DialogProps & { record: Order['returns'][number] }) {
+  const [reason, setReason] = useState('')
+  const decline = useMutation(orderActions.declineReturn(order.id, record.id))
+  return (
+    <FormDialog
+      title={`Decline ${record.name}?`}
+      submitLabel="Decline"
+      danger
+      pending={decline.isPending}
+      error={decline.error}
+      onSubmit={() =>
+        decline.mutate({ reason: reason.trim() }, closeWith(onClose, `Declined ${record.name}.`))
+      }
+      onClose={onClose}
+    >
+      <TextField
+        label="Reason"
+        maxLength={500}
+        hint="For your own records. Nothing is sent to the customer."
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+      />
     </FormDialog>
   )
 }
@@ -274,7 +332,7 @@ export function RemoveDialog({ order, onClose }: DialogProps) {
             restock,
             reason,
           },
-          finish(onClose, 'Removed the items.'),
+          closeWith(onClose, 'Removed the items.'),
         )
       }
       onClose={onClose}
@@ -325,7 +383,7 @@ export function CancelDialog({ order, onClose }: DialogProps) {
       pending={cancel.isPending}
       error={cancel.error}
       onSubmit={() =>
-        cancel.mutate({ reason, restock }, finish(onClose, `Cancelled ${order.number}.`))
+        cancel.mutate({ reason, restock }, closeWith(onClose, `Cancelled ${order.number}.`))
       }
       onClose={onClose}
     >
@@ -364,7 +422,7 @@ export function RefundDialog({ order, onClose }: DialogProps) {
       onSubmit={() =>
         refund.mutate(
           { key, amount, keepOwing: less && !settle, reason: reason.trim() },
-          finish(onClose, `Recorded a refund of ${formatMoney(amount)}.`),
+          closeWith(onClose, `Recorded a refund of ${formatMoney(amount)}.`),
         )
       }
       onClose={onClose}
@@ -416,11 +474,12 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
   const [notes, setNotes] = useState<Record<number, string>>({})
   const reasonOf = (row: number) => reasons[row] ?? 'too_small'
   const fee = useAmount(0)
+  const [requested, setRequested] = useState(false)
   const start = useMutation(orderActions.startReturn(order.id))
   return (
     <FormDialog
       title="Start a return"
-      submitLabel="Start return"
+      submitLabel={requested ? 'Save request' : 'Start return'}
       wide
       pending={start.isPending}
       error={start.error}
@@ -438,8 +497,9 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
               restockingFee: 0,
             })),
             shippingFee: fee.amount,
+            requested,
           },
-          finish(onClose, 'Started a return.'),
+          closeWith(onClose, requested ? 'Noted the request.' : 'Started a return.'),
         )
       }
       onClose={onClose}
@@ -470,6 +530,12 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
         label="Return shipping the customer pays"
         hint="Taken off what you give back."
         {...fee.field}
+      />
+      <CheckboxField
+        label="Only a request for now"
+        hint="Someone approves or declines it before the items come back."
+        checked={requested}
+        onChange={(event) => setRequested(event.target.checked)}
       />
     </FormDialog>
   )
@@ -516,7 +582,7 @@ export function ReceiveDialog({
               restock: !damaged[row.key],
             })),
           },
-          finish(onClose, 'Received the items.'),
+          closeWith(onClose, 'Received the items.'),
         )
       }
       onClose={onClose}

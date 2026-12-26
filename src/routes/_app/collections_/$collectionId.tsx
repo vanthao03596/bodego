@@ -6,6 +6,7 @@ import { ButtonLink } from '../../../components/links'
 import { DeleteButton, RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
+import { allCategoriesQuery } from '../../../features/categories/api'
 import { collectionsResource } from '../../../features/collections/api'
 import { toCollectionForm } from '../../../features/collections/model'
 import { CollectionForm } from '../../../features/collections/collection-form'
@@ -20,7 +21,13 @@ export const Route = createFileRoute('/_app/collections_/$collectionId')({
   context: ({ params }) => ({
     recordQuery: collectionsResource.queries.detail(params.collectionId),
   }),
-  loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
+  loader: async ({ context }) => {
+    const [collection] = await Promise.all([
+      loadQuery(context.queryClient, context.recordQuery),
+      loadQuery(context.queryClient, allCategoriesQuery),
+    ])
+    return collection
+  },
   head: ({ loaderData }) => ({
     meta: [{ title: pageTitle(loaderData ? loaderData.title : 'Collection', 'Collections') }],
   }),

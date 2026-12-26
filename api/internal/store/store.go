@@ -127,13 +127,14 @@ type cart struct {
 
 func loadCart(ctx context.Context, tx pgx.Tx, id string) (c cart, err error) {
 	var status string
+	var blocked bool
 	// Tìm khách giống hệt cách place_order tìm: theo tài khoản, rồi email, không có email mới tới SĐT.
 	err = tx.QueryRow(ctx, `
-		SELECT c.status, coalesce(c.shipping_method_id, 0), coalesce(lower(c.email), c.phone),
-		       coalesce(c.customer_id, CASE WHEN c.email IS NOT NULL
+		SELECT c.status, coalesce(c.shipping_method_id, 0), coalesce(lower(c.email), c.phone), k.id, coalesce(k.state = 'disabled', false)
+		FROM cart c LEFT JOIN customer k ON k.id = coalesce(c.customer_id, CASE WHEN c.email IS NOT NULL
 		         THEN (SELECT id FROM customer WHERE lower(email) = lower(c.email))
 		         ELSE (SELECT id FROM customer WHERE phone = c.phone) END)
-		FROM cart c WHERE c.id = $1`, id).Scan(&status, &c.shippingMethodID, &c.contact, &c.customerID)
+		WHERE c.id = $1`, id).Scan(&status, &c.shippingMethodID, &c.contact, &c.customerID, &blocked)
 	var pe *pgconn.PgError
 	switch {
 	case errors.Is(err, pgx.ErrNoRows), errors.As(err, &pe) && pe.Code == "22P02": // không phải uuid
@@ -144,6 +145,8 @@ func loadCart(ctx context.Context, tx pgx.Tx, id string) (c cart, err error) {
 		return c, ErrCartCompleted
 	case status != "active":
 		return c, ErrCartExpired
+	case blocked:
+		return c, &OrderError{Code: "CUSTOMER_BLOCKED"}
 	}
 	return c, nil
 }
@@ -153,7 +156,7 @@ func loadLines(ctx context.Context, tx pgx.Tx, cartID string) ([]pricing.Line, e
 	rows, err := tx.Query(ctx, `
 		SELECT l.id, l.variant_id, v.product_id, l.quantity,
 		       variant_price(l.variant_id, sum(l.quantity) OVER (PARTITION BY l.variant_id), c.currency, c.channel_id, c.customer_id),
-		       v.taxable, i.requires_shipping, p.status,
+		       v.taxable, i.requires_shipping AND c.pickup_location_id IS NULL, p.status = 'active' AND on_channel(p.id, c.channel_id),
 		       ARRAY(SELECT collection_id FROM collection_product WHERE product_id = p.id)
 		FROM cart_line l
 		JOIN cart c ON c.id = l.cart_id
@@ -169,11 +172,11 @@ func loadLines(ctx context.Context, tx pgx.Tx, cartID string) ([]pricing.Line, e
 	var gone []int64
 	for rows.Next() {
 		var l pricing.Line
-		var status string
-		if err := rows.Scan(&l.ID, &l.VariantID, &l.ProductID, &l.Quantity, &l.UnitPrice, &l.Taxable, &l.RequiresShipping, &status, &l.CollectionIDs); err != nil {
+		var onSale bool
+		if err := rows.Scan(&l.ID, &l.VariantID, &l.ProductID, &l.Quantity, &l.UnitPrice, &l.Taxable, &l.RequiresShipping, &onSale, &l.CollectionIDs); err != nil {
 			return nil, err
 		}
-		if status != "active" {
+		if !onSale {
 			gone = append(gone, l.ID)
 		}
 		lines = append(lines, l)

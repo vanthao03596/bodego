@@ -43,6 +43,15 @@ export const addressSchema = z.object({
 })
 export type Address = z.infer<typeof addressSchema>
 
+export const addressLines = (address: Address) =>
+  [
+    [address.first_name, address.last_name].filter(Boolean).join(' '),
+    address.address1,
+    [address.ward, address.city].filter(Boolean).join(', '),
+    address.country,
+    address.phone,
+  ].filter(Boolean)
+
 export const customerSchema = z.object({
   id: z.number().int(),
   firstName: z.string().nullable(),
@@ -55,7 +64,8 @@ export const customerSchema = z.object({
   orderCount: z.number().int(),
   spent: z.number().int(),
   groupIds: z.array(z.number().int()),
-  address: addressSchema.nullable(),
+  /** The first is the default. */
+  addresses: z.array(addressSchema),
 })
 export type Customer = z.infer<typeof customerSchema>
 
@@ -105,7 +115,9 @@ export const customerFormSchema = z.object({
   state: z.enum(customerStates),
   acceptsMarketing: z.boolean(),
   groupIds: z.array(z.number()),
-  address: addressFormSchema,
+  addresses: z
+    .array(addressFormSchema)
+    .transform((addresses) => addresses.filter((address) => Object.values(address).some(Boolean))),
 })
 export type CustomerForm = z.input<typeof customerFormSchema>
 export type CustomerInput = z.output<typeof customerFormSchema>
@@ -118,7 +130,9 @@ export const toCustomerForm = (customer: Customer): CustomerForm => ({
   state: customer.state,
   acceptsMarketing: customer.acceptsMarketing,
   groupIds: customer.groupIds,
-  address: toAddressForm(customer.address),
+  // There's always one to fill in.
+  addresses:
+    customer.addresses.length > 0 ? customer.addresses.map(toAddressForm) : [toAddressForm(null)],
 })
 
 export const groupSchema = z.object({

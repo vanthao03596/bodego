@@ -2,10 +2,12 @@ import { linkOptions } from '@tanstack/react-router'
 
 import {
   ChannelsIcon,
+  CategoriesIcon,
   CollectionsIcon,
   CustomersIcon,
   DashboardIcon,
   DiscountsIcon,
+  DraftsIcon,
   GroupsIcon,
   InventoryIcon,
   LocationsIcon,
@@ -13,6 +15,7 @@ import {
   PriceListsIcon,
   ProductsIcon,
   ShippingIcon,
+  TransfersIcon,
   UsersIcon,
 } from '../components/icons'
 
@@ -26,9 +29,12 @@ export const homeLink = linkOptions({ to: '/dashboard' })
 export const shopNavigation = linkOptions([
   { to: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
   { to: '/orders', label: 'Orders', icon: OrdersIcon },
+  { to: '/drafts', label: 'Drafts and carts', icon: DraftsIcon },
   { to: '/products', label: 'Products', icon: ProductsIcon },
   { to: '/collections', label: 'Collections', icon: CollectionsIcon },
+  { to: '/categories', label: 'Categories', icon: CategoriesIcon },
   { to: '/inventory', label: 'Inventory', icon: InventoryIcon },
+  { to: '/transfers', label: 'Transfers', icon: TransfersIcon },
   { to: '/customers', label: 'Customers', icon: CustomersIcon },
   { to: '/discounts', label: 'Discounts', icon: DiscountsIcon },
   { to: '/price-lists', label: 'Price lists', icon: PriceListsIcon },

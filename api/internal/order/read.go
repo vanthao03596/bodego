@@ -104,13 +104,14 @@ type ReturnLine struct {
 
 // Return is a request to send products back.
 type Return struct {
-	ID          int64        `json:"id"`
-	Name        string       `json:"name"`
-	Status      string       `json:"status"`
-	ShippingFee int64        `json:"shippingFee"`
-	CreatedAt   time.Time    `json:"createdAt"`
-	ClosedAt    *time.Time   `json:"closedAt"`
-	Lines       []ReturnLine `json:"lines" nullable:"false"`
+	ID            int64        `json:"id"`
+	Name          string       `json:"name"`
+	Status        string       `json:"status" doc:"requested, open, closed, declined or cancelled"`
+	DeclineReason *string      `json:"declineReason"`
+	ShippingFee   int64        `json:"shippingFee"`
+	CreatedAt     time.Time    `json:"createdAt"`
+	ClosedAt      *time.Time   `json:"closedAt"`
+	Lines         []ReturnLine `json:"lines" nullable:"false"`
 }
 
 // Transaction is money that moved, or was supposed to.
@@ -151,6 +152,8 @@ type Order struct {
 	Email             *string           `json:"email"`
 	Phone             *string           `json:"phone"`
 	ShippingAddress   *customer.Address `json:"shippingAddress"`
+	BillingAddress    *customer.Address `json:"billingAddress"`
+	ChannelID         *int64            `json:"channelId"`
 	Subtotal          int64             `json:"subtotal"`
 	DiscountTotal     int64             `json:"discountTotal"`
 	ShippingTotal     int64             `json:"shippingTotal"`
@@ -177,10 +180,10 @@ const customerName = `coalesce(nullif(concat_ws(' ', c.first_name, c.last_name),
 func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `
 		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status,
-		       ch.name AS channel, o.currency, k.note, o.customer_id, `+customerName+` AS customer_name, o.email, o.phone, o.shipping_address,
+		       ch.name AS channel, o.channel_id, o.currency, o.note, o.customer_id, `+customerName+` AS customer_name, o.email, o.phone, o.shipping_address, o.billing_address,
 		       o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.balance::bigint
 		FROM orders o JOIN order_balance b ON b.order_id = o.id
-		LEFT JOIN customer c ON c.id = o.customer_id LEFT JOIN channel ch ON ch.id = o.channel_id LEFT JOIN cart k ON k.id = o.cart_id
+		LEFT JOIN customer c ON c.id = o.customer_id LEFT JOIN channel ch ON ch.id = o.channel_id
 		WHERE o.id = $1`, id)
 	if err != nil {
 		return o, err
@@ -221,7 +224,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		return o, err
 	}
 	if o.Returns, err = rest.Rows[Return](ctx, db, `
-		SELECT r.id, r.name, r.status, r.shipping_fee, r.created_at, r.closed_at,
+		SELECT r.id, r.name, r.status, r.decline_reason, r.shipping_fee, r.created_at, r.closed_at,
 		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', l.order_line_id, 'quantity', x.quantity, 'reason', x.reason, 'note', x.note,
 		          'restockingFee', x.restocking_fee,
 		          'received', (SELECT coalesce(sum(quantity), 0) FROM refund_line WHERE return_line_id = x.id)) ORDER BY x.id)

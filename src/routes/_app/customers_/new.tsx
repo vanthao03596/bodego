@@ -28,7 +28,7 @@ const blank: Values = {
   state: 'guest',
   acceptsMarketing: false,
   groupIds: [],
-  address: toAddressForm(null),
+  addresses: [toAddressForm(null)],
 }
 
 function NewCustomerPage() {

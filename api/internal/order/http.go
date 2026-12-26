@@ -3,11 +3,13 @@ package order
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
+	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
 )
@@ -60,6 +62,34 @@ type NewReturn struct {
 	Once
 	Items       []NewReturnItem `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
 	ShippingFee int64           `json:"shippingFee" minimum:"0" maximum:"1000000000000" doc:"Return postage the customer pays."`
+	Requested   bool            `json:"requested" required:"false" doc:"The customer asked for it and nobody has decided yet."`
+}
+
+// NewItem adds a product to an order that was placed already.
+type NewItem struct {
+	Once
+	VariantID int64 `json:"variantId" minimum:"1"`
+	Quantity  int64 `json:"quantity" minimum:"1" maximum:"100000"`
+}
+
+// Details are the parts of a placed order that can be corrected.
+type Details struct {
+	Email           rest.Field[string] `json:"email,omitzero" maxLength:"200"`
+	Phone           rest.Field[string] `json:"phone,omitzero" maxLength:"30"`
+	Note            rest.Field[string] `json:"note,omitzero" maxLength:"1000"`
+	ShippingAddress *customer.Address  `json:"shippingAddress,omitempty"`
+	BillingAddress  *customer.Address  `json:"billingAddress,omitempty"`
+}
+
+// Tracking corrects the shipping details of a parcel.
+type Tracking struct {
+	Carrier        string `json:"carrier" maxLength:"100"`
+	TrackingNumber string `json:"trackingNumber" maxLength:"100"`
+}
+
+// Refusal declines a return.
+type Refusal struct {
+	Reason string `json:"reason" maxLength:"500" required:"false"`
 }
 
 // NewReturnItem is one product in a parcel that comes back.
@@ -179,7 +209,15 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 		for i, item := range in.Items {
 			lines[i] = store.ReturnItem(item)
 		}
-		_, err := shop.CreateReturn(ctx, in.Key, id, lines, in.ShippingFee, actor)
+		start := shop.CreateReturn
+		if in.Requested {
+			start = shop.RequestReturn
+		}
+		_, err := start(ctx, in.Key, id, lines, in.ShippingFee, actor)
+		return err
+	})
+	operation(h, api, "/items", "Add a product at today's price", func(ctx context.Context, id, actor int64, in NewItem) error {
+		_, err := shop.AddItem(ctx, in.Key, id, in.VariantID, in.Quantity, actor)
 		return err
 	})
 	operation(h, api, "/refunds", "Record a refund", func(ctx context.Context, id, actor int64, in Refund) error {
@@ -190,6 +228,44 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 		return rest.Changed(pool.Exec(ctx, `UPDATE orders SET closed_at = CASE WHEN $2 THEN coalesce(closed_at, now()) END
 			WHERE id = $1`, id, in.Archived))
 	})
+
+	rest.Handle(api, http.MethodPatch, "/v1/orders/{id}", "Correct the contact details, addresses or note",
+		func(ctx context.Context, in *rest.Change[Details]) (*rest.Output[Order], error) {
+			return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+				return in.ID, saveDetails(ctx, tx, in.ID, in.Body)
+			}, read)
+		})
+	rest.Handle(api, http.MethodPatch, "/v1/orders/{id}/fulfillments/{fulfillmentId}", "Correct a parcel's tracking",
+		func(ctx context.Context, in *struct {
+			ID            int64 `path:"id" minimum:"1"`
+			FulfillmentID int64 `path:"fulfillmentId" minimum:"1"`
+			Body          Tracking
+		}) (*rest.Output[Order], error) {
+			return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+				var name string
+				if err := tx.QueryRow(ctx, `UPDATE fulfillment SET carrier = nullif($3, ''), tracking_number = nullif($4, '') WHERE id = $1 AND order_id = $2 RETURNING name`,
+					in.FulfillmentID, in.ID, strings.TrimSpace(in.Body.Carrier), strings.TrimSpace(in.Body.TrackingNumber)).Scan(&name); err != nil {
+					return 0, err
+				}
+				_, err := tx.Exec(ctx, `INSERT INTO order_event (order_id, type, actor_id, payload) VALUES ($1, 'order_tracking_changed', $2, jsonb_build_object('fulfillment', $3::text))`,
+					in.ID, auth.User(ctx).ID, name)
+				return in.ID, err
+			}, read)
+		})
+	answer := func(path, summary string, approve bool) {
+		rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}/"+path, summary,
+			func(ctx context.Context, in *returnChange[Refusal]) (*rest.Output[Order], error) {
+				if err := h.belongs(ctx, `SELECT 1 FROM order_return WHERE id = $1 AND order_id = $2`, in.ReturnID, in.ID); err != nil {
+					return nil, err
+				}
+				if err := shop.AnswerReturn(ctx, in.ReturnID, approve, strings.TrimSpace(in.Body.Reason), auth.User(ctx).ID); err != nil {
+					return nil, err
+				}
+				return rest.Reply(read(ctx, pool, in.ID))
+			})
+	}
+	answer("approve", "Approve a return the customer asked for", true)
+	answer("decline", "Decline a return the customer asked for", false)
 
 	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}/receipts", "Receive returned products",
 		func(ctx context.Context, in *returnChange[Receipt]) (*rest.Output[Order], error) {
@@ -243,4 +319,48 @@ func items(in []UnshippedItem) []store.Item {
 		out[i] = store.Item(item)
 	}
 	return out
+}
+
+func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
+	for _, f := range []*rest.Field[string]{&in.Email, &in.Phone, &in.Note} {
+		f.Value = strings.TrimSpace(f.Value)
+		f.Null = f.Null || f.Value == ""
+	}
+	in.Email.Value = strings.ToLower(in.Email.Value)
+	if !in.Email.Null && in.Email.Sent && !customer.ValidEmail(in.Email.Value) {
+		return rest.Invalid("email", "Enter a valid email address.")
+	}
+	var err error
+	if in.Phone.Value, err = customer.NormalizePhone(in.Phone.Value); err != nil {
+		return err
+	}
+	var c rest.Columns
+	c.Add("email", in.Email)
+	c.Add("phone", in.Phone)
+	c.Add("note", in.Note)
+	if in.ShippingAddress != nil {
+		c.Put("shipping_address", in.ShippingAddress)
+	}
+	if in.BillingAddress != nil {
+		c.Put("billing_address", in.BillingAddress)
+	}
+	if err := c.Update(ctx, tx, "orders", id); err != nil {
+		return err
+	}
+	var cancelled, reachable, addressed bool
+	if err := tx.QueryRow(ctx, `SELECT cancelled_at IS NOT NULL, num_nonnulls(email, phone) > 0,
+		coalesce(shipping_address->>'address1', '') <> '' OR NOT EXISTS (SELECT 1 FROM fulfillment_order WHERE order_id = o.id AND delivery_method = 'shipping')
+		FROM orders o WHERE id = $1`, id).Scan(&cancelled, &reachable, &addressed); err != nil {
+		return err
+	}
+	switch {
+	case cancelled:
+		return &store.OrderError{Code: "ORDER_CANCELLED"}
+	case !reachable:
+		return &store.OrderError{Code: "CONTACT_REQUIRED"}
+	case in.ShippingAddress != nil && !addressed:
+		return &store.OrderError{Code: "ADDRESS_REQUIRED"}
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO order_event (order_id, type, actor_id) VALUES ($1, 'order_details_changed', $2)`, id, auth.User(ctx).ID)
+	return err
 }

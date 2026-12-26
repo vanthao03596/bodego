@@ -61,6 +61,7 @@ export const orderSchema = z.object({
   financialStatus: z.string(),
   fulfillmentStatus: z.string(),
   returnStatus: z.string(),
+  channelId: z.number().int().nullable(),
   channel: z.string().nullable(),
   note: z.string().nullable(),
   customerId: z.number().int().nullable(),
@@ -68,6 +69,8 @@ export const orderSchema = z.object({
   email: z.string().nullable(),
   phone: z.string().nullable(),
   shippingAddress: addressSchema.nullable(),
+  /** Null: the same as the delivery address. */
+  billingAddress: addressSchema.nullable(),
   subtotal: z.number().int(),
   discountTotal: z.number().int(),
   shippingTotal: z.number().int(),
@@ -137,6 +140,7 @@ export const orderSchema = z.object({
       id: z.number().int(),
       name: z.string(),
       status: z.string(),
+      declineReason: z.string().nullable(),
       shippingFee: z.number().int(),
       createdAt: z.string(),
       closedAt: z.string().nullable(),
@@ -175,6 +179,17 @@ export const orderSchema = z.object({
 })
 export type Order = z.infer<typeof orderSchema>
 
+type StatusBadge = readonly [label: string, tone: BadgeTone]
+const returnStatuses: Record<string, StatusBadge> = {
+  requested: ['Requested', 'amber'],
+  open: ['Open', 'amber'],
+  closed: ['Closed', 'gray'],
+  declined: ['Declined', 'red'],
+  cancelled: ['Cancelled', 'gray'],
+}
+export const returnStatusBadge = (status: string): StatusBadge =>
+  returnStatuses[status] ?? [readable(status), 'gray']
+
 const financial: Record<string, [string, BadgeTone]> = {
   pending: ['Unpaid', 'amber'],
   partially_paid: ['Partly paid', 'amber'],
@@ -194,7 +209,6 @@ const returning: Record<string, [string, BadgeTone]> = {
   in_progress: ['Return open', 'amber'],
   returned: ['Returned', 'gray'],
 }
-type StatusBadge = readonly [label: string, tone: BadgeTone]
 export const financialBadge = (status: string): StatusBadge =>
   financial[status] ?? [readable(status), 'gray']
 export const fulfillmentBadge = (status: string): StatusBadge =>
@@ -227,6 +241,12 @@ export const cancelReasons = [
   'other',
 ] as const
 export type CancelReason = (typeof cancelReasons)[number]
+/** Also those that only the system gives. */
+export function cancelReasonName(reason: string) {
+  if (reason === 'unpaid') return 'Not paid in time'
+  const known = cancelReasons.find((name) => name === reason)
+  return known ? cancelReasonLabels[known] : readable(reason)
+}
 export const cancelReasonLabels: Record<CancelReason, string> = {
   customer: 'The customer changed their mind',
   inventory: 'Out of stock',
@@ -269,8 +289,14 @@ const eventTexts: Record<string, string> = {
   order_sale_failure: 'Payment failed',
   order_fulfillment_success: 'Shipped',
   order_items_removed: 'Items removed',
+  order_item_added: 'Added',
+  order_details_changed: 'Contact or address changed',
+  order_tracking_changed: 'Tracking changed',
   order_cancelled: 'Order cancelled',
   order_return_created: 'Return started',
+  order_return_requested: 'Return requested',
+  order_return_approved: 'Return approved',
+  order_return_declined: 'Return declined',
   order_return_processed: 'Returned items received',
   order_return_closed: 'Return closed',
   order_refund_success: 'Refunded',
@@ -279,6 +305,9 @@ const eventTexts: Record<string, string> = {
 /** One line of the timeline, e.g. "Payment received: ₫150,000". */
 export function describeEvent({ type, payload }: Order['events'][number]) {
   const text = eventTexts[type] ?? readable(type)
+  if (type === 'order_item_added' && payload) {
+    return `${text}: ${String(payload.title)} × ${String(payload.quantity)}`
+  }
   const detail =
     typeof payload?.amount === 'number'
       ? formatMoney(payload.amount)
@@ -323,3 +352,51 @@ export const quoteSchema = z.object({
   needsShipping: z.boolean(),
 })
 export type Quote = z.infer<typeof quoteSchema>
+
+export const draftKinds = ['draft', 'abandoned'] as const
+export const draftKindLabels: Record<(typeof draftKinds)[number], string> = {
+  draft: 'Drafts',
+  abandoned: 'Abandoned carts',
+}
+export const draftSortKeys = ['updatedAt', 'customer', 'subtotal'] as const
+export type DraftSortKey = (typeof draftSortKeys)[number]
+
+export const savedDraftRowSchema = z.object({
+  id: z.string(),
+  draft: z.boolean(),
+  customer: z.string(),
+  contact: z.string(),
+  channel: z.string().nullable(),
+  itemCount: z.number().int(),
+  subtotal: z.number().int(),
+  updatedAt: z.string(),
+})
+export type SavedDraftRow = z.infer<typeof savedDraftRowSchema>
+
+export const savedDraftSchema = z.object({
+  id: z.string(),
+  /** False for a customer's own cart, which staff can copy but not change. */
+  draft: z.boolean(),
+  customerId: z.number().int().nullable(),
+  customerName: z.string(),
+  email: z.string(),
+  phone: z.string(),
+  address: addressSchema.nullable(),
+  billingAddress: addressSchema.nullable(),
+  channelId: z.number().int().nullable(),
+  pickupLocationId: z.number().int().nullable(),
+  shippingMethodId: z.number().int().nullable(),
+  paymentMethod: z.string(),
+  note: z.string(),
+  codes: z.array(z.string()),
+  lines: z.array(
+    z.object({
+      variantId: z.number().int(),
+      productTitle: z.string(),
+      variantTitle: z.string(),
+      quantity: z.number().int(),
+      properties: z.record(z.string(), z.unknown()).nullable(),
+    }),
+  ),
+})
+export type SavedDraft = z.infer<typeof savedDraftSchema>

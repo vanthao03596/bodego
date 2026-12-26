@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../components/button'
-import { CheckboxGroup, ChoiceField, TextField } from '../../components/form-fields'
+import { ChoiceField, SelectField, TextField } from '../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../components/icons'
 import { FormFooter, FormSection } from '../../components/record'
 import { RichTextField } from '../../components/rich-text-field'
@@ -13,7 +13,9 @@ import { useCanEdit } from '../../lib/auth/auth'
 import { formatCount } from '../../lib/format'
 import { useZodForm } from '../../lib/use-zod-form'
 import { cn } from '../../lib/utils'
+import { allCategoriesQuery } from '../categories/api'
 import { allChannelsQuery } from '../channels/api'
+import { ChannelField } from './channel-field'
 import { ImageField } from './image-field'
 import { productFormSchema, productStatusLabels, productStatuses, toHandle } from './model'
 import type { Product, ProductForm as Values, ProductInput } from './model'
@@ -50,6 +52,7 @@ export function ProductForm({
   onSubmit,
 }: ProductFormProps) {
   const { data: channels } = useSuspenseQuery(allChannelsQuery)
+  const { data: categories } = useSuspenseQuery(allCategoriesQuery)
   const canEdit = useCanEdit()
   const [uploading, setUploading] = useState(false)
   const {
@@ -136,22 +139,36 @@ export function ProductForm({
                 />
               )}
             />
-            <div className="grid gap-2">
-              <p className="text-xs font-medium text-gray-600 dark:text-gray-400">Sales channels</p>
-              <Controller
-                control={control}
-                name="channelIds"
-                render={({ field }) => (
-                  <CheckboxGroup
-                    label="Sales channels"
-                    options={channels.items}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    empty="There are no channels yet."
-                  />
-                )}
-              />
-            </div>
+            <Controller
+              control={control}
+              name="categoryId"
+              render={({ field: { onChange, value, ...field } }) => (
+                <SelectField
+                  label="Category"
+                  value={value ?? ''}
+                  onChange={(event) => onChange(Number(event.target.value) || null)}
+                  {...field}
+                >
+                  <option value="">None</option>
+                  {categories.items.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
+            />
+            <Controller
+              control={control}
+              name="channels"
+              render={({ field }) => (
+                <ChannelField
+                  channels={channels.items}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                />
+              )}
+            />
           </FormSection>
         </div>
 
@@ -207,7 +224,7 @@ export function ProductForm({
                   <Heading center>Sell at zero</Heading>
                   <Heading center>Ships</Heading>
                   <Heading center>Taxed</Heading>
-                  {product && <Heading>Available</Heading>}
+                  <Heading>{product ? 'Available' : 'In stock'}</Heading>
                   {options.length > 0 && (
                     <th scope="col">
                       <span className="sr-only">Remove</span>
@@ -275,9 +292,9 @@ export function ProductForm({
                           />
                         </td>
                       ))}
-                      {product && (
+                      {saved ? (
                         <td className="px-2 py-2.5 text-right tabular-nums">
-                          {saved?.tracked ? (
+                          {saved.tracked ? (
                             <Link
                               to="/inventory/$itemId"
                               params={{ itemId: saved.inventoryItemId }}
@@ -286,11 +303,17 @@ export function ProductForm({
                               {formatCount(saved.available)}
                             </Link>
                           ) : (
-                            <span className="text-gray-500 dark:text-gray-400">
-                              {saved ? 'Not tracked' : 'New'}
-                            </span>
+                            <span className="text-gray-500 dark:text-gray-400">Not tracked</span>
                           )}
                         </td>
+                      ) : (
+                        <Cell
+                          label={of('In stock')}
+                          inputMode="numeric"
+                          narrow
+                          error={rowErrors?.initialStock?.message}
+                          {...register(`variants.${index}.initialStock`)}
+                        />
                       )}
                       {options.length > 0 && (
                         <td className="py-1.5 text-right">

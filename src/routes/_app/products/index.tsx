@@ -62,6 +62,12 @@ const columns: Array<Column<ProductRow, ProductSortKey>> = [
     ),
   },
   {
+    id: 'category',
+    header: 'Category',
+    className: 'text-gray-600 dark:text-gray-400',
+    cell: ({ category }) => category,
+  },
+  {
     id: 'variants',
     header: 'Variants',
     align: 'right',

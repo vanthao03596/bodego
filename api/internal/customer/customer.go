@@ -59,6 +59,7 @@ type Customer struct {
 	Spent            int64     `json:"spent"`
 	GroupIDs         []int64   `json:"groupIds" nullable:"false" doc:"Groups this customer was added to by hand."`
 	Address          *Address  `json:"address" doc:"The default address."`
+	Addresses        []Address `json:"addresses" nullable:"false" doc:"All of them, the default one first."`
 }
 
 // Fields are the parts of a customer that can be edited.
@@ -70,7 +71,7 @@ type Fields struct {
 	State            rest.Field[string] `json:"state,omitzero" enum:"guest,active,disabled"`
 	AcceptsMarketing rest.Field[bool]   `json:"acceptsMarketing,omitzero"`
 	GroupIDs         *[]int64           `json:"groupIds,omitempty"`
-	Address          *Address           `json:"address,omitempty"`
+	Addresses        *[]Address         `json:"addresses,omitempty" maxItems:"50" doc:"Replaces the address book. The first one is the default."`
 }
 
 // GroupFields are the parts of a group that can be edited.
@@ -90,7 +91,8 @@ func read(ctx context.Context, db rest.DB, id int64) (Customer, error) {
 	return rest.Row[Customer](ctx, db, `
 		SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.state, c.accepts_marketing, c.created_at, `+totals+`,
 		       ARRAY(SELECT group_id FROM customer_group_member WHERE customer_id = c.id ORDER BY 1) AS group_ids,
-		       (SELECT address FROM customer_address a WHERE a.customer_id = c.id AND a.is_default) AS address
+		       (SELECT address FROM customer_address a WHERE a.customer_id = c.id AND a.is_default) AS address,
+		       (SELECT coalesce(json_agg(a.address ORDER BY a.is_default DESC, a.id), '[]') FROM customer_address a WHERE a.customer_id = c.id) AS addresses
 		FROM customer c WHERE c.id = $1`, id)
 }
 
@@ -114,6 +116,9 @@ var (
 	emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 )
 
+// ValidEmail says whether text looks like an email address.
+func ValidEmail(text string) bool { return emailPattern.MatchString(text) }
+
 func columns(in Fields) (*rest.Columns, error) {
 	// Emptying a box means "no value", not an empty text.
 	for _, f := range []*rest.Field[string]{&in.FirstName, &in.LastName, &in.Email, &in.Phone} {
@@ -121,7 +126,7 @@ func columns(in Fields) (*rest.Columns, error) {
 		f.Null = f.Null || f.Value == ""
 	}
 	in.Email.Value = strings.ToLower(in.Email.Value)
-	if !in.Email.Null && !emailPattern.MatchString(in.Email.Value) {
+	if !in.Email.Null && !ValidEmail(in.Email.Value) {
 		return nil, rest.Invalid("email", "Enter a valid email address.")
 	}
 	var err error
@@ -147,14 +152,22 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in Fields) error {
 			return err
 		}
 	}
-	if in.Address != nil {
-		if (*in.Address == Address{}) {
-			_, err := tx.Exec(ctx, `DELETE FROM customer_address WHERE customer_id = $1 AND is_default`, id)
+	if in.Addresses == nil {
+		return nil
+	}
+	// Orders have their own copies, so nothing points at these rows.
+	if _, err := tx.Exec(ctx, `DELETE FROM customer_address WHERE customer_id = $1`, id); err != nil {
+		return err
+	}
+	first := true
+	for _, address := range *in.Addresses {
+		if (address == Address{}) {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO customer_address (customer_id, is_default, address) VALUES ($1, $2, $3)`, id, first, address); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO customer_address (customer_id, is_default, address) VALUES ($1, true, $2)
-			ON CONFLICT (customer_id) WHERE is_default DO UPDATE SET address = EXCLUDED.address`, id, in.Address)
-		return err
+		first = false
 	}
 	return nil
 }

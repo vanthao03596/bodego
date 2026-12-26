@@ -14,7 +14,7 @@ import (
 type Channel struct {
 	ID           int64  `json:"id"`
 	Name         string `json:"name"`
-	ProductCount int64  `json:"productCount" doc:"Active products that are sold there."`
+	ProductCount int64  `json:"productCount" doc:"Active products that are on sale there now."`
 }
 
 // ChannelFields are the parts of a channel that can be edited.
@@ -24,7 +24,7 @@ type ChannelFields struct {
 
 func registerChannels(api huma.API, pool *pgxpool.Pool) {
 	const selectChannel = `SELECT c.id, c.name, (SELECT count(*) FROM product_publication x JOIN product p ON p.id = x.product_id
-		WHERE x.channel_id = c.id AND p.status = 'active') AS product_count FROM channel c`
+		WHERE x.channel_id = c.id AND p.status = 'active' AND x.publish_at <= now()) AS product_count FROM channel c`
 	read := func(ctx context.Context, db rest.DB, id int64) (Channel, error) {
 		return rest.Row[Channel](ctx, db, selectChannel+` WHERE c.id = $1`, id)
 	}

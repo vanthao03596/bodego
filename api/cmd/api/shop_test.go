@@ -18,16 +18,22 @@ type orderDetail struct {
 	FinancialStatus, FulfillmentStatus, ReturnStatus string
 	Total, CurrentTotal, Paid, Refunded, Balance     int64
 	CustomerID                                       *int64
+	Channel                                          *string
+	CancelledAt                                      *string
+	Note, Phone                                      string
+	ShippingAddress, BillingAddress                  map[string]string
 	Lines                                            []struct {
 		ID, Quantity, Removed, Returned int64
 	}
 	FulfillmentOrders []struct {
-		ID    int64
-		Lines []struct{ ID, Quantity, Remaining int64 }
+		ID             int64
+		DeliveryMethod string
+		Lines          []struct{ ID, Quantity, Remaining int64 }
 	}
 	Fulfillments []struct {
-		ID    int64
-		Lines []struct{ FulfillmentOrderLineID, Returnable int64 }
+		ID             int64
+		TrackingNumber string
+		Lines          []struct{ FulfillmentOrderLineID, Returnable int64 }
 	}
 	Returns []struct {
 		ID     int64
@@ -59,7 +65,7 @@ const product = `{"title":"Tee","handle":"tee","status":"active","attributes":{"
 	"variants":[
 		{"optionValues":["M"],"price":100000,"sku":"TEE-M","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false,"weightG":200},
 		{"optionValues":["L"],"price":120000,"sku":"TEE-L","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false,"weightG":220}],
-	"channelIds":[]}`
+	"channels":[]}`
 
 type productDetail struct {
 	ID       int64
@@ -75,7 +81,12 @@ type productDetail struct {
 // shipping method for 30,000.
 func openShop(t *testing.T) (*browser, productDetail, ref) {
 	t.Helper()
-	b := newTestApp(t).login(t, "alice")
+	return openShopIn(t, newTestApp(t))
+}
+
+func openShopIn(t *testing.T, app *testApp) (*browser, productDetail, ref) {
+	t.Helper()
+	b := app.login(t, "alice")
 	var p productDetail
 	b.want(201, "POST", "/v1/products", product).decode(t, &p)
 	var location ref
@@ -257,7 +268,14 @@ func TestCollections(t *testing.T) {
 		t.Errorf("created %+v", c)
 	}
 	path := fmt.Sprintf("/v1/collections/%d", c.ID)
-	b.want(200, "PATCH", path, fmt.Sprintf(`{"excludedIds":[%d]}`, p.ID)).decode(t, &c)
+	var other productDetail
+	b.want(201, "POST", "/v1/products", strings.NewReplacer(`"tee"`, `"tee-2"`, "TEE-", "TEE2-").Replace(product)).decode(t, &other)
+	b.want(200, "PATCH", path, fmt.Sprintf(`{"includedIds":[%d],"order":[%d,%d]}`, other.ID, other.ID, p.ID)).decode(t, &c)
+	b.want(200, "PATCH", path, `{"title":"Cotton things"}`).decode(t, &c)
+	if c.Total != 2 || c.Products[0].ID != other.ID {
+		t.Errorf("after moving a product up: %+v", c)
+	}
+	b.want(200, "PATCH", path, fmt.Sprintf(`{"includedIds":[],"excludedIds":[%d,%d]}`, p.ID, other.ID)).decode(t, &c)
 	if c.Total != 0 {
 		t.Errorf("after excluding: %+v", c)
 	}
@@ -315,6 +333,14 @@ func TestCustomers(t *testing.T) {
 		t.Error(res.body)
 	}
 	path := fmt.Sprintf("/v1/customers/%d", c.ID)
+	var book struct {
+		Address   *struct{ City string }
+		Addresses []struct{ City string }
+	}
+	b.want(200, "PATCH", path, `{"addresses":[{"city":"Huế","country":"VN"},{},{"city":"Vinh"}]}`).decode(t, &book)
+	if len(book.Addresses) != 2 || book.Address == nil || book.Address.City != "Huế" || book.Addresses[1].City != "Vinh" {
+		t.Errorf("addresses: %+v", book)
+	}
 	b.want(200, "PATCH", path, `{"email":"an@example.com","phone":null}`).decode(t, &c)
 	if c.Phone != nil || c.Email == nil {
 		t.Errorf("changed %+v", c)
@@ -374,7 +400,7 @@ func TestDemoShop(t *testing.T) {
 	// Every list works with every way of sorting that the panel offers.
 	for path, sorts := range map[string][]string{
 		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "price-lists": {"name", "adjustmentBps"}, "channels": {"name"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},
-		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "users": {"name", "email", "createdAt"},
+		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "transfers": {"createdAt", "expectedOn"}, "draft-orders": {"updatedAt", "customer", "subtotal"}, "categories": {"name"}, "users": {"name", "email", "createdAt"},
 	} {
 		for _, sort := range sorts {
 			b.want(200, "GET", "/v1/"+path+"?sort="+sort+"&dir=desc&page=1&pageSize=10&q=a", "")

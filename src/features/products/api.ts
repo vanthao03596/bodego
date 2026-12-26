@@ -23,11 +23,12 @@ export async function uploadImage(file: File) {
 
 const variantPageSchema = pageSchema(variantRowSchema)
 
-export const variantSearch = (q: string) =>
+/** Finds what can be sold. With a channel: only what's on sale there now. */
+export const variantSearch = (q: string, channelId?: number | null) =>
   queryOptions({
-    queryKey: ['variants', q],
+    queryKey: ['variants', q, channelId ?? null],
     queryFn: ({ signal }) =>
-      http.get('/variants', variantPageSchema, { query: { q, pageSize: 25 }, signal }),
+      http.get('/variants', variantPageSchema, { query: { q, channelId, pageSize: 25 }, signal }),
   })
 
 export const productSearch = (q: string) => productsResource.queries.list({ q, pageSize: 25 })

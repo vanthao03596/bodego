@@ -8,6 +8,7 @@ import { SelectField } from '../../../components/form-fields'
 import { FilterChips, ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
+import { allCategoriesQuery } from '../../../features/categories/api'
 import { allChannelsQuery } from '../../../features/channels/api'
 import {
   productSortKeys,
@@ -30,21 +31,26 @@ const search = createListSearch({
   filters: {
     status: z.array(z.enum(productStatuses)).default([]).catch([]),
     channelId: z.number().int().positive().optional().catch(undefined),
+    categoryId: z.number().int().positive().optional().catch(undefined),
   },
 })
 
 export const Route = createFileRoute('/_app/products')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, status: [] })] },
-  loader: ({ context }) => deferQuery(context.queryClient, allChannelsQuery),
+  loader: ({ context }) => {
+    deferQuery(context.queryClient, allChannelsQuery)
+    deferQuery(context.queryClient, allCategoriesQuery)
+  },
   head: () => ({ meta: [{ title: pageTitle('Products') }] }),
   component: ProductsLayout,
 })
 
 function ProductsLayout() {
-  const { status, channelId } = Route.useSearch()
+  const { status, channelId, categoryId } = Route.useSearch()
   const navigate = Route.useNavigate()
   const { data: channels } = useQuery(allChannelsQuery)
+  const { data: categories } = useQuery(allCategoriesQuery)
   const canEdit = useCanEdit()
   return (
     <div className="space-y-5">
@@ -61,7 +67,7 @@ function ProductsLayout() {
       />
       <ListToolbar
         placeholder="Title or SKU"
-        filtered={status.length > 0 || channelId !== undefined}
+        filtered={status.length > 0 || channelId !== undefined || categoryId !== undefined}
       >
         <FilterChips
           label="Status"
@@ -86,6 +92,27 @@ function ProductsLayout() {
         >
           <option value="">Any</option>
           {channels?.items.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Category"
+          value={categoryId ?? ''}
+          onChange={(event) =>
+            navigate({
+              search: (prev) => ({
+                ...prev,
+                categoryId: Number(event.target.value) || undefined,
+                page: 1,
+              }),
+              resetScroll: false,
+            })
+          }
+        >
+          <option value="">Any</option>
+          {categories?.items.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
             </option>

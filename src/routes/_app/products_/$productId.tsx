@@ -7,6 +7,7 @@ import { DeleteButton, RecordHeader, RecordPending } from '../../../components/r
 import { toast } from '../../../components/toaster'
 import { Badge } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
+import { allCategoriesQuery } from '../../../features/categories/api'
 import { allChannelsQuery } from '../../../features/channels/api'
 import { productsResource } from '../../../features/products/api'
 import {
@@ -28,6 +29,7 @@ export const Route = createFileRoute('/_app/products_/$productId')({
     const [product] = await Promise.all([
       loadQuery(context.queryClient, context.productQuery),
       loadQuery(context.queryClient, allChannelsQuery),
+      loadQuery(context.queryClient, allCategoriesQuery),
     ])
     return product
   },

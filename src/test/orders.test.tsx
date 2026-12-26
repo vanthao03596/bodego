@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { Order, Quote } from '../features/orders/model'
+import type { Order, Quote, SavedDraft } from '../features/orders/model'
+import type { VariantRow } from '../features/products/model'
 import { fakeApi, openApp, staff } from './app'
 
 const order: Order = {
@@ -15,6 +16,7 @@ const order: Order = {
   financialStatus: 'pending',
   fulfillmentStatus: 'unfulfilled',
   returnStatus: 'no_return',
+  channelId: null,
   channel: null,
   note: null,
   customerId: null,
@@ -22,6 +24,7 @@ const order: Order = {
   email: null,
   phone: '0900000000',
   shippingAddress: null,
+  billingAddress: null,
   subtotal: 300_000,
   discountTotal: 0,
   shippingTotal: 30_000,
@@ -64,6 +67,34 @@ const order: Order = {
   events: [],
 }
 
+const page = (items: Array<unknown>) => ({
+  items,
+  total: items.length,
+  page: 1,
+  pageSize: 100,
+  pageCount: Math.min(1, items.length),
+})
+const quote: Quote = {
+  subtotal: 300_000,
+  discountTotal: 0,
+  shippingTotal: 0,
+  taxTotal: 0,
+  total: 300_000,
+  lines: [{ variantId: 5, unitPrice: 150_000, discount: 0 }],
+  codes: [],
+  shippingOptions: [],
+  needsShipping: false,
+}
+const shirt: VariantRow = {
+  id: 5,
+  productId: 4,
+  productTitle: 'Shirt',
+  title: 'M',
+  sku: 'S-M',
+  price: 150_000,
+  tracked: true,
+  available: 9,
+}
 const button = (name: string) => screen.findByRole('button', { name })
 
 let api: ReturnType<typeof fakeApi>
@@ -72,6 +103,8 @@ beforeEach(() => {
   api.signedIn = staff(7, 'Grace', 'editor')
   api.on['GET /v1/orders/1'] = () => order
   api.on['GET /v1/payment-gateway'] = () => ({ name: '' })
+  api.on['GET /v1/channels'] = () => page([])
+  api.on['GET /v1/locations'] = () => page([])
 })
 
 describe('an order', () => {
@@ -153,38 +186,145 @@ describe('an order', () => {
   })
 })
 
+describe('changes to a placed order', () => {
+  beforeEach(() => {
+    api.on['GET /v1/variants'] = () => page([shirt])
+  })
+
+  it('adds an item', async () => {
+    const user = userEvent.setup()
+    api.on['POST /v1/orders/1/items'] = () => order
+    await openApp('/orders/1')
+    await user.click(await button('Add item'))
+    const dialog = await screen.findByRole('dialog', { name: 'Add an item' })
+    await user.click(within(dialog).getByRole('combobox', { name: 'Product' }))
+    await user.click(await within(dialog).findByRole('option', { name: /Shirt, M/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add item' }))
+    await screen.findByText('Added the item.')
+    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+      key: expect.any(String),
+      variantId: 5,
+      quantity: 1,
+    })
+  })
+
+  it('sends only the details that changed', async () => {
+    const user = userEvent.setup()
+    api.on['PATCH /v1/orders/1'] = (body) => ({ ...order, ...(body as Partial<Order>) })
+    await openApp('/orders/1')
+    await user.click(await button('Edit contact, address and note'))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Note'), 'Ring twice')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Ring twice')).toBeTruthy()
+    expect(api.requests.find(({ method }) => method === 'PATCH')?.body).toEqual({
+      note: 'Ring twice',
+    })
+  })
+
+  it('approves a return that a customer asked for', async () => {
+    const user = userEvent.setup()
+    const asked = {
+      id: 41,
+      name: '#1001-R1',
+      status: 'requested',
+      declineReason: null,
+      shippingFee: 0,
+      createdAt: '2026-01-03T00:00:00Z',
+      closedAt: null,
+      lines: [],
+    }
+    api.on['GET /v1/orders/1'] = () => ({ ...order, returns: [asked] })
+    api.on['POST /v1/orders/1/returns/41/approve'] = () => ({
+      ...order,
+      returns: [{ ...asked, status: 'open' }],
+    })
+    await openApp('/orders/1')
+    await button('Decline')
+    expect(screen.queryByRole('button', { name: 'Receive' })).toBeNull()
+    await user.click(await button('Approve'))
+    await button('Receive')
+  })
+
+  it('says so after everything is handed over', async () => {
+    const user = userEvent.setup()
+    const pickup = { ...order.fulfillmentOrders[0], deliveryMethod: 'pickup' }
+    api.on['GET /v1/orders/1'] = () => ({ ...order, fulfillmentOrders: [pickup] })
+    api.on['POST /v1/orders/1/fulfillments'] = () => ({
+      ...order,
+      fulfillmentOrders: [{ ...pickup, lines: [{ ...pickup.lines[0], remaining: 0 }] }],
+    })
+    await openApp('/orders/1')
+    await screen.findByText('To be collected at Warehouse')
+    await user.click(await button('Hand over'))
+    await user.click(await button('Mark as done'))
+    await screen.findByText('Marked as done.')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('drafts', () => {
+  const saved: SavedDraft = {
+    id: '0b6f3f0a-6f0e-4b8e-9d0b-0a4c1f1f7a01',
+    draft: true,
+    customerId: null,
+    customerName: '',
+    email: '',
+    phone: '0900000000',
+    address: null,
+    billingAddress: null,
+    channelId: null,
+    pickupLocationId: null,
+    shippingMethodId: null,
+    paymentMethod: 'cash',
+    note: '',
+    codes: [],
+    lines: [
+      {
+        variantId: 5,
+        productTitle: 'Shirt',
+        variantTitle: 'M',
+        quantity: 2,
+        properties: { Name: 'Mai' },
+      },
+    ],
+  }
+  const path = `/v1/draft-orders/${saved.id}`
+  const puts = () => api.requests.filter(({ method }) => method === 'PUT')
+
+  it('go on where they were left', async () => {
+    api.on[`GET ${path}`] = () => saved
+    api.on[`PUT ${path}`] = () => quote
+    await openApp(`/orders/new?draft=${saved.id}`)
+    expect(await screen.findByLabelText('Quantity of Shirt, M')).toHaveProperty('value', '2')
+    await screen.findByText(/^Saved\. You can/)
+    expect(puts()).toHaveLength(1)
+    expect(puts()[0].body).toMatchObject({
+      phone: '0900000000',
+      paymentMethod: 'cash',
+      lines: [{ variantId: 5, quantity: 2, properties: { Name: 'Mai' } }],
+    })
+  })
+
+  it("leave a customer's own cart alone and start from a copy", async () => {
+    const user = userEvent.setup()
+    api.on[`GET ${path}`] = () => ({ ...saved, draft: false })
+    api.fallback = (method) => (method === 'PUT' ? quote : undefined)
+    await openApp(`/orders/new?draft=${saved.id}`)
+    await screen.findByRole('heading', { name: 'Abandoned cart' })
+    expect(await screen.findByLabelText('Quantity of Shirt, M')).toBeTruthy()
+    expect(puts()).toHaveLength(0)
+    await user.click(await button('Start an order from it'))
+    await screen.findByText(/^Saved\. You can/)
+    expect(puts()[0].path).toMatch(/^\/v1\/draft-orders\//)
+    expect(puts()[0].path).not.toBe(path)
+  })
+})
+
 describe('a new order', () => {
   it('is placed with the total that was on screen', async () => {
     const user = userEvent.setup()
-    const quote: Quote = {
-      subtotal: 300_000,
-      discountTotal: 0,
-      shippingTotal: 0,
-      taxTotal: 0,
-      total: 300_000,
-      lines: [{ variantId: 5, unitPrice: 150_000, discount: 0 }],
-      codes: [],
-      shippingOptions: [],
-      needsShipping: false,
-    }
-    api.on['GET /v1/variants'] = () => ({
-      items: [
-        {
-          id: 5,
-          productId: 4,
-          productTitle: 'Shirt',
-          title: 'M',
-          sku: 'S-M',
-          price: 150_000,
-          tracked: true,
-          available: 9,
-        },
-      ],
-      total: 1,
-      page: 1,
-      pageSize: 25,
-      pageCount: 1,
-    })
+    api.on['GET /v1/variants'] = () => page([shirt])
     // The id in the path is made by the page.
     let placed: unknown
     api.fallback = (method, path, body) => {
