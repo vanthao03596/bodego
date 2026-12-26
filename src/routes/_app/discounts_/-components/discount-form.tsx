@@ -1,9 +1,7 @@
-import { useSuspenseQuery } from '@tanstack/react-query'
 import { Controller, useWatch } from 'react-hook-form'
 
 import {
   FormCheckboxField,
-  CheckboxGroup,
   ChoiceField,
   TextField,
   TextareaField,
@@ -12,7 +10,8 @@ import { FormFooter, FormSection } from '../../../../components/record'
 import { PickedList, SearchPicker } from '../../../../components/search-picker'
 import { useCanEdit } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
-import { allGroupsQuery } from '../../../../features/customers/api'
+import { GroupsField } from '../../../../features/customers/groups-field'
+import { createCollection } from '../../../../features/collections/collection-dialog'
 import { targetSearch } from '../../../../features/discounts/api'
 import {
   discountFormSchema,
@@ -39,7 +38,6 @@ interface DiscountFormProps {
 }
 
 export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: DiscountFormProps) {
-  const { data: groups } = useSuspenseQuery(allGroupsQuery)
   const canEdit = useCanEdit()
   const {
     register,
@@ -291,12 +289,10 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
               control={control}
               name="groupIds"
               render={({ field }) => (
-                <CheckboxGroup
+                <GroupsField
                   label="Nhóm khách hàng"
-                  options={groups.items}
                   value={field.value}
                   onValueChange={field.onChange}
-                  empty="Chưa có nhóm nào."
                 />
               )}
             />
@@ -334,6 +330,13 @@ function TargetPicker({
         })}
         exclude={value.map(targetKey)}
         onPick={(target) => onValueChange([...value, target])}
+        create={{
+          ...createCollection,
+          exists: ({ type, label }, q) =>
+            type === 'collection' && label.toLowerCase() === q.toLowerCase(),
+          onPick: ({ id, title }) =>
+            onValueChange([...value, { type: 'collection', id, label: title }]),
+        }}
         error={error}
       />
       <PickedList

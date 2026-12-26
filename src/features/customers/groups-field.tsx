@@ -1,0 +1,44 @@
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+
+import { Button } from '../../components/button'
+import { CheckboxGroup } from '../../components/form-fields'
+import { PlusIcon } from '../../components/icons'
+import { allGroupsQuery } from './api'
+import { GroupDialog } from './group-dialog'
+
+/** Any number of customer groups. A group that's missing can be made on the spot. */
+export function GroupsField({
+  label,
+  value,
+  onValueChange,
+}: {
+  label: string
+  value: ReadonlyArray<number>
+  onValueChange: (value: Array<number>) => void
+}) {
+  const { data: groups } = useSuspenseQuery(allGroupsQuery)
+  const [creating, setCreating] = useState(false)
+  return (
+    <>
+      <CheckboxGroup
+        label={label}
+        options={groups.items}
+        value={value}
+        onValueChange={onValueChange}
+        empty="Chưa có nhóm nào."
+      />
+      <Button size="sm" className="justify-self-start" onClick={() => setCreating(true)}>
+        <PlusIcon />
+        Tạo nhóm
+      </Button>
+      {creating && (
+        <GroupDialog
+          group={null}
+          onClose={() => setCreating(false)}
+          onSaved={({ id }) => onValueChange([...value, id])}
+        />
+      )}
+    </>
+  )
+}

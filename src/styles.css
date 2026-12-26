@@ -258,6 +258,7 @@
       [data-slot='menu-item'],
       [data-slot='select-item'],
       [data-slot='combobox-item'],
+      [data-slot='combobox-create'],
       [data-slot='command-item']
     ) {
       min-height: 2.75rem;

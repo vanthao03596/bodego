@@ -7,6 +7,7 @@ import { Button } from '../../../../components/button'
 import { FormSelectField, recordOptions, TextField } from '../../../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
 import { FormFooter, FormSection } from '../../../../components/record'
+import { FormRecordPicker } from '../../../../components/record-picker'
 import { SearchPicker } from '../../../../components/search-picker'
 import type { SheetColumn } from '../../../../components/sheet'
 import { SheetDialog } from '../../../../components/sheet/dialog'
@@ -17,6 +18,7 @@ import { cn } from '../../../../lib/utils'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { allChannelsQuery } from '../../../../features/channels/api'
 import { allGroupsQuery } from '../../../../features/customers/api'
+import { createGroup } from '../../../../features/customers/group-dialog'
 import { variantSearch } from '../../../../features/products/api'
 import { variantName } from '../../../../features/products/model'
 import { minQtyField, priceListFormSchema } from '../../../../features/price-lists/model'
@@ -124,11 +126,13 @@ export function PriceListForm({
               key={field.id}
               className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_auto]"
             >
-              <FormSelectField
+              <FormRecordPicker
                 label="Khách hàng"
                 control={control}
                 name={`assignments.${index}.groupId`}
-                options={[{ value: '', label: 'Mọi khách' }, ...recordOptions(groups.items)]}
+                emptyLabel="Mọi khách"
+                options={groups.items}
+                create={createGroup}
               />
               <FormSelectField
                 label="Kênh bán hàng"

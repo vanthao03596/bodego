@@ -3,22 +3,18 @@ import { Link } from '@tanstack/react-router'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
-import {
-  ChoiceField,
-  FormSelectField,
-  TextField,
-  recordOptions,
-} from '../../../../components/form-fields'
+import { ChoiceField, TextField } from '../../../../components/form-fields'
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon, PlusIcon } from '../../../../components/icons'
 import { FormFooter, FormSection } from '../../../../components/record'
-import { PickedList, SearchPicker } from '../../../../components/search-picker'
+import { FormRecordPicker } from '../../../../components/record-picker'
 import { Badge } from '../../../../components/ui'
 import { Grip, Sortable } from '../../../../components/sortable'
 import { useCanEdit } from '../../../../lib/auth/auth'
 import { formatCount } from '../../../../lib/format'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { allCategoriesQuery } from '../../../../features/categories/api'
-import { productSearch } from '../../../../features/products/api'
+import { createCategory } from '../../../../features/categories/category-dialog'
+import { ProductPicker } from '../../../../features/collections/product-picker'
 import {
   productStatusLabels,
   productStatusTones,
@@ -179,13 +175,15 @@ export function CollectionForm({
                     )}
                   />
                   {field === 'category' ? (
-                    <FormSelectField
+                    <FormRecordPicker
                       key="category"
                       label="Giá trị"
                       className="min-w-32 flex-1"
                       control={control}
                       name={`conditions.${index}.value`}
-                      options={[{ value: '', label: 'Chọn' }, ...recordOptions(categories.items)]}
+                      emptyLabel="Chọn"
+                      options={categories.items}
+                      create={createCategory}
                       error={rowErrors?.value && 'Chọn một danh mục.'}
                     />
                   ) : (
@@ -348,34 +346,5 @@ function ProductOrder({
         </>
       )}
     </Sortable>
-  )
-}
-
-function ProductPicker({
-  label,
-  value,
-  onValueChange,
-}: {
-  label: string
-  value: Array<ProductRef>
-  onValueChange: (value: Array<ProductRef>) => void
-}) {
-  return (
-    <div className="grid gap-2">
-      <SearchPicker
-        label={label}
-        placeholder="Tìm sản phẩm"
-        query={productSearch}
-        items={(page) => page.items}
-        option={({ id, title }) => ({ key: String(id), label: title })}
-        exclude={value.map(({ id }) => String(id))}
-        onPick={({ id, title, status }) => onValueChange([...value, { id, title, status }])}
-      />
-      <PickedList
-        items={value}
-        option={({ id, title }) => ({ key: String(id), label: title })}
-        onRemove={(product) => onValueChange(value.filter(({ id }) => id !== product.id))}
-      />
-    </div>
   )
 }

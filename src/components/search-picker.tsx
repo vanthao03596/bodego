@@ -10,11 +10,13 @@ import {
   ComboboxList,
 } from '@ui-sdk/react/combobox'
 import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { errorMessage } from '../lib/utils'
 import { CloseIcon } from './icons'
+import { CreateDialog, CreateOption } from './quick-create'
+import type { QuickCreate } from './quick-create'
 
 export interface PickerOption {
   key: string
@@ -22,7 +24,7 @@ export interface PickerOption {
   detail?: string
 }
 
-interface SearchPickerProps<TData, T, TKey extends QueryKey> {
+interface SearchPickerProps<TData, T, TKey extends QueryKey, TNew> {
   label: string
   placeholder: string
   /** The search as a query, for the text typed so far. */
@@ -32,11 +34,17 @@ interface SearchPickerProps<TData, T, TKey extends QueryKey> {
   /** Keys that are chosen already; they're left out. */
   exclude?: ReadonlyArray<string>
   onPick: (item: T) => void
+  /** Offers to make what the search didn't find, and to pick it once it's saved. */
+  create?: QuickCreate<TNew> & {
+    onPick: (item: TNew) => void
+    /** Whether a result is what was typed, chosen already or not, so there's nothing to make. */
+    exists?: (item: T, q: string) => boolean
+  }
   error?: string
 }
 
 /** Finds records by typing and hands over the one that's chosen. It keeps no value itself. */
-export function SearchPicker<TData, T, TKey extends QueryKey>({
+export function SearchPicker<TData, T, TKey extends QueryKey, TNew = never>({
   label,
   placeholder,
   query,
@@ -44,21 +52,31 @@ export function SearchPicker<TData, T, TKey extends QueryKey>({
   option,
   exclude = [],
   onPick,
+  create,
   error,
-}: SearchPickerProps<TData, T, TKey>) {
+}: SearchPickerProps<TData, T, TKey, TNew>) {
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
+  const [creating, setCreating] = useState<string | null>(null)
+  const returning = useRef(false)
   const q = useDeferredValue(text.trim())
   const search = useQuery({ ...query(q), enabled: open, placeholderData: keepPreviousData })
-  const found = (search.data === undefined ? [] : items(search.data))
-    .map((item) => ({ item, ...option(item) }))
-    .filter(({ key }) => !exclude.includes(key))
+  const all = (search.data === undefined ? [] : items(search.data)).map((item) => {
+    const { key, label: name, detail } = option(item)
+    // Only the same name with the same detail counts as the same thing: a product
+    // must not stop a collection with its name, nor one customer a namesake.
+    return { item, key, name, detail, text: detail ? `${name}, ${detail}` : name }
+  })
+  const found = all.filter(({ key }) => !exclude.includes(key))
+  // Not before the answer to what's typed now: it may exist after all.
+  const settled = search.isSuccess && !search.isPlaceholderData && q === text.trim()
+  const canCreate = settled && !all.some(({ item }) => create?.exists?.(item, q))
 
   return (
     <Field invalid={error !== undefined}>
       <FieldLabel>{label}</FieldLabel>
       <Combobox
-        items={found.map(({ key, label: name }) => ({ value: key, label: name }))}
+        items={found.map(({ key, text: value }) => ({ value: key, label: value }))}
         filter={false}
         status={search.isError ? 'error' : search.isPending ? 'loading' : 'idle'}
         autoHighlight="always"
@@ -76,7 +94,14 @@ export function SearchPicker<TData, T, TKey extends QueryKey>({
         open={open}
         onOpenChange={setOpen}
       >
-        <ComboboxInput placeholder={placeholder} onFocus={() => setOpen(true)} />
+        <ComboboxInput
+          placeholder={placeholder}
+          onFocus={() => {
+            // The dialog gives the focus back, which is no reason to search again.
+            if (!returning.current) setOpen(true)
+            returning.current = false
+          }}
+        />
         <ComboboxContent>
           <ComboboxEmpty>
             {search.error
@@ -86,18 +111,35 @@ export function SearchPicker<TData, T, TKey extends QueryKey>({
                 : 'Không tìm thấy'}
           </ComboboxEmpty>
           <ComboboxList>
-            {found.map(({ key, label: name, detail }) => (
-              <ComboboxItem key={key} value={key} label={name} className="justify-between gap-3">
+            {found.map(({ key, name, detail, text: itemText }) => (
+              <ComboboxItem
+                key={key}
+                value={key}
+                label={itemText}
+                className="justify-between gap-3"
+              >
                 <span className="min-w-0 truncate">{name}</span>
                 {detail && (
                   <span className="shrink-0 text-xs text-(--ui-muted-foreground)">{detail}</span>
                 )}
               </ComboboxItem>
             ))}
+            {create && canCreate && <CreateOption noun={create.noun} onCreate={setCreating} />}
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
       {error !== undefined && <FieldError match>{error}</FieldError>}
+      {create && creating !== null && (
+        <CreateDialog
+          create={create}
+          text={creating}
+          onClose={() => {
+            returning.current = true
+            setCreating(null)
+          }}
+          onSaved={create.onPick}
+        />
+      )}
     </Field>
   )
 }

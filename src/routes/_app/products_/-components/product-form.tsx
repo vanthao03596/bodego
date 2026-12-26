@@ -6,20 +6,17 @@ import { useState } from 'react'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
-import {
-  ChoiceField,
-  FormCheckbox,
-  RecordField,
-  TextField,
-} from '../../../../components/form-fields'
+import { ChoiceField, FormCheckbox, TextField } from '../../../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
 import { FormFooter, FormSection } from '../../../../components/record'
+import { RecordPicker } from '../../../../components/record-picker'
 import { RichTextField } from './rich-text-field'
 import { useCanEdit } from '../../../../lib/auth/auth'
 import { formatCount } from '../../../../lib/format'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { cn } from '../../../../lib/utils'
 import { allCategoriesQuery } from '../../../../features/categories/api'
+import { createCategory } from '../../../../features/categories/category-dialog'
 import { allChannelsQuery } from '../../../../features/channels/api'
 import { BulkVariantsDialog } from './bulk-variants-dialog'
 import { ChannelField } from './channel-field'
@@ -174,10 +171,11 @@ export function ProductForm({
               control={control}
               name="categoryId"
               render={({ field: { onChange, ...field } }) => (
-                <RecordField
+                <RecordPicker
                   label="Danh mục"
                   emptyLabel="Không có"
                   options={categories.items}
+                  create={createCategory}
                   onValueChange={onChange}
                   {...field}
                 />
