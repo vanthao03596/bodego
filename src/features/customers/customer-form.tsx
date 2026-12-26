@@ -2,7 +2,12 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Controller, useFieldArray } from 'react-hook-form'
 
 import { Button } from '../../components/button'
-import { CheckboxField, CheckboxGroup, ChoiceField, TextField } from '../../components/form-fields'
+import {
+  FormCheckboxField,
+  CheckboxGroup,
+  ChoiceField,
+  TextField,
+} from '../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../components/icons'
 import { FormFooter, FormSection } from '../../components/record'
 import { useCanEdit } from '../../lib/auth/auth'
@@ -131,7 +136,11 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
                 />
               )}
             />
-            <CheckboxField label="Agreed to marketing" {...register('acceptsMarketing')} />
+            <FormCheckboxField
+              label="Agreed to marketing"
+              control={control}
+              name="acceptsMarketing"
+            />
           </FormSection>
           <FormSection
             title="Groups"

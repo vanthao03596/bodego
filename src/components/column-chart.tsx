@@ -1,3 +1,4 @@
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible'
 import { useId, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 
@@ -184,11 +185,9 @@ export function ColumnChart({ title, data, formatValue, formatTick }: ColumnChar
         {activeDatum ? `${activeDatum.label}: ${formatValue(activeDatum.value)}` : ''}
       </p>
 
-      <details className="mt-4 text-sm">
-        <summary className="cursor-pointer text-gray-600 select-none hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100">
-          View as table
-        </summary>
-        <div className="mt-2 max-h-64 overflow-auto rounded-md border border-gray-200 dark:border-gray-800">
+      <Collapsible className="mt-3">
+        <CollapsibleTrigger>View as table</CollapsibleTrigger>
+        <CollapsiblePanel className="mt-1 max-h-64 overflow-auto rounded-md border border-gray-200 dark:border-gray-800">
           <table className="w-full text-left">
             <caption className="sr-only">{title}</caption>
             <thead className="sticky top-0 bg-gray-50 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
@@ -212,8 +211,8 @@ export function ColumnChart({ title, data, formatValue, formatTick }: ColumnChar
               ))}
             </tbody>
           </table>
-        </div>
-      </details>
+        </CollapsiblePanel>
+      </Collapsible>
     </figure>
   )
 }

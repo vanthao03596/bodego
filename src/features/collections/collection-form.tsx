@@ -3,7 +3,12 @@ import { Link } from '@tanstack/react-router'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../components/button'
-import { ChoiceField, SelectField, TextField } from '../../components/form-fields'
+import {
+  ChoiceField,
+  FormSelectField,
+  TextField,
+  recordOptions,
+} from '../../components/form-fields'
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon, PlusIcon } from '../../components/icons'
 import { FormFooter, FormSection } from '../../components/record'
 import { PickedList, SearchPicker } from '../../components/search-picker'
@@ -164,20 +169,15 @@ export function CollectionForm({
                     )}
                   />
                   {field === 'category' ? (
-                    <SelectField
+                    <FormSelectField
                       key="category"
                       label="Value"
                       className="min-w-32 flex-1"
+                      control={control}
+                      name={`conditions.${index}.value`}
+                      options={[{ value: '', label: 'Choose' }, ...recordOptions(categories.items)]}
                       error={rowErrors?.value && 'Choose a category.'}
-                      {...register(`conditions.${index}.value`)}
-                    >
-                      <option value="">Choose</option>
-                      {categories.items.map(({ id, name }) => (
-                        <option key={id} value={id}>
-                          {name}
-                        </option>
-                      ))}
-                    </SelectField>
+                    />
                   ) : (
                     <TextField
                       key="text"

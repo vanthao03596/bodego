@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { Order, Quote, SavedDraft } from '../features/orders/model'
 import type { VariantRow } from '../features/products/model'
-import { fakeApi, openApp, staff } from './app'
+import { choose, fakeApi, openApp, staff } from './app'
 
 const order: Order = {
   id: 1,
@@ -142,7 +142,7 @@ describe('an order', () => {
     await openApp('/orders/1')
     await user.click(await button('Record payment'))
     const dialog = await screen.findByRole('dialog', { name: 'Record a payment' })
-    await user.selectOptions(within(dialog).getByLabelText('Paid by'), 'Bank transfer')
+    await choose(user, within(dialog).getByLabelText('Paid by'), 'Bank transfer')
     await user.click(within(dialog).getByRole('button', { name: 'Record payment' }))
 
     await screen.findByText('Paid')
@@ -198,7 +198,7 @@ describe('changes to a placed order', () => {
     await user.click(await button('Add item'))
     const dialog = await screen.findByRole('dialog', { name: 'Add an item' })
     await user.click(within(dialog).getByRole('combobox', { name: 'Product' }))
-    await user.click(await within(dialog).findByRole('option', { name: /Shirt, M/ }))
+    await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
     await user.click(within(dialog).getByRole('button', { name: 'Add item' }))
     await screen.findByText('Added the item.')
     expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({

@@ -1,6 +1,8 @@
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
+import { Toggle } from '@ui-sdk/react/toggle'
+import { Toolbar as UiToolbar } from '@ui-sdk/react/toolbar'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { cn } from '../lib/utils'
@@ -76,20 +78,20 @@ export function RichTextField({
 
   return (
     <div className="flex flex-col gap-1">
-      <span id={labelId} className="text-xs font-medium text-gray-600 dark:text-gray-400">
+      <span id={labelId} className="text-[0.8125rem] font-medium">
         {label}
       </span>
       <div
         className={cn(
-          'rounded-md border border-gray-300 bg-white shadow-xs focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/20 dark:border-gray-700 dark:bg-gray-900 dark:focus-within:border-blue-500',
-          error && 'border-red-500 dark:border-red-500',
+          'rounded-(--ui-radius) border border-(--ui-input) bg-(--ui-background) focus-within:border-(--ui-ring-border) focus-within:outline-2 focus-within:outline-(--ui-ring)',
+          error && 'border-(--ui-destructive)',
         )}
       >
         {!disabled && <Toolbar editor={editor} label={label} />}
         <EditorContent editor={editor} />
       </div>
       {error && (
-        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="text-[0.8125rem] text-(--ui-destructive)">
           {error}
         </p>
       )}
@@ -133,20 +135,20 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
 
   return (
     <div className="border-b border-gray-200 p-1 dark:border-gray-800">
-      <div role="group" aria-label={`Formatting for ${label}`} className="flex flex-wrap gap-0.5">
+      <UiToolbar aria-label={`Formatting for ${label}`} className="border-0 p-0">
         {tools.map(({ name, on, press }) => (
-          <ToolButton key={name} on={on} onClick={press}>
+          <ToolButton key={name} pressed={on} onPressedChange={press}>
             {name}
           </ToolButton>
         ))}
         <ToolButton
-          on={active.link}
+          pressed={active.link}
           disabled={!active.canLink}
-          onClick={() => (active.link ? run().unsetLink().run() : setLinking(true))}
+          onPressedChange={() => (active.link ? run().unsetLink().run() : setLinking(true))}
         >
           {active.link ? 'Remove link' : 'Link'}
         </ToolButton>
-      </div>
+      </UiToolbar>
       {linking && (
         <LinkForm
           onCancel={() => {
@@ -163,18 +165,11 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
   )
 }
 
-function ToolButton({
-  on,
-  ...props
-}: { on: boolean } & Omit<React.ComponentPropsWithRef<typeof Button>, 'variant' | 'size'>) {
+function ToolButton(props: React.ComponentProps<typeof Toggle>) {
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      aria-pressed={on}
+    <Toggle
       // Keeps the selection in the text.
       onMouseDown={(event) => event.preventDefault()}
-      className={cn(on && 'bg-gray-200 text-gray-900 dark:bg-gray-700 dark:text-gray-100')}
       {...props}
     />
   )
@@ -226,10 +221,10 @@ function LinkForm({
           else onCancel()
         }}
       />
-      <Button size="sm" className="mt-5.5" onClick={apply}>
+      <Button size="sm" className="mt-6.5" onClick={apply}>
         Add link
       </Button>
-      <Button size="sm" variant="ghost" className="mt-5.5" onClick={onCancel}>
+      <Button size="sm" variant="ghost" className="mt-6.5" onClick={onCancel}>
         Cancel
       </Button>
     </div>

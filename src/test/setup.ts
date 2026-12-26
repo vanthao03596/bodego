@@ -1,15 +1,38 @@
 import { cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
-afterEach(cleanup)
+import { toast } from '@ui-sdk/react/toast'
+
+declare global {
+  var __UI_SDK_STRICT__: boolean | undefined
+}
+// ui-sdk's development warnings, such as a control without a name, fail the test.
+globalThis.__UI_SDK_STRICT__ = true
+
+afterEach(() => {
+  cleanup()
+  toast.dismiss() // They belong to the page, not to one rendered app.
+})
 
 // jsdom has no layout, so it can't scroll. The router's scroll restoration calls this.
 window.scrollTo = () => {}
 
-// Not in every jsdom version. Enough for `ConfirmDialog`.
-HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-  this.open = true
+// What else ui-sdk's parts need that jsdom lacks. Assigned over the partial versions it has.
+HTMLElement.prototype.showPopover = () => {}
+HTMLElement.prototype.hidePopover = () => {}
+Element.prototype.getAnimations = () => []
+Element.prototype.scrollIntoView = () => {}
+Element.prototype.checkVisibility = () => true
+Element.prototype.getClientRects = () => [] as unknown as DOMRectList
+document.elementFromPoint = () => null
+document.elementsFromPoint = () => []
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
 }
-HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
-  this.open = false
-}
+document.head.append(
+  Object.assign(document.createElement('style'), {
+    textContent: '[popover] { display: block !important }',
+  }),
+)

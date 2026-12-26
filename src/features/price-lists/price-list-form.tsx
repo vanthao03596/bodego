@@ -1,16 +1,15 @@
+import { Input } from '@ui-sdk/react/input'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../components/button'
-import { SelectField, TextField } from '../../components/form-fields'
+import { FormSelectField, recordOptions, TextField } from '../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../components/icons'
 import { FormFooter, FormSection } from '../../components/record'
 import { SearchPicker } from '../../components/search-picker'
-import { inputStyles } from '../../components/styles'
 import { useCanEdit } from '../../lib/auth/auth'
 import { formatMoney } from '../../lib/money'
 import { useZodForm } from '../../lib/use-zod-form'
-import { cn } from '../../lib/utils'
 import { allChannelsQuery } from '../channels/api'
 import { allGroupsQuery } from '../customers/api'
 import { variantSearch } from '../products/api'
@@ -84,22 +83,18 @@ export function PriceListForm({
               key={field.id}
               className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_auto]"
             >
-              <SelectField label="Customers" {...register(`assignments.${index}.groupId`)}>
-                <option value="">Everyone</option>
-                {groups.items.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </SelectField>
-              <SelectField label="Sales channel" {...register(`assignments.${index}.channelId`)}>
-                <option value="">Any</option>
-                {channels.items.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </SelectField>
+              <FormSelectField
+                label="Customers"
+                control={control}
+                name={`assignments.${index}.groupId`}
+                options={[{ value: '', label: 'Everyone' }, ...recordOptions(groups.items)]}
+              />
+              <FormSelectField
+                label="Sales channel"
+                control={control}
+                name={`assignments.${index}.channelId`}
+                options={[{ value: '', label: 'Any' }, ...recordOptions(channels.items)]}
+              />
               <TextField
                 label="Priority"
                 inputMode="numeric"
@@ -187,12 +182,12 @@ export function PriceListForm({
                           ] as const
                         ).map(([column, label, width]) => (
                           <td key={column} className="py-1.5 pr-3">
-                            <input
+                            <Input
                               aria-label={`${label}, ${name}`}
                               aria-invalid={rowErrors?.[column] ? true : undefined}
                               inputMode="numeric"
                               autoComplete="off"
-                              className={cn(inputStyles, 'aria-invalid:border-red-500', width)}
+                              className={width}
                               {...register(`prices.${index}.${column}`)}
                             />
                             {rowErrors?.[column] && (

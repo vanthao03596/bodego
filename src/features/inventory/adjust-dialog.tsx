@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Controller } from 'react-hook-form'
 import { z } from 'zod'
 
-import { ChoiceField, SelectField, TextField } from '../../components/form-fields'
+import { ChoiceField, FormSelectField, TextField } from '../../components/form-fields'
 import { FormDialog, closeWith } from '../../components/form-dialog'
 import { formatCount } from '../../lib/format'
 import { useOnceKey } from '../../lib/use-once-key'
@@ -58,13 +58,16 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
       onSubmit={submit}
       onClose={onClose}
     >
-      <SelectField label="Location" error={errors.locationId?.message} {...register('locationId')}>
-        {item.levels.map((other) => (
-          <option key={other.locationId} value={other.locationId}>
-            {other.location}
-          </option>
-        ))}
-      </SelectField>
+      <FormSelectField
+        label="Location"
+        control={control}
+        name="locationId"
+        options={item.levels.map((other) => ({
+          value: String(other.locationId),
+          label: other.location,
+        }))}
+        error={errors.locationId?.message}
+      />
       <TextField
         label="Add or remove"
         placeholder="10 or -3"

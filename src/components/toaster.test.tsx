@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Toaster, toast } from './toaster'
@@ -8,6 +8,9 @@ function advance(ms: number) {
     vi.advanceTimersByTime(ms)
   })
 }
+
+// The messages are also in a live region, for screen readers.
+const shown = () => within(screen.getByRole('list'))
 
 describe('toast', () => {
   beforeEach(() => {
@@ -27,10 +30,10 @@ describe('toast', () => {
       toast.error('Failed.')
     })
     advance(5000)
-    expect(screen.queryByText('Saved.')).toBeNull()
-    expect(screen.queryByText('Failed.')).not.toBeNull()
+    expect(shown().queryByText('Saved.')).toBeNull()
+    expect(shown().queryByText('Failed.')).not.toBeNull()
     advance(3000)
-    expect(screen.queryByText('Failed.')).toBeNull()
+    expect(shown().queryByText('Failed.')).toBeNull()
   })
 
   it('shows a repeated success once, for its full time', () => {
@@ -42,9 +45,9 @@ describe('toast', () => {
       toast.success('Saved.')
     })
     advance(4000)
-    expect(screen.getAllByText('Saved.')).toHaveLength(1)
+    expect(shown().getAllByText('Saved.')).toHaveLength(1)
     advance(1000)
-    expect(screen.queryByText('Saved.')).toBeNull()
+    expect(shown().queryByText('Saved.')).toBeNull()
   })
 
   it('shows the same error once', () => {
@@ -52,6 +55,6 @@ describe('toast', () => {
       toast.error('Failed.')
       toast.error('Failed.')
     })
-    expect(screen.getAllByText('Failed.')).toHaveLength(1)
+    expect(shown().getAllByText('Failed.')).toHaveLength(1)
   })
 })

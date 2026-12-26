@@ -1,14 +1,15 @@
+import { Button as UiButton } from '@ui-sdk/react/button'
+import { Input } from '@ui-sdk/react/input'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../components/button'
-import { ChoiceField, SelectField, TextField } from '../../components/form-fields'
+import { ChoiceField, FormCheckbox, RecordField, TextField } from '../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../components/icons'
 import { FormFooter, FormSection } from '../../components/record'
 import { RichTextField } from '../../components/rich-text-field'
-import { inputStyles } from '../../components/styles'
 import { useCanEdit } from '../../lib/auth/auth'
 import { formatCount } from '../../lib/format'
 import { useZodForm } from '../../lib/use-zod-form'
@@ -142,20 +143,14 @@ export function ProductForm({
             <Controller
               control={control}
               name="categoryId"
-              render={({ field: { onChange, value, ...field } }) => (
-                <SelectField
+              render={({ field: { onChange, ...field } }) => (
+                <RecordField
                   label="Category"
-                  value={value ?? ''}
-                  onChange={(event) => onChange(Number(event.target.value) || null)}
+                  emptyLabel="None"
+                  options={categories.items}
+                  onValueChange={onChange}
                   {...field}
-                >
-                  <option value="">None</option>
-                  {categories.items.map(({ id, name }) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </SelectField>
+                />
               )}
             />
             <Controller
@@ -284,11 +279,10 @@ export function ProductForm({
                         ] as const
                       ).map(([field, label]) => (
                         <td key={field} className="px-2 py-3 text-center">
-                          <input
-                            type="checkbox"
+                          <FormCheckbox
                             aria-label={of(label)}
-                            className="size-4 accent-blue-600"
-                            {...register(`variants.${index}.${field}`)}
+                            control={control}
+                            name={`variants.${index}.${field}`}
                           />
                         </td>
                       ))}
@@ -407,17 +401,17 @@ function Cell({
   error,
   narrow = false,
   ...props
-}: React.ComponentPropsWithRef<'input'> & { label: string; error?: string; narrow?: boolean }) {
+}: React.ComponentProps<typeof Input> & { label: string; error?: string; narrow?: boolean }) {
   return (
     <td className="px-2 py-1.5 first:pl-0">
-      <input
+      <Input
         aria-label={label}
         aria-invalid={error ? true : undefined}
         autoComplete="off"
-        className={cn(inputStyles, 'aria-invalid:border-red-500', narrow ? 'w-20' : 'w-28')}
+        className={narrow ? 'w-20' : 'w-28'}
         {...props}
       />
-      {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="mt-1 text-xs text-(--ui-destructive)">{error}</p>}
     </td>
   )
 }
@@ -467,7 +461,7 @@ function OptionRow({
             onRemove={() => change((state) => removeValue(state, index, value))}
           />
         ))}
-        <input
+        <Input
           aria-label={`New value for ${option.name}`}
           placeholder="Add a value"
           autoComplete="off"
@@ -479,7 +473,7 @@ function OptionRow({
             event.preventDefault()
             add()
           }}
-          className={cn(inputStyles, 'w-32')}
+          className="w-32"
         />
       </div>
     </div>
@@ -505,7 +499,7 @@ function ValueInput({
   }
   return (
     <span className="relative">
-      <input
+      <Input
         aria-label={`Value ${value}`}
         autoComplete="off"
         value={draft}
@@ -516,16 +510,16 @@ function ValueInput({
           event.preventDefault()
           commit()
         }}
-        className={cn(inputStyles, 'w-32 pr-8')}
+        className="w-32 pr-8"
       />
-      <button
-        type="button"
+      <UiButton
+        data-variant="ghost"
         aria-label={`Remove ${value}`}
         onClick={onRemove}
-        className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+        className="absolute top-1/2 right-1 size-6 -translate-y-1/2"
       >
         <CloseIcon className="size-3.5" />
-      </button>
+      </UiButton>
     </span>
   )
 }

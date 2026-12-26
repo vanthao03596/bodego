@@ -95,7 +95,7 @@ function Toolbar() {
         }
       />
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Status</span>
+        <span className="text-[0.8125rem] font-medium">Status</span>
         <div role="group" aria-label="Status" className="flex flex-wrap items-center gap-1.5 py-1">
           {userStatuses.map((status) => {
             const selected = search.status.includes(status)

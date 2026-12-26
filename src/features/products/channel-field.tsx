@@ -16,7 +16,7 @@ export function ChannelField({
 }) {
   return (
     <div role="group" aria-label="Sales channels" className="grid gap-3">
-      <p className="text-xs font-medium text-gray-600 dark:text-gray-400">Sales channels</p>
+      <p className="text-[0.8125rem] font-medium">Sales channels</p>
       {channels.length === 0 && (
         <p className="text-sm text-gray-500 dark:text-gray-400">There are no channels yet.</p>
       )}
@@ -27,9 +27,9 @@ export function ChannelField({
             <CheckboxField
               label={name}
               checked={chosen !== undefined}
-              onChange={(event) =>
+              onCheckedChange={(checked) =>
                 onValueChange(
-                  event.target.checked
+                  checked
                     ? [...value, { channelId: id, publishAt: '' }].sort(
                         (a, b) => a.channelId - b.channelId,
                       )

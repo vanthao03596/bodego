@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Controller, useWatch } from 'react-hook-form'
 
 import {
-  CheckboxField,
+  FormCheckboxField,
   CheckboxGroup,
   ChoiceField,
   TextField,
@@ -144,7 +144,7 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
                 error={errors.buysQuantity?.message}
                 {...register('buysQuantity')}
               />
-              <CheckboxField label="Any product" {...register('buysAll')} />
+              <FormCheckboxField label="Any product" control={control} name="buysAll" />
               {!buysAll && (
                 <Controller
                   control={control}
@@ -182,7 +182,7 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
                   />
                 </div>
               )}
-              <CheckboxField label="Any product" {...register('getsAll')} />
+              <FormCheckboxField label="Any product" control={control} name="getsAll" />
               {!getsAll && (
                 <Controller
                   control={control}
@@ -197,10 +197,11 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
                 />
               )}
               {!isBuy && valueType === 'fixed' && (
-                <CheckboxField
+                <FormCheckboxField
                   label="Take it off every unit"
                   hint="Otherwise the amount is taken off once per order."
-                  {...register('perItem')}
+                  control={control}
+                  name="perItem"
                 />
               )}
             </FormSection>
@@ -243,7 +244,7 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
                 {...register('usageLimit')}
               />
             </div>
-            <CheckboxField label="Once per customer" {...register('oncePerCustomer')} />
+            <FormCheckboxField label="Once per customer" control={control} name="oncePerCustomer" />
           </FormSection>
         </div>
 
@@ -264,9 +265,9 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
             />
           </FormSection>
           <FormSection title="Works together with">
-            <CheckboxField label="Product discounts" {...register('combinesProduct')} />
-            <CheckboxField label="Order discounts" {...register('combinesOrder')} />
-            <CheckboxField label="Free shipping" {...register('combinesShipping')} />
+            <FormCheckboxField label="Product discounts" control={control} name="combinesProduct" />
+            <FormCheckboxField label="Order discounts" control={control} name="combinesOrder" />
+            <FormCheckboxField label="Free shipping" control={control} name="combinesShipping" />
           </FormSection>
           <FormSection title="Customer groups" description="Choose none to allow everyone.">
             <Controller

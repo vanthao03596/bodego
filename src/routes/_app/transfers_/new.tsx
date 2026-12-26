@@ -1,14 +1,14 @@
+import { Input } from '@ui-sdk/react/input'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../../components/button'
-import { SelectField, TextField } from '../../../components/form-fields'
+import { FormSelectField, recordOptions, TextField } from '../../../components/form-fields'
 import { CloseIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
 import { FormFooter, FormSection, RecordHeader, RecordPending } from '../../../components/record'
 import { SearchPicker } from '../../../components/search-picker'
-import { inputStyles } from '../../../components/styles'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
 import { allLocationsQuery, inventoryResource } from '../../../features/inventory/api'
@@ -21,7 +21,6 @@ import { formatCount } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
 import { useOnceKey } from '../../../lib/use-once-key'
 import { useZodForm } from '../../../lib/use-zod-form'
-import { cn } from '../../../lib/utils'
 
 export const Route = createFileRoute('/_app/transfers_/new')({
   loader: async ({ context }) => {
@@ -128,12 +127,12 @@ function NewTransferPage() {
                 {items.fields.map((item, index) => (
                   <li key={item.key} className="flex items-center gap-3 py-3">
                     <p className="min-w-0 flex-1 font-medium">{item.label}</p>
-                    <input
+                    <Input
                       aria-label={`Quantity of ${item.label}`}
                       inputMode="numeric"
                       autoComplete="off"
                       aria-invalid={errors.items?.[index]?.quantity ? true : undefined}
-                      className={cn(inputStyles, 'w-24 text-right aria-invalid:border-red-500')}
+                      className="w-24 text-right"
                       {...register(`items.${index}.quantity`)}
                     />
                     <Button
@@ -150,26 +149,19 @@ function NewTransferPage() {
             )}
           </FormSection>
           <FormSection title="Transfer">
-            <SelectField label="From" {...register('fromLocationId')}>
-              <option value="">{supplierLabel}</option>
-              {locations.items.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
+            <FormSelectField
+              label="From"
+              control={control}
+              name="fromLocationId"
+              options={[{ value: '', label: supplierLabel }, ...recordOptions(locations.items)]}
+            />
+            <FormSelectField
               label="To"
+              control={control}
+              name="toLocationId"
               error={errors.toLocationId?.message}
-              {...register('toLocationId')}
-            >
-              <option value="">Choose</option>
-              {locations.items.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </SelectField>
+              options={[{ value: '', label: 'Choose' }, ...recordOptions(locations.items)]}
+            />
             <TextField
               label="Expected on"
               type="date"

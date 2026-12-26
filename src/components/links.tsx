@@ -1,10 +1,11 @@
 import { createLink } from '@tanstack/react-router'
+import { Button as UiButton } from '@ui-sdk/react/button'
 import type { ComponentPropsWithRef, ReactNode } from 'react'
 
 import type { SortDirection } from '../lib/api/types'
 import { cn } from '../lib/utils'
 import { ArrowDownIcon, ArrowUpIcon, SortIcon } from './icons'
-import { buttonStyles } from './styles'
+import { buttonLook } from './styles'
 import type { ButtonStyleProps } from './styles'
 
 /*
@@ -22,14 +23,19 @@ type AnchorProps = ComponentPropsWithRef<'a'>
  * misleading, so these components drop it.
  */
 
-function ButtonAnchor({
+export function ButtonAnchor({
   variant,
   size,
   className,
+  children,
   'aria-current': _ariaCurrent,
   ...props
 }: AnchorProps & ButtonStyleProps) {
-  return <a className={cn(buttonStyles({ variant, size }), className)} {...props} />
+  return (
+    <UiButton {...buttonLook({ variant, size })} className={className} render={<a {...props} />}>
+      {children}
+    </UiButton>
+  )
 }
 
 export const ButtonLink = createLink(ButtonAnchor)

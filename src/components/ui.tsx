@@ -1,3 +1,4 @@
+import { AvatarFallback, Avatar as UiAvatar } from '@ui-sdk/react/avatar'
 import type { ComponentPropsWithRef, ReactNode } from 'react'
 
 import { cn, initials } from '../lib/utils'
@@ -82,15 +83,15 @@ export function Badge({ tone = 'gray', children }: { tone?: BadgeTone; children:
 
 export function Avatar({ name, size = 'md' }: { name: string; size?: 'md' | 'lg' }) {
   return (
-    <span
+    <UiAvatar
       aria-hidden="true"
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full bg-gray-200 font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-200',
+        'rounded-full bg-gray-200 font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-200',
         size === 'lg' ? 'size-14 text-lg' : 'size-8 text-xs',
       )}
     >
-      {initials(name)}
-    </span>
+      <AvatarFallback>{initials(name)}</AvatarFallback>
+    </UiAvatar>
   )
 }
 

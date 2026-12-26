@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { InventoryItem, StockRow } from '../features/inventory/model'
 import type { Transfer } from '../features/transfers/model'
-import { fakeApi, openApp, staff } from './app'
+import { choose, fakeApi, openApp, staff } from './app'
 
 const page = (items: Array<unknown>) => ({
   items,
@@ -78,7 +78,7 @@ describe('transfers', () => {
     await user.type(quantity, '5')
     await user.click(await button('Create transfer'))
     await screen.findByText('Choose a location.')
-    await user.selectOptions(screen.getByLabelText('To'), 'Shop')
+    await choose(user, screen.getByLabelText('To'), 'Shop')
     await user.click(await button('Create transfer'))
 
     await screen.findByRole('heading', { name: 'Transfer #3' })
@@ -117,7 +117,7 @@ describe('stock set aside', () => {
     await openApp('/inventory/9')
     await user.click(await button('Set aside'))
     const dialog = await screen.findByRole('dialog', { name: 'Set stock aside' })
-    await user.selectOptions(within(dialog).getByLabelText('What to do'), 'Put back on sale')
+    await choose(user, within(dialog).getByLabelText('What to do'), 'Put back on sale')
     const howMany = within(dialog).getByLabelText('How many')
     const submit = within(dialog).getByRole('button', { name: 'Put back' })
     await user.type(howMany, '3')

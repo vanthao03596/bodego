@@ -2,14 +2,14 @@ import { act, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { SESSION_KEY, changeSessionInAnotherTab, fakeApi, openApp, staff } from './app'
+import { SESSION_KEY, changeSessionInAnotherTab, choose, fakeApi, openApp, staff } from './app'
 
 const grace = staff(7, 'Grace')
 const linus = staff(8, 'Linus')
 
 const button = (name: string) => screen.findByRole('button', { name })
 const nameField = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'Name' })
-const roleField = () => screen.findByRole<HTMLSelectElement>('combobox', { name: 'Role' })
+const roleField = () => screen.findByRole('combobox', { name: 'Role' })
 const signInHeading = () => screen.findByRole('heading', { name: 'Sign in' })
 
 let api: ReturnType<typeof fakeApi>
@@ -21,12 +21,12 @@ beforeEach(() => {
 describe('editing while someone else changes the record', () => {
   it('shows their change in untouched fields, without marking the form as edited', async () => {
     const { queryClient } = await openApp('/users/1/edit')
-    expect((await roleField()).value).toBe('viewer')
+    expect((await roleField()).textContent).toBe('Viewer')
 
     api.user.role = 'editor'
     await act(() => queryClient.invalidateQueries())
 
-    await waitFor(async () => expect((await roleField()).value).toBe('editor'))
+    await waitFor(async () => expect((await roleField()).textContent).toBe('Editor'))
     expect(await button('Save changes')).toHaveProperty('disabled', true)
   })
 
@@ -79,7 +79,7 @@ describe('success messages', () => {
     await user.click(await button('Delete person'))
 
     await screen.findByText('Deleted Ann Lee.')
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(router.state.location.pathname).toBe('/users')
   })
 })
@@ -161,7 +161,7 @@ describe('signing in', () => {
   it('says why someone without access was sent back', async () => {
     api.signedIn = null
     await openApp('/login?error=no_access')
-    expect((await screen.findByRole('alert')).textContent).toMatch(/doesn't have access/)
+    expect(await screen.findByText(/doesn't have access/)).toBeTruthy()
   })
 })
 
@@ -235,7 +235,7 @@ describe('search', () => {
     const user = userEvent.setup()
     const { router } = await openApp('/users?q=ann')
     const box = await screen.findByRole<HTMLInputElement>('searchbox', { name: 'Search' })
-    await user.selectOptions(await roleField(), 'viewer')
+    await choose(user, await roleField(), 'Viewer')
     await waitFor(() => expect(router.state.location.search).toMatchObject({ role: 'viewer' }))
     await user.clear(box)
     await user.type(box, 'bob')

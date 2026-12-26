@@ -1,8 +1,8 @@
-import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { Field, FieldLabel } from '@ui-sdk/react/field'
+import { Input, InputClear, InputGroup } from '@ui-sdk/react/input'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
-import { cn } from '../lib/utils'
 import { CloseIcon, SearchIcon } from './icons'
-import { inputStyles } from './styles'
 
 interface SearchInputProps {
   label: string
@@ -19,8 +19,6 @@ interface SearchInputProps {
  * typing pauses, then `onSearch` writes them to the URL in one navigation.
  */
 export function SearchInput({ label, placeholder, value, onSearch, className }: SearchInputProps) {
-  const id = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState(value)
   // True from a keystroke until its text is handed to `onSearch`. Only then may
   // the draft replace the URL's value; otherwise the URL wins.
@@ -62,46 +60,28 @@ export function SearchInput({ label, placeholder, value, onSearch, className }: 
   return (
     <form
       role="search"
-      className={cn('flex flex-col gap-1', className)}
+      className={className}
       onSubmit={(event) => {
         event.preventDefault()
         commit()
       }}
     >
-      <label htmlFor={id} className="text-xs font-medium text-gray-600 dark:text-gray-400">
-        {label}
-      </label>
-      <div className="relative">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-gray-400" />
-        <input
-          ref={inputRef}
-          id={id}
-          type="search"
-          value={draft}
-          placeholder={placeholder}
-          onChange={(event) => type(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && draft) {
-              event.preventDefault()
-              type('')
-            }
-          }}
-          className={cn(inputStyles, 'w-full pr-8 pl-8 [&::-webkit-search-cancel-button]:hidden')}
-        />
-        {draft && (
-          <button
-            type="button"
-            aria-label="Clear search"
-            onClick={() => {
-              type('')
-              inputRef.current?.focus()
-            }}
-            className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          >
+      <Field>
+        <FieldLabel>{label}</FieldLabel>
+        <InputGroup>
+          <SearchIcon className="size-4 shrink-0" />
+          <Input
+            type="search"
+            value={draft}
+            placeholder={placeholder}
+            onValueChange={type}
+            className="[&::-webkit-search-cancel-button]:hidden"
+          />
+          <InputClear aria-label="Clear search">
             <CloseIcon className="size-3.5" />
-          </button>
-        )}
-      </div>
+          </InputClear>
+        </InputGroup>
+      </Field>
     </form>
   )
 }

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { SelectField } from '../../../components/form-fields'
+import { RecordField } from '../../../components/form-fields'
 import { FilterChips, ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -39,27 +39,18 @@ function InventoryLayout() {
         placeholder="Product or SKU"
         filtered={low !== undefined || locationId !== undefined}
       >
-        <SelectField
+        <RecordField
           label="Location"
-          value={locationId ?? ''}
-          onChange={(event) =>
+          emptyLabel="All locations"
+          options={locations?.items ?? []}
+          value={locationId}
+          onValueChange={(id) =>
             navigate({
-              search: (prev) => ({
-                ...prev,
-                locationId: Number(event.target.value) || undefined,
-                page: 1,
-              }),
+              search: (prev) => ({ ...prev, locationId: id ?? undefined, page: 1 }),
               resetScroll: false,
             })
           }
-        >
-          <option value="">All locations</option>
-          {locations?.items.map((location) => (
-            <option key={location.id} value={location.id}>
-              {location.name}
-            </option>
-          ))}
-        </SelectField>
+        />
         <FilterChips
           label="Stock"
           param="low"

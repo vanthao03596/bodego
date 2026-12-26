@@ -121,9 +121,6 @@ function UsersResults() {
         onPageSizeChange={(pageSize) =>
           navigate({ search: (prev) => ({ ...prev, pageSize, page: 1 }) })
         }
-        renderPageLink={(page, props) => (
-          <Link {...props} from={Route.fullPath} search={(prev) => ({ ...prev, page })} />
-        )}
       />
     </div>
   )

@@ -207,13 +207,22 @@ plus `submit` for the `<form>`:
   open for a while doesn't undo what someone else saved to another field. `changes` works per top-level field: editing one line of an
   array sends the whole array.
 
-Spread `register('name')` onto `TextField`, `TextareaField` and `SelectField`. Wrap
-components with their own value and change props, like `ChoiceField`, in
-`Controller` (`features/users/user-form.tsx` shows both). Rows that can be added
+Spread `register('name')` onto `TextField` and `TextareaField`. Selects and
+checkboxes take the form's `control` and a `name`: `FormSelectField` and
+`FormCheckboxField`. Wrap components with their own value and change props, like
+`ChoiceField` and `RecordField`, in `Controller` (`features/users/user-form.tsx`
+shows how). Rows that can be added
 and removed use `useFieldArray` with the form's `control`.
 
 `UnsavedChangesGuard` asks before leaving an edited form, both for in-app
 navigation and for closing the tab.
+
+**Components.** Buttons, fields, selects, pickers, dialogs, toasts and pagination
+are [ui-sdk](https://ui-sdk.dev) parts, wrapped once in `src/components`: use the
+wrapper, and add to it before using a part directly. The brand's colors and sizes
+are the `--ui-*` tokens in `src/styles.css`. Every control needs a name, for
+screen readers and for AI agents, and `needsPerson` or `danger` on a `FormDialog`
+keeps an agent from submitting it alone (`src/test/agent.test.tsx`).
 
 **Session.** `src/router.tsx` reacts to the signed-in user changing, whichever
 way it happens (signing in or out, a 401, another tab): it clears the query and

@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { PlusIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
-import { SelectField } from '../../../components/form-fields'
+import { RecordField } from '../../../components/form-fields'
 import { FilterChips, ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -65,27 +65,18 @@ function CustomersLayout() {
           labels={customerStateLabels}
           value={state}
         />
-        <SelectField
+        <RecordField
           label="Group"
-          value={groupId ?? ''}
-          onChange={(event) =>
+          emptyLabel="Any"
+          options={groups?.items ?? []}
+          value={groupId}
+          onValueChange={(id) =>
             navigate({
-              search: (prev) => ({
-                ...prev,
-                groupId: Number(event.target.value) || undefined,
-                page: 1,
-              }),
+              search: (prev) => ({ ...prev, groupId: id ?? undefined, page: 1 }),
               resetScroll: false,
             })
           }
-        >
-          <option value="">Any</option>
-          {groups?.items.map((group) => (
-            <option key={group.id} value={group.id}>
-              {group.name}
-            </option>
-          ))}
-        </SelectField>
+        />
       </ListToolbar>
       <Outlet />
     </div>

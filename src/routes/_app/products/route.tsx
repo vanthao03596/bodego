@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { PlusIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
-import { SelectField } from '../../../components/form-fields'
+import { RecordField } from '../../../components/form-fields'
 import { FilterChips, ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -76,48 +76,30 @@ function ProductsLayout() {
           labels={productStatusLabels}
           value={status}
         />
-        <SelectField
+        <RecordField
           label="Sales channel"
-          value={channelId ?? ''}
-          onChange={(event) =>
+          emptyLabel="Any"
+          options={channels?.items ?? []}
+          value={channelId}
+          onValueChange={(id) =>
             navigate({
-              search: (prev) => ({
-                ...prev,
-                channelId: Number(event.target.value) || undefined,
-                page: 1,
-              }),
+              search: (prev) => ({ ...prev, channelId: id ?? undefined, page: 1 }),
               resetScroll: false,
             })
           }
-        >
-          <option value="">Any</option>
-          {channels?.items.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
+        />
+        <RecordField
           label="Category"
-          value={categoryId ?? ''}
-          onChange={(event) =>
+          emptyLabel="Any"
+          options={categories?.items ?? []}
+          value={categoryId}
+          onValueChange={(id) =>
             navigate({
-              search: (prev) => ({
-                ...prev,
-                categoryId: Number(event.target.value) || undefined,
-                page: 1,
-              }),
+              search: (prev) => ({ ...prev, categoryId: id ?? undefined, page: 1 }),
               resetScroll: false,
             })
           }
-        >
-          <option value="">Any</option>
-          {categories?.items.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </SelectField>
+        />
       </ListToolbar>
       <Outlet />
     </div>

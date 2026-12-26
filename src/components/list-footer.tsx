@@ -4,7 +4,6 @@ import type { PageSize } from '../lib/crud/list-search'
 import { formatCount } from '../lib/format'
 import { SelectField } from './form-fields'
 import { Pagination } from './pagination'
-import type { PaginationProps } from './pagination'
 
 interface ListFooterProps {
   result: Page<unknown>
@@ -12,11 +11,10 @@ interface ListFooterProps {
   noun: { one: string; other: string }
   /** Shows a "Rows per page" select when given. */
   onPageSizeChange?: (pageSize: PageSize) => void
-  renderPageLink: PaginationProps['renderLink']
 }
 
 /** "Showing 1 to 25 of 400 users", rows per page, and page links. */
-export function ListFooter({ result, noun, onPageSizeChange, renderPageLink }: ListFooterProps) {
+export function ListFooter({ result, noun, onPageSizeChange }: ListFooterProps) {
   const { items, total, page, pageSize, pageCount } = result
   const first = (page - 1) * pageSize + 1
   const last = first + items.length - 1
@@ -31,21 +29,16 @@ export function ListFooter({ result, noun, onPageSizeChange, renderPageLink }: L
         {onPageSizeChange && (
           <SelectField
             label="Rows per page"
-            className="flex-row items-center gap-2"
-            value={pageSize}
-            onChange={(event) => {
-              const next = pageSizes.find((size) => size === Number(event.target.value))
+            className="flex-row items-center gap-2 whitespace-nowrap"
+            options={pageSizes.map((size) => ({ value: String(size), label: String(size) }))}
+            value={String(pageSize)}
+            onValueChange={(value) => {
+              const next = pageSizes.find((size) => size === Number(value))
               if (next) onPageSizeChange(next)
             }}
-          >
-            {pageSizes.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </SelectField>
+          />
         )}
-        <Pagination page={page} pageCount={pageCount} renderLink={renderPageLink} />
+        <Pagination page={page} pageCount={pageCount} />
       </div>
     </div>
   )

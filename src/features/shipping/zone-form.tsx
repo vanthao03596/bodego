@@ -2,7 +2,7 @@ import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
 
 import { Button } from '../../components/button'
-import { CheckboxField, ChoiceField, TextField } from '../../components/form-fields'
+import { FormCheckboxField, ChoiceField, TextField } from '../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../components/icons'
 import { FormFooter, FormSection } from '../../components/record'
 import { useCanEdit } from '../../lib/auth/auth'
@@ -226,7 +226,11 @@ function MethodSection({
           {...register(`${method}.maxDays`)}
         />
       </div>
-      <CheckboxField label="Offer this method to customers" {...register(`${method}.active`)} />
+      <FormCheckboxField
+        label="Offer this method to customers"
+        control={control}
+        name={`${method}.active`}
+      />
     </FormSection>
   )
 }

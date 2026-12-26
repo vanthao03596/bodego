@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { FormDialog, closeWith } from '../../components/form-dialog'
-import { CheckboxField, ChoiceField, SelectField, TextField } from '../../components/form-fields'
+import { CheckboxField, ChoiceField, RecordField, TextField } from '../../components/form-fields'
 import { PickedList, SearchPicker } from '../../components/search-picker'
 import { Quantities, useQuantities } from '../../components/quantities'
 import { formatCount } from '../../lib/format'
@@ -69,6 +69,7 @@ export function PayDialog({ order, onClose }: DialogProps) {
     <FormDialog
       title="Record a payment"
       submitLabel="Record payment"
+      needsPerson
       pending={pay.isPending}
       error={pay.error}
       disabled={!(amount > 0)}
@@ -371,7 +372,7 @@ function RestockField({
       label="Put the items back in stock"
       hint="Leave it off if they're damaged or lost."
       checked={checked}
-      onChange={(event) => onChange(event.target.checked)}
+      onCheckedChange={onChange}
     />
   )
 }
@@ -421,6 +422,7 @@ export function RefundDialog({ order, onClose }: DialogProps) {
     <FormDialog
       title="Record a refund"
       submitLabel="Record refund"
+      needsPerson
       pending={refund.isPending}
       error={refund.error}
       disabled={!(amount > 0)}
@@ -448,7 +450,7 @@ export function RefundDialog({ order, onClose }: DialogProps) {
         <CheckboxField
           label={`Don't owe the other ${formatMoney(owed - amount)} any more`}
           checked={settle}
-          onChange={(event) => setSettle(event.target.checked)}
+          onCheckedChange={setSettle}
         />
       )}
       <TextField
@@ -556,7 +558,7 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
         label="Only a request for now"
         hint="Someone approves or declines it before the items come back."
         checked={requested}
-        onChange={(event) => setRequested(event.target.checked)}
+        onCheckedChange={setRequested}
       />
     </FormDialog>
   )
@@ -613,23 +615,16 @@ export function ReceiveDialog({
           <CheckboxField
             label="Put back in stock"
             checked={!damaged[row.key]}
-            onChange={(event) =>
-              setDamaged((prev) => ({ ...prev, [row.key]: !event.target.checked }))
-            }
+            onCheckedChange={(good) => setDamaged((prev) => ({ ...prev, [row.key]: !good }))}
           />
         )}
       </Quantities>
-      <SelectField
+      <RecordField
         label="Received at"
-        value={locationId ?? ''}
-        onChange={(event) => setChosen(Number(event.target.value))}
-      >
-        {locations?.items.map((location) => (
-          <option key={location.id} value={location.id}>
-            {location.name}
-          </option>
-        ))}
-      </SelectField>
+        options={locations?.items ?? []}
+        value={locationId}
+        onValueChange={(id) => id !== null && setChosen(id)}
+      />
     </FormDialog>
   )
 }
