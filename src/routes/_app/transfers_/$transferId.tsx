@@ -9,7 +9,7 @@ import { DataTable } from '../../../components/data-table'
 import type { Column } from '../../../components/data-table'
 import { FormDialog, closeWith } from '../../../components/form-dialog'
 import { ButtonLink } from '../../../components/links'
-import { Quantities, useQuantities } from '../../../components/quantities'
+import { Quantities, ScanField, useQuantities } from '../../../components/quantities'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { Badge } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -165,14 +165,23 @@ function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClose: () 
   const quantities = useQuantities(
     transfer.lines
       .filter(({ quantity, received }) => quantity > received)
-      .map((line) => ({ key: line.id, label: lineName(line), max: line.quantity - line.received })),
+      .map((line) => ({
+        key: line.id,
+        label: lineName(line),
+        max: line.quantity - line.received,
+        sku: line.sku,
+      })),
     'all',
   )
   const receive = useMutation(transferActions.receive(transfer.id))
   return (
     <FormDialog
       title={`Nhận tại ${transfer.to}`}
-      submitLabel="Nhận hàng"
+      submitLabel={
+        quantities.counting
+          ? `Nhận ${formatCount(quantities.count)}/${formatCount(quantities.total)} món`
+          : 'Nhận hàng'
+      }
       wide
       pending={receive.isPending}
       error={receive.error}
@@ -191,6 +200,7 @@ function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClose: () 
       <p className="text-sm text-gray-600 dark:text-gray-400">
         Nếu còn thiếu, hãy nhập số đã nhận. Phần còn lại vẫn đang chuyển.
       </p>
+      <ScanField quantities={quantities} />
       <Quantities quantities={quantities} />
     </FormDialog>
   )
