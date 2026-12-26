@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -182,5 +182,75 @@ describe('columns', () => {
     await user.click(within(picker).getByRole('checkbox', { name: 'Ngày' }))
     await screen.findByText(/no handler for PUT/)
     await waitFor(() => expect(headers()).toContain('Ngày'))
+  })
+})
+
+describe('selecting', () => {
+  const total = 130
+  const orders = Array.from({ length: total }, (_, i) => ({
+    ...order,
+    id: i + 1,
+    number: `#${i + 1}`,
+  }))
+  const box = (name: string) => screen.findByRole('checkbox', { name: `Chọn ${name}` })
+  beforeEach(() => {
+    api.signedIn = staff(7, 'Grace', 'editor')
+    api.on['GET /v1/orders'] = (_body, query) => {
+      const page = Number(query.get('page') ?? 1)
+      const pageSize = Number(query.get('pageSize') ?? 25)
+      const items = orders.slice((page - 1) * pageSize, page * pageSize)
+      return { items, total, page, pageSize, pageCount: Math.ceil(total / pageSize) }
+    }
+    api.on['POST /v1/orders/batch/archive'] = (body) => ({
+      results: (body as { orderIds: Array<number> }).orderIds.map((orderId) => ({
+        orderId,
+        error: null,
+      })),
+    })
+  })
+
+  it('takes everything in between with Shift, both ways', async () => {
+    const user = userEvent.setup()
+    await openApp('/orders')
+    await user.click(await box('#6'))
+    fireEvent.click(await box('#2'), { shiftKey: true })
+    await screen.findByText('Đã chọn 5 đơn')
+    await user.click(await box('#3'))
+    fireEvent.click(await box('#5'), { shiftKey: true })
+    expect(await screen.findByText('Đã chọn 2 đơn')).toBeTruthy()
+  })
+
+  it('reaches the other pages, and asks before it changes them', async () => {
+    const user = userEvent.setup()
+    await openApp('/orders?financial=paid')
+    await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
+    await screen.findByText('Đã chọn 25 đơn')
+    await user.click(await button('Chọn tất cả 130 đơn'))
+    await screen.findByText('Đã chọn 130 đơn')
+    await user.click(await box('#1'))
+    await user.click(await button('Lưu trữ (129)'))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Lưu trữ 129 đơn?' })
+    expect(sent('POST')).toHaveLength(0)
+    await user.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
+    await screen.findByText('Đã lưu trữ 129 đơn.')
+    // The API takes 100 at a time.
+    const ids = sent('POST').map(({ body }) => (body as { orderIds: Array<number> }).orderIds)
+    expect(ids.map(({ length }) => length)).toEqual([100, 29])
+    expect(new Set(ids.flat()).size).toBe(129)
+    expect(ids.flat()).not.toContain(1)
+  })
+
+  it('starts over with other filters', async () => {
+    const user = userEvent.setup()
+    const { router } = await openApp('/orders?financial=paid')
+    await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
+    await user.click(await button('Chọn tất cả 130 đơn'))
+    await screen.findByText('Đã chọn 130 đơn')
+    await router.navigate({ to: '/orders', search: { financial: 'paid', page: 2 } })
+    await box('#26')
+    await screen.findByText('Đã chọn 130 đơn')
+    await router.navigate({ to: '/orders', search: {} })
+    await box('#1')
+    await waitFor(() => expect(screen.queryByText(/^Đã chọn/)).toBeNull())
   })
 })

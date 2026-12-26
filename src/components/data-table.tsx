@@ -1,5 +1,5 @@
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { Key, MouseEvent, ReactNode } from 'react'
 
 import type { SortDirection } from '../lib/api/types'
@@ -116,6 +116,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
   className,
 }: DataTableProps<TRow, TSortKey>) {
   const { ref, scrolls } = useScrollsSideways()
+  const selectRow = useSelectRow(rows, rowKey, selection)
   if (useIsPhone()) {
     return (
       <Cards
@@ -185,7 +186,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
             >
               {selection && (
                 <td data-select-cell className="w-10 cursor-default py-2.5 pl-4">
-                  <SelectRow row={row} rowKey={rowKey} selection={selection} />
+                  <SelectRow row={row} rowKey={rowKey} selection={selection} onSelect={selectRow} />
                 </td>
               )}
               {columns.map((column) => (
@@ -213,6 +214,32 @@ interface SelectProps<TRow> {
   selection: Selection<TRow>
 }
 
+/**
+ * Selects a row, or with Shift every row from the one pressed before it. Those then
+ * all get what this one gets.
+ */
+function useSelectRow<TRow>(
+  rows: ReadonlyArray<TRow>,
+  rowKey: (row: TRow) => Key,
+  selection: Selection<TRow> | undefined,
+) {
+  const last = useRef<Key | null>(null)
+  return (row: TRow, checked: boolean, range: boolean) => {
+    if (!selection) return
+    const keys = rows.map(rowKey)
+    const to = keys.indexOf(rowKey(row))
+    const from = range && last.current !== null ? keys.indexOf(last.current) : -1
+    const changed = from < 0 ? [keys[to]] : keys.slice(Math.min(from, to), Math.max(from, to) + 1)
+    const next = new Set(selection.keys)
+    for (const key of changed) {
+      if (checked) next.add(key)
+      else next.delete(key)
+    }
+    last.current = keys[to]
+    selection.onChange(next)
+  }
+}
+
 /** The rows on a phone. Sorting is a select above them (see `ListResults`). */
 function Cards<TRow, TSortKey extends string>({
   columns,
@@ -222,6 +249,7 @@ function Cards<TRow, TSortKey extends string>({
   selection,
   className,
 }: Omit<DataTableProps<TRow, TSortKey>, 'sort' | 'renderSortLink'>) {
+  const selectRow = useSelectRow(rows, rowKey, selection)
   const place = (column: Column<TRow, TSortKey>, index: number) =>
     column.phone ?? (index === 0 ? 'title' : 'labelled')
   const cells = (row: TRow, wanted: string) =>
@@ -250,7 +278,7 @@ function Cards<TRow, TSortKey extends string>({
           >
             {selection && (
               <span data-select-cell className="-my-3 -ml-4 py-3 pl-4">
-                <SelectRow row={row} rowKey={rowKey} selection={selection} />
+                <SelectRow row={row} rowKey={rowKey} selection={selection} onSelect={selectRow} />
               </span>
             )}
             <div className="grid min-w-0 flex-1 gap-1.5">
@@ -305,7 +333,14 @@ function SelectAll<TRow>({
       aria-label="Chọn tất cả trên trang này"
       className="align-middle"
       checked={all ? true : count > 0 ? 'indeterminate' : false}
-      onCheckedChange={() => onChange(new Set(all ? [] : rows.map(rowKey)))}
+      onCheckedChange={() => {
+        const next = new Set(keys)
+        for (const key of rows.map(rowKey)) {
+          if (all) next.delete(key)
+          else next.add(key)
+        }
+        onChange(next)
+      }}
     >
       <CheckboxIndicator />
     </Checkbox>
@@ -315,20 +350,26 @@ function SelectAll<TRow>({
 function SelectRow<TRow>({
   row,
   rowKey,
-  selection: { keys, onChange, label },
-}: SelectProps<TRow> & { row: TRow }) {
-  const key = rowKey(row)
+  selection: { keys, label },
+  onSelect,
+}: SelectProps<TRow> & {
+  row: TRow
+  onSelect: (row: TRow, checked: boolean, range: boolean) => void
+}) {
+  const shift = useRef(false)
   return (
     <Checkbox
       aria-label={`Chọn ${label(row)}`}
       className="align-middle"
-      checked={keys.has(key)}
-      onCheckedChange={(checked) => {
-        const next = new Set(keys)
-        if (checked === true) next.add(key)
-        else next.delete(key)
-        onChange(next)
+      checked={keys.has(rowKey(row))}
+      onMouseDown={(event) => {
+        // Shift would also select the text in between.
+        if (event.shiftKey) event.preventDefault()
       }}
+      onClickCapture={(event) => {
+        shift.current = event.shiftKey
+      }}
+      onCheckedChange={(checked) => onSelect(row, checked === true, shift.current)}
     >
       <CheckboxIndicator />
     </Checkbox>

@@ -114,10 +114,28 @@ export const orderActions = {
   archive: (id: number) => action<{ archived: boolean }>(id, 'archive'),
 }
 
-const batch = <TBody>(name: string) =>
+/** The most orders that the API takes in one request. */
+const BATCH_SIZE = 100
+
+/**
+ * `list` is the field of the body that holds the orders. More of them than fit go in several
+ * requests. After one that failed it's safe to send them all again: `Once` covers every part.
+ */
+const batch = <TBody extends object>(name: string, list: keyof TBody) =>
   mutationOptions({
-    mutationFn: (body: TBody) => http.post(`/orders/batch/${name}`, batchSchema, { body }),
-    onSuccess: (_results, _body, _onMutateResult, { client }) => ordersResource.invalidate(client),
+    mutationFn: async (body: TBody) => {
+      const all = body[list] as Array<unknown>
+      const results: z.infer<typeof batchSchema>['results'] = []
+      for (let start = 0; start < all.length; start += BATCH_SIZE) {
+        const part = { ...body, [list]: all.slice(start, start + BATCH_SIZE) }
+        const answer = await http.post(`/orders/batch/${name}`, batchSchema, { body: part })
+        results.push(...answer.results)
+      }
+      return { results }
+    },
+    // Also after a failure, which can come after a part that worked.
+    onSettled: (_results, _error, _body, _onMutateResult, { client }) =>
+      ordersResource.invalidate(client),
   })
 
 /** The same thing done to several orders. Those that can't be changed don't stop the rest. */
@@ -126,14 +144,16 @@ export const batchActions = {
   ship: () =>
     batch<Once & { carrier: string; items: Array<{ orderId: number; trackingNumber: string }> }>(
       'shipments',
+      'items',
     ),
   pay: () =>
     batch<Once & { gateway: Gateway; items: Array<{ orderId: number; amount: number }> }>(
       'payments',
+      'items',
     ),
   /** Marks every parcel of them that's on its way as delivered. */
-  deliver: () => batch<{ orderIds: Array<number> }>('deliveries'),
-  archive: () => batch<{ orderIds: Array<number> }>('archive'),
+  deliver: () => batch<{ orderIds: Array<number> }>('deliveries', 'orderIds'),
+  archive: () => batch<{ orderIds: Array<number> }>('archive', 'orderIds'),
 }
 
 /** Corrects who carries a parcel, and its number. */

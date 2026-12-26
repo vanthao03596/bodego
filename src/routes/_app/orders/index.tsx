@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
-import type { Key } from 'react'
+import { useEffect } from 'react'
 import { ListResults } from '../../../components/list'
 import { ListSkeleton } from '../../../components/ui'
 import { ordersResource } from '../../../features/orders/api'
@@ -9,6 +8,7 @@ import { BulkBar } from './-components/bulk'
 import { rememberQueue } from '../../../features/orders/queue'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { loadQuery } from '../../../lib/route-loading'
+import { useListSelection } from '../../../lib/use-list-selection'
 import { columns } from './-components/columns'
 
 export const Route = createFileRoute('/_app/orders/')({
@@ -24,9 +24,9 @@ export const Route = createFileRoute('/_app/orders/')({
 function OrdersResults() {
   const { listQueryOptions } = Route.useRouteContext()
   const { data } = useSuspenseQuery(listQueryOptions)
-  const { sort, dir } = Route.useSearch()
+  const search = Route.useSearch()
   const canEdit = useCanEdit()
-  const [selected, setSelected] = useState<ReadonlySet<Key>>(new Set())
+  const selection = useListSelection({ data, search, list: ordersResource.api.list })
   useEffect(() => rememberQueue(data.items.map(({ id }) => id)), [data])
   return (
     <div className="space-y-4">
@@ -37,18 +37,10 @@ function OrdersResults() {
         noun="đơn hàng"
         columns={columns}
         rowKey={(row) => row.id}
-        sort={{ sort, dir }}
-        selection={
-          canEdit
-            ? { keys: selected, onChange: setSelected, label: (order) => order.number }
-            : undefined
-        }
+        sort={search}
+        selection={canEdit ? { ...selection, label: (order) => order.number } : undefined}
       />
-      {/* Only orders that are on screen count, not those of another page or filter. */}
-      <BulkBar
-        orders={data.items.filter(({ id }) => selected.has(id))}
-        onClear={() => setSelected(new Set())}
-      />
+      <BulkBar orders={selection.rows} selection={selection} />
     </div>
   )
 }

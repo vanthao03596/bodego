@@ -12,7 +12,7 @@ import (
 
 // BatchChange does the same to several products. What's left out stays as it is.
 type BatchChange struct {
-	ProductIDs      []int64            `json:"productIds" minItems:"1" maxItems:"100" nullable:"false"`
+	ProductIDs      []int64            `json:"productIds" minItems:"1" maxItems:"500" nullable:"false"`
 	Status          rest.Field[string] `json:"status,omitzero" enum:"draft,active,archived"`
 	CategoryID      rest.Field[int64]  `json:"categoryId,omitzero" doc:"Null takes them out of their category."`
 	AddChannelID    int64              `json:"addChannelId,omitempty" minimum:"1" doc:"On sale there from now on, also those that were planned for later."`
