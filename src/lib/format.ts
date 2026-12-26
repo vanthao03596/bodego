@@ -75,3 +75,13 @@ export function toLocalInput(iso: string | null) {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
+
+/** Tidies up a whole number as people type it and as Excel copies it: "1,200", "12.00". */
+export function tidyCount(text: string) {
+  const digits = text.replace(/[.,]00?$/, '').replaceAll(/(?<=\d)[.,\s](?=\d{3}(\D|$))/g, '')
+  return /^\d{1,15}$/.test(digits) ? formatCount(Number(digits)) : text
+}
+
+/** Reads what `tidyCount` returns. NaN if it's no whole number. */
+export const parseCount = (text: string) =>
+  /^\d+$/.test(text.replaceAll('.', '')) ? Number(text.replaceAll('.', '')) : NaN

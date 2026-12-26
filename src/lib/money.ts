@@ -39,6 +39,12 @@ export function parseMoney(text: string) {
   return amount <= 1e15 ? amount : NaN
 }
 
+/** Tidies up an amount as Excel copies it: "150000.00" becomes "150.000". */
+export function tidyMoney(text: string) {
+  const amount = parseMoney(digits === 0 ? text.replace(/[.,]00?$/, '') : text)
+  return Number.isNaN(amount) ? text : moneyText(amount)
+}
+
 /** Form text to a number: null when empty, NaN never gets through. */
 export const optionalMoney = z.string().transform((text, context) => {
   if (text.trim() === '') return null

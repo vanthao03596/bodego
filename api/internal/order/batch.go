@@ -2,13 +2,9 @@ package order
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
-	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
-	"uuid"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -75,7 +71,7 @@ func registerBatches(api huma.API, h handlers) {
 		return ids, func(ctx context.Context, i int, actor int64) error {
 			item := in.Items[i]
 			_, err := h.shop.MarkAsPaid(ctx, store.ManualPayment{
-				OrderID: item.OrderID, Key: partKey(in.Key, item.OrderID), Amount: item.Amount, Gateway: in.Gateway, ActorID: actor,
+				OrderID: item.OrderID, Key: rest.PartKey(in.Key, item.OrderID), Amount: item.Amount, Gateway: in.Gateway, ActorID: actor,
 			})
 			return err
 		}
@@ -100,26 +96,11 @@ func batch[T any](api huma.API, path, summary string, open func(T) ([]int64, eac
 		for i, id := range ids {
 			out.Results[i].OrderID = id
 			if err := run(ctx, i, auth.User(ctx).ID); err != nil {
-				out.Results[i].Error = new(explain(ctx, id, err))
+				out.Results[i].Error = new(rest.Explain(ctx, "order", id, err))
 			}
 		}
 		return &rest.Output[BatchResults]{Body: out}, nil
 	})
-}
-
-func explain(ctx context.Context, order int64, err error) string {
-	var status huma.StatusError
-	if errors.As(rest.Translate(err), &status) {
-		return status.Error()
-	}
-	slog.ErrorContext(ctx, "change order in batch", "order", order, "err", err)
-	return "Có lỗi xảy ra. Thử lại với đơn này."
-}
-
-// partKey makes the key of one part of a batch, the same one each time the batch is sent.
-func partKey(key string, part int64) string {
-	sum := sha256.Sum256(fmt.Appendf(nil, "%s/%d", strings.ToLower(key), part))
-	return uuid.UUID(sum[:16]).String()
 }
 
 // shipRest ships what's left of an order, one parcel for each location.
@@ -148,7 +129,7 @@ func (h handlers) shipRest(ctx context.Context, key string, id int64, carrier, t
 		return rest.Conflict("Đơn này giao từ nhiều địa điểm nên cần nhiều mã vận đơn. Mở đơn để giao từng kiện.")
 	}
 	for _, p := range parts {
-		if _, err := h.shop.Fulfill(ctx, partKey(key, p.ID), store.Shipment{
+		if _, err := h.shop.Fulfill(ctx, rest.PartKey(key, p.ID), store.Shipment{
 			FulfillmentOrderID: p.ID, Items: p.Items, Carrier: carrier, TrackingNumber: trackingNumber,
 		}, actor); err != nil {
 			return err
@@ -166,7 +147,7 @@ func (h handlers) shippedBy(ctx context.Context, key string, id int64) error {
 	}
 	keys := make([]string, len(ids))
 	for i, part := range ids {
-		keys[i] = partKey(key, part.ID)
+		keys[i] = rest.PartKey(key, part.ID)
 	}
 	err = h.pool.QueryRow(ctx, `SELECT 1 FROM fulfillment WHERE order_id = $1 AND idempotency_key = ANY ($2::uuid[]) LIMIT 1`, id, keys).Scan(new(int))
 	if errors.Is(err, pgx.ErrNoRows) {

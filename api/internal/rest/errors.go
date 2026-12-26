@@ -137,6 +137,8 @@ func translateOrder(err *store.OrderError) error {
 		return Invalid("amount", "Chỉ hoàn được tối đa "+grouped(detail.Refundable)+".")
 	case "STOCK_BELOW_ZERO":
 		return Invalid("delta", "Tồn thực tế chỉ có "+grouped(detail.OnHand)+" nên không bớt nhiều hơn được.")
+	case "STOCK_CHANGED":
+		return Conflict("Tồn vừa đổi thành " + grouped(detail.OnHand) + ". Kiểm lại rồi nhập số mới.")
 	case "NOT_ENOUGH_STOCK":
 		message := "Ở đó chỉ còn " + grouped(detail.Available)
 		if detail.Item != "" {

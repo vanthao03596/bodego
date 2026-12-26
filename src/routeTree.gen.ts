@@ -41,6 +41,7 @@ import { Route as AppDiscountsNewRouteImport } from './routes/_app/discounts_/ne
 import { Route as AppDraftsIndexRouteImport } from './routes/_app/drafts/index'
 import { Route as AppInventoryIndexRouteImport } from './routes/_app/inventory/index'
 import { Route as AppInventoryItemIdRouteImport } from './routes/_app/inventory_/$itemId'
+import { Route as AppInventoryCountRouteImport } from './routes/_app/inventory_/count'
 import { Route as AppOrdersIndexRouteImport } from './routes/_app/orders/index'
 import { Route as AppOrdersOrderIdRouteImport } from './routes/_app/orders_/$orderId'
 import { Route as AppOrdersNewRouteImport } from './routes/_app/orders_/new'
@@ -221,6 +222,11 @@ const AppInventoryItemIdRoute = AppInventoryItemIdRouteImport.update({
   path: '/inventory/$itemId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppInventoryCountRoute = AppInventoryCountRouteImport.update({
+  id: '/inventory_/count',
+  path: '/inventory/count',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppOrdersIndexRoute = AppOrdersIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -346,6 +352,7 @@ export interface FileRoutesByFullPath {
   '/discounts/$discountId': typeof AppDiscountsDiscountIdRoute
   '/discounts/new': typeof AppDiscountsNewRoute
   '/inventory/$itemId': typeof AppInventoryItemIdRoute
+  '/inventory/count': typeof AppInventoryCountRoute
   '/orders/$orderId': typeof AppOrdersOrderIdRoute
   '/orders/new': typeof AppOrdersNewRoute
   '/price-lists/$priceListId': typeof AppPriceListsPriceListIdRoute
@@ -387,6 +394,7 @@ export interface FileRoutesByTo {
   '/discounts/$discountId': typeof AppDiscountsDiscountIdRoute
   '/discounts/new': typeof AppDiscountsNewRoute
   '/inventory/$itemId': typeof AppInventoryItemIdRoute
+  '/inventory/count': typeof AppInventoryCountRoute
   '/orders/$orderId': typeof AppOrdersOrderIdRoute
   '/orders/new': typeof AppOrdersNewRoute
   '/price-lists/$priceListId': typeof AppPriceListsPriceListIdRoute
@@ -441,6 +449,7 @@ export interface FileRoutesById {
   '/_app/discounts_/$discountId': typeof AppDiscountsDiscountIdRoute
   '/_app/discounts_/new': typeof AppDiscountsNewRoute
   '/_app/inventory_/$itemId': typeof AppInventoryItemIdRoute
+  '/_app/inventory_/count': typeof AppInventoryCountRoute
   '/_app/orders_/$orderId': typeof AppOrdersOrderIdRoute
   '/_app/orders_/new': typeof AppOrdersNewRoute
   '/_app/price-lists_/$priceListId': typeof AppPriceListsPriceListIdRoute
@@ -495,6 +504,7 @@ export interface FileRouteTypes {
     | '/discounts/$discountId'
     | '/discounts/new'
     | '/inventory/$itemId'
+    | '/inventory/count'
     | '/orders/$orderId'
     | '/orders/new'
     | '/price-lists/$priceListId'
@@ -536,6 +546,7 @@ export interface FileRouteTypes {
     | '/discounts/$discountId'
     | '/discounts/new'
     | '/inventory/$itemId'
+    | '/inventory/count'
     | '/orders/$orderId'
     | '/orders/new'
     | '/price-lists/$priceListId'
@@ -589,6 +600,7 @@ export interface FileRouteTypes {
     | '/_app/discounts_/$discountId'
     | '/_app/discounts_/new'
     | '/_app/inventory_/$itemId'
+    | '/_app/inventory_/count'
     | '/_app/orders_/$orderId'
     | '/_app/orders_/new'
     | '/_app/price-lists_/$priceListId'
@@ -845,6 +857,13 @@ declare module '@tanstack/react-router' {
       path: '/inventory/$itemId'
       fullPath: '/inventory/$itemId'
       preLoaderRoute: typeof AppInventoryItemIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/inventory_/count': {
+      id: '/_app/inventory_/count'
+      path: '/inventory/count'
+      fullPath: '/inventory/count'
+      preLoaderRoute: typeof AppInventoryCountRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/orders/': {
@@ -1134,6 +1153,7 @@ interface AppRouteChildren {
   AppDiscountsDiscountIdRoute: typeof AppDiscountsDiscountIdRoute
   AppDiscountsNewRoute: typeof AppDiscountsNewRoute
   AppInventoryItemIdRoute: typeof AppInventoryItemIdRoute
+  AppInventoryCountRoute: typeof AppInventoryCountRoute
   AppOrdersOrderIdRoute: typeof AppOrdersOrderIdRoute
   AppOrdersNewRoute: typeof AppOrdersNewRoute
   AppPriceListsPriceListIdRoute: typeof AppPriceListsPriceListIdRoute
@@ -1172,6 +1192,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppDiscountsDiscountIdRoute: AppDiscountsDiscountIdRoute,
   AppDiscountsNewRoute: AppDiscountsNewRoute,
   AppInventoryItemIdRoute: AppInventoryItemIdRoute,
+  AppInventoryCountRoute: AppInventoryCountRoute,
   AppOrdersOrderIdRoute: AppOrdersOrderIdRoute,
   AppOrdersNewRoute: AppOrdersNewRoute,
   AppPriceListsPriceListIdRoute: AppPriceListsPriceListIdRoute,

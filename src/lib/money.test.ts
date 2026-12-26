@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatMoney, moneyText, optionalMoney, parseMoney, requiredMoney } from './money'
+import {
+  formatMoney,
+  moneyText,
+  optionalMoney,
+  parseMoney,
+  requiredMoney,
+  tidyMoney,
+} from './money'
 
 describe('money', () => {
   it('reads amounts the way people type them', () => {
@@ -15,6 +22,13 @@ describe('money', () => {
     expect(parseMoney(moneyText(1_234_567))).toBe(1_234_567)
     expect(moneyText(null)).toBe('')
     expect(formatMoney(150_000)).toBe('150.000\u00a0₫')
+  })
+
+  it('tidies up what a spreadsheet copies', () => {
+    for (const text of ['150000', '150,000', '150000.00', '150.000,0']) {
+      expect(tidyMoney(text)).toBe('150.000')
+    }
+    expect(tidyMoney('free')).toBe('free')
   })
 
   it('validates form fields', () => {

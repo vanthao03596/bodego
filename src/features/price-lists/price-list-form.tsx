@@ -1,5 +1,6 @@
 import { Input } from '@ui-sdk/react/input'
 import { useSuspenseQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../components/button'
@@ -7,16 +8,49 @@ import { FormSelectField, recordOptions, TextField } from '../../components/form
 import { CloseIcon, PlusIcon } from '../../components/icons'
 import { FormFooter, FormSection } from '../../components/record'
 import { SearchPicker } from '../../components/search-picker'
+import type { SheetColumn } from '../../components/sheet'
+import { SheetDialog } from '../../components/sheet/dialog'
 import { useCanEdit } from '../../lib/auth/auth'
-import { formatMoney } from '../../lib/money'
+import { tidyCount } from '../../lib/format'
+import { formatMoney, moneyText, requiredMoney, tidyMoney } from '../../lib/money'
 import { cn } from '../../lib/utils'
 import { useZodForm } from '../../lib/use-zod-form'
 import { allChannelsQuery } from '../channels/api'
 import { allGroupsQuery } from '../customers/api'
 import { variantSearch } from '../products/api'
 import { variantName } from '../products/model'
-import { priceListFormSchema } from './model'
+import { minQtyField, priceListFormSchema } from './model'
 import type { PriceListForm as Values, PriceListInput } from './model'
+
+type PriceRow = Values['prices'][number]
+const errorOf = (field: typeof requiredMoney) => (text: string) =>
+  text === '' ? undefined : field.safeParse(text).error?.issues[0].message
+const priceColumns: Array<SheetColumn<PriceRow>> = [
+  { id: 'name', header: 'Sản phẩm', text: (row) => variantName(row.productTitle, row.title) },
+  {
+    id: 'basePrice',
+    header: 'Giá gốc',
+    align: 'right',
+    text: (row) => moneyText(row.basePrice),
+  },
+  {
+    id: 'minQty',
+    header: 'Từ số lượng',
+    align: 'right',
+    text: (row) => row.minQty,
+    format: (text) => tidyCount(text).replaceAll('.', ''),
+    error: errorOf(minQtyField),
+  },
+  {
+    id: 'price',
+    header: 'Giá',
+    align: 'right',
+    className: 'min-w-28',
+    text: (row) => row.price,
+    format: tidyMoney,
+    error: errorOf(requiredMoney),
+  },
+]
 
 interface PriceListFormProps {
   values: Values
@@ -40,10 +74,13 @@ export function PriceListForm({
   const { data: channels } = useSuspenseQuery(allChannelsQuery)
   const { data: groups } = useSuspenseQuery(allGroupsQuery)
   const canEdit = useCanEdit()
+  const [quick, setQuick] = useState(false)
   const {
     register,
     control,
     submit,
+    getValues,
+    setValue,
     formState: { errors, isDirty },
   } = useZodForm({ schema: priceListFormSchema, values, serverError: error, onSubmit })
   const assignments = useFieldArray({ control, name: 'assignments' })
@@ -151,6 +188,32 @@ export function PriceListForm({
               )
             }
           />
+          {prices.fields.length > 1 && (
+            <Button
+              size="sm"
+              className="justify-self-start max-md:hidden"
+              onClick={() => setQuick(true)}
+            >
+              Nhập nhanh
+            </Button>
+          )}
+          {quick && (
+            <SheetDialog
+              title="Nhập nhanh giá riêng"
+              columns={priceColumns}
+              rows={getValues('prices')}
+              rowLabel={(row) => variantName(row.productTitle, row.title)}
+              onApply={(index, { minQty, price }) => {
+                const options = {
+                  shouldDirty: true,
+                  shouldValidate: errors.prices !== undefined,
+                }
+                if (minQty !== undefined) setValue(`prices.${index}.minQty`, minQty, options)
+                if (price !== undefined) setValue(`prices.${index}.price`, price, options)
+              }}
+              onClose={() => setQuick(false)}
+            />
+          )}
           {prices.fields.length > 0 && (
             <div className="relative -mx-5 overflow-x-auto px-5">
               <table className="stacked-table w-full text-left text-sm md:min-w-[34rem]">

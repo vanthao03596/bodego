@@ -98,6 +98,32 @@ type Reserve struct {
 	Reason     string `json:"reason" enum:"quality_check,damaged,safety_stock,reserved,other"`
 }
 
+// StockCount is what someone counted at one location.
+type StockCount struct {
+	Key        string           `json:"key" format:"uuid" doc:"Sending it again changes nothing."`
+	LocationID int64            `json:"locationId" minimum:"1"`
+	Reason     string           `json:"reason" enum:"manual_adjustment,received,correction,damaged,theft_or_loss,promotion"`
+	Items      []StockCountItem `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
+}
+
+// StockCountItem is the count of one item.
+type StockCountItem struct {
+	ID      int64 `json:"id" minimum:"1" doc:"The inventory item."`
+	Was     int64 `json:"was" minimum:"-1000000000" maximum:"1000000000" doc:"The stock on hand that was shown. The count is refused if it changed since."`
+	Counted int64 `json:"counted" minimum:"0" maximum:"1000000"`
+}
+
+// StockCountResults says for each item whether it worked, in the order they were sent.
+type StockCountResults struct {
+	Results []StockCountResult `json:"results" nullable:"false"`
+}
+
+// StockCountResult is what happened to one item.
+type StockCountResult struct {
+	ID    int64   `json:"id"`
+	Error *string `json:"error" doc:"Why this item was left as it was. Null when it worked."`
+}
+
 func readLocation(ctx context.Context, db rest.DB, id int64) (Location, error) {
 	return rest.Row[Location](ctx, db, `SELECT id, name, priority, pickup FROM location WHERE id = $1`, id)
 }
@@ -155,6 +181,19 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			Args:  pgx.NamedArgs{"location": in.LocationID, "low": in.Low},
 			Sorts: map[string]string{"": rest.ByText("product_title"), "product": rest.ByText("product_title"), "sku": "sku", "available": "available", "onHand": "on_hand"},
 		}))
+	})
+
+	type countInput struct{ Body StockCount }
+	rest.Handle(api, http.MethodPost, "/v1/inventory/counts", "Set the stock on hand of several items", func(ctx context.Context, in *countInput) (*rest.Output[StockCountResults], error) {
+		count := in.Body
+		out := StockCountResults{Results: make([]StockCountResult, len(count.Items))}
+		for i, item := range count.Items {
+			out.Results[i].ID = item.ID
+			if err := shop.CountStock(ctx, rest.PartKey(count.Key, item.ID), count.LocationID, item.ID, item.Was, item.Counted, count.Reason, auth.User(ctx).ID); err != nil {
+				out.Results[i].Error = new(rest.Explain(ctx, "item", item.ID, err))
+			}
+		}
+		return &rest.Output[StockCountResults]{Body: out}, nil
 	})
 
 	rest.Handle(api, http.MethodGet, "/v1/inventory/{id}", "Get the stock and history of an item", func(ctx context.Context, in *rest.ID) (*rest.Output[Item], error) {
