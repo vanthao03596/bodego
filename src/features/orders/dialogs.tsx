@@ -35,7 +35,12 @@ interface DialogProps {
 
 export function lineName(order: Order, lineId: number) {
   const line = order.lines.find(({ id }) => id === lineId)
-  return line ? variantName(line.title, line.variantTitle) : 'Product'
+  if (!line) return 'Product'
+  // Two of the same product can differ in what the customer asked for.
+  const wishes = Object.entries(line.properties ?? {}).map(
+    ([key, value]) => `${key}: ${String(value)}`,
+  )
+  return [variantName(line.title, line.variantTitle), ...wishes].join(', ')
 }
 
 /** An amount with its text and value; `amount` is NaN while it isn't one. */
@@ -472,7 +477,9 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
   )
   const [reasons, setReasons] = useState<Record<number, ReturnReason>>({})
   const [notes, setNotes] = useState<Record<number, string>>({})
+  const [fees, setFees] = useState<Record<number, string>>({})
   const reasonOf = (row: number) => reasons[row] ?? 'too_small'
+  const restockingFee = (row: number) => parseMoney(fees[row]?.trim() || '0')
   const fee = useAmount(0)
   const [requested, setRequested] = useState(false)
   const start = useMutation(orderActions.startReturn(order.id))
@@ -483,7 +490,11 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
       wide
       pending={start.isPending}
       error={start.error}
-      disabled={quantities.picked.length === 0 || Number.isNaN(fee.amount)}
+      disabled={
+        quantities.picked.length === 0 ||
+        quantities.picked.some(({ row }) => Number.isNaN(restockingFee(row.key))) ||
+        Number.isNaN(fee.amount)
+      }
       onSubmit={() =>
         start.mutate(
           {
@@ -494,7 +505,7 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
               quantity,
               reason: reasonOf(row.key),
               note: notes[row.key]?.trim() ?? '',
-              restockingFee: 0,
+              restockingFee: restockingFee(row.key),
             })),
             shippingFee: fee.amount,
             requested,
@@ -522,6 +533,16 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
               maxLength={500}
               value={notes[row.key] ?? ''}
               onChange={(event) => setNotes((prev) => ({ ...prev, [row.key]: event.target.value }))}
+            />
+            <TextField
+              label="Restocking fee"
+              placeholder="0"
+              inputMode="numeric"
+              autoComplete="off"
+              hint="In total for these. Taken off what you give back."
+              error={Number.isNaN(restockingFee(row.key)) ? 'Enter an amount.' : undefined}
+              value={fees[row.key] ?? ''}
+              onChange={(event) => setFees((prev) => ({ ...prev, [row.key]: event.target.value }))}
             />
           </div>
         )}
