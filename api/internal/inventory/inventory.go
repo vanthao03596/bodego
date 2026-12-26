@@ -237,16 +237,18 @@ func registerLocations(api huma.API, pool *pgxpool.Pool) {
 		}))
 	}, auth.Everyone)
 	rest.Handle(api, http.MethodPost, "/v1/locations", "Add a location", func(ctx context.Context, in *rest.Input[LocationFields]) (*rest.Output[Location], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "locations", 0, func(tx pgx.Tx) (int64, error) {
 			return columns(in.Body).Insert(ctx, tx, "location")
 		}, readLocation)
 	}, rest.Created, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/locations/{id}", "Change a location", func(ctx context.Context, in *rest.Change[LocationFields]) (*rest.Output[Location], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "locations", in.ID, func(tx pgx.Tx) (int64, error) {
 			return in.ID, columns(in.Body).Update(ctx, tx, "location", in.ID)
 		}, readLocation)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/locations/{id}", "Delete an unused location", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM location WHERE id = $1`, in.ID))
+		return activity.Delete(ctx, pool, "locations", in.ID, func(tx pgx.Tx) error {
+			return rest.Changed(tx.Exec(ctx, `DELETE FROM location WHERE id = $1`, in.ID))
+		}, readLocation)
 	}, auth.Needs(auth.SettingsEdit))
 }

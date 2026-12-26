@@ -559,6 +559,89 @@ func TestExport(t *testing.T) {
 	}
 }
 
+func TestActivity(t *testing.T) {
+	app := newTestApp(t)
+	alice := app.login(t, "alice")
+	bob := app.staff(t, "bob", "products.view", "products.edit", "customers.view", "customers.edit", "contacts.view", "discounts.view", "discounts.edit")
+
+	variant := `{"id":%d,"optionValues":[],"price":%d,"tracked":true,"requiresShipping":true,"taxable":true,"oversell":false}`
+	var product struct{ Variants []struct{ ID int64 } }
+	bob.want(201, "POST", "/v1/products", `{"title":"Áo","handle":"ao","status":"draft","options":[],"variants":[`+fmt.Sprintf(variant, 0, 100)+`]}`).decode(t, &product)
+	price := `{"options":[],"variants":[` + fmt.Sprintf(variant, product.Variants[0].ID, 150) + `]}`
+	bob.want(200, "PATCH", "/v1/products/1", price)
+	bob.want(200, "PATCH", "/v1/products/1", price) // Changes nothing.
+	bob.want(200, "POST", "/v1/products/batch", `{"productIds":[1],"status":"active"}`)
+	bob.want(422, "PATCH", "/v1/products/1", `{"title":""}`)
+	bob.want(201, "POST", "/v1/discounts", `{"title":"Tết","method":"code","kind":"amount_off_order","valueType":"percentage","value":1000,"startsAt":"2026-01-01T00:00:00Z","codes":["TET"]}`)
+	bob.want(200, "PATCH", "/v1/discounts/1", `{"value":2000,"codes":["XUAN"]}`)
+	bob.want(201, "POST", "/v1/customers", `{"firstName":"Mai","phone":"0901234567"}`)
+	bob.want(200, "PATCH", "/v1/customers/1", `{"phone":"0907654321","state":"disabled"}`)
+	alice.want(201, "POST", "/v1/roles", `{"name":"Kho 2","permissions":["products.view"]}`)
+	alice.want(200, "PATCH", "/v1/users/2", `{"roleId":2}`)
+	alice.want(204, "DELETE", "/v1/customers/1", "")
+
+	type entry struct {
+		Actor, Action, Subject, Title string
+		Details                       struct {
+			Changes []struct {
+				Field, Item, Kind string
+				From, To          any
+			}
+		}
+	}
+	read := func(query string) []string {
+		var page struct{ Items []entry }
+		body := alice.want(200, "GET", "/v1/activity?dir=asc&pageSize=100"+query, "")
+		if strings.Contains(body.body, "765432") {
+			t.Error("the log keeps a customer's phone number")
+		}
+		body.decode(t, &page)
+		lines := []string{}
+		for _, e := range page.Items {
+			line := e.Actor + " " + e.Action + " " + e.Subject + " " + e.Title
+			for _, c := range e.Details.Changes {
+				line += "; " + strings.TrimSpace(c.Kind+" "+c.Field+" "+c.Item)
+				if c.Kind == "changed" {
+					line += fmt.Sprintf(" %v>%v", c.From, c.To)
+				}
+			}
+			lines = append(lines, line)
+		}
+		return lines
+	}
+	want := []string{
+		"bob create products Áo",
+		"bob update products Áo; changed price Default Title 100>150",
+		"bob update products Áo; changed status draft>active",
+		"bob create discounts Tết",
+		"bob update discounts Tết; removed codes TET; added codes XUAN; changed percentage 1000>2000",
+		"bob create customers Mai",
+		"bob update customers Mai; edited phone; changed state guest>disabled",
+		"alice create roles Kho 2; changed name <nil>>Kho 2; added permissions products.view",
+		"alice update users bob; changed role bob>Biên tập viên",
+		"alice delete customers Mai",
+	}
+	if got := read(""); !slices.Equal(got, want) {
+		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if got := read("&actorId=1&subject=customers"); !slices.Equal(got, want[9:]) {
+		t.Errorf("filtered: %v", got)
+	}
+	if got := read("&q=tet"); !slices.Equal(got, want[3:5]) {
+		t.Errorf("searched: %v", got)
+	}
+	if got := read("&to=2020-01-01"); len(got) != 0 {
+		t.Errorf("before the shop opened: %v", got)
+	}
+	bob.want(403, "GET", "/v1/activity", "")
+
+	// Removing someone keeps what they did.
+	alice.want(204, "DELETE", "/v1/users/2", "")
+	if got := read("&action=create"); len(got) != 4 || got[0] != want[0] {
+		t.Errorf("after removing bob: %v", got)
+	}
+}
+
 // Someone whose role allows nothing reaches only their own settings, and the
 // lists that forms choose from.
 func TestRoleWithoutPermissions(t *testing.T) {

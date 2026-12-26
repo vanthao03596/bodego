@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
+import { Route as AppActivityRouteRouteImport } from './routes/_app/activity/route'
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
 import { Route as AppChannelsRouteImport } from './routes/_app/channels'
 import { Route as AppCollectionsRouteRouteImport } from './routes/_app/collections/route'
@@ -30,6 +31,7 @@ import { Route as AppRolesRouteImport } from './routes/_app/roles'
 import { Route as AppShippingRouteImport } from './routes/_app/shipping'
 import { Route as AppTransfersRouteRouteImport } from './routes/_app/transfers/route'
 import { Route as AppUsersRouteRouteImport } from './routes/_app/users/route'
+import { Route as AppActivityIndexRouteImport } from './routes/_app/activity/index'
 import { Route as AppCollectionsIndexRouteImport } from './routes/_app/collections/index'
 import { Route as AppCollectionsCollectionIdRouteImport } from './routes/_app/collections_/$collectionId'
 import { Route as AppCollectionsNewRouteImport } from './routes/_app/collections_/new'
@@ -83,6 +85,11 @@ const LogoutRoute = LogoutRouteImport.update({
   id: '/logout',
   path: '/logout',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppActivityRouteRoute = AppActivityRouteRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppCategoriesRoute = AppCategoriesRouteImport.update({
   id: '/categories',
@@ -168,6 +175,11 @@ const AppUsersRouteRoute = AppUsersRouteRouteImport.update({
   id: '/users',
   path: '/users',
   getParentRoute: () => AppRoute,
+} as any)
+const AppActivityIndexRoute = AppActivityIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppActivityRouteRoute,
 } as any)
 const AppCollectionsIndexRoute = AppCollectionsIndexRouteImport.update({
   id: '/',
@@ -346,6 +358,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/activity': typeof AppActivityRouteRouteWithChildren
   '/collections': typeof AppCollectionsRouteRouteWithChildren
   '/customers': typeof AppCustomersRouteRouteWithChildren
   '/dashboard': typeof AppDashboardRouteRoute
@@ -385,6 +398,7 @@ export interface FileRoutesByFullPath {
   '/transfers/$transferId': typeof AppTransfersTransferIdRoute
   '/transfers/new': typeof AppTransfersNewRoute
   '/users/new': typeof AppUsersNewRoute
+  '/activity/': typeof AppActivityIndexRoute
   '/collections/': typeof AppCollectionsIndexRoute
   '/customers/': typeof AppCustomersIndexRoute
   '/discounts/': typeof AppDiscountsIndexRoute
@@ -430,6 +444,7 @@ export interface FileRoutesByTo {
   '/transfers/$transferId': typeof AppTransfersTransferIdRoute
   '/transfers/new': typeof AppTransfersNewRoute
   '/users/new': typeof AppUsersNewRoute
+  '/activity': typeof AppActivityIndexRoute
   '/collections': typeof AppCollectionsIndexRoute
   '/customers': typeof AppCustomersIndexRoute
   '/discounts': typeof AppDiscountsIndexRoute
@@ -449,6 +464,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/_app/activity': typeof AppActivityRouteRouteWithChildren
   '/_app/collections': typeof AppCollectionsRouteRouteWithChildren
   '/_app/customers': typeof AppCustomersRouteRouteWithChildren
   '/_app/dashboard': typeof AppDashboardRouteRoute
@@ -488,6 +504,7 @@ export interface FileRoutesById {
   '/_app/transfers_/$transferId': typeof AppTransfersTransferIdRoute
   '/_app/transfers_/new': typeof AppTransfersNewRoute
   '/_app/users_/new': typeof AppUsersNewRoute
+  '/_app/activity/': typeof AppActivityIndexRoute
   '/_app/collections/': typeof AppCollectionsIndexRoute
   '/_app/customers/': typeof AppCustomersIndexRoute
   '/_app/discounts/': typeof AppDiscountsIndexRoute
@@ -507,6 +524,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/logout'
+    | '/activity'
     | '/collections'
     | '/customers'
     | '/dashboard'
@@ -546,6 +564,7 @@ export interface FileRouteTypes {
     | '/transfers/$transferId'
     | '/transfers/new'
     | '/users/new'
+    | '/activity/'
     | '/collections/'
     | '/customers/'
     | '/discounts/'
@@ -591,6 +610,7 @@ export interface FileRouteTypes {
     | '/transfers/$transferId'
     | '/transfers/new'
     | '/users/new'
+    | '/activity'
     | '/collections'
     | '/customers'
     | '/discounts'
@@ -609,6 +629,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/logout'
+    | '/_app/activity'
     | '/_app/collections'
     | '/_app/customers'
     | '/_app/dashboard'
@@ -648,6 +669,7 @@ export interface FileRouteTypes {
     | '/_app/transfers_/$transferId'
     | '/_app/transfers_/new'
     | '/_app/users_/new'
+    | '/_app/activity/'
     | '/_app/collections/'
     | '/_app/customers/'
     | '/_app/discounts/'
@@ -698,6 +720,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/logout'
       preLoaderRoute: typeof LogoutRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/activity': {
+      id: '/_app/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof AppActivityRouteRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/categories': {
       id: '/_app/categories'
@@ -817,6 +846,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/users'
       preLoaderRoute: typeof AppUsersRouteRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/activity/': {
+      id: '/_app/activity/'
+      path: '/'
+      fullPath: '/activity/'
+      preLoaderRoute: typeof AppActivityIndexRouteImport
+      parentRoute: typeof AppActivityRouteRoute
     }
     '/_app/collections/': {
       id: '/_app/collections/'
@@ -1059,6 +1095,17 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppActivityRouteRouteChildren {
+  AppActivityIndexRoute: typeof AppActivityIndexRoute
+}
+
+const AppActivityRouteRouteChildren: AppActivityRouteRouteChildren = {
+  AppActivityIndexRoute: AppActivityIndexRoute,
+}
+
+const AppActivityRouteRouteWithChildren =
+  AppActivityRouteRoute._addFileChildren(AppActivityRouteRouteChildren)
+
 interface AppCollectionsRouteRouteChildren {
   AppCollectionsIndexRoute: typeof AppCollectionsIndexRoute
 }
@@ -1186,6 +1233,7 @@ const AppUsersUserIdRouteRouteWithChildren =
   AppUsersUserIdRouteRoute._addFileChildren(AppUsersUserIdRouteRouteChildren)
 
 interface AppRouteChildren {
+  AppActivityRouteRoute: typeof AppActivityRouteRouteWithChildren
   AppCollectionsRouteRoute: typeof AppCollectionsRouteRouteWithChildren
   AppCustomersRouteRoute: typeof AppCustomersRouteRouteWithChildren
   AppDashboardRouteRoute: typeof AppDashboardRouteRoute
@@ -1228,6 +1276,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppActivityRouteRoute: AppActivityRouteRouteWithChildren,
   AppCollectionsRouteRoute: AppCollectionsRouteRouteWithChildren,
   AppCustomersRouteRoute: AppCustomersRouteRouteWithChildren,
   AppDashboardRouteRoute: AppDashboardRouteRoute,

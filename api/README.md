@@ -41,6 +41,7 @@ internal/dashboard/  the numbers on the first page
 internal/staff/      who may sign in, and their roles
 internal/listing/    each person's saved tabs and columns
 internal/rest/       lists with search, sorting and pages; partial updates
+internal/activity/   the log of who changed or exported what
 internal/auth/       login, sessions, the current user and role checks
 internal/httpapi/    errors, middleware, the built frontend and shutdown
 internal/postgres/   connection pool, migrations and test databases
@@ -53,6 +54,7 @@ internal/postgres/   connection pool, migrations and test databases
 - **Actions that move money or stock take a `key`.** Sending the same one again changes nothing, so a client can safely retry.
 - **Every route says who may use it**: `auth.Needs(auth.OrdersRefund)`, `auth.AdminOnly`, or `auth.Everyone` for what is only theirs and for lists that forms choose from. The API doesn't start when one doesn't. Roles are rows in `staff_role` with a list of permissions; a change counts from the next request on. `internal/store` itself doesn't check anything.
 - **Sensitive data is left out by the API**, not just hidden in the panel. Without `contacts.view`, `customer.HidePhone` and its siblings mask contact details, and the search only finds complete numbers and addresses; without `costs.view` products come without `unitCost`. A new response with a customer's contact details has to call them too.
+- **Changes leave an entry in the `activity` table**: write with `activity.Save` and `activity.Delete` instead of `rest.Save`, and what differs before and after is found by itself. Orders and stock have their own history. The names of new fields go in `src/features/activity/model.ts`, for the panel's Nhật ký page. A customer's contact details are never copied into the log.
 - **Lists that can be saved as a file** are registered with `activity.List`, which adds `/export`: all rows at once, for people with the `export` permission, with an entry in the `activity` table.
 - **Online payments go through a `payment.Gateway`.** The only one so far is `fake` (`PAYMENT_GATEWAY`): its page pretends to pay, and anyone with a payment link can mark that order as paid, so leave it off in a live shop. To connect a real one, implement the interface in `internal/payment` and check the provider's signature before calling `settle`. Payments made another way, and all refunds, are records that staff enter.
 - **Carts and drafts are the same thing.** An order that staff are entering is a cart with `draft` set. Ones nobody touched for 90 days are dropped. With `SHOP_CANCEL_UNPAID_AFTER`, orders that should have been paid by then are cancelled and their stock is freed.

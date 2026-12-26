@@ -122,6 +122,13 @@ export const DashboardIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const ActivityIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3.5 2" />
+  </Icon>
+)
+
 export const RolesIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z" />

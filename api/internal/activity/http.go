@@ -1,0 +1,48 @@
+package activity
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+)
+
+// Row is an entry in the list.
+type Row struct {
+	ID        int64     `json:"id"`
+	CreatedAt time.Time `json:"createdAt"`
+	Actor     string    `json:"actor" doc:"What the person was called then."`
+	Action    string    `json:"action" enum:"create,update,delete,publish,export"`
+	Subject   string    `json:"subject" doc:"A collection of this API, such as products."`
+	SubjectID *int64    `json:"subjectId"`
+	Title     string    `json:"title" doc:"What the record was called then."`
+	Details   Details   `json:"details"`
+}
+
+// Register adds the route. The log shows costs and staff, so it's for admins.
+func Register(api huma.API, pool *pgxpool.Pool, timezone string) {
+	type listInput struct {
+		rest.ListQuery
+		ActorID int64  `query:"actorId" minimum:"0"`
+		Action  string `query:"action" enum:"create,update,delete,publish,export"`
+		Subject string `query:"subject" maxLength:"40"`
+		From    string `query:"from" format:"date"`
+		To      string `query:"to" format:"date"`
+	}
+	rest.Handle(api, http.MethodGet, "/v1/activity", "List who did what", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
+		return rest.Reply(rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
+			SQL: `SELECT id, created_at, actor, action, subject, subject_id, title, details FROM activity
+				WHERE strpos(search_text(title), search_text(@q)) > 0
+				AND (@actor = 0 OR actor_id = @actor) AND (@action = '' OR action = @action) AND (@subject = '' OR subject = @subject)
+				AND created_at >= coalesce(nullif(@from, '')::date::timestamp AT TIME ZONE @timezone, '-infinity')
+				AND created_at < coalesce((nullif(@to, '')::date + 1)::timestamp AT TIME ZONE @timezone, 'infinity')`,
+			Args:  pgx.NamedArgs{"actor": in.ActorID, "action": in.Action, "subject": in.Subject, "from": in.From, "to": in.To, "timezone": timezone},
+			Sorts: map[string]string{"": "created_at", "createdAt": "created_at"},
+		}))
+	}, auth.AdminOnly)
+}

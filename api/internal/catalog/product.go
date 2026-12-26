@@ -205,7 +205,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 		if in.Body.Variants == nil {
 			return nil, rest.Invalid("variants", "Nhập giá.")
 		}
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "products", 0, func(tx pgx.Tx) (int64, error) {
 			id, err := productColumns(in.Body).Insert(ctx, tx, "product")
 			if err != nil {
 				return 0, err
@@ -218,7 +218,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 	}, rest.Created, auth.Needs(auth.ProductsEdit))
 
 	rest.Handle(api, http.MethodPatch, "/v1/products/{id}", "Change a product", func(ctx context.Context, in *rest.Change[ProductFields]) (*rest.Output[Product], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "products", in.ID, func(tx pgx.Tx) (int64, error) {
 			if err := productColumns(in.Body).Update(ctx, tx, "product", in.ID); err != nil {
 				return 0, err
 			}
@@ -230,13 +230,13 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 	}, auth.Needs(auth.ProductsEdit))
 
 	rest.Handle(api, http.MethodDelete, "/v1/products/{id}", "Delete a product", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return nil, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		return activity.Delete(ctx, pool, "products", in.ID, func(tx pgx.Tx) error {
 			// Variants first: their option values would block deleting the options.
 			if err := deleteVariants(ctx, tx, in.ID, nil); err != nil {
 				return err
 			}
 			return rest.Changed(tx.Exec(ctx, `DELETE FROM product WHERE id = $1`, in.ID))
-		})
+		}, readProduct)
 	}, auth.Needs(auth.ProductsDelete))
 }
 

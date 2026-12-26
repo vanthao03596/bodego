@@ -4,27 +4,112 @@ package activity
 
 import (
 	"context"
+	"encoding/json"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
 // Entry is one thing that the logged-in user did.
 type Entry struct {
-	Action  string // Such as "export".
-	Subject string // What it was done to: a collection of the API, such as "orders".
-	// Details say more, for example how many rows were exported.
-	Details map[string]any
+	Action    string // create, update, delete, publish or export.
+	Subject   string // What it was done to: a collection of the API, such as "orders".
+	SubjectID int64  // Zero when it's about the whole collection.
+	Title     string // The record's name.
+	Details   Details
+}
+
+// Details say more about an Entry.
+type Details struct {
+	Changes []Change `json:"changes,omitempty"`
+	More    int      `json:"more,omitempty" doc:"How many changes there were beyond the ones kept."`
+	Rows    int      `json:"rows,omitempty" doc:"How many rows were exported."`
 }
 
 // Log records an entry. Pass the transaction of the change, so that neither is
 // saved without the other.
 func Log(ctx context.Context, db rest.DB, e Entry) error {
 	who := auth.User(ctx)
-	if e.Details == nil {
-		e.Details = map[string]any{}
-	}
-	_, err := db.Exec(ctx, `INSERT INTO activity (actor_id, actor, action, subject, details) VALUES ($1, $2, $3, $4, $5)`,
-		who.ID, who.Name, e.Action, e.Subject, e.Details)
+	_, err := db.Exec(ctx, `INSERT INTO activity (actor_id, actor, action, subject, subject_id, title, details) VALUES ($1, $2, $3, $4, nullif($5, 0), $6, $7)`,
+		who.ID, who.Name, e.Action, e.Subject, e.SubjectID, e.Title, e.Details)
 	return err
+}
+
+type reader[T any] = func(context.Context, rest.DB, int64) (T, error)
+
+// Save is rest.Save for a record whose changes are logged. For a new record id
+// is zero.
+func Save[T any](ctx context.Context, pool *pgxpool.Pool, subject string, id int64, write func(pgx.Tx) (int64, error), read reader[T]) (*rest.Output[T], error) {
+	var after T
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		var before any
+		if id != 0 {
+			var err error
+			if before, err = read(ctx, tx, id); err != nil {
+				return err
+			}
+		}
+		saved, err := write(tx)
+		if err != nil {
+			return err
+		}
+		if after, err = read(ctx, tx, saved); err != nil {
+			return err
+		}
+		return Changed(ctx, tx, subject, saved, before, after)
+	})
+	return rest.Reply(after, err)
+}
+
+// Delete deletes a record and logs what it was called.
+func Delete[T any](ctx context.Context, pool *pgxpool.Pool, subject string, id int64, remove func(pgx.Tx) error, read reader[T]) (*struct{}, error) {
+	return nil, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		before, err := read(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := remove(tx); err != nil {
+			return err
+		}
+		fields, err := fieldsOf(before)
+		if err != nil {
+			return err
+		}
+		return Log(ctx, tx, Entry{Action: "delete", Subject: subject, SubjectID: id, Title: titleOf(fields)})
+	})
+}
+
+// Changed logs how a record differs from before, which is nil for a new one.
+// Saving without changing anything leaves no entry.
+func Changed(ctx context.Context, tx pgx.Tx, subject string, id int64, before, after any) error {
+	was, err := fieldsOf(before)
+	if err != nil {
+		return err
+	}
+	is, err := fieldsOf(after)
+	if err != nil {
+		return err
+	}
+	e := Entry{Action: "update", Subject: subject, SubjectID: id, Title: titleOf(is)}
+	if before == nil {
+		e.Action = "create"
+		// What someone new may do matters. Other new records speak for themselves.
+		if subject == "users" || subject == "roles" {
+			e.Details = compare(subject, was, is)
+		}
+	} else if e.Details = compare(subject, was, is); len(e.Details.Changes) == 0 {
+		return nil
+	}
+	return Log(ctx, tx, e)
+}
+
+func fieldsOf(record any) (map[string]any, error) {
+	data, err := json.Marshal(record)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]any
+	return fields, json.Unmarshal(data, &fields)
 }

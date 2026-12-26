@@ -94,7 +94,7 @@ func registerCollections(api huma.API, pool *pgxpool.Pool) {
 		return rest.Reply(readCollection(ctx, pool, in.ID))
 	}, auth.Needs(auth.ProductsView))
 	rest.Handle(api, http.MethodPost, "/v1/collections", "Add a collection", func(ctx context.Context, in *rest.Input[CollectionFields]) (*rest.Output[Collection], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "collections", 0, func(tx pgx.Tx) (int64, error) {
 			id, err := collectionColumns(in.Body).Insert(ctx, tx, "collection")
 			if err != nil {
 				return 0, err
@@ -103,7 +103,7 @@ func registerCollections(api huma.API, pool *pgxpool.Pool) {
 		}, readCollection)
 	}, rest.Created, auth.Needs(auth.ProductsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/collections/{id}", "Change a collection", func(ctx context.Context, in *rest.Change[CollectionFields]) (*rest.Output[Collection], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "collections", in.ID, func(tx pgx.Tx) (int64, error) {
 			if err := collectionColumns(in.Body).Update(ctx, tx, "collection", in.ID); err != nil {
 				return 0, err
 			}
@@ -111,7 +111,9 @@ func registerCollections(api huma.API, pool *pgxpool.Pool) {
 		}, readCollection)
 	}, auth.Needs(auth.ProductsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/collections/{id}", "Delete a collection", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM collection WHERE id = $1`, in.ID))
+		return activity.Delete(ctx, pool, "collections", in.ID, func(tx pgx.Tx) error {
+			return rest.Changed(tx.Exec(ctx, `DELETE FROM collection WHERE id = $1`, in.ID))
+		}, readCollection)
 	}, auth.Needs(auth.ProductsDelete))
 }
 

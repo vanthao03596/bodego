@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
@@ -37,7 +38,12 @@ func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 				return err
 			}
 			out.Changed = int64(len(ids))
-			for _, id := range ids {
+			before := make([]Product, len(ids))
+			for i, id := range ids {
+				var err error
+				if before[i], err = readProduct(ctx, tx, id); err != nil {
+					return err
+				}
 				var c rest.Columns
 				c.Add("status", in.Body.Status)
 				c.Add("category_id", in.Body.CategoryID)
@@ -53,6 +59,15 @@ func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 			if in.Body.AddChannelID != 0 {
 				if _, err := tx.Exec(ctx, `INSERT INTO product_publication (channel_id, product_id, publish_at) SELECT $1, unnest($2::bigint[]), now()
 					ON CONFLICT (channel_id, product_id) DO UPDATE SET publish_at = least(product_publication.publish_at, now())`, in.Body.AddChannelID, ids); err != nil {
+					return err
+				}
+			}
+			for i, id := range ids {
+				after, err := readProduct(ctx, tx, id)
+				if err != nil {
+					return err
+				}
+				if err := activity.Changed(ctx, tx, "products", id, before[i], after); err != nil {
 					return err
 				}
 			}

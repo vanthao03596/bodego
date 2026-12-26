@@ -100,3 +100,57 @@ describe('Someone with few permissions', () => {
     await waitFor(async () => expect(await menu()).not.toContain('Khách hàng'))
   })
 })
+
+describe('The activity log', () => {
+  it('says what changed in words', async () => {
+    api.on['GET /v1/activity'] = () => ({
+      items: [
+        {
+          id: 2,
+          createdAt: '2026-12-26T03:00:00Z',
+          actor: 'Kim',
+          action: 'update',
+          subject: 'products',
+          subjectId: 5,
+          title: 'Áo thun',
+          details: {
+            changes: [
+              { field: 'price', item: 'Đỏ / M', kind: 'changed', from: 100000, to: 120000 },
+              { field: 'compareAtPrice', item: 'Default Title', kind: 'changed', from: 9000 },
+              { field: 'status', kind: 'changed', from: 'draft', to: 'active' },
+              { field: 'description', kind: 'edited' },
+            ],
+          },
+        },
+        {
+          id: 1,
+          createdAt: '2026-12-26T02:00:00Z',
+          actor: 'Kim',
+          action: 'export',
+          subject: 'orders',
+          subjectId: null,
+          title: '',
+          details: { rows: 1200 },
+        },
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 25,
+      pageCount: 1,
+    })
+    await openApp('/activity')
+    const link = await screen.findByRole('link', { name: 'Áo thun' })
+    expect(link.getAttribute('href')).toBe('/products/5')
+    const text = screen.getByRole('table').textContent.replaceAll('\u00a0', ' ')
+    for (const part of [
+      'Sửa sản phẩm Áo thun',
+      'Giá (Đỏ / M): 100.000 ₫ → 120.000 ₫',
+      'Giá so sánh: 9.000 ₫ → trống',
+      'Trạng thái: Bản nháp → Đang bán',
+      'Mô tả: đã sửa',
+      'Xuất file đơn hàng',
+      '1.200 dòng',
+    ])
+      expect(text).toContain(part)
+  })
+})
