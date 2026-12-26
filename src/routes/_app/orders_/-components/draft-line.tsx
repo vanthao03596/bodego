@@ -1,0 +1,110 @@
+import { Input } from '@ui-sdk/react/input'
+import { useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import type { UseFormRegisterReturn } from 'react-hook-form'
+
+import { Button } from '../../../../components/button'
+import { TextField } from '../../../../components/form-fields'
+import { CloseIcon } from '../../../../components/icons'
+import { propertyLabel } from '../../../../features/orders/draft'
+import type { DraftForm } from '../../../../features/orders/draft'
+import type { Quote } from '../../../../features/orders/model'
+import { Thumbnail } from '../../../../features/products/thumbnail'
+import { formatCount } from '../../../../lib/format'
+import { formatMoney } from '../../../../lib/money'
+
+interface DraftLineProps {
+  line: DraftForm['lines'][number]
+  /** Not before the first price comes back. */
+  price: Quote['lines'][number] | undefined
+  /** Of this product in the whole order, which can have it on several lines. */
+  wanted: number
+  quantity: UseFormRegisterReturn
+  quantityInvalid: boolean
+  note: UseFormRegisterReturn
+  noteError: string | undefined
+  onRemove: () => void
+}
+
+export function DraftLine({
+  line,
+  price,
+  wanted,
+  quantity,
+  quantityInvalid,
+  note,
+  noteError,
+  onRemove,
+}: DraftLineProps) {
+  const [noting, setNoting] = useState(line.note !== '')
+  const item = useRef<HTMLLIElement>(null)
+  const shortageId = useId()
+  const available = price?.available ?? null
+  const short = available !== null && wanted > available
+
+  const openNote = () => {
+    // The button goes away, so the focus has to move before the next key.
+    flushSync(() => setNoting(true))
+    item.current?.querySelector<HTMLInputElement>(`[name="${note.name}"]`)?.focus()
+  }
+
+  return (
+    <li ref={item} className="flex flex-wrap items-center gap-3 py-3">
+      <Thumbnail imageId={line.imageId} />
+      <div className="min-w-24 flex-1">
+        <p className="font-medium">{line.label}</p>
+        {Object.entries(line.properties ?? {}).map(([name, value]) => (
+          <p key={name} className="text-gray-600 dark:text-gray-400">
+            {propertyLabel(name)}: {String(value)}
+          </p>
+        ))}
+        {price && (
+          <p className="text-gray-600 dark:text-gray-400">
+            {formatMoney(price.unitPrice)} mỗi sản phẩm
+            {price.discount > 0 && `, giảm ${formatMoney(price.discount)}`}
+            {available !== null && !short && `, còn ${formatCount(available)}`}
+          </p>
+        )}
+        <p id={shortageId} role="status" className="text-amber-800 dark:text-amber-300">
+          {short &&
+            (available === 0
+              ? 'Đã hết hàng.'
+              : `Không đủ hàng: chỉ còn ${formatCount(available)} tại một địa điểm.`)}
+        </p>
+        {!noting && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2.5"
+            aria-label={`Thêm ghi chú cho ${line.label}`}
+            onClick={openNote}
+          >
+            Thêm ghi chú
+          </Button>
+        )}
+      </div>
+      <Input
+        aria-label={`Số lượng ${line.label}`}
+        aria-describedby={short ? shortageId : undefined}
+        inputMode="numeric"
+        autoComplete="off"
+        aria-invalid={quantityInvalid ? true : undefined}
+        className="w-20 text-right"
+        {...quantity}
+      />
+      <Button variant="ghost" size="sm" aria-label={`Bỏ ${line.label}`} onClick={onRemove}>
+        <CloseIcon />
+      </Button>
+      {noting && (
+        <TextField
+          label={`Ghi chú cho ${line.label}`}
+          placeholder="Ví dụ: tên cần khắc"
+          autoComplete="off"
+          className="w-full"
+          error={noteError}
+          {...note}
+        />
+      )}
+    </li>
+  )
+}

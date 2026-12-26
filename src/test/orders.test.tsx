@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Customer } from '../features/customers/model'
 import type { Order, OrderRow, Quote, SavedDraft } from '../features/orders/model'
+import type { Draft } from '../features/orders/api'
 import type { VariantRow } from '../features/products/model'
 import { choose, fakeApi, openApp, staff } from './app'
 
@@ -83,10 +84,11 @@ const quote: Quote = {
   shippingTotal: 0,
   taxTotal: 0,
   total: 300_000,
-  lines: [{ variantId: 5, unitPrice: 150_000, discount: 0 }],
+  lines: [{ variantId: 5, unitPrice: 150_000, discount: 0, available: 9 }],
   codes: [],
   shippingOptions: [],
   needsShipping: false,
+  inStock: true,
 }
 const shirt: VariantRow = {
   id: 5,
@@ -579,6 +581,7 @@ describe('drafts', () => {
         productTitle: 'Shirt',
         variantTitle: 'M',
         quantity: 2,
+        imageId: null,
         properties: { Name: 'Mai', Note: 'Gift wrap' },
       },
     ],
@@ -696,8 +699,15 @@ describe('a new order', () => {
     const quantity = screen.getByRole('textbox', { name: 'Số lượng Shirt, M' })
     await user.clear(quantity)
     await user.type(quantity, '2')
+    await user.click(await button('Thêm ghi chú cho Shirt, M'))
     await user.type(screen.getByLabelText('Ghi chú cho Shirt, M'), 'For An')
     const place = await button('Đặt hàng')
+    await screen.findByText('Để đặt hàng, còn cần số điện thoại hoặc email.')
+    expect(place).toHaveProperty('disabled', true)
+    await user.type(
+      screen.getByLabelText('Số điện thoại', { selector: '[name=phone]' }),
+      '0901234567',
+    )
     await waitFor(() => expect(place).toHaveProperty('disabled', false))
     await user.click(place)
 
@@ -708,5 +718,73 @@ describe('a new order', () => {
       lines: [{ variantId: 5, quantity: 2, properties: { Note: 'For An' } }],
       address: null,
     })
+  })
+
+  const start = async (answer: (draft: Draft) => Quote) => {
+    const user = userEvent.setup()
+    api.on['GET /v1/variants'] = () => page([shirt])
+    api.fallback = (method, _path, body) => (method === 'PUT' ? answer(body as Draft) : undefined)
+    await openApp('/orders/new')
+    const add = async () => {
+      await user.click(await screen.findByRole('combobox', { name: 'Thêm sản phẩm' }))
+      await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
+    }
+    await add()
+    return { user, add }
+  }
+  const lastDraft = () => api.requests.findLast(({ method }) => method === 'PUT')?.body as Draft
+
+  it('counts a product that is added again, unless the first has a note', async () => {
+    const { user, add } = await start(() => quote)
+    await add()
+    expect(screen.getByLabelText('Số lượng Shirt, M')).toHaveProperty('value', '2')
+    await user.click(await button('Thêm ghi chú cho Shirt, M'))
+    expect(document.activeElement).toBe(screen.getByLabelText('Ghi chú cho Shirt, M'))
+    await user.keyboard('For An')
+    await add()
+    expect(screen.getAllByLabelText('Số lượng Shirt, M')).toHaveLength(2)
+  })
+
+  it('says which product runs short', async () => {
+    const { user } = await start(({ lines }) => ({
+      ...quote,
+      inStock: lines[0].quantity <= 9,
+    }))
+    await screen.findByText(/, còn 9$/)
+    const quantity = screen.getByLabelText('Số lượng Shirt, M')
+    await user.type(quantity, '0')
+    const warning = await screen.findByText('Không đủ hàng: chỉ còn 9 tại một địa điểm.')
+    expect(quantity.getAttribute('aria-describedby')).toBe(warning.id)
+    expect(screen.queryByText(/Không địa điểm nào có đủ/)).toBeNull()
+  })
+
+  it('says when no location has all the products', async () => {
+    await start(() => ({ ...quote, inStock: false }))
+    expect(await screen.findByText(/Không địa điểm nào có đủ tất cả sản phẩm này/)).toBeTruthy()
+  })
+
+  it('starts with the cheapest delivery and follows the products until staff choose', async () => {
+    const { user } = await start(({ lines, shippingMethodId }) => {
+      const many = lines[0].quantity > 1
+      return {
+        ...quote,
+        shippingOptions: [
+          { methodId: 1, name: 'Express', price: 50_000 },
+          { methodId: 2, name: 'Standard', price: many ? 90_000 : 30_000 },
+        ],
+        needsShipping: shippingMethodId === null,
+      }
+    })
+    await waitFor(() => expect(lastDraft().shippingMethodId).toBe(2))
+    await screen.findByText('Để đặt hàng, còn cần số điện thoại hoặc email và địa chỉ giao hàng.')
+    const quantity = screen.getByLabelText('Số lượng Shirt, M')
+    await user.type(quantity, '2')
+    await waitFor(() => expect(lastDraft().shippingMethodId).toBe(1))
+
+    await user.click(screen.getByRole('radio', { name: /Standard/ }))
+    await user.type(quantity, '3')
+    await waitFor(() => expect(lastDraft().lines[0].quantity).toBe(123))
+    await screen.findByText(/^Đã lưu/)
+    expect(lastDraft().shippingMethodId).toBe(2)
   })
 })

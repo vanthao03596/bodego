@@ -31,10 +31,12 @@ const dateTime = new Intl.DateTimeFormat(locale, {
   minute: '2-digit',
   hourCycle: 'h23',
 })
+const list = new Intl.ListFormat(locale)
 const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
 
 export const formatCount = (value: number) => count.format(value)
 export const formatCountCompact = (value: number) => countCompact.format(value)
+export const formatList = (items: ReadonlyArray<string>) => list.format(items)
 export const formatDate = (iso: string) => date.format(new Date(iso))
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
 
