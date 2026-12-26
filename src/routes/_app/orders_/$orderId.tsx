@@ -518,6 +518,11 @@ function ReturnCard({
                   {returnReasonName(line.reason)}
                   {line.note && `: ${line.note}`}
                 </span>
+                {line.restockingFee > 0 && (
+                  <span className="block text-gray-600 dark:text-gray-400">
+                    Restocking fee {formatMoney(line.restockingFee)}
+                  </span>
+                )}
               </>
             }
             value={`${formatCount(line.received)} of ${formatCount(line.quantity)} received`}

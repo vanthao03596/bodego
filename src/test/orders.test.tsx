@@ -246,6 +246,40 @@ describe('changes to a placed order', () => {
     await button('Receive')
   })
 
+  it('takes a restocking fee off a return', async () => {
+    const user = userEvent.setup()
+    const parcel = {
+      id: 51,
+      name: '#1001-F1',
+      carrier: null,
+      trackingNumber: null,
+      createdAt: '2026-01-03T00:00:00Z',
+      lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2 }],
+    }
+    const lines = [{ ...order.lines[0], properties: { Note: 'For An' } }]
+    api.on['GET /v1/orders/1'] = () => ({ ...order, lines, fulfillments: [parcel] })
+    api.on['POST /v1/orders/1/returns'] = () => order
+    await openApp('/orders/1')
+    await user.click(await button('Return items'))
+    const dialog = await screen.findByRole('dialog', { name: 'Start a return' })
+    const start = within(dialog).getByRole('button', { name: 'Start return' })
+    const quantity = within(dialog).getByRole('textbox', {
+      name: 'Shirt, M, Note: For An (#1001-F1)',
+    })
+    await user.clear(quantity)
+    await user.type(quantity, '1')
+    const fee = within(dialog).getByLabelText('Restocking fee')
+    await user.type(fee, 'ten')
+    expect(start).toHaveProperty('disabled', true)
+    await user.clear(fee)
+    await user.type(fee, '15,000')
+    await user.click(start)
+    await screen.findByText('Started a return.')
+    expect(api.requests.find(({ method }) => method === 'POST')?.body).toMatchObject({
+      items: [{ fulfillmentId: 51, quantity: 1, restockingFee: 15_000 }],
+    })
+  })
+
   it('says so after everything is handed over', async () => {
     const user = userEvent.setup()
     const pickup = { ...order.fulfillmentOrders[0], deliveryMethod: 'pickup' }
@@ -285,7 +319,7 @@ describe('drafts', () => {
         productTitle: 'Shirt',
         variantTitle: 'M',
         quantity: 2,
-        properties: { Name: 'Mai' },
+        properties: { Name: 'Mai', Note: 'Gift wrap' },
       },
     ],
   }
@@ -297,12 +331,13 @@ describe('drafts', () => {
     api.on[`PUT ${path}`] = () => quote
     await openApp(`/orders/new?draft=${saved.id}`)
     expect(await screen.findByLabelText('Quantity of Shirt, M')).toHaveProperty('value', '2')
+    expect(screen.getByLabelText('Note for Shirt, M')).toHaveProperty('value', 'Gift wrap')
     await screen.findByText(/^Saved\. You can/)
     expect(puts()).toHaveLength(1)
     expect(puts()[0].body).toMatchObject({
       phone: '0900000000',
       paymentMethod: 'cash',
-      lines: [{ variantId: 5, quantity: 2, properties: { Name: 'Mai' } }],
+      lines: [{ variantId: 5, quantity: 2, properties: { Name: 'Mai', Note: 'Gift wrap' } }],
     })
   })
 
@@ -340,6 +375,7 @@ describe('a new order', () => {
     const quantity = screen.getByRole('textbox', { name: 'Quantity of Shirt, M' })
     await user.clear(quantity)
     await user.type(quantity, '2')
+    await user.type(screen.getByLabelText('Note for Shirt, M'), 'For An')
     const place = await button('Place order')
     await waitFor(() => expect(place).toHaveProperty('disabled', false))
     await user.click(place)
@@ -348,7 +384,7 @@ describe('a new order', () => {
     expect(router.state.location.pathname).toBe('/orders/1')
     expect(placed).toEqual({ total: 300_000 })
     expect(api.requests.findLast(({ method }) => method === 'PUT')?.body).toMatchObject({
-      lines: [{ variantId: 5, quantity: 2 }],
+      lines: [{ variantId: 5, quantity: 2, properties: { Note: 'For An' } }],
       address: null,
     })
   })

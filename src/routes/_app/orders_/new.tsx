@@ -264,13 +264,13 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   label: variantName(variant.productTitle, variant.title),
                   detail: `${formatMoney(variant.price)}${variant.tracked ? `, ${formatCount(variant.available)} available` : ''}`,
                 })}
-                exclude={values.lines.map(({ variantId }) => String(variantId))}
                 onPick={(variant) =>
                   lines.append(
                     {
                       variantId: variant.id,
                       label: variantName(variant.productTitle, variant.title),
                       quantity: '1',
+                      note: '',
                       properties: null,
                     },
                     { shouldFocus: false },
@@ -320,6 +320,14 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                         >
                           <CloseIcon />
                         </Button>
+                        <TextField
+                          label={`Note for ${line.label}`}
+                          placeholder="A name to engrave, for example"
+                          autoComplete="off"
+                          className="w-full"
+                          error={errors.lines?.[index]?.note?.message}
+                          {...register(`lines.${index}.note`)}
+                        />
                       </li>
                     )
                   })}

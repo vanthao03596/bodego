@@ -6,6 +6,9 @@ import { variantName } from '../products/model'
 import { gateways } from './model'
 import type { SavedDraft } from './model'
 
+/** Among a line's properties, the one that staff type here. */
+const noteProperty = 'Note'
+
 const filled = <T extends object>(address: T) =>
   Object.values(address).some(Boolean) ? address : null
 
@@ -18,6 +21,8 @@ export const draftFormSchema = z
           variantId: z.number(),
           label: z.string(),
           /** What the customer asked for, such as a name to engrave. */
+          note: z.string().trim().max(500, 'Keep it under 500 characters.'),
+          /** Anything else a customer's cart says about it. */
           properties: z.record(z.string(), z.unknown()).nullable(),
           quantity: z.string().transform((text, context) => {
             const quantity = Number(text || NaN)
@@ -49,10 +54,12 @@ export const draftFormSchema = z
     address: filled(address),
     billingAddress: sameBilling ? null : filled(billing),
     codes: codes.split(/[\s,]+/).filter(Boolean),
-    lines: lines.map(({ variantId, quantity, properties }) => ({
+    lines: lines.map(({ variantId, quantity, note, properties }) => ({
       variantId,
       quantity,
-      ...(properties && { properties }),
+      ...((note || properties) && {
+        properties: { ...properties, ...(note && { [noteProperty]: note }) },
+      }),
     })),
   }))
 export type DraftForm = z.input<typeof draftFormSchema>
@@ -75,12 +82,16 @@ export const blankDraft: DraftForm = {
 
 /** What was saved, back in the form. */
 export const toDraftForm = (saved: SavedDraft): DraftForm => ({
-  lines: saved.lines.map((line) => ({
-    variantId: line.variantId,
-    label: variantName(line.productTitle, line.variantTitle),
-    quantity: String(line.quantity),
-    properties: line.properties,
-  })),
+  lines: saved.lines.map((line) => {
+    const { [noteProperty]: note, ...properties } = line.properties ?? {}
+    return {
+      variantId: line.variantId,
+      label: variantName(line.productTitle, line.variantTitle),
+      quantity: String(line.quantity),
+      note: typeof note === 'string' ? note : '',
+      properties: Object.keys(properties).length > 0 ? properties : null,
+    }
+  }),
   customer: saved.customerId === null ? null : { id: saved.customerId, name: saved.customerName },
   email: saved.email,
   phone: saved.phone,
