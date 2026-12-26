@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { useWatch } from 'react-hook-form'
 import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
 
-import { AreaLink } from '../../../../components/links'
+import { AreaLink, ButtonLink } from '../../../../components/links'
 import { Button } from '../../../../components/button'
 import { SelectField } from '../../../../components/form-fields'
 import { ChevronRightIcon, CloseIcon, PlusIcon } from '../../../../components/icons'
@@ -736,6 +736,39 @@ export function RemovedVariants({
             ))}
           </MenuContent>
         </Menu>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Orders don't touch the stock of a variant that isn't tracked. Turned on again, it shows the number
+ * from before, which looks right but isn't: someone has to count.
+ */
+export function ResumedTracking({ control, product }: { control: FormControl; product: Product }) {
+  const canCount = useCan('inventory.adjust')
+  const variants = useWatch({ control, name: 'variants' })
+  // Everything that was off while this page was open, so the reminder is still there after saving.
+  const [wasOff, setWasOff] = useState<ReadonlyArray<number>>([])
+  const off = product.variants.filter(({ id, tracked }) => !tracked && !wasOff.includes(id))
+  if (off.length > 0) setWasOff([...wasOff, ...off.map(({ id }) => id)])
+
+  const on = new Set(variants.filter(({ tracked }) => tracked).map(({ id }) => id))
+  const resumed = product.variants.filter(({ id }) => wasOff.includes(id) && on.has(id))
+  if (resumed.length === 0) return null
+  const saved = resumed.every(({ tracked }) => tracked)
+  const units = resumed.reduce((sum, { available }) => sum + available, 0)
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+      <p role="status" className="min-w-0 flex-1 basis-64 font-medium text-warning">
+        {resumed.length > 1 && `${formatCount(resumed.length)} biến thể: `}
+        {saved ? 'Có thể bán' : 'Số tồn đang ghi'} {formatCount(units)}, chưa trừ hàng đã bán trong
+        lúc tắt theo dõi. {saved ? 'Hãy kiểm kho để có số đúng.' : 'Lưu xong hãy kiểm kho.'}
+      </p>
+      {saved && canCount && (
+        <ButtonLink to="/inventory/count" search={{ q: product.title.slice(0, 100) }} size="sm">
+          Kiểm kho
+        </ButtonLink>
       )}
     </div>
   )

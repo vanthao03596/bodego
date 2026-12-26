@@ -70,6 +70,43 @@ beforeEach(() => {
     page([{ id: 3, name: 'Wholesale', minOrders: null, memberCount: 0 }])
 })
 
+describe('tracking the stock of a product again', () => {
+  it('says that the old number is wrong until someone counts', async () => {
+    const user = userEvent.setup()
+    const stored = (tracked: boolean) => ({
+      ...bag,
+      variants: [{ ...variant, tracked, available: 8 }],
+    })
+    let tracked = true
+    api.on['GET /v1/products/1'] = () => stored(tracked)
+    api.on['PATCH /v1/products/1'] = () => stored(tracked)
+    const save = async (next: boolean) => {
+      tracked = next
+      await user.click(await button('Lưu thay đổi'))
+      await waitFor(() => expect(sent('PATCH', '/v1/products/1')).toHaveLength(next ? 2 : 1))
+    }
+    await openApp('/products/1')
+    const toggle = async () =>
+      user.click(await screen.findByRole('checkbox', { name: 'Theo dõi tồn kho' }))
+    await screen.findByRole('checkbox', { name: 'Theo dõi tồn kho' })
+    expect(screen.queryByText(/chưa trừ hàng đã bán/)).toBeNull()
+
+    await toggle()
+    await save(false)
+    await screen.findByText('Không theo dõi')
+    expect(screen.queryByText(/chưa trừ hàng đã bán/)).toBeNull()
+
+    await toggle()
+    await screen.findByText(/Số tồn đang ghi 8, chưa trừ hàng đã bán.*Lưu xong hãy kiểm kho/)
+    expect(screen.queryByRole('link', { name: 'Kiểm kho' })).toBeNull()
+    await save(true)
+    await screen.findByText(/Có thể bán 8, chưa trừ hàng đã bán/)
+    expect(screen.getByRole('link', { name: 'Kiểm kho' }).getAttribute('href')).toBe(
+      '/inventory/count?q=Bag',
+    )
+  })
+})
+
 describe('several products at once', () => {
   const row = (id: number, title: string) => ({
     id,

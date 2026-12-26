@@ -439,9 +439,15 @@ func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, 
 		WHERE id = $1 RETURNING inventory_item_id`, v.ID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageID).Scan(&item); err != nil {
 		return 0, err
 	}
-	_, err = tx.Exec(ctx, `UPDATE inventory_item SET sku = nullif($2, ''), tracked = $3, requires_shipping = $4, weight_g = $5,
-		unit_cost = CASE WHEN $6 THEN $7 ELSE unit_cost END WHERE id = $1`,
-		item, sku, v.Tracked, v.RequiresShipping, v.WeightG, setCost, v.UnitCost)
+	var resumed bool
+	if err := tx.QueryRow(ctx, `UPDATE inventory_item SET sku = nullif($2, ''), tracked = $3, requires_shipping = $4, weight_g = $5,
+		unit_cost = CASE WHEN $6 THEN $7 ELSE unit_cost END WHERE id = $1 RETURNING new.tracked AND NOT old.tracked`,
+		item, sku, v.Tracked, v.RequiresShipping, v.WeightG, setCost, v.UnitCost).Scan(&resumed); err != nil {
+		return 0, err
+	}
+	if resumed { // Orders didn't touch its stock in the meantime.
+		_, err = tx.Exec(ctx, `SELECT resume_tracking($1, $2)`, item, auth.User(ctx).ID)
+	}
 	return v.ID, err
 }
 
