@@ -61,6 +61,10 @@ export const orderRowSchema = z.object({
   deliveryStatus: z.string().nullable(),
   cancelledAt: z.string().nullable(),
   closedAt: z.string().nullable(),
+  channel: z.string().nullable(),
+  /** The province or city it's delivered to. */
+  city: z.string().nullable(),
+  note: z.string().nullable(),
 })
 export type OrderRow = z.infer<typeof orderRowSchema>
 

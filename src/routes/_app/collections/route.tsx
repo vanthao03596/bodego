@@ -8,6 +8,7 @@ import { pageTitle } from '../../../config/app'
 import { collectionSortKeys } from '../../../features/collections/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { columns } from './-components/columns'
 
 const search = createListSearch({
   sortKeys: collectionSortKeys,
@@ -37,7 +38,7 @@ function CollectionsLayout() {
           )
         }
       />
-      <ListToolbar placeholder="Tên" />
+      <ListToolbar list="collections" columns={columns} placeholder="Tên" />
       <Outlet />
     </div>
   )

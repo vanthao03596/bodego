@@ -9,6 +9,7 @@ import { pageTitle } from '../../../config/app'
 import { draftKindLabels, draftKinds, draftSortKeys } from '../../../features/orders/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { columns } from './-components/columns'
 
 const search = createListSearch({
   sortKeys: draftSortKeys,
@@ -58,7 +59,7 @@ function DraftsLayout() {
           </SegmentLink>
         ))}
       </SegmentedControl>
-      <ListToolbar placeholder="Tên, email hoặc số điện thoại" />
+      <ListToolbar list="drafts" columns={columns} placeholder="Tên, email hoặc số điện thoại" />
       <Outlet />
     </div>
   )

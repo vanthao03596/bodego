@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { noop, useQuery } from '@tanstack/react-query'
 import { Link, Outlet, createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import {
   Drawer,
@@ -28,6 +28,8 @@ import { GlobalSearch } from './_app/-components/global-search'
 import { useSessionUser } from '../lib/auth/auth'
 import type { SessionUser } from '../lib/auth/session'
 import { formatCount } from '../lib/format'
+import { listSettingsQuery } from '../lib/list-settings'
+import { loadQuery } from '../lib/route-loading'
 
 /** Pathless layout: guards every route below it and renders the app shell. */
 export const Route = createFileRoute('/_app')({
@@ -37,6 +39,9 @@ export const Route = createFileRoute('/_app')({
       throw redirect({ to: '/login', search: { redirect: location.href } })
     }
   },
+  // Before any list shows, so that its tabs and columns don't change right after. A list
+  // without them still works.
+  loader: ({ context }) => loadQuery(context.queryClient, listSettingsQuery).then(noop, noop),
   component: AppLayout,
 })
 

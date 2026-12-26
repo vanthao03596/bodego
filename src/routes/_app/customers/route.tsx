@@ -17,6 +17,7 @@ import {
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
+import { columns } from './-components/columns'
 
 const search = createListSearch({
   sortKeys: customerSortKeys,
@@ -54,7 +55,12 @@ function CustomersLayout() {
           )
         }
       />
-      <ListToolbar placeholder="Tên, email hoặc số điện thoại" filters={[state, groupId]}>
+      <ListToolbar
+        list="customers"
+        columns={columns}
+        placeholder="Tên, email hoặc số điện thoại"
+        filters={[state, groupId]}
+      >
         <FilterChips
           label="Tài khoản"
           param="state"

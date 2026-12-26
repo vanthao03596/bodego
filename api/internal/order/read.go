@@ -26,6 +26,9 @@ type Row struct {
 	DeliveryStatus    *string    `json:"deliveryStatus" doc:"in_transit while a parcel is on its way, else refused if one was, else delivered. Null before anything ships."`
 	CancelledAt       *time.Time `json:"cancelledAt"`
 	ClosedAt          *time.Time `json:"closedAt"`
+	Channel           *string    `json:"channel"`
+	City              *string    `json:"city" doc:"The province or city it's delivered to."`
+	Note              *string    `json:"note"`
 }
 
 // Line is one product in the order, as it was when the customer bought it.

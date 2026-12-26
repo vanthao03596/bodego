@@ -12,6 +12,7 @@ import { inventorySortKeys } from '../../../features/inventory/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
+import { columns } from './-components/columns'
 
 const search = createListSearch({
   sortKeys: inventorySortKeys,
@@ -48,7 +49,12 @@ function InventoryLayout() {
           )
         }
       />
-      <ListToolbar placeholder="Sản phẩm hoặc SKU" filters={[low, locationId]}>
+      <ListToolbar
+        list="inventory"
+        columns={columns}
+        placeholder="Sản phẩm hoặc SKU"
+        filters={[low, locationId]}
+      >
         <RecordField
           label="Địa điểm"
           emptyLabel="Tất cả địa điểm"

@@ -72,6 +72,7 @@ Most sections have the same routes, here for products:
 ```
 _app/products/route.tsx          /products        search schema + toolbar
 _app/products/index.tsx          /products        results table (loaderDeps -> context -> loader)
+_app/products/-components/       (no route)       the columns of the table
 _app/products_/new.tsx           /products/new    create form
 _app/products_/$productId.tsx    /products/:id    the record: edit form, delete
 _app/products_/-components/      (no route)       the form and dialogs of the two pages above
@@ -148,9 +149,15 @@ to defaults. `stripSearchParams` keeps default values out of the URL.
 
 **Filters of a list.** `ListToolbar` keeps them in one row. Few filters are its children and
 stay in view, without labels, so their empty option says of what ("Tất cả danh mục").
-Many go in `more`: behind a button, with the ones that are on next to it. `ListViews` puts
+Many go in `more`: behind a button, with the ones that are on next to it. `tabs` puts
 tabs above the list for what people work from, as on the orders page. Their numbers come
 from `GET /orders/counts`.
+
+**Saved tabs and columns.** Give `ListToolbar` and `ListResults` the same `list` name and
+`columns` (in the route's `-components/columns.tsx`), and people can save the filters that are
+on as a tab of their own, and choose which columns they see. Both are kept per person by the
+API (`src/lib/list-settings.ts`), under the name of the list and the `id` of the columns, so
+don't change those. A column with `startsHidden` waits until someone asks for it.
 
 **Data loading.** The router coordinates and TanStack Query caches, following
 [the router's TanStack Query guide](https://tanstack.com/router/latest/docs/integrations/query)

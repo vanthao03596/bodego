@@ -18,6 +18,7 @@ import {
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
+import { columns } from './-components/columns'
 
 /*
  * This layout owns the search schema and the toolbar; the results are the child
@@ -65,7 +66,12 @@ function ProductsLayout() {
           )
         }
       />
-      <ListToolbar placeholder="Tên hoặc SKU" filters={[status, channelId, categoryId]}>
+      <ListToolbar
+        list="products"
+        columns={columns}
+        placeholder="Tên hoặc SKU"
+        filters={[status, channelId, categoryId]}
+      >
         <FilterChips
           label="Trạng thái"
           param="status"

@@ -25,6 +25,7 @@ import (
 	"github.com/vanthao03596/tanstack-admin/api/internal/discount"
 	"github.com/vanthao03596/tanstack-admin/api/internal/httpapi"
 	"github.com/vanthao03596/tanstack-admin/api/internal/inventory"
+	"github.com/vanthao03596/tanstack-admin/api/internal/listing"
 	"github.com/vanthao03596/tanstack-admin/api/internal/order"
 	"github.com/vanthao03596/tanstack-admin/api/internal/payment"
 	"github.com/vanthao03596/tanstack-admin/api/internal/postgres"
@@ -147,6 +148,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	discount.Register(api, pool)
 	shipping.Register(api, pool)
 	staff.Register(api, pool)
+	listing.Register(api, pool)
 
 	if cfg.WebDir != "" {
 		mux.Handle("GET /", httpapi.Web(cfg.WebDir))

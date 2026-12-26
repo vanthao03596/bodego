@@ -1,14 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-
-import type { Column } from '../../../components/data-table'
-import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import { ListSkeleton } from '../../../components/ui'
 import { collectionsResource } from '../../../features/collections/api'
-import type { CollectionRow, CollectionSortKey } from '../../../features/collections/model'
-import { formatCount } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
+import { columns } from './-components/columns'
 
 export const Route = createFileRoute('/_app/collections/')({
   loaderDeps: ({ search }) => search,
@@ -20,40 +16,13 @@ export const Route = createFileRoute('/_app/collections/')({
   component: CollectionsResults,
 })
 
-const columns: Array<Column<CollectionRow, CollectionSortKey>> = [
-  {
-    id: 'title',
-    header: 'Bộ sưu tập',
-    sortKey: 'title',
-    cell: (collection) => (
-      <RowLink to="/collections/$collectionId" params={{ collectionId: collection.id }}>
-        {collection.title}
-      </RowLink>
-    ),
-  },
-  {
-    id: 'kind',
-    phone: 'plain',
-    header: 'Cách chọn sản phẩm',
-    className: 'text-muted-foreground',
-    cell: (collection) => (collection.conditionCount > 0 ? 'Theo điều kiện' : 'Chọn thủ công'),
-  },
-  {
-    id: 'productCount',
-    header: 'Sản phẩm',
-    sortKey: 'productCount',
-    sortFirst: 'desc',
-    align: 'right',
-    cell: (collection) => formatCount(collection.productCount),
-  },
-]
-
 function CollectionsResults() {
   const { listQueryOptions } = Route.useRouteContext()
   const { data } = useSuspenseQuery(listQueryOptions)
   const { sort, dir } = Route.useSearch()
   return (
     <ListResults
+      list="collections"
       data={data}
       caption="Bộ sưu tập"
       noun="bộ sưu tập"

@@ -13,6 +13,7 @@ import {
 } from '../../../features/transfers/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { columns } from './-components/columns'
 
 const search = createListSearch({
   sortKeys: transferSortKeys,
@@ -45,7 +46,12 @@ function TransfersLayout() {
           )
         }
       />
-      <ListToolbar placeholder="Mã tham chiếu hoặc địa điểm" filters={[status]}>
+      <ListToolbar
+        list="transfers"
+        columns={columns}
+        placeholder="Mã tham chiếu hoặc địa điểm"
+        filters={[status]}
+      >
         <FilterChips
           label="Trạng thái"
           param="status"

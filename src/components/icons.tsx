@@ -45,6 +45,18 @@ export const ChevronRightIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const MoreIcon = (props: IconProps) => (
+  <Icon {...props} strokeWidth={3}>
+    <path d="M6 12h.01M12 12h.01M18 12h.01" />
+  </Icon>
+)
+
+export const ColumnsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zM9.5 4v16M14.5 4v16" />
+  </Icon>
+)
+
 export const GripIcon = (props: IconProps) => (
   <Icon {...props} strokeWidth={3}>
     <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />

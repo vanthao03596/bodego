@@ -98,11 +98,16 @@ const roleKey = "role"
 
 // AdminOnly limits an operation to admins. Without it, viewers can read
 // everything and editors can also change everything.
-func AdminOnly(op *huma.Operation) {
+func AdminOnly(op *huma.Operation) { require(op, "admin") }
+
+// Everyone lets viewers change something too: what is only theirs.
+func Everyone(op *huma.Operation) { require(op, "viewer") }
+
+func require(op *huma.Operation, role string) {
 	if op.Metadata == nil {
 		op.Metadata = map[string]any{}
 	}
-	op.Metadata[roleKey] = "admin"
+	op.Metadata[roleKey] = role
 }
 
 func requiredRole(op *huma.Operation) string {

@@ -37,6 +37,7 @@ var taken = map[string]struct{ field, message string }{
 	"price_list_price_pkey":            {"prices", "Một biến thể đang có hai giá cho cùng số lượng."},
 	"product_image_pkey":               {"images", "Một ảnh được thêm hai lần."},
 	"category_name_key":                {"name", "Đã có danh mục khác dùng tên này."},
+	"saved_view_name_key":              {"name", "Bạn đã có tab khác dùng tên này."},
 	"users_email_key":                  {"email", "Email này đã có quyền truy cập."},
 }
 

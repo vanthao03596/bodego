@@ -5,13 +5,7 @@ import { z } from 'zod'
 import { orderCountsQuery } from '../../../features/orders/api'
 import { PlusIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
-import {
-  DateRangeFilter,
-  FilterChips,
-  ListToolbar,
-  ListViews,
-  SelectFilter,
-} from '../../../components/list'
+import { DateRangeFilter, FilterChips, ListToolbar, SelectFilter } from '../../../components/list'
 import type { AppliedFilter } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -31,7 +25,9 @@ import {
 import type { DeliveryStatus, OrderNeed } from '../../../features/orders/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { formatDate } from '../../../lib/format'
+import { useOpenView } from '../../../lib/list-settings'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { columns } from './-components/columns'
 
 const search = createListSearch({
   sortKeys: orderSortKeys,
@@ -84,14 +80,19 @@ function OrdersLayout() {
     { label: orderNeedLabels.refund, search: { needs: 'refund' }, count: counts?.refund },
     { label: orderNeedLabels.return, search: { needs: 'return' }, count: counts?.return },
   ]
-  const open =
+  const saved = useOpenView('orders')
+  const tab =
     tabs.find(({ search: view }) =>
       needs ? view.needs === needs : delivery !== undefined && view.delivery === delivery,
     ) ?? tabs[0]
-  const views = tabs.map((tab) => ({ ...tab, selected: tab === open }))
+  const views = tabs.map((one) => ({ ...one, selected: one === tab }))
 
-  // The open tab already says what its own filter does.
+  // The open tab already says what its own filter does. Under one of the person's own, all show.
+  const open = saved ? tabs[0] : tab
   const applied: Array<AppliedFilter> = []
+  if (saved && needs) {
+    applied.push({ label: 'Việc cần làm', value: orderNeedLabels[needs], params: ['needs'] })
+  }
   if (state) {
     applied.push({ label: 'Trạng thái', value: orderStateLabels[state], params: ['state'] })
   }
@@ -129,8 +130,10 @@ function OrdersLayout() {
           )
         }
       />
-      <ListViews label="Đơn hàng theo việc cần làm" views={views} />
       <ListToolbar
+        list="orders"
+        columns={columns}
+        tabs={{ label: 'Đơn hàng theo việc cần làm', views }}
         placeholder="Tên, SĐT, mã đơn, vận đơn"
         view={open.search}
         more={{
