@@ -39,7 +39,12 @@ import { addressLines, toAddressForm } from '../../../features/customers/model'
 import { allLocationsQuery } from '../../../features/inventory/api'
 import { draftQuote, draftsResource, placeDraft } from '../../../features/orders/api'
 import type { Draft } from '../../../features/orders/api'
-import { blankDraft, draftFormSchema, toDraftForm } from '../../../features/orders/draft'
+import {
+  blankDraft,
+  draftFormSchema,
+  propertyLabel,
+  toDraftForm,
+} from '../../../features/orders/draft'
 import { gatewayLabels, gateways, quoteReason } from '../../../features/orders/model'
 import type { Quote, SavedDraft } from '../../../features/orders/model'
 import { variantSearch } from '../../../features/products/api'
@@ -71,12 +76,12 @@ export const Route = createFileRoute('/_app/orders_/new')({
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Draft not found"
-      description="It may have been ordered or deleted already."
-      action={<ButtonLink to="/drafts">Drafts and carts</ButtonLink>}
+      title="Không tìm thấy đơn nháp"
+      description="Có thể đơn đã được đặt hoặc đã bị xóa."
+      action={<ButtonLink to="/drafts">Đơn nháp và giỏ hàng</ButtonLink>}
     />
   ),
-  head: () => ({ meta: [{ title: pageTitle('New order', 'Orders') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Tạo đơn hàng', 'Đơn hàng') }] }),
   component: NewOrderPage,
 })
 
@@ -119,7 +124,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
         { draft, total: quote.total },
         {
           onSuccess: async (order) => {
-            toast.success(`Placed ${order.number}.`)
+            toast.success(`Đã tạo đơn ${order.number}.`)
             await navigate({
               to: '/orders/$orderId',
               params: { orderId: order.id },
@@ -174,7 +179,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
       setValue('phone', customer.phone ?? '')
       setValue('address', toAddressForm(customer.addresses[0] ?? null))
     } catch (error) {
-      toast.error(`Couldn't load the address: ${errorMessage(error)}`)
+      toast.error(`Không tải được địa chỉ: ${errorMessage(error)}`)
     }
   }
 
@@ -197,32 +202,32 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
         back={
           saved ? (
             <ButtonLink to="/drafts" variant="ghost" size="sm" className="-ml-2.5">
-              Drafts and carts
+              Đơn nháp và giỏ hàng
             </ButtonLink>
           ) : (
             <ButtonLink to="/orders" variant="ghost" size="sm" className="-ml-2.5">
-              All orders
+              Tất cả đơn hàng
             </ButtonLink>
           )
         }
-        title={cart ? 'Abandoned cart' : saved ? 'Draft order' : 'New order'}
+        title={cart ? 'Giỏ hàng bỏ dở' : saved ? 'Đơn nháp' : 'Tạo đơn hàng'}
         description={
           cart
-            ? 'A customer filled this cart but never ordered.'
-            : 'For an order you took by phone, by message or in person.'
+            ? 'Khách đã thêm hàng vào giỏ nhưng chưa đặt.'
+            : 'Dành cho đơn khách đặt qua điện thoại, tin nhắn hoặc tại cửa hàng.'
         }
         actions={
           cart
             ? !started &&
               canEdit && (
                 <Button variant="primary" onClick={() => setStarted(true)}>
-                  Start an order from it
+                  Tạo đơn từ giỏ này
                 </Button>
               )
             : saved && (
                 <DeleteButton
                   name="this draft"
-                  description="This can't be undone."
+                  description="Không thể hoàn tác thao tác này."
                   mutation={draftsResource.mutations.remove(saved.id)}
                   queryKey={draftsResource.keys.detail(saved.id)}
                   leave={() => navigate({ to: '/drafts', replace: true, ignoreBlocker: true })}
@@ -236,15 +241,15 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
           className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
         >
           <div className="min-w-0 space-y-6">
-            <FormSection title="Products">
+            <FormSection title="Sản phẩm">
               <Controller
                 control={control}
                 name="channelId"
                 render={({ field: { onChange, ...field } }) => (
                   <RecordField
-                    label="Sales channel"
-                    hint="Its prices apply, and only what's on sale there can be ordered."
-                    emptyLabel="None"
+                    label="Kênh bán hàng"
+                    hint="Áp dụng giá của kênh này, và chỉ đặt được sản phẩm đang bán trên kênh."
+                    emptyLabel="Không có"
                     options={channels.items}
                     onValueChange={onChange}
                     {...field}
@@ -252,14 +257,14 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 )}
               />
               <SearchPicker
-                label="Add a product"
-                placeholder="Name or SKU"
+                label="Thêm sản phẩm"
+                placeholder="Tên hoặc SKU"
                 query={(q) => variantSearch(q, values.channelId)}
                 items={({ items }) => items}
                 option={(variant) => ({
                   key: String(variant.id),
                   label: variantName(variant.productTitle, variant.title),
-                  detail: `${formatMoney(variant.price)}${variant.tracked ? `, ${formatCount(variant.available)} available` : ''}`,
+                  detail: `${formatMoney(variant.price)}${variant.tracked ? `, còn ${formatCount(variant.available)}` : ''}`,
                 })}
                 onPick={(variant) =>
                   lines.append(
@@ -291,18 +296,18 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                           <p className="font-medium">{line.label}</p>
                           {Object.entries(line.properties ?? {}).map(([name, value]) => (
                             <p key={name} className="text-gray-600 dark:text-gray-400">
-                              {name}: {String(value)}
+                              {propertyLabel(name)}: {String(value)}
                             </p>
                           ))}
                           {price && (
                             <p className="text-gray-600 dark:text-gray-400">
-                              {formatMoney(price.unitPrice)} each
-                              {price.discount > 0 && `, ${formatMoney(price.discount)} off`}
+                              {formatMoney(price.unitPrice)} mỗi sản phẩm
+                              {price.discount > 0 && `, giảm ${formatMoney(price.discount)}`}
                             </p>
                           )}
                         </div>
                         <Input
-                          aria-label={`Quantity of ${line.label}`}
+                          aria-label={`Số lượng ${line.label}`}
                           inputMode="numeric"
                           autoComplete="off"
                           aria-invalid={errors.lines?.[index]?.quantity ? true : undefined}
@@ -312,14 +317,14 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                         <Button
                           variant="ghost"
                           size="sm"
-                          aria-label={`Remove ${line.label}`}
+                          aria-label={`Bỏ ${line.label}`}
                           onClick={() => lines.remove(index)}
                         >
                           <CloseIcon />
                         </Button>
                         <TextField
-                          label={`Note for ${line.label}`}
-                          placeholder="A name to engrave, for example"
+                          label={`Ghi chú cho ${line.label}`}
+                          placeholder="Ví dụ: tên cần khắc"
                           autoComplete="off"
                           className="w-full"
                           error={errors.lines?.[index]?.note?.message}
@@ -332,7 +337,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
               )}
             </FormSection>
 
-            <FormSection title="Customer">
+            <FormSection title="Khách hàng">
               {values.customer ? (
                 <PickedList
                   items={[values.customer]}
@@ -341,13 +346,13 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 />
               ) : (
                 <SearchPicker
-                  label="Existing customer (optional)"
-                  placeholder="Name, email or phone"
+                  label="Khách hàng có sẵn (không bắt buộc)"
+                  placeholder="Tên, email hoặc số điện thoại"
                   query={customerSearch}
                   items={({ items }) => items}
                   option={(customer) => ({
                     key: String(customer.id),
-                    label: customer.name || customer.email || customer.phone || 'Customer',
+                    label: customer.name || customer.email || customer.phone || 'Khách hàng',
                     detail: customer.phone ?? customer.email ?? undefined,
                   })}
                   onPick={(customer) => void pickCustomer(customer.id, customer.name)}
@@ -362,7 +367,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   {...register('email')}
                 />
                 <TextField
-                  label="Phone"
+                  label="Số điện thoại"
                   type="tel"
                   autoComplete="off"
                   error={errors.phone?.message}
@@ -371,18 +376,18 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
               </div>
             </FormSection>
 
-            <FormSection title="Delivery">
+            <FormSection title="Giao hàng">
               {pickupLocations.length > 0 && (
                 <Controller
                   control={control}
                   name="pickupLocationId"
                   render={({ field: { onChange, ...field } }) => (
                     <RecordField
-                      label="How the customer gets it"
-                      emptyLabel="We deliver it"
+                      label="Cách nhận hàng"
+                      emptyLabel="Giao tận nơi"
                       options={pickupLocations.map(({ id, name }) => ({
                         id,
-                        name: `They collect it at ${name}`,
+                        name: `Khách đến nhận tại ${name}`,
                       }))}
                       onValueChange={onChange}
                       {...field}
@@ -394,9 +399,9 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 <>
                   {addresses.length > 1 && (
                     <SelectField
-                      label="Saved addresses"
+                      label="Địa chỉ đã lưu"
                       options={[
-                        { value: '-1', label: 'Another address', disabled: true },
+                        { value: '-1', label: 'Địa chỉ khác', disabled: true },
                         ...addresses.map((address, index) => ({
                           value: String(index),
                           label: addressLines(address).join(', '),
@@ -424,9 +429,9 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
               )}
             </FormSection>
 
-            <FormSection title="Billing address">
+            <FormSection title="Địa chỉ thanh toán">
               <FormCheckboxField
-                label={collected ? 'No billing address' : 'Same as the delivery address'}
+                label={collected ? 'Không có địa chỉ thanh toán' : 'Giống địa chỉ giao hàng'}
                 control={control}
                 name="sameBilling"
               />
@@ -440,7 +445,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
           </div>
 
           <div className="min-w-0 space-y-6">
-            <FormSection title="Shipping and payment">
+            <FormSection title="Vận chuyển và thanh toán">
               {!collected && started && (
                 <Controller
                   control={control}
@@ -459,7 +464,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 name="paymentMethod"
                 render={({ field: { onChange, ...field } }) => (
                   <ChoiceField
-                    label="Customer pays by"
+                    label="Khách thanh toán bằng"
                     options={gateways}
                     labels={gatewayLabels}
                     onValueChange={onChange}
@@ -468,7 +473,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 )}
               />
               <TextField
-                label="Discount code"
+                label="Mã giảm giá"
                 autoComplete="off"
                 spellCheck={false}
                 {...register('codes')}
@@ -486,14 +491,14 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                     </p>
                   ))}
               <TextareaField
-                label="Note"
+                label="Ghi chú"
                 rows={2}
                 error={errors.note?.message}
                 {...register('note')}
               />
             </FormSection>
 
-            <FormSection title="Total">
+            <FormSection title="Tổng cộng">
               {quote && values.lines.length > 0 && (
                 <Totals quote={quote} className={cn(!priced && 'opacity-60')} />
               )}
@@ -510,14 +515,14 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   disabled={saving || (current.success && (!priced || !!quote?.needsShipping))}
                 >
                   {saving && <Spinner className="size-3.5" />}
-                  {saving ? 'Placing' : 'Place order'}
+                  {saving ? 'Đang tạo đơn' : 'Đặt hàng'}
                 </Button>
               )}
               {stored && !saving && (
                 <p role="status" className="text-xs text-gray-600 dark:text-gray-400">
-                  Saved. You can go on with it later under{' '}
+                  Đã lưu. Bạn có thể làm tiếp sau trong mục{' '}
                   <Link to="/drafts" className="text-blue-600 hover:underline dark:text-blue-400">
-                    Drafts and carts
+                    Đơn nháp và giỏ hàng
                   </Link>
                   .
                 </p>
@@ -543,20 +548,21 @@ function ShippingOptions({
   if (!quote || (quote.shippingOptions.length === 0 && !quote.needsShipping)) {
     return (
       <p className="text-sm text-gray-600 dark:text-gray-400">
-        {quote ? 'Nothing here has to be shipped.' : 'Add products to see the shipping methods.'}
+        {quote ? 'Không có sản phẩm nào cần giao.' : 'Thêm sản phẩm để xem phương thức vận chuyển.'}
       </p>
     )
   }
   if (quote.shippingOptions.length === 0) {
     return (
       <p className="text-sm text-gray-600 dark:text-gray-400">
-        Nothing delivers to this address. Check the city, or the shipping settings.
+        Không có phương thức nào giao đến địa chỉ này. Kiểm tra tỉnh, thành phố hoặc cài đặt vận
+        chuyển.
       </p>
     )
   }
   return (
     <Field>
-      <FieldLabel>Shipping method</FieldLabel>
+      <FieldLabel>Phương thức vận chuyển</FieldLabel>
       <RadioGroup
         value={value === null ? null : String(value)}
         onValueChange={(next) => next !== null && onValueChange(Number(next))}
@@ -567,7 +573,7 @@ function ShippingOptions({
               <RadioIndicator />
             </Radio>
             <span className="flex-1">{name}</span>
-            <span className="tabular-nums">{price === 0 ? 'Free' : formatMoney(price)}</span>
+            <span className="tabular-nums">{price === 0 ? 'Miễn phí' : formatMoney(price)}</span>
           </label>
         ))}
       </RadioGroup>
@@ -577,10 +583,10 @@ function ShippingOptions({
 
 function Totals({ quote, className }: { quote: Quote; className?: string }) {
   const rows = [
-    ['Subtotal', quote.subtotal],
-    ...(quote.discountTotal > 0 ? ([['Discounts', -quote.discountTotal]] as const) : []),
-    ['Shipping', quote.shippingTotal],
-    ['Tax', quote.taxTotal],
+    ['Tạm tính', quote.subtotal],
+    ...(quote.discountTotal > 0 ? ([['Khuyến mãi', -quote.discountTotal]] as const) : []),
+    ['Vận chuyển', quote.shippingTotal],
+    ['Thuế', quote.taxTotal],
   ] as const
   return (
     <dl className={cn('grid gap-2 text-sm transition-opacity', className)}>
@@ -591,7 +597,7 @@ function Totals({ quote, className }: { quote: Quote; className?: string }) {
         </div>
       ))}
       <div className="flex justify-between gap-4 text-base font-semibold">
-        <dt>Total</dt>
+        <dt>Tổng cộng</dt>
         <dd className="tabular-nums">{formatMoney(quote.total)}</dd>
       </div>
     </dl>

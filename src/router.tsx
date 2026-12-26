@@ -21,11 +21,11 @@ export const queryClient = new QueryClient({
         // Read by a loader (nothing on screen uses it yet): the route shows its
         // not-found panel, so there's no outdated record to warn about.
         if (query.getObserversCount() === 0) return
-        toast.error('Something on this page no longer exists. What you see is out of date.')
+        toast.error('Có dữ liệu trên trang này không còn nữa. Nội dung bạn thấy đã cũ.')
         return
       }
       toast.error(
-        `Couldn't refresh this page: ${errorMessage(error)} What you see may be out of date.`,
+        `Không làm mới được trang: ${errorMessage(error)} Nội dung bạn thấy có thể đã cũ.`,
       )
     },
   }),

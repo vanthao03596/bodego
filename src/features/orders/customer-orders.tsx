@@ -17,39 +17,39 @@ export function CustomerOrders({ customerId }: { customerId: number }) {
   )
   return (
     <section className="space-y-3">
-      <h2 className="text-base font-semibold">Latest orders</h2>
+      <h2 className="text-base font-semibold">Đơn hàng gần đây</h2>
       {data ? (
         data.items.length === 0 ? (
-          <p className="text-sm text-gray-600 dark:text-gray-400">No orders yet.</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400">Chưa có đơn hàng nào.</p>
         ) : (
           <DataTable
-            caption="Latest orders"
+            caption="Đơn hàng gần đây"
             rows={data.items}
             rowKey={(order) => order.id}
             columns={[
               {
                 id: 'number',
-                header: 'Order',
+                header: 'Đơn hàng',
                 cell: (order) => (
                   <RowLink to="/orders/$orderId" params={{ orderId: order.id }}>
                     {order.number}
                   </RowLink>
                 ),
               },
-              { id: 'date', header: 'Date', cell: (order) => formatDate(order.createdAt) },
+              { id: 'date', header: 'Ngày', cell: (order) => formatDate(order.createdAt) },
               {
                 id: 'payment',
-                header: 'Payment',
+                header: 'Thanh toán',
                 cell: (order) => <FinancialBadge status={order.financialStatus} />,
               },
               {
                 id: 'shipping',
-                header: 'Shipping',
+                header: 'Vận chuyển',
                 cell: (order) => <FulfillmentBadge status={order.fulfillmentStatus} />,
               },
               {
                 id: 'total',
-                header: 'Total',
+                header: 'Tổng cộng',
                 align: 'right',
                 cell: (order) => formatMoney(order.total),
               },
@@ -60,7 +60,7 @@ export function CustomerOrders({ customerId }: { customerId: number }) {
         <div role="alert" className="text-sm text-red-600 dark:text-red-400">
           <p>{errorMessage(error)}</p>
           <Button size="sm" className="mt-2" onClick={() => void refetch()}>
-            Try again
+            Thử lại
           </Button>
         </div>
       ) : (

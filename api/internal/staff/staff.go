@@ -74,7 +74,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 
 	rest.Handle(api, http.MethodDelete, "/v1/users/{id}", "Remove a staff member", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		if in.ID == auth.User(ctx).ID {
-			return nil, rest.Conflict("You can't remove yourself. Ask another admin.")
+			return nil, rest.Conflict("Bạn không thể tự xóa mình. Hãy nhờ quản trị viên khác.")
 		}
 		return nil, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 			if err := rest.Changed(tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, in.ID)); err != nil {
@@ -103,7 +103,7 @@ func keepAnAdmin(ctx context.Context, tx pgx.Tx) error {
 	var left bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE role = 'admin' AND status = 'active')`).Scan(&left)
 	if err == nil && !left {
-		return rest.Conflict("At least one active admin is needed.")
+		return rest.Conflict("Cần có ít nhất một quản trị viên đang hoạt động.")
 	}
 	return err
 }

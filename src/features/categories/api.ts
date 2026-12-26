@@ -10,7 +10,7 @@ const categorySchema = z.object({
 export type Category = z.infer<typeof categorySchema>
 
 export const categoryFormSchema = z.object({
-  name: z.string().trim().min(1, 'Enter a name.').max(100, 'Keep it under 100 characters.'),
+  name: z.string().trim().min(1, 'Nhập tên.').max(100, 'Nhập tối đa 100 ký tự.'),
 })
 type CategoryInput = z.output<typeof categoryFormSchema>
 

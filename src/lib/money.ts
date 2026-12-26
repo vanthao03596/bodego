@@ -4,7 +4,7 @@ import { appConfig } from '../config/app'
 
 /*
  * The API sends every amount as a whole number of the currency's smallest unit:
- * 150000 is ₫150,000, but would be $1,500.00.
+ * 150000 is 150.000 ₫, but would be 1.500,00 $.
  */
 
 const formatter = new Intl.NumberFormat(appConfig.locale, {
@@ -12,7 +12,8 @@ const formatter = new Intl.NumberFormat(appConfig.locale, {
   currency: appConfig.currency,
 })
 const digits = formatter.resolvedOptions().maximumFractionDigits ?? 0
-const plain = new Intl.NumberFormat('en-US', {
+// With cents, `parseMoney` reads the dot as the decimal separator.
+const plain = new Intl.NumberFormat(digits === 0 ? appConfig.locale : 'en-US', {
   minimumFractionDigits: digits,
   maximumFractionDigits: digits,
 })
@@ -42,13 +43,13 @@ export function parseMoney(text: string) {
 export const optionalMoney = z.string().transform((text, context) => {
   if (text.trim() === '') return null
   const amount = parseMoney(text)
-  if (Number.isNaN(amount)) context.addIssue({ code: 'custom', message: 'Enter an amount.' })
+  if (Number.isNaN(amount)) context.addIssue({ code: 'custom', message: 'Nhập số tiền.' })
   return amount
 })
 
 export const requiredMoney = z.string().transform((text, context) => {
   const amount = parseMoney(text)
-  if (Number.isNaN(amount)) context.addIssue({ code: 'custom', message: 'Enter an amount.' })
+  if (Number.isNaN(amount)) context.addIssue({ code: 'custom', message: 'Nhập số tiền.' })
   return amount
 })
 
@@ -58,7 +59,7 @@ export const optionalWhole = (min = 1) =>
     if (text.trim() === '') return null
     const value = Number(text)
     if (!Number.isInteger(value) || value < min || value > 1_000_000_000) {
-      context.addIssue({ code: 'custom', message: `Enter a whole number, ${min} or more.` })
+      context.addIssue({ code: 'custom', message: `Nhập số nguyên từ ${min} trở lên.` })
     }
     return value
   })

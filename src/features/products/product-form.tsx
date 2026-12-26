@@ -89,9 +89,9 @@ export function ProductForm({
     <form onSubmit={submit} noValidate>
       <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-6">
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <FormSection title="Product">
+          <FormSection title="Sản phẩm">
             <TextField
-              label="Title"
+              label="Tên"
               autoComplete="off"
               error={errors.title?.message}
               {...register('title', {
@@ -104,9 +104,9 @@ export function ProductForm({
               })}
             />
             <TextField
-              label="Handle"
+              label="Đường dẫn"
               autoComplete="off"
-              hint="The last part of the product's web address."
+              hint="Phần cuối trong địa chỉ web của sản phẩm."
               error={errors.handle?.message}
               {...register('handle')}
             />
@@ -115,7 +115,7 @@ export function ProductForm({
               name="description"
               render={({ field, fieldState }) => (
                 <RichTextField
-                  label="Description"
+                  label="Mô tả"
                   value={field.value}
                   onValueChange={field.onChange}
                   onBlur={field.onBlur}
@@ -125,16 +125,16 @@ export function ProductForm({
               )}
             />
           </FormSection>
-          <FormSection title="Visibility">
+          <FormSection title="Hiển thị">
             <Controller
               control={control}
               name="status"
               render={({ field: { onChange, ...field } }) => (
                 <ChoiceField
-                  label="Status"
+                  label="Trạng thái"
                   options={productStatuses}
                   labels={productStatusLabels}
-                  hint="Only active products can be sold."
+                  hint="Chỉ bán được sản phẩm đang bán."
                   onValueChange={onChange}
                   {...field}
                 />
@@ -145,8 +145,8 @@ export function ProductForm({
               name="categoryId"
               render={({ field: { onChange, ...field } }) => (
                 <RecordField
-                  label="Category"
-                  emptyLabel="None"
+                  label="Danh mục"
+                  emptyLabel="Không có"
                   options={categories.items}
                   onValueChange={onChange}
                   {...field}
@@ -167,7 +167,7 @@ export function ProductForm({
           </FormSection>
         </div>
 
-        <FormSection title="Images" description="The first one is shown in lists.">
+        <FormSection title="Hình ảnh" description="Ảnh đầu tiên hiện trong danh sách.">
           <Controller
             control={control}
             name="images"
@@ -185,21 +185,21 @@ export function ProductForm({
         </FormSection>
 
         <FormSection
-          title="Options"
-          description="What the customer chooses, such as size or color. Each combination is a variant."
+          title="Phân loại"
+          description="Những gì khách chọn, như kích cỡ hoặc màu. Mỗi cách kết hợp là một biến thể."
         >
           {options.map((option, index) => (
             <OptionRow key={index} option={option} index={index} change={change} />
           ))}
           {errors.options && (
             <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-              {errors.options.message ?? 'Every option needs a name and values.'}
+              {errors.options.message ?? 'Mỗi phân loại cần có tên và giá trị.'}
             </p>
           )}
           {options.length < 3 && <NewOption options={options} change={change} />}
         </FormSection>
 
-        <FormSection title={options.length === 0 ? 'Price and stock' : 'Variants'}>
+        <FormSection title={options.length === 0 ? 'Giá và tồn kho' : 'Biến thể'}>
           {(errors.variants?.root?.message ?? errors.variants?.message) && (
             <p role="alert" className="text-sm text-red-600 dark:text-red-400">
               {errors.variants?.root?.message ?? errors.variants?.message}
@@ -209,20 +209,20 @@ export function ProductForm({
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-gray-600 dark:text-gray-400">
                 <tr>
-                  {options.length > 0 && <Heading>Variant</Heading>}
-                  <Heading>Price</Heading>
-                  <Heading>Compare at</Heading>
-                  <Heading>Cost</Heading>
+                  {options.length > 0 && <Heading>Biến thể</Heading>}
+                  <Heading>Giá</Heading>
+                  <Heading>Giá so sánh</Heading>
+                  <Heading>Giá vốn</Heading>
                   <Heading>SKU</Heading>
-                  <Heading>Weight (g)</Heading>
-                  <Heading center>Track stock</Heading>
-                  <Heading center>Sell at zero</Heading>
-                  <Heading center>Ships</Heading>
-                  <Heading center>Taxed</Heading>
-                  <Heading>{product ? 'Available' : 'In stock'}</Heading>
+                  <Heading>Cân nặng (g)</Heading>
+                  <Heading center>Theo dõi tồn kho</Heading>
+                  <Heading center>Bán khi hết hàng</Heading>
+                  <Heading center>Cần giao hàng</Heading>
+                  <Heading center>Tính thuế</Heading>
+                  <Heading>{product ? 'Có thể bán' : 'Tồn kho'}</Heading>
                   {options.length > 0 && (
                     <th scope="col">
-                      <span className="sr-only">Remove</span>
+                      <span className="sr-only">Bỏ</span>
                     </th>
                   )}
                 </tr>
@@ -241,19 +241,19 @@ export function ProductForm({
                         </th>
                       )}
                       <Cell
-                        label={of('Price')}
+                        label={of('Giá')}
                         inputMode="numeric"
                         error={rowErrors?.price?.message}
                         {...register(`variants.${index}.price`)}
                       />
                       <Cell
-                        label={of('Compare at')}
+                        label={of('Giá so sánh')}
                         inputMode="numeric"
                         error={rowErrors?.compareAtPrice?.message}
                         {...register(`variants.${index}.compareAtPrice`)}
                       />
                       <Cell
-                        label={of('Cost')}
+                        label={of('Giá vốn')}
                         inputMode="numeric"
                         error={rowErrors?.unitCost?.message}
                         {...register(`variants.${index}.unitCost`)}
@@ -264,7 +264,7 @@ export function ProductForm({
                         {...register(`variants.${index}.sku`)}
                       />
                       <Cell
-                        label={of('Weight in grams')}
+                        label={of('Cân nặng (gam)')}
                         inputMode="numeric"
                         narrow
                         error={rowErrors?.weightG?.message}
@@ -272,10 +272,10 @@ export function ProductForm({
                       />
                       {(
                         [
-                          ['tracked', 'Track stock'],
-                          ['oversell', 'Sell at zero'],
-                          ['requiresShipping', 'Ships'],
-                          ['taxable', 'Taxed'],
+                          ['tracked', 'Theo dõi tồn kho'],
+                          ['oversell', 'Bán khi hết hàng'],
+                          ['requiresShipping', 'Cần giao hàng'],
+                          ['taxable', 'Tính thuế'],
                         ] as const
                       ).map(([field, label]) => (
                         <td key={field} className="px-2 py-3 text-center">
@@ -297,12 +297,12 @@ export function ProductForm({
                               {formatCount(saved.available)}
                             </Link>
                           ) : (
-                            <span className="text-gray-500 dark:text-gray-400">Not tracked</span>
+                            <span className="text-gray-500 dark:text-gray-400">Không theo dõi</span>
                           )}
                         </td>
                       ) : (
                         <Cell
-                          label={of('In stock')}
+                          label={of('Tồn kho')}
                           inputMode="numeric"
                           narrow
                           error={rowErrors?.initialStock?.message}
@@ -314,7 +314,7 @@ export function ProductForm({
                           <Button
                             variant="ghost"
                             size="sm"
-                            aria-label={`Remove ${name}`}
+                            aria-label={`Bỏ ${name}`}
                             onClick={() => variants.remove(index)}
                           >
                             <CloseIcon />
@@ -330,26 +330,26 @@ export function ProductForm({
         </FormSection>
 
         <FormSection
-          title="Details"
-          description="Facts such as material or brand. Collections can select products by them."
+          title="Thông tin thêm"
+          description="Thông tin như chất liệu hoặc thương hiệu. Bộ sưu tập có thể chọn sản phẩm theo thông tin này."
         >
           {attributes.fields.map((field, index) => (
             <div key={field.id} className="flex items-end gap-3">
               <TextField
-                label="Name"
+                label="Tên"
                 autoComplete="off"
                 className="min-w-0 flex-1"
                 {...register(`attributes.${index}.name`)}
               />
               <TextField
-                label="Value"
+                label="Giá trị"
                 autoComplete="off"
                 className="min-w-0 flex-1"
                 {...register(`attributes.${index}.value`)}
               />
               <Button
                 variant="ghost"
-                aria-label="Remove this detail"
+                aria-label="Bỏ thông tin này"
                 onClick={() => attributes.remove(index)}
               >
                 <CloseIcon />
@@ -367,7 +367,7 @@ export function ProductForm({
             onClick={() => attributes.append({ name: '', value: '' })}
           >
             <PlusIcon />
-            Add detail
+            Thêm thông tin
           </Button>
         </FormSection>
       </fieldset>
@@ -438,7 +438,7 @@ function OptionRow({
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-md border border-gray-200 p-3 dark:border-gray-800">
       <div className="flex items-end justify-between gap-3">
         <TextField
-          label="Option"
+          label="Phân loại"
           autoComplete="off"
           className="min-w-0"
           value={option.name}
@@ -449,7 +449,7 @@ function OptionRow({
           size="sm"
           onClick={() => change((state) => removeOption(state, index))}
         >
-          Remove option
+          Bỏ phân loại
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -462,8 +462,8 @@ function OptionRow({
           />
         ))}
         <Input
-          aria-label={`New value for ${option.name}`}
-          placeholder="Add a value"
+          aria-label={`Giá trị mới cho ${option.name}`}
+          placeholder="Thêm giá trị"
           autoComplete="off"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -500,7 +500,7 @@ function ValueInput({
   return (
     <span className="relative">
       <Input
-        aria-label={`Value ${value}`}
+        aria-label={`Giá trị ${value}`}
         autoComplete="off"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
@@ -514,7 +514,7 @@ function ValueInput({
       />
       <UiButton
         data-variant="ghost"
-        aria-label={`Remove ${value}`}
+        aria-label={`Bỏ ${value}`}
         onClick={onRemove}
         className="absolute top-1/2 right-1 size-6 -translate-y-1/2"
       >
@@ -544,7 +544,7 @@ function NewOption({ options, change }: { options: OptionState['options']; chang
     return (
       <Button size="sm" className="justify-self-start" onClick={() => setOpen(true)}>
         <PlusIcon />
-        Add option
+        Thêm phân loại
       </Button>
     )
   }
@@ -553,7 +553,7 @@ function NewOption({ options, change }: { options: OptionState['options']; chang
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the keys come from its inputs
     <div
       role="group"
-      aria-label="New option"
+      aria-label="Phân loại mới"
       className="flex flex-wrap items-end gap-3"
       onKeyDown={(event) => {
         if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
@@ -562,15 +562,15 @@ function NewOption({ options, change }: { options: OptionState['options']; chang
       }}
     >
       <TextField
-        label="Name"
-        placeholder="Size"
+        label="Tên"
+        placeholder="Kích cỡ"
         autoComplete="off"
-        error={taken ? 'There is an option with this name.' : undefined}
+        error={taken ? 'Đã có phân loại tên này.' : undefined}
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
       <TextField
-        label="Values, separated by commas"
+        label="Các giá trị, cách nhau bằng dấu phẩy"
         placeholder="S, M, L"
         autoComplete="off"
         className="min-w-48 flex-1"
@@ -578,10 +578,10 @@ function NewOption({ options, change }: { options: OptionState['options']; chang
         onChange={(event) => setValues(event.target.value)}
       />
       <Button onClick={add} disabled={!ready}>
-        Add
+        Thêm
       </Button>
       <Button variant="ghost" onClick={() => setOpen(false)}>
-        Cancel
+        Hủy
       </Button>
     </div>
   )

@@ -12,11 +12,11 @@ import { adjustmentReasonLabels, adjustmentReasons } from './model'
 import type { AdjustmentReason, InventoryItem } from './model'
 
 const formSchema = z.object({
-  locationId: z.coerce.number<string>().int().positive('Choose a location.'),
+  locationId: z.coerce.number<string>().int().positive('Chọn một địa điểm.'),
   delta: z.string().transform((text, context) => {
     const delta = Number(text.trim().replace('−', '-'))
     if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1_000_000) {
-      context.addIssue({ code: 'custom', message: 'Enter how many to add, or -3 to remove 3.' })
+      context.addIssue({ code: 'custom', message: 'Nhập số lượng cần thêm, hoặc -3 để bớt 3.' })
     }
     return delta
   }),
@@ -43,7 +43,8 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
     schema: formSchema,
     values: { locationId: String(item.levels[0]?.locationId ?? ''), delta: '', reason: 'received' },
     serverError: adjust.error,
-    onSubmit: (values) => adjust.mutate({ key, ...values }, closeWith(onClose, 'Stock updated.')),
+    onSubmit: (values) =>
+      adjust.mutate({ key, ...values }, closeWith(onClose, 'Đã cập nhật tồn kho.')),
   })
   const [locationId, delta] = watch(['locationId', 'delta'])
   const level = item.levels.find((other) => String(other.locationId) === locationId)
@@ -51,15 +52,15 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
 
   return (
     <FormDialog
-      title="Adjust stock"
-      submitLabel="Adjust"
+      title="Điều chỉnh tồn kho"
+      submitLabel="Điều chỉnh"
       pending={adjust.isPending}
       error={adjust.error}
       onSubmit={submit}
       onClose={onClose}
     >
       <FormSelectField
-        label="Location"
+        label="Địa điểm"
         control={control}
         name="locationId"
         options={item.levels.map((other) => ({
@@ -69,12 +70,12 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
         error={errors.locationId?.message}
       />
       <TextField
-        label="Add or remove"
-        placeholder="10 or -3"
+        label="Thêm hoặc bớt"
+        placeholder="10 hoặc -3"
         autoComplete="off"
         hint={
           level &&
-          `Available: ${formatCount(level.available)} now, ${formatCount(after)} afterwards.`
+          `Có thể bán: hiện có ${formatCount(level.available)}, sau điều chỉnh còn ${formatCount(after)}.`
         }
         error={errors.delta?.message}
         {...register('delta')}
@@ -84,7 +85,7 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
         name="reason"
         render={({ field: { onChange, ...field } }) => (
           <ChoiceField
-            label="Reason"
+            label="Lý do"
             options={adjustmentReasons}
             labels={adjustmentReasonLabels}
             onValueChange={onChange}

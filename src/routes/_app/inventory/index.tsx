@@ -24,7 +24,7 @@ export const Route = createFileRoute('/_app/inventory/')({
 const columns: Array<Column<StockRow, InventorySortKey>> = [
   {
     id: 'product',
-    header: 'Product',
+    header: 'Sản phẩm',
     sortKey: 'product',
     cell: (item) => (
       <RowLink to="/inventory/$itemId" params={{ itemId: item.id }}>
@@ -41,7 +41,7 @@ const columns: Array<Column<StockRow, InventorySortKey>> = [
   },
   {
     id: 'available',
-    header: 'Available',
+    header: 'Có thể bán',
     sortKey: 'available',
     align: 'right',
     cell: (item) => (
@@ -52,13 +52,13 @@ const columns: Array<Column<StockRow, InventorySortKey>> = [
   },
   {
     id: 'committed',
-    header: 'To ship',
+    header: 'Chờ giao',
     align: 'right',
     cell: (item) => formatCount(item.committed),
   },
   {
     id: 'onHand',
-    header: 'On hand',
+    header: 'Tồn thực tế',
     sortKey: 'onHand',
     sortFirst: 'desc',
     align: 'right',
@@ -66,7 +66,7 @@ const columns: Array<Column<StockRow, InventorySortKey>> = [
   },
   {
     id: 'incoming',
-    header: 'Incoming',
+    header: 'Sắp về',
     align: 'right',
     cell: (item) => formatCount(item.incoming),
   },
@@ -79,8 +79,8 @@ function InventoryResults() {
   return (
     <ListResults
       data={data}
-      caption="Inventory"
-      noun={{ one: 'item', other: 'items' }}
+      caption="Tồn kho"
+      noun="mặt hàng"
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}

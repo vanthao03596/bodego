@@ -20,7 +20,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/drafts')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, kind: 'draft' })] },
-  head: () => ({ meta: [{ title: pageTitle('Drafts and carts') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Đơn nháp và giỏ hàng') }] }),
   component: DraftsLayout,
 })
 
@@ -30,22 +30,22 @@ function DraftsLayout() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Drafts and carts"
+        title="Đơn nháp và giỏ hàng"
         description={
           kind === 'draft'
-            ? 'Orders that staff started and can finish.'
-            : 'Customers who left something in their cart, and how to reach them.'
+            ? 'Đơn nhân viên đã tạo dở và có thể hoàn tất.'
+            : 'Khách còn hàng trong giỏ và cách liên hệ.'
         }
         actions={
           canEdit && (
             <ButtonLink to="/orders/new" variant="primary">
               <PlusIcon />
-              New order
+              Tạo đơn hàng
             </ButtonLink>
           )
         }
       />
-      <SegmentedControl label="What to show">
+      <SegmentedControl label="Nội dung hiển thị">
         {draftKinds.map((value) => (
           <SegmentLink
             key={value}
@@ -58,7 +58,7 @@ function DraftsLayout() {
           </SegmentLink>
         ))}
       </SegmentedControl>
-      <ListToolbar placeholder="Name, email or phone" />
+      <ListToolbar placeholder="Tên, email hoặc số điện thoại" />
       <Outlet />
     </div>
   )

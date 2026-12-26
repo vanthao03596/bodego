@@ -18,7 +18,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/collections')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults })] },
-  head: () => ({ meta: [{ title: pageTitle('Collections') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Bộ sưu tập') }] }),
   component: CollectionsLayout,
 })
 
@@ -27,17 +27,17 @@ function CollectionsLayout() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Collections"
+        title="Bộ sưu tập"
         actions={
           canEdit && (
             <ButtonLink to="/collections/new" variant="primary">
               <PlusIcon />
-              New collection
+              Thêm bộ sưu tập
             </ButtonLink>
           )
         }
       />
-      <ListToolbar placeholder="Title" />
+      <ListToolbar placeholder="Tên" />
       <Outlet />
     </div>
   )

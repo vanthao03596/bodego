@@ -16,19 +16,19 @@ function UserOverview() {
 
   return (
     <Card className="max-w-2xl">
-      <CardHeader title="Details" />
+      <CardHeader title="Thông tin" />
       <DescriptionList
         className="px-5 pt-3 pb-5"
         items={[
-          { label: 'Name', value: user.name },
+          { label: 'Tên', value: user.name },
           { label: 'Email', value: user.email },
-          { label: 'Role', value: userRoleLabels[user.role] },
-          { label: 'Status', value: userStatusLabels[user.status] },
+          { label: 'Vai trò', value: userRoleLabels[user.role] },
+          { label: 'Trạng thái', value: userStatusLabels[user.status] },
           {
-            label: 'Created',
+            label: 'Ngày tạo',
             value: `${formatDateTime(user.createdAt)} (${formatRelative(user.createdAt)})`,
           },
-          { label: 'User ID', value: String(user.id) },
+          { label: 'Mã người dùng', value: String(user.id) },
         ]}
       />
     </Card>

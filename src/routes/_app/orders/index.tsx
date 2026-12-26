@@ -25,7 +25,7 @@ export const Route = createFileRoute('/_app/orders/')({
 const columns: Array<Column<OrderRow, OrderSortKey>> = [
   {
     id: 'number',
-    header: 'Order',
+    header: 'Đơn hàng',
     cell: (order) => (
       <RowLink to="/orders/$orderId" params={{ orderId: order.id }}>
         {order.number}
@@ -34,20 +34,20 @@ const columns: Array<Column<OrderRow, OrderSortKey>> = [
   },
   {
     id: 'createdAt',
-    header: 'Date',
+    header: 'Ngày',
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
     cell: (order) => formatDateTime(order.createdAt),
   },
-  { id: 'customer', header: 'Customer', sortKey: 'customer', cell: (order) => order.customer },
+  { id: 'customer', header: 'Khách hàng', sortKey: 'customer', cell: (order) => order.customer },
   {
     id: 'status',
-    header: 'Status',
+    header: 'Trạng thái',
     cell: (order) => (
       <span className="flex flex-wrap gap-1">
         {order.cancelledAt ? (
-          <Badge tone="red">Cancelled</Badge>
+          <Badge tone="red">Đã hủy</Badge>
         ) : (
           <>
             <FinancialBadge status={order.financialStatus} />
@@ -60,13 +60,13 @@ const columns: Array<Column<OrderRow, OrderSortKey>> = [
   },
   {
     id: 'items',
-    header: 'Items',
+    header: 'Số lượng',
     align: 'right',
     cell: (order) => formatCount(order.itemCount),
   },
   {
     id: 'total',
-    header: 'Total',
+    header: 'Tổng cộng',
     sortKey: 'total',
     sortFirst: 'desc',
     align: 'right',
@@ -81,8 +81,8 @@ function OrdersResults() {
   return (
     <ListResults
       data={data}
-      caption="Orders"
-      noun={{ one: 'order', other: 'orders' }}
+      caption="Đơn hàng"
+      noun="đơn hàng"
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}

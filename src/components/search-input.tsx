@@ -77,7 +77,7 @@ export function SearchInput({ label, placeholder, value, onSearch, className }: 
             onValueChange={type}
             className="[&::-webkit-search-cancel-button]:hidden"
           />
-          <InputClear aria-label="Clear search">
+          <InputClear aria-label="Xóa từ khóa">
             <CloseIcon className="size-3.5" />
           </InputClear>
         </InputGroup>

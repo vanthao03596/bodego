@@ -103,14 +103,14 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, shop *store.
 	}
 	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/payment-link", "Get the address where the customer can pay", func(ctx context.Context, in *rest.ID) (*rest.Output[link], error) {
 		if gateway == nil {
-			return nil, rest.Conflict("Online payments are off.")
+			return nil, rest.Conflict("Thanh toán trực tuyến đang tắt.")
 		}
 		var due int64
 		if err := pool.QueryRow(ctx, `SELECT -balance FROM order_balance WHERE order_id = $1`, in.ID).Scan(&due); err != nil {
 			return nil, err
 		}
 		if due <= 0 {
-			return nil, rest.Conflict("This order has nothing left to collect.")
+			return nil, rest.Conflict("Đơn hàng này không còn khoản nào phải thu.")
 		}
 		// An order keeps its link, so an older message to the customer stays valid.
 		var token string

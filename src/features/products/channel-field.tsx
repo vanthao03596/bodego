@@ -15,10 +15,10 @@ export function ChannelField({
   onValueChange: (value: Channels) => void
 }) {
   return (
-    <div role="group" aria-label="Sales channels" className="grid gap-3">
-      <p className="text-[0.8125rem] font-medium">Sales channels</p>
+    <div role="group" aria-label="Kênh bán hàng" className="grid gap-3">
+      <p className="text-[0.8125rem] font-medium">Kênh bán hàng</p>
       {channels.length === 0 && (
-        <p className="text-sm text-gray-500 dark:text-gray-400">There are no channels yet.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Chưa có kênh nào.</p>
       )}
       {channels.map(({ id, name }) => {
         const chosen = value.find(({ channelId }) => channelId === id)
@@ -39,10 +39,10 @@ export function ChannelField({
             />
             {chosen && (
               <TextField
-                label={`On ${name} from`}
+                label={`Bán trên ${name} từ`}
                 type="datetime-local"
                 className="ml-6"
-                hint={chosen.publishAt ? undefined : 'Empty: on sale now.'}
+                hint={chosen.publishAt ? undefined : 'Để trống: bán ngay.'}
                 value={chosen.publishAt}
                 onChange={(event) => {
                   const publishAt = event.target.value

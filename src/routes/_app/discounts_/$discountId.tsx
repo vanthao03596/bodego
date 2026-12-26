@@ -38,14 +38,14 @@ export const Route = createFileRoute('/_app/discounts_/$discountId')({
     return record
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData ? loaderData.title : 'Discount', 'Discounts') }],
+    meta: [{ title: pageTitle(loaderData ? loaderData.title : 'Khuyến mãi', 'Khuyến mãi') }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Discount not found"
-      description="There's no discount with that ID. It may have been deleted."
-      action={<ButtonLink to="/discounts">All discounts</ButtonLink>}
+      title="Không tìm thấy khuyến mãi"
+      description="Không có khuyến mãi nào với mã này. Có thể nó đã bị xóa."
+      action={<ButtonLink to="/discounts">Tất cả khuyến mãi</ButtonLink>}
     />
   ),
   component: DiscountPage,
@@ -64,7 +64,7 @@ function DiscountPage() {
       <RecordHeader
         back={
           <ButtonLink to="/discounts" variant="ghost" size="sm" className="-ml-2.5">
-            All discounts
+            Tất cả khuyến mãi
           </ButtonLink>
         }
         title={name}
@@ -73,13 +73,13 @@ function DiscountPage() {
             {discountStatusLabels[record.status]}
           </Badge>
         }
-        description={`${describeDiscount(record)}. Used in ${formatCount(record.usedCount)} ${record.usedCount === 1 ? 'order' : 'orders'}.`}
+        description={`${describeDiscount(record)}. Đã dùng trong ${formatCount(record.usedCount)} đơn hàng.`}
         actions={
           <>
             <EndButton discount={record} />
             <DeleteButton
               name={name}
-              description="One that was used in orders can't be deleted; end it instead."
+              description="Không xóa được khuyến mãi đã dùng trong đơn hàng; hãy kết thúc nó."
               mutation={discountsResource.mutations.remove(record.id)}
               queryKey={recordQuery.queryKey}
               leave={() => navigate({ to: '/discounts', ignoreBlocker: true })}
@@ -89,14 +89,14 @@ function DiscountPage() {
       />
       <DiscountForm
         values={toDiscountForm(record)}
-        submitLabel={save.isPending ? 'Saving' : 'Save changes'}
+        submitLabel={save.isPending ? 'Đang lưu' : 'Lưu thay đổi'}
         saving={save.isPending}
         error={save.error}
         onSubmit={(values, reset) =>
           save.mutate(values, {
             onSuccess: (saved) => {
               reset(toDiscountForm(saved))
-              toast.success(`Saved ${saved.title}.`)
+              toast.success(`Đã lưu ${saved.title}.`)
             },
           })
         }
@@ -117,12 +117,12 @@ function EndButton({ discount }: { discount: Discount }) {
       disabled={end.isPending}
       onClick={() =>
         end.mutate(undefined, {
-          onSuccess: () => toast.success(`Ended ${discount.title}.`),
+          onSuccess: () => toast.success(`Đã kết thúc ${discount.title}.`),
           onError: (error) => toast.error(errorMessage(error)),
         })
       }
     >
-      End now
+      Kết thúc ngay
     </Button>
   )
 }

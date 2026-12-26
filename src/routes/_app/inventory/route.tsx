@@ -24,7 +24,7 @@ export const Route = createFileRoute('/_app/inventory')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
   loader: ({ context }) => deferQuery(context.queryClient, allLocationsQuery),
-  head: () => ({ meta: [{ title: pageTitle('Inventory') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Tồn kho') }] }),
   component: InventoryLayout,
 })
 
@@ -34,14 +34,14 @@ function InventoryLayout() {
   const { data: locations } = useQuery(allLocationsQuery)
   return (
     <div className="space-y-5">
-      <PageHeader title="Inventory" description="Every variant that tracks its stock." />
+      <PageHeader title="Tồn kho" description="Mọi biến thể có theo dõi tồn kho." />
       <ListToolbar
-        placeholder="Product or SKU"
+        placeholder="Sản phẩm hoặc SKU"
         filtered={low !== undefined || locationId !== undefined}
       >
         <RecordField
-          label="Location"
-          emptyLabel="All locations"
+          label="Địa điểm"
+          emptyLabel="Tất cả địa điểm"
           options={locations?.items ?? []}
           value={locationId}
           onValueChange={(id) =>
@@ -52,10 +52,10 @@ function InventoryLayout() {
           }
         />
         <FilterChips
-          label="Stock"
+          label="Tồn kho"
           param="low"
           options={['true']}
-          labels={{ true: '5 or fewer left' }}
+          labels={{ true: 'Còn từ 5 trở xuống' }}
           value={low}
         />
       </ListToolbar>

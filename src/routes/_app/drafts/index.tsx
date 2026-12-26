@@ -24,12 +24,12 @@ export const Route = createFileRoute('/_app/drafts/')({
 const columns: Array<Column<SavedDraftRow, DraftSortKey>> = [
   {
     id: 'customer',
-    header: 'Customer',
+    header: 'Khách hàng',
     sortKey: 'customer',
     cell: ({ id, customer, contact }) => (
       <>
         <RowLink to="/orders/new" search={{ draft: id }}>
-          {customer || 'No name yet'}
+          {customer || 'Chưa có tên'}
         </RowLink>
         {contact && contact !== customer && (
           <span className="block text-gray-600 dark:text-gray-400">{contact}</span>
@@ -37,19 +37,19 @@ const columns: Array<Column<SavedDraftRow, DraftSortKey>> = [
       </>
     ),
   },
-  { id: 'channel', header: 'Channel', cell: ({ channel }) => channel },
+  { id: 'channel', header: 'Kênh', cell: ({ channel }) => channel },
   {
     id: 'updatedAt',
-    header: 'Last change',
+    header: 'Sửa lần cuối',
     sortKey: 'updatedAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
     cell: ({ updatedAt }) => formatDateTime(updatedAt),
   },
-  { id: 'items', header: 'Items', align: 'right', cell: (row) => formatCount(row.itemCount) },
+  { id: 'items', header: 'Số lượng', align: 'right', cell: (row) => formatCount(row.itemCount) },
   {
     id: 'subtotal',
-    header: 'Subtotal',
+    header: 'Tạm tính',
     sortKey: 'subtotal',
     sortFirst: 'desc',
     align: 'right',
@@ -64,8 +64,8 @@ function DraftsResults() {
   return (
     <ListResults
       data={data}
-      caption="Drafts and carts"
-      noun={kind === 'draft' ? { one: 'draft', other: 'drafts' } : { one: 'cart', other: 'carts' }}
+      caption="Đơn nháp và giỏ hàng"
+      noun={kind === 'draft' ? 'đơn nháp' : 'giỏ hàng bỏ dở'}
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}

@@ -34,14 +34,14 @@ export const Route = createFileRoute('/_app/products_/$productId')({
     return product
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.title ?? 'Product', 'Products') }],
+    meta: [{ title: pageTitle(loaderData?.title ?? 'Sản phẩm', 'Sản phẩm') }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Product not found"
-      description="There's no product with that ID. It may have been deleted."
-      action={<ButtonLink to="/products">All products</ButtonLink>}
+      title="Không tìm thấy sản phẩm"
+      description="Không có sản phẩm nào với mã này. Có thể nó đã bị xóa."
+      action={<ButtonLink to="/products">Tất cả sản phẩm</ButtonLink>}
     />
   ),
   component: ProductPage,
@@ -59,7 +59,7 @@ function ProductPage() {
       <RecordHeader
         back={
           <ButtonLink to="/products" variant="ghost" size="sm" className="-ml-2.5">
-            All products
+            Tất cả sản phẩm
           </ButtonLink>
         }
         title={product.title}
@@ -71,7 +71,7 @@ function ProductPage() {
         actions={
           <DeleteButton
             name={product.title}
-            description="Orders keep their own copy of what was bought. This can't be undone; to hide a product, archive it instead."
+            description="Đơn hàng vẫn giữ thông tin đã mua. Không thể hoàn tác thao tác này; nếu chỉ muốn ẩn, hãy lưu trữ sản phẩm."
             mutation={productsResource.mutations.remove(product.id)}
             queryKey={productQuery.queryKey}
             leave={() => navigate({ to: '/products', ignoreBlocker: true })}
@@ -81,14 +81,14 @@ function ProductPage() {
       <ProductForm
         values={toProductForm(product)}
         product={product}
-        submitLabel={save.isPending ? 'Saving' : 'Save changes'}
+        submitLabel={save.isPending ? 'Đang lưu' : 'Lưu thay đổi'}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset) =>
           save.mutate(changes, {
             onSuccess: (saved) => {
               reset(toProductForm(saved))
-              toast.success(`Saved ${saved.title}.`)
+              toast.success(`Đã lưu ${saved.title}.`)
             },
           })
         }

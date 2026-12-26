@@ -15,7 +15,7 @@ export const Route = createFileRoute('/_app/shipping')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allZonesQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Shipping') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Vận chuyển') }] }),
   pendingComponent: () => <ListSkeleton />,
   component: ShippingPage,
 })
@@ -26,41 +26,41 @@ function ShippingPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Shipping"
-        description="Where you deliver, and what it costs."
+        title="Vận chuyển"
+        description="Nơi bạn giao hàng và phí giao."
         actions={
           canEdit && (
             <ButtonLink to="/shipping/new" variant="primary">
               <PlusIcon />
-              New zone
+              Thêm khu vực
             </ButtonLink>
           )
         }
       />
       {data.items.length === 0 ? (
         <EmptyState
-          title="No shipping zones yet"
-          description="Without one, orders with physical products can't be placed."
+          title="Chưa có khu vực giao hàng"
+          description="Chưa có khu vực thì không đặt được đơn có hàng cần giao."
         />
       ) : (
         <DataTable
-          caption="Shipping zones"
+          caption="Khu vực giao hàng"
           rows={data.items}
           rowKey={(zone) => zone.id}
           columns={[
             {
               id: 'name',
-              header: 'Zone',
+              header: 'Khu vực',
               cell: (zone) => (
                 <RowLink to="/shipping/$zoneId" params={{ zoneId: zone.id }}>
                   {zone.name}
                 </RowLink>
               ),
             },
-            { id: 'regions', header: 'Places', cell: describeRegions },
+            { id: 'regions', header: 'Nơi giao', cell: describeRegions },
             {
               id: 'methods',
-              header: 'Methods',
+              header: 'Phương thức',
               cell: (zone) => (
                 <ul>
                   {zone.methods.map((method) => (

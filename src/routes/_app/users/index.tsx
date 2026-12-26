@@ -30,7 +30,7 @@ export const Route = createFileRoute('/_app/users/')({
 const columns: Array<Column<User, UserSortKey>> = [
   {
     id: 'name',
-    header: 'Name',
+    header: 'Tên',
     sortKey: 'name',
     cell: (user) => (
       <div className="flex items-center gap-3">
@@ -48,11 +48,11 @@ const columns: Array<Column<User, UserSortKey>> = [
     className: 'text-gray-600 dark:text-gray-400',
     cell: (user) => user.email,
   },
-  { id: 'role', header: 'Role', cell: (user) => <RoleBadge role={user.role} /> },
-  { id: 'status', header: 'Status', cell: (user) => <UserStatusBadge status={user.status} /> },
+  { id: 'role', header: 'Vai trò', cell: (user) => <RoleBadge role={user.role} /> },
+  { id: 'status', header: 'Trạng thái', cell: (user) => <UserStatusBadge status={user.status} /> },
   {
     id: 'createdAt',
-    header: 'Created',
+    header: 'Ngày tạo',
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
@@ -81,14 +81,14 @@ function UsersResults() {
   if (data.items.length === 0) {
     return (
       <EmptyState
-        title="No staff match"
-        description="Try a different search, or clear the filters."
+        title="Không có nhân viên phù hợp"
+        description="Thử từ khóa khác hoặc xóa bộ lọc."
         action={
           <ButtonLink
             from={Route.fullPath}
             search={({ sort, dir, pageSize }) => ({ sort, dir, pageSize })}
           >
-            Clear filters
+            Xóa bộ lọc
           </ButtonLink>
         }
       />
@@ -98,7 +98,7 @@ function UsersResults() {
   return (
     <div className={cn('space-y-4 transition-opacity', refreshing && 'opacity-60')}>
       <DataTable
-        caption="Staff"
+        caption="Nhân viên"
         columns={columns}
         rows={data.items}
         rowKey={(user) => user.id}
@@ -113,7 +113,7 @@ function UsersResults() {
       />
       <ListFooter
         result={data}
-        noun={{ one: 'person', other: 'people' }}
+        noun="nhân viên"
         onPageSizeChange={(pageSize) =>
           navigate({ search: (prev) => ({ ...prev, pageSize, page: 1 }) })
         }

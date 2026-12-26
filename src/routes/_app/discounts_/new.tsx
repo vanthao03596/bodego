@@ -16,7 +16,7 @@ export const Route = createFileRoute('/_app/discounts_/new')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allGroupsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('New discount', 'Discounts') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Thêm khuyến mãi', 'Khuyến mãi') }] }),
   pendingComponent: RecordPending,
   component: NewDiscountPage,
 })
@@ -34,20 +34,20 @@ function NewDiscountPage() {
       <RecordHeader
         back={
           <ButtonLink to="/discounts" variant="ghost" size="sm" className="-ml-2.5">
-            All discounts
+            Tất cả khuyến mãi
           </ButtonLink>
         }
-        title="New discount"
+        title="Thêm khuyến mãi"
       />
       <DiscountForm
         values={blank}
-        submitLabel={saving ? 'Creating' : 'Create discount'}
+        submitLabel={saving ? 'Đang tạo' : 'Tạo khuyến mãi'}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (saved) => {
-              toast.success(`Created ${saved.title}.`)
+              toast.success(`Đã tạo ${saved.title}.`)
               await navigate({
                 to: '/discounts/$discountId',
                 params: { discountId: saved.id },

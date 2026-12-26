@@ -39,7 +39,7 @@ export function UserForm({ values, submitLabel, saving, error, cancel, onSubmit 
           {/* Native inputs take `register`; a component with its own value and
               change props goes through `Controller`. */}
           <TextField
-            label="Name"
+            label="Tên"
             autoComplete="off"
             error={errors.name?.message}
             {...register('name')}
@@ -56,7 +56,7 @@ export function UserForm({ values, submitLabel, saving, error, cancel, onSubmit 
             name="role"
             render={({ field: { onChange, ...field }, fieldState }) => (
               <ChoiceField
-                label="Role"
+                label="Vai trò"
                 options={userRoles}
                 labels={userRoleLabels}
                 error={fieldState.error?.message}
@@ -70,7 +70,7 @@ export function UserForm({ values, submitLabel, saving, error, cancel, onSubmit 
             name="status"
             render={({ field: { onChange, ...field }, fieldState }) => (
               <ChoiceField
-                label="Status"
+                label="Trạng thái"
                 options={userStatuses}
                 labels={userStatusLabels}
                 error={fieldState.error?.message}

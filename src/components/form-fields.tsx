@@ -327,7 +327,7 @@ export function CheckboxGroup({
 export function FormError({ error }: { error: unknown }) {
   return (
     <p role="alert" className="text-sm text-(--ui-destructive)">
-      Couldn't save: {errorMessage(error)}
+      Không lưu được: {errorMessage(error)}
     </p>
   )
 }

@@ -61,7 +61,7 @@ export function ImageField({
       {value.length > 0 && (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
           {value.map((image, index) => {
-            const name = image.alt || `image ${index + 1}`
+            const name = image.alt || `ảnh ${index + 1}`
             return (
               <li key={image.id} className="grid min-w-0 content-start gap-2">
                 <div className="relative">
@@ -72,13 +72,13 @@ export function ImageField({
                   />
                   {index === 0 && (
                     <span className="absolute top-1.5 left-1.5 rounded bg-gray-900/80 px-1.5 py-0.5 text-xs font-medium text-white">
-                      Main
+                      Chính
                     </span>
                   )}
                 </div>
                 <Input
-                  aria-label={`Description of image ${index + 1}`}
-                  placeholder="What it shows"
+                  aria-label={`Mô tả ảnh ${index + 1}`}
+                  placeholder="Ảnh này là gì"
                   autoComplete="off"
                   maxLength={200}
                   value={image.alt}
@@ -95,7 +95,7 @@ export function ImageField({
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Move ${name} earlier`}
+                      aria-label={`Đưa ${name} lên trước`}
                       disabled={index === 0}
                       onClick={() => move(index, -1)}
                     >
@@ -104,7 +104,7 @@ export function ImageField({
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Move ${name} later`}
+                      aria-label={`Đưa ${name} ra sau`}
                       disabled={index === value.length - 1}
                       onClick={() => move(index, 1)}
                     >
@@ -114,7 +114,7 @@ export function ImageField({
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={`Remove ${name}`}
+                    aria-label={`Bỏ ${name}`}
                     onClick={() =>
                       onValueChange((images) => images.filter(({ id }) => id !== image.id))
                     }
@@ -141,9 +141,9 @@ export function ImageField({
         maxFiles={room}
         onReject={(rejected) => {
           if (rejected.some(({ reasons }) => reasons.includes('too-many-files')))
-            toast.error(`A product can have ${MAX_IMAGES} images.`)
+            toast.error(`Mỗi sản phẩm có tối đa ${MAX_IMAGES} ảnh.`)
           for (const { file, reasons } of rejected)
-            if (reasons.includes('file-type')) toast.error(`${file.name} isn't an image.`)
+            if (reasons.includes('file-type')) toast.error(`${file.name} không phải là ảnh.`)
         }}
         onValueChange={(files) => upload.mutate(files)}
         className="max-w-none"
@@ -151,9 +151,9 @@ export function ImageField({
         <FileInputDropzone className="p-4">
           <FileInputTrigger className="mt-0! bg-(--ui-background)">
             {upload.isPending ? <Spinner className="size-3.5" /> : <PlusIcon />}
-            {upload.isPending ? 'Uploading' : 'Add images'}
+            {upload.isPending ? 'Đang tải lên' : 'Thêm ảnh'}
           </FileInputTrigger>
-          <span>or drop them here</span>
+          <span>hoặc thả ảnh vào đây</span>
         </FileInputDropzone>
       </FileInput>
     </div>

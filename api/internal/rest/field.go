@@ -71,7 +71,7 @@ func (c *Columns) Put(name string, value any) {
 // missing required one becomes a 422 (see Translate).
 func (c *Columns) Insert(ctx context.Context, db DB, table string) (id int64, err error) {
 	if len(c.names) == 0 {
-		return 0, huma.Error422UnprocessableEntity("The form is empty.")
+		return 0, huma.Error422UnprocessableEntity("Chưa nhập thông tin nào.")
 	}
 	marks := make([]string, len(c.names))
 	for i := range marks {

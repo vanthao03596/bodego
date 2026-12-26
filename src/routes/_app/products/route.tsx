@@ -42,7 +42,7 @@ export const Route = createFileRoute('/_app/products')({
     deferQuery(context.queryClient, allChannelsQuery)
     deferQuery(context.queryClient, allCategoriesQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Products') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Sản phẩm') }] }),
   component: ProductsLayout,
 })
 
@@ -55,30 +55,30 @@ function ProductsLayout() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Products"
+        title="Sản phẩm"
         actions={
           canEdit && (
             <ButtonLink to="/products/new" variant="primary">
               <PlusIcon />
-              New product
+              Thêm sản phẩm
             </ButtonLink>
           )
         }
       />
       <ListToolbar
-        placeholder="Title or SKU"
+        placeholder="Tên hoặc SKU"
         filtered={status.length > 0 || channelId !== undefined || categoryId !== undefined}
       >
         <FilterChips
-          label="Status"
+          label="Trạng thái"
           param="status"
           options={productStatuses}
           labels={productStatusLabels}
           value={status}
         />
         <RecordField
-          label="Sales channel"
-          emptyLabel="Any"
+          label="Kênh bán hàng"
+          emptyLabel="Tất cả"
           options={channels?.items ?? []}
           value={channelId}
           onValueChange={(id) =>
@@ -89,8 +89,8 @@ function ProductsLayout() {
           }
         />
         <RecordField
-          label="Category"
-          emptyLabel="Any"
+          label="Danh mục"
+          emptyLabel="Tất cả"
           options={categories?.items ?? []}
           value={categoryId}
           onValueChange={(id) =>

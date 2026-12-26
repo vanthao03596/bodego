@@ -84,7 +84,7 @@ func (s *Service) Middleware(api huma.API) func(huma.Context, func(huma.Context)
 			return
 		}
 		if needed := requiredRole(ctx.Operation()); rank[user.Role] < rank[needed] {
-			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Your role doesn't allow this. Ask an admin.")
+			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Vai trò của bạn không được làm việc này. Hãy nhờ quản trị viên.")
 			return
 		}
 		next(huma.WithValue(ctx, userKey{}, user))

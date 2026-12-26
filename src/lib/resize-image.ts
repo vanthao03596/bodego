@@ -11,14 +11,14 @@ export async function resizeImage(file: Blob): Promise<Blob> {
   try {
     bitmap = await createImageBitmap(file)
   } catch {
-    throw new Error("This file isn't an image that the browser can read.")
+    throw new Error('Trình duyệt không đọc được tệp ảnh này.')
   }
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(bitmap.width * scale))
   canvas.height = Math.max(1, Math.round(bitmap.height * scale))
   const context = canvas.getContext('2d')
-  if (!context) throw new Error("This browser can't prepare images.")
+  if (!context) throw new Error('Trình duyệt này không xử lý được ảnh.')
   context.imageSmoothingQuality = 'high'
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
@@ -26,6 +26,6 @@ export async function resizeImage(file: Blob): Promise<Blob> {
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/webp', 0.85),
   )
-  if (!blob) throw new Error('This image is too large for the browser. Make it smaller first.')
+  if (!blob) throw new Error('Ảnh quá lớn. Hãy thu nhỏ ảnh trước.')
   return blob
 }

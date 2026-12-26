@@ -55,7 +55,7 @@ export function Quantities({
                   onFocus={(event) => event.target.select()}
                   className="w-16 text-right"
                 />
-                <span className="w-12 text-(--ui-muted-foreground)">of {formatCount(row.max)}</span>
+                <span className="w-12 text-(--ui-muted-foreground)">/ {formatCount(row.max)}</span>
               </span>
             </Field>
             {!wrong && quantity > 0 && children?.(row)}

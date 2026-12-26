@@ -10,8 +10,8 @@ import { auth, useSessionUser } from '../lib/auth/auth'
 import { safeRedirectPath } from '../lib/routing'
 
 const loginErrors = {
-  failed: "Signing in didn't work. Try again.",
-  no_access: "This account doesn't have access. Ask an admin to add your email address.",
+  failed: 'Đăng nhập không thành công. Hãy thử lại.',
+  no_access: 'Tài khoản này chưa có quyền truy cập. Nhờ quản trị viên thêm địa chỉ email của bạn.',
 }
 
 const loginSearchSchema = z.object({
@@ -31,7 +31,7 @@ export const Route = createFileRoute('/login')({
       ? redirect({ href: destination, replace: true })
       : redirect({ ...homeLink, replace: true })
   },
-  head: () => ({ meta: [{ title: pageTitle('Sign in') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Đăng nhập') }] }),
   component: LoginPage,
 })
 
@@ -45,11 +45,11 @@ function LoginPage() {
     <main className="grid min-h-dvh place-items-center px-4">
       <div className="w-full max-w-sm">
         <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">{appConfig.name}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Sign in</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Đăng nhập</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           {search.redirect
-            ? 'Sign in to continue to the page you asked for.'
-            : 'Sign in with your work account.'}
+            ? 'Đăng nhập để tiếp tục đến trang bạn cần.'
+            : 'Đăng nhập bằng tài khoản công việc.'}
         </p>
         {search.error && (
           <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
@@ -64,7 +64,7 @@ function LoginPage() {
           onClick={() => setLeaving(true)}
         >
           {busy && <Spinner className="size-3.5" />}
-          {busy ? 'Signing in' : 'Continue to sign in'}
+          {busy ? 'Đang đăng nhập' : 'Tiếp tục đăng nhập'}
         </ButtonAnchor>
       </div>
     </main>

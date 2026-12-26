@@ -78,9 +78,9 @@ export function CollectionForm({
         className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
       >
         <div className="min-w-0 space-y-6">
-          <FormSection title="Collection">
+          <FormSection title="Bộ sưu tập">
             <TextField
-              label="Title"
+              label="Tên"
               autoComplete="off"
               error={errors.title?.message}
               {...register('title', {
@@ -91,17 +91,17 @@ export function CollectionForm({
               })}
             />
             <TextField
-              label="Handle"
+              label="Đường dẫn"
               autoComplete="off"
-              hint="The last part of the collection's web address."
+              hint="Phần cuối trong địa chỉ web của bộ sưu tập."
               error={errors.handle?.message}
               {...register('handle')}
             />
           </FormSection>
 
           <FormSection
-            title="Conditions"
-            description="Products that match are added by themselves, also new ones."
+            title="Điều kiện"
+            description="Sản phẩm thỏa điều kiện được tự động thêm vào, kể cả sản phẩm mới."
           >
             {conditions.fields.length > 1 && (
               <Controller
@@ -109,7 +109,7 @@ export function CollectionForm({
                 name="matchType"
                 render={({ field: { onChange, ...field } }) => (
                   <ChoiceField
-                    label="A product belongs here when"
+                    label="Sản phẩm thuộc bộ sưu tập này khi"
                     options={matchTypes}
                     labels={matchTypeLabels}
                     onValueChange={onChange}
@@ -128,7 +128,7 @@ export function CollectionForm({
                     name={`conditions.${index}.field`}
                     render={({ field: { onChange, ...props } }) => (
                       <ChoiceField
-                        label="Field"
+                        label="Thuộc tính"
                         options={conditionFields}
                         labels={conditionFieldLabels}
                         onValueChange={(next) => {
@@ -146,7 +146,7 @@ export function CollectionForm({
                   />
                   {field === 'attribute' && (
                     <TextField
-                      label="Name"
+                      label="Tên"
                       placeholder="material"
                       autoComplete="off"
                       className="w-32"
@@ -159,7 +159,7 @@ export function CollectionForm({
                     name={`conditions.${index}.relation`}
                     render={({ field: { onChange, ...props } }) => (
                       <ChoiceField
-                        label="Comparison"
+                        label="So sánh"
                         options={relationsOf[field]}
                         labels={relationLabels}
                         onValueChange={onChange}
@@ -171,17 +171,17 @@ export function CollectionForm({
                   {field === 'category' ? (
                     <FormSelectField
                       key="category"
-                      label="Value"
+                      label="Giá trị"
                       className="min-w-32 flex-1"
                       control={control}
                       name={`conditions.${index}.value`}
-                      options={[{ value: '', label: 'Choose' }, ...recordOptions(categories.items)]}
-                      error={rowErrors?.value && 'Choose a category.'}
+                      options={[{ value: '', label: 'Chọn' }, ...recordOptions(categories.items)]}
+                      error={rowErrors?.value && 'Chọn một danh mục.'}
                     />
                   ) : (
                     <TextField
                       key="text"
-                      label="Value"
+                      label="Giá trị"
                       autoComplete="off"
                       className="min-w-32 flex-1"
                       error={rowErrors?.value?.message}
@@ -191,7 +191,7 @@ export function CollectionForm({
                   <Button
                     variant="ghost"
                     className="mt-5"
-                    aria-label="Remove this condition"
+                    aria-label="Bỏ điều kiện này"
                     onClick={() => conditions.remove(index)}
                   >
                     <CloseIcon />
@@ -212,17 +212,17 @@ export function CollectionForm({
               }
             >
               <PlusIcon />
-              Add condition
+              Thêm điều kiện
             </Button>
           </FormSection>
 
-          <FormSection title="Chosen by hand">
+          <FormSection title="Chọn thủ công">
             <Controller
               control={control}
               name="included"
               render={({ field }) => (
                 <ProductPicker
-                  label="Always include"
+                  label="Luôn thêm vào"
                   value={field.value}
                   onValueChange={field.onChange}
                 />
@@ -233,7 +233,7 @@ export function CollectionForm({
               name="excluded"
               render={({ field }) => (
                 <ProductPicker
-                  label="Never include"
+                  label="Không bao giờ thêm"
                   value={field.value}
                   onValueChange={field.onChange}
                 />
@@ -243,15 +243,15 @@ export function CollectionForm({
         </div>
 
         {collection && (
-          <FormSection title={`Products (${formatCount(collection.total)})`}>
+          <FormSection title={`Sản phẩm (${formatCount(collection.total)})`}>
             {(dirtyFields.conditions ??
               dirtyFields.included ??
               dirtyFields.excluded ??
               dirtyFields.matchType) && (
-              <p className="text-sm text-gray-600 dark:text-gray-400">Updates when you save.</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Cập nhật khi bạn lưu.</p>
             )}
             {collection.total === 0 && (
-              <p className="text-sm text-gray-600 dark:text-gray-400">No products yet.</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Chưa có sản phẩm nào.</p>
             )}
             <Controller
               control={control}
@@ -262,7 +262,7 @@ export function CollectionForm({
             />
             {collection.total > collection.products.length && (
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                The first {formatCount(collection.products.length)} are listed.
+                Chỉ liệt kê {formatCount(collection.products.length)} sản phẩm đầu tiên.
               </p>
             )}
           </FormSection>
@@ -308,7 +308,7 @@ function ProductOrder({
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`Move ${product.title} up`}
+                aria-label={`Đưa ${product.title} lên`}
                 disabled={index === 0}
                 onClick={() => move(index, index - 1)}
               >
@@ -317,7 +317,7 @@ function ProductOrder({
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`Move ${product.title} down`}
+                aria-label={`Đưa ${product.title} xuống`}
                 disabled={index === value.length - 1}
                 onClick={() => move(index, index + 1)}
               >
@@ -344,7 +344,7 @@ function ProductPicker({
     <div className="grid gap-2">
       <SearchPicker
         label={label}
-        placeholder="Find a product"
+        placeholder="Tìm sản phẩm"
         query={productSearch}
         items={(page) => page.items}
         option={({ id, title }) => ({ key: String(id), label: title })}

@@ -117,25 +117,25 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
   })
   const run = () => editor.chain().focus()
   const tools = [
-    { name: 'Bold', on: active.bold, press: () => run().toggleBold().run() },
-    { name: 'Italic', on: active.italic, press: () => run().toggleItalic().run() },
+    { name: 'Đậm', on: active.bold, press: () => run().toggleBold().run() },
+    { name: 'Nghiêng', on: active.italic, press: () => run().toggleItalic().run() },
     {
-      name: 'Heading',
+      name: 'Tiêu đề',
       on: active.heading,
       press: () => run().toggleHeading({ level: 2 }).run(),
     },
     {
-      name: 'Subheading',
+      name: 'Tiêu đề phụ',
       on: active.subheading,
       press: () => run().toggleHeading({ level: 3 }).run(),
     },
-    { name: 'Bullets', on: active.bullets, press: () => run().toggleBulletList().run() },
-    { name: 'Numbers', on: active.numbers, press: () => run().toggleOrderedList().run() },
+    { name: 'Gạch đầu dòng', on: active.bullets, press: () => run().toggleBulletList().run() },
+    { name: 'Đánh số', on: active.numbers, press: () => run().toggleOrderedList().run() },
   ]
 
   return (
     <div className="border-b border-gray-200 p-1 dark:border-gray-800">
-      <UiToolbar aria-label={`Formatting for ${label}`} className="border-0 p-0">
+      <UiToolbar aria-label={`Định dạng cho ${label}`} className="border-0 p-0">
         {tools.map(({ name, on, press }) => (
           <ToolButton key={name} pressed={on} onPressedChange={press}>
             {name}
@@ -146,7 +146,7 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
           disabled={!active.canLink}
           onPressedChange={() => (active.link ? run().unsetLink().run() : setLinking(true))}
         >
-          {active.link ? 'Remove link' : 'Link'}
+          {active.link ? 'Bỏ liên kết' : 'Liên kết'}
         </ToolButton>
       </UiToolbar>
       {linking && (
@@ -203,12 +203,12 @@ function LinkForm({
   return (
     <div className="flex flex-wrap items-start gap-2 p-2">
       <TextField
-        label="Web address"
+        label="Địa chỉ web"
         type="url"
         autoComplete="off"
         ref={focus}
         className="min-w-48 flex-1"
-        error={failed ? 'Enter an address such as https://example.com.' : undefined}
+        error={failed ? 'Nhập một địa chỉ, ví dụ https://example.com.' : undefined}
         value={text}
         onChange={(event) => {
           setText(event.target.value)
@@ -222,10 +222,10 @@ function LinkForm({
         }}
       />
       <Button size="sm" className="mt-6.5" onClick={apply}>
-        Add link
+        Thêm liên kết
       </Button>
       <Button size="sm" variant="ghost" className="mt-6.5" onClick={onCancel}>
-        Cancel
+        Hủy
       </Button>
     </div>
   )

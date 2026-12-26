@@ -29,14 +29,14 @@ export const Route = createFileRoute('/_app/price-lists_/$priceListId')({
     return record
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData ? loaderData.name : 'Price list', 'Price lists') }],
+    meta: [{ title: pageTitle(loaderData ? loaderData.name : 'Bảng giá', 'Bảng giá') }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Price list not found"
-      description="There's no price list with that ID. It may have been deleted."
-      action={<ButtonLink to="/price-lists">All price lists</ButtonLink>}
+      title="Không tìm thấy bảng giá"
+      description="Không có bảng giá nào với mã này. Có thể nó đã bị xóa."
+      action={<ButtonLink to="/price-lists">Tất cả bảng giá</ButtonLink>}
     />
   ),
   component: PriceListPage,
@@ -55,14 +55,14 @@ function PriceListPage() {
       <RecordHeader
         back={
           <ButtonLink to="/price-lists" variant="ghost" size="sm" className="-ml-2.5">
-            All price lists
+            Tất cả bảng giá
           </ButtonLink>
         }
         title={name}
         actions={
           <DeleteButton
             name={name}
-            description="Its customers pay the normal prices again. Orders that were already placed keep theirs."
+            description="Khách sẽ trả theo giá gốc trở lại. Đơn đã đặt vẫn giữ giá cũ."
             mutation={priceListsResource.mutations.remove(record.id)}
             queryKey={recordQuery.queryKey}
             leave={() => navigate({ to: '/price-lists', ignoreBlocker: true })}
@@ -71,14 +71,14 @@ function PriceListPage() {
       />
       <PriceListForm
         values={toPriceListForm(record)}
-        submitLabel={save.isPending ? 'Saving' : 'Save changes'}
+        submitLabel={save.isPending ? 'Đang lưu' : 'Lưu thay đổi'}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset) =>
           save.mutate(changes, {
             onSuccess: (saved) => {
               reset(toPriceListForm(saved))
-              toast.success(`Saved ${saved.name}.`)
+              toast.success(`Đã lưu ${saved.name}.`)
             },
           })
         }

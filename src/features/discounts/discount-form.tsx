@@ -61,11 +61,11 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
         className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
       >
         <div className="min-w-0 space-y-6">
-          <FormSection title="Discount">
+          <FormSection title="Mức giảm">
             <TextField
-              label="Name"
+              label="Tên"
               autoComplete="off"
-              hint="Customers see this on their order."
+              hint="Khách thấy tên này trên đơn hàng."
               error={errors.title?.message}
               {...register('title')}
             />
@@ -75,7 +75,7 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
                 name="kind"
                 render={({ field: { onChange, ...field } }) => (
                   <ChoiceField
-                    label="Type"
+                    label="Loại"
                     options={discountKinds}
                     labels={discountKindLabels}
                     onValueChange={onChange}
@@ -88,7 +88,7 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
                 name="method"
                 render={({ field: { onChange, ...field }, fieldState }) => (
                   <ChoiceField
-                    label="How customers get it"
+                    label="Cách áp dụng"
                     options={discountMethods}
                     labels={discountMethodLabels}
                     error={fieldState.error?.message}
@@ -104,7 +104,7 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
                     name="valueType"
                     render={({ field: { onChange, ...field } }) => (
                       <ChoiceField
-                        label={isBuy ? 'Discount on what they get' : 'Discount'}
+                        label={isBuy ? 'Mức giảm cho hàng được tặng' : 'Mức giảm'}
                         options={valueTypes}
                         labels={valueTypeLabels}
                         onValueChange={onChange}
@@ -113,10 +113,12 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
                     )}
                   />
                   <TextField
-                    label={valueType === 'percentage' ? 'Percent off' : 'Amount off'}
+                    label={valueType === 'percentage' ? 'Giảm (%)' : 'Số tiền giảm'}
                     inputMode="decimal"
                     autoComplete="off"
-                    hint={isBuy && valueType === 'percentage' ? '100 makes it free.' : undefined}
+                    hint={
+                      isBuy && valueType === 'percentage' ? 'Nhập 100 để tặng miễn phí.' : undefined
+                    }
                     error={errors.value?.message}
                     {...register('value')}
                   />
@@ -125,7 +127,7 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
             </div>
             {method === 'code' && (
               <TextareaField
-                label="Codes, one per line"
+                label="Mã giảm giá, mỗi dòng một mã"
                 rows={2}
                 spellCheck={false}
                 error={errors.codes?.message}
@@ -135,16 +137,16 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
           </FormSection>
 
           {isBuy && (
-            <FormSection title="What the customer buys">
+            <FormSection title="Khách phải mua">
               <TextField
-                label="Quantity to buy"
+                label="Số lượng phải mua"
                 inputMode="numeric"
                 autoComplete="off"
                 className="sm:max-w-40"
                 error={errors.buysQuantity?.message}
                 {...register('buysQuantity')}
               />
-              <FormCheckboxField label="Any product" control={control} name="buysAll" />
+              <FormCheckboxField label="Mọi sản phẩm" control={control} name="buysAll" />
               {!buysAll && (
                 <Controller
                   control={control}
@@ -162,27 +164,27 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
           )}
 
           {(isBuy || kind === 'amount_off_products') && (
-            <FormSection title={isBuy ? 'What the customer gets' : 'Discounted products'}>
+            <FormSection title={isBuy ? 'Khách được nhận' : 'Sản phẩm được giảm'}>
               {isBuy && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <TextField
-                    label="Quantity to get"
+                    label="Số lượng được nhận"
                     inputMode="numeric"
                     autoComplete="off"
                     error={errors.getsQuantity?.message}
                     {...register('getsQuantity')}
                   />
                   <TextField
-                    label="Times per order"
+                    label="Số lần mỗi đơn"
                     inputMode="numeric"
                     autoComplete="off"
-                    hint="Leave empty for no limit."
+                    hint="Để trống nếu không giới hạn."
                     error={errors.usesPerOrder?.message}
                     {...register('usesPerOrder')}
                   />
                 </div>
               )}
-              <FormCheckboxField label="Any product" control={control} name="getsAll" />
+              <FormCheckboxField label="Mọi sản phẩm" control={control} name="getsAll" />
               {!getsAll && (
                 <Controller
                   control={control}
@@ -198,8 +200,8 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
               )}
               {!isBuy && valueType === 'fixed' && (
                 <FormCheckboxField
-                  label="Take it off every unit"
-                  hint="Otherwise the amount is taken off once per order."
+                  label="Giảm trên từng sản phẩm"
+                  hint="Nếu không chọn, số tiền chỉ được giảm một lần mỗi đơn."
                   control={control}
                   name="perItem"
                 />
@@ -207,19 +209,19 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
             </FormSection>
           )}
 
-          <FormSection title="Requirements" description="Leave empty for none.">
+          <FormSection title="Điều kiện" description="Để trống nếu không cần.">
             <div className="grid gap-4 sm:grid-cols-2">
               {!isBuy && (
                 <>
                   <TextField
-                    label="Minimum purchase"
+                    label="Giá trị đơn tối thiểu"
                     inputMode="numeric"
                     autoComplete="off"
                     error={errors.minSubtotal?.message}
                     {...register('minSubtotal')}
                   />
                   <TextField
-                    label="Minimum number of items"
+                    label="Số sản phẩm tối thiểu"
                     inputMode="numeric"
                     autoComplete="off"
                     error={errors.minQuantity?.message}
@@ -229,7 +231,7 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
               )}
               {kind === 'free_shipping' && (
                 <TextField
-                  label="Only for shipping up to"
+                  label="Chỉ áp dụng cho phí vận chuyển đến"
                   inputMode="numeric"
                   autoComplete="off"
                   error={errors.maxShippingPrice?.message}
@@ -237,49 +239,60 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
                 />
               )}
               <TextField
-                label="Total number of uses"
+                label="Tổng số lượt dùng"
                 inputMode="numeric"
                 autoComplete="off"
                 error={errors.usageLimit?.message}
                 {...register('usageLimit')}
               />
             </div>
-            <FormCheckboxField label="Once per customer" control={control} name="oncePerCustomer" />
+            <FormCheckboxField label="Mỗi khách một lần" control={control} name="oncePerCustomer" />
           </FormSection>
         </div>
 
         <div className="min-w-0 space-y-6">
-          <FormSection title="Dates">
+          <FormSection title="Thời gian">
             <TextField
-              label="Starts"
+              label="Bắt đầu"
               type="datetime-local"
               error={errors.startsAt?.message}
               {...register('startsAt')}
             />
             <TextField
-              label="Ends"
+              label="Kết thúc"
               type="datetime-local"
-              hint="Leave empty to keep it running."
+              hint="Để trống nếu không có ngày kết thúc."
               error={errors.endsAt?.message}
               {...register('endsAt')}
             />
           </FormSection>
-          <FormSection title="Works together with">
-            <FormCheckboxField label="Product discounts" control={control} name="combinesProduct" />
-            <FormCheckboxField label="Order discounts" control={control} name="combinesOrder" />
-            <FormCheckboxField label="Free shipping" control={control} name="combinesShipping" />
+          <FormSection title="Dùng chung với">
+            <FormCheckboxField
+              label="Khuyến mãi sản phẩm"
+              control={control}
+              name="combinesProduct"
+            />
+            <FormCheckboxField label="Khuyến mãi đơn hàng" control={control} name="combinesOrder" />
+            <FormCheckboxField
+              label="Miễn phí vận chuyển"
+              control={control}
+              name="combinesShipping"
+            />
           </FormSection>
-          <FormSection title="Customer groups" description="Choose none to allow everyone.">
+          <FormSection
+            title="Nhóm khách hàng"
+            description="Không chọn nhóm nào thì mọi khách đều dùng được."
+          >
             <Controller
               control={control}
               name="groupIds"
               render={({ field }) => (
                 <CheckboxGroup
-                  label="Customer groups"
+                  label="Nhóm khách hàng"
                   options={groups.items}
                   value={field.value}
                   onValueChange={field.onChange}
-                  empty="There are no groups yet."
+                  empty="Chưa có nhóm nào."
                 />
               )}
             />
@@ -292,7 +305,7 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
 }
 
 const targetKey = ({ type, id }: Target) => `${type}-${id}`
-const targetTypes = { product: 'Product', variant: 'Variant', collection: 'Collection' }
+const targetTypes = { product: 'Sản phẩm', variant: 'Biến thể', collection: 'Bộ sưu tập' }
 
 function TargetPicker({
   value,
@@ -306,8 +319,8 @@ function TargetPicker({
   return (
     <div className="grid gap-2">
       <SearchPicker
-        label="Products and collections"
-        placeholder="Find a product, variant or collection"
+        label="Sản phẩm và bộ sưu tập"
+        placeholder="Tìm sản phẩm, biến thể hoặc bộ sưu tập"
         query={targetSearch}
         items={(targets) => targets}
         option={(target) => ({

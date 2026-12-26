@@ -35,16 +35,26 @@ export function onUnauthorized(handler: () => void) {
 
 /** Errors follow RFC 9457. `location` points into the request: `body.variants[0].price`. */
 const problemSchema = z.object({
-  title: z.string().optional(),
   detail: z.string().optional(),
   errors: z
     .array(z.object({ message: z.string().default(''), location: z.string().default('') }))
     .nullish(),
 })
 
+/** For answers without a message of their own, such as a 500. */
+function statusMessage(status: number) {
+  if (status === 401) return 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.'
+  if (status === 403) return 'Bạn không có quyền làm việc này.'
+  if (status === 404) return 'Không tìm thấy.'
+  if (status === 429) return 'Có quá nhiều yêu cầu. Chờ một chút rồi thử lại.'
+  if (status === 504) return 'Máy chủ phản hồi quá lâu. Hãy thử lại.'
+  if (status >= 500) return 'Máy chủ gặp lỗi. Hãy thử lại sau ít phút.'
+  return `Yêu cầu thất bại (mã ${status}).`
+}
+
 function toApiError(data: unknown, status: number) {
   const parsed = problemSchema.safeParse(data)
-  const { title, detail, errors } = parsed.success ? parsed.data : {}
+  const { detail, errors } = parsed.success ? parsed.data : {}
   const fieldErrors: Record<string, string> = {}
   for (const { location, message } of errors ?? []) {
     const field = /^body\.(\w+)/.exec(location)?.[1]
@@ -56,8 +66,7 @@ function toApiError(data: unknown, status: number) {
   return new ApiError(
     general ??
       (first && `${first[0]}: ${first[1]}`) ??
-      title ??
-      `Request failed with status ${status}.`,
+      statusMessage(status),
     status,
     fieldErrors,
   )
@@ -109,7 +118,7 @@ async function send(method: HttpMethod, path: string, options: RequestOptions = 
     })
   } catch (cause) {
     if (signal?.aborted) throw cause
-    throw new ApiError('Could not reach the server. Check your connection and try again.', 0)
+    throw new ApiError('Không kết nối được với máy chủ. Kiểm tra mạng rồi thử lại.', 0)
   }
 
   const data = await readBody(response)
@@ -135,7 +144,7 @@ export async function request<T>(
   // The backend and the schema disagree. Fail here, with the details in the
   // console, rather than somewhere deep in a component.
   console.error(`Unexpected response from ${method} ${path}:\n${z.prettifyError(result.error)}`)
-  throw new ApiError(`The server sent an unexpected response (${method} ${path}).`, 0)
+  throw new ApiError(`Máy chủ trả về dữ liệu không đúng (${method} ${path}).`, 0)
 }
 
 export const http = {

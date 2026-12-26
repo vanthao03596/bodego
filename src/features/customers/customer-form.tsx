@@ -47,19 +47,19 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
         className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
       >
         <div className="min-w-0 space-y-6">
-          <FormSection title="Contact">
+          <FormSection title="Liên hệ">
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
-                label="First name"
-                autoComplete="off"
-                error={errors.firstName?.message}
-                {...register('firstName')}
-              />
-              <TextField
-                label="Last name"
+                label="Họ"
                 autoComplete="off"
                 error={errors.lastName?.message}
                 {...register('lastName')}
+              />
+              <TextField
+                label="Tên"
+                autoComplete="off"
+                error={errors.firstName?.message}
+                {...register('firstName')}
               />
               <TextField
                 label="Email"
@@ -69,7 +69,7 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
                 {...register('email')}
               />
               <TextField
-                label="Phone"
+                label="Số điện thoại"
                 type="tel"
                 autoComplete="off"
                 error={errors.phone?.message}
@@ -77,9 +77,9 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
               />
             </div>
           </FormSection>
-          <FormSection title="Addresses" description="New orders start with the default address.">
+          <FormSection title="Địa chỉ" description="Đơn mới dùng sẵn địa chỉ mặc định.">
             {addresses.fields.map((address, index) => {
-              const name = index === 0 ? 'Default address' : `Address ${index + 1}`
+              const name = index === 0 ? 'Địa chỉ mặc định' : `Địa chỉ ${index + 1}`
               return (
                 <fieldset
                   key={address.key}
@@ -90,14 +90,14 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
                     <p className="flex-1 text-sm font-medium">{name}</p>
                     {index > 0 && (
                       <Button size="sm" variant="ghost" onClick={() => addresses.move(index, 0)}>
-                        Make default
+                        Đặt làm mặc định
                       </Button>
                     )}
                     {addresses.fields.length > 1 && (
                       <Button
                         size="sm"
                         variant="ghost"
-                        aria-label={`Remove ${name.toLowerCase()}`}
+                        aria-label={`Bỏ ${name.toLowerCase()}`}
                         onClick={() => addresses.remove(index)}
                       >
                         <CloseIcon />
@@ -117,18 +117,18 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
               onClick={() => addresses.append(toAddressForm(null))}
             >
               <PlusIcon />
-              Add address
+              Thêm địa chỉ
             </Button>
           </FormSection>
         </div>
         <div className="min-w-0 space-y-6">
-          <FormSection title="Account">
+          <FormSection title="Tài khoản">
             <Controller
               control={control}
               name="state"
               render={({ field: { onChange, ...field } }) => (
                 <ChoiceField
-                  label="Status"
+                  label="Trạng thái"
                   options={customerStates}
                   labels={customerStateLabels}
                   onValueChange={onChange}
@@ -137,25 +137,25 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
               )}
             />
             <FormCheckboxField
-              label="Agreed to marketing"
+              label="Đồng ý nhận quảng cáo"
               control={control}
               name="acceptsMarketing"
             />
           </FormSection>
           <FormSection
-            title="Groups"
-            description="Groups with an order count also include everyone who reached it."
+            title="Nhóm"
+            description="Nhóm có đặt số đơn sẽ gồm cả những khách đã đạt số đơn đó."
           >
             <Controller
               control={control}
               name="groupIds"
               render={({ field }) => (
                 <CheckboxGroup
-                  label="Groups"
+                  label="Nhóm"
                   options={groups.items}
                   value={field.value}
                   onValueChange={field.onChange}
-                  empty="There are no groups yet."
+                  empty="Chưa có nhóm nào."
                 />
               )}
             />

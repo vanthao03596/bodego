@@ -192,7 +192,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 
 	rest.Handle(api, http.MethodPost, "/v1/products", "Add a product", func(ctx context.Context, in *rest.Input[ProductFields]) (*rest.Output[Product], error) {
 		if in.Body.Variants == nil {
-			return nil, rest.Invalid("variants", "Add a price.")
+			return nil, rest.Invalid("variants", "Nhập giá.")
 		}
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			id, err := productColumns(in.Body).Insert(ctx, tx, "product")
@@ -256,7 +256,7 @@ func saveProductParts(ctx context.Context, tx pgx.Tx, id int64, in ProductFields
 		return nil
 	}
 	if in.Options == nil || in.Variants == nil {
-		return rest.Invalid("variants", "Options and variants must be sent together.")
+		return rest.Invalid("variants", "Phân loại và biến thể phải được gửi cùng nhau.")
 	}
 	if err := checkVariants(*in.Options, *in.Variants); err != nil {
 		return err
@@ -287,26 +287,26 @@ func checkVariants(options []Option, variants []Variant) error {
 	names := map[string]bool{}
 	for _, o := range options {
 		if names[o.Name] {
-			return rest.Invalid("options", "Two options have the same name.")
+			return rest.Invalid("options", "Hai phân loại trùng tên.")
 		}
 		names[o.Name] = true
 		if len(slices.Compact(slices.Sorted(slices.Values(o.Values)))) != len(o.Values) {
-			return rest.Invalid("options", "The option "+o.Name+" has the same value twice.")
+			return rest.Invalid("options", "Phân loại "+o.Name+" có hai giá trị trùng nhau.")
 		}
 	}
 	seen := map[string]bool{}
 	for _, v := range variants {
 		if len(v.OptionValues) != len(options) {
-			return rest.Invalid("variants", "Every variant needs one value for each option.")
+			return rest.Invalid("variants", "Mỗi biến thể cần một giá trị cho từng phân loại.")
 		}
 		for i, value := range v.OptionValues {
 			if !slices.Contains(options[i].Values, value) {
-				return rest.Invalid("variants", value+" isn't a value of "+options[i].Name+".")
+				return rest.Invalid("variants", value+" không phải là giá trị của "+options[i].Name+".")
 			}
 		}
 		key := strings.Join(v.OptionValues, "\x00")
 		if seen[key] {
-			return rest.Invalid("variants", "Two variants have the same options.")
+			return rest.Invalid("variants", "Hai biến thể có cùng phân loại.")
 		}
 		seen[key] = true
 	}
@@ -337,7 +337,7 @@ func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Opt
 		return err
 	}
 	if known != len(keep) {
-		return rest.Conflict("Someone else changed the variants of this product. Reload the page and try again.")
+		return rest.Conflict("Người khác vừa sửa biến thể của sản phẩm này. Tải lại trang rồi thử lại.")
 	}
 	if err := deleteVariants(ctx, tx, productID, keep); err != nil {
 		return err
@@ -430,7 +430,7 @@ func firstStock(ctx context.Context, tx pgx.Tx, item, quantity int64) error {
 	var location int64
 	err := tx.QueryRow(ctx, `SELECT id FROM location ORDER BY priority, id LIMIT 1`).Scan(&location)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return rest.Invalid("variants", "Add a location first: the stock has to be somewhere.")
+		return rest.Invalid("variants", "Hãy thêm một địa điểm trước để có nơi chứa hàng.")
 	}
 	if err != nil {
 		return err

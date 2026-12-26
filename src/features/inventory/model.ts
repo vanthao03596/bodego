@@ -65,12 +65,12 @@ export const adjustmentReasons = [
 ] as const
 export type AdjustmentReason = (typeof adjustmentReasons)[number]
 export const adjustmentReasonLabels: Record<AdjustmentReason, string> = {
-  received: 'Received',
-  correction: 'Stock count',
-  damaged: 'Damaged',
-  theft_or_loss: 'Stolen or lost',
-  promotion: 'Promotion or donation',
-  manual_adjustment: 'Other',
+  received: 'Nhận hàng',
+  correction: 'Kiểm kho',
+  damaged: 'Hư hỏng',
+  theft_or_loss: 'Mất hoặc thất lạc',
+  promotion: 'Khuyến mãi hoặc tặng',
+  manual_adjustment: 'Khác',
 }
 
 export const setAsideReasons = [
@@ -82,26 +82,26 @@ export const setAsideReasons = [
 ] as const
 export type SetAsideReason = (typeof setAsideReasons)[number]
 export const setAsideReasonLabels: Record<SetAsideReason, string> = {
-  quality_check: 'To be checked',
-  damaged: 'Damaged',
-  safety_stock: 'Safety stock',
-  reserved: 'Kept for someone',
-  other: 'Other',
+  quality_check: 'Chờ kiểm tra',
+  damaged: 'Hư hỏng',
+  safety_stock: 'Hàng dự phòng',
+  reserved: 'Giữ cho khách',
+  other: 'Khác',
 }
 
 const movementReasons: Record<string, string> = {
   ...adjustmentReasonLabels,
   ...setAsideReasonLabels,
-  initial: 'First stock',
-  opening_balance: 'Opening balance',
-  order_created: 'Ordered',
-  order_fulfilled: 'Shipped',
-  order_cancelled: 'Order cancelled',
-  order_edited: 'Order changed',
-  restock: 'Returned to stock',
-  transfer_sent: 'Transfer sent',
-  transfer_received: 'Transfer received',
-  transfer_cancelled: 'Transfer cancelled',
+  initial: 'Nhập kho lần đầu',
+  opening_balance: 'Tồn đầu kỳ',
+  order_created: 'Đặt hàng',
+  order_fulfilled: 'Giao hàng',
+  order_cancelled: 'Hủy đơn hàng',
+  order_edited: 'Sửa đơn hàng',
+  restock: 'Trả lại kho',
+  transfer_sent: 'Gửi chuyển kho',
+  transfer_received: 'Nhận chuyển kho',
+  transfer_cancelled: 'Hủy chuyển kho',
 }
 /** The API may add reasons; those show in a readable form too. */
 export const movementReason = (reason: string) =>
@@ -117,11 +117,11 @@ export const locationSchema = z.object({
 export type Location = z.infer<typeof locationSchema>
 
 export const locationInputSchema = z.object({
-  name: z.string().trim().min(1, 'Enter a name.').max(80, 'Keep it under 80 characters.'),
+  name: z.string().trim().min(1, 'Nhập tên.').max(80, 'Nhập tối đa 80 ký tự.'),
   priority: z
-    .number('Enter a number.')
-    .int('Enter a whole number.')
-    .min(0, 'Enter 0 or more.')
-    .max(1000, 'Enter at most 1000.'),
+    .number('Nhập một số.')
+    .int('Nhập số nguyên.')
+    .min(0, 'Nhập từ 0 trở lên.')
+    .max(1000, 'Nhập tối đa 1.000.'),
   pickup: z.boolean(),
 })

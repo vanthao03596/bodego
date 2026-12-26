@@ -166,7 +166,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in Fields) error {
 		for _, code := range *in.Codes {
 			code = strings.TrimSpace(code)
 			if code == "" || len(code) > 60 || strings.ContainsAny(code, " \t\n") {
-				return rest.Invalid("codes", "Codes can't contain spaces and have at most 60 characters.")
+				return rest.Invalid("codes", "Mã không được có khoảng trắng và dài tối đa 60 ký tự.")
 			}
 			if key := strings.ToLower(code); !seen[key] {
 				seen[key] = true
@@ -216,21 +216,21 @@ func check(ctx context.Context, tx pgx.Tx, id int64) error {
 	}
 	switch {
 	case d.Method == "code" && len(d.Codes) == 0:
-		return rest.Invalid("codes", "Add at least one code.")
+		return rest.Invalid("codes", "Thêm ít nhất một mã.")
 	case d.Method == "automatic" && len(d.Codes) > 0:
-		return rest.Invalid("codes", "An automatic discount has no codes.")
+		return rest.Invalid("codes", "Khuyến mãi tự động không có mã.")
 	case d.Kind != "free_shipping" && d.Value == 0:
-		return rest.Invalid("value", "Enter how much the customer saves.")
+		return rest.Invalid("value", "Nhập mức giảm.")
 	case d.ValueType == "percentage" && d.Value > 10_000:
-		return rest.Invalid("value", "Enter at most 100%.")
+		return rest.Invalid("value", "Nhập tối đa 100%.")
 	case d.Kind == "buy_x_get_y" && (d.BuysQuantity == nil || d.GetsQuantity == nil):
-		return rest.Invalid("buysQuantity", "Enter how many items to buy and to get.")
+		return rest.Invalid("buysQuantity", "Nhập số lượng phải mua và số lượng được nhận.")
 	case d.Kind == "buy_x_get_y" && !d.BuysAll && len(d.Buys) == 0:
-		return rest.Invalid("buys", "Choose what the customer has to buy.")
+		return rest.Invalid("buys", "Chọn sản phẩm khách phải mua.")
 	case (d.Kind == "buy_x_get_y" || d.Kind == "amount_off_products") && !d.GetsAll && len(d.Gets) == 0:
-		return rest.Invalid("gets", "Choose which products are discounted.")
+		return rest.Invalid("gets", "Chọn sản phẩm được giảm giá.")
 	case d.EndsAt != nil && !d.EndsAt.After(d.StartsAt):
-		return rest.Invalid("endsAt", "The end must be after the start.")
+		return rest.Invalid("endsAt", "Thời điểm kết thúc phải sau thời điểm bắt đầu.")
 	}
 	if d.Method == "automatic" && d.Status != "expired" {
 		var others int
@@ -238,7 +238,7 @@ func check(ctx context.Context, tx pgx.Tx, id int64) error {
 			return err
 		}
 		if others >= store.MaxAutomatic {
-			return rest.Invalid("method", "There are already 25 automatic discounts. End one first.")
+			return rest.Invalid("method", "Đã có 25 khuyến mãi tự động. Hãy kết thúc bớt một khuyến mãi trước.")
 		}
 	}
 	return nil

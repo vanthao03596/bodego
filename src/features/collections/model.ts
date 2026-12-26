@@ -17,8 +17,8 @@ export type CollectionRow = z.infer<typeof collectionRowSchema>
 
 export const matchTypes = ['all', 'any'] as const
 export const matchTypeLabels = {
-  all: 'All conditions are true',
-  any: 'At least one condition is true',
+  all: 'Thỏa tất cả điều kiện',
+  any: 'Thỏa ít nhất một điều kiện',
 }
 
 const productRefSchema = z.object({
@@ -53,10 +53,10 @@ export type Collection = z.infer<typeof collectionSchema>
 export const conditionFields = ['title', 'price', 'attribute', 'category'] as const
 export type ConditionField = (typeof conditionFields)[number]
 export const conditionFieldLabels: Record<ConditionField, string> = {
-  title: 'Title',
-  price: 'Price',
-  attribute: 'Detail',
-  category: 'Category',
+  title: 'Tên sản phẩm',
+  price: 'Giá',
+  attribute: 'Thông tin thêm',
+  category: 'Danh mục',
 }
 
 /** Which comparisons make sense for each field. */
@@ -68,23 +68,23 @@ export const relationsOf = {
 } as const satisfies Record<ConditionField, ReadonlyArray<string>>
 
 export const relationLabels = {
-  contains: 'contains',
-  eq: 'is',
-  gt: 'is more than',
-  lt: 'is less than',
+  contains: 'có chứa',
+  eq: 'là',
+  gt: 'lớn hơn',
+  lt: 'nhỏ hơn',
 }
 
 const conditionFormSchema = conditionSchema
-  .extend({ attributeKey: z.string().trim(), value: z.string().trim().min(1, 'Enter a value.') })
+  .extend({ attributeKey: z.string().trim(), value: z.string().trim().min(1, 'Nhập giá trị.') })
   .transform((condition, context) => {
     let { value } = condition
     if (condition.field === 'attribute' && condition.attributeKey === '') {
-      context.addIssue({ code: 'custom', path: ['attributeKey'], message: 'Enter a name.' })
+      context.addIssue({ code: 'custom', path: ['attributeKey'], message: 'Nhập tên.' })
     }
     if (condition.field === 'price') {
       const amount = parseMoney(value)
       if (Number.isNaN(amount)) {
-        context.addIssue({ code: 'custom', path: ['value'], message: 'Enter an amount.' })
+        context.addIssue({ code: 'custom', path: ['value'], message: 'Nhập số tiền.' })
       }
       value = String(amount)
     }
@@ -96,7 +96,7 @@ const conditionFormSchema = conditionSchema
   })
 
 export const collectionFormSchema = z.object({
-  title: z.string().trim().min(1, 'Enter a title.').max(200, 'Keep it under 200 characters.'),
+  title: z.string().trim().min(1, 'Nhập tên.').max(200, 'Nhập tối đa 200 ký tự.'),
   handle: handleField,
   matchType: z.enum(matchTypes),
   conditions: z.array(conditionFormSchema),

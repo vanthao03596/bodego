@@ -34,9 +34,9 @@ export const auth = {
     try {
       response = await fetch('/auth/logout', { method: 'POST' })
     } catch {
-      throw new ApiError("Could not reach the server, so you're still signed in.", 0)
+      throw new ApiError('Không kết nối được với máy chủ nên bạn vẫn đang đăng nhập.', 0)
     }
-    if (!response.ok) throw new ApiError("Signing out didn't work. Try again.", response.status)
+    if (!response.ok) throw new ApiError('Chưa đăng xuất được. Hãy thử lại.', response.status)
     session.set(null)
   },
   /** The API said the session is over. */

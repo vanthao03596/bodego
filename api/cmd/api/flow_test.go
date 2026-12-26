@@ -63,7 +63,7 @@ func TestShopFromFirstProductToRefund(t *testing.T) {
 		"variants":[{"optionValues":[],"price":100000,"tracked":true,"requiresShipping":true,"taxable":true,"oversell":false,"initialStock":10}]}`, handle, category.ID, channel.ID)
 	}
 	res := b.want(422, "POST", "/v1/products", newProduct("tee"))
-	if !strings.Contains(res.body, "location first") {
+	if !strings.Contains(res.body, "địa điểm trước") {
 		t.Error(res.body)
 	}
 	b.want(201, "POST", "/v1/locations", `{"name":"Main","priority":1}`).decode(t, &location)
@@ -165,7 +165,7 @@ func TestCollectingAnOrder(t *testing.T) {
 	// Blocked customers can't order, also not by typing their phone number again.
 	b.want(200, "PATCH", fmt.Sprintf("/v1/customers/%d", *o.CustomerID), `{"state":"disabled"}`)
 	res := b.want(409, "PUT", "/v1/draft-orders/"+uuid.New().String(), fmt.Sprintf(pickup, 1))
-	if !strings.Contains(res.body, "blocked") {
+	if !strings.Contains(res.body, "bị chặn") {
 		t.Error(res.body)
 	}
 }

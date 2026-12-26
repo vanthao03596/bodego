@@ -24,7 +24,7 @@ export const Route = createFileRoute('/_app/price-lists/')({
 const columns: Array<Column<PriceListRow, PriceListSortKey>> = [
   {
     id: 'name',
-    header: 'Name',
+    header: 'Tên',
     sortKey: 'name',
     cell: (list) => (
       <RowLink to="/price-lists/$priceListId" params={{ priceListId: list.id }}>
@@ -34,23 +34,23 @@ const columns: Array<Column<PriceListRow, PriceListSortKey>> = [
   },
   {
     id: 'audiences',
-    header: 'For',
+    header: 'Áp dụng cho',
     cell: ({ audiences }) =>
       audiences.length === 0 ? (
-        <span className="text-gray-500 dark:text-gray-400">Nobody yet</span>
+        <span className="text-gray-500 dark:text-gray-400">Chưa có ai</span>
       ) : (
         audiences.map(describeAudience).join(', ')
       ),
   },
   {
     id: 'adjustmentBps',
-    header: 'Prices',
+    header: 'Mức giá',
     sortKey: 'adjustmentBps',
     cell: ({ adjustmentBps }) => describeAdjustment(adjustmentBps),
   },
   {
     id: 'priceCount',
-    header: 'Own prices',
+    header: 'Giá riêng',
     align: 'right',
     cell: ({ priceCount }) => formatCount(priceCount),
   },
@@ -63,8 +63,8 @@ function PriceListsResults() {
   return (
     <ListResults
       data={data}
-      caption="Price lists"
-      noun={{ one: 'price list', other: 'price lists' }}
+      caption="Bảng giá"
+      noun="bảng giá"
       columns={columns}
       rowKey={(list) => list.id}
       sort={{ sort, dir }}

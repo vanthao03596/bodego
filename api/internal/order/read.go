@@ -174,8 +174,8 @@ type Order struct {
 	Events            []Event            `json:"events" nullable:"false" db:"-"`
 }
 
-const customerName = `coalesce(nullif(concat_ws(' ', c.first_name, c.last_name), ''),
-	nullif(concat_ws(' ', o.shipping_address->>'first_name', o.shipping_address->>'last_name'), ''), o.email, o.phone, '')`
+const customerName = `coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''),
+	nullif(concat_ws(' ', o.shipping_address->>'last_name', o.shipping_address->>'first_name'), ''), o.email, o.phone, '')`
 
 func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `

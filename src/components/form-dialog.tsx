@@ -47,7 +47,7 @@ interface FormDialogProps {
 export function FormDialog({
   title,
   submitLabel,
-  cancelLabel = 'Cancel',
+  cancelLabel = 'Hủy',
   danger = false,
   wide = false,
   needsPerson = false,

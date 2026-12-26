@@ -26,12 +26,8 @@ export type User = z.infer<typeof userSchema>
 
 /** What create sends. The form validates with it too. */
 export const userInputSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, 'Enter at least 2 characters.')
-    .max(80, 'Keep it under 80 characters.'),
-  email: z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address.')),
+  name: z.string().trim().min(2, 'Nhập ít nhất 2 ký tự.').max(80, 'Nhập tối đa 80 ký tự.'),
+  email: z.string().trim().toLowerCase().pipe(z.email('Nhập địa chỉ email hợp lệ.')),
   role: z.enum(userRoles),
   status: z.enum(userStatuses),
 })
@@ -43,13 +39,13 @@ export const userUpdateSchema = userInputSchema.partial()
 export type UserUpdate = z.output<typeof userUpdateSchema>
 
 export const userRoleLabels: Record<UserRole, string> = {
-  admin: 'Admin',
-  editor: 'Editor',
-  viewer: 'Viewer',
+  admin: 'Quản trị viên',
+  editor: 'Biên tập viên',
+  viewer: 'Người xem',
 }
 
 export const userStatusLabels: Record<UserStatus, string> = {
-  active: 'Active',
-  invited: 'Invited',
-  disabled: 'Disabled',
+  active: 'Đang hoạt động',
+  invited: 'Đã mời',
+  disabled: 'Đã tắt',
 }

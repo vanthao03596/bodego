@@ -80,20 +80,20 @@ describe('product images and description', () => {
   it('uploads, orders and removes images, and saves only them', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 }) // ui-sdk's file input takes none
     await openApp('/products/1')
-    const save = await button('Save changes')
-    expect(screen.getByRole('textbox', { name: 'Description' }).textContent).toBe('Made of canvas.')
+    const save = await button('Lưu thay đổi')
+    expect(screen.getByRole('textbox', { name: 'Mô tả' }).textContent).toBe('Made of canvas.')
     expect(save).toHaveProperty('disabled', true)
 
     await user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, [
       new File(['1'], 'side.png', { type: 'image/png' }),
       new File(['2'], 'back.png', { type: 'image/png' }),
     ])
-    await user.type(await screen.findByLabelText('Description of image 4'), 'Back')
-    await user.click(await button('Move Back earlier'))
-    await user.click(await button('Remove Front'))
+    await user.type(await screen.findByLabelText('Mô tả ảnh 4'), 'Back')
+    await user.click(await button('Đưa Back lên trước'))
+    await user.click(await button('Bỏ Front'))
     await waitFor(() => expect(save).toHaveProperty('disabled', false))
     await user.click(save)
-    await screen.findByText('Saved Bag.')
+    await screen.findByText('Đã lưu Bag.')
     expect(sent('PATCH', '/v1/products/1')[0].body).toEqual({
       images: [
         { id: 'bbb', alt: '' },
@@ -106,20 +106,20 @@ describe('product images and description', () => {
   it('can remove the last image', async () => {
     const user = userEvent.setup()
     await openApp('/products/1')
-    await user.click(await button('Remove Front'))
-    await user.click(await button('Remove image 1'))
-    await user.click(await button('Save changes'))
-    await screen.findByText('Saved Bag.')
+    await user.click(await button('Bỏ Front'))
+    await user.click(await button('Bỏ ảnh 1'))
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByText('Đã lưu Bag.')
     expect(sent('PATCH', '/v1/products/1')[0].body).toEqual({ images: [] })
   })
 
   it("lets viewers look but doesn't give them an editor", async () => {
     api.signedIn = staff(8, 'Vic', 'viewer')
     await openApp('/products/1')
-    const text = await screen.findByRole('textbox', { name: 'Description' })
+    const text = await screen.findByRole('textbox', { name: 'Mô tả' })
     expect(text.getAttribute('contenteditable')).toBe('false')
-    expect(screen.queryByRole('button', { name: 'Bold' })).toBeNull()
-    expect(await button('Add images')).toHaveProperty('disabled', true)
+    expect(screen.queryByRole('button', { name: 'Đậm' })).toBeNull()
+    expect(await button('Thêm ảnh')).toHaveProperty('disabled', true)
   })
 })
 
@@ -129,16 +129,16 @@ describe('a new product', () => {
     api.on['POST /v1/products'] = () => bag
     api.on['GET /v1/products/1'] = () => bag
     await openApp('/products/new')
-    await user.type(await screen.findByLabelText('Title'), 'Bag')
-    await choose(user, screen.getByLabelText('Category'), 'Bags')
+    await user.type(await screen.findByLabelText('Tên'), 'Bag')
+    await choose(user, screen.getByLabelText('Danh mục'), 'Bags')
     await user.click(screen.getByRole('checkbox', { name: 'Website' }))
-    fireEvent.change(screen.getByLabelText('On Website from'), {
+    fireEvent.change(screen.getByLabelText('Bán trên Website từ'), {
       target: { value: '2030-01-01T09:00' },
     })
-    await user.type(screen.getByLabelText(/^Price/), '100000')
-    await user.type(screen.getByLabelText(/^In stock/), '12')
-    await user.click(await button('Create product'))
-    await screen.findByText('Created Bag.')
+    await user.type(screen.getByLabelText(/^Giá(,|$)/), '100000')
+    await user.type(screen.getByLabelText(/^Tồn kho/), '12')
+    await user.click(await button('Tạo sản phẩm'))
+    await screen.findByText('Đã tạo Bag.')
     expect(sent('POST', '/v1/products')[0].body).toMatchObject({
       categoryId: 6,
       channels: [{ channelId: 1, publishAt: new Date('2030-01-01T09:00').toISOString() }],
@@ -178,14 +178,14 @@ describe('customer addresses', () => {
     api.on['PATCH /v1/customers/1'] = (body) =>
       (customer = { ...customer, ...(body as Partial<Customer>) })
     await openApp('/customers/1')
-    await user.click(await button('Make default'))
-    await user.click(await button('Save changes'))
-    await screen.findByText(/^Saved/)
-    await user.click(await button('Remove address 2'))
+    await user.click(await button('Đặt làm mặc định'))
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByText(/^Đã lưu/)
+    await user.click(await button('Bỏ địa chỉ 2'))
     await waitFor(async () =>
-      expect(await button('Save changes')).toHaveProperty('disabled', false),
+      expect(await button('Lưu thay đổi')).toHaveProperty('disabled', false),
     )
-    await user.click(await button('Save changes'))
+    await user.click(await button('Lưu thay đổi'))
     await waitFor(() => expect(sent('PATCH', '/v1/customers/1')).toHaveLength(2))
     expect(sent('PATCH', '/v1/customers/1').map(({ body }) => body)).toEqual([
       { addresses: [address('2 Lê Lợi'), address('1 Lê Lợi')] },
@@ -219,25 +219,25 @@ describe('price lists', () => {
     api.on['GET /v1/price-lists/4'] = () => saved
 
     await openApp('/price-lists/new')
-    await user.type(await screen.findByLabelText('Name'), 'Wholesale prices')
-    const percent = screen.getByLabelText('Change every price by (%)')
+    await user.type(await screen.findByLabelText('Tên'), 'Wholesale prices')
+    const percent = screen.getByLabelText('Thay đổi mọi giá (%)')
     await user.clear(percent)
     await user.type(percent, '-12.5')
-    await user.click(await button('Add customers'))
-    await choose(user, screen.getByLabelText('Customers'), 'Wholesale')
-    for (const price of ['80,000', '70,000']) {
-      await user.click(screen.getByRole('combobox', { name: 'Add a product' }))
+    await user.click(await button('Thêm đối tượng'))
+    await choose(user, screen.getByLabelText('Khách hàng'), 'Wholesale')
+    for (const price of ['80.000', '70.000']) {
+      await user.click(screen.getByRole('combobox', { name: 'Thêm sản phẩm' }))
       await user.click(await screen.findByRole('option', { name: /Bag/ }))
-      await user.type(screen.getAllByLabelText('Price, Bag').at(-1)!, price)
+      await user.type(screen.getAllByLabelText('Giá, Bag').at(-1)!, price)
     }
     // The second price for the same variant needs its own quantity.
-    const quantity = screen.getAllByLabelText('From quantity, Bag')[1]
+    const quantity = screen.getAllByLabelText('Từ số lượng, Bag')[1]
     await user.type(quantity, '1')
-    await user.click(await button('Create price list'))
-    await screen.findByText('There is a price for this quantity already.')
+    await user.click(await button('Tạo bảng giá'))
+    await screen.findByText('Số lượng này đã có giá.')
     await user.type(quantity, '0')
-    await user.click(await button('Create price list'))
-    await screen.findByText('Created Wholesale prices.')
+    await user.click(await button('Tạo bảng giá'))
+    await screen.findByText('Đã tạo Wholesale prices.')
     expect(sent('POST', '/v1/price-lists')[0].body).toEqual({
       name: 'Wholesale prices',
       adjustmentBps: -1250,
@@ -262,12 +262,12 @@ describe('sales channels', () => {
     api.on['POST /v1/channels/2/publish-all'] = () =>
       (channels[1] = { ...channels[1], productCount: 13 })
     await openApp('/channels')
-    await user.click(await button('New channel'))
-    const dialog = await screen.findByRole('dialog', { name: 'New channel' })
-    await user.type(within(dialog).getByLabelText('Name'), 'Market')
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
-    await user.click(await button('Add all active products to Market'))
-    await screen.findByText('13 products are on Market.')
-    expect(await screen.findByRole('link', { name: '13 products on Market' })).toBeTruthy()
+    await user.click(await button('Thêm kênh'))
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm kênh' })
+    await user.type(within(dialog).getByLabelText('Tên'), 'Market')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await user.click(await button('Thêm mọi sản phẩm đang bán vào Market'))
+    await screen.findByText('13 sản phẩm đang bán trên Market.')
+    expect(await screen.findByRole('link', { name: '13 sản phẩm trên Market' })).toBeTruthy()
   })
 })

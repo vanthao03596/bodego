@@ -103,7 +103,7 @@ export function ColumnChart({ title, data, formatValue, formatTick }: ColumnChar
           role="group"
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
-          aria-label={`${title}. Use the arrow keys to read each value.`}
+          aria-label={`${title}. Dùng phím mũi tên để đọc từng giá trị.`}
           aria-describedby={readoutId}
           onKeyDown={onKeyDown}
           onFocus={() => setActive((current) => current ?? data.length - 1)}
@@ -186,17 +186,17 @@ export function ColumnChart({ title, data, formatValue, formatTick }: ColumnChar
       </p>
 
       <Collapsible className="mt-3">
-        <CollapsibleTrigger>View as table</CollapsibleTrigger>
+        <CollapsibleTrigger>Xem dạng bảng</CollapsibleTrigger>
         <CollapsiblePanel className="mt-1 max-h-64 overflow-auto rounded-md border border-gray-200 dark:border-gray-800">
           <table className="w-full text-left">
             <caption className="sr-only">{title}</caption>
             <thead className="sticky top-0 bg-gray-50 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
               <tr>
                 <th scope="col" className="px-3 py-2 font-medium">
-                  Day
+                  Ngày
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-medium">
-                  Value
+                  Giá trị
                 </th>
               </tr>
             </thead>

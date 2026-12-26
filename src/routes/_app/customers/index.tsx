@@ -25,7 +25,7 @@ export const Route = createFileRoute('/_app/customers/')({
 const columns: Array<Column<CustomerRow, CustomerSortKey>> = [
   {
     id: 'name',
-    header: 'Name',
+    header: 'Tên',
     sortKey: 'name',
     cell: (customer) => (
       <RowLink to="/customers/$customerId" params={{ customerId: customer.id }}>
@@ -35,20 +35,20 @@ const columns: Array<Column<CustomerRow, CustomerSortKey>> = [
   },
   {
     id: 'contact',
-    header: 'Contact',
+    header: 'Liên hệ',
     className: 'text-gray-600 dark:text-gray-400',
     cell: ({ email, phone }) => [email, phone].filter(Boolean).join(', '),
   },
   {
     id: 'state',
-    header: 'Account',
+    header: 'Tài khoản',
     cell: ({ state }) => (
       <Badge tone={customerStateTones[state]}>{customerStateLabels[state]}</Badge>
     ),
   },
   {
     id: 'orderCount',
-    header: 'Orders',
+    header: 'Đơn hàng',
     sortKey: 'orderCount',
     sortFirst: 'desc',
     align: 'right',
@@ -56,7 +56,7 @@ const columns: Array<Column<CustomerRow, CustomerSortKey>> = [
   },
   {
     id: 'spent',
-    header: 'Paid',
+    header: 'Đã trả',
     sortKey: 'spent',
     sortFirst: 'desc',
     align: 'right',
@@ -64,7 +64,7 @@ const columns: Array<Column<CustomerRow, CustomerSortKey>> = [
   },
   {
     id: 'createdAt',
-    header: 'Since',
+    header: 'Từ ngày',
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
@@ -79,8 +79,8 @@ function CustomersResults() {
   return (
     <ListResults
       data={data}
-      caption="Customers"
-      noun={{ one: 'customer', other: 'customers' }}
+      caption="Khách hàng"
+      noun="khách hàng"
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}

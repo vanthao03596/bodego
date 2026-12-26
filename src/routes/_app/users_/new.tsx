@@ -11,7 +11,7 @@ import type { UserFormValues } from '../../../features/users/model'
 import { UserForm } from '../../../features/users/user-form'
 
 export const Route = createFileRoute('/_app/users_/new')({
-  head: () => ({ meta: [{ title: pageTitle('Add person', 'Staff') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Thêm nhân viên', 'Nhân viên') }] }),
   component: NewUserPage,
 })
 
@@ -29,23 +29,23 @@ function NewUserPage() {
     <div className="space-y-6">
       <ButtonLink to="/users" variant="ghost" size="sm" className="-ml-2.5">
         <ArrowLeftIcon />
-        All staff
+        Tất cả nhân viên
       </ButtonLink>
       <PageHeader
-        title="Add person"
-        description="They can sign in with this email address from now on. No email is sent, so let them know."
+        title="Thêm nhân viên"
+        description="Từ giờ người này đăng nhập được bằng địa chỉ email này. Hệ thống không gửi email, nên bạn hãy báo cho họ."
       />
       <UserForm
         values={blankUser}
-        submitLabel={create.isPending || create.isSuccess ? 'Adding' : 'Add person'}
+        submitLabel={create.isPending || create.isSuccess ? 'Đang thêm' : 'Thêm nhân viên'}
         // Stays locked after a successful save, until the navigation away unmounts the form.
         saving={create.isPending || create.isSuccess}
         error={create.error}
-        cancel={<ButtonLink to="/users">Cancel</ButtonLink>}
+        cancel={<ButtonLink to="/users">Hủy</ButtonLink>}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (user) => {
-              toast.success(`Added ${user.name}.`)
+              toast.success(`Đã thêm ${user.name}.`)
               await navigate({
                 to: '/users/$userId',
                 params: { userId: user.id },

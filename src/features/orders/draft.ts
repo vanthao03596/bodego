@@ -6,8 +6,12 @@ import { variantName } from '../products/model'
 import { gateways } from './model'
 import type { SavedDraft } from './model'
 
-/** Among a line's properties, the one that staff type here. */
+/**
+ * Among a line's properties, the one that staff type here. Orders are stored
+ * with this name, so it isn't translated; `propertyLabel` is what people see.
+ */
 const noteProperty = 'Note'
+export const propertyLabel = (name: string) => (name === noteProperty ? 'Ghi chú' : name)
 
 const filled = <T extends object>(address: T) =>
   Object.values(address).some(Boolean) ? address : null
@@ -21,22 +25,22 @@ export const draftFormSchema = z
           variantId: z.number(),
           label: z.string(),
           /** What the customer asked for, such as a name to engrave. */
-          note: z.string().trim().max(500, 'Keep it under 500 characters.'),
+          note: z.string().trim().max(500, 'Nhập tối đa 500 ký tự.'),
           /** Anything else a customer's cart says about it. */
           properties: z.record(z.string(), z.unknown()).nullable(),
           quantity: z.string().transform((text, context) => {
             const quantity = Number(text || NaN)
             if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100_000) {
-              context.addIssue({ code: 'custom', message: 'Enter how many.' })
+              context.addIssue({ code: 'custom', message: 'Nhập số lượng.' })
             }
             return quantity
           }),
         }),
       )
-      .min(1, 'Add at least one product.'),
+      .min(1, 'Thêm ít nhất một sản phẩm.'),
     customer: z.object({ id: z.number(), name: z.string() }).nullable(),
-    email: z.union([z.literal(''), z.email('Enter a valid email address.')]),
-    phone: z.string().trim().max(30, 'Keep it under 30 characters.'),
+    email: z.union([z.literal(''), z.email('Nhập địa chỉ email hợp lệ.')]),
+    phone: z.string().trim().max(30, 'Nhập tối đa 30 ký tự.'),
     channelId: z.number().nullable(),
     pickupLocationId: z.number().nullable(),
     address: addressFormSchema,
@@ -46,7 +50,7 @@ export const draftFormSchema = z
     codes: z.string(),
     shippingMethodId: z.number().nullable(),
     paymentMethod: z.enum(gateways),
-    note: z.string().trim().max(1000, 'Keep it under 1000 characters.'),
+    note: z.string().trim().max(1000, 'Nhập tối đa 1.000 ký tự.'),
   })
   .transform(({ customer, address, sameBilling, billing, codes, lines, ...rest }): Draft => ({
     ...rest,

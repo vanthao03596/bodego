@@ -125,7 +125,7 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft, currency s
 			return nil, err
 		}
 		if !pickup {
-			return nil, rest.Invalid("pickupLocationId", "Orders can't be collected at this location.")
+			return nil, rest.Invalid("pickupLocationId", "Không nhận hàng được tại địa điểm này.")
 		}
 	}
 	err = pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
@@ -144,7 +144,7 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft, currency s
 			return err
 		}
 		if tag.RowsAffected() == 0 {
-			return rest.Conflict("This order was already placed.")
+			return rest.Conflict("Đơn này đã được đặt.")
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM cart_line WHERE cart_id = $1`, id); err != nil {
 			return err

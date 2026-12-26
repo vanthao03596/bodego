@@ -90,7 +90,7 @@ export function FormFooter({
     <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-4 border-t border-gray-200 bg-gray-50/90 px-1 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-950/90">
       {error && (
         <p role="alert" className="min-w-0 flex-1 text-sm text-red-600 dark:text-red-400">
-          Couldn't save: {errorMessage(error)}
+          Không lưu được: {errorMessage(error)}
         </p>
       )}
       <Button type="submit" variant="primary" disabled={!dirty || saving || waiting}>
@@ -132,13 +132,13 @@ export function DeleteButton({
         onClick={() => setConfirming(true)}
       >
         <TrashIcon />
-        Delete
+        Xóa
       </Button>
       {confirming && (
         <ConfirmDialog
-          title={`Delete ${name}?`}
+          title={`Xóa ${name}?`}
           description={description}
-          confirmLabel={busy ? 'Deleting' : 'Delete'}
+          confirmLabel={busy ? 'Đang xóa' : 'Xóa'}
           pending={busy}
           error={remove.error ? errorMessage(remove.error) : undefined}
           onCancel={() => {
@@ -150,7 +150,7 @@ export function DeleteButton({
               onSuccess: async () => {
                 await leave()
                 // After leaving, so this dialog no longer hides it from screen readers.
-                toast.success(`Deleted ${name}.`)
+                toast.success(`Đã xóa ${name}.`)
                 queryClient.removeQueries({ queryKey, exact: true })
               },
             })
@@ -163,7 +163,7 @@ export function DeleteButton({
 
 export function RecordPending() {
   return (
-    <div className="space-y-6" role="status" aria-label="Loading">
+    <div className="space-y-6" role="status" aria-label="Đang tải">
       <Skeleton className="h-8 w-20" />
       <Skeleton className="h-8 w-64" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

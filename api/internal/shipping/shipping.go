@@ -94,7 +94,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in ZoneFields) error {
 	}
 	for _, m := range *in.Methods {
 		if m.MinDays != nil && m.MaxDays != nil && *m.MaxDays < *m.MinDays {
-			return rest.Invalid("methods", m.Name+": the longest delivery time is shorter than the shortest.")
+			return rest.Invalid("methods", m.Name+": thời gian giao chậm nhất ngắn hơn thời gian nhanh nhất.")
 		}
 		if err := saveMethod(ctx, tx, id, m); err != nil {
 			return err
@@ -123,7 +123,7 @@ func saveMethod(ctx context.Context, tx pgx.Tx, zone int64, m Method) error {
 			r.FromValue = 0
 		}
 		if seen[r.FromValue] {
-			return rest.Invalid("methods", m.Name+": two prices start at the same value.")
+			return rest.Invalid("methods", m.Name+": hai mức giá bắt đầu từ cùng một giá trị.")
 		}
 		seen[r.FromValue] = true
 		if _, err := tx.Exec(ctx, `INSERT INTO shipping_rate (method_id, from_value, price) VALUES ($1, $2, $3)`, m.ID, r.FromValue, r.Price); err != nil {

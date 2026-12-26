@@ -23,13 +23,13 @@ export const toast = {
 
 export function Toaster() {
   return (
-    <ToastRegion side="top" align="end" aria-label="Notifications" className="mt-16">
+    <ToastRegion side="top" align="end" aria-label="Thông báo" className="mt-16">
       {() => (
         <Toast className="flex-nowrap items-start gap-2.5 p-3 data-[type=error]:text-(--ui-destructive) data-[type=success]:text-green-800 dark:data-[type=success]:text-green-300">
           <CheckIcon className="mt-0.5 size-4 shrink-0 not-in-data-[type=success]:hidden" />
           <AlertIcon className="mt-0.5 size-4 shrink-0 not-in-data-[type=error]:hidden" />
           <ToastTitle className="min-w-0 flex-1 font-normal break-words" />
-          <ToastClose aria-label="Dismiss" className="-my-1 -mr-1" />
+          <ToastClose aria-label="Đóng" className="-my-1 -mr-1" />
         </Toast>
       )}
     </ToastRegion>

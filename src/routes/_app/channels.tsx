@@ -25,7 +25,7 @@ export const Route = createFileRoute('/_app/channels')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allChannelsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Sales channels') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Kênh bán hàng') }] }),
   pendingComponent: () => <ListSkeleton />,
   component: ChannelsPage,
 })
@@ -34,25 +34,25 @@ function ChannelsPage() {
   const { data } = useSuspenseQuery(allChannelsQuery)
   return (
     <SimpleList
-      title="Sales channels"
-      description="Where you sell. Each product's page says on which channels it is."
-      noun="channel"
+      title="Kênh bán hàng"
+      description="Nơi bạn bán hàng. Trang của từng sản phẩm cho biết sản phẩm bán trên kênh nào."
+      noun="kênh"
       rows={data.items}
       columns={[
         {
           id: 'name',
-          header: 'Name',
+          header: 'Tên',
           cell: ({ name }) => <span className="font-medium">{name}</span>,
         },
         {
           id: 'productCount',
-          header: 'Active products',
+          header: 'Sản phẩm đang bán',
           cell: (channel) => (
             <span className="inline-flex items-center gap-3">
               <Link
                 to="/products"
                 search={{ channelId: channel.id, status: ['active'] }}
-                aria-label={`${formatCount(channel.productCount)} products on ${channel.name}`}
+                aria-label={`${formatCount(channel.productCount)} sản phẩm trên ${channel.name}`}
                 className="text-blue-600 hover:underline dark:text-blue-400"
               >
                 {formatCount(channel.productCount)}
@@ -63,7 +63,7 @@ function ChannelsPage() {
         },
       ]}
       remove={channelsResource.mutations.remove}
-      deleteDescription="Price lists for this channel no longer apply there. A channel that orders came in through can't be deleted."
+      deleteDescription="Bảng giá của kênh này sẽ không còn áp dụng. Không xóa được kênh đã có đơn hàng."
       form={(channel, onClose) => <ChannelDialog channel={channel} onClose={onClose} />}
     />
   )
@@ -76,17 +76,17 @@ function PublishAllButton({ channel }: { channel: Channel }) {
     <Button
       size="sm"
       variant="ghost"
-      aria-label={`Add all active products to ${channel.name}`}
+      aria-label={`Thêm mọi sản phẩm đang bán vào ${channel.name}`}
       disabled={publish.isPending}
       onClick={() =>
         publish.mutate(undefined, {
           onSuccess: ({ productCount }) =>
-            toast.success(`${formatCount(productCount)} products are on ${channel.name}.`),
+            toast.success(`${formatCount(productCount)} sản phẩm đang bán trên ${channel.name}.`),
           onError: (error) => toast.error(errorMessage(error)),
         })
       }
     >
-      Add all
+      Thêm tất cả
     </Button>
   )
 }
@@ -98,7 +98,7 @@ function ChannelDialog({ channel, onClose }: { channel: Channel | null; onClose:
   const done = {
     onSuccess: ({ name }: Channel) => {
       onClose()
-      toast.success(`Saved ${name}.`)
+      toast.success(`Đã lưu ${name}.`)
     },
   }
   const {
@@ -115,8 +115,8 @@ function ChannelDialog({ channel, onClose }: { channel: Channel | null; onClose:
 
   return (
     <FormDialog
-      title={channel ? 'Edit channel' : 'New channel'}
-      submitLabel="Save"
+      title={channel ? 'Sửa kênh' : 'Thêm kênh'}
+      submitLabel="Lưu"
       pending={save.isPending}
       error={save.error}
       disabled={!isDirty}
@@ -124,7 +124,7 @@ function ChannelDialog({ channel, onClose }: { channel: Channel | null; onClose:
       onClose={onClose}
     >
       <TextField
-        label="Name"
+        label="Tên"
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}

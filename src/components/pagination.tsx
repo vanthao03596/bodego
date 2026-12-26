@@ -34,7 +34,7 @@ export function Pagination({ page, pageCount }: { page: number; pageCount: numbe
 
   return (
     <UiPagination
-      aria-label="Pagination"
+      aria-label="Phân trang"
       page={page}
       pageCount={pageCount}
       getHref={(target) => router.buildLocation(toPage(target)).href}
@@ -44,7 +44,7 @@ export function Pagination({ page, pageCount }: { page: number; pageCount: numbe
           <>
             <PaginationItem>
               <PaginationPrevious
-                aria-label="Previous page"
+                aria-label="Trang trước"
                 render={(props, state) => <StepLink {...props} {...toPage(state.page)} />}
               />
             </PaginationItem>
@@ -62,7 +62,7 @@ export function Pagination({ page, pageCount }: { page: number; pageCount: numbe
             ))}
             <PaginationItem>
               <PaginationNext
-                aria-label="Next page"
+                aria-label="Trang sau"
                 render={(props, state) => <StepLink {...props} {...toPage(state.page)} />}
               />
             </PaginationItem>
