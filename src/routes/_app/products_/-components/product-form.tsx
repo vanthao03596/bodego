@@ -32,7 +32,7 @@ import type { OptionState } from '../../../../features/products/variants'
 import { OptionEditor } from './option-editor'
 import { SingleVariant } from './single-variant'
 import type { VariantChanges } from './variant-details-dialog'
-import { RemovedVariants, VariantTable } from './variant-table'
+import { RemovedVariants, ResumedTracking, VariantTable } from './variant-table'
 
 interface ProductFormProps {
   values: Values
@@ -292,6 +292,7 @@ export function ProductForm({
               onUploading={setUploading}
             />
           )}
+          {product && <ResumedTracking control={control} product={product} />}
           <RemovedVariants
             options={options}
             fields={variants.fields}
