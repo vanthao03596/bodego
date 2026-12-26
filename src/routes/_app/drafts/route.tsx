@@ -9,6 +9,7 @@ import { pageTitle } from '../../../config/app'
 import { draftKindLabels, draftKinds, draftSortKeys } from '../../../features/orders/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { draftsResource } from '../../../features/orders/api'
 import { columns } from './-components/columns'
 
 const search = createListSearch({
@@ -59,7 +60,12 @@ function DraftsLayout() {
           </SegmentLink>
         ))}
       </SegmentedControl>
-      <ListToolbar list="drafts" columns={columns} placeholder="Tên, email hoặc số điện thoại" />
+      <ListToolbar
+        list="drafts"
+        columns={columns}
+        file={{ name: 'don-nhap', rows: draftsResource.api.list }}
+        placeholder="Tên, email hoặc số điện thoại"
+      />
       <Outlet />
     </div>
   )

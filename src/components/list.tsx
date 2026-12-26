@@ -11,17 +11,19 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/r
 import { useEffect, useRef } from 'react'
 import type { Key, ReactNode } from 'react'
 
-import type { Page, SortDirection } from '../lib/api/types'
+import type { Page, QueryParams, SortDirection } from '../lib/api/types'
 import type { PageSize } from '../lib/crud/list-search'
 import { formatCount } from '../lib/format'
 import { useColumns, useOpenView, useSavedViews } from '../lib/list-settings'
 import { useIsPhone } from '../lib/use-is-phone'
 import { useIsRefreshing } from '../lib/use-is-refreshing'
 import { cn } from '../lib/utils'
+import type { Cell } from '../lib/xlsx'
 import { ColumnPicker } from './column-picker'
 import { DataTable } from './data-table'
 import type { Column, Peek, Selection } from './data-table'
 import { DateRangeField } from './date-range-field'
+import { ExportButton } from './export-button'
 import { CloseIcon, PlusIcon } from './icons'
 import { ListFooter } from './list-footer'
 import { ButtonLink, FilterChipLink, SortLink, ViewLink } from './links'
@@ -139,12 +141,16 @@ export interface ListColumn<TRow, TSortKey extends string = never> extends Colum
   header: string
   /** Hidden until the person asks for it. */
   startsHidden?: boolean
+  /** What an exported file gets, instead of `cell`. A column can become several: `{ Tên: ..., SĐT: ... }`. */
+  value: ((row: TRow) => Cell) | Record<string, (row: TRow) => Cell>
 }
 
-interface ListToolbarProps {
+interface ListToolbarProps<TRow> {
   /** The path of the list's route. Lets people save their filters and choose the columns. */
   list?: string
-  columns?: ReadonlyArray<Pick<ListColumn<never>, 'id' | 'header' | 'startsHidden'>>
+  columns?: ReadonlyArray<ListColumn<TRow, string>>
+  /** Lets people save the rows as a file, whose name starts with `name`. */
+  file?: { name: string; rows: (query: QueryParams) => Promise<Page<TRow>> }
   /** The tabs that everyone has. Without any there are only the person's own, after one for all. */
   tabs?: { label: string; views: ReadonlyArray<ListView> }
   placeholder: string
@@ -162,16 +168,17 @@ interface ListToolbarProps {
 
 const allRows = { label: 'Bộ lọc đã lưu', views: [{ label: 'Tất cả', search: {}, selected: true }] }
 
-export function ListToolbar({
+export function ListToolbar<TRow extends { id: PropertyKey }>({
   list,
   columns,
+  file,
   tabs,
   placeholder,
   filters = [],
   children,
   more,
   view,
-}: ListToolbarProps) {
+}: ListToolbarProps<TRow>) {
   const { q = '' } = useListParams()
   const navigate = useNavigate()
   const phone = useIsPhone()
@@ -227,7 +234,9 @@ export function ListToolbar({
         </>
       )}
       {list && columns && (
-        <div className="md:order-last md:ml-auto">
+        <div className="flex gap-2 md:order-last md:ml-auto">
+          {/* A phone has no room for it, and little use. */}
+          {file && !phone && <ExportButton list={list} columns={columns} {...file} />}
           <ColumnPicker list={list} columns={columns} />
         </div>
       )}

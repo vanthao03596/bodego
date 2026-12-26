@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { strFromU8, unzipSync } from 'fflate'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { OrderRow } from '../features/orders/model'
 import type { SavedView } from '../lib/list-settings'
@@ -288,5 +289,85 @@ describe('a quick look at an order', () => {
     await user.click(await button('Xem nhanh #1002'))
     await screen.findByRole('dialog', { name: '#1002' })
     expect(screen.queryByRole('dialog', { name: '#1001' })).toBeNull()
+  })
+})
+
+describe('exporting', () => {
+  const saved: Array<Blob> = []
+  beforeEach(() => {
+    saved.length = 0
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    URL.createObjectURL = (file) => {
+      saved.push(file as Blob)
+      return 'blob:file'
+    }
+    URL.revokeObjectURL = () => {}
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  async function sheetRows() {
+    await waitFor(() => expect(saved).toHaveLength(1))
+    const files = unzipSync(new Uint8Array(await saved[0].arrayBuffer()))
+    const sheet = new DOMParser().parseFromString(
+      strFromU8(files['xl/worksheets/sheet1.xml']),
+      'text/xml',
+    )
+    return [...sheet.querySelectorAll('row')].map((row) =>
+      [...row.children].map((cell) => cell.textContent),
+    )
+  }
+
+  it('saves all pages with the filters and columns on screen', async () => {
+    const asked: Array<URLSearchParams> = []
+    api.on['GET /v1/orders'] = (_body, query) => {
+      asked.push(query)
+      const page = Number(query.get('page') ?? 1)
+      const size = Number(query.get('pageSize') ?? 25)
+      const all = Array.from({ length: 130 }, (_, i) => ({
+        ...order,
+        id: i + 1,
+        number: `#${i + 1}`,
+        phone: '+84901234567',
+      }))
+      return {
+        items: all.slice((page - 1) * size, page * size),
+        total: 130,
+        page,
+        pageSize: size,
+        pageCount: Math.ceil(130 / size),
+      }
+    }
+    api.on['GET /v1/list-settings'] = () => ({
+      views: [],
+      columns: [
+        {
+          list: 'orders',
+          ordered: ['number', 'total', 'customer', 'createdAt', 'status', 'items'],
+          hidden: ['createdAt', 'status', 'items'],
+        },
+      ],
+    })
+    await openApp('/orders?financial=paid&page=2')
+    await userEvent.click(await button('Xuất file'))
+    const rows = await sheetRows()
+    expect(rows).toHaveLength(131)
+    expect(rows[0].slice(0, 4)).toEqual(['Đơn hàng', 'Tổng cộng', 'Khách hàng', 'Số điện thoại'])
+    expect(rows[130].slice(0, 4)).toEqual(['#130', '330000', 'Mai', '0901234567'])
+    expect(rows[0]).not.toContain('Ngày')
+    const read = asked.filter((query) => query.get('pageSize') === '100')
+    expect(read).toHaveLength(2)
+    for (const query of read) expect(query.get('financial')).toBe('paid')
+    await screen.findByText('Đã xuất 130 dòng.')
+  })
+
+  it('says so when it fails', async () => {
+    await openApp('/orders')
+    const save = await button('Xuất file')
+    api.on['GET /v1/orders'] = () => {
+      throw new Error('down')
+    }
+    await userEvent.click(save)
+    await screen.findByRole('alert')
+    expect(saved).toHaveLength(0)
   })
 })

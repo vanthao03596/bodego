@@ -8,7 +8,7 @@ import { RecordField } from '../../../components/form-fields'
 import { FilterChips, ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
-import { allGroupsQuery } from '../../../features/customers/api'
+import { allGroupsQuery, customersResource } from '../../../features/customers/api'
 import {
   customerSortKeys,
   customerStateLabels,
@@ -58,6 +58,7 @@ function CustomersLayout() {
       <ListToolbar
         list="customers"
         columns={columns}
+        file={{ name: 'khach-hang', rows: customersResource.api.list }}
         placeholder="Tên, email hoặc số điện thoại"
         filters={[state, groupId]}
       >

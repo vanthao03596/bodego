@@ -8,6 +8,7 @@ import { pageTitle } from '../../../config/app'
 import { collectionSortKeys } from '../../../features/collections/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { collectionsResource } from '../../../features/collections/api'
 import { columns } from './-components/columns'
 
 const search = createListSearch({
@@ -38,7 +39,12 @@ function CollectionsLayout() {
           )
         }
       />
-      <ListToolbar list="collections" columns={columns} placeholder="Tên" />
+      <ListToolbar
+        list="collections"
+        columns={columns}
+        file={{ name: 'bo-suu-tap', rows: collectionsResource.api.list }}
+        placeholder="Tên"
+      />
       <Outlet />
     </div>
   )

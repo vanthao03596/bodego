@@ -18,6 +18,7 @@ import {
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
+import { productsResource } from '../../../features/products/api'
 import { columns } from './-components/columns'
 
 /*
@@ -69,6 +70,7 @@ function ProductsLayout() {
       <ListToolbar
         list="products"
         columns={columns}
+        file={{ name: 'san-pham', rows: productsResource.api.list }}
         placeholder="Tên hoặc SKU"
         filters={[status, channelId, categoryId]}
       >

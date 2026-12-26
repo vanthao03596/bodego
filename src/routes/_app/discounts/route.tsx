@@ -16,6 +16,7 @@ import {
 } from '../../../features/discounts/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { discountsResource } from '../../../features/discounts/api'
 import { columns } from './-components/columns'
 
 const search = createListSearch({
@@ -55,6 +56,7 @@ function DiscountsLayout() {
       <ListToolbar
         list="discounts"
         columns={columns}
+        file={{ name: 'khuyen-mai', rows: discountsResource.api.list }}
         placeholder="Tên hoặc mã"
         filters={[status, method]}
       >

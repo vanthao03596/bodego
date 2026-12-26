@@ -8,6 +8,7 @@ import { pageTitle } from '../../../config/app'
 import { priceListSortKeys } from '../../../features/price-lists/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { priceListsResource } from '../../../features/price-lists/api'
 import { columns } from './-components/columns'
 
 const search = createListSearch({
@@ -39,7 +40,12 @@ function PriceListsLayout() {
           )
         }
       />
-      <ListToolbar list="price-lists" columns={columns} placeholder="Tên" />
+      <ListToolbar
+        list="price-lists"
+        columns={columns}
+        file={{ name: 'bang-gia', rows: priceListsResource.api.list }}
+        placeholder="Tên"
+      />
       <Outlet />
     </div>
   )

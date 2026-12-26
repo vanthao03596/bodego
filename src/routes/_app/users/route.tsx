@@ -14,6 +14,7 @@ import {
   userStatuses,
 } from '../../../features/users/model'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { usersResource } from '../../../features/users/api'
 import { columns } from './-components/columns'
 
 /*
@@ -69,6 +70,7 @@ function Toolbar() {
     <ListToolbar
       list="users"
       columns={columns}
+      file={{ name: 'nhan-vien', rows: usersResource.api.list }}
       placeholder="Tên hoặc email"
       filters={[role, status]}
     >

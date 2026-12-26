@@ -277,6 +277,20 @@ export const deliveryBadge = (status: string): StatusBadge =>
 export const returnBadge = (status: string): StatusBadge | undefined =>
   status === 'no_return' ? undefined : (returning[status] ?? [readable(status), 'gray'])
 
+/** What `OrderStatus` shows, in words. */
+export function orderStatusNames(order: OrderRow) {
+  const { financialStatus, fulfillmentStatus, deliveryStatus, returnStatus } = order
+  const shipped = fulfillmentStatus === 'fulfilled' && deliveryStatus !== null
+  const [fulfillmentName] = shipped
+    ? deliveryBadge(deliveryStatus)
+    : fulfillmentBadge(fulfillmentStatus)
+  return {
+    financial: financialBadge(financialStatus)[0],
+    fulfillment: order.cancelledAt ? 'Đã hủy' : fulfillmentName,
+    returned: returnBadge(returnStatus)?.[0],
+  }
+}
+
 export const gateways = ['cash', 'bank_transfer', 'cod', 'card', 'other'] as const
 export type Gateway = (typeof gateways)[number]
 export const gatewayLabels: Record<Gateway, string> = {

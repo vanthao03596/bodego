@@ -9,6 +9,7 @@ export const columns: Array<ListColumn<PriceListRow, PriceListSortKey>> = [
     id: 'name',
     header: 'Tên',
     sortKey: 'name',
+    value: ({ name }) => name,
     cell: (list) => (
       <RowLink to="/price-lists/$priceListId" params={{ priceListId: list.id }}>
         {list.name}
@@ -18,6 +19,7 @@ export const columns: Array<ListColumn<PriceListRow, PriceListSortKey>> = [
   {
     id: 'audiences',
     header: 'Áp dụng cho',
+    value: ({ audiences }) => audiences.map(describeAudience).join(', '),
     cell: ({ audiences }) =>
       audiences.length === 0 ? (
         <span className="text-muted-foreground">Chưa có ai</span>
@@ -29,12 +31,14 @@ export const columns: Array<ListColumn<PriceListRow, PriceListSortKey>> = [
     id: 'adjustmentBps',
     header: 'Mức giá',
     sortKey: 'adjustmentBps',
+    value: ({ adjustmentBps }) => describeAdjustment(adjustmentBps),
     cell: ({ adjustmentBps }) => describeAdjustment(adjustmentBps),
   },
   {
     id: 'priceCount',
     header: 'Giá riêng',
     align: 'right',
+    value: ({ priceCount }) => priceCount,
     cell: ({ priceCount }) => formatCount(priceCount),
   },
 ]

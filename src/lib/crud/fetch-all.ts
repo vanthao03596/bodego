@@ -1,4 +1,5 @@
 import type { Page, QueryParams } from '../api/types'
+import { viewSearch } from '../list-settings'
 
 const pageSize = 100
 /** Requests at a time, so that a long list doesn't keep the API from answering anyone else. */
@@ -10,7 +11,7 @@ export async function fetchAll<TRow extends { id: PropertyKey }>(
   search: object,
   limit: number,
 ) {
-  const read = (page: number) => list({ ...search, page, pageSize })
+  const read = (page: number) => list({ ...viewSearch(search), page, pageSize })
   const first = await read(1)
   const pages = Math.ceil(Math.min(first.total, limit) / pageSize)
   const parts = [first.items]
@@ -20,5 +21,5 @@ export async function fetchAll<TRow extends { id: PropertyKey }>(
   }
   // A row that was added meanwhile moves the others, so one can be on two pages.
   const rows = new Map(parts.flat().map((row) => [row.id, row]))
-  return [...rows.values()].slice(0, limit)
+  return { rows: [...rows.values()].slice(0, limit), total: first.total }
 }

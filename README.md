@@ -159,6 +159,10 @@ on as a tab of their own, and choose which columns they see. Both are kept per p
 API (`src/lib/list-settings.ts`), under the name of the list and the `id` of the columns, so
 don't change those. A column with `startsHidden` waits until someone asks for it.
 
+**Exporting.** Give `ListToolbar` a `file` and it gets an "Xuất file" button. The Excel file has every
+page of the list (up to 10,000 rows), with the filters, order and columns on screen. What a cell
+gets is the column's `value`: a number or a `Date` where it is one, so that people can sum and sort.
+
 **Selecting rows.** `useListSelection` (`src/lib/use-list-selection.ts`) holds what is selected
 in a list, with Shift for a range and "Chọn tất cả" for every row that matches the filters, up
 to 500. Ask first (`ConfirmManyDialog`) when a press changes rows of other pages at once.
