@@ -13,6 +13,7 @@ import { ArrowDownIcon, ArrowUpIcon, CloseIcon, PlusIcon } from '../../component
 import { FormFooter, FormSection } from '../../components/record'
 import { PickedList, SearchPicker } from '../../components/search-picker'
 import { Badge } from '../../components/ui'
+import { Grip, Sortable } from '../../components/sortable'
 import { useCanEdit } from '../../lib/auth/auth'
 import { formatCount } from '../../lib/format'
 import { useZodForm } from '../../lib/use-zod-form'
@@ -288,9 +289,19 @@ function ProductOrder({
     onValueChange(next)
   }
   return (
-    <ol className="grid gap-1 text-sm">
-      {value.map((product, index) => (
-        <li key={product.id} className="flex items-center gap-2">
+    <Sortable
+      label="Thứ tự sản phẩm"
+      items={value}
+      itemKey={({ id }) => String(id)}
+      itemLabel={({ title }) => title}
+      onReorder={onValueChange}
+      disabled={!canEdit}
+      className="grid gap-1 text-sm"
+      itemClassName="flex items-center gap-2 rounded-md bg-(--ui-background)"
+    >
+      {(product, index) => (
+        <>
+          {canEdit && value.length > 1 && <Grip label={`Kéo ${product.title}`} />}
           <Link
             to="/products/$productId"
             params={{ productId: product.id }}
@@ -325,9 +336,9 @@ function ProductOrder({
               </Button>
             </span>
           )}
-        </li>
-      ))}
-    </ol>
+        </>
+      )}
+    </Sortable>
   )
 }
 

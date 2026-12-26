@@ -4,9 +4,10 @@ import { useMutation } from '@tanstack/react-query'
 
 import { Button } from '../../components/button'
 import { ArrowLeftIcon, CloseIcon, PlusIcon } from '../../components/icons'
+import { Grip, GripArea, Sortable } from '../../components/sortable'
 import { toast } from '../../components/toaster'
 import { Spinner } from '../../components/ui'
-import { errorMessage } from '../../lib/utils'
+import { cn, errorMessage } from '../../lib/utils'
 import { uploadImage } from './api'
 import { imageUrl } from './model'
 import type { ProductImage } from './model'
@@ -59,15 +60,32 @@ export function ImageField({
   return (
     <div className="grid gap-4">
       {value.length > 0 && (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
-          {value.map((image, index) => {
+        <Sortable
+          label="Thứ tự ảnh"
+          grid
+          items={value}
+          itemKey={({ id }) => id}
+          itemLabel={(image) => image.alt || `ảnh ${value.indexOf(image) + 1}`}
+          onReorder={(images) =>
+            // An upload that finished during the drag stays, at the end.
+            onValueChange((now) => [
+              ...images,
+              ...now.filter(({ id }) => !images.some((image) => image.id === id)),
+            ])
+          }
+          disabled={disabled || value.length < 2}
+          className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4"
+          itemClassName="grid min-w-0 content-start gap-2"
+        >
+          {(image, index) => {
             const name = image.alt || `ảnh ${index + 1}`
             return (
-              <li key={image.id} className="grid min-w-0 content-start gap-2">
-                <div className="relative">
+              <>
+                <GripArea className={cn('relative', idle && value.length > 1 && 'cursor-grab')}>
                   <img
                     src={imageUrl(image.id)}
                     alt={image.alt}
+                    draggable={false}
                     className="aspect-square w-full rounded-md border border-gray-200 bg-gray-50 object-contain dark:border-gray-800 dark:bg-gray-950"
                   />
                   {index === 0 && (
@@ -75,7 +93,7 @@ export function ImageField({
                       Chính
                     </span>
                   )}
-                </div>
+                </GripArea>
                 <Input
                   aria-label={`Mô tả ảnh ${index + 1}`}
                   placeholder="Ảnh này là gì"
@@ -92,6 +110,7 @@ export function ImageField({
                 />
                 <div className="flex justify-between">
                   <span className="flex">
+                    {value.length > 1 && <Grip label={`Kéo ${name}`} />}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -122,10 +141,10 @@ export function ImageField({
                     <CloseIcon />
                   </Button>
                 </div>
-              </li>
+              </>
             )
-          })}
-        </ul>
+          }}
+        </Sortable>
       )}
       {error && (
         <p role="alert" className="text-xs text-red-600 dark:text-red-400">

@@ -45,6 +45,12 @@ export const ChevronRightIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const GripIcon = (props: IconProps) => (
+  <Icon {...props} strokeWidth={3}>
+    <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
+  </Icon>
+)
+
 export const ArrowLeftIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M19 12H5M12 19l-7-7 7-7" />
