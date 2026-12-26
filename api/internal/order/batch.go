@@ -1,0 +1,176 @@
+package order
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"uuid"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+)
+
+// BatchShipment ships everything that's left of several orders.
+type BatchShipment struct {
+	Once
+	Carrier string              `json:"carrier" maxLength:"100" required:"false"`
+	Items   []BatchShipmentItem `json:"items" minItems:"1" maxItems:"100" nullable:"false"`
+}
+
+// BatchShipmentItem is one order to ship.
+type BatchShipmentItem struct {
+	OrderID        int64  `json:"orderId" minimum:"1"`
+	TrackingNumber string `json:"trackingNumber" maxLength:"100" required:"false"`
+}
+
+// BatchPayment records the money received for several orders.
+type BatchPayment struct {
+	Once
+	Gateway string             `json:"gateway" enum:"cash,bank_transfer,cod,card,other"`
+	Items   []BatchPaymentItem `json:"items" minItems:"1" maxItems:"100" nullable:"false"`
+}
+
+// BatchPaymentItem is the money received for one order.
+type BatchPaymentItem struct {
+	OrderID int64 `json:"orderId" minimum:"1"`
+	Amount  int64 `json:"amount" minimum:"1" maximum:"1000000000000000"`
+}
+
+// BatchArchive moves several orders out of the way.
+type BatchArchive struct {
+	OrderIDs []int64 `json:"orderIds" minItems:"1" maxItems:"100" nullable:"false"`
+}
+
+// BatchResults says for each order whether it worked, in the order they were sent.
+type BatchResults struct {
+	Results []BatchResult `json:"results" nullable:"false"`
+}
+
+// BatchResult is what happened to one order.
+type BatchResult struct {
+	OrderID int64   `json:"orderId"`
+	Error   *string `json:"error" doc:"Why this order was left as it was. Null when it worked."`
+}
+
+func registerBatches(api huma.API, h handlers) {
+	batch(api, "/shipments", "Ship everything that's left of several orders", func(in BatchShipment) (ids []int64, run each) {
+		for _, item := range in.Items {
+			ids = append(ids, item.OrderID)
+		}
+		return ids, func(ctx context.Context, i int, actor int64) error {
+			return h.shipRest(ctx, in.Key, in.Items[i].OrderID, strings.TrimSpace(in.Carrier), strings.TrimSpace(in.Items[i].TrackingNumber), actor)
+		}
+	})
+	batch(api, "/payments", "Record payments for several orders", func(in BatchPayment) (ids []int64, run each) {
+		for _, item := range in.Items {
+			ids = append(ids, item.OrderID)
+		}
+		return ids, func(ctx context.Context, i int, actor int64) error {
+			item := in.Items[i]
+			_, err := h.shop.MarkAsPaid(ctx, store.ManualPayment{
+				OrderID: item.OrderID, Key: partKey(in.Key, item.OrderID), Amount: item.Amount, Gateway: in.Gateway, ActorID: actor,
+			})
+			return err
+		}
+	})
+	batch(api, "/archive", "Archive several orders", func(in BatchArchive) (ids []int64, run each) {
+		return in.OrderIDs, func(ctx context.Context, i int, _ int64) error {
+			return h.archive(ctx, in.OrderIDs[i], true)
+		}
+	})
+}
+
+// each does a batch's work for the order at index i.
+type each func(ctx context.Context, i int, actor int64) error
+
+// batch registers POST /v1/orders/batch<path>. Orders don't wait for each
+// other: one that can't be changed doesn't stop the rest.
+func batch[T any](api huma.API, path, summary string, open func(T) ([]int64, each)) {
+	type input struct{ Body T }
+	rest.Handle(api, http.MethodPost, "/v1/orders/batch"+path, summary, func(ctx context.Context, in *input) (*rest.Output[BatchResults], error) {
+		ids, run := open(in.Body)
+		out := BatchResults{Results: make([]BatchResult, len(ids))}
+		for i, id := range ids {
+			out.Results[i].OrderID = id
+			if err := run(ctx, i, auth.User(ctx).ID); err != nil {
+				out.Results[i].Error = new(explain(ctx, id, err))
+			}
+		}
+		return &rest.Output[BatchResults]{Body: out}, nil
+	})
+}
+
+func explain(ctx context.Context, order int64, err error) string {
+	var status huma.StatusError
+	if errors.As(rest.Translate(err), &status) {
+		return status.Error()
+	}
+	slog.ErrorContext(ctx, "change order in batch", "order", order, "err", err)
+	return "Có lỗi xảy ra. Thử lại với đơn này."
+}
+
+// partKey makes the key of one part of a batch, the same one each time the batch is sent.
+func partKey(key string, part int64) string {
+	sum := sha256.Sum256(fmt.Appendf(nil, "%s/%d", strings.ToLower(key), part))
+	return uuid.UUID(sum[:16]).String()
+}
+
+// shipRest ships what's left of an order, one parcel for each location.
+func (h handlers) shipRest(ctx context.Context, key string, id int64, carrier, trackingNumber string, actor int64) error {
+	type part struct {
+		ID             int64
+		DeliveryMethod string
+		Items          []store.Item
+	}
+	parts, err := rest.Rows[part](ctx, h.pool, `
+		SELECT f.id, f.delivery_method, json_agg(json_build_object('fulfillment_order_line_id', l.id, 'quantity', l.remaining_quantity) ORDER BY l.id) AS items
+		FROM fulfillment_order f JOIN fulfillment_order_line l ON l.fulfillment_order_id = f.id
+		WHERE f.order_id = $1 AND l.remaining_quantity > 0 GROUP BY f.id ORDER BY f.id`, id)
+	if err != nil {
+		return err
+	}
+	if len(parts) == 0 {
+		return h.shippedBy(ctx, key, id)
+	}
+	for _, p := range parts {
+		if p.DeliveryMethod != "shipping" {
+			return rest.Conflict("Đơn này không giao qua đơn vị vận chuyển. Mở đơn để giao cho khách.")
+		}
+	}
+	if len(parts) > 1 && trackingNumber != "" {
+		return rest.Conflict("Đơn này giao từ nhiều địa điểm nên cần nhiều mã vận đơn. Mở đơn để giao từng kiện.")
+	}
+	for _, p := range parts {
+		if _, err := h.shop.Fulfill(ctx, partKey(key, p.ID), store.Shipment{
+			FulfillmentOrderID: p.ID, Items: p.Items, Carrier: carrier, TrackingNumber: trackingNumber,
+		}, actor); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// shippedBy accepts an order with nothing left to ship when this batch shipped it,
+// which happens when the batch is sent again after a lost answer.
+func (h handlers) shippedBy(ctx context.Context, key string, id int64) error {
+	ids, err := rest.Rows[struct{ ID int64 }](ctx, h.pool, `SELECT id FROM fulfillment_order WHERE order_id = $1`, id)
+	if err != nil {
+		return err
+	}
+	keys := make([]string, len(ids))
+	for i, part := range ids {
+		keys[i] = partKey(key, part.ID)
+	}
+	err = h.pool.QueryRow(ctx, `SELECT 1 FROM fulfillment WHERE order_id = $1 AND idempotency_key = ANY ($2::uuid[]) LIMIT 1`, id, keys).Scan(new(int))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return &store.OrderError{Code: "NOTHING_LEFT"}
+	}
+	return err
+}

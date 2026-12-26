@@ -1,3 +1,4 @@
+import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
 import type { Key, MouseEvent, ReactNode } from 'react'
 
 import type { SortDirection } from '../lib/api/types'
@@ -29,6 +30,14 @@ export interface SortLinkProps {
   children: ReactNode
 }
 
+/** Rows to do something with at once. */
+export interface Selection<TRow> {
+  keys: ReadonlySet<Key>
+  onChange: (keys: ReadonlySet<Key>) => void
+  /** What a row is called, e.g. its number. */
+  label: (row: TRow) => string
+}
+
 interface DataTableProps<TRow, TSortKey extends string> {
   columns: ReadonlyArray<Column<TRow, TSortKey>>
   rows: ReadonlyArray<TRow>
@@ -42,6 +51,8 @@ interface DataTableProps<TRow, TSortKey extends string> {
    */
   renderSortLink?: (next: SortState<TSortKey>, props: SortLinkProps) => ReactNode
   caption?: string
+  /** Adds a column of checkboxes. */
+  selection?: Selection<TRow>
   className?: string
 }
 
@@ -55,7 +66,7 @@ function pressRow(event: MouseEvent<HTMLTableRowElement>) {
   // Dialogs opened from a row are its children in React, but not on the page.
   if (!row.contains(target)) return
   // The row's other controls do their own thing, and selecting text to copy isn't a press.
-  if (target.closest('a, button, input, select, textarea, label')) return
+  if (target.closest('a, button, input, select, textarea, label, [data-select-cell]')) return
   if (window.getSelection()?.isCollapsed === false) return
   const middle = event.button === 1
   if (event.button !== 0 && !middle) return
@@ -77,6 +88,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
   sort,
   renderSortLink,
   caption,
+  selection,
   className,
 }: DataTableProps<TRow, TSortKey>) {
   return (
@@ -85,6 +97,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="border-b border-gray-200 text-xs text-gray-600 dark:border-gray-800 dark:text-gray-400">
           <tr>
+            {selection && <SelectAll rows={rows} rowKey={rowKey} selection={selection} />}
             {columns.map((column) => {
               const { sortKey } = column
               const direction =
@@ -120,6 +133,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
               onAuxClick={pressRow}
               className="hover:bg-gray-50 has-data-row-action:cursor-pointer dark:hover:bg-gray-800/50"
             >
+              {selection && <SelectRow row={row} rowKey={rowKey} selection={selection} />}
               {columns.map((column) => (
                 <td
                   key={column.id}
@@ -137,5 +151,56 @@ export function DataTable<TRow, TSortKey extends string = never>({
         </tbody>
       </table>
     </Card>
+  )
+}
+
+interface SelectProps<TRow> {
+  rowKey: (row: TRow) => Key
+  selection: Selection<TRow>
+}
+
+function SelectAll<TRow>({
+  rows,
+  rowKey,
+  selection: { keys, onChange },
+}: SelectProps<TRow> & { rows: ReadonlyArray<TRow> }) {
+  const count = rows.filter((row) => keys.has(rowKey(row))).length
+  const all = count === rows.length
+  return (
+    <th scope="col" className="w-10 py-2.5 pl-4">
+      <Checkbox
+        aria-label="Chọn tất cả trên trang này"
+        className="align-middle"
+        checked={all ? true : count > 0 ? 'indeterminate' : false}
+        onCheckedChange={() => onChange(new Set(all ? [] : rows.map(rowKey)))}
+      >
+        <CheckboxIndicator />
+      </Checkbox>
+    </th>
+  )
+}
+
+function SelectRow<TRow>({
+  row,
+  rowKey,
+  selection: { keys, onChange, label },
+}: SelectProps<TRow> & { row: TRow }) {
+  const key = rowKey(row)
+  return (
+    <td data-select-cell className="w-10 cursor-default py-2.5 pl-4">
+      <Checkbox
+        aria-label={`Chọn ${label(row)}`}
+        className="align-middle"
+        checked={keys.has(key)}
+        onCheckedChange={(checked) => {
+          const next = new Set(keys)
+          if (checked === true) next.add(key)
+          else next.delete(key)
+          onChange(next)
+        }}
+      >
+        <CheckboxIndicator />
+      </Checkbox>
+    </td>
   )
 }

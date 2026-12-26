@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import type { UserEvent } from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Customer } from '../features/customers/model'
 import type { Order, OrderRow, Quote, SavedDraft } from '../features/orders/model'
@@ -39,6 +40,7 @@ const order: Order = {
     {
       id: 11,
       productId: null,
+      imageId: null,
       title: 'Shirt',
       variantTitle: 'M',
       sku: null,
@@ -111,6 +113,11 @@ const customer: Customer = {
   addresses: [],
 }
 const button = (name: string) => screen.findByRole('button', { name })
+/** Presses something in an order's menu. */
+async function more(user: UserEvent, name: string) {
+  await user.click(await button('Thao tác khác'))
+  await user.click(await screen.findByRole('menuitem', { name }))
+}
 
 let api: ReturnType<typeof fakeApi>
 beforeEach(() => {
@@ -139,7 +146,7 @@ describe('an order', () => {
 
   it('has no payment link without a gateway', async () => {
     await openApp('/orders/1')
-    await button('Ghi nhận thanh toán')
+    await button('Giao hàng')
     await waitFor(() =>
       expect(api.requests.some(({ path }) => path === '/v1/payment-gateway')).toBe(true),
     )
@@ -155,13 +162,14 @@ describe('an order', () => {
       balance: 0,
     })
     await openApp('/orders/1')
-    await user.click(await button('Ghi nhận thanh toán'))
+    await more(user, 'Ghi nhận thanh toán')
     const dialog = await screen.findByRole('dialog', { name: 'Ghi nhận thanh toán' })
     await choose(user, within(dialog).getByLabelText('Hình thức'), 'Chuyển khoản')
     await user.click(within(dialog).getByRole('button', { name: 'Ghi nhận thanh toán' }))
 
     await screen.findByText('Đã thanh toán')
-    expect(screen.queryByRole('button', { name: 'Ghi nhận thanh toán' })).toBeNull()
+    await user.click(await button('Thao tác khác'))
+    expect(screen.queryByRole('menuitem', { name: 'Ghi nhận thanh toán' })).toBeNull()
     expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
       key: expect.any(String),
       amount: 330_000,
@@ -195,9 +203,50 @@ describe('an order', () => {
     api.signedIn = staff(9, 'Vera', 'viewer')
     await openApp('/orders/1')
     await screen.findByRole('heading', { name: '#1001' })
-    for (const name of ['Ghi nhận thanh toán', 'Giao hàng', 'Hủy đơn', 'Lưu trữ']) {
+    for (const name of ['Giao hàng', 'Thao tác khác', 'Sửa liên hệ, địa chỉ và ghi chú']) {
       expect(screen.queryByRole('button', { name })).toBeNull()
     }
+  })
+})
+
+describe('the next step', () => {
+  const main = () => screen.getByRole('button', { name: 'Thao tác khác' }).nextElementSibling
+
+  it('is shipping, or first the money when the customer transfers it', async () => {
+    const pending = { id: 1, kind: 'sale', status: 'pending', amount: 330_000, createdAt: '' }
+    api.on['GET /v1/orders/1'] = () => ({
+      ...order,
+      transactions: [{ ...pending, gateway: 'bank_transfer', createdAt: order.createdAt }],
+    })
+    await openApp('/orders/1')
+    await button('Ghi nhận thanh toán')
+    expect(main()?.textContent).toBe('Ghi nhận thanh toán')
+  })
+
+  it('is archiving once everything is done', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/orders/1'] = () => ({ ...order, fulfillmentOrders: [], balance: 0 })
+    api.on['POST /v1/orders/1/archive'] = () => order
+    await openApp('/orders/1')
+    await user.click(await button('Lưu trữ'))
+    await screen.findByText('Đã lưu trữ.')
+    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({ archived: true })
+  })
+
+  it('prints a packing slip with the money to collect', async () => {
+    const user = userEvent.setup()
+    const print = vi.fn<() => void>(() => {
+      const slip = document.querySelector('.print-sheets')?.textContent
+      expect(slip).toContain('#1001')
+      expect(slip).toContain('Shirt, M')
+      expect(slip).toMatch(/Khách còn phải trả: 330\.000/)
+      window.dispatchEvent(new Event('afterprint'))
+    })
+    vi.stubGlobal('print', print)
+    await openApp('/orders/1')
+    await more(user, 'In phiếu giao hàng')
+    await waitFor(() => expect(print).toHaveBeenCalledOnce())
+    await waitFor(() => expect(document.querySelector('.print-sheets')).toBeNull())
   })
 })
 
@@ -210,7 +259,7 @@ describe('changes to a placed order', () => {
     const user = userEvent.setup()
     api.on['POST /v1/orders/1/items'] = () => order
     await openApp('/orders/1')
-    await user.click(await button('Thêm sản phẩm'))
+    await more(user, 'Thêm sản phẩm')
     const dialog = await screen.findByRole('dialog', { name: 'Thêm sản phẩm' })
     await user.click(within(dialog).getByRole('combobox', { name: 'Sản phẩm' }))
     await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
@@ -275,7 +324,7 @@ describe('changes to a placed order', () => {
     api.on['GET /v1/orders/1'] = () => ({ ...order, lines, fulfillments: [parcel] })
     api.on['POST /v1/orders/1/returns'] = () => order
     await openApp('/orders/1')
-    await user.click(await button('Trả hàng'))
+    await more(user, 'Trả hàng')
     const dialog = await screen.findByRole('dialog', { name: 'Tạo phiếu trả hàng' })
     const start = within(dialog).getByRole('button', { name: 'Tạo phiếu trả' })
     const quantity = within(dialog).getByRole('textbox', {
@@ -341,6 +390,70 @@ describe('lists', () => {
     window.getSelection()?.removeAllRanges()
     await user.click(cell)
     await screen.findByRole('heading', { name: '#1001' })
+  })
+
+  it('ship several orders at once and keep those that were refused', async () => {
+    const waiting = (id: number, customer: string) => ({
+      ...row(id, '2026-01-02T03:04:05Z'),
+      customer,
+      fulfillmentStatus: 'unfulfilled',
+    })
+    api.on['GET /v1/orders'] = () =>
+      page([waiting(1, 'Mai'), waiting(2, 'An'), row(3, order.createdAt)])
+    const answers = [[null, 'Không còn gì để giao.'], [null]]
+    api.on['POST /v1/orders/batch/shipments'] = (body) => {
+      const { items } = body as { items: Array<{ orderId: number }> }
+      const errors = answers.shift() ?? []
+      return { results: items.map(({ orderId }, i) => ({ orderId, error: errors[i] })) }
+    }
+    const user = userEvent.setup()
+    const { router } = await openApp('/orders')
+    await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
+    expect(router.state.location.pathname).toBe('/orders')
+    await screen.findByText('Đã chọn 3 đơn')
+    await user.click(await button('Giao hàng (2)'))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Giao 2 đơn hàng' })
+    await user.type(within(dialog).getByLabelText('Đơn vị vận chuyển'), 'GHN')
+    await user.type(within(dialog).getByLabelText('Mã vận đơn #1001, Mai'), 'G1')
+    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận đã giao' }))
+    await within(dialog).findByText('Không còn gì để giao.')
+    expect(within(dialog).queryByLabelText('Mã vận đơn #1001, Mai')).toBeNull()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Thử lại' }))
+    await screen.findByText('Đã giao 2 đơn.')
+    expect(screen.queryByText('Đã chọn 3 đơn')).toBeNull()
+    const sent = api.requests.filter(({ method }) => method === 'POST').map(({ body }) => body)
+    expect(sent).toEqual([
+      {
+        key: expect.any(String),
+        carrier: 'GHN',
+        items: [
+          { orderId: 1, trackingNumber: 'G1' },
+          { orderId: 2, trackingNumber: '' },
+        ],
+      },
+      { key: expect.any(String), carrier: 'GHN', items: [{ orderId: 2, trackingNumber: '' }] },
+    ])
+  })
+
+  it('show what is in an order, and go on to the next one from its page', async () => {
+    api.on['GET /v1/orders'] = () => page([row(1, order.createdAt), row(2, order.createdAt)])
+    api.on['GET /v1/orders/2'] = () => ({ ...order, id: 2, number: '#1002' })
+    const user = userEvent.setup()
+    const { router } = await openApp('/orders?financial=paid')
+    await user.click(await button('Xem 2 sản phẩm của #1001'))
+    const popover = await screen.findByRole('dialog', { name: 'Sản phẩm trong #1001' })
+    await within(popover).findByText('Shirt, M')
+    await user.keyboard('{Escape}')
+
+    await user.click(screen.getByRole('link', { name: '#1001' }))
+    expect(screen.queryByRole('link', { name: 'Đơn trước' })).toBeNull()
+    await user.click(await screen.findByRole('link', { name: 'Đơn tiếp theo' }))
+    await screen.findByRole('heading', { name: '#1002' })
+    await user.click(await button('Quay lại'))
+    await screen.findByRole('checkbox', { name: 'Chọn #1001' })
+    expect(router.state.location.search).toMatchObject({ financial: 'paid' })
   })
 
   it("start a customer's orders with the newest", async () => {

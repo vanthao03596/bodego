@@ -1,12 +1,15 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
+import { ChevronLeftIcon, ChevronRightIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
+import { buttonLook } from '../../../components/styles'
 import { toast } from '../../../components/toaster'
 import { Badge, Card, CardHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -31,15 +34,17 @@ import {
 import {
   cancelReasonName,
   describeEvent,
+  expectedGateway,
   gatewayName,
   returnReasonName,
   returnStatusBadge,
   transactionStatusName,
 } from '../../../features/orders/model'
 import type { Order } from '../../../features/orders/model'
-import { propertyLabel } from '../../../features/orders/draft'
+import { OrderItems, unshipped } from '../../../features/orders/order-items'
+import { PackingSlips } from '../../../features/orders/packing-slips'
 import { PaymentLinkButton } from '../../../features/orders/payment-link'
-import { variantName } from '../../../features/products/model'
+import { neighbours } from '../../../features/orders/queue'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { formatCount, formatDate, formatDateTime } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
@@ -73,20 +78,153 @@ type Open =
   | { name: 'pay' | 'refund' | 'add' | 'remove' | 'cancel' | 'return' | 'details' }
   | { name: 'ship' | 'tracking' | 'receive' | 'decline'; id: number }
 
+type Step = { label: string; open: Open }
+
+/** What an order needs next, and what else can be done to it. */
+function orderSteps(order: Order) {
+  const cancelled = order.cancelledAt !== null
+  const pay: Array<Step> =
+    order.balance < 0 ? [{ label: 'Ghi nhận thanh toán', open: { name: 'pay' } }] : []
+  const refund: Array<Step> =
+    order.paid > order.refunded ? [{ label: 'Hoàn tiền', open: { name: 'refund' } }] : []
+  const waiting = cancelled ? [] : unshipped(order)
+  const ship = waiting.map(({ id, deliveryMethod, location }): Step => {
+    const label = deliveryMethod === 'shipping' ? 'Giao hàng' : 'Giao cho khách'
+    return {
+      label: waiting.length > 1 ? `${label} từ ${location}` : label,
+      open: { name: 'ship', id },
+    }
+  })
+  const receive = order.returns
+    .filter(({ status }) => status === 'open')
+    .map(({ id, name }): Step => ({
+      label: `Nhận hàng trả ${name}`,
+      open: { name: 'receive', id },
+    }))
+
+  // Whoever chose to pay first waits for nothing but their money.
+  const payFirst = !['cod', 'cash', undefined].includes(expectedGateway(order))
+  const [next, ...others] = [
+    ...(payFirst ? pay : []),
+    ...ship,
+    ...(payFirst ? [] : pay),
+    ...receive,
+    ...(order.balance > 0 ? refund : []),
+  ]
+  const canReturn = order.fulfillments.some(({ lines }) =>
+    lines.some(({ returnable }) => returnable > 0),
+  )
+  const more: Array<Step> = [
+    ...others,
+    ...(order.balance > 0 ? [] : refund),
+    ...(canReturn ? [{ label: 'Trả hàng', open: { name: 'return' as const } }] : []),
+    ...(cancelled ? [] : [{ label: 'Thêm sản phẩm', open: { name: 'add' as const } }]),
+    ...(ship.length > 0 ? [{ label: 'Bớt sản phẩm', open: { name: 'remove' as const } }] : []),
+  ]
+  return { next: next as Step | undefined, more }
+}
+
+function OrderActions({ order, onOpen }: { order: Order; onOpen: (open: Open) => void }) {
+  const [printing, setPrinting] = useState(false)
+  const archive = useMutation(orderActions.archive(order.id))
+  const cancelled = order.cancelledAt !== null
+  const archived = order.closedAt !== null
+  const { next, more } = orderSteps(order)
+  const finished =
+    !next && !cancelled && !archived && !order.returns.some(({ status }) => status === 'requested')
+  const toggleArchived = () =>
+    archive.mutate(
+      { archived: !archived },
+      {
+        onSuccess: () => toast.success(archived ? 'Đã đưa về đơn đang mở.' : 'Đã lưu trữ.'),
+        onError: (error) => toast.error(errorMessage(error)),
+      },
+    )
+
+  return (
+    <>
+      <Menu>
+        <MenuTrigger {...buttonLook({})}>Thao tác khác</MenuTrigger>
+        <MenuContent>
+          {more.map(({ label, open }) => (
+            <MenuItem key={label} value={label} onSelect={() => onOpen(open)}>
+              {label}
+            </MenuItem>
+          ))}
+          <MenuItem value="print" onSelect={() => setPrinting(true)}>
+            In phiếu giao hàng
+          </MenuItem>
+          {!cancelled && !finished && (
+            <MenuItem value="archive" onSelect={toggleArchived}>
+              {archived ? 'Bỏ lưu trữ' : 'Lưu trữ'}
+            </MenuItem>
+          )}
+          {!cancelled && order.fulfillments.length === 0 && (
+            <>
+              <MenuSeparator />
+              <MenuItem value="cancel" destructive onSelect={() => onOpen({ name: 'cancel' })}>
+                Hủy đơn
+              </MenuItem>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
+      {next && (
+        <Button variant="primary" onClick={() => onOpen(next.open)}>
+          {next.label}
+        </Button>
+      )}
+      {finished && (
+        <Button variant="primary" disabled={archive.isPending} onClick={toggleArchived}>
+          Lưu trữ
+        </Button>
+      )}
+      {printing && <PackingSlips orders={[order]} onDone={() => setPrinting(false)} />}
+    </>
+  )
+}
+
+/** On to the next order of the list. They replace this page, so "back" still goes to the list. */
+function Siblings({ id }: { id: number }) {
+  const { previous, next } = neighbours(id)
+  if (previous === undefined && next === undefined) return null
+  return (
+    <>
+      {previous !== undefined && (
+        <ButtonLink
+          to="/orders/$orderId"
+          params={{ orderId: previous }}
+          replace
+          variant="ghost"
+          size="sm"
+        >
+          <ChevronLeftIcon />
+          Đơn trước
+        </ButtonLink>
+      )}
+      {next !== undefined && (
+        <ButtonLink
+          to="/orders/$orderId"
+          params={{ orderId: next }}
+          replace
+          variant="ghost"
+          size="sm"
+        >
+          Đơn tiếp theo
+          <ChevronRightIcon />
+        </ButtonLink>
+      )}
+    </>
+  )
+}
+
 function OrderPage() {
   const { orderQuery } = Route.useRouteContext()
   const { data: order } = useSuspenseQuery(orderQuery)
   const canEdit = useCanEdit()
   const [open, setOpen] = useState<Open | null>(null)
   const close = () => setOpen(null)
-
-  const toShip = order.fulfillmentOrders.filter(({ lines }) =>
-    lines.some(({ remaining }) => remaining > 0),
-  )
   const cancelled = order.cancelledAt !== null
-  const canReturn = order.fulfillments.some(({ lines }) =>
-    lines.some(({ returnable }) => returnable > 0),
-  )
   // Also once nothing is left to ship: the dialog closes itself when it's done.
   const shipping = open?.name === 'ship' && order.fulfillmentOrders.find(({ id }) => id === open.id)
   const receiving = open?.name === 'receive' && order.returns.find(({ id }) => id === open.id)
@@ -112,78 +250,16 @@ function OrderPage() {
           </span>
         }
         description={`${formatDateTime(order.createdAt)}, ${order.channel ? `từ ${order.channel}` : 'do nhân viên tạo'}`}
-        actions={
-          canEdit && (
-            <>
-              {canReturn && (
-                <Button size="sm" onClick={() => setOpen({ name: 'return' })}>
-                  Trả hàng
-                </Button>
-              )}
-              {!cancelled && (
-                <Button size="sm" onClick={() => setOpen({ name: 'add' })}>
-                  Thêm sản phẩm
-                </Button>
-              )}
-              {toShip.length > 0 && !cancelled && (
-                <Button size="sm" onClick={() => setOpen({ name: 'remove' })}>
-                  Bớt sản phẩm
-                </Button>
-              )}
-              {!cancelled && order.fulfillments.length === 0 && (
-                <Button
-                  size="sm"
-                  className="text-red-700 dark:text-red-400"
-                  onClick={() => setOpen({ name: 'cancel' })}
-                >
-                  Hủy đơn
-                </Button>
-              )}
-              {!cancelled && <ArchiveButton order={order} />}
-            </>
-          )
-        }
+        siblings={<Siblings id={order.id} />}
+        actions={canEdit && <OrderActions order={order} onOpen={setOpen} />}
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
-          {toShip.map((shipment) => (
-            <Card key={shipment.id}>
-              <CardHeader
-                title={
-                  shipment.deliveryMethod === 'shipping'
-                    ? `Chờ giao từ ${shipment.location}`
-                    : shipment.deliveryMethod === 'pickup'
-                      ? `Chờ khách nhận tại ${shipment.location}`
-                      : 'Chờ giao cho khách'
-                }
-                actions={
-                  canEdit && (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => setOpen({ name: 'ship', id: shipment.id })}
-                    >
-                      {shipment.deliveryMethod === 'shipping' ? 'Giao hàng' : 'Giao cho khách'}
-                    </Button>
-                  )
-                }
-              />
-              <Rows>
-                {shipment.lines
-                  .filter(({ remaining }) => remaining > 0)
-                  .map((line) => (
-                    <Row
-                      key={line.id}
-                      label={lineName(order, line.lineId)}
-                      value={`× ${formatCount(line.remaining)}`}
-                    />
-                  ))}
-              </Rows>
-            </Card>
-          ))}
-
-          <ItemsCard order={order} />
+          <OrderItems
+            order={order}
+            onEditParcel={canEdit ? (id) => setOpen({ name: 'tracking', id }) : undefined}
+          />
 
           {order.returns.map((record) => (
             <ReturnCard
@@ -194,51 +270,10 @@ function OrderPage() {
               onDecline={() => setOpen({ name: 'decline', id: record.id })}
             />
           ))}
-
-          {order.fulfillments.map((parcel) => (
-            <Card key={parcel.id}>
-              <CardHeader
-                title={`Kiện hàng ${parcel.name}`}
-                actions={
-                  <span className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                    {[
-                      formatDate(parcel.createdAt),
-                      [parcel.carrier, parcel.trackingNumber].filter(Boolean).join(' '),
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
-                    {canEdit && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Sửa vận đơn của ${parcel.name}`}
-                        onClick={() => setOpen({ name: 'tracking', id: parcel.id })}
-                      >
-                        Sửa
-                      </Button>
-                    )}
-                  </span>
-                }
-              />
-              <Rows>
-                {parcel.lines.map((line) => (
-                  <Row
-                    key={line.fulfillmentOrderLineId}
-                    label={lineName(order, line.lineId)}
-                    value={`× ${formatCount(line.quantity)}`}
-                  />
-                ))}
-              </Rows>
-            </Card>
-          ))}
         </div>
 
         <div className="min-w-0 space-y-6">
-          <PaymentCard
-            order={order}
-            onPay={() => setOpen({ name: 'pay' })}
-            onRefund={() => setOpen({ name: 'refund' })}
-          />
+          <PaymentCard order={order} />
           <CustomerCard
             order={order}
             onEdit={canEdit && !cancelled ? () => setOpen({ name: 'details' }) : undefined}
@@ -283,86 +318,7 @@ function Row({
   )
 }
 
-function ArchiveButton({ order }: { order: Order }) {
-  const archive = useMutation(orderActions.archive(order.id))
-  const archived = order.closedAt !== null
-  return (
-    <Button
-      size="sm"
-      disabled={archive.isPending}
-      onClick={() =>
-        archive.mutate(
-          { archived: !archived },
-          {
-            onSuccess: () => toast.success(archived ? 'Đã đưa về đơn đang mở.' : 'Đã lưu trữ.'),
-            onError: (error) => toast.error(errorMessage(error)),
-          },
-        )
-      }
-    >
-      {archived ? 'Bỏ lưu trữ' : 'Lưu trữ'}
-    </Button>
-  )
-}
-
-function ItemsCard({ order }: { order: Order }) {
-  return (
-    <Card>
-      <CardHeader title="Sản phẩm" />
-      <ul className="divide-y divide-gray-100 px-5 pt-1 pb-2 text-sm dark:divide-gray-800">
-        {order.lines.map((line) => {
-          const name = variantName(line.title, line.variantTitle)
-          const changes = [
-            line.removed > 0 && `đã bớt ${formatCount(line.removed)}`,
-            line.returned > 0 && `đã trả ${formatCount(line.returned)}`,
-          ].filter(Boolean)
-          return (
-            <li key={line.id} className="flex items-start justify-between gap-4 py-3">
-              <div className="min-w-0">
-                {line.productId === null ? (
-                  <p className="font-medium">{name}</p>
-                ) : (
-                  <Link
-                    to="/products/$productId"
-                    params={{ productId: line.productId }}
-                    className="font-medium hover:underline"
-                  >
-                    {name}
-                  </Link>
-                )}
-                {line.sku && <p className="text-gray-600 dark:text-gray-400">SKU {line.sku}</p>}
-                {Object.entries(line.properties ?? {}).map(([key, value]) => (
-                  <p key={key} className="text-gray-600 dark:text-gray-400">
-                    {propertyLabel(key)}: {String(value)}
-                  </p>
-                ))}
-                {changes.length > 0 && (
-                  <p className="text-amber-800 dark:text-amber-300">{changes.join(', ')}</p>
-                )}
-              </div>
-              <div className="shrink-0 text-right tabular-nums">
-                <p>{formatMoney(line.unitPrice * line.quantity)}</p>
-                <p className="text-gray-600 dark:text-gray-400">
-                  {formatMoney(line.unitPrice)} × {formatCount(line.quantity)}
-                </p>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-    </Card>
-  )
-}
-
-function PaymentCard({
-  order,
-  onPay,
-  onRefund,
-}: {
-  order: Order
-  onPay: () => void
-  onRefund: () => void
-}) {
+function PaymentCard({ order }: { order: Order }) {
   const canEdit = useCanEdit()
   const shipping = order.shippingLines.map(({ title }) => title).join(', ')
   // Payments that were only expected are clutter once they're settled.
@@ -417,25 +373,7 @@ function PaymentCard({
         {order.balance > 0 && (
           <Row label="Cần hoàn cho khách" value={formatMoney(order.balance)} strong />
         )}
-        {canEdit && (order.balance < 0 || order.paid > order.refunded) && (
-          <div className="mt-2 flex flex-wrap gap-2">
-            {order.balance < 0 && (
-              <Button variant="primary" size="sm" onClick={onPay}>
-                Ghi nhận thanh toán
-              </Button>
-            )}
-            {order.balance < 0 && <PaymentLinkButton order={order} />}
-            {order.paid > order.refunded && (
-              <Button
-                variant={order.balance > 0 ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={onRefund}
-              >
-                Hoàn tiền
-              </Button>
-            )}
-          </div>
-        )}
+        {canEdit && order.balance < 0 && <PaymentLinkButton order={order} />}
       </Rows>
     </Card>
   )
@@ -476,7 +414,7 @@ function ReturnCard({
               >
                 Không nhận thêm nữa
               </Button>
-              <Button variant="primary" size="sm" onClick={onReceive}>
+              <Button size="sm" onClick={onReceive}>
                 Nhận hàng
               </Button>
             </span>
@@ -528,7 +466,7 @@ function ReturnCard({
                 )}
               </>
             }
-            value={`${formatCount(line.received)} of ${formatCount(line.quantity)} received`}
+            value={`Đã nhận ${formatCount(line.received)}/${formatCount(line.quantity)}`}
           />
         ))}
         {record.shippingFee > 0 && (
@@ -552,6 +490,9 @@ function AddressBlock({ title, address }: { title: string; address: Address }) {
 }
 
 function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) {
+  const lines = (address: Address | null) => (address ? addressLines(address).join() : '')
+  const billing =
+    lines(order.billingAddress) === lines(order.shippingAddress) ? null : order.billingAddress
   return (
     <Card>
       <CardHeader
@@ -586,9 +527,7 @@ function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) 
           {order.phone && <p>{order.phone}</p>}
         </div>
         {order.shippingAddress && <AddressBlock title="Giao đến" address={order.shippingAddress} />}
-        {order.billingAddress && (
-          <AddressBlock title="Địa chỉ thanh toán" address={order.billingAddress} />
-        )}
+        {billing && <AddressBlock title="Địa chỉ thanh toán" address={billing} />}
         {order.note && (
           <div>
             <h3 className="text-gray-600 dark:text-gray-400">Ghi chú</h3>

@@ -144,6 +144,7 @@ type handlers struct {
 func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, timezone string) {
 	h := handlers{pool, shop}
 	registerDrafts(api, h, currency)
+	registerBatches(api, h)
 
 	type listInput struct {
 		rest.ListQuery
@@ -229,8 +230,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 		return err
 	})
 	operation(h, api, "/archive", "Archive an order, or take it back", func(ctx context.Context, id, _ int64, in Archive) error {
-		return rest.Changed(pool.Exec(ctx, `UPDATE orders SET closed_at = CASE WHEN $2 THEN coalesce(closed_at, now()) END
-			WHERE id = $1`, id, in.Archived))
+		return h.archive(ctx, id, in.Archived)
 	})
 
 	rest.Handle(api, http.MethodPatch, "/v1/orders/{id}", "Correct the contact details, addresses or note",
@@ -315,6 +315,11 @@ func operation[T any](h handlers, api huma.API, path, summary string, run func(c
 // is a part of the order in its path.
 func (h handlers) belongs(ctx context.Context, sql string, part, order int64) error {
 	return h.pool.QueryRow(ctx, sql, part, order).Scan(new(int))
+}
+
+func (h handlers) archive(ctx context.Context, id int64, archived bool) error {
+	return rest.Changed(h.pool.Exec(ctx, `UPDATE orders SET closed_at = CASE WHEN $2 THEN coalesce(closed_at, now()) END
+		WHERE id = $1`, id, archived))
 }
 
 func items(in []UnshippedItem) []store.Item {

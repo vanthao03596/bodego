@@ -7,10 +7,10 @@ import type { PageSize } from '../lib/crud/list-search'
 import { useIsRefreshing } from '../lib/use-is-refreshing'
 import { cn } from '../lib/utils'
 import { DataTable } from './data-table'
-import type { Column } from './data-table'
+import type { Column, Selection } from './data-table'
 import { ListFooter } from './list-footer'
 import { ButtonLink, FilterChipLink, SortLink } from './links'
-import { DateField } from './form-fields'
+import { ChoiceField, DateField } from './form-fields'
 import { SearchInput } from './search-input'
 import { EmptyState } from './ui'
 
@@ -128,6 +128,33 @@ export function FilterChips<T extends string>({
   )
 }
 
+interface SelectFilterProps<T extends string> {
+  label: string
+  /** The search param. */
+  param: string
+  options: ReadonlyArray<T>
+  labels: Record<T, string>
+  value: T | undefined
+}
+
+/** One choice out of several, where a row of chips would take too much room. */
+export function SelectFilter<T extends string>({ param, ...props }: SelectFilterProps<T>) {
+  const navigate = useNavigate()
+  return (
+    <ChoiceField
+      {...props}
+      emptyLabel="Tất cả"
+      onValueChange={(next) =>
+        void navigate({
+          to: '.',
+          search: (prev) => ({ ...prev, [param]: next, page: 1 }),
+          resetScroll: false,
+        })
+      }
+    />
+  )
+}
+
 interface DateFilterProps {
   label: string
   /** The search param. */
@@ -184,6 +211,7 @@ interface ListResultsProps<TRow, TSortKey extends string> {
   columns: ReadonlyArray<Column<TRow, TSortKey>>
   rowKey: (row: TRow) => Key
   sort: { sort: TSortKey; dir: SortDirection }
+  selection?: Selection<TRow>
 }
 
 export function ListResults<TRow, TSortKey extends string>({
@@ -193,6 +221,7 @@ export function ListResults<TRow, TSortKey extends string>({
   columns,
   rowKey,
   sort,
+  selection,
 }: ListResultsProps<TRow, TSortKey>) {
   const navigate = useNavigate()
   const refreshing = useIsRefreshing()
@@ -220,6 +249,7 @@ export function ListResults<TRow, TSortKey extends string>({
         rows={data.items}
         rowKey={rowKey}
         sort={sort}
+        selection={selection}
         renderSortLink={(next, props) => (
           <SortLink
             {...props}

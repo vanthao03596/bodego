@@ -20,6 +20,7 @@ export function RecordHeader({
   badges,
   description,
   actions,
+  siblings,
 }: {
   /** A link to the list, for when there's no page to go back to. */
   back: ReactNode
@@ -27,10 +28,15 @@ export function RecordHeader({
   badges?: ReactNode
   description?: ReactNode
   actions?: ReactNode
+  /** Links to the records before and after this one. */
+  siblings?: ReactNode
 }) {
   return (
     <div className="space-y-4">
-      <BackButton fallback={back} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <BackButton fallback={back} />
+        {siblings && <div className="flex gap-1">{siblings}</div>}
+      </div>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
