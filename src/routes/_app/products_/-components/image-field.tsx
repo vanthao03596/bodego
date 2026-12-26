@@ -1,8 +1,8 @@
-import { Input } from '@ui-sdk/react/input'
 import { useState } from 'react'
 
 import { Button } from '../../../../components/button'
 import { ArrowLeftIcon, CloseIcon } from '../../../../components/icons'
+import { Input } from '../../../../components/input'
 import { Grip, GripArea, Sortable } from '../../../../components/sortable'
 import { cn } from '../../../../lib/utils'
 import { imageUrl } from '../../../../features/products/model'
@@ -66,10 +66,10 @@ export function ImageField({
                     src={imageUrl(image.id)}
                     alt={image.alt}
                     draggable={false}
-                    className="aspect-square w-full rounded-md border border-gray-200 bg-gray-50 object-contain dark:border-gray-800 dark:bg-gray-950"
+                    className="aspect-square w-full rounded-md border border-border bg-canvas object-contain"
                   />
                   {index === 0 && (
-                    <span className="absolute top-1.5 left-1.5 rounded bg-gray-900/80 px-1.5 py-0.5 text-xs font-medium text-white">
+                    <span className="absolute top-1.5 left-1.5 rounded-sm bg-caption px-1.5 py-0.5 text-xs font-medium text-caption-foreground">
                       Chính
                     </span>
                   )}
@@ -127,7 +127,7 @@ export function ImageField({
         </Sortable>
       )}
       {error && (
-        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}

@@ -85,7 +85,7 @@ export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneF
             </div>
           ))}
           {errors.regions?.message && (
-            <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+            <p role="alert" className="text-xs text-danger">
               {errors.regions.message}
             </p>
           )}

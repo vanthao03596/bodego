@@ -256,10 +256,10 @@ export function CollectionForm({
               dirtyFields.included ??
               dirtyFields.excluded ??
               dirtyFields.matchType) && (
-              <p className="text-sm text-gray-600 dark:text-gray-400">Cập nhật khi bạn lưu.</p>
+              <p className="text-sm text-muted-foreground">Cập nhật khi bạn lưu.</p>
             )}
             {collection.total === 0 && (
-              <p className="text-sm text-gray-600 dark:text-gray-400">Chưa có sản phẩm nào.</p>
+              <p className="text-sm text-muted-foreground">Chưa có sản phẩm nào.</p>
             )}
             <Controller
               control={control}
@@ -269,7 +269,7 @@ export function CollectionForm({
               )}
             />
             {collection.total > collection.products.length && (
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm text-muted-foreground">
                 Chỉ liệt kê {formatCount(collection.products.length)} sản phẩm đầu tiên.
               </p>
             )}
@@ -304,7 +304,7 @@ function ProductOrder({
       onReorder={onValueChange}
       disabled={!canEdit}
       className="grid grid-cols-[minmax(0,1fr)] gap-1 text-sm"
-      itemClassName="flex items-center gap-2 rounded-md bg-(--ui-background)"
+      itemClassName="flex items-center gap-2 rounded-md bg-surface"
     >
       {(product, index) => (
         <>

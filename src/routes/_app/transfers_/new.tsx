@@ -1,4 +1,3 @@
-import { Input } from '@ui-sdk/react/input'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useFieldArray, useWatch } from 'react-hook-form'
@@ -7,6 +6,7 @@ import { Button } from '../../../components/button'
 import { FormDateField } from '../../../components/date-field'
 import { FormSelectField, recordOptions, TextField } from '../../../components/form-fields'
 import { CloseIcon } from '../../../components/icons'
+import { Input } from '../../../components/input'
 import { ButtonLink } from '../../../components/links'
 import { FormFooter, FormSection, RecordHeader, RecordPending } from '../../../components/record'
 import { SearchPicker } from '../../../components/search-picker'
@@ -124,7 +124,7 @@ function NewTransferPage() {
               error={errors.items?.message ?? errors.items?.root?.message}
             />
             {items.fields.length > 0 && (
-              <ul className="divide-y divide-gray-100 text-sm dark:divide-gray-800">
+              <ul className="divide-y divide-divider text-sm">
                 {items.fields.map((item, index) => (
                   <li key={item.key} className="flex items-center gap-3 py-3">
                     <p className="min-w-0 flex-1 font-medium">{item.label}</p>
@@ -132,7 +132,7 @@ function NewTransferPage() {
                       aria-label={`Số lượng ${item.label}`}
                       inputMode="numeric"
                       autoComplete="off"
-                      aria-invalid={errors.items?.[index]?.quantity ? true : undefined}
+                      invalid={errors.items?.[index]?.quantity !== undefined}
                       className="w-24 text-right"
                       {...register(`items.${index}.quantity`)}
                     />

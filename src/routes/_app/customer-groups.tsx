@@ -48,11 +48,7 @@ function GroupsPage() {
           align: 'right',
           cell: ({ id, memberCount }) =>
             memberCount > 0 ? (
-              <Link
-                to="/customers"
-                search={{ groupId: id }}
-                className="text-blue-600 hover:underline dark:text-blue-400"
-              >
+              <Link to="/customers" search={{ groupId: id }} className="text-link hover:underline">
                 {formatCount(memberCount)}
               </Link>
             ) : (

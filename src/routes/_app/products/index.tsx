@@ -59,7 +59,7 @@ const columns: Array<Column<ProductRow, ProductSortKey>> = [
     id: 'category',
     phone: 'plain',
     header: 'Danh mục',
-    className: 'text-gray-600 dark:text-gray-400',
+    className: 'text-muted-foreground',
     cell: ({ category }) => category,
   },
   {
@@ -75,11 +75,9 @@ const columns: Array<Column<ProductRow, ProductSortKey>> = [
     align: 'right',
     cell: ({ available }) =>
       available === null ? (
-        <span className="text-gray-500 dark:text-gray-400">Không theo dõi</span>
+        <span className="text-muted-foreground">Không theo dõi</span>
       ) : (
-        <span className={available <= 0 ? 'text-red-700 dark:text-red-400' : undefined}>
-          {formatCount(available)}
-        </span>
+        <span className={available <= 0 ? 'text-danger' : undefined}>{formatCount(available)}</span>
       ),
   },
   {

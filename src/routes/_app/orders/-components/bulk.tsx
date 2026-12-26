@@ -214,7 +214,7 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
       onClose={onClose}
     >
       <Partly worked={worked} left={left.length} verb="gửi" />
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-muted-foreground">
         Giao tất cả sản phẩm còn lại của từng đơn. Mã vận đơn có thể để trống và điền sau.
       </p>
       <TextField
@@ -274,7 +274,7 @@ function PayManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
       onClose={onClose}
     >
       <Partly worked={worked} left={left.length} verb="ghi nhận" />
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-muted-foreground">
         Dành cho tiền bạn đã nhận đủ bên ngoài hệ thống. Khách không bị trừ tiền.
       </p>
       <ChoiceField
@@ -294,7 +294,7 @@ function PayManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
               <span className="shrink-0 tabular-nums">{formatMoney(-order.balance)}</span>
             </span>
             {errorOf(order.id) && (
-              <span role="alert" className="text-(--ui-destructive)">
+              <span role="alert" className="text-danger">
                 {errorOf(order.id)}
               </span>
             )}

@@ -1,12 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { useState } from 'react'
 
 import { Button } from '../../../../components/button'
 import { FormDialog } from '../../../../components/form-dialog'
 import { ChoiceField, SelectField, recordOptions } from '../../../../components/form-fields'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../../../components/menu'
 import { SelectionBar } from '../../../../components/selection-bar'
-import { buttonLook } from '../../../../components/styles'
 import { toast } from '../../../../components/toaster'
 import { allCategoriesQuery } from '../../../../features/categories/api'
 import { allChannelsQuery } from '../../../../features/channels/api'
@@ -37,7 +36,7 @@ export function BulkBar({ ids, onClear }: { ids: Array<number>; onClear: () => v
       {ids.length > 0 && (
         <SelectionBar noun="sản phẩm" count={ids.length} onClear={onClear}>
           <Menu>
-            <MenuTrigger {...buttonLook({ size: 'sm' })} disabled={change.isPending}>
+            <MenuTrigger size="sm" disabled={change.isPending}>
               Đổi trạng thái
             </MenuTrigger>
             <MenuContent>

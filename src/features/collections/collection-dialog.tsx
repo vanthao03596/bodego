@@ -89,7 +89,7 @@ function CollectionDialog({
           />
         )}
       />
-      <p className="text-sm text-(--ui-muted-foreground)">
+      <p className="text-sm text-muted-foreground">
         Muốn tự động thêm sản phẩm theo điều kiện, mở trang của bộ sưu tập sau khi tạo.
       </p>
     </FormDialog>

@@ -43,9 +43,7 @@ export function RecordHeader({
             <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
             {badges}
           </div>
-          {description && (
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{description}</p>
-          )}
+          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -68,9 +66,7 @@ export function FormSection({
   return (
     <Card>
       <CardHeader title={title} actions={actions} />
-      {description && (
-        <p className="px-5 pt-1 text-sm text-gray-600 dark:text-gray-400">{description}</p>
-      )}
+      {description && <p className="px-5 pt-1 text-sm text-muted-foreground">{description}</p>}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 px-5 pt-4 pb-5">{children}</div>
     </Card>
   )
@@ -93,9 +89,9 @@ export function FormFooter({
 }) {
   if (!useCanEdit()) return null
   return (
-    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-4 border-t border-gray-200 bg-gray-50/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur dark:border-gray-800 dark:bg-gray-950/90">
+    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
       {error && (
-        <p role="alert" className="min-w-0 flex-1 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="min-w-0 flex-1 text-sm text-danger">
           Không lưu được: {errorMessage(error)}
         </p>
       )}
@@ -131,11 +127,7 @@ export function DeleteButton({
   if (!useCanEdit()) return null
   return (
     <>
-      <Button
-        size="sm"
-        className="text-red-700 dark:text-red-400"
-        onClick={() => setConfirming(true)}
-      >
+      <Button size="sm" className="text-danger" onClick={() => setConfirming(true)}>
         <TrashIcon />
         Xóa
       </Button>

@@ -158,7 +158,7 @@ function Counts({ locationId }: { locationId: number }) {
   return (
     <div className="space-y-4">
       {refused.length > 0 && (
-        <div role="alert" className="text-sm text-(--ui-destructive)">
+        <div role="alert" className="text-sm text-danger">
           <p>Chưa cập nhật được {formatCount(refused.length)} mặt hàng:</p>
           <ul className="list-disc pl-5">
             {refused.map((count) => (
@@ -188,13 +188,13 @@ function Counts({ locationId }: { locationId: number }) {
       )}
       <ListFooter result={data} noun="mặt hàng" />
       {canEdit && (
-        <div className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-end justify-end gap-4 border-t border-gray-200 bg-gray-50/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur dark:border-gray-800 dark:bg-gray-950/90">
+        <div className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-end justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
           <p role="status" className="mr-auto self-center text-sm">
             {all.length > 0 &&
               `Đã đếm ${formatCount(all.length)} mặt hàng, ${formatCount(changed.length)} lệch so với hệ thống.`}
           </p>
           {save.error && (
-            <p role="alert" className="self-center text-sm text-(--ui-destructive)">
+            <p role="alert" className="self-center text-sm text-danger">
               Không lưu được: {errorMessage(save.error)}
             </p>
           )}
@@ -258,7 +258,7 @@ function CountSheet({
         if (text === '') return null
         const delta = parseCount(text) - row.onHand
         return (
-          <span className="ml-2 text-xs text-gray-600 dark:text-gray-400">
+          <span className="ml-2 text-xs text-muted-foreground">
             {delta === 0
               ? 'khớp'
               : `${delta > 0 ? 'thừa' : 'thiếu'} ${formatCount(Math.abs(delta))}`}

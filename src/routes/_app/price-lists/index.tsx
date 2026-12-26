@@ -37,7 +37,7 @@ const columns: Array<Column<PriceListRow, PriceListSortKey>> = [
     header: 'Áp dụng cho',
     cell: ({ audiences }) =>
       audiences.length === 0 ? (
-        <span className="text-gray-500 dark:text-gray-400">Chưa có ai</span>
+        <span className="text-muted-foreground">Chưa có ai</span>
       ) : (
         audiences.map(describeAudience).join(', ')
       ),

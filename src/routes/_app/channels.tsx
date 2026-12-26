@@ -53,7 +53,7 @@ function ChannelsPage() {
                 to="/products"
                 search={{ channelId: channel.id, status: ['active'] }}
                 aria-label={`${formatCount(channel.productCount)} sản phẩm trên ${channel.name}`}
-                className="text-blue-600 hover:underline dark:text-blue-400"
+                className="text-link hover:underline"
               >
                 {formatCount(channel.productCount)}
               </Link>

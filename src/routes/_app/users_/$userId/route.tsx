@@ -80,7 +80,7 @@ function UserLayout() {
         <Avatar name={user.name} size="lg" />
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight break-words">{user.name}</h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400">{user.email}</p>
+          <p className="text-sm text-muted-foreground">{user.email}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <RoleBadge role={user.role} />
@@ -115,11 +115,7 @@ function DeleteUserButton({ user }: { user: User }) {
 
   return (
     <>
-      <Button
-        size="sm"
-        className="text-red-700 dark:text-red-400"
-        onClick={() => setConfirming(true)}
-      >
+      <Button size="sm" className="text-danger" onClick={() => setConfirming(true)}>
         <TrashIcon />
         Xóa
       </Button>

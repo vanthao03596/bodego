@@ -233,10 +233,21 @@ navigation and for closing the tab.
 
 **Components.** Buttons, fields, selects, pickers, dialogs, toasts and pagination
 are [ui-sdk](https://ui-sdk.dev) parts, wrapped once in `src/components`: use the
-wrapper, and add to it before using a part directly. The brand's colors and sizes
-are the `--ui-*` tokens in `src/styles.css`. Every control needs a name, for
+wrapper, and add to it before using a part directly. Every control needs a name, for
 screen readers and for AI agents, and `needsPerson` or `danger` on a `FormDialog`
 keeps an agent from submitting it alone (`src/test/agent.test.tsx`).
+
+**Theme.** Colors and corners are set in one block, at the top of `src/styles.css`:
+
+- For another brand color, change `--ui-primary`. Links, focus rings, selections and
+  the chart are mixed from it. White text on it needs a contrast of 4.5:1; for a
+  light brand color, change `--ui-primary-foreground` too.
+- For rounder or squarer corners, change `--ui-radius`.
+- Every color has its light and dark value side by side, in `light-dark()`.
+
+Components name what a color is for, such as `bg-surface`, `text-muted-foreground`,
+`text-link` or `text-danger`, never a palette color (`bg-gray-100`) or a `dark:`
+variant: `src/styles.test.ts` fails on those.
 
 **Session.** `src/router.tsx` reacts to the signed-in user changing, whichever
 way it happens (signing in or out, a 401, another tab): it clears the query and

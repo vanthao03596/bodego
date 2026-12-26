@@ -21,7 +21,7 @@ export function ListFooter({ result, noun, onPageSizeChange }: ListFooterProps) 
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <p className="text-sm text-gray-600 tabular-nums dark:text-gray-400">
+      <p className="text-sm text-muted-foreground tabular-nums">
         Hiển thị {formatCount(first)} đến {formatCount(last)} trong {formatCount(total)} {noun}
       </p>
       <div className="flex flex-wrap items-center gap-4">

@@ -58,7 +58,7 @@ const columns: Array<Column<DiscountRow, DiscountSortKey>> = [
     header: 'Thời gian',
     sortKey: 'startsAt',
     sortFirst: 'desc',
-    className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
+    className: 'whitespace-nowrap text-muted-foreground',
     cell: ({ startsAt, endsAt }) =>
       endsAt ? `${formatDate(startsAt)} đến ${formatDate(endsAt)}` : `Từ ${formatDate(startsAt)}`,
   },

@@ -32,7 +32,7 @@ const columns: Array<Column<SavedDraftRow, DraftSortKey>> = [
           {customer || 'Chưa có tên'}
         </RowLink>
         {contact && contact !== customer && (
-          <span className="block text-gray-600 dark:text-gray-400">{contact}</span>
+          <span className="block text-muted-foreground">{contact}</span>
         )}
       </>
     ),
@@ -44,7 +44,7 @@ const columns: Array<Column<SavedDraftRow, DraftSortKey>> = [
     header: 'Sửa lần cuối',
     sortKey: 'updatedAt',
     sortFirst: 'desc',
-    className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
+    className: 'whitespace-nowrap text-muted-foreground',
     cell: ({ updatedAt }) => formatDateTime(updatedAt),
   },
   { id: 'items', header: 'Số lượng', align: 'right', cell: (row) => formatCount(row.itemCount) },

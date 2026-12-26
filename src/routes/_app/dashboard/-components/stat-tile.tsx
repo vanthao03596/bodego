@@ -26,7 +26,7 @@ export function StatTile({ label, value, change, comparison, link }: StatTilePro
 
   return (
     <Card className="relative px-4 py-3 sm:px-5 sm:py-4">
-      <dt className="text-sm text-gray-600 dark:text-gray-400">
+      <dt className="text-sm text-muted-foreground">
         {link ? (
           <Link {...link} className="after:absolute after:inset-0 hover:underline">
             {label}
@@ -49,14 +49,14 @@ export function StatTile({ label, value, change, comparison, link }: StatTilePro
           <span
             className={cn(
               'inline-flex items-center gap-1 font-medium',
-              difference > 0 && 'text-green-700 dark:text-green-400',
-              difference < 0 && 'text-red-700 dark:text-red-400',
+              difference > 0 && 'text-success',
+              difference < 0 && 'text-danger',
             )}
           >
             {difference !== 0 && <Trend className="size-3.5" />}
             {formatChange(change.current, change.previous)}
           </span>
-          {comparison && <span className="text-gray-500 dark:text-gray-400">{comparison}</span>}
+          {comparison && <span className="text-muted-foreground">{comparison}</span>}
         </dd>
       )}
     </Card>

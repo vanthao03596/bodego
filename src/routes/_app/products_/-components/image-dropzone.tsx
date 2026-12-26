@@ -61,7 +61,7 @@ export function ImageDropzone({
       className="max-w-none"
     >
       <FileInputDropzone className="p-4">
-        <FileInputTrigger className="mt-0! bg-(--ui-background)">
+        <FileInputTrigger className="mt-0! bg-surface">
           {upload.isPending ? <Spinner className="size-3.5" /> : <PlusIcon />}
           {upload.isPending ? 'Đang tải lên' : multiple ? 'Thêm ảnh' : 'Tải ảnh mới'}
         </FileInputTrigger>

@@ -56,7 +56,7 @@ export function ConfirmDialog({
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription render={<div />}>{description}</AlertDialogDescription>
         {error && (
-          <p role="alert" className="text-(--ui-destructive)">
+          <p role="alert" className="text-danger">
             {error}
           </p>
         )}

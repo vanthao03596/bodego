@@ -81,7 +81,7 @@ export function PayDialog({ order, onClose }: DialogProps) {
       }
       onClose={onClose}
     >
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-muted-foreground">
         Dành cho tiền bạn đã nhận bên ngoài hệ thống. Khách không bị trừ tiền.
       </p>
       <TextField label="Số tiền" hint={`Còn phải thu ${formatMoney(-order.balance)}.`} {...field} />
@@ -208,7 +208,7 @@ export function AddDialog({ order, onClose }: DialogProps) {
       }
       onClose={onClose}
     >
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-muted-foreground">
         Tính theo giá hôm nay của khách này, không áp dụng khuyến mãi. Tổng tiền sẽ tăng, phần chưa
         trả hiện trong mục Thanh toán.
       </p>
@@ -358,7 +358,7 @@ export function RemoveDialog({ order, onClose }: DialogProps) {
       }
       onClose={onClose}
     >
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-muted-foreground">
         Chỉ bớt được sản phẩm chưa giao. Tổng tiền giảm theo; nếu khách đã trả tiền, bạn sẽ phải
         hoàn phần chênh lệch.
       </p>
@@ -408,7 +408,7 @@ export function CancelDialog({ order, onClose }: DialogProps) {
       }
       onClose={onClose}
     >
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-muted-foreground">
         {order.paid > order.refunded
           ? 'Khách đã trả tiền. Hãy trả lại tiền riêng rồi bấm Hoàn tiền để ghi nhận. Không thể hoàn tác thao tác này.'
           : 'Không thể hoàn tác thao tác này.'}
@@ -449,7 +449,7 @@ export function RefundDialog({ order, onClose }: DialogProps) {
       }
       onClose={onClose}
     >
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-muted-foreground">
         Dành cho tiền bạn đã trả lại bên ngoài hệ thống. Hệ thống không chuyển tiền.
       </p>
       <TextField
@@ -532,7 +532,7 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
       }
       onClose={onClose}
     >
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-muted-foreground">
         Tồn kho và tiền chỉ thay đổi khi bạn nhận lại hàng.
       </p>
       <Quantities quantities={quantities}>

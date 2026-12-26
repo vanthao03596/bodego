@@ -35,6 +35,34 @@
   },
   "overrides": [
     {
+      // These have a wrapper in src/components, with the panel's looks and defaults.
+      "files": ["src/routes/**", "src/features/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@ui-sdk/react/alert-dialog",
+                  "@ui-sdk/react/button",
+                  "@ui-sdk/react/combobox",
+                  "@ui-sdk/react/date-picker",
+                  "@ui-sdk/react/input",
+                  "@ui-sdk/react/menu",
+                  "@ui-sdk/react/pagination",
+                  "@ui-sdk/react/select",
+                  "@ui-sdk/react/textarea",
+                  "@ui-sdk/react/toast"
+                ],
+                "message": "Use the wrapper in src/components."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // Wrappers for `createLink`: the content comes in through the spread props.
       "files": ["src/components/links.tsx"],
       "rules": { "jsx-a11y/anchor-has-content": "off" }

@@ -340,7 +340,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 error={errors.lines?.message ?? errors.lines?.root?.message}
               />
               {lines.fields.length > 0 && (
-                <ul className="divide-y divide-gray-100 text-sm dark:divide-gray-800">
+                <ul className="divide-y divide-divider text-sm">
                   {lines.fields.map((line, index) => {
                     // The same product can be in there twice, with another engraving say.
                     const same = quote?.lines.filter(
@@ -366,7 +366,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 </ul>
               )}
               {priced && quote && !quote.inStock && !short && (
-                <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+                <p role="status" className="text-sm text-warning">
                   Không địa điểm nào có đủ tất cả sản phẩm này. Hãy chuyển kho trước, hoặc tách
                   thành nhiều đơn.
                 </p>
@@ -534,11 +534,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 quote?.codes
                   .filter(({ applied }) => !applied)
                   .map(({ code, reason }) => (
-                    <p
-                      key={code}
-                      role="status"
-                      className="text-xs text-amber-800 dark:text-amber-300"
-                    >
+                    <p key={code} role="status" className="text-xs text-warning">
                       {code}: {quoteReason(reason)}
                     </p>
                   ))}
@@ -555,7 +551,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 <Totals quote={quote} className={cn(!priced && 'opacity-60')} />
               )}
               {(place.error ?? quoteError) && (
-                <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                <p role="alert" className="text-sm text-danger">
                   {errorMessage(place.error ?? quoteError)}
                 </p>
               )}
@@ -575,9 +571,9 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 </p>
               )}
               {stored && !saving && (
-                <p role="status" className="text-xs text-gray-600 dark:text-gray-400">
+                <p role="status" className="text-xs text-muted-foreground">
                   Đã lưu. Bạn có thể làm tiếp sau trong mục{' '}
-                  <Link to="/drafts" className="text-blue-600 hover:underline dark:text-blue-400">
+                  <Link to="/drafts" className="text-link hover:underline">
                     Đơn nháp và giỏ hàng
                   </Link>
                   .
@@ -605,14 +601,14 @@ function ShippingOptions({
 }) {
   if (!quote || (quote.shippingOptions.length === 0 && !quote.needsShipping)) {
     return (
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-muted-foreground">
         {quote ? 'Không có sản phẩm nào cần giao.' : 'Thêm sản phẩm để xem phương thức vận chuyển.'}
       </p>
     )
   }
   if (quote.shippingOptions.length === 0) {
     return (
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-muted-foreground">
         {addressed
           ? 'Không có phương thức nào giao đến địa chỉ này. Kiểm tra tỉnh, thành phố hoặc cài đặt vận chuyển.'
           : 'Nhập địa chỉ giao hàng để xem phương thức vận chuyển.'}

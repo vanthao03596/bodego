@@ -1,0 +1,32 @@
+import { expect, test } from 'vitest'
+
+const files = import.meta.glob<string>(
+  ['./**/*.{ts,tsx}', '!./**/*.test.{ts,tsx}', '!./routeTree.gen.ts'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+)
+
+const outsideTheTheme = [
+  // bg-gray-100, border-t-blue-600/40, text-white
+  /(?<![\w-])(?:bg|text|border(?:-[xytrbles])?|divide|ring|outline|fill|stroke|shadow|from|via|to|decoration|accent|caret|placeholder)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+|white|black)\b/g,
+  // text-[#fff], bg-[oklch(...)]
+  /-\[(?:#|rgb|hsl|oklch)[^\]]*\]/g,
+  /(?<![\w-])dark:[\w-]+/g,
+]
+
+const find = (text: string) => outsideTheTheme.flatMap((pattern) => text.match(pattern) ?? [])
+
+test('colors come from the theme in src/styles.css', () => {
+  expect(
+    find('hover:bg-gray-100 text-white border-t-blue-600/40 text-[#fff] dark:flex'),
+  ).toHaveLength(5)
+  expect(Object.keys(files).length).toBeGreaterThan(100)
+
+  const found = Object.entries(files).flatMap(([file, text]) =>
+    find(text).map((name) => `${file}: ${name}`),
+  )
+  expect(found, 'Use a color of the theme, such as bg-surface or text-danger').toEqual([])
+})

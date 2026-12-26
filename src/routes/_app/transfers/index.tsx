@@ -34,7 +34,7 @@ const columns: Array<Column<TransferRow, TransferSortKey>> = [
         <RowLink to="/transfers/$transferId" params={{ transferId: id }}>
           #{id}
         </RowLink>
-        {reference && <span className="block text-gray-600 dark:text-gray-400">{reference}</span>}
+        {reference && <span className="block text-muted-foreground">{reference}</span>}
       </>
     ),
   },
@@ -66,7 +66,7 @@ const columns: Array<Column<TransferRow, TransferSortKey>> = [
     header: 'Ngày gửi',
     sortKey: 'createdAt',
     sortFirst: 'desc',
-    className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
+    className: 'whitespace-nowrap text-muted-foreground',
     cell: ({ createdAt }) => formatDate(createdAt),
   },
 ]

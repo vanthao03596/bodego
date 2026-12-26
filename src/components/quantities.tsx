@@ -1,11 +1,11 @@
 import { Button } from './button'
 import { Field, FieldLabel } from '@ui-sdk/react/field'
-import { Input } from '@ui-sdk/react/input'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { formatCount } from '../lib/format'
 import { cn } from '../lib/utils'
+import { Input } from './input'
 
 interface QuantityRow {
   key: number
@@ -104,7 +104,7 @@ export function ScanField({ quantities }: { quantities: Quantity }) {
 
   if (!quantities.rows.some(({ sku }) => sku)) return null
   return (
-    <div className="grid gap-2 rounded-md bg-(--ui-muted) p-3">
+    <div className="grid gap-2 rounded-md bg-muted p-3">
       <Field>
         <FieldLabel>Quét mã SKU</FieldLabel>
         <Input
@@ -130,7 +130,7 @@ export function ScanField({ quantities }: { quantities: Quantity }) {
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-2 text-sm">
         <p
           role={last?.ok === false ? 'alert' : 'status'}
-          className={cn('font-medium', last?.ok === false && 'text-(--ui-destructive)')}
+          className={cn('font-medium', last?.ok === false && 'text-danger')}
         >
           {last?.message}
         </p>
@@ -185,9 +185,7 @@ export function Quantities({
                 <span
                   className={cn(
                     'w-12',
-                    full
-                      ? 'font-medium text-green-700 dark:text-green-400'
-                      : 'text-(--ui-muted-foreground)',
+                    full ? 'font-medium text-success' : 'text-muted-foreground',
                   )}
                 >
                   / {formatCount(row.max)}

@@ -50,7 +50,7 @@ export function SuggestField({
                 <AutocompleteItem key={suggestion.value} value={suggestion.value}>
                   <span className="min-w-0 flex-1 truncate">{suggestion.value}</span>
                   {suggestion.detail && (
-                    <span className="truncate text-xs text-(--ui-muted-foreground)">
+                    <span className="truncate text-xs text-muted-foreground">
                       {suggestion.detail}
                     </span>
                   )}

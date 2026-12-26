@@ -1,6 +1,4 @@
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
-import { Input } from '@ui-sdk/react/input'
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu'
 import { Link } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import { useWatch } from 'react-hook-form'
@@ -9,7 +7,14 @@ import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
 import { Button } from '../../../../components/button'
 import { SelectField } from '../../../../components/form-fields'
 import { ChevronRightIcon, CloseIcon, PlusIcon } from '../../../../components/icons'
-import { buttonLook } from '../../../../components/styles'
+import { Input } from '../../../../components/input'
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from '../../../../components/menu'
 import { formatCount } from '../../../../lib/format'
 import { moneyText, parseMoney, tidyMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
@@ -195,7 +200,7 @@ export function VariantTable({
 
       <div className="relative -mx-5 overflow-x-auto px-5">
         <table ref={table} className="stacked-table w-full text-left text-sm">
-          <thead className="text-xs text-gray-600 dark:text-gray-400">
+          <thead className="text-xs text-muted-foreground">
             <tr>
               <th scope="col" className="w-8 pb-1.5 pl-2">
                 <SelectBox
@@ -364,7 +369,7 @@ function VariantGroup({
   const id = useId()
   return (
     <tbody id={id}>
-      <tr data-group className="border-y border-gray-200 bg-(--ui-muted) dark:border-gray-800">
+      <tr data-group className="border-y border-border bg-muted">
         <td data-select className="py-1.5 pl-2">
           <SelectBox
             label={`Chọn nhóm ${name}`}
@@ -395,9 +400,7 @@ function VariantGroup({
               className={cn('size-4 shrink-0 transition-transform', open && 'rotate-90')}
             />
             <span className="truncate">{name}</span>{' '}
-            <span className="font-normal text-(--ui-muted-foreground)">
-              {formatCount(indexes.length)}
-            </span>
+            <span className="font-normal text-muted-foreground">{formatCount(indexes.length)}</span>
           </Button>
         </th>
         <td data-heading="Giá cả nhóm" className="px-2 py-1.5">
@@ -440,7 +443,7 @@ function GroupPrice({
     <>
       <Input
         aria-label={`Giá cả nhóm ${name}`}
-        aria-invalid={wrong || undefined}
+        invalid={wrong}
         inputMode="numeric"
         autoComplete="off"
         placeholder={
@@ -458,7 +461,7 @@ function GroupPrice({
         }}
         className="w-full min-w-24"
       />
-      {wrong && <p className="mt-1 text-xs text-(--ui-destructive)">Nhập số tiền.</p>}
+      {wrong && <p className="mt-1 text-xs text-danger">Nhập số tiền.</p>}
     </>
   )
 }
@@ -501,7 +504,7 @@ function VariantRow({
   return (
     <tr
       data-nested={nested || undefined}
-      className={cn('align-top', selected && 'bg-blue-50 dark:bg-blue-950/40')}
+      className={cn('align-top', selected && 'bg-primary-subtle')}
     >
       <td data-select className="py-2.5 pl-2">
         <SelectBox label={`Chọn ${name}`} total={1} chosen={selected ? 1 : 0} onSelect={onSelect} />
@@ -584,13 +587,13 @@ function VariantRow({
 /** Units in stock, with a link to where they change. */
 export function Available({ variant }: { variant: Product['variants'][number] }) {
   if (!variant.tracked) {
-    return <span className="text-(--ui-muted-foreground)">Không theo dõi</span>
+    return <span className="text-muted-foreground">Không theo dõi</span>
   }
   return (
     <Link
       to="/inventory/$itemId"
       params={{ itemId: variant.inventoryItemId }}
-      className="text-blue-600 hover:underline dark:text-blue-400"
+      className="text-link hover:underline"
     >
       {formatCount(variant.available)}
     </Link>
@@ -616,11 +619,7 @@ function Facts({ control, index }: { control: FormControl; index: number }) {
     !requiresShipping && 'Không cần giao',
     !taxable && 'Không tính thuế',
   ].filter(Boolean)
-  return (
-    <span className="block text-xs font-normal text-(--ui-muted-foreground)">
-      {facts.join(', ')}
-    </span>
-  )
+  return <span className="block text-xs font-normal text-muted-foreground">{facts.join(', ')}</span>
 }
 
 function Cell({
@@ -638,12 +637,12 @@ function Cell({
     <td data-heading={heading} className="px-2 py-1.5">
       <Input
         aria-label={label}
-        aria-invalid={error ? true : undefined}
+        invalid={error !== undefined}
         autoComplete="off"
         className="w-full min-w-18"
         {...props}
       />
-      {error && <p className="mt-1 text-xs text-(--ui-destructive)">{error}</p>}
+      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
     </td>
   )
 }
@@ -667,9 +666,9 @@ export function RemovedVariants({
   if (lost.length === 0 && missing.length === 0) return null
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-      <p role="status" className="text-(--ui-muted-foreground)">
+      <p role="status" className="text-muted-foreground">
         {lost.length > 0 && (
-          <span className="font-medium text-amber-800 dark:text-amber-300">
+          <span className="font-medium text-warning">
             Khi lưu sẽ xóa {formatCount(lost.length)} biến thể
             {units > 0 && `, đang còn ${formatCount(units)} trong kho`}.{' '}
           </span>
@@ -678,7 +677,7 @@ export function RemovedVariants({
       </p>
       {missing.length > 0 && (
         <Menu>
-          <MenuTrigger {...buttonLook({ size: 'sm' })}>
+          <MenuTrigger size="sm">
             <PlusIcon />
             Thêm lại
           </MenuTrigger>

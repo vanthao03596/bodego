@@ -44,15 +44,15 @@ function LoginPage() {
   return (
     <main className="grid min-h-dvh place-items-center px-4">
       <div className="w-full max-w-sm">
-        <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">{appConfig.name}</p>
+        <p className="text-sm font-semibold text-link">{appConfig.name}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">Đăng nhập</h1>
-        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+        <p className="mt-2 text-sm text-muted-foreground">
           {search.redirect
             ? 'Đăng nhập để tiếp tục đến trang bạn cần.'
             : 'Đăng nhập bằng tài khoản công việc.'}
         </p>
         {search.error && (
-          <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+          <p role="alert" className="mt-4 text-sm text-danger">
             {loginErrors[search.error]}
           </p>
         )}

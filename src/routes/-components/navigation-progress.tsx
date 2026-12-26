@@ -16,7 +16,7 @@ export function NavigationProgress() {
           isPending ? 'opacity-100 delay-150' : 'opacity-0',
         )}
       >
-        <div className="h-full w-1/3 animate-progress bg-blue-600 dark:bg-blue-400" />
+        <div className="h-full w-1/3 animate-progress bg-primary" />
       </div>
       <span role="status" className="sr-only">
         {isPending ? 'Đang tải' : ''}

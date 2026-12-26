@@ -44,7 +44,7 @@ const columns: Array<Column<OrderRow, OrderSortKey>> = [
     header: 'Ngày',
     sortKey: 'createdAt',
     sortFirst: 'desc',
-    className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
+    className: 'whitespace-nowrap text-muted-foreground',
     cell: (order) => formatDateTime(order.createdAt),
   },
   {
@@ -56,9 +56,7 @@ const columns: Array<Column<OrderRow, OrderSortKey>> = [
       <>
         {customer}
         {phone && phone !== customer && (
-          <span className="block text-gray-600 tabular-nums dark:text-gray-400">
-            {formatPhone(phone)}
-          </span>
+          <span className="block text-muted-foreground tabular-nums">{formatPhone(phone)}</span>
         )}
       </>
     ),

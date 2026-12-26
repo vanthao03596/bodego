@@ -1,11 +1,10 @@
-import { Button as UiButton } from '@ui-sdk/react/button'
-import { Input } from '@ui-sdk/react/input'
 import { useRef, useState } from 'react'
 
 import { Button } from '../../../../components/button'
 import { ConfirmDialog } from '../../../../components/confirm-dialog'
 import { TextField } from '../../../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
+import { Input } from '../../../../components/input'
 import { Grip, Sortable } from '../../../../components/sortable'
 import { formatCount } from '../../../../lib/format'
 import {
@@ -71,7 +70,7 @@ export function OptionEditor({
           }}
           disabled={disabled || options.length < 2}
           className="grid gap-3"
-          itemClassName="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-md border border-gray-200 bg-(--ui-background) p-3 dark:border-gray-800"
+          itemClassName="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-md border border-border bg-surface p-3"
         >
           {({ option, index }) => (
             <OptionRow
@@ -222,7 +221,7 @@ function ValueChip({
     setDraft(value)
   }
   return (
-    <span className="flex max-w-full items-center rounded-(--ui-radius) border border-(--ui-input) bg-(--ui-background)">
+    <span className="flex max-w-full items-center rounded-md border border-input bg-surface">
       {movable && <Grip label={`Kéo ${value}`} />}
       <Input
         aria-label={`Giá trị ${value}`}
@@ -238,15 +237,15 @@ function ValueChip({
         }}
         className="[field-sizing:content] h-7.5 w-auto max-w-48 min-w-0 border-transparent bg-transparent px-1 not-in-[:has(>button+input)]:pl-3"
       />
-      <UiButton
-        data-variant="ghost"
-        data-size="sm"
+      <Button
+        variant="ghost"
+        size="sm"
         aria-label={`Bỏ ${value}`}
         onClick={onRemove}
         className="shrink-0"
       >
         <CloseIcon className="size-3.5" />
-      </UiButton>
+      </Button>
     </span>
   )
 }
@@ -298,7 +297,7 @@ function NewOption({
     <div
       role="group"
       aria-label="Phân loại mới"
-      className="grid gap-3 rounded-md border border-dashed border-gray-300 p-3 dark:border-gray-700"
+      className="grid gap-3 rounded-md border border-dashed border-border-strong p-3"
       onKeyDown={(event) => {
         if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
         event.preventDefault()
@@ -336,7 +335,7 @@ function NewOption({
           Hủy
         </Button>
         {ready && (
-          <span role="status" className="text-sm text-(--ui-muted-foreground)">
+          <span role="status" className="text-sm text-muted-foreground">
             Sản phẩm sẽ có {formatCount(total)} biến thể.
           </span>
         )}

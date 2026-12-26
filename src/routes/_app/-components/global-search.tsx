@@ -53,7 +53,7 @@ export function GlobalSearch() {
       <DialogTrigger
         shortcut="mod+k"
         aria-label="Tìm đơn hàng, sản phẩm, khách hàng"
-        className="min-w-0 justify-start gap-2 text-(--ui-muted-foreground) md:w-72"
+        className="min-w-0 justify-start gap-2 text-muted-foreground md:w-72"
       >
         <SearchIcon className="size-4 shrink-0" />
         <span className="truncate">Tìm kiếm</span>
@@ -186,9 +186,9 @@ function Search({ onDone }: { onDone: () => void }) {
           placeholder="Mã đơn, mã vận đơn, số điện thoại, tên, sản phẩm"
         />
       </div>
-      {loading && <p className="px-3 py-2 text-sm text-(--ui-muted-foreground)">Đang tìm…</p>}
+      {loading && <p className="px-3 py-2 text-sm text-muted-foreground">Đang tìm…</p>}
       {error && !loading && (
-        <p role="alert" className="px-3 py-2 text-sm text-(--ui-destructive)">
+        <p role="alert" className="px-3 py-2 text-sm text-danger">
           {errorMessage(error)}
         </p>
       )}
@@ -201,9 +201,7 @@ function Search({ onDone }: { onDone: () => void }) {
               <CommandItem key={value} value={value} className="justify-between gap-3">
                 <span className="min-w-0 truncate">{content}</span>
                 {detail && (
-                  <span className="shrink-0 text-(--ui-muted-foreground) tabular-nums">
-                    {detail}
-                  </span>
+                  <span className="shrink-0 text-muted-foreground tabular-nums">{detail}</span>
                 )}
               </CommandItem>
             ))}

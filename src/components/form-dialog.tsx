@@ -89,7 +89,7 @@ export function FormDialog({
             {children}
           </fieldset>
           {error && (
-            <p role="alert" className="text-(--ui-destructive)">
+            <p role="alert" className="text-danger">
               {errorMessage(error)}
             </p>
           )}

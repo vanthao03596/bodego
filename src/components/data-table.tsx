@@ -113,7 +113,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
     <Card className={cn('relative overflow-x-auto', className)}>
       <table className="w-full min-w-[40rem] text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="border-b border-gray-200 text-xs text-gray-600 dark:border-gray-800 dark:text-gray-400">
+        <thead className="border-b border-border text-xs text-muted-foreground">
           <tr>
             {selection && (
               <th scope="col" className="w-10 py-2.5 pl-4">
@@ -146,14 +146,14 @@ export function DataTable<TRow, TSortKey extends string = never>({
             })}
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+        <tbody className="divide-y divide-divider">
           {rows.map((row) => (
             // A shortcut for the mouse. The keyboard and screen readers use the link in the row.
             <tr
               key={rowKey(row)}
               onClick={pressRow}
               onAuxClick={pressRow}
-              className="hover:bg-gray-50 has-data-row-action:cursor-pointer dark:hover:bg-gray-800/50"
+              className="hover:bg-muted/50 has-data-row-action:cursor-pointer"
             >
               {selection && (
                 <td data-select-cell className="w-10 cursor-default py-2.5 pl-4">
@@ -205,12 +205,12 @@ function Cards<TRow, TSortKey extends string>({
   return (
     <Card className={className}>
       {selection && (
-        <div className="flex items-center gap-3 border-b border-gray-200 px-4 py-3 text-sm text-gray-600 dark:border-gray-800 dark:text-gray-400">
+        <div className="flex items-center gap-3 border-b border-border px-4 py-3 text-sm text-muted-foreground">
           <SelectAll rows={rows} rowKey={rowKey} selection={selection} />
           <span aria-hidden="true">Chọn tất cả</span>
         </div>
       )}
-      <ul aria-label={caption} className="divide-y divide-gray-100 text-sm dark:divide-gray-800">
+      <ul aria-label={caption} className="divide-y divide-divider text-sm">
         {rows.map((row) => (
           // A shortcut for touch, like the rows of the table.
           // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the keyboard uses the link in the card
@@ -218,7 +218,7 @@ function Cards<TRow, TSortKey extends string>({
             key={rowKey(row)}
             onClick={pressRow}
             onAuxClick={pressRow}
-            className="flex gap-3 px-4 py-3 has-data-row-action:cursor-pointer has-data-row-action:active:bg-gray-50 dark:has-data-row-action:active:bg-gray-800/50"
+            className="flex gap-3 px-4 py-3 has-data-row-action:cursor-pointer has-data-row-action:active:bg-muted/50"
           >
             {selection && (
               <span data-select-cell className="-my-3 -ml-4 py-3 pl-4">
@@ -244,7 +244,7 @@ function Cards<TRow, TSortKey extends string>({
                   </div>
                 ))}
               </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-gray-600 empty:hidden dark:text-gray-400">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-muted-foreground empty:hidden">
                 {cells(row, 'plain').map(({ id, content }) => (
                   <div key={id} className="min-w-0 break-words">
                     {content}
@@ -253,7 +253,7 @@ function Cards<TRow, TSortKey extends string>({
                 {cells(row, 'labelled').map(({ id, header, content }) => (
                   <div key={id} className="flex min-w-0 items-center gap-1 tabular-nums">
                     <span>{header}:</span>
-                    <span className="min-w-0 text-gray-900 dark:text-gray-100">{content}</span>
+                    <span className="min-w-0 text-foreground">{content}</span>
                   </div>
                 ))}
               </div>
