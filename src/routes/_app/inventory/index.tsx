@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
 import type { Column } from '../../../components/data-table'
+import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import { ListSkeleton } from '../../../components/ui'
 import { inventoryResource } from '../../../features/inventory/api'
@@ -26,13 +27,9 @@ const columns: Array<Column<StockRow, InventorySortKey>> = [
     header: 'Product',
     sortKey: 'product',
     cell: (item) => (
-      <Link
-        to="/inventory/$itemId"
-        params={{ itemId: item.id }}
-        className="font-medium hover:underline"
-      >
+      <RowLink to="/inventory/$itemId" params={{ itemId: item.id }}>
         {variantName(item.productTitle, item.variantTitle)}
-      </Link>
+      </RowLink>
     ),
   },
   {

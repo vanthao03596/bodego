@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
 import type { Column } from '../../../components/data-table'
+import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import { Badge, ListSkeleton } from '../../../components/ui'
 import { ordersResource } from '../../../features/orders/api'
@@ -26,13 +27,9 @@ const columns: Array<Column<OrderRow, OrderSortKey>> = [
     id: 'number',
     header: 'Order',
     cell: (order) => (
-      <Link
-        to="/orders/$orderId"
-        params={{ orderId: order.id }}
-        className="font-medium hover:underline"
-      >
+      <RowLink to="/orders/$orderId" params={{ orderId: order.id }}>
         {order.number}
-      </Link>
+      </RowLink>
     ),
   },
   {

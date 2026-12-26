@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
 import type { Column } from '../../../components/data-table'
+import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import { ListSkeleton } from '../../../components/ui'
 import { draftsResource } from '../../../features/orders/api'
@@ -27,9 +28,9 @@ const columns: Array<Column<SavedDraftRow, DraftSortKey>> = [
     sortKey: 'customer',
     cell: ({ id, customer, contact }) => (
       <>
-        <Link to="/orders/new" search={{ draft: id }} className="font-medium hover:underline">
+        <RowLink to="/orders/new" search={{ draft: id }}>
           {customer || 'No name yet'}
-        </Link>
+        </RowLink>
         {contact && contact !== customer && (
           <span className="block text-gray-600 dark:text-gray-400">{contact}</span>
         )}

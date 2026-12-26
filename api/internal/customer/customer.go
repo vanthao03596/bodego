@@ -202,7 +202,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 				AND (cardinality(@state::text[]) = 0 OR c.state = ANY (@state))
 				AND (@group = 0 OR customer_in_group(c.id, @group))`,
 			Args:  pgx.NamedArgs{"phone": phone, "state": append([]string{}, in.State...), "group": in.GroupID},
-			Sorts: map[string]string{"": "created_at", "name": "name", "createdAt": "created_at", "orderCount": "order_count", "spent": "spent"},
+			Sorts: map[string]string{"": "created_at", "name": rest.ByText("name"), "createdAt": "created_at", "orderCount": "order_count", "spent": "spent"},
 		}))
 	})
 	rest.Handle(api, http.MethodGet, "/v1/customers/{id}", "Get a customer", func(ctx context.Context, in *rest.ID) (*rest.Output[Customer], error) {
@@ -258,7 +258,7 @@ func registerGroups(api huma.API, pool *pgxpool.Pool) {
 	rest.Handle(api, http.MethodGet, "/v1/customer-groups", "List customer groups", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Group]], error) {
 		return rest.Reply(rest.Find[Group](ctx, pool, *in, rest.List{
 			SQL:   selectGroup + ` WHERE strpos(search_text(g.name), search_text(@q)) > 0`,
-			Sorts: map[string]string{"": "name", "name": "name"},
+			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name")},
 		}))
 	})
 	rest.Handle(api, http.MethodPost, "/v1/customer-groups", "Add a customer group", func(ctx context.Context, in *rest.Input[GroupFields]) (*rest.Output[Group], error) {

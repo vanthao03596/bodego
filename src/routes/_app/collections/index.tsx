@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
 import type { Column } from '../../../components/data-table'
+import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import { ListSkeleton } from '../../../components/ui'
 import { collectionsResource } from '../../../features/collections/api'
@@ -25,13 +26,9 @@ const columns: Array<Column<CollectionRow, CollectionSortKey>> = [
     header: 'Collection',
     sortKey: 'title',
     cell: (collection) => (
-      <Link
-        to="/collections/$collectionId"
-        params={{ collectionId: collection.id }}
-        className="font-medium hover:underline"
-      >
+      <RowLink to="/collections/$collectionId" params={{ collectionId: collection.id }}>
         {collection.title}
-      </Link>
+      </RowLink>
     ),
   },
   {

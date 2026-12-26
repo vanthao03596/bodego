@@ -64,16 +64,16 @@ type CollectionFields struct {
 }
 
 func readCollection(ctx context.Context, db rest.DB, id int64) (Collection, error) {
-	const ref = `coalesce(json_agg(json_build_object('id', p.id, 'title', p.title, 'status', p.status) ORDER BY p.title, p.id), '[]')`
+	const ref = `coalesce(json_agg(json_build_object('id', p.id, 'title', p.title, 'status', p.status) ORDER BY p.title COLLATE "vi-x-icu", p.id), '[]')`
 	return rest.Row[Collection](ctx, db, `
 		SELECT c.id, c.title, c.handle, c.match_type, c.rebuilt_at,
 		       (SELECT coalesce(json_agg(json_build_object('field', k.field, 'attributeKey', k.attribute_key, 'relation', k.relation, 'value', k.value)
 		          ORDER BY k.id), '[]') FROM collection_condition k WHERE k.collection_id = c.id) AS conditions,
 		       (SELECT `+ref+` FROM collection_pick x JOIN product p ON p.id = x.product_id WHERE x.collection_id = c.id AND x.mode = 'include') AS included,
 		       (SELECT `+ref+` FROM collection_pick x JOIN product p ON p.id = x.product_id WHERE x.collection_id = c.id AND x.mode = 'exclude') AS excluded,
-		       (SELECT coalesce(json_agg(json_build_object('id', p.id, 'title', p.title, 'status', p.status) ORDER BY p.position = 0, p.position, p.title, p.id), '[]')
+		       (SELECT coalesce(json_agg(json_build_object('id', p.id, 'title', p.title, 'status', p.status) ORDER BY p.position = 0, p.position, p.title COLLATE "vi-x-icu", p.id), '[]')
 		        FROM (SELECT q.*, x.position FROM collection_product x JOIN product q ON q.id = x.product_id
-		          WHERE x.collection_id = c.id ORDER BY x.position = 0, x.position, q.title, q.id LIMIT 200) p) AS products,
+		          WHERE x.collection_id = c.id ORDER BY x.position = 0, x.position, q.title COLLATE "vi-x-icu", q.id LIMIT 200) p) AS products,
 		       (SELECT count(*) FROM collection_product x WHERE x.collection_id = c.id) AS total
 		FROM collection c WHERE c.id = $1`, id)
 }
@@ -85,7 +85,7 @@ func registerCollections(api huma.API, pool *pgxpool.Pool) {
 				(SELECT count(*) FROM collection_condition k WHERE k.collection_id = c.id) AS condition_count,
 				(SELECT count(*) FROM collection_product x WHERE x.collection_id = c.id) AS product_count
 				FROM collection c WHERE strpos(search_text(c.title || ' ' || c.handle), search_text(@q)) > 0`,
-			Sorts: map[string]string{"": "title", "title": "title", "productCount": "product_count"},
+			Sorts: map[string]string{"": rest.ByText("title"), "title": rest.ByText("title"), "productCount": "product_count"},
 		}))
 	})
 	rest.Handle(api, http.MethodGet, "/v1/collections/{id}", "Get a collection", func(ctx context.Context, in *rest.ID) (*rest.Output[Collection], error) {

@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
 import type { Column } from '../../../components/data-table'
+import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import { Badge, ListSkeleton } from '../../../components/ui'
 import { customersResource } from '../../../features/customers/api'
@@ -27,13 +28,9 @@ const columns: Array<Column<CustomerRow, CustomerSortKey>> = [
     header: 'Name',
     sortKey: 'name',
     cell: (customer) => (
-      <Link
-        to="/customers/$customerId"
-        params={{ customerId: customer.id }}
-        className="font-medium hover:underline"
-      >
+      <RowLink to="/customers/$customerId" params={{ customerId: customer.id }}>
         {customer.name}
-      </Link>
+      </RowLink>
     ),
   },
   {

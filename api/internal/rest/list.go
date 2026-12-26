@@ -9,6 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// ByText sorts a text column as Vietnamese does: "Áo" before "Bóp", "Đầm" after "Dép".
+// The database's own order is by character code, which puts both after "Z".
+func ByText(column string) string {
+	return column + ` COLLATE "vi-x-icu"`
+}
+
 // ListQuery is the query string every list accepts. Embed it and add filters.
 type ListQuery struct {
 	Q        string `query:"q" maxLength:"100" doc:"Text to search for."`
@@ -33,7 +39,7 @@ type List struct {
 	SQL  string
 	Args pgx.NamedArgs
 	// Sorts maps the sort values clients may send to column names. Only these
-	// strings ever reach the query. "" is the default.
+	// strings ever reach the query. "" is the default. Wrap names in ByText.
 	Sorts map[string]string
 }
 

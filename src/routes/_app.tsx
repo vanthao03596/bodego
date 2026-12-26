@@ -45,6 +45,7 @@ function AppLayout() {
 function AppShell({ user }: { user: SessionUser }) {
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
+      <SkipLink />
       <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-gray-200 bg-white px-3 py-4 md:flex dark:border-gray-800 dark:bg-gray-900">
         <Link {...homeLink} className="px-2.5 text-sm font-semibold tracking-tight">
           {appConfig.name}
@@ -59,11 +60,28 @@ function AppShell({ user }: { user: SessionUser }) {
             <UserMenu user={user} />
           </div>
         </header>
-        <main className="flex-1 px-4 py-6 md:px-6">
+        <main id="content" tabIndex={-1} className="flex-1 px-4 py-6 outline-none md:px-6">
           <Outlet />
         </main>
       </div>
     </div>
+  )
+}
+
+/** The first Tab stop of every page: past the menu, to the page itself. */
+function SkipLink() {
+  return (
+    <a
+      href="#content"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-blue-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+      onClick={(event) => {
+        // Only the focus moves: the address, with its filters, stays as it is.
+        event.preventDefault()
+        document.getElementById('content')?.focus()
+      }}
+    >
+      Skip to content
+    </a>
   )
 }
 

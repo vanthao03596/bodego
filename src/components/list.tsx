@@ -107,9 +107,9 @@ export function FilterChips<T extends string>({
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1.5">
       <span className="text-[0.8125rem] font-medium">{label}</span>
-      <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5 py-1">
+      <div role="group" aria-label={label} className="flex min-h-8 flex-wrap items-center gap-1.5">
         {options.map((option) => (
           <FilterChipLink
             key={option}

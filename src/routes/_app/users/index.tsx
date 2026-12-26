@@ -1,10 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, Navigate, createFileRoute } from '@tanstack/react-router'
+import { Navigate, createFileRoute } from '@tanstack/react-router'
 
 import { DataTable } from '../../../components/data-table'
 import type { Column } from '../../../components/data-table'
 import { ListFooter } from '../../../components/list-footer'
-import { ButtonLink, SortLink } from '../../../components/links'
+import { ButtonLink, RowLink, SortLink } from '../../../components/links'
 import { Avatar, EmptyState, ListSkeleton } from '../../../components/ui'
 import { usersResource } from '../../../features/users/api'
 import { RoleBadge, UserStatusBadge } from '../../../features/users/badges'
@@ -35,13 +35,9 @@ const columns: Array<Column<User, UserSortKey>> = [
     cell: (user) => (
       <div className="flex items-center gap-3">
         <Avatar name={user.name} />
-        <Link
-          to="/users/$userId"
-          params={{ userId: user.id }}
-          className="font-medium hover:underline"
-        >
+        <RowLink to="/users/$userId" params={{ userId: user.id }}>
           {user.name}
-        </Link>
+        </RowLink>
       </div>
     ),
   },

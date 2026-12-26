@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 
 import { Button } from '../../components/button'
 import { DataTable } from '../../components/data-table'
+import { RowLink } from '../../components/links'
 import { Skeleton } from '../../components/ui'
 import { formatDate } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
@@ -13,7 +13,7 @@ import { FinancialBadge, FulfillmentBadge } from './badges'
 /** The latest orders of one customer. Loads after the page around it. */
 export function CustomerOrders({ customerId }: { customerId: number }) {
   const { data, error, refetch } = useQuery(
-    ordersResource.queries.list({ customerId, pageSize: 10 }),
+    ordersResource.queries.list({ customerId, sort: 'createdAt', dir: 'desc', pageSize: 10 }),
   )
   return (
     <section className="space-y-3">
@@ -31,13 +31,9 @@ export function CustomerOrders({ customerId }: { customerId: number }) {
                 id: 'number',
                 header: 'Order',
                 cell: (order) => (
-                  <Link
-                    to="/orders/$orderId"
-                    params={{ orderId: order.id }}
-                    className="font-medium hover:underline"
-                  >
+                  <RowLink to="/orders/$orderId" params={{ orderId: order.id }}>
                     {order.number}
-                  </Link>
+                  </RowLink>
                 ),
               },
               { id: 'date', header: 'Date', cell: (order) => formatDate(order.createdAt) },

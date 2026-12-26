@@ -40,6 +40,13 @@ export function ButtonAnchor({
 
 export const ButtonLink = createLink(ButtonAnchor)
 
+/** The link that a table row stands for: `DataTable` follows it from anywhere in the row. */
+function RowAnchor({ className, 'aria-current': _ariaCurrent, ...props }: AnchorProps) {
+  return <a data-row-action className={cn('font-medium hover:underline', className)} {...props} />
+}
+
+export const RowLink = createLink(RowAnchor)
+
 /** One option in a segmented control. Styling keys off the router's own `data-status="active"`. */
 function SegmentAnchor({ className, ...props }: AnchorProps) {
   return (

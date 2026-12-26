@@ -176,7 +176,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 				AND (@customer = 0 OR o.customer_id = @customer)`,
 			Args: pgx.NamedArgs{"state": in.State, "needs": in.Needs, "customer": in.CustomerID,
 				"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...)},
-			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "total": "total", "customer": "customer"},
+			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "total": "total", "customer": rest.ByText("customer")},
 		}))
 	})
 

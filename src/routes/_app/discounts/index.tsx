@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
 import type { Column } from '../../../components/data-table'
+import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import { Badge, ListSkeleton } from '../../../components/ui'
 import { discountsResource } from '../../../features/discounts/api'
@@ -31,13 +32,9 @@ const columns: Array<Column<DiscountRow, DiscountSortKey>> = [
     header: 'Name',
     sortKey: 'title',
     cell: (discount) => (
-      <Link
-        to="/discounts/$discountId"
-        params={{ discountId: discount.id }}
-        className="font-medium hover:underline"
-      >
+      <RowLink to="/discounts/$discountId" params={{ discountId: discount.id }}>
         {discount.title}
-      </Link>
+      </RowLink>
     ),
   },
   {

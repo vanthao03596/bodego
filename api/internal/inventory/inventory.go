@@ -153,7 +153,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 				WHERE i.tracked AND p.status <> 'archived' AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0
 				AND (NOT @low OR (p.status = 'active' AND s.available <= 5))`,
 			Args:  pgx.NamedArgs{"location": in.LocationID, "low": in.Low},
-			Sorts: map[string]string{"": "product_title", "product": "product_title", "sku": "sku", "available": "available", "onHand": "on_hand"},
+			Sorts: map[string]string{"": rest.ByText("product_title"), "product": rest.ByText("product_title"), "sku": "sku", "available": "available", "onHand": "on_hand"},
 		}))
 	})
 
@@ -193,7 +193,7 @@ func registerLocations(api huma.API, pool *pgxpool.Pool) {
 	rest.Handle(api, http.MethodGet, "/v1/locations", "List locations", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Location]], error) {
 		return rest.Reply(rest.Find[Location](ctx, pool, *in, rest.List{
 			SQL:   `SELECT id, name, priority, pickup FROM location WHERE strpos(search_text(name), search_text(@q)) > 0`,
-			Sorts: map[string]string{"": "priority", "name": "name", "priority": "priority"},
+			Sorts: map[string]string{"": "priority", "name": rest.ByText("name"), "priority": "priority"},
 		}))
 	})
 	rest.Handle(api, http.MethodPost, "/v1/locations", "Add a location", func(ctx context.Context, in *rest.Input[LocationFields]) (*rest.Output[Location], error) {
