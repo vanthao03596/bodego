@@ -8,7 +8,7 @@ import { pageTitle } from '../../../config/app'
 import { allCategoriesQuery } from '../../../features/categories/api'
 import { collectionsResource } from '../../../features/collections/api'
 import type { CollectionForm as Values } from '../../../features/collections/model'
-import { CollectionForm } from '../../../features/collections/collection-form'
+import { CollectionForm } from './-components/collection-form'
 import { loadQuery } from '../../../lib/route-loading'
 
 export const Route = createFileRoute('/_app/collections_/new')({

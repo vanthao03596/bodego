@@ -8,7 +8,7 @@ import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
 import { zonesResource } from '../../../features/shipping/api'
 import { toZoneForm } from '../../../features/shipping/model'
-import { ZoneForm } from '../../../features/shipping/zone-form'
+import { ZoneForm } from './-components/zone-form'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 

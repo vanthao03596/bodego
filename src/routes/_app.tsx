@@ -24,7 +24,7 @@ import {
   stockNavigation,
 } from '../config/navigation'
 import { ordersResource } from '../features/orders/api'
-import { GlobalSearch } from '../features/search/global-search'
+import { GlobalSearch } from './_app/-components/global-search'
 import { useSessionUser } from '../lib/auth/auth'
 import type { SessionUser } from '../lib/auth/session'
 import { formatCount } from '../lib/format'

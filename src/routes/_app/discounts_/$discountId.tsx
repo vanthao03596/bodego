@@ -16,7 +16,7 @@ import {
   discountStatusTones,
   toDiscountForm,
 } from '../../../features/discounts/model'
-import { DiscountForm } from '../../../features/discounts/discount-form'
+import { DiscountForm } from './-components/discount-form'
 import type { Discount } from '../../../features/discounts/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { formatCount } from '../../../lib/format'

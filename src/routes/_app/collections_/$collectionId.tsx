@@ -9,7 +9,7 @@ import { pageTitle } from '../../../config/app'
 import { allCategoriesQuery } from '../../../features/categories/api'
 import { collectionsResource } from '../../../features/collections/api'
 import { toCollectionForm } from '../../../features/collections/model'
-import { CollectionForm } from '../../../features/collections/collection-form'
+import { CollectionForm } from './-components/collection-form'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 

@@ -18,7 +18,7 @@ import { Route as AppChannelsRouteImport } from './routes/_app/channels'
 import { Route as AppCollectionsRouteRouteImport } from './routes/_app/collections/route'
 import { Route as AppCustomerGroupsRouteImport } from './routes/_app/customer-groups'
 import { Route as AppCustomersRouteRouteImport } from './routes/_app/customers/route'
-import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppDashboardRouteRouteImport } from './routes/_app/dashboard/route'
 import { Route as AppDiscountsRouteRouteImport } from './routes/_app/discounts/route'
 import { Route as AppDraftsRouteRouteImport } from './routes/_app/drafts/route'
 import { Route as AppInventoryRouteRouteImport } from './routes/_app/inventory/route'
@@ -106,7 +106,7 @@ const AppCustomersRouteRoute = AppCustomersRouteRouteImport.update({
   path: '/customers',
   getParentRoute: () => AppRoute,
 } as any)
-const AppDashboardRoute = AppDashboardRouteImport.update({
+const AppDashboardRouteRoute = AppDashboardRouteRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => AppRoute,
@@ -330,6 +330,7 @@ export interface FileRoutesByFullPath {
   '/logout': typeof LogoutRoute
   '/collections': typeof AppCollectionsRouteRouteWithChildren
   '/customers': typeof AppCustomersRouteRouteWithChildren
+  '/dashboard': typeof AppDashboardRouteRoute
   '/discounts': typeof AppDiscountsRouteRouteWithChildren
   '/drafts': typeof AppDraftsRouteRouteWithChildren
   '/inventory': typeof AppInventoryRouteRouteWithChildren
@@ -341,7 +342,6 @@ export interface FileRoutesByFullPath {
   '/categories': typeof AppCategoriesRoute
   '/channels': typeof AppChannelsRoute
   '/customer-groups': typeof AppCustomerGroupsRoute
-  '/dashboard': typeof AppDashboardRoute
   '/locations': typeof AppLocationsRoute
   '/shipping': typeof AppShippingRoute
   '/users/$userId': typeof AppUsersUserIdRouteRouteWithChildren
@@ -381,10 +381,10 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/dashboard': typeof AppDashboardRouteRoute
   '/categories': typeof AppCategoriesRoute
   '/channels': typeof AppChannelsRoute
   '/customer-groups': typeof AppCustomerGroupsRoute
-  '/dashboard': typeof AppDashboardRoute
   '/locations': typeof AppLocationsRoute
   '/shipping': typeof AppShippingRoute
   '/collections/$collectionId': typeof AppCollectionsCollectionIdRoute
@@ -427,6 +427,7 @@ export interface FileRoutesById {
   '/logout': typeof LogoutRoute
   '/_app/collections': typeof AppCollectionsRouteRouteWithChildren
   '/_app/customers': typeof AppCustomersRouteRouteWithChildren
+  '/_app/dashboard': typeof AppDashboardRouteRoute
   '/_app/discounts': typeof AppDiscountsRouteRouteWithChildren
   '/_app/drafts': typeof AppDraftsRouteRouteWithChildren
   '/_app/inventory': typeof AppInventoryRouteRouteWithChildren
@@ -438,7 +439,6 @@ export interface FileRoutesById {
   '/_app/categories': typeof AppCategoriesRoute
   '/_app/channels': typeof AppChannelsRoute
   '/_app/customer-groups': typeof AppCustomerGroupsRoute
-  '/_app/dashboard': typeof AppDashboardRoute
   '/_app/locations': typeof AppLocationsRoute
   '/_app/shipping': typeof AppShippingRoute
   '/_app/users_/$userId': typeof AppUsersUserIdRouteRouteWithChildren
@@ -482,6 +482,7 @@ export interface FileRouteTypes {
     | '/logout'
     | '/collections'
     | '/customers'
+    | '/dashboard'
     | '/discounts'
     | '/drafts'
     | '/inventory'
@@ -493,7 +494,6 @@ export interface FileRouteTypes {
     | '/categories'
     | '/channels'
     | '/customer-groups'
-    | '/dashboard'
     | '/locations'
     | '/shipping'
     | '/users/$userId'
@@ -533,10 +533,10 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/logout'
+    | '/dashboard'
     | '/categories'
     | '/channels'
     | '/customer-groups'
-    | '/dashboard'
     | '/locations'
     | '/shipping'
     | '/collections/$collectionId'
@@ -578,6 +578,7 @@ export interface FileRouteTypes {
     | '/logout'
     | '/_app/collections'
     | '/_app/customers'
+    | '/_app/dashboard'
     | '/_app/discounts'
     | '/_app/drafts'
     | '/_app/inventory'
@@ -589,7 +590,6 @@ export interface FileRouteTypes {
     | '/_app/categories'
     | '/_app/channels'
     | '/_app/customer-groups'
-    | '/_app/dashboard'
     | '/_app/locations'
     | '/_app/shipping'
     | '/_app/users_/$userId'
@@ -702,7 +702,7 @@ declare module '@tanstack/react-router' {
       id: '/_app/dashboard'
       path: '/dashboard'
       fullPath: '/dashboard'
-      preLoaderRoute: typeof AppDashboardRouteImport
+      preLoaderRoute: typeof AppDashboardRouteRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/discounts': {
@@ -1131,6 +1131,7 @@ const AppUsersUserIdRouteRouteWithChildren =
 interface AppRouteChildren {
   AppCollectionsRouteRoute: typeof AppCollectionsRouteRouteWithChildren
   AppCustomersRouteRoute: typeof AppCustomersRouteRouteWithChildren
+  AppDashboardRouteRoute: typeof AppDashboardRouteRoute
   AppDiscountsRouteRoute: typeof AppDiscountsRouteRouteWithChildren
   AppDraftsRouteRoute: typeof AppDraftsRouteRouteWithChildren
   AppInventoryRouteRoute: typeof AppInventoryRouteRouteWithChildren
@@ -1142,7 +1143,6 @@ interface AppRouteChildren {
   AppCategoriesRoute: typeof AppCategoriesRoute
   AppChannelsRoute: typeof AppChannelsRoute
   AppCustomerGroupsRoute: typeof AppCustomerGroupsRoute
-  AppDashboardRoute: typeof AppDashboardRoute
   AppLocationsRoute: typeof AppLocationsRoute
   AppShippingRoute: typeof AppShippingRoute
   AppUsersUserIdRouteRoute: typeof AppUsersUserIdRouteRouteWithChildren
@@ -1170,6 +1170,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppCollectionsRouteRoute: AppCollectionsRouteRouteWithChildren,
   AppCustomersRouteRoute: AppCustomersRouteRouteWithChildren,
+  AppDashboardRouteRoute: AppDashboardRouteRoute,
   AppDiscountsRouteRoute: AppDiscountsRouteRouteWithChildren,
   AppDraftsRouteRoute: AppDraftsRouteRouteWithChildren,
   AppInventoryRouteRoute: AppInventoryRouteRouteWithChildren,
@@ -1181,7 +1182,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppCategoriesRoute: AppCategoriesRoute,
   AppChannelsRoute: AppChannelsRoute,
   AppCustomerGroupsRoute: AppCustomerGroupsRoute,
-  AppDashboardRoute: AppDashboardRoute,
   AppLocationsRoute: AppLocationsRoute,
   AppShippingRoute: AppShippingRoute,
   AppUsersUserIdRouteRoute: AppUsersUserIdRouteRouteWithChildren,

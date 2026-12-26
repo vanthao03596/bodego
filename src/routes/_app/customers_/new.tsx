@@ -8,7 +8,7 @@ import { pageTitle } from '../../../config/app'
 import { allGroupsQuery, customersResource } from '../../../features/customers/api'
 import { customerName, toAddressForm } from '../../../features/customers/model'
 import type { CustomerForm as Values } from '../../../features/customers/model'
-import { CustomerForm } from '../../../features/customers/customer-form'
+import { CustomerForm } from './-components/customer-form'
 import { loadQuery } from '../../../lib/route-loading'
 
 export const Route = createFileRoute('/_app/customers_/new')({

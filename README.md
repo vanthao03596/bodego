@@ -62,8 +62,8 @@ src/
     money.ts            amounts: format, read from a text box, Zod fields
     use-zod-form.ts     React Hook Form + Zod, with the options every form here needs
   components/           generic UI: lists, record pages, form fields, pickers, dialogs...
-  features/<name>/      model (schemas, labels), api (resource), form and dialogs
-  routes/               file-based routes
+  features/<name>/      model (schemas, labels), api (resource), components several routes share
+  routes/               file-based routes, each folder with its own -components/
   test/                 test setup, and tests that drive the whole app
 ```
 
@@ -74,7 +74,14 @@ _app/products/route.tsx          /products        search schema + toolbar
 _app/products/index.tsx          /products        results table (loaderDeps -> context -> loader)
 _app/products_/new.tsx           /products/new    create form
 _app/products_/$productId.tsx    /products/:id    the record: edit form, delete
+_app/products_/-components/      (no route)       the form and dialogs of the two pages above
 ```
+
+A component that only the routes of one folder use lives in that folder's `-components/`.
+The router skips files and folders whose name starts with `-`, so they don't become
+routes. When a route in another folder needs the component too, move it to
+`features/<name>/`, or to `components/` if it knows nothing about the shop. Models and API
+calls always stay in `features/`.
 
 Short lists (locations, customer groups) are one page with a dialog. The `_app.tsx`
 layout has the auth guard and the app shell. The Vite plugin generates
@@ -112,7 +119,8 @@ the console, instead of breaking somewhere deep in a component.
 2. **API**, `src/features/<name>/api.ts`: a `createResource({ key, path, schema })`. Add
    `row` when the rows of the list have other fields than the item. Endpoints that
    aren't CRUD get a `queryOptions` written by hand, or `resource.action(id, name)`.
-3. **Pages**: copy `routes/_app/customers*`, the simplest complete example.
+3. **Pages**: copy `routes/_app/customers*`, the simplest complete example. The form goes in
+   `routes/_app/<name>_/-components/`.
 4. **Navigation**: add it to `src/config/navigation.ts`.
 
 Hide what viewers can't do with `useCanEdit()`; the API refuses it either way. Run
@@ -211,8 +219,8 @@ plus `submit` for the `<form>`:
 Spread `register('name')` onto `TextField` and `TextareaField`. Selects and
 checkboxes take the form's `control` and a `name`: `FormSelectField` and
 `FormCheckboxField`. Wrap components with their own value and change props, like
-`ChoiceField` and `RecordField`, in `Controller` (`features/users/user-form.tsx`
-shows how). Rows that can be added
+`ChoiceField` and `RecordField`, in `Controller`
+(`routes/_app/users_/-components/user-form.tsx` shows how). Rows that can be added
 and removed use `useFieldArray` with the form's `control`.
 
 `UnsavedChangesGuard` asks before leaving an edited form, both for in-app
@@ -244,7 +252,8 @@ staff and say what to do next.
 Vitest runs the `*.test.ts(x)` files in jsdom. Unit tests sit next to the code
 they cover. The tests in `src/test/` start the real router with a stubbed `fetch`
 (`src/test/app.tsx`), for behaviour that spans routes, session, cache and forms.
-Keep tests out of `src/routes/`, where every file becomes a route. The CI
+Inside `src/routes/`, keep tests in a `-components/` folder: any other file there becomes a
+route. The CI
 workflow (`.github/workflows/ci.yml`; `api.yml` is for the backend) runs lint, the format check, the tests, the
 build and the type-check on every pull request and on `main`.
 

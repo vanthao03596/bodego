@@ -4,7 +4,7 @@ import { HeadContent, Outlet, createRootRouteWithContext } from '@tanstack/react
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 
 import { NotFoundScreen, RootErrorScreen } from '../components/boundaries'
-import { NavigationProgress } from '../components/navigation-progress'
+import { NavigationProgress } from './-components/navigation-progress'
 import { Toaster } from '../components/toaster'
 import { appConfig } from '../config/app'
 import type { Auth } from '../lib/auth/auth'
