@@ -116,10 +116,10 @@ function Group({
 }) {
   return (
     <section>
-      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 pb-1.5 dark:border-gray-800">
+      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-1.5">
         <h3 className="font-medium">{title}</h3>
         {badge}
-        {detail && <p className="text-gray-600 dark:text-gray-400">{detail}</p>}
+        {detail && <p className="text-muted-foreground">{detail}</p>}
         {action && <span className="ml-auto">{action}</span>}
       </div>
       {children}
@@ -129,7 +129,7 @@ function Group({
 
 function Parts({ order, parts }: { order: Order; parts: ReadonlyArray<Part> }) {
   return (
-    <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+    <ul className="divide-y divide-divider">
       {parts.map(({ lineId, quantity }, index) => {
         const line = order.lines.find(({ id }) => id === lineId)
         return line && <Item key={`${lineId}-${index}`} line={line} quantity={quantity} />
@@ -155,21 +155,19 @@ function Item({ line, quantity }: { line: Order['lines'][number]; quantity: numb
             {name}
           </Link>
         )}
-        {line.sku && <p className="text-gray-600 dark:text-gray-400">SKU {line.sku}</p>}
+        {line.sku && <p className="text-muted-foreground">SKU {line.sku}</p>}
         {Object.entries(line.properties ?? {}).map(([key, value]) => (
-          <p key={key} className="text-gray-600 dark:text-gray-400">
+          <p key={key} className="text-muted-foreground">
             {propertyLabel(key)}: {String(value)}
           </p>
         ))}
         {line.returned > 0 && (
-          <p className="text-amber-800 dark:text-amber-300">
-            Khách đã trả {formatCount(line.returned)}
-          </p>
+          <p className="text-warning">Khách đã trả {formatCount(line.returned)}</p>
         )}
       </div>
       <div className="shrink-0 text-right tabular-nums">
         <p>{formatMoney(line.unitPrice * quantity)}</p>
-        <p className="text-gray-600 dark:text-gray-400">
+        <p className="text-muted-foreground">
           {formatMoney(line.unitPrice)} × {formatCount(quantity)}
         </p>
       </div>

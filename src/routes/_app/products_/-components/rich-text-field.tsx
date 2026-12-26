@@ -83,15 +83,15 @@ export function RichTextField({
       </span>
       <div
         className={cn(
-          'rounded-(--ui-radius) border border-(--ui-input) bg-(--ui-background) focus-within:border-(--ui-ring-border) focus-within:outline-2 focus-within:outline-(--ui-ring)',
-          error && 'border-(--ui-destructive)',
+          'rounded-md border border-input bg-surface focus-within:border-ring focus-within:outline-2 focus-within:outline-ring',
+          error && 'border-danger',
         )}
       >
         {!disabled && <Toolbar editor={editor} label={label} />}
         <EditorContent editor={editor} />
       </div>
       {error && (
-        <p role="alert" className="text-[0.8125rem] text-(--ui-destructive)">
+        <p role="alert" className="text-[0.8125rem] text-danger">
           {error}
         </p>
       )}
@@ -134,7 +134,7 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
   ]
 
   return (
-    <div className="border-b border-gray-200 p-1 dark:border-gray-800">
+    <div className="border-b border-border p-1">
       <UiToolbar aria-label={`Định dạng cho ${label}`} className="border-0 p-0">
         {tools.map(({ name, on, press }) => (
           <ToolButton key={name} pressed={on} onPressedChange={press}>

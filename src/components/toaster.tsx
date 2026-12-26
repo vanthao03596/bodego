@@ -30,7 +30,7 @@ export function Toaster() {
       className="mt-[calc(4rem+env(safe-area-inset-top))]"
     >
       {() => (
-        <Toast className="flex-nowrap items-start gap-2.5 p-3 data-[type=error]:text-(--ui-destructive) data-[type=success]:text-green-800 dark:data-[type=success]:text-green-300">
+        <Toast className="flex-nowrap items-start gap-2.5 p-3 data-[type=error]:text-danger data-[type=success]:text-success">
           <CheckIcon className="mt-0.5 size-4 shrink-0 not-in-data-[type=success]:hidden" />
           <AlertIcon className="mt-0.5 size-4 shrink-0 not-in-data-[type=error]:hidden" />
           <ToastTitle className="min-w-0 flex-1 font-normal break-words" />

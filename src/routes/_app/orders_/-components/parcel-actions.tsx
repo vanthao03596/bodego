@@ -1,10 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { useState } from 'react'
 
 import { Button } from '../../../../components/button'
 import { ConfirmDialog } from '../../../../components/confirm-dialog'
-import { buttonLook } from '../../../../components/styles'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../../../components/menu'
 import { toast } from '../../../../components/toaster'
 import { orderActions } from '../../../../features/orders/api'
 import { deliveryLabels } from '../../../../features/orders/model'
@@ -46,10 +45,7 @@ export function ParcelActions({
         </Button>
       )}
       <Menu>
-        <MenuTrigger
-          {...buttonLook({ variant: 'ghost', size: 'sm' })}
-          aria-label={`Thao tác với ${parcel.name}`}
-        >
+        <MenuTrigger variant="ghost" size="sm" aria-label={`Thao tác với ${parcel.name}`}>
           Thao tác
         </MenuTrigger>
         <MenuContent>

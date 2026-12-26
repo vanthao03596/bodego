@@ -84,7 +84,7 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
               return (
                 <fieldset
                   key={address.key}
-                  className="grid min-w-0 gap-3 border-b border-gray-100 pb-4 dark:border-gray-800"
+                  className="grid min-w-0 gap-3 border-b border-divider pb-4"
                 >
                   <legend className="sr-only">{name}</legend>
                   <div className="flex min-h-8 items-center gap-2">

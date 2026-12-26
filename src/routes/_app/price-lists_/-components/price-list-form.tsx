@@ -1,4 +1,3 @@
-import { Input } from '@ui-sdk/react/input'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useFieldArray, useWatch } from 'react-hook-form'
@@ -6,6 +5,7 @@ import { useFieldArray, useWatch } from 'react-hook-form'
 import { Button } from '../../../../components/button'
 import { FormSelectField, recordOptions, TextField } from '../../../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
+import { Input } from '../../../../components/input'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { FormRecordPicker } from '../../../../components/record-picker'
 import { SearchPicker } from '../../../../components/search-picker'
@@ -119,7 +119,7 @@ export function PriceListForm({
           description="Khi một khách thuộc nhiều bảng giá, bảng có số ưu tiên nhỏ nhất được dùng. Đơn do nhân viên tạo không có kênh."
         >
           {assignments.fields.length === 0 && (
-            <p className="text-sm text-gray-500 dark:text-gray-400">Chưa có ai.</p>
+            <p className="text-sm text-muted-foreground">Chưa có ai.</p>
           )}
           {assignments.fields.map((field, index) => (
             <div
@@ -224,7 +224,7 @@ export function PriceListForm({
           {prices.fields.length > 0 && (
             <div className="relative -mx-5 overflow-x-auto px-5">
               <table className="stacked-table w-full text-left text-sm md:min-w-[34rem]">
-                <thead className="text-xs text-gray-600 dark:text-gray-400">
+                <thead className="text-xs text-muted-foreground">
                   <tr>
                     {['Sản phẩm', 'Giá gốc', 'Từ số lượng', 'Giá'].map((heading) => (
                       <th key={heading} scope="col" className="pr-3 pb-1.5 font-medium">
@@ -257,14 +257,14 @@ export function PriceListForm({
                           <td key={column} data-heading={label} className="py-1.5 pr-3">
                             <Input
                               aria-label={`${label}, ${name}`}
-                              aria-invalid={rowErrors?.[column] ? true : undefined}
+                              invalid={rowErrors?.[column] !== undefined}
                               inputMode="numeric"
                               autoComplete="off"
                               className={cn('max-md:w-full', width)}
                               {...register(`prices.${index}.${column}`)}
                             />
                             {rowErrors?.[column] && (
-                              <p className="mt-1 max-w-36 text-xs text-red-600 dark:text-red-400">
+                              <p className="mt-1 max-w-36 text-xs text-danger">
                                 {rowErrors[column].message}
                               </p>
                             )}

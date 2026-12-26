@@ -233,7 +233,7 @@ export function ProductForm({
           description="Những gì khách chọn, như kích cỡ hoặc màu. Mỗi cách kết hợp là một biến thể."
         >
           {(errors.options?.message ?? errors.options?.root?.message) && (
-            <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+            <p role="alert" className="text-xs text-danger">
               {errors.options?.message ?? errors.options?.root?.message}
             </p>
           )}
@@ -259,7 +259,7 @@ export function ProductForm({
           }
         >
           {errors.variants && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            <p role="alert" className="text-sm text-danger">
               {errors.variants.root?.message ??
                 errors.variants.message ??
                 'Kiểm tra lại các ô báo đỏ.'}
@@ -329,7 +329,7 @@ export function ProductForm({
             </div>
           ))}
           {errors.attributes?.message && (
-            <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+            <p role="alert" className="text-xs text-danger">
               {errors.attributes.message}
             </p>
           )}

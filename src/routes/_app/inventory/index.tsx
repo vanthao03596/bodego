@@ -36,7 +36,7 @@ const columns: Array<Column<StockRow, InventorySortKey>> = [
     id: 'sku',
     header: 'SKU',
     sortKey: 'sku',
-    className: 'text-gray-600 dark:text-gray-400',
+    className: 'text-muted-foreground',
     cell: (item) => item.sku,
   },
   {
@@ -45,7 +45,7 @@ const columns: Array<Column<StockRow, InventorySortKey>> = [
     sortKey: 'available',
     align: 'right',
     cell: (item) => (
-      <span className={item.available <= 0 ? 'text-red-700 dark:text-red-400' : undefined}>
+      <span className={item.available <= 0 ? 'text-danger' : undefined}>
         {formatCount(item.available)}
       </span>
     ),

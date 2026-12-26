@@ -56,7 +56,7 @@ export function VariantImageButton({
       className={cn(
         'shrink-0 overflow-hidden p-0 pointer-coarse:size-11',
         small ? 'size-8' : 'size-9',
-        !imageId && 'border-dashed text-(--ui-muted-foreground)',
+        !imageId && 'border-dashed text-muted-foreground',
       )}
     >
       {imageId ? (
@@ -71,7 +71,7 @@ export function VariantImageButton({
 }
 
 const tile =
-  'h-auto w-full flex-col gap-1.5 p-1.5 whitespace-normal aria-pressed:border-(--ui-primary) aria-pressed:outline-2 aria-pressed:outline-(--ui-primary)'
+  'h-auto w-full flex-col gap-1.5 p-1.5 whitespace-normal aria-pressed:border-primary aria-pressed:outline-2 aria-pressed:outline-primary'
 
 /** Chooses one of the product's images, or adds one. A press on it is enough. */
 export function VariantImageDialog({
@@ -115,7 +115,7 @@ export function VariantImageDialog({
             onClick={() => pick(null)}
             className={tile}
           >
-            <span className="grid aspect-square w-full place-items-center rounded bg-(--ui-muted) p-2 text-xs font-normal text-(--ui-muted-foreground)">
+            <span className="grid aspect-square w-full place-items-center rounded-sm bg-muted p-2 text-xs font-normal text-muted-foreground">
               Dùng ảnh chính của sản phẩm
             </span>
             Không chọn
@@ -131,7 +131,7 @@ export function VariantImageDialog({
               <img
                 src={imageUrl(image.id)}
                 alt=""
-                className="aspect-square w-full rounded object-cover"
+                className="aspect-square w-full rounded-sm object-cover"
               />
               <span className="line-clamp-2 text-xs">{image.alt || `Ảnh ${index + 1}`}</span>
             </Button>

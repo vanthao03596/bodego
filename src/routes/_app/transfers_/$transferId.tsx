@@ -73,7 +73,7 @@ const columns: Array<Column<Line>> = [
   {
     id: 'sku',
     header: 'SKU',
-    className: 'text-gray-600 dark:text-gray-400',
+    className: 'text-muted-foreground',
     cell: ({ sku }) => sku,
   },
   { id: 'quantity', header: 'Đã gửi', align: 'right', cell: (line) => formatCount(line.quantity) },
@@ -111,11 +111,7 @@ function TransferPage() {
           canEdit &&
           transfer.status === 'in_transit' && (
             <>
-              <Button
-                size="sm"
-                className="text-red-700 dark:text-red-400"
-                onClick={() => setOpen('cancel')}
-              >
+              <Button size="sm" className="text-danger" onClick={() => setOpen('cancel')}>
                 {transfer.received > 0 ? 'Hủy phần còn lại' : 'Hủy phiếu chuyển'}
               </Button>
               <Button size="sm" variant="primary" onClick={() => setOpen('receive')}>
@@ -143,7 +139,7 @@ function TransferPage() {
           .filter(([, value]) => value)
           .map(([label, value]) => (
             <div key={label}>
-              <dt className="text-gray-600 dark:text-gray-400">{label}</dt>
+              <dt className="text-muted-foreground">{label}</dt>
               <dd>{value}</dd>
             </div>
           ))}
@@ -197,7 +193,7 @@ function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClose: () 
       }
       onClose={onClose}
     >
-      <p className="text-sm text-gray-600 dark:text-gray-400">
+      <p className="text-sm text-muted-foreground">
         Nếu còn thiếu, hãy nhập số đã nhận. Phần còn lại vẫn đang chuyển.
       </p>
       <ScanField quantities={quantities} />

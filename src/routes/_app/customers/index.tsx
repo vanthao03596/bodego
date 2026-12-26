@@ -37,7 +37,7 @@ const columns: Array<Column<CustomerRow, CustomerSortKey>> = [
     id: 'contact',
     phone: 'plain',
     header: 'Liên hệ',
-    className: 'text-gray-600 dark:text-gray-400',
+    className: 'text-muted-foreground',
     cell: ({ email, phone }) => [email, phone && formatPhone(phone)].filter(Boolean).join(', '),
   },
   {
@@ -69,7 +69,7 @@ const columns: Array<Column<CustomerRow, CustomerSortKey>> = [
     header: 'Từ ngày',
     sortKey: 'createdAt',
     sortFirst: 'desc',
-    className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
+    className: 'whitespace-nowrap text-muted-foreground',
     cell: (customer) => formatDate(customer.createdAt),
   },
 ]

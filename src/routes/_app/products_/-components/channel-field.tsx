@@ -24,9 +24,7 @@ export function ChannelField({
   return (
     <div role="group" aria-label="Kênh bán hàng" className="grid gap-3">
       <p className="text-[0.8125rem] font-medium">Kênh bán hàng</p>
-      {channels.length === 0 && (
-        <p className="text-sm text-gray-500 dark:text-gray-400">Chưa có kênh nào.</p>
-      )}
+      {channels.length === 0 && <p className="text-sm text-muted-foreground">Chưa có kênh nào.</p>}
       {channels.map(({ id, name }) => {
         const chosen = value.find(({ channelId }) => channelId === id)
         return (

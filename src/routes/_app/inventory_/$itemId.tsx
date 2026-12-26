@@ -88,7 +88,7 @@ const movementColumns: Array<Column<InventoryItem['movements'][number]>> = [
   {
     id: 'createdAt',
     header: 'Thời điểm',
-    className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
+    className: 'whitespace-nowrap text-muted-foreground',
     cell: (movement) => formatDateTime(movement.createdAt),
   },
   {
@@ -103,7 +103,7 @@ const movementColumns: Array<Column<InventoryItem['movements'][number]>> = [
             <Link
               to="/orders/$orderId"
               params={{ orderId: movement.orderId }}
-              className="text-blue-600 hover:underline dark:text-blue-400"
+              className="text-link hover:underline"
             >
               {movement.orderNumber}
             </Link>
@@ -115,7 +115,7 @@ const movementColumns: Array<Column<InventoryItem['movements'][number]>> = [
             <Link
               to="/transfers/$transferId"
               params={{ transferId: movement.transferId }}
-              className="text-blue-600 hover:underline dark:text-blue-400"
+              className="text-link hover:underline"
             >
               #{movement.transferId}
             </Link>
@@ -183,7 +183,7 @@ function InventoryItemPage() {
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Lịch sử</h2>
         {item.movements.length === 0 ? (
-          <p className="text-sm text-gray-600 dark:text-gray-400">Chưa có thay đổi nào.</p>
+          <p className="text-sm text-muted-foreground">Chưa có thay đổi nào.</p>
         ) : (
           <DataTable
             caption="Lịch sử tồn kho"

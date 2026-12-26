@@ -1,6 +1,5 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -8,8 +7,8 @@ import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../../components/menu'
 import { RecordHeader, RecordPending } from '../../../components/record'
-import { buttonLook } from '../../../components/styles'
 import { toast } from '../../../components/toaster'
 import { Badge, Card, CardHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -150,7 +149,7 @@ function OrderActions({ order, onOpen }: { order: Order; onOpen: (open: Open) =>
   return (
     <>
       <Menu>
-        <MenuTrigger {...buttonLook({})}>Thao tác khác</MenuTrigger>
+        <MenuTrigger>Thao tác khác</MenuTrigger>
         <MenuContent>
           {more.map(({ label, open }) => (
             <MenuItem key={label} value={label} onSelect={() => onOpen(open)}>
@@ -354,7 +353,7 @@ function PaymentCard({ order }: { order: Order }) {
         {order.currentTotal !== order.total && (
           <Row label="Sau thay đổi" value={formatMoney(order.currentTotal)} strong />
         )}
-        <div className="my-1 border-t border-gray-100 dark:border-gray-800" />
+        <div className="my-1 border-t border-divider" />
         {transactions.map((transaction) => (
           <Row
             key={transaction.id}
@@ -363,7 +362,7 @@ function PaymentCard({ order }: { order: Order }) {
                 {transaction.kind === 'refund' ? 'Đã hoàn' : 'Đã trả'}
                 {transaction.status !== 'success' &&
                   ` (${transactionStatusName(transaction.status)})`}
-                <span className="block text-gray-600 dark:text-gray-400">
+                <span className="block text-muted-foreground">
                   {gatewayName(transaction.gateway)}, {formatDate(transaction.createdAt)}
                 </span>
               </>
@@ -461,12 +460,12 @@ function ReturnCard({
             label={
               <>
                 {lineName(order, line.lineId)}
-                <span className="block text-gray-600 dark:text-gray-400">
+                <span className="block text-muted-foreground">
                   {returnReasonName(line.reason)}
                   {line.note && `: ${line.note}`}
                 </span>
                 {line.restockingFee > 0 && (
-                  <span className="block text-gray-600 dark:text-gray-400">
+                  <span className="block text-muted-foreground">
                     Phí nhập lại kho {formatMoney(line.restockingFee)}
                   </span>
                 )}
@@ -487,7 +486,7 @@ function ReturnCard({
 function AddressBlock({ title, address }: { title: string; address: Address }) {
   return (
     <div>
-      <h3 className="text-gray-600 dark:text-gray-400">{title}</h3>
+      <h3 className="text-muted-foreground">{title}</h3>
       {addressLines(address).map((line, index) => (
         <p key={index}>{line}</p>
       ))}
@@ -536,13 +535,13 @@ function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) 
         {billing && <AddressBlock title="Địa chỉ thanh toán" address={billing} />}
         {order.note && (
           <div>
-            <h3 className="text-gray-600 dark:text-gray-400">Ghi chú</h3>
+            <h3 className="text-muted-foreground">Ghi chú</h3>
             <p className="whitespace-pre-wrap">{order.note}</p>
           </div>
         )}
         {order.cancelledAt && (
           <div>
-            <h3 className="text-gray-600 dark:text-gray-400">Đã hủy</h3>
+            <h3 className="text-muted-foreground">Đã hủy</h3>
             <p>
               {formatDateTime(order.cancelledAt)}
               {order.cancelReason && `: ${cancelReasonName(order.cancelReason)}`}
@@ -562,7 +561,7 @@ function Timeline({ order }: { order: Order }) {
         {order.events.map((event) => (
           <li key={event.id}>
             <p>{describeEvent(event)}</p>
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-muted-foreground">
               {formatDateTime(event.createdAt)}
               {event.actor && `, ${event.actor}`}
             </p>

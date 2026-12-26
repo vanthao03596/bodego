@@ -40,14 +40,11 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
   }
 
   return (
-    <div
-      role="alert"
-      className="rounded-lg border border-red-200 bg-red-50 p-5 dark:border-red-900/70 dark:bg-red-950/40"
-    >
-      <h2 className="font-semibold text-red-900 dark:text-red-200">
+    <div role="alert" className="rounded-lg border border-danger/25 bg-danger-subtle p-5">
+      <h2 className="font-semibold text-danger">
         {error instanceof ApiError ? 'Không tải được phần này' : 'Đã xảy ra lỗi'}
       </h2>
-      <p className="mt-1 text-sm text-red-800 dark:text-red-300">{errorMessage(error)}</p>
+      <p className="mt-1 text-sm text-danger">{errorMessage(error)}</p>
       <Button className="mt-4" size="sm" onClick={retry} disabled={retrying}>
         {retrying ? <Spinner className="size-3.5" /> : <RefreshIcon className="size-3.5" />}
         Thử lại
@@ -81,10 +78,10 @@ export function NotFoundPanel({
   action?: ReactNode
 }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white px-6 py-10 text-center dark:border-gray-800 dark:bg-gray-900">
-      <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">404</p>
+    <div className="rounded-lg border border-border bg-surface px-6 py-10 text-center">
+      <p className="text-sm font-semibold text-link">404</p>
       <h2 className="mt-1 text-lg font-semibold">{title}</h2>
-      <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{description}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       <div className="mt-5">
         {action ?? (
           <ButtonLink {...homeLink} variant="secondary">
@@ -114,7 +111,7 @@ export function PendingPanel() {
   return (
     <div
       role="status"
-      className="flex items-center justify-center gap-2 py-16 text-sm text-gray-500 dark:text-gray-400"
+      className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"
     >
       <Spinner />
       Đang tải
@@ -135,7 +132,7 @@ function FullScreenMessage({
     <main className="grid min-h-dvh place-items-center px-6">
       <div className="max-w-md text-center">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-2 text-gray-600 dark:text-gray-400">{description}</p>
+        <p className="mt-2 text-muted-foreground">{description}</p>
         <div className="mt-6">{action}</div>
       </div>
     </main>

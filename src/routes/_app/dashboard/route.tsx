@@ -86,9 +86,7 @@ function DashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">Tình hình bán hàng</h2>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {ranges[range].description}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{ranges[range].description}</p>
         </div>
         <SegmentedControl label="Khoảng thời gian">
           {dashboardRanges.map((value) => (
@@ -215,18 +213,16 @@ function Todo({ todo }: { todo: DashboardSummary['todo'] }) {
           <Link
             {...link}
             className={cn(
-              'flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800/50',
+              'flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-1.5 text-sm hover:bg-muted/50',
               'lg:h-full lg:flex-col-reverse lg:items-start lg:justify-end lg:gap-1 lg:py-2',
               // Nothing to do here, so it steps back.
-              count === 0 && 'text-gray-500 dark:text-gray-400',
+              count === 0 && 'text-muted-foreground',
             )}
           >
             <span>
               {label}
               {'amount' in rest && count > 0 && (
-                <span className="block text-gray-600 dark:text-gray-400">
-                  {formatMoney(rest.amount)}
-                </span>
+                <span className="block text-muted-foreground">{formatMoney(rest.amount)}</span>
               )}
             </span>
             <span className={cn('text-lg tabular-nums lg:text-2xl', count > 0 && 'font-semibold')}>
@@ -244,13 +240,13 @@ const needing = (needs: OrderNeed) => ({ to: '/orders', search: { needs } }) as 
 function BestSellers({ products }: { products: DashboardSummary['bestSellers'] }) {
   if (products.length === 0) {
     return (
-      <p className="px-5 pt-3 pb-5 text-sm text-gray-600 dark:text-gray-400">
+      <p className="px-5 pt-3 pb-5 text-sm text-muted-foreground">
         Chưa bán được gì trong thời gian này.
       </p>
     )
   }
   return (
-    <ul className="divide-y divide-gray-100 px-5 pb-2 text-sm dark:divide-gray-800">
+    <ul className="divide-y divide-divider px-5 pb-2 text-sm">
       {products.map(({ productId, title, imageId, quantity, sales }) => (
         <li key={productId ?? title} className="flex items-center gap-3 py-2.5">
           <Thumbnail imageId={imageId} />
@@ -266,7 +262,7 @@ function BestSellers({ products }: { products: DashboardSummary['bestSellers'] }
                 {title}
               </Link>
             )}
-            <p className="text-gray-600 dark:text-gray-400">Đã bán {formatCount(quantity)}</p>
+            <p className="text-muted-foreground">Đã bán {formatCount(quantity)}</p>
           </div>
           <span className="shrink-0 tabular-nums">{formatMoney(sales)}</span>
         </li>

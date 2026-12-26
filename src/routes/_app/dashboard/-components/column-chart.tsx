@@ -113,7 +113,7 @@ export function ColumnChart({
 
   return (
     <figure className="px-5 pt-3 pb-5">
-      <figcaption className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
+      <figcaption className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="size-2.5 rounded-xs bg-chart" />
           {series.value}
@@ -126,7 +126,7 @@ export function ColumnChart({
       <div className="flex h-56 gap-3">
         <div
           aria-hidden="true"
-          className="relative w-12 shrink-0 text-right text-xs text-gray-500 tabular-nums dark:text-gray-400"
+          className="relative w-12 shrink-0 text-right text-xs text-muted-foreground tabular-nums"
         >
           {ticks.map((tick) => (
             <span
@@ -153,13 +153,13 @@ export function ColumnChart({
           onPointerLeave={(event) => {
             if (event.pointerType !== 'touch') setActive(null)
           }}
-          className="relative min-w-0 flex-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40"
+          className="relative min-w-0 flex-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {ticks.map((tick) => (
             <div
               key={tick}
               aria-hidden="true"
-              className="absolute inset-x-0 border-t border-gray-200 dark:border-gray-800"
+              className="absolute inset-x-0 border-t border-border"
               style={{ bottom: percent(tick, top) }}
             />
           ))}
@@ -174,7 +174,7 @@ export function ColumnChart({
               >
                 <div
                   data-active={active === index || undefined}
-                  className="w-full max-w-6 rounded-t bg-chart transition-[filter] data-active:brightness-125"
+                  className="w-full max-w-6 rounded-t-sm bg-chart transition-[filter] data-active:brightness-125"
                   style={{
                     height: percent(datum.value, top),
                     minHeight: datum.value > 0 ? 2 : 0,
@@ -191,26 +191,24 @@ export function ColumnChart({
             className="pointer-events-none absolute inset-0 size-full overflow-visible"
           >
             {/* An outline in the card's color keeps the line apart from the columns behind it. */}
-            {['stroke-white stroke-5 dark:stroke-gray-900', 'stroke-chart-context stroke-2'].map(
-              (stroke) => (
-                <polyline
-                  key={stroke}
-                  points={line}
-                  fill="none"
-                  className={stroke}
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ),
-            )}
+            {['stroke-surface stroke-5', 'stroke-chart-context stroke-2'].map((stroke) => (
+              <polyline
+                key={stroke}
+                points={line}
+                fill="none"
+                className={stroke}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
           </svg>
 
           {activeDatum && active !== null && (
             <div
               aria-hidden="true"
               className={cn(
-                'pointer-events-none absolute z-10 rounded-md border border-gray-200 bg-white px-2.5 py-1.5 text-xs whitespace-nowrap shadow-md dark:border-gray-700 dark:bg-gray-800',
+                'pointer-events-none absolute z-10 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs whitespace-nowrap shadow-md',
                 (active + 0.5) / data.length < 0.2
                   ? 'translate-x-0'
                   : (active + 0.5) / data.length > 0.8
@@ -222,11 +220,11 @@ export function ColumnChart({
                 bottom: `calc(${percent(Math.max(activeDatum.value, activeDatum.previous), top)} + 8px)`,
               }}
             >
-              <div className="text-sm font-semibold text-gray-900 tabular-nums dark:text-gray-100">
+              <div className="text-sm font-semibold text-foreground tabular-nums">
                 {formatValue(activeDatum.value)}
               </div>
-              <div className="text-gray-500 dark:text-gray-400">{activeDatum.label}</div>
-              <div className="mt-1 text-gray-500 tabular-nums dark:text-gray-400">
+              <div className="text-muted-foreground">{activeDatum.label}</div>
+              <div className="mt-1 text-muted-foreground tabular-nums">
                 {series.previous}: {formatValue(activeDatum.previous)}
               </div>
             </div>
@@ -234,10 +232,7 @@ export function ColumnChart({
         </div>
       </div>
 
-      <div
-        aria-hidden="true"
-        className="relative mt-2 ml-15 h-4 text-xs text-gray-500 dark:text-gray-400"
-      >
+      <div aria-hidden="true" className="relative mt-2 ml-15 h-4 text-xs text-muted-foreground">
         {data.map((datum, index) =>
           index % labelEvery === 0 ? (
             <span
@@ -259,10 +254,10 @@ export function ColumnChart({
 
       <Collapsible className="mt-3">
         <CollapsibleTrigger>Xem dạng bảng</CollapsibleTrigger>
-        <CollapsiblePanel className="mt-1 max-h-64 overflow-auto rounded-md border border-gray-200 dark:border-gray-800">
+        <CollapsiblePanel className="mt-1 max-h-64 overflow-auto rounded-md border border-border">
           <table className="w-full text-left">
             <caption className="sr-only">{title}</caption>
-            <thead className="sticky top-0 bg-gray-50 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+            <thead className="sticky top-0 bg-canvas text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-3 py-2 font-medium">
                   {pointLabel}
@@ -275,7 +270,7 @@ export function ColumnChart({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-divider">
               {data.map((datum) => (
                 <tr key={datum.key}>
                   <td className="px-3 py-1.5">

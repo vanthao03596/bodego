@@ -59,7 +59,7 @@ function Slip({ order }: { order: Order }) {
   const phone = address?.phone || order.phone
   return (
     <section className="print-sheet text-sm">
-      <header className="flex items-start justify-between gap-6 border-b border-black pb-3">
+      <header className="flex items-start justify-between gap-6 border-b border-current pb-3">
         <div>
           <h1 className="text-xl font-semibold">Phiếu giao hàng</h1>
           <p>Đơn hàng {order.number}</p>
@@ -77,7 +77,7 @@ function Slip({ order }: { order: Order }) {
       </div>
       <table className="w-full text-left">
         <thead>
-          <tr className="border-y border-black">
+          <tr className="border-y border-current">
             <th className="py-1.5 pr-4 font-semibold">Sản phẩm</th>
             <th className="py-1.5 pr-4 font-semibold">SKU</th>
             <th className="py-1.5 text-right font-semibold">Số lượng</th>
@@ -85,7 +85,7 @@ function Slip({ order }: { order: Order }) {
         </thead>
         <tbody>
           {contents(order).map((line) => (
-            <tr key={line.id} className="border-b border-gray-300 align-top">
+            <tr key={line.id} className="border-b border-current/20 align-top">
               <td className="py-1.5 pr-4">
                 {variantName(line.title, line.variantTitle)}
                 {Object.entries(line.properties ?? {}).map(([key, value]) => (

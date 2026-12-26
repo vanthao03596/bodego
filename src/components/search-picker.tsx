@@ -124,9 +124,7 @@ export function SearchPicker<TData, T, TKey extends QueryKey, TNew = never>({
                   {picture}
                   <span className="min-w-0 truncate">{name}</span>
                 </span>
-                {detail && (
-                  <span className="shrink-0 text-xs text-(--ui-muted-foreground)">{detail}</span>
-                )}
+                {detail && <span className="shrink-0 text-xs text-muted-foreground">{detail}</span>}
               </ComboboxItem>
             ))}
             {create && canCreate && <CreateOption noun={create.noun} onCreate={setCreating} />}
@@ -162,7 +160,7 @@ export function PickedList<T>({
   empty?: ReactNode
 }) {
   if (items.length === 0) {
-    return empty ? <p className="text-sm text-gray-500 dark:text-gray-400">{empty}</p> : null
+    return empty ? <p className="text-sm text-muted-foreground">{empty}</p> : null
   }
   return (
     <ul className="flex flex-wrap gap-1.5">
@@ -171,7 +169,7 @@ export function PickedList<T>({
         return (
           <li
             key={key}
-            className="inline-flex max-w-full items-center gap-1 rounded-md bg-gray-100 py-1 pr-1 pl-2.5 text-sm dark:bg-gray-800"
+            className="inline-flex max-w-full items-center gap-1 rounded-md bg-muted py-1 pr-1 pl-2.5 text-sm"
           >
             <span className="truncate">{label}</span>
             <Button

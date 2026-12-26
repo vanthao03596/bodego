@@ -21,7 +21,7 @@ export function LatestOrders({ customerId, count }: { customerId?: number; count
       <h2 className="text-base font-semibold">Đơn hàng gần đây</h2>
       {data ? (
         data.items.length === 0 ? (
-          <p className="text-sm text-gray-600 dark:text-gray-400">Chưa có đơn hàng nào.</p>
+          <p className="text-sm text-muted-foreground">Chưa có đơn hàng nào.</p>
         ) : (
           <DataTable
             caption="Đơn hàng gần đây"
@@ -70,7 +70,7 @@ export function LatestOrders({ customerId, count }: { customerId?: number; count
           />
         )
       ) : error ? (
-        <div role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <div role="alert" className="text-sm text-danger">
           <p>{errorMessage(error)}</p>
           <Button size="sm" className="mt-2" onClick={() => void refetch()}>
             Thử lại

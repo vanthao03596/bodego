@@ -4,7 +4,6 @@ import {
   CheckboxIndicator,
 } from '@ui-sdk/react/checkbox'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/react/field'
-import { Input } from '@ui-sdk/react/input'
 import {
   Select,
   SelectContent,
@@ -19,6 +18,7 @@ import { useController } from 'react-hook-form'
 import type { Control, FieldPath, FieldPathByValue, FieldValues } from 'react-hook-form'
 
 import { cn, errorMessage } from '../lib/utils'
+import { Input } from './input'
 
 export interface FieldProps {
   label: string
@@ -279,7 +279,7 @@ export function CheckboxGroup({
   /** Shown when there's nothing to choose from. */
   empty: string
 }) {
-  if (options.length === 0) return <p className="text-sm text-(--ui-muted-foreground)">{empty}</p>
+  if (options.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>
   return (
     <UiCheckboxGroup
       aria-label={label}
@@ -302,7 +302,7 @@ export function CheckboxGroup({
 /** The message of a failed submit, under the form. */
 export function FormError({ error }: { error: unknown }) {
   return (
-    <p role="alert" className="text-sm text-(--ui-destructive)">
+    <p role="alert" className="text-sm text-danger">
       Không lưu được: {errorMessage(error)}
     </p>
   )

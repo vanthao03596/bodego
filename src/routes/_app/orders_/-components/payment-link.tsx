@@ -49,7 +49,7 @@ export function PaymentLinkButton({ order }: { order: Order }) {
           }}
           onClose={() => setUrl(null)}
         >
-          <p className="text-sm text-gray-600 dark:text-gray-400">
+          <p className="text-sm text-muted-foreground">
             Gửi link này cho khách để thu {formatMoney(-order.balance)}. Khi khách trả tiền, đơn
             hàng tự cập nhật.
           </p>

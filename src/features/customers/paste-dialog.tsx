@@ -61,13 +61,13 @@ export function PasteDialog({
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5">
             {rows.map(([label, value]) => (
               <div key={label} className="contents">
-                <dt className="text-gray-600 dark:text-gray-400">{label}</dt>
+                <dt className="text-muted-foreground">{label}</dt>
                 <dd className="break-words">{value || '–'}</dd>
               </div>
             ))}
           </dl>
           {missing.length > 0 && (
-            <p className="text-amber-800 dark:text-amber-400">
+            <p className="text-warning">
               Chưa nhận ra {missing.map((key) => labels[key]).join('; ')}. Bạn có thể điền tay sau.
             </p>
           )}

@@ -43,7 +43,7 @@ const columns: Array<Column<User, UserSortKey>> = [
     phone: 'plain',
     header: 'Email',
     sortKey: 'email',
-    className: 'text-gray-600 dark:text-gray-400',
+    className: 'text-muted-foreground',
     cell: (user) => user.email,
   },
   { id: 'role', phone: 'plain', header: 'Vai trò', cell: (user) => <RoleBadge role={user.role} /> },
@@ -58,7 +58,7 @@ const columns: Array<Column<User, UserSortKey>> = [
     header: 'Ngày tạo',
     sortKey: 'createdAt',
     sortFirst: 'desc',
-    className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
+    className: 'whitespace-nowrap text-muted-foreground',
     cell: (user) => formatDate(user.createdAt),
   },
 ]

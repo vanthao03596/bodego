@@ -68,9 +68,7 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
       onSubmit={submit}
       onClose={onClose}
     >
-      <p className="text-sm text-gray-600 dark:text-gray-400">
-        Chỉ áp dụng cho đơn này. Giá không đổi.
-      </p>
+      <p className="text-sm text-muted-foreground">Chỉ áp dụng cho đơn này. Giá không đổi.</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           label="Email"

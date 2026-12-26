@@ -1,4 +1,3 @@
-import { Input } from '@ui-sdk/react/input'
 import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { UseFormRegisterReturn } from 'react-hook-form'
@@ -6,6 +5,7 @@ import type { UseFormRegisterReturn } from 'react-hook-form'
 import { Button } from '../../../../components/button'
 import { TextField } from '../../../../components/form-fields'
 import { CloseIcon } from '../../../../components/icons'
+import { Input } from '../../../../components/input'
 import { propertyLabel } from '../../../../features/orders/draft'
 import type { DraftForm } from '../../../../features/orders/draft'
 import type { Quote } from '../../../../features/orders/model'
@@ -54,18 +54,18 @@ export function DraftLine({
       <div className="min-w-24 flex-1">
         <p className="font-medium">{line.label}</p>
         {Object.entries(line.properties ?? {}).map(([name, value]) => (
-          <p key={name} className="text-gray-600 dark:text-gray-400">
+          <p key={name} className="text-muted-foreground">
             {propertyLabel(name)}: {String(value)}
           </p>
         ))}
         {price && (
-          <p className="text-gray-600 dark:text-gray-400">
+          <p className="text-muted-foreground">
             {formatMoney(price.unitPrice)} mỗi sản phẩm
             {price.discount > 0 && `, giảm ${formatMoney(price.discount)}`}
             {available !== null && !short && `, còn ${formatCount(available)}`}
           </p>
         )}
-        <p id={shortageId} role="status" className="text-amber-800 dark:text-amber-300">
+        <p id={shortageId} role="status" className="text-warning">
           {short &&
             (available === 0
               ? 'Đã hết hàng.'
@@ -88,7 +88,7 @@ export function DraftLine({
         aria-describedby={short ? shortageId : undefined}
         inputMode="numeric"
         autoComplete="off"
-        aria-invalid={quantityInvalid ? true : undefined}
+        invalid={quantityInvalid}
         className="w-20 text-right"
         {...quantity}
       />

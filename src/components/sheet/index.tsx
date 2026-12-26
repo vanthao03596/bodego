@@ -80,7 +80,7 @@ export function Sheet<TRow>({
     >
       <div className="grid min-w-0 gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <p id={help} className="mr-auto text-sm text-gray-600 dark:text-gray-400">
+          <p id={help} className="mr-auto text-sm text-muted-foreground">
             <span className="pointer-coarse:hidden">
               Gõ số rồi nhấn Enter để xuống dòng. Dán được cả cột chép từ Excel.
             </span>
@@ -97,20 +97,20 @@ export function Sheet<TRow>({
             </>
           )}
         </div>
-        <div className="max-h-[max(20rem,calc(100dvh-28rem))] overflow-auto rounded-lg border border-(--ui-border) bg-(--ui-background)">
+        <div className="max-h-[max(20rem,calc(100dvh-28rem))] overflow-auto rounded-lg border border-border bg-surface">
           <parts.Table
             aria-label={label}
             aria-describedby={help}
             className="w-full border-separate border-spacing-0 text-sm select-none"
           >
-            <thead className="text-left text-xs text-(--ui-muted-foreground)">
+            <thead className="text-left text-xs text-muted-foreground">
               <tr>
                 {columns.map(({ id, header, align }) => (
                   <th
                     key={id}
                     scope="col"
                     className={cn(
-                      'sticky top-0 z-10 border-b border-(--ui-border) bg-(--ui-background) px-3 py-2 font-medium',
+                      'sticky top-0 z-10 border-b border-border bg-surface px-3 py-2 font-medium',
                       align === 'right' && 'text-right',
                     )}
                   >
@@ -158,14 +158,12 @@ function SheetCell<TRow>({
       {...place}
       className={({ text }) =>
         cn(
-          'relative scroll-mt-10 border-b border-gray-100 px-3 py-2 outline-none dark:border-gray-800 pointer-coarse:h-11',
-          'data-selected:bg-blue-50 dark:data-selected:bg-blue-950',
-          'data-active:shadow-[inset_0_0_0_2px_var(--ui-ring)]',
+          'relative scroll-mt-10 border-b border-divider px-3 py-2 outline-none pointer-coarse:h-11',
+          'data-selected:bg-primary-subtle',
+          'data-active:shadow-[inset_0_0_0_2px_var(--color-ring)]',
           column.align === 'right' && 'text-right tabular-nums',
-          column.error
-            ? 'cursor-cell'
-            : 'bg-gray-50 text-gray-600 dark:bg-gray-950 dark:text-gray-400',
-          column.error?.(text) && 'text-(--ui-destructive)',
+          column.error ? 'cursor-cell' : 'bg-canvas text-muted-foreground',
+          column.error?.(text) && 'text-danger',
           column.className,
         )
       }
@@ -183,7 +181,7 @@ function SheetCell<TRow>({
                 autoComplete="off"
                 inputMode={column.align === 'right' ? 'numeric' : undefined}
                 className={cn(
-                  'absolute inset-0 w-full bg-(--ui-background) px-3 text-base text-(--ui-foreground) shadow-[inset_0_0_0_2px_var(--ui-ring)] outline-none select-text md:text-sm',
+                  'absolute inset-0 w-full bg-surface px-3 text-base text-foreground shadow-[inset_0_0_0_2px_var(--color-ring)] outline-none select-text md:text-sm',
                   column.align === 'right' && 'text-right',
                 )}
               />
