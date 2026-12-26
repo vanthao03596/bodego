@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest'
 
 import { blankVariant, toHandle } from './model'
-import { addOption, addValue, removeOption, removeValue, renameValue } from './variants'
+import {
+  addOption,
+  addValue,
+  missingCombinations,
+  removeOption,
+  removeValue,
+  removeVariants,
+  renameValue,
+  reorderOptions,
+  reorderValues,
+  restoreVariants,
+} from './variants'
 import type { OptionState } from './variants'
 
 const start: OptionState = {
   options: [],
   variants: [{ ...blankVariant, id: 7, price: '100', sku: 'TEE' }],
+  removed: [],
 }
 const sizes = addOption(start, 'Size', ['M', 'L'])
 const both = addOption(sizes, 'Color', ['Red', 'Blue'])
@@ -45,6 +57,67 @@ describe('options and variants', () => {
   it('merges variants when an option is removed', () => {
     expect(names(removeOption(both, 1))).toEqual(['M', 'L'])
     expect(removeOption(sizes, 0).variants).toEqual(start.variants)
+  })
+})
+
+describe('variants that were removed', () => {
+  // As saved: every variant has its own ID.
+  const saved = { ...both, variants: both.variants.map((v, index) => ({ ...v, id: index + 1 })) }
+  const without = (state: OptionState, name: string) =>
+    removeVariants(state, ({ optionValues }) => optionValues.join(' ') === name)
+
+  it('come back as the same variants, in their place', () => {
+    const less = without(without(saved, 'M Blue'), 'L Red')
+    expect(names(less)).toEqual(['M Red', 'L Blue'])
+    expect(missingCombinations(less)).toEqual([
+      ['M', 'Blue'],
+      ['L', 'Red'],
+    ])
+    const back = restoreVariants(less, [['M', 'Blue']])
+    expect(back.variants.map(({ id }) => id)).toEqual([1, 2, 4])
+    expect(restoreVariants(back, missingCombinations(back))).toEqual(saved)
+  })
+
+  it('come back with a value that is added again', () => {
+    expect(addValue(removeValue(saved, 0, 'L'), 0, 'L')).toEqual(saved)
+  })
+
+  it('follow a value that gets another name', () => {
+    const renamed = renameValue(without(saved, 'M Blue'), 1, 'Blue', 'Navy')
+    expect(restoreVariants(renamed, [['M', 'Navy']]).variants.map(({ id }) => id)).toEqual([
+      1, 2, 3, 4,
+    ])
+  })
+
+  it('are new when there was none before, and like another in their group', () => {
+    const gone = { ...without(saved, 'L Red'), removed: [] }
+    const priced = {
+      ...gone,
+      variants: gone.variants.map((v) => ({ ...v, price: v.optionValues[0] === 'L' ? '9' : '1' })),
+    }
+    expect(restoreVariants(priced, [['L', 'Red']]).variants[2]).toMatchObject({
+      id: 0,
+      sku: '',
+      price: '9',
+    })
+  })
+})
+
+describe('order', () => {
+  it('of the values decides the order of the variants', () => {
+    expect(names(reorderValues(both, 0, ['L', 'M']))).toEqual([
+      'L Red',
+      'L Blue',
+      'M Red',
+      'M Blue',
+    ])
+  })
+
+  it('of the options changes the names of the variants too', () => {
+    const swapped = reorderOptions(both, [1, 0])
+    expect(swapped.options.map(({ name }) => name)).toEqual(['Color', 'Size'])
+    expect(names(swapped)).toEqual(['Red M', 'Red L', 'Blue M', 'Blue L'])
+    expect(swapped.variants[0].id).toBe(7)
   })
 })
 

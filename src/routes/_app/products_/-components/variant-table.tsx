@@ -1,0 +1,636 @@
+import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
+import { Input } from '@ui-sdk/react/input'
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu'
+import { Link } from '@tanstack/react-router'
+import { useId, useRef, useState } from 'react'
+import { useWatch } from 'react-hook-form'
+import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
+
+import { Button } from '../../../../components/button'
+import { SelectField } from '../../../../components/form-fields'
+import { ChevronRightIcon, CloseIcon, PlusIcon } from '../../../../components/icons'
+import { buttonLook } from '../../../../components/styles'
+import { formatCount } from '../../../../lib/format'
+import { moneyText, parseMoney, tidyMoney } from '../../../../lib/money'
+import { cn } from '../../../../lib/utils'
+import {
+  keyOf,
+  missingCombinations,
+  removeVariants,
+  restoreVariants,
+} from '../../../../features/products/variants'
+import type { Options } from '../../../../features/products/variants'
+import type {
+  Product,
+  ProductForm,
+  ProductInput,
+  VariantForm,
+} from '../../../../features/products/model'
+import type { ChangeVariants } from './option-editor'
+import { VariantDetailsDialog } from './variant-details-dialog'
+import type { VariantChanges } from './variant-details-dialog'
+import { VariantSheetDialog } from './variant-sheet-dialog'
+
+/** With more than this, the groups start closed. */
+const MANY = 30
+/** A menu longer than this is no help. */
+const MENU_LIMIT = 50
+const NO_GROUPS = 'none'
+
+const nameOf = (optionValues: ReadonlyArray<string>) => optionValues.join(' / ')
+
+type VariantField = VariantForm & { key: string }
+export type FormControl = Control<ProductForm, unknown, ProductInput>
+interface FormParts {
+  control: FormControl
+  register: UseFormRegister<ProductForm>
+  errors: FieldErrors<ProductForm>['variants']
+}
+
+interface VariantTableProps extends FormParts {
+  options: Options
+  /** The variants as React Hook Form keeps them: the texts in them can be old. */
+  fields: ReadonlyArray<VariantField>
+  getVariants: () => ReadonlyArray<VariantForm>
+  /** The product as it was saved. */
+  product?: Product
+  canEdit: boolean
+  change: ChangeVariants
+  onFill: (indexes: ReadonlyArray<number>, changes: VariantChanges) => void
+}
+
+/** The variants of a product with options, in groups, to edit one by one or several at once. */
+export function VariantTable({
+  options,
+  fields,
+  getVariants,
+  product,
+  canEdit,
+  change,
+  onFill,
+  ...form
+}: VariantTableProps) {
+  const [groupBy, setGroupBy] = useState('0')
+  const [startsOpen] = useState(!canEdit || fields.length <= MANY)
+  /** The groups that someone opened or closed. */
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [editing, setEditing] = useState<ReadonlyArray<number> | null>(null)
+  const [quick, setQuick] = useState(false)
+  const table = useRef<HTMLTableElement>(null)
+
+  // Groups of one option would have one variant each.
+  const grouped = options.length > 1 && options[Number(groupBy)] ? Number(groupBy) : null
+  const all = fields.map((_, index) => index)
+  const groups =
+    grouped === null
+      ? [{ value: null, indexes: all }]
+      : options[grouped].values
+          .map((value) => ({
+            value,
+            indexes: all.filter((index) => fields[index].optionValues[grouped] === value),
+          }))
+          .filter(({ indexes }) => indexes.length > 0)
+
+  // By their values: they can be renamed or removed while they're selected.
+  const chosen = all.filter((index) => selected.has(keyOf(fields[index].optionValues)))
+  const select = (indexes: ReadonlyArray<number>, checked: boolean) => {
+    const next = new Set(chosen.map((index) => keyOf(fields[index].optionValues)))
+    for (const index of indexes) {
+      const key = keyOf(fields[index].optionValues)
+      if (checked) next.add(key)
+      else next.delete(key)
+    }
+    setSelected(next)
+  }
+
+  const remove = (indexes: ReadonlyArray<number>) => {
+    const keys = new Set(indexes.map((index) => keyOf(fields[index].optionValues)))
+    const buttons = () => [
+      ...(table.current?.querySelectorAll<HTMLElement>('[data-remove-variant]') ?? []),
+    ]
+    const place = buttons().findIndex((button) => button === document.activeElement)
+    change((state) => removeVariants(state, ({ optionValues }) => keys.has(keyOf(optionValues))))
+    // The focused button is gone: go on from the one that took its place.
+    requestAnimationFrame(() => {
+      const left = buttons()
+      left[Math.min(Math.max(place, 0), left.length - 1)]?.focus()
+    })
+  }
+
+  const rowsOf = (indexes: ReadonlyArray<number>) =>
+    indexes.map((index) => (
+      <VariantRow
+        key={fields[index].key}
+        {...form}
+        index={index}
+        variant={fields[index]}
+        label={nameOf(fields[index].optionValues.filter((_, option) => option !== grouped))}
+        saved={product?.variants.find(({ id }) => id === fields[index].id)}
+        isNew={product === undefined}
+        selected={selected.has(keyOf(fields[index].optionValues))}
+        onSelect={(checked) => select([index], checked)}
+        onEdit={() => setEditing([index])}
+        onRemove={() => remove([index])}
+      />
+    ))
+
+  return (
+    <>
+      <div className="flex min-h-9 flex-wrap items-center gap-2">
+        {chosen.length > 0 ? (
+          <>
+            <span role="status" className="mr-1 text-sm font-medium">
+              Đã chọn {formatCount(chosen.length)} biến thể
+            </span>
+            <Button size="sm" onClick={() => setEditing(chosen)}>
+              Sửa mục đã chọn
+            </Button>
+            <Button size="sm" onClick={() => remove(chosen)}>
+              Bỏ mục đã chọn
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+              Hủy chọn
+            </Button>
+          </>
+        ) : (
+          <>
+            {options.length > 1 && (
+              <SelectField
+                label="Gom theo"
+                className="w-auto flex-row items-center gap-2 whitespace-nowrap"
+                options={[
+                  ...options.map(({ name }, index) => ({ value: String(index), label: name })),
+                  { value: NO_GROUPS, label: 'Không gom' },
+                ]}
+                value={grouped === null ? NO_GROUPS : groupBy}
+                onValueChange={setGroupBy}
+              />
+            )}
+            <Button size="sm" className="max-md:hidden" onClick={() => setQuick(true)}>
+              Nhập nhanh
+            </Button>
+            <Button size="sm" className="md:hidden" onClick={() => select(all, true)}>
+              Chọn tất cả
+            </Button>
+          </>
+        )}
+      </div>
+
+      <div className="relative -mx-5 overflow-x-auto px-5">
+        <table ref={table} className="stacked-table w-full text-left text-sm">
+          <thead className="text-xs text-gray-600 dark:text-gray-400">
+            <tr>
+              <th scope="col" className="w-8 pb-1.5 pl-2">
+                <SelectBox
+                  label="Chọn tất cả biến thể"
+                  total={fields.length}
+                  chosen={chosen.length}
+                  onSelect={(checked) => select(all, checked)}
+                />
+              </th>
+              <Heading>Biến thể</Heading>
+              <Heading>Giá</Heading>
+              <Heading>Giá so sánh</Heading>
+              <Heading>Giá vốn</Heading>
+              <Heading>SKU</Heading>
+              <Heading className="text-right">{product ? 'Có thể bán' : 'Tồn kho'}</Heading>
+              <th scope="col">
+                <span className="sr-only">Thao tác</span>
+              </th>
+            </tr>
+          </thead>
+          {groups.map(({ value, indexes }) => {
+            if (value === null) return <tbody key="all">{rowsOf(indexes)}</tbody>
+            // What has to be corrected can't stay hidden.
+            const open =
+              startsOpen !== toggled.has(value) ||
+              indexes.some((index) => form.errors?.[index] !== undefined)
+            return (
+              <VariantGroup
+                key={value}
+                control={form.control}
+                name={value}
+                indexes={indexes}
+                available={availableIn(product, indexes, fields)}
+                open={open}
+                onToggle={() => {
+                  const next = new Set(toggled)
+                  if (!next.delete(value)) next.add(value)
+                  setToggled(next)
+                }}
+                chosen={indexes.filter((index) => chosen.includes(index)).length}
+                onSelect={(checked) => select(indexes, checked)}
+                onPrice={(price) => onFill(indexes, { price })}
+                onEdit={() => setEditing(indexes)}
+              >
+                {open && rowsOf(indexes)}
+              </VariantGroup>
+            )
+          })}
+        </table>
+      </div>
+
+      {quick && (
+        <VariantSheetDialog
+          variants={getVariants()}
+          onApply={(index, changes) => onFill([index], changes)}
+          onClose={() => setQuick(false)}
+        />
+      )}
+      {editing && (
+        <VariantDetailsDialog
+          variants={editing.map((index) => getVariants()[index])}
+          onApply={(changes) => onFill(editing, changes)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </>
+  )
+}
+
+/** The stock of the saved ones among these, or null when there's none to count. */
+function availableIn(
+  product: Product | undefined,
+  indexes: ReadonlyArray<number>,
+  fields: ReadonlyArray<VariantField>,
+) {
+  const ids = new Set(indexes.map((index) => fields[index].id))
+  const counted = product?.variants.filter(({ id, tracked }) => tracked && ids.has(id)) ?? []
+  return counted.length === 0 ? null : counted.reduce((sum, { available }) => sum + available, 0)
+}
+
+function SelectBox({
+  label,
+  total,
+  chosen,
+  onSelect,
+}: {
+  label: string
+  total: number
+  chosen: number
+  onSelect: (checked: boolean) => void
+}) {
+  return (
+    <Checkbox
+      aria-label={label}
+      checked={chosen === 0 ? false : chosen === total ? true : 'indeterminate'}
+      onCheckedChange={(checked) => onSelect(checked === true)}
+      className="align-middle"
+    >
+      <CheckboxIndicator />
+    </Checkbox>
+  )
+}
+
+function Heading({ className, children }: { className?: string; children: string }) {
+  return (
+    <th scope="col" className={cn('px-2 pb-1.5 font-medium whitespace-nowrap', className)}>
+      {children}
+    </th>
+  )
+}
+
+interface VariantGroupProps {
+  control: FormControl
+  name: string
+  indexes: ReadonlyArray<number>
+  available: number | null
+  open: boolean
+  onToggle: () => void
+  chosen: number
+  onSelect: (checked: boolean) => void
+  onPrice: (price: string) => void
+  onEdit: () => void
+  children: React.ReactNode
+}
+
+function VariantGroup({
+  control,
+  name,
+  indexes,
+  available,
+  open,
+  onToggle,
+  chosen,
+  onSelect,
+  onPrice,
+  onEdit,
+  children,
+}: VariantGroupProps) {
+  const id = useId()
+  return (
+    <tbody id={id}>
+      <tr data-group className="border-y border-gray-200 bg-(--ui-muted) dark:border-gray-800">
+        <td data-select className="py-1.5 pl-2">
+          <SelectBox
+            label={`Chọn nhóm ${name}`}
+            total={indexes.length}
+            chosen={chosen}
+            onSelect={onSelect}
+          />
+        </td>
+        <th scope="rowgroup" className="py-1.5 pr-2 text-left font-medium">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={onToggle}
+            className="max-w-full px-1.5"
+          >
+            <ChevronRightIcon
+              className={cn('size-4 shrink-0 transition-transform', open && 'rotate-90')}
+            />
+            <span className="truncate">{name}</span>{' '}
+            <span className="font-normal text-(--ui-muted-foreground)">
+              {formatCount(indexes.length)}
+            </span>
+          </Button>
+        </th>
+        <td data-heading="Giá cả nhóm" className="px-2 py-1.5">
+          <GroupPrice control={control} name={name} indexes={indexes} onPrice={onPrice} />
+        </td>
+        <td data-heading="Có thể bán" colSpan={4} className="px-2 py-1.5 text-right tabular-nums">
+          {available === null ? '' : formatCount(available)}
+        </td>
+        <td data-corner className="py-1.5 text-left">
+          <Button variant="ghost" size="sm" aria-label={`Sửa nhóm ${name}`} onClick={onEdit}>
+            Sửa nhóm
+          </Button>
+        </td>
+      </tr>
+      {children}
+    </tbody>
+  )
+}
+
+/** Sets the price of a whole group once it's left, so typing one never clears the others. */
+function GroupPrice({
+  control,
+  name,
+  indexes,
+  onPrice,
+}: Pick<VariantGroupProps, 'control' | 'name' | 'indexes' | 'onPrice'>) {
+  const variants = useWatch({ control, name: 'variants' })
+  const [draft, setDraft] = useState<string | null>(null)
+  const prices = indexes.map((index) => variants[index]?.price ?? '')
+  const same = prices.every((price) => price === prices[0])
+  const wrong = draft !== null && draft.trim() !== '' && Number.isNaN(parseMoney(draft))
+  const amounts = prices.map(parseMoney).filter((amount) => !Number.isNaN(amount))
+
+  const commit = () => {
+    if (draft === null || wrong) return
+    if (draft.trim() !== '') onPrice(tidyMoney(draft))
+    setDraft(null)
+  }
+  return (
+    <>
+      <Input
+        aria-label={`Giá cả nhóm ${name}`}
+        aria-invalid={wrong || undefined}
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder={
+          amounts.length > 1
+            ? `${moneyText(Math.min(...amounts))} – ${moneyText(Math.max(...amounts))}`
+            : undefined
+        }
+        value={draft ?? (same ? prices[0] : '')}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return
+          event.preventDefault()
+          commit()
+        }}
+        className="w-full min-w-24"
+      />
+      {wrong && <p className="mt-1 text-xs text-(--ui-destructive)">Nhập số tiền.</p>}
+    </>
+  )
+}
+
+function VariantRow({
+  control,
+  register,
+  errors,
+  index,
+  variant,
+  label,
+  saved,
+  isNew,
+  selected,
+  onSelect,
+  onEdit,
+  onRemove,
+}: FormParts & {
+  index: number
+  variant: VariantField
+  /** What it's called inside its group. */
+  label: string
+  saved?: Product['variants'][number]
+  /** The whole product is, so every variant has its first stock to fill in. */
+  isNew: boolean
+  selected: boolean
+  onSelect: (checked: boolean) => void
+  onEdit: () => void
+  onRemove: () => void
+}) {
+  const name = nameOf(variant.optionValues)
+  const rowErrors = errors?.[index]
+  return (
+    <tr className={cn('align-top', selected && 'bg-blue-50 dark:bg-blue-950/40')}>
+      <td data-select className="py-2.5 pl-2">
+        <SelectBox label={`Chọn ${name}`} total={1} chosen={selected ? 1 : 0} onSelect={onSelect} />
+      </td>
+      <th scope="row" className="px-2 py-2 font-medium">
+        {label}
+        <Facts control={control} index={index} />
+      </th>
+      <Cell
+        heading="Giá"
+        label={`Giá, ${name}`}
+        inputMode="numeric"
+        error={rowErrors?.price?.message}
+        {...register(`variants.${index}.price`)}
+      />
+      <Cell
+        heading="Giá so sánh"
+        label={`Giá so sánh, ${name}`}
+        inputMode="numeric"
+        error={rowErrors?.compareAtPrice?.message}
+        {...register(`variants.${index}.compareAtPrice`)}
+      />
+      <Cell
+        heading="Giá vốn"
+        label={`Giá vốn, ${name}`}
+        inputMode="numeric"
+        error={rowErrors?.unitCost?.message}
+        {...register(`variants.${index}.unitCost`)}
+      />
+      <Cell
+        heading="SKU"
+        label={`SKU, ${name}`}
+        error={rowErrors?.sku?.message}
+        {...register(`variants.${index}.sku`)}
+      />
+      {saved ? (
+        <td data-heading="Có thể bán" className="px-2 py-2.5 text-right tabular-nums">
+          <Available variant={saved} />
+        </td>
+      ) : (
+        <Cell
+          heading="Tồn kho"
+          label={`Tồn kho, ${name}`}
+          inputMode="numeric"
+          placeholder={isNew ? undefined : 'Tồn kho'}
+          error={rowErrors?.initialStock?.message}
+          {...register(`variants.${index}.initialStock`)}
+        />
+      )}
+      <td data-corner className="py-1.5">
+        <div className="flex items-center justify-end">
+          <Button variant="ghost" size="sm" aria-label={`Chi tiết ${name}`} onClick={onEdit}>
+            Chi tiết
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            data-remove-variant
+            aria-label={`Bỏ ${name}`}
+            onClick={onRemove}
+          >
+            <CloseIcon />
+          </Button>
+        </div>
+      </td>
+    </tr>
+  )
+}
+
+/** Units in stock, with a link to where they change. */
+export function Available({ variant }: { variant: Product['variants'][number] }) {
+  if (!variant.tracked) {
+    return <span className="text-(--ui-muted-foreground)">Không theo dõi</span>
+  }
+  return (
+    <Link
+      to="/inventory/$itemId"
+      params={{ itemId: variant.inventoryItemId }}
+      className="text-blue-600 hover:underline dark:text-blue-400"
+    >
+      {formatCount(variant.available)}
+    </Link>
+  )
+}
+
+/** What's behind "Chi tiết", as far as it isn't the usual. */
+function Facts({ control, index }: { control: FormControl; index: number }) {
+  const [weight, tracked, oversell, requiresShipping, taxable] = useWatch({
+    control,
+    name: [
+      `variants.${index}.weightG`,
+      `variants.${index}.tracked`,
+      `variants.${index}.oversell`,
+      `variants.${index}.requiresShipping`,
+      `variants.${index}.taxable`,
+    ],
+  })
+  const facts = [
+    Number(weight) > 0 && `${formatCount(Number(weight))} g`,
+    !tracked && 'Không theo dõi kho',
+    tracked && oversell && 'Bán cả khi hết hàng',
+    !requiresShipping && 'Không cần giao',
+    !taxable && 'Không tính thuế',
+  ].filter(Boolean)
+  return (
+    <span className="block text-xs font-normal text-(--ui-muted-foreground)">
+      {facts.join(', ')}
+    </span>
+  )
+}
+
+function Cell({
+  heading,
+  label,
+  error,
+  ...props
+}: React.ComponentProps<typeof Input> & {
+  /** Of the column, which a phone shows in every cell. */
+  heading: string
+  label: string
+  error?: string
+}) {
+  return (
+    <td data-heading={heading} className="px-2 py-1.5">
+      <Input
+        aria-label={label}
+        aria-invalid={error ? true : undefined}
+        autoComplete="off"
+        className="w-full min-w-20"
+        {...props}
+      />
+      {error && <p className="mt-1 text-xs text-(--ui-destructive)">{error}</p>}
+    </td>
+  )
+}
+
+/** What saving would delete, and the combinations that can be added again. */
+export function RemovedVariants({
+  options,
+  fields,
+  product,
+  canEdit,
+  change,
+}: Pick<VariantTableProps, 'options' | 'fields' | 'product' | 'change'> & { canEdit: boolean }) {
+  if (!canEdit) return null
+  const kept = new Set(fields.map(({ id }) => id))
+  const lost = product?.variants.filter(({ id }) => !kept.has(id)) ?? []
+  const units = lost.reduce((sum, { tracked, available }) => sum + (tracked ? available : 0), 0)
+  const missing = missingCombinations({ options, variants: fields })
+  const restore = (combinations: ReadonlyArray<Array<string>>) =>
+    change((state) => restoreVariants(state, combinations))
+
+  if (lost.length === 0 && missing.length === 0) return null
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+      <p role="status" className="text-(--ui-muted-foreground)">
+        {lost.length > 0 && (
+          <span className="font-medium text-amber-800 dark:text-amber-300">
+            Khi lưu sẽ xóa {formatCount(lost.length)} biến thể
+            {units > 0 && `, đang còn ${formatCount(units)} trong kho`}.{' '}
+          </span>
+        )}
+        {missing.length > 0 && `Không bán ${formatCount(missing.length)} cách kết hợp.`}
+      </p>
+      {missing.length > 0 && (
+        <Menu>
+          <MenuTrigger {...buttonLook({ size: 'sm' })}>
+            <PlusIcon />
+            Thêm lại
+          </MenuTrigger>
+          <MenuContent>
+            {missing.length > 1 && (
+              <>
+                <MenuItem value="all" onSelect={() => restore(missing)}>
+                  Tất cả {formatCount(missing.length)} cách kết hợp
+                </MenuItem>
+                <MenuSeparator />
+              </>
+            )}
+            {missing.slice(0, MENU_LIMIT).map((optionValues) => (
+              <MenuItem
+                key={keyOf(optionValues)}
+                value={keyOf(optionValues)}
+                onSelect={() => restore([optionValues])}
+              >
+                {nameOf(optionValues)}
+              </MenuItem>
+            ))}
+          </MenuContent>
+        </Menu>
+      )}
+    </div>
+  )
+}

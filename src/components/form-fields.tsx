@@ -221,7 +221,7 @@ export function ChoiceField<T extends string>({
 
 interface CheckboxFieldProps
   extends Pick<FieldProps, 'label' | 'hint' | 'className'>, ControlProps {
-  checked: boolean
+  checked: boolean | 'indeterminate'
   onCheckedChange: (checked: boolean) => void
 }
 
@@ -262,30 +262,6 @@ export function FormCheckboxField<
   const { field } = useController({ control, name })
   const { onChange, value, ...rest } = field
   return <CheckboxField checked={value} onCheckedChange={onChange} {...rest} {...props} />
-}
-
-/** A checkbox for a yes or no in a form, where something else shows its name, such as a table. */
-export function FormCheckbox<
-  TValues extends FieldValues,
-  TName extends FieldPathByValue<TValues, boolean>,
-  TOutput,
->({
-  control,
-  name,
-  'aria-label': label,
-}: FormFieldProps<TValues, TName, TOutput> & { 'aria-label': string }) {
-  const { field } = useController({ control, name })
-  const { onChange, value, ...rest } = field
-  return (
-    <Checkbox
-      aria-label={label}
-      checked={value}
-      onCheckedChange={(checked) => onChange(checked === true)}
-      {...rest}
-    >
-      <CheckboxIndicator />
-    </Checkbox>
-  )
 }
 
 /** Checkboxes for choosing any number of records, such as a customer's groups. */
