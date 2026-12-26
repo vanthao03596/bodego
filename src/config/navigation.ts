@@ -14,37 +14,41 @@ import {
   OrdersIcon,
   PriceListsIcon,
   ProductsIcon,
+  RolesIcon,
   ShippingIcon,
   TransfersIcon,
   UsersIcon,
 } from '../components/icons'
+import { allows } from '../lib/auth/session'
+import type { SessionUser } from '../lib/auth/session'
 
-/** Where the app sends people by default: after sign-in, from `/`, and from 404 pages. */
-export const homeLink = linkOptions({ to: '/dashboard' })
+/** Goes to the first page that the person may see: see `routes/index.tsx`. */
+export const homeLink = linkOptions({ to: '/' })
 
 /**
  * Sidebar entries. `linkOptions` type-checks each `to` against the route tree,
  * so a typo or a deleted route is a compile error. Add each new list page here:
  * the search box finds pages from the same lists.
+ * Without `needs`, everyone on staff sees the page.
  */
 export const homeNavigation = linkOptions([
-  { to: '/dashboard', label: 'Tổng quan', icon: DashboardIcon },
+  { to: '/dashboard', label: 'Tổng quan', icon: DashboardIcon, needs: 'reports.view' },
 ])
 
 export const shopNavigation = linkOptions([
-  { to: '/orders', label: 'Đơn hàng', icon: OrdersIcon },
-  { to: '/drafts', label: 'Đơn nháp', icon: DraftsIcon },
-  { to: '/customers', label: 'Khách hàng', icon: CustomersIcon },
-  { to: '/discounts', label: 'Khuyến mãi', icon: DiscountsIcon },
-  { to: '/price-lists', label: 'Bảng giá', icon: PriceListsIcon },
+  { to: '/orders', label: 'Đơn hàng', icon: OrdersIcon, needs: 'orders.view' },
+  { to: '/drafts', label: 'Đơn nháp', icon: DraftsIcon, needs: 'orders.view' },
+  { to: '/customers', label: 'Khách hàng', icon: CustomersIcon, needs: 'customers.view' },
+  { to: '/discounts', label: 'Khuyến mãi', icon: DiscountsIcon, needs: 'discounts.view' },
+  { to: '/price-lists', label: 'Bảng giá', icon: PriceListsIcon, needs: 'discounts.view' },
 ])
 
 export const stockNavigation = linkOptions([
-  { to: '/products', label: 'Sản phẩm', icon: ProductsIcon },
-  { to: '/collections', label: 'Bộ sưu tập', icon: CollectionsIcon },
-  { to: '/categories', label: 'Danh mục', icon: CategoriesIcon },
-  { to: '/inventory', label: 'Tồn kho', icon: InventoryIcon },
-  { to: '/transfers', label: 'Chuyển kho', icon: TransfersIcon },
+  { to: '/products', label: 'Sản phẩm', icon: ProductsIcon, needs: 'products.view' },
+  { to: '/collections', label: 'Bộ sưu tập', icon: CollectionsIcon, needs: 'products.view' },
+  { to: '/categories', label: 'Danh mục', icon: CategoriesIcon, needs: 'products.view' },
+  { to: '/inventory', label: 'Tồn kho', icon: InventoryIcon, needs: 'inventory.view' },
+  { to: '/transfers', label: 'Chuyển kho', icon: TransfersIcon, needs: 'inventory.view' },
 ])
 
 export const settingsNavigation = linkOptions([
@@ -55,4 +59,23 @@ export const settingsNavigation = linkOptions([
 ])
 
 /** Only admins see these. */
-export const adminNavigation = linkOptions([{ to: '/users', label: 'Nhân viên', icon: UsersIcon }])
+export const adminNavigation = linkOptions([
+  { to: '/users', label: 'Nhân viên', icon: UsersIcon },
+  { to: '/roles', label: 'Vai trò', icon: RolesIcon },
+])
+
+/** The groups of the sidebar, with the pages that this person may see. */
+export function navigationFor(user: SessionUser) {
+  const groups = [
+    { items: homeNavigation },
+    { label: 'Bán hàng', items: shopNavigation },
+    { label: 'Hàng hóa', items: stockNavigation },
+    { label: 'Cài đặt', items: [...settingsNavigation, ...(user.admin ? adminNavigation : [])] },
+  ]
+  return groups
+    .map(({ label, items }) => ({
+      label,
+      items: items.filter((item) => !('needs' in item) || allows(user, item.needs)),
+    }))
+    .filter(({ items }) => items.length > 0)
+}

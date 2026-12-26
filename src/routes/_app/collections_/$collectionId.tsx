@@ -62,6 +62,7 @@ function CollectionPage() {
         actions={
           <>
             <DeleteButton
+              needs="products.delete"
               name={name}
               description="Sản phẩm trong đó vẫn còn. Không thể hoàn tác thao tác này."
               mutation={collectionsResource.mutations.remove(record.id)}

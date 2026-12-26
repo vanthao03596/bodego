@@ -6,7 +6,7 @@ import { ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { priceListSortKeys } from '../../../features/price-lists/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { priceListsResource } from '../../../features/price-lists/api'
 import { columns } from './-components/columns'
@@ -25,7 +25,7 @@ export const Route = createFileRoute('/_app/price-lists')({
 })
 
 function PriceListsLayout() {
-  const canEdit = useCanEdit()
+  const canEdit = useCan('discounts.edit')
   return (
     <div className="space-y-5">
       <PageHeader

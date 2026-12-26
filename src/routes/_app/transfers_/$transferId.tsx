@@ -21,7 +21,7 @@ import {
   transferStatusTones,
 } from '../../../features/transfers/model'
 import type { Transfer } from '../../../features/transfers/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { formatCount, formatDateTime, formatDayLong } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
@@ -88,7 +88,7 @@ const columns: Array<Column<Line>> = [
 function TransferPage() {
   const { recordQuery } = Route.useRouteContext()
   const { data: transfer } = useSuspenseQuery(recordQuery)
-  const canEdit = useCanEdit()
+  const canEdit = useCan('inventory.transfer')
   const [open, setOpen] = useState<'receive' | 'cancel' | null>(null)
   const close = () => setOpen(null)
 

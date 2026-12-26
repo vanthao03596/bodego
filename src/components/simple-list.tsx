@@ -3,7 +3,8 @@ import type { MutationOptions } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { useCanEdit } from '../lib/auth/auth'
+import { useCan } from '../lib/auth/auth'
+import type { Permission } from '../lib/auth/permissions'
 import { errorMessage } from '../lib/utils'
 import { Button } from './button'
 import { ConfirmDialog } from './confirm-dialog'
@@ -14,6 +15,8 @@ import { toast } from './toaster'
 import { EmptyState, PageHeader } from './ui'
 
 interface SimpleListProps<T> {
+  /** What it takes to add and change these, and to delete them. */
+  needs: { edit: Permission; remove: Permission }
   title: string
   description: string
   /** What one of these is called, e.g. "địa điểm". */
@@ -28,6 +31,7 @@ interface SimpleListProps<T> {
 
 /** Settings with a handful of records and a few fields each: everything happens on one page. */
 export function SimpleList<T extends { id: number; name: string }>({
+  needs,
   title,
   description,
   noun,
@@ -37,7 +41,8 @@ export function SimpleList<T extends { id: number; name: string }>({
   deleteDescription,
   form,
 }: SimpleListProps<T>) {
-  const canEdit = useCanEdit()
+  const canEdit = useCan(needs.edit)
+  const canRemove = useCan(needs.remove)
   const [editing, setEditing] = useState<T | 'new' | null>(null)
   const [deleting, setDeleting] = useState<T | null>(null)
 
@@ -48,23 +53,27 @@ export function SimpleList<T extends { id: number; name: string }>({
     align: 'right',
     cell: (record) => (
       <span className="inline-flex gap-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          data-row-action
-          aria-label={`Sửa ${record.name}`}
-          onClick={() => setEditing(record)}
-        >
-          Sửa
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`Xóa ${record.name}`}
-          onClick={() => setDeleting(record)}
-        >
-          Xóa
-        </Button>
+        {canEdit && (
+          <Button
+            variant="ghost"
+            size="sm"
+            data-row-action
+            aria-label={`Sửa ${record.name}`}
+            onClick={() => setEditing(record)}
+          >
+            Sửa
+          </Button>
+        )}
+        {canRemove && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Xóa ${record.name}`}
+            onClick={() => setDeleting(record)}
+          >
+            Xóa
+          </Button>
+        )}
       </span>
     ),
   }
@@ -88,7 +97,7 @@ export function SimpleList<T extends { id: number; name: string }>({
       ) : (
         <DataTable
           caption={title}
-          columns={canEdit ? [...columns, actions] : columns}
+          columns={canEdit || canRemove ? [...columns, actions] : columns}
           rows={rows}
           rowKey={(record) => record.id}
         />

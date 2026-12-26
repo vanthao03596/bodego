@@ -11,7 +11,7 @@ import {
   transferStatusLabels,
   transferStatuses,
 } from '../../../features/transfers/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { transfersResource } from '../../../features/transfers/api'
 import { columns } from './-components/columns'
@@ -32,7 +32,7 @@ export const Route = createFileRoute('/_app/transfers')({
 
 function TransfersLayout() {
   const { status } = Route.useSearch()
-  const canEdit = useCanEdit()
+  const canEdit = useCan('inventory.transfer')
   return (
     <div className="space-y-5">
       <PageHeader

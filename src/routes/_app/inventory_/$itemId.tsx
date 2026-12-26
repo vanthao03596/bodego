@@ -6,7 +6,7 @@ import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
 import { DataTable } from '../../../components/data-table'
 import type { Column } from '../../../components/data-table'
-import { ButtonLink } from '../../../components/links'
+import { AreaLink, ButtonLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { pageTitle } from '../../../config/app'
 import { AdjustDialog } from './-components/adjust-dialog'
@@ -15,7 +15,7 @@ import { inventoryResource } from '../../../features/inventory/api'
 import { movementReason } from '../../../features/inventory/model'
 import type { InventoryItem } from '../../../features/inventory/model'
 import { variantName } from '../../../features/products/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { formatCount, formatDateTime } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
@@ -100,13 +100,13 @@ const movementColumns: Array<Column<InventoryItem['movements'][number]>> = [
         {movement.orderId !== null && (
           <>
             {' '}
-            <Link
+            <AreaLink
+              needs="orders.view"
               to="/orders/$orderId"
               params={{ orderId: movement.orderId }}
-              className="text-link hover:underline"
             >
               {movement.orderNumber}
-            </Link>
+            </AreaLink>
           </>
         )}
         {movement.transferId !== null && (
@@ -146,7 +146,7 @@ function InventoryItemPage() {
   const { data: item } = useSuspenseQuery(recordQuery)
   const [open, setOpen] = useState<'adjust' | 'set-aside' | null>(null)
   const close = () => setOpen(null)
-  const canEdit = useCanEdit()
+  const canEdit = useCan('inventory.adjust')
 
   return (
     <div className="space-y-6">

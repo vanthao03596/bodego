@@ -11,7 +11,7 @@ import { FormRecordPicker } from '../../../../components/record-picker'
 import { SearchPicker } from '../../../../components/search-picker'
 import type { SheetColumn } from '../../../../components/sheet'
 import { SheetDialog } from '../../../../components/sheet/dialog'
-import { useCanEdit } from '../../../../lib/auth/auth'
+import { useCan } from '../../../../lib/auth/auth'
 import { tidyCount } from '../../../../lib/format'
 import { formatMoney, moneyText, requiredMoney, tidyMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
@@ -78,7 +78,8 @@ export function PriceListForm({
 }: PriceListFormProps) {
   const { data: channels } = useSuspenseQuery(allChannelsQuery)
   const { data: groups } = useSuspenseQuery(allGroupsQuery)
-  const canEdit = useCanEdit()
+  const canEdit = useCan('discounts.edit')
+  const canAddGroup = useCan('settings.edit')
   const [quick, setQuick] = useState(false)
   const {
     register,
@@ -134,7 +135,7 @@ export function PriceListForm({
                 name={`assignments.${index}.groupId`}
                 emptyLabel="Mọi khách"
                 options={groups.items}
-                create={createGroup}
+                create={canAddGroup ? createGroup : undefined}
               />
               <FormSelectField
                 label="Kênh bán hàng"
@@ -290,7 +291,13 @@ export function PriceListForm({
           )}
         </FormSection>
       </fieldset>
-      <FormFooter dirty={isDirty} saving={saving} error={error} submitLabel={submitLabel} />
+      <FormFooter
+        needs="discounts.edit"
+        dirty={isDirty}
+        saving={saving}
+        error={error}
+        submitLabel={submitLabel}
+      />
     </form>
   )
 }

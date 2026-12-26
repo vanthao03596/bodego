@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth/fakeidp"
 	"github.com/vanthao03596/tanstack-admin/api/internal/config"
 	"github.com/vanthao03596/tanstack-admin/api/internal/postgres/pgtest"
@@ -351,6 +352,77 @@ func TestPermissions(t *testing.T) {
 	alice.want(200, "GET", "/v1/me", "").decode(t, &me)
 	if !me.Admin || !slices.Contains(me.Permissions, "orders.refund") {
 		t.Errorf("admin: %+v", me)
+	}
+}
+
+func TestManageRoles(t *testing.T) {
+	app := newTestApp(t)
+	alice := app.login(t, "alice")
+	var role struct {
+		ID          int64
+		Name        string
+		Permissions []string
+		MemberCount int
+	}
+	alice.want(201, "POST", "/v1/roles", `{"name":"Thu ngân","permissions":["orders.refund"]}`).decode(t, &role)
+	if !slices.Equal(role.Permissions, []string{"orders.refund", "orders.view"}) {
+		t.Errorf("without what refunds need: %v", role.Permissions)
+	}
+	path := fmt.Sprintf("/v1/roles/%d", role.ID)
+	alice.want(422, "POST", "/v1/roles", `{"name":"X","permissions":["orders.everything"]}`)
+	alice.want(409, "POST", "/v1/roles", `{"name":"THU NGÂN"}`)
+	alice.want(201, "POST", "/v1/users", fmt.Sprintf(`{"name":"Bob","email":"bob@example.com","roleId":%d,"status":"invited"}`, role.ID))
+	bob := app.login(t, "bob")
+	bob.want(200, "GET", "/v1/orders", "")
+	for _, method := range []string{"GET", "PATCH", "DELETE"} {
+		bob.want(403, method, path, `{"permissions":["orders.cancel"]}`)
+	}
+
+	// The role is changed for everyone who has it.
+	alice.want(200, "PATCH", path, `{"permissions":["customers.view"]}`).decode(t, &role)
+	if role.Name != "Thu ngân" || role.MemberCount != 1 {
+		t.Errorf("after the change: %+v", role)
+	}
+	bob.want(403, "GET", "/v1/orders", "")
+	bob.want(200, "GET", "/v1/customers", "")
+
+	alice.want(409, "DELETE", path, "")
+	alice.want(200, "PATCH", "/v1/users/2", `{"roleId":3}`)
+	alice.want(204, "DELETE", path, "")
+	alice.want(404, "GET", path, "")
+	alice.want(404, "DELETE", path, "")
+
+	// Someone must be able to do everything.
+	alice.want(409, "PATCH", "/v1/roles/1", `{"permissions":[]}`)
+	alice.want(409, "DELETE", "/v1/roles/1", "")
+}
+
+// A role that comes with the shop can be saved as it is.
+func TestRolesAreComplete(t *testing.T) {
+	app := newTestApp(t)
+	alice := app.login(t, "alice")
+	var roles struct {
+		Items []struct {
+			Name        string
+			Admin       bool
+			Permissions []string
+		}
+	}
+	alice.want(200, "GET", "/v1/roles", "").decode(t, &roles)
+	if len(roles.Items) != 6 {
+		t.Errorf("%d roles, want 6", len(roles.Items))
+	}
+	for _, role := range roles.Items {
+		if role.Admin {
+			continue
+		}
+		complete, err := auth.Complete(role.Permissions)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(slices.Sorted(slices.Values(role.Permissions)), complete) {
+			t.Errorf("%s has %v, needs %v", role.Name, role.Permissions, complete)
+		}
 	}
 }
 

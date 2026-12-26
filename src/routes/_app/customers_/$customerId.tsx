@@ -10,6 +10,7 @@ import { allGroupsQuery, customersResource } from '../../../features/customers/a
 import { customerName, toCustomerForm } from '../../../features/customers/model'
 import { CustomerForm } from './-components/customer-form'
 import { LatestOrders } from '../../../features/orders/latest-orders'
+import { useCan } from '../../../lib/auth/auth'
 import { formatCount, formatDate } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
@@ -50,6 +51,7 @@ function CustomerPage() {
   const navigate = Route.useNavigate()
   const save = useMutation(customersResource.mutations.update(record.id))
   const name = customerName(record)
+  const canSeeOrders = useCan('orders.view')
 
   return (
     // Another customer is another form.
@@ -65,6 +67,7 @@ function CustomerPage() {
         actions={
           <>
             <DeleteButton
+              needs="customers.delete"
               name={name}
               description="Đơn hàng của khách vẫn còn nhưng không gắn với khách nữa. Không thể hoàn tác thao tác này."
               mutation={customersResource.mutations.remove(record.id)}
@@ -88,7 +91,7 @@ function CustomerPage() {
           })
         }
       />
-      <LatestOrders customerId={record.id} count={10} />
+      {canSeeOrders && <LatestOrders customerId={record.id} count={10} />}
     </div>
   )
 }

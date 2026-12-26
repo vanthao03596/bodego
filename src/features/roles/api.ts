@@ -14,7 +14,14 @@ export const roleSchema = z.object({
 })
 export type Role = z.infer<typeof roleSchema>
 
-export const rolesResource = createResource<Role>({
+export const roleInputSchema = z.object({
+  name: z.string().trim().min(1, 'Nhập tên.').max(80, 'Nhập tối đa 80 ký tự.'),
+  description: z.string().trim().max(300, 'Nhập tối đa 300 ký tự.'),
+  permissions: z.array(z.string()),
+})
+export type RoleInput = z.output<typeof roleInputSchema>
+
+export const rolesResource = createResource<Role, RoleInput, Partial<RoleInput>>({
   key: 'roles',
   path: '/roles',
   schema: roleSchema,

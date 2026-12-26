@@ -9,7 +9,7 @@ import { FormFooter, FormSection } from '../../../../components/record'
 import { RecordPicker } from '../../../../components/record-picker'
 import { toast } from '../../../../components/toaster'
 import { RichTextField } from './rich-text-field'
-import { useCanEdit } from '../../../../lib/auth/auth'
+import { useCan } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { allCategoriesQuery } from '../../../../features/categories/api'
 import { createCategory } from '../../../../features/categories/category-dialog'
@@ -58,7 +58,7 @@ export function ProductForm({
 }: ProductFormProps) {
   const { data: channels } = useSuspenseQuery(allChannelsQuery)
   const { data: categories } = useSuspenseQuery(allCategoriesQuery)
-  const canEdit = useCanEdit()
+  const canEdit = useCan('products.edit')
   const [uploading, setUploading] = useState(false)
   const [removed, setRemoved] = useState<OptionState['removed']>([])
   const {
@@ -344,6 +344,7 @@ export function ProductForm({
         </FormSection>
       </fieldset>
       <FormFooter
+        needs="products.edit"
         dirty={isDirty}
         saving={saving}
         waiting={uploading}

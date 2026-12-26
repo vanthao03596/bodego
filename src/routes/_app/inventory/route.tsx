@@ -9,7 +9,7 @@ import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { allLocationsQuery, inventoryResource } from '../../../features/inventory/api'
 import { inventorySortKeys } from '../../../features/inventory/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
@@ -33,7 +33,7 @@ export const Route = createFileRoute('/_app/inventory')({
 
 function InventoryLayout() {
   const { q, locationId, low } = Route.useSearch()
-  const canEdit = useCanEdit()
+  const canEdit = useCan('inventory.adjust')
   const navigate = Route.useNavigate()
   const { data: locations } = useQuery(allLocationsQuery)
   return (

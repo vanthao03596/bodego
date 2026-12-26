@@ -14,7 +14,7 @@ import {
   customerStateLabels,
   customerStates,
 } from '../../../features/customers/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
@@ -41,7 +41,7 @@ function CustomersLayout() {
   const { state, groupId } = Route.useSearch()
   const navigate = Route.useNavigate()
   const { data: groups } = useQuery(allGroupsQuery)
-  const canEdit = useCanEdit()
+  const canEdit = useCan('customers.edit')
   return (
     <div className="space-y-5">
       <PageHeader

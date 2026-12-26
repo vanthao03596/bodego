@@ -15,7 +15,7 @@ import {
   productStatusLabels,
   productStatuses,
 } from '../../../features/products/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { productsResource } from '../../../features/products/api'
@@ -53,7 +53,7 @@ function ProductsLayout() {
   const navigate = Route.useNavigate()
   const { data: channels } = useQuery(allChannelsQuery)
   const { data: categories } = useQuery(allCategoriesQuery)
-  const canEdit = useCanEdit()
+  const canEdit = useCan('products.edit')
   return (
     <div className="space-y-5">
       <PageHeader

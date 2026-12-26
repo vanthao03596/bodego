@@ -1,0 +1,102 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { fakeApi, openApp, roles, staff } from './app'
+
+let api: ReturnType<typeof fakeApi>
+
+beforeEach(() => {
+  api = fakeApi()
+  api.signedIn = staff(7, 'Grace')
+})
+
+const ticked = (box: HTMLElement) => box.getAttribute('aria-checked') === 'true'
+
+const menu = async () => {
+  const nav = await screen.findByRole('navigation', { name: 'Chính' })
+  return within(nav)
+    .getAllByRole('link')
+    .map((link) => link.textContent.trim())
+}
+
+describe('Roles', () => {
+  it('get what a permission needs, and lose what is useless without it', async () => {
+    const user = userEvent.setup()
+    const saved = { ...roles[2], id: 9, name: 'Thu ngân', memberCount: 0 }
+    api.on['POST /v1/roles'] = (body) => Object.assign(saved, body)
+    api.on['GET /v1/roles/9'] = () => saved
+    await openApp('/roles/new')
+
+    await user.type(await screen.findByLabelText('Tên'), 'Thu ngân')
+    const group = within(screen.getByRole('group', { name: 'Đơn hàng' }))
+    const box = (name: RegExp) => group.getByRole('checkbox', { name })
+    await user.click(box(/hoàn tiền/i))
+    expect(ticked(box(/^xem/i))).toBe(true)
+    await user.click(box(/^xem/i))
+    expect(ticked(box(/hoàn tiền/i))).toBe(false)
+    await user.click(box(/hoàn tiền/i))
+    await user.click(screen.getByRole('button', { name: 'Tạo vai trò' }))
+
+    await screen.findByRole('heading', { name: 'Thu ngân', level: 1 })
+    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+      name: 'Thu ngân',
+      description: '',
+      permissions: ['orders.refund', 'orders.view'],
+    })
+  })
+
+  it('can be copied', async () => {
+    await openApp('/roles/new?from=3')
+    const orders = within(await screen.findByRole('group', { name: 'Đơn hàng' }))
+    expect(ticked(orders.getByRole('checkbox', { name: /^xem/i }))).toBe(true)
+    expect(screen.getByLabelText<HTMLInputElement>('Tên').value).toBe('')
+  })
+
+  it("don't let the admin role be changed", async () => {
+    api.on['GET /v1/roles/1'] = () => roles[0]
+    await openApp('/roles/1')
+    await screen.findByText(/Không sửa hay xóa được/)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+})
+
+describe('Someone with few permissions', () => {
+  it('starts on the first page they may see, with only those pages in the menu', async () => {
+    api.signedIn = staff(8, 'Kim', ['orders.view', 'orders.ship', 'products.view'])
+    const { router } = await openApp('/')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/orders'))
+    const pages = await menu()
+    expect(pages).toEqual(expect.arrayContaining(['Đơn hàng', 'Sản phẩm']))
+    for (const hidden of ['Tổng quan', 'Khách hàng', 'Giảm giá', 'Tồn kho', 'Nhân viên', 'Vai trò'])
+      expect(pages).not.toContain(hidden)
+    // They ship orders, they don't take them.
+    expect(screen.queryByRole('link', { name: 'Tạo đơn hàng' })).toBeNull()
+  })
+
+  it('asks for nothing they may not see', async () => {
+    api.signedIn = staff(8, 'Kim', [])
+    const { router } = await openApp('/')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/channels'))
+    await menu()
+    expect(api.requests.map(({ path }) => path)).not.toContain('/v1/orders/counts')
+  })
+
+  it('is told so when they open a page of others', async () => {
+    api.signedIn = staff(8, 'Kim', ['orders.view'])
+    api.forbidden.add('/v1/customers')
+    await openApp('/customers')
+    await screen.findByText('Bạn chưa được xem trang này')
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull()
+  })
+
+  it('sees a changed role as soon as the API refuses something', async () => {
+    api.signedIn = staff(8, 'Kim', ['orders.view', 'customers.view'])
+    const { router } = await openApp('/orders')
+    expect(await menu()).toContain('Khách hàng')
+    api.signedIn = staff(8, 'Kim', ['orders.view'])
+    api.forbidden.add('/v1/customers')
+    await router.navigate({ to: '/customers' })
+    await waitFor(async () => expect(await menu()).not.toContain('Khách hàng'))
+  })
+})

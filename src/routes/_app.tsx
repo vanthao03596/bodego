@@ -15,17 +15,11 @@ import { CloseIcon, MenuIcon, SignOutIcon } from '../components/icons'
 import { buttonLook } from '../components/styles'
 import { Avatar } from '../components/ui'
 import { appConfig } from '../config/app'
-import {
-  adminNavigation,
-  homeLink,
-  homeNavigation,
-  settingsNavigation,
-  shopNavigation,
-  stockNavigation,
-} from '../config/navigation'
+import { homeLink, navigationFor } from '../config/navigation'
 import { orderCountsQuery } from '../features/orders/api'
 import { GlobalSearch } from './_app/-components/global-search'
 import { useSessionUser } from '../lib/auth/auth'
+import { allows } from '../lib/auth/session'
 import type { SessionUser } from '../lib/auth/session'
 import { formatCount } from '../lib/format'
 import { listSettingsQuery } from '../lib/list-settings'
@@ -104,20 +98,11 @@ function SkipLink() {
 
 function Navigation({ user, onNavigate }: { user: SessionUser; onNavigate?: () => void }) {
   // Kept up to date by every change to an order, like any list.
-  const { data } = useQuery(orderCountsQuery)
+  const { data } = useQuery({ ...orderCountsQuery, enabled: allows(user, 'orders.view') })
   const toShip = data?.shipping ?? 0
-  const groups = [
-    { items: homeNavigation },
-    { label: 'Bán hàng', items: shopNavigation },
-    { label: 'Hàng hóa', items: stockNavigation },
-    {
-      label: 'Cài đặt',
-      items: [...settingsNavigation, ...(user.admin ? adminNavigation : [])],
-    },
-  ]
   return (
     <nav aria-label="Chính" className="mt-6 grid gap-4">
-      {groups.map(({ label: group, items }) => (
+      {navigationFor(user).map(({ label: group, items }) => (
         <div key={group ?? ''} className="grid gap-0.5">
           {group && (
             <p className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">{group}</p>

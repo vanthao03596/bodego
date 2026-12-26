@@ -53,6 +53,7 @@ function ZonePage() {
         actions={
           <>
             <DeleteButton
+              needs="settings.edit"
               name={name}
               description="Khách ở đó sẽ không đặt giao hàng được nữa, trừ khi có khu vực khác bao gồm."
               mutation={zonesResource.mutations.remove(record.id)}

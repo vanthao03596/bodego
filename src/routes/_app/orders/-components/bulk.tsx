@@ -7,6 +7,7 @@ import { FormDialog } from '../../../../components/form-dialog'
 import { ChoiceField, TextField } from '../../../../components/form-fields'
 import { ConfirmManyDialog, SelectionBar } from '../../../../components/selection-bar'
 import { toast } from '../../../../components/toaster'
+import { usePermissions } from '../../../../lib/auth/auth'
 import { formatCount } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import type { BulkSelection } from '../../../../lib/use-list-selection'
@@ -51,10 +52,11 @@ export function BulkBar({
     onClear()
   }
 
-  const toShip = orders.filter(canShip)
-  const toDeliver = orders.filter(onItsWay)
-  const toPay = orders.filter(canPay)
-  const toArchive = orders.filter(canArchive)
+  const can = usePermissions()
+  const toShip = can('orders.ship') ? orders.filter(canShip) : []
+  const toDeliver = can('orders.ship') ? orders.filter(onItsWay) : []
+  const toPay = can('orders.pay') ? orders.filter(canPay) : []
+  const toArchive = can('orders.edit') ? orders.filter(canArchive) : []
 
   const change = (
     mutation: typeof archive,

@@ -6,7 +6,7 @@ import { FormCheckboxField, ChoiceField, TextField } from '../../../../component
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
 import { FormNumberField } from '../../../../components/number-input'
 import { FormFooter, FormSection } from '../../../../components/record'
-import { useCanEdit } from '../../../../lib/auth/auth'
+import { useCan } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { CityField } from '../../../../features/customers/city-field'
 import {
@@ -26,7 +26,7 @@ interface ZoneFormProps {
 }
 
 export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneFormProps) {
-  const canEdit = useCanEdit()
+  const canEdit = useCan('settings.edit')
   const {
     register,
     control,
@@ -116,7 +116,13 @@ export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneF
         </Button>
       </fieldset>
       <div className="max-w-4xl">
-        <FormFooter dirty={isDirty} saving={saving} error={error} submitLabel={submitLabel} />
+        <FormFooter
+          needs="settings.edit"
+          dirty={isDirty}
+          saving={saving}
+          error={error}
+          submitLabel={submitLabel}
+        />
       </div>
     </form>
   )

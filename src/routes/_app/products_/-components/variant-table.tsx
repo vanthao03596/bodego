@@ -1,10 +1,10 @@
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
-import { Link } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import { useWatch } from 'react-hook-form'
 import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
 
+import { AreaLink } from '../../../../components/links'
 import { Button } from '../../../../components/button'
 import { SelectField } from '../../../../components/form-fields'
 import { ChevronRightIcon, CloseIcon, PlusIcon } from '../../../../components/icons'
@@ -19,6 +19,7 @@ import {
 import { FormNumberInput, NumberInput } from '../../../../components/number-input'
 import { formatCount } from '../../../../lib/format'
 import { moneyText, parseMoney } from '../../../../lib/money'
+import { useCan } from '../../../../lib/auth/auth'
 import { cn } from '../../../../lib/utils'
 import {
   keyOf,
@@ -488,6 +489,7 @@ function VariantRow({
   onEdit: () => void
   onRemove: () => void
 }) {
+  const canStock = useCan('inventory.adjust')
   const name = nameOf(variant.optionValues)
   const rowErrors = errors?.[index]
   return (
@@ -546,6 +548,10 @@ function VariantRow({
         <td data-heading="Có thể bán" className="px-2 py-2.5 text-right tabular-nums">
           <Available variant={saved} />
         </td>
+      ) : !canStock ? (
+        <td data-heading="Tồn kho" className="px-2 py-2.5 text-right tabular-nums">
+          0
+        </td>
       ) : (
         <NumberCell
           heading="Tồn kho"
@@ -582,13 +588,13 @@ export function Available({ variant }: { variant: Product['variants'][number] })
     return <span className="text-muted-foreground">Không theo dõi</span>
   }
   return (
-    <Link
+    <AreaLink
+      needs="inventory.view"
       to="/inventory/$itemId"
       params={{ itemId: variant.inventoryItemId }}
-      className="text-link hover:underline"
     >
       {formatCount(variant.available)}
-    </Link>
+    </AreaLink>
   )
 }
 

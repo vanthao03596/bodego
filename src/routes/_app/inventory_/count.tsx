@@ -23,7 +23,7 @@ import {
 } from '../../../features/inventory/model'
 import type { AdjustmentReason, StockRow } from '../../../features/inventory/model'
 import { variantName } from '../../../features/products/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, parseCount, tidyCount } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
@@ -107,7 +107,7 @@ const countError = (text: string) =>
 
 function Counts({ locationId }: { locationId: number }) {
   const params = Route.useSearch()
-  const canEdit = useCanEdit()
+  const canEdit = useCan('inventory.adjust')
   const { data, isPlaceholderData, error } = useQuery({
     ...inventoryResource.queries.list({ ...params, locationId }),
     placeholderData: keepPreviousData,

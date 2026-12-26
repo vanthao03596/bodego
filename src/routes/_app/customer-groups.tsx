@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
+import { AreaLink } from '../../components/links'
 import { SimpleList } from '../../components/simple-list'
 import { ListSkeleton } from '../../components/ui'
 import { pageTitle } from '../../config/app'
@@ -22,6 +23,7 @@ function GroupsPage() {
   const { data } = useSuspenseQuery(allGroupsQuery)
   return (
     <SimpleList
+      needs={{ edit: 'settings.edit', remove: 'settings.edit' }}
       title="Nhóm khách hàng"
       description="Khuyến mãi có thể chỉ dành cho một nhóm."
       noun="nhóm"
@@ -48,9 +50,9 @@ function GroupsPage() {
           align: 'right',
           cell: ({ id, memberCount }) =>
             memberCount > 0 ? (
-              <Link to="/customers" search={{ groupId: id }} className="text-link hover:underline">
+              <AreaLink needs="customers.view" to="/customers" search={{ groupId: id }}>
                 {formatCount(memberCount)}
-              </Link>
+              </AreaLink>
             ) : (
               0
             ),

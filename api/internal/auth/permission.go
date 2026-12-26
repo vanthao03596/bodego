@@ -100,6 +100,22 @@ func (p Person) all() []string {
 	return list
 }
 
+// Complete checks the permissions of a role and adds the ones they need.
+func Complete(chosen []string) ([]string, error) {
+	all := map[string]bool{}
+	for _, one := range chosen {
+		others, known := needs[Permission(one)]
+		if !known {
+			return nil, fmt.Errorf("no such permission: %s", one)
+		}
+		all[one] = true
+		for _, other := range others {
+			all[string(other)] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(all)), nil
+}
+
 const accessKey = "access"
 
 // Beside a Permission, the access of an operation can be one of these.

@@ -3,7 +3,7 @@ import { createRouter, isNotFound } from '@tanstack/react-router'
 
 import { NotFoundPanel, PendingPanel, RouteErrorPanel } from './components/boundaries'
 import { toast } from './components/toaster'
-import { onUnauthorized } from './lib/api/http'
+import { onForbidden, onUnauthorized } from './lib/api/http'
 import { auth } from './lib/auth/auth'
 import { errorMessage } from './lib/utils'
 import { routeTree } from './routeTree.gen'
@@ -100,3 +100,6 @@ auth.subscribe(() => {
 onUnauthorized(() => {
   if (auth.isAuthenticated()) auth.expire()
 })
+
+// An admin changed what this person may do since the page was opened.
+onForbidden(auth.refresh)

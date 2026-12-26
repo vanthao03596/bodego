@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { ApiError } from '../api/errors'
 import { http } from '../api/http'
 import type { Permission } from './permissions'
-import { SESSION_KEY, session, sessionUserSchema } from './session'
+import { SESSION_KEY, allows, session, sessionUserSchema } from './session'
 
 let loading: Promise<void> | undefined
 
@@ -42,6 +42,8 @@ export const auth = {
   },
   /** The API said the session is over. */
   expire: () => session.set(null),
+  /** Their role may have changed: the API refused something that the panel offered. */
+  refresh: () => void fetchUser().catch(() => {}),
   subscribe: session.subscribe,
 }
 
@@ -60,12 +62,12 @@ export function useSessionUser() {
   return useSyncExternalStore(session.subscribe, auth.getUser)
 }
 
-/** Whether the signed-in person may do this. The API checks it again. */
-export function useCan(permission: Permission) {
-  return useSessionUser()?.permissions.includes(permission) ?? false
+/** Tells what the signed-in person may do. The API checks it again. */
+export function usePermissions() {
+  const user = useSessionUser()
+  return (permission: Permission) => allows(user, permission)
 }
 
-/** Whether the signed-in person may change the shop. The API checks this again. */
-export function useCanEdit() {
-  return useCan('products.edit')
+export function useCan(needs: Permission | 'admin') {
+  return allows(useSessionUser(), needs)
 }

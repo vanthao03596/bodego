@@ -3,6 +3,7 @@ import type { FieldErrors, UseFormRegister } from 'react-hook-form'
 import { FormCheckboxField, TextField } from '../../../../components/form-fields'
 import { FormNumberField } from '../../../../components/number-input'
 import type { Product, ProductForm } from '../../../../features/products/model'
+import { useCan } from '../../../../lib/auth/auth'
 import { Available } from './variant-table'
 import type { FormControl } from './variant-table'
 
@@ -18,6 +19,7 @@ export function SingleVariant({
   errors: FieldErrors<ProductForm>['variants']
   saved?: Product['variants'][number]
 }) {
+  const canStock = useCan('inventory.adjust')
   const wrong = errors?.[0]
   return (
     <>
@@ -63,12 +65,14 @@ export function SingleVariant({
             </span>
           </div>
         ) : (
-          <FormNumberField
-            label="Tồn kho"
-            error={wrong?.initialStock?.message}
-            control={control}
-            name="variants.0.initialStock"
-          />
+          canStock && (
+            <FormNumberField
+              label="Tồn kho"
+              error={wrong?.initialStock?.message}
+              control={control}
+              name="variants.0.initialStock"
+            />
+          )
         )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">

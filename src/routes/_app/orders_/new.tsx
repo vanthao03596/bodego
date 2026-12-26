@@ -51,7 +51,7 @@ import { variantSearch } from '../../../features/products/api'
 import { Thumbnail } from '../../../features/products/thumbnail'
 import { variantName } from '../../../features/products/model'
 import type { VariantRow } from '../../../features/products/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { formatCount, formatList } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
@@ -102,7 +102,8 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
   const [started, setStarted] = useState(!cart)
   const navigate = Route.useNavigate()
   const queryClient = useQueryClient()
-  const canEdit = useCanEdit()
+  const canEdit = useCan('orders.edit')
+  const canAddCustomer = useCan('customers.edit')
   // The draft is stored under this id while it's being entered. Placing it
   // twice, after a lost answer say, gives the same order.
   // A customer's cart stays theirs: staff work on a copy.
@@ -295,6 +296,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
               )
             : saved && (
                 <DeleteButton
+                  needs="orders.edit"
                   name="đơn nháp này"
                   description="Không thể hoàn tác thao tác này."
                   mutation={draftsResource.mutations.remove(saved.id)}
@@ -393,10 +395,9 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                     detail: customer.phone ?? customer.email ?? undefined,
                   })}
                   onPick={(customer) => void pickCustomer(customer.id, customer.name)}
-                  create={{
-                    ...createCustomer,
-                    onPick: pickNewCustomer,
-                  }}
+                  create={
+                    canAddCustomer ? { ...createCustomer, onPick: pickNewCustomer } : undefined
+                  }
                 />
               )}
               <div className="grid gap-4 sm:grid-cols-2">

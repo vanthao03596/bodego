@@ -28,6 +28,7 @@ function LocationsPage() {
   const { data } = useSuspenseQuery(allLocationsQuery)
   return (
     <SimpleList
+      needs={{ edit: 'settings.edit', remove: 'settings.edit' }}
       title="Địa điểm"
       description="Kho và cửa hàng có chứa hàng. Đơn được giao từ nơi đầu tiên có đủ hàng."
       noun="địa điểm"

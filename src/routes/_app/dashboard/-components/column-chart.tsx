@@ -16,7 +16,7 @@ export interface ColumnDatum {
   /** The same point of the period before. */
   previous: number
   /** What's behind the value. Clicking the column opens it. */
-  link: Pick<LinkProps, 'to' | 'search'>
+  link?: Pick<LinkProps, 'to' | 'search'>
 }
 
 interface ColumnChartProps {
@@ -95,7 +95,7 @@ export function ColumnChart({
         next = last
         break
       case 'Enter':
-        if (activeDatum) void navigate(activeDatum.link)
+        if (activeDatum?.link) void navigate(activeDatum.link)
         return
       default:
         return
@@ -108,7 +108,8 @@ export function ColumnChart({
   const onPointerUp = (event: PointerEvent, index: number) => {
     const opens = event.pointerType !== 'touch' || tapped.current === index
     tapped.current = index
-    if (opens && event.button === 0) void navigate(data[index].link)
+    const { link } = data[index]
+    if (link && opens && event.button === 0) void navigate(link)
   }
 
   return (
@@ -274,9 +275,13 @@ export function ColumnChart({
               {data.map((datum) => (
                 <tr key={datum.key}>
                   <td className="px-3 py-1.5">
-                    <Link {...datum.link} className="hover:underline">
-                      {datum.label}
-                    </Link>
+                    {datum.link ? (
+                      <Link {...datum.link} className="hover:underline">
+                        {datum.label}
+                      </Link>
+                    ) : (
+                      datum.label
+                    )}
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">
                     {formatValue(datum.value)}

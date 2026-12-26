@@ -3,12 +3,12 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { ListResults } from '../../../components/list'
 import { ListSkeleton } from '../../../components/ui'
-import { ordersResource } from '../../../features/orders/api'
+import { orderActionPermissions, ordersResource } from '../../../features/orders/api'
 import { BulkBar } from './-components/bulk'
 import { OrderPeek } from './-components/peek'
 import type { OrderRow } from '../../../features/orders/model'
 import { rememberQueue } from '../../../features/orders/queue'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { usePermissions } from '../../../lib/auth/auth'
 import { loadQuery } from '../../../lib/route-loading'
 import { useListSelection } from '../../../lib/use-list-selection'
 import { columns } from './-components/columns'
@@ -28,7 +28,8 @@ function OrdersResults() {
   const { data } = useSuspenseQuery(listQueryOptions)
   const search = Route.useSearch()
   const [peeking, setPeeking] = useState<OrderRow | null>(null)
-  const canEdit = useCanEdit()
+  const can = usePermissions()
+  const canAct = orderActionPermissions.some(can)
   const selection = useListSelection({ data, search, list: ordersResource.api.list })
   useEffect(() => rememberQueue(data.items.map(({ id }) => id)), [data])
   return (
@@ -46,7 +47,7 @@ function OrdersResults() {
           onOpen: setPeeking,
           label: (order) => order.number,
         }}
-        selection={canEdit ? { ...selection, label: (order) => order.number } : undefined}
+        selection={canAct ? { ...selection, label: (order) => order.number } : undefined}
       />
       <OrderPeek order={peeking} orders={data.items} onChange={setPeeking} />
       <BulkBar orders={selection.rows} selection={selection} />

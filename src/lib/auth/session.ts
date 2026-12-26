@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { appConfig } from '../../config/app'
+import type { Permission } from './permissions'
 
 /*
  * Who is signed in. The session itself is an httpOnly cookie, which no script
@@ -20,6 +21,10 @@ export const sessionUserSchema = z.object({
   permissions: z.array(z.string()),
 })
 export type SessionUser = z.infer<typeof sessionUserSchema>
+
+/** 'admin' is for managing staff and roles, which no permission gives. */
+export const allows = (user: SessionUser | null, needs: Permission | 'admin') =>
+  user !== null && (needs === 'admin' ? user.admin : user.permissions.includes(needs))
 
 /** Holds the id of the signed-in user, only to tell other tabs that it changed. */
 export const SESSION_KEY = `${appConfig.storagePrefix}.user`

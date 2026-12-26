@@ -3,6 +3,8 @@ import { Button as UiButton } from '@ui-sdk/react/button'
 import type { ComponentPropsWithRef, ReactNode } from 'react'
 
 import type { SortDirection } from '../lib/api/types'
+import { useCan } from '../lib/auth/auth'
+import type { Permission } from '../lib/auth/permissions'
 import { cn } from '../lib/utils'
 import { ArrowDownIcon, ArrowUpIcon, SortIcon } from './icons'
 import { buttonLook } from './styles'
@@ -46,6 +48,24 @@ function RowAnchor({ className, 'aria-current': _ariaCurrent, ...props }: Anchor
 }
 
 export const RowLink = createLink(RowAnchor)
+
+/** A link to another part of the shop. Only its text for people who may not see that part. */
+function AreaAnchor({
+  needs,
+  className = 'text-link hover:underline',
+  children,
+  'aria-current': _ariaCurrent,
+  ...props
+}: AnchorProps & { needs: Permission }) {
+  if (!useCan(needs)) return <span>{children}</span>
+  return (
+    <a className={className} {...props}>
+      {children}
+    </a>
+  )
+}
+
+export const AreaLink = createLink(AreaAnchor)
 
 /** One option in a segmented control. Styling keys off the router's own `data-status="active"`. */
 function SegmentAnchor({ className, ...props }: AnchorProps) {

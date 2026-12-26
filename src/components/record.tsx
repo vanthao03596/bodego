@@ -3,7 +3,8 @@ import type { MutationOptions, QueryKey } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { useCanEdit } from '../lib/auth/auth'
+import { useCan } from '../lib/auth/auth'
+import type { Permission } from '../lib/auth/permissions'
 import { errorMessage } from '../lib/utils'
 import { BackButton } from './back-button'
 import { Button } from './button'
@@ -74,12 +75,15 @@ export function FormSection({
 
 /** Save button, error and the unsaved-changes prompt. Hidden from people who can't save. */
 export function FormFooter({
+  needs,
   dirty,
   saving,
   waiting = false,
   error,
   submitLabel,
 }: {
+  /** What it takes to save. */
+  needs: Permission | 'admin'
   dirty: boolean
   saving: boolean
   /** Holds back saving, for example until a file is uploaded. */
@@ -87,7 +91,7 @@ export function FormFooter({
   error: Error | null
   submitLabel: string
 }) {
-  if (!useCanEdit()) return null
+  if (!useCan(needs)) return null
   return (
     <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
       {error && (
@@ -105,12 +109,15 @@ export function FormFooter({
 
 /** Deletes the record on screen, after asking. */
 export function DeleteButton({
+  needs,
   name,
   description,
   mutation,
   queryKey,
   leave,
 }: {
+  /** What it takes to delete. */
+  needs: Permission | 'admin'
   name: string
   description: string
   mutation: MutationOptions<void, Error, void>
@@ -124,7 +131,7 @@ export function DeleteButton({
   const remove = useMutation(mutation)
   const busy = remove.isPending || remove.isSuccess
 
-  if (!useCanEdit()) return null
+  if (!useCan(needs)) return null
   return (
     <>
       <Button size="sm" className="text-danger" onClick={() => setConfirming(true)}>

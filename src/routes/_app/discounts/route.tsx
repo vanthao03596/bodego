@@ -14,7 +14,7 @@ import {
   discountStatusLabels,
   discountStatuses,
 } from '../../../features/discounts/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { discountsResource } from '../../../features/discounts/api'
 import { columns } from './-components/columns'
@@ -39,7 +39,7 @@ export const Route = createFileRoute('/_app/discounts')({
 function DiscountsLayout() {
   const { status, method } = Route.useSearch()
   const navigate = Route.useNavigate()
-  const canEdit = useCanEdit()
+  const canEdit = useCan('discounts.edit')
   return (
     <div className="space-y-5">
       <PageHeader

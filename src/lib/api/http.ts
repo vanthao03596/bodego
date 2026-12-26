@@ -33,6 +33,13 @@ export function onUnauthorized(handler: () => void) {
   unauthorizedHandler = handler
 }
 
+let forbiddenHandler: (() => void) | undefined
+
+/** Runs whenever the API refuses what the person's role doesn't allow. Set in `src/router.tsx`. */
+export function onForbidden(handler: () => void) {
+  forbiddenHandler = handler
+}
+
 /** Errors follow RFC 9457. `location` points into the request: `body.variants[0].price`. */
 const problemSchema = z.object({
   detail: z.string().optional(),
@@ -128,6 +135,7 @@ async function send(method: HttpMethod, path: string, options: RequestOptions = 
   if (response.status === 401 && !options.public && session.get()?.id === userId) {
     unauthorizedHandler?.()
   }
+  if (response.status === 403) forbiddenHandler?.()
   throw toApiError(data, response.status)
 }
 
