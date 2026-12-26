@@ -3,7 +3,6 @@ import {
   CheckboxGroup as UiCheckboxGroup,
   CheckboxIndicator,
 } from '@ui-sdk/react/checkbox'
-import { DateInput } from '@ui-sdk/react/date-input'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import {
@@ -19,7 +18,6 @@ import type { ComponentProps, ReactNode, Ref } from 'react'
 import { useController } from 'react-hook-form'
 import type { Control, FieldPath, FieldPathByValue, FieldValues } from 'react-hook-form'
 
-import { appConfig } from '../config/app'
 import { cn, errorMessage } from '../lib/utils'
 
 interface FieldProps {
@@ -58,17 +56,6 @@ export function TextField({ label, error, hint, className, ...props }: InputProp
   return (
     <LabelledField label={label} error={error} hint={hint} className={className}>
       <Input {...props} />
-    </LabelledField>
-  )
-}
-
-type DateProps = Omit<ComponentProps<typeof DateInput>, 'className'> & FieldProps
-
-/** A `YYYY-MM-DD` date, typed the way the panel's language writes it, whatever the browser's. */
-export function DateField({ label, error, hint, className, ...props }: DateProps) {
-  return (
-    <LabelledField label={label} error={error} hint={hint} className={className}>
-      <DateInput locale={appConfig.locale} {...props} />
     </LabelledField>
   )
 }

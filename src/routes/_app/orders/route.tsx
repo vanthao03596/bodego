@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { PlusIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
-import { DateFilter, FilterChips, ListToolbar, SelectFilter } from '../../../components/list'
+import { DateRangeFilter, FilterChips, ListToolbar, SelectFilter } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import {
@@ -59,7 +59,7 @@ function OrdersLayout() {
       />
       <ListToolbar
         placeholder="Mã đơn, tên hoặc số điện thoại"
-        filters={[state, needs, financial, fulfillment, from, to]}
+        filters={[state, needs, financial, fulfillment, from ?? to]}
       >
         <FilterChips
           label="Trạng thái"
@@ -90,8 +90,7 @@ function OrdersLayout() {
           labels={fulfillmentLabels}
           value={fulfillment}
         />
-        <DateFilter label="Từ ngày" param="from" value={from} />
-        <DateFilter label="Đến ngày" param="to" value={to} />
+        <DateRangeFilter label="Ngày đặt" params={{ from: 'from', to: 'to' }} from={from} to={to} />
       </ListToolbar>
       <Outlet />
     </div>

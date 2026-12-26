@@ -7,7 +7,6 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@ui-sdk/react/drawer'
-import { useEffect, useEffectEvent, useState } from 'react'
 import type { Key, ReactNode } from 'react'
 
 import type { Page, SortDirection } from '../lib/api/types'
@@ -17,9 +16,10 @@ import { useIsRefreshing } from '../lib/use-is-refreshing'
 import { cn } from '../lib/utils'
 import { DataTable } from './data-table'
 import type { Column, Selection } from './data-table'
+import { DateRangeField } from './date-range-field'
 import { ListFooter } from './list-footer'
 import { ButtonLink, FilterChipLink, SortLink } from './links'
-import { ChoiceField, DateField, SelectField } from './form-fields'
+import { ChoiceField, SelectField } from './form-fields'
 import { SearchInput } from './search-input'
 import { buttonLook } from './styles'
 import { EmptyState } from './ui'
@@ -192,51 +192,34 @@ export function SelectFilter<T extends string>({ param, ...props }: SelectFilter
   )
 }
 
-interface DateFilterProps {
+interface DateRangeFilterProps {
   label: string
-  /** The search param. */
-  param: string
+  /** The search params, from the first day up to and including the last. */
+  params: { from: string; to: string }
   /** `YYYY-MM-DD`. */
-  value: string | undefined
+  from: string | undefined
+  to: string | undefined
 }
 
-/** A date in the URL. It waits until the typing stops, like the search box. */
-export function DateFilter({ label, param, value }: DateFilterProps) {
+export function DateRangeFilter({ label, params, from, to }: DateRangeFilterProps) {
   const navigate = useNavigate()
-  const [draft, setDraft] = useState<string | null>(value ?? null)
-  const [typing, setTyping] = useState(false)
-  // Follow the URL when something else changes it: the back button, "Xóa bộ lọc".
-  const [known, setKnown] = useState(value)
-  if (value !== known) {
-    setKnown(value)
-    if (!typing) setDraft(value ?? null)
-  }
-
-  const commit = useEffectEvent(() => {
-    setTyping(false)
-    if ((draft ?? undefined) === value) return
-    void navigate({
-      to: '.',
-      search: (prev) => ({ ...prev, [param]: draft ?? undefined, page: 1 }),
-      replace: true,
-      resetScroll: false,
-    })
-  })
-  useEffect(() => {
-    // A year that's still being typed reads as 0002 or 0020.
-    if (!typing || (draft !== null && draft < '1000')) return
-    const timer = setTimeout(() => commit(), 500)
-    return () => clearTimeout(timer)
-  }, [typing, draft])
-
   return (
-    <DateField
+    <DateRangeField
       label={label}
-      value={draft}
-      onValueChange={(next) => {
-        setDraft(next)
-        setTyping(true)
-      }}
+      from={from}
+      to={to}
+      onChange={(range) =>
+        void navigate({
+          to: '.',
+          search: (prev) => ({
+            ...prev,
+            [params.from]: range?.[0],
+            [params.to]: range?.[1],
+            page: 1,
+          }),
+          resetScroll: false,
+        })
+      }
     />
   )
 }

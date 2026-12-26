@@ -228,7 +228,10 @@
       [data-slot='number-input-control'],
       [data-slot='number-input-decrement'],
       [data-slot='number-input-increment'],
-      [data-slot='date-input'],
+      [data-slot='date-picker-input'],
+      [data-slot='date-picker-preset'],
+      [data-slot='calendar-previous'],
+      [data-slot='calendar-next'],
       [data-slot='input-group'],
       [data-slot='collapsible-trigger'],
       [data-slot='pagination-previous'],
@@ -258,6 +261,15 @@
       [data-slot='command-item']
     ) {
       min-height: 2.75rem;
+    }
+
+    /* A week is seven across, also on the narrowest phone. */
+    :is([data-slot='calendar-day'], [data-slot='calendar-weekday']) {
+      width: min(2.75rem, (100vw - 2rem) / 7);
+    }
+
+    [data-slot='calendar-day'] {
+      height: 2.75rem;
     }
 
     /* Under 16px, iPhones zoom in on a field when it gets the focus. */

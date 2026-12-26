@@ -1,3 +1,4 @@
+import { addDays, todayDate } from '@ui-sdk/core/date'
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -88,16 +89,39 @@ describe('the overview', () => {
 })
 
 describe('the date filter of orders', () => {
-  it('asks once the date is complete, and is cleared with the others', async () => {
+  it('takes two typed days, and is cleared with the others', async () => {
     const user = userEvent.setup()
     const { router } = await openApp('/orders')
-    const from = await screen.findByRole('group', { name: 'Từ ngày' })
-    await user.click(within(from).getByLabelText(/Ngày/))
-    await user.keyboard('25122026')
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ from: '2026-12-25' }))
+    const from = await screen.findByLabelText<HTMLInputElement>('Ngày đặt: từ ngày')
+    const to = screen.getByLabelText<HTMLInputElement>('Ngày đặt: đến ngày')
+    await user.type(from, '1/12/2026')
+    await user.type(to, '25/12/2026{Enter}')
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ from: '2026-12-01', to: '2026-12-25' }),
+    )
 
     await user.click(screen.getAllByText('Xóa bộ lọc')[0])
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('from'))
-    expect(within(from).getByLabelText<HTMLInputElement>(/Ngày/).value).toBe('')
+    expect(router.state.location.search).not.toHaveProperty('to')
+    expect(from.value).toBe('')
+    expect(to.value).toBe('')
+  })
+
+  it('has the usual ranges next to the calendar', async () => {
+    const user = userEvent.setup()
+    const { router } = await openApp('/orders')
+    await user.click(await screen.findByRole('button', { name: 'Mở lịch' }))
+    await user.click(await screen.findByRole('button', { name: '7 ngày qua' }))
+    const now = todayDate()
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ from: addDays(now, -6), to: now }),
+    )
+  })
+
+  it('reads a link that holds only the first day as "until today"', async () => {
+    await openApp('/orders?from=2026-01-05')
+    const from = await screen.findByLabelText<HTMLInputElement>('Ngày đặt: từ ngày')
+    expect(from.value).toBe('05/01/2026')
+    expect(screen.getByLabelText<HTMLInputElement>('Ngày đặt: đến ngày').value).not.toBe('')
   })
 })
