@@ -15,7 +15,7 @@ import {
   productStatusTones,
   toProductForm,
 } from '../../../features/products/model'
-import { ProductForm } from '../../../features/products/product-form'
+import { ProductForm } from './-components/product-form'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 

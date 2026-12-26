@@ -9,7 +9,7 @@ import { pageTitle } from '../../../config/app'
 import { allGroupsQuery } from '../../../features/customers/api'
 import { discountsResource } from '../../../features/discounts/api'
 import { blankDiscount } from '../../../features/discounts/model'
-import { DiscountForm } from '../../../features/discounts/discount-form'
+import { DiscountForm } from './-components/discount-form'
 import { loadQuery } from '../../../lib/route-loading'
 
 export const Route = createFileRoute('/_app/discounts_/new')({

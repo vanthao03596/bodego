@@ -1,0 +1,104 @@
+import type { ReactNode } from 'react'
+import { Controller } from 'react-hook-form'
+
+import { Button } from '../../../../components/button'
+import { ChoiceField, FormError, TextField } from '../../../../components/form-fields'
+import { Card, Spinner } from '../../../../components/ui'
+import { UnsavedChangesGuard } from '../../../../components/unsaved-changes-guard'
+import { useZodForm } from '../../../../lib/use-zod-form'
+import {
+  userInputSchema,
+  userRoleLabels,
+  userRoles,
+  userStatusLabels,
+  userStatuses,
+} from '../../../../features/users/model'
+import type { UserFormValues, UserInput, UserUpdate } from '../../../../features/users/model'
+
+interface UserFormProps {
+  /** The user being edited, or blank values. Unedited fields follow it when it changes. */
+  values: UserFormValues
+  submitLabel: string
+  /** Disables the form. Keep it true after a successful save until the page navigates away. */
+  saving: boolean
+  /** The failed save, if any. Field-level messages from the API show next to their fields. */
+  error: Error | null
+  /** A link back, written by the page so it stays type-checked against the route tree. */
+  cancel: ReactNode
+  /** `values` has every field, for a create; `changes` only the edited ones, for an update. */
+  onSubmit: (values: UserInput, changes: UserUpdate) => void
+}
+
+/** Shared by the create and edit pages. The page owns the mutation and the navigation after it. */
+export function UserForm({ values, submitLabel, saving, error, cancel, onSubmit }: UserFormProps) {
+  const {
+    register,
+    control,
+    submit,
+    formState: { errors, isDirty },
+  } = useZodForm({ schema: userInputSchema, values, serverError: error, onSubmit })
+
+  return (
+    <Card className="max-w-2xl p-5">
+      <form onSubmit={submit} noValidate className="grid gap-5">
+        <fieldset disabled={saving} className="grid gap-5 sm:grid-cols-2">
+          {/* Native inputs take `register`; a component with its own value and
+              change props goes through `Controller`. */}
+          <TextField
+            label="Tên"
+            autoComplete="off"
+            error={errors.name?.message}
+            {...register('name')}
+          />
+          <TextField
+            label="Email"
+            type="email"
+            autoComplete="off"
+            error={errors.email?.message}
+            {...register('email')}
+          />
+          <Controller
+            control={control}
+            name="role"
+            render={({ field: { onChange, ...field }, fieldState }) => (
+              <ChoiceField
+                label="Vai trò"
+                options={userRoles}
+                labels={userRoleLabels}
+                error={fieldState.error?.message}
+                onValueChange={onChange}
+                {...field}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="status"
+            render={({ field: { onChange, ...field }, fieldState }) => (
+              <ChoiceField
+                label="Trạng thái"
+                options={userStatuses}
+                labels={userStatusLabels}
+                error={fieldState.error?.message}
+                onValueChange={onChange}
+                {...field}
+              />
+            )}
+          />
+        </fieldset>
+
+        {error && <FormError error={error} />}
+
+        <div className="flex justify-end gap-2">
+          {cancel}
+          <Button type="submit" variant="primary" disabled={!isDirty || saving}>
+            {saving && <Spinner className="size-3.5" />}
+            {submitLabel}
+          </Button>
+        </div>
+      </form>
+
+      <UnsavedChangesGuard dirty={isDirty} saving={saving} />
+    </Card>
+  )
+}

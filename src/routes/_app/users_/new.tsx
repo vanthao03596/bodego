@@ -8,7 +8,7 @@ import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { usersResource } from '../../../features/users/api'
 import type { UserFormValues } from '../../../features/users/model'
-import { UserForm } from '../../../features/users/user-form'
+import { UserForm } from './-components/user-form'
 
 export const Route = createFileRoute('/_app/users_/new')({
   head: () => ({ meta: [{ title: pageTitle('Thêm nhân viên', 'Nhân viên') }] }),

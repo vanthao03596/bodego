@@ -4,7 +4,7 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { ButtonLink } from '../../../../components/links'
 import { toast } from '../../../../components/toaster'
 import { usersResource } from '../../../../features/users/api'
-import { UserForm } from '../../../../features/users/user-form'
+import { UserForm } from '../-components/user-form'
 
 export const Route = createFileRoute('/_app/users_/$userId/edit')({
   component: EditUser,

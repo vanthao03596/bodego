@@ -8,7 +8,7 @@ import { pageTitle } from '../../../config/app'
 import { zonesResource } from '../../../features/shipping/api'
 import { blankMethod } from '../../../features/shipping/model'
 import type { ZoneForm as Values } from '../../../features/shipping/model'
-import { ZoneForm } from '../../../features/shipping/zone-form'
+import { ZoneForm } from './-components/zone-form'
 
 export const Route = createFileRoute('/_app/shipping_/new')({
   head: () => ({ meta: [{ title: pageTitle('Thêm khu vực', 'Vận chuyển') }] }),

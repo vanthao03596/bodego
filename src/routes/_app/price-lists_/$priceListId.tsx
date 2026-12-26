@@ -10,7 +10,7 @@ import { allChannelsQuery } from '../../../features/channels/api'
 import { allGroupsQuery } from '../../../features/customers/api'
 import { priceListsResource } from '../../../features/price-lists/api'
 import { toPriceListForm } from '../../../features/price-lists/model'
-import { PriceListForm } from '../../../features/price-lists/price-list-form'
+import { PriceListForm } from './-components/price-list-form'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 

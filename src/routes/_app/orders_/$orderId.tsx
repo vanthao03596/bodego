@@ -17,7 +17,7 @@ import { addressLines } from '../../../features/customers/model'
 import type { Address } from '../../../features/customers/model'
 import { orderActions, ordersResource } from '../../../features/orders/api'
 import { FinancialBadge, FulfillmentBadge, ReturnBadge } from '../../../features/orders/badges'
-import { DetailsDialog } from '../../../features/orders/details-dialog'
+import { DetailsDialog } from './-components/details-dialog'
 import {
   AddDialog,
   CancelDialog,
@@ -29,8 +29,8 @@ import {
   ReturnDialog,
   ShipDialog,
   TrackingDialog,
-  lineName,
-} from '../../../features/orders/dialogs'
+} from './-components/dialogs'
+import { lineName } from '../../../features/orders/draft'
 import {
   cancelReasonName,
   describeEvent,
@@ -41,9 +41,9 @@ import {
   transactionStatusName,
 } from '../../../features/orders/model'
 import type { Order } from '../../../features/orders/model'
-import { OrderItems, unshipped } from '../../../features/orders/order-items'
+import { OrderItems, unshipped } from './-components/order-items'
 import { PackingSlips } from '../../../features/orders/packing-slips'
-import { PaymentLinkButton } from '../../../features/orders/payment-link'
+import { PaymentLinkButton } from './-components/payment-link'
 import { neighbours } from '../../../features/orders/queue'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { formatCount, formatDate, formatDateTime } from '../../../lib/format'

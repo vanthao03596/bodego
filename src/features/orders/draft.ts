@@ -4,7 +4,7 @@ import { addressFormSchema, toAddressForm } from '../customers/model'
 import type { Draft } from './api'
 import { variantName } from '../products/model'
 import { gateways } from './model'
-import type { SavedDraft } from './model'
+import type { Order, SavedDraft } from './model'
 
 /**
  * Among a line's properties, the one that staff type here. Orders are stored
@@ -12,6 +12,17 @@ import type { SavedDraft } from './model'
  */
 const noteProperty = 'Note'
 export const propertyLabel = (name: string) => (name === noteProperty ? 'Ghi chú' : name)
+
+/** What a line of an order is called, with what the customer asked for. */
+export function lineName(order: Order, lineId: number) {
+  const line = order.lines.find(({ id }) => id === lineId)
+  if (!line) return 'Sản phẩm'
+  // Two of the same product can differ in what the customer asked for.
+  const wishes = Object.entries(line.properties ?? {}).map(
+    ([key, value]) => `${propertyLabel(key)}: ${String(value)}`,
+  )
+  return [variantName(line.title, line.variantTitle), ...wishes].join(', ')
+}
 
 const filled = <T extends object>(address: T) =>
   Object.values(address).some(Boolean) ? address : null
