@@ -1,5 +1,4 @@
 import { Field, FieldLabel } from '@ui-sdk/react/field'
-import { Input } from '@ui-sdk/react/input'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
 import {
   keepPreviousData,
@@ -10,7 +9,7 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import { Link, createFileRoute, notFound } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -24,7 +23,6 @@ import {
   TextField,
   TextareaField,
 } from '../../../components/form-fields'
-import { CloseIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
 import { DeleteButton, FormSection, RecordHeader, RecordPending } from '../../../components/record'
 import { PickedList, SearchPicker } from '../../../components/search-picker'
@@ -44,7 +42,7 @@ import type { Draft } from '../../../features/orders/api'
 import {
   blankDraft,
   draftFormSchema,
-  propertyLabel,
+  missingFromDraft,
   toDraftForm,
 } from '../../../features/orders/draft'
 import { gatewayLabels, gateways, quoteReason } from '../../../features/orders/model'
@@ -52,13 +50,15 @@ import type { Quote, SavedDraft } from '../../../features/orders/model'
 import { variantSearch } from '../../../features/products/api'
 import { Thumbnail } from '../../../features/products/thumbnail'
 import { variantName } from '../../../features/products/model'
+import type { VariantRow } from '../../../features/products/model'
 import { useCanEdit } from '../../../lib/auth/auth'
-import { formatCount } from '../../../lib/format'
+import { formatCount, formatList } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
 import { useDebounced } from '../../../lib/use-debounced'
 import { useZodForm } from '../../../lib/use-zod-form'
 import { cn, errorMessage } from '../../../lib/utils'
+import { DraftLine } from './-components/draft-line'
 
 export const Route = createFileRoute('/_app/orders_/new')({
   /** A draft to go on with, or a customer's cart to start from. */
@@ -164,13 +164,39 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
   // Every price that comes back means that the draft was saved.
   const stored = priced && quote !== undefined && !quoteError
 
-  // The chosen method can disappear when the address or the products change.
+  // Starts with the cheapest method, and looks again when the address or the
+  // products change, until staff choose one themselves.
+  const [picked, setPicked] = useState(saved !== null && saved.shippingMethodId !== null)
   const chosen = values.shippingMethodId
-  const gone =
-    priced && chosen !== null && !quote?.shippingOptions.some(({ methodId }) => methodId === chosen)
+  const chosenFor = useRef<string | null>(null)
   useEffect(() => {
-    if (gone) setValue('shippingMethodId', null)
-  }, [gone, setValue])
+    if (!priced || !quote || quoteError || !settled) return
+    const options = quote.shippingOptions
+    const gone = chosen !== null && !options.some(({ methodId }) => methodId === chosen)
+    // Once for each address and list: a price can depend on the method that's chosen.
+    const { address, lines: ordered, channelId, pickupLocationId } = settled
+    const reason = JSON.stringify([address, ordered, channelId, pickupLocationId])
+    if (!gone && ((picked && chosen !== null) || chosenFor.current === reason)) return
+    chosenFor.current = reason
+    const cheapest = options.reduce<(typeof options)[number] | null>(
+      (best, option) => (best === null || option.price < best.price ? option : best),
+      null,
+    )
+    const next = cheapest?.methodId ?? null
+    if (next !== chosen) setValue('shippingMethodId', next)
+  }, [priced, quote, quoteError, settled, chosen, picked, setValue])
+
+  const quantities = new Map<number, number>()
+  for (const { variantId, quantity } of values.lines) {
+    quantities.set(variantId, (quantities.get(variantId) ?? 0) + (Number(quantity) || 0))
+  }
+  const short =
+    quote?.lines.some(
+      ({ variantId, available }) =>
+        available !== null && (quantities.get(variantId) ?? 0) > available,
+    ) ?? false
+  // Without products the form itself says what's missing.
+  const missing = current.success && quote ? missingFromDraft(current.data, quote) : []
 
   const setAddress = (name: 'address' | 'billing', fields: Partial<AddressForm>) =>
     setValue(name, { ...getValues(name), ...fields }, { shouldDirty: true })
@@ -198,6 +224,32 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
       setValue('address.last_name', customer.lastName ?? '')
       setValue('address.first_name', customer.firstName ?? '')
     }
+  }
+
+  const addVariant = (variant: VariantRow) => {
+    // One with a note is another thing: the next one may need another engraving.
+    const index = getValues('lines').findIndex(
+      ({ variantId, note, properties }) => variantId === variant.id && !note && !properties,
+    )
+    if (index >= 0) {
+      const quantity = Number(getValues(`lines.${index}.quantity`)) || 0
+      setValue(`lines.${index}.quantity`, String(quantity + 1), {
+        shouldDirty: true,
+        shouldValidate: true,
+      })
+      return
+    }
+    lines.append(
+      {
+        variantId: variant.id,
+        imageId: variant.imageId,
+        label: variantName(variant.productTitle, variant.title),
+        quantity: '1',
+        note: '',
+        properties: null,
+      },
+      { shouldFocus: false },
+    )
   }
 
   const { data: channels } = useSuspenseQuery(allChannelsQuery)
@@ -284,18 +336,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   picture: <Thumbnail imageId={variant.imageId} />,
                   detail: `${formatMoney(variant.price)}${variant.tracked ? `, còn ${formatCount(variant.available)}` : ''}`,
                 })}
-                onPick={(variant) =>
-                  lines.append(
-                    {
-                      variantId: variant.id,
-                      label: variantName(variant.productTitle, variant.title),
-                      quantity: '1',
-                      note: '',
-                      properties: null,
-                    },
-                    { shouldFocus: false },
-                  )
-                }
+                onPick={addVariant}
                 error={errors.lines?.message ?? errors.lines?.root?.message}
               />
               {lines.fields.length > 0 && (
@@ -309,49 +350,26 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                       ? quote!.lines[index]
                       : same?.[0]
                     return (
-                      <li key={line.key} className="flex flex-wrap items-center gap-3 py-3">
-                        <div className="min-w-40 flex-1">
-                          <p className="font-medium">{line.label}</p>
-                          {Object.entries(line.properties ?? {}).map(([name, value]) => (
-                            <p key={name} className="text-gray-600 dark:text-gray-400">
-                              {propertyLabel(name)}: {String(value)}
-                            </p>
-                          ))}
-                          {price && (
-                            <p className="text-gray-600 dark:text-gray-400">
-                              {formatMoney(price.unitPrice)} mỗi sản phẩm
-                              {price.discount > 0 && `, giảm ${formatMoney(price.discount)}`}
-                            </p>
-                          )}
-                        </div>
-                        <Input
-                          aria-label={`Số lượng ${line.label}`}
-                          inputMode="numeric"
-                          autoComplete="off"
-                          aria-invalid={errors.lines?.[index]?.quantity ? true : undefined}
-                          className="w-20 text-right"
-                          {...register(`lines.${index}.quantity`)}
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Bỏ ${line.label}`}
-                          onClick={() => lines.remove(index)}
-                        >
-                          <CloseIcon />
-                        </Button>
-                        <TextField
-                          label={`Ghi chú cho ${line.label}`}
-                          placeholder="Ví dụ: tên cần khắc"
-                          autoComplete="off"
-                          className="w-full"
-                          error={errors.lines?.[index]?.note?.message}
-                          {...register(`lines.${index}.note`)}
-                        />
-                      </li>
+                      <DraftLine
+                        key={line.key}
+                        line={line}
+                        price={price}
+                        wanted={quantities.get(line.variantId) ?? 0}
+                        quantity={register(`lines.${index}.quantity`)}
+                        quantityInvalid={errors.lines?.[index]?.quantity !== undefined}
+                        note={register(`lines.${index}.note`)}
+                        noteError={errors.lines?.[index]?.note?.message}
+                        onRemove={() => lines.remove(index)}
+                      />
                     )
                   })}
                 </ul>
+              )}
+              {priced && quote && !quote.inStock && !short && (
+                <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+                  Không địa điểm nào có đủ tất cả sản phẩm này. Hãy chuyển kho trước, hoặc tách
+                  thành nhiều đơn.
+                </p>
               )}
             </FormSection>
 
@@ -483,8 +501,12 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   render={({ field }) => (
                     <ShippingOptions
                       quote={values.lines.length > 0 ? quote : undefined}
+                      addressed={!current.success || current.data.address !== null}
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={(methodId) => {
+                        setPicked(true)
+                        field.onChange(methodId)
+                      }}
                     />
                   )}
                 />
@@ -541,12 +563,17 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 <Button
                   type="submit"
                   variant="primary"
-                  // Without products the form itself says what's missing.
-                  disabled={saving || (current.success && (!priced || !!quote?.needsShipping))}
+                  aria-describedby={missing.length > 0 ? 'missing' : undefined}
+                  disabled={saving || (current.success && (!priced || missing.length > 0))}
                 >
                   {saving && <Spinner className="size-3.5" />}
                   {saving ? 'Đang tạo đơn' : 'Đặt hàng'}
                 </Button>
+              )}
+              {canEdit && started && missing.length > 0 && (
+                <p id="missing" role="status" className="text-sm">
+                  Để đặt hàng, còn cần {formatList(missing)}.
+                </p>
               )}
               {stored && !saving && (
                 <p role="status" className="text-xs text-gray-600 dark:text-gray-400">
@@ -568,10 +595,12 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
 
 function ShippingOptions({
   quote,
+  addressed,
   value,
   onValueChange,
 }: {
   quote: Quote | undefined
+  addressed: boolean
   value: number | null
   onValueChange: (value: number) => void
 }) {
@@ -585,8 +614,9 @@ function ShippingOptions({
   if (quote.shippingOptions.length === 0) {
     return (
       <p className="text-sm text-gray-600 dark:text-gray-400">
-        Không có phương thức nào giao đến địa chỉ này. Kiểm tra tỉnh, thành phố hoặc cài đặt vận
-        chuyển.
+        {addressed
+          ? 'Không có phương thức nào giao đến địa chỉ này. Kiểm tra tỉnh, thành phố hoặc cài đặt vận chuyển.'
+          : 'Nhập địa chỉ giao hàng để xem phương thức vận chuyển.'}
       </p>
     )
   }
@@ -615,7 +645,7 @@ function Totals({ quote, className }: { quote: Quote; className?: string }) {
   const rows = [
     ['Tạm tính', quote.subtotal],
     ...(quote.discountTotal > 0 ? ([['Khuyến mãi', -quote.discountTotal]] as const) : []),
-    ['Vận chuyển', quote.shippingTotal],
+    ['Vận chuyển', quote.needsShipping ? null : quote.shippingTotal],
     ['Thuế', quote.taxTotal],
   ] as const
   return (
@@ -623,7 +653,7 @@ function Totals({ quote, className }: { quote: Quote; className?: string }) {
       {rows.map(([label, amount]) => (
         <div key={label} className="flex justify-between gap-4">
           <dt>{label}</dt>
-          <dd className="tabular-nums">{formatMoney(amount)}</dd>
+          <dd className="tabular-nums">{amount === null ? 'Chưa chọn' : formatMoney(amount)}</dd>
         </div>
       ))}
       <div className="flex justify-between gap-4 text-base font-semibold">

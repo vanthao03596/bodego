@@ -50,13 +50,15 @@ type Quote struct {
 	Codes           []QuoteCode     `json:"codes" nullable:"false"`
 	ShippingOptions []QuoteShipping `json:"shippingOptions" nullable:"false"`
 	NeedsShipping   bool            `json:"needsShipping" doc:"True until a shipping method that still exists is chosen."`
+	InStock         bool            `json:"inStock" doc:"Whether one location has everything, which it takes to place the order."`
 }
 
 // QuoteLine is the price of one line.
 type QuoteLine struct {
-	VariantID int64 `json:"variantId"`
-	UnitPrice int64 `json:"unitPrice"`
-	Discount  int64 `json:"discount"`
+	VariantID int64  `json:"variantId"`
+	UnitPrice int64  `json:"unitPrice"`
+	Discount  int64  `json:"discount"`
+	Available *int64 `json:"available" doc:"The most that one location can send. Null when it can always be sold."`
 }
 
 // QuoteCode says whether a discount code works, and if not, why.
@@ -90,7 +92,7 @@ func registerDrafts(api huma.API, h handlers, currency string) {
 			if err != nil {
 				return nil, err
 			}
-			return rest.Reply(h.quote(ctx, res, unknown))
+			return rest.Reply(h.quote(ctx, in.ID, res, unknown))
 		})
 
 	type placeBody struct {
@@ -174,7 +176,7 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft, currency s
 	return unknown, err
 }
 
-func (h handlers) quote(ctx context.Context, res *pricing.Result, unknown []string) (Quote, error) {
+func (h handlers) quote(ctx context.Context, cart string, res *pricing.Result, unknown []string) (Quote, error) {
 	q := res.Quote
 	out := Quote{
 		Subtotal: q.Subtotal, DiscountTotal: q.DiscountTotal, ShippingTotal: q.ShippingTotal, TaxTotal: q.TaxTotal, Total: q.Total,
@@ -182,7 +184,11 @@ func (h handlers) quote(ctx context.Context, res *pricing.Result, unknown []stri
 	}
 	for _, line := range q.Lines {
 		row := QuoteLine{UnitPrice: line.UnitPrice}
-		if err := h.pool.QueryRow(ctx, `SELECT variant_id FROM cart_line WHERE id = $1`, line.CartLineID).Scan(&row.VariantID); err != nil {
+		if err := h.pool.QueryRow(ctx, `
+			SELECT l.variant_id, CASE WHEN i.tracked AND NOT v.oversell THEN
+			  greatest(0, (SELECT coalesce(max(s.available), 0) FROM stock_level s WHERE s.inventory_item_id = i.id)) END
+			FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id WHERE l.id = $1`,
+			line.CartLineID).Scan(&row.VariantID, &row.Available); err != nil {
 			return out, err
 		}
 		for _, amount := range line.Allocations {
@@ -199,7 +205,16 @@ func (h handlers) quote(ctx context.Context, res *pricing.Result, unknown []stri
 	for _, o := range res.ShippingOptions {
 		out.ShippingOptions = append(out.ShippingOptions, QuoteShipping{MethodID: o.MethodID, Name: o.Name, Price: o.Price})
 	}
-	return out, nil
+	// The same test as in place_order.
+	err := h.pool.QueryRow(ctx, `
+		WITH n AS (
+		  SELECT v.inventory_item_id, bool_or(v.oversell) AS oversell, sum(l.quantity) AS qty
+		  FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id
+		  WHERE l.cart_id = $1 AND i.tracked GROUP BY v.inventory_item_id)
+		SELECT EXISTS (SELECT 1 FROM location c WHERE NOT EXISTS (
+		  SELECT 1 FROM n LEFT JOIN stock_level s ON s.location_id = c.id AND s.inventory_item_id = n.inventory_item_id
+		  WHERE s.location_id IS NULL OR (NOT n.oversell AND s.available < n.qty)))`, cart).Scan(&out.InStock)
+	return out, err
 }
 
 // properties makes "none" NULL instead of the JSON value null.

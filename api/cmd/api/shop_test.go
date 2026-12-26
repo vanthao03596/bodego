@@ -52,7 +52,8 @@ type orderDetail struct {
 
 type quoteBody struct {
 	Subtotal, DiscountTotal, ShippingTotal, TaxTotal, Total int64
-	NeedsShipping                                           bool
+	NeedsShipping, InStock                                  bool
+	Lines                                                   []struct{ Available *int64 }
 	Codes                                                   []struct {
 		Code, Reason string
 		Applied      bool
@@ -213,6 +214,43 @@ func TestOrderFromDraftToRefund(t *testing.T) {
 	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/cancel", other.ID), `{"reason":"customer","restock":true}`).decode(t, &other)
 	if other.FinancialStatus != "voided" {
 		t.Errorf("after cancelling: %+v", other)
+	}
+}
+
+// Placing an order takes one location that has everything.
+func TestDraftStock(t *testing.T) {
+	b, p, _ := openShop(t)
+	path := "/v1/draft-orders/" + uuid.New().String()
+	quote := func(quantities ...int) quoteBody {
+		t.Helper()
+		var lines []string
+		for i, n := range quantities {
+			lines = append(lines, fmt.Sprintf(`{"variantId":%d,"quantity":%d}`, p.Variants[i].ID, n))
+		}
+		var q quoteBody
+		b.want(200, "PUT", path, `{"paymentMethod":"cod","lines":[`+strings.Join(lines, ",")+`]}`).decode(t, &q)
+		return q
+	}
+	if q := quote(10); !q.InStock || *q.Lines[0].Available != 10 {
+		t.Errorf("10 of 10: %+v", q)
+	}
+	if q := quote(11); q.InStock || *q.Lines[0].Available != 10 {
+		t.Errorf("11 of 10: %+v", q)
+	}
+	var second ref
+	b.want(201, "POST", "/v1/locations", `{"name":"Second","priority":2}`).decode(t, &second)
+	for i, delta := range []int{4, 3} {
+		b.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/adjustments", p.Variants[i].InventoryItemID),
+			fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":%d,"reason":"received"}`, uuid.New(), second.ID, delta))
+	}
+	if q := quote(11); q.InStock || *q.Lines[0].Available != 10 {
+		t.Errorf("11 of 10 + 4: %+v", q)
+	}
+	if q := quote(4, 3); !q.InStock {
+		t.Errorf("all in the second: %+v", q)
+	}
+	if q := quote(5, 3); q.InStock || *q.Lines[0].Available != 10 || *q.Lines[1].Available != 3 {
+		t.Errorf("in two places: %+v", q)
 	}
 }
 

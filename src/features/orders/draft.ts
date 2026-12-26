@@ -4,7 +4,7 @@ import { addressFormSchema, toAddressForm } from '../customers/model'
 import type { Draft } from './api'
 import { variantName } from '../products/model'
 import { gateways } from './model'
-import type { Order, SavedDraft } from './model'
+import type { Order, Quote, SavedDraft } from './model'
 
 /**
  * Among a line's properties, the one that staff type here. Orders are stored
@@ -34,6 +34,7 @@ export const draftFormSchema = z
       .array(
         z.object({
           variantId: z.number(),
+          imageId: z.string().nullable(),
           label: z.string(),
           /** What the customer asked for, such as a name to engrave. */
           note: z.string().trim().max(500, 'Nhập tối đa 500 ký tự.'),
@@ -79,6 +80,17 @@ export const draftFormSchema = z
   }))
 export type DraftForm = z.input<typeof draftFormSchema>
 
+/** What the API would refuse to place the order without. */
+export function missingFromDraft(draft: Draft, quote: Quote) {
+  const delivered =
+    draft.pickupLocationId === null && (quote.needsShipping || draft.shippingMethodId !== null)
+  return [
+    ...(draft.phone || draft.email ? [] : ['số điện thoại hoặc email']),
+    ...(delivered && draft.address === null ? ['địa chỉ giao hàng'] : []),
+    ...(delivered && draft.shippingMethodId === null ? ['phương thức vận chuyển'] : []),
+  ]
+}
+
 export const blankDraft: DraftForm = {
   lines: [],
   customer: null,
@@ -101,6 +113,7 @@ export const toDraftForm = (saved: SavedDraft): DraftForm => ({
     const { [noteProperty]: note, ...properties } = line.properties ?? {}
     return {
       variantId: line.variantId,
+      imageId: line.imageId,
       label: variantName(line.productTitle, line.variantTitle),
       quantity: String(line.quantity),
       note: typeof note === 'string' ? note : '',

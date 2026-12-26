@@ -381,6 +381,8 @@ export const quoteSchema = z.object({
       variantId: z.number().int(),
       unitPrice: z.number().int(),
       discount: z.number().int(),
+      /** The most that one location can send. Null when it can always be sold. */
+      available: z.number().int().nullable(),
     }),
   ),
   codes: z.array(z.object({ code: z.string(), applied: z.boolean(), reason: z.string() })),
@@ -388,6 +390,8 @@ export const quoteSchema = z.object({
     z.object({ methodId: z.number().int(), name: z.string(), price: z.number().int() }),
   ),
   needsShipping: z.boolean(),
+  /** Whether one location has everything, which it takes to place the order. */
+  inStock: z.boolean(),
 })
 export type Quote = z.infer<typeof quoteSchema>
 
@@ -433,6 +437,7 @@ export const savedDraftSchema = z.object({
       productTitle: z.string(),
       variantTitle: z.string(),
       quantity: z.number().int(),
+      imageId: z.string().nullable(),
       properties: z.record(z.string(), z.unknown()).nullable(),
     }),
   ),
