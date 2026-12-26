@@ -21,7 +21,7 @@ const flags = [
 ] as const
 type TextKey = (typeof texts)[number][0]
 type Flag = (typeof flags)[number][0]
-export type VariantChanges = Partial<Pick<VariantForm, TextKey | Flag>>
+export type VariantChanges = Partial<Pick<VariantForm, TextKey | Flag | 'imageId'>>
 
 /** Everything about one variant, or what several have in common. The form still has to be saved. */
 export function VariantDetailsDialog({

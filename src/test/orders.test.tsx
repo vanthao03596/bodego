@@ -96,6 +96,7 @@ const shirt: VariantRow = {
   sku: 'S-M',
   price: 150_000,
   tracked: true,
+  imageId: null,
   available: 9,
 }
 const customer: Customer = {

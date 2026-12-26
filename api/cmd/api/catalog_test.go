@@ -122,6 +122,70 @@ func TestProductDescriptionAndImages(t *testing.T) {
 	b.want(204, "DELETE", path, "")
 }
 
+func TestVariantImages(t *testing.T) {
+	b, p, _ := openShop(t)
+	path := fmt.Sprintf("/v1/products/%d", p.ID)
+	var picture bytes.Buffer
+	if err := png.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	upload := func() string {
+		var out struct{ ID string }
+		b.want(201, "POST", "/v1/images", picture.String(), "Content-Type", "image/png").decode(t, &out)
+		return out.ID
+	}
+	front, large, other := upload(), upload(), upload()
+	type detail struct{ Variants []struct{ ImageID *string } }
+	images := func(d detail) string {
+		var out []string
+		for _, v := range d.Variants {
+			if v.ImageID == nil {
+				out = append(out, "none")
+			} else {
+				out = append(out, *v.ImageID)
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	variants := func(imageID string) string {
+		return fmt.Sprintf(`"options":[{"name":"Size","values":["M","L"]}],"variants":[
+			{"id":%d,"optionValues":["M"],"price":100000,"sku":"TEE-M","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false},
+			{"id":%d,"imageId":%q,"optionValues":["L"],"price":120000,"sku":"TEE-L","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false}]`,
+			p.Variants[0].ID, p.Variants[1].ID, imageID)
+	}
+	var got detail
+	b.want(200, "PATCH", path, fmt.Sprintf(`{"images":[{"id":%q},{"id":%q}],%s}`, front, large, variants(large))).decode(t, &got)
+	if images(got) != "none "+large {
+		t.Errorf("saved %s", images(got))
+	}
+	// Someone who chooses a variant sees its own image, or else the product's.
+	var list struct {
+		Items []struct{ Title, ImageID string }
+	}
+	b.want(200, "GET", "/v1/variants", "").decode(t, &list)
+	for _, v := range list.Items {
+		if want := map[string]string{"M": front, "L": large}[v.Title]; v.ImageID != want {
+			t.Errorf("%s has %s, want %s", v.Title, v.ImageID, want)
+		}
+	}
+	res := b.want(409, "PATCH", path, "{"+variants(other)+"}")
+	if !strings.Contains(res.body, "một trong các ảnh của sản phẩm") {
+		t.Error(res.body)
+	}
+
+	// Another order keeps it; taking the image out of the product clears it.
+	b.want(200, "PATCH", path, fmt.Sprintf(`{"images":[{"id":%q},{"id":%q}]}`, large, front)).decode(t, &got)
+	if images(got) != "none "+large {
+		t.Errorf("after the order: %s", images(got))
+	}
+	b.want(200, "PATCH", path, fmt.Sprintf(`{"images":[{"id":%q}]}`, front)).decode(t, &got)
+	if images(got) != "none none" {
+		t.Errorf("after removing it: %s", images(got))
+	}
+	b.want(200, "PATCH", path, fmt.Sprintf(`{"images":[{"id":%q}],%s}`, large, variants(large)))
+	b.want(204, "DELETE", path, "")
+}
+
 func TestChannels(t *testing.T) {
 	b, p, _ := openShop(t)
 	var website, market struct {

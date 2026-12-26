@@ -88,7 +88,10 @@ func saveImages(ctx context.Context, tx pgx.Tx, productID int64, images []Produc
 			return err
 		}
 	}
-	return nil
+	// A variant can't keep an image that its product no longer has.
+	_, err := tx.Exec(ctx, `UPDATE product_variant v SET image_id = NULL WHERE product_id = $1 AND image_id IS NOT NULL
+		AND NOT EXISTS (SELECT 1 FROM product_image m WHERE m.product_id = v.product_id AND m.image_id = v.image_id)`, productID)
+	return err
 }
 
 var descriptionPolicy = func() *bluemonday.Policy {

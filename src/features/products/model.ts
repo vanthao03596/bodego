@@ -58,6 +58,8 @@ export const productSchema = z.object({
     z.object({
       id: z.number().int(),
       title: z.string(),
+      /** One of the product's images. */
+      imageId: z.string().nullable(),
       optionValues: z.array(z.string()),
       price: z.number().int(),
       compareAtPrice: z.number().int().nullable(),
@@ -87,6 +89,8 @@ export const variantRowSchema = z.object({
   price: z.number().int(),
   tracked: z.boolean(),
   available: z.number().int(),
+  /** Its own image, or else the product's first. */
+  imageId: z.string().nullable(),
 })
 export type VariantRow = z.infer<typeof variantRowSchema>
 
@@ -97,6 +101,7 @@ export const variantName = (product: string, variant: string | null) =>
 export const variantFormSchema = z.object({
   /** 0 for one that isn't saved yet. */
   id: z.number(),
+  imageId: z.string().nullable(),
   optionValues: z.array(z.string()),
   price: requiredMoney,
   compareAtPrice: optionalMoney,
@@ -168,6 +173,7 @@ export type ProductInput = z.output<typeof productFormSchema>
 
 export const blankVariant: VariantForm = {
   id: 0,
+  imageId: null,
   optionValues: [],
   price: '',
   compareAtPrice: '',
@@ -197,6 +203,7 @@ export function toProductForm(product: Product): ProductForm {
     options: product.options,
     variants: product.variants.map((variant) => ({
       id: variant.id,
+      imageId: variant.imageId,
       optionValues: variant.optionValues,
       price: moneyText(variant.price),
       compareAtPrice: moneyText(variant.compareAtPrice),

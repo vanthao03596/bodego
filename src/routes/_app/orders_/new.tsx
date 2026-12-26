@@ -50,6 +50,7 @@ import {
 import { gatewayLabels, gateways, quoteReason } from '../../../features/orders/model'
 import type { Quote, SavedDraft } from '../../../features/orders/model'
 import { variantSearch } from '../../../features/products/api'
+import { Thumbnail } from '../../../features/products/thumbnail'
 import { variantName } from '../../../features/products/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { formatCount } from '../../../lib/format'
@@ -277,6 +278,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 option={(variant) => ({
                   key: String(variant.id),
                   label: variantName(variant.productTitle, variant.title),
+                  picture: <Thumbnail imageId={variant.imageId} />,
                   detail: `${formatMoney(variant.price)}${variant.tracked ? `, còn ${formatCount(variant.available)}` : ''}`,
                 })}
                 onPick={(variant) =>

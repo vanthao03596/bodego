@@ -69,6 +69,7 @@ it('an agent can find every control of the variants, and set a price', async () 
   const variant = (id: number, size: string) => ({
     id,
     title: size,
+    imageId: null,
     optionValues: [size],
     price: 100_000,
     compareAtPrice: null,
