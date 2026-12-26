@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
+import { formatPhone } from '../../lib/format'
 import { optionalWhole } from '../../lib/money'
 
 export const customerStates = ['guest', 'active', 'disabled'] as const
@@ -49,7 +50,7 @@ export const addressLines = (address: Address) =>
     address.address1,
     [address.ward, address.city].filter(Boolean).join(', '),
     address.country,
-    address.phone,
+    address.phone && formatPhone(address.phone),
   ].filter(Boolean)
 
 export const customerSchema = z.object({

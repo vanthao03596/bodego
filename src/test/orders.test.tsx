@@ -19,6 +19,7 @@ const order: Order = {
   financialStatus: 'pending',
   fulfillmentStatus: 'unfulfilled',
   returnStatus: 'no_return',
+  deliveryStatus: null,
   channelId: null,
   channel: null,
   note: null,
@@ -186,7 +187,7 @@ describe('an order', () => {
     await openApp('/orders/1')
     await user.click(await button('Giao hàng'))
     const quantity = await screen.findByRole('textbox', { name: 'Shirt, M' })
-    const ship = await button('Xác nhận đã giao')
+    const ship = await button('Xác nhận đã gửi')
 
     await user.clear(quantity)
     await user.type(quantity, '3')
@@ -195,7 +196,7 @@ describe('an order', () => {
     await user.type(quantity, '1')
     await user.click(ship)
 
-    await screen.findByText('Đã xác nhận giao hàng.')
+    await screen.findByText('Đã xác nhận gửi hàng.')
     expect(api.requests.find(({ method }) => method === 'POST')?.body).toMatchObject({
       fulfillmentOrderId: 21,
       items: [{ fulfillmentOrderLineId: 31, quantity: 1 }],
@@ -250,6 +251,82 @@ describe('the next step', () => {
     await more(user, 'In phiếu giao hàng')
     await waitFor(() => expect(print).toHaveBeenCalledOnce())
     await waitFor(() => expect(document.querySelector('.print-sheets')).toBeNull())
+  })
+})
+
+describe('a parcel on its way', () => {
+  const shipped = (deliveryStatus: string): Order => ({
+    ...order,
+    fulfillmentStatus: 'fulfilled',
+    deliveryStatus,
+    fulfillmentOrders: [],
+    fulfillments: [
+      {
+        id: 51,
+        name: '#1001-F1',
+        carrier: 'GHN',
+        trackingNumber: 'G1',
+        createdAt: '2026-01-03T00:00:00Z',
+        deliveryStatus,
+        deliveryChangedAt: null,
+        lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2 }],
+      },
+    ],
+  })
+  const path = 'POST /v1/orders/1/fulfillments/51/delivery'
+
+  it('arrives', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/orders/1'] = () => shipped('in_transit')
+    api.on[path] = () => shipped('delivered')
+    await openApp('/orders/1')
+    expect(await screen.findAllByText('Đang giao')).toHaveLength(2) // The order and the parcel.
+    await user.click(await button('Khách đã nhận'))
+    await screen.findByText('#1001-F1: khách đã nhận.')
+    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+      status: 'delivered',
+    })
+    expect(screen.queryByRole('button', { name: 'Khách đã nhận' })).toBeNull()
+  })
+
+  it('is refused only after asking', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/orders/1'] = () => shipped('in_transit')
+    api.on[path] = () => shipped('refused')
+    await openApp('/orders/1')
+    await user.click(await button('Thao tác với #1001-F1'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Khách không nhận' }))
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Khách không nhận #1001-F1?',
+    })
+    expect(api.requests.some(({ method }) => method === 'POST')).toBe(false)
+    await user.click(within(dialog).getByRole('button', { name: 'Khách không nhận' }))
+    await screen.findByText('#1001-F1: khách không nhận.')
+    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+      status: 'refused',
+    })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('that was refused is taken back before any money', async () => {
+    const record = {
+      id: 41,
+      name: '#1001-R1',
+      status: 'open',
+      declineReason: null,
+      shippingFee: 0,
+      createdAt: '2026-01-04T00:00:00Z',
+      closedAt: null,
+      lines: [],
+    }
+    api.on['GET /v1/orders/1'] = () => ({
+      ...shipped('refused'),
+      balance: -330_000,
+      returns: [record],
+    })
+    await openApp('/orders/1')
+    expect(await button('Nhận hàng trả #1001-R1')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Ghi nhận thanh toán' })).toBeNull()
   })
 })
 
@@ -321,6 +398,8 @@ describe('changes to a placed order', () => {
       carrier: null,
       trackingNumber: null,
       createdAt: '2026-01-03T00:00:00Z',
+      deliveryStatus: 'delivered',
+      deliveryChangedAt: null,
       lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2 }],
     }
     const lines = [{ ...order.lines[0], properties: { Note: 'For An' } }]
@@ -376,6 +455,7 @@ describe('lists', () => {
     financialStatus: 'paid',
     fulfillmentStatus: 'fulfilled',
     returnStatus: 'no_return',
+    deliveryStatus: null,
     cancelledAt: null,
     closedAt: null,
     itemCount: 2,
@@ -396,6 +476,23 @@ describe('lists', () => {
     window.getSelection()?.removeAllRanges()
     await user.click(cell)
     await screen.findByRole('heading', { name: '#1001' })
+  })
+
+  it('mark the parcels of several orders as delivered', async () => {
+    const user = userEvent.setup()
+    const orders = [row(1, order.createdAt), row(2, order.createdAt), row(3, order.createdAt)]
+    api.on['GET /v1/orders'] = () =>
+      page(orders.map((one, i) => ({ ...one, deliveryStatus: i === 0 ? null : 'in_transit' })))
+    api.on['POST /v1/orders/batch/deliveries'] = () => ({
+      results: [2, 3].map((orderId) => ({ orderId, error: null })),
+    })
+    await openApp('/orders')
+    await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
+    await user.click(await button('Khách đã nhận (2)'))
+    await screen.findByText('Khách của 2 đơn đã nhận hàng.')
+    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+      orderIds: [2, 3],
+    })
   })
 
   it('ship several orders at once and keep those that were refused', async () => {
@@ -422,12 +519,12 @@ describe('lists', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Giao 2 đơn hàng' })
     await user.type(within(dialog).getByLabelText('Đơn vị vận chuyển'), 'GHN')
     await user.type(within(dialog).getByLabelText('Mã vận đơn #1001, Mai'), 'G1')
-    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận đã giao' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Xác nhận đã gửi' }))
     await within(dialog).findByText('Không còn gì để giao.')
     expect(within(dialog).queryByLabelText('Mã vận đơn #1001, Mai')).toBeNull()
 
     await user.click(within(dialog).getByRole('button', { name: 'Thử lại' }))
-    await screen.findByText('Đã giao 2 đơn.')
+    await screen.findByText('Đã gửi 2 đơn.')
     expect(screen.queryByText('Đã chọn 3 đơn')).toBeNull()
     const sent = api.requests.filter(({ method }) => method === 'POST').map(({ body }) => body)
     expect(sent).toEqual([
@@ -525,6 +622,7 @@ describe('from any page', () => {
           financialStatus: 'paid',
           fulfillmentStatus: 'fulfilled',
           returnStatus: 'no_return',
+          deliveryStatus: null,
           cancelledAt: null,
           closedAt: null,
           itemCount: 2,

@@ -87,6 +87,11 @@ type Tracking struct {
 	TrackingNumber string `json:"trackingNumber" maxLength:"100"`
 }
 
+// Delivery is what became of a parcel.
+type Delivery struct {
+	Status string `json:"status" enum:"in_transit,delivered,refused"`
+}
+
 // Refusal declines a return.
 type Refusal struct {
 	Reason string `json:"reason" maxLength:"500" required:"false"`
@@ -151,6 +156,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 		State       string   `query:"state" enum:"valid,open,archived,cancelled" doc:"valid is every order that wasn't cancelled, as the dashboard counts them."`
 		Financial   []string `query:"financial,explode" enum:"pending,partially_paid,paid,partially_refunded,refunded,voided"`
 		Fulfillment []string `query:"fulfillment,explode" enum:"unfulfilled,partially_fulfilled,fulfilled,not_required"`
+		Delivery    string   `query:"delivery" enum:"in_transit,delivered,refused" doc:"Orders with a parcel that is on its way, arrived or was refused."`
 		Needs       string   `query:"needs" enum:"shipping,payment,refund,return" doc:"The orders behind the counts on the dashboard."`
 		CustomerID  int64    `query:"customerId" minimum:"0"`
 		From        string   `query:"from" format:"date" doc:"Placed on this day or later."`
@@ -159,7 +165,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 	rest.Handle(api, http.MethodGet, "/v1/orders", "List orders", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
 		return rest.Reply(rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT o.id, o.number, o.created_at, ` + customerName + ` AS customer,
-				coalesce(o.phone, nullif(o.shipping_address->>'phone', ''), c.phone) AS phone, o.financial_status, o.fulfillment_status, o.return_status,
+				coalesce(o.phone, nullif(o.shipping_address->>'phone', ''), c.phone) AS phone, o.financial_status, o.fulfillment_status, o.return_status, ` + deliveryStatus + ` AS delivery_status,
 				o.cancelled_at, o.closed_at,
 				(SELECT current_total::bigint FROM order_balance b WHERE b.order_id = o.id) AS total,
 				(SELECT balance::bigint FROM order_balance b WHERE b.order_id = o.id) AS balance,
@@ -173,6 +179,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 					WHEN 'cancelled' THEN o.cancelled_at IS NOT NULL ELSE true END
 				AND (cardinality(@financial::text[]) = 0 OR o.financial_status = ANY (@financial))
 				AND (cardinality(@fulfillment::text[]) = 0 OR o.fulfillment_status = ANY (@fulfillment))
+				AND (@delivery = '' OR EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id AND f.delivery_status = @delivery))
 				AND CASE @needs
 					WHEN 'shipping' THEN o.cancelled_at IS NULL AND o.closed_at IS NULL AND o.fulfillment_status IN ('unfulfilled', 'partially_fulfilled')
 					WHEN 'payment' THEN (SELECT balance FROM order_balance b WHERE b.order_id = o.id) < 0
@@ -182,7 +189,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				AND (@customer = 0 OR o.customer_id = @customer)
 				AND o.created_at >= coalesce(nullif(@from, '')::date::timestamp AT TIME ZONE @timezone, '-infinity')
 				AND o.created_at < coalesce((nullif(@to, '')::date + 1)::timestamp AT TIME ZONE @timezone, 'infinity')`,
-			Args: pgx.NamedArgs{"phone": customer.PhoneSearch(in.Q), "state": in.State, "needs": in.Needs, "customer": in.CustomerID, "from": in.From, "to": in.To, "timezone": timezone,
+			Args: pgx.NamedArgs{"phone": customer.PhoneSearch(in.Q), "state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "from": in.From, "to": in.To, "timezone": timezone,
 				"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...)},
 			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "total": "total", "customer": rest.ByText("customer")},
 		}))
@@ -258,6 +265,20 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 					in.ID, auth.User(ctx).ID, name)
 				return in.ID, err
 			}, read)
+		})
+	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/fulfillments/{fulfillmentId}/delivery", "Say what became of a parcel; refusing it starts a return",
+		func(ctx context.Context, in *struct {
+			ID            int64 `path:"id" minimum:"1"`
+			FulfillmentID int64 `path:"fulfillmentId" minimum:"1"`
+			Body          Delivery
+		}) (*rest.Output[Order], error) {
+			if err := h.belongs(ctx, `SELECT 1 FROM fulfillment WHERE id = $1 AND order_id = $2`, in.FulfillmentID, in.ID); err != nil {
+				return nil, err
+			}
+			if err := shop.SetDelivery(ctx, in.FulfillmentID, in.Body.Status, auth.User(ctx).ID); err != nil {
+				return nil, err
+			}
+			return rest.Reply(read(ctx, pool, in.ID))
 		})
 	answer := func(path, summary string, approve bool) {
 		rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}/"+path, summary,

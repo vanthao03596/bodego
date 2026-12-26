@@ -104,11 +104,13 @@ function orderSteps(order: Order) {
 
   // Whoever chose to pay first waits for nothing but their money.
   const payFirst = !['cod', 'cash', undefined].includes(expectedGateway(order))
+  const refused = order.deliveryStatus === 'refused'
   const [next, ...others] = [
+    ...(refused ? receive : []),
     ...(payFirst ? pay : []),
     ...ship,
     ...(payFirst ? [] : pay),
-    ...receive,
+    ...(refused ? [] : receive),
     ...(order.balance > 0 ? refund : []),
   ]
   const canReturn = order.fulfillments.some(({ lines }) =>
@@ -131,7 +133,11 @@ function OrderActions({ order, onOpen }: { order: Order; onOpen: (open: Open) =>
   const archived = order.closedAt !== null
   const { next, more } = orderSteps(order)
   const finished =
-    !next && !cancelled && !archived && !order.returns.some(({ status }) => status === 'requested')
+    !next &&
+    !cancelled &&
+    !archived &&
+    order.deliveryStatus !== 'in_transit' &&
+    !order.returns.some(({ status }) => status === 'requested')
   const toggleArchived = () =>
     archive.mutate(
       { archived: !archived },
@@ -245,7 +251,7 @@ function OrderPage() {
             {cancelled && <Badge tone="red">Đã hủy</Badge>}
             {!cancelled && order.closedAt && <Badge>Đã lưu trữ</Badge>}
             <FinancialBadge status={order.financialStatus} />
-            <FulfillmentBadge status={order.fulfillmentStatus} />
+            <FulfillmentBadge order={order} />
             <ReturnBadge status={order.returnStatus} />
           </span>
         }

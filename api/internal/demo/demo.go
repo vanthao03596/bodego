@@ -397,6 +397,13 @@ func (d *shop) handle(ctx context.Context, id int64, gateway string, age time.Du
 	if age < 4*24*time.Hour {
 		return nil // On its way.
 	}
+	delivery := "delivered"
+	if gateway == "cod" && luck < 16 {
+		delivery = "refused"
+	}
+	if err := d.deliver(ctx, id, delivery); err != nil || delivery == "refused" {
+		return err
+	}
 	if gateway == "cod" {
 		if err := d.pay(ctx, id, gateway); err != nil {
 			return err
@@ -425,6 +432,19 @@ func (d *shop) ship(ctx context.Context, id int64) error {
 		if _, err := d.Fulfill(ctx, uuid.New().String(), store.Shipment{
 			FulfillmentOrderID: shipment, Carrier: "GHN", TrackingNumber: fmt.Sprintf("GHN%08d", d.random.IntN(100_000_000)),
 		}, 0); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (d *shop) deliver(ctx context.Context, id int64, status string) error {
+	var parcels []int64
+	if err := d.ids(ctx, &parcels, `SELECT id FROM fulfillment WHERE order_id = $1 ORDER BY id`, id); err != nil {
+		return err
+	}
+	for _, parcel := range parcels {
+		if err := d.SetDelivery(ctx, parcel, status, 0); err != nil {
 			return err
 		}
 	}
@@ -460,7 +480,8 @@ func (d *shop) backdate(ctx context.Context, id int64, age time.Duration) error 
 			   closed_at = CASE WHEN closed_at IS NOT NULL THEN now() - make_interval(secs => $2::float8 - $3::float8) END WHERE id = $1`,
 			`UPDATE order_event SET created_at = now() - make_interval(secs => $2::float8 - CASE WHEN type LIKE 'order_placed%' THEN 0 ELSE $3::float8 END) WHERE order_id = $1`,
 			`UPDATE payment_transaction SET created_at = now() - make_interval(secs => $2::float8 - CASE WHEN status = 'pending' THEN 0 ELSE $3::float8 END) WHERE order_id = $1`,
-			`UPDATE fulfillment SET created_at = now() - make_interval(secs => $2::float8 - $3::float8) WHERE order_id = $1`,
+			`UPDATE fulfillment SET created_at = now() - make_interval(secs => $2::float8 - $3::float8),
+			   delivery_changed_at = now() - make_interval(secs => $2::float8 - $3::float8) WHERE order_id = $1`,
 			`UPDATE order_return SET created_at = now() - make_interval(secs => $2::float8 - $3::float8) WHERE order_id = $1`,
 			`UPDATE stock_movement SET created_at = now() - make_interval(secs => $2::float8 - CASE reason WHEN 'order_created' THEN 0 ELSE $3::float8 END) WHERE reference_type = 'order' AND reference_id = $1`,
 		} {

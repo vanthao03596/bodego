@@ -7,6 +7,8 @@ import { DateRangeFilter, FilterChips, ListToolbar, SelectFilter } from '../../.
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import {
+  deliveryLabels,
+  deliveryStatuses,
   financialLabels,
   financialStatuses,
   fulfillmentLabels,
@@ -29,6 +31,7 @@ const search = createListSearch({
     needs: z.enum(orderNeeds).optional().catch(undefined),
     financial: z.enum(financialStatuses).optional().catch(undefined),
     fulfillment: z.enum(fulfillmentStatuses).optional().catch(undefined),
+    delivery: z.enum(deliveryStatuses).optional().catch(undefined),
     from: z.iso.date().optional().catch(undefined),
     to: z.iso.date().optional().catch(undefined),
   },
@@ -42,7 +45,7 @@ export const Route = createFileRoute('/_app/orders')({
 })
 
 function OrdersLayout() {
-  const { state, needs, financial, fulfillment, from, to } = Route.useSearch()
+  const { state, needs, financial, fulfillment, delivery, from, to } = Route.useSearch()
   const canEdit = useCanEdit()
   return (
     <div className="space-y-5">
@@ -59,7 +62,7 @@ function OrdersLayout() {
       />
       <ListToolbar
         placeholder="Tên, SĐT, mã đơn, vận đơn"
-        filters={[state, needs, financial, fulfillment, from ?? to]}
+        filters={[state, needs, financial, fulfillment, delivery, from ?? to]}
       >
         <FilterChips
           label="Trạng thái"
@@ -84,11 +87,18 @@ function OrdersLayout() {
           value={financial}
         />
         <SelectFilter
-          label="Giao hàng"
+          label="Gửi hàng"
           param="fulfillment"
           options={fulfillmentStatuses}
           labels={fulfillmentLabels}
           value={fulfillment}
+        />
+        <SelectFilter
+          label="Giao đến khách"
+          param="delivery"
+          options={deliveryStatuses}
+          labels={deliveryLabels}
+          value={delivery}
         />
         <DateRangeFilter label="Ngày đặt" params={{ from: 'from', to: 'to' }} from={from} to={to} />
       </ListToolbar>

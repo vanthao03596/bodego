@@ -18,10 +18,15 @@ import { PackingSlips } from '../../../../features/orders/packing-slips'
 
 const canShip = (order: OrderRow) =>
   !order.cancelledAt && ['unfulfilled', 'partially_fulfilled'].includes(order.fulfillmentStatus)
+const onItsWay = (order: OrderRow) => order.deliveryStatus === 'in_transit'
 const canPay = (order: OrderRow) => !order.cancelledAt && order.balance < 0
 /** Archiving takes an order out of the way, so it has to be finished. */
 const canArchive = (order: OrderRow) =>
-  !order.cancelledAt && !order.closedAt && !canShip(order) && order.balance === 0
+  !order.cancelledAt &&
+  !order.closedAt &&
+  !canShip(order) &&
+  !onItsWay(order) &&
+  order.balance === 0
 
 /** What can be done to the selected orders. Each button counts the orders it's for. */
 export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear: () => void }) {
@@ -30,6 +35,7 @@ export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear:
   const [slips, setSlips] = useState<Array<Order> | null>(null)
   const queryClient = useQueryClient()
   const archive = useMutation(batchActions.archive())
+  const deliver = useMutation(batchActions.deliver())
   const close = () => setOpen(null)
   const done = () => {
     close()
@@ -37,8 +43,27 @@ export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear:
   }
 
   const toShip = orders.filter(canShip)
+  const toDeliver = orders.filter(onItsWay)
   const toPay = orders.filter(canPay)
   const toArchive = orders.filter(canArchive)
+
+  const change = (
+    mutation: typeof archive,
+    changed: Array<OrderRow>,
+    message: (count: string) => string,
+  ) =>
+    mutation.mutate(
+      { orderIds: changed.map(({ id }) => id) },
+      {
+        onSuccess: ({ results }) => {
+          const failed = results.filter(({ error }) => error !== null)
+          if (failed.length > 0) toast.error(failed[0].error ?? '')
+          else toast.success(message(formatCount(results.length)))
+          onClear()
+        },
+        onError: (error) => toast.error(errorMessage(error)),
+      },
+    )
 
   const print = async () => {
     try {
@@ -72,6 +97,17 @@ export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear:
               Giao hàng ({formatCount(toShip.length)})
             </Button>
           )}
+          {toDeliver.length > 0 && (
+            <Button
+              size="sm"
+              disabled={deliver.isPending}
+              onClick={() =>
+                change(deliver, toDeliver, (count) => `Khách của ${count} đơn đã nhận hàng.`)
+              }
+            >
+              Khách đã nhận ({formatCount(toDeliver.length)})
+            </Button>
+          )}
           {toPay.length > 0 && (
             <Button size="sm" onClick={() => setOpen({ name: 'pay', orders: toPay })}>
               Ghi nhận thanh toán ({formatCount(toPay.length)})
@@ -84,20 +120,7 @@ export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear:
             <Button
               size="sm"
               disabled={archive.isPending}
-              onClick={() =>
-                archive.mutate(
-                  { orderIds: toArchive.map(({ id }) => id) },
-                  {
-                    onSuccess: ({ results }) => {
-                      const failed = results.filter(({ error }) => error !== null)
-                      if (failed.length > 0) toast.error(failed[0].error ?? '')
-                      else toast.success(`Đã lưu trữ ${formatCount(results.length)} đơn.`)
-                      onClear()
-                    },
-                    onError: (error) => toast.error(errorMessage(error)),
-                  },
-                )
-              }
+              onClick={() => change(archive, toArchive, (count) => `Đã lưu trữ ${count} đơn.`)}
             >
               Lưu trữ ({formatCount(toArchive.length)})
             </Button>
@@ -172,7 +195,7 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
   return (
     <FormDialog
       title={`Giao ${formatCount(orders.length)} đơn hàng`}
-      submitLabel={worked > 0 ? 'Thử lại' : 'Xác nhận đã giao'}
+      submitLabel={worked > 0 ? 'Thử lại' : 'Xác nhận đã gửi'}
       cancelLabel={worked > 0 ? 'Đóng' : undefined}
       wide
       pending={ship.isPending}
@@ -191,7 +214,7 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
             onSuccess: ({ results }) => {
               rememberCarrier(carrier.trim())
               if (!take(results)) return
-              toast.success(`Đã giao ${formatCount(orders.length)} đơn.`)
+              toast.success(`Đã gửi ${formatCount(orders.length)} đơn.`)
               onDone()
             },
           },
@@ -199,7 +222,7 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
       }
       onClose={onClose}
     >
-      <Partly worked={worked} left={left.length} verb="giao" />
+      <Partly worked={worked} left={left.length} verb="gửi" />
       <p className="text-sm text-gray-600 dark:text-gray-400">
         Giao tất cả sản phẩm còn lại của từng đơn. Mã vận đơn có thể để trống và điền sau.
       </p>

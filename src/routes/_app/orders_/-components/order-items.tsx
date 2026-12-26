@@ -1,14 +1,15 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
-import { Button } from '../../../../components/button'
 import { Card, CardHeader } from '../../../../components/ui'
 import { formatCount, formatDate } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { variantName } from '../../../../features/products/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
+import { DeliveryBadge } from '../../../../features/orders/badges'
 import { propertyLabel } from '../../../../features/orders/draft'
 import type { Order } from '../../../../features/orders/model'
+import { ParcelActions } from './parcel-actions'
 
 type Part = { lineId: number; quantity: number }
 
@@ -71,16 +72,14 @@ export function OrderItems({
             ]
               .filter(Boolean)
               .join(', ')}
+            badge={<DeliveryBadge status={parcel.deliveryStatus} />}
             action={
               onEditParcel && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Sửa vận đơn của ${parcel.name}`}
-                  onClick={() => onEditParcel(parcel.id)}
-                >
-                  Sửa vận đơn
-                </Button>
+                <ParcelActions
+                  order={order}
+                  parcel={parcel}
+                  onEdit={() => onEditParcel(parcel.id)}
+                />
               )
             }
           >
@@ -104,11 +103,13 @@ export function OrderItems({
 
 function Group({
   title,
+  badge,
   detail,
   action,
   children,
 }: {
   title: string
+  badge?: ReactNode
   detail?: string
   action?: ReactNode
   children: ReactNode
@@ -117,6 +118,7 @@ function Group({
     <section>
       <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 pb-1.5 dark:border-gray-800">
         <h3 className="font-medium">{title}</h3>
+        {badge}
         {detail && <p className="text-gray-600 dark:text-gray-400">{detail}</p>}
         {action && <span className="ml-auto">{action}</span>}
       </div>
