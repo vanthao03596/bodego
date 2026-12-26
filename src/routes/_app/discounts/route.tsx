@@ -51,7 +51,7 @@ function DiscountsLayout() {
           )
         }
       />
-      <ListToolbar placeholder="Tên hoặc mã" filtered={status.length > 0 || method !== undefined}>
+      <ListToolbar placeholder="Tên hoặc mã" filters={[status, method]}>
         <ChoiceField
           label="Cách áp dụng"
           options={discountMethods}

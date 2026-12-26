@@ -145,6 +145,139 @@
   }
 }
 
+/* On a phone, each row of a table with fields is a block of its own, without sideways scrolling.
+ Outside the layers, so that it wins from the classes of the cells. */
+@media (width < 48rem) {
+  .stacked-table {
+    &,
+    tbody {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    thead {
+      display: none;
+    }
+
+    tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+      padding: 0.75rem;
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius);
+    }
+
+    :is(td, th[scope='row']) {
+      padding: 0;
+      text-align: start;
+    }
+
+    th[scope='row'] {
+      grid-column: 1 / -1;
+      min-height: 2rem;
+      padding-inline-end: 3rem;
+      white-space: normal;
+    }
+
+    td[data-heading]::before {
+      content: attr(data-heading);
+      display: block;
+      margin-bottom: 0.25rem;
+      color: var(--ui-muted-foreground);
+      font-size: 0.8125rem;
+    }
+
+    td[data-heading]:has(> [data-slot='checkbox']) {
+      display: flex;
+      flex-direction: row-reverse;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.625rem;
+      min-height: 2.75rem;
+
+      &::before {
+        margin: 0;
+      }
+    }
+
+    td[data-corner] {
+      position: absolute;
+      inset-block-start: 0.25rem;
+      inset-inline-end: 0.25rem;
+    }
+  }
+}
+
+/* Fingers need more room than a mouse: 44px. */
+@layer components {
+  @media (pointer: coarse) {
+    :is(
+      [data-slot='button'],
+      [data-slot='toggle'],
+      [data-slot='menu-trigger'],
+      [data-slot='dialog-close'],
+      [data-slot='alert-dialog-close'],
+      [data-slot='drawer-trigger'],
+      [data-slot='drawer-close'],
+      [data-slot='popover-trigger'],
+      [data-slot='select-trigger'],
+      [data-slot='combobox-input'],
+      [data-slot='number-input-control'],
+      [data-slot='number-input-decrement'],
+      [data-slot='number-input-increment'],
+      [data-slot='date-input'],
+      [data-slot='input-group'],
+      [data-slot='collapsible-trigger'],
+      [data-slot='pagination-previous'],
+      [data-slot='pagination-next'],
+      [data-slot='pagination-link'],
+      [data-slot='toast-action'],
+      [data-slot='file-input-trigger'],
+      input[data-slot='input']
+    ) {
+      min-width: 2.75rem;
+      height: 2.75rem;
+    }
+
+    [data-slot][data-size='sm'] {
+      height: 2.75rem;
+      padding-inline: 0.875rem;
+
+      &[aria-label]:has(> svg:only-child) {
+        width: 2.75rem;
+      }
+    }
+
+    :is(
+      [data-slot='menu-item'],
+      [data-slot='select-item'],
+      [data-slot='combobox-item'],
+      [data-slot='command-item']
+    ) {
+      min-height: 2.75rem;
+    }
+
+    /* Under 16px, iPhones zoom in on a field when it gets the focus. */
+    :is(input, textarea)[data-slot] {
+      font-size: 1rem;
+    }
+
+    /* The box stays small; the area around it counts too. */
+    [data-slot='checkbox'] {
+      position: relative;
+      contain: none;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset: -0.875rem;
+      }
+    }
+  }
+}
+
 /* Sheets that a page prints instead of itself (see `PackingSlips`). */
 .print-sheets {
   display: none;

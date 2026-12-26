@@ -59,9 +59,7 @@ function OrdersLayout() {
       />
       <ListToolbar
         placeholder="Mã đơn, tên hoặc số điện thoại"
-        filtered={[state, needs, financial, fulfillment, from, to].some(
-          (filter) => filter !== undefined,
-        )}
+        filters={[state, needs, financial, fulfillment, from, to]}
       >
         <FilterChips
           label="Trạng thái"

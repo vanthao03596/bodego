@@ -35,12 +35,14 @@ const columns: Array<Column<CustomerRow, CustomerSortKey>> = [
   },
   {
     id: 'contact',
+    phone: 'plain',
     header: 'Liên hệ',
     className: 'text-gray-600 dark:text-gray-400',
     cell: ({ email, phone }) => [email, phone].filter(Boolean).join(', '),
   },
   {
     id: 'state',
+    phone: 'plain',
     header: 'Tài khoản',
     cell: ({ state }) => (
       <Badge tone={customerStateTones[state]}>{customerStateLabels[state]}</Badge>

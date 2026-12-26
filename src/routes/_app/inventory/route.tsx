@@ -35,10 +35,7 @@ function InventoryLayout() {
   return (
     <div className="space-y-5">
       <PageHeader title="Tồn kho" description="Mọi biến thể có theo dõi tồn kho." />
-      <ListToolbar
-        placeholder="Sản phẩm hoặc SKU"
-        filtered={low !== undefined || locationId !== undefined}
-      >
+      <ListToolbar placeholder="Sản phẩm hoặc SKU" filters={[low, locationId]}>
         <RecordField
           label="Địa điểm"
           emptyLabel="Tất cả địa điểm"

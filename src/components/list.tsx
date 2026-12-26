@@ -1,17 +1,27 @@
 import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
+import {
+  Drawer,
+  DrawerBackdrop,
+  DrawerClose,
+  DrawerContent,
+  DrawerTitle,
+  DrawerTrigger,
+} from '@ui-sdk/react/drawer'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { Key, ReactNode } from 'react'
 
 import type { Page, SortDirection } from '../lib/api/types'
 import type { PageSize } from '../lib/crud/list-search'
+import { useIsPhone } from '../lib/use-is-phone'
 import { useIsRefreshing } from '../lib/use-is-refreshing'
 import { cn } from '../lib/utils'
 import { DataTable } from './data-table'
 import type { Column, Selection } from './data-table'
 import { ListFooter } from './list-footer'
 import { ButtonLink, FilterChipLink, SortLink } from './links'
-import { ChoiceField, DateField } from './form-fields'
+import { ChoiceField, DateField, SelectField } from './form-fields'
 import { SearchInput } from './search-input'
+import { buttonLook } from './styles'
 import { EmptyState } from './ui'
 
 /*
@@ -36,15 +46,19 @@ function useListParams() {
 
 interface ListToolbarProps {
   placeholder: string
-  /** Whether any filter besides the search text is set. */
-  filtered?: boolean
-  /** The filters. */
+  /** The values of the filters: undefined or an empty list for those that aren't set. */
+  filters?: ReadonlyArray<unknown>
+  /** The filters. On a phone they're behind a button. */
   children?: ReactNode
 }
 
-export function ListToolbar({ placeholder, filtered = false, children }: ListToolbarProps) {
+export function ListToolbar({ placeholder, filters = [], children }: ListToolbarProps) {
   const { q = '' } = useListParams()
   const navigate = useNavigate()
+  const phone = useIsPhone()
+  const active = filters.filter((value) =>
+    Array.isArray(value) ? value.length > 0 : value !== undefined,
+  ).length
 
   return (
     <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
@@ -52,7 +66,7 @@ export function ListToolbar({ placeholder, filtered = false, children }: ListToo
         label="Tìm kiếm"
         placeholder={placeholder}
         value={q}
-        className="w-full sm:w-64"
+        className="min-w-0 flex-1 md:w-64 md:flex-none"
         // Typing replaces the history entry instead of adding one per keystroke.
         onSearch={(next) =>
           navigate({
@@ -63,9 +77,32 @@ export function ListToolbar({ placeholder, filtered = false, children }: ListToo
           })
         }
       />
-      {children}
-      {(q !== '' || filtered) && <ClearFilters variant="ghost" />}
+      {phone && children ? (
+        <FilterDrawer active={active}>{children}</FilterDrawer>
+      ) : (
+        <>
+          {children}
+          {(q !== '' || active > 0) && <ClearFilters variant="ghost" />}
+        </>
+      )}
     </div>
+  )
+}
+
+function FilterDrawer({ active, children }: { active: number; children: ReactNode }) {
+  return (
+    <Drawer>
+      <DrawerTrigger>{active > 0 ? `Bộ lọc (${active})` : 'Bộ lọc'}</DrawerTrigger>
+      <DrawerBackdrop />
+      <DrawerContent className="overflow-y-auto">
+        <DrawerTitle>Bộ lọc</DrawerTitle>
+        <div className="grid gap-4">{children}</div>
+        <div className="flex justify-end gap-2">
+          {active > 0 && <ClearFilters variant="ghost" />}
+          <DrawerClose {...buttonLook({ variant: 'primary' })}>Xem kết quả</DrawerClose>
+        </div>
+      </DrawerContent>
+    </Drawer>
   )
 }
 
@@ -225,6 +262,7 @@ export function ListResults<TRow, TSortKey extends string>({
 }: ListResultsProps<TRow, TSortKey>) {
   const navigate = useNavigate()
   const refreshing = useIsRefreshing()
+  const phone = useIsPhone()
 
   // A bookmarked page number can outlive the data behind it.
   if (data.pageCount > 0 && data.page > data.pageCount) {
@@ -243,6 +281,7 @@ export function ListResults<TRow, TSortKey extends string>({
 
   return (
     <div className={cn('space-y-4 transition-opacity', refreshing && 'opacity-60')}>
+      {phone && <SortField columns={columns} sort={sort} />}
       <DataTable
         caption={caption}
         columns={columns}
@@ -266,5 +305,37 @@ export function ListResults<TRow, TSortKey extends string>({
         }
       />
     </div>
+  )
+}
+
+/** Sorts the cards on a phone, which have no headers to press. */
+function SortField<TRow, TSortKey extends string>({
+  columns,
+  sort,
+}: Pick<ListResultsProps<TRow, TSortKey>, 'columns' | 'sort'>) {
+  const navigate = useNavigate()
+  const options = columns.flatMap(({ header, sortKey }) =>
+    sortKey === undefined || typeof header !== 'string'
+      ? []
+      : (['desc', 'asc'] as const).map((dir) => ({
+          value: `${sortKey} ${dir}`,
+          label: `${header}, ${dir === 'asc' ? 'tăng dần' : 'giảm dần'}`,
+        })),
+  )
+  return (
+    <SelectField
+      label="Sắp xếp"
+      className="flex-row items-center gap-2 whitespace-nowrap"
+      options={options}
+      value={`${sort.sort} ${sort.dir}`}
+      onValueChange={(value) => {
+        const [key, dir] = value.split(' ')
+        void navigate({
+          to: '.',
+          search: (prev) => ({ ...prev, sort: key, dir, page: 1 }) as never,
+          resetScroll: false,
+        })
+      }}
+    />
   )
 }

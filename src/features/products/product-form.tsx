@@ -206,7 +206,7 @@ export function ProductForm({
             </p>
           )}
           <div className="relative -mx-5 overflow-x-auto px-5">
-            <table className="w-full text-left text-sm">
+            <table className="stacked-table w-full text-left text-sm">
               <thead className="text-xs text-gray-600 dark:text-gray-400">
                 <tr>
                   {options.length > 0 && <Heading>Biến thể</Heading>}
@@ -241,29 +241,34 @@ export function ProductForm({
                         </th>
                       )}
                       <Cell
+                        heading="Giá"
                         label={of('Giá')}
                         inputMode="numeric"
                         error={rowErrors?.price?.message}
                         {...register(`variants.${index}.price`)}
                       />
                       <Cell
+                        heading="Giá so sánh"
                         label={of('Giá so sánh')}
                         inputMode="numeric"
                         error={rowErrors?.compareAtPrice?.message}
                         {...register(`variants.${index}.compareAtPrice`)}
                       />
                       <Cell
+                        heading="Giá vốn"
                         label={of('Giá vốn')}
                         inputMode="numeric"
                         error={rowErrors?.unitCost?.message}
                         {...register(`variants.${index}.unitCost`)}
                       />
                       <Cell
+                        heading="SKU"
                         label={of('SKU')}
                         error={rowErrors?.sku?.message}
                         {...register(`variants.${index}.sku`)}
                       />
                       <Cell
+                        heading="Cân nặng (g)"
                         label={of('Cân nặng (gam)')}
                         inputMode="numeric"
                         narrow
@@ -278,7 +283,7 @@ export function ProductForm({
                           ['taxable', 'Tính thuế'],
                         ] as const
                       ).map(([field, label]) => (
-                        <td key={field} className="px-2 py-3 text-center">
+                        <td key={field} data-heading={label} className="px-2 py-3 text-center">
                           <FormCheckbox
                             aria-label={of(label)}
                             control={control}
@@ -287,7 +292,10 @@ export function ProductForm({
                         </td>
                       ))}
                       {saved ? (
-                        <td className="px-2 py-2.5 text-right tabular-nums">
+                        <td
+                          data-heading="Có thể bán"
+                          className="px-2 py-2.5 text-right tabular-nums"
+                        >
                           {saved.tracked ? (
                             <Link
                               to="/inventory/$itemId"
@@ -302,6 +310,7 @@ export function ProductForm({
                         </td>
                       ) : (
                         <Cell
+                          heading="Tồn kho"
                           label={of('Tồn kho')}
                           inputMode="numeric"
                           narrow
@@ -310,7 +319,7 @@ export function ProductForm({
                         />
                       )}
                       {options.length > 0 && (
-                        <td className="py-1.5 text-right">
+                        <td data-corner className="py-1.5 text-right">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -397,18 +406,25 @@ function Heading({ center = false, children }: { center?: boolean; children: str
 }
 
 function Cell({
+  heading,
   label,
   error,
   narrow = false,
   ...props
-}: React.ComponentProps<typeof Input> & { label: string; error?: string; narrow?: boolean }) {
+}: React.ComponentProps<typeof Input> & {
+  /** Of the column, which a phone shows in every cell. */
+  heading: string
+  label: string
+  error?: string
+  narrow?: boolean
+}) {
   return (
-    <td className="px-2 py-1.5 first:pl-0">
+    <td data-heading={heading} className="px-2 py-1.5 first:pl-0">
       <Input
         aria-label={label}
         aria-invalid={error ? true : undefined}
         autoComplete="off"
-        className={narrow ? 'w-20' : 'w-28'}
+        className={cn('max-md:w-full', narrow ? 'w-20' : 'w-28')}
         {...props}
       />
       {error && <p className="mt-1 text-xs text-(--ui-destructive)">{error}</p>}
@@ -510,13 +526,13 @@ function ValueInput({
           event.preventDefault()
           commit()
         }}
-        className="w-32 pr-8"
+        className="w-32 pr-8 pointer-coarse:pr-11"
       />
       <UiButton
         data-variant="ghost"
         aria-label={`Bỏ ${value}`}
         onClick={onRemove}
-        className="absolute top-1/2 right-1 size-6 -translate-y-1/2"
+        className="absolute top-1/2 right-1 size-6 -translate-y-1/2 pointer-coarse:right-0 pointer-coarse:size-11"
       >
         <CloseIcon className="size-3.5" />
       </UiButton>

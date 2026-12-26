@@ -9,6 +9,7 @@ import { FormFooter, FormSection } from '../../components/record'
 import { SearchPicker } from '../../components/search-picker'
 import { useCanEdit } from '../../lib/auth/auth'
 import { formatMoney } from '../../lib/money'
+import { cn } from '../../lib/utils'
 import { useZodForm } from '../../lib/use-zod-form'
 import { allChannelsQuery } from '../channels/api'
 import { allGroupsQuery } from '../customers/api'
@@ -152,7 +153,7 @@ export function PriceListForm({
           />
           {prices.fields.length > 0 && (
             <div className="relative -mx-5 overflow-x-auto px-5">
-              <table className="w-full min-w-[34rem] text-left text-sm">
+              <table className="stacked-table w-full text-left text-sm md:min-w-[34rem]">
                 <thead className="text-xs text-gray-600 dark:text-gray-400">
                   <tr>
                     {['Sản phẩm', 'Giá gốc', 'Từ số lượng', 'Giá'].map((heading) => (
@@ -174,20 +175,22 @@ export function PriceListForm({
                         <th scope="row" className="py-2.5 pr-3 font-medium">
                           {name}
                         </th>
-                        <td className="py-2.5 pr-3 tabular-nums">{formatMoney(field.basePrice)}</td>
+                        <td data-heading="Giá gốc" className="py-2.5 pr-3 tabular-nums">
+                          {formatMoney(field.basePrice)}
+                        </td>
                         {(
                           [
                             ['minQty', 'Từ số lượng', 'w-24'],
                             ['price', 'Giá', 'w-32'],
                           ] as const
                         ).map(([column, label, width]) => (
-                          <td key={column} className="py-1.5 pr-3">
+                          <td key={column} data-heading={label} className="py-1.5 pr-3">
                             <Input
                               aria-label={`${label}, ${name}`}
                               aria-invalid={rowErrors?.[column] ? true : undefined}
                               inputMode="numeric"
                               autoComplete="off"
-                              className={width}
+                              className={cn('max-md:w-full', width)}
                               {...register(`prices.${index}.${column}`)}
                             />
                             {rowErrors?.[column] && (
@@ -197,7 +200,7 @@ export function PriceListForm({
                             )}
                           </td>
                         ))}
-                        <td className="py-1.5 text-right">
+                        <td data-corner className="py-1.5 text-right">
                           <Button
                             variant="ghost"
                             size="sm"

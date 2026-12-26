@@ -3,6 +3,7 @@ import type { Key, MouseEvent, ReactNode } from 'react'
 
 import type { SortDirection } from '../lib/api/types'
 import { ariaSort, nextSort } from '../lib/sorting'
+import { useIsPhone } from '../lib/use-is-phone'
 import { cn } from '../lib/utils'
 import { Card } from './ui'
 
@@ -15,6 +16,11 @@ export interface Column<TRow, TSortKey extends string = never> {
   /** Direction of the first click on this header: 'asc' by default, 'desc' suits dates and amounts. */
   sortFirst?: SortDirection
   align?: 'left' | 'right'
+  /**
+   * Where it goes on a phone, which gets a card for each row: 'title' (the first column's
+   * default), 'aside' beside the title, 'plain' below it, or the default: below it, after its header.
+   */
+  phone?: 'title' | 'aside' | 'plain'
   className?: string
 }
 
@@ -60,7 +66,7 @@ interface DataTableProps<TRow, TSortKey extends string> {
  * A press anywhere in a row does what its `data-row-action` (a `RowLink`, or a button) does,
  * including opening a new tab with Ctrl, Cmd or the middle button.
  */
-function pressRow(event: MouseEvent<HTMLTableRowElement>) {
+function pressRow(event: MouseEvent<HTMLElement>) {
   const row = event.currentTarget
   const target = event.target as Element
   // Dialogs opened from a row are its children in React, but not on the page.
@@ -91,13 +97,29 @@ export function DataTable<TRow, TSortKey extends string = never>({
   selection,
   className,
 }: DataTableProps<TRow, TSortKey>) {
+  if (useIsPhone()) {
+    return (
+      <Cards
+        columns={columns}
+        rows={rows}
+        rowKey={rowKey}
+        caption={caption}
+        selection={selection}
+        className={className}
+      />
+    )
+  }
   return (
     <Card className={cn('relative overflow-x-auto', className)}>
       <table className="w-full min-w-[40rem] text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="border-b border-gray-200 text-xs text-gray-600 dark:border-gray-800 dark:text-gray-400">
           <tr>
-            {selection && <SelectAll rows={rows} rowKey={rowKey} selection={selection} />}
+            {selection && (
+              <th scope="col" className="w-10 py-2.5 pl-4">
+                <SelectAll rows={rows} rowKey={rowKey} selection={selection} />
+              </th>
+            )}
             {columns.map((column) => {
               const { sortKey } = column
               const direction =
@@ -133,7 +155,11 @@ export function DataTable<TRow, TSortKey extends string = never>({
               onAuxClick={pressRow}
               className="hover:bg-gray-50 has-data-row-action:cursor-pointer dark:hover:bg-gray-800/50"
             >
-              {selection && <SelectRow row={row} rowKey={rowKey} selection={selection} />}
+              {selection && (
+                <td data-select-cell className="w-10 cursor-default py-2.5 pl-4">
+                  <SelectRow row={row} rowKey={rowKey} selection={selection} />
+                </td>
+              )}
               {columns.map((column) => (
                 <td
                   key={column.id}
@@ -159,6 +185,83 @@ interface SelectProps<TRow> {
   selection: Selection<TRow>
 }
 
+/** The rows on a phone. Sorting is a select above them (see `ListResults`). */
+function Cards<TRow, TSortKey extends string>({
+  columns,
+  rows,
+  rowKey,
+  caption,
+  selection,
+  className,
+}: Omit<DataTableProps<TRow, TSortKey>, 'sort' | 'renderSortLink'>) {
+  const place = (column: Column<TRow, TSortKey>, index: number) =>
+    column.phone ?? (index === 0 ? 'title' : 'labelled')
+  const cells = (row: TRow, wanted: string) =>
+    columns
+      .filter((column, index) => place(column, index) === wanted)
+      .map((column) => ({ ...column, content: column.cell(row) }))
+      .filter(({ content }) => content !== null && content !== undefined && content !== '')
+
+  return (
+    <Card className={className}>
+      {selection && (
+        <div className="flex items-center gap-3 border-b border-gray-200 px-4 py-3 text-sm text-gray-600 dark:border-gray-800 dark:text-gray-400">
+          <SelectAll rows={rows} rowKey={rowKey} selection={selection} />
+          <span aria-hidden="true">Chọn tất cả</span>
+        </div>
+      )}
+      <ul aria-label={caption} className="divide-y divide-gray-100 text-sm dark:divide-gray-800">
+        {rows.map((row) => (
+          // A shortcut for touch, like the rows of the table.
+          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the keyboard uses the link in the card
+          <li
+            key={rowKey(row)}
+            onClick={pressRow}
+            onAuxClick={pressRow}
+            className="flex gap-3 px-4 py-3 has-data-row-action:cursor-pointer"
+          >
+            {selection && (
+              <span data-select-cell className="-my-3 -ml-4 py-3 pl-4">
+                <SelectRow row={row} rowKey={rowKey} selection={selection} />
+              </span>
+            )}
+            <div className="grid min-w-0 flex-1 gap-1.5">
+              <div className="flex items-start justify-between gap-3">
+                {(['title', 'aside'] as const).map((wanted) => (
+                  <div
+                    key={wanted}
+                    className={cn(
+                      'min-w-0 break-words',
+                      wanted === 'aside' && 'shrink-0 font-medium tabular-nums',
+                    )}
+                  >
+                    {cells(row, wanted).map(({ id, content }) => (
+                      <div key={id}>{content}</div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-gray-600 empty:hidden dark:text-gray-400">
+                {cells(row, 'plain').map(({ id, content }) => (
+                  <div key={id} className="min-w-0 break-words">
+                    {content}
+                  </div>
+                ))}
+                {cells(row, 'labelled').map(({ id, header, content }) => (
+                  <div key={id} className="flex min-w-0 items-center gap-1 tabular-nums">
+                    <span>{header}:</span>
+                    <span className="min-w-0 text-gray-900 dark:text-gray-100">{content}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 function SelectAll<TRow>({
   rows,
   rowKey,
@@ -167,16 +270,14 @@ function SelectAll<TRow>({
   const count = rows.filter((row) => keys.has(rowKey(row))).length
   const all = count === rows.length
   return (
-    <th scope="col" className="w-10 py-2.5 pl-4">
-      <Checkbox
-        aria-label="Chọn tất cả trên trang này"
-        className="align-middle"
-        checked={all ? true : count > 0 ? 'indeterminate' : false}
-        onCheckedChange={() => onChange(new Set(all ? [] : rows.map(rowKey)))}
-      >
-        <CheckboxIndicator />
-      </Checkbox>
-    </th>
+    <Checkbox
+      aria-label="Chọn tất cả trên trang này"
+      className="align-middle"
+      checked={all ? true : count > 0 ? 'indeterminate' : false}
+      onCheckedChange={() => onChange(new Set(all ? [] : rows.map(rowKey)))}
+    >
+      <CheckboxIndicator />
+    </Checkbox>
   )
 }
 
@@ -187,20 +288,18 @@ function SelectRow<TRow>({
 }: SelectProps<TRow> & { row: TRow }) {
   const key = rowKey(row)
   return (
-    <td data-select-cell className="w-10 cursor-default py-2.5 pl-4">
-      <Checkbox
-        aria-label={`Chọn ${label(row)}`}
-        className="align-middle"
-        checked={keys.has(key)}
-        onCheckedChange={(checked) => {
-          const next = new Set(keys)
-          if (checked === true) next.add(key)
-          else next.delete(key)
-          onChange(next)
-        }}
-      >
-        <CheckboxIndicator />
-      </Checkbox>
-    </td>
+    <Checkbox
+      aria-label={`Chọn ${label(row)}`}
+      className="align-middle"
+      checked={keys.has(key)}
+      onCheckedChange={(checked) => {
+        const next = new Set(keys)
+        if (checked === true) next.add(key)
+        else next.delete(key)
+        onChange(next)
+      }}
+    >
+      <CheckboxIndicator />
+    </Checkbox>
   )
 }

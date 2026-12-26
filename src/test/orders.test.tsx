@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Customer } from '../features/customers/model'
 import type { Order, OrderRow, Quote, SavedDraft } from '../features/orders/model'
@@ -362,6 +362,8 @@ describe('changes to a placed order', () => {
 })
 
 describe('lists', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   const row = (id: number, createdAt: string): OrderRow => ({
     id,
     number: `#100${id}`,
@@ -454,6 +456,37 @@ describe('lists', () => {
     await user.click(await button('Quay lại'))
     await screen.findByRole('checkbox', { name: 'Chọn #1001' })
     expect(router.state.location.search).toMatchObject({ financial: 'paid' })
+  })
+
+  it('are cards on a phone, with the filters behind a button', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('width'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    api.on['GET /v1/orders'] = () => page([row(1, order.createdAt)])
+    const user = userEvent.setup()
+    const { router } = await openApp('/orders?needs=payment')
+    const cards = await screen.findByRole('list', { name: 'Đơn hàng' })
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(cards.textContent).toContain('Mai')
+
+    await user.click(await button('Bộ lọc (1)'))
+    const drawer = await screen.findByRole('dialog', { name: 'Bộ lọc' })
+    await user.click(within(drawer).getByRole('link', { name: 'Đang mở' }))
+    await user.click(await within(drawer).findByRole('button', { name: 'Xem kết quả' }))
+    await button('Bộ lọc (2)')
+    await choose(user, screen.getByLabelText('Sắp xếp'), 'Tổng cộng, giảm dần')
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({
+        needs: 'payment',
+        state: 'open',
+        sort: 'total',
+      }),
+    )
+
+    await user.click(within(screen.getByRole('list', { name: 'Đơn hàng' })).getByText('Mai'))
+    await screen.findByRole('heading', { name: '#1001' })
   })
 
   it("start a customer's orders with the newest", async () => {
