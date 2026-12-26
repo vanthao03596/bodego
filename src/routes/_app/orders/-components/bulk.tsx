@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { Button } from '../../../../components/button'
 import { FormDialog } from '../../../../components/form-dialog'
 import { ChoiceField, TextField } from '../../../../components/form-fields'
+import { SelectionBar } from '../../../../components/selection-bar'
 import { toast } from '../../../../components/toaster'
 import { formatCount } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
@@ -80,14 +81,7 @@ export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear:
   return (
     <>
       {orders.length > 0 && (
-        <div
-          role="group"
-          aria-label="Đơn đã chọn"
-          className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-lg dark:border-gray-700 dark:bg-gray-900"
-        >
-          <p className="mr-2 text-sm font-medium" role="status">
-            Đã chọn {formatCount(orders.length)} đơn
-          </p>
+        <SelectionBar noun="đơn" count={orders.length} onClear={onClear}>
           {toShip.length > 0 && (
             <Button
               variant="primary"
@@ -125,10 +119,7 @@ export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear:
               Lưu trữ ({formatCount(toArchive.length)})
             </Button>
           )}
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={onClear}>
-            Bỏ chọn
-          </Button>
-        </div>
+        </SelectionBar>
       )}
       {open?.name === 'ship' && (
         <ShipManyDialog orders={open.orders} onDone={done} onClose={close} />

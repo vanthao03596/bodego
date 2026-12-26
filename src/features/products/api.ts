@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query'
+import { mutationOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 
 import { http } from '../../lib/api/http'
@@ -6,7 +6,7 @@ import { pageSchema } from '../../lib/api/types'
 import { createResource } from '../../lib/crud/resource'
 import { resizeImage } from '../../lib/resize-image'
 import { productRowSchema, productSchema, variantRowSchema } from './model'
-import type { Product, ProductInput, ProductRow } from './model'
+import type { Product, ProductInput, ProductRow, ProductStatus } from './model'
 
 export const productsResource = createResource<
   Product,
@@ -14,6 +14,23 @@ export const productsResource = createResource<
   Partial<ProductInput>,
   ProductRow
 >({ key: 'products', path: '/products', schema: productSchema, row: productRowSchema })
+
+interface ProductBatch {
+  productIds: Array<number>
+  status?: ProductStatus
+  /** Null takes them out of their category. */
+  categoryId?: number | null
+  addChannelId?: number
+  removeChannelId?: number
+}
+
+/** The same change to several products: all of them or none. */
+export const changeProducts = () =>
+  mutationOptions({
+    mutationFn: (body: ProductBatch) =>
+      http.post('/products/batch', z.object({ changed: z.number().int() }), { body }),
+    onSuccess: (_result, _body, _onMutateResult, { client }) => productsResource.invalidate(client),
+  })
 
 /** Stores an image, made smaller first. One that no saved product uses is deleted after a day. */
 export async function uploadImage(file: File) {
