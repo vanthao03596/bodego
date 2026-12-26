@@ -73,8 +73,9 @@ func registerSavedDrafts(api huma.API, h handlers) {
 				WHERE c.status = 'active' AND l.item_count > 0 AND CASE @kind WHEN 'draft' THEN c.draft
 				  ELSE NOT c.draft AND num_nonnulls(c.email, c.phone, c.customer_id) > 0 AND c.updated_at < now() - interval '1 hour'
 				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND (o.customer_id = c.customer_id OR o.email = c.email OR o.phone = c.phone)) END
-				AND strpos(search_text(concat_ws(' ', k.last_name, k.first_name, k.last_name, c.email, c.phone, c.shipping_address->>'last_name', c.shipping_address->>'first_name', c.shipping_address->>'last_name', c.note)), search_text(@q)) > 0`,
-			Args:  pgx.NamedArgs{"kind": in.Kind},
+				AND (strpos(search_text(concat_ws(' ', k.last_name, k.first_name, k.last_name, c.email, c.phone, c.shipping_address->>'last_name', c.shipping_address->>'first_name', c.shipping_address->>'last_name', c.note)), search_text(@q)) > 0
+				  OR (@phone <> '' AND strpos(concat_ws(' ', c.phone, k.phone), @phone) > 0))`,
+			Args:  pgx.NamedArgs{"phone": customer.PhoneSearch(in.Q), "kind": in.Kind},
 			Sorts: map[string]string{"": "updated_at", "updatedAt": "updated_at", "customer": rest.ByText("customer"), "subtotal": "subtotal"},
 		}))
 	})

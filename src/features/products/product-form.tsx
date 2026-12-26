@@ -16,6 +16,7 @@ import { useZodForm } from '../../lib/use-zod-form'
 import { cn } from '../../lib/utils'
 import { allCategoriesQuery } from '../categories/api'
 import { allChannelsQuery } from '../channels/api'
+import { BulkVariantsDialog } from './bulk-variants-dialog'
 import { ChannelField } from './channel-field'
 import { ImageField } from './image-field'
 import { productFormSchema, productStatusLabels, productStatuses, toHandle } from './model'
@@ -56,6 +57,7 @@ export function ProductForm({
   const { data: categories } = useSuspenseQuery(allCategoriesQuery)
   const canEdit = useCanEdit()
   const [uploading, setUploading] = useState(false)
+  const [bulk, setBulk] = useState(false)
   const {
     register,
     control,
@@ -204,6 +206,28 @@ export function ProductForm({
             <p role="alert" className="text-sm text-red-600 dark:text-red-400">
               {errors.variants?.root?.message ?? errors.variants?.message}
             </p>
+          )}
+          {variants.fields.length > 1 && (
+            <Button size="sm" className="justify-self-start" onClick={() => setBulk(true)}>
+              Sửa nhiều biến thể
+            </Button>
+          )}
+          {bulk && (
+            <BulkVariantsDialog
+              options={options}
+              variants={getValues('variants')}
+              onApply={(indexes, values) => {
+                for (const index of indexes) {
+                  for (const [field, value] of Object.entries(values)) {
+                    setValue(`variants.${index}.${field as keyof typeof values}`, value, {
+                      shouldDirty: true,
+                      shouldValidate: errors.variants !== undefined,
+                    })
+                  }
+                }
+              }}
+              onClose={() => setBulk(false)}
+            />
           )}
           <div className="relative -mx-5 overflow-x-auto px-5">
             <table className="stacked-table w-full text-left text-sm">

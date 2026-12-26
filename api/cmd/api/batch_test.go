@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 	"uuid"
@@ -36,6 +37,14 @@ func TestBatches(t *testing.T) {
 			}
 		}
 		return refused
+	}
+
+	var found struct{ Total int }
+	for q, total := range map[string]int{"0901 234 567": 3, "0901234567": 3, "+84901234567": 3, "0901234568": 0, "0": 3} {
+		b.want(200, "GET", "/v1/orders?q="+url.QueryEscape(q), "").decode(t, &found)
+		if found.Total != total {
+			t.Errorf("%q finds %d orders", q, found.Total)
+		}
 	}
 
 	shipments := fmt.Sprintf(`{"key":"%s","carrier":"GHN","items":[{"orderId":%d,"trackingNumber":"G1"},{"orderId":%d},{"orderId":%d},{"orderId":999}]}`,

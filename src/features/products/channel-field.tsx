@@ -1,3 +1,6 @@
+import { useState } from 'react'
+
+import { Button } from '../../components/button'
 import { CheckboxField, TextField } from '../../components/form-fields'
 import type { Channel } from '../channels/api'
 import type { ProductForm } from './model'
@@ -14,6 +17,9 @@ export function ChannelField({
   value: Channels
   onValueChange: (value: Channels) => void
 }) {
+  // Most products go on sale at once, so the date has to be asked for.
+  const [scheduling, setScheduling] = useState<Array<number>>([])
+  const scheduled = (id: number, publishAt: string) => publishAt !== '' || scheduling.includes(id)
   return (
     <div role="group" aria-label="Kênh bán hàng" className="grid gap-3">
       <p className="text-[0.8125rem] font-medium">Kênh bán hàng</p>
@@ -37,7 +43,18 @@ export function ChannelField({
                 )
               }
             />
-            {chosen && (
+            {chosen && !scheduled(id, chosen.publishAt) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-3.5 justify-self-start"
+                aria-label={`Hẹn ngày bán trên ${name}`}
+                onClick={() => setScheduling([...scheduling, id])}
+              >
+                Hẹn ngày bán
+              </Button>
+            )}
+            {chosen && scheduled(id, chosen.publishAt) && (
               <TextField
                 label={`Bán trên ${name} từ`}
                 type="datetime-local"

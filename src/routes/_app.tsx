@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link, Outlet, createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import {
   Drawer,
@@ -14,9 +15,19 @@ import { CloseIcon, MenuIcon, SignOutIcon } from '../components/icons'
 import { buttonLook } from '../components/styles'
 import { Avatar } from '../components/ui'
 import { appConfig } from '../config/app'
-import { adminNavigation, homeLink, settingsNavigation, shopNavigation } from '../config/navigation'
+import {
+  adminNavigation,
+  homeLink,
+  homeNavigation,
+  settingsNavigation,
+  shopNavigation,
+  stockNavigation,
+} from '../config/navigation'
+import { ordersResource } from '../features/orders/api'
+import { GlobalSearch } from '../features/search/global-search'
 import { useSessionUser } from '../lib/auth/auth'
 import type { SessionUser } from '../lib/auth/session'
+import { formatCount } from '../lib/format'
 
 /** Pathless layout: guards every route below it and renders the app shell. */
 export const Route = createFileRoute('/_app')({
@@ -56,6 +67,7 @@ function AppShell({ user }: { user: SessionUser }) {
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-gray-200 bg-white/85 px-4 backdrop-blur md:px-6 dark:border-gray-800 dark:bg-gray-900/85">
           <MobileMenu user={user} />
+          <GlobalSearch />
           <div className="ml-auto flex items-center gap-1">
             <UserMenu user={user} />
           </div>
@@ -86,30 +98,46 @@ function SkipLink() {
 }
 
 function Navigation({ user, onNavigate }: { user: SessionUser; onNavigate?: () => void }) {
+  // Kept up to date by every change to an order, like any list.
+  const { data } = useQuery(ordersResource.queries.list({ needs: 'shipping', pageSize: 1 }))
+  const toShip = data?.total ?? 0
+  const groups = [
+    { items: homeNavigation },
+    { label: 'Bán hàng', items: shopNavigation },
+    { label: 'Hàng hóa', items: stockNavigation },
+    {
+      label: 'Cài đặt',
+      items: [...settingsNavigation, ...(user.role === 'admin' ? adminNavigation : [])],
+    },
+  ]
   return (
-    <nav aria-label="Chính" className="mt-6 grid gap-0.5">
-      {shopNavigation.map(({ label, icon: Icon, ...options }) => (
-        <Link key={options.to} {...options} className={navLinkStyles} onClick={onNavigate}>
-          <Icon />
-          {label}
-        </Link>
+    <nav aria-label="Chính" className="mt-6 grid gap-4">
+      {groups.map(({ label: group, items }) => (
+        <div key={group ?? ''} className="grid gap-0.5">
+          {group && (
+            <p className="mb-1 px-2.5 text-xs font-medium text-gray-500 dark:text-gray-400">
+              {group}
+            </p>
+          )}
+          {items.map(({ label, icon: Icon, ...options }) => (
+            <Link key={options.to} {...options} className={navLinkStyles} onClick={onNavigate}>
+              <Icon />
+              {label}{' '}
+              {options.to === '/orders' && toShip > 0 && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="ml-auto rounded-full bg-blue-600 px-1.5 text-xs leading-5 font-medium text-white tabular-nums"
+                  >
+                    {formatCount(toShip)}
+                  </span>
+                  <span className="sr-only">{formatCount(toShip)} đơn chờ giao</span>
+                </>
+              )}
+            </Link>
+          ))}
+        </div>
       ))}
-      <p className="mt-5 mb-1 px-2.5 text-xs font-medium text-gray-500 dark:text-gray-400">
-        Cài đặt
-      </p>
-      {settingsNavigation.map(({ label, icon: Icon, ...options }) => (
-        <Link key={options.to} {...options} className={navLinkStyles} onClick={onNavigate}>
-          <Icon />
-          {label}
-        </Link>
-      ))}
-      {user.role === 'admin' &&
-        adminNavigation.map(({ label, icon: Icon, ...options }) => (
-          <Link key={options.to} {...options} className={navLinkStyles} onClick={onNavigate}>
-            <Icon />
-            {label}
-          </Link>
-        ))}
     </nav>
   )
 }

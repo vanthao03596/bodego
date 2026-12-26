@@ -217,6 +217,7 @@
       [data-slot='button'],
       [data-slot='toggle'],
       [data-slot='menu-trigger'],
+      [data-slot='dialog-trigger'],
       [data-slot='dialog-close'],
       [data-slot='alert-dialog-close'],
       [data-slot='drawer-trigger'],

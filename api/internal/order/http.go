@@ -164,8 +164,9 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				(SELECT balance::bigint FROM order_balance b WHERE b.order_id = o.id) AS balance,
 				(SELECT coalesce(sum(quantity), 0) FROM order_line l WHERE l.order_id = o.id) AS item_count
 				FROM orders o LEFT JOIN customer c ON c.id = o.customer_id
-				WHERE strpos(search_text(concat_ws(' ', o.number, o.email, o.phone, c.last_name, c.first_name, c.last_name,
+				WHERE (strpos(search_text(concat_ws(' ', o.number, o.email, o.phone, c.last_name, c.first_name, c.last_name,
 					o.shipping_address->>'last_name', o.shipping_address->>'first_name', o.shipping_address->>'last_name')), search_text(@q)) > 0
+					OR (@phone <> '' AND strpos(concat_ws(' ', o.phone, c.phone, translate(o.shipping_address->>'phone', ' .-', '')), @phone) > 0))
 				AND CASE @state WHEN 'valid' THEN o.cancelled_at IS NULL WHEN 'open' THEN o.cancelled_at IS NULL AND o.closed_at IS NULL WHEN 'archived' THEN o.cancelled_at IS NULL AND o.closed_at IS NOT NULL
 					WHEN 'cancelled' THEN o.cancelled_at IS NOT NULL ELSE true END
 				AND (cardinality(@financial::text[]) = 0 OR o.financial_status = ANY (@financial))
@@ -179,7 +180,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				AND (@customer = 0 OR o.customer_id = @customer)
 				AND o.created_at >= coalesce(nullif(@from, '')::date::timestamp AT TIME ZONE @timezone, '-infinity')
 				AND o.created_at < coalesce((nullif(@to, '')::date + 1)::timestamp AT TIME ZONE @timezone, 'infinity')`,
-			Args: pgx.NamedArgs{"state": in.State, "needs": in.Needs, "customer": in.CustomerID, "from": in.From, "to": in.To, "timezone": timezone,
+			Args: pgx.NamedArgs{"phone": customer.PhoneSearch(in.Q), "state": in.State, "needs": in.Needs, "customer": in.CustomerID, "from": in.From, "to": in.To, "timezone": timezone,
 				"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...)},
 			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "total": "total", "customer": rest.ByText("customer")},
 		}))

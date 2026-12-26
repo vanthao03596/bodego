@@ -24,20 +24,27 @@ export const homeLink = linkOptions({ to: '/dashboard' })
 
 /**
  * Sidebar entries. `linkOptions` type-checks each `to` against the route tree,
- * so a typo or a deleted route is a compile error. Add each new list page here.
+ * so a typo or a deleted route is a compile error. Add each new list page here:
+ * the search box finds pages from the same lists.
  */
-export const shopNavigation = linkOptions([
+export const homeNavigation = linkOptions([
   { to: '/dashboard', label: 'Tổng quan', icon: DashboardIcon },
+])
+
+export const shopNavigation = linkOptions([
   { to: '/orders', label: 'Đơn hàng', icon: OrdersIcon },
   { to: '/drafts', label: 'Đơn nháp', icon: DraftsIcon },
+  { to: '/customers', label: 'Khách hàng', icon: CustomersIcon },
+  { to: '/discounts', label: 'Khuyến mãi', icon: DiscountsIcon },
+  { to: '/price-lists', label: 'Bảng giá', icon: PriceListsIcon },
+])
+
+export const stockNavigation = linkOptions([
   { to: '/products', label: 'Sản phẩm', icon: ProductsIcon },
   { to: '/collections', label: 'Bộ sưu tập', icon: CollectionsIcon },
   { to: '/categories', label: 'Danh mục', icon: CategoriesIcon },
   { to: '/inventory', label: 'Tồn kho', icon: InventoryIcon },
   { to: '/transfers', label: 'Chuyển kho', icon: TransfersIcon },
-  { to: '/customers', label: 'Khách hàng', icon: CustomersIcon },
-  { to: '/discounts', label: 'Khuyến mãi', icon: DiscountsIcon },
-  { to: '/price-lists', label: 'Bảng giá', icon: PriceListsIcon },
 ])
 
 export const settingsNavigation = linkOptions([

@@ -132,6 +132,8 @@ describe('a new product', () => {
     await user.type(await screen.findByLabelText('Tên'), 'Bag')
     await choose(user, screen.getByLabelText('Danh mục'), 'Bags')
     await user.click(screen.getByRole('checkbox', { name: 'Website' }))
+    expect(screen.queryByLabelText('Bán trên Website từ')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Hẹn ngày bán trên Website' }))
     fireEvent.change(screen.getByLabelText('Bán trên Website từ'), {
       target: { value: '2030-01-01T09:00' },
     })
@@ -143,6 +145,44 @@ describe('a new product', () => {
       categoryId: 6,
       channels: [{ channelId: 1, publishAt: new Date('2030-01-01T09:00').toISOString() }],
       variants: [{ price: 100_000, initialStock: 12 }],
+    })
+  })
+})
+
+describe('several variants', () => {
+  it('get the same price at once, and keep what was left empty', async () => {
+    const user = userEvent.setup()
+    const [first] = bag.variants
+    const variants = ['S', 'M', 'L'].map((size, index) => ({
+      ...first,
+      id: index + 1,
+      sku: size,
+      optionValues: [size],
+      weightG: 100 + index,
+    }))
+    const sized = { ...bag, options: [{ name: 'Size', values: ['S', 'M', 'L'] }], variants }
+    api.on['GET /v1/products/1'] = () => sized
+    api.on['PATCH /v1/products/1'] = () => sized
+    await openApp('/products/1')
+    await user.click(await button('Sửa nhiều biến thể'))
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa nhiều biến thể' })
+    await user.type(within(dialog).getByLabelText('Giá'), 'x')
+    expect(within(dialog).getByRole('button', { name: 'Áp dụng cho 3 biến thể' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+    await user.clear(within(dialog).getByLabelText('Giá'))
+    await user.type(within(dialog).getByLabelText('Giá'), '250.000')
+    await choose(user, within(dialog).getByLabelText('Áp dụng cho'), 'Size: M')
+    await user.click(within(dialog).getByRole('button', { name: 'Áp dụng cho 1 biến thể' }))
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByText('Đã lưu Bag.')
+    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({
+      variants: [
+        { price: first.price, weightG: 100 },
+        { price: 250_000, weightG: 101 },
+        { price: first.price, weightG: 102 },
+      ],
     })
   })
 })
