@@ -1,4 +1,6 @@
+@import '@ui-sdk/core/layer.css';
 @import 'tailwindcss' source('../');
+@import '@ui-sdk/core/web.css' layer(components);
 
 @theme {
   /* Single-series chart color: categorical slot 1, stepped separately for each mode. */
@@ -69,5 +71,22 @@
     a {
       @apply text-blue-600 underline dark:text-blue-400;
     }
+  }
+}
+
+/*
+ * ui-sdk's web.css also styles bare links, underlining every nav item and link button. Put back
+ * Tailwind's reset for the app's own elements; ui-sdk parts (data-slot) keep the ui-sdk look.
+ */
+@layer components {
+  a:not([data-slot]) {
+    color: inherit;
+    text-decoration: inherit;
+    text-underline-offset: inherit;
+  }
+
+  :is(a, summary):not([data-slot]):focus-visible {
+    outline: revert;
+    outline-offset: revert;
   }
 }
