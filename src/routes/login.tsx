@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 import { z } from 'zod'
 
-import { buttonStyles } from '../components/styles'
+import { ButtonAnchor } from '../components/links'
 import { Spinner } from '../components/ui'
 import { appConfig, pageTitle } from '../config/app'
 import { homeLink } from '../config/navigation'
@@ -57,14 +57,15 @@ function LoginPage() {
           </p>
         )}
         {/* Not a router link: the API sends the browser on to the identity provider. */}
-        <a
+        <ButtonAnchor
+          variant="primary"
+          className="mt-6 w-full"
           href={auth.loginUrl(safeRedirectPath(search.redirect) ?? '/')}
           onClick={() => setLeaving(true)}
-          className={`${buttonStyles({ variant: 'primary' })} mt-6 w-full`}
         >
           {busy && <Spinner className="size-3.5" />}
           {busy ? 'Signing in' : 'Continue to sign in'}
-        </a>
+        </ButtonAnchor>
       </div>
     </main>
   )

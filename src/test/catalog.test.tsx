@@ -6,7 +6,7 @@ import type { Channel } from '../features/channels/api'
 import type { Customer } from '../features/customers/model'
 import type { PriceList } from '../features/price-lists/model'
 import type { Product, VariantRow } from '../features/products/model'
-import { fakeApi, openApp, staff } from './app'
+import { choose, fakeApi, openApp, staff } from './app'
 
 // jsdom can't decode or draw images.
 vi.mock('../lib/resize-image', () => ({ resizeImage: async (file: Blob) => file }))
@@ -78,13 +78,13 @@ describe('product images and description', () => {
   })
 
   it('uploads, orders and removes images, and saves only them', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ pointerEventsCheck: 0 }) // ui-sdk's file input takes none
     await openApp('/products/1')
     const save = await button('Save changes')
     expect(screen.getByRole('textbox', { name: 'Description' }).textContent).toBe('Made of canvas.')
     expect(save).toHaveProperty('disabled', true)
 
-    await user.upload(screen.getByLabelText('Images to add'), [
+    await user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, [
       new File(['1'], 'side.png', { type: 'image/png' }),
       new File(['2'], 'back.png', { type: 'image/png' }),
     ])
@@ -130,7 +130,7 @@ describe('a new product', () => {
     api.on['GET /v1/products/1'] = () => bag
     await openApp('/products/new')
     await user.type(await screen.findByLabelText('Title'), 'Bag')
-    await user.selectOptions(screen.getByLabelText('Category'), 'Bags')
+    await choose(user, screen.getByLabelText('Category'), 'Bags')
     await user.click(screen.getByRole('checkbox', { name: 'Website' }))
     fireEvent.change(screen.getByLabelText('On Website from'), {
       target: { value: '2030-01-01T09:00' },
@@ -224,7 +224,7 @@ describe('price lists', () => {
     await user.clear(percent)
     await user.type(percent, '-12.5')
     await user.click(await button('Add customers'))
-    await user.selectOptions(screen.getByLabelText('Customers'), 'Wholesale')
+    await choose(user, screen.getByLabelText('Customers'), 'Wholesale')
     for (const price of ['80,000', '70,000']) {
       await user.click(screen.getByRole('combobox', { name: 'Add a product' }))
       await user.click(await screen.findByRole('option', { name: /Bag/ }))

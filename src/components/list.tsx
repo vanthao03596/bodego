@@ -1,4 +1,4 @@
-import { Link, Navigate, useNavigate, useSearch } from '@tanstack/react-router'
+import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
 import type { Key, ReactNode } from 'react'
 
 import type { Page, SortDirection } from '../lib/api/types'
@@ -108,7 +108,7 @@ export function FilterChips<T extends string>({
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs font-medium text-gray-600 dark:text-gray-400">{label}</span>
+      <span className="text-[0.8125rem] font-medium">{label}</span>
       <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5 py-1">
         {options.map((option) => (
           <FilterChipLink
@@ -183,9 +183,6 @@ export function ListResults<TRow, TSortKey extends string>({
         onPageSizeChange={(pageSize) =>
           navigate({ to: '.', search: (prev) => ({ ...prev, pageSize, page: 1 }) })
         }
-        renderPageLink={(page, props) => (
-          <Link {...props} to="." search={(prev) => ({ ...prev, page })} />
-        )}
       />
     </div>
   )

@@ -2,7 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { FormDialog } from '../../components/form-dialog'
-import { CheckboxField, TextField } from '../../components/form-fields'
+import { FormCheckboxField, TextField } from '../../components/form-fields'
 import { SimpleList } from '../../components/simple-list'
 import { toast } from '../../components/toaster'
 import { ListSkeleton } from '../../components/ui'
@@ -58,6 +58,7 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
   }
   const {
     register,
+    control,
     submit,
     formState: { errors, isDirty },
   } = useZodForm({
@@ -95,7 +96,11 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
         error={errors.priority?.message}
         {...register('priority', { valueAsNumber: true })}
       />
-      <CheckboxField label="Customers can collect orders here" {...register('pickup')} />
+      <FormCheckboxField
+        label="Customers can collect orders here"
+        control={control}
+        name="pickup"
+      />
     </FormDialog>
   )
 }

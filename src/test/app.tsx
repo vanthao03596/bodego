@@ -1,5 +1,6 @@
 import { RouterProvider } from '@tanstack/react-router'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
+import type { UserEvent } from '@testing-library/user-event'
 import { onTestFinished, vi } from 'vitest'
 
 import type { User } from '../features/users/model'
@@ -26,6 +27,12 @@ export const staff = (
   name: string,
   role: SessionUser['role'] = 'admin',
 ): SessionUser => ({ id, name, email: `${name.toLowerCase()}@example.com`, role })
+
+/** Chooses from a select, as a person does: open it, then press the option. */
+export async function choose(user: UserEvent, select: HTMLElement, option: string) {
+  await user.click(select)
+  await user.click(await screen.findByRole('option', { name: option }))
+}
 
 interface RecordedRequest {
   method: string

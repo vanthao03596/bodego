@@ -1,13 +1,12 @@
-import type { ComponentPropsWithRef } from 'react'
+import { Button as UiButton } from '@ui-sdk/react/button'
+import type { ComponentProps } from 'react'
 
-import { cn } from '../lib/utils'
-import { buttonStyles } from './styles'
+import { buttonLook } from './styles'
 import type { ButtonStyleProps } from './styles'
 
-type ButtonProps = ComponentPropsWithRef<'button'> & ButtonStyleProps
+type ButtonProps = ComponentProps<typeof UiButton> & ButtonStyleProps
 
-export function Button({ variant, size, className, type = 'button', ...props }: ButtonProps) {
-  return (
-    <button type={type} className={cn(buttonStyles({ variant, size }), className)} {...props} />
-  )
+/** Stays busy, and ignores more presses, while a promise that `onClick` returns is pending. */
+export function Button({ variant, size, ...props }: ButtonProps) {
+  return <UiButton {...buttonLook({ variant, size })} {...props} />
 }

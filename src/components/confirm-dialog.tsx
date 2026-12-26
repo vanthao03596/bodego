@@ -1,7 +1,14 @@
-import { useEffect, useId, useRef } from 'react'
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from '@ui-sdk/react/alert-dialog'
 import type { ReactNode } from 'react'
 
-import { Button } from './button'
+import { buttonLook } from './styles'
 import { Spinner } from './ui'
 
 interface ConfirmDialogProps {
@@ -20,8 +27,8 @@ interface ConfirmDialogProps {
 }
 
 /**
- * A modal confirmation built on `<dialog>`, which provides focus trapping and
- * Escape for free. It opens when mounted: render it conditionally.
+ * Asks before an action. It opens when mounted and closes when the caller stops
+ * rendering it, so that it can stay open while the action runs.
  */
 export function ConfirmDialog({
   title,
@@ -34,43 +41,38 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-
-  useEffect(() => {
-    const dialog = ref.current
-    dialog?.showModal()
-    return () => dialog?.close()
-  }, [])
-
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault()
-        if (!pending) onCancel()
+    <AlertDialog
+      open
+      onOpenChange={(_open, details) => {
+        if (pending) return
+        if (details.returnValue === 'confirm') onConfirm()
+        else onCancel()
       }}
-      className="m-auto w-full max-w-sm rounded-lg border border-gray-200 bg-white p-5 text-gray-900 shadow-xl backdrop:bg-gray-950/40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
     >
-      <h2 id={titleId} className="font-semibold">
-        {title}
-      </h2>
-      <div className="mt-2 text-sm text-gray-600 dark:text-gray-400">{description}</div>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      )}
-      <div className="mt-5 flex justify-end gap-2">
-        <Button onClick={onCancel} disabled={pending} autoFocus>
-          {cancelLabel}
-        </Button>
-        <Button variant={tone} onClick={onConfirm} disabled={pending}>
-          {pending && <Spinner className="size-3.5" />}
-          {confirmLabel}
-        </Button>
-      </div>
-    </dialog>
+      <AlertDialogBackdrop />
+      {/* Outside any form it's rendered in, whose fields and buttons it would join. */}
+      <AlertDialogContent container={document.body}>
+        <AlertDialogTitle>{title}</AlertDialogTitle>
+        <AlertDialogDescription render={<div />}>{description}</AlertDialogDescription>
+        {error && (
+          <p role="alert" className="text-(--ui-destructive)">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <AlertDialogClose disabled={pending}>{cancelLabel}</AlertDialogClose>
+          <AlertDialogClose
+            value="confirm"
+            disabled={pending}
+            data-agent-confirm={title}
+            {...buttonLook({ variant: tone })}
+          >
+            {pending && <Spinner className="size-3.5" />}
+            {confirmLabel}
+          </AlertDialogClose>
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

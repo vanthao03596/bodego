@@ -3,7 +3,7 @@ import { useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
 import { FormDialog, closeWith } from '../../components/form-dialog'
-import { CheckboxField, TextField, TextareaField } from '../../components/form-fields'
+import { FormCheckboxField, TextField, TextareaField } from '../../components/form-fields'
 import { useZodForm } from '../../lib/use-zod-form'
 import { AddressFields } from '../customers/address-fields'
 import { addressFormSchema, toAddressForm } from '../customers/model'
@@ -88,7 +88,7 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           />
         </fieldset>
       )}
-      <CheckboxField label="Another billing address" {...register('separateBilling')} />
+      <FormCheckboxField label="Another billing address" control={control} name="separateBilling" />
       {separateBilling && (
         <fieldset className="grid min-w-0 gap-3">
           <legend className="mb-2 text-sm font-medium">Billing address</legend>

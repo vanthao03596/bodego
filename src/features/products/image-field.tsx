@@ -1,12 +1,12 @@
+import { FileInput, FileInputDropzone, FileInputTrigger } from '@ui-sdk/react/file-input'
+import { Input } from '@ui-sdk/react/input'
 import { useMutation } from '@tanstack/react-query'
-import { useId, useRef } from 'react'
 
 import { Button } from '../../components/button'
 import { ArrowLeftIcon, CloseIcon, PlusIcon } from '../../components/icons'
-import { inputStyles } from '../../components/styles'
 import { toast } from '../../components/toaster'
 import { Spinner } from '../../components/ui'
-import { cn, errorMessage } from '../../lib/utils'
+import { errorMessage } from '../../lib/utils'
 import { uploadImage } from './api'
 import { imageUrl } from './model'
 import type { ProductImage } from './model'
@@ -30,8 +30,6 @@ export function ImageField({
   disabled,
   error,
 }: ImageFieldProps) {
-  const inputId = useId()
-  const input = useRef<HTMLInputElement>(null)
   const upload = useMutation({
     mutationFn: async (files: Array<File>) => {
       // One at a time: decoding many large photos at once can crash a phone's browser.
@@ -47,11 +45,7 @@ export function ImageField({
     onMutate: () => onUploading(true),
     onSettled: () => onUploading(false),
   })
-  const add = (files: Array<File>) => {
-    const room = MAX_IMAGES - value.length
-    if (files.length > room) toast.error(`A product can have ${MAX_IMAGES} images.`)
-    if (files.length > 0 && room > 0) upload.mutate(files.slice(0, room))
-  }
+  const room = MAX_IMAGES - value.length
 
   const move = (index: number, step: number) =>
     onValueChange((images) => {
@@ -63,15 +57,7 @@ export function ImageField({
   const idle = !disabled && !upload.isPending
 
   return (
-    // Dropping files is a shortcut for the button, which keyboards can reach.
-    <div
-      className="grid gap-4"
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => {
-        event.preventDefault()
-        if (idle) add([...event.dataTransfer.files])
-      }}
-    >
+    <div className="grid gap-4">
       {value.length > 0 && (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
           {value.map((image, index) => {
@@ -90,7 +76,7 @@ export function ImageField({
                     </span>
                   )}
                 </div>
-                <input
+                <Input
                   aria-label={`Description of image ${index + 1}`}
                   placeholder="What it shows"
                   autoComplete="off"
@@ -103,7 +89,6 @@ export function ImageField({
                       ),
                     )
                   }
-                  className={cn(inputStyles, 'w-full')}
                 />
                 <div className="flex justify-between">
                   <span className="flex">
@@ -147,28 +132,30 @@ export function ImageField({
           {error}
         </p>
       )}
-      <input
-        ref={input}
-        id={inputId}
-        type="file"
-        accept="image/*"
+      <FileInput
         multiple
-        hidden
-        aria-label="Images to add"
-        onChange={(event) => {
-          add([...(event.target.files ?? [])])
-          event.target.value = '' // So the same file can be chosen again.
+        accept="image/*"
+        // The files go straight to the server, so this holds none itself.
+        value={[]}
+        disabled={!idle || room === 0}
+        maxFiles={room}
+        onReject={(rejected) => {
+          if (rejected.some(({ reasons }) => reasons.includes('too-many-files')))
+            toast.error(`A product can have ${MAX_IMAGES} images.`)
+          for (const { file, reasons } of rejected)
+            if (reasons.includes('file-type')) toast.error(`${file.name} isn't an image.`)
         }}
-      />
-      <Button
-        size="sm"
-        className="justify-self-start"
-        disabled={!idle || value.length >= MAX_IMAGES}
-        onClick={() => input.current?.click()}
+        onValueChange={(files) => upload.mutate(files)}
+        className="max-w-none"
       >
-        {upload.isPending ? <Spinner className="size-3.5" /> : <PlusIcon />}
-        {upload.isPending ? 'Uploading' : 'Add images'}
-      </Button>
+        <FileInputDropzone className="p-4">
+          <FileInputTrigger className="mt-0! bg-(--ui-background)">
+            {upload.isPending ? <Spinner className="size-3.5" /> : <PlusIcon />}
+            {upload.isPending ? 'Uploading' : 'Add images'}
+          </FileInputTrigger>
+          <span>or drop them here</span>
+        </FileInputDropzone>
+      </FileInput>
     </div>
   )
 }

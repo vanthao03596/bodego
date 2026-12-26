@@ -1,3 +1,6 @@
+import { Field, FieldLabel } from '@ui-sdk/react/field'
+import { Input } from '@ui-sdk/react/input'
+import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
 import {
   keepPreviousData,
   skipToken,
@@ -14,8 +17,9 @@ import { z } from 'zod'
 import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
 import {
-  CheckboxField,
+  FormCheckboxField,
   ChoiceField,
+  RecordField,
   SelectField,
   TextField,
   TextareaField,
@@ -24,7 +28,6 @@ import { CloseIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
 import { DeleteButton, FormSection, RecordHeader, RecordPending } from '../../../components/record'
 import { PickedList, SearchPicker } from '../../../components/search-picker'
-import { inputStyles } from '../../../components/styles'
 import { toast } from '../../../components/toaster'
 import { Spinner } from '../../../components/ui'
 import { UnsavedChangesGuard } from '../../../components/unsaved-changes-guard'
@@ -237,21 +240,15 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
               <Controller
                 control={control}
                 name="channelId"
-                render={({ field: { onChange, value, ...field } }) => (
-                  <SelectField
+                render={({ field: { onChange, ...field } }) => (
+                  <RecordField
                     label="Sales channel"
                     hint="Its prices apply, and only what's on sale there can be ordered."
-                    value={value ?? ''}
-                    onChange={(event) => onChange(Number(event.target.value) || null)}
+                    emptyLabel="None"
+                    options={channels.items}
+                    onValueChange={onChange}
                     {...field}
-                  >
-                    <option value="">None</option>
-                    {channels.items.map(({ id, name }) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </SelectField>
+                  />
                 )}
               />
               <SearchPicker
@@ -304,12 +301,12 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                             </p>
                           )}
                         </div>
-                        <input
+                        <Input
                           aria-label={`Quantity of ${line.label}`}
                           inputMode="numeric"
                           autoComplete="off"
                           aria-invalid={errors.lines?.[index]?.quantity ? true : undefined}
-                          className={cn(inputStyles, 'w-20 text-right aria-invalid:border-red-500')}
+                          className="w-20 text-right"
                           {...register(`lines.${index}.quantity`)}
                         />
                         <Button
@@ -379,20 +376,17 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 <Controller
                   control={control}
                   name="pickupLocationId"
-                  render={({ field: { onChange, value, ...field } }) => (
-                    <SelectField
+                  render={({ field: { onChange, ...field } }) => (
+                    <RecordField
                       label="How the customer gets it"
-                      value={value ?? ''}
-                      onChange={(event) => onChange(Number(event.target.value) || null)}
+                      emptyLabel="We deliver it"
+                      options={pickupLocations.map(({ id, name }) => ({
+                        id,
+                        name: `They collect it at ${name}`,
+                      }))}
+                      onValueChange={onChange}
                       {...field}
-                    >
-                      <option value="">We deliver it</option>
-                      {pickupLocations.map(({ id, name }) => (
-                        <option key={id} value={id}>
-                          They collect it at {name}
-                        </option>
-                      ))}
-                    </SelectField>
+                    />
                   )}
                 />
               )}
@@ -401,24 +395,26 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   {addresses.length > 1 && (
                     <SelectField
                       label="Saved addresses"
-                      value={addresses.findIndex(
-                        (address) =>
-                          JSON.stringify(toAddressForm(address)) === JSON.stringify(values.address),
+                      options={[
+                        { value: '-1', label: 'Another address', disabled: true },
+                        ...addresses.map((address, index) => ({
+                          value: String(index),
+                          label: addressLines(address).join(', '),
+                        })),
+                      ]}
+                      value={String(
+                        addresses.findIndex(
+                          (address) =>
+                            JSON.stringify(toAddressForm(address)) ===
+                            JSON.stringify(values.address),
+                        ),
                       )}
-                      onChange={(event) => {
-                        const address = addresses[Number(event.target.value)]
-                        setValue('address', toAddressForm(address), { shouldDirty: true })
-                      }}
-                    >
-                      <option value={-1} disabled>
-                        Another address
-                      </option>
-                      {addresses.map((address, index) => (
-                        <option key={index} value={index}>
-                          {addressLines(address).join(', ')}
-                        </option>
-                      ))}
-                    </SelectField>
+                      onValueChange={(index) =>
+                        setValue('address', toAddressForm(addresses[Number(index)]), {
+                          shouldDirty: true,
+                        })
+                      }
+                    />
                   )}
                   <AddressFields
                     register={(field) => register(`address.${field}`)}
@@ -429,9 +425,10 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
             </FormSection>
 
             <FormSection title="Billing address">
-              <CheckboxField
+              <FormCheckboxField
                 label={collected ? 'No billing address' : 'Same as the delivery address'}
-                {...register('sameBilling')}
+                control={control}
+                name="sameBilling"
               />
               {!values.sameBilling && (
                 <AddressFields
@@ -558,24 +555,23 @@ function ShippingOptions({
     )
   }
   return (
-    <fieldset className="grid gap-2 text-sm">
-      <legend className="mb-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-        Shipping method
-      </legend>
-      {quote.shippingOptions.map(({ methodId, name, price }) => (
-        <label key={methodId} className="flex items-center gap-2">
-          <input
-            type="radio"
-            name="shipping-method"
-            checked={value === methodId}
-            onChange={() => onValueChange(methodId)}
-            className="size-4 accent-blue-600"
-          />
-          <span className="flex-1">{name}</span>
-          <span className="tabular-nums">{price === 0 ? 'Free' : formatMoney(price)}</span>
-        </label>
-      ))}
-    </fieldset>
+    <Field>
+      <FieldLabel>Shipping method</FieldLabel>
+      <RadioGroup
+        value={value === null ? null : String(value)}
+        onValueChange={(next) => next !== null && onValueChange(Number(next))}
+      >
+        {quote.shippingOptions.map(({ methodId, name, price }) => (
+          <label data-slot="label" key={methodId}>
+            <Radio value={String(methodId)}>
+              <RadioIndicator />
+            </Radio>
+            <span className="flex-1">{name}</span>
+            <span className="tabular-nums">{price === 0 ? 'Free' : formatMoney(price)}</span>
+          </label>
+        ))}
+      </RadioGroup>
+    </Field>
   )
 }
 

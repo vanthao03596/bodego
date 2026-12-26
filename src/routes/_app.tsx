@@ -1,9 +1,17 @@
 import { Link, Outlet, createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import {
+  Drawer,
+  DrawerBackdrop,
+  DrawerClose,
+  DrawerContent,
+  DrawerTitle,
+  DrawerTrigger,
+} from '@ui-sdk/react/drawer'
+import { useState } from 'react'
 
 import { Button } from '../components/button'
 import { CloseIcon, MenuIcon, SignOutIcon } from '../components/icons'
-import { buttonStyles } from '../components/styles'
+import { buttonLook } from '../components/styles'
 import { Avatar } from '../components/ui'
 import { appConfig } from '../config/app'
 import { adminNavigation, homeLink, settingsNavigation, shopNavigation } from '../config/navigation'
@@ -91,47 +99,28 @@ function Navigation({ user, onNavigate }: { user: SessionUser; onNavigate?: () =
 /** The sidebar on small screens, opened from the header. */
 function MobileMenu({ user }: { user: SessionUser }) {
   const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDialogElement>(null)
-
-  useEffect(() => {
-    if (open) ref.current?.showModal()
-    else ref.current?.close()
-  }, [open])
 
   return (
     <div className="md:hidden">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="-ml-2"
-        aria-label="Open menu"
-        onClick={() => setOpen(true)}
-      >
-        <MenuIcon className="size-5" />
-      </Button>
-      <dialog
-        ref={ref}
-        aria-label="Menu"
-        onClose={() => setOpen(false)}
-        className="m-0 h-dvh max-h-none w-64 max-w-none bg-white px-3 py-4 text-gray-900 shadow-xl backdrop:bg-gray-950/40 dark:bg-gray-900 dark:text-gray-100"
-      >
-        {open && (
-          <>
-            <div className="flex items-center justify-between pl-2.5">
-              <p className="text-sm font-semibold tracking-tight">{appConfig.name}</p>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Close menu"
-                onClick={() => setOpen(false)}
-              >
-                <CloseIcon />
-              </Button>
-            </div>
-            <Navigation user={user} onNavigate={() => setOpen(false)} />
-          </>
-        )}
-      </dialog>
+      <Drawer side="left" open={open} onOpenChange={setOpen}>
+        <DrawerTrigger
+          aria-label="Open menu"
+          className="-ml-2"
+          {...buttonLook({ variant: 'ghost', size: 'sm' })}
+        >
+          <MenuIcon className="size-5" />
+        </DrawerTrigger>
+        <DrawerBackdrop />
+        <DrawerContent className="w-64 gap-0 overflow-y-auto px-3 py-4">
+          <div className="flex items-center justify-between pl-2.5">
+            <DrawerTitle className="text-sm tracking-tight">{appConfig.name}</DrawerTitle>
+            <DrawerClose aria-label="Close menu" {...buttonLook({ variant: 'ghost', size: 'sm' })}>
+              <CloseIcon />
+            </DrawerClose>
+          </div>
+          <Navigation user={user} onNavigate={() => setOpen(false)} />
+        </DrawerContent>
+      </Drawer>
     </div>
   )
 }
@@ -143,16 +132,16 @@ function UserMenu({ user }: { user: SessionUser }) {
     <div className="flex items-center gap-2">
       <Avatar name={user.name} />
       <span className="hidden text-sm font-medium lg:inline">{user.name}</span>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         // The session ends in that route, not here, so a form with unsaved
         // changes can still ask first (see `routes/logout.tsx`).
         onClick={() => navigate({ to: '/logout' })}
-        className={buttonStyles({ variant: 'ghost', size: 'sm' })}
       >
         <SignOutIcon />
         <span className="sr-only sm:not-sr-only">Sign out</span>
-      </button>
+      </Button>
     </div>
   )
 }

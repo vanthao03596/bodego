@@ -1,8 +1,24 @@
-import { useId } from 'react'
-import type { ComponentPropsWithRef, FocusEventHandler, ReactNode, Ref } from 'react'
+import {
+  Checkbox,
+  CheckboxGroup as UiCheckboxGroup,
+  CheckboxIndicator,
+} from '@ui-sdk/react/checkbox'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/react/field'
+import { Input } from '@ui-sdk/react/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectTrigger,
+  SelectValue,
+} from '@ui-sdk/react/select'
+import { Textarea } from '@ui-sdk/react/textarea'
+import type { ComponentProps, ReactNode, Ref } from 'react'
+import { useController } from 'react-hook-form'
+import type { Control, FieldPath, FieldPathByValue, FieldValues } from 'react-hook-form'
 
 import { cn, errorMessage } from '../lib/utils'
-import { inputStyles } from './styles'
 
 interface FieldProps {
   label: string
@@ -14,112 +30,164 @@ interface FieldProps {
   className?: string
 }
 
-function describedBy(id: string, error?: string, hint?: string) {
-  if (error) return `${id}-error`
-  if (hint) return `${id}-hint`
-  return undefined
-}
-
-function Field({
-  id,
+function LabelledField({
   label,
   error,
   hint,
   className,
   children,
-}: FieldProps & { id: string; children: ReactNode }) {
+}: FieldProps & { children: ReactNode }) {
   return (
-    <div className={cn('flex flex-col gap-1', className)}>
-      <label htmlFor={id} className="text-xs font-medium text-gray-600 dark:text-gray-400">
-        {label}
-      </label>
+    <Field invalid={error !== undefined} className={className}>
+      <FieldLabel>{label}</FieldLabel>
       {children}
-      {error ? (
-        <p id={`${id}-error`} className="text-xs text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={`${id}-hint`} className="text-xs text-gray-500 dark:text-gray-400">
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-type InputProps = Omit<ComponentPropsWithRef<'input'>, 'className'> & FieldProps
-
-export function TextField({ label, error, hint, className, id: idProp, ...props }: InputProps) {
-  const generatedId = useId()
-  const id = idProp ?? generatedId
-  return (
-    <Field id={id} label={label} error={error} hint={hint} className={className}>
-      <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, error, hint)}
-        className={cn(inputStyles, 'aria-invalid:border-red-500')}
-        {...props}
-      />
+      {error !== undefined ? (
+        <FieldError match>{error}</FieldError>
+      ) : (
+        hint && <FieldDescription>{hint}</FieldDescription>
+      )}
     </Field>
   )
 }
 
-type TextareaProps = Omit<ComponentPropsWithRef<'textarea'>, 'className'> & FieldProps
+type InputProps = Omit<ComponentProps<typeof Input>, 'className'> & FieldProps
 
-export function TextareaField({
-  label,
-  error,
-  hint,
-  className,
-  id: idProp,
-  ...props
-}: TextareaProps) {
-  const generatedId = useId()
-  const id = idProp ?? generatedId
+export function TextField({ label, error, hint, className, ...props }: InputProps) {
   return (
-    <Field id={id} label={label} error={error} hint={hint} className={className}>
-      <textarea
-        id={id}
-        rows={4}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, error, hint)}
-        className={cn(inputStyles, 'h-auto py-2 aria-invalid:border-red-500')}
-        {...props}
-      />
-    </Field>
+    <LabelledField label={label} error={error} hint={hint} className={className}>
+      <Input {...props} />
+    </LabelledField>
   )
 }
 
-type SelectProps = Omit<ComponentPropsWithRef<'select'>, 'className'> & FieldProps
+type TextareaProps = Omit<ComponentProps<typeof Textarea>, 'className'> & FieldProps
 
-export function SelectField({
+export function TextareaField({ label, error, hint, className, ...props }: TextareaProps) {
+  return (
+    <LabelledField label={label} error={error} hint={hint} className={className}>
+      <Textarea rows={4} {...props} />
+    </LabelledField>
+  )
+}
+
+export interface SelectOption<T extends string = string> {
+  value: T
+  label: string
+  disabled?: boolean
+}
+
+/** Records as options, such as locations. */
+export const recordOptions = (records: ReadonlyArray<{ id: number; name: string }>) =>
+  records.map(({ id, name }) => ({ value: String(id), label: name }))
+
+/** What a form library needs besides the value: focus on errors, and touched state. */
+interface ControlProps {
+  name?: string
+  ref?: Ref<HTMLButtonElement>
+  onBlur?: () => void
+  disabled?: boolean
+}
+
+interface SelectFieldProps<T extends string> extends FieldProps, ControlProps {
+  options: ReadonlyArray<SelectOption<T>>
+  value: T
+  onValueChange: (value: T) => void
+}
+
+/** A choice from a list. An option that stands for no choice has '' as its value. */
+export function SelectField<T extends string>({
   label,
   error,
   hint,
   className,
-  id: idProp,
-  children,
-  ...props
-}: SelectProps) {
-  const generatedId = useId()
-  const id = idProp ?? generatedId
+  options,
+  value,
+  onValueChange,
+  name,
+  disabled,
+  ref,
+  onBlur,
+}: SelectFieldProps<T>) {
   return (
-    <Field id={id} label={label} error={error} hint={hint} className={className}>
-      <select
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, error, hint)}
-        className={cn(inputStyles, 'pr-8 aria-invalid:border-red-500')}
-        {...props}
+    <LabelledField label={label} error={error} hint={hint} className={className}>
+      <Select<T>
+        items={options.map((option) => ({ ...option }))}
+        value={value}
+        onValueChange={(next) => {
+          if (next !== null) onValueChange(next)
+        }}
+        name={name}
+        disabled={disabled}
       >
-        {children}
-      </select>
-    </Field>
+        <SelectTrigger ref={ref} onBlur={onBlur}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+              {option.label}
+              <SelectItemIndicator />
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </LabelledField>
   )
 }
 
-interface ChoiceFieldProps<T extends string> extends FieldProps {
+interface FormFieldProps<TValues extends FieldValues, TName extends FieldPath<TValues>, TOutput> {
+  // `TOutput` is what the form submits after parsing; it doesn't matter to a field.
+  control: Control<TValues, unknown, TOutput>
+  name: TName
+}
+
+/** `SelectField` for a text value in a form. */
+export function FormSelectField<
+  TValues extends FieldValues,
+  TName extends FieldPathByValue<TValues, string>,
+  TOutput,
+>({
+  control,
+  name,
+  ...props
+}: FormFieldProps<TValues, TName, TOutput> &
+  Pick<SelectFieldProps<string>, 'label' | 'error' | 'hint' | 'className' | 'options'>) {
+  const { field } = useController({ control, name })
+  const { onChange, value, ...rest } = field
+  return <SelectField value={value} onValueChange={onChange} {...rest} {...props} />
+}
+
+interface RecordFieldProps extends FieldProps, ControlProps {
+  options: ReadonlyArray<{ id: number; name: string }>
+  value: number | null | undefined
+  /** Receives the id of the chosen record, or null for the empty option. */
+  onValueChange: (id: number | null) => void
+  /** Adds a first option for no record, e.g. "Any" in a filter. */
+  emptyLabel?: string
+}
+
+/** A select over records, such as locations or sales channels. */
+export function RecordField({
+  options,
+  value,
+  onValueChange,
+  emptyLabel,
+  ...field
+}: RecordFieldProps) {
+  return (
+    <SelectField
+      {...field}
+      options={[
+        ...(emptyLabel === undefined ? [] : [{ value: '', label: emptyLabel }]),
+        ...recordOptions(options),
+      ]}
+      value={String(value ?? '')}
+      onValueChange={(id) => onValueChange(id === '' ? null : Number(id))}
+    />
+  )
+}
+
+interface ChoiceFieldProps<T extends string> extends FieldProps, ControlProps {
   options: ReadonlyArray<T>
   labels: Record<T, string>
   value: T | undefined
@@ -127,14 +195,9 @@ interface ChoiceFieldProps<T extends string> extends FieldProps {
   onValueChange: (value: T | undefined) => void
   /** Adds a first option that clears the value, e.g. "All roles" in a filter. */
   emptyLabel?: string
-  disabled?: boolean
-  // What a form library needs besides the value: focus on errors, and touched state.
-  name?: string
-  ref?: Ref<HTMLSelectElement>
-  onBlur?: FocusEventHandler<HTMLSelectElement>
 }
 
-/** A select over a fixed set of string literals, typed end to end (no casting `event.target.value`). */
+/** A select over a fixed set of string literals, typed end to end. */
 export function ChoiceField<T extends string>({
   options,
   labels,
@@ -144,45 +207,84 @@ export function ChoiceField<T extends string>({
   ...field
 }: ChoiceFieldProps<T>) {
   return (
-    <SelectField
+    <SelectField<T | ''>
       {...field}
+      options={[
+        ...(emptyLabel === undefined ? [] : [{ value: '' as const, label: emptyLabel }]),
+        ...options.map((option) => ({ value: option, label: labels[option] })),
+      ]}
       value={value ?? ''}
-      onChange={(event) => onValueChange(options.find((option) => option === event.target.value))}
-    >
-      {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
-      {options.map((option) => (
-        <option key={option} value={option}>
-          {labels[option]}
-        </option>
-      ))}
-    </SelectField>
+      onValueChange={(next) => onValueChange(next === '' ? undefined : next)}
+    />
   )
 }
 
-type CheckboxProps = Omit<ComponentPropsWithRef<'input'>, 'className' | 'type'> &
-  Pick<FieldProps, 'label' | 'hint' | 'className'>
+interface CheckboxFieldProps
+  extends Pick<FieldProps, 'label' | 'hint' | 'className'>, ControlProps {
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+}
 
-export function CheckboxField({ label, hint, className, id: idProp, ...props }: CheckboxProps) {
-  const generatedId = useId()
-  const id = idProp ?? generatedId
+export function CheckboxField({
+  label,
+  hint,
+  className,
+  onCheckedChange,
+  ...props
+}: CheckboxFieldProps) {
   return (
-    <div className={cn('flex items-start gap-2 text-sm', className)}>
-      <input
-        id={id}
-        type="checkbox"
-        aria-describedby={describedBy(id, undefined, hint)}
-        className="mt-0.5 size-4 shrink-0 accent-blue-600"
+    <Field className={cn('flex-row items-start gap-2', className)}>
+      <Checkbox
+        className="mt-0.5"
+        onCheckedChange={(checked) => onCheckedChange(checked === true)}
         {...props}
-      />
+      >
+        <CheckboxIndicator />
+      </Checkbox>
       <div>
-        <label htmlFor={id}>{label}</label>
-        {hint && (
-          <p id={`${id}-hint`} className="text-xs text-gray-500 dark:text-gray-400">
-            {hint}
-          </p>
-        )}
+        <FieldLabel className="text-sm font-normal">{label}</FieldLabel>
+        {hint && <FieldDescription>{hint}</FieldDescription>}
       </div>
-    </div>
+    </Field>
+  )
+}
+
+/** `CheckboxField` for a yes or no in a form. */
+export function FormCheckboxField<
+  TValues extends FieldValues,
+  TName extends FieldPathByValue<TValues, boolean>,
+  TOutput,
+>({
+  control,
+  name,
+  ...props
+}: FormFieldProps<TValues, TName, TOutput> & Pick<FieldProps, 'label' | 'hint' | 'className'>) {
+  const { field } = useController({ control, name })
+  const { onChange, value, ...rest } = field
+  return <CheckboxField checked={value} onCheckedChange={onChange} {...rest} {...props} />
+}
+
+/** A checkbox for a yes or no in a form, where something else shows its name, such as a table. */
+export function FormCheckbox<
+  TValues extends FieldValues,
+  TName extends FieldPathByValue<TValues, boolean>,
+  TOutput,
+>({
+  control,
+  name,
+  'aria-label': label,
+}: FormFieldProps<TValues, TName, TOutput> & { 'aria-label': string }) {
+  const { field } = useController({ control, name })
+  const { onChange, value, ...rest } = field
+  return (
+    <Checkbox
+      aria-label={label}
+      checked={value}
+      onCheckedChange={(checked) => onChange(checked === true)}
+      {...rest}
+    >
+      <CheckboxIndicator />
+    </Checkbox>
   )
 }
 
@@ -201,29 +303,30 @@ export function CheckboxGroup({
   /** Shown when there's nothing to choose from. */
   empty: string
 }) {
+  if (options.length === 0) return <p className="text-sm text-(--ui-muted-foreground)">{empty}</p>
   return (
-    <div role="group" aria-label={label} className="grid gap-2">
-      {options.length === 0 && <p className="text-sm text-gray-500 dark:text-gray-400">{empty}</p>}
+    <UiCheckboxGroup
+      aria-label={label}
+      className="grid justify-items-start gap-2"
+      value={value.map(String)}
+      onValueChange={(next) => onValueChange(next.map(Number))}
+    >
       {options.map(({ id, name }) => (
-        <CheckboxField
-          key={id}
-          label={name}
-          checked={value.includes(id)}
-          onChange={(event) =>
-            onValueChange(
-              event.target.checked ? [...value, id] : value.filter((other) => other !== id),
-            )
-          }
-        />
+        <label data-slot="label" key={id}>
+          <Checkbox value={String(id)}>
+            <CheckboxIndicator />
+          </Checkbox>
+          {name}
+        </label>
       ))}
-    </div>
+    </UiCheckboxGroup>
   )
 }
 
 /** The message of a failed submit, under the form. */
 export function FormError({ error }: { error: unknown }) {
   return (
-    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+    <p role="alert" className="text-sm text-(--ui-destructive)">
       Couldn't save: {errorMessage(error)}
     </p>
   )

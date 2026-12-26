@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { FormDialog, closeWith } from '../../components/form-dialog'
-import { ChoiceField, SelectField, TextField } from '../../components/form-fields'
+import { ChoiceField, RecordField, TextField } from '../../components/form-fields'
 import { formatCount } from '../../lib/format'
 import { useOnceKey } from '../../lib/use-once-key'
 import { inventoryResource } from './api'
@@ -57,17 +57,12 @@ export function SetAsideDialog({ item, onClose }: { item: InventoryItem; onClose
       }
       onClose={onClose}
     >
-      <SelectField
+      <RecordField
         label="Location"
+        options={item.levels.map((other) => ({ id: other.locationId, name: other.location }))}
         value={locationId}
-        onChange={(event) => setLocationId(Number(event.target.value))}
-      >
-        {item.levels.map((other) => (
-          <option key={other.locationId} value={other.locationId}>
-            {other.location}
-          </option>
-        ))}
-      </SelectField>
+        onValueChange={(id) => id !== null && setLocationId(id)}
+      />
       <ChoiceField
         label="What to do"
         options={directions}
