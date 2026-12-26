@@ -50,6 +50,7 @@
                   "@ui-sdk/react/date-picker",
                   "@ui-sdk/react/input",
                   "@ui-sdk/react/menu",
+                  "@ui-sdk/react/number-input",
                   "@ui-sdk/react/pagination",
                   "@ui-sdk/react/select",
                   "@ui-sdk/react/textarea",

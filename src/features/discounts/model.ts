@@ -10,6 +10,7 @@ import {
   parseMoney,
   wholeText,
 } from '../../lib/money'
+import { percentText } from '../../lib/numbers'
 
 export const discountKinds = [
   'amount_off_order',
@@ -239,9 +240,7 @@ export const toDiscountForm = (discount: Discount): DiscountForm => ({
   kind: discount.kind,
   valueType: discount.valueType,
   value:
-    discount.valueType === 'percentage'
-      ? formatCount(discount.value / 100)
-      : moneyText(discount.value),
+    discount.valueType === 'percentage' ? percentText(discount.value) : moneyText(discount.value),
   perItem: discount.perItem,
   maxShippingPrice: moneyText(discount.maxShippingPrice),
   minSubtotal: moneyText(discount.minSubtotal),

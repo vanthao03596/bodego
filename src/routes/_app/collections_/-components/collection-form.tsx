@@ -5,6 +5,7 @@ import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 import { Button } from '../../../../components/button'
 import { ChoiceField, TextField } from '../../../../components/form-fields'
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon, PlusIcon } from '../../../../components/icons'
+import { FormNumberField } from '../../../../components/number-input'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { FormRecordPicker } from '../../../../components/record-picker'
 import { Badge } from '../../../../components/ui'
@@ -185,6 +186,16 @@ export function CollectionForm({
                       options={categories.items}
                       create={createCategory}
                       error={rowErrors?.value && 'Chọn một danh mục.'}
+                    />
+                  ) : field === 'price' ? (
+                    <FormNumberField
+                      key="price"
+                      label="Giá trị"
+                      className="min-w-32 flex-1"
+                      kind="money"
+                      control={control}
+                      name={`conditions.${index}.value`}
+                      error={rowErrors?.value?.message}
                     />
                   ) : (
                     <TextField

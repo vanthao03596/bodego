@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { formatCount } from '../lib/format'
 import { cn } from '../lib/utils'
 import { Input } from './input'
+import { NumberInput } from './number-input'
 
 interface QuantityRow {
   key: number
@@ -174,13 +175,12 @@ export function Quantities({
             <Field invalid={wrong} className="flex-row items-center justify-between gap-3">
               <FieldLabel className="min-w-0 text-sm font-normal">{row.label}</FieldLabel>
               <span className="flex shrink-0 items-center gap-2 text-sm">
-                <Input
-                  inputMode="numeric"
-                  autoComplete="off"
+                <NumberInput
                   value={text}
                   onValueChange={(next) => quantities.set(row.key, next)}
                   onFocus={(event) => event.target.select()}
-                  className="w-16 text-right"
+                  align="right"
+                  className="w-16"
                 />
                 <span
                   className={cn(

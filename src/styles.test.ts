@@ -30,3 +30,15 @@ test('colors come from the theme in src/styles.css', () => {
   )
   expect(found, 'Use a color of the theme, such as bg-surface or text-danger').toEqual([])
 })
+
+test('dates and numbers use the inputs of ui-sdk', () => {
+  // `DateField` and `NumberField`, which read both the same way in every browser.
+  const native =
+    /type=["']?\{?["'](?:date|datetime-local|month|number|range|time|week)["']|inputMode="(?:numeric|decimal)"/g
+  expect('<TextField type="number" />'.match(native)).toHaveLength(1)
+
+  const found = Object.entries(files).flatMap(([file, text]) =>
+    (text.match(native) ?? []).map((name) => `${file}: ${name}`),
+  )
+  expect(found, 'Use DateField or NumberField').toEqual([])
+})

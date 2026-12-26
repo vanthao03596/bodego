@@ -113,5 +113,5 @@ it('an agent can find every control of the variants, and set a price', async () 
     steps: [{ ref: 'Giá, Large', action: 'setValue', args: ['120000'] }],
   })
   expect(priced).toMatchObject({ ok: true })
-  expect(screen.getByLabelText('Giá, Large')).toHaveProperty('value', '120000')
+  expect(screen.getByLabelText('Giá, Large')).toHaveProperty('value', '120.000')
 })

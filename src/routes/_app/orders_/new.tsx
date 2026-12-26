@@ -355,7 +355,8 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                         line={line}
                         price={price}
                         wanted={quantities.get(line.variantId) ?? 0}
-                        quantity={register(`lines.${index}.quantity`)}
+                        control={control}
+                        index={index}
                         quantityInvalid={errors.lines?.[index]?.quantity !== undefined}
                         note={register(`lines.${index}.note`)}
                         noteError={errors.lines?.[index]?.note?.message}

@@ -216,9 +216,10 @@ plus `submit` for the `<form>`:
   open for a while doesn't undo what someone else saved to another field. `changes` works per top-level field: editing one line of an
   array sends the whole array.
 
-Spread `register('name')` onto `TextField` and `TextareaField`. Selects and
-checkboxes take the form's `control` and a `name`: `FormSelectField` and
-`FormCheckboxField`. Wrap components with their own value and change props, like
+Spread `register('name')` onto `TextField` and `TextareaField`. Selects, checkboxes,
+dates and numbers take the form's `control` and a `name`: `FormSelectField`,
+`FormCheckboxField`, `FormDateField` and `FormNumberField` (`kind="money"` for amounts).
+Never use a browser's own date or number input. Wrap components with their own value and change props, like
 `ChoiceField` and `RecordField`, in `Controller`
 (`routes/_app/users_/-components/user-form.tsx` shows how). Rows that can be added
 and removed use `useFieldArray` with the form's `control`.

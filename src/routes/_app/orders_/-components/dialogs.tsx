@@ -8,6 +8,7 @@ import {
   RecordField,
   TextField,
 } from '../../../../components/form-fields'
+import { NumberField } from '../../../../components/number-input'
 import { PickedList, SearchPicker } from '../../../../components/search-picker'
 import { toast } from '../../../../components/toaster'
 import { Quantities, ScanField, useQuantities } from '../../../../components/quantities'
@@ -48,12 +49,7 @@ function useAmount(initial: number) {
   const [text, setText] = useState(moneyText(initial))
   return {
     amount: parseMoney(text),
-    field: {
-      inputMode: 'numeric' as const,
-      autoComplete: 'off',
-      value: text,
-      onChange: (event: { target: { value: string } }) => setText(event.target.value),
-    },
+    field: { kind: 'money' as const, value: text, onValueChange: setText },
   }
 }
 
@@ -84,7 +80,11 @@ export function PayDialog({ order, onClose }: DialogProps) {
       <p className="text-sm text-muted-foreground">
         Dành cho tiền bạn đã nhận bên ngoài hệ thống. Khách không bị trừ tiền.
       </p>
-      <TextField label="Số tiền" hint={`Còn phải thu ${formatMoney(-order.balance)}.`} {...field} />
+      <NumberField
+        label="Số tiền"
+        hint={`Còn phải thu ${formatMoney(-order.balance)}.`}
+        {...field}
+      />
       <ChoiceField
         label="Hình thức"
         options={gateways}
@@ -236,12 +236,10 @@ export function AddDialog({ order, onClose }: DialogProps) {
           onPick={setVariant}
         />
       )}
-      <TextField
+      <NumberField
         label="Số lượng"
-        inputMode="numeric"
-        autoComplete="off"
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onValueChange={setText}
         error={valid ? undefined : 'Nhập số lượng.'}
       />
     </FormDialog>
@@ -551,20 +549,18 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
               value={notes[row.key] ?? ''}
               onChange={(event) => setNotes((prev) => ({ ...prev, [row.key]: event.target.value }))}
             />
-            <TextField
+            <NumberField
               label="Phí nhập lại kho"
               placeholder="0"
-              inputMode="numeric"
-              autoComplete="off"
+              kind="money"
               hint="Tổng phí cho các sản phẩm này, trừ vào số tiền hoàn."
-              error={Number.isNaN(restockingFee(row.key)) ? 'Nhập số tiền.' : undefined}
               value={fees[row.key] ?? ''}
-              onChange={(event) => setFees((prev) => ({ ...prev, [row.key]: event.target.value }))}
+              onValueChange={(next) => setFees((prev) => ({ ...prev, [row.key]: next }))}
             />
           </div>
         )}
       </Quantities>
-      <TextField label="Phí gửi trả khách chịu" hint="Trừ vào số tiền hoàn." {...fee.field} />
+      <NumberField label="Phí gửi trả khách chịu" hint="Trừ vào số tiền hoàn." {...fee.field} />
       <CheckboxField
         label="Mới chỉ là yêu cầu"
         hint="Nhân viên sẽ duyệt hoặc từ chối trước khi khách gửi hàng về."

@@ -11,11 +11,11 @@ const formatter = new Intl.NumberFormat(appConfig.locale, {
   style: 'currency',
   currency: appConfig.currency,
 })
-const digits = formatter.resolvedOptions().maximumFractionDigits ?? 0
+export const moneyDigits = formatter.resolvedOptions().maximumFractionDigits ?? 0
 // With cents, `parseMoney` reads the dot as the decimal separator.
-const plain = new Intl.NumberFormat(digits === 0 ? appConfig.locale : 'en-US', {
-  minimumFractionDigits: digits,
-  maximumFractionDigits: digits,
+const plain = new Intl.NumberFormat(moneyDigits === 0 ? appConfig.locale : 'en-US', {
+  minimumFractionDigits: moneyDigits,
+  maximumFractionDigits: moneyDigits,
 })
 const compact = new Intl.NumberFormat(appConfig.locale, {
   style: 'currency',
@@ -24,24 +24,24 @@ const compact = new Intl.NumberFormat(appConfig.locale, {
   maximumFractionDigits: 1,
 })
 
-export const formatMoney = (amount: number) => formatter.format(amount / 10 ** digits)
-export const formatMoneyCompact = (amount: number) => compact.format(amount / 10 ** digits)
+export const formatMoney = (amount: number) => formatter.format(amount / 10 ** moneyDigits)
+export const formatMoneyCompact = (amount: number) => compact.format(amount / 10 ** moneyDigits)
 
 /** What a text box shows for an amount. */
 export const moneyText = (amount: number | null | undefined) =>
-  amount === null || amount === undefined ? '' : plain.format(amount / 10 ** digits)
+  amount === null || amount === undefined ? '' : plain.format(amount / 10 ** moneyDigits)
 
 /** Reads "150000", "150,000" and, for currencies without cents, "150.000". NaN if it's no amount. */
 export function parseMoney(text: string) {
-  const clean = text.replaceAll(digits === 0 ? /[\s.,₫đ]/g : /[\s,]/g, '')
+  const clean = text.replaceAll(moneyDigits === 0 ? /[\s.,₫đ]/g : /[\s,]/g, '')
   if (!/^\d+(\.\d+)?$/.test(clean)) return NaN
-  const amount = Math.round(Number(clean) * 10 ** digits)
+  const amount = Math.round(Number(clean) * 10 ** moneyDigits)
   return amount <= 1e15 ? amount : NaN
 }
 
 /** Tidies up an amount as Excel copies it: "150000.00" becomes "150.000". */
 export function tidyMoney(text: string) {
-  const amount = parseMoney(digits === 0 ? text.replace(/[.,]00?$/, '') : text)
+  const amount = parseMoney(moneyDigits === 0 ? text.replace(/[.,]00?$/, '') : text)
   return Number.isNaN(amount) ? text : moneyText(amount)
 }
 

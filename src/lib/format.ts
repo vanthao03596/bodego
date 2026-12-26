@@ -72,7 +72,7 @@ export function formatChange(current: number, previous: number) {
   return percent.format((current - previous) / previous)
 }
 
-/** `<input type="datetime-local">` works in local time, without a zone. */
+/** What a `DateField` with a time works with: local time, without a zone. */
 export function toLocalInput(iso: string | null) {
   if (!iso) return ''
   const date = new Date(iso)
