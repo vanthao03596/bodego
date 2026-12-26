@@ -103,6 +103,7 @@ const movementReasons: Record<string, string> = {
   order_cancelled: 'Hủy đơn hàng',
   order_edited: 'Sửa đơn hàng',
   restock: 'Trả lại kho',
+  tracking_resumed: 'Bật lại theo dõi tồn kho',
   transfer_sent: 'Gửi chuyển kho',
   transfer_received: 'Nhận chuyển kho',
   transfer_cancelled: 'Hủy chuyển kho',

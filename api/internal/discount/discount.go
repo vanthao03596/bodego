@@ -292,7 +292,15 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	}, rest.Created, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/discounts/{id}", "Change a discount", func(ctx context.Context, in *rest.Change[Fields]) (*rest.Output[Discount], error) {
 		return activity.Save(ctx, pool, "discounts", in.ID, func(tx pgx.Tx) (int64, error) {
+			// Orders that are using it right now finish first, so they are counted below.
+			if _, err := tx.Exec(ctx, `SELECT 1 FROM discount WHERE id = $1 FOR UPDATE`, in.ID); err != nil {
+				return 0, err
+			}
 			if err := columns(in.Body).Update(ctx, tx, "discount", in.ID); err != nil {
+				return 0, err
+			}
+			// Without a limit place_order doesn't keep this number, so a new limit has to count the earlier uses.
+			if _, err := tx.Exec(ctx, `UPDATE discount d SET used_count = `+used+` WHERE d.id = $1`, in.ID); err != nil {
 				return 0, err
 			}
 			return in.ID, saveParts(ctx, tx, in.ID, in.Body)
