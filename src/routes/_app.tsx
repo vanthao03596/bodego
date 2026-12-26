@@ -23,7 +23,7 @@ import {
   shopNavigation,
   stockNavigation,
 } from '../config/navigation'
-import { ordersResource } from '../features/orders/api'
+import { orderCountsQuery } from '../features/orders/api'
 import { GlobalSearch } from './_app/-components/global-search'
 import { useSessionUser } from '../lib/auth/auth'
 import type { SessionUser } from '../lib/auth/session'
@@ -99,8 +99,8 @@ function SkipLink() {
 
 function Navigation({ user, onNavigate }: { user: SessionUser; onNavigate?: () => void }) {
   // Kept up to date by every change to an order, like any list.
-  const { data } = useQuery(ordersResource.queries.list({ needs: 'shipping', pageSize: 1 }))
-  const toShip = data?.total ?? 0
+  const { data } = useQuery(orderCountsQuery)
+  const toShip = data?.shipping ?? 0
   const groups = [
     { items: homeNavigation },
     { label: 'Bán hàng', items: shopNavigation },

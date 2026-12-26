@@ -19,7 +19,7 @@ export function QuickView({ order }: { order: OrderRow }) {
       <PopoverTrigger
         {...buttonLook({ variant: 'ghost', size: 'sm' })}
         aria-label={`Xem ${formatCount(order.itemCount)} sản phẩm của ${order.number}`}
-        className="-mr-2.5 tabular-nums underline decoration-dotted underline-offset-4 pointer-coarse:-my-2"
+        className="-my-1 -mr-2.5 tabular-nums underline decoration-dotted underline-offset-4 pointer-coarse:-my-2"
       >
         {formatCount(order.itemCount)}
       </PopoverTrigger>

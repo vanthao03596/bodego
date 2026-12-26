@@ -6,6 +6,7 @@ import { createResource } from '../../lib/crud/resource'
 import type { addressFormSchema } from '../customers/model'
 import {
   batchSchema,
+  orderCountsSchema,
   orderRowSchema,
   orderSchema,
   quoteSchema,
@@ -39,6 +40,12 @@ export const ordersResource = createResource<Order, never, Partial<OrderDetails>
   path: '/orders',
   schema: orderSchema,
   row: orderRowSchema,
+})
+
+/** Under the key of the orders, so that every change to one counts them again. */
+export const orderCountsQuery = queryOptions({
+  queryKey: [...ordersResource.keys.all, 'counts'],
+  queryFn: ({ signal }) => http.get('/orders/counts', orderCountsSchema, { signal }),
 })
 
 /**

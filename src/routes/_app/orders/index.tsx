@@ -53,12 +53,12 @@ const columns: Array<Column<OrderRow, OrderSortKey>> = [
     header: 'Khách hàng',
     sortKey: 'customer',
     cell: ({ customer, phone }) => (
-      <>
+      <span className="gap-x-2 md:flex md:flex-wrap">
         {customer}
         {phone && phone !== customer && (
           <span className="block text-muted-foreground tabular-nums">{formatPhone(phone)}</span>
         )}
-      </>
+      </span>
     ),
   },
   {
