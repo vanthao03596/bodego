@@ -97,6 +97,19 @@ func (s *Store) Checkout(ctx context.Context, cartID string, seenTotal int64) (o
 	case res.Quote.Total != seenTotal:
 		return 0, res, ErrTotalChanged
 	}
+	// place_order chỉ xem có địa chỉ hay không, còn kiện hàng cần số nhà và thành phố mới tới nơi.
+	var addressed bool
+	if err := s.DB.QueryRow(ctx, `
+		SELECT c.pickup_location_id IS NOT NULL
+		    OR coalesce(trim(c.shipping_address->>'address1'), '') <> '' AND coalesce(trim(c.shipping_address->>'city'), '') <> ''
+		    OR NOT EXISTS (SELECT 1 FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id
+		                   WHERE l.cart_id = c.id AND i.requires_shipping)
+		FROM cart c WHERE c.id = $1`, cartID).Scan(&addressed); err != nil {
+		return 0, res, err
+	}
+	if !addressed {
+		return 0, res, &OrderError{Code: "ADDRESS_REQUIRED"}
+	}
 	orderID, err = s.place(ctx, cartID, res.Quote)
 	return orderID, res, err
 }

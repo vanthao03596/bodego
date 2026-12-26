@@ -76,10 +76,18 @@ export const customerName = (customer: Customer) =>
   customer.phone ||
   'Khách hàng'
 
+/** The numbers that the API takes. */
+const phonePattern = /^((\+|00)[1-9]\d{7,14}|0(?!0)\d{6,13})$/
+
 const addressFields = z.object({
   first_name: z.string().trim(),
   last_name: z.string().trim(),
-  phone: z.string().trim(),
+  phone: z
+    .string()
+    .trim()
+    .refine((text) => text === '' || phonePattern.test(text.replaceAll(/[ .()-]/g, '')), {
+      message: 'Nhập số điện thoại, ví dụ 0901 234 567.',
+    }),
   address1: z.string().trim(),
   ward: z.string().trim(),
   city: z.string().trim(),
@@ -96,6 +104,12 @@ export const addressFormSchema = addressFields.transform((address) => {
 })
 export type AddressForm = z.input<typeof addressFormSchema>
 
+/** What a parcel needs to arrive, that this address doesn't have. */
+export const missingFromAddress = ({ address1, city }: Address) => [
+  ...(address1?.trim() ? [] : (['address1'] as const)),
+  ...(city?.trim() ? [] : (['city'] as const)),
+]
+
 export const toAddressForm = (address: Address | null): AddressForm => ({
   first_name: address?.first_name ?? '',
   last_name: address?.last_name ?? '',
@@ -105,6 +119,10 @@ export const toAddressForm = (address: Address | null): AddressForm => ({
   city: address?.city ?? '',
   country: address?.country ?? 'VN',
 })
+
+export const isSameAddress = (one: AddressForm, other: AddressForm) =>
+  addressKeys.every((field) => one[field] === other[field])
+const addressKeys = addressFields.keyof().options
 
 const nullIfEmpty = (text: string) => text || null
 

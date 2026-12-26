@@ -2,6 +2,7 @@ package order
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"net/http"
 	"strings"
@@ -389,8 +390,16 @@ func (h handlers) belongs(ctx context.Context, sql string, part, order int64) er
 }
 
 func (h handlers) archive(ctx context.Context, id int64, archived bool) error {
-	return rest.Changed(h.pool.Exec(ctx, `UPDATE orders SET closed_at = CASE WHEN $2 THEN coalesce(closed_at, now()) END
-		WHERE id = $1`, id, archived))
+	// An archived order is in none of the lists of things to do, so nobody would ship it anymore.
+	err := rest.Changed(h.pool.Exec(ctx, `UPDATE orders o SET closed_at = CASE WHEN $2 THEN coalesce(closed_at, now()) END
+		WHERE id = $1 AND NOT ($2 AND `+needsShipping+`)`, id, archived))
+	if errors.Is(err, pgx.ErrNoRows) && archived {
+		if err := h.belongs(ctx, `SELECT 1 FROM orders WHERE id = $1 AND id = $2`, id, id); err != nil {
+			return err
+		}
+		return &store.OrderError{Code: "ORDER_NOT_SHIPPED"}
+	}
+	return err
 }
 
 func items(in []UnshippedItem) []store.Item {
@@ -402,7 +411,7 @@ func items(in []UnshippedItem) []store.Item {
 }
 
 func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
-	if err := customer.CheckMasks(in.ShippingAddress, in.BillingAddress); err != nil {
+	if err := customer.CheckAddresses(in.ShippingAddress, in.BillingAddress); err != nil {
 		return err
 	}
 	for _, f := range []*rest.Field[string]{&in.Email, &in.Phone, &in.Note} {
@@ -432,7 +441,7 @@ func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
 	}
 	var cancelled, reachable, addressed bool
 	if err := tx.QueryRow(ctx, `SELECT cancelled_at IS NOT NULL, num_nonnulls(email, phone) > 0,
-		coalesce(shipping_address->>'address1', '') <> '' OR NOT EXISTS (SELECT 1 FROM fulfillment_order WHERE order_id = o.id AND delivery_method = 'shipping')
+		coalesce(trim(shipping_address->>'address1'), '') <> '' AND coalesce(trim(shipping_address->>'city'), '') <> '' OR NOT EXISTS (SELECT 1 FROM fulfillment_order WHERE order_id = o.id AND delivery_method = 'shipping')
 		FROM orders o WHERE id = $1`, id).Scan(&cancelled, &reachable, &addressed); err != nil {
 		return err
 	}

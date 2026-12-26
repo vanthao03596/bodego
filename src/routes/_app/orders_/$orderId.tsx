@@ -148,6 +148,8 @@ function OrderActions({ order, onOpen }: { order: Order; onOpen: (open: Open) =>
   // What's next may be someone else's work.
   const next = steps.next && can(steps.next.needs) ? steps.next : undefined
   const more = steps.more.filter(({ needs }) => can(needs))
+  // Archived, it would leave the list of orders to ship, and never go out.
+  const unshipped = ['unfulfilled', 'partially_fulfilled'].includes(order.fulfillmentStatus)
   const finished =
     can('orders.edit') &&
     !steps.next &&
@@ -177,7 +179,7 @@ function OrderActions({ order, onOpen }: { order: Order; onOpen: (open: Open) =>
           <MenuItem value="print" onSelect={() => setPrinting(true)}>
             In phiếu giao hàng
           </MenuItem>
-          {can('orders.edit') && !cancelled && !finished && (
+          {can('orders.edit') && !cancelled && !finished && (archived || !unshipped) && (
             <MenuItem value="archive" onSelect={toggleArchived}>
               {archived ? 'Bỏ lưu trữ' : 'Lưu trữ'}
             </MenuItem>

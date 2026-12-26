@@ -91,12 +91,18 @@ func HideContacts(ctx context.Context, text *string) {
 	}
 }
 
-// CheckMasks refuses addresses that were loaded with masked values, by a page
-// that was open while the person's role changed.
-func CheckMasks(addresses ...*Address) error {
+// CheckAddresses refuses a phone number that can't be one, and masked values that
+// were loaded by a page that was open while the person's role changed.
+func CheckAddresses(addresses ...*Address) error {
 	for _, a := range addresses {
-		if a != nil && (strings.Contains(a.Phone, dots) || strings.Contains(a.Address1, dots)) {
+		if a == nil {
+			continue
+		}
+		if strings.Contains(a.Phone, dots) || strings.Contains(a.Address1, dots) {
 			return huma.Error422UnprocessableEntity("Địa chỉ này đang bị che bớt nên không lưu được. Tải lại trang rồi thử lại.")
+		}
+		if _, err := NormalizePhone(a.Phone); err != nil {
+			return huma.Error422UnprocessableEntity("Số điện thoại trong địa chỉ không đúng. Nhập ví dụ 0901 234 567.")
 		}
 	}
 	return nil

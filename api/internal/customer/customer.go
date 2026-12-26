@@ -181,7 +181,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in Fields) error {
 		if (address == Address{}) {
 			continue
 		}
-		if err := CheckMasks(&address); err != nil {
+		if err := CheckAddresses(&address); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO customer_address (customer_id, is_default, address) VALUES ($1, $2, $3)`, id, first, address); err != nil {

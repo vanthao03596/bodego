@@ -34,7 +34,12 @@ import { allChannelsQuery } from '../../../features/channels/api'
 import { AddressFields } from '../../../features/customers/address-fields'
 import { customerSearch, customersResource } from '../../../features/customers/api'
 import { createCustomer } from '../../../features/customers/customer-dialog'
-import { addressLines, customerName, toAddressForm } from '../../../features/customers/model'
+import {
+  addressLines,
+  customerName,
+  isSameAddress,
+  toAddressForm,
+} from '../../../features/customers/model'
 import type { AddressForm, Customer } from '../../../features/customers/model'
 import { allLocationsQuery } from '../../../features/inventory/api'
 import { draftQuote, draftsResource, placeDraft } from '../../../features/orders/api'
@@ -199,6 +204,13 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
   // Without products the form itself says what's missing.
   const missing = current.success && quote ? missingFromDraft(current.data, quote) : []
 
+  const customerId = values.customer?.id
+  const { data: customer } = useQuery({
+    ...customersResource.queries.detail(customerId ?? 0),
+    enabled: customerId !== undefined,
+  })
+  const addresses = customer?.addresses ?? []
+
   const setAddress = (name: 'address' | 'billing', fields: Partial<AddressForm>) =>
     setValue(name, { ...getValues(name), ...fields }, { shouldDirty: true })
 
@@ -213,6 +225,23 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
       setValue('address', toAddressForm(customer.addresses[0] ?? null))
     } catch (error) {
       toast.error(`Không tải được địa chỉ: ${errorMessage(error)}`)
+    }
+  }
+
+  /** What came with the customer goes with them. What staff typed over it stays. */
+  const removeCustomer = () => {
+    setValue('customer', null, { shouldDirty: true })
+    if (!customer) return
+    const { email, phone, address } = getValues()
+    if (email === (customer.email ?? '')) setValue('email', '')
+    if (phone === (customer.phone ?? '')) setValue('phone', '')
+    if (addresses.some((saved) => isSameAddress(toAddressForm(saved), address))) {
+      setValue('address', toAddressForm(null))
+    } else if (
+      address.last_name === (customer.lastName ?? '') &&
+      address.first_name === (customer.firstName ?? '')
+    ) {
+      setValue('address', { ...address, last_name: '', first_name: '' })
     }
   }
 
@@ -259,12 +288,6 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
     ({ id, pickup }) => pickup || id === values.pickupLocationId,
   )
   const collected = values.pickupLocationId !== null
-  const customerId = values.customer?.id
-  const { data: customer } = useQuery({
-    ...customersResource.queries.detail(customerId ?? 0),
-    enabled: customerId !== undefined,
-  })
-  const addresses = customer?.addresses ?? []
 
   return (
     <div className="space-y-6">
@@ -381,7 +404,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 <PickedList
                   items={[values.customer]}
                   option={({ id, name }) => ({ key: String(id), label: name })}
-                  onRemove={() => setValue('customer', null, { shouldDirty: true })}
+                  onRemove={removeCustomer}
                 />
               ) : (
                 <SearchPicker
@@ -450,10 +473,8 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                         })),
                       ]}
                       value={String(
-                        addresses.findIndex(
-                          (address) =>
-                            JSON.stringify(toAddressForm(address)) ===
-                            JSON.stringify(values.address),
+                        addresses.findIndex((address) =>
+                          isSameAddress(toAddressForm(address), values.address),
                         ),
                       )}
                       onValueChange={(index) =>
