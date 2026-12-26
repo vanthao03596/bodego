@@ -7,6 +7,7 @@ import { ApiError } from '../api/errors'
 import { http } from '../api/http'
 import { pageSchema } from '../api/types'
 import type { Id, QueryParams } from '../api/types'
+import { isOutdated } from './seen'
 
 interface ResourceOptions<TItem extends { id: Id }, TCreate, TUpdate, TRow> {
   /** First element of every query key for this resource, e.g. `'users'`. */
@@ -160,6 +161,9 @@ export function createResource<
       mutationOptions({
         mutationFn: (values: TUpdate) => api.update(id, values),
         onSuccess: (item, _values, _onMutateResult, { client }) => saved(client, item),
+        // So that the page has the new version by the time the user asks for it.
+        onError: (error, _values, _onMutateResult, { client }) =>
+          isOutdated(error) ? invalidate(client) : undefined,
       }),
     remove: (id: TItem['id']) =>
       mutationOptions({

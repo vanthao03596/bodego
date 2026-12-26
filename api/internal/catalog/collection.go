@@ -63,6 +63,7 @@ type CollectionFields struct {
 	IncludedIDs *[]int64           `json:"includedIds,omitempty" maxItems:"1000"`
 	ExcludedIDs *[]int64           `json:"excludedIds,omitempty" maxItems:"1000"`
 	Order       *[]int64           `json:"order,omitempty" maxItems:"200" doc:"Products in the order to show them. The rest comes after them, by title."`
+	Seen        rest.Seen          `json:"seen,omitempty"`
 }
 
 func readCollection(ctx context.Context, db rest.DB, id int64) (Collection, error) {
@@ -103,7 +104,7 @@ func registerCollections(api huma.API, pool *pgxpool.Pool) {
 		}, readCollection)
 	}, rest.Created, auth.Needs(auth.ProductsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/collections/{id}", "Change a collection", func(ctx context.Context, in *rest.Change[CollectionFields]) (*rest.Output[Collection], error) {
-		return activity.Save(ctx, pool, "collections", in.ID, func(tx pgx.Tx) (int64, error) {
+		return activity.Update(ctx, pool, "collections", "collection", in.ID, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
 			if err := collectionColumns(in.Body).Update(ctx, tx, "collection", in.ID); err != nil {
 				return 0, err
 			}

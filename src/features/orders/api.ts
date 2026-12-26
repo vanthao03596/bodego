@@ -1,6 +1,7 @@
 import { mutationOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 
+import { ApiError } from '../../lib/api/errors'
 import { http } from '../../lib/api/http'
 import { createResource } from '../../lib/crud/resource'
 import type { addressFormSchema } from '../customers/model'
@@ -229,6 +230,10 @@ export const draftQuote = (id: string, draft: Draft) =>
     // Prices and stock can change while someone is on the phone.
     staleTime: 0,
     gcTime: 60_000,
+    // Asking again only helps when it was the connection or the server. A refusal
+    // of what's entered shows at once.
+    retry: (failures, error) =>
+      failures < 3 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
   })
 
 export const placeDraft = (id: string) =>

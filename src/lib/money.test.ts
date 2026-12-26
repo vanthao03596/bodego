@@ -14,7 +14,8 @@ describe('money', () => {
     for (const text of ['150000', '150,000', '150.000', ' 150 000 ', '150.000đ']) {
       expect(parseMoney(text)).toBe(150_000)
     }
-    for (const text of ['', 'abc', '-5', '12k']) expect(parseMoney(text)).toBeNaN()
+    for (const text of ['', 'abc', '-5', '12k', '1.5', '199.99', '1,5', '0.500', '1.50.000'])
+      expect(parseMoney(text)).toBeNaN()
   })
 
   it('shows what it reads', () => {
@@ -29,6 +30,7 @@ describe('money', () => {
       expect(tidyMoney(text)).toBe('150.000')
     }
     expect(tidyMoney('free')).toBe('free')
+    expect(tidyMoney('199.99')).toBe('199.99')
   })
 
   it('validates form fields', () => {

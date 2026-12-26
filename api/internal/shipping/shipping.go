@@ -52,6 +52,7 @@ type ZoneFields struct {
 	Name    rest.Field[string] `json:"name,omitzero" minLength:"1" maxLength:"100"`
 	Regions *[]Region          `json:"regions,omitempty" maxItems:"300"`
 	Methods *[]Method          `json:"methods,omitempty" maxItems:"50"`
+	Seen    rest.Seen          `json:"seen,omitempty"`
 }
 
 const selectZone = `
@@ -184,7 +185,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, rest.Created, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/shipping-zones/{id}", "Change a shipping zone", func(ctx context.Context, in *rest.Change[ZoneFields]) (*rest.Output[Zone], error) {
-		return activity.Save(ctx, pool, "shipping-zones", in.ID, func(tx pgx.Tx) (int64, error) {
+		return activity.Update(ctx, pool, "shipping-zones", "shipping_zone", in.ID, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
 			var c rest.Columns
 			c.Add("name", in.Body.Name)
 			if err := c.Update(ctx, tx, "shipping_zone", in.ID); err != nil {

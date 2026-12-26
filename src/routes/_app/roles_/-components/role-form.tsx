@@ -3,13 +3,15 @@ import { Controller } from 'react-hook-form'
 import { CheckboxField, TextField } from '../../../../components/form-fields'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { roleInputSchema } from '../../../../features/roles/api'
-import type { RoleInput } from '../../../../features/roles/api'
+import type { Role, RoleInput } from '../../../../features/roles/api'
 import { permissionGroups, togglePermission } from '../../../../lib/auth/permissions'
 import type { Permission } from '../../../../lib/auth/permissions'
 import { useZodForm } from '../../../../lib/use-zod-form'
 
 interface RoleFormProps {
   values: RoleInput
+  /** The one being edited. */
+  record?: Role
   submitLabel: string
   saving: boolean
   error: Error | null
@@ -17,16 +19,18 @@ interface RoleFormProps {
     values: RoleInput,
     changes: Partial<RoleInput>,
     reset: (saved: RoleInput) => void,
+    opened: Role | undefined,
   ) => void
 }
 
-export function RoleForm({ values, submitLabel, saving, error, onSubmit }: RoleFormProps) {
+export function RoleForm({ values, record, submitLabel, saving, error, onSubmit }: RoleFormProps) {
   const {
     register,
     control,
     submit,
+    discard,
     formState: { errors, isDirty },
-  } = useZodForm({ schema: roleInputSchema, values, serverError: error, onSubmit })
+  } = useZodForm({ schema: roleInputSchema, values, record, serverError: error, onSubmit })
 
   return (
     <form onSubmit={submit} noValidate>
@@ -81,6 +85,7 @@ export function RoleForm({ values, submitLabel, saving, error, onSubmit }: RoleF
         saving={saving}
         error={error}
         submitLabel={submitLabel}
+        onDiscard={discard}
       />
     </form>
   )

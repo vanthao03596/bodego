@@ -7,7 +7,7 @@ import type { Customer } from '../features/customers/model'
 import type { Order, OrderRow, Quote, SavedDraft } from '../features/orders/model'
 import type { Draft } from '../features/orders/api'
 import type { VariantRow } from '../features/products/model'
-import { choose, fakeApi, openApp, staff } from './app'
+import { choose, fakeApi, openApp, problem, staff } from './app'
 
 const order: Order = {
   id: 1,
@@ -914,6 +914,21 @@ describe('a new order', () => {
     expect(screen.queryByText(/Không địa điểm nào có đủ/)).toBeNull()
   })
 
+  it('says at once why the API refuses it', async () => {
+    api.on['GET /v1/variants'] = () => page([shirt])
+    api.fallback = (method, path) => {
+      if (method === 'PUT') api.on[`PUT ${path}`] = () => problem(422, 'Tổng tiền quá lớn.')
+      return method === 'PUT' ? quote : undefined
+    }
+    const user = userEvent.setup()
+    await openApp('/orders/new')
+    await user.click(await screen.findByRole('combobox', { name: 'Thêm sản phẩm' }))
+    await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
+    await screen.findByText(/^Đã lưu\. Bạn có thể/)
+    await user.type(screen.getByLabelText('Số lượng Shirt, M'), '000')
+    expect(await screen.findByText('Tổng tiền quá lớn.')).toBeTruthy()
+  })
+
   it('says when no location has all the products', async () => {
     await start(() => ({ ...quote, inStock: false }))
     expect(await screen.findByText(/Không địa điểm nào có đủ tất cả sản phẩm này/)).toBeTruthy()
@@ -942,5 +957,127 @@ describe('a new order', () => {
     await waitFor(() => expect(lastDraft().lines[0].quantity).toBe(123))
     await screen.findByText(/^Đã lưu/)
     expect(lastDraft().shippingMethodId).toBe(2)
+  })
+})
+
+describe('an order that a customer has to get', () => {
+  const home = {
+    first_name: 'Mai',
+    last_name: 'Lê',
+    phone: '0901234567',
+    address1: '1 Lê Lợi',
+    ward: '',
+    city: 'Huế',
+    country: 'VN',
+  }
+  const mai: Customer = {
+    id: 3,
+    firstName: 'Mai',
+    lastName: 'Lê',
+    email: 'mai@example.com',
+    phone: '+84901234567',
+    state: 'guest',
+    acceptsMarketing: false,
+    createdAt: order.createdAt,
+    orderCount: 0,
+    spent: 0,
+    groupIds: [],
+    addresses: [home],
+  }
+  const patched = () => api.requests.findLast(({ method }) => method === 'PATCH')?.body
+
+  it('needs a street and a city, not just a name', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/variants'] = () => page([shirt])
+    api.fallback = (method) =>
+      method === 'PUT'
+        ? { ...quote, shippingOptions: [{ methodId: 1, name: 'Express', price: 1 }] }
+        : undefined
+    await openApp('/orders/new')
+    await user.click(await screen.findByRole('combobox', { name: 'Thêm sản phẩm' }))
+    await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
+    await user.type(screen.getByLabelText('Email'), 'a@example.com')
+    await user.type(screen.getByLabelText('Tên'), 'Mai')
+    await screen.findByText('Để đặt hàng, còn cần địa chỉ và tỉnh, thành phố.')
+    await user.type(screen.getByLabelText('Địa chỉ'), '1 Lê Lợi')
+    await screen.findByText('Để đặt hàng, còn cần tỉnh, thành phố.')
+    expect(await button('Đặt hàng')).toHaveProperty('disabled', true)
+    await user.type(screen.getByRole('combobox', { name: 'Tỉnh, thành phố' }), 'Huế')
+    await waitFor(async () => expect(await button('Đặt hàng')).toHaveProperty('disabled', false))
+  })
+
+  it('forgets a customer who was picked by mistake, but not what was typed', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/customers'] = () =>
+      page([{ ...mai, name: 'Lê Mai', phone: mai.phone, email: mai.email }])
+    api.on['GET /v1/customers/3'] = () => mai
+    await openApp('/orders/new')
+    const value = (label: string, selector?: string) =>
+      screen.getByLabelText<HTMLInputElement>(label, { selector }).value
+    const pick = async () => {
+      await user.click(await screen.findByRole('combobox', { name: /Khách hàng có sẵn/ }))
+      await user.click(await screen.findByRole('option', { name: /Lê Mai/ }))
+      await waitFor(() => expect(value('Địa chỉ')).toBe('1 Lê Lợi'))
+    }
+    await pick()
+    expect(value('Email')).toBe('mai@example.com')
+    await user.click(await button('Bỏ Lê Mai'))
+    expect([value('Email'), value('Số điện thoại', '[name=phone]'), value('Địa chỉ')]).toEqual([
+      '',
+      '',
+      '',
+    ])
+    expect(value('Tên')).toBe('')
+
+    await pick()
+    await user.clear(screen.getByLabelText('Email'))
+    await user.type(screen.getByLabelText('Email'), 'other@example.com')
+    await user.clear(screen.getByLabelText('Địa chỉ'))
+    await user.type(screen.getByLabelText('Địa chỉ'), '2 Lê Lợi')
+    await user.click(await button('Bỏ Lê Mai'))
+    expect([value('Email'), value('Địa chỉ'), value('Tên')]).toEqual([
+      'other@example.com',
+      '2 Lê Lợi',
+      '',
+    ])
+  })
+
+  it('gets a corrected address checked, and the same one for the bill', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/orders/1'] = () => ({ ...order, shippingAddress: home, billingAddress: home })
+    api.on['PATCH /v1/orders/1'] = (body) => ({ ...order, ...(body as Partial<Order>) })
+    await openApp('/orders/1')
+    await user.click(await button('Sửa liên hệ, địa chỉ và ghi chú'))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(
+      dialog
+        .getByRole('checkbox', { name: 'Địa chỉ thanh toán khác' })
+        .getAttribute('aria-checked'),
+    ).toBe('false')
+    const phone = dialog.getByLabelText('Số điện thoại nhận hàng')
+    await user.clear(dialog.getByLabelText('Địa chỉ'))
+    await user.clear(phone)
+    await user.type(phone, 'abcxyz')
+    await user.click(dialog.getByRole('button', { name: 'Lưu' }))
+    await dialog.findByText('Nhập số điện thoại, ví dụ 0901 234 567.')
+    await user.clear(phone)
+    await user.type(phone, '0901 234 568')
+    await user.click(dialog.getByRole('button', { name: 'Lưu' }))
+    await dialog.findByText('Nhập số nhà và tên đường.')
+    expect(patched()).toBeUndefined()
+
+    await user.type(dialog.getByLabelText('Địa chỉ'), '2 Lê Lợi')
+    await user.click(dialog.getByRole('button', { name: 'Lưu' }))
+    await screen.findByText('Đã lưu thay đổi.')
+    const corrected = { ...home, address1: '2 Lê Lợi', phone: '0901 234 568' }
+    expect(patched()).toEqual({ shippingAddress: corrected, billingAddress: corrected })
+  })
+
+  it("can't be archived before it's shipped", async () => {
+    const user = userEvent.setup()
+    await openApp('/orders/1')
+    await user.click(await button('Thao tác khác'))
+    await screen.findByRole('menuitem', { name: 'In phiếu giao hàng' })
+    expect(screen.queryByRole('menuitem', { name: 'Lưu trữ' })).toBeNull()
   })
 })

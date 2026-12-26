@@ -74,6 +74,7 @@ type Fields struct {
 	AcceptsMarketing rest.Field[bool]   `json:"acceptsMarketing,omitzero"`
 	GroupIDs         *[]int64           `json:"groupIds,omitempty"`
 	Addresses        *[]Address         `json:"addresses,omitempty" maxItems:"50" doc:"Replaces the address book. The first one is the default."`
+	Seen             rest.Seen          `json:"seen,omitempty"`
 }
 
 // GroupFields are the parts of a group that can be edited.
@@ -180,7 +181,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in Fields) error {
 		if (address == Address{}) {
 			continue
 		}
-		if err := CheckMasks(&address); err != nil {
+		if err := CheckAddresses(&address); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO customer_address (customer_id, is_default, address) VALUES ($1, $2, $3)`, id, first, address); err != nil {
@@ -255,7 +256,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, rest.Created, auth.Needs(auth.CustomersEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/customers/{id}", "Change a customer", func(ctx context.Context, in *rest.Change[Fields]) (*rest.Output[Customer], error) {
-		return activity.Save(ctx, pool, "customers", in.ID, func(tx pgx.Tx) (int64, error) {
+		return activity.Update(ctx, pool, "customers", "customer", in.ID, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
 			c, err := columns(in.Body)
 			if err != nil {
 				return 0, err

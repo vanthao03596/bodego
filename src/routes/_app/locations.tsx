@@ -1,10 +1,9 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { Controller } from 'react-hook-form'
 
 import { FormDialog } from '../../components/form-dialog'
 import { FormCheckboxField, TextField } from '../../components/form-fields'
-import { NumberField } from '../../components/number-input'
+import { FormNumberField } from '../../components/number-input'
 import { SimpleList } from '../../components/simple-list'
 import { toast } from '../../components/toaster'
 import { ListSkeleton } from '../../components/ui'
@@ -68,7 +67,7 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
     schema: locationInputSchema,
     values: {
       name: location?.name ?? '',
-      priority: location?.priority ?? 100,
+      priority: String(location?.priority ?? 100),
       pickup: location?.pickup ?? false,
     },
     serverError: save.error,
@@ -92,20 +91,12 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
         error={errors.name?.message}
         {...register('name')}
       />
-      <Controller
+      <FormNumberField
+        label="Thứ tự"
+        hint="Số nhỏ hơn được giao trước."
+        error={errors.priority?.message}
         control={control}
         name="priority"
-        render={({ field: { value, onChange, onBlur, ref } }) => (
-          <NumberField
-            label="Thứ tự"
-            hint="Số nhỏ hơn được giao trước."
-            error={errors.priority?.message}
-            value={Number.isNaN(value) ? '' : String(value)}
-            onValueChange={(text) => onChange(text === '' ? NaN : Number(text))}
-            onBlur={onBlur}
-            ref={ref}
-          />
-        )}
       />
       <FormCheckboxField label="Khách có thể đến nhận hàng ở đây" control={control} name="pickup" />
     </FormDialog>

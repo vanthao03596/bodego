@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { appConfig } from '../config/app'
+import { wholeDigits } from './format'
 
 /*
  * The API sends every amount as a whole number of the currency's smallest unit:
@@ -31,11 +32,14 @@ export const formatMoneyCompact = (amount: number) => compact.format(amount / 10
 export const moneyText = (amount: number | null | undefined) =>
   amount === null || amount === undefined ? '' : plain.format(amount / 10 ** moneyDigits)
 
-/** Reads "150000", "150,000" and, for currencies without cents, "150.000". NaN if it's no amount. */
+/**
+ * Reads "150000", "150,000" and, for currencies without cents, "150.000". NaN if
+ * it's no amount, such as "1.5" or "199.99" in a currency without cents.
+ */
 export function parseMoney(text: string) {
-  const clean = text.replaceAll(moneyDigits === 0 ? /[\s.,₫đ]/g : /[\s,]/g, '')
-  if (!/^\d+(\.\d+)?$/.test(clean)) return NaN
-  const amount = Math.round(Number(clean) * 10 ** moneyDigits)
+  const [whole, cents = '0'] =
+    moneyDigits === 0 ? [text.replace(/\s*[₫đ]\s*$/, '')] : text.split(/\.(?=\d+\s*$)/)
+  const amount = Math.round(Number(`${wholeDigits(whole) ?? NaN}.${cents}`) * 10 ** moneyDigits)
   return amount <= 1e15 ? amount : NaN
 }
 

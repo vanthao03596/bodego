@@ -46,6 +46,7 @@ interface ProductFormProps {
     values: ProductInput,
     changes: Partial<ProductInput>,
     reset: (saved: Values) => void,
+    opened: Product | undefined,
   ) => void
 }
 
@@ -65,18 +66,24 @@ export function ProductForm({
   const onUploading = (now: boolean) => setUploading((count) => count + (now ? 1 : -1))
   const [removedImages, setRemovedImages] = useState<ReadonlyArray<RemovedImage>>([])
   const [removed, setRemoved] = useState<OptionState['removed']>([])
+  const forgetRemoved = () => {
+    setRemoved([])
+    setRemovedImages([])
+  }
   const {
     register,
     control,
     submit,
+    discard,
     setValue,
     getValues,
     formState: { errors, isDirty, dirtyFields },
   } = useZodForm({
     schema: productFormSchema,
     values,
+    record: product,
     serverError: error,
-    onSubmit: (output, changes, reset) => {
+    onSubmit: (output, changes, reset, opened) => {
       const kept = new Set(output.images.map(({ id }) => id))
       output = {
         ...output,
@@ -91,11 +98,15 @@ export function ProductForm({
       if ('options' in changes || 'variants' in changes) {
         changes = { ...changes, options: output.options, variants: output.variants }
       }
-      onSubmit(output, changes, (saved) => {
-        reset(saved)
-        setRemoved([])
-        setRemovedImages([])
-      })
+      onSubmit(
+        output,
+        changes,
+        (saved) => {
+          reset(saved)
+          forgetRemoved()
+        },
+        opened,
+      )
     },
   })
   const attributes = useFieldArray({ control, name: 'attributes' })
@@ -366,6 +377,10 @@ export function ProductForm({
         waiting={uploading > 0 && 'Đang tải ảnh lên, xong mới lưu được.'}
         error={error}
         submitLabel={submitLabel}
+        onDiscard={() => {
+          discard()
+          forgetRemoved()
+        }}
       />
     </form>
   )

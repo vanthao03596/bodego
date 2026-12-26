@@ -3,6 +3,7 @@ package order
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"time"
 	"uuid"
 
@@ -76,7 +77,8 @@ func registerSavedDrafts(api huma.API, h handlers) {
 				coalesce(c.phone, c.email, k.phone, k.email, '') AS contact, h.name AS channel, l.item_count, l.subtotal, c.updated_at
 				FROM cart c LEFT JOIN customer k ON k.id = c.customer_id LEFT JOIN channel h ON h.id = c.channel_id
 				CROSS JOIN LATERAL (SELECT coalesce(sum(x.quantity), 0) AS item_count,
-				    coalesce(sum(x.quantity * variant_price(x.variant_id, x.quantity, c.currency, c.channel_id, c.customer_id)), 0)::bigint AS subtotal
+				    -- A price can go up after saveDraft looked at the total.
+				    least(coalesce(sum(x.quantity * variant_price(x.variant_id, x.quantity, c.currency, c.channel_id, c.customer_id)::numeric), 0), ` + strconv.Itoa(maxTotal) + `)::bigint AS subtotal
 				  FROM cart_line x WHERE x.cart_id = c.id) l
 				WHERE c.status = 'active' AND l.item_count > 0 AND CASE @kind WHEN 'draft' THEN c.draft
 				  ELSE NOT c.draft AND num_nonnulls(c.email, c.phone, c.customer_id) > 0 AND c.updated_at < now() - interval '1 hour'

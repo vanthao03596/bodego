@@ -3,6 +3,7 @@ import type { MutationOptions, QueryKey } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
+import { isOutdated } from '../lib/crud/seen'
 import { useCan } from '../lib/auth/auth'
 import type { Permission } from '../lib/auth/permissions'
 import { errorMessage } from '../lib/utils'
@@ -81,6 +82,7 @@ export function FormFooter({
   waiting = false,
   error,
   submitLabel,
+  onDiscard,
 }: {
   /** What it takes to save. */
   needs: Permission | 'admin'
@@ -90,6 +92,8 @@ export function FormFooter({
   waiting?: string | false
   error: Error | null
   submitLabel: string
+  /** Drops the edits. Offered when someone else changed the record meanwhile. */
+  onDiscard?: () => void
 }) {
   if (!useCan(needs)) return null
   return (
@@ -98,6 +102,9 @@ export function FormFooter({
         <p role="alert" className="min-w-0 flex-1 text-sm text-danger">
           Không lưu được: {errorMessage(error)}
         </p>
+      )}
+      {onDiscard && dirty && !saving && isOutdated(error) && (
+        <Button onClick={onDiscard}>Bỏ thay đổi, xem bản mới</Button>
       )}
       {waiting && (
         <p role="status" className="text-sm text-muted-foreground">

@@ -10,6 +10,7 @@ import { pageTitle } from '../../../config/app'
 import { rolesResource } from '../../../features/roles/api'
 import type { Role, RoleInput } from '../../../features/roles/api'
 import { formatCount } from '../../../lib/format'
+import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 import { RoleForm } from './-components/role-form'
@@ -93,11 +94,12 @@ function RolePage() {
       ) : (
         <RoleForm
           values={toForm(role)}
+          record={role}
           submitLabel="Lưu thay đổi"
           saving={save.isPending}
           error={save.error}
-          onSubmit={(_values, changes, reset) =>
-            save.mutate(changes, {
+          onSubmit={(_values, changes, reset, opened) =>
+            save.mutate(withSeen(changes, opened), {
               onSuccess: (saved) => {
                 reset(toForm(saved))
                 toast.success(`Đã lưu ${saved.name}.`)

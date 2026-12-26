@@ -114,9 +114,12 @@ func registerDrafts(api huma.API, h handlers, currency string) {
 		}, rest.Created, auth.Needs(auth.OrdersEdit))
 }
 
+// maxTotal is as much as one order can cost. JavaScript can count a few times further.
+const maxTotal = 1_000_000_000_000_000
+
 // saveDraft replaces the cart's contents and returns the codes that don't exist.
 func (h handlers) saveDraft(ctx context.Context, id string, in Draft, currency string) (unknown []string, err error) {
-	if err := customer.CheckMasks(in.Address, in.BillingAddress); err != nil {
+	if err := customer.CheckAddresses(in.Address, in.BillingAddress); err != nil {
 		return nil, err
 	}
 	phone, err := customer.NormalizePhone(in.Phone)
@@ -163,6 +166,15 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft, currency s
 				id, line.VariantID, line.Quantity, properties(line.Properties)); err != nil {
 				return err
 			}
+		}
+		// Before it's saved: the list of drafts couldn't show it either.
+		var tooMuch bool
+		if err := tx.QueryRow(ctx, `SELECT coalesce(sum(l.quantity * variant_price(l.variant_id, l.quantity, c.currency, c.channel_id, c.customer_id)::numeric), 0) > $2
+			FROM cart_line l JOIN cart c ON c.id = l.cart_id WHERE c.id = $1`, id, maxTotal).Scan(&tooMuch); err != nil {
+			return err
+		}
+		if tooMuch {
+			return rest.Invalid("lines", "Tổng tiền quá lớn. Kiểm tra lại số lượng và giá.")
 		}
 		for _, code := range in.Codes {
 			tag, err := tx.Exec(ctx, `INSERT INTO cart_discount_code (cart_id, discount_code_id) SELECT $1, id FROM discount_code WHERE lower(code) = lower($2)

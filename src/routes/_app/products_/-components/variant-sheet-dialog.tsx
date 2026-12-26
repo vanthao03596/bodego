@@ -1,7 +1,7 @@
 import { SheetDialog } from '../../../../components/sheet/dialog'
 import type { SheetColumn } from '../../../../components/sheet'
 import { useCan } from '../../../../lib/auth/auth'
-import { tidyCount } from '../../../../lib/format'
+import { plainCount } from '../../../../lib/format'
 import { tidyMoney } from '../../../../lib/money'
 import { variantFormSchema } from '../../../../features/products/model'
 import type { VariantForm } from '../../../../features/products/model'
@@ -12,7 +12,7 @@ const fields = [
   ['unitCost', 'Giá vốn', tidyMoney],
   ['sku', 'SKU', undefined],
   // The form reads grams without separators.
-  ['weightG', 'Cân nặng (g)', (text: string) => tidyCount(text).replaceAll('.', '')],
+  ['weightG', 'Cân nặng (g)', plainCount],
 ] as const
 export type VariantTexts = Partial<Pick<VariantForm, (typeof fields)[number][0]>>
 

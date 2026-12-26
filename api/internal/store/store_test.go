@@ -55,7 +55,7 @@ func (s *Store) cart(t *testing.T, email string, method int64, codes []string, l
 	t.Helper()
 	s.exec(t, `INSERT INTO product_publication (channel_id, product_id) SELECT c.id, p.id FROM channel c, product p ON CONFLICT DO NOTHING`)
 	id := get[string](t, s, `INSERT INTO cart (channel_id, currency, email, shipping_address, shipping_method_id, payment_method)
-		VALUES (1, 'VND', $1, '{"first_name": "A", "last_name": "B", "city": "Ho Chi Minh", "country": "VN"}', nullif($2::bigint, 0), 'cod') RETURNING id::text`, email, method)
+		VALUES (1, 'VND', $1, '{"first_name": "A", "last_name": "B", "address1": "1 Lê Lợi", "city": "Ho Chi Minh", "country": "VN"}', nullif($2::bigint, 0), 'cod') RETURNING id::text`, email, method)
 	for i, l := range lines {
 		s.exec(t, `INSERT INTO cart_line (cart_id, variant_id, quantity, properties) VALUES ($1, $2, $3, jsonb_build_object('n', $4::int))`, id, l[0], l[1], i)
 	}

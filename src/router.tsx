@@ -39,6 +39,9 @@ export const queryClient = new QueryClient({
       // (`queryClient.query()` only skips retries when `retry` is unset), and a
       // failed route should show its error panel right away.
     },
+    // Without a connection a save fails at once and says so. By default it would
+    // wait, with only a spinner, and go out by itself much later.
+    mutations: { networkMode: 'always' },
   },
 })
 

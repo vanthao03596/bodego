@@ -124,9 +124,16 @@ export type Location = z.infer<typeof locationSchema>
 export const locationInputSchema = z.object({
   name: z.string().trim().min(1, 'Nhập tên.').max(80, 'Nhập tối đa 80 ký tự.'),
   priority: z
-    .number('Nhập một số.')
-    .int('Nhập số nguyên.')
-    .min(0, 'Nhập từ 0 trở lên.')
-    .max(1000, 'Nhập tối đa 1.000.'),
+    .string()
+    .trim()
+    .min(1, 'Nhập một số.')
+    .transform(Number)
+    .pipe(
+      z
+        .number('Nhập số nguyên.')
+        .int('Nhập số nguyên.')
+        .min(0, 'Nhập từ 0 trở lên.')
+        .max(1000, 'Nhập tối đa 1.000.'),
+    ),
   pickup: z.boolean(),
 })

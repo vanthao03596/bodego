@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -6,7 +7,12 @@ import { FormDialog, closeWith } from '../../../../components/form-dialog'
 import { FormCheckboxField, TextField, TextareaField } from '../../../../components/form-fields'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { AddressFields } from '../../../../features/customers/address-fields'
-import { addressFormSchema, toAddressForm } from '../../../../features/customers/model'
+import {
+  addressFormSchema,
+  isSameAddress,
+  missingFromAddress,
+  toAddressForm,
+} from '../../../../features/customers/model'
 import type { AddressForm } from '../../../../features/customers/model'
 import { ordersResource } from '../../../../features/orders/api'
 import type { Order } from '../../../../features/orders/model'
@@ -20,8 +26,32 @@ const formSchema = z.object({
   billingAddress: addressFormSchema,
 })
 
+/** Every order has its own copy, also when the customer gave one address for both. */
+const hasOwnBilling = ({ shippingAddress, billingAddress }: Order) =>
+  billingAddress !== null &&
+  !(shippingAddress && isSameAddress(toAddressForm(shippingAddress), toAddressForm(billingAddress)))
+
+/** An address that's being corrected has to be one that a parcel can go to. */
+const schemaFor = (order: Order) =>
+  formSchema.superRefine(({ shippingAddress }, context) => {
+    if (
+      !order.shippingAddress ||
+      !order.fulfillmentOrders.some(({ deliveryMethod }) => deliveryMethod === 'shipping') ||
+      isSameAddress(shippingAddress, toAddressForm(order.shippingAddress))
+    )
+      return
+    for (const field of missingFromAddress(shippingAddress)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['shippingAddress', field],
+        message: field === 'city' ? 'Nhập tỉnh, thành phố.' : 'Nhập số nhà và tên đường.',
+      })
+    }
+  })
+
 /** Corrects what was typed wrong on a placed order. The customer's own record stays as it is. */
 export function DetailsDialog({ order, onClose }: { order: Order; onClose: () => void }) {
+  const [schema] = useState(() => schemaFor(order))
   const update = useMutation(ordersResource.mutations.update(order.id))
   const {
     register,
@@ -31,21 +61,23 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
     getValues,
     formState: { errors, isDirty },
   } = useZodForm({
-    schema: formSchema,
+    schema,
     values: {
       email: order.email ?? '',
       phone: order.phone ?? '',
       note: order.note ?? '',
       shippingAddress: toAddressForm(order.shippingAddress),
-      separateBilling: order.billingAddress !== null,
+      separateBilling: hasOwnBilling(order),
       billingAddress: toAddressForm(order.billingAddress),
     },
     serverError: update.error,
     onSubmit: (values, { separateBilling, ...changes }) => {
       if (!values.separateBilling) {
-        // Nothing to say about billing, unless there was another address until now.
+        // Goes along with the other one. An order without a billing address stays without.
         delete changes.billingAddress
-        if (separateBilling === false) changes.billingAddress = values.shippingAddress
+        const address =
+          changes.shippingAddress ?? (separateBilling === false && values.shippingAddress)
+        if (address && order.billingAddress) changes.billingAddress = address
       }
       update.mutate(changes, closeWith(onClose, 'Đã lưu thay đổi.'))
     },

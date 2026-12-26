@@ -99,6 +99,7 @@ type ProductFields struct {
 	Channels    *[]Publication                `json:"channels,omitempty" maxItems:"100"`
 	Options     *[]Option                     `json:"options,omitempty" maxItems:"3"`
 	Variants    *[]Variant                    `json:"variants,omitempty" minItems:"1" maxItems:"500"`
+	Seen        rest.Seen                     `json:"seen,omitempty"`
 }
 
 func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
@@ -219,7 +220,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 	}, rest.Created, auth.Needs(auth.ProductsEdit))
 
 	rest.Handle(api, http.MethodPatch, "/v1/products/{id}", "Change a product", func(ctx context.Context, in *rest.Change[ProductFields]) (*rest.Output[Product], error) {
-		return activity.Save(ctx, pool, "products", in.ID, func(tx pgx.Tx) (int64, error) {
+		return activity.Update(ctx, pool, "products", "product", in.ID, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
 			if err := productColumns(in.Body).Update(ctx, tx, "product", in.ID); err != nil {
 				return 0, err
 			}

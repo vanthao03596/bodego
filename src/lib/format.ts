@@ -80,12 +80,26 @@ export function toLocalInput(iso: string | null) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+/**
+ * The digits of a whole number, or null if it's none. Separators have to be where
+ * thousands are: "1.5" is no 15, and "0.500" no 500.
+ */
+export function wholeDigits(text: string) {
+  const clean = text.trim()
+  return /^(\d+|[1-9]\d{0,2}([.,\s]\d{3})+)$/.test(clean) ? clean.replaceAll(/\D/g, '') : null
+}
+
 /** Tidies up a whole number as people type it and as Excel copies it: "1,200", "12.00". */
 export function tidyCount(text: string) {
-  const digits = text.replace(/[.,]00?$/, '').replaceAll(/(?<=\d)[.,\s](?=\d{3}(\D|$))/g, '')
-  return /^\d{1,15}$/.test(digits) ? formatCount(Number(digits)) : text
+  const digits = wholeDigits(text.replace(/[.,]00?$/, ''))
+  return digits !== null && digits.length <= 15 ? formatCount(Number(digits)) : text
 }
 
 /** Reads what `tidyCount` returns. NaN if it's no whole number. */
-export const parseCount = (text: string) =>
-  /^\d+$/.test(text.replaceAll('.', '')) ? Number(text.replaceAll('.', '')) : NaN
+export const parseCount = (text: string) => Number(wholeDigits(text) ?? NaN)
+
+/** `tidyCount` for a form that reads numbers without separators. */
+export function plainCount(text: string) {
+  const value = parseCount(tidyCount(text))
+  return Number.isNaN(value) ? text : String(value)
+}

@@ -15,10 +15,25 @@ const schema = z.object({
 type Values = z.input<typeof schema>
 
 const ann: Values = { name: 'Ann', city: 'Hanoi', tags: ['a'] }
-const onSubmit = vi.fn<(values: Values, changes: Partial<Values>) => void>()
+const onSubmit =
+  vi.fn<(values: Values, changes: Partial<Values>, reset: unknown, opened: unknown) => void>()
 
-function TestForm({ values, serverError }: { values: Values; serverError?: unknown }) {
-  const { register, submit, formState } = useZodForm({ schema, values, serverError, onSubmit })
+function TestForm({
+  values,
+  record,
+  serverError,
+}: {
+  values: Values
+  record?: object
+  serverError?: unknown
+}) {
+  const { register, submit, discard, formState } = useZodForm({
+    schema,
+    values,
+    record,
+    serverError,
+    onSubmit,
+  })
   return (
     <form onSubmit={submit}>
       <TextField label="Name" error={formState.errors.name?.message} {...register('name')} />
@@ -26,6 +41,9 @@ function TestForm({ values, serverError }: { values: Values; serverError?: unkno
       <TextField label="Tag" {...register('tags.0')} />
       <output>{formState.isDirty ? 'edited' : 'clean'}</output>
       <button type="submit">Save</button>
+      <button type="button" onClick={discard}>
+        Discard
+      </button>
     </form>
   )
 }
@@ -51,6 +69,7 @@ describe('useZodForm', () => {
       { ...ann, name: 'Bea' },
       { name: 'Bea' },
       expect.any(Function),
+      undefined,
     )
   })
 
@@ -62,6 +81,7 @@ describe('useZodForm', () => {
       { ...ann, tags: ['b'] },
       { tags: ['b'] },
       expect.any(Function),
+      undefined,
     )
   })
 
@@ -79,6 +99,26 @@ describe('useZodForm', () => {
 
     await save()
     expect(onSubmit.mock.lastCall?.[1]).toEqual({ name: 'Bea' })
+  })
+
+  it('knows the record as it was when the edits began, until they are dropped', async () => {
+    const versions = [1, 2, 3].map((version) => ({ version }))
+    const form = (version: number, city: string) => (
+      <TestForm values={{ ...ann, city }} record={versions[version]} />
+    )
+    const { rerender } = render(form(0, 'Hanoi'))
+    rerender(form(1, 'Hue'))
+    await replace('City', 'Vinh')
+    rerender(form(2, 'Da Nang'))
+    await save()
+    expect(onSubmit.mock.lastCall?.[1]).toEqual({ city: 'Vinh' })
+    expect(onSubmit.mock.lastCall?.[3]).toBe(versions[1])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(field('City').value).toBe('Da Nang')
+    await replace('City', 'Vinh')
+    await save()
+    expect(onSubmit.mock.lastCall?.[3]).toBe(versions[2])
   })
 
   it('treats a field set back to its original value as unedited', async () => {

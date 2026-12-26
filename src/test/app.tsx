@@ -83,7 +83,7 @@ interface RecordedRequest {
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 /** An error as the API sends it. */
-const problem = (status: number, detail: string, fields: Record<string, string> = {}) =>
+export const problem = (status: number, detail: string, fields: Record<string, string> = {}) =>
   json(
     {
       status,
@@ -110,7 +110,7 @@ export function fakeApi() {
     takenEmails: new Set<string>(),
     /** Paths that the person's role doesn't allow. */
     forbidden: new Set<string>(),
-    /** More endpoints: `api.on['GET /v1/orders/1'] = () => order`. */
+    /** More endpoints: `api.on['GET /v1/orders/1'] = () => order`. For an error return a `problem`. */
     on: {
       // Every page asks how many orders there are to ship.
       'GET /v1/orders/counts': () => ({
@@ -148,7 +148,10 @@ export function fakeApi() {
     if (pathname === '/v1/me') return json(api.signedIn)
     if (api.forbidden.has(pathname)) return problem(403, 'Bạn không có quyền làm việc này.')
     const handler = api.on[`${method} ${pathname}`]
-    if (handler) return json(await handler(body, searchParams))
+    if (handler) {
+      const answer = await handler(body, searchParams)
+      return answer instanceof Response ? answer : json(answer)
+    }
     if (pathname === '/v1/users') {
       if (method === 'POST') {
         api.user = withRole({ ...ann, ...(body as Partial<User>) })
