@@ -172,8 +172,18 @@ export const discountFormSchema = z
         if (!(value > 0)) issue('value', 'Nhập số tiền.')
       }
     }
-    const codes = form.method === 'code' ? form.codes.split(/\s+/).filter(Boolean) : []
+    const codes =
+      form.method === 'code'
+        ? form.codes
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean)
+        : []
+    const spaced = codes.find((code) => /\s/.test(code))
     if (form.method === 'code' && codes.length === 0) issue('codes', 'Thêm ít nhất một mã.')
+    if (spaced !== undefined) {
+      issue('codes', `Mã không được có khoảng trắng: "${spaced}". Viết mỗi mã trên một dòng.`)
+    }
     if (isBuy && form.buysQuantity === null) issue('buysQuantity', 'Nhập số lượng.')
     if (isBuy && form.getsQuantity === null) issue('getsQuantity', 'Nhập số lượng.')
     if (isBuy && !form.buysAll && form.buys.length === 0) issue('buys', 'Chọn sản phẩm.')

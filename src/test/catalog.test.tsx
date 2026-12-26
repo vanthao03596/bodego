@@ -2,7 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { createAgent } from '@ui-sdk/react/agent'
 import { userEvent } from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { Channel } from '../features/channels/api'
 import type { Customer } from '../features/customers/model'
@@ -663,6 +663,27 @@ describe('customer addresses', () => {
       { addresses: [address('2 Lê Lợi'), address('1 Lê Lợi')] },
       { addresses: [address('2 Lê Lợi')] },
     ])
+  })
+})
+
+describe('saving without a connection', () => {
+  it('fails right away, and works once there is one', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/products/1'] = () => bag
+    api.on['PATCH /v1/products/1'] = () => ({ ...bag, title: 'Bag 2' })
+    await openApp('/products/1')
+    await user.type(await screen.findByLabelText('Tên'), ' 2')
+    const online = globalThis.fetch
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+    window.dispatchEvent(new Event('offline'))
+    onTestFinished(() => void window.dispatchEvent(new Event('online')))
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByText(/Không kết nối được với máy chủ/)
+
+    vi.stubGlobal('fetch', online)
+    window.dispatchEvent(new Event('online'))
+    await user.click(await button('Lưu thay đổi'))
+    expect(await screen.findByText('Đã lưu Bag 2.')).toBeTruthy()
   })
 })
 
