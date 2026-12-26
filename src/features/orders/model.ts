@@ -48,6 +48,8 @@ export const orderRowSchema = z.object({
   financialStatus: z.string(),
   fulfillmentStatus: z.string(),
   returnStatus: z.string(),
+  /** Null before anything ships. */
+  deliveryStatus: z.string().nullable(),
   cancelledAt: z.string().nullable(),
   closedAt: z.string().nullable(),
 })
@@ -63,6 +65,7 @@ export const orderSchema = z.object({
   financialStatus: z.string(),
   fulfillmentStatus: z.string(),
   returnStatus: z.string(),
+  deliveryStatus: z.string().nullable(),
   channelId: z.number().int().nullable(),
   channel: z.string().nullable(),
   note: z.string().nullable(),
@@ -128,6 +131,8 @@ export const orderSchema = z.object({
       carrier: z.string().nullable(),
       trackingNumber: z.string().nullable(),
       createdAt: z.string(),
+      deliveryStatus: z.string(),
+      deliveryChangedAt: z.string().nullable(),
       lines: z.array(
         z.object({
           fulfillmentOrderLineId: z.number().int(),
@@ -213,8 +218,13 @@ const financial: Record<string, [string, BadgeTone]> = {
 const fulfillment: Record<string, [string, BadgeTone]> = {
   unfulfilled: ['Chưa giao', 'amber'],
   partially_fulfilled: ['Giao một phần', 'amber'],
-  fulfilled: ['Đã giao', 'green'],
+  fulfilled: ['Đã gửi hàng', 'green'],
   not_required: ['Không cần giao', 'gray'],
+}
+const delivery: Record<string, [string, BadgeTone]> = {
+  in_transit: ['Đang giao', 'blue'],
+  delivered: ['Khách đã nhận', 'green'],
+  refused: ['Khách không nhận', 'red'],
 }
 const returning: Record<string, [string, BadgeTone]> = {
   requested: ['Yêu cầu trả hàng', 'amber'],
@@ -240,11 +250,16 @@ export const fulfillmentStatuses = [
   'not_required',
 ] as const
 export const fulfillmentLabels = statusLabels(fulfillmentStatuses, fulfillment)
+export const deliveryStatuses = ['in_transit', 'delivered', 'refused'] as const
+export type DeliveryStatus = (typeof deliveryStatuses)[number]
+export const deliveryLabels = statusLabels(deliveryStatuses, delivery)
 
 export const financialBadge = (status: string): StatusBadge =>
   financial[status] ?? [readable(status), 'gray']
 export const fulfillmentBadge = (status: string): StatusBadge =>
   fulfillment[status] ?? [readable(status), 'gray']
+export const deliveryBadge = (status: string): StatusBadge =>
+  delivery[status] ?? [readable(status), 'gray']
 /** Nothing for most orders. */
 export const returnBadge = (status: string): StatusBadge | undefined =>
   status === 'no_return' ? undefined : (returning[status] ?? [readable(status), 'gray'])
@@ -314,10 +329,12 @@ export const returnReasonLabels: Record<ReturnReason, string> = {
   defective: 'Hư hỏng hoặc lỗi',
   other: 'Khác',
 }
-export const returnReasonName = (reason: string) =>
-  returnReasons.find((known) => known === reason)
-    ? returnReasonLabels[reason as ReturnReason]
-    : readable(reason)
+export function returnReasonName(reason: string) {
+  // Only the system gives this one, for a parcel that comes back.
+  if (reason === 'refused') return 'Khách không nhận hàng'
+  const known = returnReasons.find((name) => name === reason)
+  return known ? returnReasonLabels[known] : readable(reason)
+}
 
 const eventTexts: Record<string, string> = {
   order_placed: 'Khách đặt hàng',
@@ -326,7 +343,10 @@ const eventTexts: Record<string, string> = {
   order_sale_pending: 'Chờ thanh toán',
   order_sale_success: 'Đã nhận thanh toán',
   order_sale_failure: 'Thanh toán thất bại',
-  order_fulfillment_success: 'Đã giao',
+  order_fulfillment_success: 'Đã gửi hàng',
+  order_delivery_in_transit: 'Đang giao trở lại',
+  order_delivery_delivered: 'Khách đã nhận hàng',
+  order_delivery_refused: 'Khách không nhận hàng',
   order_items_removed: 'Đã bớt sản phẩm',
   order_item_added: 'Đã thêm',
   order_details_changed: 'Đã đổi liên hệ hoặc địa chỉ',

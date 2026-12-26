@@ -23,6 +23,7 @@ type Row struct {
 	FinancialStatus   string     `json:"financialStatus"`
 	FulfillmentStatus string     `json:"fulfillmentStatus"`
 	ReturnStatus      string     `json:"returnStatus"`
+	DeliveryStatus    *string    `json:"deliveryStatus" doc:"in_transit while a parcel is on its way, else refused if one was, else delivered. Null before anything ships."`
 	CancelledAt       *time.Time `json:"cancelledAt"`
 	ClosedAt          *time.Time `json:"closedAt"`
 }
@@ -85,12 +86,14 @@ type ShippedLine struct {
 
 // Fulfillment is a parcel that has shipped.
 type Fulfillment struct {
-	ID             int64         `json:"id"`
-	Name           string        `json:"name"`
-	Carrier        *string       `json:"carrier"`
-	TrackingNumber *string       `json:"trackingNumber"`
-	CreatedAt      time.Time     `json:"createdAt"`
-	Lines          []ShippedLine `json:"lines" nullable:"false"`
+	ID                int64         `json:"id"`
+	Name              string        `json:"name"`
+	Carrier           *string       `json:"carrier"`
+	TrackingNumber    *string       `json:"trackingNumber"`
+	CreatedAt         time.Time     `json:"createdAt"`
+	DeliveryStatus    string        `json:"deliveryStatus" doc:"in_transit, delivered or refused"`
+	DeliveryChangedAt *time.Time    `json:"deliveryChangedAt"`
+	Lines             []ShippedLine `json:"lines" nullable:"false"`
 }
 
 // ReturnLine is one product the customer sends back.
@@ -146,6 +149,7 @@ type Order struct {
 	FinancialStatus   string            `json:"financialStatus"`
 	FulfillmentStatus string            `json:"fulfillmentStatus"`
 	ReturnStatus      string            `json:"returnStatus"`
+	DeliveryStatus    *string           `json:"deliveryStatus"`
 	Channel           *string           `json:"channel"`
 	Currency          string            `json:"currency"`
 	Note              *string           `json:"note"`
@@ -179,9 +183,12 @@ type Order struct {
 const customerName = `coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''),
 	nullif(concat_ws(' ', o.shipping_address->>'last_name', o.shipping_address->>'first_name'), ''), o.email, o.phone, '')`
 
+const deliveryStatus = `(SELECT CASE WHEN bool_or(f.delivery_status = 'in_transit') THEN 'in_transit' WHEN bool_or(f.delivery_status = 'refused') THEN 'refused'
+	WHEN count(*) > 0 THEN 'delivered' END FROM fulfillment f WHERE f.order_id = o.id)`
+
 func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `
-		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status,
+		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status, `+deliveryStatus+` AS delivery_status,
 		       ch.name AS channel, o.channel_id, o.currency, o.note, o.customer_id, `+customerName+` AS customer_name, o.email, o.phone, o.shipping_address, o.billing_address,
 		       o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.balance::bigint
 		FROM orders o JOIN order_balance b ON b.order_id = o.id
@@ -219,7 +226,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		return o, err
 	}
 	if o.Fulfillments, err = rest.Rows[Fulfillment](ctx, db, `
-		SELECT f.id, f.name, f.carrier, f.tracking_number, f.created_at,
+		SELECT f.id, f.name, f.carrier, f.tracking_number, f.created_at, f.delivery_status, f.delivery_changed_at,
 		       (SELECT json_agg(json_build_object('fulfillmentOrderLineId', x.fulfillment_order_line_id, 'lineId', r.order_line_id,
 		          'quantity', x.quantity, 'returnable', r.returnable) ORDER BY x.fulfillment_order_line_id)
 		        FROM fulfillment_line x JOIN returnable_line r ON r.fulfillment_id = x.fulfillment_id AND r.fulfillment_order_line_id = x.fulfillment_order_line_id

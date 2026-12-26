@@ -14,6 +14,7 @@ import {
 } from './model'
 import type {
   CancelReason,
+  DeliveryStatus,
   Gateway,
   Order,
   OrderRow,
@@ -101,6 +102,8 @@ export const orderActions = {
   closeReturn: (id: number, returnId: number) => action(id, `returns/${returnId}/close`),
   refund: (id: number) =>
     action<Once & { amount: number; keepOwing: boolean; reason: string }>(id, 'refunds'),
+  deliver: (id: number, fulfillmentId: number) =>
+    action<{ status: DeliveryStatus }>(id, `fulfillments/${fulfillmentId}/delivery`),
   archive: (id: number) => action<{ archived: boolean }>(id, 'archive'),
 }
 
@@ -121,6 +124,8 @@ export const batchActions = {
     batch<Once & { gateway: Gateway; items: Array<{ orderId: number; amount: number }> }>(
       'payments',
     ),
+  /** Marks every parcel of them that's on its way as delivered. */
+  deliver: () => batch<{ orderIds: Array<number> }>('deliveries'),
   archive: () => batch<{ orderIds: Array<number> }>('archive'),
 }
 

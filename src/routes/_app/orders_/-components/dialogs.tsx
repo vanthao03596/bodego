@@ -131,7 +131,7 @@ export function ShipDialog({
         quantities.counting && quantities.count < quantities.total
           ? `Giao ${formatCount(quantities.count)}/${formatCount(quantities.total)} món`
           : delivered
-            ? 'Xác nhận đã giao'
+            ? 'Xác nhận đã gửi'
             : 'Xác nhận hoàn tất'
       }
       wide
@@ -154,7 +154,7 @@ export function ShipDialog({
             onSuccess: () => {
               if (delivered) rememberCarrier(carrier.trim())
               onClose()
-              toast.success(delivered ? 'Đã xác nhận giao hàng.' : 'Đã xác nhận hoàn tất.')
+              toast.success(delivered ? 'Đã xác nhận gửi hàng.' : 'Đã xác nhận hoàn tất.')
             },
           },
         )

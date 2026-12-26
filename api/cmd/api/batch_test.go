@@ -77,6 +77,12 @@ func TestBatches(t *testing.T) {
 		t.Errorf("after paying: %+v", o)
 	}
 
+	if refused := send("/deliveries", fmt.Sprintf(`{"orderIds":[%d,%d]}`, first.ID, second.ID)); len(refused) != 0 {
+		t.Errorf("refused = %v", refused)
+	}
+	if o := get(first.ID); o.DeliveryStatus != "delivered" || o.Fulfillments[0].DeliveryStatus != "delivered" {
+		t.Errorf("after delivering: %+v", o)
+	}
 	if refused := send("/archive", fmt.Sprintf(`{"orderIds":[%d,%d]}`, first.ID, second.ID)); len(refused) != 0 {
 		t.Errorf("refused = %v", refused)
 	}

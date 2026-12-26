@@ -30,6 +30,11 @@ func (s *Store) Fulfill(ctx context.Context, key string, p Shipment, actorID int
 		p.FulfillmentOrderID, key, list(p.Items), p.Carrier, p.TrackingNumber, actorID)
 }
 
+// SetDelivery ghi kiện hàng ra sao sau khi gửi: in_transit, delivered hoặc refused. Khách không nhận thì tự mở phiếu trả cho cả kiện.
+func (s *Store) SetDelivery(ctx context.Context, fulfillmentID int64, status string, actorID int64) error {
+	return s.do(ctx, `SELECT set_delivery($1, $2, nullif($3::bigint, 0))`, fulfillmentID, status, actorID)
+}
+
 // RemoveItems bỏ món chưa giao khỏi đơn, trả về refund.id. restock = false khi hàng hỏng hoặc mất.
 func (s *Store) RemoveItems(ctx context.Context, key string, orderID int64, items []Item, restock bool, reason string, actorID int64) (int64, error) {
 	return s.call(ctx, `SELECT remove_items($1, nullif($2, '')::uuid, $3::jsonb, $4, nullif($5, ''), nullif($6::bigint, 0))`,
@@ -81,7 +86,7 @@ type ReceivedItem struct {
 
 // ProcessReturn ghi nhận hàng khách gửi về, trả về refund.id. items rỗng = nhận hết và nhập vào locationID.
 func (s *Store) ProcessReturn(ctx context.Context, key string, returnID, locationID int64, items []ReceivedItem, actorID int64) (int64, error) {
-	return s.call(ctx, `SELECT process_return($1, nullif($2, '')::uuid, nullif($3::bigint, 0), $4::jsonb, nullif($5::bigint, 0))`, returnID, key, locationID, list(items), actorID)
+	return s.call(ctx, `SELECT receive_return($1, nullif($2, '')::uuid, nullif($3::bigint, 0), $4::jsonb, nullif($5::bigint, 0))`, returnID, key, locationID, list(items), actorID)
 }
 
 // CloseReturn đóng phiếu khi khách không gửi (hết) hàng về.

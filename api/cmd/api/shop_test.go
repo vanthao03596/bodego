@@ -20,7 +20,7 @@ type orderDetail struct {
 	CustomerID                                       *int64
 	Channel                                          *string
 	CancelledAt                                      *string
-	Note, Phone                                      string
+	Note, Phone, DeliveryStatus                      string
 	ShippingAddress, BillingAddress                  map[string]string
 	Lines                                            []struct {
 		ID, Quantity, Removed, Returned int64
@@ -33,6 +33,7 @@ type orderDetail struct {
 	Fulfillments []struct {
 		ID             int64
 		TrackingNumber string
+		DeliveryStatus string
 		Lines          []struct{ FulfillmentOrderLineID, Returnable int64 }
 	}
 	Returns []struct {

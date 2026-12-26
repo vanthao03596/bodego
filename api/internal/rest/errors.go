@@ -71,6 +71,7 @@ var business = map[string]explanation{
 	"NOTHING_DUE":                 {409, "Đơn hàng này không còn khoản nào phải thu."},
 	"NOTHING_LEFT":                {409, "Không còn gì để giao."},
 	"NOTHING_TO_REFUND":           {409, "Cửa hàng không nợ khách khoản nào. Nếu vẫn muốn hoàn tiền, hãy nhập số tiền."},
+	"PARCEL_CAME_BACK":            {409, "Hàng của kiện này đã về cửa hàng nên không đổi được trạng thái."},
 	"RETURN_NOT_REQUESTED":        {409, "Phiếu trả hàng này đã được duyệt, từ chối hoặc đóng."},
 	"TRANSFER_NOT_FOUND":          {404, "Phiếu chuyển kho này không tồn tại."},
 	"TRANSFER_NOT_OPEN":           {409, "Phiếu chuyển kho này đã đóng."},

@@ -39,8 +39,8 @@ type BatchPaymentItem struct {
 	Amount  int64 `json:"amount" minimum:"1" maximum:"1000000000000000"`
 }
 
-// BatchArchive moves several orders out of the way.
-type BatchArchive struct {
+// BatchOrders names the orders to do something to.
+type BatchOrders struct {
 	OrderIDs []int64 `json:"orderIds" minItems:"1" maxItems:"100" nullable:"false"`
 }
 
@@ -76,7 +76,21 @@ func registerBatches(api huma.API, h handlers) {
 			return err
 		}
 	})
-	batch(api, "/archive", "Archive several orders", func(in BatchArchive) (ids []int64, run each) {
+	batch(api, "/deliveries", "Mark every parcel of several orders that is on its way as delivered", func(in BatchOrders) (ids []int64, run each) {
+		return in.OrderIDs, func(ctx context.Context, i int, actor int64) error {
+			parcels, err := rest.Rows[struct{ ID int64 }](ctx, h.pool, `SELECT id FROM fulfillment WHERE order_id = $1 AND delivery_status = 'in_transit' ORDER BY id`, in.OrderIDs[i])
+			if err != nil {
+				return err
+			}
+			for _, parcel := range parcels {
+				if err := h.shop.SetDelivery(ctx, parcel.ID, "delivered", actor); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	})
+	batch(api, "/archive", "Archive several orders", func(in BatchOrders) (ids []int64, run each) {
 		return in.OrderIDs, func(ctx context.Context, i int, _ int64) error {
 			return h.archive(ctx, in.OrderIDs[i], true)
 		}
