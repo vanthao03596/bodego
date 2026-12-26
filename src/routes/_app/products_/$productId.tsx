@@ -81,7 +81,7 @@ function ProductPage() {
       <ProductForm
         values={toProductForm(product)}
         product={product}
-        submitLabel={save.isPending ? 'Đang lưu' : 'Lưu thay đổi'}
+        submitLabel="Lưu thay đổi"
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset) =>

@@ -41,7 +41,7 @@ export const Route = createFileRoute('/_app')({
 })
 
 const navLinkStyles =
-  'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm pointer-coarse:py-3 font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 data-[status=active]:bg-gray-100 data-[status=active]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100 dark:data-[status=active]:bg-gray-800 dark:data-[status=active]:text-white'
+  'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm pointer-coarse:py-3 font-medium text-gray-600 transition-colors active:bg-gray-200 dark:active:bg-gray-700 hover:bg-gray-100 hover:text-gray-900 data-[status=active]:bg-gray-100 data-[status=active]:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100 dark:data-[status=active]:bg-gray-800 dark:data-[status=active]:text-white'
 
 function AppLayout() {
   const user = useSessionUser()
@@ -65,7 +65,7 @@ function AppShell({ user }: { user: SessionUser }) {
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-gray-200 bg-white/85 px-4 backdrop-blur md:px-6 dark:border-gray-800 dark:bg-gray-900/85">
+        <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b border-gray-200 bg-white/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:px-6 dark:border-gray-800 dark:bg-gray-900/85">
           <MobileMenu user={user} />
           <GlobalSearch />
           <div className="ml-auto flex items-center gap-1">
@@ -157,7 +157,7 @@ function MobileMenu({ user }: { user: SessionUser }) {
           <MenuIcon className="size-5" />
         </DrawerTrigger>
         <DrawerBackdrop />
-        <DrawerContent className="w-64 gap-0 overflow-y-auto px-3 py-4">
+        <DrawerContent className="w-64 gap-0 overflow-y-auto px-3 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <div className="flex items-center justify-between pl-2.5">
             <DrawerTitle className="text-sm tracking-tight">{appConfig.name}</DrawerTitle>
             <DrawerClose aria-label="Đóng menu" {...buttonLook({ variant: 'ghost', size: 'sm' })}>

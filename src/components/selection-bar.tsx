@@ -19,7 +19,7 @@ export function SelectionBar({
     <div
       role="group"
       aria-label={`${noun.charAt(0).toUpperCase()}${noun.slice(1)} đã chọn`}
-      className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+      className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-lg dark:border-gray-700 dark:bg-gray-900"
     >
       <p className="mr-2 text-sm font-medium" role="status">
         Đã chọn {formatCount(count)} {noun}

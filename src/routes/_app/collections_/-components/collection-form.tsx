@@ -303,7 +303,7 @@ function ProductOrder({
       itemLabel={({ title }) => title}
       onReorder={onValueChange}
       disabled={!canEdit}
-      className="grid gap-1 text-sm"
+      className="grid grid-cols-[minmax(0,1fr)] gap-1 text-sm"
       itemClassName="flex items-center gap-2 rounded-md bg-(--ui-background)"
     >
       {(product, index) => (
@@ -312,7 +312,7 @@ function ProductOrder({
           <Link
             to="/products/$productId"
             params={{ productId: product.id }}
-            className="min-w-0 flex-1 truncate hover:underline"
+            className="line-clamp-2 min-w-0 flex-1 break-words hover:underline"
           >
             {product.title}
           </Link>

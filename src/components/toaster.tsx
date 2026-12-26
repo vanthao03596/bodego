@@ -23,7 +23,12 @@ export const toast = {
 
 export function Toaster() {
   return (
-    <ToastRegion side="top" align="end" aria-label="Thông báo" className="mt-16">
+    <ToastRegion
+      side="top"
+      align="end"
+      aria-label="Thông báo"
+      className="mt-[calc(4rem+env(safe-area-inset-top))]"
+    >
       {() => (
         <Toast className="flex-nowrap items-start gap-2.5 p-3 data-[type=error]:text-(--ui-destructive) data-[type=success]:text-green-800 dark:data-[type=success]:text-green-300">
           <CheckIcon className="mt-0.5 size-4 shrink-0 not-in-data-[type=success]:hidden" />

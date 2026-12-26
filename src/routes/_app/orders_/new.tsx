@@ -27,7 +27,7 @@ import { ButtonLink } from '../../../components/links'
 import { DeleteButton, FormSection, RecordHeader, RecordPending } from '../../../components/record'
 import { PickedList, SearchPicker } from '../../../components/search-picker'
 import { toast } from '../../../components/toaster'
-import { Spinner } from '../../../components/ui'
+import { BusyLabel } from '../../../components/ui'
 import { UnsavedChangesGuard } from '../../../components/unsaved-changes-guard'
 import { pageTitle } from '../../../config/app'
 import { allChannelsQuery } from '../../../features/channels/api'
@@ -566,8 +566,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   aria-describedby={missing.length > 0 ? 'missing' : undefined}
                   disabled={saving || (current.success && (!priced || missing.length > 0))}
                 >
-                  {saving && <Spinner className="size-3.5" />}
-                  {saving ? 'Đang tạo đơn' : 'Đặt hàng'}
+                  <BusyLabel busy={saving}>Đặt hàng</BusyLabel>
                 </Button>
               )}
               {canEdit && started && missing.length > 0 && (

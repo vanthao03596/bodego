@@ -64,7 +64,7 @@ function ZonePage() {
       />
       <ZoneForm
         values={toZoneForm(record)}
-        submitLabel={save.isPending ? 'Đang lưu' : 'Lưu thay đổi'}
+        submitLabel="Lưu thay đổi"
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset) =>

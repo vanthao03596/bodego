@@ -8,6 +8,9 @@
   /* What it's compared with: a gray that stays behind the data. */
   --color-chart-context: var(--color-gray-500);
 
+  /* Starts fast, so that what opens feels immediate. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
   --animate-progress: progress 1.1s ease-in-out infinite;
 
   @keyframes progress {
@@ -60,9 +63,13 @@
 
   html {
     color-scheme: light dark;
+    /* Pages keep their width whether or not they are long enough to scroll. */
+    scrollbar-gutter: stable;
   }
 
   body {
+    /* Beside the notch of a phone held sideways. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     @apply bg-gray-50 text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100;
   }
 }
@@ -314,6 +321,154 @@
         position: absolute;
         inset: -0.875rem;
       }
+    }
+  }
+}
+
+/*
+ * Press, hover and motion, which ui-sdk's stylesheet leaves out. Menus, selects and the search
+ * dialog open many times a day, often with a key, so they stay instant.
+ */
+@layer components {
+  :root {
+    --pressed-scale: 0.97;
+    --popup-scale: 0.96;
+    --toast-from: -100%;
+
+    /* Fades stay, movement goes. */
+    @media (prefers-reduced-motion: reduce) {
+      --pressed-scale: 1;
+      --popup-scale: 1;
+      --toast-from: 0px;
+    }
+  }
+
+  :is(
+    [data-slot='button'],
+    [data-slot='dialog-trigger'],
+    [data-slot='dialog-close'],
+    [data-slot='alert-dialog-close'],
+    [data-slot='drawer-trigger'],
+    [data-slot='drawer-close'],
+    [data-slot='file-input-trigger']
+  ) {
+    transition: scale 160ms var(--ease-out);
+
+    &:active:not(:disabled, [data-disabled], [data-pending]) {
+      scale: var(--pressed-scale);
+    }
+  }
+
+  /* No scale on what opens a popup: the popup is placed by the trigger's edges. */
+  :is(
+      [data-slot='menu-trigger'],
+      [data-slot='popover-trigger'],
+      [data-slot='select-trigger'],
+      [data-slot='toggle']
+    ):active:not(:disabled, [data-disabled]) {
+    background: var(--ui-muted);
+  }
+
+  [data-slot][data-variant='ghost']:not(:disabled, [data-disabled]) {
+    &:active {
+      background: var(--ui-muted);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--ui-muted);
+      }
+    }
+  }
+
+  /* After a tap, a touchscreen keeps :hover on until the next one: the button would look pressed. */
+  @media (hover: none) {
+    :is(
+        [data-slot='button'],
+        [data-slot='toggle'],
+        [data-slot='menu-trigger'],
+        [data-slot='popover-trigger'],
+        [data-slot='dialog-trigger'],
+        [data-slot='dialog-close'],
+        [data-slot='alert-dialog-close'],
+        [data-slot='drawer-trigger'],
+        [data-slot='drawer-close']
+      ):hover:not(:active, [data-pressed]) {
+      background: var(--ui-background);
+
+      &[data-variant='ghost'] {
+        background: transparent;
+      }
+
+      &[data-variant='solid'] {
+        background: var(--ui-primary);
+      }
+
+      &[data-variant='destructive'] {
+        background: color-mix(in oklab, var(--ui-destructive) 8%, var(--ui-background));
+      }
+    }
+  }
+
+  :is(
+    [data-slot='dialog-backdrop'],
+    [data-slot='alert-dialog-backdrop'],
+    [data-slot='dialog-content'],
+    [data-slot='alert-dialog-content']
+  ):not([data-instant]) {
+    transition:
+      opacity 200ms var(--ease-out),
+      scale 200ms var(--ease-out);
+
+    &:is([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+    }
+  }
+
+  :is([data-slot='dialog-content'], [data-slot='alert-dialog-content']):is(
+      [data-starting-style],
+      [data-ending-style]
+    ):not([data-instant]) {
+    scale: var(--popup-scale);
+  }
+
+  :is([data-slot='popover-content'], [data-slot='date-picker-content']) {
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity 150ms var(--ease-out),
+      scale 150ms var(--ease-out);
+
+    &:is([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+      scale: var(--popup-scale);
+    }
+
+    &[data-ending-style] {
+      transition-duration: 100ms;
+    }
+  }
+
+  /* In from the top edge and out the same way; a swipe takes it along. */
+  [data-slot='toast'] {
+    translate: var(--toast-swipe-x, 0px) var(--toast-swipe-y, 0px);
+    transition:
+      opacity 400ms ease,
+      translate 400ms ease;
+
+    &:is([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+    }
+
+    &:is([data-starting-style], [data-ending-style]:not([data-swipe-direction])) {
+      translate: 0 var(--toast-from);
+    }
+
+    &[data-ending-style] {
+      transition-duration: 200ms;
+    }
+
+    &[data-swiping] {
+      transition: none;
     }
   }
 }

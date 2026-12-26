@@ -218,7 +218,7 @@ function Cards<TRow, TSortKey extends string>({
             key={rowKey(row)}
             onClick={pressRow}
             onAuxClick={pressRow}
-            className="flex gap-3 px-4 py-3 has-data-row-action:cursor-pointer"
+            className="flex gap-3 px-4 py-3 has-data-row-action:cursor-pointer has-data-row-action:active:bg-gray-50 dark:has-data-row-action:active:bg-gray-800/50"
           >
             {selection && (
               <span data-select-cell className="-my-3 -ml-4 py-3 pl-4">
@@ -226,13 +226,16 @@ function Cards<TRow, TSortKey extends string>({
               </span>
             )}
             <div className="grid min-w-0 flex-1 gap-1.5">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                 {(['title', 'aside'] as const).map((wanted) => (
                   <div
                     key={wanted}
                     className={cn(
-                      'min-w-0 break-words',
-                      wanted === 'aside' && 'shrink-0 font-medium tabular-nums',
+                      'break-words',
+                      // Beside a long amount the title keeps a readable width: the amount goes below it.
+                      wanted === 'title'
+                        ? 'min-w-32 flex-1 basis-0'
+                        : 'max-w-full font-medium tabular-nums',
                     )}
                   >
                     {cells(row, wanted).map(({ id, content }) => (

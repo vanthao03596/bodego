@@ -41,7 +41,7 @@ function NewDiscountPage() {
       />
       <DiscountForm
         values={blank}
-        submitLabel={saving ? 'Đang tạo' : 'Tạo khuyến mãi'}
+        submitLabel="Tạo khuyến mãi"
         saving={saving}
         error={create.error}
         onSubmit={(values) =>

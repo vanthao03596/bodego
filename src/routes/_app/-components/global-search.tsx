@@ -59,9 +59,10 @@ export function GlobalSearch() {
         <span className="truncate">Tìm kiếm</span>
         <DialogShortcut className="ml-auto max-md:hidden" />
       </DialogTrigger>
-      <DialogBackdrop />
+      <DialogBackdrop data-instant />
       {/* At the top, where it stays while the number of results changes. */}
       <DialogContent
+        data-instant // Opened with a key, many times a day.
         initialFocus="input"
         className="top-[10vh] bottom-auto my-0 max-w-xl gap-3 p-3 sm:w-full"
       >
