@@ -55,7 +55,7 @@ export function ImageField({
           }
           disabled={disabled || value.length < 2}
           className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4"
-          itemClassName="grid min-w-0 content-start gap-2"
+          itemClassName="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2"
         >
           {(image, index) => {
             const name = image.alt || `ảnh ${index + 1}`
@@ -88,9 +88,9 @@ export function ImageField({
                     )
                   }
                 />
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between">
                   <span className="flex">
-                    {value.length > 1 && <Grip label={`Kéo ${name}`} />}
+                    {value.length > 1 && <Grip label={`Kéo ${name}`} className="max-sm:hidden" />}
                     <Button
                       variant="ghost"
                       size="sm"

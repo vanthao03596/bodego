@@ -252,6 +252,7 @@
       [data-slot='number-input-decrement'],
       [data-slot='number-input-increment'],
       [data-slot='date-picker-input'],
+      [data-slot='date-input'],
       [data-slot='date-picker-preset'],
       [data-slot='calendar-previous'],
       [data-slot='calendar-next'],

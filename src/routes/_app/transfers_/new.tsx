@@ -4,6 +4,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../../components/button'
+import { FormDateField } from '../../../components/date-field'
 import { FormSelectField, recordOptions, TextField } from '../../../components/form-fields'
 import { CloseIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
@@ -162,11 +163,11 @@ function NewTransferPage() {
               error={errors.toLocationId?.message}
               options={[{ value: '', label: 'Chọn' }, ...recordOptions(locations.items)]}
             />
-            <TextField
+            <FormDateField
               label="Ngày dự kiến"
-              type="date"
+              control={control}
+              name="expectedOn"
               error={errors.expectedOn?.message}
-              {...register('expectedOn')}
             />
             <TextField
               label="Mã tham chiếu"

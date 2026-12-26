@@ -240,7 +240,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
               )
             : saved && (
                 <DeleteButton
-                  name="this draft"
+                  name="đơn nháp này"
                   description="Không thể hoàn tác thao tác này."
                   mutation={draftsResource.mutations.remove(saved.id)}
                   queryKey={draftsResource.keys.detail(saved.id)}
