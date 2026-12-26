@@ -156,41 +156,150 @@ const fill = async (user: UserEvent, sheet: HTMLElement, cell: number, text: str
   await user.keyboard(`${text}{Enter}`)
 }
 
-describe('several variants', () => {
-  it('get the same price at once, and keep what was left empty', async () => {
-    const user = userEvent.setup()
-    const [first] = bag.variants
-    const variants = ['S', 'M', 'L'].map((size, index) => ({
+describe('the variants of a product', () => {
+  const [first] = bag.variants
+  const names = ['Red / S', 'Red / M', 'Blue / S', 'Blue / M']
+  const shirt: Product = {
+    ...bag,
+    options: [
+      { name: 'Color', values: ['Red', 'Blue'] },
+      { name: 'Size', values: ['S', 'M'] },
+    ],
+    variants: names.map((name, index) => ({
       ...first,
       id: index + 1,
-      sku: size,
-      optionValues: [size],
+      sku: `T${index + 1}`,
+      optionValues: name.split(' / '),
       weightG: 100 + index,
-    }))
-    const sized = { ...bag, options: [{ name: 'Size', values: ['S', 'M', 'L'] }], variants }
-    api.on['GET /v1/products/1'] = () => sized
-    api.on['PATCH /v1/products/1'] = () => sized
-    await openApp('/products/1')
-    await user.click(await button('Sửa nhiều biến thể'))
-    const dialog = await screen.findByRole('dialog', { name: 'Sửa nhiều biến thể' })
-    await user.type(within(dialog).getByLabelText('Giá'), 'x')
-    expect(within(dialog).getByRole('button', { name: 'Áp dụng cho 3 biến thể' })).toHaveProperty(
-      'disabled',
-      true,
-    )
-    await user.clear(within(dialog).getByLabelText('Giá'))
-    await user.type(within(dialog).getByLabelText('Giá'), '250.000')
-    await choose(user, within(dialog).getByLabelText('Áp dụng cho'), 'Size: M')
-    await user.click(within(dialog).getByRole('button', { name: 'Áp dụng cho 1 biến thể' }))
+      tracked: true,
+      available: 10,
+    })),
+  }
+  const saved = async (user: UserEvent) => {
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText('Đã lưu Bag.')
-    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({
+    return sent('PATCH', '/v1/products/1')[0].body
+  }
+  beforeEach(() => {
+    api.on['GET /v1/products/1'] = () => shirt
+    api.on['PATCH /v1/products/1'] = () => shirt
+  })
+
+  it('change together, and keep what they differ in', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    await user.click(await screen.findByRole('checkbox', { name: 'Chọn nhóm Blue' }))
+    await user.click(await button('Sửa mục đã chọn'))
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa 2 biến thể' })
+    const apply = within(dialog).getByRole('button', { name: 'Áp dụng' })
+    expect(apply).toHaveProperty('disabled', true)
+    const price = within(dialog).getByLabelText('Giá')
+    await user.clear(price)
+    await user.type(price, 'x')
+    expect(apply).toHaveProperty('disabled', true)
+    await user.clear(price)
+    await user.type(price, '250.000')
+    expect(within(dialog).getByLabelText('Cân nặng (g)')).toHaveProperty(
+      'placeholder',
+      'Nhiều giá trị',
+    )
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Bán khi hết hàng' }))
+    await user.click(apply)
+    expect(await saved(user)).toMatchObject({
       variants: [
-        { price: first.price, weightG: 100 },
-        { price: 250_000, weightG: 101 },
-        { price: first.price, weightG: 102 },
+        { price: first.price, oversell: false },
+        { price: first.price, oversell: false },
+        { price: 250_000, weightG: 102, oversell: true },
+        { price: 250_000, weightG: 103, oversell: true },
       ],
     })
+  })
+
+  it('get one price per group, whichever option groups them', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    await choose(user, await screen.findByLabelText('Gom theo'), 'Size')
+    await user.clear(screen.getByLabelText('Giá cả nhóm M'))
+    await user.type(screen.getByLabelText('Giá cả nhóm M'), '300000{Enter}')
+    expect(await saved(user)).toMatchObject({
+      variants: [
+        { price: first.price },
+        { price: 300_000 },
+        { price: first.price },
+        { price: 300_000 },
+      ],
+    })
+  })
+
+  it('come back as they were after they were removed', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    await user.click(await button('Bỏ Red / S'))
+    await user.click(await button('Bỏ Blue / M'))
+    expect(screen.getByText(/Khi lưu sẽ xóa 2 biến thể, đang còn 20 trong kho/)).toBeTruthy()
+    await user.click(await button('Thêm lại'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Red / S' }))
+    expect(await saved(user)).toMatchObject({
+      variants: [
+        { id: 1, sku: 'T1' },
+        { id: 2, sku: 'T2' },
+        { id: 3, sku: 'T3' },
+      ],
+    })
+  })
+
+  it('follow the order of the options and their values, set with the keyboard', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    ;(await button('Kéo Blue')).focus()
+    await user.keyboard(' {ArrowLeft} ')
+    ;(await button('Kéo phân loại Size')).focus()
+    await user.keyboard(' {ArrowUp} ')
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Kéo phân loại Size'),
+    )
+    expect(await saved(user)).toMatchObject({
+      options: [
+        { name: 'Size', values: ['S', 'M'] },
+        { name: 'Color', values: ['Blue', 'Red'] },
+      ],
+      variants: [
+        { id: 3, optionValues: ['S', 'Blue'] },
+        { id: 1, optionValues: ['S', 'Red'] },
+        { id: 4, optionValues: ['M', 'Blue'] },
+        { id: 2, optionValues: ['M', 'Red'] },
+      ],
+    })
+  })
+
+  it('are only merged after asking', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    await user.click(await button('Bỏ phân loại Size'))
+    await user.click(await button('Hủy'))
+    expect(screen.getByLabelText('Giá, Red / S')).toBeTruthy()
+    await user.click(await button('Bỏ phân loại Size'))
+    await user.click(await button('Bỏ và gộp'))
+    expect(await saved(user)).toMatchObject({
+      options: [{ name: 'Color' }],
+      variants: [
+        { id: 1, optionValues: ['Red'] },
+        { id: 3, optionValues: ['Blue'] },
+      ],
+    })
+  })
+
+  it('show again in a closed group when they have to be corrected', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    await user.clear(await screen.findByLabelText('Giá, Blue / S'))
+    await user.click(await button('Blue 2'))
+    expect(screen.queryByLabelText('Giá, Blue / S')).toBeNull()
+    await user.click(await button('Lưu thay đổi'))
+    expect((await screen.findByLabelText('Giá, Blue / S')).getAttribute('aria-invalid')).toBe(
+      'true',
+    )
+    expect(sent('PATCH', '/v1/products/1')).toEqual([])
   })
 })
 

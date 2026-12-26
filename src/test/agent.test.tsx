@@ -64,3 +64,53 @@ it('an agent needs a person to delete', async () => {
   await screen.findByText('Đã xóa Ann Lee.')
   expect(api.deleted).toBe(true)
 })
+
+it('an agent can find every control of the variants, and set a price', async () => {
+  const variant = (id: number, size: string) => ({
+    id,
+    title: size,
+    optionValues: [size],
+    price: 100_000,
+    compareAtPrice: null,
+    sku: size,
+    unitCost: null,
+    weightG: 0,
+    tracked: false,
+    requiresShipping: true,
+    taxable: true,
+    oversell: false,
+    inventoryItemId: id,
+    available: 0,
+  })
+  const none = () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 })
+  api.on['GET /v1/channels'] = none
+  api.on['GET /v1/categories'] = none
+  api.on['GET /v1/products/1'] = () => ({
+    id: 1,
+    title: 'Bag',
+    handle: 'bag',
+    status: 'active',
+    description: '',
+    images: [],
+    attributes: {},
+    options: [{ name: 'Size', values: ['Small', 'Large'] }],
+    variants: [variant(1, 'Small'), variant(2, 'Large')],
+    categoryId: null,
+    channels: [],
+  })
+  await openApp('/products/1')
+  await screen.findByLabelText('Giá, Small')
+
+  const controls = agent
+    .snapshot()
+    .filter(({ offPage, component }) => !offPage && component !== 'more' && component !== 'closed')
+  expect(controls.filter(({ label }) => !label)).toEqual([])
+  expect(controls.map(({ label }) => label)).toEqual(
+    expect.arrayContaining(['Giá trị Small', 'Chọn Small', 'Giá, Small', 'Chi tiết Small']),
+  )
+  const priced = await agent.act({
+    steps: [{ ref: 'Giá, Large', action: 'setValue', args: ['120000'] }],
+  })
+  expect(priced).toMatchObject({ ok: true })
+  expect(screen.getByLabelText('Giá, Large')).toHaveProperty('value', '120000')
+})

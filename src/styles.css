@@ -189,23 +189,41 @@
       font-size: 0.8125rem;
     }
 
-    td[data-heading]:has(> [data-slot='checkbox']) {
-      display: flex;
-      flex-direction: row-reverse;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.625rem;
-      min-height: 2.75rem;
-
-      &::before {
-        margin: 0;
-      }
-    }
-
-    td[data-corner] {
+    td[data-corner],
+    td[data-select] {
       position: absolute;
       inset-block-start: 0.25rem;
       inset-inline-end: 0.25rem;
+    }
+
+    td[data-select] {
+      inset-block-start: 0.75rem;
+      inset-inline: 0.75rem auto;
+    }
+
+    tr:has(> td[data-select]) > th {
+      padding-inline-start: 1.75rem;
+    }
+
+    tr:has(> td[data-select]) > th[scope='row'] {
+      padding-inline-end: 8rem;
+    }
+
+    tr[data-group] {
+      > th {
+        display: flex;
+        grid-column: 1 / -1;
+        align-items: center;
+        min-height: 2.75rem;
+      }
+
+      > td[data-select] {
+        inset-block-start: 1.625rem;
+      }
+
+      > td[data-corner] {
+        inset-block-start: 0.75rem;
+      }
     }
   }
 }
