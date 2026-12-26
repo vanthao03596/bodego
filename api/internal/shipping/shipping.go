@@ -3,6 +3,8 @@ package shipping
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -72,7 +74,14 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in ZoneFields) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM shipping_zone_region WHERE zone_id = $1`, id); err != nil {
 			return err
 		}
+		// One at a time, so that two zones can't take the same place at once.
+		if _, err := tx.Exec(ctx, `LOCK TABLE shipping_zone_region IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+			return err
+		}
 		for _, r := range *in.Regions {
+			if err := checkFree(ctx, tx, id, r); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(ctx, `INSERT INTO shipping_zone_region (country, city, zone_id) VALUES ($1, $2, $3)`, r.Country, r.City, id); err != nil {
 				return err
 			}
@@ -103,6 +112,24 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in ZoneFields) error {
 		}
 	}
 	return nil
+}
+
+// checkFree refuses a place that is in another zone, also when it's written another way there.
+func checkFree(ctx context.Context, tx pgx.Tx, zone int64, r Region) error {
+	var name, city string
+	err := tx.QueryRow(ctx, `
+		SELECT z.name, r.city FROM shipping_zone_region r JOIN shipping_zone z ON z.id = r.zone_id
+		WHERE r.zone_id <> $1 AND r.country = $2 AND (r.city = $3 OR (r.city <> '*' AND $3 <> '*' AND city_key(r.city) = city_key($3)))
+		ORDER BY r.city <> $3 LIMIT 1`, zone, r.Country, r.City).Scan(&name, &city)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return err
+	case city == r.City:
+		return rest.Invalid("regions", "Một trong các nơi này đã thuộc khu vực khác.")
+	}
+	return rest.Invalid("regions", fmt.Sprintf("%s đã thuộc khu vực %s, ghi là %s.", r.City, name, city))
 }
 
 func saveMethod(ctx context.Context, tx pgx.Tx, zone int64, m Method) error {

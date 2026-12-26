@@ -213,7 +213,7 @@ func (h handlers) quote(ctx context.Context, cart string, res *pricing.Result, u
 		  WHERE l.cart_id = $1 AND i.tracked GROUP BY v.inventory_item_id)
 		SELECT EXISTS (SELECT 1 FROM location c WHERE NOT EXISTS (
 		  SELECT 1 FROM n LEFT JOIN stock_level s ON s.location_id = c.id AND s.inventory_item_id = n.inventory_item_id
-		  WHERE s.location_id IS NULL OR (NOT n.oversell AND s.available < n.qty)))`, cart).Scan(&out.InStock)
+		  WHERE NOT n.oversell AND coalesce(s.available, 0) < n.qty))`, cart).Scan(&out.InStock)
 	return out, err
 }
 
