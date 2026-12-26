@@ -58,7 +58,7 @@ function OrdersLayout() {
         }
       />
       <ListToolbar
-        placeholder="Mã đơn, tên hoặc số điện thoại"
+        placeholder="Tên, SĐT, mã đơn, vận đơn"
         filters={[state, needs, financial, fulfillment, from ?? to]}
       >
         <FilterChips

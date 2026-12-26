@@ -46,7 +46,7 @@ import { PackingSlips } from '../../../features/orders/packing-slips'
 import { PaymentLinkButton } from './-components/payment-link'
 import { neighbours } from '../../../features/orders/queue'
 import { useCanEdit } from '../../../lib/auth/auth'
-import { formatCount, formatDate, formatDateTime } from '../../../lib/format'
+import { formatCount, formatDate, formatDateTime, formatPhone } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
@@ -524,7 +524,7 @@ function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) 
             </Link>
           )}
           {order.email && <p>{order.email}</p>}
-          {order.phone && <p>{order.phone}</p>}
+          {order.phone && <p>{formatPhone(order.phone)}</p>}
         </div>
         {order.shippingAddress && <AddressBlock title="Giao đến" address={order.shippingAddress} />}
         {billing && <AddressBlock title="Địa chỉ thanh toán" address={billing} />}

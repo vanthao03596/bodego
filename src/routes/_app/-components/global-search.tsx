@@ -29,6 +29,7 @@ import {
   stockNavigation,
 } from '../../../config/navigation'
 import { useSessionUser } from '../../../lib/auth/auth'
+import { formatPhone } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { useDebounced } from '../../../lib/use-debounced'
 import { errorMessage } from '../../../lib/utils'
@@ -128,7 +129,7 @@ function Search({ onDone }: { onDone: () => void }) {
         value: `customer-${id}`,
         open: () => navigate({ to: '/customers/$customerId', params: { customerId: id } }),
         content: name,
-        detail: phone ?? email,
+        detail: phone === null ? email : formatPhone(phone),
       })),
     },
     {
@@ -181,7 +182,7 @@ function Search({ onDone }: { onDone: () => void }) {
         <SearchIcon className="size-4 shrink-0" />
         <CommandInput
           aria-label="Tìm đơn hàng, sản phẩm, khách hàng"
-          placeholder="Mã đơn, số điện thoại, tên khách, sản phẩm, SKU"
+          placeholder="Mã đơn, mã vận đơn, số điện thoại, tên, sản phẩm"
         />
       </div>
       {loading && <p className="px-3 py-2 text-sm text-(--ui-muted-foreground)">Đang tìm…</p>}

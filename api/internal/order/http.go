@@ -158,7 +158,8 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 	}
 	rest.Handle(api, http.MethodGet, "/v1/orders", "List orders", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
 		return rest.Reply(rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
-			SQL: `SELECT o.id, o.number, o.created_at, ` + customerName + ` AS customer, o.financial_status, o.fulfillment_status, o.return_status,
+			SQL: `SELECT o.id, o.number, o.created_at, ` + customerName + ` AS customer,
+				coalesce(o.phone, nullif(o.shipping_address->>'phone', ''), c.phone) AS phone, o.financial_status, o.fulfillment_status, o.return_status,
 				o.cancelled_at, o.closed_at,
 				(SELECT current_total::bigint FROM order_balance b WHERE b.order_id = o.id) AS total,
 				(SELECT balance::bigint FROM order_balance b WHERE b.order_id = o.id) AS balance,
@@ -166,6 +167,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				FROM orders o LEFT JOIN customer c ON c.id = o.customer_id
 				WHERE (strpos(search_text(concat_ws(' ', o.number, o.email, o.phone, c.last_name, c.first_name, c.last_name,
 					o.shipping_address->>'last_name', o.shipping_address->>'first_name', o.shipping_address->>'last_name')), search_text(@q)) > 0
+					OR EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id AND strpos(lower(f.tracking_number), lower(@q)) > 0)
 					OR (@phone <> '' AND strpos(concat_ws(' ', o.phone, c.phone, translate(o.shipping_address->>'phone', ' .-', '')), @phone) > 0))
 				AND CASE @state WHEN 'valid' THEN o.cancelled_at IS NULL WHEN 'open' THEN o.cancelled_at IS NULL AND o.closed_at IS NULL WHEN 'archived' THEN o.cancelled_at IS NULL AND o.closed_at IS NOT NULL
 					WHEN 'cancelled' THEN o.cancelled_at IS NOT NULL ELSE true END
