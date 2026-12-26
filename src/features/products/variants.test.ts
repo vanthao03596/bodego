@@ -39,6 +39,17 @@ describe('options and variants', () => {
     expect(addValue(both, 0, 'M')).toBe(both)
   })
 
+  it('gives a new size the image of its color, and a new color none', () => {
+    const pictured = {
+      ...both,
+      variants: both.variants.map((v) => ({ ...v, imageId: v.optionValues[1] })),
+    }
+    const imagesOf = (state: OptionState, value: string) =>
+      state.variants.filter((v) => v.optionValues.includes(value)).map(({ imageId }) => imageId)
+    expect(imagesOf(addValue(pictured, 0, 'S'), 'S')).toEqual(['Red', 'Blue'])
+    expect(imagesOf(addValue(pictured, 1, 'Green'), 'Green')).toEqual([null, null])
+  })
+
   it('renames a value without losing the variant', () => {
     const renamed = renameValue(both, 0, 'M', 'Medium')
     expect(renamed.options[0].values).toEqual(['Medium', 'L'])

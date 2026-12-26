@@ -24,6 +24,7 @@ const website: Channel = { id: 1, name: 'Website', productCount: 0 }
 const variant = {
   id: 5,
   title: 'Default Title',
+  imageId: null,
   optionValues: [],
   price: 100_000,
   compareAtPrice: null,
@@ -272,6 +273,48 @@ describe('the variants of a product', () => {
     })
   })
 
+  it('get an image together, and lose it with the image', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    await user.click(await button('Ảnh nhóm Blue'))
+    const dialog = await screen.findByRole('dialog', { name: 'Ảnh cho 2 biến thể' })
+    await user.click(within(dialog).getByRole('button', { name: 'Front' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(await button('Ảnh Red / S'))
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Ảnh của Red / S' })).getByRole('button', {
+        name: 'Ảnh 2',
+      }),
+    )
+    await user.click(await button('Bỏ ảnh 2'))
+    expect(await saved(user)).toMatchObject({
+      images: [{ id: 'aaa' }],
+      variants: [
+        { id: 1, imageId: null },
+        { id: 2, imageId: null },
+        { id: 3, imageId: 'aaa' },
+        { id: 4, imageId: 'aaa' },
+      ],
+    })
+  })
+
+  it('can use an image that is uploaded for them', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 }) // ui-sdk's file input takes none
+    api.on['POST /v1/images'] = () => ({ id: 'new' })
+    await openApp('/products/1')
+    await user.click(await button('Ảnh Red / M'))
+    const dialog = await screen.findByRole('dialog', { name: 'Ảnh của Red / M' })
+    await user.upload(
+      dialog.querySelector<HTMLInputElement>('input[type=file]')!,
+      new File(['1'], 'm.png', { type: 'image/png' }),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await saved(user)).toMatchObject({
+      images: [{ id: 'aaa' }, { id: 'bbb' }, { id: 'new', alt: '' }],
+      variants: [{ imageId: null }, { imageId: 'new' }, { imageId: null }, { imageId: null }],
+    })
+  })
+
   it('are only merged after asking', async () => {
     const user = userEvent.setup()
     await openApp('/products/1')
@@ -392,6 +435,7 @@ describe('price lists', () => {
       sku: 'BAG',
       price: 100_000,
       tracked: false,
+      imageId: null,
       available: 0,
     }
     api.on['GET /v1/variants'] = () => page([found])

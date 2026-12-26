@@ -202,6 +202,7 @@
     }
 
     tr:has(> td[data-select]) > th {
+      order: -1;
       padding-inline-start: 1.75rem;
     }
 

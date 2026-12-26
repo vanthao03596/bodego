@@ -73,6 +73,16 @@ export function ProductForm({
     values,
     serverError: error,
     onSubmit: (output, changes, reset) => {
+      const kept = new Set(output.images.map(({ id }) => id))
+      output = {
+        ...output,
+        variants: output.variants.map((variant) => {
+          // Without options the product's images are the variant's. The API refuses removed ones.
+          const has =
+            output.options.length > 0 && variant.imageId !== null && kept.has(variant.imageId)
+          return has ? variant : { ...variant, imageId: null }
+        }),
+      }
       // They describe each other, so the API takes both or neither.
       if ('options' in changes || 'variants' in changes) {
         changes = { ...changes, options: output.options, variants: output.variants }
@@ -86,6 +96,7 @@ export function ProductForm({
   const attributes = useFieldArray({ control, name: 'attributes' })
   const variants = useFieldArray({ control, name: 'variants', keyName: 'key' })
   const options = useWatch({ control, name: 'options' })
+  const images = useWatch({ control, name: 'images' })
 
   const change = (next: (state: OptionState) => OptionState) => {
     const before = { options: getValues('options'), variants: getValues('variants'), removed }
@@ -274,6 +285,11 @@ export function ProductForm({
               canEdit={canEdit}
               change={change}
               onFill={fill}
+              images={images}
+              onImage={(image) =>
+                setValue('images', [...getValues('images'), image], { shouldDirty: true })
+              }
+              onUploading={setUploading}
             />
           )}
           <RemovedVariants

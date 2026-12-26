@@ -13,7 +13,7 @@ import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { useDeferredValue, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { errorMessage } from '../lib/utils'
+import { cn, errorMessage } from '../lib/utils'
 import { CloseIcon } from './icons'
 import { CreateDialog, CreateOption } from './quick-create'
 import type { QuickCreate } from './quick-create'
@@ -22,6 +22,8 @@ export interface PickerOption {
   key: string
   label: string
   detail?: string
+  /** Shown before the label, which says it all without it. */
+  picture?: ReactNode
 }
 
 interface SearchPickerProps<TData, T, TKey extends QueryKey, TNew> {
@@ -62,10 +64,10 @@ export function SearchPicker<TData, T, TKey extends QueryKey, TNew = never>({
   const q = useDeferredValue(text.trim())
   const search = useQuery({ ...query(q), enabled: open, placeholderData: keepPreviousData })
   const all = (search.data === undefined ? [] : items(search.data)).map((item) => {
-    const { key, label: name, detail } = option(item)
+    const { key, label: name, detail, picture } = option(item)
     // Only the same name with the same detail counts as the same thing: a product
     // must not stop a collection with its name, nor one customer a namesake.
-    return { item, key, name, detail, text: detail ? `${name}, ${detail}` : name }
+    return { item, key, name, detail, picture, text: detail ? `${name}, ${detail}` : name }
   })
   const found = all.filter(({ key }) => !exclude.includes(key))
   // Not before the answer to what's typed now: it may exist after all.
@@ -111,14 +113,17 @@ export function SearchPicker<TData, T, TKey extends QueryKey, TNew = never>({
                 : 'Không tìm thấy'}
           </ComboboxEmpty>
           <ComboboxList>
-            {found.map(({ key, name, detail, text: itemText }) => (
+            {found.map(({ key, name, detail, picture, text: itemText }) => (
               <ComboboxItem
                 key={key}
                 value={key}
                 label={itemText}
-                className="justify-between gap-3"
+                className={cn('justify-between gap-3', picture !== undefined && 'h-auto py-1')}
               >
-                <span className="min-w-0 truncate">{name}</span>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  {picture}
+                  <span className="min-w-0 truncate">{name}</span>
+                </span>
                 {detail && (
                   <span className="shrink-0 text-xs text-(--ui-muted-foreground)">{detail}</span>
                 )}

@@ -28,6 +28,22 @@ const copy = (source: VariantForm, optionValues: Array<string>): VariantForm => 
   optionValues,
 })
 
+/**
+ * The image that all variants like the new one have, if it's clear that the new value has
+ * nothing to do with it: a new size looks the same, a new color doesn't.
+ */
+function imageFor(
+  variants: ReadonlyArray<VariantForm>,
+  optionValues: ReadonlyArray<string>,
+  index: number,
+) {
+  const like = variants.filter((variant) =>
+    variant.optionValues.every((value, i) => i === index || value === optionValues[i]),
+  )
+  const same = like.length > 1 && like.every(({ imageId }) => imageId === like[0].imageId)
+  return same ? like[0].imageId : null
+}
+
 const replaceAt = <T>(list: ReadonlyArray<T>, index: number, value: T) =>
   list.map((item, i) => (i === index ? value : item))
 
@@ -104,7 +120,11 @@ export function addValue(state: OptionState, index: number, value: string): Opti
   const added =
     back.length > 0
       ? back
-      : like.map((variant) => copy(variant, replaceAt(variant.optionValues, index, value)))
+      : like.map((variant) => {
+          const optionValues = replaceAt(variant.optionValues, index, value)
+          const imageId = imageFor(state.variants, optionValues, index)
+          return { ...copy(variant, optionValues), imageId }
+        })
   return {
     options,
     variants: sorted(options, [...state.variants, ...added]),
@@ -208,7 +228,13 @@ export function restoreVariants(
       state.variants.find((variant) => variant.optionValues[0] === optionValues[0]) ??
       state.variants[0] ??
       state.removed[0]
-    return like ? [copy(like, optionValues)] : []
+    if (!like) return []
+    // The option that leaves the other one alone, if any, says what it looks like.
+    const imageId =
+      state.options
+        .map((_, index) => imageFor(state.variants, optionValues, index))
+        .find((id) => id !== null) ?? null
+    return [{ ...copy(like, optionValues), imageId }]
   })
   return {
     ...state,

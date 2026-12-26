@@ -48,6 +48,7 @@ var inUse = map[string]string{
 	"orders_channel_id_fkey":                "Đã có đơn hàng hoặc giỏ hàng từ kênh này nên không xóa được.",
 	"cart_channel_id_fkey":                  "Đã có đơn hàng hoặc giỏ hàng từ kênh này nên không xóa được.",
 	"product_image_image_id_fkey":           "Một trong các ảnh không còn nữa. Hãy tải lên lại.",
+	"product_variant_image_fkey":            "Ảnh của biến thể phải là một trong các ảnh của sản phẩm.",
 	"fulfillment_order_location_id_fkey":    "Có đơn hàng giao từ địa điểm này nên không xóa được.",
 	"cart_pickup_location_id_fkey":          "Có đơn hàng hoặc đơn nháp nhận tại địa điểm này nên không xóa được.",
 	"stock_transfer_from_location_id_fkey":  "Đã có phiếu chuyển kho từ hoặc đến địa điểm này nên không xóa được.",

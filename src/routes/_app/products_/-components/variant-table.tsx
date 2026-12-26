@@ -23,12 +23,14 @@ import type { Options } from '../../../../features/products/variants'
 import type {
   Product,
   ProductForm,
+  ProductImage,
   ProductInput,
   VariantForm,
 } from '../../../../features/products/model'
 import type { ChangeVariants } from './option-editor'
 import { VariantDetailsDialog } from './variant-details-dialog'
 import type { VariantChanges } from './variant-details-dialog'
+import { sharedImage, VariantImageButton, VariantImageDialog } from './variant-image'
 import { VariantSheetDialog } from './variant-sheet-dialog'
 
 /** With more than this, the groups start closed. */
@@ -57,6 +59,10 @@ interface VariantTableProps extends FormParts {
   canEdit: boolean
   change: ChangeVariants
   onFill: (indexes: ReadonlyArray<number>, changes: VariantChanges) => void
+  images: ReadonlyArray<ProductImage>
+  /** Adds an image to the product. */
+  onImage: (image: ProductImage) => void
+  onUploading: (uploading: boolean) => void
 }
 
 /** The variants of a product with options, in groups, to edit one by one or several at once. */
@@ -68,6 +74,9 @@ export function VariantTable({
   canEdit,
   change,
   onFill,
+  images,
+  onImage,
+  onUploading,
   ...form
 }: VariantTableProps) {
   const [groupBy, setGroupBy] = useState('0')
@@ -76,6 +85,7 @@ export function VariantTable({
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [editing, setEditing] = useState<ReadonlyArray<number> | null>(null)
+  const [picturing, setPicturing] = useState<ReadonlyArray<number> | null>(null)
   const [quick, setQuick] = useState(false)
   const table = useRef<HTMLTableElement>(null)
 
@@ -128,6 +138,8 @@ export function VariantTable({
         label={nameOf(fields[index].optionValues.filter((_, option) => option !== grouped))}
         saved={product?.variants.find(({ id }) => id === fields[index].id)}
         isNew={product === undefined}
+        images={images}
+        onPicture={() => setPicturing([index])}
         selected={selected.has(keyOf(fields[index].optionValues))}
         onSelect={(checked) => select([index], checked)}
         onEdit={() => setEditing([index])}
@@ -145,6 +157,9 @@ export function VariantTable({
             </span>
             <Button size="sm" onClick={() => setEditing(chosen)}>
               Sửa mục đã chọn
+            </Button>
+            <Button size="sm" onClick={() => setPicturing(chosen)}>
+              Chọn ảnh
             </Button>
             <Button size="sm" onClick={() => remove(chosen)}>
               Bỏ mục đã chọn
@@ -189,6 +204,9 @@ export function VariantTable({
                   onSelect={(checked) => select(all, checked)}
                 />
               </th>
+              <th scope="col">
+                <span className="sr-only">Ảnh</span>
+              </th>
               <Heading>Biến thể</Heading>
               <Heading>Giá</Heading>
               <Heading>Giá so sánh</Heading>
@@ -223,6 +241,8 @@ export function VariantTable({
                 onSelect={(checked) => select(indexes, checked)}
                 onPrice={(price) => onFill(indexes, { price })}
                 onEdit={() => setEditing(indexes)}
+                images={images}
+                onPicture={() => setPicturing(indexes)}
               >
                 {open && rowsOf(indexes)}
               </VariantGroup>
@@ -236,6 +256,24 @@ export function VariantTable({
           variants={getVariants()}
           onApply={(index, changes) => onFill([index], changes)}
           onClose={() => setQuick(false)}
+        />
+      )}
+      {picturing && (
+        <VariantImageDialog
+          title={
+            picturing.length === 1
+              ? `Ảnh của ${nameOf(fields[picturing[0]].optionValues)}`
+              : `Ảnh cho ${formatCount(picturing.length)} biến thể`
+          }
+          images={images}
+          current={sharedImage(
+            images,
+            picturing.map((index) => getVariants()[index].imageId),
+          )}
+          onPick={(imageId) => onFill(picturing, { imageId })}
+          onImage={onImage}
+          onUploading={onUploading}
+          onClose={() => setPicturing(null)}
         />
       )}
       {editing && (
@@ -302,6 +340,8 @@ interface VariantGroupProps {
   onSelect: (checked: boolean) => void
   onPrice: (price: string) => void
   onEdit: () => void
+  images: ReadonlyArray<ProductImage>
+  onPicture: () => void
   children: React.ReactNode
 }
 
@@ -316,6 +356,8 @@ function VariantGroup({
   onSelect,
   onPrice,
   onEdit,
+  images,
+  onPicture,
   children,
 }: VariantGroupProps) {
   const id = useId()
@@ -328,6 +370,15 @@ function VariantGroup({
             total={indexes.length}
             chosen={chosen}
             onSelect={onSelect}
+          />
+        </td>
+        <td data-heading="Ảnh cả nhóm" className="py-1.5 pl-2">
+          <VariantImageButton
+            control={control}
+            images={images}
+            indexes={indexes}
+            label={`Ảnh nhóm ${name}`}
+            onClick={onPicture}
           />
         </td>
         <th scope="rowgroup" className="py-1.5 pr-2 text-left font-medium">
@@ -420,6 +471,8 @@ function VariantRow({
   label,
   saved,
   isNew,
+  images,
+  onPicture,
   selected,
   onSelect,
   onEdit,
@@ -432,6 +485,8 @@ function VariantRow({
   saved?: Product['variants'][number]
   /** The whole product is, so every variant has its first stock to fill in. */
   isNew: boolean
+  images: ReadonlyArray<ProductImage>
+  onPicture: () => void
   selected: boolean
   onSelect: (checked: boolean) => void
   onEdit: () => void
@@ -443,6 +498,15 @@ function VariantRow({
     <tr className={cn('align-top', selected && 'bg-blue-50 dark:bg-blue-950/40')}>
       <td data-select className="py-2.5 pl-2">
         <SelectBox label={`Chọn ${name}`} total={1} chosen={selected ? 1 : 0} onSelect={onSelect} />
+      </td>
+      <td data-heading="Ảnh" className="py-1.5 pl-2">
+        <VariantImageButton
+          control={control}
+          images={images}
+          indexes={[index]}
+          label={`Ảnh ${name}`}
+          onClick={onPicture}
+        />
       </td>
       <th scope="row" className="px-2 py-2 font-medium">
         {label}
@@ -568,7 +632,7 @@ function Cell({
         aria-label={label}
         aria-invalid={error ? true : undefined}
         autoComplete="off"
-        className="w-full min-w-20"
+        className="w-full min-w-18"
         {...props}
       />
       {error && <p className="mt-1 text-xs text-(--ui-destructive)">{error}</p>}

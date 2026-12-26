@@ -61,18 +61,19 @@ type Option struct {
 
 // Variant is one combination of option values: the thing that is sold.
 type Variant struct {
-	ID               int64    `json:"id,omitempty" minimum:"0" doc:"Leave out for a new variant."`
-	OptionValues     []string `json:"optionValues" nullable:"false" doc:"One value per option, in the order of options."`
-	Price            int64    `json:"price" minimum:"0"`
-	CompareAtPrice   *int64   `json:"compareAtPrice" minimum:"0" required:"false"`
-	SKU              string   `json:"sku" maxLength:"64" required:"false"`
-	UnitCost         *int64   `json:"unitCost" minimum:"0" required:"false"`
-	WeightG          int32    `json:"weightG" minimum:"0" required:"false"`
-	Tracked          bool     `json:"tracked"`
-	RequiresShipping bool     `json:"requiresShipping"`
-	Taxable          bool     `json:"taxable"`
-	Oversell         bool     `json:"oversell" doc:"Keep selling when out of stock."`
-	InitialStock     int64    `json:"initialStock,omitempty" minimum:"0" maximum:"1000000" doc:"Only for a new variant: units in stock at the first location."`
+	ID               int64      `json:"id,omitempty" minimum:"0" doc:"Leave out for a new variant."`
+	ImageID          *uuid.UUID `json:"imageId" required:"false" doc:"One of the product's images. Without it, the product's first image stands for the variant."`
+	OptionValues     []string   `json:"optionValues" nullable:"false" doc:"One value per option, in the order of options."`
+	Price            int64      `json:"price" minimum:"0"`
+	CompareAtPrice   *int64     `json:"compareAtPrice" minimum:"0" required:"false"`
+	SKU              string     `json:"sku" maxLength:"64" required:"false"`
+	UnitCost         *int64     `json:"unitCost" minimum:"0" required:"false"`
+	WeightG          int32      `json:"weightG" minimum:"0" required:"false"`
+	Tracked          bool       `json:"tracked"`
+	RequiresShipping bool       `json:"requiresShipping"`
+	Taxable          bool       `json:"taxable"`
+	Oversell         bool       `json:"oversell" doc:"Keep selling when out of stock."`
+	InitialStock     int64      `json:"initialStock,omitempty" minimum:"0" maximum:"1000000" doc:"Only for a new variant: units in stock at the first location."`
 }
 
 // VariantDetail adds what the server knows about a variant.
@@ -106,7 +107,7 @@ func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 		          (SELECT coalesce(json_agg(v.name ORDER BY v.position, v.id), '[]') FROM product_option_value v WHERE v.option_id = o.id))
 		          ORDER BY o.position, o.id), '[]') FROM product_option o WHERE o.product_id = p.id) AS options,
 		       (SELECT coalesce(json_agg(json_build_object(
-		          'id', v.id, 'title', v.title, 'price', v.price, 'compareAtPrice', v.compare_at_price, 'taxable', v.taxable,
+		          'id', v.id, 'imageId', v.image_id, 'title', v.title, 'price', v.price, 'compareAtPrice', v.compare_at_price, 'taxable', v.taxable,
 		          'oversell', v.oversell, 'inventoryItemId', i.id, 'sku', coalesce(i.sku, ''), 'unitCost', i.unit_cost,
 		          'weightG', i.weight_g, 'tracked', i.tracked, 'requiresShipping', i.requires_shipping,
 		          'available', (SELECT coalesce(sum(s.available), 0) FROM stock_level s WHERE s.inventory_item_id = i.id),
@@ -156,14 +157,15 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 	})
 
 	type variantRow struct {
-		ID           int64  `json:"id"`
-		ProductID    int64  `json:"productId"`
-		ProductTitle string `json:"productTitle"`
-		Title        string `json:"title"`
-		SKU          string `json:"sku"`
-		Price        int64  `json:"price"`
-		Tracked      bool   `json:"tracked"`
-		Available    int64  `json:"available"`
+		ID           int64      `json:"id"`
+		ProductID    int64      `json:"productId"`
+		ProductTitle string     `json:"productTitle"`
+		Title        string     `json:"title"`
+		SKU          string     `json:"sku"`
+		Price        int64      `json:"price"`
+		Tracked      bool       `json:"tracked"`
+		Available    int64      `json:"available"`
+		ImageID      *uuid.UUID `json:"imageId" doc:"The variant's own image, or else the product's first."`
 	}
 	type variantInput struct {
 		rest.ListQuery
@@ -172,7 +174,8 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 	rest.Handle(api, http.MethodGet, "/v1/variants", "Search the variants on sale", func(ctx context.Context, in *variantInput) (*rest.Output[rest.Page[variantRow]], error) {
 		return rest.Reply(rest.Find[variantRow](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT v.id, p.id AS product_id, p.title AS product_title, v.title, coalesce(i.sku, '') AS sku, v.price, i.tracked,
-				(SELECT coalesce(sum(s.available), 0)::bigint FROM stock_level s WHERE s.inventory_item_id = i.id) AS available
+				(SELECT coalesce(sum(s.available), 0)::bigint FROM stock_level s WHERE s.inventory_item_id = i.id) AS available,
+				coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1)) AS image_id
 				FROM product_variant v JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
 				WHERE p.status = 'active' AND on_channel(p.id, nullif(@channel::bigint, 0)) AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0`,
 			Args:  pgx.NamedArgs{"channel": in.ChannelID},
@@ -407,17 +410,17 @@ func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, 
 			VALUES (nullif($1, ''), $2, $3, $4, $5) RETURNING id`, sku, v.Tracked, v.RequiresShipping, v.UnitCost, v.WeightG).Scan(&item); err != nil {
 			return 0, err
 		}
-		err = tx.QueryRow(ctx, `INSERT INTO product_variant (product_id, inventory_item_id, title, position, price, compare_at_price, taxable, oversell)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-			productID, item, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell).Scan(&id)
+		err = tx.QueryRow(ctx, `INSERT INTO product_variant (product_id, inventory_item_id, title, position, price, compare_at_price, taxable, oversell, image_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+			productID, item, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageID).Scan(&id)
 		if err != nil || !v.Tracked || v.InitialStock == 0 {
 			return id, err
 		}
 		return id, firstStock(ctx, tx, item, v.InitialStock)
 	}
 	var item int64
-	if err := tx.QueryRow(ctx, `UPDATE product_variant SET title = $2, position = $3, price = $4, compare_at_price = $5, taxable = $6, oversell = $7
-		WHERE id = $1 RETURNING inventory_item_id`, v.ID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell).Scan(&item); err != nil {
+	if err := tx.QueryRow(ctx, `UPDATE product_variant SET title = $2, position = $3, price = $4, compare_at_price = $5, taxable = $6, oversell = $7, image_id = $8
+		WHERE id = $1 RETURNING inventory_item_id`, v.ID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageID).Scan(&item); err != nil {
 		return 0, err
 	}
 	_, err = tx.Exec(ctx, `UPDATE inventory_item SET sku = nullif($2, ''), tracked = $3, requires_shipping = $4, unit_cost = $5, weight_g = $6 WHERE id = $1`,

@@ -1,18 +1,13 @@
-import { FileInput, FileInputDropzone, FileInputTrigger } from '@ui-sdk/react/file-input'
 import { Input } from '@ui-sdk/react/input'
-import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
 
 import { Button } from '../../../../components/button'
-import { ArrowLeftIcon, CloseIcon, PlusIcon } from '../../../../components/icons'
+import { ArrowLeftIcon, CloseIcon } from '../../../../components/icons'
 import { Grip, GripArea, Sortable } from '../../../../components/sortable'
-import { toast } from '../../../../components/toaster'
-import { Spinner } from '../../../../components/ui'
-import { cn, errorMessage } from '../../../../lib/utils'
-import { uploadImage } from '../../../../features/products/api'
+import { cn } from '../../../../lib/utils'
 import { imageUrl } from '../../../../features/products/model'
 import type { ProductImage } from '../../../../features/products/model'
-
-const MAX_IMAGES = 30
+import { ImageDropzone, MAX_IMAGES } from './image-dropzone'
 
 interface ImageFieldProps {
   value: Array<ProductImage>
@@ -31,22 +26,7 @@ export function ImageField({
   disabled,
   error,
 }: ImageFieldProps) {
-  const upload = useMutation({
-    mutationFn: async (files: Array<File>) => {
-      // One at a time: decoding many large photos at once can crash a phone's browser.
-      for (const file of files) {
-        try {
-          const { id } = await uploadImage(file)
-          onValueChange((images) => [...images, { id, alt: '' }])
-        } catch (cause) {
-          toast.error(`${file.name}: ${errorMessage(cause)}`)
-        }
-      }
-    },
-    onMutate: () => onUploading(true),
-    onSettled: () => onUploading(false),
-  })
-  const room = MAX_IMAGES - value.length
+  const [uploading, setUploading] = useState(false)
 
   const move = (index: number, step: number) =>
     onValueChange((images) => {
@@ -55,7 +35,7 @@ export function ImageField({
       next.splice(index + step, 0, image)
       return next
     })
-  const idle = !disabled && !upload.isPending
+  const idle = !disabled && !uploading
 
   return (
     <div className="grid gap-4">
@@ -151,30 +131,16 @@ export function ImageField({
           {error}
         </p>
       )}
-      <FileInput
+      <ImageDropzone
         multiple
-        accept="image/*"
-        // The files go straight to the server, so this holds none itself.
-        value={[]}
-        disabled={!idle || room === 0}
-        maxFiles={room}
-        onReject={(rejected) => {
-          if (rejected.some(({ reasons }) => reasons.includes('too-many-files')))
-            toast.error(`Mỗi sản phẩm có tối đa ${MAX_IMAGES} ảnh.`)
-          for (const { file, reasons } of rejected)
-            if (reasons.includes('file-type')) toast.error(`${file.name} không phải là ảnh.`)
+        room={MAX_IMAGES - value.length}
+        disabled={disabled}
+        onImage={(image) => onValueChange((images) => [...images, image])}
+        onUploading={(now) => {
+          setUploading(now)
+          onUploading(now)
         }}
-        onValueChange={(files) => upload.mutate(files)}
-        className="max-w-none"
-      >
-        <FileInputDropzone className="p-4">
-          <FileInputTrigger className="mt-0! bg-(--ui-background)">
-            {upload.isPending ? <Spinner className="size-3.5" /> : <PlusIcon />}
-            {upload.isPending ? 'Đang tải lên' : 'Thêm ảnh'}
-          </FileInputTrigger>
-          <span>hoặc thả ảnh vào đây</span>
-        </FileInputDropzone>
-      </FileInput>
+      />
     </div>
   )
 }
