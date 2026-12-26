@@ -39,15 +39,22 @@ const columns: Array<Column<DiscountRow, DiscountSortKey>> = [
   },
   {
     id: 'status',
+    phone: 'aside',
     header: 'Trạng thái',
     cell: ({ status }) => (
       <Badge tone={discountStatusTones[status]}>{discountStatusLabels[status]}</Badge>
     ),
   },
-  { id: 'value', header: 'Mức giảm', cell: describeDiscount },
-  { id: 'method', header: 'Cách áp dụng', cell: ({ method }) => discountMethodLabels[method] },
+  { id: 'value', phone: 'plain', header: 'Mức giảm', cell: describeDiscount },
+  {
+    id: 'method',
+    phone: 'plain',
+    header: 'Cách áp dụng',
+    cell: ({ method }) => discountMethodLabels[method],
+  },
   {
     id: 'startsAt',
+    phone: 'plain',
     header: 'Thời gian',
     sortKey: 'startsAt',
     sortFirst: 'desc',

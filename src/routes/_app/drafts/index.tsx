@@ -40,6 +40,7 @@ const columns: Array<Column<SavedDraftRow, DraftSortKey>> = [
   { id: 'channel', header: 'Kênh', cell: ({ channel }) => channel },
   {
     id: 'updatedAt',
+    phone: 'plain',
     header: 'Sửa lần cuối',
     sortKey: 'updatedAt',
     sortFirst: 'desc',
@@ -49,6 +50,7 @@ const columns: Array<Column<SavedDraftRow, DraftSortKey>> = [
   { id: 'items', header: 'Số lượng', align: 'right', cell: (row) => formatCount(row.itemCount) },
   {
     id: 'subtotal',
+    phone: 'aside',
     header: 'Tạm tính',
     sortKey: 'subtotal',
     sortFirst: 'desc',

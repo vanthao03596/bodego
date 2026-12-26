@@ -40,15 +40,23 @@ const columns: Array<Column<OrderRow, OrderSortKey>> = [
   },
   {
     id: 'createdAt',
+    phone: 'plain',
     header: 'Ngày',
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
     cell: (order) => formatDateTime(order.createdAt),
   },
-  { id: 'customer', header: 'Khách hàng', sortKey: 'customer', cell: (order) => order.customer },
+  {
+    id: 'customer',
+    phone: 'plain',
+    header: 'Khách hàng',
+    sortKey: 'customer',
+    cell: (order) => order.customer,
+  },
   {
     id: 'status',
+    phone: 'plain',
     header: 'Trạng thái',
     cell: (order) => <OrderStatus order={order} />,
   },
@@ -60,6 +68,7 @@ const columns: Array<Column<OrderRow, OrderSortKey>> = [
   },
   {
     id: 'total',
+    phone: 'aside',
     header: 'Tổng cộng',
     sortKey: 'total',
     sortFirst: 'desc',

@@ -52,7 +52,7 @@ function SegmentAnchor({ className, ...props }: AnchorProps) {
   return (
     <a
       className={cn(
-        'inline-flex h-7 items-center rounded px-2.5 text-sm font-medium text-gray-600 transition-colors hover:text-gray-900',
+        'inline-flex h-7 items-center rounded px-2.5 text-sm font-medium text-gray-600 transition-colors hover:text-gray-900 pointer-coarse:h-11',
         'data-[status=active]:bg-white data-[status=active]:text-gray-900 data-[status=active]:shadow-sm',
         'dark:text-gray-400 dark:hover:text-gray-100 dark:data-[status=active]:bg-gray-700 dark:data-[status=active]:text-white',
         className,
@@ -95,7 +95,7 @@ function FilterChipAnchor({ selected, className, ...props }: AnchorProps & { sel
   return (
     <a
       className={cn(
-        'inline-flex h-7 items-center rounded-full border px-3 text-sm font-medium transition-colors',
+        'inline-flex h-7 items-center rounded-full border px-3 text-sm font-medium transition-colors pointer-coarse:h-11 pointer-coarse:px-4',
         selected
           ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500'
           : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-gray-500',
@@ -140,7 +140,7 @@ function TabAnchor({ className, ...props }: AnchorProps) {
   return (
     <a
       className={cn(
-        '-mb-px border-b-2 border-transparent px-1 pb-2.5 text-sm font-medium text-gray-600 hover:text-gray-900',
+        '-mb-px border-b-2 border-transparent px-1 pb-2.5 text-sm font-medium text-gray-600 hover:text-gray-900 pointer-coarse:py-3',
         'data-[status=active]:border-blue-600 data-[status=active]:text-gray-900',
         'dark:text-gray-400 dark:hover:text-gray-100 dark:data-[status=active]:border-blue-400 dark:data-[status=active]:text-white',
         className,

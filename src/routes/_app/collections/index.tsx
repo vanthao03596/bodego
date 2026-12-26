@@ -33,6 +33,7 @@ const columns: Array<Column<CollectionRow, CollectionSortKey>> = [
   },
   {
     id: 'kind',
+    phone: 'plain',
     header: 'Cách chọn sản phẩm',
     className: 'text-gray-600 dark:text-gray-400',
     cell: (collection) => (collection.conditionCount > 0 ? 'Theo điều kiện' : 'Chọn thủ công'),

@@ -57,9 +57,10 @@ function ShippingPage() {
                 </RowLink>
               ),
             },
-            { id: 'regions', header: 'Nơi giao', cell: describeRegions },
+            { id: 'regions', phone: 'plain', header: 'Nơi giao', cell: describeRegions },
             {
               id: 'methods',
+              phone: 'plain',
               header: 'Phương thức',
               cell: (zone) => (
                 <ul>

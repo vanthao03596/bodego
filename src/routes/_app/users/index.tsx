@@ -1,18 +1,15 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Navigate, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
-import { DataTable } from '../../../components/data-table'
 import type { Column } from '../../../components/data-table'
-import { ListFooter } from '../../../components/list-footer'
-import { ButtonLink, RowLink, SortLink } from '../../../components/links'
-import { Avatar, EmptyState, ListSkeleton } from '../../../components/ui'
+import { ListResults } from '../../../components/list'
+import { RowLink } from '../../../components/links'
+import { Avatar, ListSkeleton } from '../../../components/ui'
 import { usersResource } from '../../../features/users/api'
 import { RoleBadge, UserStatusBadge } from '../../../features/users/badges'
 import type { User, UserSortKey } from '../../../features/users/model'
 import { formatDate } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
-import { useIsRefreshing } from '../../../lib/use-is-refreshing'
-import { cn } from '../../../lib/utils'
 
 export const Route = createFileRoute('/_app/users/')({
   // Every search param here changes the data. A param that only changes
@@ -43,13 +40,19 @@ const columns: Array<Column<User, UserSortKey>> = [
   },
   {
     id: 'email',
+    phone: 'plain',
     header: 'Email',
     sortKey: 'email',
     className: 'text-gray-600 dark:text-gray-400',
     cell: (user) => user.email,
   },
-  { id: 'role', header: 'Vai trò', cell: (user) => <RoleBadge role={user.role} /> },
-  { id: 'status', header: 'Trạng thái', cell: (user) => <UserStatusBadge status={user.status} /> },
+  { id: 'role', phone: 'plain', header: 'Vai trò', cell: (user) => <RoleBadge role={user.role} /> },
+  {
+    id: 'status',
+    phone: 'plain',
+    header: 'Trạng thái',
+    cell: (user) => <UserStatusBadge status={user.status} />,
+  },
   {
     id: 'createdAt',
     header: 'Ngày tạo',
@@ -63,61 +66,15 @@ const columns: Array<Column<User, UserSortKey>> = [
 function UsersResults() {
   const { usersQueryOptions } = Route.useRouteContext()
   const { data } = useSuspenseQuery(usersQueryOptions)
-  const search = Route.useSearch()
-  const navigate = Route.useNavigate()
-  const refreshing = useIsRefreshing()
-
-  // A bookmarked page number can outlive the data behind it.
-  if (data.pageCount > 0 && data.page > data.pageCount) {
-    return (
-      <Navigate
-        from={Route.fullPath}
-        search={(prev) => ({ ...prev, page: data.pageCount })}
-        replace
-      />
-    )
-  }
-
-  if (data.items.length === 0) {
-    return (
-      <EmptyState
-        title="Không có nhân viên phù hợp"
-        description="Thử từ khóa khác hoặc xóa bộ lọc."
-        action={
-          <ButtonLink
-            from={Route.fullPath}
-            search={({ sort, dir, pageSize }) => ({ sort, dir, pageSize })}
-          >
-            Xóa bộ lọc
-          </ButtonLink>
-        }
-      />
-    )
-  }
-
+  const { sort, dir } = Route.useSearch()
   return (
-    <div className={cn('space-y-4 transition-opacity', refreshing && 'opacity-60')}>
-      <DataTable
-        caption="Nhân viên"
-        columns={columns}
-        rows={data.items}
-        rowKey={(user) => user.id}
-        sort={{ sort: search.sort, dir: search.dir }}
-        renderSortLink={(next, props) => (
-          <SortLink
-            {...props}
-            from={Route.fullPath}
-            search={(prev) => ({ ...prev, ...next, page: 1 })}
-          />
-        )}
-      />
-      <ListFooter
-        result={data}
-        noun="nhân viên"
-        onPageSizeChange={(pageSize) =>
-          navigate({ search: (prev) => ({ ...prev, pageSize, page: 1 }) })
-        }
-      />
-    </div>
+    <ListResults
+      data={data}
+      caption="Nhân viên"
+      noun="nhân viên"
+      columns={columns}
+      rowKey={(user) => user.id}
+      sort={{ sort, dir }}
+    />
   )
 }

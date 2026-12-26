@@ -54,10 +54,7 @@ function CustomersLayout() {
           )
         }
       />
-      <ListToolbar
-        placeholder="Tên, email hoặc số điện thoại"
-        filtered={state.length > 0 || groupId !== undefined}
-      >
+      <ListToolbar placeholder="Tên, email hoặc số điện thoại" filters={[state, groupId]}>
         <FilterChips
           label="Tài khoản"
           param="state"

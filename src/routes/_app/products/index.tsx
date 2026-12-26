@@ -45,6 +45,7 @@ const columns: Array<Column<ProductRow, ProductSortKey>> = [
   },
   {
     id: 'status',
+    phone: 'plain',
     header: 'Trạng thái',
     cell: ({ status }) => (
       <Badge tone={productStatusTones[status]}>{productStatusLabels[status]}</Badge>
@@ -52,6 +53,7 @@ const columns: Array<Column<ProductRow, ProductSortKey>> = [
   },
   {
     id: 'category',
+    phone: 'plain',
     header: 'Danh mục',
     className: 'text-gray-600 dark:text-gray-400',
     cell: ({ category }) => category,
@@ -76,7 +78,14 @@ const columns: Array<Column<ProductRow, ProductSortKey>> = [
         </span>
       ),
   },
-  { id: 'price', header: 'Giá', sortKey: 'price', align: 'right', cell: priceRange },
+  {
+    id: 'price',
+    phone: 'aside',
+    header: 'Giá',
+    sortKey: 'price',
+    align: 'right',
+    cell: priceRange,
+  },
 ]
 
 function ProductsResults() {

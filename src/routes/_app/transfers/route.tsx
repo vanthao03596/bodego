@@ -45,7 +45,7 @@ function TransfersLayout() {
           )
         }
       />
-      <ListToolbar placeholder="Mã tham chiếu hoặc địa điểm" filtered={status !== undefined}>
+      <ListToolbar placeholder="Mã tham chiếu hoặc địa điểm" filters={[status]}>
         <FilterChips
           label="Trạng thái"
           param="status"

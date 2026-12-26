@@ -43,6 +43,7 @@ export function SimpleList<T extends { id: number; name: string }>({
 
   const actions: Column<T> = {
     id: 'actions',
+    phone: 'plain',
     header: <span className="sr-only">Thao tác</span>,
     align: 'right',
     cell: (record) => (

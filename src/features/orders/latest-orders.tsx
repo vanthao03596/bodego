@@ -41,19 +41,27 @@ export function LatestOrders({ customerId, count }: { customerId?: number; count
                 ? [
                     {
                       id: 'customer',
+                      phone: 'plain' as const,
                       header: 'Khách hàng',
                       cell: (order: OrderRow) => order.customer,
                     },
                   ]
                 : []),
-              { id: 'date', header: 'Ngày', cell: (order) => formatDate(order.createdAt) },
+              {
+                id: 'date',
+                phone: 'plain',
+                header: 'Ngày',
+                cell: (order) => formatDate(order.createdAt),
+              },
               {
                 id: 'status',
+                phone: 'plain',
                 header: 'Trạng thái',
                 cell: (order) => <OrderStatus order={order} />,
               },
               {
                 id: 'total',
+                phone: 'aside',
                 header: 'Tổng cộng',
                 align: 'right',
                 cell: (order) => formatMoney(order.total),

@@ -1,10 +1,9 @@
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { ChoiceField } from '../../../components/form-fields'
 import { PlusIcon } from '../../../components/icons'
-import { ButtonLink, FilterChipLink } from '../../../components/links'
-import { SearchInput } from '../../../components/search-input'
+import { ButtonLink } from '../../../components/links'
+import { FilterChips, ListToolbar, SelectFilter } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import {
@@ -64,76 +63,23 @@ function UsersLayout() {
 }
 
 function Toolbar() {
-  const search = Route.useSearch()
-  const navigate = Route.useNavigate()
-  const filtered = search.q !== '' || search.role !== undefined || search.status.length > 0
-
+  const { role, status } = Route.useSearch()
   return (
-    <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-      <SearchInput
-        label="Tìm kiếm"
-        placeholder="Tên hoặc email"
-        value={search.q}
-        className="w-full sm:w-64"
-        // Typing replaces the history entry instead of adding one per keystroke.
-        onSearch={(q) =>
-          navigate({
-            search: (prev) => ({ ...prev, q, page: 1 }),
-            replace: true,
-            resetScroll: false,
-          })
-        }
-      />
-      <ChoiceField
+    <ListToolbar placeholder="Tên hoặc email" filters={[role, status]}>
+      <SelectFilter
         label="Vai trò"
+        param="role"
         options={userRoles}
         labels={userRoleLabels}
-        value={search.role}
-        emptyLabel="Tất cả vai trò"
-        onValueChange={(role) =>
-          navigate({ search: (prev) => ({ ...prev, role, page: 1 }), resetScroll: false })
-        }
+        value={role}
       />
-      <div className="flex flex-col gap-1">
-        <span className="text-[0.8125rem] font-medium">Trạng thái</span>
-        <div
-          role="group"
-          aria-label="Trạng thái"
-          className="flex flex-wrap items-center gap-1.5 py-1"
-        >
-          {userStatuses.map((status) => {
-            const selected = search.status.includes(status)
-            return (
-              <FilterChipLink
-                key={status}
-                from={Route.fullPath}
-                search={(prev) => ({
-                  ...prev,
-                  status: selected
-                    ? prev.status.filter((value) => value !== status)
-                    : [...prev.status, status],
-                  page: 1,
-                })}
-                selected={selected}
-                resetScroll={false}
-              >
-                {userStatusLabels[status]}
-              </FilterChipLink>
-            )
-          })}
-        </div>
-      </div>
-      {filtered && (
-        <ButtonLink
-          from={Route.fullPath}
-          // Clears the filters but keeps how the list is sorted and paged.
-          search={({ sort, dir, pageSize }) => ({ sort, dir, pageSize })}
-          variant="ghost"
-          resetScroll={false}
-        >
-          Xóa bộ lọc
-        </ButtonLink>
-      )}
-    </div>
+      <FilterChips
+        label="Trạng thái"
+        param="status"
+        options={userStatuses}
+        labels={userStatusLabels}
+        value={status}
+      />
+    </ListToolbar>
   )
 }

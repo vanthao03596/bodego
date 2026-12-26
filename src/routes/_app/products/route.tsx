@@ -65,10 +65,7 @@ function ProductsLayout() {
           )
         }
       />
-      <ListToolbar
-        placeholder="Tên hoặc SKU"
-        filtered={status.length > 0 || channelId !== undefined || categoryId !== undefined}
-      >
+      <ListToolbar placeholder="Tên hoặc SKU" filters={[status, channelId, categoryId]}>
         <FilterChips
           label="Trạng thái"
           param="status"

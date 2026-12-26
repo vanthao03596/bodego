@@ -42,6 +42,7 @@ const columns: Array<Column<TransferRow, TransferSortKey>> = [
   { id: 'to', header: 'Đến', cell: ({ to }) => to },
   {
     id: 'status',
+    phone: 'aside',
     header: 'Trạng thái',
     cell: ({ status }) => (
       <Badge tone={transferStatusTones[status]}>{transferStatusLabels[status]}</Badge>
