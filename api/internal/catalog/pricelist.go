@@ -65,6 +65,7 @@ type PriceListFields struct {
 	AdjustmentBps rest.Field[int32]  `json:"adjustmentBps,omitzero" minimum:"-10000" maximum:"100000" doc:"-500 is 5% below the normal price. Variants in prices don't use it."`
 	Assignments   *[]Assignment      `json:"assignments,omitempty" maxItems:"100"`
 	Prices        *[]Price           `json:"prices,omitempty" maxItems:"2000"`
+	Seen          rest.Seen          `json:"seen,omitempty"`
 }
 
 func readPriceList(ctx context.Context, db rest.DB, id int64) (PriceList, error) {
@@ -112,7 +113,7 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
 		}, readPriceList)
 	}, rest.Created, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/price-lists/{id}", "Change a price list", func(ctx context.Context, in *rest.Change[PriceListFields]) (*rest.Output[PriceList], error) {
-		return activity.Save(ctx, pool, "price-lists", in.ID, func(tx pgx.Tx) (int64, error) {
+		return activity.Update(ctx, pool, "price-lists", "price_list", in.ID, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
 			if err := columns(in.Body).Update(ctx, tx, "price_list", in.ID); err != nil {
 				return 0, err
 			}

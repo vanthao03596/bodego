@@ -16,6 +16,7 @@ import {
   toProductForm,
 } from '../../../features/products/model'
 import { ProductForm } from './-components/product-form'
+import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 
@@ -85,8 +86,8 @@ function ProductPage() {
         submitLabel="Lưu thay đổi"
         saving={save.isPending}
         error={save.error}
-        onSubmit={(_values, changes, reset) =>
-          save.mutate(changes, {
+        onSubmit={(_values, changes, reset, opened) =>
+          save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toProductForm(saved))
               toast.success(`Đã lưu ${saved.title}.`)

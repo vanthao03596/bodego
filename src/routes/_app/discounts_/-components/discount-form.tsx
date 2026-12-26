@@ -25,6 +25,7 @@ import {
   valueTypes,
 } from '../../../../features/discounts/model'
 import type {
+  Discount,
   DiscountForm as Values,
   DiscountInput,
   Target,
@@ -32,25 +33,40 @@ import type {
 
 interface DiscountFormProps {
   values: Values
+  /** The one being edited. */
+  record?: Discount
   submitLabel: string
   saving: boolean
   error: Error | null
   /** Always every field: what one means depends on the others. */
-  onSubmit: (values: DiscountInput, reset: (saved: Values) => void) => void
+  onSubmit: (
+    values: DiscountInput,
+    reset: (saved: Values) => void,
+    opened: Discount | undefined,
+  ) => void
 }
 
-export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: DiscountFormProps) {
+export function DiscountForm({
+  values,
+  record,
+  submitLabel,
+  saving,
+  error,
+  onSubmit,
+}: DiscountFormProps) {
   const canEdit = useCan('discounts.edit')
   const {
     register,
     control,
     submit,
+    discard,
     formState: { errors, isDirty },
   } = useZodForm({
     schema: discountFormSchema,
     values,
+    record,
     serverError: error,
-    onSubmit: (output, _changes, reset) => onSubmit(output, reset),
+    onSubmit: (output, _changes, reset, opened) => onSubmit(output, reset, opened),
   })
   const [method, kind, valueType, buysAll, getsAll] = useWatch({
     control,
@@ -304,6 +320,7 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
         saving={saving}
         error={error}
         submitLabel={submitLabel}
+        onDiscard={discard}
       />
     </form>
   )

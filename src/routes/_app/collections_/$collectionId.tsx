@@ -10,6 +10,7 @@ import { allCategoriesQuery } from '../../../features/categories/api'
 import { collectionsResource } from '../../../features/collections/api'
 import { toCollectionForm } from '../../../features/collections/model'
 import { CollectionForm } from './-components/collection-form'
+import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 
@@ -78,13 +79,16 @@ function CollectionPage() {
         submitLabel="Lưu thay đổi"
         saving={save.isPending}
         error={save.error}
-        onSubmit={(_values, changes, reset) =>
-          save.mutate(changes, {
-            onSuccess: (saved) => {
-              reset(toCollectionForm(saved))
-              toast.success(`Đã lưu ${saved.title}.`)
+        onSubmit={(_values, changes, reset, opened) =>
+          save.mutate(
+            withSeen(changes, opened, { includedIds: 'included', excludedIds: 'excluded' }),
+            {
+              onSuccess: (saved) => {
+                reset(toCollectionForm(saved))
+                toast.success(`Đã lưu ${saved.title}.`)
+              },
             },
-          })
+          )
         }
       />
     </div>

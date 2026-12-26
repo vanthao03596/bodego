@@ -8,7 +8,7 @@ import type { Channel } from '../features/channels/api'
 import type { Customer } from '../features/customers/model'
 import type { PriceList } from '../features/price-lists/model'
 import type { Product, VariantRow } from '../features/products/model'
-import { choose, fakeApi, openApp, staff, typeDate } from './app'
+import { choose, fakeApi, openApp, problem, staff, typeDate } from './app'
 
 // jsdom can't decode or draw images.
 vi.mock('../lib/resize-image', () => ({ resizeImage: async (file: Blob) => file }))
@@ -203,7 +203,7 @@ describe('product images and description', () => {
     await waitFor(() => expect(save).toHaveProperty('disabled', false))
     await user.click(save)
     await screen.findByText('Đã lưu Bag.')
-    expect(sent('PATCH', '/v1/products/1')[0].body).toEqual({
+    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({
       images: [
         { id: 'bbb', alt: '' },
         { id: 'new-2', alt: 'Back' },
@@ -225,7 +225,7 @@ describe('product images and description', () => {
     await user.click(await button('Xong'))
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText('Đã lưu Bag.')
-    expect(sent('PATCH', '/v1/products/1')[0].body).toEqual({
+    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({
       images: [
         { id: 'bbb', alt: '' },
         { id: 'aaa', alt: 'Front' },
@@ -311,7 +311,7 @@ describe('product images and description', () => {
     await act(user, 'ảnh 1', 'Bỏ ảnh')
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText('Đã lưu Bag.')
-    expect(sent('PATCH', '/v1/products/1')[0].body).toEqual({ images: [] })
+    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({ images: [] })
   })
 
   it("lets viewers look but doesn't give them an editor", async () => {
@@ -659,10 +659,43 @@ describe('customer addresses', () => {
     )
     await user.click(await button('Lưu thay đổi'))
     await waitFor(() => expect(sent('PATCH', '/v1/customers/1')).toHaveLength(2))
-    expect(sent('PATCH', '/v1/customers/1').map(({ body }) => body)).toEqual([
+    expect(sent('PATCH', '/v1/customers/1').map(({ body }) => body)).toMatchObject([
       { addresses: [address('2 Lê Lợi'), address('1 Lê Lợi')] },
       { addresses: [address('2 Lê Lợi')] },
     ])
+  })
+})
+
+describe('a record that someone else saved meanwhile', () => {
+  it('is not overwritten, and can be shown as it is now', async () => {
+    const user = userEvent.setup()
+    let product: Product = { ...bag, description: '<p>Old</p>' }
+    api.on['GET /v1/products/1'] = () => product
+    api.on['PATCH /v1/products/1'] = (body) => {
+      const { seen } = body as { seen: Partial<Product> }
+      return seen.title === product.title
+        ? (product = { ...product, title: 'Mine' })
+        : problem(409, 'Người khác vừa sửa.', { seen: 'Người khác vừa sửa.' })
+    }
+    await openApp('/products/1')
+    const title = await screen.findByLabelText<HTMLInputElement>('Tên')
+    await user.type(title, ' 2')
+    product = { ...product, title: 'Theirs' }
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByText(/Người khác vừa sửa/)
+    expect(sent('PATCH', '/v1/products/1')[0].body).toEqual({
+      title: 'Bag 2',
+      seen: { title: 'Bag' },
+    })
+    expect(title.value).toBe('Bag 2')
+
+    // The new version was fetched, but what's typed stays until it's dropped.
+    await waitFor(() => expect(sent('GET', '/v1/products/1').length).toBeGreaterThan(1))
+    await user.click(await button('Bỏ thay đổi, xem bản mới'))
+    await waitFor(() => expect(title.value).toBe('Theirs'))
+    await user.type(title, '!')
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByText('Đã lưu Mine.')
   })
 })
 

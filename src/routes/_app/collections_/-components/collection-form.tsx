@@ -49,6 +49,7 @@ interface CollectionFormProps {
     values: CollectionInput,
     changes: Partial<CollectionInput>,
     reset: (saved: Values) => void,
+    opened: Collection | undefined,
   ) => void
 }
 
@@ -66,14 +67,16 @@ export function CollectionForm({
     register,
     control,
     submit,
+    discard,
     setValue,
     formState: { errors, isDirty, dirtyFields },
   } = useZodForm({
     schema: collectionFormSchema,
     values,
+    record: collection,
     serverError: error,
-    onSubmit: (output, changes, reset) =>
-      onSubmit(toCollectionInput(output), toCollectionInput(changes), reset),
+    onSubmit: (output, changes, reset, opened) =>
+      onSubmit(toCollectionInput(output), toCollectionInput(changes), reset, opened),
   })
   const conditions = useFieldArray({ control, name: 'conditions' })
   const watched = useWatch({ control, name: 'conditions' })
@@ -293,6 +296,7 @@ export function CollectionForm({
         saving={saving}
         error={error}
         submitLabel={submitLabel}
+        onDiscard={discard}
       />
     </form>
   )

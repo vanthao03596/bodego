@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import type { DefaultValues, FieldValues, Path } from 'react-hook-form'
@@ -7,10 +7,12 @@ import type { z } from 'zod'
 
 import { ApiError } from './api/errors'
 
-interface UseZodFormOptions<TInput extends FieldValues, TOutput> {
+interface UseZodFormOptions<TInput extends FieldValues, TOutput, TRecord> {
   schema: z.ZodType<TOutput, TInput>
   /** The record being edited, or blank values for a new one. Give every field a value. */
   values: NoInfer<TInput>
+  /** The record that `values` come from, to notice when someone else changes it (`withSeen`). */
+  record?: TRecord
   /** The last failed submit. Its per-field messages (`ApiError.fieldErrors`) show next to the fields. */
   serverError?: unknown
   /**
@@ -18,12 +20,14 @@ interface UseZodFormOptions<TInput extends FieldValues, TOutput> {
    * create. `changes` has only the ones the user edited, for an update: sending
    * the others too would undo changes someone else saved while this form was open.
    * A page that stays open after saving calls `reset` with what was saved, so
-   * that the form no longer counts as edited.
+   * that the form no longer counts as edited. `opened` is `record` as it was
+   * when the user began to edit.
    */
   onSubmit: (
     values: TOutput,
     changes: Partial<TOutput>,
     reset: (saved: NoInfer<TInput>) => void,
+    opened: TRecord | undefined,
   ) => void
 }
 
@@ -43,14 +47,14 @@ function isDirty(entry: unknown): boolean {
  *   to the first one.
  *
  * Returns everything `useForm` does, so `register`, `Controller`, `useWatch` and
- * `useFieldArray` work as in its docs, plus `submit` for the `<form>`.
+ * `useFieldArray` work as in its docs, plus `submit` for the `<form>` and
+ * `discard`, which drops the edits and shows `values` again.
  */
-export function useZodForm<TInput extends FieldValues, TOutput extends object>({
-  schema,
-  values,
-  serverError,
-  onSubmit,
-}: UseZodFormOptions<TInput, TOutput>) {
+export function useZodForm<
+  TInput extends FieldValues,
+  TOutput extends object,
+  TRecord = undefined,
+>({ schema, values, record, serverError, onSubmit }: UseZodFormOptions<TInput, TOutput, TRecord>) {
   const form = useForm<TInput, unknown, TOutput>({
     resolver: zodResolver(schema),
     // What `reset()` and the first render use; `values` keeps them up to date.
@@ -61,6 +65,12 @@ export function useZodForm<TInput extends FieldValues, TOutput extends object>({
   const { getValues, handleSubmit, setError } = form
   // Read during render: React Hook Form only tracks the state that a render reads.
   const { dirtyFields } = form.formState
+
+  // Follows `record` until the first edit. After that a refresh of the page must
+  // not hide that the edits were made on older values. `formState.isDirty` won't
+  // do: it's false for a moment when new `values` come in.
+  const [opened, setOpened] = useState(record)
+  if (!isDirty(dirtyFields) && opened !== record) setOpened(record)
 
   useEffect(() => {
     if (!(serverError instanceof ApiError)) return
@@ -73,13 +83,16 @@ export function useZodForm<TInput extends FieldValues, TOutput extends object>({
       })
   }, [serverError, getValues, setError])
 
+  // Without the option, React Hook Form applies `resetOptions` here too.
+  const reset = (to: TInput) => form.reset(to, { keepDirtyValues: false })
+
   const submit = (event: SyntheticEvent) =>
     void handleSubmit((output) => {
       const changes: Partial<TOutput> = { ...output }
       const dirty: Record<string, unknown> = dirtyFields
       for (const key in changes) if (!isDirty(dirty[key])) delete changes[key]
-      onSubmit(output, changes, (saved) => form.reset(saved))
+      onSubmit(output, changes, reset, opened)
     })(event)
 
-  return { ...form, submit }
+  return { ...form, submit, discard: () => reset(values) }
 }

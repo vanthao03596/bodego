@@ -14,10 +14,16 @@ import {
   customerStates,
   toAddressForm,
 } from '../../../../features/customers/model'
-import type { CustomerForm as Values, CustomerInput } from '../../../../features/customers/model'
+import type {
+  Customer,
+  CustomerForm as Values,
+  CustomerInput,
+} from '../../../../features/customers/model'
 
 interface CustomerFormProps {
   values: Values
+  /** The one being edited. */
+  record?: Customer
   submitLabel: string
   saving: boolean
   error: Error | null
@@ -25,19 +31,28 @@ interface CustomerFormProps {
     values: CustomerInput,
     changes: Partial<CustomerInput>,
     reset: (saved: Values) => void,
+    opened: Customer | undefined,
   ) => void
 }
 
-export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: CustomerFormProps) {
+export function CustomerForm({
+  values,
+  record,
+  submitLabel,
+  saving,
+  error,
+  onSubmit,
+}: CustomerFormProps) {
   const canEdit = useCan('customers.edit')
   const {
     register,
     control,
     submit,
+    discard,
     setValue,
     getValues,
     formState: { errors, isDirty },
-  } = useZodForm({ schema: customerFormSchema, values, serverError: error, onSubmit })
+  } = useZodForm({ schema: customerFormSchema, values, record, serverError: error, onSubmit })
   const addresses = useFieldArray({ control, name: 'addresses', keyName: 'key' })
   const typed = useWatch({ control, name: 'addresses' })
 
@@ -171,6 +186,7 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
         saving={saving}
         error={error}
         submitLabel={submitLabel}
+        onDiscard={discard}
       />
     </form>
   )

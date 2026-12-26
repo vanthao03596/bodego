@@ -23,6 +23,7 @@ import { variantSearch } from '../../../../features/products/api'
 import { variantName } from '../../../../features/products/model'
 import { minQtyField, priceListFormSchema } from '../../../../features/price-lists/model'
 import type {
+  PriceList,
   PriceListForm as Values,
   PriceListInput,
 } from '../../../../features/price-lists/model'
@@ -59,6 +60,8 @@ const priceColumns: Array<SheetColumn<PriceRow>> = [
 
 interface PriceListFormProps {
   values: Values
+  /** The one being edited. */
+  record?: PriceList
   submitLabel: string
   saving: boolean
   error: Error | null
@@ -66,11 +69,13 @@ interface PriceListFormProps {
     values: PriceListInput,
     changes: Partial<PriceListInput>,
     reset: (saved: Values) => void,
+    opened: PriceList | undefined,
   ) => void
 }
 
 export function PriceListForm({
   values,
+  record,
   submitLabel,
   saving,
   error,
@@ -85,10 +90,11 @@ export function PriceListForm({
     register,
     control,
     submit,
+    discard,
     getValues,
     setValue,
     formState: { errors, isDirty },
-  } = useZodForm({ schema: priceListFormSchema, values, serverError: error, onSubmit })
+  } = useZodForm({ schema: priceListFormSchema, values, record, serverError: error, onSubmit })
   const assignments = useFieldArray({ control, name: 'assignments' })
   const prices = useFieldArray({ control, name: 'prices' })
   // `fields` doesn't follow typing, and the row labels depend on the quantity.
@@ -297,6 +303,7 @@ export function PriceListForm({
         saving={saving}
         error={error}
         submitLabel={submitLabel}
+        onDiscard={discard}
       />
     </form>
   )

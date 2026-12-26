@@ -9,6 +9,7 @@ import { pageTitle } from '../../../config/app'
 import { zonesResource } from '../../../features/shipping/api'
 import { toZoneForm } from '../../../features/shipping/model'
 import { ZoneForm } from './-components/zone-form'
+import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 
@@ -65,11 +66,12 @@ function ZonePage() {
       />
       <ZoneForm
         values={toZoneForm(record)}
+        record={record}
         submitLabel="Lưu thay đổi"
         saving={save.isPending}
         error={save.error}
-        onSubmit={(_values, changes, reset) =>
-          save.mutate(changes, {
+        onSubmit={(_values, changes, reset, opened) =>
+          save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toZoneForm(saved))
               toast.success(`Đã lưu ${saved.name}.`)

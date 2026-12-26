@@ -15,24 +15,32 @@ import {
   rateBasisLabels,
   zoneFormSchema,
 } from '../../../../features/shipping/model'
-import type { ZoneForm as Values, ZoneInput } from '../../../../features/shipping/model'
+import type { Zone, ZoneForm as Values, ZoneInput } from '../../../../features/shipping/model'
 
 interface ZoneFormProps {
   values: Values
+  /** The one being edited. */
+  record?: Zone
   submitLabel: string
   saving: boolean
   error: Error | null
-  onSubmit: (values: ZoneInput, changes: Partial<ZoneInput>, reset: (saved: Values) => void) => void
+  onSubmit: (
+    values: ZoneInput,
+    changes: Partial<ZoneInput>,
+    reset: (saved: Values) => void,
+    opened: Zone | undefined,
+  ) => void
 }
 
-export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneFormProps) {
+export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit }: ZoneFormProps) {
   const canEdit = useCan('settings.edit')
   const {
     register,
     control,
     submit,
+    discard,
     formState: { errors, isDirty },
-  } = useZodForm({ schema: zoneFormSchema, values, serverError: error, onSubmit })
+  } = useZodForm({ schema: zoneFormSchema, values, record, serverError: error, onSubmit })
   const regions = useFieldArray({ control, name: 'regions', keyName: 'key' })
   const typed = useWatch({ control, name: 'regions' })
   const methods = useFieldArray({ control, name: 'methods', keyName: 'key' })
@@ -122,6 +130,7 @@ export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneF
           saving={saving}
           error={error}
           submitLabel={submitLabel}
+          onDiscard={discard}
         />
       </div>
     </form>

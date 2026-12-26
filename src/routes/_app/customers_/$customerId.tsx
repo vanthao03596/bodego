@@ -10,6 +10,7 @@ import { allGroupsQuery, customersResource } from '../../../features/customers/a
 import { customerName, toCustomerForm } from '../../../features/customers/model'
 import { CustomerForm } from './-components/customer-form'
 import { LatestOrders } from '../../../features/orders/latest-orders'
+import { withSeen } from '../../../lib/crud/seen'
 import { useCan } from '../../../lib/auth/auth'
 import { formatCount, formatDate } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
@@ -79,11 +80,12 @@ function CustomerPage() {
       />
       <CustomerForm
         values={toCustomerForm(record)}
+        record={record}
         submitLabel="Lưu thay đổi"
         saving={save.isPending}
         error={save.error}
-        onSubmit={(_values, changes, reset) =>
-          save.mutate(changes, {
+        onSubmit={(_values, changes, reset, opened) =>
+          save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toCustomerForm(saved))
               toast.success(`Đã lưu ${customerName(saved)}.`)

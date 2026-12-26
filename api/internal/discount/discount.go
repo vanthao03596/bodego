@@ -98,6 +98,7 @@ type Fields struct {
 	Buys             *[]Target             `json:"buys,omitempty" maxItems:"500"`
 	Gets             *[]Target             `json:"gets,omitempty" maxItems:"500"`
 	GroupIDs         *[]int64              `json:"groupIds,omitempty" maxItems:"100"`
+	Seen             rest.Seen             `json:"seen,omitempty"`
 }
 
 const (
@@ -291,14 +292,11 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, rest.Created, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/discounts/{id}", "Change a discount", func(ctx context.Context, in *rest.Change[Fields]) (*rest.Output[Discount], error) {
-		return activity.Save(ctx, pool, "discounts", in.ID, func(tx pgx.Tx) (int64, error) {
-			// Orders that are using it right now finish first, so they are counted below.
-			if _, err := tx.Exec(ctx, `SELECT 1 FROM discount WHERE id = $1 FOR UPDATE`, in.ID); err != nil {
-				return 0, err
-			}
+		return activity.Update(ctx, pool, "discounts", "discount", in.ID, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
 			if err := columns(in.Body).Update(ctx, tx, "discount", in.ID); err != nil {
 				return 0, err
 			}
+			// Orders that were using it have finished: activity.Update waited for its lock.
 			// Without a limit place_order doesn't keep this number, so a new limit has to count the earlier uses.
 			if _, err := tx.Exec(ctx, `UPDATE discount d SET used_count = `+used+` WHERE d.id = $1`, in.ID); err != nil {
 				return 0, err

@@ -18,6 +18,7 @@ import {
 } from '../../../features/discounts/model'
 import { DiscountForm } from './-components/discount-form'
 import type { Discount } from '../../../features/discounts/model'
+import { withSeen } from '../../../lib/crud/seen'
 import { useCan } from '../../../lib/auth/auth'
 import { formatCount } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
@@ -90,11 +91,12 @@ function DiscountPage() {
       />
       <DiscountForm
         values={toDiscountForm(record)}
+        record={record}
         submitLabel="Lưu thay đổi"
         saving={save.isPending}
         error={save.error}
-        onSubmit={(values, reset) =>
-          save.mutate(values, {
+        onSubmit={(values, reset, opened) =>
+          save.mutate(withSeen(values, opened), {
             onSuccess: (saved) => {
               reset(toDiscountForm(saved))
               toast.success(`Đã lưu ${saved.title}.`)

@@ -11,6 +11,7 @@ import { allGroupsQuery } from '../../../features/customers/api'
 import { priceListsResource } from '../../../features/price-lists/api'
 import { toPriceListForm } from '../../../features/price-lists/model'
 import { PriceListForm } from './-components/price-list-form'
+import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 
@@ -72,11 +73,12 @@ function PriceListPage() {
       />
       <PriceListForm
         values={toPriceListForm(record)}
+        record={record}
         submitLabel="Lưu thay đổi"
         saving={save.isPending}
         error={save.error}
-        onSubmit={(_values, changes, reset) =>
-          save.mutate(changes, {
+        onSubmit={(_values, changes, reset, opened) =>
+          save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toPriceListForm(saved))
               toast.success(`Đã lưu ${saved.name}.`)

@@ -27,6 +27,7 @@ type RoleFields struct {
 	Name        rest.Field[string]   `json:"name,omitzero" minLength:"1" maxLength:"80"`
 	Description rest.Field[string]   `json:"description,omitzero" maxLength:"300"`
 	Permissions rest.Field[[]string] `json:"permissions,omitzero" doc:"What they need as well is added."`
+	Seen        rest.Seen            `json:"seen,omitempty"`
 }
 
 const selectRole = `SELECT r.id, r.name, r.description, r.is_admin AS admin, r.permissions,
@@ -55,7 +56,7 @@ func registerRoles(api huma.API, pool *pgxpool.Pool) {
 	}, auth.AdminOnly, rest.Created)
 
 	rest.Handle(api, http.MethodPatch, "/v1/roles/{id}", "Change a role; it counts from everyone's next request", func(ctx context.Context, in *rest.Change[RoleFields]) (*rest.Output[Role], error) {
-		return activity.Save(ctx, pool, "roles", in.ID, func(tx pgx.Tx) (int64, error) {
+		return activity.Update(ctx, pool, "roles", "staff_role", in.ID, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
 			if err := notAdmin(ctx, tx, in.ID); err != nil {
 				return 0, err
 			}
