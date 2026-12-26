@@ -159,8 +159,16 @@ func TestCodeStatus(t *testing.T) {
 	if !reflect.DeepEqual(r.Codes, want) {
 		t.Fatalf("mã %+v", r.Codes)
 	}
+	late := s.cart(t, "b@example.com", 1, []string{"MOT"}, [2]int64{1, 1})
+	lateQuote := s.quote(t, late).Quote
 	if _, _, err := s.Checkout(ctx, first, r.Quote.Total); err != nil {
 		t.Fatal(err)
+	}
+	// Email khác nhưng cùng SĐT: đã báo giá trước đó thì place_order vẫn phải chặn.
+	s.exec(t, `UPDATE orders SET phone = '+84900000001' WHERE cart_id = $1`, first)
+	s.exec(t, `UPDATE cart SET phone = '+84900000001' WHERE id = $1`, late)
+	if _, err := s.DB.Exec(ctx, `SELECT place_order($1, $2)`, late, lateQuote); err == nil || !strings.Contains(err.Error(), "DISCOUNT_UNAVAILABLE") {
+		t.Errorf("cùng SĐT: %v", err)
 	}
 	second := s.cart(t, "A@Example.com", 1, []string{"MOT"}, [2]int64{1, 1})
 	if c := s.quote(t, second).Codes[0]; c.Reason != pricing.ReasonAlreadyUsed {

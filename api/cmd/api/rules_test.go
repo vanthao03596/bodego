@@ -134,3 +134,105 @@ func TestTrackingTurnedOffAndOnAgain(t *testing.T) {
 	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/cancel", cancelled.ID), `{"reason":"customer","restock":true}`)
 	stock(t, b, item, location.ID, [4]int64{5, 0, 0, 0})
 }
+
+func TestSoldBeforeItWasEverInStock(t *testing.T) {
+	b, p, main := openShop(t)
+	var second ref
+	b.want(201, "POST", "/v1/locations", `{"name":"Second","priority":2}`).decode(t, &second)
+	add := func(handle string) (variant, item int64) {
+		t.Helper()
+		var p productDetail
+		b.want(201, "POST", "/v1/products", fmt.Sprintf(`{"title":"Pre-order","handle":%q,"status":"active","options":[],"channels":[],
+			"variants":[{"optionValues":[],"price":100000,"tracked":true,"requiresShipping":true,"taxable":true,"oversell":true}]}`, handle)).decode(t, &p)
+		return p.Variants[0].ID, p.Variants[0].InventoryItemID
+	}
+	variant, item := add("new")
+	path := "/v1/draft-orders/" + uuid.New().String()
+	var q quoteBody
+	b.want(200, "PUT", path, draft(variant, 2, 1, "")).decode(t, &q)
+	if !q.InStock {
+		t.Error("the draft says it can't be ordered")
+	}
+	var o orderDetail
+	b.want(201, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total)).decode(t, &o)
+	stock(t, b, item, main.ID, [4]int64{-2, 2, 0, 0})
+	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/cancel", o.ID), `{"reason":"customer","restock":true}`)
+	stock(t, b, item, main.ID, [4]int64{0, 0, 0, 0})
+
+	// A location that has had it goes before one that hasn't.
+	variant, item = add("elsewhere")
+	b.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/adjustments", item), fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":5,"reason":"received"}`, uuid.New(), second.ID))
+	place(t, b, draft(variant, 1, 1, ""))
+	stock(t, b, item, second.ID, [4]int64{4, 1, 0, 0})
+
+	// What isn't sold without stock still needs it.
+	b.want(200, "PUT", "/v1/draft-orders/"+uuid.New().String(), draft(p.Variants[1].ID, 1, 1, "")).decode(t, &q)
+	if q.InStock {
+		t.Error("a product that was never in stock can be ordered")
+	}
+}
+
+func TestOnePlaceIsInOneZone(t *testing.T) {
+	b, _, _ := openShop(t)
+	zone := func(name, cities string) string {
+		return fmt.Sprintf(`{"name":%q,"regions":[%s],"methods":[]}`, name, cities)
+	}
+	place := func(city string) string { return fmt.Sprintf(`{"country":"VN","city":%q}`, city) }
+	var south, north ref
+	b.want(201, "POST", "/v1/shipping-zones", zone("Nam", place("TP.HCM"))).decode(t, &south)
+	res := b.want(422, "POST", "/v1/shipping-zones", zone("Bắc", place("Hà Nội")+","+place("Hồ Chí Minh")))
+	if !strings.Contains(res.body, "Hồ Chí Minh đã thuộc khu vực Nam, ghi là TP.HCM.") {
+		t.Error(res.body)
+	}
+	b.want(422, "POST", "/v1/shipping-zones", zone("Bắc", place("TP.HCM")))
+	b.want(201, "POST", "/v1/shipping-zones", zone("Bắc", place("Hà Nội"))).decode(t, &north)
+	b.want(422, "PATCH", fmt.Sprintf("/v1/shipping-zones/%d", north.ID), `{"regions":[`+place("Sài Gòn")+`]}`)
+	// A zone can be saved again, and write its own place another way.
+	b.want(200, "PATCH", fmt.Sprintf("/v1/shipping-zones/%d", south.ID), `{"regions":[`+place("Hồ Chí Minh")+`]}`)
+}
+
+func TestOncePerCustomerByEmailAndPhone(t *testing.T) {
+	b, p, _ := openShop(t)
+	b.want(201, "POST", "/v1/discounts", `{"title":"Once","method":"code","kind":"amount_off_order","valueType":"percentage","value":1000,
+		"getsAll":true,"codes":["ONCE"],"oncePerCustomer":true,"startsAt":"2020-01-01T00:00:00Z"}`)
+	order := func(email, phone string) string {
+		body := strings.Replace(draft(p.Variants[0].ID, 1, 1, `"ONCE"`), "Buyer@example.com", email, 1)
+		return strings.Replace(body, "0901234567", phone, 1)
+	}
+	place(t, b, order("buyer@example.com", "0901234567"))
+	for _, who := range []struct {
+		email, phone string
+		reason       string
+	}{
+		{"BUYER@example.com", "", "ALREADY_USED"},
+		{"", "+84 901 234 567", "ALREADY_USED"},
+		{"other@example.com", "0901234567", "ALREADY_USED"},
+		{"other@example.com", "0907654321", ""},
+	} {
+		var q quoteBody
+		b.want(200, "PUT", "/v1/draft-orders/"+uuid.New().String(), order(who.email, who.phone)).decode(t, &q)
+		if len(q.Codes) != 1 || q.Codes[0].Reason != who.reason {
+			t.Errorf("%q %q: %+v", who.email, who.phone, q.Codes)
+		}
+	}
+
+	// A customer that staff chose, whatever contact they leave.
+	var member ref
+	b.want(201, "POST", "/v1/customers", `{"email":"m@example.com"}`).decode(t, &member)
+	chosen := func(email, phone string) string {
+		return strings.Replace(order(email, phone), `{`, fmt.Sprintf(`{"customerId":%d,`, member.ID), 1)
+	}
+	place(t, b, chosen("m@example.com", ""))
+	var q quoteBody
+	b.want(200, "PUT", "/v1/draft-orders/"+uuid.New().String(), chosen("new@example.com", "")).decode(t, &q)
+	if q.Codes[0].Reason != "ALREADY_USED" {
+		t.Errorf("chosen customer: %+v", q.Codes)
+	}
+
+	// Two drafts that were both priced before either was placed.
+	first, second := "/v1/draft-orders/"+uuid.New().String(), "/v1/draft-orders/"+uuid.New().String()
+	b.want(200, "PUT", first, order("late@example.com", "0911111111")).decode(t, &q)
+	b.want(200, "PUT", second, order("", "0911111111"))
+	b.want(201, "POST", first+"/place", fmt.Sprintf(`{"total":%d}`, q.Total))
+	b.want(409, "POST", second+"/place", fmt.Sprintf(`{"total":%d}`, q.Total))
+}

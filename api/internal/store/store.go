@@ -122,7 +122,6 @@ func businessError(err error) error {
 type cart struct {
 	shippingMethodID int64
 	customerID       *int64
-	contact          *string
 }
 
 func loadCart(ctx context.Context, tx pgx.Tx, id string) (c cart, err error) {
@@ -130,11 +129,11 @@ func loadCart(ctx context.Context, tx pgx.Tx, id string) (c cart, err error) {
 	var blocked bool
 	// Tìm khách giống hệt cách place_order tìm: theo tài khoản, rồi email, không có email mới tới SĐT.
 	err = tx.QueryRow(ctx, `
-		SELECT c.status, coalesce(c.shipping_method_id, 0), coalesce(lower(c.email), c.phone), k.id, coalesce(k.state = 'disabled', false)
+		SELECT c.status, coalesce(c.shipping_method_id, 0), k.id, coalesce(k.state = 'disabled', false)
 		FROM cart c LEFT JOIN customer k ON k.id = coalesce(c.customer_id, CASE WHEN c.email IS NOT NULL
 		         THEN (SELECT id FROM customer WHERE lower(email) = lower(c.email))
 		         ELSE (SELECT id FROM customer WHERE phone = c.phone) END)
-		WHERE c.id = $1`, id).Scan(&status, &c.shippingMethodID, &c.contact, &c.customerID, &blocked)
+		WHERE c.id = $1`, id).Scan(&status, &c.shippingMethodID, &c.customerID, &blocked)
 	var pe *pgconn.PgError
 	switch {
 	case errors.Is(err, pgx.ErrNoRows), errors.As(err, &pe) && pe.Code == "22P02": // không phải uuid
@@ -202,7 +201,7 @@ func loadDiscounts(ctx context.Context, tx pgx.Tx, cartID string, c cart) (ds []
 		  SELECT k.discount_id, k.code, k.id AS ord FROM cart_discount_code x JOIN discount_code k ON k.id = x.discount_code_id WHERE x.cart_id = $1
 		  UNION ALL
 		  (SELECT id, '', NULL FROM discount
-		   WHERE method = 'automatic' AND starts_at <= now() AND (ends_at IS NULL OR ends_at > now()) ORDER BY id LIMIT $4)
+		   WHERE method = 'automatic' AND starts_at <= now() AND (ends_at IS NULL OR ends_at > now()) ORDER BY id LIMIT $3)
 		)
 		SELECT d.id, d.title, k.code, d.kind, d.value_type, d.value, d.per_item,
 		       coalesce(d.min_subtotal, 0), coalesce(d.min_quantity, 0), d.max_shipping_price,
@@ -212,12 +211,13 @@ func loadDiscounts(ctx context.Context, tx pgx.Tx, cartID string, c cart) (ds []
 		            WHEN now() >= d.ends_at THEN 'EXPIRED'
 		            WHEN d.used_count >= d.usage_limit THEN 'USAGE_LIMIT'
 		            WHEN g.restricted AND NOT g.member THEN 'NOT_FOR_CUSTOMER'
-		            WHEN d.once_per_customer AND EXISTS (SELECT 1 FROM discount_redemption r WHERE r.discount_id = d.id AND r.customer_key = $3) THEN 'ALREADY_USED'
+		            WHEN d.once_per_customer AND discount_used_by(d.id, $2, c.email, c.phone) THEN 'ALREADY_USED'
 		            ELSE '' END,
 		       d.buys_all, t.buys_products, t.buys_variants, t.buys_collections,
 		       d.gets_all, t.gets_products, t.gets_variants, t.gets_collections
 		FROM picked k
 		JOIN discount d ON d.id = k.discount_id
+		JOIN cart c ON c.id = $1
 		CROSS JOIN LATERAL (
 		  SELECT count(*) > 0 AS restricted, coalesce(bool_or(customer_in_group($2, group_id)), false) AS member
 		  FROM discount_customer_group WHERE discount_id = d.id) g
@@ -229,7 +229,7 @@ func loadDiscounts(ctx context.Context, tx pgx.Tx, cartID string, c cart) (ds []
 		         coalesce(array_agg(variant_id)    FILTER (WHERE role = 'gets' AND variant_id    IS NOT NULL), '{}') AS gets_variants,
 		         coalesce(array_agg(collection_id) FILTER (WHERE role = 'gets' AND collection_id IS NOT NULL), '{}') AS gets_collections
 		  FROM discount_target WHERE discount_id = d.id) t
-		ORDER BY k.ord NULLS LAST, d.id`, cartID, c.customerID, c.contact, MaxAutomatic+1)
+		ORDER BY k.ord NULLS LAST, d.id`, cartID, c.customerID, MaxAutomatic+1)
 	if err != nil {
 		return nil, nil, err
 	}
