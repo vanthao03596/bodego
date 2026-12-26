@@ -76,6 +76,9 @@ const wholeField = (max: number) =>
 /** A select's value: an ID, or empty for any. */
 const idField = z.string().transform((text) => Number(text) || null)
 
+/** The texts of one price. */
+export const minQtyField = wholeField(1_000_000)
+
 export const priceListFormSchema = z.object({
   name: z.string().trim().min(1, 'Nhập tên.').max(200, 'Nhập tối đa 200 ký tự.'),
   adjustmentBps: percentField,
@@ -87,7 +90,7 @@ export const priceListFormSchema = z.object({
       z
         .object({
           variantId: z.number(),
-          minQty: wholeField(1_000_000),
+          minQty: minQtyField,
           price: requiredMoney,
           // Only for showing the row.
           productTitle: z.string(),

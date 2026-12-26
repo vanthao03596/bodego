@@ -21,6 +21,8 @@ import { ChannelField } from './channel-field'
 import { ImageField } from './image-field'
 import { productFormSchema, productStatusLabels, productStatuses, toHandle } from './model'
 import type { Product, ProductForm as Values, ProductInput } from './model'
+import { VariantSheetDialog } from './variant-sheet-dialog'
+import type { VariantTexts } from './variant-sheet-dialog'
 import {
   addOption,
   addValue,
@@ -58,6 +60,7 @@ export function ProductForm({
   const canEdit = useCanEdit()
   const [uploading, setUploading] = useState(false)
   const [bulk, setBulk] = useState(false)
+  const [quick, setQuick] = useState(false)
   const {
     register,
     control,
@@ -85,6 +88,17 @@ export function ProductForm({
     const state = next({ options: getValues('options'), variants: getValues('variants') })
     setValue('options', state.options, { shouldDirty: true })
     variants.replace(state.variants)
+  }
+
+  const fill = (indexes: Array<number>, changes: VariantTexts) => {
+    for (const index of indexes) {
+      for (const [field, value] of Object.entries(changes)) {
+        setValue(`variants.${index}.${field as keyof VariantTexts}`, value, {
+          shouldDirty: true,
+          shouldValidate: errors.variants !== undefined,
+        })
+      }
+    }
   }
 
   return (
@@ -208,24 +222,27 @@ export function ProductForm({
             </p>
           )}
           {variants.fields.length > 1 && (
-            <Button size="sm" className="justify-self-start" onClick={() => setBulk(true)}>
-              Sửa nhiều biến thể
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => setBulk(true)}>
+                Sửa nhiều biến thể
+              </Button>
+              <Button size="sm" className="max-md:hidden" onClick={() => setQuick(true)}>
+                Nhập nhanh
+              </Button>
+            </div>
+          )}
+          {quick && (
+            <VariantSheetDialog
+              variants={getValues('variants')}
+              onApply={(index, values) => fill([index], values)}
+              onClose={() => setQuick(false)}
+            />
           )}
           {bulk && (
             <BulkVariantsDialog
               options={options}
               variants={getValues('variants')}
-              onApply={(indexes, values) => {
-                for (const index of indexes) {
-                  for (const [field, value] of Object.entries(values)) {
-                    setValue(`variants.${index}.${field as keyof typeof values}`, value, {
-                      shouldDirty: true,
-                      shouldValidate: errors.variants !== undefined,
-                    })
-                  }
-                }
-              }}
+              onApply={fill}
               onClose={() => setBulk(false)}
             />
           )}

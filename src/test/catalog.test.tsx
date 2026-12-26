@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
+import type { UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Channel } from '../features/channels/api'
@@ -149,6 +150,12 @@ describe('a new product', () => {
   })
 })
 
+/** Clicks the cell and types, as in a spreadsheet. */
+const fill = async (user: UserEvent, sheet: HTMLElement, cell: number, text: string) => {
+  await user.click(within(sheet).getAllByRole('gridcell')[cell])
+  await user.keyboard(`${text}{Enter}`)
+}
+
 describe('several variants', () => {
   it('get the same price at once, and keep what was left empty', async () => {
     const user = userEvent.setup()
@@ -183,6 +190,37 @@ describe('several variants', () => {
         { price: 250_000, weightG: 101 },
         { price: first.price, weightG: 102 },
       ],
+    })
+  })
+})
+
+describe('the sheet of a form', () => {
+  it('fills in the variants of a product', async () => {
+    const user = userEvent.setup()
+    const [first] = bag.variants
+    const variants = ['S', 'M'].map((size, index) => ({
+      ...first,
+      id: index + 1,
+      sku: size,
+      optionValues: [size],
+    }))
+    const sized = { ...bag, options: [{ name: 'Size', values: ['S', 'M'] }], variants }
+    api.on['GET /v1/products/1'] = () => sized
+    api.on['PATCH /v1/products/1'] = () => sized
+    await openApp('/products/1')
+    await user.click(await button('Nhập nhanh'))
+    const dialog = await screen.findByRole('dialog', { name: 'Nhập nhanh biến thể' })
+    await fill(user, dialog, 7, 'x')
+    const apply = within(dialog).getByRole('button', { name: 'Áp dụng' })
+    expect(apply).toHaveProperty('disabled', true)
+    // Escape would lose what was filled in.
+    await user.keyboard('{Escape}')
+    await fill(user, dialog, 7, '250000.00')
+    await user.click(apply)
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByText('Đã lưu Bag.')
+    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({
+      variants: [{ price: first.price }, { price: 250_000 }],
     })
   })
 })
@@ -275,7 +313,11 @@ describe('price lists', () => {
     await user.type(quantity, '1')
     await user.click(await button('Tạo bảng giá'))
     await screen.findByText('Số lượng này đã có giá.')
-    await user.type(quantity, '0')
+    await user.click(await button('Nhập nhanh'))
+    const dialog = await screen.findByRole('dialog', { name: 'Nhập nhanh giá riêng' })
+    await fill(user, dialog, 6, '10')
+    await user.click(within(dialog).getByRole('button', { name: 'Áp dụng' }))
+    await waitFor(() => expect(screen.queryByText('Số lượng này đã có giá.')).toBeNull())
     await user.click(await button('Tạo bảng giá'))
     await screen.findByText('Đã tạo Wholesale prices.')
     expect(sent('POST', '/v1/price-lists')[0].body).toEqual({

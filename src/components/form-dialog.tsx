@@ -7,7 +7,7 @@ import {
 } from '@ui-sdk/react/dialog'
 import type { ReactNode, SyntheticEvent } from 'react'
 
-import { errorMessage } from '../lib/utils'
+import { cn, errorMessage } from '../lib/utils'
 import { Button } from './button'
 import { toast } from './toaster'
 import { Spinner } from './ui'
@@ -26,7 +26,9 @@ interface FormDialogProps {
   cancelLabel?: string
   /** For actions that can't be taken back. */
   danger?: boolean
-  wide?: boolean
+  wide?: boolean | 'table'
+  /** Escape doesn't close it, for when there's much to lose. */
+  keepOnEscape?: boolean
   /** An AI agent can't submit it alone. `danger` dialogs always have this. */
   needsPerson?: boolean
   pending: boolean
@@ -50,6 +52,7 @@ export function FormDialog({
   cancelLabel = 'Hủy',
   danger = false,
   wide = false,
+  keepOnEscape = false,
   needsPerson = false,
   pending,
   error,
@@ -62,13 +65,16 @@ export function FormDialog({
     <Dialog
       open
       closeOnOutsidePress={false}
-      onOpenChange={() => {
-        if (!pending) onClose()
+      onOpenChange={(_open, { reason }) => {
+        if (!pending && !(keepOnEscape && reason === 'escape-key')) onClose()
       }}
     >
       <DialogBackdrop />
       {/* Outside any form it's rendered in, whose fields and buttons it would join. */}
-      <DialogContent container={document.body} className={wide ? 'max-w-xl sm:w-full' : undefined}>
+      <DialogContent
+        container={document.body}
+        className={wide ? cn('sm:w-full', wide === 'table' ? 'max-w-5xl' : 'max-w-xl') : undefined}
+      >
         <DialogTitle>{title}</DialogTitle>
         <form
           noValidate

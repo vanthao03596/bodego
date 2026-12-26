@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest'
 
-import { formatChange, formatDate, formatDateTime, formatDayShort } from './format'
+import {
+  formatChange,
+  formatDate,
+  formatDateTime,
+  formatDayShort,
+  parseCount,
+  tidyCount,
+} from './format'
 
 it('writes dates, times and changes as Vietnamese does', () => {
   // Without a zone, these are read as local time.
@@ -9,4 +16,15 @@ it('writes dates, times and changes as Vietnamese does', () => {
   expect(formatDayShort('2026-12-05')).toBe('5/12')
   expect(formatChange(1125, 1000)).toBe('+12,5%')
   expect(formatChange(0, 0)).toBe('Không đổi')
+})
+
+it('reads whole numbers as people and spreadsheets write them', () => {
+  for (const text of ['1200', '1,200', '1.200', '1 200', '1200.00', '1.200,0']) {
+    expect(tidyCount(text)).toBe('1.200')
+  }
+  expect(parseCount('1.200')).toBe(1200)
+  for (const text of ['-3', '1,5', 'abc', '']) {
+    expect(tidyCount(text)).toBe(text)
+    expect(parseCount(text)).toBeNaN()
+  }
 })

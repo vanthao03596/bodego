@@ -73,6 +73,10 @@ export const adjustmentReasonLabels: Record<AdjustmentReason, string> = {
   manual_adjustment: 'Khác',
 }
 
+export const stockCountsSchema = z.object({
+  results: z.array(z.object({ id: z.number().int(), error: z.string().nullable() })),
+})
+
 export const setAsideReasons = [
   'quality_check',
   'damaged',

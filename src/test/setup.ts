@@ -26,6 +26,7 @@ Element.prototype.checkVisibility = () => true
 Element.prototype.getClientRects = () => [] as unknown as DOMRectList
 document.elementFromPoint = () => null
 document.elementsFromPoint = () => []
+globalThis.ClipboardEvent ??= class extends Event {} as unknown as typeof ClipboardEvent
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}

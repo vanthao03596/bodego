@@ -3,11 +3,13 @@ import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-rout
 import { z } from 'zod'
 
 import { RecordField } from '../../../components/form-fields'
+import { ButtonLink } from '../../../components/links'
 import { FilterChips, ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { allLocationsQuery } from '../../../features/inventory/api'
 import { inventorySortKeys } from '../../../features/inventory/model'
+import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 
@@ -29,12 +31,23 @@ export const Route = createFileRoute('/_app/inventory')({
 })
 
 function InventoryLayout() {
-  const { locationId, low } = Route.useSearch()
+  const { q, locationId, low } = Route.useSearch()
+  const canEdit = useCanEdit()
   const navigate = Route.useNavigate()
   const { data: locations } = useQuery(allLocationsQuery)
   return (
     <div className="space-y-5">
-      <PageHeader title="Tồn kho" description="Mọi biến thể có theo dõi tồn kho." />
+      <PageHeader
+        title="Tồn kho"
+        description="Mọi biến thể có theo dõi tồn kho."
+        actions={
+          canEdit && (
+            <ButtonLink to="/inventory/count" search={{ q, locationId, low }}>
+              Kiểm kho
+            </ButtonLink>
+          )
+        }
+      />
       <ListToolbar placeholder="Sản phẩm hoặc SKU" filters={[low, locationId]}>
         <RecordField
           label="Địa điểm"

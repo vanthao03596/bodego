@@ -7,9 +7,19 @@ import { ConfirmDialog } from './confirm-dialog'
  * back button) gets a dialog, closing the tab gets the browser's prompt. A save
  * that navigates away should pass `ignoreBlocker: true`.
  */
-export function UnsavedChangesGuard({ dirty, saving }: { dirty: boolean; saving: boolean }) {
+export function UnsavedChangesGuard({
+  dirty,
+  saving,
+  keeps,
+}: {
+  dirty: boolean
+  saving: boolean
+  /** Whether the edits outlive a change of the search params, such as another page of a list. */
+  keeps?: (next: Record<string, unknown>) => boolean
+}) {
   const blocker = useBlocker({
-    shouldBlockFn: () => dirty && !saving,
+    shouldBlockFn: ({ current, next }) =>
+      dirty && !saving && !(current.pathname === next.pathname && keeps?.(next.search)),
     enableBeforeUnload: () => dirty && !saving,
     withResolver: true,
   })

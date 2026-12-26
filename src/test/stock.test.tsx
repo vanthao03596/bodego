@@ -131,3 +131,50 @@ describe('stock set aside', () => {
     ])
   })
 })
+
+describe('counting stock', () => {
+  it('sends what differs, with the stock it was compared with, and names what was refused', async () => {
+    const user = userEvent.setup()
+    const cap = { ...row, id: 10, productTitle: 'Cap', sku: 'CAP', onHand: 4 }
+    const mug = { ...row, id: 11, productTitle: 'Mug', sku: 'MUG', onHand: 1200 }
+    api.on['GET /v1/inventory'] = () => page([row, cap, mug])
+    api.on['POST /v1/inventory/counts'] = () => ({
+      results: [
+        { id: 9, error: null },
+        { id: 10, error: 'Tồn vừa đổi thành 3.' },
+      ],
+    })
+    await openApp('/inventory/count')
+    const cells = within(await screen.findByRole('grid', { name: 'Số đếm được' })).getAllByRole(
+      'gridcell',
+    )
+    await user.click(cells[3])
+    await user.keyboard('12{Enter}5{Enter}1,200{Enter}')
+    await screen.findByText('Đã đếm 3 mặt hàng, 2 lệch so với hệ thống.')
+    expect(cells[3].textContent).toBe('12thừa 2')
+    expect(cells[11].textContent).toBe('1.200khớp')
+    await user.click(await button('Cập nhật tồn kho'))
+    await screen.findByText('Cap: Tồn vừa đổi thành 3.')
+    expect(posted()).toEqual([
+      {
+        key: expect.any(String),
+        locationId: 1,
+        reason: 'correction',
+        items: [
+          { id: 9, was: 10, counted: 12 },
+          { id: 10, was: 4, counted: 5 },
+        ],
+      },
+    ])
+  })
+
+  it('does not save what is no number', async () => {
+    const user = userEvent.setup()
+    await openApp('/inventory/count')
+    const grid = await screen.findByRole('grid', { name: 'Số đếm được' })
+    await user.click(within(grid).getAllByRole('gridcell')[3])
+    await user.keyboard('-1{Enter}')
+    await screen.findByText('Nhập từ 0 đến 1.000.000.')
+    expect(((await button('Cập nhật tồn kho')) as HTMLButtonElement).disabled).toBe(true)
+  })
+})

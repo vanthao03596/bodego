@@ -119,6 +119,12 @@ func (s *Store) AdjustStock(ctx context.Context, key string, locationID, invento
 		locationID, inventoryItemID, key, delta, reason, actorID)
 }
 
+// CountStock đặt tồn thực tế bằng số vừa đếm. was là số trang đang hiện: nếu tồn đã đổi từ lúc đó thì từ chối.
+func (s *Store) CountStock(ctx context.Context, key string, locationID, inventoryItemID, was, counted int64, reason string, actorID int64) error {
+	return s.do(ctx, `SELECT count_stock($1, $2, nullif($3, '')::uuid, $4::integer, $5::integer, $6, nullif($7::bigint, 0))`,
+		locationID, inventoryItemID, key, was, counted, reason, actorID)
+}
+
 // SetAside để riêng hàng (delta > 0) hoặc đưa trở lại bán (delta < 0), trả về số available mới.
 func (s *Store) SetAside(ctx context.Context, key string, locationID, inventoryItemID, delta int64, reason string, actorID int64) (int64, error) {
 	return s.call(ctx, `SELECT set_aside_stock($1, $2, nullif($3, '')::uuid, $4::integer, $5, nullif($6::bigint, 0))`,

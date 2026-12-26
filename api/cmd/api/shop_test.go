@@ -356,6 +356,47 @@ func TestStockCannotGoBelowZero(t *testing.T) {
 	b.want(409, "DELETE", fmt.Sprintf("/v1/locations/%d", location.ID), "")
 }
 
+func TestCountStock(t *testing.T) {
+	b, p, location := openShop(t)
+	item := p.Variants[0].InventoryItemID
+	count := func(key string, was, counted int) string {
+		t.Helper()
+		var out struct {
+			Results []struct {
+				ID    int64
+				Error *string
+			}
+		}
+		b.want(200, "POST", "/v1/inventory/counts", fmt.Sprintf(`{"key":"%s","locationId":%d,"reason":"correction","items":[{"id":%d,"was":%d,"counted":%d}]}`,
+			key, location.ID, item, was, counted)).decode(t, &out)
+		if len(out.Results) != 1 || out.Results[0].ID != item {
+			t.Fatalf("results: %+v", out)
+		}
+		if out.Results[0].Error == nil {
+			return ""
+		}
+		return *out.Results[0].Error
+	}
+	onHand := func() int64 {
+		var s struct{ Levels []struct{ OnHand int64 } }
+		b.want(200, "GET", fmt.Sprintf("/v1/inventory/%d", item), "").decode(t, &s)
+		return s.Levels[0].OnHand
+	}
+
+	key := uuid.New().String()
+	for range 2 { // Sending it again changes nothing and says the same.
+		if message := count(key, 10, 7); message != "" || onHand() != 7 {
+			t.Errorf("%d on hand, %q", onHand(), message)
+		}
+	}
+	if message := count(uuid.New().String(), 10, 12); !strings.Contains(message, "đổi thành 7") || onHand() != 7 {
+		t.Errorf("an old count: %d on hand, %q", onHand(), message)
+	}
+	if message := count(uuid.New().String(), 7, 0); message != "" || onHand() != 0 {
+		t.Errorf("nothing left: %d on hand, %q", onHand(), message)
+	}
+}
+
 func TestDemoShop(t *testing.T) {
 	app := newTestApp(t)
 	shop := &store.Store{DB: app.pool, TaxRateBps: 1000}
