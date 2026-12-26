@@ -154,7 +154,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 			Args:  pgx.NamedArgs{"status": append([]string{}, in.Status...), "channel": in.ChannelID, "category": in.CategoryID},
 			Sorts: map[string]string{"": rest.ByText("title"), "title": rest.ByText("title"), "price": "min_price", "available": "available", "id": "id"},
 		}))
-	})
+	}, auth.Needs(auth.ProductsView))
 
 	type variantRow struct {
 		ID           int64      `json:"id"`
@@ -181,11 +181,11 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 			Args:  pgx.NamedArgs{"channel": in.ChannelID},
 			Sorts: map[string]string{"": rest.ByText("product_title")},
 		}))
-	})
+	}, auth.Needs(auth.ProductsView))
 
 	rest.Handle(api, http.MethodGet, "/v1/products/{id}", "Get a product", func(ctx context.Context, in *rest.ID) (*rest.Output[Product], error) {
 		return rest.Reply(readProduct(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.ProductsView))
 
 	// Prices, titles and attributes decide which collections a product is in.
 	refresh := func(ctx context.Context, tx pgx.Tx) error {
@@ -208,7 +208,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 			}
 			return id, refresh(ctx, tx)
 		}, readProduct)
-	}, rest.Created)
+	}, rest.Created, auth.Needs(auth.ProductsEdit))
 
 	rest.Handle(api, http.MethodPatch, "/v1/products/{id}", "Change a product", func(ctx context.Context, in *rest.Change[ProductFields]) (*rest.Output[Product], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
@@ -220,7 +220,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 			}
 			return in.ID, refresh(ctx, tx)
 		}, readProduct)
-	})
+	}, auth.Needs(auth.ProductsEdit))
 
 	rest.Handle(api, http.MethodDelete, "/v1/products/{id}", "Delete a product", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		return nil, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
@@ -230,7 +230,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 			}
 			return rest.Changed(tx.Exec(ctx, `DELETE FROM product WHERE id = $1`, in.ID))
 		})
-	})
+	}, auth.Needs(auth.ProductsDelete))
 }
 
 func productColumns(in ProductFields) *rest.Columns {
@@ -416,6 +416,9 @@ func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, 
 			productID, item, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageID).Scan(&id)
 		if err != nil || !v.Tracked || v.InitialStock == 0 {
 			return id, err
+		}
+		if !auth.Can(ctx, auth.InventoryAdjust) {
+			return id, huma.Error403Forbidden("Vai trò của bạn không được nhập tồn kho. Hãy để trống số lượng ban đầu.")
 		}
 		return id, firstStock(ctx, tx, item, v.InitialStock)
 	}

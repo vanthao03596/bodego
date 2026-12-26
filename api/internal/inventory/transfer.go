@@ -98,10 +98,10 @@ func registerTransfers(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			Args:  pgx.NamedArgs{"status": in.Status},
 			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "expectedOn": "expected_on"},
 		}))
-	})
+	}, auth.Needs(auth.InventoryView))
 	rest.Handle(api, http.MethodGet, "/v1/transfers/{id}", "Get a stock transfer", func(ctx context.Context, in *rest.ID) (*rest.Output[Transfer], error) {
 		return rest.Reply(readTransfer(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.InventoryView))
 	rest.Handle(api, http.MethodPost, "/v1/transfers", "Move stock to a location", func(ctx context.Context, in *rest.Input[NewTransfer]) (*rest.Output[Transfer], error) {
 		t := store.Transfer{ToLocationID: in.Body.ToLocationID, Reference: in.Body.Reference, ExpectedOn: in.Body.ExpectedOn}
 		if in.Body.FromLocationID != nil {
@@ -126,7 +126,7 @@ func registerTransfers(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			return nil, err
 		}
 		return rest.Reply(readTransfer(ctx, pool, id))
-	}, rest.Created)
+	}, rest.Created, auth.Needs(auth.InventoryTransfer))
 	rest.Handle(api, http.MethodPost, "/v1/transfers/{id}/receive", "Take in stock that arrived", func(ctx context.Context, in *rest.Change[Arrival]) (*rest.Output[Transfer], error) {
 		items := make([]store.ArrivedItem, len(in.Body.Items))
 		for i, item := range in.Body.Items {
@@ -136,11 +136,11 @@ func registerTransfers(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			return nil, err
 		}
 		return rest.Reply(readTransfer(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.InventoryTransfer))
 	rest.Handle(api, http.MethodPost, "/v1/transfers/{id}/cancel", "Stop waiting for the rest of a transfer", func(ctx context.Context, in *rest.ID) (*rest.Output[Transfer], error) {
 		if err := shop.CancelTransfer(ctx, in.ID, auth.User(ctx).ID); err != nil {
 			return nil, err
 		}
 		return rest.Reply(readTransfer(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.InventoryTransfer))
 }

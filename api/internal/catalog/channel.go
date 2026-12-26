@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -38,25 +39,25 @@ func registerChannels(api huma.API, pool *pgxpool.Pool) {
 			SQL:   selectChannel + ` WHERE strpos(search_text(c.name), search_text(@q)) > 0`,
 			Sorts: map[string]string{"": "id", "name": rest.ByText("name")},
 		}))
-	})
+	}, auth.Everyone)
 	rest.Handle(api, http.MethodPost, "/v1/channels", "Add a sales channel", func(ctx context.Context, in *rest.Input[ChannelFields]) (*rest.Output[Channel], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			return columns(in.Body).Insert(ctx, tx, "channel")
 		}, read)
-	}, rest.Created)
+	}, rest.Created, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/channels/{id}", "Change a sales channel", func(ctx context.Context, in *rest.Change[ChannelFields]) (*rest.Output[Channel], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			return in.ID, columns(in.Body).Update(ctx, tx, "channel", in.ID)
 		}, read)
-	})
+	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/channels/{id}", "Delete an unused sales channel", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM channel WHERE id = $1`, in.ID))
-	})
+	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPost, "/v1/channels/{id}/publish-all", "Sell every active product on a channel", func(ctx context.Context, in *rest.ID) (*rest.Output[Channel], error) {
 		if _, err := pool.Exec(ctx, `INSERT INTO product_publication (channel_id, product_id)
 			SELECT c.id, p.id FROM channel c, product p WHERE c.id = $1 AND p.status = 'active' ON CONFLICT DO NOTHING`, in.ID); err != nil {
 			return nil, err
 		}
 		return rest.Reply(read(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.ProductsEdit))
 }

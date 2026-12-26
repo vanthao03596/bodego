@@ -215,7 +215,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...)},
 			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "total": "total", "customer": rest.ByText("customer")},
 		}))
-	})
+	}, auth.Needs(auth.OrdersView))
 
 	rest.Handle(api, http.MethodGet, "/v1/orders/counts", "Count the orders that wait for something", func(ctx context.Context, _ *struct{}) (*rest.Output[Counts], error) {
 		return rest.Reply(rest.Row[Counts](ctx, pool, `SELECT
@@ -225,17 +225,17 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 			count(*) FILTER (WHERE `+needsRefund+`) AS refund,
 			count(*) FILTER (WHERE `+needsReturn+`) AS return
 			FROM orders o`))
-	})
+	}, auth.Needs(auth.OrdersView))
 
 	rest.Handle(api, http.MethodGet, "/v1/orders/{id}", "Get an order", func(ctx context.Context, in *rest.ID) (*rest.Output[Order], error) {
 		return rest.Reply(read(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.OrdersView))
 
-	operation(h, api, "/payments", "Record a payment", func(ctx context.Context, id, actor int64, in Payment) error {
+	operation(h, api, "/payments", "Record a payment", auth.OrdersPay, func(ctx context.Context, id, actor int64, in Payment) error {
 		_, err := shop.MarkAsPaid(ctx, store.ManualPayment{OrderID: id, Key: in.Key, Amount: in.Amount, Gateway: in.Gateway, ActorID: actor})
 		return err
 	})
-	operation(h, api, "/fulfillments", "Ship products", func(ctx context.Context, id, actor int64, in Shipment) error {
+	operation(h, api, "/fulfillments", "Ship products", auth.OrdersShip, func(ctx context.Context, id, actor int64, in Shipment) error {
 		if err := h.belongs(ctx, `SELECT 1 FROM fulfillment_order WHERE id = $1 AND order_id = $2`, in.FulfillmentOrderID, id); err != nil {
 			return err
 		}
@@ -244,14 +244,14 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 		}, actor)
 		return err
 	})
-	operation(h, api, "/removals", "Remove products that haven't shipped", func(ctx context.Context, id, actor int64, in Removal) error {
+	operation(h, api, "/removals", "Remove products that haven't shipped", auth.OrdersCancel, func(ctx context.Context, id, actor int64, in Removal) error {
 		_, err := shop.RemoveItems(ctx, in.Key, id, items(in.Items), in.Restock, in.Reason, actor)
 		return err
 	})
-	operation(h, api, "/cancel", "Cancel an order", func(ctx context.Context, id, actor int64, in Cancellation) error {
+	operation(h, api, "/cancel", "Cancel an order", auth.OrdersCancel, func(ctx context.Context, id, actor int64, in Cancellation) error {
 		return shop.Cancel(ctx, id, in.Reason, in.Restock, actor)
 	})
-	operation(h, api, "/returns", "Start a return", func(ctx context.Context, id, actor int64, in NewReturn) error {
+	operation(h, api, "/returns", "Start a return", auth.OrdersReturn, func(ctx context.Context, id, actor int64, in NewReturn) error {
 		lines := make([]store.ReturnItem, len(in.Items))
 		for i, item := range in.Items {
 			lines[i] = store.ReturnItem(item)
@@ -263,15 +263,15 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 		_, err := start(ctx, in.Key, id, lines, in.ShippingFee, actor)
 		return err
 	})
-	operation(h, api, "/items", "Add a product at today's price", func(ctx context.Context, id, actor int64, in NewItem) error {
+	operation(h, api, "/items", "Add a product at today's price", auth.OrdersEdit, func(ctx context.Context, id, actor int64, in NewItem) error {
 		_, err := shop.AddItem(ctx, in.Key, id, in.VariantID, in.Quantity, actor)
 		return err
 	})
-	operation(h, api, "/refunds", "Record a refund", func(ctx context.Context, id, actor int64, in Refund) error {
+	operation(h, api, "/refunds", "Record a refund", auth.OrdersRefund, func(ctx context.Context, id, actor int64, in Refund) error {
 		_, err := shop.RefundPayment(ctx, in.Key, store.Refund{OrderID: id, Amount: in.Amount, KeepOwing: in.KeepOwing, Reason: in.Reason}, actor)
 		return err
 	})
-	operation(h, api, "/archive", "Archive an order, or take it back", func(ctx context.Context, id, _ int64, in Archive) error {
+	operation(h, api, "/archive", "Archive an order, or take it back", auth.OrdersEdit, func(ctx context.Context, id, _ int64, in Archive) error {
 		return h.archive(ctx, id, in.Archived)
 	})
 
@@ -280,7 +280,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 			return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 				return in.ID, saveDetails(ctx, tx, in.ID, in.Body)
 			}, read)
-		})
+		}, auth.Needs(auth.OrdersEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/orders/{id}/fulfillments/{fulfillmentId}", "Correct a parcel's tracking",
 		func(ctx context.Context, in *struct {
 			ID            int64 `path:"id" minimum:"1"`
@@ -297,7 +297,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 					in.ID, auth.User(ctx).ID, name)
 				return in.ID, err
 			}, read)
-		})
+		}, auth.Needs(auth.OrdersShip))
 	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/fulfillments/{fulfillmentId}/delivery", "Say what became of a parcel; refusing it starts a return",
 		func(ctx context.Context, in *struct {
 			ID            int64 `path:"id" minimum:"1"`
@@ -311,7 +311,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				return nil, err
 			}
 			return rest.Reply(read(ctx, pool, in.ID))
-		})
+		}, auth.Needs(auth.OrdersShip))
 	answer := func(path, summary string, approve bool) {
 		rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}/"+path, summary,
 			func(ctx context.Context, in *returnChange[Refusal]) (*rest.Output[Order], error) {
@@ -322,7 +322,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 					return nil, err
 				}
 				return rest.Reply(read(ctx, pool, in.ID))
-			})
+			}, auth.Needs(auth.OrdersReturn))
 	}
 	answer("approve", "Approve a return the customer asked for", true)
 	answer("decline", "Decline a return the customer asked for", false)
@@ -340,7 +340,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				return nil, err
 			}
 			return rest.Reply(read(ctx, pool, in.ID))
-		})
+		}, auth.Needs(auth.OrdersReturn))
 	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}/close", "Close a return when the rest won't arrive",
 		func(ctx context.Context, in *struct {
 			ID       int64 `path:"id" minimum:"1"`
@@ -353,18 +353,18 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				return nil, err
 			}
 			return rest.Reply(read(ctx, pool, in.ID))
-		})
+		}, auth.Needs(auth.OrdersReturn))
 }
 
 // operation registers POST /v1/orders/{id}<path>, which changes an order and
 // answers with the order as it is afterwards.
-func operation[T any](h handlers, api huma.API, path, summary string, run func(ctx context.Context, id, actor int64, in T) error) {
+func operation[T any](h handlers, api huma.API, path, summary string, needed auth.Permission, run func(ctx context.Context, id, actor int64, in T) error) {
 	rest.Handle(api, http.MethodPost, "/v1/orders/{id}"+path, summary, func(ctx context.Context, in *rest.Change[T]) (*rest.Output[Order], error) {
 		if err := run(ctx, in.ID, auth.User(ctx).ID, in.Body); err != nil {
 			return nil, err
 		}
 		return rest.Reply(read(ctx, h.pool, in.ID))
-	})
+	}, auth.Needs(needed))
 }
 
 // belongs returns pgx.ErrNoRows unless the part of an order named in a request

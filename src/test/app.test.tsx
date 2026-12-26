@@ -23,7 +23,7 @@ describe('editing while someone else changes the record', () => {
     const { queryClient } = await openApp('/users/1/edit')
     expect((await roleField()).textContent).toBe('Người xem')
 
-    api.user.role = 'editor'
+    api.user.roleId = 2
     await act(() => queryClient.invalidateQueries())
 
     await waitFor(async () => expect((await roleField()).textContent).toBe('Biên tập viên'))
@@ -37,14 +37,14 @@ describe('editing while someone else changes the record', () => {
     await user.clear(name)
     await user.type(name, 'Ann Marie Lee')
 
-    api.user.role = 'admin' // after this form loaded, and never refetched by it
+    api.user.roleId = 1 // after this form loaded, and never refetched by it
     await user.click(await button('Lưu thay đổi'))
 
     await screen.findByRole('heading', { name: 'Ann Marie Lee' })
     expect(api.requests.find((request) => request.method === 'PATCH')?.body).toEqual({
       name: 'Ann Marie Lee',
     })
-    expect(api.user.role).toBe('admin')
+    expect(api.user.roleId).toBe(1)
   })
 })
 
@@ -56,6 +56,9 @@ describe('success messages', () => {
     await openApp('/users/new')
     await user.type(await nameField(), 'Bea Kim')
     await user.type(screen.getByRole('textbox', { name: 'Email' }), 'bea@example.com')
+    await user.click(await button('Thêm nhân viên'))
+    await screen.findByText('Chọn vai trò.')
+    await choose(user, await roleField(), 'Người xem')
     await user.click(await button('Thêm nhân viên'))
 
     await screen.findByRole('heading', { name: 'Bea Kim' })
@@ -236,7 +239,7 @@ describe('search', () => {
     const { router } = await openApp('/users?q=ann')
     const box = await screen.findByRole<HTMLInputElement>('searchbox', { name: 'Tìm kiếm' })
     await choose(user, await roleField(), 'Người xem')
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ role: 'viewer' }))
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ roleId: 3 }))
     await user.clear(box)
     await user.type(box, 'bob')
     await waitFor(() => expect(router.state.location.search).toMatchObject({ q: 'bob' }))

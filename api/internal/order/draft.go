@@ -93,7 +93,7 @@ func registerDrafts(api huma.API, h handlers, currency string) {
 				return nil, err
 			}
 			return rest.Reply(h.quote(ctx, in.ID, res, unknown))
-		})
+		}, auth.Needs(auth.OrdersEdit))
 
 	type placeBody struct {
 		Total int64 `json:"total" doc:"The total on screen. The order is refused if the real one differs."`
@@ -111,7 +111,7 @@ func registerDrafts(api huma.API, h handlers, currency string) {
 				return nil, err
 			}
 			return rest.Reply(read(ctx, h.pool, id))
-		}, rest.Created)
+		}, rest.Created, auth.Needs(auth.OrdersEdit))
 }
 
 // saveDraft replaces the cart's contents and returns the codes that don't exist.

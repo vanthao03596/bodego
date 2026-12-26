@@ -5,9 +5,6 @@ import { z } from 'zod'
  * returns, the payload it accepts, and the labels the UI shows.
  */
 
-export const userRoles = ['admin', 'editor', 'viewer'] as const
-export type UserRole = (typeof userRoles)[number]
-
 export const userStatuses = ['active', 'invited', 'disabled'] as const
 export type UserStatus = (typeof userStatuses)[number]
 
@@ -18,7 +15,10 @@ export const userSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   email: z.string(),
-  role: z.enum(userRoles),
+  roleId: z.number().int(),
+  /** The role's name. */
+  role: z.string(),
+  admin: z.boolean(),
   status: z.enum(userStatuses),
   createdAt: z.string(),
 })
@@ -28,7 +28,7 @@ export type User = z.infer<typeof userSchema>
 export const userInputSchema = z.object({
   name: z.string().trim().min(2, 'Nhập ít nhất 2 ký tự.').max(80, 'Nhập tối đa 80 ký tự.'),
   email: z.string().trim().toLowerCase().pipe(z.email('Nhập địa chỉ email hợp lệ.')),
-  role: z.enum(userRoles),
+  roleId: z.number().int().positive('Chọn vai trò.'),
   status: z.enum(userStatuses),
 })
 export type UserInput = z.output<typeof userInputSchema>
@@ -37,12 +37,6 @@ export type UserFormValues = z.input<typeof userInputSchema>
 /** What update sends: only the fields that changed. */
 export const userUpdateSchema = userInputSchema.partial()
 export type UserUpdate = z.output<typeof userUpdateSchema>
-
-export const userRoleLabels: Record<UserRole, string> = {
-  admin: 'Quản trị viên',
-  editor: 'Biên tập viên',
-  viewer: 'Người xem',
-}
 
 export const userStatusLabels: Record<UserStatus, string> = {
   active: 'Đang hoạt động',

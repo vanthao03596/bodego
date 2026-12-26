@@ -109,7 +109,7 @@ function Search({ onDone }: { onDone: () => void }) {
     ...shopNavigation,
     ...stockNavigation,
     ...settingsNavigation,
-    ...(user?.role === 'admin' ? adminNavigation : []),
+    ...(user?.admin ? adminNavigation : []),
   ].filter(({ label }) => plain(label).includes(plain(q)))
 
   // Not before all of them are there: a quick Enter would open something else.

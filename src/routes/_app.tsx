@@ -112,7 +112,7 @@ function Navigation({ user, onNavigate }: { user: SessionUser; onNavigate?: () =
     { label: 'Hàng hóa', items: stockNavigation },
     {
       label: 'Cài đặt',
-      items: [...settingsNavigation, ...(user.role === 'admin' ? adminNavigation : [])],
+      items: [...settingsNavigation, ...(user.admin ? adminNavigation : [])],
     },
   ]
   return (

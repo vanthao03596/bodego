@@ -4,6 +4,9 @@ import type { UserEvent } from '@testing-library/user-event'
 import { onTestFinished, vi } from 'vitest'
 
 import type { User } from '../features/users/model'
+import type { Role } from '../features/roles/api'
+import { permissionGroups } from '../lib/auth/permissions'
+import type { Permission } from '../lib/auth/permissions'
 import type { SessionUser } from '../lib/auth/session'
 
 /*
@@ -17,16 +20,39 @@ export const ann: User = {
   id: 1,
   name: 'Ann Lee',
   email: 'ann@example.com',
-  role: 'viewer',
+  roleId: 3,
+  role: 'Người xem',
+  admin: false,
   status: 'active',
   createdAt: '2026-01-01T00:00:00Z',
 }
 
+const every = permissionGroups.flatMap(({ permissions }) => Object.keys(permissions))
+
+/** Someone signed in, with one of the usual roles or with only these permissions. */
 export const staff = (
   id: number,
   name: string,
-  role: SessionUser['role'] = 'admin',
-): SessionUser => ({ id, name, email: `${name.toLowerCase()}@example.com`, role })
+  role: 'admin' | 'editor' | 'viewer' | ReadonlyArray<Permission> = 'admin',
+): SessionUser => ({
+  id,
+  name,
+  email: `${name.toLowerCase()}@example.com`,
+  role: typeof role === 'string' ? role : 'custom',
+  admin: role === 'admin',
+  permissions:
+    typeof role !== 'string'
+      ? [...role]
+      : role === 'viewer'
+        ? every.filter((permission) => permission.endsWith('.view'))
+        : every,
+})
+
+export const roles: Array<Role> = [
+  { id: 1, name: 'Quản trị viên', admin: true, permissions: [] },
+  { id: 2, name: 'Biên tập viên', admin: false, permissions: every },
+  { id: 3, name: 'Người xem', admin: false, permissions: ['orders.view'] },
+].map((role) => ({ ...role, description: '', memberCount: 1 }))
 
 /** Chooses from a select, as a person does: open it, then press the option. */
 export async function choose(user: UserEvent, select: HTMLElement, option: string) {
@@ -39,6 +65,12 @@ export async function typeDate(user: UserEvent, label: string, digits: string) {
   const group = await screen.findByRole('group', { name: label })
   await user.click(within(group).getAllByRole('spinbutton')[0])
   await user.keyboard(digits)
+}
+
+/** The API sends the role's name along with its id. */
+function withRole(user: User): User {
+  const role = roles.find(({ id }) => id === user.roleId)
+  return { ...user, role: role?.name ?? '', admin: role?.admin ?? false }
 }
 
 interface RecordedRequest {
@@ -84,6 +116,13 @@ export function fakeApi() {
         refund: 0,
         return: 0,
       }),
+      'GET /v1/roles': () => ({
+        items: roles,
+        total: roles.length,
+        page: 1,
+        pageSize: 100,
+        pageCount: 1,
+      }),
       'GET /v1/list-settings': () => ({ views: [], columns: [] }),
       'GET /v1/orders': () => ({ items: [], total: 0, page: 1, pageSize: 1, pageCount: 0 }),
     } as Record<string, Handler>,
@@ -107,7 +146,7 @@ export function fakeApi() {
     if (handler) return json(handler(body, searchParams))
     if (pathname === '/v1/users') {
       if (method === 'POST') {
-        api.user = { ...ann, ...(body as Partial<User>) }
+        api.user = withRole({ ...ann, ...(body as Partial<User>) })
         return json(api.user, 201)
       }
       const items = api.deleted ? [] : [api.user]
@@ -124,7 +163,7 @@ export function fakeApi() {
         if (changes.email && api.takenEmails.has(changes.email)) {
           return problem(409, 'already in use', { email: 'Already in use.' })
         }
-        Object.assign(api.user, changes)
+        api.user = withRole({ ...api.user, ...changes })
       }
       return json(api.user)
     }

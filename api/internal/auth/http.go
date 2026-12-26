@@ -14,7 +14,6 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/vanthao03596/tanstack-admin/api/internal/dbgen"
 	"github.com/vanthao03596/tanstack-admin/api/internal/httpapi"
 	"golang.org/x/oauth2"
 )
@@ -83,7 +82,7 @@ func (s *Service) Middleware(api huma.API) func(huma.Context, func(huma.Context)
 			_ = huma.WriteErr(api, ctx, http.StatusInternalServerError, "check session", err)
 			return
 		}
-		if needed := requiredRole(ctx.Operation()); rank[user.Role] < rank[needed] {
+		if !allowed(user, ctx.Operation()) {
 			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Vai trò của bạn không được làm việc này. Hãy nhờ quản trị viên.")
 			return
 		}
@@ -91,48 +90,22 @@ func (s *Service) Middleware(api huma.API) func(huma.Context, func(huma.Context)
 	}
 }
 
-// rank orders the roles: each one can do everything the ones below it can.
-var rank = map[string]int{"viewer": 1, "editor": 2, "admin": 3}
-
-const roleKey = "role"
-
-// AdminOnly limits an operation to admins. Without it, viewers can read
-// everything and editors can also change everything.
-func AdminOnly(op *huma.Operation) { require(op, "admin") }
-
-// Everyone lets viewers change something too: what is only theirs.
-func Everyone(op *huma.Operation) { require(op, "viewer") }
-
-func require(op *huma.Operation, role string) {
-	if op.Metadata == nil {
-		op.Metadata = map[string]any{}
-	}
-	op.Metadata[roleKey] = role
-}
-
-func requiredRole(op *huma.Operation) string {
-	if role, ok := op.Metadata[roleKey].(string); ok {
-		return role
-	}
-	if op.Method == http.MethodGet {
-		return "viewer"
-	}
-	return "editor"
-}
-
 func isPublic(op *huma.Operation) bool {
 	return slices.ContainsFunc(op.Security, func(req map[string][]string) bool { return len(req) == 0 })
 }
 
 // User returns the logged-in user. It panics on Public operations, which have none.
-func User(ctx context.Context) dbgen.User { return ctx.Value(userKey{}).(dbgen.User) }
+func User(ctx context.Context) Person { return ctx.Value(userKey{}).(Person) }
 
 // Profile is the logged-in user as shown to clients.
 type Profile struct {
 	ID    int64  `json:"id"`
 	Email string `json:"email"`
 	Name  string `json:"name"`
-	Role  string `json:"role" enum:"admin,editor,viewer"`
+	Role  string `json:"role" doc:"The role's name."`
+	Admin bool   `json:"admin" doc:"Whether they may manage staff and roles."`
+	// Admins get all of them.
+	Permissions []string `json:"permissions" nullable:"false" doc:"What they may do."`
 }
 
 // Register adds the browser login routes and GET /v1/me.
@@ -144,10 +117,10 @@ func (s *Service) Register(mux *http.ServeMux, api huma.API) {
 	type output struct{ Body Profile }
 	huma.Register(api, huma.Operation{
 		OperationID: "get-me", Method: http.MethodGet, Path: "/v1/me", Summary: "Get the logged-in user",
-		Errors: []int{http.StatusUnauthorized},
+		Errors: []int{http.StatusUnauthorized}, Metadata: map[string]any{accessKey: everyone},
 	}, func(ctx context.Context, _ *struct{}) (*output, error) {
 		u := User(ctx)
-		return &output{Profile{ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role}}, nil
+		return &output{Profile{ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role, Admin: u.IsAdmin, Permissions: u.all()}}, nil
 	})
 }
 

@@ -18,7 +18,9 @@ type Member struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
 	Email     string    `json:"email"`
-	Role      string    `json:"role" enum:"admin,editor,viewer"`
+	RoleID    int64     `json:"roleId"`
+	Role      string    `json:"role" doc:"The role's name."`
+	Admin     bool      `json:"admin"`
 	Status    string    `json:"status" enum:"active,invited,disabled"`
 	CreatedAt time.Time `json:"createdAt"`
 }
@@ -27,28 +29,30 @@ type Member struct {
 type MemberFields struct {
 	Name   rest.Field[string] `json:"name,omitzero" minLength:"1" maxLength:"80"`
 	Email  rest.Field[string] `json:"email,omitzero" format:"email" maxLength:"200"`
-	Role   rest.Field[string] `json:"role,omitzero" enum:"admin,editor,viewer"`
+	RoleID rest.Field[int64]  `json:"roleId,omitzero" minimum:"1"`
 	Status rest.Field[string] `json:"status,omitzero" enum:"active,invited,disabled"`
 }
 
-const selectMember = `SELECT id, name, email, role, status, created_at FROM users`
+const selectMember = `SELECT u.id, u.name, u.email, u.role_id, r.name AS role, r.is_admin AS admin, u.status, u.created_at FROM users u JOIN staff_role r ON r.id = u.role_id`
 
 func read(ctx context.Context, db rest.DB, id int64) (Member, error) {
-	return rest.Row[Member](ctx, db, selectMember+` WHERE id = $1`, id)
+	return rest.Row[Member](ctx, db, selectMember+` WHERE u.id = $1`, id)
 }
 
 // Register adds the staff routes.
 func Register(api huma.API, pool *pgxpool.Pool) {
+	registerRoles(api, pool)
+
 	type listInput struct {
 		rest.ListQuery
-		Role   string   `query:"role" enum:"admin,editor,viewer"`
+		RoleID int64    `query:"roleId" minimum:"0"`
 		Status []string `query:"status,explode" enum:"active,invited,disabled"`
 	}
 	rest.Handle(api, http.MethodGet, "/v1/users", "List staff", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Member]], error) {
 		return rest.Reply(rest.Find[Member](ctx, pool, in.ListQuery, rest.List{
-			SQL: selectMember + ` WHERE strpos(search_text(name || ' ' || email), search_text(@q)) > 0
-				AND (@role = '' OR role = @role) AND (cardinality(@status::text[]) = 0 OR status = ANY (@status))`,
-			Args:  pgx.NamedArgs{"role": in.Role, "status": append([]string{}, in.Status...)},
+			SQL: selectMember + ` WHERE strpos(search_text(u.name || ' ' || u.email), search_text(@q)) > 0
+				AND (@role = 0 OR u.role_id = @role) AND (cardinality(@status::text[]) = 0 OR u.status = ANY (@status))`,
+			Args:  pgx.NamedArgs{"role": in.RoleID, "status": append([]string{}, in.Status...)},
 			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name"), "email": "email", "createdAt": "created_at"},
 		}))
 	}, auth.AdminOnly)
@@ -89,7 +93,7 @@ func columns(in MemberFields) *rest.Columns {
 	var c rest.Columns
 	c.Add("name", in.Name)
 	c.Add("email", in.Email)
-	c.Add("role", in.Role)
+	c.Add("role_id", in.RoleID)
 	c.Add("status", in.Status)
 	return &c
 }
@@ -101,7 +105,7 @@ func keepAnAdmin(ctx context.Context, tx pgx.Tx) error {
 		return err
 	}
 	var left bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE role = 'admin' AND status = 'active')`).Scan(&left)
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users u JOIN staff_role r ON r.id = u.role_id WHERE r.is_admin AND u.status = 'active')`).Scan(&left)
 	if err == nil && !left {
 		return rest.Conflict("Cần có ít nhất một quản trị viên đang hoạt động.")
 	}

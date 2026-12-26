@@ -8,6 +8,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -259,7 +260,7 @@ func TestOnlyInvitedPeopleGetIn(t *testing.T) {
 	app.idp.LoginAs("bob")
 	app.browser(t).wantLoginError("/auth/login", "no_access")
 
-	alice.want(201, "POST", "/v1/users", `{"name":"Bob","email":"Bob@example.com","role":"viewer","status":"invited"}`)
+	alice.want(201, "POST", "/v1/users", `{"name":"Bob","email":"Bob@example.com","roleId":3,"status":"invited"}`)
 	app.idp.Override(map[string]any{"email_verified": false})
 	app.idp.LoginAs("bob")
 	app.browser(t).wantLoginError("/auth/login", "no_access")
@@ -283,11 +284,24 @@ func TestOnlyInvitedPeopleGetIn(t *testing.T) {
 	app.browser(t).wantLoginError("/auth/login", "no_access")
 }
 
-func TestRoles(t *testing.T) {
+// staff adds someone with a new role that lets them do only this, and signs them in.
+func (a *testApp) staff(t *testing.T, name string, permissions ...string) *browser {
+	t.Helper()
+	if permissions == nil {
+		permissions = []string{}
+	}
+	if _, err := a.pool.Exec(t.Context(), `WITH r AS (INSERT INTO staff_role (name, permissions) VALUES ($1, $2) RETURNING id)
+		INSERT INTO users (name, email, role_id, status) SELECT $1, $1 || '@example.com', id, 'invited' FROM r`, name, permissions); err != nil {
+		t.Fatal(err)
+	}
+	return a.login(t, name)
+}
+
+func TestBuiltInRoles(t *testing.T) {
 	app := newTestApp(t)
 	alice := app.login(t, "alice")
-	for _, role := range []string{"viewer", "editor"} {
-		alice.want(201, "POST", "/v1/users", fmt.Sprintf(`{"name":"X","email":"%s@example.com","role":"%[1]s","status":"invited"}`, role))
+	for id, role := range map[int]string{2: "editor", 3: "viewer"} {
+		alice.want(201, "POST", "/v1/users", fmt.Sprintf(`{"name":"X","email":"%s@example.com","roleId":%d,"status":"invited"}`, role, id))
 	}
 	viewer, editor := app.login(t, "viewer"), app.login(t, "editor")
 
@@ -296,9 +310,88 @@ func TestRoles(t *testing.T) {
 	editor.want(201, "POST", "/v1/customers", `{"firstName":"A"}`)
 	for _, b := range []*browser{viewer, editor} {
 		b.want(403, "GET", "/v1/users", "")
-		b.want(403, "PATCH", "/v1/users/1", `{"role":"admin"}`)
+		b.want(403, "GET", "/v1/roles", "")
+		b.want(403, "PATCH", "/v1/users/1", `{"roleId":1}`)
 	}
 	// Someone must stay in charge.
-	alice.want(409, "PATCH", "/v1/users/1", `{"role":"editor"}`)
+	alice.want(409, "PATCH", "/v1/users/1", `{"roleId":2}`)
 	alice.want(409, "DELETE", "/v1/users/1", "")
+	alice.want(409, "PATCH", "/v1/users/1", `{"roleId":12345}`)
+}
+
+func TestPermissions(t *testing.T) {
+	app := newTestApp(t)
+	alice := app.login(t, "alice")
+	seller := app.staff(t, "seller", "orders.view", "orders.pay")
+	seller.want(200, "GET", "/v1/orders", "")
+	seller.want(403, "GET", "/v1/dashboard/summary", "")
+	seller.want(403, "GET", "/v1/customers", "")
+	// Allowed gets past the check: there is no such order.
+	key := `"key":"6d6b0a5c-6d0e-4a0b-9a35-111111111111"`
+	seller.want(404, "POST", "/v1/orders/99/payments", `{`+key+`,"amount":1,"gateway":"cash"}`)
+	seller.want(403, "POST", "/v1/orders/99/refunds", `{`+key+`,"amount":1,"keepOwing":false}`)
+	seller.want(403, "POST", "/v1/orders/batch/shipments", `{`+key+`,"items":[{"orderId":99}]}`)
+
+	// A change to a role counts from the next request on.
+	if _, err := app.pool.Exec(t.Context(), `UPDATE staff_role SET permissions = '{customers.view}' WHERE name = 'seller'`); err != nil {
+		t.Fatal(err)
+	}
+	seller.want(403, "GET", "/v1/orders", "")
+	seller.want(200, "GET", "/v1/customers", "")
+
+	var me struct {
+		Role        string
+		Admin       bool
+		Permissions []string
+	}
+	seller.want(200, "GET", "/v1/me", "").decode(t, &me)
+	if me.Role != "seller" || me.Admin || !slices.Equal(me.Permissions, []string{"customers.view"}) {
+		t.Errorf("seller: %+v", me)
+	}
+	alice.want(200, "GET", "/v1/me", "").decode(t, &me)
+	if !me.Admin || !slices.Contains(me.Permissions, "orders.refund") {
+		t.Errorf("admin: %+v", me)
+	}
+}
+
+// Someone whose role allows nothing reaches only their own settings, and the
+// lists that forms choose from.
+func TestRoleWithoutPermissions(t *testing.T) {
+	app := newTestApp(t)
+	app.login(t, "alice")
+	b := app.staff(t, "nobody")
+	var spec struct {
+		Paths map[string]map[string]any
+	}
+	b.want(200, "GET", "/openapi.json", "").decode(t, &spec)
+	open := []string{}
+	for path, ops := range spec.Paths {
+		for method := range ops {
+			address := regexp.MustCompile(`\{\w+\}`).ReplaceAllString(path, "1")
+			if b.do(strings.ToUpper(method), address, "").status != http.StatusForbidden {
+				open = append(open, strings.ToUpper(method)+" "+path)
+			}
+		}
+	}
+	slices.Sort(open)
+	want := []string{
+		"DELETE /v1/list-columns/{list}", "DELETE /v1/saved-views/{id}",
+		"GET /v1/categories", "GET /v1/channels", "GET /v1/customer-groups", "GET /v1/list-settings", "GET /v1/locations",
+		"GET /v1/me", "GET /v1/payment-gateway", "GET /v1/shipping-zones", "GET /v1/shipping-zones/{id}",
+		"PATCH /v1/saved-views/{id}", "POST /v1/saved-views", "PUT /v1/list-columns/{list}",
+	}
+	if !slices.Equal(open, want) {
+		t.Errorf("open to everyone:\n got %q\nwant %q", open, want)
+	}
+}
+
+func TestInitialStockNeedsPermission(t *testing.T) {
+	app := newTestApp(t)
+	app.login(t, "alice")
+	b := app.staff(t, "writer", "products.view", "products.edit")
+	product := func(stock int) string {
+		return fmt.Sprintf(`{"title":"A","handle":"a","status":"active","options":[],"variants":[{"optionValues":[],"price":1000,"taxable":true,"oversell":false,"sku":"","tracked":true,"requiresShipping":true,"initialStock":%d}]}`, stock)
+	}
+	b.want(403, "POST", "/v1/products", product(5))
+	b.want(201, "POST", "/v1/products", product(0))
 }

@@ -3,10 +3,13 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 
 import { ButtonLink } from '../../../../components/links'
 import { toast } from '../../../../components/toaster'
+import { allRolesQuery } from '../../../../features/roles/api'
 import { usersResource } from '../../../../features/users/api'
+import { loadQuery } from '../../../../lib/route-loading'
 import { UserForm } from '../-components/user-form'
 
 export const Route = createFileRoute('/_app/users_/$userId/edit')({
+  loader: ({ context }) => loadQuery(context.queryClient, allRolesQuery),
   component: EditUser,
 })
 
@@ -23,7 +26,7 @@ function EditUser() {
 
   return (
     <UserForm
-      values={{ name: user.name, email: user.email, role: user.role, status: user.status }}
+      values={{ name: user.name, email: user.email, roleId: user.roleId, status: user.status }}
       submitLabel="Lưu thay đổi"
       saving={saving}
       error={save.error}

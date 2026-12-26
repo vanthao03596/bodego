@@ -110,30 +110,36 @@ func (s *Service) signIn(ctx context.Context, code string, f flow) (token string
 	return token, expires, nil
 }
 
+// account is the part of a user that decides whether they get in.
+type account struct {
+	ID     int64
+	Status string
+}
+
 // findUser returns the account of the person who just proved who they are. An
 // identity alone is not enough: an admin must have added their email address.
-func (s *Service) findUser(ctx context.Context, id *oidc.IDToken, email string, verified bool, name string) (dbgen.User, error) {
-	user, err := s.q.SignInKnownUser(ctx, dbgen.SignInKnownUserParams{Issuer: id.Issuer, Subject: id.Subject, Name: name})
+func (s *Service) findUser(ctx context.Context, id *oidc.IDToken, email string, verified bool, name string) (account, error) {
+	known, err := s.q.SignInKnownUser(ctx, dbgen.SignInKnownUserParams{Issuer: id.Issuer, Subject: id.Subject, Name: name})
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return user, err
+		return account(known), err
 	}
 	if email == "" || !verified {
-		return user, fmt.Errorf("%w: the provider did not verify an email address", errNoAccess)
+		return account{}, fmt.Errorf("%w: the provider did not verify an email address", errNoAccess)
 	}
-	user, err = s.q.AcceptInvitation(ctx, dbgen.AcceptInvitationParams{Issuer: id.Issuer, Subject: id.Subject, Email: email})
+	invited, err := s.q.AcceptInvitation(ctx, dbgen.AcceptInvitationParams{Issuer: id.Issuer, Subject: id.Subject, Email: email})
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return user, err
+		return account(invited), err
 	}
 	if s.cfg.FirstAdminEmail != "" && strings.EqualFold(email, s.cfg.FirstAdminEmail) {
 		if name == "" {
 			name = email
 		}
-		user, err = s.q.CreateFirstAdmin(ctx, dbgen.CreateFirstAdminParams{Email: email, Name: name, Issuer: id.Issuer, Subject: id.Subject})
+		first, err := s.q.CreateFirstAdmin(ctx, dbgen.CreateFirstAdminParams{Email: email, Name: name, Issuer: id.Issuer, Subject: id.Subject})
 		if !errors.Is(err, pgx.ErrNoRows) {
-			return user, err
+			return account(first), err
 		}
 	}
-	return user, fmt.Errorf("%w: not on the staff list", errNoAccess)
+	return account{}, fmt.Errorf("%w: not on the staff list", errNoAccess)
 }
 
 var (
@@ -141,15 +147,15 @@ var (
 	errNoAccess  = errors.New("no access")
 )
 
-func (s *Service) userForToken(ctx context.Context, token string) (dbgen.User, error) {
+func (s *Service) userForToken(ctx context.Context, token string) (Person, error) {
 	if token == "" {
-		return dbgen.User{}, errNoSession
+		return Person{}, errNoSession
 	}
 	user, err := s.q.GetSessionUser(ctx, hash(token))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return dbgen.User{}, errNoSession
+		return Person{}, errNoSession
 	}
-	return user, err
+	return Person(user), err
 }
 
 func hash(token string) []byte {

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 import { ApiError } from '../api/errors'
 import { http } from '../api/http'
+import type { Permission } from './permissions'
 import { SESSION_KEY, session, sessionUserSchema } from './session'
 
 let loading: Promise<void> | undefined
@@ -59,8 +60,12 @@ export function useSessionUser() {
   return useSyncExternalStore(session.subscribe, auth.getUser)
 }
 
+/** Whether the signed-in person may do this. The API checks it again. */
+export function useCan(permission: Permission) {
+  return useSessionUser()?.permissions.includes(permission) ?? false
+}
+
 /** Whether the signed-in person may change the shop. The API checks this again. */
 export function useCanEdit() {
-  const role = useSessionUser()?.role
-  return role === 'admin' || role === 'editor'
+  return useCan('products.edit')
 }

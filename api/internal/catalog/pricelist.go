@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -94,10 +95,10 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
 				FROM price_list l WHERE strpos(search_text(l.name), search_text(@q)) > 0`,
 			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name"), "adjustmentBps": "adjustment_bps"},
 		}))
-	})
+	}, auth.Needs(auth.DiscountsView))
 	rest.Handle(api, http.MethodGet, "/v1/price-lists/{id}", "Get a price list", func(ctx context.Context, in *rest.ID) (*rest.Output[PriceList], error) {
 		return rest.Reply(readPriceList(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.DiscountsView))
 	rest.Handle(api, http.MethodPost, "/v1/price-lists", "Add a price list", func(ctx context.Context, in *rest.Input[PriceListFields]) (*rest.Output[PriceList], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			c := columns(in.Body)
@@ -108,7 +109,7 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
 			}
 			return id, savePriceListParts(ctx, tx, id, in.Body)
 		}, readPriceList)
-	}, rest.Created)
+	}, rest.Created, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/price-lists/{id}", "Change a price list", func(ctx context.Context, in *rest.Change[PriceListFields]) (*rest.Output[PriceList], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			if err := columns(in.Body).Update(ctx, tx, "price_list", in.ID); err != nil {
@@ -116,10 +117,10 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
 			}
 			return in.ID, savePriceListParts(ctx, tx, in.ID, in.Body)
 		}, readPriceList)
-	})
+	}, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/price-lists/{id}", "Delete a price list", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM price_list WHERE id = $1`, in.ID))
-	})
+	}, auth.Needs(auth.DiscountsEdit))
 }
 
 func savePriceListParts(ctx context.Context, tx pgx.Tx, id int64, in PriceListFields) error {

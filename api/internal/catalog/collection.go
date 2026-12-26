@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -87,10 +88,10 @@ func registerCollections(api huma.API, pool *pgxpool.Pool) {
 				FROM collection c WHERE strpos(search_text(c.title || ' ' || c.handle), search_text(@q)) > 0`,
 			Sorts: map[string]string{"": rest.ByText("title"), "title": rest.ByText("title"), "productCount": "product_count"},
 		}))
-	})
+	}, auth.Needs(auth.ProductsView))
 	rest.Handle(api, http.MethodGet, "/v1/collections/{id}", "Get a collection", func(ctx context.Context, in *rest.ID) (*rest.Output[Collection], error) {
 		return rest.Reply(readCollection(ctx, pool, in.ID))
-	})
+	}, auth.Needs(auth.ProductsView))
 	rest.Handle(api, http.MethodPost, "/v1/collections", "Add a collection", func(ctx context.Context, in *rest.Input[CollectionFields]) (*rest.Output[Collection], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			id, err := collectionColumns(in.Body).Insert(ctx, tx, "collection")
@@ -99,7 +100,7 @@ func registerCollections(api huma.API, pool *pgxpool.Pool) {
 			}
 			return id, saveCollectionParts(ctx, tx, id, in.Body)
 		}, readCollection)
-	}, rest.Created)
+	}, rest.Created, auth.Needs(auth.ProductsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/collections/{id}", "Change a collection", func(ctx context.Context, in *rest.Change[CollectionFields]) (*rest.Output[Collection], error) {
 		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 			if err := collectionColumns(in.Body).Update(ctx, tx, "collection", in.ID); err != nil {
@@ -107,10 +108,10 @@ func registerCollections(api huma.API, pool *pgxpool.Pool) {
 			}
 			return in.ID, saveCollectionParts(ctx, tx, in.ID, in.Body)
 		}, readCollection)
-	})
+	}, auth.Needs(auth.ProductsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/collections/{id}", "Delete a collection", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM collection WHERE id = $1`, in.ID))
-	})
+	}, auth.Needs(auth.ProductsDelete))
 }
 
 func collectionColumns(in CollectionFields) *rest.Columns {

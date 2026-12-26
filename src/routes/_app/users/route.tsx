@@ -1,20 +1,18 @@
+import { useQuery } from '@tanstack/react-query'
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { PlusIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
-import { FilterChips, ListToolbar, SelectFilter } from '../../../components/list'
+import { RecordField } from '../../../components/form-fields'
+import { FilterChips, ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
-import {
-  userRoleLabels,
-  userRoles,
-  userSortKeys,
-  userStatusLabels,
-  userStatuses,
-} from '../../../features/users/model'
+import { userSortKeys, userStatusLabels, userStatuses } from '../../../features/users/model'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { allRolesQuery } from '../../../features/roles/api'
 import { usersResource } from '../../../features/users/api'
+import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
 
 /*
@@ -32,7 +30,7 @@ const usersSearch = createListSearch({
   sortKeys: userSortKeys,
   defaultSort: 'name',
   filters: {
-    role: z.enum(userRoles).optional().catch(undefined),
+    roleId: z.number().int().positive().optional().catch(undefined),
     status: z.array(z.enum(userStatuses)).default([]).catch([]),
   },
 })
@@ -41,6 +39,7 @@ export const Route = createFileRoute('/_app/users')({
   validateSearch: usersSearch.schema,
   // Default values stay out of the URL: `/users` and `/users?page=1` are the same link.
   search: { middlewares: [stripSearchParams({ ...usersSearch.defaults, status: [] })] },
+  loader: ({ context }) => deferQuery(context.queryClient, allRolesQuery),
   head: () => ({ meta: [{ title: pageTitle('Nhân viên') }] }),
   component: UsersLayout,
 })
@@ -50,7 +49,7 @@ function UsersLayout() {
     <div className="space-y-5">
       <PageHeader
         title="Nhân viên"
-        description="Những người đăng nhập được vào đây. Người xem chỉ xem, biên tập viên quản lý cửa hàng, quản trị viên quản lý cả nhân viên."
+        description="Những người đăng nhập được vào đây. Mỗi người có một vai trò, và vai trò quyết định họ làm được gì."
         actions={
           <ButtonLink to="/users/new" variant="primary">
             <PlusIcon />
@@ -65,22 +64,28 @@ function UsersLayout() {
 }
 
 function Toolbar() {
-  const { role, status } = Route.useSearch()
+  const { roleId, status } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const { data: roles } = useQuery(allRolesQuery)
   return (
     <ListToolbar
       list="users"
       columns={columns}
       file={{ name: 'nhan-vien', rows: usersResource.api.list }}
       placeholder="Tên hoặc email"
-      filters={[role, status]}
+      filters={[roleId, status]}
     >
-      <SelectFilter
+      <RecordField
         label="Vai trò"
         emptyLabel="Tất cả vai trò"
-        param="role"
-        options={userRoles}
-        labels={userRoleLabels}
-        value={role}
+        options={roles?.items ?? []}
+        value={roleId}
+        onValueChange={(id) =>
+          navigate({
+            search: (prev) => ({ ...prev, roleId: id ?? undefined, page: 1 }),
+            resetScroll: false,
+          })
+        }
       />
       <FilterChips
         label="Trạng thái"

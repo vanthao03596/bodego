@@ -83,7 +83,7 @@ function UserLayout() {
           <p className="text-sm text-muted-foreground">{user.email}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <RoleBadge role={user.role} />
+          <RoleBadge role={user.role} admin={user.admin} />
           <UserStatusBadge status={user.status} />
           <DeleteUserButton user={user} />
         </div>

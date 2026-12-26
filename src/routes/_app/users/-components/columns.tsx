@@ -2,7 +2,7 @@ import { RowLink } from '../../../../components/links'
 import { Avatar } from '../../../../components/ui'
 import { RoleBadge, UserStatusBadge } from '../../../../features/users/badges'
 import { formatDate } from '../../../../lib/format'
-import { userRoleLabels, userStatusLabels } from '../../../../features/users/model'
+import { userStatusLabels } from '../../../../features/users/model'
 import type { User, UserSortKey } from '../../../../features/users/model'
 import type { ListColumn } from '../../../../components/list'
 
@@ -34,8 +34,8 @@ export const columns: Array<ListColumn<User, UserSortKey>> = [
     id: 'role',
     phone: 'plain',
     header: 'Vai trò',
-    value: ({ role }) => userRoleLabels[role],
-    cell: (user) => <RoleBadge role={user.role} />,
+    value: ({ role }) => role,
+    cell: (user) => <RoleBadge role={user.role} admin={user.admin} />,
   },
   {
     id: 'status',

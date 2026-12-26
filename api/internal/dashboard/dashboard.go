@@ -7,6 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -64,7 +65,7 @@ func Register(api huma.API, pool *pgxpool.Pool, timezone string) {
 	}
 	rest.Handle(api, http.MethodGet, "/v1/dashboard/summary", "Sum up today or the last days", func(ctx context.Context, in *input) (*rest.Output[Summary], error) {
 		return rest.Reply(read(ctx, pool, timezone, map[string]int{"today": 1, "7d": 7, "30d": 30, "90d": 90}[in.Range]))
-	})
+	}, auth.Needs(auth.ReportsView))
 }
 
 func read(ctx context.Context, db rest.DB, timezone string, days int) (Summary, error) {
