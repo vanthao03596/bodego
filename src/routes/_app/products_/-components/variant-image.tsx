@@ -35,12 +35,14 @@ export function VariantImageButton({
   indexes,
   label,
   onClick,
+  small = false,
 }: {
   control: FormControl
   images: ReadonlyArray<ProductImage>
   indexes: ReadonlyArray<number>
   label: string
   onClick: () => void
+  small?: boolean
 }) {
   const imageIds = useWatch({
     control,
@@ -52,7 +54,8 @@ export function VariantImageButton({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        'size-9 shrink-0 overflow-hidden p-0 pointer-coarse:size-11',
+        'shrink-0 overflow-hidden p-0 pointer-coarse:size-11',
+        small ? 'size-8' : 'size-9',
         !imageId && 'border-dashed text-(--ui-muted-foreground)',
       )}
     >

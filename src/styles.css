@@ -169,6 +169,10 @@
       border-radius: var(--ui-radius);
     }
 
+    tr[data-nested] {
+      margin-inline-start: 1rem;
+    }
+
     :is(td, th[scope='row']) {
       padding: 0;
       text-align: start;

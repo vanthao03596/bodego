@@ -138,6 +138,7 @@ export function VariantTable({
         label={nameOf(fields[index].optionValues.filter((_, option) => option !== grouped))}
         saved={product?.variants.find(({ id }) => id === fields[index].id)}
         isNew={product === undefined}
+        nested={grouped !== null}
         images={images}
         onPicture={() => setPicturing([index])}
         selected={selected.has(keyOf(fields[index].optionValues))}
@@ -471,6 +472,7 @@ function VariantRow({
   label,
   saved,
   isNew,
+  nested,
   images,
   onPicture,
   selected,
@@ -485,6 +487,8 @@ function VariantRow({
   saved?: Product['variants'][number]
   /** The whole product is, so every variant has its first stock to fill in. */
   isNew: boolean
+  /** It's below the row of its group. */
+  nested: boolean
   images: ReadonlyArray<ProductImage>
   onPicture: () => void
   selected: boolean
@@ -495,20 +499,24 @@ function VariantRow({
   const name = nameOf(variant.optionValues)
   const rowErrors = errors?.[index]
   return (
-    <tr className={cn('align-top', selected && 'bg-blue-50 dark:bg-blue-950/40')}>
+    <tr
+      data-nested={nested || undefined}
+      className={cn('align-top', selected && 'bg-blue-50 dark:bg-blue-950/40')}
+    >
       <td data-select className="py-2.5 pl-2">
         <SelectBox label={`Chọn ${name}`} total={1} chosen={selected ? 1 : 0} onSelect={onSelect} />
       </td>
-      <td data-heading="Ảnh" className="py-1.5 pl-2">
+      <td data-heading="Ảnh" className={cn('py-1.5', nested ? 'pl-6' : 'pl-2')}>
         <VariantImageButton
           control={control}
           images={images}
           indexes={[index]}
           label={`Ảnh ${name}`}
           onClick={onPicture}
+          small={nested}
         />
       </td>
-      <th scope="row" className="px-2 py-2 font-medium">
+      <th scope="row" className={cn('py-2 pr-2 font-medium', nested ? 'pl-7' : 'pl-2')}>
         {label}
         <Facts control={control} index={index} />
       </th>
