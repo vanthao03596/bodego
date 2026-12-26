@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
 import { toLocalInput } from '../../lib/format'
+import { variantColorSchema } from '../colors/api'
 import { moneyText, optionalMoney, requiredMoney } from '../../lib/money'
 
 export const productStatuses = ['draft', 'active', 'archived'] as const
@@ -41,7 +42,20 @@ const imageSchema = z.object({ id: z.string(), alt: z.string() })
 export type ProductImage = z.infer<typeof imageSchema>
 export const imageUrl = (id: string) => `/images/${id}`
 
-const optionSchema = z.object({ name: z.string(), values: z.array(z.string()) })
+export const optionDisplays = ['buttons', 'dropdown', 'color', 'image'] as const
+export type OptionDisplay = (typeof optionDisplays)[number]
+export const optionDisplayLabels: Record<OptionDisplay, string> = {
+  buttons: 'Nút chữ',
+  dropdown: 'Danh sách thả xuống',
+  color: 'Ô màu',
+  image: 'Ô ảnh',
+}
+
+const optionSchema = z.object({
+  name: z.string(),
+  display: z.enum(optionDisplays),
+  values: z.array(z.string()),
+})
 
 export const productSchema = z.object({
   id: z.number().int(),
@@ -92,6 +106,8 @@ export const variantRowSchema = z.object({
   available: z.number().int(),
   /** Its own image, or else the product's first. */
   imageId: z.string().nullable(),
+  /** Of the option that shows as colors, if any. */
+  color: variantColorSchema,
 })
 export type VariantRow = z.infer<typeof variantRowSchema>
 
@@ -177,6 +193,7 @@ export const productFormSchema = z.object({
   options: z.array(
     z.object({
       name: z.string().trim().min(1, 'Nhập tên.').max(50, 'Nhập tối đa 50 ký tự.'),
+      display: z.enum(optionDisplays),
       values: z.array(z.string().trim().min(1, 'Nhập giá trị.')),
     }),
   ),

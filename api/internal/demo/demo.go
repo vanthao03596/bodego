@@ -125,16 +125,16 @@ func (d *shop) products(ctx context.Context) error {
 		}
 		position := 0
 		for _, option := range []struct {
-			name   string
-			values []string
-		}{{"Màu", p.colors}, {"Size", p.sizes}} {
+			name, display string
+			values        []string
+		}{{"Màu", "color", p.colors}, {"Size", "buttons", p.sizes}} {
 			if len(option.values) == 0 {
 				continue
 			}
 			position++
-			if err := d.exec(ctx, `WITH o AS (INSERT INTO product_option (product_id, name, position) VALUES ($1, $2, $3) RETURNING id)
+			if err := d.exec(ctx, `WITH o AS (INSERT INTO product_option (product_id, name, position, display) VALUES ($1, $2, $3, $5) RETURNING id)
 				INSERT INTO product_option_value (option_id, name, position) SELECT o.id, v.name, v.n FROM o, unnest($4::text[]) WITH ORDINALITY v(name, n)`,
-				id, option.name, position, option.values); err != nil {
+				id, option.name, position, option.values, option.display); err != nil {
 				return err
 			}
 		}

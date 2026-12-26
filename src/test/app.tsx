@@ -127,6 +127,8 @@ export function fakeApi() {
         pageSize: 100,
         pageCount: 1,
       }),
+      // The product form finds the colors of option values in it.
+      'GET /v1/colors': () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 }),
       'GET /v1/list-settings': () => ({ views: [], columns: [] }),
       'GET /v1/orders': () => ({ items: [], total: 0, page: 1, pageSize: 1, pageCount: 0 }),
     } as Record<string, Handler>,

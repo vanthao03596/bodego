@@ -31,7 +31,7 @@ internal/store/      the shop's rules that need the database: carts, placing ord
                      payments, shipping, returns, refunds, stock
 internal/pricing/    discounts, tax and shipping prices; no database
 internal/order/      orders and draft orders over HTTP
-internal/catalog/    products, images, collections, categories, sales channels, price lists
+internal/catalog/    products, images, collections, categories, colors, sales channels, price lists
 internal/payment/    payment links and gateways
 internal/inventory/  stock, locations and transfers
 internal/customer/   customers and groups

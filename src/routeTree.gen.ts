@@ -17,6 +17,7 @@ import { Route as AppActivityRouteRouteImport } from './routes/_app/activity/rou
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
 import { Route as AppChannelsRouteImport } from './routes/_app/channels'
 import { Route as AppCollectionsRouteRouteImport } from './routes/_app/collections/route'
+import { Route as AppColorsRouteImport } from './routes/_app/colors'
 import { Route as AppCustomerGroupsRouteImport } from './routes/_app/customer-groups'
 import { Route as AppCustomersRouteRouteImport } from './routes/_app/customers/route'
 import { Route as AppDashboardRouteRouteImport } from './routes/_app/dashboard/route'
@@ -104,6 +105,11 @@ const AppChannelsRoute = AppChannelsRouteImport.update({
 const AppCollectionsRouteRoute = AppCollectionsRouteRouteImport.update({
   id: '/collections',
   path: '/collections',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppColorsRoute = AppColorsRouteImport.update({
+  id: '/colors',
+  path: '/colors',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCustomerGroupsRoute = AppCustomerGroupsRouteImport.update({
@@ -372,6 +378,7 @@ export interface FileRoutesByFullPath {
   '/users': typeof AppUsersRouteRouteWithChildren
   '/categories': typeof AppCategoriesRoute
   '/channels': typeof AppChannelsRoute
+  '/colors': typeof AppColorsRoute
   '/customer-groups': typeof AppCustomerGroupsRoute
   '/locations': typeof AppLocationsRoute
   '/roles': typeof AppRolesRoute
@@ -419,6 +426,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AppDashboardRouteRoute
   '/categories': typeof AppCategoriesRoute
   '/channels': typeof AppChannelsRoute
+  '/colors': typeof AppColorsRoute
   '/customer-groups': typeof AppCustomerGroupsRoute
   '/locations': typeof AppLocationsRoute
   '/roles': typeof AppRolesRoute
@@ -478,6 +486,7 @@ export interface FileRoutesById {
   '/_app/users': typeof AppUsersRouteRouteWithChildren
   '/_app/categories': typeof AppCategoriesRoute
   '/_app/channels': typeof AppChannelsRoute
+  '/_app/colors': typeof AppColorsRoute
   '/_app/customer-groups': typeof AppCustomerGroupsRoute
   '/_app/locations': typeof AppLocationsRoute
   '/_app/roles': typeof AppRolesRoute
@@ -538,6 +547,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/categories'
     | '/channels'
+    | '/colors'
     | '/customer-groups'
     | '/locations'
     | '/roles'
@@ -585,6 +595,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/categories'
     | '/channels'
+    | '/colors'
     | '/customer-groups'
     | '/locations'
     | '/roles'
@@ -643,6 +654,7 @@ export interface FileRouteTypes {
     | '/_app/users'
     | '/_app/categories'
     | '/_app/channels'
+    | '/_app/colors'
     | '/_app/customer-groups'
     | '/_app/locations'
     | '/_app/roles'
@@ -747,6 +759,13 @@ declare module '@tanstack/react-router' {
       path: '/collections'
       fullPath: '/collections'
       preLoaderRoute: typeof AppCollectionsRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/colors': {
+      id: '/_app/colors'
+      path: '/colors'
+      fullPath: '/colors'
+      preLoaderRoute: typeof AppColorsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/customer-groups': {
@@ -1247,6 +1266,7 @@ interface AppRouteChildren {
   AppUsersRouteRoute: typeof AppUsersRouteRouteWithChildren
   AppCategoriesRoute: typeof AppCategoriesRoute
   AppChannelsRoute: typeof AppChannelsRoute
+  AppColorsRoute: typeof AppColorsRoute
   AppCustomerGroupsRoute: typeof AppCustomerGroupsRoute
   AppLocationsRoute: typeof AppLocationsRoute
   AppRolesRoute: typeof AppRolesRoute
@@ -1290,6 +1310,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppUsersRouteRoute: AppUsersRouteRouteWithChildren,
   AppCategoriesRoute: AppCategoriesRoute,
   AppChannelsRoute: AppChannelsRoute,
+  AppColorsRoute: AppColorsRoute,
   AppCustomerGroupsRoute: AppCustomerGroupsRoute,
   AppLocationsRoute: AppLocationsRoute,
   AppRolesRoute: AppRolesRoute,

@@ -33,7 +33,7 @@ const (
 	ContactsView Permission = "contacts.view"
 
 	ProductsView   Permission = "products.view" // Also collections.
-	ProductsEdit   Permission = "products.edit" // Also categories.
+	ProductsEdit   Permission = "products.edit" // Also categories and colors.
 	ProductsDelete Permission = "products.delete"
 
 	CostsView Permission = "costs.view" // Seeing what products cost the shop, and with products.edit changing it.

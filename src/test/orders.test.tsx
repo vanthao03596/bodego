@@ -100,6 +100,7 @@ const shirt: VariantRow = {
   title: 'M',
   sku: 'S-M',
   price: 150_000,
+  color: { hex: '#1a1a1a', hex2: null },
   tracked: true,
   imageId: null,
   available: 9,
@@ -793,6 +794,14 @@ describe('the address of a new order', () => {
     await user.click(await screen.findByRole('combobox', { name: 'Thêm sản phẩm' }))
     await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
   }
+
+  it('starts with a product, with its color in the list', async () => {
+    const user = userEvent.setup()
+    await start(user)
+    await user.click(screen.getByRole('combobox', { name: 'Thêm sản phẩm' }))
+    const option = await screen.findByRole('option', { name: /Shirt, M/ })
+    expect(option.querySelector('[data-swatch="#1a1a1a"]')).toBeTruthy()
+  })
 
   it("is read from the customer's message", async () => {
     const user = userEvent.setup()

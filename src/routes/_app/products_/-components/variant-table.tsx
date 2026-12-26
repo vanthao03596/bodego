@@ -17,6 +17,9 @@ import {
   MenuTrigger,
 } from '../../../../components/menu'
 import { FormNumberInput, NumberInput } from '../../../../components/number-input'
+import { useColorOf } from '../../../../features/colors/api'
+import type { Paint } from '../../../../features/colors/api'
+import { Swatch } from '../../../../features/colors/swatch'
 import { formatCount } from '../../../../lib/format'
 import { moneyText, parseMoney } from '../../../../lib/money'
 import { useCan } from '../../../../lib/auth/auth'
@@ -101,6 +104,8 @@ export function VariantTable({
   // Groups of one option would have one variant each.
   const grouped = options.length > 1 && options[Number(groupBy)] ? Number(groupBy) : null
   const all = fields.map((_, index) => index)
+  const colorOf = useColorOf()
+  const colored = options.findIndex(({ display }) => display === 'color')
   const groups =
     grouped === null
       ? [{ value: null, indexes: all }]
@@ -145,6 +150,11 @@ export function VariantTable({
         index={index}
         variant={fields[index]}
         label={nameOf(fields[index].optionValues.filter((_, option) => option !== grouped))}
+        color={
+          colored === -1 || colored === grouped
+            ? null
+            : colorOf(fields[index].optionValues[colored])
+        }
         saved={product?.variants.find(({ id }) => id === fields[index].id)}
         isNew={product === undefined}
         nested={grouped !== null}
@@ -239,6 +249,7 @@ export function VariantTable({
                 key={value}
                 control={form.control}
                 name={value}
+                color={grouped === colored ? colorOf(value) : null}
                 indexes={indexes}
                 available={availableIn(product, indexes, fields)}
                 open={open}
@@ -342,6 +353,7 @@ function Heading({ className, children }: { className?: string; children: string
 interface VariantGroupProps {
   control: FormControl
   name: string
+  color: Paint | null
   indexes: ReadonlyArray<number>
   available: number | null
   open: boolean
@@ -358,6 +370,7 @@ interface VariantGroupProps {
 function VariantGroup({
   control,
   name,
+  color,
   indexes,
   available,
   open,
@@ -404,6 +417,7 @@ function VariantGroup({
             <ChevronRightIcon
               className={cn('size-4 shrink-0 transition-transform', open && 'rotate-90')}
             />
+            {color && <Swatch color={color} />}
             <span className="truncate">{name}</span>{' '}
             <span className="font-normal text-muted-foreground">{formatCount(indexes.length)}</span>
           </Button>
@@ -469,6 +483,7 @@ function VariantRow({
   index,
   variant,
   label,
+  color,
   saved,
   isNew,
   nested,
@@ -483,6 +498,7 @@ function VariantRow({
   variant: VariantField
   /** What it's called inside its group. */
   label: string
+  color: Paint | null
   saved?: Product['variants'][number]
   /** The whole product is, so every variant has its first stock to fill in. */
   isNew: boolean
@@ -518,6 +534,7 @@ function VariantRow({
         />
       </td>
       <th scope="row" className={cn('py-2 pr-2 font-medium', nested ? 'pl-7' : 'pl-2')}>
+        {color && <Swatch color={color} className="mr-1.5 size-3.5 align-[-0.125em]" />}
         {label}
         <Facts control={control} index={index} />
       </th>

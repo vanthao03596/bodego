@@ -1,4 +1,4 @@
-import type { ProductForm, VariantForm } from './model'
+import type { OptionDisplay, ProductForm, VariantForm } from './model'
 
 /*
  * Options (Size: M, L) and variants (M, L) describe each other. Each function
@@ -58,10 +58,14 @@ function sorted(options: Options, variants: ReadonlyArray<VariantForm>) {
   })
 }
 
+/** How an option with this name usually shows. */
+const displayFor = (name: string): OptionDisplay =>
+  /^(màu( sắc)?|colou?r)$/i.test(name.trim().normalize('NFC')) ? 'color' : 'buttons'
+
 /** Every variant so far gets the first value; the other values become new variants. */
 export function addOption(state: OptionState, name: string, values: Array<string>): OptionState {
   return {
-    options: [...state.options, { name, values }],
+    options: [...state.options, { name, display: displayFor(name), values }],
     variants: state.variants.flatMap((variant) =>
       values.map((value, index) => {
         const optionValues = [...variant.optionValues, value]
@@ -98,6 +102,17 @@ export function renameOption(state: OptionState, index: number, name: string): O
   return {
     ...state,
     options: replaceAt(state.options, index, { ...state.options[index], name }),
+  }
+}
+
+export function showOptionAs(
+  state: OptionState,
+  index: number,
+  display: OptionDisplay,
+): OptionState {
+  return {
+    ...state,
+    options: replaceAt(state.options, index, { ...state.options[index], display }),
   }
 }
 

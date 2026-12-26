@@ -7,6 +7,7 @@ import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
 import { allCategoriesQuery } from '../../../features/categories/api'
 import { allChannelsQuery } from '../../../features/channels/api'
+import { allColorsQuery } from '../../../features/colors/api'
 import { productsResource } from '../../../features/products/api'
 import { blankVariant } from '../../../features/products/model'
 import type { ProductForm as Values } from '../../../features/products/model'
@@ -18,6 +19,7 @@ export const Route = createFileRoute('/_app/products_/new')({
     await Promise.all([
       loadQuery(context.queryClient, allChannelsQuery),
       loadQuery(context.queryClient, allCategoriesQuery),
+      loadQuery(context.queryClient, allColorsQuery),
     ])
   },
   head: () => ({ meta: [{ title: pageTitle('Thêm sản phẩm', 'Sản phẩm') }] }),
