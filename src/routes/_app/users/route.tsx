@@ -68,6 +68,7 @@ function Toolbar() {
     <ListToolbar placeholder="Tên hoặc email" filters={[role, status]}>
       <SelectFilter
         label="Vai trò"
+        emptyLabel="Tất cả vai trò"
         param="role"
         options={userRoles}
         labels={userRoleLabels}

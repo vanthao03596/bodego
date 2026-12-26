@@ -146,6 +146,12 @@ restored with Back. `createListSearch` gives every field a `.default()` and a
 `.catch()`, so links only pass what they change and a hand-edited URL falls back
 to defaults. `stripSearchParams` keeps default values out of the URL.
 
+**Filters of a list.** `ListToolbar` keeps them in one row. Few filters are its children and
+stay in view, without labels, so their empty option says of what ("Tất cả danh mục").
+Many go in `more`: behind a button, with the ones that are on next to it. `ListViews` puts
+tabs above the list for what people work from, as on the orders page. Their numbers come
+from `GET /orders/counts`.
+
 **Data loading.** The router coordinates and TanStack Query caches, following
 [the router's TanStack Query guide](https://tanstack.com/router/latest/docs/integrations/query)
 and [Reliable Query Prefetching with TanStack Router](https://tkdodo.eu/blog/reliable-query-prefetching-with-tanstack-router):

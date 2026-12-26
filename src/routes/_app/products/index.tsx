@@ -40,7 +40,7 @@ const columns: Array<Column<ProductRow, ProductSortKey>> = [
     sortKey: 'title',
     cell: (product) => (
       <span className="flex items-center gap-3">
-        <Thumbnail imageId={product.imageId} />
+        <Thumbnail imageId={product.imageId} compact />
         <RowLink to="/products/$productId" params={{ productId: product.id }}>
           {product.title}
         </RowLink>

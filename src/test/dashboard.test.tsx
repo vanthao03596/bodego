@@ -92,6 +92,7 @@ describe('the date filter of orders', () => {
   it('takes two typed days, and is cleared with the others', async () => {
     const user = userEvent.setup()
     const { router } = await openApp('/orders')
+    await user.click(await screen.findByRole('button', { name: 'Thêm bộ lọc' }))
     const from = await screen.findByLabelText<HTMLInputElement>('Ngày đặt: từ ngày')
     const to = screen.getByLabelText<HTMLInputElement>('Ngày đặt: đến ngày')
     await user.type(from, '1/12/2026')
@@ -103,13 +104,15 @@ describe('the date filter of orders', () => {
     await user.click(screen.getAllByText('Xóa bộ lọc')[0])
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('from'))
     expect(router.state.location.search).not.toHaveProperty('to')
-    expect(from.value).toBe('')
-    expect(to.value).toBe('')
+    await user.click(screen.getByRole('button', { name: 'Thêm bộ lọc' }))
+    const cleared = await screen.findByLabelText<HTMLInputElement>('Ngày đặt: từ ngày')
+    expect(cleared.value).toBe('')
   })
 
   it('has the usual ranges next to the calendar', async () => {
     const user = userEvent.setup()
     const { router } = await openApp('/orders')
+    await user.click(await screen.findByRole('button', { name: 'Thêm bộ lọc' }))
     await user.click(await screen.findByRole('button', { name: 'Mở lịch' }))
     await user.click(await screen.findByRole('button', { name: '7 ngày qua' }))
     const now = todayDate()
@@ -119,7 +122,10 @@ describe('the date filter of orders', () => {
   })
 
   it('reads a link that holds only the first day as "until today"', async () => {
+    const user = userEvent.setup()
     await openApp('/orders?from=2026-01-05')
+    await screen.findByRole('link', { name: 'Bỏ lọc Ngày đặt: từ 05/01/2026' })
+    await user.click(screen.getByRole('button', { name: 'Thêm bộ lọc' }))
     const from = await screen.findByLabelText<HTMLInputElement>('Ngày đặt: từ ngày')
     expect(from.value).toBe('05/01/2026')
     expect(screen.getByLabelText<HTMLInputElement>('Ngày đặt: đến ngày').value).not.toBe('')

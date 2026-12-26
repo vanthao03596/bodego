@@ -57,7 +57,7 @@ function DiscountsLayout() {
           options={discountMethods}
           labels={discountMethodLabels}
           value={method}
-          emptyLabel="Tất cả"
+          emptyLabel="Mọi cách áp dụng"
           onValueChange={(next) =>
             navigate({
               search: (prev) => ({ ...prev, method: next, page: 1 }),

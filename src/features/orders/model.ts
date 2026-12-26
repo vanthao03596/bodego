@@ -32,6 +32,15 @@ export const orderNeedLabels: Record<OrderNeed, string> = {
   return: 'Đang trả hàng',
 }
 
+/** How many orders wait for something: the totals of the lists behind the tabs. */
+export const orderCountsSchema = z.object({
+  shipping: z.number().int(),
+  payment: z.number().int(),
+  inTransit: z.number().int(),
+  refund: z.number().int(),
+  return: z.number().int(),
+})
+
 export const orderSortKeys = ['createdAt', 'total', 'customer'] as const
 export type OrderSortKey = (typeof orderSortKeys)[number]
 

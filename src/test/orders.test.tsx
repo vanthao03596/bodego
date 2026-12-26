@@ -72,6 +72,8 @@ const order: Order = {
   events: [],
 }
 
+const noCounts = { shipping: 0, payment: 0, inTransit: 0, refund: 0, return: 0 }
+
 const page = (items: Array<unknown>) => ({
   items,
   total: items.length,
@@ -558,6 +560,55 @@ describe('lists', () => {
     expect(router.state.location.search).toMatchObject({ financial: 'paid' })
   })
 
+  it('have a tab for each thing to do, with its number of orders', async () => {
+    const asked: Array<string> = []
+    api.on['GET /v1/orders/counts'] = () => ({ ...noCounts, shipping: 12, inTransit: 1200 })
+    api.on['GET /v1/orders'] = (_body, query) => {
+      asked.push(`${query.get('needs')} ${query.get('delivery')} ${query.get('financial')}`)
+      return page([row(1, order.createdAt)])
+    }
+    const user = userEvent.setup()
+    const { router } = await openApp('/orders?q=mai&financial=paid&sort=total&page=1')
+    const tabs = within(
+      await screen.findByRole('navigation', { name: 'Đơn hàng theo việc cần làm' }),
+    )
+    const open = () => tabs.getAllByRole('link', { current: true }).map((tab) => tab.textContent)
+    expect(open()).toEqual(['Tất cả'])
+
+    // A tab shows what its number counts, so the filters of the last one go.
+    await user.click(await tabs.findByRole('link', { name: /Chờ giao\s*12/ }))
+    await waitFor(() => expect(asked).toContain('shipping null null'))
+    expect(router.state.location.search).toEqual({ needs: 'shipping', sort: 'total' })
+    expect(open()).toEqual(['Chờ giao12'])
+
+    await user.click(tabs.getByRole('link', { name: /Đang giao\s*1\.200/ }))
+    await waitFor(() => expect(asked).toContain('null in_transit null'))
+    expect(open()).toEqual(['Đang giao1.200'])
+    expect(screen.queryByRole('link', { name: /^Bỏ lọc/ })).toBeNull()
+  })
+
+  it('show the filters that are on, and take them away one by one or all at once', async () => {
+    api.on['GET /v1/orders'] = () => page([row(1, order.createdAt)])
+    const user = userEvent.setup()
+    const { router } = await openApp(
+      '/orders?needs=payment&state=open&delivery=refused&from=2026-12-01&to=2026-12-25',
+    )
+    await screen.findByRole('link', { name: 'Bỏ lọc Ngày đặt: 01/12/2026 đến 25/12/2026' })
+    await user.click(screen.getByRole('link', { name: 'Bỏ lọc Trạng thái: Đang mở' }))
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('state'))
+    expect(router.state.location.search).toMatchObject({ delivery: 'refused', from: '2026-12-01' })
+
+    await user.click(await button('Thêm bộ lọc'))
+    const popover = await screen.findByRole('dialog', { name: 'Bộ lọc' })
+    await choose(user, within(popover).getByLabelText('Thanh toán'), 'Đã thanh toán')
+    await screen.findByRole('link', { name: 'Bỏ lọc Thanh toán: Đã thanh toán' })
+    await user.keyboard('{Escape}')
+
+    await user.click(screen.getByRole('link', { name: 'Xóa bộ lọc' }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^Bỏ lọc/ })).toBeNull())
+    expect(router.state.location.search).toMatchObject({ needs: 'payment' })
+  })
+
   it('are cards on a phone, with the filters behind a button', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query.includes('width'),
@@ -571,11 +622,11 @@ describe('lists', () => {
     expect(screen.queryByRole('table')).toBeNull()
     expect(cards.textContent).toContain('Mai')
 
-    await user.click(await button('Bộ lọc (1)'))
+    await user.click(await button('Bộ lọc'))
     const drawer = await screen.findByRole('dialog', { name: 'Bộ lọc' })
     await user.click(within(drawer).getByRole('link', { name: 'Đang mở' }))
     await user.click(await within(drawer).findByRole('button', { name: 'Xem kết quả' }))
-    await button('Bộ lọc (2)')
+    await button('Bộ lọc (1)')
     await choose(user, screen.getByLabelText('Sắp xếp'), 'Tổng cộng, giảm dần')
     await waitFor(() =>
       expect(router.state.location.search).toMatchObject({
@@ -608,8 +659,8 @@ describe('from any page', () => {
     let asked: string | null = null
     api.on['GET /v1/products'] = () => page([])
     api.on['GET /v1/customers'] = () => page([])
+    api.on['GET /v1/orders/counts'] = () => ({ ...noCounts, shipping: 12 })
     api.on['GET /v1/orders'] = (_body, query) => {
-      if (query.get('needs')) return { ...page([]), total: 12 }
       asked = query.get('q')
       return page([
         {

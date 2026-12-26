@@ -75,7 +75,7 @@ function ProductsLayout() {
         />
         <RecordField
           label="Kênh bán hàng"
-          emptyLabel="Tất cả"
+          emptyLabel="Tất cả kênh bán hàng"
           options={channels?.items ?? []}
           value={channelId}
           onValueChange={(id) =>
@@ -87,7 +87,7 @@ function ProductsLayout() {
         />
         <RecordField
           label="Danh mục"
-          emptyLabel="Tất cả"
+          emptyLabel="Tất cả danh mục"
           options={categories?.items ?? []}
           value={categoryId}
           onValueChange={(id) =>

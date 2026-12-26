@@ -140,6 +140,28 @@ type returnChange[T any] struct {
 	Body     T
 }
 
+// Counts says how many orders wait for something. Each number is the total of the list with that filter.
+type Counts struct {
+	Shipping  int64 `json:"shipping"`
+	Payment   int64 `json:"payment"`
+	InTransit int64 `json:"inTransit"`
+	Refund    int64 `json:"refund"`
+	Return    int64 `json:"return"`
+}
+
+// What an order "o" waits for, in SQL. The list filters by these and Counts counts them.
+const (
+	needsShipping = `(o.cancelled_at IS NULL AND o.closed_at IS NULL AND o.fulfillment_status IN ('unfulfilled', 'partially_fulfilled'))`
+	needsPayment  = `((SELECT balance FROM order_balance b WHERE b.order_id = o.id) < 0)`
+	needsRefund   = `((SELECT balance FROM order_balance b WHERE b.order_id = o.id) > 0)`
+	needsReturn   = `EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status IN ('open', 'requested'))`
+)
+
+// hasParcel is whether an order "o" has a parcel with this delivery status, itself SQL.
+func hasParcel(status string) string {
+	return `EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id AND f.delivery_status = ` + status + `)`
+}
+
 type handlers struct {
 	pool *pgxpool.Pool
 	shop *store.Store
@@ -179,12 +201,12 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 					WHEN 'cancelled' THEN o.cancelled_at IS NOT NULL ELSE true END
 				AND (cardinality(@financial::text[]) = 0 OR o.financial_status = ANY (@financial))
 				AND (cardinality(@fulfillment::text[]) = 0 OR o.fulfillment_status = ANY (@fulfillment))
-				AND (@delivery = '' OR EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id AND f.delivery_status = @delivery))
+				AND (@delivery = '' OR ` + hasParcel("@delivery") + `)
 				AND CASE @needs
-					WHEN 'shipping' THEN o.cancelled_at IS NULL AND o.closed_at IS NULL AND o.fulfillment_status IN ('unfulfilled', 'partially_fulfilled')
-					WHEN 'payment' THEN (SELECT balance FROM order_balance b WHERE b.order_id = o.id) < 0
-					WHEN 'refund' THEN (SELECT balance FROM order_balance b WHERE b.order_id = o.id) > 0
-					WHEN 'return' THEN EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status IN ('open', 'requested'))
+					WHEN 'shipping' THEN ` + needsShipping + `
+					WHEN 'payment' THEN ` + needsPayment + `
+					WHEN 'refund' THEN ` + needsRefund + `
+					WHEN 'return' THEN ` + needsReturn + `
 					ELSE true END
 				AND (@customer = 0 OR o.customer_id = @customer)
 				AND o.created_at >= coalesce(nullif(@from, '')::date::timestamp AT TIME ZONE @timezone, '-infinity')
@@ -193,6 +215,16 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...)},
 			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "total": "total", "customer": rest.ByText("customer")},
 		}))
+	})
+
+	rest.Handle(api, http.MethodGet, "/v1/orders/counts", "Count the orders that wait for something", func(ctx context.Context, _ *struct{}) (*rest.Output[Counts], error) {
+		return rest.Reply(rest.Row[Counts](ctx, pool, `SELECT
+			count(*) FILTER (WHERE `+needsShipping+`) AS shipping,
+			count(*) FILTER (WHERE `+needsPayment+`) AS payment,
+			count(*) FILTER (WHERE `+hasParcel("'in_transit'")+`) AS in_transit,
+			count(*) FILTER (WHERE `+needsRefund+`) AS refund,
+			count(*) FILTER (WHERE `+needsReturn+`) AS return
+			FROM orders o`))
 	})
 
 	rest.Handle(api, http.MethodGet, "/v1/orders/{id}", "Get an order", func(ctx context.Context, in *rest.ID) (*rest.Output[Order], error) {

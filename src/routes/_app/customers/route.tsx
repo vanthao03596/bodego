@@ -64,7 +64,7 @@ function CustomersLayout() {
         />
         <RecordField
           label="Nhóm"
-          emptyLabel="Tất cả"
+          emptyLabel="Tất cả nhóm"
           options={groups?.items ?? []}
           value={groupId}
           onValueChange={(id) =>

@@ -77,6 +77,13 @@ export function fakeApi() {
     /** More endpoints: `api.on['GET /v1/orders/1'] = () => order`. */
     on: {
       // Every page asks how many orders there are to ship.
+      'GET /v1/orders/counts': () => ({
+        shipping: 0,
+        payment: 0,
+        inTransit: 0,
+        refund: 0,
+        return: 0,
+      }),
       'GET /v1/orders': () => ({ items: [], total: 0, page: 1, pageSize: 1, pageCount: 0 }),
     } as Record<string, Handler>,
     /** For paths that aren't known beforehand. Undefined means: not handled. */

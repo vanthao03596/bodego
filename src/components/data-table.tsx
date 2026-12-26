@@ -1,4 +1,5 @@
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
+import { useCallback, useState } from 'react'
 import type { Key, MouseEvent, ReactNode } from 'react'
 
 import type { SortDirection } from '../lib/api/types'
@@ -87,6 +88,23 @@ function pressRow(event: MouseEvent<HTMLElement>) {
   )
 }
 
+/**
+ * Whether the table is wider than its card. The card scrolls only then: a box
+ * that scrolls would keep the column headers from sticking to the page.
+ */
+function useScrollsSideways() {
+  const [scrolls, setScrolls] = useState(false)
+  const ref = useCallback((card: HTMLElement | null) => {
+    const table = card?.querySelector('table')
+    if (!card || !table) return
+    const observer = new ResizeObserver(() => setScrolls(table.offsetWidth > card.clientWidth))
+    observer.observe(card)
+    observer.observe(table)
+    return () => observer.disconnect()
+  }, [])
+  return { ref, scrolls }
+}
+
 export function DataTable<TRow, TSortKey extends string = never>({
   columns,
   rows,
@@ -97,6 +115,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
   selection,
   className,
 }: DataTableProps<TRow, TSortKey>) {
+  const { ref, scrolls } = useScrollsSideways()
   if (useIsPhone()) {
     return (
       <Cards
@@ -110,10 +129,19 @@ export function DataTable<TRow, TSortKey extends string = never>({
     )
   }
   return (
-    <Card className={cn('relative overflow-x-auto', className)}>
+    <Card
+      ref={ref}
+      className={cn('relative', scrolls ? 'overflow-x-auto' : 'overflow-clip', className)}
+    >
       <table className="w-full min-w-[40rem] text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="border-b border-border text-xs text-muted-foreground">
+        <thead
+          className={cn(
+            'text-xs text-muted-foreground *:*:bg-surface *:*:shadow-[inset_0_-1px_var(--color-border)]',
+            // Below the header of the app, while the page scrolls.
+            !scrolls && '*:*:sticky *:*:top-[calc(3.5rem+env(safe-area-inset-top))] *:*:z-10',
+          )}
+        >
           <tr>
             {selection && (
               <th scope="col" className="w-10 py-2.5 pl-4">
@@ -130,7 +158,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
                   scope="col"
                   aria-sort={ariaSort(direction)}
                   className={cn(
-                    'px-4 py-2.5 font-medium',
+                    'px-4 py-2.5 font-medium whitespace-nowrap',
                     column.align === 'right' && 'text-right',
                   )}
                 >

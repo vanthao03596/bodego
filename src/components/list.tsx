@@ -7,18 +7,22 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@ui-sdk/react/drawer'
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
+import { useEffect, useRef } from 'react'
 import type { Key, ReactNode } from 'react'
 
 import type { Page, SortDirection } from '../lib/api/types'
 import type { PageSize } from '../lib/crud/list-search'
+import { formatCount } from '../lib/format'
 import { useIsPhone } from '../lib/use-is-phone'
 import { useIsRefreshing } from '../lib/use-is-refreshing'
 import { cn } from '../lib/utils'
 import { DataTable } from './data-table'
 import type { Column, Selection } from './data-table'
 import { DateRangeField } from './date-range-field'
+import { CloseIcon, PlusIcon } from './icons'
 import { ListFooter } from './list-footer'
-import { ButtonLink, FilterChipLink, SortLink } from './links'
+import { ButtonLink, FilterChipLink, SortLink, ViewLink } from './links'
 import { ChoiceField, SelectField } from './form-fields'
 import { SearchInput } from './search-input'
 import { buttonLook } from './styles'
@@ -44,24 +48,90 @@ function useListParams() {
   return useSearch({ strict: false, structuralSharing: false }) satisfies Partial<ListParams>
 }
 
-interface ListToolbarProps {
-  placeholder: string
-  /** The values of the filters: undefined or an empty list for those that aren't set. */
-  filters?: ReadonlyArray<unknown>
-  /** The filters. On a phone they're behind a button. */
-  children?: ReactNode
+export interface ListView {
+  label: string
+  /** The search params that make this view, e.g. `{ needs: 'shipping' }`. */
+  search: object
+  /** How many rows it has, once known. */
+  count?: number
+  selected: boolean
 }
 
-export function ListToolbar({ placeholder, filters = [], children }: ListToolbarProps) {
+/** Tabs above a list for the filters that people work from. Each starts without other filters. */
+export function ListViews({ label, views }: { label: string; views: ReadonlyArray<ListView> }) {
+  const { sort, dir, pageSize } = useListParams()
+  const bar = useRef<HTMLElement>(null)
+  const selected = views.findIndex((view) => view.selected)
+  const counted = views.some(({ count }) => count !== undefined)
+  // On a phone the tabs scroll sideways, and a link can open one that is out of view.
+  // The numbers come later and push it away again.
+  useEffect(() => {
+    bar.current?.children[selected]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [selected, counted])
+
+  return (
+    <div className="border-b border-border">
+      <nav
+        ref={bar}
+        aria-label={label}
+        className="-mb-px flex [scrollbar-width:none] gap-5 overflow-x-auto"
+      >
+        {views.map((view) => (
+          <ViewLink
+            key={view.label}
+            to="."
+            search={{ sort, dir, pageSize, ...view.search } as never}
+            selected={view.selected}
+            resetScroll={false}
+          >
+            {view.label}
+            {view.count !== undefined && (
+              <span className="rounded-full bg-muted px-1.5 text-xs leading-5 text-muted-foreground tabular-nums">
+                {formatCount(view.count)}
+              </span>
+            )}
+          </ViewLink>
+        ))}
+      </nav>
+    </div>
+  )
+}
+
+/** A filter that is on, among those behind the "Thêm bộ lọc" button. */
+export interface AppliedFilter {
+  label: string
+  value: string
+  /** The search params to take away to switch it off. */
+  params: ReadonlyArray<string>
+}
+
+interface ListToolbarProps {
+  placeholder: string
+  /**
+   * The values of the filters in `children`: undefined or an empty list for those that aren't set.
+   */
+  filters?: ReadonlyArray<unknown>
+  /** Filters that stay in view, without their labels. On a phone they're behind a button. */
+  children?: ReactNode
+  /** More filters than fit in one row: behind a button, and next to it the ones that are on. */
+  more?: { fields: ReactNode; applied: ReadonlyArray<AppliedFilter> }
+  /** The search params of the open view (see `ListViews`), which clearing the filters keeps. */
+  view?: object
+}
+
+export function ListToolbar({ placeholder, filters = [], children, more, view }: ListToolbarProps) {
   const { q = '' } = useListParams()
   const navigate = useNavigate()
   const phone = useIsPhone()
-  const active = filters.filter((value) =>
-    Array.isArray(value) ? value.length > 0 : value !== undefined,
-  ).length
+  const applied = more?.applied ?? []
+  const active =
+    applied.length +
+    filters.filter((value) => (Array.isArray(value) ? value.length > 0 : value !== undefined))
+      .length
 
   return (
-    <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+    // One row: the placeholders and options say what the labels would. Screen readers still get them.
+    <div className="flex flex-wrap items-end gap-x-3 gap-y-2 [&>*>[data-slot=field-label]]:sr-only [&>form>*>[data-slot=field-label]]:sr-only">
       <SearchInput
         label="Tìm kiếm"
         placeholder={placeholder}
@@ -77,19 +147,64 @@ export function ListToolbar({ placeholder, filters = [], children }: ListToolbar
           })
         }
       />
-      {phone && children ? (
-        <FilterDrawer active={active}>{children}</FilterDrawer>
+      {phone && (children || more) ? (
+        <FilterDrawer active={active} view={view}>
+          {children}
+          {more?.fields}
+        </FilterDrawer>
       ) : (
         <>
           {children}
-          {(q !== '' || active > 0) && <ClearFilters variant="ghost" />}
+          {more && (
+            <Popover>
+              <PopoverTrigger>
+                <PlusIcon />
+                Thêm bộ lọc
+              </PopoverTrigger>
+              <PopoverContent className="w-88 max-w-[calc(100vw-2rem)]">
+                <PopoverTitle>Bộ lọc</PopoverTitle>
+                <div className="grid gap-4">{more.fields}</div>
+              </PopoverContent>
+            </Popover>
+          )}
+          {applied.map((filter) => (
+            <AppliedFilterLink key={filter.label} {...filter} />
+          ))}
+          {(q !== '' || active > 0) && <ClearFilters variant="ghost" view={view} />}
         </>
       )}
     </div>
   )
 }
 
-function FilterDrawer({ active, children }: { active: number; children: ReactNode }) {
+function AppliedFilterLink({ label, value, params }: AppliedFilter) {
+  return (
+    <FilterChipLink
+      to="."
+      search={(prev) => ({
+        ...prev,
+        ...Object.fromEntries(params.map((param) => [param, undefined])),
+        page: 1,
+      })}
+      selected={false}
+      aria-label={`Bỏ lọc ${label}: ${value}`}
+      className="my-0.5 gap-1.5"
+      resetScroll={false}
+    >
+      <span className="text-muted-foreground">{label}:</span>
+      {value}
+      <CloseIcon className="size-3.5" />
+    </FilterChipLink>
+  )
+}
+
+interface FilterDrawerProps {
+  active: number
+  view?: object
+  children: ReactNode
+}
+
+function FilterDrawer({ active, view, children }: FilterDrawerProps) {
   return (
     <Drawer>
       <DrawerTrigger>{active > 0 ? `Bộ lọc (${active})` : 'Bộ lọc'}</DrawerTrigger>
@@ -98,7 +213,7 @@ function FilterDrawer({ active, children }: { active: number; children: ReactNod
         <DrawerTitle>Bộ lọc</DrawerTitle>
         <div className="grid gap-4">{children}</div>
         <div className="flex justify-end gap-2">
-          {active > 0 && <ClearFilters variant="ghost" />}
+          {active > 0 && <ClearFilters variant="ghost" view={view} />}
           <DrawerClose {...buttonLook({ variant: 'primary' })}>Xem kết quả</DrawerClose>
         </div>
       </DrawerContent>
@@ -107,12 +222,12 @@ function FilterDrawer({ active, children }: { active: number; children: ReactNod
 }
 
 /** Clears the filters but keeps how the list is sorted and paged. */
-function ClearFilters({ variant }: { variant?: 'ghost' }) {
+function ClearFilters({ variant, view }: { variant?: 'ghost'; view?: object }) {
   const { sort, dir, pageSize } = useListParams()
   return (
     <ButtonLink
       to="."
-      search={{ sort, dir, pageSize } as never}
+      search={{ sort, dir, pageSize, ...view } as never}
       variant={variant}
       resetScroll={false}
     >
@@ -147,7 +262,9 @@ export function FilterChips<T extends string>({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-[0.8125rem] font-medium">{label}</span>
+      <span data-slot="field-label" className="text-[0.8125rem] font-medium">
+        {label}
+      </span>
       <div role="group" aria-label={label} className="flex min-h-8 flex-wrap items-center gap-1.5">
         {options.map((option) => (
           <FilterChipLink
@@ -172,15 +289,21 @@ interface SelectFilterProps<T extends string> {
   options: ReadonlyArray<T>
   labels: Record<T, string>
   value: T | undefined
+  /** The option that filters nothing. Say of what where the label isn't shown. */
+  emptyLabel?: string
 }
 
 /** One choice out of several, where a row of chips would take too much room. */
-export function SelectFilter<T extends string>({ param, ...props }: SelectFilterProps<T>) {
+export function SelectFilter<T extends string>({
+  param,
+  emptyLabel = 'Tất cả',
+  ...props
+}: SelectFilterProps<T>) {
   const navigate = useNavigate()
   return (
     <ChoiceField
       {...props}
-      emptyLabel="Tất cả"
+      emptyLabel={emptyLabel}
       onValueChange={(next) =>
         void navigate({
           to: '.',

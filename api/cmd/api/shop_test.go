@@ -527,6 +527,19 @@ func TestDemoShop(t *testing.T) {
 		Todo struct{ ToShip, Unpaid, Owed, OpenReturns, LowStock int }
 	}
 	b.want(200, "GET", "/v1/dashboard/summary?range=30d", "").decode(t, &todo)
+	// So does each tab above the orders.
+	var counts struct{ Shipping, Payment, InTransit, Refund, Return int }
+	b.want(200, "GET", "/v1/orders/counts", "").decode(t, &counts)
+	for query, count := range map[string]int{
+		"needs=shipping": counts.Shipping, "needs=payment": counts.Payment, "delivery=in_transit": counts.InTransit,
+		"needs=refund": counts.Refund, "needs=return": counts.Return,
+	} {
+		var list struct{ Total int }
+		b.want(200, "GET", "/v1/orders?"+query, "").decode(t, &list)
+		if list.Total != count || count == 0 {
+			t.Errorf("orders?%s has %d rows, the tab says %d", query, list.Total, count)
+		}
+	}
 	for path, want := range map[string]int{
 		"orders?needs=shipping": todo.Todo.ToShip, "orders?needs=payment": todo.Todo.Unpaid, "orders?needs=refund": todo.Todo.Owed,
 		"orders?needs=return": todo.Todo.OpenReturns, "inventory?low=true": todo.Todo.LowStock,

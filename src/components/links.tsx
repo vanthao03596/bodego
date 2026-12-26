@@ -149,6 +149,28 @@ function TabAnchor({ className, ...props }: AnchorProps) {
 
 export const TabLink = createLink(TabAnchor)
 
+/**
+ * One tab of a list that has several views. Which one is open is passed in, because
+ * a view is only some of the search params: the router would match more than one.
+ */
+function ViewAnchor({ selected, className, ...props }: AnchorProps & { selected: boolean }) {
+  return (
+    <a
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1.5 border-b-2 px-1 pt-1.5 pb-2 text-sm font-medium whitespace-nowrap focus-visible:-outline-offset-2 pointer-coarse:py-3',
+        selected
+          ? 'border-primary text-foreground'
+          : 'border-transparent text-muted-foreground hover:text-foreground',
+        className,
+      )}
+      {...props}
+      aria-current={selected ? 'true' : undefined}
+    />
+  )
+}
+
+export const ViewLink = createLink(ViewAnchor)
+
 export function Tabs({ label, children }: { label: string; children: ReactNode }) {
   return (
     <nav aria-label={label} className="flex gap-6 border-b border-border">
