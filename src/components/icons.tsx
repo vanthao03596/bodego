@@ -57,6 +57,13 @@ export const ColumnsIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const EyeIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="2.75" />
+  </Icon>
+)
+
 export const GripIcon = (props: IconProps) => (
   <Icon {...props} strokeWidth={3}>
     <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />

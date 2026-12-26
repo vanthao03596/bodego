@@ -163,6 +163,10 @@ don't change those. A column with `startsHidden` waits until someone asks for it
 in a list, with Shift for a range and "Chọn tất cả" for every row that matches the filters, up
 to 500. Ask first (`ConfirmManyDialog`) when a press changes rows of other pages at once.
 
+**A quick look at a row.** Pass `peek` to `ListResults` and render a panel beside the list, as
+`routes/_app/orders/-components/peek.tsx` does. Space opens it for the row under the mouse or with
+the focus, and an eye button shows in the row.
+
 **Data loading.** The router coordinates and TanStack Query caches, following
 [the router's TanStack Query guide](https://tanstack.com/router/latest/docs/integrations/query)
 and [Reliable Query Prefetching with TanStack Router](https://tkdodo.eu/blog/reliable-query-prefetching-with-tanstack-router):

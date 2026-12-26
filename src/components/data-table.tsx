@@ -1,11 +1,13 @@
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Key, MouseEvent, ReactNode } from 'react'
 
 import type { SortDirection } from '../lib/api/types'
 import { ariaSort, nextSort } from '../lib/sorting'
 import { useIsPhone } from '../lib/use-is-phone'
 import { cn } from '../lib/utils'
+import { Button } from './button'
+import { EyeIcon } from './icons'
 import { Card } from './ui'
 
 export interface Column<TRow, TSortKey extends string = never> {
@@ -45,6 +47,15 @@ export interface Selection<TRow> {
   label: (row: TRow) => string
 }
 
+/** A quick look at a row beside the table, by the button in the row or with Space. Not on a phone. */
+export interface Peek<TRow> {
+  /** The row that is open. */
+  open: Key | null
+  onOpen: (row: TRow) => void
+  /** What a row is called, e.g. its number. */
+  label: (row: TRow) => string
+}
+
 interface DataTableProps<TRow, TSortKey extends string> {
   columns: ReadonlyArray<Column<TRow, TSortKey>>
   rows: ReadonlyArray<TRow>
@@ -60,6 +71,7 @@ interface DataTableProps<TRow, TSortKey extends string> {
   caption?: string
   /** Adds a column of checkboxes. */
   selection?: Selection<TRow>
+  peek?: Peek<TRow>
   className?: string
 }
 
@@ -88,6 +100,31 @@ function pressRow(event: MouseEvent<HTMLElement>) {
   )
 }
 
+/** Space opens the row under the mouse, or the one whose link has the focus. */
+function useSpaceToPeek(onSpace: ((index: number) => void) | undefined) {
+  const body = useRef<HTMLTableSectionElement>(null)
+  const press = useEffectEvent((event: KeyboardEvent) => {
+    if (!onSpace || event.key !== ' ' || event.defaultPrevented || event.repeat) return
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    const rows = [...(body.current?.rows ?? [])]
+    const target = event.target as Element
+    const focused = rows.findIndex((row) => row.contains(target))
+    // Elsewhere Space belongs to what has the focus: a button, a text box, an open dialog.
+    const free = focused < 0 ? target.matches('body, main') : target.matches('a')
+    const index = focused < 0 ? rows.findIndex((row) => row.matches(':hover')) : focused
+    if (!free || index < 0) return
+    event.preventDefault() // Space also scrolls the page.
+    onSpace(index)
+  })
+  const enabled = onSpace !== undefined
+  useEffect(() => {
+    if (!enabled) return
+    document.addEventListener('keydown', press)
+    return () => document.removeEventListener('keydown', press)
+  }, [enabled])
+  return body
+}
+
 /**
  * Whether the table is wider than its card. The card scrolls only then: a box
  * that scrolls would keep the column headers from sticking to the page.
@@ -113,10 +150,17 @@ export function DataTable<TRow, TSortKey extends string = never>({
   renderSortLink,
   caption,
   selection,
+  peek,
   className,
 }: DataTableProps<TRow, TSortKey>) {
   const { ref, scrolls } = useScrollsSideways()
   const selectRow = useSelectRow(rows, rowKey, selection)
+  const body = useSpaceToPeek(peek && ((index) => peek.onOpen(rows[index])))
+  const open = peek?.open ?? null
+  useEffect(() => {
+    if (open === null) return
+    body.current?.querySelector('[data-peeked]')?.scrollIntoView({ block: 'nearest' })
+  }, [body, open])
   if (useIsPhone()) {
     return (
       <Cards
@@ -175,21 +219,25 @@ export function DataTable<TRow, TSortKey extends string = never>({
             })}
           </tr>
         </thead>
-        <tbody className="divide-y divide-divider">
+        <tbody ref={body} className="divide-y divide-divider">
           {rows.map((row) => (
             // A shortcut for the mouse. The keyboard and screen readers use the link in the row.
             <tr
               key={rowKey(row)}
+              data-peeked={open === rowKey(row) ? '' : undefined}
               onClick={pressRow}
               onAuxClick={pressRow}
-              className="hover:bg-muted/50 has-data-row-action:cursor-pointer"
+              className={cn(
+                'group/row scroll-mt-28 scroll-mb-4 hover:bg-muted/50 has-data-row-action:cursor-pointer',
+                'data-peeked:bg-muted/50',
+              )}
             >
               {selection && (
                 <td data-select-cell className="w-10 cursor-default py-2.5 pl-4">
                   <SelectRow row={row} rowKey={rowKey} selection={selection} onSelect={selectRow} />
                 </td>
               )}
-              {columns.map((column) => (
+              {columns.map((column, index) => (
                 <td
                   key={column.id}
                   className={cn(
@@ -198,7 +246,24 @@ export function DataTable<TRow, TSortKey extends string = never>({
                     column.className,
                   )}
                 >
-                  {column.cell(row)}
+                  {peek && index === 0 ? (
+                    <span className="relative inline-flex items-center">
+                      {column.cell(row)}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Xem nhanh (phím cách)"
+                        aria-label={`Xem nhanh ${peek.label(row)}`}
+                        // Over the space between the columns, so that it takes none.
+                        className="absolute left-full opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                        onClick={() => peek.onOpen(row)}
+                      >
+                        <EyeIcon />
+                      </Button>
+                    </span>
+                  ) : (
+                    column.cell(row)
+                  )}
                 </td>
               ))}
             </tr>
@@ -248,7 +313,7 @@ function Cards<TRow, TSortKey extends string>({
   caption,
   selection,
   className,
-}: Omit<DataTableProps<TRow, TSortKey>, 'sort' | 'renderSortLink'>) {
+}: Omit<DataTableProps<TRow, TSortKey>, 'sort' | 'renderSortLink' | 'peek'>) {
   const selectRow = useSelectRow(rows, rowKey, selection)
   const place = (column: Column<TRow, TSortKey>, index: number) =>
     column.phone ?? (index === 0 ? 'title' : 'labelled')
