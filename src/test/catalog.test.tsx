@@ -490,7 +490,9 @@ describe('someone who may edit products', () => {
     api.on['GET /v1/products/1'] = () => sized
     await openApp('/products/1')
     await user.click((await screen.findAllByRole('button', { name: 'Bỏ M' }))[0])
-    expect(await screen.findByText(/đang còn 4 trong kho.*không được xóa biến thể còn hàng/)).toBeTruthy()
+    expect(
+      await screen.findByText(/đang còn 4 trong kho.*không được xóa biến thể còn hàng/),
+    ).toBeTruthy()
   })
 })
 
