@@ -615,11 +615,11 @@ func TestActivity(t *testing.T) {
 		"bob update products Áo; changed status draft>active",
 		"bob create discounts Tết",
 		"bob update discounts Tết; removed codes TET; added codes XUAN; changed percentage 1000>2000",
-		"bob create customers Mai",
-		"bob update customers Mai; edited phone; changed state guest>disabled",
+		"bob create customers ", // Deleted below, so the log forgets the name.
+		"bob update customers ; edited phone; changed state guest>disabled",
 		"alice create roles Kho 2; changed name <nil>>Kho 2; added permissions products.view",
 		"alice update users bob; changed role bob>Biên tập viên",
-		"alice delete customers Mai",
+		"alice delete customers ",
 	}
 	if got := read(""); !slices.Equal(got, want) {
 		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

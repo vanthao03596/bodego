@@ -63,7 +63,8 @@ func Save[T any](ctx context.Context, pool *pgxpool.Pool, subject string, id int
 	return rest.Reply(after, err)
 }
 
-// Delete deletes a record and logs what it was called.
+// Delete deletes a record and logs what it was called, except for a customer:
+// the log outlives them, so it forgets their name, also in earlier entries.
 func Delete[T any](ctx context.Context, pool *pgxpool.Pool, subject string, id int64, remove func(pgx.Tx) error, read reader[T]) (*struct{}, error) {
 	return nil, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		before, err := read(ctx, tx, id)
@@ -77,7 +78,14 @@ func Delete[T any](ctx context.Context, pool *pgxpool.Pool, subject string, id i
 		if err != nil {
 			return err
 		}
-		return Log(ctx, tx, Entry{Action: "delete", Subject: subject, SubjectID: id, Title: titleOf(fields)})
+		title := titleOf(fields)
+		if subject == "customers" {
+			title = ""
+			if _, err := tx.Exec(ctx, `UPDATE activity SET title = '' WHERE subject = $1 AND subject_id = $2`, subject, id); err != nil {
+				return err
+			}
+		}
+		return Log(ctx, tx, Entry{Action: "delete", Subject: subject, SubjectID: id, Title: title})
 	})
 }
 

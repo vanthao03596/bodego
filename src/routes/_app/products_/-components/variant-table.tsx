@@ -690,6 +690,7 @@ export function RemovedVariants({
   canEdit,
   change,
 }: Pick<VariantTableProps, 'options' | 'fields' | 'product' | 'change'> & { canEdit: boolean }) {
+  const canDelete = useCan('products.delete')
   if (!canEdit) return null
   const kept = new Set(fields.map(({ id }) => id))
   const lost = product?.variants.filter(({ id }) => !kept.has(id)) ?? []
@@ -705,7 +706,8 @@ export function RemovedVariants({
         {lost.length > 0 && (
           <span className="font-medium text-warning">
             Khi lưu sẽ xóa {formatCount(lost.length)} biến thể
-            {units > 0 && `, đang còn ${formatCount(units)} trong kho`}.{' '}
+            {units > 0 && `, đang còn ${formatCount(units)} trong kho`}.
+            {units > 0 && !canDelete && ' Vai trò của bạn không được xóa biến thể còn hàng.'}{' '}
           </span>
         )}
         {missing.length > 0 && `Không bán ${formatCount(missing.length)} cách kết hợp.`}

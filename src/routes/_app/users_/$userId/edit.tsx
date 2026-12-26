@@ -30,6 +30,7 @@ function EditUser() {
       submitLabel="Lưu thay đổi"
       saving={saving}
       error={save.error}
+      emailHint="Đổi email là giao tài khoản cho người có email mới. Người đang dùng bị đăng xuất."
       cancel={
         <ButtonLink to="/users/$userId" params={{ userId: user.id }}>
           Hủy

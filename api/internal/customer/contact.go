@@ -2,10 +2,15 @@ package customer
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 )
 
@@ -68,8 +73,67 @@ func maskEmail(email string) string {
 	return email[:first] + dots + "@" + domain
 }
 
+// HideNote hides a note about an order: it often has a phone number or an
+// address in it, and no rule finds every address.
+func HideNote(ctx context.Context, note *string) {
+	if note != nil && *note != "" && !auth.Can(ctx, auth.ContactsView) {
+		*note = dots
+	}
+}
+
+var contactPattern = regexp.MustCompile(`(?:\+?84|0)(?:[ .()-]*[0-9]){8,10}|[^\s@]+@[^\s@]+\.[^\s@]+`)
+
+// HideContacts takes the phone numbers and email addresses out of a text about
+// a product, such as why it came back. The rest is needed to handle it.
+func HideContacts(ctx context.Context, text *string) {
+	if text != nil && !auth.Can(ctx, auth.ContactsView) {
+		*text = contactPattern.ReplaceAllString(*text, dots)
+	}
+}
+
+// CheckMasks refuses addresses that were loaded with masked values, by a page
+// that was open while the person's role changed.
+func CheckMasks(addresses ...*Address) error {
+	for _, a := range addresses {
+		if a != nil && (strings.Contains(a.Phone, dots) || strings.Contains(a.Address1, dots)) {
+			return huma.Error422UnprocessableEntity("Địa chỉ này đang bị che bớt nên không lưu được. Tải lại trang rồi thử lại.")
+		}
+	}
+	return nil
+}
+
+// maxLookups is how many different numbers and addresses someone who only sees
+// masked ones can search for in a day. Four hidden digits take 5,000 tries on average.
+const maxLookups = 100
+
+// countLookup refuses a search for one more contact than maxLookups.
+func countLookup(ctx context.Context, pool *pgxpool.Pool, contact string) error {
+	user, hash := auth.User(ctx).ID, sha256.Sum256([]byte(contact))
+	var ok bool
+	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		// One at a time, or many at once would all count the same number.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('contact_lookup'), $1::integer)`, user); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM contact_lookup WHERE user_id = $1 AND at < now() - interval '1 day'`, user); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO contact_lookup (user_id, contact)
+			SELECT $1, $2 WHERE (SELECT count(*) FROM contact_lookup WHERE user_id = $1) < $3 ON CONFLICT DO NOTHING`, user, hash[:], maxLookups); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM contact_lookup WHERE user_id = $1 AND contact = $2)`, user, hash[:]).Scan(&ok)
+	}); err != nil {
+		return err
+	}
+	if !ok {
+		return huma.Error429TooManyRequests("Bạn đã tìm quá nhiều số điện thoại và email hôm nay. Hãy tìm theo tên hoặc mã đơn, hoặc thử lại ngày mai.")
+	}
+	return nil
+}
+
 // ContactSearch makes the arguments that ContactMatches uses.
-func ContactSearch(ctx context.Context, q string) pgx.NamedArgs {
+func ContactSearch(ctx context.Context, pool *pgxpool.Pool, q string) (pgx.NamedArgs, error) {
 	q = strings.TrimSpace(q)
 	args := pgx.NamedArgs{"contacts": auth.Can(ctx, auth.ContactsView), "phone": PhoneSearch(q), "full_phone": "", "full_email": ""}
 	if phone, err := NormalizePhone(q); err == nil && phone != "" {
@@ -78,7 +142,10 @@ func ContactSearch(ctx context.Context, q string) pgx.NamedArgs {
 	if ValidEmail(q) {
 		args["full_email"] = strings.ToLower(q)
 	}
-	return args
+	if contact := fmt.Sprint(args["full_phone"], args["full_email"]); contact != "" && !auth.Can(ctx, auth.ContactsView) {
+		return args, countLookup(ctx, pool, contact)
+	}
+	return args, nil
 }
 
 // ContactMatches is SQL that searches these columns for ContactSearch. Who may

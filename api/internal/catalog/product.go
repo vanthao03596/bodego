@@ -62,19 +62,20 @@ type Option struct {
 
 // Variant is one combination of option values: the thing that is sold.
 type Variant struct {
-	ID               int64      `json:"id,omitempty" minimum:"0" doc:"Leave out for a new variant."`
-	ImageID          *uuid.UUID `json:"imageId" required:"false" doc:"One of the product's images. Without it, the product's first image stands for the variant."`
-	OptionValues     []string   `json:"optionValues" nullable:"false" doc:"One value per option, in the order of options."`
-	Price            int64      `json:"price" minimum:"0"`
-	CompareAtPrice   *int64     `json:"compareAtPrice" minimum:"0" required:"false"`
-	SKU              string     `json:"sku" maxLength:"64" required:"false"`
-	UnitCost         *int64     `json:"unitCost" minimum:"0" required:"false" doc:"Null, and left as it is, for people who may not see costs."`
-	WeightG          int32      `json:"weightG" minimum:"0" required:"false"`
-	Tracked          bool       `json:"tracked"`
-	RequiresShipping bool       `json:"requiresShipping"`
-	Taxable          bool       `json:"taxable"`
-	Oversell         bool       `json:"oversell" doc:"Keep selling when out of stock."`
-	InitialStock     int64      `json:"initialStock,omitempty" minimum:"0" maximum:"1000000" doc:"Only for a new variant: units in stock at the first location."`
+	ID             int64      `json:"id,omitempty" minimum:"0" doc:"Leave out for a new variant."`
+	ImageID        *uuid.UUID `json:"imageId" required:"false" doc:"One of the product's images. Without it, the product's first image stands for the variant."`
+	OptionValues   []string   `json:"optionValues" nullable:"false" doc:"One value per option, in the order of options."`
+	Price          int64      `json:"price" minimum:"0"`
+	CompareAtPrice *int64     `json:"compareAtPrice" minimum:"0" required:"false"`
+	SKU            string     `json:"sku" maxLength:"64" required:"false"`
+	// Not the same as null, which clears it: a page that never showed the cost must not.
+	UnitCost         rest.Field[int64] `json:"unitCost,omitzero" minimum:"0" doc:"Left out for people who may not see costs. Stays as it is when it's left out."`
+	WeightG          int32             `json:"weightG" minimum:"0" required:"false"`
+	Tracked          bool              `json:"tracked"`
+	RequiresShipping bool              `json:"requiresShipping"`
+	Taxable          bool              `json:"taxable"`
+	Oversell         bool              `json:"oversell" doc:"Keep selling when out of stock."`
+	InitialStock     int64             `json:"initialStock,omitempty" minimum:"0" maximum:"1000000" doc:"Only for a new variant: units in stock at the first location."`
 }
 
 // VariantDetail adds what the server knows about a variant.
@@ -122,7 +123,7 @@ func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 		FROM product p WHERE p.id = $1`, id)
 	if !auth.Can(ctx, auth.CostsView) {
 		for i := range p.Variants {
-			p.Variants[i].UnitCost = nil
+			p.Variants[i].UnitCost = rest.Field[int64]{}
 		}
 	}
 	return p, err
@@ -350,6 +351,18 @@ func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Opt
 	if known != len(keep) {
 		return rest.Conflict("Người khác vừa sửa biến thể của sản phẩm này. Tải lại trang rồi thử lại.")
 	}
+	if !auth.Can(ctx, auth.ProductsDelete) {
+		// Also when it isn't tracked: turning that off first must not be a way around this.
+		var stocked bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM product_variant v JOIN stock_level s USING (inventory_item_id)
+			WHERE v.product_id = $1 AND v.id <> ALL ($2) AND (s.available <> 0 OR s.committed <> 0 OR s.unavailable <> 0 OR s.incoming <> 0))`,
+			productID, keep).Scan(&stocked); err != nil {
+			return err
+		}
+		if stocked {
+			return huma.Error403Forbidden("Vai trò của bạn không được xóa biến thể còn hàng trong kho. Hãy thêm lại biến thể đó, hoặc nhờ người có quyền xóa sản phẩm.")
+		}
+	}
 	if err := deleteVariants(ctx, tx, productID, keep); err != nil {
 		return err
 	}
@@ -412,15 +425,15 @@ func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, 
 		title = strings.Join(v.OptionValues, " / ")
 	}
 	sku := strings.TrimSpace(v.SKU)
-	// Who doesn't see costs sends none, which must not clear them.
-	setCost := auth.Can(ctx, auth.CostsView)
-	if !setCost {
-		v.UnitCost = nil
+	setCost := v.UnitCost.Sent && auth.Can(ctx, auth.CostsView)
+	var cost *int64
+	if setCost && !v.UnitCost.Null {
+		cost = &v.UnitCost.Value
 	}
 	if v.ID == 0 {
 		var item int64
 		if err := tx.QueryRow(ctx, `INSERT INTO inventory_item (sku, tracked, requires_shipping, unit_cost, weight_g)
-			VALUES (nullif($1, ''), $2, $3, $4, $5) RETURNING id`, sku, v.Tracked, v.RequiresShipping, v.UnitCost, v.WeightG).Scan(&item); err != nil {
+			VALUES (nullif($1, ''), $2, $3, $4, $5) RETURNING id`, sku, v.Tracked, v.RequiresShipping, cost, v.WeightG).Scan(&item); err != nil {
 			return 0, err
 		}
 		err = tx.QueryRow(ctx, `INSERT INTO product_variant (product_id, inventory_item_id, title, position, price, compare_at_price, taxable, oversell, image_id)
@@ -442,7 +455,7 @@ func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, 
 	var resumed bool
 	if err := tx.QueryRow(ctx, `UPDATE inventory_item SET sku = nullif($2, ''), tracked = $3, requires_shipping = $4, weight_g = $5,
 		unit_cost = CASE WHEN $6 THEN $7 ELSE unit_cost END WHERE id = $1 RETURNING new.tracked AND NOT old.tracked`,
-		item, sku, v.Tracked, v.RequiresShipping, v.WeightG, setCost, v.UnitCost).Scan(&resumed); err != nil {
+		item, sku, v.Tracked, v.RequiresShipping, v.WeightG, setCost, cost).Scan(&resumed); err != nil {
 		return 0, err
 	}
 	if resumed { // Orders didn't touch its stock in the meantime.

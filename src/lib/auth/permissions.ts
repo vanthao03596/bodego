@@ -30,7 +30,7 @@ export const permissionGroups = [
     permissions: {
       'products.view': 'Xem sản phẩm và bộ sưu tập',
       'products.edit': 'Thêm và sửa sản phẩm, bộ sưu tập, danh mục',
-      'products.delete': 'Xóa sản phẩm, bộ sưu tập, danh mục',
+      'products.delete': 'Xóa sản phẩm, biến thể còn hàng, bộ sưu tập, danh mục',
     },
   },
   {
@@ -38,7 +38,7 @@ export const permissionGroups = [
     permissions: {
       'inventory.view': 'Xem tồn kho',
       'inventory.adjust': 'Kiểm kho và chỉnh tồn',
-      'inventory.transfer': 'Chuyển kho',
+      'inventory.transfer': 'Chuyển kho và nhập hàng',
     },
   },
   {
@@ -56,7 +56,7 @@ export const permissionGroups = [
     label: 'Dữ liệu nhạy cảm',
     permissions: {
       'costs.view': 'Xem giá vốn, và sửa nếu sửa được sản phẩm',
-      'contacts.view': 'Xem đầy đủ SĐT, email, địa chỉ khách',
+      'contacts.view': 'Xem đầy đủ SĐT, email, địa chỉ khách và ghi chú đơn',
       export: 'Xuất danh sách ra file',
     },
   },
