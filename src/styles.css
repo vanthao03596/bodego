@@ -144,3 +144,24 @@
     outline-offset: revert;
   }
 }
+
+/* Sheets that a page prints instead of itself (see `PackingSlips`). */
+.print-sheets {
+  display: none;
+}
+
+@media print {
+  body:has(> .print-sheets) > :not(.print-sheets) {
+    display: none !important;
+  }
+
+  .print-sheets {
+    display: block;
+    color: black;
+    background: white;
+  }
+
+  .print-sheet:not(:last-child) {
+    break-after: page;
+  }
+}

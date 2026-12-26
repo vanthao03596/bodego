@@ -5,6 +5,7 @@ import { http } from '../../lib/api/http'
 import { createResource } from '../../lib/crud/resource'
 import type { addressFormSchema } from '../customers/model'
 import {
+  batchSchema,
   orderRowSchema,
   orderSchema,
   quoteSchema,
@@ -101,6 +102,26 @@ export const orderActions = {
   refund: (id: number) =>
     action<Once & { amount: number; keepOwing: boolean; reason: string }>(id, 'refunds'),
   archive: (id: number) => action<{ archived: boolean }>(id, 'archive'),
+}
+
+const batch = <TBody>(name: string) =>
+  mutationOptions({
+    mutationFn: (body: TBody) => http.post(`/orders/batch/${name}`, batchSchema, { body }),
+    onSuccess: (_results, _body, _onMutateResult, { client }) => ordersResource.invalidate(client),
+  })
+
+/** The same thing done to several orders. Those that can't be changed don't stop the rest. */
+export const batchActions = {
+  /** Ships everything that's left of them. */
+  ship: () =>
+    batch<Once & { carrier: string; items: Array<{ orderId: number; trackingNumber: string }> }>(
+      'shipments',
+    ),
+  pay: () =>
+    batch<Once & { gateway: Gateway; items: Array<{ orderId: number; amount: number }> }>(
+      'payments',
+    ),
+  archive: () => batch<{ orderIds: Array<number> }>('archive'),
 }
 
 /** Corrects who carries a parcel, and its number. */

@@ -1,0 +1,292 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+
+import { Button } from '../../components/button'
+import { FormDialog } from '../../components/form-dialog'
+import { ChoiceField, TextField } from '../../components/form-fields'
+import { toast } from '../../components/toaster'
+import { formatCount } from '../../lib/format'
+import { formatMoney } from '../../lib/money'
+import { useOnceKey } from '../../lib/use-once-key'
+import { cn, errorMessage } from '../../lib/utils'
+import { batchActions, ordersResource } from './api'
+import { lastCarrier, rememberCarrier } from './carrier'
+import { gatewayLabels, gateways } from './model'
+import type { Gateway, Order, OrderRow } from './model'
+import { PackingSlips } from './packing-slips'
+
+const canShip = (order: OrderRow) =>
+  !order.cancelledAt && ['unfulfilled', 'partially_fulfilled'].includes(order.fulfillmentStatus)
+const canPay = (order: OrderRow) => !order.cancelledAt && order.balance < 0
+/** Archiving takes an order out of the way, so it has to be finished. */
+const canArchive = (order: OrderRow) =>
+  !order.cancelledAt && !order.closedAt && !canShip(order) && order.balance === 0
+
+/** What can be done to the selected orders. Each button counts the orders it's for. */
+export function BulkBar({ orders, onClear }: { orders: Array<OrderRow>; onClear: () => void }) {
+  // The dialog keeps its orders: shipped ones can leave the list behind it.
+  const [open, setOpen] = useState<{ name: 'ship' | 'pay'; orders: Array<OrderRow> } | null>(null)
+  const [slips, setSlips] = useState<Array<Order> | null>(null)
+  const queryClient = useQueryClient()
+  const archive = useMutation(batchActions.archive())
+  const close = () => setOpen(null)
+  const done = () => {
+    close()
+    onClear()
+  }
+
+  const toShip = orders.filter(canShip)
+  const toPay = orders.filter(canPay)
+  const toArchive = orders.filter(canArchive)
+
+  const print = async () => {
+    try {
+      setSlips(
+        await Promise.all(
+          orders.map(({ id }) => queryClient.fetchQuery(ordersResource.queries.detail(id))),
+        ),
+      )
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
+  }
+
+  return (
+    <>
+      {orders.length > 0 && (
+        <div
+          role="group"
+          aria-label="Đơn đã chọn"
+          className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+        >
+          <p className="mr-2 text-sm font-medium" role="status">
+            Đã chọn {formatCount(orders.length)} đơn
+          </p>
+          {toShip.length > 0 && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setOpen({ name: 'ship', orders: toShip })}
+            >
+              Giao hàng ({formatCount(toShip.length)})
+            </Button>
+          )}
+          {toPay.length > 0 && (
+            <Button size="sm" onClick={() => setOpen({ name: 'pay', orders: toPay })}>
+              Ghi nhận thanh toán ({formatCount(toPay.length)})
+            </Button>
+          )}
+          <Button size="sm" onClick={print}>
+            In phiếu giao hàng
+          </Button>
+          {toArchive.length > 0 && (
+            <Button
+              size="sm"
+              disabled={archive.isPending}
+              onClick={() =>
+                archive.mutate(
+                  { orderIds: toArchive.map(({ id }) => id) },
+                  {
+                    onSuccess: ({ results }) => {
+                      const failed = results.filter(({ error }) => error !== null)
+                      if (failed.length > 0) toast.error(failed[0].error ?? '')
+                      else toast.success(`Đã lưu trữ ${formatCount(results.length)} đơn.`)
+                      onClear()
+                    },
+                    onError: (error) => toast.error(errorMessage(error)),
+                  },
+                )
+              }
+            >
+              Lưu trữ ({formatCount(toArchive.length)})
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={onClear}>
+            Bỏ chọn
+          </Button>
+        </div>
+      )}
+      {open?.name === 'ship' && (
+        <ShipManyDialog orders={open.orders} onDone={done} onClose={close} />
+      )}
+      {open?.name === 'pay' && <PayManyDialog orders={open.orders} onDone={done} onClose={close} />}
+      {slips && <PackingSlips orders={slips} onDone={() => setSlips(null)} />}
+    </>
+  )
+}
+
+interface ManyDialogProps {
+  orders: Array<OrderRow>
+  /** All of them worked. */
+  onDone: () => void
+  onClose: () => void
+}
+
+/** Which orders of a dialog are left, and why. Those that worked are left out of a retry. */
+function useLeft(orders: Array<OrderRow>) {
+  const [answers, setAnswers] = useState<ReadonlyMap<number, string | null>>(new Map())
+  const left = orders.filter(({ id }) => answers.get(id) !== null)
+  return {
+    left,
+    worked: orders.length - left.length,
+    errorOf: (id: number) => answers.get(id) ?? undefined,
+    /** Returns whether every order has worked now. */
+    take: (results: Array<{ orderId: number; error: string | null }>) => {
+      const next = new Map(answers)
+      for (const { orderId, error } of results) next.set(orderId, error)
+      setAnswers(next)
+      return orders.every(({ id }) => next.get(id) === null)
+    },
+  }
+}
+
+function OrderList({ columns = false, children }: { columns?: boolean; children: ReactNode }) {
+  return (
+    <ul
+      className={cn(
+        '-mx-1 grid max-h-[45vh] gap-3 overflow-y-auto px-1 py-0.5 text-sm',
+        columns && 'sm:grid-cols-2',
+      )}
+    >
+      {children}
+    </ul>
+  )
+}
+
+function Partly({ worked, left, verb }: { worked: number; left: number; verb: string }) {
+  if (worked === 0) return null
+  return (
+    <p role="status" className="text-sm">
+      Đã {verb} {formatCount(worked)} đơn. Còn {formatCount(left)} đơn chưa được, lý do ở bên dưới.
+    </p>
+  )
+}
+
+function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
+  const key = useOnceKey()
+  const { left, worked, errorOf, take } = useLeft(orders)
+  const [carrier, setCarrier] = useState(lastCarrier)
+  const [numbers, setNumbers] = useState<Record<number, string>>({})
+  const ship = useMutation(batchActions.ship())
+  return (
+    <FormDialog
+      title={`Giao ${formatCount(orders.length)} đơn hàng`}
+      submitLabel={worked > 0 ? 'Thử lại' : 'Xác nhận đã giao'}
+      cancelLabel={worked > 0 ? 'Đóng' : undefined}
+      wide
+      pending={ship.isPending}
+      error={ship.error}
+      onSubmit={() =>
+        ship.mutate(
+          {
+            key,
+            carrier: carrier.trim(),
+            items: left.map(({ id }) => ({
+              orderId: id,
+              trackingNumber: (numbers[id] ?? '').trim(),
+            })),
+          },
+          {
+            onSuccess: ({ results }) => {
+              rememberCarrier(carrier.trim())
+              if (!take(results)) return
+              toast.success(`Đã giao ${formatCount(orders.length)} đơn.`)
+              onDone()
+            },
+          },
+        )
+      }
+      onClose={onClose}
+    >
+      <Partly worked={worked} left={left.length} verb="giao" />
+      <p className="text-sm text-gray-600 dark:text-gray-400">
+        Giao tất cả sản phẩm còn lại của từng đơn. Mã vận đơn có thể để trống và điền sau.
+      </p>
+      <TextField
+        label="Đơn vị vận chuyển"
+        maxLength={100}
+        value={carrier}
+        onChange={(event) => setCarrier(event.target.value)}
+      />
+      <OrderList columns>
+        {left.map((order) => (
+          <li key={order.id}>
+            <TextField
+              label={`Mã vận đơn ${order.number}, ${order.customer}`}
+              autoComplete="off"
+              maxLength={100}
+              error={errorOf(order.id)}
+              value={numbers[order.id] ?? ''}
+              onChange={(event) => setNumbers({ ...numbers, [order.id]: event.target.value })}
+            />
+          </li>
+        ))}
+      </OrderList>
+    </FormDialog>
+  )
+}
+
+function PayManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
+  const key = useOnceKey()
+  const { left, worked, errorOf, take } = useLeft(orders)
+  const [gateway, setGateway] = useState<Gateway>('cod')
+  const pay = useMutation(batchActions.pay())
+  const total = left.reduce((sum, { balance }) => sum - balance, 0)
+  return (
+    <FormDialog
+      title={`Ghi nhận thanh toán ${formatCount(orders.length)} đơn hàng`}
+      submitLabel={worked > 0 ? 'Thử lại' : `Đã nhận ${formatMoney(total)}`}
+      cancelLabel={worked > 0 ? 'Đóng' : undefined}
+      needsPerson
+      pending={pay.isPending}
+      error={pay.error}
+      onSubmit={() =>
+        pay.mutate(
+          {
+            key,
+            gateway,
+            items: left.map(({ id, balance }) => ({ orderId: id, amount: -balance })),
+          },
+          {
+            onSuccess: ({ results }) => {
+              if (!take(results)) return
+              toast.success(`Đã ghi nhận thanh toán ${formatCount(orders.length)} đơn.`)
+              onDone()
+            },
+          },
+        )
+      }
+      onClose={onClose}
+    >
+      <Partly worked={worked} left={left.length} verb="ghi nhận" />
+      <p className="text-sm text-gray-600 dark:text-gray-400">
+        Dành cho tiền bạn đã nhận đủ bên ngoài hệ thống. Khách không bị trừ tiền.
+      </p>
+      <ChoiceField
+        label="Hình thức"
+        options={gateways}
+        labels={gatewayLabels}
+        value={gateway}
+        onValueChange={(next) => next && setGateway(next)}
+      />
+      <OrderList>
+        {left.map((order) => (
+          <li key={order.id}>
+            <span className="flex justify-between gap-4">
+              <span className="min-w-0">
+                {order.number}, {order.customer}
+              </span>
+              <span className="shrink-0 tabular-nums">{formatMoney(-order.balance)}</span>
+            </span>
+            {errorOf(order.id) && (
+              <span role="alert" className="text-(--ui-destructive)">
+                {errorOf(order.id)}
+              </span>
+            )}
+          </li>
+        ))}
+      </OrderList>
+    </FormDialog>
+  )
+}

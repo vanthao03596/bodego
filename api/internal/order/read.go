@@ -30,6 +30,7 @@ type Row struct {
 type Line struct {
 	ID           int64          `json:"id"`
 	ProductID    *int64         `json:"productId"`
+	ImageID      *string        `json:"imageId" doc:"The product's first image as it is now."`
 	Title        string         `json:"title"`
 	VariantTitle *string        `json:"variantTitle"`
 	SKU          *string        `json:"sku"`
@@ -189,7 +190,8 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		return o, err
 	}
 	if o.Lines, err = rest.Rows[Line](ctx, db, `
-		SELECT l.id, l.product_id, l.title, l.variant_title, l.sku, l.unit_price, l.quantity, l.properties,
+		SELECT l.id, l.product_id,
+		       (SELECT m.image_id::text FROM product_image m WHERE m.product_id = l.product_id ORDER BY m.position LIMIT 1) AS image_id, l.title, l.variant_title, l.sku, l.unit_price, l.quantity, l.properties,
 		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NULL) AS removed,
 		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NOT NULL) AS returned,
 		       (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.order_line_id = l.id) AS discount,

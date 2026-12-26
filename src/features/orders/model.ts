@@ -85,6 +85,7 @@ export const orderSchema = z.object({
     z.object({
       id: z.number().int(),
       productId: z.number().int().nullable(),
+      imageId: z.string().nullable(),
       title: z.string(),
       variantTitle: z.string().nullable(),
       sku: z.string().nullable(),
@@ -180,6 +181,15 @@ export const orderSchema = z.object({
 })
 export type Order = z.infer<typeof orderSchema>
 
+/** What happened to each order of a batch. `error` is null when it worked. */
+export const batchSchema = z.object({
+  results: z.array(z.object({ orderId: z.number().int(), error: z.string().nullable() })),
+})
+
+/** The way the customer chose to pay, while that payment is still expected. */
+export const expectedGateway = (order: Order) =>
+  order.transactions.find(({ status }) => status === 'pending')?.gateway
+
 type StatusBadge = readonly [label: string, tone: BadgeTone]
 const returnStatuses: Record<string, StatusBadge> = {
   requested: ['Khách yêu cầu', 'amber'],
@@ -210,6 +220,26 @@ const returning: Record<string, [string, BadgeTone]> = {
   in_progress: ['Đang trả hàng', 'amber'],
   returned: ['Đã trả hàng', 'gray'],
 }
+const statusLabels = <T extends string>(statuses: ReadonlyArray<T>, badges: typeof financial) =>
+  Object.fromEntries(statuses.map((status) => [status, badges[status][0]])) as Record<T, string>
+
+export const financialStatuses = [
+  'pending',
+  'partially_paid',
+  'paid',
+  'partially_refunded',
+  'refunded',
+  'voided',
+] as const
+export const financialLabels = statusLabels(financialStatuses, financial)
+export const fulfillmentStatuses = [
+  'unfulfilled',
+  'partially_fulfilled',
+  'fulfilled',
+  'not_required',
+] as const
+export const fulfillmentLabels = statusLabels(fulfillmentStatuses, fulfillment)
+
 export const financialBadge = (status: string): StatusBadge =>
   financial[status] ?? [readable(status), 'gray']
 export const fulfillmentBadge = (status: string): StatusBadge =>

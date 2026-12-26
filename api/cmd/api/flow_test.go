@@ -162,6 +162,12 @@ func TestCollectingAnOrder(t *testing.T) {
 		t.Errorf("the new item isn't collected with the rest: %+v", o.FulfillmentOrders)
 	}
 
+	// Nobody hands this one to a carrier along with other orders.
+	refused := b.want(200, "POST", "/v1/orders/batch/shipments", fmt.Sprintf(`{"key":"%s","items":[{"orderId":%d}]}`, uuid.New(), o.ID))
+	if !strings.Contains(refused.body, "Mở đơn để giao cho khách") {
+		t.Error(refused.body)
+	}
+
 	// Blocked customers can't order, also not by typing their phone number again.
 	b.want(200, "PATCH", fmt.Sprintf("/v1/customers/%d", *o.CustomerID), `{"state":"disabled"}`)
 	res := b.want(409, "PUT", "/v1/draft-orders/"+uuid.New().String(), fmt.Sprintf(pickup, 1))

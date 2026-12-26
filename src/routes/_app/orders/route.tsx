@@ -3,10 +3,14 @@ import { z } from 'zod'
 
 import { PlusIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
-import { DateFilter, FilterChips, ListToolbar } from '../../../components/list'
+import { DateFilter, FilterChips, ListToolbar, SelectFilter } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import {
+  financialLabels,
+  financialStatuses,
+  fulfillmentLabels,
+  fulfillmentStatuses,
   orderNeedLabels,
   orderNeeds,
   orderSortKeys,
@@ -23,6 +27,8 @@ const search = createListSearch({
   filters: {
     state: z.enum(orderStates).optional().catch(undefined),
     needs: z.enum(orderNeeds).optional().catch(undefined),
+    financial: z.enum(financialStatuses).optional().catch(undefined),
+    fulfillment: z.enum(fulfillmentStatuses).optional().catch(undefined),
     from: z.iso.date().optional().catch(undefined),
     to: z.iso.date().optional().catch(undefined),
   },
@@ -36,7 +42,7 @@ export const Route = createFileRoute('/_app/orders')({
 })
 
 function OrdersLayout() {
-  const { state, needs, from, to } = Route.useSearch()
+  const { state, needs, financial, fulfillment, from, to } = Route.useSearch()
   const canEdit = useCanEdit()
   return (
     <div className="space-y-5">
@@ -53,7 +59,9 @@ function OrdersLayout() {
       />
       <ListToolbar
         placeholder="Mã đơn, tên hoặc số điện thoại"
-        filtered={[state, needs, from, to].some((filter) => filter !== undefined)}
+        filtered={[state, needs, financial, fulfillment, from, to].some(
+          (filter) => filter !== undefined,
+        )}
       >
         <FilterChips
           label="Trạng thái"
@@ -69,6 +77,20 @@ function OrdersLayout() {
           options={orderNeeds}
           labels={orderNeedLabels}
           value={needs}
+        />
+        <SelectFilter
+          label="Thanh toán"
+          param="financial"
+          options={financialStatuses}
+          labels={financialLabels}
+          value={financial}
+        />
+        <SelectFilter
+          label="Giao hàng"
+          param="fulfillment"
+          options={fulfillmentStatuses}
+          labels={fulfillmentLabels}
+          value={fulfillment}
         />
         <DateFilter label="Từ ngày" param="from" value={from} />
         <DateFilter label="Đến ngày" param="to" value={to} />

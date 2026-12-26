@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { FormDialog, closeWith } from '../../components/form-dialog'
 import { CheckboxField, ChoiceField, RecordField, TextField } from '../../components/form-fields'
 import { PickedList, SearchPicker } from '../../components/search-picker'
+import { toast } from '../../components/toaster'
 import { Quantities, useQuantities } from '../../components/quantities'
 import { formatCount } from '../../lib/format'
 import { formatMoney, moneyText, parseMoney } from '../../lib/money'
@@ -13,9 +14,11 @@ import { variantSearch } from '../products/api'
 import { variantName } from '../products/model'
 import type { VariantRow } from '../products/model'
 import { orderActions, updateTracking } from './api'
+import { lastCarrier, rememberCarrier } from './carrier'
 import {
   cancelReasonLabels,
   cancelReasons,
+  expectedGateway,
   gatewayLabels,
   gateways,
   returnReasonLabels,
@@ -61,7 +64,7 @@ function useAmount(initial: number) {
 export function PayDialog({ order, onClose }: DialogProps) {
   const key = useOnceKey()
   const { amount, field } = useAmount(Math.max(0, -order.balance))
-  const expected = order.transactions.find(({ status }) => status === 'pending')?.gateway
+  const expected = expectedGateway(order)
   const [gateway, setGateway] = useState<Gateway>(
     gateways.find((known) => known === expected) ?? 'cash',
   )
@@ -113,7 +116,7 @@ export function ShipDialog({
       })),
     'all',
   )
-  const [carrier, setCarrier] = useState('')
+  const [carrier, setCarrier] = useState(lastCarrier)
   const [trackingNumber, setTrackingNumber] = useState('')
   const ship = useMutation(orderActions.ship(order.id))
   const delivered = shipment.deliveryMethod === 'shipping'
@@ -140,10 +143,16 @@ export function ShipDialog({
               fulfillmentOrderLineId: row.key,
               quantity,
             })),
-            carrier: carrier.trim(),
+            carrier: delivered ? carrier.trim() : '',
             trackingNumber: trackingNumber.trim(),
           },
-          closeWith(onClose, delivered ? 'Đã xác nhận giao hàng.' : 'Đã xác nhận hoàn tất.'),
+          {
+            onSuccess: () => {
+              if (delivered) rememberCarrier(carrier.trim())
+              onClose()
+              toast.success(delivered ? 'Đã xác nhận giao hàng.' : 'Đã xác nhận hoàn tất.')
+            },
+          },
         )
       }
       onClose={onClose}
