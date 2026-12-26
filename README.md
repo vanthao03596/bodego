@@ -125,7 +125,8 @@ the route tree, so a wrong path or a missing param is a compile error.
 so every `<Link>`, `navigate()`, `redirect()` and `useSearch()` is checked
 against the route tree. Styled links are made with `createLink`
 (`src/components/links.tsx`) and keep the same checking; the sidebar and the
-home link use `linkOptions`. Generic components that render links (`DataTable`
+home link use `linkOptions`. A list's main column is a `RowLink`: `DataTable` follows it
+from anywhere in the row. Generic components that render links (`DataTable`
 sort headers, `Pagination`, `ListFooter`) take a `render...Link` callback, so
 the page writes the link with its own route and the checking still applies. The
 one untyped navigation is the post-login `?redirect=`, which is checked to be a

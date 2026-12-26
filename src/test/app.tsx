@@ -55,7 +55,7 @@ const problem = (status: number, detail: string, fields: Record<string, string> 
     status,
   )
 
-type Handler = (body: unknown) => unknown
+type Handler = (body: unknown, query: URLSearchParams) => unknown
 
 /** One user in the database, changeable by the test as if by another admin. */
 export function fakeApi() {
@@ -74,7 +74,7 @@ export function fakeApi() {
   }
 
   vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
-    const { pathname } = new URL(input, 'http://localhost')
+    const { pathname, searchParams } = new URL(input, 'http://localhost')
     const method = init.method ?? 'GET'
     const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
     api.requests.push({ method, path: pathname, body })
@@ -86,7 +86,7 @@ export function fakeApi() {
     if (!api.signedIn) return problem(401, 'sign in first')
     if (pathname === '/v1/me') return json(api.signedIn)
     const handler = api.on[`${method} ${pathname}`]
-    if (handler) return json(handler(body))
+    if (handler) return json(handler(body, searchParams))
     if (pathname === '/v1/users') {
       if (method === 'POST') {
         api.user = { ...ann, ...(body as Partial<User>) }

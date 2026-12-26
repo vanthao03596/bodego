@@ -151,7 +151,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 				AND (@channel = 0 OR EXISTS (SELECT 1 FROM product_publication x WHERE x.product_id = p.id AND x.channel_id = @channel))
 				AND (@category = 0 OR p.category_id = @category)`,
 			Args:  pgx.NamedArgs{"status": append([]string{}, in.Status...), "channel": in.ChannelID, "category": in.CategoryID},
-			Sorts: map[string]string{"": "title", "title": "title", "price": "min_price", "available": "available", "id": "id"},
+			Sorts: map[string]string{"": rest.ByText("title"), "title": rest.ByText("title"), "price": "min_price", "available": "available", "id": "id"},
 		}))
 	})
 
@@ -176,7 +176,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 				FROM product_variant v JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
 				WHERE p.status = 'active' AND on_channel(p.id, nullif(@channel::bigint, 0)) AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0`,
 			Args:  pgx.NamedArgs{"channel": in.ChannelID},
-			Sorts: map[string]string{"": "product_title"},
+			Sorts: map[string]string{"": rest.ByText("product_title")},
 		}))
 	})
 

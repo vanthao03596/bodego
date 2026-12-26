@@ -1,4 +1,4 @@
-import type { Key, ReactNode } from 'react'
+import type { Key, MouseEvent, ReactNode } from 'react'
 
 import type { SortDirection } from '../lib/api/types'
 import { ariaSort, nextSort } from '../lib/sorting'
@@ -45,6 +45,31 @@ interface DataTableProps<TRow, TSortKey extends string> {
   className?: string
 }
 
+/**
+ * A press anywhere in a row does what its `data-row-action` (a `RowLink`, or a button) does,
+ * including opening a new tab with Ctrl, Cmd or the middle button.
+ */
+function pressRow(event: MouseEvent<HTMLTableRowElement>) {
+  const row = event.currentTarget
+  const target = event.target as Element
+  // Dialogs opened from a row are its children in React, but not on the page.
+  if (!row.contains(target)) return
+  // The row's other controls do their own thing, and selecting text to copy isn't a press.
+  if (target.closest('a, button, input, select, textarea, label')) return
+  if (window.getSelection()?.isCollapsed === false) return
+  const middle = event.button === 1
+  if (event.button !== 0 && !middle) return
+  row.querySelector('[data-row-action]')?.dispatchEvent(
+    new window.MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: event.ctrlKey || middle,
+      metaKey: event.metaKey || middle,
+      shiftKey: event.shiftKey,
+    }),
+  )
+}
+
 export function DataTable<TRow, TSortKey extends string = never>({
   columns,
   rows,
@@ -88,7 +113,13 @@ export function DataTable<TRow, TSortKey extends string = never>({
         </thead>
         <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
           {rows.map((row) => (
-            <tr key={rowKey(row)} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+            // A shortcut for the mouse. The keyboard and screen readers use the link in the row.
+            <tr
+              key={rowKey(row)}
+              onClick={pressRow}
+              onAuxClick={pressRow}
+              className="hover:bg-gray-50 has-data-row-action:cursor-pointer dark:hover:bg-gray-800/50"
+            >
               {columns.map((column) => (
                 <td
                   key={column.id}

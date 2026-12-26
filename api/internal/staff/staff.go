@@ -49,7 +49,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			SQL: selectMember + ` WHERE strpos(search_text(name || ' ' || email), search_text(@q)) > 0
 				AND (@role = '' OR role = @role) AND (cardinality(@status::text[]) = 0 OR status = ANY (@status))`,
 			Args:  pgx.NamedArgs{"role": in.Role, "status": append([]string{}, in.Status...)},
-			Sorts: map[string]string{"": "name", "name": "name", "email": "email", "createdAt": "created_at"},
+			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name"), "email": "email", "createdAt": "created_at"},
 		}))
 	}, auth.AdminOnly)
 

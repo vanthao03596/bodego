@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
 import type { Column } from '../../../components/data-table'
+import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import { ListSkeleton } from '../../../components/ui'
 import { priceListsResource } from '../../../features/price-lists/api'
@@ -26,13 +27,9 @@ const columns: Array<Column<PriceListRow, PriceListSortKey>> = [
     header: 'Name',
     sortKey: 'name',
     cell: (list) => (
-      <Link
-        to="/price-lists/$priceListId"
-        params={{ priceListId: list.id }}
-        className="font-medium hover:underline"
-      >
+      <RowLink to="/price-lists/$priceListId" params={{ priceListId: list.id }}>
         {list.name}
-      </Link>
+      </RowLink>
     ),
   },
   {

@@ -1,9 +1,9 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
 import { DataTable } from '../../components/data-table'
 import { PlusIcon } from '../../components/icons'
-import { ButtonLink } from '../../components/links'
+import { ButtonLink, RowLink } from '../../components/links'
 import { EmptyState, ListSkeleton, PageHeader } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import { allZonesQuery } from '../../features/shipping/api'
@@ -52,13 +52,9 @@ function ShippingPage() {
               id: 'name',
               header: 'Zone',
               cell: (zone) => (
-                <Link
-                  to="/shipping/$zoneId"
-                  params={{ zoneId: zone.id }}
-                  className="font-medium hover:underline"
-                >
+                <RowLink to="/shipping/$zoneId" params={{ zoneId: zone.id }}>
                   {zone.name}
-                </Link>
+                </RowLink>
               ),
             },
             { id: 'regions', header: 'Places', cell: describeRegions },

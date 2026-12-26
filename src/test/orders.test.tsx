@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { Order, Quote, SavedDraft } from '../features/orders/model'
+import type { Customer } from '../features/customers/model'
+import type { Order, OrderRow, Quote, SavedDraft } from '../features/orders/model'
 import type { VariantRow } from '../features/products/model'
 import { choose, fakeApi, openApp, staff } from './app'
 
@@ -94,6 +95,20 @@ const shirt: VariantRow = {
   price: 150_000,
   tracked: true,
   available: 9,
+}
+const customer: Customer = {
+  id: 1,
+  firstName: 'Mai',
+  lastName: null,
+  email: null,
+  phone: '+84900000000',
+  state: 'guest',
+  acceptsMarketing: false,
+  createdAt: '2026-01-01T00:00:00Z',
+  orderCount: 0,
+  spent: 0,
+  groupIds: [],
+  addresses: [],
 }
 const button = (name: string) => screen.findByRole('button', { name })
 
@@ -295,6 +310,63 @@ describe('changes to a placed order', () => {
     await screen.findByText('Marked as done.')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
+})
+
+describe('lists', () => {
+  const row = (id: number, createdAt: string): OrderRow => ({
+    id,
+    number: `#100${id}`,
+    createdAt,
+    customer: 'Mai',
+    financialStatus: 'paid',
+    fulfillmentStatus: 'fulfilled',
+    returnStatus: 'no_return',
+    cancelledAt: null,
+    closedAt: null,
+    itemCount: 2,
+    total: 330_000,
+    balance: 0,
+  })
+
+  it('open an order from anywhere in its row, but not while selecting text', async () => {
+    api.on['GET /v1/orders'] = () => page([row(1, '2026-01-02T03:04:05Z')])
+    const user = userEvent.setup()
+    const { router } = await openApp('/orders')
+    const cell = await screen.findByRole('cell', { name: 'Mai' })
+
+    window.getSelection()?.selectAllChildren(cell)
+    fireEvent.click(cell)
+    expect(router.state.location.pathname).toBe('/orders')
+
+    window.getSelection()?.removeAllRanges()
+    await user.click(cell)
+    await screen.findByRole('heading', { name: '#1001' })
+  })
+
+  it("start a customer's orders with the newest", async () => {
+    let asked = ''
+    api.on['GET /v1/customer-groups'] = () => page([])
+    api.on['GET /v1/customers/1'] = () => customer
+    api.on['GET /v1/orders'] = (_body, query) => {
+      asked = `${query.get('customerId')} ${query.get('sort')} ${query.get('dir')}`
+      return page([row(2, '2026-01-03T00:00:00Z'), row(1, '2026-01-02T00:00:00Z')])
+    }
+    await openApp('/customers/1')
+    await screen.findByRole('link', { name: '#1002' })
+    expect(asked).toBe('1 createdAt desc')
+  })
+})
+
+it('skips the menu with the first Tab', async () => {
+  api.on['GET /v1/orders'] = () => page([])
+  const user = userEvent.setup()
+  const { router } = await openApp('/orders?q=mai')
+  await screen.findByRole('heading', { name: 'Orders' })
+  await user.tab()
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Skip to content' }))
+  await user.keyboard('{Enter}')
+  expect(document.activeElement).toBe(screen.getByRole('main'))
+  expect(router.state.location.href).toBe('/orders?q=mai')
 })
 
 describe('drafts', () => {

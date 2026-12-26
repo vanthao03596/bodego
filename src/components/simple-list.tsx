@@ -50,6 +50,7 @@ export function SimpleList<T extends { id: number; name: string }>({
         <Button
           variant="ghost"
           size="sm"
+          data-row-action
           aria-label={`Edit ${record.name}`}
           onClick={() => setEditing(record)}
         >

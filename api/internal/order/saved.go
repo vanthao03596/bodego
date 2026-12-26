@@ -75,7 +75,7 @@ func registerSavedDrafts(api huma.API, h handlers) {
 				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND (o.customer_id = c.customer_id OR o.email = c.email OR o.phone = c.phone)) END
 				AND strpos(search_text(concat_ws(' ', k.first_name, k.last_name, c.email, c.phone, c.shipping_address->>'first_name', c.shipping_address->>'last_name', c.note)), search_text(@q)) > 0`,
 			Args:  pgx.NamedArgs{"kind": in.Kind},
-			Sorts: map[string]string{"": "updated_at", "updatedAt": "updated_at", "customer": "customer", "subtotal": "subtotal"},
+			Sorts: map[string]string{"": "updated_at", "updatedAt": "updated_at", "customer": rest.ByText("customer"), "subtotal": "subtotal"},
 		}))
 	})
 	rest.Handle(api, http.MethodGet, "/v1/draft-orders/{id}", "Get a draft or an abandoned cart", func(ctx context.Context, in *draftID) (*rest.Output[SavedDraft], error) {

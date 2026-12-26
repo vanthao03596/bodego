@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
 import type { Column } from '../../../components/data-table'
+import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import { Badge, ListSkeleton } from '../../../components/ui'
 import { productsResource } from '../../../features/products/api'
@@ -44,13 +45,9 @@ const columns: Array<Column<ProductRow, ProductSortKey>> = [
         ) : (
           <span className="size-10 shrink-0 rounded bg-gray-100 dark:bg-gray-800" />
         )}
-        <Link
-          to="/products/$productId"
-          params={{ productId: product.id }}
-          className="font-medium hover:underline"
-        >
+        <RowLink to="/products/$productId" params={{ productId: product.id }}>
           {product.title}
-        </Link>
+        </RowLink>
       </span>
     ),
   },

@@ -71,7 +71,7 @@ func readPriceList(ctx context.Context, db rest.DB, id int64) (PriceList, error)
 		       (SELECT coalesce(json_agg(json_build_object('channelId', a.channel_id, 'groupId', a.customer_group_id, 'priority', a.priority)
 		          ORDER BY a.priority, a.id), '[]') FROM price_list_assignment a WHERE a.price_list_id = l.id) AS assignments,
 		       (SELECT coalesce(json_agg(json_build_object('variantId', v.id, 'minQty', x.min_qty, 'price', x.price,
-		          'productTitle', p.title, 'title', v.title, 'basePrice', v.price) ORDER BY p.title, p.id, v.position, v.id, x.min_qty), '[]')
+		          'productTitle', p.title, 'title', v.title, 'basePrice', v.price) ORDER BY p.title COLLATE "vi-x-icu", p.id, v.position, v.id, x.min_qty), '[]')
 		        FROM price_list_price x JOIN product_variant v ON v.id = x.variant_id JOIN product p ON p.id = v.product_id
 		        WHERE x.price_list_id = l.id) AS prices
 		FROM price_list l WHERE l.id = $1`, id)
@@ -92,7 +92,7 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
 				 FROM price_list_assignment a LEFT JOIN channel c ON c.id = a.channel_id LEFT JOIN customer_group g ON g.id = a.customer_group_id
 				 WHERE a.price_list_id = l.id) AS audiences
 				FROM price_list l WHERE strpos(search_text(l.name), search_text(@q)) > 0`,
-			Sorts: map[string]string{"": "name", "name": "name", "adjustmentBps": "adjustment_bps"},
+			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name"), "adjustmentBps": "adjustment_bps"},
 		}))
 	})
 	rest.Handle(api, http.MethodGet, "/v1/price-lists/{id}", "Get a price list", func(ctx context.Context, in *rest.ID) (*rest.Output[PriceList], error) {

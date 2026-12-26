@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
 import type { Column } from '../../../components/data-table'
+import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import { Badge, ListSkeleton } from '../../../components/ui'
 import { transfersResource } from '../../../features/transfers/api'
@@ -30,13 +31,9 @@ const columns: Array<Column<TransferRow, TransferSortKey>> = [
     header: 'Transfer',
     cell: ({ id, reference }) => (
       <>
-        <Link
-          to="/transfers/$transferId"
-          params={{ transferId: id }}
-          className="font-medium hover:underline"
-        >
+        <RowLink to="/transfers/$transferId" params={{ transferId: id }}>
           #{id}
-        </Link>
+        </RowLink>
         {reference && <span className="block text-gray-600 dark:text-gray-400">{reference}</span>}
       </>
     ),

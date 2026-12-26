@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -32,6 +33,29 @@ func TestSearchIgnoresAccents(t *testing.T) {
 	b.want(200, "GET", "/v1/products?q=ao+len", "").decode(t, &found)
 	if found.Total != 0 {
 		t.Errorf("ao len finds %d", found.Total)
+	}
+}
+
+func TestNamesSortAsInVietnamese(t *testing.T) {
+	b := newTestApp(t).login(t, "alice")
+	want := []string{"Áo khoác", "Áo len", "Bóp da", "Dép", "Đầm linen", "Quần jean", "Tất", "Túi", "Váy"}
+	// In reverse, so the order they were added in can't pass for the right one.
+	for i := range want {
+		b.want(201, "POST", "/v1/collections", fmt.Sprintf(`{"title":%q,"handle":"c%d"}`, want[len(want)-1-i], i))
+	}
+	var list struct{ Items []struct{ Title string } }
+	b.want(200, "GET", "/v1/collections?sort=title", "").decode(t, &list)
+	got := make([]string, len(list.Items))
+	for i, c := range list.Items {
+		got[i] = c.Title
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("order = %q", got)
+	}
+	// Every list that can be sorted by a name still can.
+	for _, path := range []string{"products?sort=title", "variants", "inventory?sort=product", "customers?sort=name", "customer-groups?sort=name",
+		"orders?sort=customer", "discounts?sort=title", "price-lists?sort=name", "categories?sort=name", "channels?sort=name", "locations?sort=name", "users?sort=name"} {
+		b.want(200, "GET", "/v1/"+path, "")
 	}
 }
 
