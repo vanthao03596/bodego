@@ -63,13 +63,13 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	}, auth.AdminOnly)
 
 	rest.Handle(api, http.MethodPost, "/v1/users", "Add a staff member", func(ctx context.Context, in *rest.Input[MemberFields]) (*rest.Output[Member], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "users", 0, func(tx pgx.Tx) (int64, error) {
 			return columns(in.Body).Insert(ctx, tx, "users")
 		}, read)
 	}, auth.AdminOnly, rest.Created)
 
 	rest.Handle(api, http.MethodPatch, "/v1/users/{id}", "Change a staff member", func(ctx context.Context, in *rest.Change[MemberFields]) (*rest.Output[Member], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "users", in.ID, func(tx pgx.Tx) (int64, error) {
 			if err := columns(in.Body).Update(ctx, tx, "users", in.ID); err != nil {
 				return 0, err
 			}
@@ -81,12 +81,12 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		if in.ID == auth.User(ctx).ID {
 			return nil, rest.Conflict("Bạn không thể tự xóa mình. Hãy nhờ quản trị viên khác.")
 		}
-		return nil, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		return activity.Delete(ctx, pool, "users", in.ID, func(tx pgx.Tx) error {
 			if err := rest.Changed(tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, in.ID)); err != nil {
 				return err
 			}
 			return keepAnAdmin(ctx, tx)
-		})
+		}, read)
 	}, auth.AdminOnly)
 }
 

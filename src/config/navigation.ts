@@ -1,6 +1,7 @@
 import { linkOptions } from '@tanstack/react-router'
 
 import {
+  ActivityIcon,
   ChannelsIcon,
   CategoriesIcon,
   CollectionsIcon,
@@ -62,6 +63,7 @@ export const settingsNavigation = linkOptions([
 export const adminNavigation = linkOptions([
   { to: '/users', label: 'Nhân viên', icon: UsersIcon },
   { to: '/roles', label: 'Vai trò', icon: RolesIcon },
+  { to: '/activity', label: 'Nhật ký', icon: ActivityIcon },
 ])
 
 /** The groups of the sidebar, with the pages that this person may see. */

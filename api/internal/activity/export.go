@@ -30,6 +30,6 @@ func List[I, T any, P interface {
 		if err != nil {
 			return nil, err
 		}
-		return out, Log(ctx, pool, Entry{Action: "export", Subject: strings.TrimPrefix(path, "/v1/"), Details: map[string]any{"rows": len(out.Body.Items)}})
+		return out, Log(ctx, pool, Entry{Action: "export", Subject: strings.TrimPrefix(path, "/v1/"), Details: Details{Rows: len(out.Body.Items)}})
 	}, access)
 }

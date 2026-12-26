@@ -101,7 +101,7 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
 		return rest.Reply(readPriceList(ctx, pool, in.ID))
 	}, auth.Needs(auth.DiscountsView))
 	rest.Handle(api, http.MethodPost, "/v1/price-lists", "Add a price list", func(ctx context.Context, in *rest.Input[PriceListFields]) (*rest.Output[PriceList], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "price-lists", 0, func(tx pgx.Tx) (int64, error) {
 			c := columns(in.Body)
 			c.Put("currency", currency)
 			id, err := c.Insert(ctx, tx, "price_list")
@@ -112,7 +112,7 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
 		}, readPriceList)
 	}, rest.Created, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/price-lists/{id}", "Change a price list", func(ctx context.Context, in *rest.Change[PriceListFields]) (*rest.Output[PriceList], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "price-lists", in.ID, func(tx pgx.Tx) (int64, error) {
 			if err := columns(in.Body).Update(ctx, tx, "price_list", in.ID); err != nil {
 				return 0, err
 			}
@@ -120,7 +120,9 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
 		}, readPriceList)
 	}, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/price-lists/{id}", "Delete a price list", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM price_list WHERE id = $1`, in.ID))
+		return activity.Delete(ctx, pool, "price-lists", in.ID, func(tx pgx.Tx) error {
+			return rest.Changed(tx.Exec(ctx, `DELETE FROM price_list WHERE id = $1`, in.ID))
+		}, readPriceList)
 	}, auth.Needs(auth.DiscountsEdit))
 }
 

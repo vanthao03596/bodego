@@ -1,0 +1,217 @@
+import { z } from 'zod'
+
+import { formatCount, formatDateTime } from '../../lib/format'
+import { formatMoney } from '../../lib/money'
+import { percentText } from '../../lib/numbers'
+import { permissionGroups } from '../../lib/auth/permissions'
+import { matchTypeLabels } from '../collections/model'
+import { customerStateLabels } from '../customers/model'
+import {
+  discountKindLabels,
+  discountMethodLabels,
+  discountStatusLabels,
+  valueTypeLabels,
+} from '../discounts/model'
+import { productStatusLabels } from '../products/model'
+import { rateBasisLabels } from '../shipping/model'
+import { userStatusLabels } from '../users/model'
+
+export const activityActions = ['create', 'update', 'delete', 'publish', 'export'] as const
+export type ActivityAction = (typeof activityActions)[number]
+export const activityActionLabels: Record<ActivityAction, string> = {
+  create: 'Thêm',
+  update: 'Sửa',
+  delete: 'Xóa',
+  publish: 'Đăng bán tất cả sản phẩm lên',
+  export: 'Xuất file',
+}
+
+/** What the log is about, by the name of its collection in the API. */
+export const activitySubjectLabels = {
+  products: 'sản phẩm',
+  'price-lists': 'bảng giá',
+  discounts: 'khuyến mãi',
+  customers: 'khách hàng',
+  users: 'nhân viên',
+  roles: 'vai trò',
+  collections: 'bộ sưu tập',
+  categories: 'danh mục',
+  channels: 'kênh bán hàng',
+  'customer-groups': 'nhóm khách hàng',
+  'shipping-zones': 'khu vực giao hàng',
+  locations: 'địa điểm',
+  // Only exported: they have a history of their own.
+  orders: 'đơn hàng',
+  'draft-orders': 'đơn nháp',
+  inventory: 'tồn kho',
+  transfers: 'chuyển kho',
+}
+export type ActivitySubject = keyof typeof activitySubjectLabels
+export const activitySubjects = Object.keys(activitySubjectLabels) as [
+  ActivitySubject,
+  ...Array<ActivitySubject>,
+]
+
+/** Only what can be shown as it is. The API leaves out a null. */
+const valueSchema = z.union([z.string(), z.number(), z.boolean()]).nullish()
+
+const changeSchema = z.object({
+  field: z.string(),
+  /** The variant it's about, say, or what was added or removed. */
+  item: z.string().optional(),
+  /** `edited`: it's different now, but the log doesn't keep the values. */
+  kind: z.enum(['changed', 'added', 'removed', 'edited']),
+  from: valueSchema,
+  to: valueSchema,
+})
+export type ActivityChange = z.infer<typeof changeSchema>
+
+export const activitySchema = z.object({
+  id: z.number().int(),
+  createdAt: z.string(),
+  actor: z.string(),
+  action: z.enum(activityActions),
+  subject: z.string(),
+  subjectId: z.number().int().nullable(),
+  title: z.string(),
+  details: z.object({
+    changes: z.array(changeSchema).optional(),
+    more: z.number().int().optional(),
+    rows: z.number().int().optional(),
+  }),
+})
+export type Activity = z.infer<typeof activitySchema>
+
+export const subjectLabel = (subject: string) =>
+  activitySubjectLabels[subject as ActivitySubject] ?? subject
+
+const fieldLabels: Record<string, string> = {
+  title: 'Tên',
+  name: 'Tên',
+  handle: 'Đường dẫn',
+  status: 'Trạng thái',
+  description: 'Mô tả',
+  images: 'Ảnh',
+  imageId: 'Ảnh',
+  categoryId: 'Danh mục',
+  attributes: 'Thông tin thêm',
+  options: 'Tùy chọn',
+  variants: 'Biến thể',
+  channels: 'Kênh bán hàng',
+  price: 'Giá',
+  compareAtPrice: 'Giá so sánh',
+  unitCost: 'Giá vốn',
+  sku: 'SKU',
+  weightG: 'Cân nặng (g)',
+  tracked: 'Theo dõi tồn kho',
+  requiresShipping: 'Cần giao hàng',
+  taxable: 'Tính thuế',
+  oversell: 'Bán khi hết hàng',
+  adjustmentBps: 'Mức điều chỉnh',
+  assignments: 'Áp dụng cho',
+  prices: 'Giá riêng',
+  minQty: 'Số lượng từ',
+  method: 'Cách áp dụng',
+  kind: 'Loại',
+  valueType: 'Kiểu giảm',
+  value: 'Mức giảm',
+  percentage: 'Mức giảm',
+  perItem: 'Giảm trên từng sản phẩm',
+  maxShippingPrice: 'Phí giao tối đa được miễn',
+  minSubtotal: 'Giá trị đơn tối thiểu',
+  minQuantity: 'Số lượng tối thiểu',
+  buysQuantity: 'Số lượng mua',
+  getsQuantity: 'Số lượng được giảm',
+  usesPerOrder: 'Số lần mỗi đơn',
+  buysAll: 'Mua sản phẩm bất kỳ',
+  getsAll: 'Giảm cho mọi sản phẩm',
+  usageLimit: 'Tổng số lượt dùng',
+  oncePerCustomer: 'Mỗi khách một lần',
+  combinesProduct: 'Dùng chung với giảm giá sản phẩm',
+  combinesOrder: 'Dùng chung với giảm giá đơn hàng',
+  combinesShipping: 'Dùng chung với giảm phí giao hàng',
+  startsAt: 'Bắt đầu',
+  endsAt: 'Kết thúc',
+  codes: 'Mã',
+  buys: 'Sản phẩm cần mua',
+  gets: 'Sản phẩm được giảm',
+  groupIds: 'Nhóm khách hàng',
+  firstName: 'Tên',
+  lastName: 'Họ',
+  email: 'Email',
+  phone: 'Số điện thoại',
+  state: 'Tài khoản',
+  acceptsMarketing: 'Nhận quảng cáo',
+  addresses: 'Địa chỉ',
+  role: 'Vai trò',
+  permissions: 'Quyền',
+  matchType: 'Cách chọn',
+  conditions: 'Điều kiện',
+  included: 'Sản phẩm thêm tay',
+  excluded: 'Sản phẩm loại ra',
+  minOrders: 'Số đơn tối thiểu',
+  regions: 'Khu vực',
+  methods: 'Cách giao',
+  active: 'Đang dùng',
+  rateBasis: 'Cách tính phí',
+  freeFrom: 'Miễn phí từ',
+  minDays: 'Số ngày giao từ',
+  maxDays: 'Số ngày giao đến',
+  rates: 'Phí',
+  priority: 'Thứ tự ưu tiên',
+  pickup: 'Khách đến lấy',
+}
+
+const permissionLabels = Object.assign(
+  {},
+  ...permissionGroups.map(({ permissions }) => permissions),
+) as Record<string, string>
+
+const valueLabels: Record<string, Record<string, string>> = {
+  status: { ...discountStatusLabels, ...productStatusLabels },
+  method: discountMethodLabels,
+  kind: discountKindLabels,
+  valueType: valueTypeLabels,
+  state: customerStateLabels,
+  matchType: matchTypeLabels,
+  rateBasis: rateBasisLabels,
+}
+
+const money = new Set([
+  'price',
+  'compareAtPrice',
+  'unitCost',
+  'value',
+  'maxShippingPrice',
+  'minSubtotal',
+  'freeFrom',
+])
+
+function valueText(subject: string, field: string, value: ActivityChange['from']) {
+  if (value === null || value === undefined || value === '') return 'trống'
+  if (typeof value === 'boolean') return value ? 'có' : 'không'
+  if (typeof value === 'number') {
+    if (field === 'percentage' || field === 'adjustmentBps') return `${percentText(value)}%`
+    return money.has(field) ? formatMoney(value) : formatCount(value)
+  }
+  if (field.endsWith('At')) return formatDateTime(value)
+  const labels =
+    subject === 'users' && field === 'status'
+      ? (userStatusLabels as Record<string, string>)
+      : valueLabels[field]
+  return labels?.[value] ?? value
+}
+
+/** One line for a change: "Giá (Đỏ / M): 100.000 ₫ → 120.000 ₫". */
+export function changeText(subject: string, { field, item, kind, from, to }: ActivityChange) {
+  const label = fieldLabels[field] ?? field
+  if (kind === 'added' || kind === 'removed') {
+    const name = field === 'permissions' ? (permissionLabels[item ?? ''] ?? item) : item
+    return `${label}: ${kind === 'added' ? 'thêm' : 'bỏ'} ${name}`
+  }
+  // The only variant of a product without options.
+  const about = item && item !== 'Default Title' ? ` (${item.replace(' / Default Title', '')})` : ''
+  if (kind === 'edited') return `${label}${about}: đã sửa`
+  if (from === undefined) return `${label}${about}: ${valueText(subject, field, to)}`
+  return `${label}${about}: ${valueText(subject, field, from)} → ${valueText(subject, field, to)}`
+}

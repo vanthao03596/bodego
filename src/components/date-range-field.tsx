@@ -38,7 +38,7 @@ export function DateRangeField({ label, from, to, onChange }: DateRangeFieldProp
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span id={labelId} className="text-[0.8125rem] font-medium">
+      <span id={labelId} data-slot="field-label" className="text-[0.8125rem] font-medium">
         {label}
       </span>
       <DatePicker

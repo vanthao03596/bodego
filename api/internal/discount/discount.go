@@ -282,7 +282,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			 AND EXISTS (SELECT 1 FROM product_option o WHERE o.product_id = p.id) ORDER BY p.title COLLATE "vi-x-icu", v.position, v.id LIMIT 10)`, in.Q))
 	}, auth.Needs(auth.DiscountsView))
 	rest.Handle(api, http.MethodPost, "/v1/discounts", "Add a discount", func(ctx context.Context, in *rest.Input[Fields]) (*rest.Output[Discount], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "discounts", 0, func(tx pgx.Tx) (int64, error) {
 			id, err := columns(in.Body).Insert(ctx, tx, "discount")
 			if err != nil {
 				return 0, err
@@ -291,7 +291,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, rest.Created, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/discounts/{id}", "Change a discount", func(ctx context.Context, in *rest.Change[Fields]) (*rest.Output[Discount], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "discounts", in.ID, func(tx pgx.Tx) (int64, error) {
 			if err := columns(in.Body).Update(ctx, tx, "discount", in.ID); err != nil {
 				return 0, err
 			}
@@ -299,7 +299,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodPost, "/v1/discounts/{id}/end", "End a discount now", func(ctx context.Context, in *rest.ID) (*rest.Output[Discount], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "discounts", in.ID, func(tx pgx.Tx) (int64, error) {
 			// One that hasn't started yet would end before its start, which isn't allowed.
 			tag, err := tx.Exec(ctx, `UPDATE discount SET starts_at = least(starts_at, now() - interval '1 second'), ends_at = now()
 				WHERE id = $1 AND (ends_at IS NULL OR ends_at > now())`, in.ID)
@@ -310,6 +310,8 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/discounts/{id}", "Delete an unused discount", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM discount WHERE id = $1`, in.ID))
+		return activity.Delete(ctx, pool, "discounts", in.ID, func(tx pgx.Tx) error {
+			return rest.Changed(tx.Exec(ctx, `DELETE FROM discount WHERE id = $1`, in.ID))
+		}, read)
 	}, auth.Needs(auth.DiscountsEdit))
 }

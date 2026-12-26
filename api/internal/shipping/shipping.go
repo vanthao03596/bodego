@@ -8,6 +8,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
@@ -145,7 +146,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		return rest.Reply(read(ctx, pool, in.ID))
 	}, auth.Everyone)
 	rest.Handle(api, http.MethodPost, "/v1/shipping-zones", "Add a shipping zone", func(ctx context.Context, in *rest.Input[ZoneFields]) (*rest.Output[Zone], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "shipping-zones", 0, func(tx pgx.Tx) (int64, error) {
 			var c rest.Columns
 			c.Add("name", in.Body.Name)
 			id, err := c.Insert(ctx, tx, "shipping_zone")
@@ -156,7 +157,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, rest.Created, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/shipping-zones/{id}", "Change a shipping zone", func(ctx context.Context, in *rest.Change[ZoneFields]) (*rest.Output[Zone], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "shipping-zones", in.ID, func(tx pgx.Tx) (int64, error) {
 			var c rest.Columns
 			c.Add("name", in.Body.Name)
 			if err := c.Update(ctx, tx, "shipping_zone", in.ID); err != nil {
@@ -166,6 +167,8 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/shipping-zones/{id}", "Delete a shipping zone", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM shipping_zone WHERE id = $1`, in.ID))
+		return activity.Delete(ctx, pool, "shipping-zones", in.ID, func(tx pgx.Tx) error {
+			return rest.Changed(tx.Exec(ctx, `DELETE FROM shipping_zone WHERE id = $1`, in.ID))
+		}, read)
 	}, auth.Needs(auth.SettingsEdit))
 }

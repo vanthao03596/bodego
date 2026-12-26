@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/catalog"
 	"github.com/vanthao03596/tanstack-admin/api/internal/config"
@@ -148,6 +149,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	discount.Register(api, pool)
 	shipping.Register(api, pool)
 	staff.Register(api, pool)
+	activity.Register(api, pool, cfg.Shop.Timezone)
 	listing.Register(api, pool)
 	if err := auth.CheckAccess(api); err != nil {
 		return nil, nil, err

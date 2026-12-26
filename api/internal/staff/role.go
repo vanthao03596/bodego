@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
@@ -44,7 +45,7 @@ func registerRoles(api huma.API, pool *pgxpool.Pool) {
 	}, auth.AdminOnly)
 
 	rest.Handle(api, http.MethodPost, "/v1/roles", "Add a role", func(ctx context.Context, in *rest.Input[RoleFields]) (*rest.Output[Role], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "roles", 0, func(tx pgx.Tx) (int64, error) {
 			c, err := roleColumns(in.Body)
 			if err != nil {
 				return 0, err
@@ -54,7 +55,7 @@ func registerRoles(api huma.API, pool *pgxpool.Pool) {
 	}, auth.AdminOnly, rest.Created)
 
 	rest.Handle(api, http.MethodPatch, "/v1/roles/{id}", "Change a role; it counts from everyone's next request", func(ctx context.Context, in *rest.Change[RoleFields]) (*rest.Output[Role], error) {
-		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+		return activity.Save(ctx, pool, "roles", in.ID, func(tx pgx.Tx) (int64, error) {
 			if err := notAdmin(ctx, tx, in.ID); err != nil {
 				return 0, err
 			}
@@ -67,12 +68,12 @@ func registerRoles(api huma.API, pool *pgxpool.Pool) {
 	}, auth.AdminOnly)
 
 	rest.Handle(api, http.MethodDelete, "/v1/roles/{id}", "Delete a role that nobody has", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return nil, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		return activity.Delete(ctx, pool, "roles", in.ID, func(tx pgx.Tx) error {
 			if err := notAdmin(ctx, tx, in.ID); err != nil {
 				return err
 			}
 			return rest.Changed(tx.Exec(ctx, `DELETE FROM staff_role WHERE id = $1`, in.ID))
-		})
+		}, readRole)
 	}, auth.AdminOnly)
 }
 
