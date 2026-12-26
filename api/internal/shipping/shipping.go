@@ -14,7 +14,7 @@ import (
 // Region is a place in a zone. "*" means everywhere else.
 type Region struct {
 	Country string `json:"country" pattern:"^([A-Z]{2}|\\*)$" doc:"VN, or * for every country that no zone names."`
-	City    string `json:"city" minLength:"1" maxLength:"100" doc:"Spelled as in addresses, or * for the whole country."`
+	City    string `json:"city" minLength:"1" maxLength:"100" doc:"Name of the city or province, or * for the whole country. Accents, case, \"TP.\" and common short names make no difference."`
 }
 
 // Rate is the price from a weight or subtotal upwards.

@@ -7,6 +7,7 @@ import { CloseIcon, PlusIcon } from '../../../../components/icons'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { useCanEdit } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import { CityField } from '../../../../features/customers/city-field'
 import {
   blankMethod,
   rateBases,
@@ -32,6 +33,7 @@ export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneF
     formState: { errors, isDirty },
   } = useZodForm({ schema: zoneFormSchema, values, serverError: error, onSubmit })
   const regions = useFieldArray({ control, name: 'regions', keyName: 'key' })
+  const typed = useWatch({ control, name: 'regions' })
   const methods = useFieldArray({ control, name: 'methods', keyName: 'key' })
 
   return (
@@ -58,14 +60,19 @@ export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneF
                 error={errors.regions?.[index]?.country?.message}
                 {...register(`regions.${index}.country`)}
               />
-              <TextField
-                label="Tỉnh, thành phố"
-                placeholder="Cả nước"
-                autoComplete="off"
-                className="min-w-0 flex-1"
-                hint={index === 0 ? 'Viết đúng như trong địa chỉ.' : undefined}
-                error={errors.regions?.[index]?.city?.message}
-                {...register(`regions.${index}.city`)}
+              <Controller
+                control={control}
+                name={`regions.${index}.city`}
+                render={({ field: { onChange, ...field } }) => (
+                  <CityField
+                    country={typed[index]?.country ?? ''}
+                    placeholder="Cả nước"
+                    className="min-w-0 flex-1"
+                    onValueChange={onChange}
+                    error={errors.regions?.[index]?.city?.message}
+                    {...field}
+                  />
+                )}
               />
               <Button
                 variant="ghost"

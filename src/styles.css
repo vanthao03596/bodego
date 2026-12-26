@@ -248,6 +248,7 @@
       [data-slot='popover-trigger'],
       [data-slot='select-trigger'],
       [data-slot='combobox-input'],
+      [data-slot='autocomplete-input'],
       [data-slot='number-input-control'],
       [data-slot='number-input-decrement'],
       [data-slot='number-input-increment'],
@@ -282,6 +283,7 @@
       [data-slot='menu-item'],
       [data-slot='select-item'],
       [data-slot='combobox-item'],
+      [data-slot='autocomplete-item'],
       [data-slot='combobox-create'],
       [data-slot='command-item']
     ) {
