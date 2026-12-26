@@ -9,7 +9,7 @@ import {
 import type { ReactNode } from 'react'
 
 import { buttonLook } from './styles'
-import { Spinner } from './ui'
+import { BusyLabel } from './ui'
 
 interface ConfirmDialogProps {
   title: string
@@ -68,8 +68,7 @@ export function ConfirmDialog({
             data-agent-confirm={title}
             {...buttonLook({ variant: tone })}
           >
-            {pending && <Spinner className="size-3.5" />}
-            {confirmLabel}
+            <BusyLabel busy={pending}>{confirmLabel}</BusyLabel>
           </AlertDialogClose>
         </div>
       </AlertDialogContent>

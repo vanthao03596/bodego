@@ -48,7 +48,7 @@ function NewCollectionPage() {
       />
       <CollectionForm
         values={blank}
-        submitLabel={saving ? 'Đang tạo' : 'Tạo bộ sưu tập'}
+        submitLabel="Tạo bộ sưu tập"
         saving={saving}
         error={create.error}
         onSubmit={(values) =>

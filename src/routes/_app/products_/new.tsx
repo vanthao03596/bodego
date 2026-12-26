@@ -56,7 +56,7 @@ function NewProductPage() {
       />
       <ProductForm
         values={blankProduct}
-        submitLabel={saving ? 'Đang tạo' : 'Tạo sản phẩm'}
+        submitLabel="Tạo sản phẩm"
         saving={saving}
         error={create.error}
         onSubmit={(values) =>

@@ -127,7 +127,7 @@ function DeleteUserButton({ user }: { user: User }) {
         <ConfirmDialog
           title={`Xóa ${user.name}?`}
           description="Người này mất quyền truy cập ngay. Không thể hoàn tác thao tác này."
-          confirmLabel={busy ? 'Đang xóa' : 'Xóa nhân viên'}
+          confirmLabel="Xóa nhân viên"
           pending={busy}
           error={remove.error ? errorMessage(remove.error) : undefined}
           onCancel={() => {

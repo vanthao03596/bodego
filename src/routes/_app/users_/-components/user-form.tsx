@@ -3,7 +3,7 @@ import { Controller } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
 import { ChoiceField, FormError, TextField } from '../../../../components/form-fields'
-import { Card, Spinner } from '../../../../components/ui'
+import { Card, BusyLabel } from '../../../../components/ui'
 import { UnsavedChangesGuard } from '../../../../components/unsaved-changes-guard'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import {
@@ -92,8 +92,7 @@ export function UserForm({ values, submitLabel, saving, error, cancel, onSubmit 
         <div className="flex justify-end gap-2">
           {cancel}
           <Button type="submit" variant="primary" disabled={!isDirty || saving}>
-            {saving && <Spinner className="size-3.5" />}
-            {submitLabel}
+            <BusyLabel busy={saving}>{submitLabel}</BusyLabel>
           </Button>
         </div>
       </form>

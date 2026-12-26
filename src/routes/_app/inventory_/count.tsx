@@ -12,7 +12,7 @@ import { RecordHeader } from '../../../components/record'
 import { Sheet } from '../../../components/sheet'
 import type { SheetColumn } from '../../../components/sheet'
 import { toast } from '../../../components/toaster'
-import { EmptyState, ListSkeleton, Spinner } from '../../../components/ui'
+import { EmptyState, ListSkeleton, BusyLabel } from '../../../components/ui'
 import { UnsavedChangesGuard } from '../../../components/unsaved-changes-guard'
 import { pageTitle } from '../../../config/app'
 import { allLocationsQuery, countStock, inventoryResource } from '../../../features/inventory/api'
@@ -188,7 +188,7 @@ function Counts({ locationId }: { locationId: number }) {
       )}
       <ListFooter result={data} noun="mặt hàng" />
       {canEdit && (
-        <div className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-end justify-end gap-4 border-t border-gray-200 bg-gray-50/90 px-1 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-950/90">
+        <div className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-end justify-end gap-4 border-t border-gray-200 bg-gray-50/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur dark:border-gray-800 dark:bg-gray-950/90">
           <p role="status" className="mr-auto self-center text-sm">
             {all.length > 0 &&
               `Đã đếm ${formatCount(all.length)} mặt hàng, ${formatCount(changed.length)} lệch so với hệ thống.`}
@@ -210,8 +210,7 @@ function Counts({ locationId }: { locationId: number }) {
             disabled={changed.length === 0 || wrong || save.isPending}
             onClick={submit}
           >
-            {save.isPending && <Spinner className="size-3.5" />}
-            Cập nhật tồn kho
+            <BusyLabel busy={save.isPending}>Cập nhật tồn kho</BusyLabel>
           </Button>
         </div>
       )}

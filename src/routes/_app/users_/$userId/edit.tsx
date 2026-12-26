@@ -24,7 +24,7 @@ function EditUser() {
   return (
     <UserForm
       values={{ name: user.name, email: user.email, role: user.role, status: user.status }}
-      submitLabel={saving ? 'Đang lưu' : 'Lưu thay đổi'}
+      submitLabel="Lưu thay đổi"
       saving={saving}
       error={save.error}
       cancel={

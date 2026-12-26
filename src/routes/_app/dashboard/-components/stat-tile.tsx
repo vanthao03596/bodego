@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
+import type { CSSProperties } from 'react'
 
 import { formatChange } from '../../../../lib/format'
 import { cn } from '../../../../lib/utils'
@@ -34,8 +35,14 @@ export function StatTile({ label, value, change, comparison, link }: StatTilePro
           label
         )}
       </dt>
-      <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-        {value}
+      <dd className="@container mt-1 text-xl font-semibold tracking-tight sm:text-3xl">
+        {/* A long amount gets smaller instead of leaving its tile: a digit is about 0.6em wide. */}
+        <span
+          style={{ '--size': `${100 / (value.length * 0.6)}cqi` } as CSSProperties}
+          className="block text-[length:min(1em,var(--size))] whitespace-nowrap tabular-nums"
+        >
+          {value}
+        </span>
       </dd>
       {change && (
         <dd className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">

@@ -10,7 +10,7 @@ import { Button } from './button'
 import { ConfirmDialog } from './confirm-dialog'
 import { TrashIcon } from './icons'
 import { toast } from './toaster'
-import { Card, CardHeader, Skeleton, Spinner } from './ui'
+import { BusyLabel, Card, CardHeader, Skeleton } from './ui'
 import { UnsavedChangesGuard } from './unsaved-changes-guard'
 
 /** The top of a page about one record. */
@@ -93,15 +93,14 @@ export function FormFooter({
 }) {
   if (!useCanEdit()) return null
   return (
-    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-4 border-t border-gray-200 bg-gray-50/90 px-1 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-950/90">
+    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-4 border-t border-gray-200 bg-gray-50/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur dark:border-gray-800 dark:bg-gray-950/90">
       {error && (
         <p role="alert" className="min-w-0 flex-1 text-sm text-red-600 dark:text-red-400">
           Không lưu được: {errorMessage(error)}
         </p>
       )}
       <Button type="submit" variant="primary" disabled={!dirty || saving || waiting}>
-        {saving && <Spinner className="size-3.5" />}
-        {submitLabel}
+        <BusyLabel busy={saving}>{submitLabel}</BusyLabel>
       </Button>
       <UnsavedChangesGuard dirty={dirty || waiting} saving={saving} />
     </div>
@@ -144,7 +143,7 @@ export function DeleteButton({
         <ConfirmDialog
           title={`Xóa ${name}?`}
           description={description}
-          confirmLabel={busy ? 'Đang xóa' : 'Xóa'}
+          confirmLabel="Xóa"
           pending={busy}
           error={remove.error ? errorMessage(remove.error) : undefined}
           onCancel={() => {

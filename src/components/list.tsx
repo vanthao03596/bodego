@@ -94,7 +94,7 @@ function FilterDrawer({ active, children }: { active: number; children: ReactNod
     <Drawer>
       <DrawerTrigger>{active > 0 ? `Bộ lọc (${active})` : 'Bộ lọc'}</DrawerTrigger>
       <DrawerBackdrop />
-      <DrawerContent className="overflow-y-auto">
+      <DrawerContent className="overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <DrawerTitle>Bộ lọc</DrawerTitle>
         <div className="grid gap-4">{children}</div>
         <div className="flex justify-end gap-2">

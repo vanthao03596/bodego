@@ -122,7 +122,7 @@ function DeleteDialog({
     <ConfirmDialog
       title={`Xóa ${name}?`}
       description={description}
-      confirmLabel={remove.isPending ? 'Đang xóa' : 'Xóa'}
+      confirmLabel="Xóa"
       pending={remove.isPending}
       error={remove.error ? errorMessage(remove.error) : undefined}
       onCancel={onClose}

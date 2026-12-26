@@ -116,6 +116,19 @@ export function Spinner({ className }: { className?: string }) {
   )
 }
 
+/**
+ * A button's label with a spinner over it while the button works. The label keeps its
+ * place, so the button stays as wide as it was, and screen readers still read it.
+ */
+export function BusyLabel({ busy, children }: { busy: boolean; children: ReactNode }) {
+  return (
+    <span className="relative">
+      <span className={cn(busy && 'opacity-0')}>{children}</span>
+      {busy && <Spinner className="absolute inset-0 m-auto size-3.5" />}
+    </span>
+  )
+}
+
 export function EmptyState({
   title,
   description,

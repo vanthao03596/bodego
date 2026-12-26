@@ -42,7 +42,7 @@ function NewPriceListPage() {
       />
       <PriceListForm
         values={blankPriceList}
-        submitLabel={saving ? 'Đang tạo' : 'Tạo bảng giá'}
+        submitLabel="Tạo bảng giá"
         saving={saving}
         error={create.error}
         onSubmit={(values) =>

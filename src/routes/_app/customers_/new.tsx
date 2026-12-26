@@ -49,7 +49,7 @@ function NewCustomerPage() {
       />
       <CustomerForm
         values={blank}
-        submitLabel={saving ? 'Đang tạo' : 'Tạo khách hàng'}
+        submitLabel="Tạo khách hàng"
         saving={saving}
         error={create.error}
         onSubmit={(values) =>

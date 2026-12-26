@@ -40,7 +40,7 @@ function NewZonePage() {
       />
       <ZoneForm
         values={blank}
-        submitLabel={saving ? 'Đang tạo' : 'Tạo khu vực'}
+        submitLabel="Tạo khu vực"
         saving={saving}
         error={create.error}
         onSubmit={(values) =>

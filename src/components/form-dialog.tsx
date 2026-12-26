@@ -10,7 +10,7 @@ import type { ReactNode, SyntheticEvent } from 'react'
 import { cn, errorMessage } from '../lib/utils'
 import { Button } from './button'
 import { toast } from './toaster'
-import { Spinner } from './ui'
+import { BusyLabel } from './ui'
 
 /** For a mutation started by a dialog: closes it and says what happened. */
 export const closeWith = (onClose: () => void, message: string) => ({
@@ -101,8 +101,7 @@ export function FormDialog({
               data-agent-confirm={danger || needsPerson ? title : undefined}
               disabled={pending || disabled}
             >
-              {pending && <Spinner className="size-3.5" />}
-              {submitLabel}
+              <BusyLabel busy={pending}>{submitLabel}</BusyLabel>
             </Button>
           </div>
         </form>
