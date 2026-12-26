@@ -5,7 +5,6 @@ import {
   DialogContent,
   DialogTitle,
 } from '@ui-sdk/react/dialog'
-import { useState } from 'react'
 import { useWatch } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
@@ -13,7 +12,8 @@ import { PlusIcon } from '../../../../components/icons'
 import { cn } from '../../../../lib/utils'
 import { imageUrl } from '../../../../features/products/model'
 import type { ProductImage } from '../../../../features/products/model'
-import { ImageDropzone, MAX_IMAGES } from './image-dropzone'
+import { AddImage, aroundImages, ImageDropzone, MAX_IMAGES, UploadTile } from './image-dropzone'
+import { useImageUploads } from './use-image-uploads'
 import type { FormControl } from './variant-table'
 
 /** The image that these variants share, null for none and undefined when they differ. */
@@ -92,11 +92,17 @@ export function VariantImageDialog({
   onUploading: (uploading: boolean) => void
   onClose: () => void
 }) {
-  const [busy, setBusy] = useState(false)
   const pick = (imageId: string | null) => {
     onPick(imageId)
     onClose()
   }
+  const { uploads, busy, add, retry, dismiss } = useImageUploads({
+    onImage: (image) => {
+      onImage(image)
+      pick(image.id)
+    },
+    onUploading,
+  })
   return (
     <Dialog
       open
@@ -108,47 +114,62 @@ export function VariantImageDialog({
       {/* Outside the product's form, whose buttons and fields it would join. */}
       <DialogContent container={document.body} className="max-w-xl sm:w-full">
         <DialogTitle>{title}</DialogTitle>
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-          <Button
-            aria-pressed={current === null}
-            disabled={busy}
-            onClick={() => pick(null)}
-            className={tile}
-          >
-            <span className="grid aspect-square w-full place-items-center rounded-sm bg-muted p-2 text-xs font-normal text-muted-foreground">
-              Dùng ảnh chính của sản phẩm
-            </span>
-            Không chọn
-          </Button>
-          {images.map((image, index) => (
-            <Button
-              key={image.id}
-              aria-pressed={current === image.id}
-              disabled={busy}
-              onClick={() => pick(image.id)}
-              className={tile}
-            >
-              <img
-                src={imageUrl(image.id)}
-                alt=""
-                className="aspect-square w-full rounded-sm object-cover"
-              />
-              <span className="line-clamp-2 text-xs">{image.alt || `Ảnh ${index + 1}`}</span>
-            </Button>
-          ))}
-        </div>
         <ImageDropzone
           room={MAX_IMAGES - images.length}
           disabled={busy}
-          onImage={(image) => {
-            onImage(image)
-            pick(image.id)
-          }}
-          onUploading={(uploading) => {
-            setBusy(uploading)
-            onUploading(uploading)
-          }}
-        />
+          onFiles={add}
+          className={aroundImages}
+        >
+          <div className="grid grid-cols-3 items-start gap-3 sm:grid-cols-4">
+            <Button
+              aria-pressed={current === null}
+              disabled={busy}
+              onClick={() => pick(null)}
+              className={tile}
+            >
+              <span className="grid aspect-square w-full place-items-center overflow-hidden rounded-sm bg-muted">
+                {images.length > 0 && (
+                  <img
+                    src={imageUrl(images[0].id)}
+                    alt=""
+                    className="size-full object-cover opacity-40"
+                  />
+                )}
+              </span>
+              <span className="text-xs">Theo ảnh chính</span>
+            </Button>
+            {/* Before the images, where a phone shows it without scrolling. */}
+            {uploads.map((upload) => (
+              <UploadTile
+                key={upload.key}
+                upload={upload}
+                onRetry={() => retry(upload)}
+                onDismiss={() => dismiss(upload.key)}
+              />
+            ))}
+            {!busy && (
+              <AddImage tile>
+                {images.length < MAX_IMAGES ? 'Tải ảnh mới' : `Đủ ${MAX_IMAGES} ảnh`}
+              </AddImage>
+            )}
+            {images.map((image, index) => (
+              <Button
+                key={image.id}
+                aria-pressed={current === image.id}
+                disabled={busy}
+                onClick={() => pick(image.id)}
+                className={tile}
+              >
+                <img
+                  src={imageUrl(image.id)}
+                  alt=""
+                  className="aspect-square w-full rounded-sm object-cover"
+                />
+                <span className="line-clamp-2 text-xs">{image.alt || `Ảnh ${index + 1}`}</span>
+              </Button>
+            ))}
+          </div>
+        </ImageDropzone>
         <div className="flex justify-end">
           <DialogClose disabled={busy}>Đóng</DialogClose>
         </div>

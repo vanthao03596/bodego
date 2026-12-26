@@ -1,4 +1,5 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { createAgent } from '@ui-sdk/react/agent'
 import { userEvent } from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -56,6 +57,12 @@ const bag: Product = {
 }
 
 const button = (name: string | RegExp) => screen.findByRole('button', { name })
+
+/** Chooses from the menu of an image. */
+const act = async (user: UserEvent, image: string, action: string) => {
+  await user.click(await button(`Thao tác với ${image}`))
+  await user.click(await screen.findByRole('menuitem', { name: action }))
+}
 
 let api: ReturnType<typeof fakeApi>
 const sent = (method: string, path: string) =>
@@ -188,9 +195,11 @@ describe('product images and description', () => {
       new File(['1'], 'side.png', { type: 'image/png' }),
       new File(['2'], 'back.png', { type: 'image/png' }),
     ])
-    await user.type(await screen.findByLabelText('Mô tả ảnh 4'), 'Back')
-    await user.click(await button('Đưa Back lên trước'))
-    await user.click(await button('Bỏ Front'))
+    await user.click(await button('Xem ảnh 4'))
+    await user.type(await screen.findByLabelText('Mô tả ảnh'), 'Back')
+    await user.click(await button('Xong'))
+    await act(user, 'ảnh 4, Back', 'Đưa lên trước')
+    await act(user, 'ảnh 1, Front', 'Bỏ ảnh')
     await waitFor(() => expect(save).toHaveProperty('disabled', false))
     await user.click(save)
     await screen.findByText('Đã lưu Bag.')
@@ -201,6 +210,88 @@ describe('product images and description', () => {
         { id: 'new-1', alt: '' },
       ],
     })
+  })
+
+  it('shows an image large, and can make it the main one from there', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    await user.click(await button('Xem ảnh 1, Front'))
+    const dialog = await screen.findByRole('dialog', { name: 'Ảnh 1 trên 2, ảnh chính' })
+    expect(within(dialog).queryByRole('button', { name: 'Đặt làm ảnh chính' })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Ảnh sau' }))
+    await screen.findByRole('dialog', { name: 'Ảnh 2 trên 2' })
+    await user.click(await button('Đặt làm ảnh chính'))
+    await screen.findByRole('dialog', { name: 'Ảnh 1 trên 2, ảnh chính' })
+    await user.click(await button('Xong'))
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByText('Đã lưu Bag.')
+    expect(sent('PATCH', '/v1/products/1')[0].body).toEqual({
+      images: [
+        { id: 'bbb', alt: '' },
+        { id: 'aaa', alt: 'Front' },
+      ],
+    })
+  })
+
+  it('puts removed images back where they were', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    await act(user, 'ảnh 1, Front', 'Bỏ ảnh')
+    await screen.findByText('Đã bỏ ảnh 1, Front.')
+    await act(user, 'ảnh 1', 'Bỏ ảnh')
+    await screen.findByText('Đã bỏ 2 ảnh.')
+    await user.click(await button('Hoàn tác'))
+    await user.click(await button('Hoàn tác'))
+    await button('Xem ảnh 1, Front')
+    await button('Xem ảnh 2')
+    expect(screen.queryByRole('button', { name: 'Hoàn tác' })).toBeNull()
+    expect(await button('Lưu thay đổi')).toHaveProperty('disabled', true)
+  })
+
+  it('keeps a failed upload to try again, and says why saving waits', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 }) // ui-sdk's file input takes none
+    let answer = () => {}
+    const upload = api.on['POST /v1/images']
+    let attempts = 0
+    api.on['POST /v1/images'] = async (...args) => {
+      attempts++
+      if (attempts === 1) throw new TypeError('Failed to fetch')
+      if (attempts === 3) await new Promise<void>((resolve) => (answer = resolve))
+      return upload(...args)
+    }
+    await openApp('/products/1')
+    await button('Thêm ảnh')
+    await user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, [
+      new File(['1'], 'side.png', { type: 'image/png' }),
+      new File(['2'], 'back.png', { type: 'image/png' }),
+    ])
+    await button('Xem ảnh 3')
+    // A failed one doesn't hold back saving the others.
+    await waitFor(async () =>
+      expect(await button('Lưu thay đổi')).toHaveProperty('disabled', false),
+    )
+    await user.click(await button('Thử lại side.png'))
+    await screen.findByText('Đang tải ảnh lên, xong mới lưu được.')
+    expect(await button('Lưu thay đổi')).toHaveProperty('disabled', true)
+    await waitFor(() => expect(attempts).toBe(3))
+    answer()
+    await button('Xem ảnh 4')
+    expect(screen.queryByText('side.png')).toBeNull()
+    expect(await button('Lưu thay đổi')).toHaveProperty('disabled', false)
+  })
+
+  it('has a name for every control, for people and agents', async () => {
+    const agent = createAgent()
+    await openApp('/products/1')
+    await button('Xem ảnh 1, Front')
+    const labels = agent.snapshot().map(({ label }) => label)
+    for (const label of ['Xem ảnh 1, Front', 'Thao tác với ảnh 2', 'Kéo ảnh 2'])
+      expect(labels).toContain(label)
+    const result = await agent.act({
+      steps: [{ ref: 'Xem ảnh 2', action: 'press', args: [] }],
+    })
+    expect(result.ok).toBe(true)
+    await screen.findByRole('dialog', { name: 'Ảnh 2 trên 2' })
   })
 
   it('shows the cost only to those who may see it', async () => {
@@ -216,8 +307,8 @@ describe('product images and description', () => {
   it('can remove the last image', async () => {
     const user = userEvent.setup()
     await openApp('/products/1')
-    await user.click(await button('Bỏ Front'))
-    await user.click(await button('Bỏ ảnh 1'))
+    await act(user, 'ảnh 1, Front', 'Bỏ ảnh')
+    await act(user, 'ảnh 1', 'Bỏ ảnh')
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText('Đã lưu Bag.')
     expect(sent('PATCH', '/v1/products/1')[0].body).toEqual({ images: [] })
@@ -392,7 +483,8 @@ describe('the variants of a product', () => {
         name: 'Ảnh 2',
       }),
     )
-    await user.click(await button('Bỏ ảnh 2'))
+    await act(user, 'ảnh 2', 'Bỏ ảnh')
+    await screen.findByText(/^Đã bỏ ảnh 2. 1 biến thể đang dùng ảnh vừa bỏ/)
     expect(await saved(user)).toMatchObject({
       images: [{ id: 'aaa' }],
       variants: [
