@@ -1,13 +1,15 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Controller } from 'react-hook-form'
+import { Controller, useFieldArray } from 'react-hook-form'
 
+import { Button } from '../../components/button'
 import { CheckboxField, CheckboxGroup, ChoiceField, TextField } from '../../components/form-fields'
+import { CloseIcon, PlusIcon } from '../../components/icons'
 import { FormFooter, FormSection } from '../../components/record'
 import { useCanEdit } from '../../lib/auth/auth'
 import { useZodForm } from '../../lib/use-zod-form'
 import { AddressFields } from './address-fields'
 import { allGroupsQuery } from './api'
-import { customerFormSchema, customerStateLabels, customerStates } from './model'
+import { customerFormSchema, customerStateLabels, customerStates, toAddressForm } from './model'
 import type { CustomerForm as Values, CustomerInput } from './model'
 
 interface CustomerFormProps {
@@ -31,6 +33,7 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
     submit,
     formState: { errors, isDirty },
   } = useZodForm({ schema: customerFormSchema, values, serverError: error, onSubmit })
+  const addresses = useFieldArray({ control, name: 'addresses', keyName: 'key' })
 
   return (
     <form onSubmit={submit} noValidate>
@@ -69,11 +72,48 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
               />
             </div>
           </FormSection>
-          <FormSection title="Default address">
-            <AddressFields
-              register={(field) => register(`address.${field}`)}
-              errors={errors.address}
-            />
+          <FormSection title="Addresses" description="New orders start with the default address.">
+            {addresses.fields.map((address, index) => {
+              const name = index === 0 ? 'Default address' : `Address ${index + 1}`
+              return (
+                <fieldset
+                  key={address.key}
+                  className="grid min-w-0 gap-3 border-b border-gray-100 pb-4 dark:border-gray-800"
+                >
+                  <legend className="sr-only">{name}</legend>
+                  <div className="flex min-h-8 items-center gap-2">
+                    <p className="flex-1 text-sm font-medium">{name}</p>
+                    {index > 0 && (
+                      <Button size="sm" variant="ghost" onClick={() => addresses.move(index, 0)}>
+                        Make default
+                      </Button>
+                    )}
+                    {addresses.fields.length > 1 && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Remove ${name.toLowerCase()}`}
+                        onClick={() => addresses.remove(index)}
+                      >
+                        <CloseIcon />
+                      </Button>
+                    )}
+                  </div>
+                  <AddressFields
+                    register={(field) => register(`addresses.${index}.${field}`)}
+                    errors={errors.addresses?.[index]}
+                  />
+                </fieldset>
+              )
+            })}
+            <Button
+              size="sm"
+              className="justify-self-start"
+              onClick={() => addresses.append(toAddressForm(null))}
+            >
+              <PlusIcon />
+              Add address
+            </Button>
           </FormSection>
         </div>
         <div className="min-w-0 space-y-6">

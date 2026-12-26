@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Channel } from '../features/channels/api'
+import type { Customer } from '../features/customers/model'
 import type { PriceList } from '../features/price-lists/model'
 import type { Product, VariantRow } from '../features/products/model'
 import { fakeApi, openApp, staff } from './app'
@@ -48,7 +49,8 @@ const bag: Product = {
   attributes: {},
   options: [],
   variants: [variant],
-  channelIds: [],
+  categoryId: null,
+  channels: [],
 }
 
 const button = (name: string | RegExp) => screen.findByRole('button', { name })
@@ -61,6 +63,7 @@ beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace', 'editor')
   api.on['GET /v1/channels'] = () => page([website])
+  api.on['GET /v1/categories'] = () => page([{ id: 6, name: 'Bags', productCount: 1 }])
   api.on['GET /v1/customer-groups'] = () =>
     page([{ id: 3, name: 'Wholesale', minOrders: null, memberCount: 0 }])
 })
@@ -117,6 +120,77 @@ describe('product images and description', () => {
     expect(text.getAttribute('contenteditable')).toBe('false')
     expect(screen.queryByRole('button', { name: 'Bold' })).toBeNull()
     expect(await button('Add images')).toHaveProperty('disabled', true)
+  })
+})
+
+describe('a new product', () => {
+  it('has a category, a date per channel and its first stock', async () => {
+    const user = userEvent.setup()
+    api.on['POST /v1/products'] = () => bag
+    api.on['GET /v1/products/1'] = () => bag
+    await openApp('/products/new')
+    await user.type(await screen.findByLabelText('Title'), 'Bag')
+    await user.selectOptions(screen.getByLabelText('Category'), 'Bags')
+    await user.click(screen.getByRole('checkbox', { name: 'Website' }))
+    fireEvent.change(screen.getByLabelText('On Website from'), {
+      target: { value: '2030-01-01T09:00' },
+    })
+    await user.type(screen.getByLabelText(/^Price/), '100000')
+    await user.type(screen.getByLabelText(/^In stock/), '12')
+    await user.click(await button('Create product'))
+    await screen.findByText('Created Bag.')
+    expect(sent('POST', '/v1/products')[0].body).toMatchObject({
+      categoryId: 6,
+      channels: [{ channelId: 1, publishAt: new Date('2030-01-01T09:00').toISOString() }],
+      variants: [{ price: 100_000, initialStock: 12 }],
+    })
+  })
+})
+
+describe('customer addresses', () => {
+  it('can change the default and remove one', async () => {
+    const user = userEvent.setup()
+    const address = (address1: string) => ({
+      first_name: '',
+      last_name: '',
+      phone: '',
+      address1,
+      ward: '',
+      city: 'Huế',
+      country: 'VN',
+    })
+    let customer: Customer = {
+      id: 1,
+      firstName: 'Mai',
+      lastName: null,
+      email: null,
+      phone: '+84900000000',
+      state: 'guest',
+      acceptsMarketing: false,
+      createdAt: '2026-01-01T00:00:00Z',
+      orderCount: 0,
+      spent: 0,
+      groupIds: [],
+      addresses: [address('1 Lê Lợi'), address('2 Lê Lợi')],
+    }
+    api.on['GET /v1/customers/1'] = () => customer
+    api.on['GET /v1/orders'] = () => page([])
+    api.on['PATCH /v1/customers/1'] = (body) =>
+      (customer = { ...customer, ...(body as Partial<Customer>) })
+    await openApp('/customers/1')
+    await user.click(await button('Make default'))
+    await user.click(await button('Save changes'))
+    await screen.findByText(/^Saved/)
+    await user.click(await button('Remove address 2'))
+    await waitFor(async () =>
+      expect(await button('Save changes')).toHaveProperty('disabled', false),
+    )
+    await user.click(await button('Save changes'))
+    await waitFor(() => expect(sent('PATCH', '/v1/customers/1')).toHaveLength(2))
+    expect(sent('PATCH', '/v1/customers/1').map(({ body }) => body)).toEqual([
+      { addresses: [address('2 Lê Lợi'), address('1 Lê Lợi')] },
+      { addresses: [address('2 Lê Lợi')] },
+    ])
   })
 })
 

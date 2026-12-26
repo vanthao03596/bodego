@@ -67,6 +67,12 @@ const columns: Array<Column<StockRow, InventorySortKey>> = [
     align: 'right',
     cell: (item) => formatCount(item.onHand),
   },
+  {
+    id: 'incoming',
+    header: 'Incoming',
+    align: 'right',
+    cell: (item) => formatCount(item.incoming),
+  },
 ]
 
 function InventoryResults() {

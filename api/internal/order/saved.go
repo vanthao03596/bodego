@@ -60,7 +60,7 @@ const cartCustomer = `nullif(concat_ws(' ', k.first_name, k.last_name), '')`
 func registerSavedDrafts(api huma.API, h handlers) {
 	type listInput struct {
 		rest.ListQuery
-		Kind string `query:"kind" enum:"draft,abandoned" default:"draft" doc:"abandoned: carts of customers who can be reached and did nothing for an hour."`
+		Kind string `query:"kind" enum:"draft,abandoned" default:"draft" doc:"abandoned: carts of customers who can be reached and did nothing for an hour, nor ordered since."`
 	}
 	rest.Handle(api, http.MethodGet, "/v1/draft-orders", "List drafts and abandoned carts", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[CartRow]], error) {
 		return rest.Reply(rest.Find[CartRow](ctx, h.pool, in.ListQuery, rest.List{
@@ -71,7 +71,8 @@ func registerSavedDrafts(api huma.API, h handlers) {
 				    coalesce(sum(x.quantity * variant_price(x.variant_id, x.quantity, c.currency, c.channel_id, c.customer_id)), 0)::bigint AS subtotal
 				  FROM cart_line x WHERE x.cart_id = c.id) l
 				WHERE c.status = 'active' AND l.item_count > 0 AND CASE @kind WHEN 'draft' THEN c.draft
-				  ELSE NOT c.draft AND num_nonnulls(c.email, c.phone, c.customer_id) > 0 AND c.updated_at < now() - interval '1 hour' END
+				  ELSE NOT c.draft AND num_nonnulls(c.email, c.phone, c.customer_id) > 0 AND c.updated_at < now() - interval '1 hour'
+				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND (o.customer_id = c.customer_id OR o.email = c.email OR o.phone = c.phone)) END
 				AND strpos(search_text(concat_ws(' ', k.first_name, k.last_name, c.email, c.phone, c.shipping_address->>'first_name', c.shipping_address->>'last_name', c.note)), search_text(@q)) > 0`,
 			Args:  pgx.NamedArgs{"kind": in.Kind},
 			Sorts: map[string]string{"": "updated_at", "updatedAt": "updated_at", "customer": "customer", "subtotal": "subtotal"},

@@ -10,6 +10,7 @@ import { ButtonLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { pageTitle } from '../../../config/app'
 import { AdjustDialog } from '../../../features/inventory/adjust-dialog'
+import { SetAsideDialog } from '../../../features/inventory/set-aside-dialog'
 import { inventoryResource } from '../../../features/inventory/api'
 import { movementReason } from '../../../features/inventory/model'
 import type { InventoryItem } from '../../../features/inventory/model'
@@ -63,6 +64,12 @@ const levelColumns: Array<Column<InventoryItem['levels'][number]>> = [
     cell: (level) => formatCount(level.unavailable),
   },
   { id: 'onHand', header: 'On hand', align: 'right', cell: (level) => formatCount(level.onHand) },
+  {
+    id: 'incoming',
+    header: 'Incoming',
+    align: 'right',
+    cell: (level) => formatCount(level.incoming),
+  },
 ]
 
 const stateLabels: Record<string, string> = {
@@ -97,6 +104,18 @@ const movementColumns: Array<Column<InventoryItem['movements'][number]>> = [
             </Link>
           </>
         )}
+        {movement.transferId !== null && (
+          <>
+            {' '}
+            <Link
+              to="/transfers/$transferId"
+              params={{ transferId: movement.transferId }}
+              className="text-blue-600 hover:underline dark:text-blue-400"
+            >
+              #{movement.transferId}
+            </Link>
+          </>
+        )}
       </>
     ),
   },
@@ -120,7 +139,8 @@ const movementColumns: Array<Column<InventoryItem['movements'][number]>> = [
 function InventoryItemPage() {
   const { recordQuery } = Route.useRouteContext()
   const { data: item } = useSuspenseQuery(recordQuery)
-  const [adjusting, setAdjusting] = useState(false)
+  const [open, setOpen] = useState<'adjust' | 'set-aside' | null>(null)
+  const close = () => setOpen(null)
   const canEdit = useCanEdit()
 
   return (
@@ -139,9 +159,12 @@ function InventoryItemPage() {
               Open product
             </ButtonLink>
             {canEdit && item.levels.length > 0 && (
-              <Button variant="primary" onClick={() => setAdjusting(true)}>
-                Adjust stock
-              </Button>
+              <>
+                <Button onClick={() => setOpen('set-aside')}>Set aside</Button>
+                <Button variant="primary" onClick={() => setOpen('adjust')}>
+                  Adjust stock
+                </Button>
+              </>
             )}
           </>
         }
@@ -165,7 +188,8 @@ function InventoryItemPage() {
           />
         )}
       </section>
-      {adjusting && <AdjustDialog item={item} onClose={() => setAdjusting(false)} />}
+      {open === 'adjust' && <AdjustDialog item={item} onClose={close} />}
+      {open === 'set-aside' && <SetAsideDialog item={item} onClose={close} />}
     </div>
   )
 }

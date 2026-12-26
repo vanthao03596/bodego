@@ -4,51 +4,98 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  useSuspenseQuery,
 } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, notFound } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
+import { z } from 'zod'
 
+import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
-import { ChoiceField, TextField, TextareaField } from '../../../components/form-fields'
+import {
+  CheckboxField,
+  ChoiceField,
+  SelectField,
+  TextField,
+  TextareaField,
+} from '../../../components/form-fields'
 import { CloseIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
-import { FormSection, RecordHeader } from '../../../components/record'
+import { DeleteButton, FormSection, RecordHeader, RecordPending } from '../../../components/record'
 import { PickedList, SearchPicker } from '../../../components/search-picker'
 import { inputStyles } from '../../../components/styles'
 import { toast } from '../../../components/toaster'
 import { Spinner } from '../../../components/ui'
 import { UnsavedChangesGuard } from '../../../components/unsaved-changes-guard'
 import { pageTitle } from '../../../config/app'
+import { allChannelsQuery } from '../../../features/channels/api'
 import { AddressFields } from '../../../features/customers/address-fields'
 import { customerSearch, customersResource } from '../../../features/customers/api'
-import { toAddressForm } from '../../../features/customers/model'
-import { draftQuote, placeDraft } from '../../../features/orders/api'
+import { addressLines, toAddressForm } from '../../../features/customers/model'
+import { allLocationsQuery } from '../../../features/inventory/api'
+import { draftQuote, draftsResource, placeDraft } from '../../../features/orders/api'
 import type { Draft } from '../../../features/orders/api'
-import { blankDraft, draftFormSchema } from '../../../features/orders/draft'
+import { blankDraft, draftFormSchema, toDraftForm } from '../../../features/orders/draft'
 import { gatewayLabels, gateways, quoteReason } from '../../../features/orders/model'
-import type { Quote } from '../../../features/orders/model'
+import type { Quote, SavedDraft } from '../../../features/orders/model'
 import { variantSearch } from '../../../features/products/api'
 import { variantName } from '../../../features/products/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { formatCount } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
+import { loadQuery } from '../../../lib/route-loading'
 import { useDebounced } from '../../../lib/use-debounced'
 import { useZodForm } from '../../../lib/use-zod-form'
 import { cn, errorMessage } from '../../../lib/utils'
 
 export const Route = createFileRoute('/_app/orders_/new')({
+  /** A draft to go on with, or a customer's cart to start from. */
+  validateSearch: z.object({ draft: z.uuid().optional().catch(undefined) }),
+  loaderDeps: ({ search }) => ({ draft: search.draft }),
+  loader: async ({ context: { queryClient }, deps: { draft } }) => {
+    const [saved] = await Promise.all([
+      // Always the latest: it's saved while someone types.
+      draft === undefined
+        ? null
+        : queryClient.fetchQuery({ ...draftsResource.queries.detail(draft), staleTime: 0 }),
+      loadQuery(queryClient, allChannelsQuery),
+      loadQuery(queryClient, allLocationsQuery),
+    ])
+    if (saved?.lines.length === 0) throw notFound()
+    return saved
+  },
+  pendingComponent: RecordPending,
+  notFoundComponent: () => (
+    <NotFoundPanel
+      title="Draft not found"
+      description="It may have been ordered or deleted already."
+      action={<ButtonLink to="/drafts">Drafts and carts</ButtonLink>}
+    />
+  ),
   head: () => ({ meta: [{ title: pageTitle('New order', 'Orders') }] }),
   component: NewOrderPage,
 })
 
 function NewOrderPage() {
+  const saved = Route.useLoaderData()
+  // Another draft is another form.
+  return <NewOrder key={saved?.id ?? 'new'} saved={saved} />
+}
+
+function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
+  // What it started with. Loading it again must not undo what's typed since.
+  const [saved] = useState(loaded)
+  const cart = saved !== null && !saved.draft
+  // Only looking at a customer's cart doesn't make a draft of it.
+  const [started, setStarted] = useState(!cart)
   const navigate = Route.useNavigate()
   const queryClient = useQueryClient()
   const canEdit = useCanEdit()
   // The draft is stored under this id while it's being entered. Placing it
   // twice, after a lost answer say, gives the same order.
-  const [draftId] = useState(() => crypto.randomUUID())
+  // A customer's cart stays theirs: staff work on a copy.
+  const [draftId] = useState(() => (saved?.draft ? saved.id : crypto.randomUUID()))
   const place = useMutation(placeDraft(draftId))
   // Stays locked after it's placed, until the navigation away unmounts the form.
   const saving = place.isPending || place.isSuccess
@@ -62,7 +109,7 @@ function NewOrderPage() {
     formState: { errors, isDirty },
   } = useZodForm({
     schema: draftFormSchema,
-    values: blankDraft,
+    values: saved ? toDraftForm(saved) : blankDraft,
     onSubmit: (draft) => {
       if (!quote || !priced) return
       place.mutate(
@@ -97,11 +144,14 @@ function NewOrderPage() {
     isFetching,
   } = useQuery({
     ...(settled ? draftQuote(draftId, settled) : { queryKey: ['draft-order'], queryFn: skipToken }),
-    enabled: !saving,
+    enabled: !saving && started && canEdit,
     placeholderData: keepPreviousData,
   })
   const priced =
     draftText !== null && draftText === settledText && !isPlaceholderData && !isFetching
+
+  // Every price that comes back means that the draft was saved.
+  const stored = priced && quote !== undefined && !quoteError
 
   // The chosen method can disappear when the address or the products change.
   const chosen = values.shippingMethodId
@@ -119,34 +169,95 @@ function NewOrderPage() {
       if (getValues('customer')?.id !== id) return
       setValue('email', customer.email ?? '')
       setValue('phone', customer.phone ?? '')
-      setValue('address', toAddressForm(customer.address))
+      setValue('address', toAddressForm(customer.addresses[0] ?? null))
     } catch (error) {
       toast.error(`Couldn't load the address: ${errorMessage(error)}`)
     }
   }
 
+  const { data: channels } = useSuspenseQuery(allChannelsQuery)
+  const { data: locations } = useSuspenseQuery(allLocationsQuery)
+  const pickupLocations = locations.items.filter(
+    ({ id, pickup }) => pickup || id === values.pickupLocationId,
+  )
+  const collected = values.pickupLocationId !== null
+  const customerId = values.customer?.id
+  const { data: customer } = useQuery({
+    ...customersResource.queries.detail(customerId ?? 0),
+    enabled: customerId !== undefined,
+  })
+  const addresses = customer?.addresses ?? []
+
   return (
     <div className="space-y-6">
       <RecordHeader
         back={
-          <ButtonLink to="/orders" variant="ghost" size="sm" className="-ml-2.5">
-            All orders
-          </ButtonLink>
+          saved ? (
+            <ButtonLink to="/drafts" variant="ghost" size="sm" className="-ml-2.5">
+              Drafts and carts
+            </ButtonLink>
+          ) : (
+            <ButtonLink to="/orders" variant="ghost" size="sm" className="-ml-2.5">
+              All orders
+            </ButtonLink>
+          )
         }
-        title="New order"
-        description="For an order you took by phone, by message or in person."
+        title={cart ? 'Abandoned cart' : saved ? 'Draft order' : 'New order'}
+        description={
+          cart
+            ? 'A customer filled this cart but never ordered.'
+            : 'For an order you took by phone, by message or in person.'
+        }
+        actions={
+          cart
+            ? !started &&
+              canEdit && (
+                <Button variant="primary" onClick={() => setStarted(true)}>
+                  Start an order from it
+                </Button>
+              )
+            : saved && (
+                <DeleteButton
+                  name="this draft"
+                  description="This can't be undone."
+                  mutation={draftsResource.mutations.remove(saved.id)}
+                  queryKey={draftsResource.keys.detail(saved.id)}
+                  leave={() => navigate({ to: '/drafts', replace: true, ignoreBlocker: true })}
+                />
+              )
+        }
       />
       <form onSubmit={submit} noValidate>
         <fieldset
-          disabled={saving || !canEdit}
+          disabled={saving || !canEdit || !started}
           className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
         >
           <div className="min-w-0 space-y-6">
             <FormSection title="Products">
+              <Controller
+                control={control}
+                name="channelId"
+                render={({ field: { onChange, value, ...field } }) => (
+                  <SelectField
+                    label="Sales channel"
+                    hint="Its prices apply, and only what's on sale there can be ordered."
+                    value={value ?? ''}
+                    onChange={(event) => onChange(Number(event.target.value) || null)}
+                    {...field}
+                  >
+                    <option value="">None</option>
+                    {channels.items.map(({ id, name }) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </SelectField>
+                )}
+              />
               <SearchPicker
                 label="Add a product"
                 placeholder="Name or SKU"
-                query={variantSearch}
+                query={(q) => variantSearch(q, values.channelId)}
                 items={({ items }) => items}
                 option={(variant) => ({
                   key: String(variant.id),
@@ -160,6 +271,7 @@ function NewOrderPage() {
                       variantId: variant.id,
                       label: variantName(variant.productTitle, variant.title),
                       quantity: '1',
+                      properties: null,
                     },
                     { shouldFocus: false },
                   )
@@ -169,11 +281,22 @@ function NewOrderPage() {
               {lines.fields.length > 0 && (
                 <ul className="divide-y divide-gray-100 text-sm dark:divide-gray-800">
                   {lines.fields.map((line, index) => {
-                    const price = quote?.lines.find(({ variantId }) => variantId === line.variantId)
+                    // The same product can be in there twice, with another engraving say.
+                    const same = quote?.lines.filter(
+                      ({ variantId }) => variantId === line.variantId,
+                    )
+                    const price = same?.includes(quote!.lines[index])
+                      ? quote!.lines[index]
+                      : same?.[0]
                     return (
                       <li key={line.key} className="flex flex-wrap items-center gap-3 py-3">
                         <div className="min-w-40 flex-1">
                           <p className="font-medium">{line.label}</p>
+                          {Object.entries(line.properties ?? {}).map(([name, value]) => (
+                            <p key={name} className="text-gray-600 dark:text-gray-400">
+                              {name}: {String(value)}
+                            </p>
+                          ))}
                           {price && (
                             <p className="text-gray-600 dark:text-gray-400">
                               {formatMoney(price.unitPrice)} each
@@ -243,27 +366,89 @@ function NewOrderPage() {
               </div>
             </FormSection>
 
-            <FormSection title="Delivery address">
-              <AddressFields
-                register={(field) => register(`address.${field}`)}
-                errors={errors.address}
+            <FormSection title="Delivery">
+              {pickupLocations.length > 0 && (
+                <Controller
+                  control={control}
+                  name="pickupLocationId"
+                  render={({ field: { onChange, value, ...field } }) => (
+                    <SelectField
+                      label="How the customer gets it"
+                      value={value ?? ''}
+                      onChange={(event) => onChange(Number(event.target.value) || null)}
+                      {...field}
+                    >
+                      <option value="">We deliver it</option>
+                      {pickupLocations.map(({ id, name }) => (
+                        <option key={id} value={id}>
+                          They collect it at {name}
+                        </option>
+                      ))}
+                    </SelectField>
+                  )}
+                />
+              )}
+              {!collected && (
+                <>
+                  {addresses.length > 1 && (
+                    <SelectField
+                      label="Saved addresses"
+                      value={addresses.findIndex(
+                        (address) =>
+                          JSON.stringify(toAddressForm(address)) === JSON.stringify(values.address),
+                      )}
+                      onChange={(event) => {
+                        const address = addresses[Number(event.target.value)]
+                        setValue('address', toAddressForm(address), { shouldDirty: true })
+                      }}
+                    >
+                      <option value={-1} disabled>
+                        Another address
+                      </option>
+                      {addresses.map((address, index) => (
+                        <option key={index} value={index}>
+                          {addressLines(address).join(', ')}
+                        </option>
+                      ))}
+                    </SelectField>
+                  )}
+                  <AddressFields
+                    register={(field) => register(`address.${field}`)}
+                    errors={errors.address}
+                  />
+                </>
+              )}
+            </FormSection>
+
+            <FormSection title="Billing address">
+              <CheckboxField
+                label={collected ? 'No billing address' : 'Same as the delivery address'}
+                {...register('sameBilling')}
               />
+              {!values.sameBilling && (
+                <AddressFields
+                  register={(field) => register(`billing.${field}`)}
+                  errors={errors.billing}
+                />
+              )}
             </FormSection>
           </div>
 
           <div className="min-w-0 space-y-6">
             <FormSection title="Shipping and payment">
-              <Controller
-                control={control}
-                name="shippingMethodId"
-                render={({ field }) => (
-                  <ShippingOptions
-                    quote={values.lines.length > 0 ? quote : undefined}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  />
-                )}
-              />
+              {!collected && started && (
+                <Controller
+                  control={control}
+                  name="shippingMethodId"
+                  render={({ field }) => (
+                    <ShippingOptions
+                      quote={values.lines.length > 0 ? quote : undefined}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                    />
+                  )}
+                />
+              )}
               <Controller
                 control={control}
                 name="paymentMethod"
@@ -323,10 +508,19 @@ function NewOrderPage() {
                   {saving ? 'Placing' : 'Place order'}
                 </Button>
               )}
+              {stored && !saving && (
+                <p role="status" className="text-xs text-gray-600 dark:text-gray-400">
+                  Saved. You can go on with it later under{' '}
+                  <Link to="/drafts" className="text-blue-600 hover:underline dark:text-blue-400">
+                    Drafts and carts
+                  </Link>
+                  .
+                </p>
+              )}
             </FormSection>
           </div>
         </fieldset>
-        <UnsavedChangesGuard dirty={isDirty} saving={saving} />
+        <UnsavedChangesGuard dirty={isDirty && !stored} saving={saving} />
       </form>
     </div>
   )

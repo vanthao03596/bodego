@@ -5,11 +5,16 @@ import { ButtonLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
+import { allCategoriesQuery } from '../../../features/categories/api'
 import { collectionsResource } from '../../../features/collections/api'
 import type { CollectionForm as Values } from '../../../features/collections/model'
 import { CollectionForm } from '../../../features/collections/collection-form'
+import { loadQuery } from '../../../lib/route-loading'
 
 export const Route = createFileRoute('/_app/collections_/new')({
+  loader: async ({ context }) => {
+    await loadQuery(context.queryClient, allCategoriesQuery)
+  },
   head: () => ({ meta: [{ title: pageTitle('New collection', 'Collections') }] }),
   pendingComponent: RecordPending,
   component: NewCollectionPage,
@@ -22,6 +27,7 @@ const blank: Values = {
   conditions: [],
   included: [],
   excluded: [],
+  products: [],
 }
 
 function NewCollectionPage() {

@@ -169,7 +169,7 @@ describe('roles', () => {
   it("don't show a viewer what they can't do", async () => {
     api.signedIn = staff(9, 'Vera', 'viewer')
     api.on['GET /v1/locations'] = () => ({
-      items: [{ id: 1, name: 'Shop', priority: 0 }],
+      items: [{ id: 1, name: 'Shop', priority: 0, pickup: true }],
       total: 1,
       page: 1,
       pageSize: 100,

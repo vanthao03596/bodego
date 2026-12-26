@@ -10,25 +10,30 @@ import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { Badge, Card, CardHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
+import { addressLines } from '../../../features/customers/model'
 import type { Address } from '../../../features/customers/model'
 import { orderActions, ordersResource } from '../../../features/orders/api'
 import { FinancialBadge, FulfillmentBadge, ReturnBadge } from '../../../features/orders/badges'
+import { DetailsDialog } from '../../../features/orders/details-dialog'
 import {
+  AddDialog,
   CancelDialog,
+  DeclineDialog,
   PayDialog,
   ReceiveDialog,
   RefundDialog,
   RemoveDialog,
   ReturnDialog,
   ShipDialog,
+  TrackingDialog,
   lineName,
 } from '../../../features/orders/dialogs'
 import {
-  cancelReasonLabels,
-  cancelReasons,
+  cancelReasonName,
   describeEvent,
   gatewayName,
   returnReasonName,
+  returnStatusBadge,
 } from '../../../features/orders/model'
 import type { Order } from '../../../features/orders/model'
 import { PaymentLinkButton } from '../../../features/orders/payment-link'
@@ -63,8 +68,8 @@ export const Route = createFileRoute('/_app/orders_/$orderId')({
 
 /** Which dialog is open. */
 type Open =
-  | { name: 'pay' | 'refund' | 'remove' | 'cancel' | 'return' }
-  | { name: 'ship' | 'receive'; id: number }
+  | { name: 'pay' | 'refund' | 'add' | 'remove' | 'cancel' | 'return' | 'details' }
+  | { name: 'ship' | 'tracking' | 'receive' | 'decline'; id: number }
 
 function OrderPage() {
   const { orderQuery } = Route.useRouteContext()
@@ -80,8 +85,11 @@ function OrderPage() {
   const canReturn = order.fulfillments.some(({ lines }) =>
     lines.some(({ returnable }) => returnable > 0),
   )
-  const shipping = open?.name === 'ship' && toShip.find(({ id }) => id === open.id)
+  // Also once nothing is left to ship: the dialog closes itself when it's done.
+  const shipping = open?.name === 'ship' && order.fulfillmentOrders.find(({ id }) => id === open.id)
   const receiving = open?.name === 'receive' && order.returns.find(({ id }) => id === open.id)
+  const declining = open?.name === 'decline' && order.returns.find(({ id }) => id === open.id)
+  const tracking = open?.name === 'tracking' && order.fulfillments.find(({ id }) => id === open.id)
 
   return (
     <div key={order.id} className="space-y-6">
@@ -108,6 +116,11 @@ function OrderPage() {
               {canReturn && (
                 <Button size="sm" onClick={() => setOpen({ name: 'return' })}>
                   Return items
+                </Button>
+              )}
+              {!cancelled && (
+                <Button size="sm" onClick={() => setOpen({ name: 'add' })}>
+                  Add item
                 </Button>
               )}
               {toShip.length > 0 && !cancelled && (
@@ -138,7 +151,9 @@ function OrderPage() {
                 title={
                   shipment.deliveryMethod === 'shipping'
                     ? `To ship from ${shipment.location}`
-                    : 'To hand over'
+                    : shipment.deliveryMethod === 'pickup'
+                      ? `To be collected at ${shipment.location}`
+                      : 'To hand over'
                 }
                 actions={
                   canEdit && (
@@ -147,7 +162,7 @@ function OrderPage() {
                       size="sm"
                       onClick={() => setOpen({ name: 'ship', id: shipment.id })}
                     >
-                      {shipment.deliveryMethod === 'shipping' ? 'Ship' : 'Mark as done'}
+                      {shipment.deliveryMethod === 'shipping' ? 'Ship' : 'Hand over'}
                     </Button>
                   )
                 }
@@ -174,6 +189,7 @@ function OrderPage() {
               order={order}
               record={record}
               onReceive={() => setOpen({ name: 'receive', id: record.id })}
+              onDecline={() => setOpen({ name: 'decline', id: record.id })}
             />
           ))}
 
@@ -182,13 +198,23 @@ function OrderPage() {
               <CardHeader
                 title={`Parcel ${parcel.name}`}
                 actions={
-                  <span className="text-sm text-gray-600 dark:text-gray-400">
+                  <span className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
                     {[
                       formatDate(parcel.createdAt),
                       [parcel.carrier, parcel.trackingNumber].filter(Boolean).join(' '),
                     ]
                       .filter(Boolean)
                       .join(', ')}
+                    {canEdit && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Edit the tracking of ${parcel.name}`}
+                        onClick={() => setOpen({ name: 'tracking', id: parcel.id })}
+                      >
+                        Edit
+                      </Button>
+                    )}
                   </span>
                 }
               />
@@ -211,18 +237,25 @@ function OrderPage() {
             onPay={() => setOpen({ name: 'pay' })}
             onRefund={() => setOpen({ name: 'refund' })}
           />
-          <CustomerCard order={order} />
+          <CustomerCard
+            order={order}
+            onEdit={canEdit && !cancelled ? () => setOpen({ name: 'details' }) : undefined}
+          />
           <Timeline order={order} />
         </div>
       </div>
 
       {open?.name === 'pay' && <PayDialog order={order} onClose={close} />}
       {open?.name === 'refund' && <RefundDialog order={order} onClose={close} />}
+      {open?.name === 'add' && <AddDialog order={order} onClose={close} />}
+      {open?.name === 'details' && <DetailsDialog order={order} onClose={close} />}
       {open?.name === 'remove' && <RemoveDialog order={order} onClose={close} />}
       {open?.name === 'cancel' && <CancelDialog order={order} onClose={close} />}
       {open?.name === 'return' && <ReturnDialog order={order} onClose={close} />}
       {shipping && <ShipDialog order={order} shipment={shipping} onClose={close} />}
       {receiving && <ReceiveDialog order={order} record={receiving} onClose={close} />}
+      {declining && <DeclineDialog order={order} record={declining} onClose={close} />}
+      {tracking && <TrackingDialog order={order} parcel={tracking} onClose={close} />}
     </div>
   )
 }
@@ -409,14 +442,18 @@ function ReturnCard({
   order,
   record,
   onReceive,
+  onDecline,
 }: {
   order: Order
   record: Order['returns'][number]
   onReceive: () => void
+  onDecline: () => void
 }) {
   const canEdit = useCanEdit()
   const closeReturn = useMutation(orderActions.closeReturn(order.id, record.id))
-  const isOpen = record.closedAt === null
+  const approve = useMutation(orderActions.approveReturn(order.id, record.id))
+  const isOpen = record.status === 'open'
+  const [statusLabel, statusTone] = returnStatusBadge(record.status)
   return (
     <Card>
       <CardHeader
@@ -441,7 +478,32 @@ function ReturnCard({
               </Button>
             </span>
           ) : (
-            <Badge tone={isOpen ? 'amber' : 'gray'}>{isOpen ? 'Open' : 'Closed'}</Badge>
+            <span className="flex items-center gap-2">
+              <Badge tone={statusTone}>{statusLabel}</Badge>
+              {canEdit && record.status === 'requested' && (
+                <>
+                  <Button size="sm" disabled={approve.isPending} onClick={onDecline}>
+                    Decline
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={approve.isPending}
+                    onClick={() =>
+                      approve.mutate(
+                        {},
+                        {
+                          onSuccess: () => toast.success(`Approved ${record.name}.`),
+                          onError: (error) => toast.error(errorMessage(error)),
+                        },
+                      )
+                    }
+                  >
+                    Approve
+                  </Button>
+                </>
+              )}
+            </span>
           )
         }
       />
@@ -464,25 +526,41 @@ function ReturnCard({
         {record.shippingFee > 0 && (
           <Row label="Return shipping the customer pays" value={formatMoney(record.shippingFee)} />
         )}
+        {record.declineReason && <p>Declined: {record.declineReason}</p>}
       </Rows>
     </Card>
   )
 }
 
-const addressLines = (address: Address) =>
-  [
-    [address.first_name, address.last_name].filter(Boolean).join(' '),
-    address.address1,
-    [address.ward, address.city].filter(Boolean).join(', '),
-    address.country,
-    address.phone,
-  ].filter(Boolean)
+function AddressBlock({ title, address }: { title: string; address: Address }) {
+  return (
+    <div>
+      <h3 className="text-gray-600 dark:text-gray-400">{title}</h3>
+      {addressLines(address).map((line, index) => (
+        <p key={index}>{line}</p>
+      ))}
+    </div>
+  )
+}
 
-function CustomerCard({ order }: { order: Order }) {
-  const reason = cancelReasons.find((known) => known === order.cancelReason)
+function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) {
   return (
     <Card>
-      <CardHeader title="Customer" />
+      <CardHeader
+        title="Customer"
+        actions={
+          onEdit && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Edit contact, address and note"
+              onClick={onEdit}
+            >
+              Edit
+            </Button>
+          )
+        }
+      />
       <div className="space-y-4 px-5 pt-3 pb-5 text-sm break-words">
         <div>
           {order.customerId === null ? (
@@ -500,12 +578,10 @@ function CustomerCard({ order }: { order: Order }) {
           {order.phone && <p>{order.phone}</p>}
         </div>
         {order.shippingAddress && (
-          <div>
-            <h3 className="text-gray-600 dark:text-gray-400">Deliver to</h3>
-            {addressLines(order.shippingAddress).map((line, index) => (
-              <p key={index}>{line}</p>
-            ))}
-          </div>
+          <AddressBlock title="Deliver to" address={order.shippingAddress} />
+        )}
+        {order.billingAddress && (
+          <AddressBlock title="Billing address" address={order.billingAddress} />
         )}
         {order.note && (
           <div>
@@ -518,7 +594,7 @@ function CustomerCard({ order }: { order: Order }) {
             <h3 className="text-gray-600 dark:text-gray-400">Cancelled</h3>
             <p>
               {formatDateTime(order.cancelledAt)}
-              {reason && `: ${cancelReasonLabels[reason]}`}
+              {order.cancelReason && `: ${cancelReasonName(order.cancelReason)}`}
             </p>
           </div>
         )}

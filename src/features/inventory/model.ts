@@ -14,6 +14,7 @@ export const stockRowSchema = z.object({
   committed: z.number().int(),
   unavailable: z.number().int(),
   onHand: z.number().int(),
+  incoming: z.number().int(),
 })
 export type StockRow = z.infer<typeof stockRowSchema>
 
@@ -32,6 +33,7 @@ export const inventoryItemSchema = z.object({
       committed: z.number().int(),
       unavailable: z.number().int(),
       onHand: z.number().int(),
+      incoming: z.number().int(),
     }),
   ),
   /** The latest 100. */
@@ -45,6 +47,7 @@ export const inventoryItemSchema = z.object({
       reason: z.string(),
       orderId: z.number().int().nullable(),
       orderNumber: z.string().nullable(),
+      transferId: z.number().int().nullable(),
       actor: z.string().nullable(),
       createdAt: z.string(),
     }),
@@ -70,8 +73,25 @@ export const adjustmentReasonLabels: Record<AdjustmentReason, string> = {
   manual_adjustment: 'Other',
 }
 
+export const setAsideReasons = [
+  'quality_check',
+  'damaged',
+  'safety_stock',
+  'reserved',
+  'other',
+] as const
+export type SetAsideReason = (typeof setAsideReasons)[number]
+export const setAsideReasonLabels: Record<SetAsideReason, string> = {
+  quality_check: 'To be checked',
+  damaged: 'Damaged',
+  safety_stock: 'Safety stock',
+  reserved: 'Kept for someone',
+  other: 'Other',
+}
+
 const movementReasons: Record<string, string> = {
   ...adjustmentReasonLabels,
+  ...setAsideReasonLabels,
   initial: 'First stock',
   opening_balance: 'Opening balance',
   order_created: 'Ordered',
@@ -79,6 +99,9 @@ const movementReasons: Record<string, string> = {
   order_cancelled: 'Order cancelled',
   order_edited: 'Order changed',
   restock: 'Returned to stock',
+  transfer_sent: 'Transfer sent',
+  transfer_received: 'Transfer received',
+  transfer_cancelled: 'Transfer cancelled',
 }
 /** The API may add reasons; those show in a readable form too. */
 export const movementReason = (reason: string) =>
@@ -88,6 +111,8 @@ export const locationSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   priority: z.number().int(),
+  /** Customers can collect orders here. */
+  pickup: z.boolean(),
 })
 export type Location = z.infer<typeof locationSchema>
 
@@ -98,4 +123,5 @@ export const locationInputSchema = z.object({
     .int('Enter a whole number.')
     .min(0, 'Enter 0 or more.')
     .max(1000, 'Enter at most 1000.'),
+  pickup: z.boolean(),
 })

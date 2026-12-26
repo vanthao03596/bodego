@@ -1,12 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
 import { Controller } from 'react-hook-form'
 import { z } from 'zod'
 
 import { ChoiceField, SelectField, TextField } from '../../components/form-fields'
-import { FormDialog } from '../../components/form-dialog'
-import { toast } from '../../components/toaster'
+import { FormDialog, closeWith } from '../../components/form-dialog'
 import { formatCount } from '../../lib/format'
+import { useOnceKey } from '../../lib/use-once-key'
 import { useZodForm } from '../../lib/use-zod-form'
 import { inventoryResource } from './api'
 import { adjustmentReasonLabels, adjustmentReasons } from './model'
@@ -32,9 +31,7 @@ interface Adjustment {
 }
 
 export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: () => void }) {
-  // One key for as long as the dialog is open: submitting again after a lost
-  // answer doesn't change the stock twice.
-  const [key] = useState(() => crypto.randomUUID())
+  const key = useOnceKey()
   const adjust = useMutation(inventoryResource.action<Adjustment>(item.id, 'adjustments'))
   const {
     register,
@@ -46,16 +43,7 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
     schema: formSchema,
     values: { locationId: String(item.levels[0]?.locationId ?? ''), delta: '', reason: 'received' },
     serverError: adjust.error,
-    onSubmit: (values) =>
-      adjust.mutate(
-        { key, ...values },
-        {
-          onSuccess: () => {
-            onClose()
-            toast.success('Stock updated.')
-          },
-        },
-      ),
+    onSubmit: (values) => adjust.mutate({ key, ...values }, closeWith(onClose, 'Stock updated.')),
   })
   const [locationId, delta] = watch(['locationId', 'delta'])
   const level = item.levels.find((other) => String(other.locationId) === locationId)

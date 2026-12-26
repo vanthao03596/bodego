@@ -206,3 +206,24 @@ export const PriceListsIcon = (props: IconProps) => (
     <path d="M6 3h12v18H6zM9.5 8h5M9.500 12h5M9.500 16h3" />
   </Icon>
 )
+
+export const CategoriesIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="9" y="3" width="6" height="5" rx="1" />
+    <rect x="3" y="16" width="6" height="5" rx="1" />
+    <rect x="15" y="16" width="6" height="5" rx="1" />
+    <path d="M12 8v4M6 16v-4h12v4" />
+  </Icon>
+)
+
+export const TransfersIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
+  </Icon>
+)
+
+export const DraftsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M13 3H6v18h12v-8M10.500 13.500l8.500-8.500 1.500 1.500-8.500 8.500H10.500z" />
+  </Icon>
+)

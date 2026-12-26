@@ -1,0 +1,104 @@
+import { useMutation } from '@tanstack/react-query'
+import { useWatch } from 'react-hook-form'
+import { z } from 'zod'
+
+import { FormDialog, closeWith } from '../../components/form-dialog'
+import { CheckboxField, TextField, TextareaField } from '../../components/form-fields'
+import { useZodForm } from '../../lib/use-zod-form'
+import { AddressFields } from '../customers/address-fields'
+import { addressFormSchema, toAddressForm } from '../customers/model'
+import { ordersResource } from './api'
+import type { Order } from './model'
+
+const formSchema = z.object({
+  email: z.union([z.literal(''), z.email('Enter a valid email address.')]),
+  phone: z.string().trim().max(30, 'Keep it under 30 characters.'),
+  note: z.string().trim().max(1000, 'Keep it under 1000 characters.'),
+  shippingAddress: addressFormSchema,
+  separateBilling: z.boolean(),
+  billingAddress: addressFormSchema,
+})
+
+/** Corrects what was typed wrong on a placed order. The customer's own record stays as it is. */
+export function DetailsDialog({ order, onClose }: { order: Order; onClose: () => void }) {
+  const update = useMutation(ordersResource.mutations.update(order.id))
+  const {
+    register,
+    control,
+    submit,
+    formState: { errors, isDirty },
+  } = useZodForm({
+    schema: formSchema,
+    values: {
+      email: order.email ?? '',
+      phone: order.phone ?? '',
+      note: order.note ?? '',
+      shippingAddress: toAddressForm(order.shippingAddress),
+      separateBilling: order.billingAddress !== null,
+      billingAddress: toAddressForm(order.billingAddress),
+    },
+    serverError: update.error,
+    onSubmit: (values, { separateBilling, ...changes }) => {
+      if (!values.separateBilling) {
+        // Nothing to say about billing, unless there was another address until now.
+        delete changes.billingAddress
+        if (separateBilling === false) changes.billingAddress = values.shippingAddress
+      }
+      update.mutate(changes, closeWith(onClose, 'Saved the changes.'))
+    },
+  })
+  const separateBilling = useWatch({ control, name: 'separateBilling' })
+
+  return (
+    <FormDialog
+      title="Edit contact, address and note"
+      submitLabel="Save"
+      wide
+      pending={update.isPending}
+      error={update.error}
+      disabled={!isDirty}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <p className="text-sm text-gray-600 dark:text-gray-400">
+        For this order only. Its price doesn't change.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField
+          label="Email"
+          type="email"
+          autoComplete="off"
+          error={errors.email?.message}
+          {...register('email')}
+        />
+        <TextField
+          label="Phone"
+          type="tel"
+          autoComplete="off"
+          error={errors.phone?.message}
+          {...register('phone')}
+        />
+      </div>
+      {order.shippingAddress && (
+        <fieldset className="grid min-w-0 gap-3">
+          <legend className="mb-2 text-sm font-medium">Delivery address</legend>
+          <AddressFields
+            register={(field) => register(`shippingAddress.${field}`)}
+            errors={errors.shippingAddress}
+          />
+        </fieldset>
+      )}
+      <CheckboxField label="Another billing address" {...register('separateBilling')} />
+      {separateBilling && (
+        <fieldset className="grid min-w-0 gap-3">
+          <legend className="mb-2 text-sm font-medium">Billing address</legend>
+          <AddressFields
+            register={(field) => register(`billingAddress.${field}`)}
+            errors={errors.billingAddress}
+          />
+        </fieldset>
+      )}
+      <TextareaField label="Note" rows={3} error={errors.note?.message} {...register('note')} />
+    </FormDialog>
+  )
+}

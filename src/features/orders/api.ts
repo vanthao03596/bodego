@@ -4,10 +4,35 @@ import { z } from 'zod'
 import { http } from '../../lib/api/http'
 import { createResource } from '../../lib/crud/resource'
 import type { addressFormSchema } from '../customers/model'
-import { orderRowSchema, orderSchema, quoteSchema } from './model'
-import type { CancelReason, Gateway, Order, OrderRow, ReturnReason } from './model'
+import {
+  orderRowSchema,
+  orderSchema,
+  quoteSchema,
+  savedDraftRowSchema,
+  savedDraftSchema,
+} from './model'
+import type {
+  CancelReason,
+  Gateway,
+  Order,
+  OrderRow,
+  ReturnReason,
+  SavedDraft,
+  SavedDraftRow,
+} from './model'
 
-export const ordersResource = createResource<Order, never, never, OrderRow>({
+type AddressInput = z.output<typeof addressFormSchema>
+
+/** What can be corrected on a placed order. */
+interface OrderDetails {
+  email: string
+  phone: string
+  note: string
+  shippingAddress: AddressInput
+  billingAddress: AddressInput
+}
+
+export const ordersResource = createResource<Order, never, Partial<OrderDetails>, OrderRow>({
   key: 'orders',
   path: '/orders',
   schema: orderSchema,
@@ -38,6 +63,7 @@ export const orderActions = {
         trackingNumber: string
       }
     >(id, 'fulfillments'),
+  addItem: (id: number) => action<Once & { variantId: number; quantity: number }>(id, 'items'),
   removeItems: (id: number) =>
     action<Once & { items: Array<Unshipped>; restock: boolean; reason: CancelReason }>(
       id,
@@ -56,8 +82,14 @@ export const orderActions = {
           }
         >
         shippingFee: number
+        /** The customer asked for it; staff approve or decline it later. */
+        requested: boolean
       }
     >(id, 'returns'),
+  approveReturn: (id: number, returnId: number) =>
+    action<Record<string, never>>(id, `returns/${returnId}/approve`),
+  declineReturn: (id: number, returnId: number) =>
+    action<{ reason: string }>(id, `returns/${returnId}/decline`),
   receive: (id: number, returnId: number) =>
     action<
       Once & {
@@ -70,6 +102,14 @@ export const orderActions = {
     action<Once & { amount: number; keepOwing: boolean; reason: string }>(id, 'refunds'),
   archive: (id: number) => action<{ archived: boolean }>(id, 'archive'),
 }
+
+/** Corrects who carries a parcel, and its number. */
+export const updateTracking = (id: number, fulfillmentId: number) =>
+  mutationOptions({
+    mutationFn: (body: { carrier: string; trackingNumber: string }) =>
+      http.patch(`/orders/${id}/fulfillments/${fulfillmentId}`, orderSchema, { body }),
+    onSuccess: (order, _body, _onMutateResult, { client }) => ordersResource.saved(client, order),
+  })
 
 /** Which gateway takes online payments. No name: the shop has none. */
 export const gatewayQuery = queryOptions({
@@ -89,13 +129,27 @@ export interface Draft {
   customerId: number | null
   email: string
   phone: string
-  address: z.output<typeof addressFormSchema> | null
-  lines: Array<{ variantId: number; quantity: number }>
+  /** Null: an order without a channel, at the normal prices. */
+  channelId: number | null
+  /** The customer collects it here. Null: it's delivered. */
+  pickupLocationId: number | null
+  address: AddressInput | null
+  /** Null: the same as the delivery address. */
+  billingAddress: AddressInput | null
+  lines: Array<{ variantId: number; quantity: number; properties?: Record<string, unknown> }>
   codes: Array<string>
   shippingMethodId: number | null
   paymentMethod: Gateway
   note: string
 }
+
+/** Drafts that staff left, and carts that customers left. */
+export const draftsResource = createResource<SavedDraft, never, never, SavedDraftRow>({
+  key: 'draft-orders',
+  path: '/draft-orders',
+  schema: savedDraftSchema,
+  row: savedDraftRowSchema,
+})
 
 const saveDraft = (id: string, body: Draft, signal?: AbortSignal) =>
   http.put(`/draft-orders/${id}`, quoteSchema, { body, signal })
@@ -104,7 +158,11 @@ const saveDraft = (id: string, body: Draft, signal?: AbortSignal) =>
 export const draftQuote = (id: string, draft: Draft) =>
   queryOptions({
     queryKey: ['draft-order', id, draft],
-    queryFn: ({ signal }) => saveDraft(id, draft, signal),
+    queryFn: async ({ signal, client }) => {
+      const quote = await saveDraft(id, draft, signal)
+      void client.invalidateQueries({ queryKey: draftsResource.keys.all, refetchType: 'none' })
+      return quote
+    },
     // Prices and stock can change while someone is on the phone.
     staleTime: 0,
     gcTime: 60_000,

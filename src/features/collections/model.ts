@@ -56,7 +56,7 @@ export const conditionFieldLabels: Record<ConditionField, string> = {
   title: 'Title',
   price: 'Price',
   attribute: 'Detail',
-  category: 'Category number',
+  category: 'Category',
 }
 
 /** Which comparisons make sense for each field. */
@@ -88,9 +88,6 @@ const conditionFormSchema = conditionSchema
       }
       value = String(amount)
     }
-    if (condition.field === 'category' && !/^\d{1,18}$/.test(value)) {
-      context.addIssue({ code: 'custom', path: ['value'], message: 'Enter a number.' })
-    }
     return {
       ...condition,
       value,
@@ -105,23 +102,32 @@ export const collectionFormSchema = z.object({
   conditions: z.array(conditionFormSchema),
   included: z.array(productRefSchema),
   excluded: z.array(productRefSchema),
+  /** The products it had when it was opened, to put in order. */
+  products: z.array(productRefSchema),
 })
 export type CollectionForm = z.input<typeof collectionFormSchema>
 type CollectionOutput = z.output<typeof collectionFormSchema>
 
 /** What the API takes: ids instead of products. */
-export type CollectionInput = Omit<CollectionOutput, 'included' | 'excluded'> & {
+export type CollectionInput = Omit<CollectionOutput, 'included' | 'excluded' | 'products'> & {
   includedIds: Array<number>
   excludedIds: Array<number>
+  order: Array<number>
 }
 
 export function toCollectionInput(output: CollectionOutput): CollectionInput
 export function toCollectionInput(output: Partial<CollectionOutput>): Partial<CollectionInput>
-export function toCollectionInput({ included, excluded, ...rest }: Partial<CollectionOutput>) {
+export function toCollectionInput({
+  included,
+  excluded,
+  products,
+  ...rest
+}: Partial<CollectionOutput>) {
   return {
     ...rest,
     ...(included && { includedIds: included.map(({ id }) => id) }),
     ...(excluded && { excludedIds: excluded.map(({ id }) => id) }),
+    ...(products && { order: products.map(({ id }) => id) }),
   }
 }
 
@@ -137,5 +143,6 @@ export function toCollectionForm(collection: Collection): CollectionForm {
     })),
     included: collection.included,
     excluded: collection.excluded,
+    products: collection.products,
   }
 }

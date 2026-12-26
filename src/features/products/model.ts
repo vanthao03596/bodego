@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
+import { toLocalInput } from '../../lib/format'
 import { moneyText, optionalMoney, requiredMoney } from '../../lib/money'
 
 export const productStatuses = ['draft', 'active', 'archived'] as const
@@ -25,6 +26,7 @@ export const productRowSchema = z.object({
   title: z.string(),
   handle: z.string(),
   status: z.enum(productStatuses),
+  category: z.string().nullable(),
   variantCount: z.number().int(),
   minPrice: z.number().int().nullable(),
   maxPrice: z.number().int().nullable(),
@@ -49,6 +51,7 @@ export const productSchema = z.object({
   /** HTML, cleaned by the API. */
   description: z.string(),
   images: z.array(imageSchema),
+  categoryId: z.number().int().nullable(),
   attributes: z.record(z.string(), z.string()),
   options: z.array(optionSchema),
   variants: z.array(
@@ -69,7 +72,8 @@ export const productSchema = z.object({
       available: z.number().int(),
     }),
   ),
-  channelIds: z.array(z.number().int()),
+  /** Where it's sold, and from when. */
+  channels: z.array(z.object({ channelId: z.number().int(), publishAt: z.string() })),
 })
 export type Product = z.infer<typeof productSchema>
 
@@ -105,6 +109,14 @@ const variantFormSchema = z.object({
     }
     return grams
   }),
+  /** Only for one that isn't saved yet. After that, stock changes on its own page. */
+  initialStock: z.string().transform((text, context) => {
+    const units = Number(text || '0')
+    if (!Number.isInteger(units) || units < 0 || units > 1_000_000) {
+      context.addIssue({ code: 'custom', message: 'Enter how many.' })
+    }
+    return units
+  }),
   tracked: z.boolean(),
   requiresShipping: z.boolean(),
   taxable: z.boolean(),
@@ -135,7 +147,14 @@ export const productFormSchema = z.object({
       }
       return Object.fromEntries(filled.map(({ name, value }) => [name, value]))
     }),
-  channelIds: z.array(z.number()),
+  categoryId: z.number().nullable(),
+  channels: z.array(
+    z.object({
+      channelId: z.number(),
+      /** Local time; empty means now, or since whenever it was. */
+      publishAt: z.string().transform((text) => (text ? new Date(text).toISOString() : null)),
+    }),
+  ),
   options: z.array(
     z.object({
       name: z.string().trim().min(1, 'Enter a name.').max(50, 'Keep it under 50 characters.'),
@@ -155,6 +174,7 @@ export const blankVariant: VariantForm = {
   sku: '',
   unitCost: '',
   weightG: '0',
+  initialStock: '',
   tracked: true,
   requiresShipping: true,
   taxable: true,
@@ -169,7 +189,11 @@ export function toProductForm(product: Product): ProductForm {
     description: product.description,
     images: product.images,
     attributes: Object.entries(product.attributes).map(([name, value]) => ({ name, value })),
-    channelIds: product.channelIds,
+    categoryId: product.categoryId,
+    channels: product.channels.map(({ channelId, publishAt }) => ({
+      channelId,
+      publishAt: Date.parse(publishAt) > Date.now() ? toLocalInput(publishAt) : '',
+    })),
     options: product.options,
     variants: product.variants.map((variant) => ({
       id: variant.id,
@@ -179,6 +203,7 @@ export function toProductForm(product: Product): ProductForm {
       sku: variant.sku,
       unitCost: moneyText(variant.unitCost),
       weightG: String(variant.weightG),
+      initialStock: '',
       tracked: variant.tracked,
       requiresShipping: variant.requiresShipping,
       taxable: variant.taxable,
