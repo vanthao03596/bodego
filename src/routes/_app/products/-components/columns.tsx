@@ -18,6 +18,7 @@ export const columns: Array<ListColumn<ProductRow, ProductSortKey>> = [
     id: 'title',
     header: 'Sản phẩm',
     sortKey: 'title',
+    value: ({ title }) => title,
     cell: (product) => (
       <span className="flex items-center gap-3">
         <Thumbnail imageId={product.imageId} compact />
@@ -31,6 +32,7 @@ export const columns: Array<ListColumn<ProductRow, ProductSortKey>> = [
     id: 'status',
     phone: 'plain',
     header: 'Trạng thái',
+    value: ({ status }) => productStatusLabels[status],
     cell: ({ status }) => (
       <Badge tone={productStatusTones[status]}>{productStatusLabels[status]}</Badge>
     ),
@@ -40,12 +42,14 @@ export const columns: Array<ListColumn<ProductRow, ProductSortKey>> = [
     phone: 'plain',
     header: 'Danh mục',
     className: 'text-muted-foreground',
+    value: ({ category }) => category,
     cell: ({ category }) => category,
   },
   {
     id: 'variants',
     header: 'Biến thể',
     align: 'right',
+    value: ({ variantCount }) => variantCount,
     cell: (product) => formatCount(product.variantCount),
   },
   {
@@ -53,6 +57,7 @@ export const columns: Array<ListColumn<ProductRow, ProductSortKey>> = [
     header: 'Có thể bán',
     sortKey: 'available',
     align: 'right',
+    value: ({ available }) => available ?? 'Không theo dõi',
     cell: ({ available }) =>
       available === null ? (
         <span className="text-muted-foreground">Không theo dõi</span>
@@ -66,6 +71,10 @@ export const columns: Array<ListColumn<ProductRow, ProductSortKey>> = [
     header: 'Giá',
     sortKey: 'price',
     align: 'right',
+    value: {
+      'Giá thấp nhất': ({ minPrice }) => minPrice,
+      'Giá cao nhất': ({ maxPrice }) => maxPrice,
+    },
     cell: priceRange,
   },
 ]

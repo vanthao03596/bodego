@@ -7,7 +7,7 @@ import { ButtonLink } from '../../../components/links'
 import { FilterChips, ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
-import { allLocationsQuery } from '../../../features/inventory/api'
+import { allLocationsQuery, inventoryResource } from '../../../features/inventory/api'
 import { inventorySortKeys } from '../../../features/inventory/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
@@ -52,6 +52,7 @@ function InventoryLayout() {
       <ListToolbar
         list="inventory"
         columns={columns}
+        file={{ name: 'ton-kho', rows: inventoryResource.api.list }}
         placeholder="Sản phẩm hoặc SKU"
         filters={[low, locationId]}
       >

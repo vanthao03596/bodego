@@ -11,6 +11,7 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
     id: 'name',
     header: 'Tên',
     sortKey: 'name',
+    value: ({ name }) => name,
     cell: (customer) => (
       <RowLink to="/customers/$customerId" params={{ customerId: customer.id }}>
         {customer.name}
@@ -22,12 +23,17 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
     phone: 'plain',
     header: 'Liên hệ',
     className: 'text-muted-foreground',
+    value: {
+      Email: ({ email }) => email,
+      'Số điện thoại': ({ phone }) => phone && formatPhone(phone),
+    },
     cell: ({ email, phone }) => [email, phone && formatPhone(phone)].filter(Boolean).join(', '),
   },
   {
     id: 'state',
     phone: 'plain',
     header: 'Tài khoản',
+    value: ({ state }) => customerStateLabels[state],
     cell: ({ state }) => (
       <Badge tone={customerStateTones[state]}>{customerStateLabels[state]}</Badge>
     ),
@@ -38,6 +44,7 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
     sortKey: 'orderCount',
     sortFirst: 'desc',
     align: 'right',
+    value: ({ orderCount }) => orderCount,
     cell: (customer) => formatCount(customer.orderCount),
   },
   {
@@ -46,6 +53,7 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
     sortKey: 'spent',
     sortFirst: 'desc',
     align: 'right',
+    value: ({ spent }) => spent,
     cell: (customer) => formatMoney(customer.spent),
   },
   {
@@ -54,6 +62,7 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-muted-foreground',
+    value: ({ createdAt }) => new Date(createdAt),
     cell: (customer) => formatDate(customer.createdAt),
   },
 ]

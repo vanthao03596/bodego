@@ -35,10 +35,10 @@ export function useListSelection<TRow extends { id: number }>({
   if (all && all.filters !== scope) clear()
 
   const load = useMutation({
-    mutationFn: async () => ({
-      filters: scope,
-      rows: await fetchAll(list, search, MAX_SELECTED),
-    }),
+    mutationFn: async () => {
+      const { rows } = await fetchAll(list, search, MAX_SELECTED)
+      return { filters: scope, rows }
+    },
     onSuccess: (loaded) => {
       setAll(loaded)
       setKeys(new Set(loaded.rows.map(({ id }) => id)))

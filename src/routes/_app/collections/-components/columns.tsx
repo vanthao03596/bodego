@@ -8,6 +8,7 @@ export const columns: Array<ListColumn<CollectionRow, CollectionSortKey>> = [
     id: 'title',
     header: 'Bộ sưu tập',
     sortKey: 'title',
+    value: ({ title }) => title,
     cell: (collection) => (
       <RowLink to="/collections/$collectionId" params={{ collectionId: collection.id }}>
         {collection.title}
@@ -19,6 +20,7 @@ export const columns: Array<ListColumn<CollectionRow, CollectionSortKey>> = [
     phone: 'plain',
     header: 'Cách chọn sản phẩm',
     className: 'text-muted-foreground',
+    value: ({ conditionCount }) => (conditionCount > 0 ? 'Theo điều kiện' : 'Chọn thủ công'),
     cell: (collection) => (collection.conditionCount > 0 ? 'Theo điều kiện' : 'Chọn thủ công'),
   },
   {
@@ -27,6 +29,7 @@ export const columns: Array<ListColumn<CollectionRow, CollectionSortKey>> = [
     sortKey: 'productCount',
     sortFirst: 'desc',
     align: 'right',
+    value: ({ productCount }) => productCount,
     cell: (collection) => formatCount(collection.productCount),
   },
 ]

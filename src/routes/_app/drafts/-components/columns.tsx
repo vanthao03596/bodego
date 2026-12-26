@@ -9,6 +9,10 @@ export const columns: Array<ListColumn<SavedDraftRow, DraftSortKey>> = [
     id: 'customer',
     header: 'Khách hàng',
     sortKey: 'customer',
+    value: {
+      'Khách hàng': ({ customer }) => customer,
+      'Liên hệ': ({ contact }) => contact,
+    },
     cell: ({ id, customer, contact }) => (
       <>
         <RowLink to="/orders/new" search={{ draft: id }}>
@@ -20,7 +24,12 @@ export const columns: Array<ListColumn<SavedDraftRow, DraftSortKey>> = [
       </>
     ),
   },
-  { id: 'channel', header: 'Kênh', cell: ({ channel }) => channel },
+  {
+    id: 'channel',
+    header: 'Kênh',
+    value: ({ channel }) => channel,
+    cell: ({ channel }) => channel,
+  },
   {
     id: 'updatedAt',
     phone: 'plain',
@@ -28,9 +37,16 @@ export const columns: Array<ListColumn<SavedDraftRow, DraftSortKey>> = [
     sortKey: 'updatedAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-muted-foreground',
+    value: ({ updatedAt }) => new Date(updatedAt),
     cell: ({ updatedAt }) => formatDateTime(updatedAt),
   },
-  { id: 'items', header: 'Số lượng', align: 'right', cell: (row) => formatCount(row.itemCount) },
+  {
+    id: 'items',
+    header: 'Số lượng',
+    align: 'right',
+    value: ({ itemCount }) => itemCount,
+    cell: (row) => formatCount(row.itemCount),
+  },
   {
     id: 'subtotal',
     phone: 'aside',
@@ -38,6 +54,7 @@ export const columns: Array<ListColumn<SavedDraftRow, DraftSortKey>> = [
     sortKey: 'subtotal',
     sortFirst: 'desc',
     align: 'right',
+    value: ({ subtotal }) => subtotal,
     cell: ({ subtotal }) => formatMoney(subtotal),
   },
 ]

@@ -9,6 +9,7 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
     id: 'product',
     header: 'Sản phẩm',
     sortKey: 'product',
+    value: (item) => variantName(item.productTitle, item.variantTitle),
     cell: (item) => (
       <RowLink to="/inventory/$itemId" params={{ itemId: item.id }}>
         {variantName(item.productTitle, item.variantTitle)}
@@ -20,6 +21,7 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
     header: 'SKU',
     sortKey: 'sku',
     className: 'text-muted-foreground',
+    value: ({ sku }) => sku,
     cell: (item) => item.sku,
   },
   {
@@ -27,6 +29,7 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
     header: 'Có thể bán',
     sortKey: 'available',
     align: 'right',
+    value: ({ available }) => available,
     cell: (item) => (
       <span className={item.available <= 0 ? 'text-danger' : undefined}>
         {formatCount(item.available)}
@@ -37,6 +40,7 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
     id: 'committed',
     header: 'Chờ giao',
     align: 'right',
+    value: ({ committed }) => committed,
     cell: (item) => formatCount(item.committed),
   },
   {
@@ -45,12 +49,14 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
     sortKey: 'onHand',
     sortFirst: 'desc',
     align: 'right',
+    value: ({ onHand }) => onHand,
     cell: (item) => formatCount(item.onHand),
   },
   {
     id: 'incoming',
     header: 'Sắp về',
     align: 'right',
+    value: ({ incoming }) => incoming,
     cell: (item) => formatCount(item.incoming),
   },
 ]

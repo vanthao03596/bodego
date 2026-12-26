@@ -13,6 +13,7 @@ import {
 } from '../../../features/transfers/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { transfersResource } from '../../../features/transfers/api'
 import { columns } from './-components/columns'
 
 const search = createListSearch({
@@ -49,6 +50,7 @@ function TransfersLayout() {
       <ListToolbar
         list="transfers"
         columns={columns}
+        file={{ name: 'chuyen-kho', rows: transfersResource.api.list }}
         placeholder="Mã tham chiếu hoặc địa điểm"
         filters={[status]}
       >

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { orderCountsQuery } from '../../../features/orders/api'
+import { orderCountsQuery, ordersResource } from '../../../features/orders/api'
 import { PlusIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
 import { DateRangeFilter, FilterChips, ListToolbar, SelectFilter } from '../../../components/list'
@@ -133,6 +133,7 @@ function OrdersLayout() {
       <ListToolbar
         list="orders"
         columns={columns}
+        file={{ name: 'don-hang', rows: ordersResource.api.list }}
         tabs={{ label: 'Đơn hàng theo việc cần làm', views }}
         placeholder="Tên, SĐT, mã đơn, vận đơn"
         view={open.search}

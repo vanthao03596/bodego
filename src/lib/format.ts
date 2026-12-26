@@ -42,8 +42,8 @@ export const formatPhone = (phone: string) => phone.replace(/^\+84(?=\d{9,10}$)/
 export const formatDate = (iso: string) => date.format(new Date(iso))
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
 
-/** Formats a `YYYY-MM-DD` key as a local date (parsing it directly would read it as UTC). */
-function fromDateKey(key: string) {
+/** A `YYYY-MM-DD` key as a local date (parsing it directly would read it as UTC). */
+export function fromDateKey(key: string) {
   const [year, month, day] = key.split('-').map(Number)
   return new Date(year, month - 1, day)
 }
