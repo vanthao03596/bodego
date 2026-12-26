@@ -1,19 +1,13 @@
-import { useSuspenseQuery } from '@tanstack/react-query'
 import { Controller, useFieldArray } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
-import {
-  FormCheckboxField,
-  CheckboxGroup,
-  ChoiceField,
-  TextField,
-} from '../../../../components/form-fields'
+import { FormCheckboxField, ChoiceField, TextField } from '../../../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { useCanEdit } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { AddressFields } from '../../../../features/customers/address-fields'
-import { allGroupsQuery } from '../../../../features/customers/api'
+import { GroupsField } from '../../../../features/customers/groups-field'
 import {
   customerFormSchema,
   customerStateLabels,
@@ -35,7 +29,6 @@ interface CustomerFormProps {
 }
 
 export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: CustomerFormProps) {
-  const { data: groups } = useSuspenseQuery(allGroupsQuery)
   const canEdit = useCanEdit()
   const {
     register,
@@ -155,13 +148,7 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
               control={control}
               name="groupIds"
               render={({ field }) => (
-                <CheckboxGroup
-                  label="Nhóm"
-                  options={groups.items}
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  empty="Chưa có nhóm nào."
-                />
+                <GroupsField label="Nhóm" value={field.value} onValueChange={field.onChange} />
               )}
             />
           </FormSection>

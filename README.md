@@ -223,6 +223,11 @@ checkboxes take the form's `control` and a `name`: `FormSelectField` and
 (`routes/_app/users_/-components/user-form.tsx` shows how). Rows that can be added
 and removed use `useFieldArray` with the form's `control`.
 
+A `RecordPicker` (one of a short list) and a `SearchPicker` (searched on the server) can
+offer to create what wasn't found: pass `create`, such as `createCategory` from
+`features/categories/category-dialog.tsx`. It opens the record's dialog with the text
+filled in, and the saved record is chosen right away.
+
 `UnsavedChangesGuard` asks before leaving an edited form, both for in-app
 navigation and for closing the tab.
 

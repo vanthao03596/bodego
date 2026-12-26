@@ -35,7 +35,9 @@ import { pageTitle } from '../../../config/app'
 import { allChannelsQuery } from '../../../features/channels/api'
 import { AddressFields } from '../../../features/customers/address-fields'
 import { customerSearch, customersResource } from '../../../features/customers/api'
-import { addressLines, toAddressForm } from '../../../features/customers/model'
+import { createCustomer } from '../../../features/customers/customer-dialog'
+import { addressLines, customerName, toAddressForm } from '../../../features/customers/model'
+import type { Customer } from '../../../features/customers/model'
 import { allLocationsQuery } from '../../../features/inventory/api'
 import { draftQuote, draftsResource, placeDraft } from '../../../features/orders/api'
 import type { Draft } from '../../../features/orders/api'
@@ -180,6 +182,17 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
       setValue('address', toAddressForm(customer.addresses[0] ?? null))
     } catch (error) {
       toast.error(`Không tải được địa chỉ: ${errorMessage(error)}`)
+    }
+  }
+
+  /** There's no saved address yet, so what's typed as the address stays. */
+  const pickNewCustomer = (customer: Customer) => {
+    setValue('customer', { id: customer.id, name: customerName(customer) }, { shouldDirty: true })
+    setValue('email', customer.email ?? '')
+    setValue('phone', customer.phone ?? '')
+    if (!getValues('address.last_name') && !getValues('address.first_name')) {
+      setValue('address.last_name', customer.lastName ?? '')
+      setValue('address.first_name', customer.firstName ?? '')
     }
   }
 
@@ -356,6 +369,10 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                     detail: customer.phone ?? customer.email ?? undefined,
                   })}
                   onPick={(customer) => void pickCustomer(customer.id, customer.name)}
+                  create={{
+                    ...createCustomer,
+                    onPick: pickNewCustomer,
+                  }}
                 />
               )}
               <div className="grid gap-4 sm:grid-cols-2">

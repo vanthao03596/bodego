@@ -1,0 +1,105 @@
+import { useMutation } from '@tanstack/react-query'
+
+import { FormDialog } from '../../components/form-dialog'
+import { TextField } from '../../components/form-fields'
+import type { QuickCreate } from '../../components/quick-create'
+import { toast } from '../../components/toaster'
+import { useZodForm } from '../../lib/use-zod-form'
+import { customersResource } from './api'
+import { customerFormSchema, customerName } from './model'
+import type { Customer, CustomerForm } from './model'
+
+/** Puts what was searched for in the field it looks like. */
+export function guessCustomer(text: string): CustomerForm {
+  const blank: CustomerForm = {
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    state: 'guest',
+    acceptsMarketing: false,
+    groupIds: [],
+    addresses: [],
+  }
+  if (text.includes('@')) return { ...blank, email: text }
+  if (/^[+\d][\d\s.()-]*$/.test(text)) return { ...blank, phone: text }
+  // The given name is the last word: "Nguyễn Văn" "An".
+  const words = text.split(/\s+/)
+  return { ...blank, firstName: words.at(-1) ?? '', lastName: words.slice(0, -1).join(' ') }
+}
+
+/** A new customer, with only what an order needs. The rest is on the customer's page. */
+function CustomerDialog({
+  text,
+  onClose,
+  onSaved,
+}: {
+  text: string
+  onClose: () => void
+  onSaved: (customer: Customer) => void
+}) {
+  const create = useMutation(customersResource.mutations.create())
+  const {
+    register,
+    submit,
+    formState: { errors },
+  } = useZodForm({
+    schema: customerFormSchema,
+    values: guessCustomer(text),
+    serverError: create.error,
+    onSubmit: (values) =>
+      create.mutate(values, {
+        onSuccess: (saved) => {
+          onClose()
+          onSaved(saved)
+          toast.success(`Đã tạo ${customerName(saved)}.`)
+        },
+      }),
+  })
+
+  return (
+    <FormDialog
+      title="Thêm khách hàng"
+      submitLabel="Tạo và chọn"
+      pending={create.isPending}
+      error={create.error}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField
+          label="Họ"
+          autoComplete="off"
+          error={errors.lastName?.message}
+          {...register('lastName')}
+        />
+        <TextField
+          label="Tên"
+          autoComplete="off"
+          error={errors.firstName?.message}
+          {...register('firstName')}
+        />
+      </div>
+      <TextField
+        label="Số điện thoại"
+        type="tel"
+        autoComplete="off"
+        error={errors.phone?.message}
+        {...register('phone')}
+      />
+      <TextField
+        label="Email"
+        type="email"
+        autoComplete="off"
+        error={errors.email?.message}
+        {...register('email')}
+      />
+    </FormDialog>
+  )
+}
+
+/** For a picker of customers. */
+export const createCustomer: QuickCreate<Customer> = {
+  noun: 'khách hàng',
+  dialog: (props) => <CustomerDialog {...props} />,
+}
