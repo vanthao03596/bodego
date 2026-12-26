@@ -3,15 +3,18 @@ package catalog
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -21,6 +24,7 @@ type ProductRow struct {
 	Title        string     `json:"title"`
 	Handle       string     `json:"handle"`
 	Status       string     `json:"status" enum:"draft,active,archived"`
+	Category     *string    `json:"category"`
 	VariantCount int64      `json:"variantCount"`
 	MinPrice     *int64     `json:"minPrice"`
 	MaxPrice     *int64     `json:"maxPrice"`
@@ -36,10 +40,17 @@ type Product struct {
 	Status      string            `json:"status" enum:"draft,active,archived"`
 	Description string            `json:"description" doc:"HTML that is safe to show as is."`
 	Images      []ProductImage    `json:"images" nullable:"false"`
+	CategoryID  *int64            `json:"categoryId"`
 	Attributes  map[string]string `json:"attributes"`
 	Options     []Option          `json:"options" nullable:"false"`
 	Variants    []VariantDetail   `json:"variants" nullable:"false"`
-	ChannelIDs  []int64           `json:"channelIds" nullable:"false"`
+	Channels    []Publication     `json:"channels" nullable:"false"`
+}
+
+// Publication puts a product on sale on a channel, from a date on.
+type Publication struct {
+	ChannelID int64      `json:"channelId" minimum:"1"`
+	PublishAt *time.Time `json:"publishAt" required:"false" doc:"Leave out to sell it right away."`
 }
 
 // Option is something the customer chooses, such as size.
@@ -61,6 +72,7 @@ type Variant struct {
 	RequiresShipping bool     `json:"requiresShipping"`
 	Taxable          bool     `json:"taxable"`
 	Oversell         bool     `json:"oversell" doc:"Keep selling when out of stock."`
+	InitialStock     int64    `json:"initialStock,omitempty" minimum:"0" maximum:"1000000" doc:"Only for a new variant: units in stock at the first location."`
 }
 
 // VariantDetail adds what the server knows about a variant.
@@ -80,14 +92,15 @@ type ProductFields struct {
 	Description rest.Field[string]            `json:"description,omitzero" maxLength:"50000" doc:"HTML. Anything but simple formatting is taken out."`
 	Images      *[]ProductImage               `json:"images,omitempty" maxItems:"30" doc:"In order; the first one is the main image."`
 	Attributes  rest.Field[map[string]string] `json:"attributes,omitzero"`
-	ChannelIDs  *[]int64                      `json:"channelIds,omitempty"`
+	CategoryID  rest.Field[int64]             `json:"categoryId,omitzero"`
+	Channels    *[]Publication                `json:"channels,omitempty" maxItems:"100"`
 	Options     *[]Option                     `json:"options,omitempty" maxItems:"3"`
 	Variants    *[]Variant                    `json:"variants,omitempty" minItems:"1" maxItems:"500"`
 }
 
 func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 	return rest.Row[Product](ctx, db, `
-		SELECT p.id, p.title, p.handle, p.status, p.description, p.attributes,
+		SELECT p.id, p.title, p.handle, p.status, p.description, p.category_id, p.attributes,
 		       (SELECT coalesce(json_agg(json_build_object('id', m.image_id, 'alt', m.alt) ORDER BY m.position), '[]') FROM product_image m WHERE m.product_id = p.id) AS images,
 		       (SELECT coalesce(json_agg(json_build_object('name', o.name, 'values',
 		          (SELECT coalesce(json_agg(v.name ORDER BY v.position, v.id), '[]') FROM product_option_value v WHERE v.option_id = o.id))
@@ -102,25 +115,28 @@ func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 		             JOIN product_option_value ov ON ov.id = x.option_value_id WHERE x.variant_id = v.id))
 		          ORDER BY v.position, v.id), '[]')
 		        FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE v.product_id = p.id) AS variants,
-		       ARRAY(SELECT channel_id FROM product_publication WHERE product_id = p.id ORDER BY 1) AS channel_ids
+		       (SELECT coalesce(json_agg(json_build_object('channelId', x.channel_id, 'publishAt', x.publish_at) ORDER BY x.channel_id), '[]')
+		        FROM product_publication x WHERE x.product_id = p.id) AS channels
 		FROM product p WHERE p.id = $1`, id)
 }
 
 // Register adds the product and collection routes.
 func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], currency string) {
 	registerCollections(api, pool)
+	registerCategories(api, pool)
 	registerChannels(api, pool)
 	registerPriceLists(api, pool, currency)
 	registerImages(mux, api, pool)
 
 	type listInput struct {
 		rest.ListQuery
-		Status    []string `query:"status,explode" enum:"draft,active,archived"`
-		ChannelID int64    `query:"channelId" minimum:"0" doc:"Only products on this channel."`
+		Status     []string `query:"status,explode" enum:"draft,active,archived"`
+		ChannelID  int64    `query:"channelId" minimum:"0" doc:"Only products on this channel, also if their date is still to come."`
+		CategoryID int64    `query:"categoryId" minimum:"0"`
 	}
 	rest.Handle(api, http.MethodGet, "/v1/products", "List products", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[ProductRow]], error) {
 		return rest.Reply(rest.Find[ProductRow](ctx, pool, in.ListQuery, rest.List{
-			SQL: `SELECT p.id, p.title, p.handle, p.status,
+			SQL: `SELECT p.id, p.title, p.handle, p.status, (SELECT name FROM category WHERE id = p.category_id) AS category,
 				(SELECT count(*) FROM product_variant v WHERE v.product_id = p.id) AS variant_count,
 				(SELECT min(price) FROM product_variant v WHERE v.product_id = p.id) AS min_price,
 				(SELECT max(price) FROM product_variant v WHERE v.product_id = p.id) AS max_price,
@@ -132,8 +148,9 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 					SELECT 1 FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id
 					WHERE v.product_id = p.id AND strpos(search_text(i.sku), search_text(@q)) > 0))
 				AND (cardinality(@status::text[]) = 0 OR p.status = ANY (@status))
-				AND (@channel = 0 OR EXISTS (SELECT 1 FROM product_publication x WHERE x.product_id = p.id AND x.channel_id = @channel))`,
-			Args:  pgx.NamedArgs{"status": append([]string{}, in.Status...), "channel": in.ChannelID},
+				AND (@channel = 0 OR EXISTS (SELECT 1 FROM product_publication x WHERE x.product_id = p.id AND x.channel_id = @channel))
+				AND (@category = 0 OR p.category_id = @category)`,
+			Args:  pgx.NamedArgs{"status": append([]string{}, in.Status...), "channel": in.ChannelID, "category": in.CategoryID},
 			Sorts: map[string]string{"": "title", "title": "title", "price": "min_price", "available": "available", "id": "id"},
 		}))
 	})
@@ -148,12 +165,17 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 		Tracked      bool   `json:"tracked"`
 		Available    int64  `json:"available"`
 	}
-	rest.Handle(api, http.MethodGet, "/v1/variants", "Search the variants on sale", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[variantRow]], error) {
-		return rest.Reply(rest.Find[variantRow](ctx, pool, *in, rest.List{
+	type variantInput struct {
+		rest.ListQuery
+		ChannelID int64 `query:"channelId" minimum:"0" doc:"Only what is on sale on this channel now."`
+	}
+	rest.Handle(api, http.MethodGet, "/v1/variants", "Search the variants on sale", func(ctx context.Context, in *variantInput) (*rest.Output[rest.Page[variantRow]], error) {
+		return rest.Reply(rest.Find[variantRow](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT v.id, p.id AS product_id, p.title AS product_title, v.title, coalesce(i.sku, '') AS sku, v.price, i.tracked,
 				(SELECT coalesce(sum(s.available), 0)::bigint FROM stock_level s WHERE s.inventory_item_id = i.id) AS available
 				FROM product_variant v JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
-				WHERE p.status = 'active' AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0`,
+				WHERE p.status = 'active' AND on_channel(p.id, nullif(@channel::bigint, 0)) AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0`,
+			Args:  pgx.NamedArgs{"channel": in.ChannelID},
 			Sorts: map[string]string{"": "product_title"},
 		}))
 	})
@@ -214,16 +236,14 @@ func productColumns(in ProductFields) *rest.Columns {
 	c.Add("status", in.Status)
 	in.Description.Value = cleanHTML(in.Description.Value)
 	c.Add("description", in.Description)
+	c.Add("category_id", in.CategoryID)
 	c.Add("attributes", in.Attributes)
 	return &c
 }
 
 func saveProductParts(ctx context.Context, tx pgx.Tx, id int64, in ProductFields) error {
-	if in.ChannelIDs != nil {
-		if _, err := tx.Exec(ctx, `DELETE FROM product_publication WHERE product_id = $1 AND channel_id <> ALL ($2)`, id, *in.ChannelIDs); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO product_publication (channel_id, product_id) SELECT unnest($2::bigint[]), $1 ON CONFLICT DO NOTHING`, id, *in.ChannelIDs); err != nil {
+	if in.Channels != nil {
+		if err := savePublications(ctx, tx, id, *in.Channels); err != nil {
 			return err
 		}
 	}
@@ -242,6 +262,25 @@ func saveProductParts(ctx context.Context, tx pgx.Tx, id int64, in ProductFields
 		return err
 	}
 	return saveVariants(ctx, tx, id, *in.Options, *in.Variants)
+}
+
+func savePublications(ctx context.Context, tx pgx.Tx, id int64, channels []Publication) error {
+	keep := make([]int64, len(channels))
+	for i, p := range channels {
+		keep[i] = p.ChannelID
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM product_publication WHERE product_id = $1 AND channel_id <> ALL ($2)`, id, keep); err != nil {
+		return err
+	}
+	for _, p := range channels {
+		// Without a date: on sale now, or since the day it already was.
+		if _, err := tx.Exec(ctx, `INSERT INTO product_publication (channel_id, product_id, publish_at) VALUES ($1, $2, coalesce($3, now()))
+			ON CONFLICT (channel_id, product_id) DO UPDATE SET publish_at = coalesce($3, least(product_publication.publish_at, now()))`,
+			p.ChannelID, id, p.PublishAt); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func checkVariants(options []Option, variants []Variant) error {
@@ -371,7 +410,10 @@ func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, 
 		err = tx.QueryRow(ctx, `INSERT INTO product_variant (product_id, inventory_item_id, title, position, price, compare_at_price, taxable, oversell)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
 			productID, item, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell).Scan(&id)
-		return id, err
+		if err != nil || !v.Tracked || v.InitialStock == 0 {
+			return id, err
+		}
+		return id, firstStock(ctx, tx, item, v.InitialStock)
 	}
 	var item int64
 	if err := tx.QueryRow(ctx, `UPDATE product_variant SET title = $2, position = $3, price = $4, compare_at_price = $5, taxable = $6, oversell = $7
@@ -381,4 +423,18 @@ func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, 
 	_, err = tx.Exec(ctx, `UPDATE inventory_item SET sku = nullif($2, ''), tracked = $3, requires_shipping = $4, unit_cost = $5, weight_g = $6 WHERE id = $1`,
 		item, sku, v.Tracked, v.RequiresShipping, v.UnitCost, v.WeightG)
 	return v.ID, err
+}
+
+// firstStock puts a new variant in stock at the location that orders ship from first.
+func firstStock(ctx context.Context, tx pgx.Tx, item, quantity int64) error {
+	var location int64
+	err := tx.QueryRow(ctx, `SELECT id FROM location ORDER BY priority, id LIMIT 1`).Scan(&location)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return rest.Invalid("variants", "Add a location first: the stock has to be somewhere.")
+	}
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `SELECT move_stock(gen_random_uuid(), $1, $2, $3::integer, 0, 'initial', NULL, NULL, $4)`, location, item, quantity, auth.User(ctx).ID)
+	return err
 }

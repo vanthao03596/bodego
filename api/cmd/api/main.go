@@ -98,11 +98,12 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	river.AddWorker(workers, auth.NewCleanupWorker(pool))
 	river.AddWorker(workers, catalog.NewRebuildWorker(pool))
 	river.AddWorker(workers, catalog.NewImageCleanupWorker(pool))
+	river.AddWorker(workers, order.NewCleanupWorker(pool, cfg.Shop.CancelUnpaidAfter))
 	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Logger:       slog.Default(),
 		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 10}},
 		Workers:      workers,
-		PeriodicJobs: []*river.PeriodicJob{auth.CleanupSchedule(), catalog.ImageCleanupSchedule()},
+		PeriodicJobs: []*river.PeriodicJob{auth.CleanupSchedule(), catalog.ImageCleanupSchedule(), order.CleanupSchedule()},
 	})
 	if err != nil {
 		return nil, nil, err

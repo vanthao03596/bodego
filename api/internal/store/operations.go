@@ -56,6 +56,22 @@ func (s *Store) CreateReturn(ctx context.Context, key string, orderID int64, ite
 	return s.call(ctx, `SELECT create_return($1, nullif($2, '')::uuid, $3::jsonb, $4, nullif($5::bigint, 0))`, orderID, key, list(items), shippingFee, actorID)
 }
 
+// RequestReturn giống CreateReturn, nhưng phiếu phải được duyệt (AnswerReturn) rồi mới nhận hàng được.
+func (s *Store) RequestReturn(ctx context.Context, key string, orderID int64, items []ReturnItem, shippingFee, actorID int64) (int64, error) {
+	return s.call(ctx, `SELECT create_return($1, nullif($2, '')::uuid, $3::jsonb, $4, nullif($5::bigint, 0), true)`, orderID, key, list(items), shippingFee, actorID)
+}
+
+// AnswerReturn duyệt hoặc từ chối phiếu trả mà khách xin. reason chỉ dùng khi từ chối.
+func (s *Store) AnswerReturn(ctx context.Context, returnID int64, approve bool, reason string, actorID int64) error {
+	return s.do(ctx, `SELECT answer_return($1, $2, nullif($3, ''), nullif($4::bigint, 0))`, returnID, approve, reason, actorID)
+}
+
+// AddItem thêm món vào đơn đã đặt, theo giá hiện tại và không giảm giá. Trả về order_line.id.
+func (s *Store) AddItem(ctx context.Context, key string, orderID, variantID, quantity, actorID int64) (int64, error) {
+	return s.call(ctx, `SELECT add_order_item($1, nullif($2, '')::uuid, $3, $4::integer, $5::integer, nullif($6::bigint, 0))`,
+		orderID, key, variantID, quantity, s.TaxRateBps, actorID)
+}
+
 type ReceivedItem struct {
 	ReturnLineID int64 `json:"return_line_id"`
 	Quantity     int64 `json:"quantity"`
@@ -101,6 +117,51 @@ func (s *Store) RecordGatewayPayment(ctx context.Context, orderID int64, gateway
 func (s *Store) AdjustStock(ctx context.Context, key string, locationID, inventoryItemID, delta int64, reason string, actorID int64) (int64, error) {
 	return s.call(ctx, `SELECT adjust_stock($1, $2, nullif($3, '')::uuid, $4::integer, coalesce(nullif($5, ''), 'manual_adjustment'), nullif($6::bigint, 0))`,
 		locationID, inventoryItemID, key, delta, reason, actorID)
+}
+
+// SetAside để riêng hàng (delta > 0) hoặc đưa trở lại bán (delta < 0), trả về số available mới.
+func (s *Store) SetAside(ctx context.Context, key string, locationID, inventoryItemID, delta int64, reason string, actorID int64) (int64, error) {
+	return s.call(ctx, `SELECT set_aside_stock($1, $2, nullif($3, '')::uuid, $4::integer, $5, nullif($6::bigint, 0))`,
+		locationID, inventoryItemID, key, delta, reason, actorID)
+}
+
+// Transfer là một chuyến hàng: từ kho khác, hoặc từ nhà cung cấp khi FromLocationID = 0.
+type Transfer struct {
+	FromLocationID, ToLocationID int64
+	Reference                    string
+	ExpectedOn                   string // 2006-01-02, rỗng = không rõ
+	Items                        []TransferItem
+}
+
+type TransferItem struct {
+	InventoryItemID int64 `json:"inventory_item_id"`
+	Quantity        int64 `json:"quantity"`
+}
+
+// CreateTransfer gửi hàng đi: kho gửi bị trừ ngay, kho nhận thấy hàng đang về. Trả về stock_transfer.id.
+func (s *Store) CreateTransfer(ctx context.Context, key string, t Transfer, actorID int64) (int64, error) {
+	return s.call(ctx, `SELECT create_transfer(nullif($1, '')::uuid, nullif($2::bigint, 0), $3, $4, nullif($5, '')::date, $6::jsonb, nullif($7::bigint, 0))`,
+		key, t.FromLocationID, t.ToLocationID, t.Reference, t.ExpectedOn, list(t.Items), actorID)
+}
+
+type ArrivedItem struct {
+	LineID   int64 `json:"line_id"`
+	Quantity int64 `json:"quantity"`
+}
+
+// ReceiveTransfer nhập phần hàng đã về. Nhận nhiều đợt được; đủ hết thì chuyến hàng tự đóng.
+func (s *Store) ReceiveTransfer(ctx context.Context, key string, id int64, items []ArrivedItem, actorID int64) error {
+	return s.do(ctx, `SELECT receive_transfer($1, nullif($2, '')::uuid, $3::jsonb, nullif($4::bigint, 0))`, id, key, list(items), actorID)
+}
+
+// CancelTransfer: phần chưa về sẽ không về nữa, được trả lại kho gửi.
+func (s *Store) CancelTransfer(ctx context.Context, id, actorID int64) error {
+	return s.do(ctx, `SELECT cancel_transfer($1, nullif($2::bigint, 0))`, id, actorID)
+}
+
+func (s *Store) do(ctx context.Context, sql string, args ...any) error {
+	_, err := s.DB.Exec(ctx, sql, args...)
+	return businessError(err)
 }
 
 func (s *Store) call(ctx context.Context, sql string, args ...any) (id int64, err error) {

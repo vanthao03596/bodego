@@ -1,0 +1,61 @@
+package catalog
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+)
+
+// Category is what kind of thing a product is. A product has at most one.
+type Category struct {
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	ProductCount int64  `json:"productCount"`
+}
+
+// CategoryFields are the parts of a category that can be edited.
+type CategoryFields struct {
+	Name rest.Field[string] `json:"name,omitzero" minLength:"1" maxLength:"100"`
+}
+
+func registerCategories(api huma.API, pool *pgxpool.Pool) {
+	const selectCategory = `SELECT c.id, c.name, (SELECT count(*) FROM product p WHERE p.category_id = c.id) AS product_count FROM category c`
+	read := func(ctx context.Context, db rest.DB, id int64) (Category, error) {
+		return rest.Row[Category](ctx, db, selectCategory+` WHERE c.id = $1`, id)
+	}
+	columns := func(in CategoryFields) *rest.Columns {
+		var c rest.Columns
+		c.Add("name", in.Name)
+		return &c
+	}
+	rest.Handle(api, http.MethodGet, "/v1/categories", "List categories", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Category]], error) {
+		return rest.Reply(rest.Find[Category](ctx, pool, *in, rest.List{
+			SQL:   selectCategory + ` WHERE strpos(search_text(c.name), search_text(@q)) > 0`,
+			Sorts: map[string]string{"": "name", "name": "name"},
+		}))
+	})
+	rest.Handle(api, http.MethodPost, "/v1/categories", "Add a category", func(ctx context.Context, in *rest.Input[CategoryFields]) (*rest.Output[Category], error) {
+		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+			return columns(in.Body).Insert(ctx, tx, "category")
+		}, read)
+	}, rest.Created)
+	rest.Handle(api, http.MethodPatch, "/v1/categories/{id}", "Change a category", func(ctx context.Context, in *rest.Change[CategoryFields]) (*rest.Output[Category], error) {
+		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+			return in.ID, columns(in.Body).Update(ctx, tx, "category", in.ID)
+		}, read)
+	})
+	rest.Handle(api, http.MethodDelete, "/v1/categories/{id}", "Delete a category; its products stay", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
+		var used bool
+		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM collection_condition WHERE field = 'category' AND value = $1::bigint::text)`, in.ID).Scan(&used); err != nil {
+			return nil, err
+		}
+		if used {
+			return nil, rest.Conflict("A collection selects its products by this category. Change that collection first.")
+		}
+		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM category WHERE id = $1`, in.ID))
+	})
+}

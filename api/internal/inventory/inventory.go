@@ -19,12 +19,14 @@ type Location struct {
 	ID       int64  `json:"id"`
 	Name     string `json:"name"`
 	Priority int32  `json:"priority" doc:"Orders ship from the location with the lowest number that has everything."`
+	Pickup   bool   `json:"pickup" doc:"Customers can collect their order here."`
 }
 
 // LocationFields are the parts of a Location that can be edited.
 type LocationFields struct {
 	Name     rest.Field[string] `json:"name,omitzero" minLength:"1" maxLength:"80"`
 	Priority rest.Field[int32]  `json:"priority,omitzero" minimum:"0" maximum:"1000"`
+	Pickup   rest.Field[bool]   `json:"pickup,omitzero"`
 }
 
 // StockRow is the stock of one variant, at one location or over all of them.
@@ -39,6 +41,7 @@ type StockRow struct {
 	Committed    int64  `json:"committed"`
 	Unavailable  int64  `json:"unavailable"`
 	OnHand       int64  `json:"onHand"`
+	Incoming     int64  `json:"incoming" doc:"On its way, not part of onHand."`
 }
 
 // Level is the stock of an item at one location.
@@ -49,6 +52,7 @@ type Level struct {
 	Committed   int64  `json:"committed"`
 	Unavailable int64  `json:"unavailable"`
 	OnHand      int64  `json:"onHand"`
+	Incoming    int64  `json:"incoming"`
 }
 
 // Movement is one line of the stock history.
@@ -61,6 +65,7 @@ type Movement struct {
 	Reason        string    `json:"reason"`
 	OrderID       *int64    `json:"orderId"`
 	OrderNumber   *string   `json:"orderNumber"`
+	TransferID    *int64    `json:"transferId"`
 	Actor         *string   `json:"actor"`
 	CreatedAt     time.Time `json:"createdAt"`
 }
@@ -85,8 +90,16 @@ type Adjustment struct {
 	Reason     string `json:"reason" enum:"manual_adjustment,received,correction,damaged,theft_or_loss,promotion"`
 }
 
+// Reserve sets stock aside so that it can't be sold, or puts it back on sale.
+type Reserve struct {
+	Key        string `json:"key" format:"uuid"`
+	LocationID int64  `json:"locationId" minimum:"1"`
+	Delta      int64  `json:"delta" minimum:"-1000000" maximum:"1000000" doc:"Above zero sets units aside, below zero puts them back on sale."`
+	Reason     string `json:"reason" enum:"quality_check,damaged,safety_stock,reserved,other"`
+}
+
 func readLocation(ctx context.Context, db rest.DB, id int64) (Location, error) {
-	return rest.Row[Location](ctx, db, `SELECT id, name, priority FROM location WHERE id = $1`, id)
+	return rest.Row[Location](ctx, db, `SELECT id, name, priority, pickup FROM location WHERE id = $1`, id)
 }
 
 func readItem(ctx context.Context, db rest.DB, id int64) (Item, error) {
@@ -99,7 +112,7 @@ func readItem(ctx context.Context, db rest.DB, id int64) (Item, error) {
 	}
 	item.Levels, err = rest.Rows[Level](ctx, db, `
 		SELECT l.id AS location_id, l.name AS location, coalesce(s.available, 0) AS available, coalesce(s.committed, 0) AS committed,
-		       coalesce(s.unavailable, 0) AS unavailable, coalesce(s.on_hand, 0) AS on_hand
+		       coalesce(s.unavailable, 0) AS unavailable, coalesce(s.on_hand, 0) AS on_hand, coalesce(s.incoming, 0) AS incoming
 		FROM location l LEFT JOIN stock_level s ON s.location_id = l.id AND s.inventory_item_id = $1
 		ORDER BY l.priority, l.id`, id)
 	if err != nil {
@@ -107,6 +120,7 @@ func readItem(ctx context.Context, db rest.DB, id int64) (Item, error) {
 	}
 	item.Movements, err = rest.Rows[Movement](ctx, db, `
 		SELECT m.id, l.name AS location, m.state, m.delta, m.quantity_after, m.reason, o.id AS order_id, o.number AS order_number,
+		       CASE m.reference_type WHEN 'transfer' THEN m.reference_id END AS transfer_id,
 		       u.name AS actor, m.created_at
 		FROM stock_movement m JOIN location l ON l.id = m.location_id
 		LEFT JOIN order_return r ON m.reference_type = 'order_return' AND r.id = m.reference_id
@@ -119,6 +133,7 @@ func readItem(ctx context.Context, db rest.DB, id int64) (Item, error) {
 // Register adds the inventory routes.
 func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 	registerLocations(api, pool)
+	registerTransfers(api, pool, shop)
 
 	type listInput struct {
 		rest.ListQuery
@@ -128,11 +143,12 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 	rest.Handle(api, http.MethodGet, "/v1/inventory", "List stock", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[StockRow]], error) {
 		return rest.Reply(rest.Find[StockRow](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT i.id, p.id AS product_id, p.title AS product_title, v.title AS variant_title, coalesce(i.sku, '') AS sku, v.oversell,
-				s.available, s.committed, s.unavailable, s.on_hand
+				s.available, s.committed, s.unavailable, s.on_hand, s.incoming
 				FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id
 				CROSS JOIN LATERAL (
 					SELECT coalesce(sum(available), 0)::bigint AS available, coalesce(sum(committed), 0)::bigint AS committed,
-					       coalesce(sum(unavailable), 0)::bigint AS unavailable, coalesce(sum(on_hand), 0)::bigint AS on_hand
+					       coalesce(sum(unavailable), 0)::bigint AS unavailable, coalesce(sum(on_hand), 0)::bigint AS on_hand,
+					       coalesce(sum(incoming), 0)::bigint AS incoming
 					FROM stock_level WHERE inventory_item_id = i.id AND (@location = 0 OR location_id = @location)) s
 				WHERE i.tracked AND p.status <> 'archived' AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0
 				AND (NOT @low OR (p.status = 'active' AND s.available <= 5))`,
@@ -154,6 +170,16 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		}
 		return rest.Reply(readItem(ctx, pool, in.ID))
 	})
+
+	rest.Handle(api, http.MethodPost, "/v1/inventory/{id}/set-aside", "Set stock aside, or put it back on sale", func(ctx context.Context, in *rest.Change[Reserve]) (*rest.Output[Item], error) {
+		if in.Body.Delta == 0 {
+			return nil, rest.Invalid("delta", "Enter how many units.")
+		}
+		if _, err := shop.SetAside(ctx, in.Body.Key, in.Body.LocationID, in.ID, in.Body.Delta, in.Body.Reason, auth.User(ctx).ID); err != nil {
+			return nil, err
+		}
+		return rest.Reply(readItem(ctx, pool, in.ID))
+	})
 }
 
 func registerLocations(api huma.API, pool *pgxpool.Pool) {
@@ -161,11 +187,12 @@ func registerLocations(api huma.API, pool *pgxpool.Pool) {
 		var c rest.Columns
 		c.Add("name", in.Name)
 		c.Add("priority", in.Priority)
+		c.Add("pickup", in.Pickup)
 		return &c
 	}
 	rest.Handle(api, http.MethodGet, "/v1/locations", "List locations", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Location]], error) {
 		return rest.Reply(rest.Find[Location](ctx, pool, *in, rest.List{
-			SQL:   `SELECT id, name, priority FROM location WHERE strpos(search_text(name), search_text(@q)) > 0`,
+			SQL:   `SELECT id, name, priority, pickup FROM location WHERE strpos(search_text(name), search_text(@q)) > 0`,
 			Sorts: map[string]string{"": "priority", "name": "name", "priority": "priority"},
 		}))
 	})

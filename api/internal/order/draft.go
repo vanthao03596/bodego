@@ -2,6 +2,7 @@ package order
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -21,6 +22,9 @@ type Draft struct {
 	Email            string            `json:"email" maxLength:"200" required:"false"`
 	Phone            string            `json:"phone" maxLength:"30" required:"false"`
 	Address          *customer.Address `json:"address" required:"false"`
+	BillingAddress   *customer.Address `json:"billingAddress" required:"false" doc:"Leave out when it's the delivery address."`
+	ChannelID        *int64            `json:"channelId" required:"false" doc:"Where the order came from. Its prices apply, and only what is on sale there can be ordered."`
+	PickupLocationID *int64            `json:"pickupLocationId" required:"false" doc:"The customer collects the order here instead of having it delivered."`
 	Lines            []DraftLine       `json:"lines" minItems:"1" maxItems:"200" nullable:"false"`
 	Codes            []string          `json:"codes" maxItems:"10" required:"false" nullable:"false"`
 	ShippingMethodID *int64            `json:"shippingMethodId" required:"false"`
@@ -30,8 +34,9 @@ type Draft struct {
 
 // DraftLine is one product in a draft.
 type DraftLine struct {
-	VariantID int64 `json:"variantId" minimum:"1"`
-	Quantity  int32 `json:"quantity" minimum:"1" maximum:"100000"`
+	VariantID  int64          `json:"variantId" minimum:"1"`
+	Quantity   int32          `json:"quantity" minimum:"1" maximum:"100000"`
+	Properties map[string]any `json:"properties,omitempty" doc:"What the customer asked for, such as a name to engrave."`
 }
 
 // Quote is what a draft costs right now.
@@ -74,6 +79,7 @@ type draftChange[T any] struct {
 }
 
 func registerDrafts(api huma.API, h handlers, currency string) {
+	registerSavedDrafts(api, h)
 	rest.Handle(api, http.MethodPut, "/v1/draft-orders/{id}", "Save a draft order and work out its price",
 		func(ctx context.Context, in *draftChange[Draft]) (*rest.Output[Quote], error) {
 			unknown, err := h.saveDraft(ctx, in.ID, in.Body, currency)
@@ -112,15 +118,28 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft, currency s
 	if err != nil {
 		return nil, err
 	}
+	if in.PickupLocationID != nil {
+		in.Address, in.ShippingMethodID = nil, nil
+		var pickup bool
+		if err := h.pool.QueryRow(ctx, `SELECT pickup FROM location WHERE id = $1`, in.PickupLocationID).Scan(&pickup); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		if !pickup {
+			return nil, rest.Invalid("pickupLocationId", "Orders can't be collected at this location.")
+		}
+	}
 	err = pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			INSERT INTO cart (id, customer_id, currency, email, phone, shipping_address, shipping_method_id, payment_method, note)
-			VALUES ($1, $2, $3, nullif(lower($4), ''), nullif($5, ''), $6, $7, $8, nullif($9, ''))
+			INSERT INTO cart (id, customer_id, currency, email, phone, shipping_address, shipping_method_id, payment_method, note,
+			  billing_address, channel_id, pickup_location_id, draft)
+			VALUES ($1, $2, $3, nullif(lower($4), ''), nullif($5, ''), $6, $7, $8, nullif($9, ''), $10, $11, $12, true)
 			ON CONFLICT (id) DO UPDATE SET customer_id = EXCLUDED.customer_id, email = EXCLUDED.email, phone = EXCLUDED.phone,
 			  shipping_address = EXCLUDED.shipping_address, shipping_method_id = EXCLUDED.shipping_method_id,
-			  payment_method = EXCLUDED.payment_method, note = EXCLUDED.note, updated_at = now()
-			WHERE cart.status = 'active' AND cart.channel_id IS NULL`, // Never a customer's own cart.
-			id, in.CustomerID, currency, strings.TrimSpace(in.Email), phone, in.Address, in.ShippingMethodID, in.PaymentMethod, in.Note)
+			  payment_method = EXCLUDED.payment_method, note = EXCLUDED.note,
+			  billing_address = EXCLUDED.billing_address, channel_id = EXCLUDED.channel_id, pickup_location_id = EXCLUDED.pickup_location_id, updated_at = now()
+			WHERE cart.status = 'active' AND cart.draft`, // Never a customer's own cart.
+			id, in.CustomerID, currency, strings.TrimSpace(in.Email), phone, in.Address, in.ShippingMethodID, in.PaymentMethod, in.Note,
+			in.BillingAddress, in.ChannelID, in.PickupLocationID)
 		if err != nil {
 			return err
 		}
@@ -134,9 +153,9 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft, currency s
 			return err
 		}
 		for _, line := range in.Lines {
-			if _, err := tx.Exec(ctx, `INSERT INTO cart_line (cart_id, variant_id, quantity) VALUES ($1, $2, $3)
+			if _, err := tx.Exec(ctx, `INSERT INTO cart_line (cart_id, variant_id, quantity, properties) VALUES ($1, $2, $3, coalesce($4::jsonb, '{}'))
 				ON CONFLICT (cart_id, variant_id, properties_hash) DO UPDATE SET quantity = cart_line.quantity + EXCLUDED.quantity`,
-				id, line.VariantID, line.Quantity); err != nil {
+				id, line.VariantID, line.Quantity, properties(line.Properties)); err != nil {
 				return err
 			}
 		}
@@ -181,4 +200,12 @@ func (h handlers) quote(ctx context.Context, res *pricing.Result, unknown []stri
 		out.ShippingOptions = append(out.ShippingOptions, QuoteShipping{MethodID: o.MethodID, Name: o.Name, Price: o.Price})
 	}
 	return out, nil
+}
+
+// properties makes "none" NULL instead of the JSON value null.
+func properties(p map[string]any) any {
+	if len(p) == 0 {
+		return nil
+	}
+	return p
 }
