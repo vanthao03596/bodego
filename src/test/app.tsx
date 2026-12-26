@@ -68,7 +68,10 @@ export function fakeApi() {
     /** Emails another user already has: saving one gets a 409. */
     takenEmails: new Set<string>(),
     /** More endpoints: `api.on['GET /v1/orders/1'] = () => order`. */
-    on: {} as Record<string, Handler>,
+    on: {
+      // Every page asks how many orders there are to ship.
+      'GET /v1/orders': () => ({ items: [], total: 0, page: 1, pageSize: 1, pageCount: 0 }),
+    } as Record<string, Handler>,
     /** For paths that aren't known beforehand. Undefined means: not handled. */
     fallback: undefined as ((method: string, path: string, body: unknown) => unknown) | undefined,
   }

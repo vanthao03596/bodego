@@ -96,6 +96,13 @@ func read(ctx context.Context, db rest.DB, id int64) (Customer, error) {
 		FROM customer c WHERE c.id = $1`, id)
 }
 
+// PhoneSearch makes the part of a stored number that a search for 0901 234 567
+// has to find: 901234567, without the zero that stands for +84. Compare it only
+// when it isn't empty.
+func PhoneSearch(q string) string {
+	return strings.TrimLeft(strings.NewReplacer(" ", "", ".", "", "-", "").Replace(q), "0")
+}
+
 // NormalizePhone turns 0901 234 567 into +84901234567, the form the database
 // stores, so that one person doesn't become two customers.
 func NormalizePhone(phone string) (string, error) {
@@ -193,7 +200,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	}
 	rest.Handle(api, http.MethodGet, "/v1/customers", "List customers", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
 		q := in.ListQuery
-		phone := strings.TrimLeft(strings.NewReplacer(" ", "", ".", "", "-", "").Replace(q.Q), "0")
+		phone := PhoneSearch(q.Q)
 		return rest.Reply(rest.Find[Row](ctx, pool, q, rest.List{
 			SQL: `SELECT c.id, coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''), c.email, c.phone, '') AS name,
 				c.email, c.phone, c.state, c.created_at, ` + totals + `

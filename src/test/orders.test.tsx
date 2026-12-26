@@ -503,6 +503,47 @@ describe('lists', () => {
   })
 })
 
+describe('from any page', () => {
+  it('Ctrl+K finds an order by the phone number of the customer', async () => {
+    let asked: string | null = null
+    api.on['GET /v1/products'] = () => page([])
+    api.on['GET /v1/customers'] = () => page([])
+    api.on['GET /v1/orders'] = (_body, query) => {
+      if (query.get('needs')) return { ...page([]), total: 12 }
+      asked = query.get('q')
+      return page([
+        {
+          id: 1,
+          number: '#1001',
+          createdAt: order.createdAt,
+          customer: 'Mai',
+          financialStatus: 'paid',
+          fulfillmentStatus: 'fulfilled',
+          returnStatus: 'no_return',
+          cancelledAt: null,
+          closedAt: null,
+          itemCount: 2,
+          total: 330_000,
+          balance: 0,
+        } satisfies OrderRow,
+      ])
+    }
+    const user = userEvent.setup()
+    await openApp('/products')
+    await screen.findByRole('link', { name: /12 đơn chờ giao/ })
+    await user.keyboard('{Control>}k{/Control}')
+    const box = await screen.findByRole('combobox', { name: 'Tìm đơn hàng, sản phẩm, khách hàng' })
+    await user.type(box, 'ban hang')
+    await screen.findByRole('option', { name: 'Kênh bán hàng' })
+    await user.clear(box)
+    await user.type(box, '0900 000 000')
+    await screen.findByRole('option', { name: /#1001, Mai/ })
+    expect(asked).toBe('0900 000 000')
+    await user.keyboard('{Enter}')
+    await screen.findByRole('heading', { name: '#1001' })
+  })
+})
+
 it('skips the menu with the first Tab', async () => {
   api.on['GET /v1/orders'] = () => page([])
   const user = userEvent.setup()

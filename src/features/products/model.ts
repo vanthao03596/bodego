@@ -94,7 +94,7 @@ export type VariantRow = z.infer<typeof variantRowSchema>
 export const variantName = (product: string, variant: string | null) =>
   variant && variant !== 'Default Title' ? `${product}, ${variant}` : product
 
-const variantFormSchema = z.object({
+export const variantFormSchema = z.object({
   /** 0 for one that isn't saved yet. */
   id: z.number(),
   optionValues: z.array(z.string()),
