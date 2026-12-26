@@ -7,7 +7,7 @@ import { ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { draftKindLabels, draftKinds, draftSortKeys } from '../../../features/orders/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { draftsResource } from '../../../features/orders/api'
 import { columns } from './-components/columns'
@@ -28,7 +28,7 @@ export const Route = createFileRoute('/_app/drafts')({
 
 function DraftsLayout() {
   const { kind } = Route.useSearch()
-  const canEdit = useCanEdit()
+  const canEdit = useCan('orders.edit')
   return (
     <div className="space-y-5">
       <PageHeader

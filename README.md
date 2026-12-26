@@ -23,13 +23,17 @@ pnpm dev        # http://localhost:3000
 ```
 
 Sign in as `dev@example.com` with the password `password`. The first person to sign
-in becomes admin and adds the others on the Staff page:
+in becomes admin and adds the others on the Staff page. What someone may do comes from
+their role. Admins make and change roles on the Roles page; the shop starts with these:
 
-| Role                   | Can                                                      |
-| ---------------------- | -------------------------------------------------------- |
-| Người xem (viewer)     | see everything except staff                              |
-| Biên tập viên (editor) | also change the shop: orders, products, stock, discounts |
-| Quản trị viên (admin)  | also add and remove staff                                |
+| Role          | Can                                                                 |
+| ------------- | ------------------------------------------------------------------- |
+| Quản trị viên | do everything, and is the only one to manage staff and roles; fixed |
+| Biên tập viên | change the shop: orders, products, stock, discounts, settings       |
+| Người xem     | see everything except staff                                         |
+| Bán hàng      | take orders, record payments, ship, look after customers            |
+| Kho           | ship, receive returns, count and move stock                         |
+| Kế toán       | record payments, refund, see the sales figures                      |
 
 Other commands:
 
@@ -56,7 +60,7 @@ src/
     api/http.ts         the HTTP client: errors, Zod-validated responses
     api/errors.ts       ApiError (status + per-field messages)
     api/types.ts        Page<T>, QueryParams, SortDirection
-    auth/               who is signed in, useCanEdit(), login and logout
+    auth/               who is signed in, useCan(), the list of permissions
     crud/resource.ts    createResource(): endpoints, query keys, query and mutation options
     crud/list-search.ts createListSearch(): q/sort/dir/page/pageSize + filters, in the URL
     money.ts            amounts: format, read from a text box, Zod fields
@@ -124,7 +128,10 @@ the console, instead of breaking somewhere deep in a component.
    `routes/_app/<name>_/-components/`.
 4. **Navigation**: add it to `src/config/navigation.ts`.
 
-Hide what viewers can't do with `useCanEdit()`; the API refuses it either way. Run
+Hide what someone's role doesn't allow with `useCan('products.edit')`, give the page `needs` in
+`navigation.ts`, and link to other parts of the shop with `AreaLink`. The API refuses it either
+way. A new permission goes in `src/lib/auth/permissions.ts` and in
+`api/internal/auth/permission.go`. Run
 `pnpm typecheck` as you go. Links, params and search params are all checked against
 the route tree, so a wrong path or a missing param is a compile error.
 

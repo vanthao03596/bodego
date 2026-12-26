@@ -38,6 +38,7 @@ var taken = map[string]struct{ field, message string }{
 	"product_image_pkey":               {"images", "Một ảnh được thêm hai lần."},
 	"category_name_key":                {"name", "Đã có danh mục khác dùng tên này."},
 	"saved_view_name_key":              {"name", "Bạn đã có tab khác dùng tên này."},
+	"staff_role_name_key":              {"name", "Đã có vai trò khác dùng tên này."},
 	"users_email_key":                  {"email", "Email này đã có quyền truy cập."},
 }
 
@@ -55,7 +56,7 @@ var inUse = map[string]string{
 	"stock_transfer_from_location_id_fkey":  "Đã có phiếu chuyển kho từ hoặc đến địa điểm này nên không xóa được.",
 	"stock_transfer_to_location_id_fkey":    "Đã có phiếu chuyển kho từ hoặc đến địa điểm này nên không xóa được.",
 	"product_category_id_fkey":              "Danh mục này không còn nữa.",
-	"users_role_id_fkey":                    "Vai trò này không còn nữa, hoặc vẫn còn nhân viên giữ.",
+	"users_role_id_fkey":                    "Vai trò này không còn nữa, hoặc vẫn có nhân viên giữ nó.",
 }
 
 type explanation struct {

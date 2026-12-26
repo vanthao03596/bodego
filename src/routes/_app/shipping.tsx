@@ -8,7 +8,7 @@ import { EmptyState, ListSkeleton, PageHeader } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import { allZonesQuery } from '../../features/shipping/api'
 import { describeMethod, describeRegions } from '../../features/shipping/model'
-import { useCanEdit } from '../../lib/auth/auth'
+import { useCan } from '../../lib/auth/auth'
 import { loadQuery } from '../../lib/route-loading'
 
 export const Route = createFileRoute('/_app/shipping')({
@@ -22,7 +22,7 @@ export const Route = createFileRoute('/_app/shipping')({
 
 function ShippingPage() {
   const { data } = useSuspenseQuery(allZonesQuery)
-  const canEdit = useCanEdit()
+  const canEdit = useCan('settings.edit')
   return (
     <div className="space-y-5">
       <PageHeader

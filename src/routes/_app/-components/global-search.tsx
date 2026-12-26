@@ -21,14 +21,9 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { SearchIcon } from '../../../components/icons'
-import {
-  adminNavigation,
-  homeNavigation,
-  settingsNavigation,
-  shopNavigation,
-  stockNavigation,
-} from '../../../config/navigation'
+import { navigationFor } from '../../../config/navigation'
 import { useSessionUser } from '../../../lib/auth/auth'
+import { allows } from '../../../lib/auth/session'
 import { formatPhone } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { useDebounced } from '../../../lib/use-debounced'
@@ -90,27 +85,23 @@ function Search({ onDone }: { onDone: () => void }) {
   const params = { q: settled, pageSize: 5 }
   const orders = useQuery({
     ...ordersResource.queries.list({ ...params, sort: 'createdAt', dir: 'desc' }),
-    enabled,
+    enabled: enabled && allows(user, 'orders.view'),
   })
   const customers = useQuery({
     ...customersResource.queries.list({ ...params, sort: 'name' }),
-    enabled,
+    enabled: enabled && allows(user, 'customers.view'),
   })
   const products = useQuery({
     ...productsResource.queries.list({ ...params, sort: 'title' }),
-    enabled,
+    enabled: enabled && allows(user, 'products.view'),
   })
   const queries = [orders, customers, products]
   const error = queries.find((query) => query.error)?.error
   const loading = q !== '' && (q !== settled || queries.some((query) => query.isLoading))
 
-  const pages = [
-    ...homeNavigation,
-    ...shopNavigation,
-    ...stockNavigation,
-    ...settingsNavigation,
-    ...(user?.admin ? adminNavigation : []),
-  ].filter(({ label }) => plain(label).includes(plain(q)))
+  const pages = (user ? navigationFor(user) : [])
+    .flatMap(({ items }) => items)
+    .filter(({ label }) => plain(label).includes(plain(q)))
 
   // Not before all of them are there: a quick Enter would open something else.
   const fresh = q !== '' && !loading

@@ -62,3 +62,34 @@ export const permissionGroups = [
 
 type KeysOf<T> = T extends unknown ? keyof T : never
 export type Permission = KeysOf<(typeof permissionGroups)[number]['permissions']>
+
+/** What a permission is useless without. The API adds these by itself. */
+const needs: Partial<Record<Permission, ReadonlyArray<Permission>>> = {
+  'orders.edit': ['orders.view', 'customers.view', 'products.view'],
+  'orders.pay': ['orders.view'],
+  'orders.ship': ['orders.view'],
+  'orders.return': ['orders.view'],
+  'orders.cancel': ['orders.view'],
+  'orders.refund': ['orders.view'],
+  'customers.edit': ['customers.view'],
+  'customers.delete': ['customers.view'],
+  'products.edit': ['products.view'],
+  'products.delete': ['products.view'],
+  'inventory.view': ['products.view'],
+  'inventory.adjust': ['inventory.view', 'products.view'],
+  'inventory.transfer': ['inventory.view', 'products.view'],
+  'discounts.view': ['products.view'],
+  'discounts.edit': ['discounts.view', 'products.view'],
+}
+
+/** Ticking one ticks what it needs; clearing one clears what is useless without it. */
+export function togglePermission(
+  chosen: ReadonlyArray<string>,
+  permission: Permission,
+  on: boolean,
+): Array<string> {
+  if (on) return [...new Set([...chosen, permission, ...(needs[permission] ?? [])])]
+  return chosen.filter(
+    (other) => other !== permission && !needs[other as Permission]?.includes(permission),
+  )
+}

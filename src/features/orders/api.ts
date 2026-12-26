@@ -61,6 +61,16 @@ interface Unshipped {
 }
 
 const { action } = ordersResource
+/** What lets people do something to an order that is there. */
+export const orderActionPermissions = [
+  'orders.edit',
+  'orders.pay',
+  'orders.ship',
+  'orders.return',
+  'orders.cancel',
+  'orders.refund',
+] as const
+
 export const orderActions = {
   pay: (id: number) => action<Once & { amount: number; gateway: Gateway }>(id, 'payments'),
   ship: (id: number) =>

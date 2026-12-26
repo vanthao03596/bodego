@@ -106,6 +106,8 @@ export function fakeApi() {
     signedIn: null as SessionUser | null,
     /** Emails another user already has: saving one gets a 409. */
     takenEmails: new Set<string>(),
+    /** Paths that the person's role doesn't allow. */
+    forbidden: new Set<string>(),
     /** More endpoints: `api.on['GET /v1/orders/1'] = () => order`. */
     on: {
       // Every page asks how many orders there are to ship.
@@ -142,6 +144,7 @@ export function fakeApi() {
     }
     if (!api.signedIn) return problem(401, 'sign in first')
     if (pathname === '/v1/me') return json(api.signedIn)
+    if (api.forbidden.has(pathname)) return problem(403, 'Bạn không có quyền làm việc này.')
     const handler = api.on[`${method} ${pathname}`]
     if (handler) return json(handler(body, searchParams))
     if (pathname === '/v1/users') {

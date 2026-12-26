@@ -61,6 +61,7 @@ function PriceListPage() {
         title={name}
         actions={
           <DeleteButton
+            needs="discounts.edit"
             name={name}
             description="Khách sẽ trả theo giá gốc trở lại. Đơn đã đặt vẫn giữ giá cũ."
             mutation={priceListsResource.mutations.remove(record.id)}

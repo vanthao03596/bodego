@@ -10,7 +10,7 @@ import { FormFooter, FormSection } from '../../../../components/record'
 import { FormRecordPicker } from '../../../../components/record-picker'
 import { Badge } from '../../../../components/ui'
 import { Grip, Sortable } from '../../../../components/sortable'
-import { useCanEdit } from '../../../../lib/auth/auth'
+import { useCan } from '../../../../lib/auth/auth'
 import { formatCount } from '../../../../lib/format'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { allCategoriesQuery } from '../../../../features/categories/api'
@@ -61,7 +61,7 @@ export function CollectionForm({
   onSubmit,
 }: CollectionFormProps) {
   const { data: categories } = useSuspenseQuery(allCategoriesQuery)
-  const canEdit = useCanEdit()
+  const canEdit = useCan('products.edit')
   const {
     register,
     control,
@@ -287,7 +287,13 @@ export function CollectionForm({
           </FormSection>
         )}
       </fieldset>
-      <FormFooter dirty={isDirty} saving={saving} error={error} submitLabel={submitLabel} />
+      <FormFooter
+        needs="products.edit"
+        dirty={isDirty}
+        saving={saving}
+        error={error}
+        submitLabel={submitLabel}
+      />
     </form>
   )
 }
@@ -300,7 +306,7 @@ function ProductOrder({
   value: Array<ProductRef>
   onValueChange: (value: Array<ProductRef>) => void
 }) {
-  const canEdit = useCanEdit()
+  const canEdit = useCan('products.edit')
   const move = (from: number, to: number) => {
     const next = [...value]
     next.splice(to, 0, ...next.splice(from, 1))

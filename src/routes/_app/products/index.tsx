@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { ListResults } from '../../../components/list'
 import { ListSkeleton } from '../../../components/ui'
 import { productsResource } from '../../../features/products/api'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { loadQuery } from '../../../lib/route-loading'
 import { useListSelection } from '../../../lib/use-list-selection'
 import { BulkBar } from './-components/bulk'
@@ -23,7 +23,7 @@ function ProductsResults() {
   const { listQueryOptions } = Route.useRouteContext()
   const { data } = useSuspenseQuery(listQueryOptions)
   const search = Route.useSearch()
-  const canEdit = useCanEdit()
+  const canEdit = useCan('products.edit')
   const selection = useListSelection({ data, search, list: productsResource.api.list })
   return (
     <div className="space-y-4">

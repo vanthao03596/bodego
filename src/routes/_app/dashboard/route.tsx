@@ -3,7 +3,7 @@ import { Link, createFileRoute, stripSearchParams } from '@tanstack/react-router
 import { z } from 'zod'
 
 import { ColumnChart } from './-components/column-chart'
-import { SegmentLink, SegmentedControl } from '../../../components/links'
+import { AreaLink, SegmentLink, SegmentedControl } from '../../../components/links'
 import { StatTile } from './-components/stat-tile'
 import { Card, CardHeader, PageHeader, Skeleton } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -15,6 +15,7 @@ import type { OrderNeed } from '../../../features/orders/model'
 import { Thumbnail } from '../../../features/products/thumbnail'
 import { formatCount, formatDayLong, formatDayShort } from '../../../lib/format'
 import { formatMoney, formatMoneyCompact } from '../../../lib/money'
+import { usePermissions } from '../../../lib/auth/auth'
 import { loadQuery } from '../../../lib/route-loading'
 import { useIsRefreshing } from '../../../lib/use-is-refreshing'
 import { cn } from '../../../lib/utils'
@@ -70,6 +71,7 @@ function DashboardPage() {
   const { summaryQueryOptions } = Route.useRouteContext()
   const { data: summary } = useSuspenseQuery(summaryQueryOptions)
   const { range } = Route.useSearch()
+  const can = usePermissions()
   const refreshing = useIsRefreshing()
   const today = range === 'today'
   const chartTitle = today ? 'Doanh thu theo giờ' : 'Doanh thu theo ngày'
@@ -78,10 +80,7 @@ function DashboardPage() {
     <div className="space-y-6">
       <PageHeader title="Tổng quan" />
 
-      <Card>
-        <CardHeader title="Việc cần làm" />
-        <Todo todo={summary.todo} />
-      </Card>
+      <Todo todo={summary.todo} />
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -124,13 +123,13 @@ function DashboardPage() {
                   axisLabel: point.hour === null ? formatDayShort(point.date) : `${point.hour}h`,
                   value: point.sales,
                   previous: point.previousSales,
-                  link: ordersBetween(point.date, point.date),
+                  link: can('orders.view') ? ordersBetween(point.date, point.date) : undefined,
                 }))}
                 formatValue={formatMoney}
                 formatTick={formatMoneyCompact}
               />
             </Card>
-            <LatestOrders count={5} />
+            {can('orders.view') && <LatestOrders count={5} />}
           </div>
           <Card>
             <CardHeader title="Bán chạy nhất" />
@@ -148,7 +147,10 @@ function KpiGrid({ summary, range }: { summary: DashboardSummary; range: Dashboa
   const average = (period: 'current' | 'previous') =>
     orders[period] === 0 ? 0 : Math.round(sales[period] / orders[period])
   const averages = { current: average('current'), previous: average('previous') }
-  const link = ordersBetween(points[0].date, points[points.length - 1].date)
+  const can = usePermissions()
+  const link = can('orders.view')
+    ? ordersBetween(points[0].date, points[points.length - 1].date)
+    : undefined
   return (
     <dl className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <StatTile
@@ -177,7 +179,7 @@ function KpiGrid({ summary, range }: { summary: DashboardSummary; range: Dashboa
         change={customers}
         comparison={comparison}
         // Its list starts with the newest.
-        link={{ to: '/customers' }}
+        link={can('customers.view') ? { to: '/customers' } : undefined}
       />
     </dl>
   )
@@ -185,53 +187,69 @@ function KpiGrid({ summary, range }: { summary: DashboardSummary; range: Dashboa
 
 /** What's waiting right now, whatever the period below. */
 function Todo({ todo }: { todo: DashboardSummary['todo'] }) {
+  const can = usePermissions()
   const items = [
-    { label: 'Đơn chờ giao', count: todo.toShip, link: needing('shipping') },
+    { label: 'Đơn chờ giao', count: todo.toShip, needs: 'orders.view', link: needing('shipping') },
     {
       label: 'Đơn chờ thu tiền',
       count: todo.unpaid,
       amount: todo.unpaidAmount,
+      needs: 'orders.view',
       link: needing('payment'),
     },
     {
       label: 'Khách chờ hoàn tiền',
       count: todo.owed,
       amount: todo.owedAmount,
+      needs: 'orders.view',
       link: needing('refund'),
     },
-    { label: 'Phiếu trả hàng đang mở', count: todo.openReturns, link: needing('return') },
+    {
+      label: 'Phiếu trả hàng đang mở',
+      count: todo.openReturns,
+      needs: 'orders.view',
+      link: needing('return'),
+    },
     {
       label: 'Biến thể sắp hết hàng',
       count: todo.lowStock,
+      needs: 'inventory.view',
       link: { to: '/inventory', search: { low: 'true' } },
     },
   ] as const
+  const shown = items.filter(({ needs }) => can(needs))
+  if (shown.length === 0) return null
   return (
-    <ul className="grid px-2 pt-2 pb-2 lg:grid-cols-5 lg:pt-1 lg:pb-3">
-      {items.map(({ label, count, link, ...rest }) => (
-        <li key={label}>
-          <Link
-            {...link}
-            className={cn(
-              'flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-1.5 text-sm hover:bg-muted/50',
-              'lg:h-full lg:flex-col-reverse lg:items-start lg:justify-end lg:gap-1 lg:py-2',
-              // Nothing to do here, so it steps back.
-              count === 0 && 'text-muted-foreground',
-            )}
-          >
-            <span>
-              {label}
-              {'amount' in rest && count > 0 && (
-                <span className="block text-muted-foreground">{formatMoney(rest.amount)}</span>
+    <Card>
+      <CardHeader title="Việc cần làm" />
+      <ul className="grid px-2 pt-2 pb-2 lg:grid-cols-5 lg:pt-1 lg:pb-3">
+        {shown.map(({ label, count, link, ...rest }) => (
+          <li key={label}>
+            <Link
+              {...link}
+              className={cn(
+                'flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-1.5 text-sm hover:bg-muted/50',
+                'lg:h-full lg:flex-col-reverse lg:items-start lg:justify-end lg:gap-1 lg:py-2',
+                // Nothing to do here, so it steps back.
+                count === 0 && 'text-muted-foreground',
               )}
-            </span>
-            <span className={cn('text-lg tabular-nums lg:text-2xl', count > 0 && 'font-semibold')}>
-              {formatCount(count)}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+            >
+              <span>
+                {label}
+                {'amount' in rest && count > 0 && (
+                  <span className="block text-muted-foreground">{formatMoney(rest.amount)}</span>
+                )}
+              </span>
+              <span
+                className={cn('text-lg tabular-nums lg:text-2xl', count > 0 && 'font-semibold')}
+              >
+                {formatCount(count)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
 
@@ -254,13 +272,14 @@ function BestSellers({ products }: { products: DashboardSummary['bestSellers'] }
             {productId === null ? (
               title
             ) : (
-              <Link
+              <AreaLink
+                needs="products.view"
                 to="/products/$productId"
                 params={{ productId }}
                 className="font-medium hover:underline"
               >
                 {title}
-              </Link>
+              </AreaLink>
             )}
             <p className="text-muted-foreground">Đã bán {formatCount(quantity)}</p>
           </div>

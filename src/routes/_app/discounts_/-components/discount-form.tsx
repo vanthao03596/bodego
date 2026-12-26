@@ -10,7 +10,7 @@ import {
 import { FormNumberField } from '../../../../components/number-input'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { PickedList, SearchPicker } from '../../../../components/search-picker'
-import { useCanEdit } from '../../../../lib/auth/auth'
+import { useCan } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { GroupsField } from '../../../../features/customers/groups-field'
 import { createCollection } from '../../../../features/collections/collection-dialog'
@@ -40,7 +40,7 @@ interface DiscountFormProps {
 }
 
 export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: DiscountFormProps) {
-  const canEdit = useCanEdit()
+  const canEdit = useCan('discounts.edit')
   const {
     register,
     control,
@@ -298,7 +298,13 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
           </FormSection>
         </div>
       </fieldset>
-      <FormFooter dirty={isDirty} saving={saving} error={error} submitLabel={submitLabel} />
+      <FormFooter
+        needs="discounts.edit"
+        dirty={isDirty}
+        saving={saving}
+        error={error}
+        submitLabel={submitLabel}
+      />
     </form>
   )
 }
@@ -315,6 +321,7 @@ function TargetPicker({
   onValueChange: (value: Array<Target>) => void
   error?: string
 }) {
+  const canAddCollection = useCan('products.edit')
   return (
     <div className="grid gap-2">
       <SearchPicker
@@ -329,13 +336,17 @@ function TargetPicker({
         })}
         exclude={value.map(targetKey)}
         onPick={(target) => onValueChange([...value, target])}
-        create={{
-          ...createCollection,
-          exists: ({ type, label }, q) =>
-            type === 'collection' && label.toLowerCase() === q.toLowerCase(),
-          onPick: ({ id, title }) =>
-            onValueChange([...value, { type: 'collection', id, label: title }]),
-        }}
+        create={
+          canAddCollection
+            ? {
+                ...createCollection,
+                exists: ({ type, label }, q) =>
+                  type === 'collection' && label.toLowerCase() === q.toLowerCase(),
+                onPick: ({ id, title }) =>
+                  onValueChange([...value, { type: 'collection', id, label: title }]),
+              }
+            : undefined
+        }
         error={error}
       />
       <PickedList

@@ -6,7 +6,7 @@ import { ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { collectionSortKeys } from '../../../features/collections/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { collectionsResource } from '../../../features/collections/api'
 import { columns } from './-components/columns'
@@ -25,7 +25,7 @@ export const Route = createFileRoute('/_app/collections')({
 })
 
 function CollectionsLayout() {
-  const canEdit = useCanEdit()
+  const canEdit = useCan('products.edit')
   return (
     <div className="space-y-5">
       <PageHeader

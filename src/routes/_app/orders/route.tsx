@@ -23,7 +23,7 @@ import {
   orderStates,
 } from '../../../features/orders/model'
 import type { DeliveryStatus, OrderNeed } from '../../../features/orders/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { formatDate } from '../../../lib/format'
 import { useOpenView } from '../../../lib/list-settings'
 import { createListSearch } from '../../../lib/crud/list-search'
@@ -61,7 +61,7 @@ function describeDays(from: string | undefined, to: string | undefined) {
 
 function OrdersLayout() {
   const { state, needs, financial, fulfillment, delivery, from, to } = Route.useSearch()
-  const canEdit = useCanEdit()
+  const canEdit = useCan('orders.edit')
   const { data: counts } = useQuery(orderCountsQuery)
 
   const tabs: Array<{

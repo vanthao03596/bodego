@@ -39,6 +39,22 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
     }
   }
 
+  if (error instanceof ApiError && error.status === 403) {
+    return (
+      <div
+        role="alert"
+        className="rounded-lg border border-border bg-surface px-6 py-10 text-center"
+      >
+        <h2 className="text-lg font-semibold">Bạn chưa được xem trang này</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{errorMessage(error)}</p>
+        <div className="mt-5">
+          <ButtonLink {...homeLink} variant="secondary">
+            Về trang chủ
+          </ButtonLink>
+        </div>
+      </div>
+    )
+  }
   return (
     <div role="alert" className="rounded-lg border border-danger/25 bg-danger-subtle p-5">
       <h2 className="font-semibold text-danger">

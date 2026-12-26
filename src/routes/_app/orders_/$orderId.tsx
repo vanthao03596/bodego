@@ -1,12 +1,12 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../../components/icons'
-import { ButtonLink } from '../../../components/links'
+import { AreaLink, ButtonLink } from '../../../components/links'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../../components/menu'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
@@ -14,7 +14,7 @@ import { Badge, Card, CardHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { addressLines } from '../../../features/customers/model'
 import type { Address } from '../../../features/customers/model'
-import { orderActions, ordersResource } from '../../../features/orders/api'
+import { orderActionPermissions, orderActions, ordersResource } from '../../../features/orders/api'
 import { FinancialBadge, FulfillmentBadge, ReturnBadge } from '../../../features/orders/badges'
 import { DetailsDialog } from './-components/details-dialog'
 import {
@@ -44,7 +44,8 @@ import { OrderItems, unshipped } from './-components/order-items'
 import { PackingSlips } from '../../../features/orders/packing-slips'
 import { PaymentLinkButton } from './-components/payment-link'
 import { neighbours } from '../../../features/orders/queue'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan, usePermissions } from '../../../lib/auth/auth'
+import type { Permission } from '../../../lib/auth/permissions'
 import { formatCount, formatDate, formatDateTime, formatPhone } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
@@ -77,21 +78,26 @@ type Open =
   | { name: 'pay' | 'refund' | 'add' | 'remove' | 'cancel' | 'return' | 'details' }
   | { name: 'ship' | 'tracking' | 'receive' | 'decline'; id: number }
 
-type Step = { label: string; open: Open }
+type Step = { label: string; open: Open; needs: Permission }
 
 /** What an order needs next, and what else can be done to it. */
 function orderSteps(order: Order) {
   const cancelled = order.cancelledAt !== null
   const pay: Array<Step> =
-    order.balance < 0 ? [{ label: 'Ghi nhận thanh toán', open: { name: 'pay' } }] : []
+    order.balance < 0
+      ? [{ label: 'Ghi nhận thanh toán', open: { name: 'pay' }, needs: 'orders.pay' }]
+      : []
   const refund: Array<Step> =
-    order.paid > order.refunded ? [{ label: 'Hoàn tiền', open: { name: 'refund' } }] : []
+    order.paid > order.refunded
+      ? [{ label: 'Hoàn tiền', open: { name: 'refund' }, needs: 'orders.refund' }]
+      : []
   const waiting = cancelled ? [] : unshipped(order)
   const ship = waiting.map(({ id, deliveryMethod, location }): Step => {
     const label = deliveryMethod === 'shipping' ? 'Giao hàng' : 'Giao cho khách'
     return {
       label: waiting.length > 1 ? `${label} từ ${location}` : label,
       open: { name: 'ship', id },
+      needs: 'orders.ship',
     }
   })
   const receive = order.returns
@@ -99,6 +105,7 @@ function orderSteps(order: Order) {
     .map(({ id, name }): Step => ({
       label: `Nhận hàng trả ${name}`,
       open: { name: 'receive', id },
+      needs: 'orders.return',
     }))
 
   // Whoever chose to pay first waits for nothing but their money.
@@ -118,9 +125,15 @@ function orderSteps(order: Order) {
   const more: Array<Step> = [
     ...others,
     ...(order.balance > 0 ? [] : refund),
-    ...(canReturn ? [{ label: 'Trả hàng', open: { name: 'return' as const } }] : []),
-    ...(cancelled ? [] : [{ label: 'Thêm sản phẩm', open: { name: 'add' as const } }]),
-    ...(ship.length > 0 ? [{ label: 'Bớt sản phẩm', open: { name: 'remove' as const } }] : []),
+    ...(canReturn
+      ? [{ label: 'Trả hàng', open: { name: 'return' }, needs: 'orders.return' } satisfies Step]
+      : []),
+    ...(cancelled
+      ? []
+      : [{ label: 'Thêm sản phẩm', open: { name: 'add' }, needs: 'orders.edit' } satisfies Step]),
+    ...(ship.length > 0
+      ? [{ label: 'Bớt sản phẩm', open: { name: 'remove' }, needs: 'orders.cancel' } satisfies Step]
+      : []),
   ]
   return { next: next as Step | undefined, more }
 }
@@ -130,9 +143,14 @@ function OrderActions({ order, onOpen }: { order: Order; onOpen: (open: Open) =>
   const archive = useMutation(orderActions.archive(order.id))
   const cancelled = order.cancelledAt !== null
   const archived = order.closedAt !== null
-  const { next, more } = orderSteps(order)
+  const can = usePermissions()
+  const steps = orderSteps(order)
+  // What's next may be someone else's work.
+  const next = steps.next && can(steps.next.needs) ? steps.next : undefined
+  const more = steps.more.filter(({ needs }) => can(needs))
   const finished =
-    !next &&
+    can('orders.edit') &&
+    !steps.next &&
     !cancelled &&
     !archived &&
     order.deliveryStatus !== 'in_transit' &&
@@ -159,12 +177,12 @@ function OrderActions({ order, onOpen }: { order: Order; onOpen: (open: Open) =>
           <MenuItem value="print" onSelect={() => setPrinting(true)}>
             In phiếu giao hàng
           </MenuItem>
-          {!cancelled && !finished && (
+          {can('orders.edit') && !cancelled && !finished && (
             <MenuItem value="archive" onSelect={toggleArchived}>
               {archived ? 'Bỏ lưu trữ' : 'Lưu trữ'}
             </MenuItem>
           )}
-          {!cancelled && order.fulfillments.length === 0 && (
+          {can('orders.cancel') && !cancelled && order.fulfillments.length === 0 && (
             <>
               <MenuSeparator />
               <MenuItem value="cancel" destructive onSelect={() => onOpen({ name: 'cancel' })}>
@@ -226,7 +244,7 @@ function Siblings({ id }: { id: number }) {
 function OrderPage() {
   const { orderQuery } = Route.useRouteContext()
   const { data: order } = useSuspenseQuery(orderQuery)
-  const canEdit = useCanEdit()
+  const can = usePermissions()
   const [open, setOpen] = useState<Open | null>(null)
   const close = () => setOpen(null)
   const cancelled = order.cancelledAt !== null
@@ -256,14 +274,18 @@ function OrderPage() {
         }
         description={`${formatDateTime(order.createdAt)}, ${order.channel ? `từ ${order.channel}` : 'do nhân viên tạo'}`}
         siblings={<Siblings id={order.id} />}
-        actions={canEdit && <OrderActions order={order} onOpen={setOpen} />}
+        actions={
+          orderActionPermissions.some(can) && <OrderActions order={order} onOpen={setOpen} />
+        }
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
           <OrderItems
             order={order}
-            onEditParcel={canEdit ? (id) => setOpen({ name: 'tracking', id }) : undefined}
+            onEditParcel={
+              can('orders.ship') ? (id) => setOpen({ name: 'tracking', id }) : undefined
+            }
           />
 
           {order.returns.map((record) => (
@@ -281,7 +303,9 @@ function OrderPage() {
           <PaymentCard order={order} />
           <CustomerCard
             order={order}
-            onEdit={canEdit && !cancelled ? () => setOpen({ name: 'details' }) : undefined}
+            onEdit={
+              can('orders.edit') && !cancelled ? () => setOpen({ name: 'details' }) : undefined
+            }
           />
           <Timeline order={order} />
         </div>
@@ -324,7 +348,7 @@ function Row({
 }
 
 function PaymentCard({ order }: { order: Order }) {
-  const canEdit = useCanEdit()
+  const can = usePermissions()
   const shipping = order.shippingLines.map(({ title }) => title).join(', ')
   // Payments that were only expected are clutter once they're settled.
   const transactions = order.transactions.filter(({ status }) => status !== 'pending')
@@ -378,7 +402,7 @@ function PaymentCard({ order }: { order: Order }) {
         {order.balance > 0 && (
           <Row label="Cần hoàn cho khách" value={formatMoney(order.balance)} strong />
         )}
-        {canEdit && order.balance < 0 && <PaymentLinkButton order={order} />}
+        {can('orders.pay') && order.balance < 0 && <PaymentLinkButton order={order} />}
       </Rows>
     </Card>
   )
@@ -395,7 +419,7 @@ function ReturnCard({
   onReceive: () => void
   onDecline: () => void
 }) {
-  const canEdit = useCanEdit()
+  const canReturn = useCan('orders.return')
   const closeReturn = useMutation(orderActions.closeReturn(order.id, record.id))
   const approve = useMutation(orderActions.approveReturn(order.id, record.id))
   const isOpen = record.status === 'open'
@@ -405,7 +429,7 @@ function ReturnCard({
       <CardHeader
         title={`Phiếu trả ${record.name}`}
         actions={
-          canEdit && isOpen ? (
+          canReturn && isOpen ? (
             <span className="flex gap-2">
               <Button
                 size="sm"
@@ -426,7 +450,7 @@ function ReturnCard({
           ) : (
             <span className="flex items-center gap-2">
               <Badge tone={statusTone}>{statusLabel}</Badge>
-              {canEdit && record.status === 'requested' && (
+              {canReturn && record.status === 'requested' && (
                 <>
                   <Button size="sm" disabled={approve.isPending} onClick={onDecline}>
                     Từ chối
@@ -520,13 +544,14 @@ function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) 
           {order.customerId === null ? (
             <p className="font-medium">{order.customerName || 'Không có tên'}</p>
           ) : (
-            <Link
+            <AreaLink
+              needs="customers.view"
               to="/customers/$customerId"
               params={{ customerId: order.customerId }}
               className="font-medium hover:underline"
             >
               {order.customerName}
-            </Link>
+            </AreaLink>
           )}
           {order.email && <p>{order.email}</p>}
           {order.phone && <p>{formatPhone(order.phone)}</p>}

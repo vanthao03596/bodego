@@ -1,6 +1,6 @@
-import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
+import { AreaLink } from '../../../../components/links'
 import { Card, CardHeader } from '../../../../components/ui'
 import { formatCount, formatDate } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
@@ -147,13 +147,14 @@ function Item({ line, quantity }: { line: Order['lines'][number]; quantity: numb
         {line.productId === null ? (
           <p className="font-medium">{name}</p>
         ) : (
-          <Link
+          <AreaLink
+            needs="products.view"
             to="/products/$productId"
             params={{ productId: line.productId }}
             className="font-medium hover:underline"
           >
             {name}
-          </Link>
+          </AreaLink>
         )}
         {line.sku && <p className="text-muted-foreground">SKU {line.sku}</p>}
         {Object.entries(line.properties ?? {}).map(([key, value]) => (

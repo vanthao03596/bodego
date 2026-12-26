@@ -18,7 +18,7 @@ import {
 } from '../../../features/discounts/model'
 import { DiscountForm } from './-components/discount-form'
 import type { Discount } from '../../../features/discounts/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { formatCount } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
@@ -78,6 +78,7 @@ function DiscountPage() {
           <>
             <EndButton discount={record} />
             <DeleteButton
+              needs="discounts.edit"
               name={name}
               description="Không xóa được khuyến mãi đã dùng trong đơn hàng; hãy kết thúc nó."
               mutation={discountsResource.mutations.remove(record.id)}
@@ -108,7 +109,7 @@ function DiscountPage() {
 /** Stops the discount now. Orders that already have it keep it. */
 function EndButton({ discount }: { discount: Discount }) {
   const end = useMutation(endDiscount(discount.id))
-  const canEdit = useCanEdit()
+  const canEdit = useCan('discounts.edit')
   // Stays mounted once it has ended, to still say that it did.
   if (!canEdit || discount.status === 'expired') return null
   return (

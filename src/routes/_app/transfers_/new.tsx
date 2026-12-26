@@ -17,7 +17,7 @@ import { variantName } from '../../../features/products/model'
 import { transfersResource } from '../../../features/transfers/api'
 import { supplierLabel, transferFormSchema } from '../../../features/transfers/model'
 import type { TransferForm } from '../../../features/transfers/model'
-import { useCanEdit } from '../../../lib/auth/auth'
+import { useCan } from '../../../lib/auth/auth'
 import { formatCount } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
 import { useOnceKey } from '../../../lib/use-once-key'
@@ -42,7 +42,7 @@ const blank: TransferForm = {
 
 function NewTransferPage() {
   const navigate = Route.useNavigate()
-  const canEdit = useCanEdit()
+  const canEdit = useCan('inventory.transfer')
   const key = useOnceKey()
   const { data: locations } = useSuspenseQuery(allLocationsQuery)
   const create = useMutation(transfersResource.mutations.create())
@@ -179,6 +179,7 @@ function NewTransferPage() {
           </FormSection>
         </fieldset>
         <FormFooter
+          needs="inventory.transfer"
           dirty={isDirty}
           saving={saving}
           error={create.error}

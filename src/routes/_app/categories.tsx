@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
+import { AreaLink } from '../../components/links'
 import { SimpleList } from '../../components/simple-list'
 import { ListSkeleton } from '../../components/ui'
 import { pageTitle } from '../../config/app'
@@ -22,6 +23,7 @@ function CategoriesPage() {
   const { data } = useSuspenseQuery(allCategoriesQuery)
   return (
     <SimpleList
+      needs={{ edit: 'products.edit', remove: 'products.delete' }}
       title="Danh mục"
       description="Cho biết sản phẩm thuộc loại nào. Bộ sưu tập có thể chọn sản phẩm theo danh mục."
       noun="danh mục"
@@ -36,14 +38,14 @@ function CategoriesPage() {
           id: 'productCount',
           header: 'Sản phẩm',
           cell: ({ id, name, productCount }) => (
-            <Link
+            <AreaLink
+              needs="products.view"
               to="/products"
               search={{ categoryId: id }}
               aria-label={`${formatCount(productCount)} sản phẩm trong ${name}`}
-              className="text-link hover:underline"
             >
               {formatCount(productCount)}
-            </Link>
+            </AreaLink>
           ),
         },
       ]}

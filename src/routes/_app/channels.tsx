@@ -1,6 +1,7 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
+import { AreaLink } from '../../components/links'
 import { Button } from '../../components/button'
 import { FormDialog } from '../../components/form-dialog'
 import { TextField } from '../../components/form-fields'
@@ -15,7 +16,7 @@ import {
   publishAll,
 } from '../../features/channels/api'
 import type { Channel } from '../../features/channels/api'
-import { useCanEdit } from '../../lib/auth/auth'
+import { useCan } from '../../lib/auth/auth'
 import { formatCount } from '../../lib/format'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
@@ -34,6 +35,7 @@ function ChannelsPage() {
   const { data } = useSuspenseQuery(allChannelsQuery)
   return (
     <SimpleList
+      needs={{ edit: 'settings.edit', remove: 'settings.edit' }}
       title="Kênh bán hàng"
       description="Nơi bạn bán hàng. Trang của từng sản phẩm cho biết sản phẩm bán trên kênh nào."
       noun="kênh"
@@ -49,14 +51,14 @@ function ChannelsPage() {
           header: 'Sản phẩm đang bán',
           cell: (channel) => (
             <span className="inline-flex items-center gap-3">
-              <Link
+              <AreaLink
+                needs="products.view"
                 to="/products"
                 search={{ channelId: channel.id, status: ['active'] }}
                 aria-label={`${formatCount(channel.productCount)} sản phẩm trên ${channel.name}`}
-                className="text-link hover:underline"
               >
                 {formatCount(channel.productCount)}
-              </Link>
+              </AreaLink>
               <PublishAllButton channel={channel} />
             </span>
           ),
@@ -71,7 +73,7 @@ function ChannelsPage() {
 
 function PublishAllButton({ channel }: { channel: Channel }) {
   const publish = useMutation(publishAll(channel.id))
-  if (!useCanEdit()) return null
+  if (!useCan('products.edit')) return null
   return (
     <Button
       size="sm"
