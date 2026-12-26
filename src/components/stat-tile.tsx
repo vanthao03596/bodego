@@ -1,3 +1,6 @@
+import { Link } from '@tanstack/react-router'
+import type { LinkProps } from '@tanstack/react-router'
+
 import { formatChange } from '../lib/format'
 import { cn } from '../lib/utils'
 import { TrendDownIcon, TrendUpIcon } from './icons'
@@ -9,28 +12,41 @@ interface StatTileProps {
   value: string
   /** Raw numbers for the trend line. Leave out to show no trend. */
   change?: { current: number; previous: number }
-  /** What the change is compared with, e.g. "vs previous 30 days". */
+  /** What the change is compared with, e.g. "so với 30 ngày trước". */
   comparison?: string
+  /** Where the number comes from. The whole tile opens it. */
+  link?: Pick<LinkProps, 'to' | 'search'>
 }
 
 /** A KPI tile. Render several inside a `<dl>`. */
-export function StatTile({ label, value, change, comparison }: StatTileProps) {
-  const up = change ? change.current >= change.previous : true
-  const Trend = up ? TrendUpIcon : TrendDownIcon
+export function StatTile({ label, value, change, comparison, link }: StatTileProps) {
+  const difference = change ? change.current - change.previous : 0
+  const Trend = difference > 0 ? TrendUpIcon : TrendDownIcon
 
   return (
-    <Card className="px-5 py-4">
-      <dt className="text-sm text-gray-600 dark:text-gray-400">{label}</dt>
-      <dd className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{value}</dd>
+    <Card className="relative px-4 py-3 sm:px-5 sm:py-4">
+      <dt className="text-sm text-gray-600 dark:text-gray-400">
+        {link ? (
+          <Link {...link} className="after:absolute after:inset-0 hover:underline">
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
+      <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+        {value}
+      </dd>
       {change && (
         <dd className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
           <span
             className={cn(
               'inline-flex items-center gap-1 font-medium',
-              up ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400',
+              difference > 0 && 'text-green-700 dark:text-green-400',
+              difference < 0 && 'text-red-700 dark:text-red-400',
             )}
           >
-            <Trend className="size-3.5" />
+            {difference !== 0 && <Trend className="size-3.5" />}
             {formatChange(change.current, change.previous)}
           </span>
           {comparison && <span className="text-gray-500 dark:text-gray-400">{comparison}</span>}

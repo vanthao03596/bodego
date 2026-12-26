@@ -1,0 +1,103 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import type { DashboardSummary } from '../features/dashboard/model'
+import { fakeApi, openApp, staff } from './app'
+
+const summary: DashboardSummary = {
+  sales: { current: 500_000, previous: 400_000 },
+  orders: { current: 2, previous: 2 },
+  customers: { current: 0, previous: 1 },
+  points: [
+    { date: '2026-12-25', hour: null, sales: 200_000, orders: 1, previousSales: 100_000 },
+    { date: '2026-12-26', hour: null, sales: 300_000, orders: 1, previousSales: 300_000 },
+  ],
+  todo: {
+    toShip: 3,
+    unpaid: 0,
+    unpaidAmount: 0,
+    owed: 0,
+    owedAmount: 0,
+    openReturns: 0,
+    lowStock: 0,
+  },
+  bestSellers: [],
+}
+
+let api: ReturnType<typeof fakeApi>
+let ordersAsked: URLSearchParams | undefined
+
+beforeEach(() => {
+  api = fakeApi()
+  api.signedIn = staff(7, 'Grace')
+  api.on['GET /v1/dashboard/summary'] = () => summary
+  api.on['GET /v1/orders'] = (_body, query) => {
+    ordersAsked = query
+    return { items: [], total: 0, page: 1, pageSize: 25, pageCount: 0 }
+  }
+})
+
+describe('the overview', () => {
+  it('opens the orders behind a day of the chart', async () => {
+    const user = userEvent.setup()
+    const { router } = await openApp('/dashboard')
+    const chart = await screen.findByRole('group', { name: /^Doanh thu theo ngày/ })
+
+    chart.focus()
+    await user.keyboard('{ArrowLeft}')
+    expect(
+      screen.getByText(
+        (text) =>
+          text.startsWith('Thứ Sáu, 25/12, 1 đơn hàng: 200.000') && text.includes('30 ngày trước'),
+      ),
+    ).toBeTruthy()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('heading', { name: 'Đơn hàng' })
+    expect(router.state.location.search).toMatchObject({
+      from: '2026-12-25',
+      to: '2026-12-25',
+      state: 'valid',
+    })
+    await waitFor(() => expect(ordersAsked?.get('from')).toBe('2026-12-25'))
+  })
+
+  it('opens the orders behind a number', async () => {
+    const user = userEvent.setup()
+    const { router } = await openApp('/dashboard')
+    const numbers = (await screen.findByText('Khách hàng mới')).closest('dl')!
+    await user.click(within(numbers).getByRole('link', { name: 'Doanh thu' }))
+    await screen.findByRole('heading', { name: 'Đơn hàng' })
+    expect(router.state.location.search).toMatchObject({ from: '2026-12-25', to: '2026-12-26' })
+  })
+
+  it('compares today by the hour', async () => {
+    let range: string | null = null
+    api.on['GET /v1/dashboard/summary'] = (_body, query) => {
+      range = query.get('range')
+      return {
+        ...summary,
+        points: summary.points.map((point, hour) => ({ ...point, date: '2026-12-26', hour })),
+      }
+    }
+    await openApp('/dashboard?range=today')
+    await screen.findByRole('group', { name: /^Doanh thu theo giờ/ })
+    expect(range).toBe('today')
+    expect(screen.getAllByText('so với cùng giờ hôm qua')).toHaveLength(4)
+  })
+})
+
+describe('the date filter of orders', () => {
+  it('asks once the date is complete, and is cleared with the others', async () => {
+    const user = userEvent.setup()
+    const { router } = await openApp('/orders')
+    const from = await screen.findByRole('group', { name: 'Từ ngày' })
+    await user.click(within(from).getByLabelText(/Ngày/))
+    await user.keyboard('25122026')
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ from: '2026-12-25' }))
+
+    await user.click(screen.getAllByText('Xóa bộ lọc')[0])
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('from'))
+    expect(within(from).getByLabelText<HTMLInputElement>(/Ngày/).value).toBe('')
+  })
+})

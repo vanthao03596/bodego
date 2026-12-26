@@ -9,7 +9,7 @@ import { pageTitle } from '../../../config/app'
 import { allGroupsQuery, customersResource } from '../../../features/customers/api'
 import { customerName, toCustomerForm } from '../../../features/customers/model'
 import { CustomerForm } from '../../../features/customers/customer-form'
-import { CustomerOrders } from '../../../features/orders/customer-orders'
+import { LatestOrders } from '../../../features/orders/latest-orders'
 import { formatCount, formatDate } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
@@ -88,7 +88,7 @@ function CustomerPage() {
           })
         }
       />
-      <CustomerOrders customerId={record.id} />
+      <LatestOrders customerId={record.id} count={10} />
     </div>
   )
 }

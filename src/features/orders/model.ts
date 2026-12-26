@@ -14,9 +14,10 @@ const readable = (value: string) => {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-export const orderStates = ['open', 'archived', 'cancelled'] as const
+export const orderStates = ['valid', 'open', 'archived', 'cancelled'] as const
 export type OrderState = (typeof orderStates)[number]
 export const orderStateLabels: Record<OrderState, string> = {
+  valid: 'Không tính đơn hủy',
   open: 'Đang mở',
   archived: 'Đã lưu trữ',
   cancelled: 'Đã hủy',

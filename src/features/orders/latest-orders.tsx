@@ -8,12 +8,13 @@ import { formatDate } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { errorMessage } from '../../lib/utils'
 import { ordersResource } from './api'
-import { FinancialBadge, FulfillmentBadge } from './badges'
+import { OrderStatus } from './badges'
+import type { OrderRow } from './model'
 
-/** The latest orders of one customer. Loads after the page around it. */
-export function CustomerOrders({ customerId }: { customerId: number }) {
+/** The latest orders, of one customer or of everyone. Loads after the page around it. */
+export function LatestOrders({ customerId, count }: { customerId?: number; count: number }) {
   const { data, error, refetch } = useQuery(
-    ordersResource.queries.list({ customerId, sort: 'createdAt', dir: 'desc', pageSize: 10 }),
+    ordersResource.queries.list({ customerId, sort: 'createdAt', dir: 'desc', pageSize: count }),
   )
   return (
     <section className="space-y-3">
@@ -36,16 +37,20 @@ export function CustomerOrders({ customerId }: { customerId: number }) {
                   </RowLink>
                 ),
               },
+              ...(customerId === undefined
+                ? [
+                    {
+                      id: 'customer',
+                      header: 'Khách hàng',
+                      cell: (order: OrderRow) => order.customer,
+                    },
+                  ]
+                : []),
               { id: 'date', header: 'Ngày', cell: (order) => formatDate(order.createdAt) },
               {
-                id: 'payment',
-                header: 'Thanh toán',
-                cell: (order) => <FinancialBadge status={order.financialStatus} />,
-              },
-              {
-                id: 'shipping',
-                header: 'Vận chuyển',
-                cell: (order) => <FulfillmentBadge status={order.fulfillmentStatus} />,
+                id: 'status',
+                header: 'Trạng thái',
+                cell: (order) => <OrderStatus order={order} />,
               },
               {
                 id: 'total',

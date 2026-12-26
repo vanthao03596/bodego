@@ -140,18 +140,20 @@ type handlers struct {
 	shop *store.Store
 }
 
-// Register adds the order routes.
-func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency string) {
+// Register adds the order routes. Days start at midnight in timezone.
+func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, timezone string) {
 	h := handlers{pool, shop}
 	registerDrafts(api, h, currency)
 
 	type listInput struct {
 		rest.ListQuery
-		State       string   `query:"state" enum:"open,archived,cancelled"`
+		State       string   `query:"state" enum:"valid,open,archived,cancelled" doc:"valid is every order that wasn't cancelled, as the dashboard counts them."`
 		Financial   []string `query:"financial,explode" enum:"pending,partially_paid,paid,partially_refunded,refunded,voided"`
 		Fulfillment []string `query:"fulfillment,explode" enum:"unfulfilled,partially_fulfilled,fulfilled,not_required"`
 		Needs       string   `query:"needs" enum:"shipping,payment,refund,return" doc:"The orders behind the counts on the dashboard."`
 		CustomerID  int64    `query:"customerId" minimum:"0"`
+		From        string   `query:"from" format:"date" doc:"Placed on this day or later."`
+		To          string   `query:"to" format:"date" doc:"Placed on this day or earlier."`
 	}
 	rest.Handle(api, http.MethodGet, "/v1/orders", "List orders", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
 		return rest.Reply(rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
@@ -163,7 +165,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 				FROM orders o LEFT JOIN customer c ON c.id = o.customer_id
 				WHERE strpos(search_text(concat_ws(' ', o.number, o.email, o.phone, c.last_name, c.first_name, c.last_name,
 					o.shipping_address->>'last_name', o.shipping_address->>'first_name', o.shipping_address->>'last_name')), search_text(@q)) > 0
-				AND CASE @state WHEN 'open' THEN o.cancelled_at IS NULL AND o.closed_at IS NULL WHEN 'archived' THEN o.cancelled_at IS NULL AND o.closed_at IS NOT NULL
+				AND CASE @state WHEN 'valid' THEN o.cancelled_at IS NULL WHEN 'open' THEN o.cancelled_at IS NULL AND o.closed_at IS NULL WHEN 'archived' THEN o.cancelled_at IS NULL AND o.closed_at IS NOT NULL
 					WHEN 'cancelled' THEN o.cancelled_at IS NOT NULL ELSE true END
 				AND (cardinality(@financial::text[]) = 0 OR o.financial_status = ANY (@financial))
 				AND (cardinality(@fulfillment::text[]) = 0 OR o.fulfillment_status = ANY (@fulfillment))
@@ -173,8 +175,10 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 					WHEN 'refund' THEN (SELECT balance FROM order_balance b WHERE b.order_id = o.id) > 0
 					WHEN 'return' THEN EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status IN ('open', 'requested'))
 					ELSE true END
-				AND (@customer = 0 OR o.customer_id = @customer)`,
-			Args: pgx.NamedArgs{"state": in.State, "needs": in.Needs, "customer": in.CustomerID,
+				AND (@customer = 0 OR o.customer_id = @customer)
+				AND o.created_at >= coalesce(nullif(@from, '')::date::timestamp AT TIME ZONE @timezone, '-infinity')
+				AND o.created_at < coalesce((nullif(@to, '')::date + 1)::timestamp AT TIME ZONE @timezone, 'infinity')`,
+			Args: pgx.NamedArgs{"state": in.State, "needs": in.Needs, "customer": in.CustomerID, "from": in.From, "to": in.To, "timezone": timezone,
 				"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...)},
 			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "total": "total", "customer": rest.ByText("customer")},
 		}))

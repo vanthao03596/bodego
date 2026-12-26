@@ -10,17 +10,21 @@ import (
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
-// Comparison is a number for the chosen period and for the one before it.
+// Comparison is a number for the chosen period up to now, and for the period
+// before it up to the same time. Today until 10:00 is compared with yesterday
+// until 10:00, not with all of yesterday.
 type Comparison struct {
 	Current  int64 `json:"current"`
 	Previous int64 `json:"previous"`
 }
 
-// Day is one day in the shop's time zone.
-type Day struct {
-	Date   string `json:"date" format:"date"`
-	Sales  int64  `json:"sales"`
-	Orders int64  `json:"orders"`
+// Point is one step of the chart: a day, or an hour when the period is today.
+type Point struct {
+	Date          string `json:"date" format:"date" doc:"In the shop's time zone."`
+	Hour          *int64 `json:"hour" doc:"0 to 23, or null when the point is a whole day."`
+	Sales         int64  `json:"sales"`
+	Orders        int64  `json:"orders"`
+	PreviousSales int64  `json:"previousSales" doc:"At the same point of the period before, all of it."`
 }
 
 // Todo counts what needs someone's attention, whatever the period.
@@ -36,10 +40,11 @@ type Todo struct {
 
 // BestSeller is a product and what it sold in the period.
 type BestSeller struct {
-	ProductID *int64 `json:"productId"`
-	Title     string `json:"title"`
-	Quantity  int64  `json:"quantity"`
-	Sales     int64  `json:"sales" doc:"After discounts, before tax."`
+	ProductID *int64  `json:"productId"`
+	Title     string  `json:"title"`
+	ImageID   *string `json:"imageId" doc:"The product's first image."`
+	Quantity  int64   `json:"quantity"`
+	Sales     int64   `json:"sales" doc:"After discounts, before tax."`
 }
 
 // Summary is the whole dashboard.
@@ -47,7 +52,7 @@ type Summary struct {
 	Sales       Comparison   `json:"sales" doc:"What the orders are worth now, without cancelled ones."`
 	Orders      Comparison   `json:"orders"`
 	Customers   Comparison   `json:"customers" doc:"New customers."`
-	Daily       []Day        `json:"daily" nullable:"false"`
+	Points      []Point      `json:"points" nullable:"false"`
 	Todo        Todo         `json:"todo"`
 	BestSellers []BestSeller `json:"bestSellers" nullable:"false"`
 }
@@ -55,49 +60,57 @@ type Summary struct {
 // Register adds the dashboard route. Days start at midnight in timezone.
 func Register(api huma.API, pool *pgxpool.Pool, timezone string) {
 	type input struct {
-		Range string `query:"range" enum:"7d,30d,90d" default:"30d"`
+		Range string `query:"range" enum:"today,7d,30d,90d" default:"30d"`
 	}
-	rest.Handle(api, http.MethodGet, "/v1/dashboard/summary", "Sum up the last days", func(ctx context.Context, in *input) (*rest.Output[Summary], error) {
-		return rest.Reply(read(ctx, pool, timezone, map[string]int{"7d": 7, "30d": 30, "90d": 90}[in.Range]))
+	rest.Handle(api, http.MethodGet, "/v1/dashboard/summary", "Sum up today or the last days", func(ctx context.Context, in *input) (*rest.Output[Summary], error) {
+		return rest.Reply(read(ctx, pool, timezone, map[string]int{"today": 1, "7d": 7, "30d": 30, "90d": 90}[in.Range]))
 	})
 }
 
 func read(ctx context.Context, db rest.DB, timezone string, days int) (Summary, error) {
 	var s Summary
 	var err error
-	// Whole days that include today, and as many before them.
-	type day struct {
-		Day
-		Customers int64
-	}
-	all, err := rest.Rows[day](ctx, db, `
-		WITH day AS (
-		  SELECT d::date AS date, d::date::timestamp AT TIME ZONE $1 AS starts, (d::date + 1)::timestamp AT TIME ZONE $1 AS ends
-		  FROM generate_series((now() AT TIME ZONE $1)::date - (2 * $2::int - 1), (now() AT TIME ZONE $1)::date, interval '1 day') d
+	// Whole days that include today, and as many before them. A single day is
+	// split into hours.
+	if s.Points, err = rest.Rows[Point](ctx, db, `
+		WITH step AS (
+		  SELECT starts, CASE WHEN $2::int = 1 THEN interval '1 hour' ELSE interval '1 day' END AS size
+		  FROM (SELECT date_trunc('day', now() AT TIME ZONE $1) AS today) t,
+		       generate_series(today - make_interval(days => $2::int - 1), today + interval '23 hours', CASE WHEN $2::int = 1 THEN interval '1 hour' ELSE interval '1 day' END) starts
 		)
-		SELECT to_char(day.date, 'YYYY-MM-DD') AS date, o.sales, o.orders,
-		       (SELECT count(*) FROM customer c WHERE c.created_at >= day.starts AND c.created_at < day.ends) AS customers
-		FROM day CROSS JOIN LATERAL (
+		SELECT to_char(starts, 'YYYY-MM-DD') AS date, CASE WHEN $2::int = 1 THEN extract(hour FROM starts)::bigint END AS hour,
+		       o.sales, o.orders, p.sales AS previous_sales
+		FROM step
+		CROSS JOIN LATERAL (
 		  SELECT coalesce(sum(b.current_total), 0)::bigint AS sales, count(*) AS orders
 		  FROM orders o JOIN order_balance b ON b.order_id = o.id
-		  WHERE o.created_at >= day.starts AND o.created_at < day.ends AND o.cancelled_at IS NULL) o
-		ORDER BY day.date`, timezone, days)
+		  WHERE o.created_at >= starts AT TIME ZONE $1 AND o.created_at < (starts + size) AT TIME ZONE $1 AND o.cancelled_at IS NULL) o
+		CROSS JOIN LATERAL (
+		  SELECT coalesce(sum(b.current_total), 0)::bigint AS sales
+		  FROM orders o JOIN order_balance b ON b.order_id = o.id
+		  WHERE o.created_at >= (starts - make_interval(days => $2::int)) AT TIME ZONE $1
+		    AND o.created_at < (starts + size - make_interval(days => $2::int)) AT TIME ZONE $1 AND o.cancelled_at IS NULL) p
+		ORDER BY starts`, timezone, days); err != nil {
+		return s, err
+	}
+	type total struct{ Sales, Orders, Customers int64 }
+	// The current period first, then the one before.
+	totals, err := rest.Rows[total](ctx, db, `
+		SELECT o.sales, o.orders, (SELECT count(*) FROM customer c WHERE c.created_at >= period.starts AND c.created_at <= period.ends) AS customers
+		FROM (SELECT back, (date_trunc('day', now() AT TIME ZONE $1) - make_interval(days => $2::int - 1 + back)) AT TIME ZONE $1 AS starts,
+		             (now() AT TIME ZONE $1 - make_interval(days => back)) AT TIME ZONE $1 AS ends
+		      FROM unnest(ARRAY[0, $2::int]) back) period
+		CROSS JOIN LATERAL (
+		  SELECT coalesce(sum(b.current_total), 0)::bigint AS sales, count(*) AS orders
+		  FROM orders o JOIN order_balance b ON b.order_id = o.id
+		  WHERE o.created_at >= period.starts AND o.created_at <= period.ends AND o.cancelled_at IS NULL) o
+		ORDER BY back`, timezone, days)
 	if err != nil {
 		return s, err
 	}
-	s.Daily = make([]Day, 0, days)
-	for i, d := range all {
-		if i < days {
-			s.Sales.Previous += d.Sales
-			s.Orders.Previous += d.Orders
-			s.Customers.Previous += d.Customers
-			continue
-		}
-		s.Sales.Current += d.Sales
-		s.Orders.Current += d.Orders
-		s.Customers.Current += d.Customers
-		s.Daily = append(s.Daily, d.Day)
-	}
+	s.Sales = Comparison{totals[0].Sales, totals[1].Sales}
+	s.Orders = Comparison{totals[0].Orders, totals[1].Orders}
+	s.Customers = Comparison{totals[0].Customers, totals[1].Customers}
 
 	if s.Todo, err = rest.Row[Todo](ctx, db, `
 		SELECT (SELECT count(*) FROM orders WHERE cancelled_at IS NULL AND closed_at IS NULL AND fulfillment_status IN ('unfulfilled', 'partially_fulfilled')) AS to_ship,
@@ -111,7 +124,9 @@ func read(ctx context.Context, db rest.DB, timezone string, days int) (Summary, 
 		return s, err
 	}
 	s.BestSellers, err = rest.Rows[BestSeller](ctx, db, `
-		SELECT l.product_id, max(l.title) AS title, sum(l.quantity - r.quantity)::bigint AS quantity,
+		SELECT l.product_id, max(l.title) AS title,
+		       (SELECT m.image_id::text FROM product_image m WHERE m.product_id = l.product_id ORDER BY m.position LIMIT 1) AS image_id,
+		       sum(l.quantity - r.quantity)::bigint AS quantity,
 		       sum(l.unit_price * l.quantity - a.amount - r.amount)::bigint AS sales
 		FROM order_line l JOIN orders o ON o.id = l.order_id
 		CROSS JOIN LATERAL (SELECT coalesce(sum(amount), 0) AS amount FROM discount_allocation WHERE order_line_id = l.id) a
