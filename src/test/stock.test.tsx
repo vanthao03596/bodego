@@ -102,6 +102,45 @@ describe('transfers', () => {
     ])
   })
 
+  it('count what is scanned, wherever the focus is', async () => {
+    const user = userEvent.setup()
+    const [line] = transfer.lines
+    const lines = [
+      { ...line, quantity: 2 },
+      { ...line, id: 32, productTitle: 'Cap', sku: 'CAP-1', quantity: 1 },
+    ]
+    api.on['GET /v1/transfers/3'] = () => ({ ...transfer, lines })
+    api.on['POST /v1/transfers/3/receive'] = () => transfer
+    await openApp('/transfers/3')
+    await user.click(await button('Nhận hàng'))
+    const dialog = await screen.findByRole('dialog', { name: 'Nhận tại Shop' })
+    const quantity = (name: string) =>
+      within(dialog).getByRole<HTMLInputElement>('textbox', { name }).value
+    await user.click(within(dialog).getByLabelText('Quét mã SKU'))
+    await user.keyboard('MUG{Enter}')
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'MUG không có trong danh sách.',
+    )
+    // Nothing is counted yet, so everything is still filled in.
+    expect([quantity('Bag'), quantity('Cap')]).toEqual(['2', '1'])
+    await user.keyboard('bag{Enter}')
+    expect([quantity('Bag'), quantity('Cap')]).toEqual(['1', '0'])
+    within(dialog).getByRole('button', { name: 'Hủy' }).focus()
+    await user.keyboard('CAP-1{Enter}CAP-1{Enter}')
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Cap đã đủ số lượng.')
+    await user.click(within(dialog).getByRole('button', { name: 'Nhận 2/3 món' }))
+    await screen.findByText('Đã nhập kho tại Shop.')
+    expect(posted()).toEqual([
+      {
+        key: expect.any(String),
+        items: [
+          { lineId: 31, quantity: 1 },
+          { lineId: 32, quantity: 1 },
+        ],
+      },
+    ])
+  })
+
   it('show a viewer no buttons', async () => {
     api.signedIn = staff(8, 'Vic', 'viewer')
     await openApp('/transfers/3')

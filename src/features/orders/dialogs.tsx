@@ -5,7 +5,7 @@ import { FormDialog, closeWith } from '../../components/form-dialog'
 import { CheckboxField, ChoiceField, RecordField, TextField } from '../../components/form-fields'
 import { PickedList, SearchPicker } from '../../components/search-picker'
 import { toast } from '../../components/toaster'
-import { Quantities, useQuantities } from '../../components/quantities'
+import { Quantities, ScanField, useQuantities } from '../../components/quantities'
 import { formatCount } from '../../lib/format'
 import { formatMoney, moneyText, parseMoney } from '../../lib/money'
 import { useOnceKey } from '../../lib/use-once-key'
@@ -113,6 +113,7 @@ export function ShipDialog({
         key: line.id,
         label: lineName(order, line.lineId),
         max: line.remaining,
+        sku: order.lines.find(({ id }) => id === line.lineId)?.sku,
       })),
     'all',
   )
@@ -129,7 +130,14 @@ export function ShipDialog({
             ? `Giao cho khách tại ${shipment.location}`
             : 'Giao cho khách'
       }
-      submitLabel={delivered ? 'Xác nhận đã giao' : 'Xác nhận hoàn tất'}
+      submitLabel={
+        // Less than everything has to stand out: it's what a mistake looks like too.
+        quantities.counting && quantities.count < quantities.total
+          ? `Giao ${formatCount(quantities.count)}/${formatCount(quantities.total)} món`
+          : delivered
+            ? 'Xác nhận đã giao'
+            : 'Xác nhận hoàn tất'
+      }
       wide
       pending={ship.isPending}
       error={ship.error}
@@ -157,6 +165,7 @@ export function ShipDialog({
       }
       onClose={onClose}
     >
+      <ScanField quantities={quantities} />
       <Quantities quantities={quantities} />
       {delivered && (
         <div className="grid gap-4 sm:grid-cols-2">
