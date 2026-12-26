@@ -124,6 +124,24 @@ func placeOrder(t *testing.T, b *browser, variant, quantity int64) orderDetail {
 	return o
 }
 
+func TestShippingFindsCityHoweverItIsWritten(t *testing.T) {
+	b, p, _ := openShop(t)
+	b.want(201, "POST", "/v1/shipping-zones", `{"name":"City","regions":[{"country":"VN","city":"Hồ Chí Minh"}],
+		"methods":[{"name":"Local","active":true,"rateBasis":"flat","freeFrom":null,"minDays":1,"maxDays":1,"rates":[{"fromValue":0,"price":15000}]}]}`)
+	for city, price := range map[string]int64{
+		"Hồ Chí Minh": 15_000, "TP.HCM": 15_000, "tp. hồ chí minh": 15_000, "Thanh pho Ho Chi Minh": 15_000, "Sài Gòn": 15_000,
+		"Hà Nội": 30_000, "": 30_000,
+	} {
+		body := strings.Replace(draft(p.Variants[0].ID, 1, 0, ""), `"shippingMethodId":0`, `"shippingMethodId":null`, 1)
+		body = strings.Replace(body, `"city":"HN"`, fmt.Sprintf(`"city":%q`, city), 1)
+		var q quoteBody
+		b.want(200, "PUT", "/v1/draft-orders/"+uuid.New().String(), body).decode(t, &q)
+		if len(q.ShippingOptions) != 1 || q.ShippingOptions[0].Price != price {
+			t.Errorf("%q: %+v", city, q.ShippingOptions)
+		}
+	}
+}
+
 func TestOrderFromDraftToRefund(t *testing.T) {
 	b, p, location := openShop(t)
 	o := placeOrder(t, b, p.Variants[0].ID, 3)

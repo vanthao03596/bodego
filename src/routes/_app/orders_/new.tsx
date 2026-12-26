@@ -37,7 +37,7 @@ import { AddressFields } from '../../../features/customers/address-fields'
 import { customerSearch, customersResource } from '../../../features/customers/api'
 import { createCustomer } from '../../../features/customers/customer-dialog'
 import { addressLines, customerName, toAddressForm } from '../../../features/customers/model'
-import type { Customer } from '../../../features/customers/model'
+import type { AddressForm, Customer } from '../../../features/customers/model'
 import { allLocationsQuery } from '../../../features/inventory/api'
 import { draftQuote, draftsResource, placeDraft } from '../../../features/orders/api'
 import type { Draft } from '../../../features/orders/api'
@@ -171,6 +171,9 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
   useEffect(() => {
     if (gone) setValue('shippingMethodId', null)
   }, [gone, setValue])
+
+  const setAddress = (name: 'address' | 'billing', fields: Partial<AddressForm>) =>
+    setValue(name, { ...getValues(name), ...fields }, { shouldDirty: true })
 
   const pickCustomer = async (id: number, name: string) => {
     setValue('customer', { id, name }, { shouldDirty: true })
@@ -443,6 +446,12 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   <AddressFields
                     register={(field) => register(`address.${field}`)}
                     errors={errors.address}
+                    value={values.address}
+                    onChange={(fields) => {
+                      setAddress('address', fields)
+                      // Whoever sends an address with a number can be reached there.
+                      if (fields.phone && !getValues('phone')) setValue('phone', fields.phone)
+                    }}
                   />
                 </>
               )}
@@ -458,6 +467,8 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 <AddressFields
                   register={(field) => register(`billing.${field}`)}
                   errors={errors.billing}
+                  value={values.billing}
+                  onChange={(fields) => setAddress('billing', fields)}
                 />
               )}
             </FormSection>

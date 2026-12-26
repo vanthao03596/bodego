@@ -625,6 +625,58 @@ describe('drafts', () => {
   })
 })
 
+describe('the address of a new order', () => {
+  const lastDraft = () => api.requests.findLast(({ method }) => method === 'PUT')?.body
+  const start = async (user: ReturnType<typeof userEvent.setup>) => {
+    api.on['GET /v1/variants'] = () => page([shirt])
+    api.fallback = (method) => (method === 'PUT' ? quote : undefined)
+    await openApp('/orders/new')
+    await user.click(await screen.findByRole('combobox', { name: 'Thêm sản phẩm' }))
+    await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
+  }
+
+  it("is read from the customer's message", async () => {
+    const user = userEvent.setup()
+    await start(user)
+    await user.click(await button('Dán từ tin nhắn'))
+    await user.click(await screen.findByLabelText('Tin nhắn của khách'))
+    await user.paste('Nguyễn Thị Lan 0901 234 567\n12 Lê Lợi, P. Sài Gòn, TP.HCM')
+    await user.click(await button('Điền địa chỉ'))
+    await waitFor(() =>
+      expect(lastDraft()).toMatchObject({
+        phone: '0901234567',
+        address: {
+          last_name: 'Nguyễn Thị',
+          first_name: 'Lan',
+          phone: '0901234567',
+          address1: '12 Lê Lợi',
+          ward: 'Phường Sài Gòn',
+          city: 'Hồ Chí Minh',
+          country: 'VN',
+        },
+      }),
+    )
+  })
+
+  it('gets its province from the ward', async () => {
+    const user = userEvent.setup()
+    await start(user)
+    await user.type(screen.getByRole('combobox', { name: 'Phường, xã' }), 'ba dinh')
+    await user.click(await screen.findByRole('option', { name: 'Phường Ba Đình, Hà Nội' }))
+    expect(screen.getByLabelText('Phường, xã')).toHaveProperty('value', 'Phường Ba Đình')
+    expect(screen.getByLabelText('Tỉnh, thành phố')).toHaveProperty('value', 'Hà Nội')
+  })
+
+  it('spells a known city in full', async () => {
+    const user = userEvent.setup()
+    await start(user)
+    const city = screen.getByRole('combobox', { name: 'Tỉnh, thành phố' })
+    await user.type(city, 'tp.hcm')
+    await user.tab()
+    expect(city).toHaveProperty('value', 'Hồ Chí Minh')
+  })
+})
+
 describe('a new order', () => {
   it('is placed with the total that was on screen', async () => {
     const user = userEvent.setup()

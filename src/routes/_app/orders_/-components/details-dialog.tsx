@@ -7,6 +7,7 @@ import { FormCheckboxField, TextField, TextareaField } from '../../../../compone
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { AddressFields } from '../../../../features/customers/address-fields'
 import { addressFormSchema, toAddressForm } from '../../../../features/customers/model'
+import type { AddressForm } from '../../../../features/customers/model'
 import { ordersResource } from '../../../../features/orders/api'
 import type { Order } from '../../../../features/orders/model'
 
@@ -26,6 +27,8 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
     register,
     control,
     submit,
+    setValue,
+    getValues,
     formState: { errors, isDirty },
   } = useZodForm({
     schema: formSchema,
@@ -47,7 +50,12 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
       update.mutate(changes, closeWith(onClose, 'Đã lưu thay đổi.'))
     },
   })
-  const separateBilling = useWatch({ control, name: 'separateBilling' })
+  const [separateBilling, shippingAddress, billingAddress] = useWatch({
+    control,
+    name: ['separateBilling', 'shippingAddress', 'billingAddress'],
+  })
+  const setAddress = (name: 'shippingAddress' | 'billingAddress', fields: Partial<AddressForm>) =>
+    setValue(name, { ...getValues(name), ...fields }, { shouldDirty: true })
 
   return (
     <FormDialog
@@ -85,6 +93,8 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           <AddressFields
             register={(field) => register(`shippingAddress.${field}`)}
             errors={errors.shippingAddress}
+            value={shippingAddress}
+            onChange={(fields) => setAddress('shippingAddress', fields)}
           />
         </fieldset>
       )}
@@ -95,6 +105,8 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           <AddressFields
             register={(field) => register(`billingAddress.${field}`)}
             errors={errors.billingAddress}
+            value={billingAddress}
+            onChange={(fields) => setAddress('billingAddress', fields)}
           />
         </fieldset>
       )}

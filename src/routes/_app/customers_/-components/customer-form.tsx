@@ -1,4 +1,4 @@
-import { Controller, useFieldArray } from 'react-hook-form'
+import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
 import { FormCheckboxField, ChoiceField, TextField } from '../../../../components/form-fields'
@@ -34,9 +34,12 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
     register,
     control,
     submit,
+    setValue,
+    getValues,
     formState: { errors, isDirty },
   } = useZodForm({ schema: customerFormSchema, values, serverError: error, onSubmit })
   const addresses = useFieldArray({ control, name: 'addresses', keyName: 'key' })
+  const typed = useWatch({ control, name: 'addresses' })
 
   return (
     <form onSubmit={submit} noValidate>
@@ -105,6 +108,14 @@ export function CustomerForm({ values, submitLabel, saving, error, onSubmit }: C
                   <AddressFields
                     register={(field) => register(`addresses.${index}.${field}`)}
                     errors={errors.addresses?.[index]}
+                    value={typed[index] ?? toAddressForm(null)}
+                    onChange={(fields) =>
+                      setValue(
+                        `addresses.${index}`,
+                        { ...getValues(`addresses.${index}`), ...fields },
+                        { shouldDirty: true },
+                      )
+                    }
                   />
                 </fieldset>
               )
