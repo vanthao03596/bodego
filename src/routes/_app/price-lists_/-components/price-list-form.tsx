@@ -12,7 +12,7 @@ import { SearchPicker } from '../../../../components/search-picker'
 import type { SheetColumn } from '../../../../components/sheet'
 import { SheetDialog } from '../../../../components/sheet/dialog'
 import { useCan } from '../../../../lib/auth/auth'
-import { tidyCount } from '../../../../lib/format'
+import { plainCount } from '../../../../lib/format'
 import { formatMoney, moneyText, requiredMoney, tidyMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
 import { useZodForm } from '../../../../lib/use-zod-form'
@@ -44,7 +44,7 @@ const priceColumns: Array<SheetColumn<PriceRow>> = [
     header: 'Từ số lượng',
     align: 'right',
     text: (row) => row.minQty,
-    format: (text) => tidyCount(text).replaceAll('.', ''),
+    format: plainCount,
     error: errorOf(minQtyField),
   },
   {

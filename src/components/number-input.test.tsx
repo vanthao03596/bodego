@@ -53,6 +53,64 @@ test.each(typed)('%o: typing %s shows %s', async (props, keys, shown, text) => {
   expect(seen.text).toBe(text)
 })
 
+test.each([
+  [{ kind: 'money' }, '1.5', '1.5'],
+  [{ kind: 'money' }, '199,99', '199.99'],
+  [{}, '2.5', '2.5'],
+  [{ negative: true }, '-2.5', '-2.5'],
+] as Array<[Options, string, string]>)(
+  '%o: %s is left for the form to refuse',
+  async (props, keys, shown) => {
+    const { user, box, seen } = setup(props)
+    await user.type(box, keys)
+    await user.tab()
+    expect([box.value, seen.text]).toEqual([shown, shown])
+    expect(box.getAttribute('aria-invalid')).toBe('true')
+    await user.type(box, '{Enter}')
+    expect([box.value, seen.text, seen.submits]).toEqual([shown, shown, 1])
+
+    // On to a real number, by another digit or two or without the separator.
+    await user.clear(box)
+    await user.type(box, `${keys.replace(/[.,].*/, '')}.500`)
+    await user.tab()
+    expect(seen.text.replace('.', '')).toBe(`${keys.replace(/[.,].*/, '')}500`)
+    expect(box.getAttribute('aria-invalid')).toBeNull()
+  },
+)
+
+test('takes a separator back', async () => {
+  const { user, box, seen } = setup({ kind: 'money' })
+  await user.type(box, '1.5{Backspace}{Backspace}5')
+  await user.tab()
+  expect([box.value, seen.text]).toEqual(['15', '15'])
+})
+
+test.each([
+  ['a step', '{ArrowUp}'],
+  ['a paste', ''],
+])('replaces a misplaced separator with %s', async (_, keys) => {
+  const { user, box, seen } = setup({})
+  await user.type(box, '2.5')
+  if (keys) await user.keyboard(keys)
+  else {
+    await user.tripleClick(box)
+    await user.paste('26')
+  }
+  await user.tab()
+  expect([box.value, seen.text]).toEqual(['26', '26'])
+  expect(box.getAttribute('aria-invalid')).toBeNull()
+})
+
+test('a formatted number can be changed without minding its separators', async () => {
+  const { user, box, seen } = setup({ kind: 'money' }, '150.000')
+  await user.type(box, '0')
+  await user.tab()
+  expect([box.value, seen.text]).toEqual(['1.500.000', '1.500.000'])
+  await user.type(box, '{Backspace}{Backspace}')
+  await user.tab()
+  expect([box.value, seen.text]).toEqual(['15.000', '15.000'])
+})
+
 const pasted: Array<[Options, string, string]> = [
   [{ kind: 'money' }, '150000.00', '150.000'],
   [{ kind: 'money' }, '1,500,000', '1.500.000'],
@@ -62,6 +120,8 @@ const pasted: Array<[Options, string, string]> = [
   [{ negative: true }, '-3', '-3'],
   // Not a number for this box: what was there stays.
   [{ kind: 'money' }, 'free', '7'],
+  [{ kind: 'money' }, '199.99', '7'],
+  [{}, '1.5', '7'],
   [{}, '-3', '7'],
 ]
 test.each(pasted)('%o: pasting %s shows %s', async (props, copied, shown) => {

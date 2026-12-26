@@ -4,13 +4,20 @@ import {
   NumberInput as UiNumberInput,
   createNumberInputController,
 } from '@ui-sdk/react/number-input'
-import { useImperativeHandle, useState } from 'react'
+import { useImperativeHandle, useRef, useState } from 'react'
 import type { ClipboardEvent, FocusEvent, FormEvent, Ref } from 'react'
 import { useController } from 'react-hook-form'
 import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form'
 
 import { appConfig } from '../config/app'
-import { numberFormat, numberOf, numberText, pastedNumber, straySeparator } from '../lib/numbers'
+import {
+  isMisplaced,
+  numberFormat,
+  numberOf,
+  numberText,
+  pastedNumber,
+  straySeparator,
+} from '../lib/numbers'
 import type { NumberKind } from '../lib/numbers'
 import { cn } from '../lib/utils'
 import { LabelledField } from './form-fields'
@@ -24,7 +31,7 @@ export interface NumberInputProps {
   kind?: NumberKind
   /** Lets a minus be typed. */
   negative?: boolean
-  /** As text, which is how forms keep it. Empty: ''. */
+  /** As text, which is how forms keep it. Empty: ''. "1.5" stays as it is, for the form to refuse. */
   value: string
   onValueChange: (value: string) => void
   /** After typing, when the box is left or Enter is pressed. */
@@ -66,17 +73,38 @@ export function NumberInput({
   const [box] = useState(createNumberInputController)
   useImperativeHandle(ref, () => ({ focus: () => box.focus() }), [box])
 
+  // Whether someone typed a separator. The ones that formatting put there can be
+  // anywhere after an edit: "150.0000" is on its way to 1.500.000.
+  const separated = useRef(false)
+  const typedText = useRef('')
+  // What's in the box while a separator is misplaced. The box would read "1.5" as 15.
+  const [misplaced, setMisplaced] = useState<string | null>(null)
+  const wrong = misplaced !== null && misplaced === value
+
+  const isWrong = () => separated.current && isMisplaced(kind, typedText.current)
+  const typed = () => {
+    const next = isWrong() ? typedText.current : null
+    setMisplaced(next)
+    // The box itself only tells about another number: 15 and "1.5" are the same to it.
+    if (next !== null) onValueChange(next)
+    else if (misplaced !== null) onValueChange(numberText(kind, numberOf(kind, typedText.current)))
+  }
+
   const swapSeparator = (event: FormEvent) => {
     const input = event.target as HTMLInputElement
+    if (/[.,]/.test((event.nativeEvent as InputEvent).data ?? '')) separated.current = true
+    if (!/[.,]/.test(input.value)) separated.current = false
     const swap = straySeparator(kind)
-    if (!swap || !input.value.includes(swap.stray)) return
-    const caret = input.selectionStart
-    // React would miss the change if it were made through its own `value` property.
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
-      input,
-      input.value.replaceAll(swap.stray, swap.meant),
-    )
-    input.setSelectionRange(caret, caret)
+    if (swap && input.value.includes(swap.stray)) {
+      const caret = input.selectionStart
+      // React would miss the change if it were made through its own `value` property.
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+        input,
+        input.value.replaceAll(swap.stray, swap.meant),
+      )
+      input.setSelectionRange(caret, caret)
+    }
+    typedText.current = input.value
   }
 
   const paste = (event: ClipboardEvent<HTMLInputElement>) => {
@@ -85,7 +113,7 @@ export function NumberInput({
     event.preventDefault()
     const before = input.value.slice(0, input.selectionStart ?? 0)
     const after = input.value.slice(input.selectionEnd ?? 0)
-    const number = pastedNumber(kind, before + event.clipboardData.getData('text') + after)
+    const number = pastedNumber(kind, event.clipboardData.getData('text'), before, after)
     if (number === null || (number < 0 && !negative)) return
     if (box.setValue(number)) onValueCommit?.(numberText(kind, number))
   }
@@ -99,10 +127,15 @@ export function NumberInput({
       // What's typed snaps to it.
       step={kind === 'percent' ? 0.01 : 1}
       largeStep={kind === 'percent' ? 1 : kind === 'money' ? 1000 : 10}
-      value={numberOf(kind, value)}
+      value={numberOf(kind, wrong ? value.replaceAll(/[.,]/g, '') : value)}
       onValueChange={(next, details) => {
         if (next !== null && Math.abs(next) > MAX) details.cancel()
-        else onValueChange(numberText(kind, next))
+        else if (details.reason === 'input-change' && isWrong()) onValueChange(typedText.current)
+        else {
+          // A step or a paste replaces what was typed.
+          if (details.reason !== 'input-change') separated.current = false
+          onValueChange(numberText(kind, next))
+        }
       }}
       onValueCommit={(next) => onValueCommit?.(numberText(kind, next))}
       disabled={disabled}
@@ -111,12 +144,25 @@ export function NumberInput({
     >
       <NumberInputGroup
         onInputCapture={swapSeparator}
+        onInput={typed}
+        // Leaving the box would tidy it up to another number.
+        onBlurCapture={(event) => {
+          if (wrong) {
+            event.stopPropagation()
+            control.onBlur?.()
+          } else separated.current = false // Only formatting's from here on.
+        }}
+        onKeyDownCapture={(event) => {
+          if (event.key !== 'Enter' || !wrong) return
+          event.stopPropagation()
+          if (!enterSubmits) event.preventDefault()
+        }}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !enterSubmits) event.preventDefault()
         }}
       >
         <NumberInputControl
-          aria-invalid={invalid || undefined}
+          aria-invalid={invalid || wrong || undefined}
           onPaste={paste}
           className={cn(align === 'right' && 'text-right')}
           {...control}

@@ -1,5 +1,5 @@
 import { appConfig } from '../config/app'
-import { parseCount, tidyCount } from './format'
+import { parseCount, tidyCount, wholeDigits } from './format'
 import { moneyDigits, moneyText, parseMoney, tidyMoney } from './money'
 
 /*
@@ -38,7 +38,7 @@ export function numberOf(kind: NumberKind, text: string) {
       : Number(
           kind === 'percent'
             ? clean.replace(/\s*%$/, '').replace(',', '.')
-            : clean.replaceAll('.', ''),
+            : clean.replace(/^(-?)(.*)$/, (_, sign, digits) => sign + (wholeDigits(digits) ?? NaN)),
         )
   return Number.isFinite(value) ? value : null
 }
@@ -57,8 +57,23 @@ export function straySeparator(kind: NumberKind) {
   return digitsOf[kind] === 0 ? { stray: decimal, meant: group } : null
 }
 
-/** Reads a number copied from Excel or a website, such as "1,500,000" or "150000.00". Null if it's none. */
-export function pastedNumber(kind: NumberKind, text: string) {
+/**
+ * Whether a separator is where no thousands are, in a box for whole numbers.
+ * One at the end does no harm.
+ */
+export const isMisplaced = (kind: NumberKind, text: string) =>
+  kind !== 'percent' &&
+  digitsOf[kind] === 0 &&
+  /\d[.,]\d/.test(text) &&
+  wholeDigits(text.replace(/^\s*[-−]/, '').replace(/[.,]\s*$/, '')) === null
+
+/**
+ * Reads a number copied from Excel or a website, such as "1,500,000" or "150000.00", pasted
+ * between what was in the box. Null if it's none.
+ */
+export function pastedNumber(kind: NumberKind, copied: string, before = '', after = '') {
+  const ungrouped = (part: string) => (digitsOf[kind] === 0 ? part.replaceAll('.', '') : part)
+  const text = ungrouped(before) + copied + ungrouped(after)
   if (kind === 'percent') return numberOf(kind, text)
   const [sign, amount] = /^\s*([-−]?)(.*?)\s*$/s.exec(text)!.slice(1)
   const value =
