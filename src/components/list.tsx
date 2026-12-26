@@ -20,7 +20,7 @@ import { useIsRefreshing } from '../lib/use-is-refreshing'
 import { cn } from '../lib/utils'
 import { ColumnPicker } from './column-picker'
 import { DataTable } from './data-table'
-import type { Column, Selection } from './data-table'
+import type { Column, Peek, Selection } from './data-table'
 import { DateRangeField } from './date-range-field'
 import { CloseIcon, PlusIcon } from './icons'
 import { ListFooter } from './list-footer'
@@ -423,6 +423,7 @@ interface ListResultsProps<TRow, TSortKey extends string> {
   rowKey: (row: TRow) => Key
   sort: { sort: TSortKey; dir: SortDirection }
   selection?: Selection<TRow>
+  peek?: Peek<TRow>
 }
 
 export function ListResults<TRow, TSortKey extends string>({
@@ -434,6 +435,7 @@ export function ListResults<TRow, TSortKey extends string>({
   rowKey,
   sort,
   selection,
+  peek,
 }: ListResultsProps<TRow, TSortKey>) {
   const navigate = useNavigate()
   const refreshing = useIsRefreshing()
@@ -465,6 +467,7 @@ export function ListResults<TRow, TSortKey extends string>({
         rowKey={rowKey}
         sort={sort}
         selection={selection}
+        peek={peek}
         renderSortLink={(next, props) => (
           <SortLink
             {...props}

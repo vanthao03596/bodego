@@ -254,3 +254,39 @@ describe('selecting', () => {
     await waitFor(() => expect(screen.queryByText(/^Đã chọn/)).toBeNull())
   })
 })
+
+describe('a quick look at an order', () => {
+  const second = { ...order, id: 2, number: '#1002' }
+  beforeEach(() => {
+    api.on['GET /v1/orders'] = () => ({
+      items: [order, second],
+      total: 2,
+      page: 1,
+      pageSize: 25,
+      pageCount: 1,
+    })
+  })
+
+  it('opens and closes with Space, and goes through the list with the arrows', async () => {
+    const user = userEvent.setup()
+    const { router } = await openApp('/orders')
+    ;(await tab('#1001')).focus()
+    await user.keyboard(' ')
+    await screen.findByRole('dialog', { name: '#1001' })
+    await user.keyboard('{ArrowDown}')
+    const panel = await screen.findByRole('dialog', { name: '#1002' })
+    expect(within(panel).getByRole('button', { name: 'Đơn dưới' })).toHaveProperty('disabled', true)
+    await user.keyboard(' ')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(router.state.location.pathname).toBe('/orders')
+  })
+
+  it('leaves Space alone where it does something else', async () => {
+    const user = userEvent.setup()
+    await openApp('/orders')
+    await user.type(await screen.findByRole('searchbox', { name: 'Tìm kiếm' }), 'a b')
+    await user.click(await button('Xem nhanh #1002'))
+    await screen.findByRole('dialog', { name: '#1002' })
+    expect(screen.queryByRole('dialog', { name: '#1001' })).toBeNull()
+  })
+})
