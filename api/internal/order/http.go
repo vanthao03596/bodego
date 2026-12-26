@@ -161,8 +161,8 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 				(SELECT balance::bigint FROM order_balance b WHERE b.order_id = o.id) AS balance,
 				(SELECT coalesce(sum(quantity), 0) FROM order_line l WHERE l.order_id = o.id) AS item_count
 				FROM orders o LEFT JOIN customer c ON c.id = o.customer_id
-				WHERE strpos(search_text(concat_ws(' ', o.number, o.email, o.phone, c.first_name, c.last_name,
-					o.shipping_address->>'first_name', o.shipping_address->>'last_name')), search_text(@q)) > 0
+				WHERE strpos(search_text(concat_ws(' ', o.number, o.email, o.phone, c.last_name, c.first_name, c.last_name,
+					o.shipping_address->>'last_name', o.shipping_address->>'first_name', o.shipping_address->>'last_name')), search_text(@q)) > 0
 				AND CASE @state WHEN 'open' THEN o.cancelled_at IS NULL AND o.closed_at IS NULL WHEN 'archived' THEN o.cancelled_at IS NULL AND o.closed_at IS NOT NULL
 					WHEN 'cancelled' THEN o.cancelled_at IS NOT NULL ELSE true END
 				AND (cardinality(@financial::text[]) = 0 OR o.financial_status = ANY (@financial))
@@ -328,7 +328,7 @@ func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
 	}
 	in.Email.Value = strings.ToLower(in.Email.Value)
 	if !in.Email.Null && in.Email.Sent && !customer.ValidEmail(in.Email.Value) {
-		return rest.Invalid("email", "Enter a valid email address.")
+		return rest.Invalid("email", "Nhập địa chỉ email hợp lệ.")
 	}
 	var err error
 	if in.Phone.Value, err = customer.NormalizePhone(in.Phone.Value); err != nil {

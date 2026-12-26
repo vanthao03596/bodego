@@ -108,15 +108,15 @@ func registerTransfers(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			t.FromLocationID = *in.Body.FromLocationID
 		}
 		if t.FromLocationID == t.ToLocationID {
-			return nil, rest.Invalid("toLocationId", "Choose another location than the one it leaves from.")
+			return nil, rest.Invalid("toLocationId", "Chọn địa điểm khác với nơi gửi.")
 		}
 		if _, err := time.Parse(time.DateOnly, t.ExpectedOn); err != nil && t.ExpectedOn != "" {
-			return nil, rest.Invalid("expectedOn", "Enter a date.")
+			return nil, rest.Invalid("expectedOn", "Nhập ngày.")
 		}
 		seen := map[int64]bool{}
 		for _, item := range in.Body.Items {
 			if seen[item.InventoryItemID] {
-				return nil, rest.Invalid("items", "The same product is in the list twice.")
+				return nil, rest.Invalid("items", "Một sản phẩm có hai lần trong danh sách.")
 			}
 			seen[item.InventoryItemID] = true
 			t.Items = append(t.Items, store.TransferItem(item))

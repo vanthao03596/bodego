@@ -23,36 +23,36 @@ func Conflict(message string) error { return huma.Error409Conflict(message) }
 
 // taken explains the unique constraints that a request can run into.
 var taken = map[string]struct{ field, message string }{
-	"product_handle_key":               {"handle", "Another product already uses this handle."},
-	"inventory_item_sku_key":           {"variants", "Another variant already uses one of these SKUs."},
-	"collection_handle_key":            {"handle", "Another collection already uses this handle."},
-	"customer_email_ci":                {"email", "Another customer already uses this email."},
-	"customer_phone_uq":                {"phone", "Another customer already uses this phone number."},
-	"customer_group_name_key":          {"name", "Another group already has this name."},
-	"discount_code_ci":                 {"codes", "Another discount already uses one of these codes."},
-	"shipping_zone_name_key":           {"name", "Another zone already has this name."},
-	"shipping_zone_region_pkey":        {"regions", "One of these places already belongs to another zone."},
-	"shipping_method_zone_id_name_key": {"methods", "Two methods in one zone can't have the same name."},
-	"channel_name_key":                 {"name", "Another channel already has this name."},
-	"price_list_price_pkey":            {"prices", "The same variant has two prices for the same quantity."},
-	"product_image_pkey":               {"images", "The same image was added twice."},
-	"category_name_key":                {"name", "Another category already has this name."},
-	"users_email_key":                  {"email", "Someone with this email already has access."},
+	"product_handle_key":               {"handle", "Đường dẫn này đã dùng cho sản phẩm khác."},
+	"inventory_item_sku_key":           {"variants", "Một trong các SKU này đã dùng cho biến thể khác."},
+	"collection_handle_key":            {"handle", "Đường dẫn này đã dùng cho bộ sưu tập khác."},
+	"customer_email_ci":                {"email", "Email này đã thuộc về khách hàng khác."},
+	"customer_phone_uq":                {"phone", "Số điện thoại này đã thuộc về khách hàng khác."},
+	"customer_group_name_key":          {"name", "Đã có nhóm khác dùng tên này."},
+	"discount_code_ci":                 {"codes", "Một trong các mã này đã dùng cho khuyến mãi khác."},
+	"shipping_zone_name_key":           {"name", "Đã có khu vực khác dùng tên này."},
+	"shipping_zone_region_pkey":        {"regions", "Một trong các nơi này đã thuộc khu vực khác."},
+	"shipping_method_zone_id_name_key": {"methods", "Hai phương thức trong một khu vực không được trùng tên."},
+	"channel_name_key":                 {"name", "Đã có kênh khác dùng tên này."},
+	"price_list_price_pkey":            {"prices", "Một biến thể đang có hai giá cho cùng số lượng."},
+	"product_image_pkey":               {"images", "Một ảnh được thêm hai lần."},
+	"category_name_key":                {"name", "Đã có danh mục khác dùng tên này."},
+	"users_email_key":                  {"email", "Email này đã có quyền truy cập."},
 }
 
 // inUse explains the foreign keys that stop a delete.
 var inUse = map[string]string{
-	"discount_redemption_discount_id_fkey":  "This discount was used in orders, so it can't be deleted. End it instead.",
-	"discount_customer_group_group_id_fkey": "A discount is limited to this group. Change that discount first.",
-	"stock_level_location_id_fkey":          "This location has stock records, so it can't be deleted.",
-	"orders_channel_id_fkey":                "Orders or carts came in through this channel, so it can't be deleted.",
-	"cart_channel_id_fkey":                  "Orders or carts came in through this channel, so it can't be deleted.",
-	"product_image_image_id_fkey":           "One of the images no longer exists. Upload it again.",
-	"fulfillment_order_location_id_fkey":    "Orders ship from this location, so it can't be deleted.",
-	"cart_pickup_location_id_fkey":          "Orders or drafts are collected at this location, so it can't be deleted.",
-	"stock_transfer_from_location_id_fkey":  "Stock was moved from or to this location, so it can't be deleted.",
-	"stock_transfer_to_location_id_fkey":    "Stock was moved from or to this location, so it can't be deleted.",
-	"product_category_id_fkey":              "This category no longer exists.",
+	"discount_redemption_discount_id_fkey":  "Khuyến mãi này đã dùng trong đơn hàng nên không xóa được. Hãy kết thúc nó.",
+	"discount_customer_group_group_id_fkey": "Có khuyến mãi chỉ dành cho nhóm này. Hãy sửa khuyến mãi đó trước.",
+	"stock_level_location_id_fkey":          "Địa điểm này đã có dữ liệu tồn kho nên không xóa được.",
+	"orders_channel_id_fkey":                "Đã có đơn hàng hoặc giỏ hàng từ kênh này nên không xóa được.",
+	"cart_channel_id_fkey":                  "Đã có đơn hàng hoặc giỏ hàng từ kênh này nên không xóa được.",
+	"product_image_image_id_fkey":           "Một trong các ảnh không còn nữa. Hãy tải lên lại.",
+	"fulfillment_order_location_id_fkey":    "Có đơn hàng giao từ địa điểm này nên không xóa được.",
+	"cart_pickup_location_id_fkey":          "Có đơn hàng hoặc đơn nháp nhận tại địa điểm này nên không xóa được.",
+	"stock_transfer_from_location_id_fkey":  "Đã có phiếu chuyển kho từ hoặc đến địa điểm này nên không xóa được.",
+	"stock_transfer_to_location_id_fkey":    "Đã có phiếu chuyển kho từ hoặc đến địa điểm này nên không xóa được.",
+	"product_category_id_fkey":              "Danh mục này không còn nữa.",
 }
 
 type explanation struct {
@@ -62,35 +62,35 @@ type explanation struct {
 
 // business explains the codes that the SQL functions raise.
 var business = map[string]explanation{
-	"ORDER_NOT_FOUND":             {404, "This order doesn't exist."},
-	"FULFILLMENT_ORDER_NOT_FOUND": {404, "This shipment doesn't exist."},
-	"RETURN_NOT_FOUND":            {404, "This return doesn't exist."},
-	"ORDER_CANCELLED":             {409, "This order was cancelled."},
-	"ORDER_ALREADY_FULFILLED":     {409, "Part of this order has shipped, so it can't be cancelled. Remove the unshipped items instead."},
-	"NOTHING_DUE":                 {409, "This order has nothing left to collect."},
-	"NOTHING_LEFT":                {409, "There's nothing left to ship."},
-	"NOTHING_TO_REFUND":           {409, "The shop doesn't owe this customer anything. Enter an amount to refund anyway."},
-	"RETURN_NOT_REQUESTED":        {409, "This return was already approved, declined or closed."},
-	"TRANSFER_NOT_FOUND":          {404, "This transfer doesn't exist."},
-	"TRANSFER_NOT_OPEN":           {409, "This transfer is already closed."},
-	"CUSTOMER_BLOCKED":            {409, "This customer is blocked, so they can't order."},
-	"RETURN_NOT_OPEN":             {409, "This return is already closed."},
-	"IDEMPOTENCY_CONFLICT":        {409, "This was already submitted with other values. Close the dialog and try again."},
-	"QUANTITY_INVALID":            {409, "One of the quantities is no longer available. Someone may have changed this order; reload and check."},
-	"AMOUNT_INVALID":              {422, "Enter an amount above zero."},
-	"LOCATION_REQUIRED":           {422, "Choose where to restock the items."},
-	"ITEM_NOT_TRACKED":            {409, "Stock isn't tracked for this item."},
-	"CART_NOT_FOUND":              {404, "This draft order doesn't exist."},
-	"CART_EXPIRED":                {409, "This draft order has expired."},
-	"CART_CHANGED":                {409, "The items changed. Check the order and try again."},
-	"CONTACT_REQUIRED":            {422, "Enter an email address or a phone number."},
-	"ADDRESS_REQUIRED":            {422, "Enter a delivery address."},
-	"SHIPPING_REQUIRED":           {422, "Choose a shipping method."},
-	"ITEM_UNAVAILABLE":            {409, "One of the products isn't active, or isn't on sale on this channel yet."},
-	"PRICE_CHANGED":               {409, "A price changed. Check the new total and try again."},
-	"SHIPPING_CHANGED":            {409, "The shipping price changed. Check the new total and try again."},
-	"DISCOUNT_UNAVAILABLE":        {409, "One of the discounts is no longer available."},
-	"OUT_OF_STOCK":                {409, "No single location has enough stock for this."},
+	"ORDER_NOT_FOUND":             {404, "Đơn hàng này không tồn tại."},
+	"FULFILLMENT_ORDER_NOT_FOUND": {404, "Lần giao hàng này không tồn tại."},
+	"RETURN_NOT_FOUND":            {404, "Phiếu trả hàng này không tồn tại."},
+	"ORDER_CANCELLED":             {409, "Đơn hàng này đã bị hủy."},
+	"ORDER_ALREADY_FULFILLED":     {409, "Đơn hàng đã giao một phần nên không hủy được. Hãy bớt các sản phẩm chưa giao."},
+	"NOTHING_DUE":                 {409, "Đơn hàng này không còn khoản nào phải thu."},
+	"NOTHING_LEFT":                {409, "Không còn gì để giao."},
+	"NOTHING_TO_REFUND":           {409, "Cửa hàng không nợ khách khoản nào. Nếu vẫn muốn hoàn tiền, hãy nhập số tiền."},
+	"RETURN_NOT_REQUESTED":        {409, "Phiếu trả hàng này đã được duyệt, từ chối hoặc đóng."},
+	"TRANSFER_NOT_FOUND":          {404, "Phiếu chuyển kho này không tồn tại."},
+	"TRANSFER_NOT_OPEN":           {409, "Phiếu chuyển kho này đã đóng."},
+	"CUSTOMER_BLOCKED":            {409, "Khách hàng này đã bị chặn nên không đặt hàng được."},
+	"RETURN_NOT_OPEN":             {409, "Phiếu trả hàng này đã đóng."},
+	"IDEMPOTENCY_CONFLICT":        {409, "Yêu cầu này đã được gửi với giá trị khác. Đóng hộp thoại rồi thử lại."},
+	"QUANTITY_INVALID":            {409, "Một trong các số lượng không còn hợp lệ. Có thể người khác vừa sửa đơn này; hãy tải lại và kiểm tra."},
+	"AMOUNT_INVALID":              {422, "Nhập số tiền lớn hơn 0."},
+	"LOCATION_REQUIRED":           {422, "Chọn nơi nhập lại hàng."},
+	"ITEM_NOT_TRACKED":            {409, "Sản phẩm này không theo dõi tồn kho."},
+	"CART_NOT_FOUND":              {404, "Đơn nháp này không tồn tại."},
+	"CART_EXPIRED":                {409, "Đơn nháp này đã hết hạn."},
+	"CART_CHANGED":                {409, "Sản phẩm trong đơn đã thay đổi. Kiểm tra lại đơn rồi thử lại."},
+	"CONTACT_REQUIRED":            {422, "Nhập email hoặc số điện thoại."},
+	"ADDRESS_REQUIRED":            {422, "Nhập địa chỉ giao hàng."},
+	"SHIPPING_REQUIRED":           {422, "Chọn phương thức vận chuyển."},
+	"ITEM_UNAVAILABLE":            {409, "Một sản phẩm chưa mở bán, hoặc chưa bán trên kênh này."},
+	"PRICE_CHANGED":               {409, "Giá đã thay đổi. Kiểm tra tổng tiền mới rồi thử lại."},
+	"SHIPPING_CHANGED":            {409, "Phí vận chuyển đã thay đổi. Kiểm tra tổng tiền mới rồi thử lại."},
+	"DISCOUNT_UNAVAILABLE":        {409, "Một khuyến mãi không còn dùng được."},
+	"OUT_OF_STOCK":                {409, "Không có địa điểm nào đủ hàng cho đơn này."},
 }
 
 // Translate turns database and business errors into HTTP errors. Anything it
@@ -103,15 +103,15 @@ func Translate(err error) error {
 	case errors.As(err, &status):
 		return err
 	case errors.Is(err, pgx.ErrNoRows):
-		return huma.Error404NotFound("not found")
+		return huma.Error404NotFound("Không tìm thấy.")
 	case errors.Is(err, store.ErrCartNotFound):
 		return huma.Error404NotFound(business["CART_NOT_FOUND"].message)
 	case errors.Is(err, store.ErrCartExpired), errors.Is(err, store.ErrCartCompleted):
-		return Conflict("This draft was already placed or has expired.")
+		return Conflict("Đơn nháp này đã được đặt hoặc đã hết hạn.")
 	case errors.Is(err, store.ErrCartEmpty):
-		return Invalid("lines", "Add at least one product.")
+		return Invalid("lines", "Thêm ít nhất một sản phẩm.")
 	case errors.Is(err, store.ErrTotalChanged):
-		return Conflict("The total changed. Check the new total and try again.")
+		return Conflict("Tổng tiền đã thay đổi. Kiểm tra tổng tiền mới rồi thử lại.")
 	case errors.As(err, &order):
 		return translateOrder(order)
 	case errors.As(err, &pg):
@@ -132,19 +132,19 @@ func translateOrder(err *store.OrderError) error {
 	_ = json.Unmarshal([]byte(err.Detail), &detail)
 	switch err.Code {
 	case "AMOUNT_EXCEEDS_BALANCE":
-		return Invalid("amount", "The customer only owes "+strconv.FormatInt(detail.Due, 10)+".")
+		return Invalid("amount", "Khách chỉ còn nợ "+grouped(detail.Due)+".")
 	case "AMOUNT_EXCEEDS_PAID":
-		return Invalid("amount", "Only "+strconv.FormatInt(detail.Refundable, 10)+" can be refunded.")
+		return Invalid("amount", "Chỉ hoàn được tối đa "+grouped(detail.Refundable)+".")
 	case "STOCK_BELOW_ZERO":
-		return Invalid("delta", "Only "+strconv.FormatInt(detail.OnHand, 10)+" on hand, so you can't remove more than that.")
+		return Invalid("delta", "Tồn thực tế chỉ có "+grouped(detail.OnHand)+" nên không bớt nhiều hơn được.")
 	case "NOT_ENOUGH_STOCK":
-		message := "Only " + strconv.FormatInt(detail.Available, 10) + " available there"
+		message := "Ở đó chỉ còn " + grouped(detail.Available)
 		if detail.Item != "" {
-			message += " of " + detail.Item
+			message += " " + detail.Item
 		}
 		return Conflict(message + ".")
 	case "NOT_ENOUGH_SET_ASIDE":
-		return Conflict("Only " + strconv.FormatInt(detail.Available, 10) + " set aside there.")
+		return Conflict("Ở đó chỉ đang giữ lại " + grouped(detail.Available) + ".")
 	}
 	if e, ok := business[err.Code]; ok {
 		return huma.NewError(e.status, e.message)
@@ -158,18 +158,27 @@ func translatePostgres(err *pgconn.PgError) error {
 		if e, ok := taken[err.ConstraintName]; ok {
 			return huma.NewError(http.StatusConflict, e.message, &huma.ErrorDetail{Location: "body." + e.field, Message: e.message})
 		}
-		return Conflict("This conflicts with an existing record.")
+		return Conflict("Dữ liệu này trùng với dữ liệu đã có.")
 	case "23503": // foreign_key_violation
 		if message, ok := inUse[err.ConstraintName]; ok {
 			return Conflict(message)
 		}
-		return Conflict("Something this refers to no longer exists, or is still in use.")
+		return Conflict("Dữ liệu liên quan không còn tồn tại hoặc vẫn đang được dùng.")
 	case "23502": // not_null_violation
-		return Invalid(camel(err.ColumnName), "This is required.")
+		return Invalid(camel(err.ColumnName), "Không được để trống.")
 	case "23514", "22003": // check_violation, numeric_value_out_of_range
-		return huma.Error422UnprocessableEntity("Some values aren't allowed together. Check the form and try again.")
+		return huma.Error422UnprocessableEntity("Một số giá trị không dùng cùng nhau được. Kiểm tra lại rồi thử lại.")
 	}
 	return err
+}
+
+// grouped writes a number as Vietnamese does: 1.377.040.
+func grouped(n int64) string {
+	text := strconv.FormatInt(n, 10)
+	for i := len(text) - 3; i > 0 && text[i-1] != '-'; i -= 3 {
+		text = text[:i] + "." + text[i:]
+	}
+	return text
 }
 
 // camel turns a column name into the JSON name of its field.

@@ -230,6 +230,15 @@ way it happens (signing in or out, a 401, another tab): it clears the query and
 router caches and re-runs the route guards. Sign out by navigating to `/logout`,
 not by calling `auth.logout()`, so a form with unsaved changes can ask first.
 
+## Language
+
+The panel and the API's messages are in Vietnamese, written directly in the code:
+there's one language, so there's no translation layer. Code, comments and logs are
+in English. Dates, numbers and amounts always go through `src/lib/format.ts` and
+`src/lib/money.ts`, never through a format of their own. Names show the family name
+first. An API message can reach the screen as it is, so write it for the shop's
+staff and say what to do next.
+
 ## Tests
 
 Vitest runs the `*.test.ts(x)` files in jsdom. Unit tests sit next to the code
@@ -253,4 +262,4 @@ extension shows problems and formats on save.
 ## Not included yet
 
 A real payment provider (there is a fake one to try the flow with, see
-`api/README.md`), refunds through a provider and translations of the panel.
+`api/README.md`) and refunds through a provider.

@@ -22,13 +22,13 @@ export function AddressFields({
   )
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {field('first_name', 'First name')}
-      {field('last_name', 'Last name')}
-      {field('address1', 'Address', 'sm:col-span-2')}
-      {field('ward', 'Ward')}
-      {field('city', 'City or province')}
-      {field('phone', 'Phone for the delivery')}
-      {field('country', 'Country code')}
+      {field('last_name', 'Họ')}
+      {field('first_name', 'Tên')}
+      {field('address1', 'Địa chỉ', 'sm:col-span-2')}
+      {field('ward', 'Phường, xã')}
+      {field('city', 'Tỉnh, thành phố')}
+      {field('phone', 'Số điện thoại nhận hàng')}
+      {field('country', 'Mã quốc gia')}
     </div>
   )
 }

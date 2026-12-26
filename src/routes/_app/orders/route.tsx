@@ -29,7 +29,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/orders')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
-  head: () => ({ meta: [{ title: pageTitle('Orders') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Đơn hàng') }] }),
   component: OrdersLayout,
 })
 
@@ -39,29 +39,29 @@ function OrdersLayout() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Orders"
+        title="Đơn hàng"
         actions={
           canEdit && (
             <ButtonLink to="/orders/new" variant="primary">
               <PlusIcon />
-              New order
+              Tạo đơn hàng
             </ButtonLink>
           )
         }
       />
       <ListToolbar
-        placeholder="Number, name or phone"
+        placeholder="Mã đơn, tên hoặc số điện thoại"
         filtered={state !== undefined || needs !== undefined}
       >
         <FilterChips
-          label="Status"
+          label="Trạng thái"
           param="state"
           options={orderStates}
           labels={orderStateLabels}
           value={state}
         />
         <FilterChips
-          label="Needs attention"
+          label="Cần xử lý"
           param="needs"
           options={orderNeeds}
           labels={orderNeedLabels}

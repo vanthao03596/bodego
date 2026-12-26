@@ -106,7 +106,7 @@ func NormalizePhone(phone string) (string, error) {
 		digits = "+84" + digits[1:]
 	}
 	if digits != "" && !phonePattern.MatchString(digits) {
-		return "", rest.Invalid("phone", "Enter a phone number such as 0901 234 567.")
+		return "", rest.Invalid("phone", "Nhập số điện thoại, ví dụ 0901 234 567.")
 	}
 	return digits, nil
 }
@@ -127,7 +127,7 @@ func columns(in Fields) (*rest.Columns, error) {
 	}
 	in.Email.Value = strings.ToLower(in.Email.Value)
 	if !in.Email.Null && !ValidEmail(in.Email.Value) {
-		return nil, rest.Invalid("email", "Enter a valid email address.")
+		return nil, rest.Invalid("email", "Nhập địa chỉ email hợp lệ.")
 	}
 	var err error
 	if in.Phone.Value, err = NormalizePhone(in.Phone.Value); err != nil {
@@ -177,7 +177,7 @@ func reachable(ctx context.Context, tx pgx.Tx, id int64) error {
 	var ok bool
 	err := tx.QueryRow(ctx, `SELECT num_nonnulls(first_name, last_name, email, phone) > 0 FROM customer WHERE id = $1`, id).Scan(&ok)
 	if err == nil && !ok {
-		return rest.Invalid("firstName", "Enter a name, an email address or a phone number.")
+		return rest.Invalid("firstName", "Nhập tên, email hoặc số điện thoại.")
 	}
 	return err
 }
@@ -195,10 +195,10 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		q := in.ListQuery
 		phone := strings.TrimLeft(strings.NewReplacer(" ", "", ".", "", "-", "").Replace(q.Q), "0")
 		return rest.Reply(rest.Find[Row](ctx, pool, q, rest.List{
-			SQL: `SELECT c.id, coalesce(nullif(concat_ws(' ', c.first_name, c.last_name), ''), c.email, c.phone, '') AS name,
+			SQL: `SELECT c.id, coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''), c.email, c.phone, '') AS name,
 				c.email, c.phone, c.state, c.created_at, ` + totals + `
 				FROM customer c
-				WHERE (strpos(search_text(concat_ws(' ', c.first_name, c.last_name, c.email)), search_text(@q)) > 0 OR (@phone <> '' AND strpos(c.phone, @phone) > 0))
+				WHERE (strpos(search_text(concat_ws(' ', c.last_name, c.first_name, c.last_name, c.email)), search_text(@q)) > 0 OR (@phone <> '' AND strpos(c.phone, @phone) > 0))
 				AND (cardinality(@state::text[]) = 0 OR c.state = ANY (@state))
 				AND (@group = 0 OR customer_in_group(c.id, @group))`,
 			Args:  pgx.NamedArgs{"phone": phone, "state": append([]string{}, in.State...), "group": in.GroupID},

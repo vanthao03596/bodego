@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_app/price-lists_/new')({
       loadQuery(context.queryClient, allGroupsQuery),
     ])
   },
-  head: () => ({ meta: [{ title: pageTitle('New price list', 'Price lists') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Thêm bảng giá', 'Bảng giá') }] }),
   pendingComponent: RecordPending,
   component: NewPriceListPage,
 })
@@ -35,20 +35,20 @@ function NewPriceListPage() {
       <RecordHeader
         back={
           <ButtonLink to="/price-lists" variant="ghost" size="sm" className="-ml-2.5">
-            All price lists
+            Tất cả bảng giá
           </ButtonLink>
         }
-        title="New price list"
+        title="Thêm bảng giá"
       />
       <PriceListForm
         values={blankPriceList}
-        submitLabel={saving ? 'Creating' : 'Create price list'}
+        submitLabel={saving ? 'Đang tạo' : 'Tạo bảng giá'}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (saved) => {
-              toast.success(`Created ${saved.name}.`)
+              toast.success(`Đã tạo ${saved.name}.`)
               await navigate({
                 to: '/price-lists/$priceListId',
                 params: { priceListId: saved.id },

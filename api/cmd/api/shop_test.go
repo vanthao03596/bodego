@@ -207,7 +207,7 @@ func TestDraftRefusals(t *testing.T) {
 		t.Errorf("codes = %+v", q.Codes)
 	}
 	res := b.want(409, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total))
-	if !strings.Contains(res.body, "enough stock") {
+	if !strings.Contains(res.body, "đủ hàng") {
 		t.Error(res.body)
 	}
 	b.want(422, "PUT", path, `{"lines":[],"paymentMethod":"cod"}`)

@@ -40,7 +40,7 @@ export const Route = createFileRoute('/_app/users')({
   validateSearch: usersSearch.schema,
   // Default values stay out of the URL: `/users` and `/users?page=1` are the same link.
   search: { middlewares: [stripSearchParams({ ...usersSearch.defaults, status: [] })] },
-  head: () => ({ meta: [{ title: pageTitle('Staff') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Nhân viên') }] }),
   component: UsersLayout,
 })
 
@@ -48,12 +48,12 @@ function UsersLayout() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Staff"
-        description="People who can sign in here. Viewers only look, editors run the shop, admins also manage staff."
+        title="Nhân viên"
+        description="Những người đăng nhập được vào đây. Người xem chỉ xem, biên tập viên quản lý cửa hàng, quản trị viên quản lý cả nhân viên."
         actions={
           <ButtonLink to="/users/new" variant="primary">
             <PlusIcon />
-            Add person
+            Thêm nhân viên
           </ButtonLink>
         }
       />
@@ -71,8 +71,8 @@ function Toolbar() {
   return (
     <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
       <SearchInput
-        label="Search"
-        placeholder="Name or email"
+        label="Tìm kiếm"
+        placeholder="Tên hoặc email"
         value={search.q}
         className="w-full sm:w-64"
         // Typing replaces the history entry instead of adding one per keystroke.
@@ -85,18 +85,22 @@ function Toolbar() {
         }
       />
       <ChoiceField
-        label="Role"
+        label="Vai trò"
         options={userRoles}
         labels={userRoleLabels}
         value={search.role}
-        emptyLabel="All roles"
+        emptyLabel="Tất cả vai trò"
         onValueChange={(role) =>
           navigate({ search: (prev) => ({ ...prev, role, page: 1 }), resetScroll: false })
         }
       />
       <div className="flex flex-col gap-1">
-        <span className="text-[0.8125rem] font-medium">Status</span>
-        <div role="group" aria-label="Status" className="flex flex-wrap items-center gap-1.5 py-1">
+        <span className="text-[0.8125rem] font-medium">Trạng thái</span>
+        <div
+          role="group"
+          aria-label="Trạng thái"
+          className="flex flex-wrap items-center gap-1.5 py-1"
+        >
           {userStatuses.map((status) => {
             const selected = search.status.includes(status)
             return (
@@ -127,7 +131,7 @@ function Toolbar() {
           variant="ghost"
           resetScroll={false}
         >
-          Clear filters
+          Xóa bộ lọc
         </ButtonLink>
       )}
     </div>

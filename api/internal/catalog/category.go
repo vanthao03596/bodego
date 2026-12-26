@@ -54,7 +54,7 @@ func registerCategories(api huma.API, pool *pgxpool.Pool) {
 			return nil, err
 		}
 		if used {
-			return nil, rest.Conflict("A collection selects its products by this category. Change that collection first.")
+			return nil, rest.Conflict("Có bộ sưu tập chọn sản phẩm theo danh mục này. Hãy sửa bộ sưu tập đó trước.")
 		}
 		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM category WHERE id = $1`, in.ID))
 	})

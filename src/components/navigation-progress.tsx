@@ -19,7 +19,7 @@ export function NavigationProgress() {
         <div className="h-full w-1/3 animate-progress bg-blue-600 dark:bg-blue-400" />
       </div>
       <span role="status" className="sr-only">
-        {isPending ? 'Loading' : ''}
+        {isPending ? 'Đang tải' : ''}
       </span>
     </>
   )

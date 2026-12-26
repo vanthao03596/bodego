@@ -32,7 +32,7 @@ export const Route = createFileRoute('/_app/customers')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, state: [] })] },
   loader: ({ context }) => deferQuery(context.queryClient, allGroupsQuery),
-  head: () => ({ meta: [{ title: pageTitle('Customers') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Khách hàng') }] }),
   component: CustomersLayout,
 })
 
@@ -44,30 +44,30 @@ function CustomersLayout() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Customers"
+        title="Khách hàng"
         actions={
           canEdit && (
             <ButtonLink to="/customers/new" variant="primary">
               <PlusIcon />
-              New customer
+              Thêm khách hàng
             </ButtonLink>
           )
         }
       />
       <ListToolbar
-        placeholder="Name, email or phone"
+        placeholder="Tên, email hoặc số điện thoại"
         filtered={state.length > 0 || groupId !== undefined}
       >
         <FilterChips
-          label="Account"
+          label="Tài khoản"
           param="state"
           options={customerStates}
           labels={customerStateLabels}
           value={state}
         />
         <RecordField
-          label="Group"
-          emptyLabel="Any"
+          label="Nhóm"
+          emptyLabel="Tất cả"
           options={groups?.items ?? []}
           value={groupId}
           onValueChange={(id) =>

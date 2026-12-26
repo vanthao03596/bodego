@@ -43,9 +43,9 @@ export const Route = createFileRoute('/_app/users_/$userId')({
       {
         title: pageTitle(
           match.status === 'notFound'
-            ? 'Person not found'
-            : (match.status === 'success' && loaderData?.name) || 'Staff',
-          'Staff',
+            ? 'Không tìm thấy nhân viên'
+            : (match.status === 'success' && loaderData?.name) || 'Nhân viên',
+          'Nhân viên',
         ),
       },
     ],
@@ -53,9 +53,9 @@ export const Route = createFileRoute('/_app/users_/$userId')({
   pendingComponent: UserPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Person not found"
-      description="There's no one with that ID. They may have been deleted."
-      action={<ButtonLink to="/users">All staff</ButtonLink>}
+      title="Không tìm thấy nhân viên"
+      description="Không có nhân viên nào với mã này. Có thể đã bị xóa."
+      action={<ButtonLink to="/users">Tất cả nhân viên</ButtonLink>}
     />
   ),
   component: UserLayout,
@@ -71,7 +71,7 @@ function UserLayout() {
         fallback={
           <ButtonLink to="/users" variant="ghost" size="sm" className="-ml-2.5">
             <ArrowLeftIcon />
-            All staff
+            Tất cả nhân viên
           </ButtonLink>
         }
       />
@@ -90,12 +90,12 @@ function UserLayout() {
       </div>
 
       {/* Each tab is a nested route, so the active tab is part of the URL too. */}
-      <Tabs label="Sections">
+      <Tabs label="Các mục">
         <TabLink to="/users/$userId" params={{ userId: user.id }} activeOptions={{ exact: true }}>
-          Overview
+          Tổng quan
         </TabLink>
         <TabLink to="/users/$userId/edit" params={{ userId: user.id }}>
-          Edit
+          Sửa
         </TabLink>
       </Tabs>
 
@@ -121,13 +121,13 @@ function DeleteUserButton({ user }: { user: User }) {
         onClick={() => setConfirming(true)}
       >
         <TrashIcon />
-        Delete
+        Xóa
       </Button>
       {confirming && (
         <ConfirmDialog
-          title={`Delete ${user.name}?`}
-          description="They lose access right away. This can't be undone."
-          confirmLabel={busy ? 'Deleting' : 'Delete person'}
+          title={`Xóa ${user.name}?`}
+          description="Người này mất quyền truy cập ngay. Không thể hoàn tác thao tác này."
+          confirmLabel={busy ? 'Đang xóa' : 'Xóa nhân viên'}
           pending={busy}
           error={remove.error ? errorMessage(remove.error) : undefined}
           onCancel={() => {
@@ -140,7 +140,7 @@ function DeleteUserButton({ user }: { user: User }) {
                 // Skips the unsaved-changes prompt if the edit tab is open.
                 await navigate({ to: '/users', ignoreBlocker: true })
                 // After leaving, so this dialog no longer hides it from screen readers.
-                toast.success(`Deleted ${user.name}.`)
+                toast.success(`Đã xóa ${user.name}.`)
                 // Off screen now, so dropping the cached user can't refetch
                 // into a 404. Going Back to their page then shows the
                 // not-found panel, never the deleted user.
@@ -159,7 +159,7 @@ function DeleteUserButton({ user }: { user: User }) {
 
 function UserPending() {
   return (
-    <div className="space-y-6" role="status" aria-label="Loading">
+    <div className="space-y-6" role="status" aria-label="Đang tải">
       <Skeleton className="h-8 w-20" />
       <div className="flex items-center gap-4">
         <Skeleton className="size-14 rounded-full" />

@@ -33,11 +33,11 @@ export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneF
     <form onSubmit={submit} noValidate>
       <fieldset disabled={saving || !canEdit} className="max-w-4xl min-w-0 space-y-6">
         <FormSection
-          title="Zone"
-          description="Where these shipping methods apply. The most specific place wins."
+          title="Khu vực"
+          description="Nơi áp dụng các phương thức vận chuyển này. Nơi cụ thể hơn được ưu tiên."
         >
           <TextField
-            label="Name"
+            label="Tên"
             autoComplete="off"
             className="sm:max-w-sm"
             error={errors.name?.message}
@@ -46,7 +46,7 @@ export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneF
           {regions.fields.map((region, index) => (
             <div key={region.key} className="flex items-start gap-3">
               <TextField
-                label="Country code"
+                label="Mã quốc gia"
                 placeholder="VN"
                 autoComplete="off"
                 className="w-32"
@@ -54,18 +54,18 @@ export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneF
                 {...register(`regions.${index}.country`)}
               />
               <TextField
-                label="City or province"
-                placeholder="The whole country"
+                label="Tỉnh, thành phố"
+                placeholder="Cả nước"
                 autoComplete="off"
                 className="min-w-0 flex-1"
-                hint={index === 0 ? 'Spelled exactly as in the addresses.' : undefined}
+                hint={index === 0 ? 'Viết đúng như trong địa chỉ.' : undefined}
                 error={errors.regions?.[index]?.city?.message}
                 {...register(`regions.${index}.city`)}
               />
               <Button
                 variant="ghost"
                 className="mt-5"
-                aria-label="Remove this place"
+                aria-label="Bỏ nơi này"
                 onClick={() => regions.remove(index)}
               >
                 <CloseIcon />
@@ -83,7 +83,7 @@ export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneF
             onClick={() => regions.append({ country: 'VN', city: '' })}
           >
             <PlusIcon />
-            Add place
+            Thêm nơi
           </Button>
         </FormSection>
 
@@ -99,7 +99,7 @@ export function ZoneForm({ values, submitLabel, saving, error, onSubmit }: ZoneF
         ))}
         <Button onClick={() => methods.append(blankMethod)}>
           <PlusIcon />
-          Add shipping method
+          Thêm phương thức vận chuyển
         </Button>
       </fieldset>
       <div className="max-w-4xl">
@@ -129,16 +129,16 @@ function MethodSection({
 
   return (
     <FormSection
-      title={name || 'New shipping method'}
+      title={name || 'Phương thức vận chuyển mới'}
       actions={
         <Button variant="ghost" size="sm" onClick={onRemove}>
-          Remove method
+          Bỏ phương thức
         </Button>
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
-          label="Name"
+          label="Tên"
           autoComplete="off"
           error={errors?.name?.message}
           {...register(`${method}.name`)}
@@ -148,7 +148,7 @@ function MethodSection({
           name={`${method}.rateBasis`}
           render={({ field: { onChange, ...field } }) => (
             <ChoiceField
-              label="Price"
+              label="Cách tính phí"
               options={rateBases}
               labels={rateBasisLabels}
               onValueChange={onChange}
@@ -161,7 +161,7 @@ function MethodSection({
         <div key={rate.key} className="flex items-start gap-3">
           {basis !== 'flat' && (
             <TextField
-              label={basis === 'weight' ? 'From weight (g)' : 'From value'}
+              label={basis === 'weight' ? 'Từ cân nặng (g)' : 'Từ giá trị'}
               inputMode="numeric"
               autoComplete="off"
               className="w-40"
@@ -172,11 +172,11 @@ function MethodSection({
             />
           )}
           <TextField
-            label="Shipping price"
+            label="Phí vận chuyển"
             inputMode="numeric"
             autoComplete="off"
             className="w-48"
-            hint={step > 0 ? 'Leave empty to not deliver.' : undefined}
+            hint={step > 0 ? 'Để trống nếu không giao.' : undefined}
             error={errors?.rates?.[step]?.price?.message}
             {...register(`${method}.rates.${step}.price`)}
           />
@@ -184,7 +184,7 @@ function MethodSection({
             <Button
               variant="ghost"
               className="mt-5"
-              aria-label="Remove this price"
+              aria-label="Bỏ giá này"
               onClick={() => rates.remove(step)}
             >
               <CloseIcon />
@@ -199,27 +199,27 @@ function MethodSection({
           onClick={() => rates.append({ fromValue: '', price: '' })}
         >
           <PlusIcon />
-          Add price
+          Thêm giá
         </Button>
       )}
       <div className="grid gap-4 sm:grid-cols-3">
         <TextField
-          label="Free from"
+          label="Miễn phí từ"
           inputMode="numeric"
           autoComplete="off"
-          hint="Value of the goods after discounts."
+          hint="Giá trị hàng sau khuyến mãi."
           error={errors?.freeFrom?.message}
           {...register(`${method}.freeFrom`)}
         />
         <TextField
-          label="Shortest delivery (days)"
+          label="Giao nhanh nhất (ngày)"
           inputMode="numeric"
           autoComplete="off"
           error={errors?.minDays?.message}
           {...register(`${method}.minDays`)}
         />
         <TextField
-          label="Longest delivery (days)"
+          label="Giao chậm nhất (ngày)"
           inputMode="numeric"
           autoComplete="off"
           error={errors?.maxDays?.message}
@@ -227,7 +227,7 @@ function MethodSection({
         />
       </div>
       <FormCheckboxField
-        label="Offer this method to customers"
+        label="Cho khách chọn phương thức này"
         control={control}
         name={`${method}.active`}
       />

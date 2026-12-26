@@ -29,14 +29,16 @@ export const Route = createFileRoute('/_app/customers_/$customerId')({
     return record
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData ? customerName(loaderData) : 'Customer', 'Customers') }],
+    meta: [
+      { title: pageTitle(loaderData ? customerName(loaderData) : 'Khách hàng', 'Khách hàng') },
+    ],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Customer not found"
-      description="There's no customer with that ID. It may have been deleted."
-      action={<ButtonLink to="/customers">All customers</ButtonLink>}
+      title="Không tìm thấy khách hàng"
+      description="Không có khách hàng nào với mã này. Có thể đã bị xóa."
+      action={<ButtonLink to="/customers">Tất cả khách hàng</ButtonLink>}
     />
   ),
   component: CustomerPage,
@@ -55,16 +57,16 @@ function CustomerPage() {
       <RecordHeader
         back={
           <ButtonLink to="/customers" variant="ghost" size="sm" className="-ml-2.5">
-            All customers
+            Tất cả khách hàng
           </ButtonLink>
         }
         title={name}
-        description={`Customer since ${formatDate(record.createdAt)}. ${formatCount(record.orderCount)} ${record.orderCount === 1 ? 'order' : 'orders'}, ${formatMoney(record.spent)} paid.`}
+        description={`Khách hàng từ ${formatDate(record.createdAt)}. ${formatCount(record.orderCount)} đơn hàng, đã trả ${formatMoney(record.spent)}.`}
         actions={
           <>
             <DeleteButton
               name={name}
-              description="Their orders stay, without a link to them. This can't be undone."
+              description="Đơn hàng của khách vẫn còn nhưng không gắn với khách nữa. Không thể hoàn tác thao tác này."
               mutation={customersResource.mutations.remove(record.id)}
               queryKey={recordQuery.queryKey}
               leave={() => navigate({ to: '/customers', ignoreBlocker: true })}
@@ -74,14 +76,14 @@ function CustomerPage() {
       />
       <CustomerForm
         values={toCustomerForm(record)}
-        submitLabel={save.isPending ? 'Saving' : 'Save changes'}
+        submitLabel={save.isPending ? 'Đang lưu' : 'Lưu thay đổi'}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset) =>
           save.mutate(changes, {
             onSuccess: (saved) => {
               reset(toCustomerForm(saved))
-              toast.success(`Saved ${customerName(saved)}.`)
+              toast.success(`Đã lưu ${customerName(saved)}.`)
             },
           })
         }

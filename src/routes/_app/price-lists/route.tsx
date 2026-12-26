@@ -18,7 +18,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/price-lists')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
-  head: () => ({ meta: [{ title: pageTitle('Price lists') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Bảng giá') }] }),
   component: PriceListsLayout,
 })
 
@@ -27,18 +27,18 @@ function PriceListsLayout() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Price lists"
-        description="Other prices for some customers or sales channels, such as wholesale."
+        title="Bảng giá"
+        description="Giá khác cho một số khách hoặc kênh bán hàng, ví dụ giá sỉ."
         actions={
           canEdit && (
             <ButtonLink to="/price-lists/new" variant="primary">
               <PlusIcon />
-              New price list
+              Thêm bảng giá
             </ButtonLink>
           )
         }
       />
-      <ListToolbar placeholder="Name" />
+      <ListToolbar placeholder="Tên" />
       <Outlet />
     </div>
   )

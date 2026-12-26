@@ -12,8 +12,8 @@ import type { InventoryItem, SetAsideReason } from './model'
 const directions = ['aside', 'back'] as const
 type Direction = (typeof directions)[number]
 const directionLabels: Record<Direction, string> = {
-  aside: 'Set aside, not for sale',
-  back: 'Put back on sale',
+  aside: 'Giữ lại, không bán',
+  back: 'Đưa ra bán lại',
 }
 
 /** Moves stock between "for sale" and "set aside". What's on hand stays the same. */
@@ -38,8 +38,8 @@ export function SetAsideDialog({ item, onClose }: { item: InventoryItem; onClose
 
   return (
     <FormDialog
-      title="Set stock aside"
-      submitLabel={direction === 'aside' ? 'Set aside' : 'Put back'}
+      title="Giữ hàng lại"
+      submitLabel={direction === 'aside' ? 'Giữ lại' : 'Đưa ra bán'}
       pending={setAside.isPending}
       error={setAside.error}
       disabled={!valid}
@@ -52,35 +52,35 @@ export function SetAsideDialog({ item, onClose }: { item: InventoryItem; onClose
             delta: direction === 'aside' ? quantity : -quantity,
             reason,
           },
-          closeWith(onClose, direction === 'aside' ? 'Set aside.' : 'Back on sale.'),
+          closeWith(onClose, direction === 'aside' ? 'Đã giữ hàng lại.' : 'Đã đưa ra bán lại.'),
         )
       }
       onClose={onClose}
     >
       <RecordField
-        label="Location"
+        label="Địa điểm"
         options={item.levels.map((other) => ({ id: other.locationId, name: other.location }))}
         value={locationId}
         onValueChange={(id) => id !== null && setLocationId(id)}
       />
       <ChoiceField
-        label="What to do"
+        label="Việc cần làm"
         options={directions}
         labels={directionLabels}
         value={direction}
         onValueChange={(next) => next && setDirection(next)}
       />
       <TextField
-        label="How many"
+        label="Số lượng"
         inputMode="numeric"
         autoComplete="off"
         value={text}
         onChange={(event) => setText(event.target.value)}
-        error={text !== '' && !valid ? `Enter 1 to ${formatCount(max)}.` : undefined}
-        hint={`${formatCount(max)} ${direction === 'aside' ? 'for sale' : 'set aside'} here.`}
+        error={text !== '' && !valid ? `Nhập từ 1 đến ${formatCount(max)}.` : undefined}
+        hint={`Ở đây có ${formatCount(max)} ${direction === 'aside' ? 'đang bán' : 'đang giữ lại'}.`}
       />
       <ChoiceField
-        label="Reason"
+        label="Lý do"
         options={setAsideReasons}
         labels={setAsideReasonLabels}
         value={reason}

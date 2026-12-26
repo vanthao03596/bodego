@@ -17,10 +17,10 @@ export function UnsavedChangesGuard({ dirty, saving }: { dirty: boolean; saving:
   if (blocker.status !== 'blocked') return null
   return (
     <ConfirmDialog
-      title="Discard unsaved changes?"
-      description="You've made changes that aren't saved yet. Leaving now loses them."
-      cancelLabel="Keep editing"
-      confirmLabel="Discard changes"
+      title="Bỏ các thay đổi chưa lưu?"
+      description="Bạn có thay đổi chưa lưu. Rời đi bây giờ sẽ mất các thay đổi đó."
+      cancelLabel="Sửa tiếp"
+      confirmLabel="Bỏ thay đổi"
       onCancel={blocker.reset}
       onConfirm={blocker.proceed}
     />

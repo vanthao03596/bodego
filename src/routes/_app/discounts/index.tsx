@@ -29,7 +29,7 @@ export const Route = createFileRoute('/_app/discounts/')({
 const columns: Array<Column<DiscountRow, DiscountSortKey>> = [
   {
     id: 'title',
-    header: 'Name',
+    header: 'Tên',
     sortKey: 'title',
     cell: (discount) => (
       <RowLink to="/discounts/$discountId" params={{ discountId: discount.id }}>
@@ -39,25 +39,25 @@ const columns: Array<Column<DiscountRow, DiscountSortKey>> = [
   },
   {
     id: 'status',
-    header: 'Status',
+    header: 'Trạng thái',
     cell: ({ status }) => (
       <Badge tone={discountStatusTones[status]}>{discountStatusLabels[status]}</Badge>
     ),
   },
-  { id: 'value', header: 'Discount', cell: describeDiscount },
-  { id: 'method', header: 'Method', cell: ({ method }) => discountMethodLabels[method] },
+  { id: 'value', header: 'Mức giảm', cell: describeDiscount },
+  { id: 'method', header: 'Cách áp dụng', cell: ({ method }) => discountMethodLabels[method] },
   {
     id: 'startsAt',
-    header: 'Dates',
+    header: 'Thời gian',
     sortKey: 'startsAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
     cell: ({ startsAt, endsAt }) =>
-      endsAt ? `${formatDate(startsAt)} to ${formatDate(endsAt)}` : `From ${formatDate(startsAt)}`,
+      endsAt ? `${formatDate(startsAt)} đến ${formatDate(endsAt)}` : `Từ ${formatDate(startsAt)}`,
   },
   {
     id: 'usedCount',
-    header: 'Used',
+    header: 'Đã dùng',
     sortKey: 'usedCount',
     sortFirst: 'desc',
     align: 'right',
@@ -72,8 +72,8 @@ function DiscountsResults() {
   return (
     <ListResults
       data={data}
-      caption="Discounts"
-      noun={{ one: 'discount', other: 'discounts' }}
+      caption="Khuyến mãi"
+      noun="khuyến mãi"
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}

@@ -30,7 +30,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/discounts')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, status: [] })] },
-  head: () => ({ meta: [{ title: pageTitle('Discounts') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Khuyến mãi') }] }),
   component: DiscountsLayout,
 })
 
@@ -41,23 +41,23 @@ function DiscountsLayout() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Discounts"
+        title="Khuyến mãi"
         actions={
           canEdit && (
             <ButtonLink to="/discounts/new" variant="primary">
               <PlusIcon />
-              New discount
+              Thêm khuyến mãi
             </ButtonLink>
           )
         }
       />
-      <ListToolbar placeholder="Name or code" filtered={status.length > 0 || method !== undefined}>
+      <ListToolbar placeholder="Tên hoặc mã" filtered={status.length > 0 || method !== undefined}>
         <ChoiceField
-          label="Method"
+          label="Cách áp dụng"
           options={discountMethods}
           labels={discountMethodLabels}
           value={method}
-          emptyLabel="Any"
+          emptyLabel="Tất cả"
           onValueChange={(next) =>
             navigate({
               search: (prev) => ({ ...prev, method: next, page: 1 }),
@@ -66,7 +66,7 @@ function DiscountsLayout() {
           }
         />
         <FilterChips
-          label="Status"
+          label="Trạng thái"
           param="status"
           options={discountStatuses}
           labels={discountStatusLabels}

@@ -17,7 +17,7 @@ export const Route = createFileRoute('/_app/locations')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allLocationsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Locations') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Địa điểm') }] }),
   pendingComponent: () => <ListSkeleton />,
   component: LocationsPage,
 })
@@ -26,21 +26,21 @@ function LocationsPage() {
   const { data } = useSuspenseQuery(allLocationsQuery)
   return (
     <SimpleList
-      title="Locations"
-      description="Warehouses and shops that hold stock. An order ships from the first one that has everything."
-      noun="location"
+      title="Địa điểm"
+      description="Kho và cửa hàng có chứa hàng. Đơn được giao từ nơi đầu tiên có đủ hàng."
+      noun="địa điểm"
       rows={data.items}
       columns={[
         {
           id: 'name',
-          header: 'Name',
+          header: 'Tên',
           cell: ({ name }) => <span className="font-medium">{name}</span>,
         },
-        { id: 'pickup', header: 'Pickup', cell: ({ pickup }) => (pickup ? 'Yes' : 'No') },
-        { id: 'priority', header: 'Order', align: 'right', cell: ({ priority }) => priority },
+        { id: 'pickup', header: 'Nhận tại chỗ', cell: ({ pickup }) => (pickup ? 'Có' : 'Không') },
+        { id: 'priority', header: 'Thứ tự', align: 'right', cell: ({ priority }) => priority },
       ]}
       remove={locationsResource.mutations.remove}
-      deleteDescription="Only a location that never held stock can be deleted."
+      deleteDescription="Chỉ xóa được địa điểm chưa từng chứa hàng."
       form={(location, onClose) => <LocationDialog location={location} onClose={onClose} />}
     />
   )
@@ -53,7 +53,7 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
   const done = {
     onSuccess: ({ name }: Location) => {
       onClose()
-      toast.success(`Saved ${name}.`)
+      toast.success(`Đã lưu ${name}.`)
     },
   }
   const {
@@ -75,8 +75,8 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
 
   return (
     <FormDialog
-      title={location ? 'Edit location' : 'New location'}
-      submitLabel="Save"
+      title={location ? 'Sửa địa điểm' : 'Thêm địa điểm'}
+      submitLabel="Lưu"
       pending={save.isPending}
       error={save.error}
       disabled={!isDirty}
@@ -84,23 +84,19 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
       onClose={onClose}
     >
       <TextField
-        label="Name"
+        label="Tên"
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
       />
       <TextField
-        label="Order"
+        label="Thứ tự"
         type="number"
-        hint="Lower numbers ship first."
+        hint="Số nhỏ hơn được giao trước."
         error={errors.priority?.message}
         {...register('priority', { valueAsNumber: true })}
       />
-      <FormCheckboxField
-        label="Customers can collect orders here"
-        control={control}
-        name="pickup"
-      />
+      <FormCheckboxField label="Khách có thể đến nhận hàng ở đây" control={control} name="pickup" />
     </FormDialog>
   )
 }

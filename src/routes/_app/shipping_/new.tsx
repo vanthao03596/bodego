@@ -11,7 +11,7 @@ import type { ZoneForm as Values } from '../../../features/shipping/model'
 import { ZoneForm } from '../../../features/shipping/zone-form'
 
 export const Route = createFileRoute('/_app/shipping_/new')({
-  head: () => ({ meta: [{ title: pageTitle('New zone', 'Shipping') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Thêm khu vực', 'Vận chuyển') }] }),
   pendingComponent: RecordPending,
   component: NewZonePage,
 })
@@ -33,20 +33,20 @@ function NewZonePage() {
       <RecordHeader
         back={
           <ButtonLink to="/shipping" variant="ghost" size="sm" className="-ml-2.5">
-            All zones
+            Tất cả khu vực
           </ButtonLink>
         }
-        title="New zone"
+        title="Thêm khu vực"
       />
       <ZoneForm
         values={blank}
-        submitLabel={saving ? 'Creating' : 'Create zone'}
+        submitLabel={saving ? 'Đang tạo' : 'Tạo khu vực'}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (saved) => {
-              toast.success(`Created ${saved.name}.`)
+              toast.success(`Đã tạo ${saved.name}.`)
               await navigate({
                 to: '/shipping/$zoneId',
                 params: { zoneId: saved.id },

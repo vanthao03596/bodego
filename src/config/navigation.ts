@@ -27,25 +27,25 @@ export const homeLink = linkOptions({ to: '/dashboard' })
  * so a typo or a deleted route is a compile error. Add each new list page here.
  */
 export const shopNavigation = linkOptions([
-  { to: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
-  { to: '/orders', label: 'Orders', icon: OrdersIcon },
-  { to: '/drafts', label: 'Drafts and carts', icon: DraftsIcon },
-  { to: '/products', label: 'Products', icon: ProductsIcon },
-  { to: '/collections', label: 'Collections', icon: CollectionsIcon },
-  { to: '/categories', label: 'Categories', icon: CategoriesIcon },
-  { to: '/inventory', label: 'Inventory', icon: InventoryIcon },
-  { to: '/transfers', label: 'Transfers', icon: TransfersIcon },
-  { to: '/customers', label: 'Customers', icon: CustomersIcon },
-  { to: '/discounts', label: 'Discounts', icon: DiscountsIcon },
-  { to: '/price-lists', label: 'Price lists', icon: PriceListsIcon },
+  { to: '/dashboard', label: 'Tổng quan', icon: DashboardIcon },
+  { to: '/orders', label: 'Đơn hàng', icon: OrdersIcon },
+  { to: '/drafts', label: 'Đơn nháp', icon: DraftsIcon },
+  { to: '/products', label: 'Sản phẩm', icon: ProductsIcon },
+  { to: '/collections', label: 'Bộ sưu tập', icon: CollectionsIcon },
+  { to: '/categories', label: 'Danh mục', icon: CategoriesIcon },
+  { to: '/inventory', label: 'Tồn kho', icon: InventoryIcon },
+  { to: '/transfers', label: 'Chuyển kho', icon: TransfersIcon },
+  { to: '/customers', label: 'Khách hàng', icon: CustomersIcon },
+  { to: '/discounts', label: 'Khuyến mãi', icon: DiscountsIcon },
+  { to: '/price-lists', label: 'Bảng giá', icon: PriceListsIcon },
 ])
 
 export const settingsNavigation = linkOptions([
-  { to: '/channels', label: 'Sales channels', icon: ChannelsIcon },
-  { to: '/customer-groups', label: 'Customer groups', icon: GroupsIcon },
-  { to: '/shipping', label: 'Shipping', icon: ShippingIcon },
-  { to: '/locations', label: 'Locations', icon: LocationsIcon },
+  { to: '/channels', label: 'Kênh bán hàng', icon: ChannelsIcon },
+  { to: '/customer-groups', label: 'Nhóm khách hàng', icon: GroupsIcon },
+  { to: '/shipping', label: 'Vận chuyển', icon: ShippingIcon },
+  { to: '/locations', label: 'Địa điểm', icon: LocationsIcon },
 ])
 
 /** Only admins see these. */
-export const adminNavigation = linkOptions([{ to: '/users', label: 'Staff', icon: UsersIcon }])
+export const adminNavigation = linkOptions([{ to: '/users', label: 'Nhân viên', icon: UsersIcon }])

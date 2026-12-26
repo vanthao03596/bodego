@@ -45,12 +45,12 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
       className="rounded-lg border border-red-200 bg-red-50 p-5 dark:border-red-900/70 dark:bg-red-950/40"
     >
       <h2 className="font-semibold text-red-900 dark:text-red-200">
-        {error instanceof ApiError ? 'This section could not be loaded' : 'Something went wrong'}
+        {error instanceof ApiError ? 'Không tải được phần này' : 'Đã xảy ra lỗi'}
       </h2>
       <p className="mt-1 text-sm text-red-800 dark:text-red-300">{errorMessage(error)}</p>
       <Button className="mt-4" size="sm" onClick={retry} disabled={retrying}>
         {retrying ? <Spinner className="size-3.5" /> : <RefreshIcon className="size-3.5" />}
-        Try again
+        Thử lại
       </Button>
     </div>
   )
@@ -60,11 +60,11 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
 export function RootErrorScreen({ error }: ErrorComponentProps) {
   return (
     <FullScreenMessage
-      title="The app hit an unexpected error"
+      title="Ứng dụng gặp lỗi bất ngờ"
       description={errorMessage(error)}
       action={
         <Button variant="primary" onClick={() => window.location.reload()}>
-          Reload the page
+          Tải lại trang
         </Button>
       }
     />
@@ -72,8 +72,8 @@ export function RootErrorScreen({ error }: ErrorComponentProps) {
 }
 
 export function NotFoundPanel({
-  title = 'Page not found',
-  description = 'The page you were looking for does not exist or has moved.',
+  title = 'Không tìm thấy trang',
+  description = 'Trang bạn tìm không tồn tại hoặc đã được chuyển đi.',
   action,
 }: {
   title?: string
@@ -88,7 +88,7 @@ export function NotFoundPanel({
       <div className="mt-5">
         {action ?? (
           <ButtonLink {...homeLink} variant="secondary">
-            Go to the home page
+            Về trang chủ
           </ButtonLink>
         )}
       </div>
@@ -99,11 +99,11 @@ export function NotFoundPanel({
 export function NotFoundScreen() {
   return (
     <FullScreenMessage
-      title="Page not found"
-      description="The address may be mistyped, or the page has moved."
+      title="Không tìm thấy trang"
+      description="Có thể địa chỉ bị gõ sai hoặc trang đã được chuyển đi."
       action={
         <ButtonLink {...homeLink} variant="primary">
-          Go to the home page
+          Về trang chủ
         </ButtonLink>
       }
     />
@@ -117,7 +117,7 @@ export function PendingPanel() {
       className="flex items-center justify-center gap-2 py-16 text-sm text-gray-500 dark:text-gray-400"
     >
       <Spinner />
-      Loading
+      Đang tải
     </div>
   )
 }

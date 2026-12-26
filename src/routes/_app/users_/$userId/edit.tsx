@@ -24,19 +24,19 @@ function EditUser() {
   return (
     <UserForm
       values={{ name: user.name, email: user.email, role: user.role, status: user.status }}
-      submitLabel={saving ? 'Saving' : 'Save changes'}
+      submitLabel={saving ? 'Đang lưu' : 'Lưu thay đổi'}
       saving={saving}
       error={save.error}
       cancel={
         <ButtonLink to="/users/$userId" params={{ userId: user.id }}>
-          Cancel
+          Hủy
         </ButtonLink>
       }
       // Only the edited fields, so saving never undoes someone else's change to another one.
       onSubmit={(_values, changes) =>
         save.mutate(changes, {
           onSuccess: async (saved) => {
-            toast.success(`Saved changes to ${saved.name}.`)
+            toast.success(`Đã lưu thay đổi cho ${saved.name}.`)
             // The document title comes from this user's loader data, so that
             // loader runs again (it answers from the cache). Only that one: an
             // invalidated route shows its pending skeleton at once on the next

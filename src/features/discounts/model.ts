@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
-import { toLocalInput } from '../../lib/format'
+import { formatCount, toLocalInput } from '../../lib/format'
 import {
   formatMoney,
   moneyText,
@@ -19,28 +19,28 @@ export const discountKinds = [
 ] as const
 export type DiscountKind = (typeof discountKinds)[number]
 export const discountKindLabels: Record<DiscountKind, string> = {
-  amount_off_order: 'Amount off the order',
-  amount_off_products: 'Amount off products',
-  buy_x_get_y: 'Buy X, get Y',
-  free_shipping: 'Free shipping',
+  amount_off_order: 'Giảm giá đơn hàng',
+  amount_off_products: 'Giảm giá sản phẩm',
+  buy_x_get_y: 'Mua X tặng Y',
+  free_shipping: 'Miễn phí vận chuyển',
 }
 
 export const discountMethods = ['code', 'automatic'] as const
 export type DiscountMethod = (typeof discountMethods)[number]
 export const discountMethodLabels: Record<DiscountMethod, string> = {
-  code: 'With a code',
-  automatic: 'Automatic',
+  code: 'Nhập mã',
+  automatic: 'Tự động',
 }
 
 export const valueTypes = ['percentage', 'fixed'] as const
-export const valueTypeLabels = { percentage: 'Percentage', fixed: 'Amount' }
+export const valueTypeLabels = { percentage: 'Phần trăm', fixed: 'Số tiền' }
 
 export const discountStatuses = ['active', 'scheduled', 'expired'] as const
 export type DiscountStatus = (typeof discountStatuses)[number]
 export const discountStatusLabels: Record<DiscountStatus, string> = {
-  active: 'Active',
-  scheduled: 'Scheduled',
-  expired: 'Ended',
+  active: 'Đang chạy',
+  scheduled: 'Sắp chạy',
+  expired: 'Đã kết thúc',
 }
 export const discountStatusTones: Record<DiscountStatus, BadgeTone> = {
   active: 'green',
@@ -66,20 +66,20 @@ export const discountRowSchema = z.object({
 })
 export type DiscountRow = z.infer<typeof discountRowSchema>
 
-/** "10% off the order". */
+/** "Giảm 10% cho đơn hàng". */
 export function describeDiscount({
   kind,
   valueType,
   value,
 }: Pick<DiscountRow, 'kind' | 'valueType' | 'value'>) {
-  if (kind === 'free_shipping') return 'Free shipping'
-  const amount = valueType === 'percentage' ? `${value / 100}%` : formatMoney(value)
+  if (kind === 'free_shipping') return 'Miễn phí vận chuyển'
+  const amount = valueType === 'percentage' ? `${formatCount(value / 100)}%` : formatMoney(value)
   if (kind === 'buy_x_get_y') {
     return valueType === 'percentage' && value === 10_000
-      ? 'Buy X, get Y free'
-      : `Buy X, get ${amount} off Y`
+      ? 'Mua X tặng Y miễn phí'
+      : `Mua X, giảm ${amount} cho Y`
   }
-  return `${amount} off ${kind === 'amount_off_order' ? 'the order' : 'products'}`
+  return `Giảm ${amount} cho ${kind === 'amount_off_order' ? 'đơn hàng' : 'sản phẩm'}`
 }
 
 export const targetSchema = z.object({
@@ -124,7 +124,7 @@ export type Discount = z.infer<typeof discountSchema>
 
 export const discountFormSchema = z
   .object({
-    title: z.string().trim().min(1, 'Enter a name.').max(200, 'Keep it under 200 characters.'),
+    title: z.string().trim().min(1, 'Nhập tên.').max(200, 'Nhập tối đa 200 ký tự.'),
     method: z.enum(discountMethods),
     kind: z.enum(discountKinds),
     valueType: z.enum(valueTypes),
@@ -143,7 +143,7 @@ export const discountFormSchema = z
     combinesProduct: z.boolean(),
     combinesOrder: z.boolean(),
     combinesShipping: z.boolean(),
-    startsAt: z.string().min(1, 'Choose when it starts.'),
+    startsAt: z.string().min(1, 'Chọn thời điểm bắt đầu.'),
     endsAt: z.string(),
     /** One per line. */
     codes: z.string(),
@@ -163,21 +163,22 @@ export const discountFormSchema = z
     const valueType = kind === 'free_shipping' ? ('percentage' as const) : form.valueType
     if (kind !== 'free_shipping') {
       if (valueType === 'percentage') {
-        value = form.value.trim() === '' ? NaN : Math.round(Number(form.value) * 100)
-        if (!(value > 0 && value <= 10_000)) issue('value', 'Enter a percentage, 100 at most.')
+        value =
+          form.value.trim() === '' ? NaN : Math.round(Number(form.value.replace(',', '.')) * 100)
+        if (!(value > 0 && value <= 10_000)) issue('value', 'Nhập phần trăm, tối đa 100.')
       } else {
         value = parseMoney(form.value)
-        if (!(value > 0)) issue('value', 'Enter an amount.')
+        if (!(value > 0)) issue('value', 'Nhập số tiền.')
       }
     }
     const codes = form.method === 'code' ? form.codes.split(/\s+/).filter(Boolean) : []
-    if (form.method === 'code' && codes.length === 0) issue('codes', 'Add at least one code.')
-    if (isBuy && form.buysQuantity === null) issue('buysQuantity', 'Enter how many.')
-    if (isBuy && form.getsQuantity === null) issue('getsQuantity', 'Enter how many.')
-    if (isBuy && !form.buysAll && form.buys.length === 0) issue('buys', 'Choose products.')
-    if (onProducts && !form.getsAll && form.gets.length === 0) issue('gets', 'Choose products.')
+    if (form.method === 'code' && codes.length === 0) issue('codes', 'Thêm ít nhất một mã.')
+    if (isBuy && form.buysQuantity === null) issue('buysQuantity', 'Nhập số lượng.')
+    if (isBuy && form.getsQuantity === null) issue('getsQuantity', 'Nhập số lượng.')
+    if (isBuy && !form.buysAll && form.buys.length === 0) issue('buys', 'Chọn sản phẩm.')
+    if (onProducts && !form.getsAll && form.gets.length === 0) issue('gets', 'Chọn sản phẩm.')
     if (form.endsAt && form.endsAt <= form.startsAt) {
-      issue('endsAt', 'The end must be after the start.')
+      issue('endsAt', 'Thời điểm kết thúc phải sau thời điểm bắt đầu.')
     }
 
     // What belongs to another kind of discount is cleared, not sent along.
@@ -238,7 +239,9 @@ export const toDiscountForm = (discount: Discount): DiscountForm => ({
   kind: discount.kind,
   valueType: discount.valueType,
   value:
-    discount.valueType === 'percentage' ? String(discount.value / 100) : moneyText(discount.value),
+    discount.valueType === 'percentage'
+      ? formatCount(discount.value / 100)
+      : moneyText(discount.value),
   perItem: discount.perItem,
   maxShippingPrice: moneyText(discount.maxShippingPrice),
   minSubtotal: moneyText(discount.minSubtotal),

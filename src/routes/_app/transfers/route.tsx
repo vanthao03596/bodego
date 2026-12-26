@@ -24,7 +24,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/transfers')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
-  head: () => ({ meta: [{ title: pageTitle('Transfers') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Chuyển kho') }] }),
   component: TransfersLayout,
 })
 
@@ -34,20 +34,20 @@ function TransfersLayout() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Transfers"
-        description="Stock on its way from a supplier, or from one location to another."
+        title="Chuyển kho"
+        description="Hàng đang về từ nhà cung cấp hoặc chuyển giữa các địa điểm."
         actions={
           canEdit && (
             <ButtonLink to="/transfers/new" variant="primary">
               <PlusIcon />
-              New transfer
+              Tạo phiếu chuyển
             </ButtonLink>
           )
         }
       />
-      <ListToolbar placeholder="Reference or location" filtered={status !== undefined}>
+      <ListToolbar placeholder="Mã tham chiếu hoặc địa điểm" filtered={status !== undefined}>
         <FilterChips
-          label="Status"
+          label="Trạng thái"
           param="status"
           options={transferStatuses}
           labels={transferStatusLabels}

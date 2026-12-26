@@ -23,7 +23,7 @@ export const Route = createFileRoute('/_app/collections/')({
 const columns: Array<Column<CollectionRow, CollectionSortKey>> = [
   {
     id: 'title',
-    header: 'Collection',
+    header: 'Bộ sưu tập',
     sortKey: 'title',
     cell: (collection) => (
       <RowLink to="/collections/$collectionId" params={{ collectionId: collection.id }}>
@@ -33,14 +33,13 @@ const columns: Array<Column<CollectionRow, CollectionSortKey>> = [
   },
   {
     id: 'kind',
-    header: 'Products are',
+    header: 'Cách chọn sản phẩm',
     className: 'text-gray-600 dark:text-gray-400',
-    cell: (collection) =>
-      collection.conditionCount > 0 ? 'Added by conditions' : 'Chosen by hand',
+    cell: (collection) => (collection.conditionCount > 0 ? 'Theo điều kiện' : 'Chọn thủ công'),
   },
   {
     id: 'productCount',
-    header: 'Products',
+    header: 'Sản phẩm',
     sortKey: 'productCount',
     sortFirst: 'desc',
     align: 'right',
@@ -55,8 +54,8 @@ function CollectionsResults() {
   return (
     <ListResults
       data={data}
-      caption="Collections"
-      noun={{ one: 'collection', other: 'collections' }}
+      caption="Bộ sưu tập"
+      noun="bộ sưu tập"
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}

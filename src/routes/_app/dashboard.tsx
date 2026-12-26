@@ -35,15 +35,15 @@ export const Route = createFileRoute('/_app/dashboard')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, context.summaryQueryOptions)
   },
-  head: () => ({ meta: [{ title: pageTitle('Dashboard') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Tổng quan') }] }),
   pendingComponent: DashboardPending,
   component: DashboardPage,
 })
 
 const rangeLabels: Record<DashboardRange, string> = {
-  '7d': '7 days',
-  '30d': '30 days',
-  '90d': '90 days',
+  '7d': '7 ngày',
+  '30d': '30 ngày',
+  '90d': '90 ngày',
 }
 
 function DashboardPage() {
@@ -55,10 +55,10 @@ function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dashboard"
-        description={`The last ${rangeLabels[range]}, compared with the ${rangeLabels[range]} before.`}
+        title="Tổng quan"
+        description={`${rangeLabels[range]} gần đây, so với ${rangeLabels[range]} trước đó.`}
         actions={
-          <SegmentedControl label="Reporting period">
+          <SegmentedControl label="Khoảng thời gian">
             {dashboardRanges.map((value) => (
               <SegmentLink
                 key={value}
@@ -79,12 +79,12 @@ function DashboardPage() {
         <KpiGrid summary={summary} range={range} />
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <Card>
-            <CardHeader title="Sales per day" />
+            <CardHeader title="Doanh thu theo ngày" />
             <ColumnChart
-              title="Sales per day"
+              title="Doanh thu theo ngày"
               data={summary.daily.map((point) => ({
                 key: point.date,
-                label: `${formatDayLong(point.date)}, ${formatCount(point.orders)} ${point.orders === 1 ? 'order' : 'orders'}`,
+                label: `${formatDayLong(point.date)}, ${formatCount(point.orders)} đơn hàng`,
                 axisLabel: formatDayShort(point.date),
                 value: point.sales,
               }))}
@@ -94,11 +94,11 @@ function DashboardPage() {
           </Card>
           <div className="space-y-6">
             <Card>
-              <CardHeader title="To do" />
+              <CardHeader title="Việc cần làm" />
               <Todo todo={summary.todo} />
             </Card>
             <Card>
-              <CardHeader title="Best sellers" />
+              <CardHeader title="Bán chạy nhất" />
               <BestSellers products={summary.bestSellers} />
             </Card>
           </div>
@@ -109,7 +109,7 @@ function DashboardPage() {
 }
 
 function KpiGrid({ summary, range }: { summary: DashboardSummary; range: DashboardRange }) {
-  const comparison = `vs previous ${rangeDays[range]} days`
+  const comparison = `so với ${rangeDays[range]} ngày trước`
   const { sales, orders, customers } = summary
   const average = (period: 'current' | 'previous') =>
     orders[period] === 0 ? 0 : Math.round(sales[period] / orders[period])
@@ -117,25 +117,25 @@ function KpiGrid({ summary, range }: { summary: DashboardSummary; range: Dashboa
   return (
     <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatTile
-        label="Sales"
+        label="Doanh thu"
         value={formatMoney(sales.current)}
         change={sales}
         comparison={comparison}
       />
       <StatTile
-        label="Orders"
+        label="Đơn hàng"
         value={formatCount(orders.current)}
         change={orders}
         comparison={comparison}
       />
       <StatTile
-        label="Average order"
+        label="Giá trị đơn trung bình"
         value={formatMoney(averages.current)}
         change={averages}
         comparison={comparison}
       />
       <StatTile
-        label="New customers"
+        label="Khách hàng mới"
         value={formatCount(customers.current)}
         change={customers}
         comparison={comparison}
@@ -150,10 +150,10 @@ const todoStyles =
 /** What's waiting right now, whatever the period above. */
 function Todo({ todo }: { todo: DashboardSummary['todo'] }) {
   const orders = [
-    { needs: 'shipping', label: 'Orders to ship', count: todo.toShip },
-    { needs: 'payment', label: 'Orders to collect', count: todo.unpaid, amount: todo.unpaidAmount },
-    { needs: 'refund', label: 'Customers to refund', count: todo.owed, amount: todo.owedAmount },
-    { needs: 'return', label: 'Open returns', count: todo.openReturns },
+    { needs: 'shipping', label: 'Đơn chờ giao', count: todo.toShip },
+    { needs: 'payment', label: 'Đơn chờ thu tiền', count: todo.unpaid, amount: todo.unpaidAmount },
+    { needs: 'refund', label: 'Khách chờ hoàn tiền', count: todo.owed, amount: todo.owedAmount },
+    { needs: 'return', label: 'Phiếu trả hàng đang mở', count: todo.openReturns },
   ] as const
   return (
     <ul className="pt-2 pb-3">
@@ -174,7 +174,7 @@ function Todo({ todo }: { todo: DashboardSummary['todo'] }) {
       ))}
       <li>
         <Link to="/inventory" search={{ low: 'true' }} className={todoStyles}>
-          <span>Variants low on stock</span>
+          <span>Biến thể sắp hết hàng</span>
           <span className="font-semibold tabular-nums">{formatCount(todo.lowStock)}</span>
         </Link>
       </li>
@@ -186,7 +186,7 @@ function BestSellers({ products }: { products: DashboardSummary['bestSellers'] }
   if (products.length === 0) {
     return (
       <p className="px-5 pt-3 pb-5 text-sm text-gray-600 dark:text-gray-400">
-        Nothing sold in this period.
+        Chưa bán được gì trong thời gian này.
       </p>
     )
   }
@@ -206,7 +206,7 @@ function BestSellers({ products }: { products: DashboardSummary['bestSellers'] }
                 {title}
               </Link>
             )}
-            <p className="text-gray-600 dark:text-gray-400">{formatCount(quantity)} sold</p>
+            <p className="text-gray-600 dark:text-gray-400">Đã bán {formatCount(quantity)}</p>
           </div>
           <span className="shrink-0 tabular-nums">{formatMoney(sales)}</span>
         </li>
@@ -217,7 +217,7 @@ function BestSellers({ products }: { products: DashboardSummary['bestSellers'] }
 
 function DashboardPending() {
   return (
-    <div className="space-y-6" role="status" aria-label="Loading dashboard">
+    <div className="space-y-6" role="status" aria-label="Đang tải trang tổng quan">
       <div className="space-y-2">
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-4 w-80 max-w-full" />

@@ -53,18 +53,18 @@ export function PriceListForm({
   return (
     <form onSubmit={submit} noValidate>
       <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-6">
-        <FormSection title="Price list">
+        <FormSection title="Bảng giá">
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
-              label="Name"
+              label="Tên"
               autoComplete="off"
               error={errors.name?.message}
               {...register('name')}
             />
             <TextField
-              label="Change every price by (%)"
+              label="Thay đổi mọi giá (%)"
               autoComplete="off"
-              hint="-10 makes everything 10% cheaper. 0 keeps the normal prices."
+              hint="-10 là giảm mọi giá 10%. 0 là giữ giá gốc."
               error={errors.adjustmentBps?.message}
               {...register('adjustmentBps')}
             />
@@ -72,11 +72,11 @@ export function PriceListForm({
         </FormSection>
 
         <FormSection
-          title="Who gets it"
-          description="When several lists apply to a customer, the one with the lowest priority number is used. Orders that staff enter have no channel."
+          title="Đối tượng áp dụng"
+          description="Khi một khách thuộc nhiều bảng giá, bảng có số ưu tiên nhỏ nhất được dùng. Đơn do nhân viên tạo không có kênh."
         >
           {assignments.fields.length === 0 && (
-            <p className="text-sm text-gray-500 dark:text-gray-400">Nobody yet.</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Chưa có ai.</p>
           )}
           {assignments.fields.map((field, index) => (
             <div
@@ -84,19 +84,19 @@ export function PriceListForm({
               className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_auto]"
             >
               <FormSelectField
-                label="Customers"
+                label="Khách hàng"
                 control={control}
                 name={`assignments.${index}.groupId`}
-                options={[{ value: '', label: 'Everyone' }, ...recordOptions(groups.items)]}
+                options={[{ value: '', label: 'Mọi khách' }, ...recordOptions(groups.items)]}
               />
               <FormSelectField
-                label="Sales channel"
+                label="Kênh bán hàng"
                 control={control}
                 name={`assignments.${index}.channelId`}
-                options={[{ value: '', label: 'Any' }, ...recordOptions(channels.items)]}
+                options={[{ value: '', label: 'Tất cả' }, ...recordOptions(channels.items)]}
               />
               <TextField
-                label="Priority"
+                label="Ưu tiên"
                 inputMode="numeric"
                 autoComplete="off"
                 error={errors.assignments?.[index]?.priority?.message}
@@ -105,7 +105,7 @@ export function PriceListForm({
               <Button
                 variant="ghost"
                 className="justify-self-start sm:mt-5"
-                aria-label="Remove these customers"
+                aria-label="Bỏ nhóm khách này"
                 onClick={() => assignments.remove(index)}
               >
                 <CloseIcon />
@@ -118,17 +118,17 @@ export function PriceListForm({
             onClick={() => assignments.append({ channelId: '', groupId: '', priority: '100' })}
           >
             <PlusIcon />
-            Add customers
+            Thêm đối tượng
           </Button>
         </FormSection>
 
         <FormSection
-          title="Prices for single products"
-          description="These replace the percentage. Add a variant again to give another price from a larger quantity."
+          title="Giá riêng cho từng sản phẩm"
+          description="Giá này thay cho phần trăm. Thêm lại cùng biến thể để đặt giá khác khi mua nhiều."
         >
           <SearchPicker
-            label="Add a product"
-            placeholder="Title or SKU"
+            label="Thêm sản phẩm"
+            placeholder="Tên hoặc SKU"
             query={variantSearch}
             items={(page) => page.items}
             option={(variant) => ({
@@ -155,13 +155,13 @@ export function PriceListForm({
               <table className="w-full min-w-[34rem] text-left text-sm">
                 <thead className="text-xs text-gray-600 dark:text-gray-400">
                   <tr>
-                    {['Product', 'Normal price', 'From quantity', 'Price'].map((heading) => (
+                    {['Sản phẩm', 'Giá gốc', 'Từ số lượng', 'Giá'].map((heading) => (
                       <th key={heading} scope="col" className="pr-3 pb-1.5 font-medium">
                         {heading}
                       </th>
                     ))}
                     <th scope="col">
-                      <span className="sr-only">Remove</span>
+                      <span className="sr-only">Bỏ</span>
                     </th>
                   </tr>
                 </thead>
@@ -177,8 +177,8 @@ export function PriceListForm({
                         <td className="py-2.5 pr-3 tabular-nums">{formatMoney(field.basePrice)}</td>
                         {(
                           [
-                            ['minQty', 'From quantity', 'w-24'],
-                            ['price', 'Price', 'w-32'],
+                            ['minQty', 'Từ số lượng', 'w-24'],
+                            ['price', 'Giá', 'w-32'],
                           ] as const
                         ).map(([column, label, width]) => (
                           <td key={column} className="py-1.5 pr-3">
@@ -201,7 +201,7 @@ export function PriceListForm({
                           <Button
                             variant="ghost"
                             size="sm"
-                            aria-label={`Remove ${name}`}
+                            aria-label={`Bỏ ${name}`}
                             onClick={() => prices.remove(index)}
                           >
                             <CloseIcon />

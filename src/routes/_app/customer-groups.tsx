@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_app/customer-groups')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allGroupsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Customer groups') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Nhóm khách hàng') }] }),
   pendingComponent: () => <ListSkeleton />,
   component: GroupsPage,
 })
@@ -28,29 +28,29 @@ function GroupsPage() {
   const { data } = useSuspenseQuery(allGroupsQuery)
   return (
     <SimpleList
-      title="Customer groups"
-      description="Discounts can be limited to a group."
-      noun="group"
+      title="Nhóm khách hàng"
+      description="Khuyến mãi có thể chỉ dành cho một nhóm."
+      noun="nhóm"
       rows={data.items}
       columns={[
         {
           id: 'name',
-          header: 'Name',
+          header: 'Tên',
           cell: ({ name }) => <span className="font-medium">{name}</span>,
         },
         {
           id: 'minOrders',
-          header: 'Joins by itself',
+          header: 'Tự động vào nhóm',
           cell: ({ minOrders }) =>
             minOrders === null
-              ? 'Never'
+              ? 'Không'
               : minOrders === 1
-                ? 'After the first order'
-                : `After ${formatCount(minOrders)} orders`,
+                ? 'Sau đơn đầu tiên'
+                : `Sau ${formatCount(minOrders)} đơn`,
         },
         {
           id: 'memberCount',
-          header: 'Added by hand',
+          header: 'Thêm thủ công',
           align: 'right',
           cell: ({ id, memberCount }) =>
             memberCount > 0 ? (
@@ -67,7 +67,7 @@ function GroupsPage() {
         },
       ]}
       remove={groupsResource.mutations.remove}
-      deleteDescription="The customers in it stay. A group that a discount is limited to can't be deleted."
+      deleteDescription="Khách trong nhóm vẫn còn. Không xóa được nhóm đang gắn với khuyến mãi."
       form={(group, onClose) => <GroupDialog group={group} onClose={onClose} />}
     />
   )
@@ -80,7 +80,7 @@ function GroupDialog({ group, onClose }: { group: CustomerGroup | null; onClose:
   const done = {
     onSuccess: ({ name }: CustomerGroup) => {
       onClose()
-      toast.success(`Saved ${name}.`)
+      toast.success(`Đã lưu ${name}.`)
     },
   }
   const {
@@ -97,8 +97,8 @@ function GroupDialog({ group, onClose }: { group: CustomerGroup | null; onClose:
 
   return (
     <FormDialog
-      title={group ? 'Edit group' : 'New group'}
-      submitLabel="Save"
+      title={group ? 'Sửa nhóm' : 'Thêm nhóm'}
+      submitLabel="Lưu"
       pending={save.isPending}
       error={save.error}
       disabled={!isDirty}
@@ -106,16 +106,16 @@ function GroupDialog({ group, onClose }: { group: CustomerGroup | null; onClose:
       onClose={onClose}
     >
       <TextField
-        label="Name"
+        label="Tên"
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
       />
       <TextField
-        label="Orders needed to join by itself"
+        label="Số đơn để tự động vào nhóm"
         inputMode="numeric"
         autoComplete="off"
-        hint="Leave empty to only add customers by hand, on their own page."
+        hint="Để trống nếu chỉ thêm khách thủ công ở trang của khách."
         error={errors.minOrders?.message}
         {...register('minOrders')}
       />

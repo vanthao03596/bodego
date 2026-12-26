@@ -82,8 +82,8 @@ export function SearchPicker<TData, T, TKey extends QueryKey>({
             {search.error
               ? errorMessage(search.error)
               : search.isPending
-                ? 'Searching'
-                : 'Nothing found'}
+                ? 'Đang tìm'
+                : 'Không tìm thấy'}
           </ComboboxEmpty>
           <ComboboxList>
             {found.map(({ key, label: name, detail }) => (
@@ -129,7 +129,7 @@ export function PickedList<T>({
             <span className="truncate">{label}</span>
             <Button
               data-variant="ghost"
-              aria-label={`Remove ${label}`}
+              aria-label={`Bỏ ${label}`}
               onClick={() => onRemove(item)}
               className="size-6"
             >

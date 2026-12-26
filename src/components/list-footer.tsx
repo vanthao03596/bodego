@@ -8,12 +8,12 @@ import { Pagination } from './pagination'
 interface ListFooterProps {
   result: Page<unknown>
   /** Names the rows in the summary line. */
-  noun: { one: string; other: string }
-  /** Shows a "Rows per page" select when given. */
+  noun: string
+  /** Shows a "Số dòng mỗi trang" select when given. */
   onPageSizeChange?: (pageSize: PageSize) => void
 }
 
-/** "Showing 1 to 25 of 400 users", rows per page, and page links. */
+/** "Hiển thị 1 đến 25 trong 400 đơn hàng", rows per page, and page links. */
 export function ListFooter({ result, noun, onPageSizeChange }: ListFooterProps) {
   const { items, total, page, pageSize, pageCount } = result
   const first = (page - 1) * pageSize + 1
@@ -22,13 +22,12 @@ export function ListFooter({ result, noun, onPageSizeChange }: ListFooterProps) 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <p className="text-sm text-gray-600 tabular-nums dark:text-gray-400">
-        Showing {formatCount(first)} to {formatCount(last)} of {formatCount(total)}{' '}
-        {total === 1 ? noun.one : noun.other}
+        Hiển thị {formatCount(first)} đến {formatCount(last)} trong {formatCount(total)} {noun}
       </p>
       <div className="flex flex-wrap items-center gap-4">
         {onPageSizeChange && (
           <SelectField
-            label="Rows per page"
+            label="Số dòng mỗi trang"
             className="flex-row items-center gap-2 whitespace-nowrap"
             options={pageSizes.map((size) => ({ value: String(size), label: String(size) }))}
             value={String(pageSize)}

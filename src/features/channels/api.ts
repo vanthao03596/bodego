@@ -11,7 +11,7 @@ export const channelSchema = z.object({
 export type Channel = z.infer<typeof channelSchema>
 
 export const channelFormSchema = z.object({
-  name: z.string().trim().min(1, 'Enter a name.').max(100, 'Keep it under 100 characters.'),
+  name: z.string().trim().min(1, 'Nhập tên.').max(100, 'Nhập tối đa 100 ký tự.'),
 })
 type ChannelInput = z.output<typeof channelFormSchema>
 

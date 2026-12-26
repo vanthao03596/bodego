@@ -28,7 +28,7 @@ export const Route = createFileRoute('/_app/transfers/')({
 const columns: Array<Column<TransferRow, TransferSortKey>> = [
   {
     id: 'id',
-    header: 'Transfer',
+    header: 'Phiếu chuyển',
     cell: ({ id, reference }) => (
       <>
         <RowLink to="/transfers/$transferId" params={{ transferId: id }}>
@@ -38,31 +38,31 @@ const columns: Array<Column<TransferRow, TransferSortKey>> = [
       </>
     ),
   },
-  { id: 'from', header: 'From', cell: ({ from }) => from ?? supplierLabel },
-  { id: 'to', header: 'To', cell: ({ to }) => to },
+  { id: 'from', header: 'Từ', cell: ({ from }) => from ?? supplierLabel },
+  { id: 'to', header: 'Đến', cell: ({ to }) => to },
   {
     id: 'status',
-    header: 'Status',
+    header: 'Trạng thái',
     cell: ({ status }) => (
       <Badge tone={transferStatusTones[status]}>{transferStatusLabels[status]}</Badge>
     ),
   },
   {
     id: 'received',
-    header: 'Received',
+    header: 'Đã nhận',
     align: 'right',
-    cell: ({ received, quantity }) => `${formatCount(received)} of ${formatCount(quantity)}`,
+    cell: ({ received, quantity }) => `${formatCount(received)}/${formatCount(quantity)}`,
   },
   {
     id: 'expectedOn',
-    header: 'Expected',
+    header: 'Dự kiến',
     sortKey: 'expectedOn',
     className: 'whitespace-nowrap',
     cell: ({ expectedOn }) => expectedOn && formatDayLong(expectedOn),
   },
   {
     id: 'createdAt',
-    header: 'Sent',
+    header: 'Ngày gửi',
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-gray-600 dark:text-gray-400',
@@ -77,8 +77,8 @@ function TransfersResults() {
   return (
     <ListResults
       data={data}
-      caption="Transfers"
-      noun={{ one: 'transfer', other: 'transfers' }}
+      caption="Chuyển kho"
+      noun="phiếu chuyển"
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}

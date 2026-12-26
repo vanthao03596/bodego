@@ -21,25 +21,25 @@ beforeEach(() => {
 
 it('an agent can find every control of a form, and fill it in', async () => {
   await openApp('/users/1/edit')
-  await screen.findByRole('textbox', { name: 'Name' })
+  await screen.findByRole('textbox', { name: 'Tên' })
 
   const controls = agent
     .snapshot()
     .filter(({ offPage, component }) => !offPage && component !== 'more' && component !== 'closed')
   expect(controls.filter(({ label }) => !label)).toEqual([])
   expect(controls.map(({ label }) => label)).toEqual(
-    expect.arrayContaining(['Name', 'Email', 'Role', 'Status', 'Save changes']),
+    expect.arrayContaining(['Tên', 'Email', 'Vai trò', 'Trạng thái', 'Lưu thay đổi']),
   )
 
   const filled = await agent.act({
     steps: [
-      { ref: 'Name', action: 'setValue', args: ['Ann Marie'] },
-      { ref: 'Role', action: 'setValue', args: ['Editor'] },
+      { ref: 'Tên', action: 'setValue', args: ['Ann Marie'] },
+      { ref: 'Vai trò', action: 'setValue', args: ['Biên tập viên'] },
     ],
   })
   expect(filled).toMatchObject({ ok: true })
 
-  const saved = await agent.act({ steps: [{ ref: 'Save changes', action: 'press' }] })
+  const saved = await agent.act({ steps: [{ ref: 'Lưu thay đổi', action: 'press' }] })
   expect(saved).toMatchObject({ ok: true })
   await screen.findByRole('heading', { name: 'Ann Marie' })
   expect(api.user).toMatchObject({ name: 'Ann Marie', role: 'editor' })
@@ -47,12 +47,12 @@ it('an agent can find every control of a form, and fill it in', async () => {
 
 it('an agent needs a person to delete', async () => {
   await openApp('/users/1')
-  await screen.findByRole('button', { name: 'Delete' })
-  await agent.act({ steps: [{ ref: 'Delete', action: 'press' }] })
-  await screen.findByRole('alertdialog', { name: 'Delete Ann Lee?' })
+  await screen.findByRole('button', { name: 'Xóa' })
+  await agent.act({ steps: [{ ref: 'Xóa', action: 'press' }] })
+  await screen.findByRole('alertdialog', { name: 'Xóa Ann Lee?' })
   const confirm = () =>
     agent.act({
-      steps: [{ ref: 'Delete Ann Lee?', action: 'press', args: ['Delete person'] }],
+      steps: [{ ref: 'Xóa Ann Lee?', action: 'press', args: ['Xóa nhân viên'] }],
     })
 
   expect((await confirm()).ok).toBe(false)
@@ -61,6 +61,6 @@ it('an agent needs a person to delete', async () => {
   approve = true
   const allowed = await confirm()
   expect(allowed).toMatchObject({ ok: true })
-  await screen.findByText('Deleted Ann Lee.')
+  await screen.findByText('Đã xóa Ann Lee.')
   expect(api.deleted).toBe(true)
 })

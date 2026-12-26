@@ -6,9 +6,9 @@ import { optionalWhole } from '../../lib/money'
 export const customerStates = ['guest', 'active', 'disabled'] as const
 export type CustomerState = (typeof customerStates)[number]
 export const customerStateLabels: Record<CustomerState, string> = {
-  guest: 'No account',
-  active: 'Has account',
-  disabled: 'Blocked',
+  guest: 'Chưa có tài khoản',
+  active: 'Có tài khoản',
+  disabled: 'Đã chặn',
 }
 export const customerStateTones: Record<CustomerState, BadgeTone> = {
   guest: 'gray',
@@ -45,7 +45,7 @@ export type Address = z.infer<typeof addressSchema>
 
 export const addressLines = (address: Address) =>
   [
-    [address.first_name, address.last_name].filter(Boolean).join(' '),
+    [address.last_name, address.first_name].filter(Boolean).join(' '),
     address.address1,
     [address.ward, address.city].filter(Boolean).join(', '),
     address.country,
@@ -70,10 +70,10 @@ export const customerSchema = z.object({
 export type Customer = z.infer<typeof customerSchema>
 
 export const customerName = (customer: Customer) =>
-  [customer.firstName, customer.lastName].filter(Boolean).join(' ') ||
+  [customer.lastName, customer.firstName].filter(Boolean).join(' ') ||
   customer.email ||
   customer.phone ||
-  'Customer'
+  'Khách hàng'
 
 const addressFields = z.object({
   first_name: z.string().trim(),
@@ -86,7 +86,7 @@ const addressFields = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^([A-Z]{2})?$/, 'Use a two-letter code such as VN.'),
+    .regex(/^([A-Z]{2})?$/, 'Dùng mã hai chữ cái, ví dụ VN.'),
 })
 /** An address with nothing but the prefilled country is no address. */
 export const addressFormSchema = addressFields.transform((address) => {
@@ -108,10 +108,10 @@ export const toAddressForm = (address: Address | null): AddressForm => ({
 const nullIfEmpty = (text: string) => text || null
 
 export const customerFormSchema = z.object({
-  firstName: z.string().trim().max(100, 'Keep it under 100 characters.').transform(nullIfEmpty),
-  lastName: z.string().trim().max(100, 'Keep it under 100 characters.').transform(nullIfEmpty),
-  email: z.union([z.literal(''), z.email('Enter a valid email address.')]).transform(nullIfEmpty),
-  phone: z.string().trim().max(30, 'Keep it under 30 characters.').transform(nullIfEmpty),
+  firstName: z.string().trim().max(100, 'Nhập tối đa 100 ký tự.').transform(nullIfEmpty),
+  lastName: z.string().trim().max(100, 'Nhập tối đa 100 ký tự.').transform(nullIfEmpty),
+  email: z.union([z.literal(''), z.email('Nhập địa chỉ email hợp lệ.')]).transform(nullIfEmpty),
+  phone: z.string().trim().max(30, 'Nhập tối đa 30 ký tự.').transform(nullIfEmpty),
   state: z.enum(customerStates),
   acceptsMarketing: z.boolean(),
   groupIds: z.array(z.number()),
@@ -145,7 +145,7 @@ export const groupSchema = z.object({
 export type CustomerGroup = z.infer<typeof groupSchema>
 
 export const groupFormSchema = z.object({
-  name: z.string().trim().min(1, 'Enter a name.').max(80, 'Keep it under 80 characters.'),
+  name: z.string().trim().min(1, 'Nhập tên.').max(80, 'Nhập tối đa 80 ký tự.'),
   minOrders: optionalWhole(),
 })
 export type GroupInput = z.output<typeof groupFormSchema>

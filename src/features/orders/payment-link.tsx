@@ -29,37 +29,39 @@ export function PaymentLinkButton({ order }: { order: Order }) {
           })
         }
       >
-        Payment link
+        Link thanh toán
       </Button>
       {url && (
         <FormDialog
-          title="Payment link"
-          submitLabel="Copy link"
-          cancelLabel="Close"
+          title="Link thanh toán"
+          submitLabel="Sao chép link"
+          cancelLabel="Đóng"
           pending={false}
           error={null}
           onSubmit={() => {
             navigator.clipboard.writeText(url).then(
               () => {
                 setUrl(null)
-                toast.success('Copied the payment link.')
+                toast.success('Đã sao chép link thanh toán.')
               },
-              () => toast.error("Couldn't copy it. Select the address and copy it yourself."),
+              () => toast.error('Không sao chép được. Hãy chọn địa chỉ rồi tự sao chép.'),
             )
           }}
           onClose={() => setUrl(null)}
         >
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Send this to the customer to collect {formatMoney(-order.balance)}. The payment shows up
-            on this order by itself.
+            Gửi link này cho khách để thu {formatMoney(-order.balance)}. Khi khách trả tiền, đơn
+            hàng tự cập nhật.
           </p>
           <TextField
-            label="Address"
+            label="Địa chỉ"
             readOnly
             value={url}
             onFocus={(event) => event.target.select()}
             hint={
-              gateway.name === 'fake' ? 'This is a test gateway: no money is moved.' : undefined
+              gateway.name === 'fake'
+                ? 'Đây là cổng thanh toán thử, không có tiền thật được chuyển.'
+                : undefined
             }
           />
         </FormDialog>

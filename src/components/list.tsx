@@ -47,7 +47,7 @@ export function ListToolbar({ placeholder, filtered = false, children }: ListToo
   return (
     <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
       <SearchInput
-        label="Search"
+        label="Tìm kiếm"
         placeholder={placeholder}
         value={q}
         className="w-full sm:w-64"
@@ -77,7 +77,7 @@ function ClearFilters({ variant }: { variant?: 'ghost' }) {
       variant={variant}
       resetScroll={false}
     >
-      Clear filters
+      Xóa bộ lọc
     </ButtonLink>
   )
 }
@@ -129,7 +129,7 @@ export function FilterChips<T extends string>({
 interface ListResultsProps<TRow, TSortKey extends string> {
   data: Page<TRow>
   caption: string
-  noun: { one: string; other: string }
+  noun: string
   columns: ReadonlyArray<Column<TRow, TSortKey>>
   rowKey: (row: TRow) => Key
   sort: { sort: TSortKey; dir: SortDirection }
@@ -154,8 +154,8 @@ export function ListResults<TRow, TSortKey extends string>({
   if (data.items.length === 0) {
     return (
       <EmptyState
-        title={`No ${noun.other} here`}
-        description="Nothing matches this search and these filters."
+        title={`Không có ${noun} nào`}
+        description="Không có kết quả nào khớp với từ khóa và bộ lọc."
         action={<ClearFilters />}
       />
     )

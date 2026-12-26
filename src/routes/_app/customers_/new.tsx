@@ -15,7 +15,7 @@ export const Route = createFileRoute('/_app/customers_/new')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allGroupsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('New customer', 'Customers') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Thêm khách hàng', 'Khách hàng') }] }),
   pendingComponent: RecordPending,
   component: NewCustomerPage,
 })
@@ -42,20 +42,20 @@ function NewCustomerPage() {
       <RecordHeader
         back={
           <ButtonLink to="/customers" variant="ghost" size="sm" className="-ml-2.5">
-            All customers
+            Tất cả khách hàng
           </ButtonLink>
         }
-        title="New customer"
+        title="Thêm khách hàng"
       />
       <CustomerForm
         values={blank}
-        submitLabel={saving ? 'Creating' : 'Create customer'}
+        submitLabel={saving ? 'Đang tạo' : 'Tạo khách hàng'}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (saved) => {
-              toast.success(`Created ${customerName(saved)}.`)
+              toast.success(`Đã tạo ${customerName(saved)}.`)
               await navigate({
                 to: '/customers/$customerId',
                 params: { customerId: saved.id },

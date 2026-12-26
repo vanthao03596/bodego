@@ -11,10 +11,10 @@ describe('money', () => {
   })
 
   it('shows what it reads', () => {
-    expect(moneyText(1_234_567)).toBe('1,234,567')
+    expect(moneyText(1_234_567)).toBe('1.234.567')
     expect(parseMoney(moneyText(1_234_567))).toBe(1_234_567)
     expect(moneyText(null)).toBe('')
-    expect(formatMoney(150_000)).toBe('₫150,000')
+    expect(formatMoney(150_000)).toBe('150.000\u00a0₫')
   })
 
   it('validates form fields', () => {

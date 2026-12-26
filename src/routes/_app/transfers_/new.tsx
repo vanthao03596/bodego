@@ -26,7 +26,7 @@ export const Route = createFileRoute('/_app/transfers_/new')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allLocationsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('New transfer', 'Transfers') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Tạo phiếu chuyển', 'Chuyển kho') }] }),
   pendingComponent: RecordPending,
   component: NewTransferPage,
 })
@@ -61,7 +61,7 @@ function NewTransferPage() {
         { key, ...values },
         {
           onSuccess: async ({ id }) => {
-            toast.success(`Created transfer #${id}.`)
+            toast.success(`Đã tạo phiếu chuyển #${id}.`)
             await navigate({
               to: '/transfers/$transferId',
               params: { transferId: id },
@@ -80,21 +80,21 @@ function NewTransferPage() {
       <RecordHeader
         back={
           <ButtonLink to="/transfers" variant="ghost" size="sm" className="-ml-2.5">
-            All transfers
+            Tất cả phiếu chuyển
           </ButtonLink>
         }
-        title="New transfer"
-        description="It counts as incoming until you receive it. From another location, it leaves the stock there right away."
+        title="Tạo phiếu chuyển"
+        description="Hàng được tính là sắp về cho đến khi bạn nhận. Nếu chuyển từ địa điểm khác, hàng rời kho ở đó ngay."
       />
       <form onSubmit={submit} noValidate>
         <fieldset
           disabled={saving || !canEdit}
           className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
         >
-          <FormSection title="Products">
+          <FormSection title="Sản phẩm">
             <SearchPicker
-              label="Add a product"
-              placeholder="Name or SKU"
+              label="Thêm sản phẩm"
+              placeholder="Tên hoặc SKU"
               query={(q) =>
                 inventoryResource.queries.list({
                   q,
@@ -107,7 +107,7 @@ function NewTransferPage() {
               option={(item) => ({
                 key: String(item.id),
                 label: variantName(item.productTitle, item.variantTitle),
-                detail: `${formatCount(item.available)} available`,
+                detail: `còn ${formatCount(item.available)}`,
               })}
               exclude={items.fields.map(({ inventoryItemId }) => String(inventoryItemId))}
               onPick={(item) =>
@@ -128,7 +128,7 @@ function NewTransferPage() {
                   <li key={item.key} className="flex items-center gap-3 py-3">
                     <p className="min-w-0 flex-1 font-medium">{item.label}</p>
                     <Input
-                      aria-label={`Quantity of ${item.label}`}
+                      aria-label={`Số lượng ${item.label}`}
                       inputMode="numeric"
                       autoComplete="off"
                       aria-invalid={errors.items?.[index]?.quantity ? true : undefined}
@@ -138,7 +138,7 @@ function NewTransferPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Remove ${item.label}`}
+                      aria-label={`Bỏ ${item.label}`}
                       onClick={() => items.remove(index)}
                     >
                       <CloseIcon />
@@ -148,30 +148,30 @@ function NewTransferPage() {
               </ul>
             )}
           </FormSection>
-          <FormSection title="Transfer">
+          <FormSection title="Phiếu chuyển">
             <FormSelectField
-              label="From"
+              label="Từ"
               control={control}
               name="fromLocationId"
               options={[{ value: '', label: supplierLabel }, ...recordOptions(locations.items)]}
             />
             <FormSelectField
-              label="To"
+              label="Đến"
               control={control}
               name="toLocationId"
               error={errors.toLocationId?.message}
-              options={[{ value: '', label: 'Choose' }, ...recordOptions(locations.items)]}
+              options={[{ value: '', label: 'Chọn' }, ...recordOptions(locations.items)]}
             />
             <TextField
-              label="Expected on"
+              label="Ngày dự kiến"
               type="date"
               error={errors.expectedOn?.message}
               {...register('expectedOn')}
             />
             <TextField
-              label="Reference"
+              label="Mã tham chiếu"
               autoComplete="off"
-              hint="An invoice or tracking number, or the supplier's name."
+              hint="Số hóa đơn, mã vận đơn hoặc tên nhà cung cấp."
               error={errors.reference?.message}
               {...register('reference')}
             />
@@ -181,7 +181,7 @@ function NewTransferPage() {
           dirty={isDirty}
           saving={saving}
           error={create.error}
-          submitLabel="Create transfer"
+          submitLabel="Tạo phiếu chuyển"
         />
       </form>
     </div>

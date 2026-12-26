@@ -20,14 +20,14 @@ export const Route = createFileRoute('/_app/shipping_/$zoneId')({
   context: ({ params }) => ({ recordQuery: zonesResource.queries.detail(params.zoneId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData ? loaderData.name : 'Zone', 'Shipping') }],
+    meta: [{ title: pageTitle(loaderData ? loaderData.name : 'Khu vực', 'Vận chuyển') }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Zone not found"
-      description="There's no zone with that ID. It may have been deleted."
-      action={<ButtonLink to="/shipping">All zones</ButtonLink>}
+      title="Không tìm thấy khu vực"
+      description="Không có khu vực nào với mã này. Có thể nó đã bị xóa."
+      action={<ButtonLink to="/shipping">Tất cả khu vực</ButtonLink>}
     />
   ),
   component: ZonePage,
@@ -46,7 +46,7 @@ function ZonePage() {
       <RecordHeader
         back={
           <ButtonLink to="/shipping" variant="ghost" size="sm" className="-ml-2.5">
-            All zones
+            Tất cả khu vực
           </ButtonLink>
         }
         title={name}
@@ -54,7 +54,7 @@ function ZonePage() {
           <>
             <DeleteButton
               name={name}
-              description="Customers there can no longer order with shipping, unless another zone covers them."
+              description="Khách ở đó sẽ không đặt giao hàng được nữa, trừ khi có khu vực khác bao gồm."
               mutation={zonesResource.mutations.remove(record.id)}
               queryKey={recordQuery.queryKey}
               leave={() => navigate({ to: '/shipping', ignoreBlocker: true })}
@@ -64,14 +64,14 @@ function ZonePage() {
       />
       <ZoneForm
         values={toZoneForm(record)}
-        submitLabel={save.isPending ? 'Saving' : 'Save changes'}
+        submitLabel={save.isPending ? 'Đang lưu' : 'Lưu thay đổi'}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset) =>
           save.mutate(changes, {
             onSuccess: (saved) => {
               reset(toZoneForm(saved))
-              toast.success(`Saved ${saved.name}.`)
+              toast.success(`Đã lưu ${saved.name}.`)
             },
           })
         }

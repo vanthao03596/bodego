@@ -5,9 +5,9 @@ import type { BadgeTone } from '../../components/ui'
 export const transferStatuses = ['in_transit', 'received', 'cancelled'] as const
 export type TransferStatus = (typeof transferStatuses)[number]
 export const transferStatusLabels: Record<TransferStatus, string> = {
-  in_transit: 'On its way',
-  received: 'Received',
-  cancelled: 'Cancelled',
+  in_transit: 'Đang chuyển',
+  received: 'Đã nhận',
+  cancelled: 'Đã hủy',
 }
 export const transferStatusTones: Record<TransferStatus, BadgeTone> = {
   in_transit: 'amber',
@@ -51,14 +51,14 @@ export const transferSchema = transferRowSchema.extend({
 })
 export type Transfer = z.infer<typeof transferSchema>
 
-export const supplierLabel = 'A supplier'
+export const supplierLabel = 'Nhà cung cấp'
 
 export const transferFormSchema = z
   .object({
     /** Empty for a supplier. */
     fromLocationId: z.string().transform((text) => Number(text) || null),
-    toLocationId: z.coerce.number<string>().int().positive('Choose a location.'),
-    reference: z.string().trim().max(200, 'Keep it under 200 characters.'),
+    toLocationId: z.coerce.number<string>().int().positive('Chọn một địa điểm.'),
+    reference: z.string().trim().max(200, 'Nhập tối đa 200 ký tự.'),
     expectedOn: z.string(),
     items: z
       .array(
@@ -68,20 +68,20 @@ export const transferFormSchema = z
           quantity: z.string().transform((text, context) => {
             const quantity = Number(text || NaN)
             if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) {
-              context.addIssue({ code: 'custom', message: 'Enter how many.' })
+              context.addIssue({ code: 'custom', message: 'Nhập số lượng.' })
             }
             return quantity
           }),
         }),
       )
-      .min(1, 'Add at least one product.'),
+      .min(1, 'Thêm ít nhất một sản phẩm.'),
   })
   .superRefine((form, context) => {
     if (form.fromLocationId === form.toLocationId) {
       context.addIssue({
         code: 'custom',
         path: ['toLocationId'],
-        message: 'Choose another location than where it comes from.',
+        message: 'Chọn địa điểm khác với nơi gửi.',
       })
     }
   })

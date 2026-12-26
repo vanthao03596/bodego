@@ -20,7 +20,7 @@ export const Route = createFileRoute('/_app/products_/new')({
       loadQuery(context.queryClient, allCategoriesQuery),
     ])
   },
-  head: () => ({ meta: [{ title: pageTitle('New product', 'Products') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Thêm sản phẩm', 'Sản phẩm') }] }),
   pendingComponent: RecordPending,
   component: NewProductPage,
 })
@@ -49,20 +49,20 @@ function NewProductPage() {
       <RecordHeader
         back={
           <ButtonLink to="/products" variant="ghost" size="sm" className="-ml-2.5">
-            All products
+            Tất cả sản phẩm
           </ButtonLink>
         }
-        title="New product"
+        title="Thêm sản phẩm"
       />
       <ProductForm
         values={blankProduct}
-        submitLabel={saving ? 'Creating' : 'Create product'}
+        submitLabel={saving ? 'Đang tạo' : 'Tạo sản phẩm'}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (product) => {
-              toast.success(`Created ${product.title}.`)
+              toast.success(`Đã tạo ${product.title}.`)
               await navigate({
                 to: '/products/$productId',
                 params: { productId: product.id },

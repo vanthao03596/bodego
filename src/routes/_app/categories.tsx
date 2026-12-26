@@ -21,7 +21,7 @@ export const Route = createFileRoute('/_app/categories')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allCategoriesQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Categories') }] }),
+  head: () => ({ meta: [{ title: pageTitle('Danh mục') }] }),
   pendingComponent: () => <ListSkeleton />,
   component: CategoriesPage,
 })
@@ -30,24 +30,24 @@ function CategoriesPage() {
   const { data } = useSuspenseQuery(allCategoriesQuery)
   return (
     <SimpleList
-      title="Categories"
-      description="What kind of thing a product is. Collections can select products by it."
-      noun="category"
+      title="Danh mục"
+      description="Cho biết sản phẩm thuộc loại nào. Bộ sưu tập có thể chọn sản phẩm theo danh mục."
+      noun="danh mục"
       rows={data.items}
       columns={[
         {
           id: 'name',
-          header: 'Name',
+          header: 'Tên',
           cell: ({ name }) => <span className="font-medium">{name}</span>,
         },
         {
           id: 'productCount',
-          header: 'Products',
+          header: 'Sản phẩm',
           cell: ({ id, name, productCount }) => (
             <Link
               to="/products"
               search={{ categoryId: id }}
-              aria-label={`${formatCount(productCount)} products in ${name}`}
+              aria-label={`${formatCount(productCount)} sản phẩm trong ${name}`}
               className="text-blue-600 hover:underline dark:text-blue-400"
             >
               {formatCount(productCount)}
@@ -56,7 +56,7 @@ function CategoriesPage() {
         },
       ]}
       remove={categoriesResource.mutations.remove}
-      deleteDescription="Its products stay, without a category."
+      deleteDescription="Sản phẩm vẫn còn nhưng không có danh mục."
       form={(category, onClose) => <CategoryDialog category={category} onClose={onClose} />}
     />
   )
@@ -69,7 +69,7 @@ function CategoryDialog({ category, onClose }: { category: Category | null; onCl
   const done = {
     onSuccess: ({ name }: Category) => {
       onClose()
-      toast.success(`Saved ${name}.`)
+      toast.success(`Đã lưu ${name}.`)
     },
   }
   const {
@@ -86,8 +86,8 @@ function CategoryDialog({ category, onClose }: { category: Category | null; onCl
 
   return (
     <FormDialog
-      title={category ? 'Edit category' : 'New category'}
-      submitLabel="Save"
+      title={category ? 'Sửa danh mục' : 'Thêm danh mục'}
+      submitLabel="Lưu"
       pending={save.isPending}
       error={save.error}
       disabled={!isDirty}
@@ -95,7 +95,7 @@ function CategoryDialog({ category, onClose }: { category: Category | null; onCl
       onClose={onClose}
     >
       <TextField
-        label="Name"
+        label="Tên"
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}

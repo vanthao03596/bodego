@@ -34,7 +34,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
-  cancelLabel = 'Cancel',
+  cancelLabel = 'Hủy',
   tone = 'danger',
   pending = false,
   error,

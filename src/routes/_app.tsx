@@ -80,14 +80,14 @@ function SkipLink() {
         document.getElementById('content')?.focus()
       }}
     >
-      Skip to content
+      Đến nội dung chính
     </a>
   )
 }
 
 function Navigation({ user, onNavigate }: { user: SessionUser; onNavigate?: () => void }) {
   return (
-    <nav aria-label="Main" className="mt-6 grid gap-0.5">
+    <nav aria-label="Chính" className="mt-6 grid gap-0.5">
       {shopNavigation.map(({ label, icon: Icon, ...options }) => (
         <Link key={options.to} {...options} className={navLinkStyles} onClick={onNavigate}>
           <Icon />
@@ -95,7 +95,7 @@ function Navigation({ user, onNavigate }: { user: SessionUser; onNavigate?: () =
         </Link>
       ))}
       <p className="mt-5 mb-1 px-2.5 text-xs font-medium text-gray-500 dark:text-gray-400">
-        Settings
+        Cài đặt
       </p>
       {settingsNavigation.map(({ label, icon: Icon, ...options }) => (
         <Link key={options.to} {...options} className={navLinkStyles} onClick={onNavigate}>
@@ -122,7 +122,7 @@ function MobileMenu({ user }: { user: SessionUser }) {
     <div className="md:hidden">
       <Drawer side="left" open={open} onOpenChange={setOpen}>
         <DrawerTrigger
-          aria-label="Open menu"
+          aria-label="Mở menu"
           className="-ml-2"
           {...buttonLook({ variant: 'ghost', size: 'sm' })}
         >
@@ -132,7 +132,7 @@ function MobileMenu({ user }: { user: SessionUser }) {
         <DrawerContent className="w-64 gap-0 overflow-y-auto px-3 py-4">
           <div className="flex items-center justify-between pl-2.5">
             <DrawerTitle className="text-sm tracking-tight">{appConfig.name}</DrawerTitle>
-            <DrawerClose aria-label="Close menu" {...buttonLook({ variant: 'ghost', size: 'sm' })}>
+            <DrawerClose aria-label="Đóng menu" {...buttonLook({ variant: 'ghost', size: 'sm' })}>
               <CloseIcon />
             </DrawerClose>
           </div>
@@ -158,7 +158,7 @@ function UserMenu({ user }: { user: SessionUser }) {
         onClick={() => navigate({ to: '/logout' })}
       >
         <SignOutIcon />
-        <span className="sr-only sm:not-sr-only">Sign out</span>
+        <span className="sr-only sm:not-sr-only">Đăng xuất</span>
       </Button>
     </div>
   )

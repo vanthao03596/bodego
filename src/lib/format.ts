@@ -12,19 +12,24 @@ const percent = new Intl.NumberFormat(locale, {
   maximumFractionDigits: 1,
   signDisplay: 'exceptZero',
 })
-const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' })
-const shortDate = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' })
+const date = new Intl.DateTimeFormat(locale, {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+const shortDate = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'numeric' })
 const weekdayDate = new Intl.DateTimeFormat(locale, {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
+  weekday: 'long',
+  day: '2-digit',
+  month: '2-digit',
 })
 const dateTime = new Intl.DateTimeFormat(locale, {
-  month: 'short',
-  day: 'numeric',
+  day: '2-digit',
+  month: '2-digit',
   year: 'numeric',
-  hour: 'numeric',
+  hour: '2-digit',
   minute: '2-digit',
+  hourCycle: 'h23',
 })
 const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
 
@@ -55,11 +60,11 @@ export function formatRelative(iso: string) {
   for (const [unit, size] of units) {
     if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit)
   }
-  return 'just now'
+  return 'vừa xong'
 }
 
 export function formatChange(current: number, previous: number) {
-  if (previous === 0) return current === 0 ? 'No change' : 'New'
+  if (previous === 0) return current === 0 ? 'Không đổi' : 'Mới'
   return percent.format((current - previous) / previous)
 }
 

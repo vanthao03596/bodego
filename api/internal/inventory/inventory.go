@@ -163,7 +163,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 
 	rest.Handle(api, http.MethodPost, "/v1/inventory/{id}/adjustments", "Add or remove stock", func(ctx context.Context, in *rest.Change[Adjustment]) (*rest.Output[Item], error) {
 		if in.Body.Delta == 0 {
-			return nil, rest.Invalid("delta", "Enter how many units to add or remove.")
+			return nil, rest.Invalid("delta", "Nhập số lượng cần thêm hoặc bớt.")
 		}
 		if _, err := shop.AdjustStock(ctx, in.Body.Key, in.Body.LocationID, in.ID, in.Body.Delta, in.Body.Reason, auth.User(ctx).ID); err != nil {
 			return nil, err
@@ -173,7 +173,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 
 	rest.Handle(api, http.MethodPost, "/v1/inventory/{id}/set-aside", "Set stock aside, or put it back on sale", func(ctx context.Context, in *rest.Change[Reserve]) (*rest.Output[Item], error) {
 		if in.Body.Delta == 0 {
-			return nil, rest.Invalid("delta", "Enter how many units.")
+			return nil, rest.Invalid("delta", "Nhập số lượng.")
 		}
 		if _, err := shop.SetAside(ctx, in.Body.Key, in.Body.LocationID, in.ID, in.Body.Delta, in.Body.Reason, auth.User(ctx).ID); err != nil {
 			return nil, err

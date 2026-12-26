@@ -36,14 +36,14 @@ export const Route = createFileRoute('/_app/transfers_/$transferId')({
   context: ({ params }) => ({ recordQuery: transfersResource.queries.detail(params.transferId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData ? `#${loaderData.id}` : 'Transfer', 'Transfers') }],
+    meta: [{ title: pageTitle(loaderData ? `#${loaderData.id}` : 'Phiếu chuyển', 'Chuyển kho') }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Transfer not found"
-      description="There's no transfer with that ID."
-      action={<ButtonLink to="/transfers">All transfers</ButtonLink>}
+      title="Không tìm thấy phiếu chuyển"
+      description="Không có phiếu chuyển nào với mã này."
+      action={<ButtonLink to="/transfers">Tất cả phiếu chuyển</ButtonLink>}
     />
   ),
   component: TransferPage,
@@ -51,12 +51,12 @@ export const Route = createFileRoute('/_app/transfers_/$transferId')({
 
 type Line = Transfer['lines'][number]
 const lineName = ({ productTitle, variantTitle }: Line) =>
-  productTitle === null ? 'Deleted product' : variantName(productTitle, variantTitle)
+  productTitle === null ? 'Sản phẩm đã xóa' : variantName(productTitle, variantTitle)
 
 const columns: Array<Column<Line>> = [
   {
     id: 'product',
-    header: 'Product',
+    header: 'Sản phẩm',
     cell: (line) =>
       line.productTitle === null ? (
         lineName(line)
@@ -76,10 +76,10 @@ const columns: Array<Column<Line>> = [
     className: 'text-gray-600 dark:text-gray-400',
     cell: ({ sku }) => sku,
   },
-  { id: 'quantity', header: 'Sent', align: 'right', cell: (line) => formatCount(line.quantity) },
+  { id: 'quantity', header: 'Đã gửi', align: 'right', cell: (line) => formatCount(line.quantity) },
   {
     id: 'received',
-    header: 'Received',
+    header: 'Đã nhận',
     align: 'right',
     cell: (line) => formatCount(line.received),
   },
@@ -97,16 +97,16 @@ function TransferPage() {
       <RecordHeader
         back={
           <ButtonLink to="/transfers" variant="ghost" size="sm" className="-ml-2.5">
-            All transfers
+            Tất cả phiếu chuyển
           </ButtonLink>
         }
-        title={`Transfer #${transfer.id}`}
+        title={`Phiếu chuyển #${transfer.id}`}
         badges={
           <Badge tone={transferStatusTones[transfer.status]}>
             {transferStatusLabels[transfer.status]}
           </Badge>
         }
-        description={`From ${transfer.from ?? supplierLabel.toLowerCase()} to ${transfer.to}`}
+        description={`Từ ${transfer.from ?? supplierLabel.toLowerCase()} đến ${transfer.to}`}
         actions={
           canEdit &&
           transfer.status === 'in_transit' && (
@@ -116,10 +116,10 @@ function TransferPage() {
                 className="text-red-700 dark:text-red-400"
                 onClick={() => setOpen('cancel')}
               >
-                {transfer.received > 0 ? 'Cancel the rest' : 'Cancel transfer'}
+                {transfer.received > 0 ? 'Hủy phần còn lại' : 'Hủy phiếu chuyển'}
               </Button>
               <Button size="sm" variant="primary" onClick={() => setOpen('receive')}>
-                Receive
+                Nhận hàng
               </Button>
             </>
           )
@@ -128,14 +128,14 @@ function TransferPage() {
       <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
         {(
           [
-            ['Reference', transfer.reference],
-            ['Expected', transfer.expectedOn && formatDayLong(transfer.expectedOn)],
+            ['Mã tham chiếu', transfer.reference],
+            ['Dự kiến', transfer.expectedOn && formatDayLong(transfer.expectedOn)],
             [
-              'Created',
+              'Ngày tạo',
               [formatDateTime(transfer.createdAt), transfer.actor].filter(Boolean).join(', '),
             ],
             [
-              transfer.status === 'cancelled' ? 'Cancelled' : 'Received',
+              transfer.status === 'cancelled' ? 'Đã hủy' : 'Đã nhận',
               transfer.closedAt && formatDateTime(transfer.closedAt),
             ],
           ] as const
@@ -149,7 +149,7 @@ function TransferPage() {
           ))}
       </dl>
       <DataTable
-        caption="Products"
+        caption="Sản phẩm"
         columns={columns}
         rows={transfer.lines}
         rowKey={(line) => line.id}
@@ -171,8 +171,8 @@ function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClose: () 
   const receive = useMutation(transferActions.receive(transfer.id))
   return (
     <FormDialog
-      title={`Receive at ${transfer.to}`}
-      submitLabel="Receive"
+      title={`Nhận tại ${transfer.to}`}
+      submitLabel="Nhận hàng"
       wide
       pending={receive.isPending}
       error={receive.error}
@@ -183,13 +183,13 @@ function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClose: () 
             key,
             items: quantities.picked.map(({ row, quantity }) => ({ lineId: row.key, quantity })),
           },
-          closeWith(onClose, `Added to the stock at ${transfer.to}.`),
+          closeWith(onClose, `Đã nhập kho tại ${transfer.to}.`),
         )
       }
       onClose={onClose}
     >
       <p className="text-sm text-gray-600 dark:text-gray-400">
-        If something is still missing, enter what arrived. The rest stays on its way.
+        Nếu còn thiếu, hãy nhập số đã nhận. Phần còn lại vẫn đang chuyển.
       </p>
       <Quantities quantities={quantities} />
     </FormDialog>
@@ -200,18 +200,18 @@ function CancelDialog({ transfer, onClose }: { transfer: Transfer; onClose: () =
   const cancel = useMutation(transferActions.cancel(transfer.id))
   return (
     <ConfirmDialog
-      title={transfer.received > 0 ? 'Cancel the rest?' : 'Cancel this transfer?'}
+      title={transfer.received > 0 ? 'Hủy phần còn lại?' : 'Hủy phiếu chuyển này?'}
       description={
         transfer.from === null
-          ? "What hasn't arrived no longer counts as incoming. This can't be undone."
-          : `What hasn't arrived goes back to the stock at ${transfer.from}. This can't be undone.`
+          ? 'Hàng chưa đến sẽ không còn tính là sắp về. Không thể hoàn tác thao tác này.'
+          : `Hàng chưa đến được trả về kho tại ${transfer.from}. Không thể hoàn tác thao tác này.`
       }
-      cancelLabel="Keep it"
-      confirmLabel="Cancel transfer"
+      cancelLabel="Giữ lại"
+      confirmLabel="Hủy phiếu chuyển"
       pending={cancel.isPending}
       error={cancel.error ? errorMessage(cancel.error) : undefined}
       onCancel={onClose}
-      onConfirm={() => cancel.mutate(undefined, closeWith(onClose, 'Cancelled the transfer.'))}
+      onConfirm={() => cancel.mutate(undefined, closeWith(onClose, 'Đã hủy phiếu chuyển.'))}
     />
   )
 }

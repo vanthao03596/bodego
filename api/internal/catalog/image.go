@@ -41,7 +41,7 @@ func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool) {
 		// What the bytes are counts, not what the request says they are.
 		kind := http.DetectContentType(in.RawBody)
 		if !slices.Contains(imageTypes, kind) {
-			return nil, huma.Error415UnsupportedMediaType("Use a JPEG, PNG, WebP or GIF image.")
+			return nil, huma.Error415UnsupportedMediaType("Dùng ảnh JPEG, PNG, WebP hoặc GIF.")
 		}
 		var out stored
 		err := pool.QueryRow(ctx, `INSERT INTO image (content_type, data) VALUES ($1, $2) RETURNING id`, kind, in.RawBody).Scan(&out.ID)
@@ -56,14 +56,14 @@ func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool) {
 	mux.HandleFunc("GET /images/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, err := uuid.Parse(r.PathValue("id"))
 		if err != nil {
-			httpapi.WriteProblem(w, http.StatusNotFound, "not found")
+			httpapi.WriteProblem(w, http.StatusNotFound, "Không tìm thấy.")
 			return
 		}
 		var kind string
 		var data []byte
 		switch err := pool.QueryRow(r.Context(), `SELECT content_type, data FROM image WHERE id = $1`, id).Scan(&kind, &data); {
 		case errors.Is(err, pgx.ErrNoRows):
-			httpapi.WriteProblem(w, http.StatusNotFound, "not found")
+			httpapi.WriteProblem(w, http.StatusNotFound, "Không tìm thấy.")
 			return
 		case err != nil:
 			slog.ErrorContext(r.Context(), "read image", "err", err)

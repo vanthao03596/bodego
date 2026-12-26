@@ -29,14 +29,14 @@ export const Route = createFileRoute('/_app/collections_/$collectionId')({
     return collection
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData ? loaderData.title : 'Collection', 'Collections') }],
+    meta: [{ title: pageTitle(loaderData ? loaderData.title : 'Bộ sưu tập', 'Bộ sưu tập') }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Collection not found"
-      description="There's no collection with that ID. It may have been deleted."
-      action={<ButtonLink to="/collections">All collections</ButtonLink>}
+      title="Không tìm thấy bộ sưu tập"
+      description="Không có bộ sưu tập nào với mã này. Có thể nó đã bị xóa."
+      action={<ButtonLink to="/collections">Tất cả bộ sưu tập</ButtonLink>}
     />
   ),
   component: CollectionPage,
@@ -55,7 +55,7 @@ function CollectionPage() {
       <RecordHeader
         back={
           <ButtonLink to="/collections" variant="ghost" size="sm" className="-ml-2.5">
-            All collections
+            Tất cả bộ sưu tập
           </ButtonLink>
         }
         title={name}
@@ -63,7 +63,7 @@ function CollectionPage() {
           <>
             <DeleteButton
               name={name}
-              description="The products in it stay. This can't be undone."
+              description="Sản phẩm trong đó vẫn còn. Không thể hoàn tác thao tác này."
               mutation={collectionsResource.mutations.remove(record.id)}
               queryKey={recordQuery.queryKey}
               leave={() => navigate({ to: '/collections', ignoreBlocker: true })}
@@ -74,14 +74,14 @@ function CollectionPage() {
       <CollectionForm
         values={toCollectionForm(record)}
         collection={record}
-        submitLabel={save.isPending ? 'Saving' : 'Save changes'}
+        submitLabel={save.isPending ? 'Đang lưu' : 'Lưu thay đổi'}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset) =>
           save.mutate(changes, {
             onSuccess: (saved) => {
               reset(toCollectionForm(saved))
-              toast.success(`Saved ${saved.title}.`)
+              toast.success(`Đã lưu ${saved.title}.`)
             },
           })
         }

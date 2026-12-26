@@ -25,13 +25,13 @@ export const Route = createFileRoute('/_app/products/')({
 function priceRange({ minPrice, maxPrice }: ProductRow) {
   if (minPrice === null || maxPrice === null) return ''
   if (minPrice === maxPrice) return formatMoney(minPrice)
-  return `${formatMoney(minPrice)} to ${formatMoney(maxPrice)}`
+  return `${formatMoney(minPrice)} đến ${formatMoney(maxPrice)}`
 }
 
 const columns: Array<Column<ProductRow, ProductSortKey>> = [
   {
     id: 'title',
-    header: 'Product',
+    header: 'Sản phẩm',
     sortKey: 'title',
     cell: (product) => (
       <span className="flex items-center gap-3">
@@ -53,38 +53,38 @@ const columns: Array<Column<ProductRow, ProductSortKey>> = [
   },
   {
     id: 'status',
-    header: 'Status',
+    header: 'Trạng thái',
     cell: ({ status }) => (
       <Badge tone={productStatusTones[status]}>{productStatusLabels[status]}</Badge>
     ),
   },
   {
     id: 'category',
-    header: 'Category',
+    header: 'Danh mục',
     className: 'text-gray-600 dark:text-gray-400',
     cell: ({ category }) => category,
   },
   {
     id: 'variants',
-    header: 'Variants',
+    header: 'Biến thể',
     align: 'right',
     cell: (product) => formatCount(product.variantCount),
   },
   {
     id: 'available',
-    header: 'Available',
+    header: 'Có thể bán',
     sortKey: 'available',
     align: 'right',
     cell: ({ available }) =>
       available === null ? (
-        <span className="text-gray-500 dark:text-gray-400">Not tracked</span>
+        <span className="text-gray-500 dark:text-gray-400">Không theo dõi</span>
       ) : (
         <span className={available <= 0 ? 'text-red-700 dark:text-red-400' : undefined}>
           {formatCount(available)}
         </span>
       ),
   },
-  { id: 'price', header: 'Price', sortKey: 'price', align: 'right', cell: priceRange },
+  { id: 'price', header: 'Giá', sortKey: 'price', align: 'right', cell: priceRange },
 ]
 
 function ProductsResults() {
@@ -94,8 +94,8 @@ function ProductsResults() {
   return (
     <ListResults
       data={data}
-      caption="Products"
-      noun={{ one: 'product', other: 'products' }}
+      caption="Sản phẩm"
+      noun="sản phẩm"
       columns={columns}
       rowKey={(product) => product.id}
       sort={{ sort, dir }}

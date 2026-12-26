@@ -12,9 +12,9 @@ import {
 export const rateBases = ['flat', 'weight', 'subtotal'] as const
 export type RateBasis = (typeof rateBases)[number]
 export const rateBasisLabels: Record<RateBasis, string> = {
-  flat: 'One price',
-  weight: 'By weight',
-  subtotal: 'By value of the goods',
+  flat: 'Một giá',
+  weight: 'Theo cân nặng',
+  subtotal: 'Theo giá trị hàng',
 }
 
 const regionSchema = z.object({ country: z.string(), city: z.string() })
@@ -42,9 +42,9 @@ export type Zone = z.infer<typeof zoneSchema>
 export const describeRegions = (zone: Zone) =>
   zone.regions
     .map(({ country, city }) =>
-      country === '*' ? 'Everywhere else' : city === '*' ? country : `${city} (${country})`,
+      country === '*' ? 'Mọi nơi khác' : city === '*' ? country : `${city} (${country})`,
     )
-    .join(', ') || 'Nowhere yet'
+    .join(', ') || 'Chưa có nơi nào'
 
 export function describeMethod(method: Zone['methods'][number]) {
   const prices = method.rates.flatMap(({ price }) => (price === null ? [] : [price]))
@@ -52,18 +52,18 @@ export function describeMethod(method: Zone['methods'][number]) {
   const high = Math.max(...prices)
   const price =
     prices.length === 0
-      ? 'no price'
+      ? 'chưa có giá'
       : low === high
         ? formatMoney(low)
-        : `${formatMoney(low)} to ${formatMoney(high)}`
-  return `${method.name}: ${price}${method.active ? '' : ' (off)'}`
+        : `${formatMoney(low)} đến ${formatMoney(high)}`
+  return `${method.name}: ${price}${method.active ? '' : ' (tắt)'}`
 }
 
 const methodFormSchema = z
   .object({
     /** 0 for one that isn't saved yet. */
     id: z.number(),
-    name: z.string().trim().min(1, 'Enter a name.').max(100, 'Keep it under 100 characters.'),
+    name: z.string().trim().min(1, 'Nhập tên.').max(100, 'Nhập tối đa 100 ký tự.'),
     active: z.boolean(),
     rateBasis: z.enum(rateBases),
     freeFrom: optionalMoney,
@@ -77,7 +77,7 @@ const methodFormSchema = z
       context.addIssue({
         code: 'custom',
         path: ['maxDays'],
-        message: 'Enter at least the shortest time.',
+        message: 'Nhập không ít hơn thời gian nhanh nhất.',
       })
     }
     // One price is one step that starts at zero.
@@ -88,7 +88,7 @@ const methodFormSchema = z
           context.addIssue({
             code: 'custom',
             path: ['rates', 0, 'price'],
-            message: 'Enter a price, or 0 for free.',
+            message: 'Nhập giá, hoặc 0 nếu miễn phí.',
           })
         }
         return { fromValue: 0, price }
@@ -98,7 +98,7 @@ const methodFormSchema = z
         context.addIssue({
           code: 'custom',
           path: ['rates', index, 'fromValue'],
-          message: 'Enter where this price starts.',
+          message: 'Nhập mức bắt đầu của giá này.',
         })
       }
       return { fromValue: from, price }
@@ -107,7 +107,7 @@ const methodFormSchema = z
   })
 
 export const zoneFormSchema = z.object({
-  name: z.string().trim().min(1, 'Enter a name.').max(100, 'Keep it under 100 characters.'),
+  name: z.string().trim().min(1, 'Nhập tên.').max(100, 'Nhập tối đa 100 ký tự.'),
   regions: z.array(
     z
       .object({
@@ -115,8 +115,8 @@ export const zoneFormSchema = z.object({
           .string()
           .trim()
           .toUpperCase()
-          .regex(/^([A-Z]{2}|\*)$/, 'Use a code such as VN, or * for everywhere else.'),
-        city: z.string().trim().max(100, 'Keep it under 100 characters.'),
+          .regex(/^([A-Z]{2}|\*)$/, 'Dùng mã như VN, hoặc * cho mọi nơi khác.'),
+        city: z.string().trim().max(100, 'Nhập tối đa 100 ký tự.'),
       })
       .transform(({ country, city }) => ({ country, city: country === '*' ? '*' : city || '*' })),
   ),

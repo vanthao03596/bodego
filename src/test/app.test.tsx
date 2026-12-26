@@ -8,9 +8,9 @@ const grace = staff(7, 'Grace')
 const linus = staff(8, 'Linus')
 
 const button = (name: string) => screen.findByRole('button', { name })
-const nameField = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'Name' })
-const roleField = () => screen.findByRole('combobox', { name: 'Role' })
-const signInHeading = () => screen.findByRole('heading', { name: 'Sign in' })
+const nameField = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'Tên' })
+const roleField = () => screen.findByRole('combobox', { name: 'Vai trò' })
+const signInHeading = () => screen.findByRole('heading', { name: 'Đăng nhập' })
 
 let api: ReturnType<typeof fakeApi>
 beforeEach(() => {
@@ -21,13 +21,13 @@ beforeEach(() => {
 describe('editing while someone else changes the record', () => {
   it('shows their change in untouched fields, without marking the form as edited', async () => {
     const { queryClient } = await openApp('/users/1/edit')
-    expect((await roleField()).textContent).toBe('Viewer')
+    expect((await roleField()).textContent).toBe('Người xem')
 
     api.user.role = 'editor'
     await act(() => queryClient.invalidateQueries())
 
-    await waitFor(async () => expect((await roleField()).textContent).toBe('Editor'))
-    expect(await button('Save changes')).toHaveProperty('disabled', true)
+    await waitFor(async () => expect((await roleField()).textContent).toBe('Biên tập viên'))
+    expect(await button('Lưu thay đổi')).toHaveProperty('disabled', true)
   })
 
   it('saves only the edited fields', async () => {
@@ -38,7 +38,7 @@ describe('editing while someone else changes the record', () => {
     await user.type(name, 'Ann Marie Lee')
 
     api.user.role = 'admin' // after this form loaded, and never refetched by it
-    await user.click(await button('Save changes'))
+    await user.click(await button('Lưu thay đổi'))
 
     await screen.findByRole('heading', { name: 'Ann Marie Lee' })
     expect(api.requests.find((request) => request.method === 'PATCH')?.body).toEqual({
@@ -49,36 +49,36 @@ describe('editing while someone else changes the record', () => {
 })
 
 describe('success messages', () => {
-  const notifications = () => screen.getByRole('region', { name: 'Notifications' })
+  const notifications = () => screen.getByRole('region', { name: 'Thông báo' })
 
   it('confirms a new user', async () => {
     const user = userEvent.setup()
     await openApp('/users/new')
     await user.type(await nameField(), 'Bea Kim')
     await user.type(screen.getByRole('textbox', { name: 'Email' }), 'bea@example.com')
-    await user.click(await button('Add person'))
+    await user.click(await button('Thêm nhân viên'))
 
     await screen.findByRole('heading', { name: 'Bea Kim' })
-    expect(notifications().textContent).toBe('Added Bea Kim.')
+    expect(notifications().textContent).toBe('Đã thêm Bea Kim.')
   })
 
   it('confirms saved changes, with the new name', async () => {
     const user = userEvent.setup()
     await openApp('/users/1/edit')
     await user.type(await nameField(), ' Jr')
-    await user.click(await button('Save changes'))
+    await user.click(await button('Lưu thay đổi'))
 
     await screen.findByRole('heading', { name: 'Ann Lee Jr' })
-    expect(notifications().textContent).toBe('Saved changes to Ann Lee Jr.')
+    expect(notifications().textContent).toBe('Đã lưu thay đổi cho Ann Lee Jr.')
   })
 
   it('confirms a delete, once the dialog is gone', async () => {
     const user = userEvent.setup()
     const { router } = await openApp('/users/1')
-    await user.click(await button('Delete'))
-    await user.click(await button('Delete person'))
+    await user.click(await button('Xóa'))
+    await user.click(await button('Xóa nhân viên'))
 
-    await screen.findByText('Deleted Ann Lee.')
+    await screen.findByText('Đã xóa Ann Lee.')
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(router.state.location.pathname).toBe('/users')
   })
@@ -92,16 +92,16 @@ describe('a save the API rejects', () => {
     const email = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Email' })
     await user.clear(email)
     await user.type(email, 'taken@example.com')
-    await user.click(await button('Save changes'))
+    await user.click(await button('Lưu thay đổi'))
 
     await screen.findByText('Already in use.')
-    expect(screen.queryByText(/^Saved changes/)).toBeNull()
+    expect(screen.queryByText(/^Đã lưu thay đổi/)).toBeNull()
     expect(document.activeElement).toBe(email)
 
     await user.clear(email)
     await user.type(email, 'free@example.com')
     expect(screen.queryByText('Already in use.')).toBeNull()
-    await user.click(await button('Save changes'))
+    await user.click(await button('Lưu thay đổi'))
     await screen.findByText('free@example.com', { selector: 'p' })
   })
 })
@@ -112,7 +112,7 @@ describe('signing out', () => {
     const { router, queryClient } = await openApp('/users')
     await screen.findByRole('link', { name: 'Ann Lee' })
 
-    await user.click(await button('Sign out'))
+    await user.click(await button('Đăng xuất'))
 
     await signInHeading()
     expect(router.state.location.href).toBe('/login')
@@ -125,12 +125,12 @@ describe('signing out', () => {
     await openApp('/users/1/edit')
     await user.type(await nameField(), ' Jr')
 
-    await user.click(await button('Sign out'))
-    await user.click(await button('Keep editing'))
+    await user.click(await button('Đăng xuất'))
+    await user.click(await button('Sửa tiếp'))
 
     expect(localStorage.getItem(SESSION_KEY)).not.toBeNull()
     expect((await nameField()).value).toBe('Ann Lee Jr')
-    await user.click(await button('Save changes'))
+    await user.click(await button('Lưu thay đổi'))
     await screen.findByRole('heading', { name: 'Ann Lee Jr' })
   })
 
@@ -139,8 +139,8 @@ describe('signing out', () => {
     await openApp('/users/1/edit')
     await user.type(await nameField(), ' Jr')
 
-    await user.click(await button('Sign out'))
-    await user.click(await button('Discard changes'))
+    await user.click(await button('Đăng xuất'))
+    await user.click(await button('Bỏ thay đổi'))
 
     await signInHeading()
     expect(localStorage.getItem(SESSION_KEY)).toBeNull()
@@ -152,7 +152,7 @@ describe('signing in', () => {
     api.signedIn = null
     await openApp('/users/1?from=mail')
 
-    const link = await screen.findByRole<HTMLAnchorElement>('link', { name: 'Continue to sign in' })
+    const link = await screen.findByRole<HTMLAnchorElement>('link', { name: 'Tiếp tục đăng nhập' })
     const { pathname, searchParams } = new URL(link.href)
     expect(pathname).toBe('/auth/login')
     expect(searchParams.get('redirect')).toBe('/users/1?from=mail')
@@ -161,7 +161,7 @@ describe('signing in', () => {
   it('says why someone without access was sent back', async () => {
     api.signedIn = null
     await openApp('/login?error=no_access')
-    expect(await screen.findByText(/doesn't have access/)).toBeTruthy()
+    expect(await screen.findByText(/chưa có quyền truy cập/)).toBeTruthy()
   })
 })
 
@@ -177,9 +177,9 @@ describe('roles', () => {
     })
     await openApp('/locations')
 
-    await screen.findByRole('heading', { name: 'Locations' })
-    expect(screen.queryByRole('link', { name: 'Staff' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /New location/ })).toBeNull()
+    await screen.findByRole('heading', { name: 'Địa điểm' })
+    expect(screen.queryByRole('link', { name: 'Nhân viên' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Thêm địa điểm/ })).toBeNull()
   })
 })
 
@@ -234,8 +234,8 @@ describe('search', () => {
   it('follows Back while the search box has focus', async () => {
     const user = userEvent.setup()
     const { router } = await openApp('/users?q=ann')
-    const box = await screen.findByRole<HTMLInputElement>('searchbox', { name: 'Search' })
-    await choose(user, await roleField(), 'Viewer')
+    const box = await screen.findByRole<HTMLInputElement>('searchbox', { name: 'Tìm kiếm' })
+    await choose(user, await roleField(), 'Người xem')
     await waitFor(() => expect(router.state.location.search).toMatchObject({ role: 'viewer' }))
     await user.clear(box)
     await user.type(box, 'bob')

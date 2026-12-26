@@ -16,7 +16,7 @@ import { EmptyState, PageHeader } from './ui'
 interface SimpleListProps<T> {
   title: string
   description: string
-  /** What one of these is called, e.g. "location". */
+  /** What one of these is called, e.g. "địa điểm". */
   noun: string
   rows: ReadonlyArray<T>
   columns: ReadonlyArray<Column<T>>
@@ -43,7 +43,7 @@ export function SimpleList<T extends { id: number; name: string }>({
 
   const actions: Column<T> = {
     id: 'actions',
-    header: <span className="sr-only">Actions</span>,
+    header: <span className="sr-only">Thao tác</span>,
     align: 'right',
     cell: (record) => (
       <span className="inline-flex gap-1">
@@ -51,18 +51,18 @@ export function SimpleList<T extends { id: number; name: string }>({
           variant="ghost"
           size="sm"
           data-row-action
-          aria-label={`Edit ${record.name}`}
+          aria-label={`Sửa ${record.name}`}
           onClick={() => setEditing(record)}
         >
-          Edit
+          Sửa
         </Button>
         <Button
           variant="ghost"
           size="sm"
-          aria-label={`Delete ${record.name}`}
+          aria-label={`Xóa ${record.name}`}
           onClick={() => setDeleting(record)}
         >
-          Delete
+          Xóa
         </Button>
       </span>
     ),
@@ -77,13 +77,13 @@ export function SimpleList<T extends { id: number; name: string }>({
           canEdit && (
             <Button variant="primary" onClick={() => setEditing('new')}>
               <PlusIcon />
-              New {noun}
+              Thêm {noun}
             </Button>
           )
         }
       />
       {rows.length === 0 ? (
-        <EmptyState title={`No ${title.toLowerCase()} yet`} />
+        <EmptyState title={`Chưa có ${noun} nào`} />
       ) : (
         <DataTable
           caption={title}
@@ -119,9 +119,9 @@ function DeleteDialog({
   const remove = useMutation(mutation)
   return (
     <ConfirmDialog
-      title={`Delete ${name}?`}
+      title={`Xóa ${name}?`}
       description={description}
-      confirmLabel={remove.isPending ? 'Deleting' : 'Delete'}
+      confirmLabel={remove.isPending ? 'Đang xóa' : 'Xóa'}
       pending={remove.isPending}
       error={remove.error ? errorMessage(remove.error) : undefined}
       onCancel={onClose}
@@ -129,7 +129,7 @@ function DeleteDialog({
         remove.mutate(undefined, {
           onSuccess: () => {
             onClose()
-            toast.success(`Deleted ${name}.`)
+            toast.success(`Đã xóa ${name}.`)
           },
         })
       }
