@@ -84,6 +84,7 @@ export function fakeApi() {
         refund: 0,
         return: 0,
       }),
+      'GET /v1/list-settings': () => ({ views: [], columns: [] }),
       'GET /v1/orders': () => ({ items: [], total: 0, page: 1, pageSize: 1, pageCount: 0 }),
     } as Record<string, Handler>,
     /** For paths that aren't known beforehand. Undefined means: not handled. */

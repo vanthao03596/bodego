@@ -16,6 +16,7 @@ import {
 } from '../../../features/discounts/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { columns } from './-components/columns'
 
 const search = createListSearch({
   sortKeys: discountSortKeys,
@@ -51,7 +52,12 @@ function DiscountsLayout() {
           )
         }
       />
-      <ListToolbar placeholder="Tên hoặc mã" filters={[status, method]}>
+      <ListToolbar
+        list="discounts"
+        columns={columns}
+        placeholder="Tên hoặc mã"
+        filters={[status, method]}
+      >
         <ChoiceField
           label="Cách áp dụng"
           options={discountMethods}

@@ -1,0 +1,59 @@
+import { RowLink } from '../../../../components/links'
+import { Badge } from '../../../../components/ui'
+import { customerStateLabels, customerStateTones } from '../../../../features/customers/model'
+import { formatCount, formatDate, formatPhone } from '../../../../lib/format'
+import { formatMoney } from '../../../../lib/money'
+import type { CustomerRow, CustomerSortKey } from '../../../../features/customers/model'
+import type { ListColumn } from '../../../../components/list'
+
+export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
+  {
+    id: 'name',
+    header: 'Tên',
+    sortKey: 'name',
+    cell: (customer) => (
+      <RowLink to="/customers/$customerId" params={{ customerId: customer.id }}>
+        {customer.name}
+      </RowLink>
+    ),
+  },
+  {
+    id: 'contact',
+    phone: 'plain',
+    header: 'Liên hệ',
+    className: 'text-muted-foreground',
+    cell: ({ email, phone }) => [email, phone && formatPhone(phone)].filter(Boolean).join(', '),
+  },
+  {
+    id: 'state',
+    phone: 'plain',
+    header: 'Tài khoản',
+    cell: ({ state }) => (
+      <Badge tone={customerStateTones[state]}>{customerStateLabels[state]}</Badge>
+    ),
+  },
+  {
+    id: 'orderCount',
+    header: 'Đơn hàng',
+    sortKey: 'orderCount',
+    sortFirst: 'desc',
+    align: 'right',
+    cell: (customer) => formatCount(customer.orderCount),
+  },
+  {
+    id: 'spent',
+    header: 'Đã trả',
+    sortKey: 'spent',
+    sortFirst: 'desc',
+    align: 'right',
+    cell: (customer) => formatMoney(customer.spent),
+  },
+  {
+    id: 'createdAt',
+    header: 'Từ ngày',
+    sortKey: 'createdAt',
+    sortFirst: 'desc',
+    className: 'whitespace-nowrap text-muted-foreground',
+    cell: (customer) => formatDate(customer.createdAt),
+  },
+]

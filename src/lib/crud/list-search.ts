@@ -21,7 +21,7 @@ interface ListSearchOptions<TSortKey extends string, TFilters extends z.ZodRawSh
 
 /**
  * The search params every list page shares (`q`, `sort`, `dir`, `page`,
- * `pageSize`) plus its own filters. Every field has a default and a `.catch()`,
+ * `pageSize`, `view`) plus its own filters. Every field has a default and a `.catch()`,
  * so links only pass what they change. Pass `defaults` to `stripSearchParams`
  * to keep default values out of the URL.
  */
@@ -38,6 +38,8 @@ export function createListSearch<const TSortKey extends string, TFilters extends
     dir: z.enum(sortDirections).default(defaults.dir).catch(defaults.dir),
     page: z.number().int().min(1).default(defaults.page).catch(defaults.page),
     pageSize: z.literal(pageSizes).default(defaults.pageSize).catch(defaults.pageSize),
+    // The person's own tab that is open, if any (`lib/list-settings.ts`).
+    view: z.number().int().positive().optional().catch(undefined),
     ...options.filters,
   })
 

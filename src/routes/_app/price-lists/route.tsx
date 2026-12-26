@@ -8,6 +8,7 @@ import { pageTitle } from '../../../config/app'
 import { priceListSortKeys } from '../../../features/price-lists/model'
 import { useCanEdit } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { columns } from './-components/columns'
 
 const search = createListSearch({
   sortKeys: priceListSortKeys,
@@ -38,7 +39,7 @@ function PriceListsLayout() {
           )
         }
       />
-      <ListToolbar placeholder="Tên" />
+      <ListToolbar list="price-lists" columns={columns} placeholder="Tên" />
       <Outlet />
     </div>
   )

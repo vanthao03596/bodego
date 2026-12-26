@@ -204,9 +204,11 @@ func TestChangingAPlacedOrder(t *testing.T) {
 		t.Errorf("tracking: %+v", o.Fulfillments)
 	}
 	for q, want := range map[string]int{"right": 1, "WRONG": 0} {
-		var found struct{ Items []struct{ Phone string } }
+		var found struct {
+			Items []struct{ Phone, City, Note string }
+		}
 		b.want(200, "GET", "/v1/orders?q="+q, "").decode(t, &found)
-		if len(found.Items) != want || want == 1 && found.Items[0].Phone != "+84911111111" {
+		if len(found.Items) != want || want == 1 && fmt.Sprint(found.Items[0]) != "{+84911111111 HCM new note}" {
 			t.Errorf("searching for %s: %+v", q, found.Items)
 		}
 	}

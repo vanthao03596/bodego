@@ -75,7 +75,8 @@ export function createResource<
   }
 
   const queries = {
-    list: (query: QueryParams) =>
+    // Which tab is open changes nothing about the rows.
+    list: ({ view: _view, ...query }: QueryParams) =>
       queryOptions({
         queryKey: keys.list(query),
         queryFn: ({ signal }) => api.list(query, signal),

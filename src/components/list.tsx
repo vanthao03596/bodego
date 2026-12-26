@@ -14,9 +14,11 @@ import type { Key, ReactNode } from 'react'
 import type { Page, SortDirection } from '../lib/api/types'
 import type { PageSize } from '../lib/crud/list-search'
 import { formatCount } from '../lib/format'
+import { useColumns, useOpenView, useSavedViews } from '../lib/list-settings'
 import { useIsPhone } from '../lib/use-is-phone'
 import { useIsRefreshing } from '../lib/use-is-refreshing'
 import { cn } from '../lib/utils'
+import { ColumnPicker } from './column-picker'
 import { DataTable } from './data-table'
 import type { Column, Selection } from './data-table'
 import { DateRangeField } from './date-range-field'
@@ -24,6 +26,7 @@ import { CloseIcon, PlusIcon } from './icons'
 import { ListFooter } from './list-footer'
 import { ButtonLink, FilterChipLink, SortLink, ViewLink } from './links'
 import { ChoiceField, SelectField } from './form-fields'
+import { SaveView, ViewMenu } from './saved-views'
 import { SearchInput } from './search-input'
 import { buttonLook } from './styles'
 import { EmptyState } from './ui'
@@ -57,11 +60,24 @@ export interface ListView {
   selected: boolean
 }
 
-/** Tabs above a list for the filters that people work from. Each starts without other filters. */
-export function ListViews({ label, views }: { label: string; views: ReadonlyArray<ListView> }) {
+interface ListViewsProps {
+  list?: string
+  label: string
+  views: ReadonlyArray<ListView>
+}
+
+/**
+ * Tabs above a list for the filters that people work from, then the ones they saved
+ * themselves. Each starts without other filters.
+ */
+function ListViews({ list, label, views }: ListViewsProps) {
   const { sort, dir, pageSize } = useListParams()
+  const saved = useSavedViews(list)
+  const open = useOpenView(list)
   const bar = useRef<HTMLElement>(null)
-  const selected = views.findIndex((view) => view.selected)
+  const selected = open
+    ? views.length + saved.indexOf(open)
+    : views.findIndex((view) => view.selected)
   const counted = views.some(({ count }) => count !== undefined)
   // On a phone the tabs scroll sideways, and a link can open one that is out of view.
   // The numbers come later and push it away again.
@@ -81,7 +97,7 @@ export function ListViews({ label, views }: { label: string; views: ReadonlyArra
             key={view.label}
             to="."
             search={{ sort, dir, pageSize, ...view.search } as never}
-            selected={view.selected}
+            selected={!open && view.selected}
             resetScroll={false}
           >
             {view.label}
@@ -91,6 +107,19 @@ export function ListViews({ label, views }: { label: string; views: ReadonlyArra
               </span>
             )}
           </ViewLink>
+        ))}
+        {saved.map((view) => (
+          <div key={view.id} className="flex shrink-0 items-center">
+            <ViewLink
+              to="."
+              search={{ pageSize, ...view.search, view: view.id } as never}
+              selected={view === open}
+              resetScroll={false}
+            >
+              <span className="max-w-48 truncate">{view.name}</span>
+            </ViewLink>
+            {view === open && <ViewMenu view={view} />}
+          </div>
         ))}
       </nav>
     </div>
@@ -105,7 +134,19 @@ export interface AppliedFilter {
   params: ReadonlyArray<string>
 }
 
+/** A column of a list. People can hide all but the first, and put them in another order. */
+export interface ListColumn<TRow, TSortKey extends string = never> extends Column<TRow, TSortKey> {
+  header: string
+  /** Hidden until the person asks for it. */
+  startsHidden?: boolean
+}
+
 interface ListToolbarProps {
+  /** The path of the list's route. Lets people save their filters and choose the columns. */
+  list?: string
+  columns?: ReadonlyArray<Pick<ListColumn<never>, 'id' | 'header' | 'startsHidden'>>
+  /** The tabs that everyone has. Without any there are only the person's own, after one for all. */
+  tabs?: { label: string; views: ReadonlyArray<ListView> }
   placeholder: string
   /**
    * The values of the filters in `children`: undefined or an empty list for those that aren't set.
@@ -115,21 +156,33 @@ interface ListToolbarProps {
   children?: ReactNode
   /** More filters than fit in one row: behind a button, and next to it the ones that are on. */
   more?: { fields: ReactNode; applied: ReadonlyArray<AppliedFilter> }
-  /** The search params of the open view (see `ListViews`), which clearing the filters keeps. */
+  /** The search params of the open one of `tabs`, which clearing the filters keeps. */
   view?: object
 }
 
-export function ListToolbar({ placeholder, filters = [], children, more, view }: ListToolbarProps) {
+const allRows = { label: 'Bộ lọc đã lưu', views: [{ label: 'Tất cả', search: {}, selected: true }] }
+
+export function ListToolbar({
+  list,
+  columns,
+  tabs,
+  placeholder,
+  filters = [],
+  children,
+  more,
+  view,
+}: ListToolbarProps) {
   const { q = '' } = useListParams()
   const navigate = useNavigate()
   const phone = useIsPhone()
+  const saved = useSavedViews(list)
   const applied = more?.applied ?? []
   const active =
     applied.length +
     filters.filter((value) => (Array.isArray(value) ? value.length > 0 : value !== undefined))
       .length
 
-  return (
+  const row = (
     // One row: the placeholders and options say what the labels would. Screen readers still get them.
     <div className="flex flex-wrap items-end gap-x-3 gap-y-2 [&>*>[data-slot=field-label]]:sr-only [&>form>*>[data-slot=field-label]]:sr-only">
       <SearchInput
@@ -173,7 +226,20 @@ export function ListToolbar({ placeholder, filters = [], children, more, view }:
           {(q !== '' || active > 0) && <ClearFilters variant="ghost" view={view} />}
         </>
       )}
+      {list && columns && (
+        <div className="md:order-last md:ml-auto">
+          <ColumnPicker list={list} columns={columns} />
+        </div>
+      )}
+      {list && (children || more) && <SaveView list={list} filtered={q !== '' || active > 0} />}
     </div>
+  )
+  if (!tabs && saved.length === 0) return row
+  return (
+    <>
+      <ListViews list={list} {...(tabs ?? allRows)} />
+      {row}
+    </>
   )
 }
 
@@ -348,16 +414,19 @@ export function DateRangeFilter({ label, params, from, to }: DateRangeFilterProp
 }
 
 interface ListResultsProps<TRow, TSortKey extends string> {
+  /** As for `ListToolbar`. */
+  list: string
   data: Page<TRow>
   caption: string
   noun: string
-  columns: ReadonlyArray<Column<TRow, TSortKey>>
+  columns: ReadonlyArray<ListColumn<TRow, TSortKey>>
   rowKey: (row: TRow) => Key
   sort: { sort: TSortKey; dir: SortDirection }
   selection?: Selection<TRow>
 }
 
 export function ListResults<TRow, TSortKey extends string>({
+  list,
   data,
   caption,
   noun,
@@ -368,6 +437,7 @@ export function ListResults<TRow, TSortKey extends string>({
 }: ListResultsProps<TRow, TSortKey>) {
   const navigate = useNavigate()
   const refreshing = useIsRefreshing()
+  const { ordered, hidden } = useColumns(list, columns)
   const phone = useIsPhone()
 
   // A bookmarked page number can outlive the data behind it.
@@ -390,7 +460,7 @@ export function ListResults<TRow, TSortKey extends string>({
       {phone && <SortField columns={columns} sort={sort} />}
       <DataTable
         caption={caption}
-        columns={columns}
+        columns={ordered.filter(({ id }) => !hidden.has(id))}
         rows={data.items}
         rowKey={rowKey}
         sort={sort}
@@ -421,7 +491,7 @@ function SortField<TRow, TSortKey extends string>({
 }: Pick<ListResultsProps<TRow, TSortKey>, 'columns' | 'sort'>) {
   const navigate = useNavigate()
   const options = columns.flatMap(({ header, sortKey }) =>
-    sortKey === undefined || typeof header !== 'string'
+    sortKey === undefined
       ? []
       : (['desc', 'asc'] as const).map((dir) => ({
           value: `${sortKey} ${dir}`,

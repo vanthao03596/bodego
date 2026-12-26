@@ -14,6 +14,7 @@ import {
   userStatuses,
 } from '../../../features/users/model'
 import { createListSearch } from '../../../lib/crud/list-search'
+import { columns } from './-components/columns'
 
 /*
  * The list keeps all of its state in the URL, so any view can be bookmarked,
@@ -65,7 +66,12 @@ function UsersLayout() {
 function Toolbar() {
   const { role, status } = Route.useSearch()
   return (
-    <ListToolbar placeholder="Tên hoặc email" filters={[role, status]}>
+    <ListToolbar
+      list="users"
+      columns={columns}
+      placeholder="Tên hoặc email"
+      filters={[role, status]}
+    >
       <SelectFilter
         label="Vai trò"
         emptyLabel="Tất cả vai trò"
