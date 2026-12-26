@@ -317,25 +317,18 @@ describe('exporting', () => {
     )
   }
 
-  it('saves all pages with the filters and columns on screen', async () => {
+  it('saves all rows with the filters and columns on screen', async () => {
+    api.signedIn = staff(7, 'Grace', ['orders.view', 'export'])
     const asked: Array<URLSearchParams> = []
-    api.on['GET /v1/orders'] = (_body, query) => {
+    api.on['GET /v1/orders/export'] = (_body, query) => {
       asked.push(query)
-      const page = Number(query.get('page') ?? 1)
-      const size = Number(query.get('pageSize') ?? 25)
-      const all = Array.from({ length: 130 }, (_, i) => ({
+      const items = Array.from({ length: 130 }, (_, i) => ({
         ...order,
         id: i + 1,
         number: `#${i + 1}`,
         phone: '+84901234567',
       }))
-      return {
-        items: all.slice((page - 1) * size, page * size),
-        total: 130,
-        page,
-        pageSize: size,
-        pageCount: Math.ceil(130 / size),
-      }
+      return { items, total: 130, page: 1, pageSize: 10_000, pageCount: 1 }
     }
     api.on['GET /v1/list-settings'] = () => ({
       views: [],
@@ -354,16 +347,21 @@ describe('exporting', () => {
     expect(rows[0].slice(0, 4)).toEqual(['Đơn hàng', 'Tổng cộng', 'Khách hàng', 'Số điện thoại'])
     expect(rows[130].slice(0, 4)).toEqual(['#130', '330000', 'Mai', '0901234567'])
     expect(rows[0]).not.toContain('Ngày')
-    const read = asked.filter((query) => query.get('pageSize') === '100')
-    expect(read).toHaveLength(2)
-    for (const query of read) expect(query.get('financial')).toBe('paid')
+    expect(asked.map(String)).toEqual(['financial=paid&sort=createdAt&dir=desc'])
     await screen.findByText('Đã xuất 130 dòng.')
   })
 
+  it('is only for those who may', async () => {
+    await openApp('/orders')
+    await screen.findByRole('link', { name: '#1001' })
+    expect(screen.queryByRole('button', { name: 'Xuất file' })).toBeNull()
+  })
+
   it('says so when it fails', async () => {
+    api.signedIn = staff(7, 'Grace')
     await openApp('/orders')
     const save = await button('Xuất file')
-    api.on['GET /v1/orders'] = () => {
+    api.on['GET /v1/orders/export'] = () => {
       throw new Error('down')
     }
     await userEvent.click(save)

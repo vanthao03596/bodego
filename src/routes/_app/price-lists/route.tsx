@@ -43,7 +43,7 @@ function PriceListsLayout() {
       <ListToolbar
         list="price-lists"
         columns={columns}
-        file={{ name: 'bang-gia', rows: priceListsResource.api.list }}
+        file={{ name: 'bang-gia', rows: priceListsResource.api.export }}
         placeholder="Tên"
       />
       <Outlet />

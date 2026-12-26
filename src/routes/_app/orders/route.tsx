@@ -133,7 +133,7 @@ function OrdersLayout() {
       <ListToolbar
         list="orders"
         columns={columns}
-        file={{ name: 'don-hang', rows: ordersResource.api.list }}
+        file={{ name: 'don-hang', rows: ordersResource.api.export }}
         tabs={{ label: 'Đơn hàng theo việc cần làm', views }}
         placeholder="Tên, SĐT, mã đơn, vận đơn"
         view={open.search}

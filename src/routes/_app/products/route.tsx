@@ -70,7 +70,7 @@ function ProductsLayout() {
       <ListToolbar
         list="products"
         columns={columns}
-        file={{ name: 'san-pham', rows: productsResource.api.list }}
+        file={{ name: 'san-pham', rows: productsResource.api.export }}
         placeholder="Tên hoặc SKU"
         filters={[status, channelId, categoryId]}
       >

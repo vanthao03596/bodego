@@ -52,7 +52,7 @@ function InventoryLayout() {
       <ListToolbar
         list="inventory"
         columns={columns}
-        file={{ name: 'ton-kho', rows: inventoryResource.api.list }}
+        file={{ name: 'ton-kho', rows: inventoryResource.api.export }}
         placeholder="Sản phẩm hoặc SKU"
         filters={[low, locationId]}
       >

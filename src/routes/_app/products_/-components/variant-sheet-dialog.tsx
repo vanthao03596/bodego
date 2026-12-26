@@ -1,5 +1,6 @@
 import { SheetDialog } from '../../../../components/sheet/dialog'
 import type { SheetColumn } from '../../../../components/sheet'
+import { useCan } from '../../../../lib/auth/auth'
 import { tidyCount } from '../../../../lib/format'
 import { tidyMoney } from '../../../../lib/money'
 import { variantFormSchema } from '../../../../features/products/model'
@@ -43,10 +44,11 @@ export function VariantSheetDialog({
   onApply: (index: number, changes: VariantTexts) => void
   onClose: () => void
 }) {
+  const canSeeCosts = useCan('costs.view')
   return (
     <SheetDialog
       title="Nhập nhanh biến thể"
-      columns={columns}
+      columns={canSeeCosts ? columns : columns.filter(({ id }) => id !== 'unitCost')}
       rows={variants}
       rowLabel={nameOf}
       onApply={onApply}

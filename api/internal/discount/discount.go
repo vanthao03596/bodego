@@ -11,6 +11,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
@@ -252,7 +253,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		Status []string `query:"status,explode" enum:"scheduled,active,expired"`
 		Method string   `query:"method" enum:"code,automatic"`
 	}
-	rest.Handle(api, http.MethodGet, "/v1/discounts", "List discounts", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
+	activity.List(api, pool, "/v1/discounts", "List discounts", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
 		return rest.Reply(rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT d.id, d.title, d.method, d.kind, d.value_type, d.value, d.starts_at, d.ends_at, ` + status + ` AS status, ` + used + ` AS used_count,
 				(SELECT count(*) FROM discount_code k WHERE k.discount_id = d.id) AS code_count

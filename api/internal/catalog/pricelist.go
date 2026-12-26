@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
@@ -85,7 +86,7 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
 		c.Add("adjustment_bps", in.AdjustmentBps)
 		return &c
 	}
-	rest.Handle(api, http.MethodGet, "/v1/price-lists", "List price lists", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[PriceListRow]], error) {
+	activity.List(api, pool, "/v1/price-lists", "List price lists", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[PriceListRow]], error) {
 		return rest.Reply(rest.Find[PriceListRow](ctx, pool, *in, rest.List{
 			SQL: `SELECT l.id, l.name, l.adjustment_bps,
 				(SELECT count(DISTINCT variant_id) FROM price_list_price x WHERE x.price_list_id = l.id) AS price_count,

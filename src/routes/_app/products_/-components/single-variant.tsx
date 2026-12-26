@@ -20,6 +20,7 @@ export function SingleVariant({
   saved?: Product['variants'][number]
 }) {
   const canStock = useCan('inventory.adjust')
+  const canSeeCosts = useCan('costs.view')
   const wrong = errors?.[0]
   return (
     <>
@@ -38,13 +39,15 @@ export function SingleVariant({
           name="variants.0.compareAtPrice"
           kind="money"
         />
-        <FormNumberField
-          label="Giá vốn"
-          error={wrong?.unitCost?.message}
-          control={control}
-          name="variants.0.unitCost"
-          kind="money"
-        />
+        {canSeeCosts && (
+          <FormNumberField
+            label="Giá vốn"
+            error={wrong?.unitCost?.message}
+            control={control}
+            name="variants.0.unitCost"
+            kind="money"
+          />
+        )}
         <TextField
           label="SKU"
           autoComplete="off"

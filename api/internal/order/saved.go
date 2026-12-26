@@ -7,7 +7,7 @@ import (
 	"uuid"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
@@ -65,8 +65,10 @@ func registerSavedDrafts(api huma.API, h handlers) {
 		rest.ListQuery
 		Kind string `query:"kind" enum:"draft,abandoned" default:"draft" doc:"abandoned: carts of customers who can be reached and did nothing for an hour, nor ordered since."`
 	}
-	rest.Handle(api, http.MethodGet, "/v1/draft-orders", "List drafts and abandoned carts", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[CartRow]], error) {
-		return rest.Reply(rest.Find[CartRow](ctx, h.pool, in.ListQuery, rest.List{
+	activity.List(api, h.pool, "/v1/draft-orders", "List drafts and abandoned carts", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[CartRow]], error) {
+		args := customer.ContactSearch(ctx, in.Q)
+		args["kind"] = in.Kind
+		page, err := rest.Find[CartRow](ctx, h.pool, in.ListQuery, rest.List{
 			SQL: `SELECT c.id::text AS id, c.draft, coalesce(` + cartCustomer + `, nullif(concat_ws(' ', c.shipping_address->>'last_name', c.shipping_address->>'first_name'), ''), c.email, c.phone, '') AS customer,
 				coalesce(c.phone, c.email, k.phone, k.email, '') AS contact, h.name AS channel, l.item_count, l.subtotal, c.updated_at
 				FROM cart c LEFT JOIN customer k ON k.id = c.customer_id LEFT JOIN channel h ON h.id = c.channel_id
@@ -76,14 +78,19 @@ func registerSavedDrafts(api huma.API, h handlers) {
 				WHERE c.status = 'active' AND l.item_count > 0 AND CASE @kind WHEN 'draft' THEN c.draft
 				  ELSE NOT c.draft AND num_nonnulls(c.email, c.phone, c.customer_id) > 0 AND c.updated_at < now() - interval '1 hour'
 				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND (o.customer_id = c.customer_id OR o.email = c.email OR o.phone = c.phone)) END
-				AND (strpos(search_text(concat_ws(' ', k.last_name, k.first_name, k.last_name, c.email, c.phone, c.shipping_address->>'last_name', c.shipping_address->>'first_name', c.shipping_address->>'last_name', c.note)), search_text(@q)) > 0
-				  OR (@phone <> '' AND strpos(concat_ws(' ', c.phone, k.phone), @phone) > 0))`,
-			Args:  pgx.NamedArgs{"phone": customer.PhoneSearch(in.Q), "kind": in.Kind},
+				AND (strpos(search_text(concat_ws(' ', k.last_name, k.first_name, k.last_name, c.shipping_address->>'last_name', c.shipping_address->>'first_name', c.shipping_address->>'last_name', c.note)), search_text(@q)) > 0
+				  OR ` + customer.ContactMatches([]string{"c.email"}, []string{"c.phone", "k.phone"}) + `)`,
+			Args:  args,
 			Sorts: map[string]string{"": "updated_at", "updatedAt": "updated_at", "customer": rest.ByText("customer"), "subtotal": "subtotal"},
-		}))
+		})
+		for i := range page.Items {
+			customer.HideName(ctx, &page.Items[i].Customer)
+			customer.HideName(ctx, &page.Items[i].Contact)
+		}
+		return rest.Reply(page, err)
 	}, auth.Needs(auth.OrdersView))
 	rest.Handle(api, http.MethodGet, "/v1/draft-orders/{id}", "Get a draft or an abandoned cart", func(ctx context.Context, in *draftID) (*rest.Output[SavedDraft], error) {
-		return rest.Reply(rest.Row[SavedDraft](ctx, h.pool, `
+		draft, err := rest.Row[SavedDraft](ctx, h.pool, `
 			SELECT c.id::text AS id, c.draft, c.customer_id, coalesce(`+cartCustomer+`, k.email, k.phone, '') AS customer_name, coalesce(c.email, '') AS email, coalesce(c.phone, '') AS phone,
 			       c.shipping_address AS address, c.billing_address, c.channel_id, c.pickup_location_id, c.shipping_method_id,
 			       coalesce(c.payment_method, '') AS payment_method, coalesce(c.note, '') AS note,
@@ -91,7 +98,13 @@ func registerSavedDrafts(api huma.API, h handlers) {
 			       (SELECT coalesce(json_agg(json_build_object('variantId', l.variant_id, 'productTitle', p.title, 'variantTitle', v.title, 'quantity', l.quantity, 'properties', l.properties,
 			          'imageId', coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1))) ORDER BY l.id), '[]')
 			        FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN product p ON p.id = v.product_id WHERE l.cart_id = c.id) AS lines
-			FROM cart c LEFT JOIN customer k ON k.id = c.customer_id WHERE c.id = $1 AND c.status = 'active'`, in.ID))
+			FROM cart c LEFT JOIN customer k ON k.id = c.customer_id WHERE c.id = $1 AND c.status = 'active'`, in.ID)
+		customer.HideName(ctx, &draft.CustomerName)
+		customer.HideEmail(ctx, &draft.Email)
+		customer.HidePhone(ctx, &draft.Phone)
+		customer.HideAddress(ctx, draft.Address)
+		customer.HideAddress(ctx, draft.BillingAddress)
+		return rest.Reply(draft, err)
 	}, auth.Needs(auth.OrdersView))
 	rest.Handle(api, http.MethodDelete, "/v1/draft-orders/{id}", "Delete a draft", func(ctx context.Context, in *draftID) (*struct{}, error) {
 		return nil, rest.Changed(h.pool.Exec(ctx, `DELETE FROM cart WHERE id = $1 AND draft AND status = 'active'`, in.ID))

@@ -33,7 +33,7 @@ their role. Admins make and change roles on the Roles page; the shop starts with
 | Người xem     | see everything except staff                                         |
 | Bán hàng      | take orders, record payments, ship, look after customers            |
 | Kho           | ship, receive returns, count and move stock                         |
-| Kế toán       | record payments, refund, see the sales figures                      |
+| Kế toán       | record payments, refund, see costs and sales figures, export lists  |
 
 Other commands:
 

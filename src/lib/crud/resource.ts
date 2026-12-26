@@ -29,6 +29,7 @@ interface ResourceOptions<TItem extends { id: Id }, TCreate, TUpdate, TRow> {
  * Endpoints, query keys and query options for one REST collection:
  *
  *   GET    /path?q=&sort=&dir=&page=&pageSize=&<filters>   -> Page<Item>
+ *   GET    /path/export?<the same>                          -> Page<Item> with all rows, for lists with a file
  *   GET    /path/:id                                        -> Item, 404 if missing
  *   POST   /path                                            -> Item
  *   PATCH  /path/:id                                        -> Item
@@ -56,6 +57,8 @@ export function createResource<
   const api = {
     list: (query: QueryParams, signal?: AbortSignal) =>
       http.get(path, listSchema, { query, signal }),
+    /** All rows of the list at once, for a file. Needs the permission to export, and is logged. */
+    export: (query: QueryParams) => http.get(`${path}/export`, listSchema, { query }),
     get: (id: TItem['id'], signal?: AbortSignal) => http.get(itemPath(id), schema, { signal }),
     // Payloads go through the same schema the form validated with, which also
     // strips any fields the API doesn't expect.

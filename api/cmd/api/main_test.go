@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -423,6 +424,138 @@ func TestRolesAreComplete(t *testing.T) {
 		if !slices.Equal(slices.Sorted(slices.Values(role.Permissions)), complete) {
 			t.Errorf("%s has %v, needs %v", role.Name, role.Permissions, complete)
 		}
+	}
+}
+
+// People without contacts.view get masked contact details everywhere, and can't
+// find them out through the search either.
+func TestContactsAreMasked(t *testing.T) {
+	app := newTestApp(t)
+	alice := app.login(t, "alice")
+	address := `{"first_name":"Mai","last_name":"Lê","phone":"0912 345 678","address1":"12 Hàng Bông","city":"Hà Nội"}`
+	alice.want(201, "POST", "/v1/customers", `{"firstName":"Mai","lastName":"Lê","email":"mai@example.com","phone":"0901234567","addresses":[`+address+`]}`)
+	alice.want(201, "POST", "/v1/customers", `{"phone":"0987654321"}`)
+	if _, err := app.pool.Exec(t.Context(), `INSERT INTO orders (number, currency, subtotal, email, phone, shipping_address, billing_address)
+		VALUES ('#1', 'VND', 0, 'mai@example.com', '+84901234567', $1::jsonb, $1::jsonb)`, address); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.pool.Exec(t.Context(), `WITH p AS (INSERT INTO product (title, handle, status) VALUES ('Áo', 'ao', 'active') RETURNING id),
+		i AS (INSERT INTO inventory_item (sku) VALUES ('A') RETURNING id),
+		v AS (INSERT INTO product_variant (product_id, inventory_item_id, title, position, price) SELECT p.id, i.id, 'Default Title', 1, 100 FROM p, i RETURNING id),
+		c AS (INSERT INTO cart (id, currency, email, phone, shipping_address, billing_address, draft) VALUES ('6d6b0a5c-6d0e-4a0b-9a35-222222222222', 'VND', 'mai@example.com', '+84901234567', $1::jsonb, $1::jsonb, true) RETURNING id)
+		INSERT INTO cart_line (cart_id, variant_id, quantity) SELECT c.id, v.id, 1 FROM c, v`, address); err != nil {
+		t.Fatal(err)
+	}
+
+	viewer := app.staff(t, "looker", "orders.view", "customers.view", "export")
+	secrets := []string{"mai@example", "901234567", "345 678", "Hàng Bông", "987654321"}
+	paths := []string{"/v1/customers", "/v1/customers/export", "/v1/customers/1", "/v1/customers/2", "/v1/orders", "/v1/orders/export", "/v1/orders/1",
+		"/v1/draft-orders", "/v1/draft-orders/export", "/v1/draft-orders/6d6b0a5c-6d0e-4a0b-9a35-222222222222"}
+	for _, path := range paths {
+		body := viewer.want(200, "GET", path, "").body
+		if !strings.Contains(body, "••••") {
+			t.Errorf("%s has nothing masked: %s", path, body)
+		}
+		for _, secret := range secrets {
+			if strings.Contains(body, secret) {
+				t.Errorf("%s shows %q", path, secret)
+			}
+		}
+		if strings.Contains(alice.want(200, "GET", path, "").body, "••••") {
+			t.Errorf("%s is masked for an admin", path)
+		}
+	}
+	if body := viewer.want(200, "GET", "/v1/customers", "").body; !strings.Contains(body, `"09••••4567"`) || !strings.Contains(body, `"m••••@example.com"`) {
+		t.Errorf("customers: %s", body)
+	}
+
+	for _, test := range []struct {
+		q             string
+		viewer, admin int
+	}{
+		{"0901 234 567", 1, 1}, {"+84901234567", 1, 1}, {"MAI@example.com", 1, 1}, {"Lê Mai", 1, 1},
+		{"0901", 0, 1}, {"4567", 0, 1}, {"090123456", 0, 1}, {"example.com", 0, 1},
+	} {
+		for _, path := range []string{"/v1/customers", "/v1/orders", "/v1/draft-orders"} {
+			var found struct{ Total int }
+			viewer.want(200, "GET", path+"?q="+url.QueryEscape(test.q), "").decode(t, &found)
+			if found.Total != test.viewer {
+				t.Errorf("%s, %q: the viewer finds %d, want %d", path, test.q, found.Total, test.viewer)
+			}
+			alice.want(200, "GET", path+"?q="+url.QueryEscape(test.q), "").decode(t, &found)
+			if found.Total != test.admin {
+				t.Errorf("%s, %q: the admin finds %d, want %d", path, test.q, found.Total, test.admin)
+			}
+		}
+	}
+}
+
+// Someone who may edit products but not see their costs leaves the costs alone.
+func TestCostsAreHidden(t *testing.T) {
+	app := newTestApp(t)
+	alice := app.login(t, "alice")
+	type product struct {
+		ID       int64
+		Variants []struct {
+			ID       int64
+			UnitCost *int64
+		}
+	}
+	variant := `{"optionValues":[],"price":%d,"unitCost":%s,"tracked":true,"requiresShipping":true,"taxable":true,"oversell":false%s}`
+	var saved, seen product
+	alice.want(201, "POST", "/v1/products", `{"title":"Áo","handle":"ao","status":"active","options":[],"variants":[`+fmt.Sprintf(variant, 100, "40", "")+`]}`).decode(t, &saved)
+	path := fmt.Sprintf("/v1/products/%d", saved.ID)
+	change := func(price int, cost string) string {
+		return `{"options":[],"variants":[` + fmt.Sprintf(variant, price, cost, fmt.Sprintf(`,"id":%d`, saved.Variants[0].ID)) + `]}`
+	}
+
+	editor := app.staff(t, "stylist", "products.view", "products.edit")
+	editor.want(200, "GET", path, "").decode(t, &seen)
+	if seen.Variants[0].UnitCost != nil {
+		t.Error("the cost is sent to someone who may not see it")
+	}
+	for _, cost := range []string{"null", "7"} {
+		editor.want(200, "PATCH", path, change(120, cost))
+		alice.want(200, "GET", path, "").decode(t, &saved)
+		if saved.Variants[0].UnitCost == nil || *saved.Variants[0].UnitCost != 40 {
+			t.Errorf("sending %s changed the cost to %v", cost, saved.Variants[0].UnitCost)
+		}
+	}
+	alice.want(200, "PATCH", path, change(120, "null")).decode(t, &saved)
+	if saved.Variants[0].UnitCost != nil {
+		t.Error("an admin can't clear the cost")
+	}
+}
+
+func TestExport(t *testing.T) {
+	app := newTestApp(t)
+	alice := app.login(t, "alice")
+	for i := range 101 {
+		if _, err := app.pool.Exec(t.Context(), `INSERT INTO customer (first_name) VALUES ($1)`, fmt.Sprintf("Mai %d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bob := app.staff(t, "bob", "customers.view", "export")
+	var page struct {
+		Items []any
+		Total int
+	}
+	bob.want(200, "GET", "/v1/customers/export?q=mai&page=3", "").decode(t, &page)
+	if len(page.Items) != 101 || page.Total != 101 {
+		t.Errorf("exported %d of %d rows, want all 101", len(page.Items), page.Total)
+	}
+	// Only what they can see, and only with the permission to export.
+	bob.want(403, "GET", "/v1/orders/export", "")
+	bob.want(403, "GET", "/v1/users/export", "")
+	app.staff(t, "carol", "customers.view").want(403, "GET", "/v1/customers/export", "")
+	alice.want(200, "GET", "/v1/users/export", "")
+
+	var log string
+	if err := app.pool.QueryRow(t.Context(), `SELECT string_agg(actor || ' ' || action || ' ' || subject || ' ' || (details->>'rows'), ', ' ORDER BY id) FROM activity`).Scan(&log); err != nil {
+		t.Fatal(err)
+	}
+	if want := "bob export customers 101, alice export users 3"; log != want {
+		t.Errorf("logged %q, want %q", log, want)
 	}
 }
 

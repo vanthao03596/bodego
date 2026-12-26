@@ -53,6 +53,14 @@ export const permissionGroups = [
     permissions: { 'reports.view': 'Xem doanh thu và trang tổng quan' },
   },
   {
+    label: 'Dữ liệu nhạy cảm',
+    permissions: {
+      'costs.view': 'Xem giá vốn, và sửa nếu sửa được sản phẩm',
+      'contacts.view': 'Xem đầy đủ SĐT, email, địa chỉ khách',
+      export: 'Xuất danh sách ra file',
+    },
+  },
+  {
     label: 'Cài đặt',
     permissions: {
       'settings.edit': 'Sửa kênh bán hàng, vận chuyển, địa điểm, nhóm khách hàng',
@@ -65,14 +73,15 @@ export type Permission = KeysOf<(typeof permissionGroups)[number]['permissions']
 
 /** What a permission is useless without. The API adds these by itself. */
 const needs: Partial<Record<Permission, ReadonlyArray<Permission>>> = {
-  'orders.edit': ['orders.view', 'customers.view', 'products.view'],
+  'orders.edit': ['orders.view', 'customers.view', 'products.view', 'contacts.view'],
   'orders.pay': ['orders.view'],
   'orders.ship': ['orders.view'],
   'orders.return': ['orders.view'],
   'orders.cancel': ['orders.view'],
   'orders.refund': ['orders.view'],
-  'customers.edit': ['customers.view'],
+  'customers.edit': ['customers.view', 'contacts.view'],
   'customers.delete': ['customers.view'],
+  'costs.view': ['products.view'],
   'products.edit': ['products.view'],
   'products.delete': ['products.view'],
   'inventory.view': ['products.view'],

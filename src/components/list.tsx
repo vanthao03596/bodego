@@ -12,6 +12,7 @@ import { useEffect, useRef } from 'react'
 import type { Key, ReactNode } from 'react'
 
 import type { Page, QueryParams, SortDirection } from '../lib/api/types'
+import { useCan } from '../lib/auth/auth'
 import type { PageSize } from '../lib/crud/list-search'
 import { formatCount } from '../lib/format'
 import { useColumns, useOpenView, useSavedViews } from '../lib/list-settings'
@@ -149,7 +150,7 @@ interface ListToolbarProps<TRow> {
   /** The path of the list's route. Lets people save their filters and choose the columns. */
   list?: string
   columns?: ReadonlyArray<ListColumn<TRow, string>>
-  /** Lets people save the rows as a file, whose name starts with `name`. */
+  /** Lets people who may export save the rows as a file, whose name starts with `name`. */
   file?: { name: string; rows: (query: QueryParams) => Promise<Page<TRow>> }
   /** The tabs that everyone has. Without any there are only the person's own, after one for all. */
   tabs?: { label: string; views: ReadonlyArray<ListView> }
@@ -182,6 +183,7 @@ export function ListToolbar<TRow extends { id: PropertyKey }>({
   const { q = '' } = useListParams()
   const navigate = useNavigate()
   const phone = useIsPhone()
+  const canExport = useCan('export')
   const saved = useSavedViews(list)
   const applied = more?.applied ?? []
   const active =
@@ -236,7 +238,7 @@ export function ListToolbar<TRow extends { id: PropertyKey }>({
       {list && columns && (
         <div className="flex gap-2 md:order-last md:ml-auto">
           {/* A phone has no room for it, and little use. */}
-          {file && !phone && <ExportButton list={list} columns={columns} {...file} />}
+          {file && canExport && !phone && <ExportButton list={list} columns={columns} {...file} />}
           <ColumnPicker list={list} columns={columns} />
         </div>
       )}

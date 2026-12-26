@@ -87,6 +87,7 @@ export function VariantTable({
   onUploading,
   ...form
 }: VariantTableProps) {
+  const canSeeCosts = useCan('costs.view')
   const [groupBy, setGroupBy] = useState('0')
   const [startsOpen] = useState(!canEdit || fields.length <= MANY)
   /** The groups that someone opened or closed. */
@@ -219,7 +220,7 @@ export function VariantTable({
               <Heading>Biến thể</Heading>
               <Heading>Giá</Heading>
               <Heading>Giá so sánh</Heading>
-              <Heading>Giá vốn</Heading>
+              {canSeeCosts && <Heading>Giá vốn</Heading>}
               <Heading>SKU</Heading>
               <Heading className="text-right">{product ? 'Có thể bán' : 'Tồn kho'}</Heading>
               <th scope="col">
@@ -370,6 +371,7 @@ function VariantGroup({
   children,
 }: VariantGroupProps) {
   const id = useId()
+  const canSeeCosts = useCan('costs.view')
   return (
     <tbody id={id}>
       <tr data-group className="border-y border-border bg-muted">
@@ -409,7 +411,11 @@ function VariantGroup({
         <td data-heading="Giá cả nhóm" className="px-2 py-1.5">
           <GroupPrice control={control} name={name} indexes={indexes} onPrice={onPrice} />
         </td>
-        <td data-heading="Có thể bán" colSpan={4} className="px-2 py-1.5 text-right tabular-nums">
+        <td
+          data-heading="Có thể bán"
+          colSpan={canSeeCosts ? 4 : 3}
+          className="px-2 py-1.5 text-right tabular-nums"
+        >
           {available === null ? '' : formatCount(available)}
         </td>
         <td data-corner className="py-1.5 text-left">
@@ -490,6 +496,7 @@ function VariantRow({
   onRemove: () => void
 }) {
   const canStock = useCan('inventory.adjust')
+  const canSeeCosts = useCan('costs.view')
   const name = nameOf(variant.optionValues)
   const rowErrors = errors?.[index]
   return (
@@ -530,14 +537,16 @@ function VariantRow({
         name={`variants.${index}.compareAtPrice`}
         kind="money"
       />
-      <NumberCell
-        heading="Giá vốn"
-        label={`Giá vốn, ${name}`}
-        error={rowErrors?.unitCost?.message}
-        control={control}
-        name={`variants.${index}.unitCost`}
-        kind="money"
-      />
+      {canSeeCosts && (
+        <NumberCell
+          heading="Giá vốn"
+          label={`Giá vốn, ${name}`}
+          error={rowErrors?.unitCost?.message}
+          control={control}
+          name={`variants.${index}.unitCost`}
+          kind="money"
+        />
+      )}
       <Cell
         heading="SKU"
         label={`SKU, ${name}`}

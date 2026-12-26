@@ -71,7 +71,7 @@ function Toolbar() {
     <ListToolbar
       list="users"
       columns={columns}
-      file={{ name: 'nhan-vien', rows: usersResource.api.list }}
+      file={{ name: 'nhan-vien', rows: usersResource.api.export }}
       placeholder="Tên hoặc email"
       filters={[roleId, status]}
     >
