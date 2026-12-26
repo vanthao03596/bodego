@@ -372,6 +372,7 @@ describe('lists', () => {
     number: `#100${id}`,
     createdAt,
     customer: 'Mai',
+    phone: '+84901234567',
     financialStatus: 'paid',
     fulfillmentStatus: 'fulfilled',
     returnStatus: 'no_return',
@@ -386,7 +387,7 @@ describe('lists', () => {
     api.on['GET /v1/orders'] = () => page([row(1, '2026-01-02T03:04:05Z')])
     const user = userEvent.setup()
     const { router } = await openApp('/orders')
-    const cell = await screen.findByRole('cell', { name: 'Mai' })
+    const cell = await screen.findByRole('cell', { name: /^Mai\s*0901234567$/ })
 
     window.getSelection()?.selectAllChildren(cell)
     fireEvent.click(cell)
@@ -520,6 +521,7 @@ describe('from any page', () => {
           number: '#1001',
           createdAt: order.createdAt,
           customer: 'Mai',
+          phone: null,
           financialStatus: 'paid',
           fulfillmentStatus: 'fulfilled',
           returnStatus: 'no_return',

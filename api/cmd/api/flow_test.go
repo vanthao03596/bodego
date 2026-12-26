@@ -203,6 +203,13 @@ func TestChangingAPlacedOrder(t *testing.T) {
 	if o.Fulfillments[0].TrackingNumber != "RIGHT" {
 		t.Errorf("tracking: %+v", o.Fulfillments)
 	}
+	for q, want := range map[string]int{"right": 1, "WRONG": 0} {
+		var found struct{ Items []struct{ Phone string } }
+		b.want(200, "GET", "/v1/orders?q="+q, "").decode(t, &found)
+		if len(found.Items) != want || want == 1 && found.Items[0].Phone != "+84911111111" {
+			t.Errorf("searching for %s: %+v", q, found.Items)
+		}
+	}
 	b.want(404, "PATCH", fmt.Sprintf("/v1/orders/%d/fulfillments/%d", o.ID+1, o.Fulfillments[0].ID), `{"carrier":"","trackingNumber":""}`)
 }
 

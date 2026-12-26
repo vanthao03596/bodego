@@ -40,6 +40,7 @@ export const orderRowSchema = z.object({
   number: z.string(),
   createdAt: z.string(),
   customer: z.string(),
+  phone: z.string().nullable(),
   total: z.number().int(),
   /** Above zero the shop owes the customer; below zero the customer still has to pay. */
   balance: z.number().int(),

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from 'react'
 import { createPortal } from 'react-dom'
 
-import { formatCount, formatDate } from '../../lib/format'
+import { formatCount, formatDate, formatPhone } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { variantName } from '../products/model'
 import { addressLines } from '../customers/model'
@@ -73,7 +73,7 @@ function Slip({ order }: { order: Order }) {
         ) : (
           <p>{order.customerName}</p>
         )}
-        {phone && <p>Điện thoại: {phone}</p>}
+        {phone && <p>Điện thoại: {formatPhone(phone)}</p>}
       </div>
       <table className="w-full text-left">
         <thead>

@@ -14,7 +14,7 @@ import type { OrderRow, OrderSortKey } from '../../../features/orders/model'
 import { rememberQueue } from '../../../features/orders/queue'
 import { QuickView } from './-components/quick-view'
 import { useCanEdit } from '../../../lib/auth/auth'
-import { formatDateTime } from '../../../lib/format'
+import { formatDateTime, formatPhone } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
 
@@ -52,7 +52,16 @@ const columns: Array<Column<OrderRow, OrderSortKey>> = [
     phone: 'plain',
     header: 'Khách hàng',
     sortKey: 'customer',
-    cell: (order) => order.customer,
+    cell: ({ customer, phone }) => (
+      <>
+        {customer}
+        {phone && phone !== customer && (
+          <span className="block text-gray-600 tabular-nums dark:text-gray-400">
+            {formatPhone(phone)}
+          </span>
+        )}
+      </>
+    ),
   },
   {
     id: 'status',

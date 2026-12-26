@@ -37,6 +37,8 @@ const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
 export const formatCount = (value: number) => count.format(value)
 export const formatCountCompact = (value: number) => countCompact.format(value)
 export const formatList = (items: ReadonlyArray<string>) => list.format(items)
+/** The way people in Vietnam write their numbers. Others keep the country code. */
+export const formatPhone = (phone: string) => phone.replace(/^\+84(?=\d{9,10}$)/, '0')
 export const formatDate = (iso: string) => date.format(new Date(iso))
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
 

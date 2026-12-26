@@ -16,6 +16,7 @@ type Row struct {
 	Number            string     `json:"number"`
 	CreatedAt         time.Time  `json:"createdAt"`
 	Customer          string     `json:"customer" doc:"Name, or the email or phone number when there is none."`
+	Phone             *string    `json:"phone" doc:"The order's, or else the recipient's or the customer's."`
 	Total             int64      `json:"total" doc:"What the order is worth now, after removals and returns."`
 	Balance           int64      `json:"balance" doc:"Above zero the shop owes the customer; below zero the customer still has to pay."`
 	ItemCount         int64      `json:"itemCount"`

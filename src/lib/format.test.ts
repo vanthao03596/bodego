@@ -5,6 +5,7 @@ import {
   formatDate,
   formatDateTime,
   formatDayShort,
+  formatPhone,
   parseCount,
   tidyCount,
 } from './format'
@@ -27,4 +28,10 @@ it('reads whole numbers as people and spreadsheets write them', () => {
     expect(tidyCount(text)).toBe(text)
     expect(parseCount(text)).toBeNaN()
   }
+})
+
+it('writes only Vietnamese phone numbers without the country code', () => {
+  expect(formatPhone('+84901234567')).toBe('0901234567')
+  expect(formatPhone('+14155550100')).toBe('+14155550100')
+  expect(formatPhone('0901234567')).toBe('0901234567')
 })

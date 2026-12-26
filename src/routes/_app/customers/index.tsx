@@ -8,7 +8,7 @@ import { Badge, ListSkeleton } from '../../../components/ui'
 import { customersResource } from '../../../features/customers/api'
 import { customerStateLabels, customerStateTones } from '../../../features/customers/model'
 import type { CustomerRow, CustomerSortKey } from '../../../features/customers/model'
-import { formatCount, formatDate } from '../../../lib/format'
+import { formatCount, formatDate, formatPhone } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
 
@@ -38,7 +38,7 @@ const columns: Array<Column<CustomerRow, CustomerSortKey>> = [
     phone: 'plain',
     header: 'Liên hệ',
     className: 'text-gray-600 dark:text-gray-400',
-    cell: ({ email, phone }) => [email, phone].filter(Boolean).join(', '),
+    cell: ({ email, phone }) => [email, phone && formatPhone(phone)].filter(Boolean).join(', '),
   },
   {
     id: 'state',
