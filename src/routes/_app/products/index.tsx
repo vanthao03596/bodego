@@ -1,5 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
+import { useState } from 'react'
+import type { Key } from 'react'
 
 import type { Column } from '../../../components/data-table'
 import { RowLink } from '../../../components/links'
@@ -9,9 +11,11 @@ import { productsResource } from '../../../features/products/api'
 import { productStatusLabels, productStatusTones } from '../../../features/products/model'
 import { Thumbnail } from '../../../features/products/thumbnail'
 import type { ProductRow, ProductSortKey } from '../../../features/products/model'
+import { useCanEdit } from '../../../lib/auth/auth'
 import { formatCount } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
+import { BulkBar } from './-components/bulk'
 
 export const Route = createFileRoute('/_app/products/')({
   loaderDeps: ({ search }) => search,
@@ -92,14 +96,28 @@ function ProductsResults() {
   const { listQueryOptions } = Route.useRouteContext()
   const { data } = useSuspenseQuery(listQueryOptions)
   const { sort, dir } = Route.useSearch()
+  const canEdit = useCanEdit()
+  const [selected, setSelected] = useState<ReadonlySet<Key>>(new Set())
   return (
-    <ListResults
-      data={data}
-      caption="Sản phẩm"
-      noun="sản phẩm"
-      columns={columns}
-      rowKey={(product) => product.id}
-      sort={{ sort, dir }}
-    />
+    <div className="space-y-4">
+      <ListResults
+        data={data}
+        caption="Sản phẩm"
+        noun="sản phẩm"
+        columns={columns}
+        rowKey={(product) => product.id}
+        sort={{ sort, dir }}
+        selection={
+          canEdit
+            ? { keys: selected, onChange: setSelected, label: (product) => product.title }
+            : undefined
+        }
+      />
+      {/* Only products that are on screen count, not those of another page or filter. */}
+      <BulkBar
+        ids={data.items.map(({ id }) => id).filter((id) => selected.has(id))}
+        onClear={() => setSelected(new Set())}
+      />
+    </div>
   )
 }

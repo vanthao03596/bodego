@@ -70,6 +70,67 @@ beforeEach(() => {
     page([{ id: 3, name: 'Wholesale', minOrders: null, memberCount: 0 }])
 })
 
+describe('several products at once', () => {
+  const row = (id: number, title: string) => ({
+    id,
+    title,
+    handle: title.toLowerCase(),
+    status: 'draft',
+    category: null,
+    variantCount: 1,
+    minPrice: 100_000,
+    maxPrice: 100_000,
+    available: null,
+    imageId: null,
+  })
+  const start = async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/products'] = () => page([row(1, 'Bag'), row(2, 'Cap'), row(3, 'Tee')])
+    api.on['POST /v1/products/batch'] = () => ({ changed: 2 })
+    await openApp('/products')
+    await user.click(await screen.findByRole('checkbox', { name: /Bag/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Tee/ }))
+    await screen.findByText('Đã chọn 2 sản phẩm')
+    return user
+  }
+  const changes = () => sent('POST', '/v1/products/batch').map(({ body }) => body)
+
+  it('get another status', async () => {
+    const user = await start()
+    await user.click(await button('Đổi trạng thái'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Đang bán' }))
+    await screen.findByText('Đã cập nhật 2 sản phẩm.')
+    expect(changes()).toEqual([{ productIds: [1, 3], status: 'active' }])
+    expect(screen.queryByText('Đã chọn 2 sản phẩm')).toBeNull()
+  })
+
+  it('get another category, or none', async () => {
+    const user = await start()
+    await user.click(await button('Đổi danh mục'))
+    const save = await button('Lưu')
+    expect(save).toHaveProperty('disabled', true)
+    await choose(
+      user,
+      within(screen.getByRole('dialog')).getByLabelText('Danh mục'),
+      'Không có danh mục',
+    )
+    await user.click(save)
+    await screen.findByText('Đã cập nhật 2 sản phẩm.')
+    expect(changes()).toEqual([{ productIds: [1, 3], categoryId: null }])
+  })
+
+  it('are taken off a sales channel', async () => {
+    const user = await start()
+    await user.click(await button('Kênh bán hàng'))
+    const dialog = await screen.findByRole('dialog')
+    await choose(user, within(dialog).getByLabelText('Kênh'), 'Website')
+    await choose(user, within(dialog).getByLabelText('Thay đổi'), 'Ngừng bán trên kênh này')
+    await user.click(await button('Lưu'))
+    await screen.findByText('Đã cập nhật 2 sản phẩm.')
+    expect(changes()).toEqual([{ productIds: [1, 3], removeChannelId: 1 }])
+  })
+})
+
 describe('product images and description', () => {
   beforeEach(() => {
     let saved = bag

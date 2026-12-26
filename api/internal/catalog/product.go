@@ -192,6 +192,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 		_, err := jobs.InsertTx(ctx, tx, RebuildArgs{}, nil)
 		return err
 	}
+	registerBatch(api, pool, refresh)
 
 	rest.Handle(api, http.MethodPost, "/v1/products", "Add a product", func(ctx context.Context, in *rest.Input[ProductFields]) (*rest.Output[Product], error) {
 		if in.Body.Variants == nil {

@@ -312,6 +312,55 @@ func TestProducts(t *testing.T) {
 	b.want(404, "GET", path, "")
 }
 
+func TestProductBatch(t *testing.T) {
+	b, p, _ := openShop(t)
+	var other productDetail
+	b.want(201, "POST", "/v1/products", strings.NewReplacer(`"tee"`, `"cap"`, `"TEE-M"`, `"CAP-M"`, `"TEE-L"`, `"CAP-L"`).Replace(product)).decode(t, &other)
+	var category, channel ref
+	b.want(201, "POST", "/v1/categories", `{"name":"Tops"}`).decode(t, &category)
+	b.want(201, "POST", "/v1/channels", `{"name":"Fair"}`).decode(t, &channel)
+	change := func(status int, fields string) (out struct{ Changed int }) {
+		t.Helper()
+		res := b.want(status, "POST", "/v1/products/batch", fmt.Sprintf(`{"productIds":[%d,%d,999999],%s}`, p.ID, other.ID, fields))
+		if status == 200 {
+			res.decode(t, &out)
+		}
+		return out
+	}
+	found := func(query string, want int) {
+		t.Helper()
+		var list struct{ Total int }
+		b.want(200, "GET", "/v1/products?"+query, "").decode(t, &list)
+		if list.Total != want {
+			t.Errorf("%s finds %d products", query, list.Total)
+		}
+	}
+	inCategory, onChannel := fmt.Sprintf("status=archived&categoryId=%d", category.ID), fmt.Sprintf("channelId=%d", channel.ID)
+
+	if out := change(200, fmt.Sprintf(`"status":"archived","categoryId":%d`, category.ID)); out.Changed != 2 {
+		t.Errorf("changed %d", out.Changed)
+	}
+	found(inCategory, 2)
+	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), fmt.Sprintf(`{"channels":[{"channelId":%d,"publishAt":"2100-01-01T00:00:00Z"}]}`, channel.ID))
+	change(200, fmt.Sprintf(`"addChannelId":%d`, channel.ID))
+	found(onChannel, 2)
+	var planned struct{ Channels []struct{ PublishAt string } }
+	b.want(200, "GET", fmt.Sprintf("/v1/products/%d", p.ID), "").decode(t, &planned)
+	if planned.Channels[0].PublishAt > "2100" {
+		t.Errorf("still planned: %+v", planned)
+	}
+	change(200, fmt.Sprintf(`"removeChannelId":%d`, channel.ID))
+	found(onChannel, 0)
+	found(inCategory, 2) // The rest stays as it is.
+	change(200, `"categoryId":null`)
+	found(inCategory, 0)
+
+	change(422, `"status":"gone"`)
+	change(422, `"status":null`)
+	change(409, `"status":"active","categoryId":999999`)
+	found("status=active", 0)
+}
+
 func TestCollections(t *testing.T) {
 	b, p, _ := openShop(t)
 	type collection struct {
