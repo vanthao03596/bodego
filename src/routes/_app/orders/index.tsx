@@ -4,9 +4,9 @@ import { createFileRoute } from '@tanstack/react-router'
 import type { Column } from '../../../components/data-table'
 import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
-import { Badge, ListSkeleton } from '../../../components/ui'
+import { ListSkeleton } from '../../../components/ui'
 import { ordersResource } from '../../../features/orders/api'
-import { FinancialBadge, FulfillmentBadge, ReturnBadge } from '../../../features/orders/badges'
+import { OrderStatus } from '../../../features/orders/badges'
 import type { OrderRow, OrderSortKey } from '../../../features/orders/model'
 import { formatCount, formatDateTime } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
@@ -44,19 +44,7 @@ const columns: Array<Column<OrderRow, OrderSortKey>> = [
   {
     id: 'status',
     header: 'Trạng thái',
-    cell: (order) => (
-      <span className="flex flex-wrap gap-1">
-        {order.cancelledAt ? (
-          <Badge tone="red">Đã hủy</Badge>
-        ) : (
-          <>
-            <FinancialBadge status={order.financialStatus} />
-            <FulfillmentBadge status={order.fulfillmentStatus} />
-          </>
-        )}
-        <ReturnBadge status={order.returnStatus} />
-      </span>
-    ),
+    cell: (order) => <OrderStatus order={order} />,
   },
   {
     id: 'items',

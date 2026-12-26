@@ -6,7 +6,8 @@ import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import { Badge, ListSkeleton } from '../../../components/ui'
 import { productsResource } from '../../../features/products/api'
-import { imageUrl, productStatusLabels, productStatusTones } from '../../../features/products/model'
+import { productStatusLabels, productStatusTones } from '../../../features/products/model'
+import { Thumbnail } from '../../../features/products/thumbnail'
 import type { ProductRow, ProductSortKey } from '../../../features/products/model'
 import { formatCount } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
@@ -35,16 +36,7 @@ const columns: Array<Column<ProductRow, ProductSortKey>> = [
     sortKey: 'title',
     cell: (product) => (
       <span className="flex items-center gap-3">
-        {product.imageId ? (
-          <img
-            src={imageUrl(product.imageId)}
-            alt=""
-            loading="lazy"
-            className="size-10 shrink-0 rounded border border-gray-200 object-cover dark:border-gray-800"
-          />
-        ) : (
-          <span className="size-10 shrink-0 rounded bg-gray-100 dark:bg-gray-800" />
-        )}
+        <Thumbnail imageId={product.imageId} />
         <RowLink to="/products/$productId" params={{ productId: product.id }}>
           {product.title}
         </RowLink>

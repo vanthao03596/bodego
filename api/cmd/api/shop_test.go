@@ -366,15 +366,15 @@ func TestDemoShop(t *testing.T) {
 		t.Errorf("second time: %v", err)
 	}
 	b := app.login(t, "alice")
-	var s struct {
+	type summary struct {
 		Sales, Orders struct{ Current, Previous int64 }
-		Daily         []struct {
-			Date          string
-			Sales, Orders int64
+		Points        []struct {
+			Date                         string
+			Hour                         *int
+			Sales, Orders, PreviousSales int64
 		}
-		BestSellers []ref
+		BestSellers []struct{ ImageID *string }
 	}
-	b.want(200, "GET", "/v1/dashboard/summary?range=30d", "").decode(t, &s)
 	// Each number on the to-do list opens a list with exactly that many rows.
 	var todo struct {
 		Todo struct{ ToShip, Unpaid, Owed, OpenReturns, LowStock int }
@@ -390,13 +390,38 @@ func TestDemoShop(t *testing.T) {
 			t.Errorf("%s has %d rows, the dashboard says %d", path, list.Total, want)
 		}
 	}
-	var sales, orders int64
-	for _, day := range s.Daily {
-		sales, orders = sales+day.Sales, orders+day.Orders
+	for period, points := range map[string]int{"today": 24, "7d": 7, "30d": 30, "90d": 90} {
+		var s summary
+		b.want(200, "GET", "/v1/dashboard/summary?range="+period, "").decode(t, &s)
+		if len(s.Points) != points || (s.Points[0].Hour != nil) != (period == "today") {
+			t.Fatalf("%s: points = %+v", period, s.Points)
+		}
+		var sales, orders, previous int64
+		for _, p := range s.Points {
+			sales, orders, previous = sales+p.Sales, orders+p.Orders, previous+p.PreviousSales
+		}
+		// The chart shows all of the period before; the comparison stops at this time of day.
+		if sales != s.Sales.Current || orders != s.Orders.Current || previous < s.Sales.Previous {
+			t.Errorf("%s: sales %d of %d, orders %d of %d, before %d of %d", period, sales, s.Sales.Current, orders, s.Orders.Current, s.Sales.Previous, previous)
+		}
+		if period == "30d" && (orders == 0 || s.Orders.Previous == 0 || len(s.BestSellers) != 5 || s.BestSellers[0].ImageID == nil) {
+			t.Errorf("summary = %+v", s)
+		}
+		// The numbers open a list of exactly those orders.
+		var list struct{ Total int64 }
+		b.want(200, "GET", "/v1/orders?state=valid&from="+s.Points[0].Date+"&to="+s.Points[points-1].Date, "").decode(t, &list)
+		if list.Total != orders {
+			t.Errorf("%s: %d orders in the list, %d on the dashboard", period, list.Total, orders)
+		}
+		if period == "7d" {
+			day := s.Points[3]
+			b.want(200, "GET", "/v1/orders?state=valid&from="+day.Date+"&to="+day.Date, "").decode(t, &list)
+			if list.Total != day.Orders {
+				t.Errorf("%s: %d orders in the list, %d in the chart", day.Date, list.Total, day.Orders)
+			}
+		}
 	}
-	if len(s.Daily) != 30 || sales != s.Sales.Current || orders != s.Orders.Current || orders == 0 || s.Orders.Previous == 0 || len(s.BestSellers) != 5 {
-		t.Errorf("summary = %+v", s)
-	}
+	b.want(422, "GET", "/v1/orders?from=26/12/2026", "")
 	// Every list works with every way of sorting that the panel offers.
 	for path, sorts := range map[string][]string{
 		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "price-lists": {"name", "adjustmentBps"}, "channels": {"name"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},

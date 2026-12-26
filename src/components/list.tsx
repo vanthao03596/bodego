@@ -1,4 +1,5 @@
 import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
+import { useEffect, useEffectEvent, useState } from 'react'
 import type { Key, ReactNode } from 'react'
 
 import type { Page, SortDirection } from '../lib/api/types'
@@ -9,6 +10,7 @@ import { DataTable } from './data-table'
 import type { Column } from './data-table'
 import { ListFooter } from './list-footer'
 import { ButtonLink, FilterChipLink, SortLink } from './links'
+import { DateField } from './form-fields'
 import { SearchInput } from './search-input'
 import { EmptyState } from './ui'
 
@@ -123,6 +125,55 @@ export function FilterChips<T extends string>({
         ))}
       </div>
     </div>
+  )
+}
+
+interface DateFilterProps {
+  label: string
+  /** The search param. */
+  param: string
+  /** `YYYY-MM-DD`. */
+  value: string | undefined
+}
+
+/** A date in the URL. It waits until the typing stops, like the search box. */
+export function DateFilter({ label, param, value }: DateFilterProps) {
+  const navigate = useNavigate()
+  const [draft, setDraft] = useState<string | null>(value ?? null)
+  const [typing, setTyping] = useState(false)
+  // Follow the URL when something else changes it: the back button, "Xóa bộ lọc".
+  const [known, setKnown] = useState(value)
+  if (value !== known) {
+    setKnown(value)
+    if (!typing) setDraft(value ?? null)
+  }
+
+  const commit = useEffectEvent(() => {
+    setTyping(false)
+    if ((draft ?? undefined) === value) return
+    void navigate({
+      to: '.',
+      search: (prev) => ({ ...prev, [param]: draft ?? undefined, page: 1 }),
+      replace: true,
+      resetScroll: false,
+    })
+  })
+  useEffect(() => {
+    // A year that's still being typed reads as 0002 or 0020.
+    if (!typing || (draft !== null && draft < '1000')) return
+    const timer = setTimeout(() => commit(), 500)
+    return () => clearTimeout(timer)
+  }, [typing, draft])
+
+  return (
+    <DateField
+      label={label}
+      value={draft}
+      onValueChange={(next) => {
+        setDraft(next)
+        setTyping(true)
+      }}
+    />
   )
 }
 
