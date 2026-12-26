@@ -1,6 +1,5 @@
 import { z } from 'zod'
 
-import { env } from '../../config/env'
 import { session } from '../auth/session'
 import { ApiError } from './errors'
 import type { QueryParams } from './types'
@@ -8,34 +7,24 @@ import type { QueryParams } from './types'
 /*
  * The one place that talks to the backend. Every response is validated with a
  * Zod schema, so components only see data of the type they declare. The
- * conventions (auth header, error body, query encoding) live here; change them
- * to match your API.
+ * session is an httpOnly cookie that the browser sends by itself, which is why
+ * the API has to be on the same origin (the dev server proxies it).
  */
+
+const API_URL = '/v1'
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export interface RequestOptions {
   query?: QueryParams
+  /** Sent as JSON, except for a file (`Blob`), which goes as it is. */
   body?: unknown
   signal?: AbortSignal
-  headers?: Record<string, string>
-  /** Sends no auth header and skips the 401 handling, e.g. for the login call. */
+  /** Skips the 401 handling. For asking who is signed in, where 401 means nobody. */
   public?: boolean
 }
 
 type BodylessOptions = Omit<RequestOptions, 'body'>
-
-/** A request after the client applied its defaults. The mock API receives exactly this. */
-export interface TransportRequest {
-  method: HttpMethod
-  path: string
-  query: URLSearchParams
-  body: unknown
-  headers: Headers
-  signal?: AbortSignal
-}
-
-export type Transport = (request: TransportRequest) => Promise<unknown>
 
 let unauthorizedHandler: (() => void) | undefined
 
@@ -44,10 +33,35 @@ export function onUnauthorized(handler: () => void) {
   unauthorizedHandler = handler
 }
 
-const errorBodySchema = z.object({
-  message: z.string().optional(),
-  fieldErrors: z.record(z.string(), z.string()).optional(),
+/** Errors follow RFC 9457. `location` points into the request: `body.variants[0].price`. */
+const problemSchema = z.object({
+  title: z.string().optional(),
+  detail: z.string().optional(),
+  errors: z
+    .array(z.object({ message: z.string().default(''), location: z.string().default('') }))
+    .nullish(),
 })
+
+function toApiError(data: unknown, status: number) {
+  const parsed = problemSchema.safeParse(data)
+  const { title, detail, errors } = parsed.success ? parsed.data : {}
+  const fieldErrors: Record<string, string> = {}
+  for (const { location, message } of errors ?? []) {
+    const field = /^body\.(\w+)/.exec(location)?.[1]
+    if (field) fieldErrors[field] ??= message
+  }
+  // The API's own checks come with one general message for all fields.
+  const general = detail === 'validation failed' ? undefined : detail
+  const [first] = Object.entries(fieldErrors)
+  return new ApiError(
+    general ??
+      (first && `${first[0]}: ${first[1]}`) ??
+      title ??
+      `Request failed with status ${status}.`,
+    status,
+    fieldErrors,
+  )
+}
 
 async function readBody(response: Response): Promise<unknown> {
   const text = await response.text()
@@ -58,46 +72,6 @@ async function readBody(response: Response): Promise<unknown> {
   } catch {
     return text
   }
-}
-
-const fetchTransport: Transport = async ({ method, path, query, body, headers, signal }) => {
-  const search = query.toString()
-  headers.set('Accept', 'application/json')
-  if (body !== undefined) headers.set('Content-Type', 'application/json')
-
-  let response: Response
-  try {
-    response = await fetch(`${env.apiUrl}${path}${search ? `?${search}` : ''}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal,
-    })
-  } catch (cause) {
-    if (signal?.aborted) throw cause
-    throw new ApiError('Could not reach the server. Check your connection and try again.', 0)
-  }
-
-  const data = await readBody(response)
-  if (response.ok) return data
-
-  // Error bodies are expected to look like `{ message, fieldErrors }`.
-  const parsed = errorBodySchema.safeParse(data)
-  const details = parsed.success ? parsed.data : {}
-  throw new ApiError(
-    details.message ?? `Request failed with status ${response.status}.`,
-    response.status,
-    details.fieldErrors,
-  )
-}
-
-let mockTransport: Promise<Transport> | undefined
-
-function getTransport(): Promise<Transport> {
-  if (!env.useMockApi) return Promise.resolve(fetchTransport)
-  // Loaded on demand, so a build that talks to a real API never downloads the mock data.
-  mockTransport ??= import('../../mocks').then((module) => module.mockTransport)
-  return mockTransport
 }
 
 function isList(value: QueryParams[string]): value is ReadonlyArray<string | number> {
@@ -117,27 +91,35 @@ function toSearchParams(query: QueryParams = {}) {
 }
 
 async function send(method: HttpMethod, path: string, options: RequestOptions = {}) {
-  const headers = new Headers(options.headers)
-  const token = session.get()?.token
-  if (token && !options.public) headers.set('Authorization', `Bearer ${token}`)
+  const { body, signal } = options
+  const headers = new Headers({ Accept: 'application/json' })
+  const isFile = body instanceof Blob
+  if (isFile) headers.set('Content-Type', 'application/octet-stream')
+  else if (body !== undefined) headers.set('Content-Type', 'application/json')
+  const search = toSearchParams(options.query).toString()
+  const userId = session.get()?.id
 
+  let response: Response
   try {
-    const transport = await getTransport()
-    return await transport({
+    response = await fetch(`${API_URL}${path}${search ? `?${search}` : ''}`, {
       method,
-      path,
-      query: toSearchParams(options.query),
-      body: options.body,
       headers,
-      signal: options.signal,
+      body: isFile ? body : JSON.stringify(body),
+      signal,
     })
-  } catch (error) {
-    // A late 401 for a token that was replaced since (another tab signed in, say)
-    // says nothing about the current session.
-    const rejected = error instanceof ApiError && error.status === 401 && !options.public
-    if (rejected && session.get()?.token === token) unauthorizedHandler?.()
-    throw error
+  } catch (cause) {
+    if (signal?.aborted) throw cause
+    throw new ApiError('Could not reach the server. Check your connection and try again.', 0)
   }
+
+  const data = await readBody(response)
+  if (response.ok) return data
+  // A late 401 for a user who was replaced since (another tab signed in, say)
+  // says nothing about the current session.
+  if (response.status === 401 && !options.public && session.get()?.id === userId) {
+    unauthorizedHandler?.()
+  }
+  throw toApiError(data, response.status)
 }
 
 /** Sends a request and validates the response body with `schema`. */

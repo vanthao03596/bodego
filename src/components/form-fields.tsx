@@ -159,6 +159,67 @@ export function ChoiceField<T extends string>({
   )
 }
 
+type CheckboxProps = Omit<ComponentPropsWithRef<'input'>, 'className' | 'type'> &
+  Pick<FieldProps, 'label' | 'hint' | 'className'>
+
+export function CheckboxField({ label, hint, className, id: idProp, ...props }: CheckboxProps) {
+  const generatedId = useId()
+  const id = idProp ?? generatedId
+  return (
+    <div className={cn('flex items-start gap-2 text-sm', className)}>
+      <input
+        id={id}
+        type="checkbox"
+        aria-describedby={describedBy(id, undefined, hint)}
+        className="mt-0.5 size-4 shrink-0 accent-blue-600"
+        {...props}
+      />
+      <div>
+        <label htmlFor={id}>{label}</label>
+        {hint && (
+          <p id={`${id}-hint`} className="text-xs text-gray-500 dark:text-gray-400">
+            {hint}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Checkboxes for choosing any number of records, such as a customer's groups. */
+export function CheckboxGroup({
+  label,
+  options,
+  value,
+  onValueChange,
+  empty,
+}: {
+  label: string
+  options: ReadonlyArray<{ id: number; name: string }>
+  value: ReadonlyArray<number>
+  onValueChange: (value: Array<number>) => void
+  /** Shown when there's nothing to choose from. */
+  empty: string
+}) {
+  return (
+    <div role="group" aria-label={label} className="grid gap-2">
+      {options.length === 0 && <p className="text-sm text-gray-500 dark:text-gray-400">{empty}</p>}
+      {options.map(({ id, name }) => (
+        <CheckboxField
+          key={id}
+          label={name}
+          checked={value.includes(id)}
+          onChange={(event) =>
+            onValueChange(
+              event.target.checked ? [...value, id] : value.filter((other) => other !== id),
+            )
+          }
+        />
+      ))}
+    </div>
+  )
+}
+
 /** The message of a failed submit, under the form. */
 export function FormError({ error }: { error: unknown }) {
   return (

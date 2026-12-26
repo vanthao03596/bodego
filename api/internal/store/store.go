@@ -1,0 +1,304 @@
+// Package store đọc giỏ hàng từ Postgres, nhờ gói pricing tính giá, rồi đặt hàng bằng hàm place_order.
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sort"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/vanthao03596/tanstack-admin/api/internal/pricing"
+)
+
+type Store struct {
+	DB         *pgxpool.Pool
+	TaxRateBps int64 // 1000 = 10%, cộng thêm vào giá
+	// LowestTotal: xem pricing.Input. false = chọn khuyến mãi như Shopify.
+	LowestTotal bool
+}
+
+var (
+	ErrCartNotFound  = errors.New("không có giỏ hàng này")
+	ErrCartExpired   = errors.New("giỏ hàng đã hết hạn")
+	ErrCartCompleted = errors.New("giỏ hàng đã thành đơn")
+	ErrCartEmpty     = errors.New("giỏ hàng trống")
+	// ErrTotalChanged: tổng tiền khác số khách đang thấy. Hiện báo giá mới để khách xác nhận lại.
+	ErrTotalChanged = errors.New("tổng tiền đã thay đổi")
+)
+
+// OrderError là lỗi nghiệp vụ mà place_order hay mark_as_paid trả về, ví dụ OUT_OF_STOCK, NOTHING_DUE.
+type OrderError struct{ Code, Detail string }
+
+func (e *OrderError) Error() string { return e.Code + " " + e.Detail }
+
+// MaxAutomatic là số chương trình tự động tối đa cùng chạy; nên chặn từ lúc người bán tạo chương trình.
+const MaxAutomatic = 25
+
+// Quote tính giá giỏ hàng theo dữ liệu hiện tại. Gọi mỗi khi giỏ, mã, địa chỉ hay cách giao thay đổi.
+func (s *Store) Quote(ctx context.Context, cartID string) (*pricing.Result, error) {
+	// Một ảnh chụp chung cho mọi câu đọc: giá, khuyến mãi và phí ship không lệch thời điểm nhau.
+	tx, err := s.DB.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	in := pricing.Input{TaxRateBps: s.TaxRateBps, LowestTotal: s.LowestTotal}
+	c, err := loadCart(ctx, tx, cartID)
+	if err != nil {
+		return nil, err
+	}
+	in.ShippingMethodID = c.shippingMethodID
+	if in.Lines, err = loadLines(ctx, tx, cartID); err != nil {
+		return nil, err
+	}
+	var repeated []pricing.CodeStatus
+	if in.Discounts, repeated, err = loadDiscounts(ctx, tx, cartID, c); err != nil {
+		return nil, err
+	}
+	var subtotal int64
+	for _, l := range in.Lines {
+		subtotal += l.UnitPrice * l.Quantity
+	}
+	var steps []shippingStep
+	res, err := pricing.Calculate(in, func(merchandise int64) ([]pricing.ShippingOption, error) {
+		if steps == nil {
+			if steps, err = loadShipping(ctx, tx, cartID, subtotal); err != nil {
+				return nil, err
+			}
+		}
+		return shippingAt(steps, merchandise), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	res.Codes = append(res.Codes, repeated...)
+	return res, nil
+}
+
+// Checkout đặt hàng. seenTotal là tổng tiền khách đang thấy trên màn hình; đây là con số duy nhất
+// nhận từ trình duyệt, và chỉ dùng để so sánh. Giỏ đã đặt rồi thì trả về đúng đơn cũ.
+func (s *Store) Checkout(ctx context.Context, cartID string, seenTotal int64) (orderID int64, res *pricing.Result, err error) {
+	res, err = s.Quote(ctx, cartID)
+	switch {
+	case errors.Is(err, ErrCartCompleted):
+		orderID, err = s.place(ctx, cartID, pricing.Quote{})
+		return orderID, nil, err
+	case err != nil:
+		return 0, nil, err
+	case res.NeedsShipping:
+		return 0, res, &OrderError{Code: "SHIPPING_REQUIRED"}
+	case res.Quote.Total != seenTotal:
+		return 0, res, ErrTotalChanged
+	}
+	orderID, err = s.place(ctx, cartID, res.Quote)
+	return orderID, res, err
+}
+
+func (s *Store) place(ctx context.Context, cartID string, q pricing.Quote) (id int64, err error) {
+	body, err := json.Marshal(q)
+	if err != nil {
+		return 0, err
+	}
+	err = s.DB.QueryRow(ctx, `SELECT place_order($1, $2)`, cartID, body).Scan(&id)
+	return id, businessError(err)
+}
+
+// businessError đổi lỗi RAISE EXCEPTION của các hàm SQL thành *OrderError.
+func businessError(err error) error {
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && pe.Code == "P0001" {
+		return &OrderError{Code: pe.Message, Detail: pe.Detail}
+	}
+	return err
+}
+
+type cart struct {
+	shippingMethodID int64
+	customerID       *int64
+	contact          *string
+}
+
+func loadCart(ctx context.Context, tx pgx.Tx, id string) (c cart, err error) {
+	var status string
+	// Tìm khách giống hệt cách place_order tìm: theo tài khoản, rồi email, không có email mới tới SĐT.
+	err = tx.QueryRow(ctx, `
+		SELECT c.status, coalesce(c.shipping_method_id, 0), coalesce(lower(c.email), c.phone),
+		       coalesce(c.customer_id, CASE WHEN c.email IS NOT NULL
+		         THEN (SELECT id FROM customer WHERE lower(email) = lower(c.email))
+		         ELSE (SELECT id FROM customer WHERE phone = c.phone) END)
+		FROM cart c WHERE c.id = $1`, id).Scan(&status, &c.shippingMethodID, &c.contact, &c.customerID)
+	var pe *pgconn.PgError
+	switch {
+	case errors.Is(err, pgx.ErrNoRows), errors.As(err, &pe) && pe.Code == "22P02": // không phải uuid
+		return c, ErrCartNotFound
+	case err != nil:
+		return c, err
+	case status == "completed":
+		return c, ErrCartCompleted
+	case status != "active":
+		return c, ErrCartExpired
+	}
+	return c, nil
+}
+
+func loadLines(ctx context.Context, tx pgx.Tx, cartID string) ([]pricing.Line, error) {
+	// Bậc giá theo số lượng tính trên tổng số cùng variant trong giỏ, như place_order.
+	rows, err := tx.Query(ctx, `
+		SELECT l.id, l.variant_id, v.product_id, l.quantity,
+		       variant_price(l.variant_id, sum(l.quantity) OVER (PARTITION BY l.variant_id), c.currency, c.channel_id, c.customer_id),
+		       v.taxable, i.requires_shipping, p.status,
+		       ARRAY(SELECT collection_id FROM collection_product WHERE product_id = p.id)
+		FROM cart_line l
+		JOIN cart c ON c.id = l.cart_id
+		JOIN product_variant v ON v.id = l.variant_id
+		JOIN product p ON p.id = v.product_id
+		JOIN inventory_item i ON i.id = v.inventory_item_id
+		WHERE l.cart_id = $1 ORDER BY l.id`, cartID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var lines []pricing.Line
+	var gone []int64
+	for rows.Next() {
+		var l pricing.Line
+		var status string
+		if err := rows.Scan(&l.ID, &l.VariantID, &l.ProductID, &l.Quantity, &l.UnitPrice, &l.Taxable, &l.RequiresShipping, &status, &l.CollectionIDs); err != nil {
+			return nil, err
+		}
+		if status != "active" {
+			gone = append(gone, l.ID)
+		}
+		lines = append(lines, l)
+	}
+	switch {
+	case rows.Err() != nil:
+		return nil, rows.Err()
+	case len(lines) == 0:
+		return nil, ErrCartEmpty
+	case len(gone) > 0:
+		return nil, &OrderError{Code: "ITEM_UNAVAILABLE", Detail: fmt.Sprintf(`{"cart_line_ids": %s}`, jsonIDs(gone))}
+	}
+	return lines, nil
+}
+
+func jsonIDs(ids []int64) string { b, _ := json.Marshal(ids); return string(b) }
+
+// loadDiscounts lấy các mã trong giỏ và mọi chương trình tự động đang chạy.
+// repeated là các mã thuộc cùng một chương trình với mã đã có: chỉ tính một lần.
+func loadDiscounts(ctx context.Context, tx pgx.Tx, cartID string, c cart) (ds []pricing.Discount, repeated []pricing.CodeStatus, err error) {
+	rows, err := tx.Query(ctx, `
+		WITH picked AS (
+		  SELECT k.discount_id, k.code, k.id AS ord FROM cart_discount_code x JOIN discount_code k ON k.id = x.discount_code_id WHERE x.cart_id = $1
+		  UNION ALL
+		  (SELECT id, '', NULL FROM discount
+		   WHERE method = 'automatic' AND starts_at <= now() AND (ends_at IS NULL OR ends_at > now()) ORDER BY id LIMIT $4)
+		)
+		SELECT d.id, d.title, k.code, d.kind, d.value_type, d.value, d.per_item,
+		       coalesce(d.min_subtotal, 0), coalesce(d.min_quantity, 0), d.max_shipping_price,
+		       coalesce(d.buys_quantity, 0), coalesce(d.gets_quantity, 0), coalesce(d.uses_per_order, 0),
+		       d.combines_product, d.combines_order, d.combines_shipping,
+		       CASE WHEN now() < d.starts_at THEN 'NOT_STARTED'
+		            WHEN now() >= d.ends_at THEN 'EXPIRED'
+		            WHEN d.used_count >= d.usage_limit THEN 'USAGE_LIMIT'
+		            WHEN g.restricted AND NOT g.member THEN 'NOT_FOR_CUSTOMER'
+		            WHEN d.once_per_customer AND EXISTS (SELECT 1 FROM discount_redemption r WHERE r.discount_id = d.id AND r.customer_key = $3) THEN 'ALREADY_USED'
+		            ELSE '' END,
+		       d.buys_all, t.buys_products, t.buys_variants, t.buys_collections,
+		       d.gets_all, t.gets_products, t.gets_variants, t.gets_collections
+		FROM picked k
+		JOIN discount d ON d.id = k.discount_id
+		CROSS JOIN LATERAL (
+		  SELECT count(*) > 0 AS restricted, coalesce(bool_or(customer_in_group($2, group_id)), false) AS member
+		  FROM discount_customer_group WHERE discount_id = d.id) g
+		CROSS JOIN LATERAL (
+		  SELECT coalesce(array_agg(product_id)    FILTER (WHERE role = 'buys' AND product_id    IS NOT NULL), '{}') AS buys_products,
+		         coalesce(array_agg(variant_id)    FILTER (WHERE role = 'buys' AND variant_id    IS NOT NULL), '{}') AS buys_variants,
+		         coalesce(array_agg(collection_id) FILTER (WHERE role = 'buys' AND collection_id IS NOT NULL), '{}') AS buys_collections,
+		         coalesce(array_agg(product_id)    FILTER (WHERE role = 'gets' AND product_id    IS NOT NULL), '{}') AS gets_products,
+		         coalesce(array_agg(variant_id)    FILTER (WHERE role = 'gets' AND variant_id    IS NOT NULL), '{}') AS gets_variants,
+		         coalesce(array_agg(collection_id) FILTER (WHERE role = 'gets' AND collection_id IS NOT NULL), '{}') AS gets_collections
+		  FROM discount_target WHERE discount_id = d.id) t
+		ORDER BY k.ord NULLS LAST, d.id`, cartID, c.customerID, c.contact, MaxAutomatic+1)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	seen, automatic := map[int64]bool{}, 0
+	for rows.Next() {
+		var d pricing.Discount
+		if err := rows.Scan(&d.ID, &d.Title, &d.Code, &d.Kind, &d.ValueType, &d.Value, &d.PerItem,
+			&d.MinSubtotal, &d.MinQuantity, &d.MaxShippingPrice,
+			&d.BuysQuantity, &d.GetsQuantity, &d.UsesPerOrder,
+			&d.CombinesProduct, &d.CombinesOrder, &d.CombinesShipping, &d.Blocked,
+			&d.Buys.All, &d.Buys.ProductIDs, &d.Buys.VariantIDs, &d.Buys.CollectionIDs,
+			&d.Gets.All, &d.Gets.ProductIDs, &d.Gets.VariantIDs, &d.Gets.CollectionIDs); err != nil {
+			return nil, nil, err
+		}
+		if d.Code == "" {
+			if automatic++; automatic > MaxAutomatic {
+				slog.WarnContext(ctx, "quá nhiều khuyến mãi tự động, bỏ qua phần dư", "giới hạn", MaxAutomatic)
+				continue
+			}
+		}
+		if seen[d.ID] {
+			repeated = append(repeated, pricing.CodeStatus{Code: d.Code, Reason: pricing.ReasonBetterChosen})
+			continue
+		}
+		seen[d.ID] = true
+		ds = append(ds, d)
+	}
+	return ds, repeated, rows.Err()
+}
+
+type shippingStep struct {
+	from    int64
+	options []pricing.ShippingOption
+}
+
+// loadShipping hỏi shipping_options() tại mọi mức tiền hàng có thể làm phí ship đổi (ngưỡng miễn phí, bậc theo
+// tiền hàng), trong một câu truy vấn. Luật phí ship nhờ vậy chỉ nằm ở một chỗ là hàm SQL.
+func loadShipping(ctx context.Context, tx pgx.Tx, cartID string, subtotal int64) ([]shippingStep, error) {
+	rows, err := tx.Query(ctx, `
+		WITH point AS (
+		  SELECT 0::bigint AS m
+		  UNION SELECT free_from FROM shipping_method WHERE active AND free_from BETWEEN 1 AND $2
+		  UNION SELECT r.from_value FROM shipping_rate r JOIN shipping_method s ON s.id = r.method_id
+		        WHERE s.active AND s.rate_basis = 'subtotal' AND r.from_value <= $2
+		)
+		SELECT p.m, coalesce(o.method_id, 0), coalesce(o.name, ''), coalesce(o.price, 0), o.min_days, o.max_days
+		FROM point p LEFT JOIN LATERAL shipping_options($1, p.m) o ON true
+		ORDER BY p.m, o.price, o.method_id`, cartID, subtotal)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var steps []shippingStep
+	for rows.Next() {
+		var from int64
+		var o pricing.ShippingOption
+		if err := rows.Scan(&from, &o.MethodID, &o.Name, &o.Price, &o.MinDays, &o.MaxDays); err != nil {
+			return nil, err
+		}
+		if len(steps) == 0 || steps[len(steps)-1].from != from {
+			steps = append(steps, shippingStep{from: from})
+		}
+		if o.MethodID != 0 {
+			last := &steps[len(steps)-1]
+			last.options = append(last.options, o)
+		}
+	}
+	return steps, rows.Err()
+}
+
+func shippingAt(steps []shippingStep, merchandise int64) []pricing.ShippingOption {
+	i := sort.Search(len(steps), func(i int) bool { return steps[i].from > merchandise })
+	return steps[i-1].options // luôn có bậc 0
+}

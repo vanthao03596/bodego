@@ -3,14 +3,14 @@ import { cleanup, render } from '@testing-library/react'
 import { onTestFinished, vi } from 'vitest'
 
 import type { User } from '../features/users/model'
-import type { Session } from '../lib/auth/session'
+import type { SessionUser } from '../lib/auth/session'
 
 /*
  * Runs the real app (router, guards, cache, forms) against a small fake API.
  * Only `fetch` is replaced.
  */
 
-export const SESSION_KEY = 'admin.session'
+export const SESSION_KEY = 'shop-admin.user'
 
 export const ann: User = {
   id: 1,
@@ -21,18 +21,34 @@ export const ann: User = {
   createdAt: '2026-01-01T00:00:00Z',
 }
 
-export function sessionFor(id: number, name: string): Session {
-  return { token: `token-${id}`, user: { id, name, email: `${name.toLowerCase()}@example.com` } }
-}
+export const staff = (
+  id: number,
+  name: string,
+  role: SessionUser['role'] = 'admin',
+): SessionUser => ({ id, name, email: `${name.toLowerCase()}@example.com`, role })
 
 interface RecordedRequest {
   method: string
   path: string
-  token: string | null
   body: unknown
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+/** An error as the API sends it. */
+const problem = (status: number, detail: string, fields: Record<string, string> = {}) =>
+  json(
+    {
+      status,
+      detail,
+      errors: Object.entries(fields).map(([field, message]) => ({
+        location: `body.${field}`,
+        message,
+      })),
+    },
+    status,
+  )
+
+type Handler = (body: unknown) => unknown
 
 /** One user in the database, changeable by the test as if by another admin. */
 export function fakeApi() {
@@ -40,24 +56,31 @@ export function fakeApi() {
     user: { ...ann },
     deleted: false,
     requests: [] as Array<RecordedRequest>,
-    /** Tokens that get a 401. */
-    revoked: new Set<string>(),
+    /** Whose cookie the browser has. */
+    signedIn: null as SessionUser | null,
     /** Emails another user already has: saving one gets a 409. */
     takenEmails: new Set<string>(),
-    /** What `POST /auth/login` answers. */
-    login: sessionFor(7, 'Grace'),
+    /** More endpoints: `api.on['GET /v1/orders/1'] = () => order`. */
+    on: {} as Record<string, Handler>,
+    /** For paths that aren't known beforehand. Undefined means: not handled. */
+    fallback: undefined as ((method: string, path: string, body: unknown) => unknown) | undefined,
   }
 
   vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
     const { pathname } = new URL(input, 'http://localhost')
     const method = init.method ?? 'GET'
-    const token = new Headers(init.headers).get('Authorization')?.replace('Bearer ', '') ?? null
     const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
-    api.requests.push({ method, path: pathname, token, body })
+    api.requests.push({ method, path: pathname, body })
 
-    if (pathname === '/api/auth/login') return json(api.login)
-    if (!token || api.revoked.has(token)) return json({ message: 'Your session has ended.' }, 401)
-    if (pathname === '/api/users') {
+    if (pathname === '/auth/logout') {
+      api.signedIn = null
+      return new Response(null, { status: 204 })
+    }
+    if (!api.signedIn) return problem(401, 'sign in first')
+    if (pathname === '/v1/me') return json(api.signedIn)
+    const handler = api.on[`${method} ${pathname}`]
+    if (handler) return json(handler(body))
+    if (pathname === '/v1/users') {
       if (method === 'POST') {
         api.user = { ...ann, ...(body as Partial<User>) }
         return json(api.user, 201)
@@ -66,7 +89,7 @@ export function fakeApi() {
       const total = items.length
       return json({ items, total, page: 1, pageSize: 25, pageCount: total })
     }
-    if (pathname === '/api/users/1' && !api.deleted) {
+    if (pathname === '/v1/users/1' && !api.deleted) {
       if (method === 'DELETE') {
         api.deleted = true
         return new Response(null, { status: 204 })
@@ -74,22 +97,23 @@ export function fakeApi() {
       if (method === 'PATCH') {
         const changes = body as Partial<User>
         if (changes.email && api.takenEmails.has(changes.email)) {
-          return json({ message: 'Conflict.', fieldErrors: { email: 'Already in use.' } }, 409)
+          return problem(409, 'already in use', { email: 'Already in use.' })
         }
         Object.assign(api.user, changes)
       }
       return json(api.user)
     }
-    return json({ message: `No handler for ${method} ${pathname}` }, 404)
+    const answer = api.fallback?.(method, pathname, body)
+    if (answer !== undefined) return json(answer)
+    return problem(404, `no handler for ${method} ${pathname}`)
   })
 
   return api
 }
 
 /** Loads the app at `path`, like opening it in a new tab. */
-export async function openApp(path: string, session: Session | null) {
+export async function openApp(path: string) {
   localStorage.clear()
-  if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session))
   window.history.replaceState(null, '', path)
 
   // The session, router and query client are created when their modules load.
@@ -116,9 +140,13 @@ export async function openApp(path: string, session: Session | null) {
   return { router, queryClient }
 }
 
-/** What this tab sees when another tab signs in (a session) or out (null). */
-export function changeSessionInAnotherTab(session: Session | null) {
-  if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+/** What this tab sees when another tab signs in or out (null): one cookie, so one session. */
+export function changeSessionInAnotherTab(
+  api: ReturnType<typeof fakeApi>,
+  user: SessionUser | null,
+) {
+  api.signedIn = user
+  if (user) localStorage.setItem(SESSION_KEY, String(user.id))
   else localStorage.removeItem(SESSION_KEY)
   window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEY }))
 }

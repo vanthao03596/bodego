@@ -1,0 +1,304 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth/fakeidp"
+	"github.com/vanthao03596/tanstack-admin/api/internal/config"
+	"github.com/vanthao03596/tanstack-admin/api/internal/postgres/pgtest"
+)
+
+// testApp is the whole API, wired as in production, with a real database and a
+// fake identity provider.
+type testApp struct {
+	url  string
+	idp  *fakeidp.Provider
+	pool *pgxpool.Pool
+	jobs *river.Client[pgx.Tx]
+}
+
+func newTestApp(t *testing.T) *testApp {
+	t.Helper()
+	t.Parallel()
+	a := &testApp{pool: pgtest.New(t), idp: fakeidp.New(t)}
+	srv := httptest.NewUnstartedServer(nil)
+	a.url = "http://" + srv.Listener.Addr().String()
+	handler, jobs, err := build(t.Context(), config.Config{
+		BaseURL: a.url, OIDCIssuer: a.idp.URL, OIDCClientID: fakeidp.ClientID, OIDCClientSecret: fakeidp.ClientSecret,
+		FirstAdminEmail: "alice@example.com", SessionTTL: time.Hour, PaymentGateway: "fake",
+		Shop: config.Shop{Currency: "VND", Timezone: "Asia/Ho_Chi_Minh", TaxRateBps: 1000},
+	}, a.pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.jobs = jobs
+	srv.Config.Handler = handler
+	srv.Start()
+	t.Cleanup(srv.Close)
+	return a
+}
+
+// browser is an HTTP client with its own cookies.
+type browser struct {
+	t   *testing.T
+	app *testApp
+	c   *http.Client
+}
+
+func (a *testApp) browser(t *testing.T) *browser {
+	t.Helper()
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &browser{t: t, app: a, c: &http.Client{Jar: jar, Timeout: 10 * time.Second}}
+}
+
+// login signs in as subject@example.com. Alice is the first admin; others need
+// an invitation.
+func (a *testApp) login(t *testing.T, subject string) *browser {
+	t.Helper()
+	a.idp.LoginAs(subject)
+	b := a.browser(t)
+	if got := b.do(http.MethodGet, "/auth/login?redirect=/v1/me", ""); got.status != http.StatusOK {
+		t.Fatalf("login: %d %s", got.status, got.body)
+	}
+	return b
+}
+
+type response struct {
+	status int
+	header http.Header
+	body   string
+}
+
+func (r response) decode(t *testing.T, v any) {
+	t.Helper()
+	if err := json.Unmarshal([]byte(r.body), v); err != nil {
+		t.Fatalf("decode %q: %v", r.body, err)
+	}
+}
+
+func (b *browser) do(method, path, body string, header ...string) response {
+	b.t.Helper()
+	req, err := http.NewRequestWithContext(b.t.Context(), method, b.app.url+path, strings.NewReader(body))
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for i := 0; i < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
+	res, err := b.c.Do(req)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return response{res.StatusCode, res.Header, string(raw)}
+}
+
+func (b *browser) want(status int, method, path, body string, header ...string) response {
+	b.t.Helper()
+	got := b.do(method, path, body, header...)
+	if got.status != status {
+		b.t.Fatalf("%s %s: got %d, want %d: %s", method, path, got.status, status, got.body)
+	}
+	return got
+}
+
+// wantLoginError checks that a login ends on the login page with this error.
+func (b *browser) wantLoginError(path, code string) {
+	b.t.Helper()
+	b.c.CheckRedirect = func(req *http.Request, _ []*http.Request) error {
+		if req.URL.Path == "/login" {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
+	got := b.do(http.MethodGet, path, "")
+	if location := got.header.Get("Location"); location != "/login?error="+code {
+		b.t.Fatalf("%s ended at %d %q, want error %q", path, got.status, location, code)
+	}
+}
+
+func TestLoginAndLogout(t *testing.T) {
+	app := newTestApp(t)
+	b := app.login(t, "alice")
+
+	var me struct{ Email string }
+	b.want(200, "GET", "/v1/me", "").decode(t, &me)
+	if me.Email != "alice@example.com" {
+		t.Errorf("email = %q", me.Email)
+	}
+
+	// The database must not contain anything usable as a cookie.
+	var hashLen int
+	if err := app.pool.QueryRow(t.Context(), "SELECT length(token_hash) FROM sessions").Scan(&hashLen); err != nil || hashLen != 32 {
+		t.Errorf("token_hash length = %d, err = %v", hashLen, err)
+	}
+
+	b.want(204, "POST", "/auth/logout", "")
+	b.want(401, "GET", "/v1/me", "")
+	var sessions int
+	if err := app.pool.QueryRow(t.Context(), "SELECT count(*) FROM sessions").Scan(&sessions); err != nil || sessions != 0 {
+		t.Errorf("sessions after logout = %d, err = %v", sessions, err)
+	}
+}
+
+func TestLoginAgainKeepsTheSameUser(t *testing.T) {
+	app := newTestApp(t)
+	var first, second struct {
+		ID    int64
+		Email string
+	}
+	app.login(t, "alice").want(200, "GET", "/v1/me", "").decode(t, &first)
+	app.idp.Override(map[string]any{"email": "new@example.com"})
+	app.login(t, "alice").want(200, "GET", "/v1/me", "").decode(t, &second)
+	if first.ID != second.ID || second.Email != "alice@example.com" {
+		t.Errorf("first = %+v, second = %+v", first, second)
+	}
+}
+
+func TestLoginRejectsBadTokens(t *testing.T) {
+	for name, claims := range map[string]map[string]any{
+		"wrong nonce":    {"nonce": "other"},
+		"wrong audience": {"aud": "other-client"},
+		"wrong issuer":   {"iss": "https://evil.example.com"},
+		"expired":        {"exp": time.Now().Add(-time.Hour).Unix()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app := newTestApp(t)
+			app.idp.Override(claims)
+			b := app.browser(t)
+			b.wantLoginError("/auth/login", "failed")
+			b.want(401, "GET", "/v1/me", "")
+		})
+	}
+}
+
+func TestCallbackRejectsForgedState(t *testing.T) {
+	app := newTestApp(t)
+	b := app.browser(t)
+	b.wantLoginError("/auth/callback?code=x&state=y", "failed") // No login was started.
+
+	// Start a login but come back with someone else's state.
+	b.c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	b.want(302, "GET", "/auth/login", "")
+	b.wantLoginError("/auth/callback?code=x&state=y", "failed")
+}
+
+func TestExpiredSession(t *testing.T) {
+	app := newTestApp(t)
+	b := app.login(t, "alice")
+	if _, err := app.pool.Exec(t.Context(), "UPDATE sessions SET expires_at = now()"); err != nil {
+		t.Fatal(err)
+	}
+	b.want(401, "GET", "/v1/me", "")
+}
+
+func TestEveryAPIRouteNeedsLogin(t *testing.T) {
+	app := newTestApp(t)
+	b := app.browser(t)
+	var spec struct {
+		Paths map[string]map[string]any
+	}
+	b.want(200, "GET", "/openapi.json", "").decode(t, &spec)
+	if len(spec.Paths) == 0 {
+		t.Fatal("no paths in the OpenAPI document")
+	}
+	for path, ops := range spec.Paths {
+		for method := range ops {
+			path := regexp.MustCompile(`\{\w+\}`).ReplaceAllString(path, "1")
+			b.want(401, strings.ToUpper(method), path, "")
+		}
+	}
+}
+
+func TestCrossOriginWritesAreBlocked(t *testing.T) {
+	app := newTestApp(t)
+	b := app.login(t, "alice")
+	b.want(403, "POST", "/v1/customers", `{"firstName":"A"}`, "Sec-Fetch-Site", "cross-site")
+	b.want(403, "POST", "/auth/logout", "", "Origin", "https://evil.example.com")
+	b.want(200, "GET", "/v1/me", "")
+}
+
+func TestProbes(t *testing.T) {
+	app := newTestApp(t)
+	b := app.browser(t)
+	b.want(200, "GET", "/healthz", "")
+	b.want(200, "GET", "/readyz", "")
+	app.pool.Close()
+	b.want(200, "GET", "/healthz", "")
+	b.want(503, "GET", "/readyz", "")
+}
+
+func TestOnlyInvitedPeopleGetIn(t *testing.T) {
+	app := newTestApp(t)
+	app.idp.LoginAs("bob") // Before the first admin.
+	app.browser(t).wantLoginError("/auth/login", "no_access")
+
+	alice := app.login(t, "alice")
+	app.idp.LoginAs("bob")
+	app.browser(t).wantLoginError("/auth/login", "no_access")
+
+	alice.want(201, "POST", "/v1/users", `{"name":"Bob","email":"Bob@example.com","role":"viewer","status":"invited"}`)
+	app.idp.Override(map[string]any{"email_verified": false})
+	app.idp.LoginAs("bob")
+	app.browser(t).wantLoginError("/auth/login", "no_access")
+
+	app.idp.Override(nil)
+	bob := app.login(t, "bob")
+	var me struct {
+		ID           int64
+		Name, Status string
+	}
+	bob.want(200, "GET", "/v1/me", "").decode(t, &me)
+	path := fmt.Sprintf("/v1/users/%d", me.ID)
+	alice.want(200, "GET", path, "").decode(t, &me)
+	if me.Status != "active" {
+		t.Errorf("after the first login: %+v", me)
+	}
+
+	alice.want(200, "PATCH", path, `{"status":"disabled"}`)
+	bob.want(401, "GET", "/v1/me", "")
+	app.idp.LoginAs("bob")
+	app.browser(t).wantLoginError("/auth/login", "no_access")
+}
+
+func TestRoles(t *testing.T) {
+	app := newTestApp(t)
+	alice := app.login(t, "alice")
+	for _, role := range []string{"viewer", "editor"} {
+		alice.want(201, "POST", "/v1/users", fmt.Sprintf(`{"name":"X","email":"%s@example.com","role":"%[1]s","status":"invited"}`, role))
+	}
+	viewer, editor := app.login(t, "viewer"), app.login(t, "editor")
+
+	viewer.want(200, "GET", "/v1/customers", "")
+	viewer.want(403, "POST", "/v1/customers", `{"firstName":"A"}`)
+	editor.want(201, "POST", "/v1/customers", `{"firstName":"A"}`)
+	for _, b := range []*browser{viewer, editor} {
+		b.want(403, "GET", "/v1/users", "")
+		b.want(403, "PATCH", "/v1/users/1", `{"role":"admin"}`)
+	}
+	// Someone must stay in charge.
+	alice.want(409, "PATCH", "/v1/users/1", `{"role":"editor"}`)
+	alice.want(409, "DELETE", "/v1/users/1", "")
+}

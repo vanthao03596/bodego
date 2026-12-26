@@ -3,7 +3,7 @@ import { isNotFound } from '@tanstack/react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { usersResource } from '../../features/users/api'
-import { ann, fakeApi, sessionFor } from '../../test/app'
+import { ann, fakeApi, staff } from '../../test/app'
 import { session } from '../auth/session'
 
 const { keys, mutations, queries } = usersResource
@@ -14,7 +14,8 @@ describe('createResource', () => {
   beforeEach(() => {
     api = fakeApi()
     queryClient = new QueryClient()
-    session.set(sessionFor(7, 'Grace'))
+    api.signedIn = staff(7, 'Grace')
+    session.set(api.signedIn)
   })
 
   it('caches the item an update returns, and invalidates everything else', async () => {

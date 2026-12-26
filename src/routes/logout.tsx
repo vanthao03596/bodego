@@ -6,10 +6,10 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
  * navigation: "Keep editing" never gets here, and the session is untouched.
  */
 export const Route = createFileRoute('/logout')({
-  beforeLoad: ({ context, preload }) => {
+  beforeLoad: async ({ context, preload }) => {
     // Hovering a link to this page must not sign anyone out.
     if (preload) return
-    context.auth.logout()
+    await context.auth.logout()
     throw redirect({ to: '/login', replace: true })
   },
 })

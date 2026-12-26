@@ -1,0 +1,62 @@
+package rest
+
+import (
+	"context"
+	"fmt"
+	"maps"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+)
+
+// ListQuery is the query string every list accepts. Embed it and add filters.
+type ListQuery struct {
+	Q        string `query:"q" maxLength:"100" doc:"Text to search for."`
+	Sort     string `query:"sort" maxLength:"40"`
+	Dir      string `query:"dir" enum:"asc,desc" default:"asc"`
+	Page     int    `query:"page" minimum:"1" maximum:"1000000" default:"1"`
+	PageSize int    `query:"pageSize" minimum:"1" maximum:"100" default:"25"`
+}
+
+// Page is one page of a list.
+type Page[T any] struct {
+	Items     []T `json:"items" nullable:"false"`
+	Total     int `json:"total"`
+	Page      int `json:"page"`
+	PageSize  int `json:"pageSize"`
+	PageCount int `json:"pageCount"`
+}
+
+// List describes how to read a list.
+type List struct {
+	// SQL selects every matching row, with a unique "id" column. The search text is @q.
+	SQL  string
+	Args pgx.NamedArgs
+	// Sorts maps the sort values clients may send to column names. Only these
+	// strings ever reach the query. "" is the default.
+	Sorts map[string]string
+}
+
+// Find reads the page that q asks for.
+func Find[T any](ctx context.Context, db DB, q ListQuery, list List) (Page[T], error) {
+	page := Page[T]{Page: q.Page, PageSize: q.PageSize}
+	column, ok := list.Sorts[q.Sort]
+	if !ok {
+		return page, huma.Error422UnprocessableEntity("this list can't be sorted by " + q.Sort)
+	}
+	dir := "ASC"
+	if q.Dir == "desc" {
+		dir = "DESC"
+	}
+	args := pgx.NamedArgs{"q": q.Q, "limit": q.PageSize, "offset": (q.Page - 1) * q.PageSize}
+	maps.Copy(args, list.Args)
+
+	if err := db.QueryRow(ctx, "SELECT count(*) FROM ("+list.SQL+") t", args).Scan(&page.Total); err != nil {
+		return page, err
+	}
+	page.PageCount = (page.Total + q.PageSize - 1) / q.PageSize
+	var err error
+	page.Items, err = Rows[T](ctx, db, fmt.Sprintf("SELECT * FROM (%s) t ORDER BY %s %s NULLS LAST, id %s LIMIT @limit OFFSET @offset",
+		list.SQL, column, dir, dir), args)
+	return page, err
+}

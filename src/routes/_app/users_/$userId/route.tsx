@@ -43,9 +43,9 @@ export const Route = createFileRoute('/_app/users_/$userId')({
       {
         title: pageTitle(
           match.status === 'notFound'
-            ? 'User not found'
-            : (match.status === 'success' && loaderData?.name) || 'User',
-          'Users',
+            ? 'Person not found'
+            : (match.status === 'success' && loaderData?.name) || 'Staff',
+          'Staff',
         ),
       },
     ],
@@ -53,9 +53,9 @@ export const Route = createFileRoute('/_app/users_/$userId')({
   pendingComponent: UserPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="User not found"
-      description="There's no user with that ID. They may have been deleted."
-      action={<ButtonLink to="/users">All users</ButtonLink>}
+      title="Person not found"
+      description="There's no one with that ID. They may have been deleted."
+      action={<ButtonLink to="/users">All staff</ButtonLink>}
     />
   ),
   component: UserLayout,
@@ -71,7 +71,7 @@ function UserLayout() {
         fallback={
           <ButtonLink to="/users" variant="ghost" size="sm" className="-ml-2.5">
             <ArrowLeftIcon />
-            All users
+            All staff
           </ButtonLink>
         }
       />
@@ -90,7 +90,7 @@ function UserLayout() {
       </div>
 
       {/* Each tab is a nested route, so the active tab is part of the URL too. */}
-      <Tabs label="User sections">
+      <Tabs label="Sections">
         <TabLink to="/users/$userId" params={{ userId: user.id }} activeOptions={{ exact: true }}>
           Overview
         </TabLink>
@@ -127,7 +127,7 @@ function DeleteUserButton({ user }: { user: User }) {
         <ConfirmDialog
           title={`Delete ${user.name}?`}
           description="They lose access right away. This can't be undone."
-          confirmLabel={busy ? 'Deleting' : 'Delete user'}
+          confirmLabel={busy ? 'Deleting' : 'Delete person'}
           pending={busy}
           error={remove.error ? errorMessage(remove.error) : undefined}
           onCancel={() => {
@@ -159,7 +159,7 @@ function DeleteUserButton({ user }: { user: User }) {
 
 function UserPending() {
   return (
-    <div className="space-y-6" role="status" aria-label="Loading user">
+    <div className="space-y-6" role="status" aria-label="Loading">
       <Skeleton className="h-8 w-20" />
       <div className="flex items-center gap-4">
         <Skeleton className="size-14 rounded-full" />

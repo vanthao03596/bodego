@@ -1,29 +1,31 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
-import type { FormEvent } from 'react'
 import { z } from 'zod'
 
-import { Button } from '../components/button'
-import { TextField } from '../components/form-fields'
+import { buttonStyles } from '../components/styles'
 import { Spinner } from '../components/ui'
 import { appConfig, pageTitle } from '../config/app'
-import { env } from '../config/env'
 import { homeLink } from '../config/navigation'
 import { auth, useSessionUser } from '../lib/auth/auth'
 import { safeRedirectPath } from '../lib/routing'
-import { errorMessage } from '../lib/utils'
+
+const loginErrors = {
+  failed: "Signing in didn't work. Try again.",
+  no_access: "This account doesn't have access. Ask an admin to add your email address.",
+}
 
 const loginSearchSchema = z.object({
   /** Where to go after signing in. Set by the `_app` guard; validated before use. */
   redirect: z.string().optional().catch(undefined),
+  /** Set by the API when a login fails. */
+  error: z.enum(['failed', 'no_access']).optional().catch(undefined),
 })
 
 export const Route = createFileRoute('/login')({
   validateSearch: loginSearchSchema,
-  beforeLoad: ({ context, search }) => {
+  beforeLoad: async ({ context, search }) => {
+    await context.auth.load()
     if (!context.auth.isAuthenticated()) return
-    // The one place that decides where a signed-in user lands. Signing in
-    // re-runs this guard (see `auth.subscribe` in `src/router.tsx`).
     const destination = safeRedirectPath(search.redirect)
     throw destination
       ? redirect({ href: destination, replace: true })
@@ -36,28 +38,8 @@ export const Route = createFileRoute('/login')({
 function LoginPage() {
   const search = Route.useSearch()
   const user = useSessionUser()
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const email = data.get('email')
-    const password = data.get('password')
-    if (typeof email !== 'string' || typeof password !== 'string') return
-
-    setSubmitting(true)
-    setError(null)
-    try {
-      // The form stays busy until the guard above has moved on to the next page.
-      await auth.login({ email: email.trim(), password })
-    } catch (cause) {
-      setError(errorMessage(cause))
-      setSubmitting(false)
-    }
-  }
-
-  const busy = submitting || user !== null
+  const [leaving, setLeaving] = useState(false)
+  const busy = leaving || user !== null
 
   return (
     <main className="grid min-h-dvh place-items-center px-4">
@@ -68,39 +50,21 @@ function LoginPage() {
           {search.redirect
             ? 'Sign in to continue to the page you asked for.'
             : 'Sign in with your work account.'}
-          {env.useMockApi && ' The mock API accepts any email and password.'}
         </p>
-
-        <form onSubmit={onSubmit} className="mt-6 grid gap-4">
-          <fieldset disabled={busy} className="grid gap-4">
-            <TextField
-              label="Email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              required
-              // oxlint-disable-next-line jsx-a11y/no-autofocus -- signing in is all this page does
-              autoFocus
-            />
-            <TextField
-              label="Password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </fieldset>
-          {error && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-              {error}
-            </p>
-          )}
-          <Button type="submit" variant="primary" disabled={busy}>
-            {busy && <Spinner className="size-3.5" />}
-            {busy ? 'Signing in' : 'Sign in'}
-          </Button>
-        </form>
+        {search.error && (
+          <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+            {loginErrors[search.error]}
+          </p>
+        )}
+        {/* Not a router link: the API sends the browser on to the identity provider. */}
+        <a
+          href={auth.loginUrl(safeRedirectPath(search.redirect) ?? '/')}
+          onClick={() => setLeaving(true)}
+          className={`${buttonStyles({ variant: 'primary' })} mt-6 w-full`}
+        >
+          {busy && <Spinner className="size-3.5" />}
+          {busy ? 'Signing in' : 'Continue to sign in'}
+        </a>
       </div>
     </main>
   )

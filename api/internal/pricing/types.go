@@ -1,0 +1,176 @@
+// Package pricing tính giá một giỏ hàng: giảm giá, phí ship, thuế, tổng tiền.
+//
+// Gói này không đọc database và không có trạng thái: cùng đầu vào thì luôn ra cùng kết quả.
+// Mọi số tiền là int64 theo đơn vị nhỏ nhất (VND: 1 = 1đ). Tỷ lệ tính theo bps: 1000 = 10%.
+package pricing
+
+import "errors"
+
+type Class string
+
+const (
+	ClassProduct  Class = "product"
+	ClassOrder    Class = "order"
+	ClassShipping Class = "shipping"
+)
+
+type Kind string
+
+const (
+	AmountOffProducts Kind = "amount_off_products"
+	AmountOffOrder    Kind = "amount_off_order"
+	BuyXGetY          Kind = "buy_x_get_y"
+	FreeShipping      Kind = "free_shipping"
+)
+
+type ValueType string
+
+const (
+	Percentage ValueType = "percentage" // Value theo bps
+	Fixed      ValueType = "fixed"      // Value là số tiền
+)
+
+// Line là một dòng trong giỏ. UnitPrice đã qua bảng giá (variant_price trong SQL).
+type Line struct {
+	ID               int64
+	VariantID        int64
+	ProductID        int64
+	CollectionIDs    []int64
+	Quantity         int64
+	UnitPrice        int64
+	Taxable          bool
+	RequiresShipping bool
+}
+
+// Targets nói một chương trình áp cho hàng nào. All thắng mọi danh sách;
+// tất cả đều rỗng nghĩa là KHÔNG áp cho món nào.
+type Targets struct {
+	All           bool
+	ProductIDs    []int64
+	VariantIDs    []int64
+	CollectionIDs []int64
+}
+
+type Discount struct {
+	ID    int64
+	Title string
+	Code  string // rỗng = chương trình tự động
+	Kind  Kind
+
+	ValueType ValueType
+	Value     int64
+	PerItem   bool // chỉ cho amount_off_products + fixed: trừ từng món thay vì một lần cho cả đơn
+
+	MinSubtotal      int64 // 0 = không yêu cầu
+	MinQuantity      int64
+	MaxShippingPrice *int64 // chỉ cho free_shipping
+
+	Buys, Gets   Targets
+	BuysQuantity int64
+	GetsQuantity int64
+	UsesPerOrder int64 // số lần mua X tặng Y được lặp trong một đơn, 0 = không giới hạn
+
+	CombinesProduct, CombinesOrder, CombinesShipping bool
+
+	// Blocked khác rỗng thì mã không được xét, và chính là lý do báo cho khách (hết hạn, hết lượt...).
+	Blocked Reason
+}
+
+func (d *Discount) Class() Class {
+	switch d.Kind {
+	case AmountOffOrder:
+		return ClassOrder
+	case FreeShipping:
+		return ClassShipping
+	}
+	return ClassProduct
+}
+
+type ShippingOption struct {
+	MethodID int64  `json:"method_id"`
+	Name     string `json:"name"`
+	Price    int64  `json:"price"`
+	MinDays  *int16 `json:"min_days,omitempty"`
+	MaxDays  *int16 `json:"max_days,omitempty"`
+}
+
+// ShippingFunc trả về các cách giao khi tiền hàng sau giảm giá (chưa thuế) bằng merchandise.
+type ShippingFunc func(merchandise int64) ([]ShippingOption, error)
+
+type Input struct {
+	Lines            []Line
+	Discounts        []Discount // mã khách nhập đứng trước, rồi tới chương trình tự động
+	ShippingMethodID int64      // 0 = khách chưa chọn
+	TaxRateBps       int64      // thuế cộng thêm vào giá; phí ship không tính thuế
+	// LowestTotal = true thì chọn cách cho tổng tiền thấp nhất.
+	// Mặc định (false) làm như Shopify: khi không cộng dồn được, giảm giá hàng luôn thắng
+	// giảm phí ship, kể cả khi khách phải trả nhiều hơn.
+	LowestTotal bool
+}
+
+// Reason là lý do một mã chưa có tác dụng.
+type Reason string
+
+const (
+	ReasonNotStarted     Reason = "NOT_STARTED"
+	ReasonExpired        Reason = "EXPIRED"
+	ReasonUsageLimit     Reason = "USAGE_LIMIT"
+	ReasonAlreadyUsed    Reason = "ALREADY_USED"
+	ReasonNotForCustomer Reason = "NOT_FOR_CUSTOMER"
+	ReasonNoMatchingItem Reason = "NO_MATCHING_ITEM" // giỏ không có (hoặc chưa đủ) món được giảm
+	ReasonMinimumNotMet  Reason = "MINIMUM_NOT_MET"
+	ReasonChooseShipping Reason = "CHOOSE_SHIPPING"  // mã phí ship nhưng chưa có cách giao
+	ReasonShippingTooBig Reason = "SHIPPING_TOO_BIG" // phí ship vượt mức mã cho phép
+	ReasonNoEffect       Reason = "NO_EFFECT"        // không còn gì để giảm, ví dụ ship đã miễn phí
+	ReasonBetterChosen   Reason = "BETTER_CHOSEN"    // dùng được, nhưng cách khác lợi hơn và không cộng dồn được
+)
+
+type CodeStatus struct {
+	Code    string `json:"code"`
+	Applied bool   `json:"applied"`
+	Saving  int64  `json:"saving"`
+	Reason  Reason `json:"reason,omitempty"`
+}
+
+// Quote đúng khuôn tham số p_quote của hàm place_order trong SQL.
+type Quote struct {
+	Subtotal      int64           `json:"subtotal"`
+	DiscountTotal int64           `json:"discount_total"`
+	ShippingTotal int64           `json:"shipping_total"`
+	TaxTotal      int64           `json:"tax_total"`
+	Total         int64           `json:"total"`
+	Discounts     []QuoteDiscount `json:"discounts"`
+	Shipping      *QuoteShipping  `json:"shipping"`
+	Lines         []QuoteLine     `json:"lines"`
+}
+
+type QuoteDiscount struct {
+	DiscountID int64   `json:"discount_id"`
+	Code       *string `json:"code"`
+	Allocation string  `json:"allocation"` // across: chia một khoản; each: tính riêng từng món
+}
+
+type QuoteShipping struct {
+	Price       int64   `json:"price"`
+	Allocations []int64 `json:"allocations"`
+}
+
+type QuoteLine struct {
+	CartLineID  int64   `json:"cart_line_id"`
+	Quantity    int64   `json:"quantity"`
+	UnitPrice   int64   `json:"unit_price"`
+	Allocations []int64 `json:"allocations"` // theo thứ tự của Quote.Discounts
+	TaxRateBps  int64   `json:"tax_rate_bps"`
+	Tax         int64   `json:"tax"`
+}
+
+type Result struct {
+	Quote           Quote            `json:"quote"`
+	Codes           []CodeStatus     `json:"codes"`
+	ShippingOptions []ShippingOption `json:"shipping_options"`
+	// NeedsShipping: có món cần giao nhưng khách chưa chọn cách giao, hoặc cách đã chọn không còn.
+	// Khi đó Quote chỉ để hiển thị tạm, chưa đặt hàng được.
+	NeedsShipping bool `json:"needs_shipping"`
+}
+
+var ErrInvalidInput = errors.New("pricing: dữ liệu giỏ không hợp lệ")

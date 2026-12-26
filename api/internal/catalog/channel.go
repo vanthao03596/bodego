@@ -1,0 +1,62 @@
+package catalog
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+)
+
+// Channel is a place where the shop sells, such as the website.
+type Channel struct {
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	ProductCount int64  `json:"productCount" doc:"Active products that are sold there."`
+}
+
+// ChannelFields are the parts of a channel that can be edited.
+type ChannelFields struct {
+	Name rest.Field[string] `json:"name,omitzero" minLength:"1" maxLength:"100"`
+}
+
+func registerChannels(api huma.API, pool *pgxpool.Pool) {
+	const selectChannel = `SELECT c.id, c.name, (SELECT count(*) FROM product_publication x JOIN product p ON p.id = x.product_id
+		WHERE x.channel_id = c.id AND p.status = 'active') AS product_count FROM channel c`
+	read := func(ctx context.Context, db rest.DB, id int64) (Channel, error) {
+		return rest.Row[Channel](ctx, db, selectChannel+` WHERE c.id = $1`, id)
+	}
+	columns := func(in ChannelFields) *rest.Columns {
+		var c rest.Columns
+		c.Add("name", in.Name)
+		return &c
+	}
+	rest.Handle(api, http.MethodGet, "/v1/channels", "List sales channels", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Channel]], error) {
+		return rest.Reply(rest.Find[Channel](ctx, pool, *in, rest.List{
+			SQL:   selectChannel + ` WHERE strpos(search_text(c.name), search_text(@q)) > 0`,
+			Sorts: map[string]string{"": "id", "name": "name"},
+		}))
+	})
+	rest.Handle(api, http.MethodPost, "/v1/channels", "Add a sales channel", func(ctx context.Context, in *rest.Input[ChannelFields]) (*rest.Output[Channel], error) {
+		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+			return columns(in.Body).Insert(ctx, tx, "channel")
+		}, read)
+	}, rest.Created)
+	rest.Handle(api, http.MethodPatch, "/v1/channels/{id}", "Change a sales channel", func(ctx context.Context, in *rest.Change[ChannelFields]) (*rest.Output[Channel], error) {
+		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+			return in.ID, columns(in.Body).Update(ctx, tx, "channel", in.ID)
+		}, read)
+	})
+	rest.Handle(api, http.MethodDelete, "/v1/channels/{id}", "Delete an unused sales channel", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
+		return nil, rest.Changed(pool.Exec(ctx, `DELETE FROM channel WHERE id = $1`, in.ID))
+	})
+	rest.Handle(api, http.MethodPost, "/v1/channels/{id}/publish-all", "Sell every active product on a channel", func(ctx context.Context, in *rest.ID) (*rest.Output[Channel], error) {
+		if _, err := pool.Exec(ctx, `INSERT INTO product_publication (channel_id, product_id)
+			SELECT c.id, p.id FROM channel c, product p WHERE c.id = $1 AND p.status = 'active' ON CONFLICT DO NOTHING`, in.ID); err != nil {
+			return nil, err
+		}
+		return rest.Reply(read(ctx, pool, in.ID))
+	})
+}

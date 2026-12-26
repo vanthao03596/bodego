@@ -1,0 +1,27 @@
+version: "2"
+linters:
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - noctx
+    - revive
+    - unconvert
+  exclusions:
+    generated: strict
+    rules:
+      - path: _test\.go
+        linters: [gosec, noctx]
+      - path: internal/auth/fakeidp/
+        linters: [gosec]
+      # Taken over from the pricing design, with comments in Vietnamese.
+      - path: internal/(pricing|store)/
+        linters: [revive]
+        text: "^exported:"
+      # Its amounts are checked to be between 0 and 10^15 first.
+      - path: internal/pricing/
+        linters: [gosec]
+        text: G115
+formatters:
+  enable: [gofmt]

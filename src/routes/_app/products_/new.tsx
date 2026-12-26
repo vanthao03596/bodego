@@ -1,0 +1,73 @@
+import { useMutation } from '@tanstack/react-query'
+import { createFileRoute } from '@tanstack/react-router'
+
+import { ButtonLink } from '../../../components/links'
+import { RecordHeader, RecordPending } from '../../../components/record'
+import { toast } from '../../../components/toaster'
+import { pageTitle } from '../../../config/app'
+import { allChannelsQuery } from '../../../features/channels/api'
+import { productsResource } from '../../../features/products/api'
+import { blankVariant } from '../../../features/products/model'
+import type { ProductForm as Values } from '../../../features/products/model'
+import { ProductForm } from '../../../features/products/product-form'
+import { loadQuery } from '../../../lib/route-loading'
+
+export const Route = createFileRoute('/_app/products_/new')({
+  loader: async ({ context }) => {
+    await loadQuery(context.queryClient, allChannelsQuery)
+  },
+  head: () => ({ meta: [{ title: pageTitle('New product', 'Products') }] }),
+  pendingComponent: RecordPending,
+  component: NewProductPage,
+})
+
+const blankProduct: Values = {
+  title: '',
+  handle: '',
+  status: 'draft',
+  description: '',
+  images: [],
+  attributes: [],
+  channelIds: [],
+  options: [],
+  variants: [blankVariant],
+}
+
+function NewProductPage() {
+  const navigate = Route.useNavigate()
+  const create = useMutation(productsResource.mutations.create())
+  // Stays locked after a successful save, until the navigation away unmounts the form.
+  const saving = create.isPending || create.isSuccess
+
+  return (
+    <div className="space-y-6">
+      <RecordHeader
+        back={
+          <ButtonLink to="/products" variant="ghost" size="sm" className="-ml-2.5">
+            All products
+          </ButtonLink>
+        }
+        title="New product"
+      />
+      <ProductForm
+        values={blankProduct}
+        submitLabel={saving ? 'Creating' : 'Create product'}
+        saving={saving}
+        error={create.error}
+        onSubmit={(values) =>
+          create.mutate(values, {
+            onSuccess: async (product) => {
+              toast.success(`Created ${product.title}.`)
+              await navigate({
+                to: '/products/$productId',
+                params: { productId: product.id },
+                replace: true,
+                ignoreBlocker: true,
+              })
+            },
+          })
+        }
+      />
+    </div>
+  )
+}

@@ -2,8 +2,7 @@ import { z } from 'zod'
 
 /*
  * Everything the app knows about a user, in one place: the shape the API
- * returns, the payload it accepts, and the labels the UI shows. The mock API
- * validates request bodies with the same schemas.
+ * returns, the payload it accepts, and the labels the UI shows.
  */
 
 export const userRoles = ['admin', 'editor', 'viewer'] as const

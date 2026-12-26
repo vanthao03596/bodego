@@ -1,0 +1,66 @@
+import { z } from 'zod'
+
+import { appConfig } from '../config/app'
+
+/*
+ * The API sends every amount as a whole number of the currency's smallest unit:
+ * 150000 is ₫150,000, but would be $1,500.00.
+ */
+
+const formatter = new Intl.NumberFormat(appConfig.locale, {
+  style: 'currency',
+  currency: appConfig.currency,
+})
+const digits = formatter.resolvedOptions().maximumFractionDigits ?? 0
+const plain = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: digits,
+  maximumFractionDigits: digits,
+})
+const compact = new Intl.NumberFormat(appConfig.locale, {
+  style: 'currency',
+  currency: appConfig.currency,
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
+
+export const formatMoney = (amount: number) => formatter.format(amount / 10 ** digits)
+export const formatMoneyCompact = (amount: number) => compact.format(amount / 10 ** digits)
+
+/** What a text box shows for an amount. */
+export const moneyText = (amount: number | null | undefined) =>
+  amount === null || amount === undefined ? '' : plain.format(amount / 10 ** digits)
+
+/** Reads "150000", "150,000" and, for currencies without cents, "150.000". NaN if it's no amount. */
+export function parseMoney(text: string) {
+  const clean = text.replaceAll(digits === 0 ? /[\s.,₫đ]/g : /[\s,]/g, '')
+  if (!/^\d+(\.\d+)?$/.test(clean)) return NaN
+  const amount = Math.round(Number(clean) * 10 ** digits)
+  return amount <= 1e15 ? amount : NaN
+}
+
+/** Form text to a number: null when empty, NaN never gets through. */
+export const optionalMoney = z.string().transform((text, context) => {
+  if (text.trim() === '') return null
+  const amount = parseMoney(text)
+  if (Number.isNaN(amount)) context.addIssue({ code: 'custom', message: 'Enter an amount.' })
+  return amount
+})
+
+export const requiredMoney = z.string().transform((text, context) => {
+  const amount = parseMoney(text)
+  if (Number.isNaN(amount)) context.addIssue({ code: 'custom', message: 'Enter an amount.' })
+  return amount
+})
+
+/** Form text to a whole number, or null when empty. */
+export const optionalWhole = (min = 1) =>
+  z.string().transform((text, context) => {
+    if (text.trim() === '') return null
+    const value = Number(text)
+    if (!Number.isInteger(value) || value < min || value > 1_000_000_000) {
+      context.addIssue({ code: 'custom', message: `Enter a whole number, ${min} or more.` })
+    }
+    return value
+  })
+
+export const wholeText = (value: number | null | undefined) => (value ?? '').toString()

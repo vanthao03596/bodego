@@ -1,0 +1,51 @@
+{{define "top"}}<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.}}</title>
+<style>
+  :root { color-scheme: light dark; --line: #e5e7eb; --muted: #4b5563; --card: #fff; --page: #f9fafb; --text: #111827; --bar: #fef3c7; --bar-text: #78350f }
+  @media (prefers-color-scheme: dark) { :root { --line: #1f2937; --muted: #9ca3af; --card: #111827; --page: #030712; --text: #f3f4f6; --bar: #451a03; --bar-text: #fde68a } }
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 1rem; background: var(--page); color: var(--text); font: 1rem/1.5 system-ui, sans-serif }
+  main { width: 100%; max-width: 24rem; padding: 1.5rem; background: var(--card); border: 1px solid var(--line); border-radius: .75rem }
+  h1 { margin: 0; font-size: 1.125rem }
+  p { margin: .5rem 0 0; color: var(--muted) }
+  .amount { margin: 1rem 0; color: var(--text); font-size: 1.875rem; font-weight: 600; font-variant-numeric: tabular-nums }
+  .test { margin: 0 0 1rem; padding: .5rem .75rem; border-radius: .5rem; background: var(--bar); color: var(--bar-text); font-size: .875rem }
+  .error { color: #dc2626 }
+  button { display: block; width: 100%; min-height: 2.75rem; margin-top: .75rem; border: 1px solid transparent; border-radius: .5rem; background: #2563eb; color: #fff; font: inherit; font-weight: 500; cursor: pointer }
+  button:hover { background: #1d4ed8 }
+  button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px }
+  button.other { background: transparent; border-color: var(--line); color: var(--text) }
+</style>
+</head>
+<body><main>{{end}}
+{{define "bottom"}}</main></body></html>
+{{end}}
+
+{{define "pay"}}{{template "top" (printf "Thanh toán đơn hàng %s" .Number)}}
+{{if .Fake}}<p class="test">Chế độ thử: không có tiền thật nào được chuyển.</p>{{end}}
+<h1>Đơn hàng {{.Number}}</h1>
+{{if .Cancelled}}<p>Đơn hàng này đã bị hủy.</p>
+{{else if le .Due 0}}<p role="status">Đơn hàng đã được thanh toán đủ. Cảm ơn bạn!</p>
+{{else}}<p>Số tiền cần thanh toán</p>
+<p class="amount">{{money .Due .Currency}}</p>
+{{if .Failed}}<p class="error" role="alert">Thanh toán chưa thành công. Bạn có thể thử lại.</p>{{end}}
+<form method="post"><button>Thanh toán</button></form>
+{{end}}{{template "bottom"}}{{end}}
+
+{{define "fake"}}{{template "top" "Cổng thanh toán thử"}}
+<p class="test">Đây là cổng thanh toán giả lập. Không có tiền thật nào được chuyển.</p>
+<h1>Đơn hàng {{.Number}}</h1>
+<p class="amount">{{money .Amount .Currency}}</p>
+<form method="post" action="/payments/fake">
+<input type="hidden" name="reference" value="{{.Reference}}">
+<input type="hidden" name="amount" value="{{.Amount}}">
+<button name="outcome" value="success">Giả lập thanh toán thành công</button>
+<button name="outcome" value="failure" class="other">Giả lập thanh toán thất bại</button>
+</form>
+{{template "bottom"}}{{end}}
+
+{{define "message"}}{{template "top" "Thanh toán"}}<h1>Thanh toán</h1><p>{{.}}</p>{{template "bottom"}}{{end}}

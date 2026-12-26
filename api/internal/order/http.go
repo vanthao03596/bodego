@@ -1,0 +1,246 @@
+package order
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+)
+
+// Once is part of every operation that must not happen twice. The page makes a
+// key when it opens the dialog; sending the same key again returns the first
+// result instead of repeating the operation.
+type Once struct {
+	Key string `json:"key" format:"uuid"`
+}
+
+// Payment records money received outside the system: cash, bank transfer, COD.
+type Payment struct {
+	Once
+	Amount  int64  `json:"amount" minimum:"1" maximum:"1000000000000000"`
+	Gateway string `json:"gateway" enum:"cash,bank_transfer,cod,card,other"`
+}
+
+// Shipment is a parcel that was handed to the carrier.
+type Shipment struct {
+	Once
+	FulfillmentOrderID int64           `json:"fulfillmentOrderId" minimum:"1"`
+	Items              []UnshippedItem `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
+	Carrier            string          `json:"carrier" maxLength:"100" required:"false"`
+	TrackingNumber     string          `json:"trackingNumber" maxLength:"100" required:"false"`
+}
+
+// UnshippedItem points at products that haven't shipped yet.
+type UnshippedItem struct {
+	FulfillmentOrderLineID int64 `json:"fulfillmentOrderLineId" minimum:"1"`
+	Quantity               int64 `json:"quantity" minimum:"1" maximum:"1000000"`
+}
+
+// Removal takes products off the order before they ship.
+type Removal struct {
+	Once
+	Items   []UnshippedItem `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
+	Restock bool            `json:"restock" doc:"False when the products are damaged or lost."`
+	Reason  string          `json:"reason" enum:"customer,inventory,fraud,declined,staff,other"`
+}
+
+// Cancellation cancels an order that hasn't shipped.
+type Cancellation struct {
+	Reason  string `json:"reason" enum:"customer,inventory,fraud,declined,staff,other"`
+	Restock bool   `json:"restock"`
+}
+
+// NewReturn is a request to send products back.
+type NewReturn struct {
+	Once
+	Items       []NewReturnItem `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
+	ShippingFee int64           `json:"shippingFee" minimum:"0" maximum:"1000000000000" doc:"Return postage the customer pays."`
+}
+
+// NewReturnItem is one product in a parcel that comes back.
+type NewReturnItem struct {
+	FulfillmentID          int64  `json:"fulfillmentId" minimum:"1"`
+	FulfillmentOrderLineID int64  `json:"fulfillmentOrderLineId" minimum:"1"`
+	Quantity               int64  `json:"quantity" minimum:"1" maximum:"1000000"`
+	Reason                 string `json:"reason" enum:"too_small,too_large,changed_mind,not_as_described,wrong_item,defective,other"`
+	Note                   string `json:"note" maxLength:"500" required:"false"`
+	RestockingFee          int64  `json:"restockingFee" minimum:"0" maximum:"1000000000000" required:"false"`
+}
+
+// Receipt records returned products that arrived.
+type Receipt struct {
+	Once
+	LocationID int64         `json:"locationId" minimum:"1" doc:"Where restocked products go."`
+	Items      []ReceiptItem `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
+}
+
+// ReceiptItem is one product that arrived.
+type ReceiptItem struct {
+	ReturnLineID int64 `json:"returnLineId" minimum:"1"`
+	Quantity     int64 `json:"quantity" minimum:"1" maximum:"1000000"`
+	Restock      bool  `json:"restock"`
+}
+
+// Refund records money given back to the customer.
+type Refund struct {
+	Once
+	Amount    int64  `json:"amount" minimum:"1" maximum:"1000000000000000"`
+	KeepOwing bool   `json:"keepOwing" doc:"When refunding less than the shop owes: true keeps the rest as a debt, false settles it."`
+	Reason    string `json:"reason" maxLength:"500" required:"false"`
+}
+
+// Archive moves an order out of the way, or back.
+type Archive struct {
+	Archived bool `json:"archived"`
+}
+
+type returnChange[T any] struct {
+	ID       int64 `path:"id" minimum:"1"`
+	ReturnID int64 `path:"returnId" minimum:"1"`
+	Body     T
+}
+
+type handlers struct {
+	pool *pgxpool.Pool
+	shop *store.Store
+}
+
+// Register adds the order routes.
+func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency string) {
+	h := handlers{pool, shop}
+	registerDrafts(api, h, currency)
+
+	type listInput struct {
+		rest.ListQuery
+		State       string   `query:"state" enum:"open,archived,cancelled"`
+		Financial   []string `query:"financial,explode" enum:"pending,partially_paid,paid,partially_refunded,refunded,voided"`
+		Fulfillment []string `query:"fulfillment,explode" enum:"unfulfilled,partially_fulfilled,fulfilled,not_required"`
+		Needs       string   `query:"needs" enum:"shipping,payment,refund,return" doc:"The orders behind the counts on the dashboard."`
+		CustomerID  int64    `query:"customerId" minimum:"0"`
+	}
+	rest.Handle(api, http.MethodGet, "/v1/orders", "List orders", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
+		return rest.Reply(rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
+			SQL: `SELECT o.id, o.number, o.created_at, ` + customerName + ` AS customer, o.financial_status, o.fulfillment_status, o.return_status,
+				o.cancelled_at, o.closed_at,
+				(SELECT current_total::bigint FROM order_balance b WHERE b.order_id = o.id) AS total,
+				(SELECT balance::bigint FROM order_balance b WHERE b.order_id = o.id) AS balance,
+				(SELECT coalesce(sum(quantity), 0) FROM order_line l WHERE l.order_id = o.id) AS item_count
+				FROM orders o LEFT JOIN customer c ON c.id = o.customer_id
+				WHERE strpos(search_text(concat_ws(' ', o.number, o.email, o.phone, c.first_name, c.last_name,
+					o.shipping_address->>'first_name', o.shipping_address->>'last_name')), search_text(@q)) > 0
+				AND CASE @state WHEN 'open' THEN o.cancelled_at IS NULL AND o.closed_at IS NULL WHEN 'archived' THEN o.cancelled_at IS NULL AND o.closed_at IS NOT NULL
+					WHEN 'cancelled' THEN o.cancelled_at IS NOT NULL ELSE true END
+				AND (cardinality(@financial::text[]) = 0 OR o.financial_status = ANY (@financial))
+				AND (cardinality(@fulfillment::text[]) = 0 OR o.fulfillment_status = ANY (@fulfillment))
+				AND CASE @needs
+					WHEN 'shipping' THEN o.cancelled_at IS NULL AND o.closed_at IS NULL AND o.fulfillment_status IN ('unfulfilled', 'partially_fulfilled')
+					WHEN 'payment' THEN (SELECT balance FROM order_balance b WHERE b.order_id = o.id) < 0
+					WHEN 'refund' THEN (SELECT balance FROM order_balance b WHERE b.order_id = o.id) > 0
+					WHEN 'return' THEN EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status IN ('open', 'requested'))
+					ELSE true END
+				AND (@customer = 0 OR o.customer_id = @customer)`,
+			Args: pgx.NamedArgs{"state": in.State, "needs": in.Needs, "customer": in.CustomerID,
+				"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...)},
+			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "total": "total", "customer": "customer"},
+		}))
+	})
+
+	rest.Handle(api, http.MethodGet, "/v1/orders/{id}", "Get an order", func(ctx context.Context, in *rest.ID) (*rest.Output[Order], error) {
+		return rest.Reply(read(ctx, pool, in.ID))
+	})
+
+	operation(h, api, "/payments", "Record a payment", func(ctx context.Context, id, actor int64, in Payment) error {
+		_, err := shop.MarkAsPaid(ctx, store.ManualPayment{OrderID: id, Key: in.Key, Amount: in.Amount, Gateway: in.Gateway, ActorID: actor})
+		return err
+	})
+	operation(h, api, "/fulfillments", "Ship products", func(ctx context.Context, id, actor int64, in Shipment) error {
+		if err := h.belongs(ctx, `SELECT 1 FROM fulfillment_order WHERE id = $1 AND order_id = $2`, in.FulfillmentOrderID, id); err != nil {
+			return err
+		}
+		_, err := shop.Fulfill(ctx, in.Key, store.Shipment{
+			FulfillmentOrderID: in.FulfillmentOrderID, Items: items(in.Items), Carrier: in.Carrier, TrackingNumber: in.TrackingNumber,
+		}, actor)
+		return err
+	})
+	operation(h, api, "/removals", "Remove products that haven't shipped", func(ctx context.Context, id, actor int64, in Removal) error {
+		_, err := shop.RemoveItems(ctx, in.Key, id, items(in.Items), in.Restock, in.Reason, actor)
+		return err
+	})
+	operation(h, api, "/cancel", "Cancel an order", func(ctx context.Context, id, actor int64, in Cancellation) error {
+		return shop.Cancel(ctx, id, in.Reason, in.Restock, actor)
+	})
+	operation(h, api, "/returns", "Start a return", func(ctx context.Context, id, actor int64, in NewReturn) error {
+		lines := make([]store.ReturnItem, len(in.Items))
+		for i, item := range in.Items {
+			lines[i] = store.ReturnItem(item)
+		}
+		_, err := shop.CreateReturn(ctx, in.Key, id, lines, in.ShippingFee, actor)
+		return err
+	})
+	operation(h, api, "/refunds", "Record a refund", func(ctx context.Context, id, actor int64, in Refund) error {
+		_, err := shop.RefundPayment(ctx, in.Key, store.Refund{OrderID: id, Amount: in.Amount, KeepOwing: in.KeepOwing, Reason: in.Reason}, actor)
+		return err
+	})
+	operation(h, api, "/archive", "Archive an order, or take it back", func(ctx context.Context, id, _ int64, in Archive) error {
+		return rest.Changed(pool.Exec(ctx, `UPDATE orders SET closed_at = CASE WHEN $2 THEN coalesce(closed_at, now()) END
+			WHERE id = $1`, id, in.Archived))
+	})
+
+	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}/receipts", "Receive returned products",
+		func(ctx context.Context, in *returnChange[Receipt]) (*rest.Output[Order], error) {
+			if err := h.belongs(ctx, `SELECT 1 FROM order_return WHERE id = $1 AND order_id = $2`, in.ReturnID, in.ID); err != nil {
+				return nil, err
+			}
+			received := make([]store.ReceivedItem, len(in.Body.Items))
+			for i, item := range in.Body.Items {
+				received[i] = store.ReceivedItem{ReturnLineID: item.ReturnLineID, Quantity: item.Quantity, Restock: item.Restock}
+			}
+			if _, err := shop.ProcessReturn(ctx, in.Body.Key, in.ReturnID, in.Body.LocationID, received, auth.User(ctx).ID); err != nil {
+				return nil, err
+			}
+			return rest.Reply(read(ctx, pool, in.ID))
+		})
+	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}/close", "Close a return when the rest won't arrive",
+		func(ctx context.Context, in *struct {
+			ID       int64 `path:"id" minimum:"1"`
+			ReturnID int64 `path:"returnId" minimum:"1"`
+		}) (*rest.Output[Order], error) {
+			if err := h.belongs(ctx, `SELECT 1 FROM order_return WHERE id = $1 AND order_id = $2`, in.ReturnID, in.ID); err != nil {
+				return nil, err
+			}
+			if err := shop.CloseReturn(ctx, in.ReturnID, auth.User(ctx).ID); err != nil {
+				return nil, err
+			}
+			return rest.Reply(read(ctx, pool, in.ID))
+		})
+}
+
+// operation registers POST /v1/orders/{id}<path>, which changes an order and
+// answers with the order as it is afterwards.
+func operation[T any](h handlers, api huma.API, path, summary string, run func(ctx context.Context, id, actor int64, in T) error) {
+	rest.Handle(api, http.MethodPost, "/v1/orders/{id}"+path, summary, func(ctx context.Context, in *rest.Change[T]) (*rest.Output[Order], error) {
+		if err := run(ctx, in.ID, auth.User(ctx).ID, in.Body); err != nil {
+			return nil, err
+		}
+		return rest.Reply(read(ctx, h.pool, in.ID))
+	})
+}
+
+// belongs returns pgx.ErrNoRows unless the part of an order named in a request
+// is a part of the order in its path.
+func (h handlers) belongs(ctx context.Context, sql string, part, order int64) error {
+	return h.pool.QueryRow(ctx, sql, part, order).Scan(new(int))
+}
+
+func items(in []UnshippedItem) []store.Item {
+	out := make([]store.Item, len(in))
+	for i, item := range in {
+		out[i] = store.Item(item)
+	}
+	return out
+}

@@ -123,12 +123,6 @@ export const TrendDownIcon = (props: IconProps) => (
   </Icon>
 )
 
-export const NetworkIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-  </Icon>
-)
-
 export const SignOutIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
@@ -138,5 +132,77 @@ export const SignOutIcon = (props: IconProps) => (
 export const RefreshIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" />
+  </Icon>
+)
+
+export const MenuIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 6h16M4 12h16M4 18h16" />
+  </Icon>
+)
+
+export const OrdersIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M6 3h12l2 5v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8l2-5zM4 8h16M9 12a3 3 0 0 0 6 0" />
+  </Icon>
+)
+
+export const ProductsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12.6 3H20a1 1 0 0 1 1 1v7.4a1 1 0 0 1-.3.7l-8.6 8.6a1 1 0 0 1-1.4 0l-7.4-7.4a1 1 0 0 1 0-1.4L11.9 3.3a1 1 0 0 1 .7-.3zM16.5 7.5h.01" />
+  </Icon>
+)
+
+export const CollectionsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+  </Icon>
+)
+
+export const InventoryIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9" />
+  </Icon>
+)
+
+export const CustomersIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0" />
+  </Icon>
+)
+
+export const DiscountsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M6 18L18 6M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM16 17.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />
+  </Icon>
+)
+
+export const GroupsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 5h16M4 12h16M4 19h10" />
+  </Icon>
+)
+
+export const ShippingIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M3 6h11v11H3zM14 10h4l3 3v4h-7M7 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17.5 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />
+  </Icon>
+)
+
+export const LocationsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z" />
+  </Icon>
+)
+
+export const ChannelsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5" />
+  </Icon>
+)
+
+export const PriceListsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M6 3h12v18H6zM9.5 8h5M9.500 12h5M9.500 16h3" />
   </Icon>
 )

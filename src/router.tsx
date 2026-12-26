@@ -81,11 +81,14 @@ declare module '@tanstack/react-router' {
 // Whenever the signed-in user changes, in this tab or another one: drop
 // everything cached for the previous user and re-run the route guards. The
 // `_app` guard sends a signed-out user to the login page, which returns them
-// here; the login page's guard sends a signed-in user on. A new token for the
-// same user changes nothing on screen.
-let userId = auth.getUser()?.id
+// here; the login page's guard sends a signed-in user on. Hearing
+// about the same user again changes nothing on screen.
+let userId: number | null | undefined
 auth.subscribe(() => {
-  const nextUserId = auth.getUser()?.id
+  const nextUserId = auth.getUser()?.id ?? null
+  // The first time is a guard finding out who is signed in; nothing to undo yet.
+  const first = userId === undefined
+  if (first) userId = nextUserId
   if (nextUserId === userId) return
   userId = nextUserId
   queryClient.clear()
@@ -93,7 +96,7 @@ auth.subscribe(() => {
   void router.invalidate()
 })
 
-// An expired or revoked token.
+// The session expired, or an admin ended it.
 onUnauthorized(() => {
-  if (auth.isAuthenticated()) auth.logout()
+  if (auth.isAuthenticated()) auth.expire()
 })

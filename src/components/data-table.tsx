@@ -55,7 +55,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
   className,
 }: DataTableProps<TRow, TSortKey>) {
   return (
-    <Card className={cn('overflow-x-auto', className)}>
+    <Card className={cn('relative overflow-x-auto', className)}>
       <table className="w-full min-w-[40rem] text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="border-b border-gray-200 text-xs text-gray-600 dark:border-gray-800 dark:text-gray-400">

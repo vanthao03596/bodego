@@ -30,7 +30,11 @@ function RootLayout() {
       <Outlet />
       <Toaster />
       <ReactQueryDevtools buttonPosition="bottom-left" />
-      <TanStackRouterDevtools position="bottom-right" />
+      {/* Above the other one: on the right it would cover the save buttons. */}
+      <TanStackRouterDevtools
+        position="bottom-left"
+        toggleButtonProps={{ style: { bottom: '4.5rem' } }}
+      />
     </>
   )
 }

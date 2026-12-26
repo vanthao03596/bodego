@@ -17,8 +17,14 @@ interface UseZodFormOptions<TInput extends FieldValues, TOutput> {
    * Runs once the values are valid. `values` has every field, parsed, for a
    * create. `changes` has only the ones the user edited, for an update: sending
    * the others too would undo changes someone else saved while this form was open.
+   * A page that stays open after saving calls `reset` with what was saved, so
+   * that the form no longer counts as edited.
    */
-  onSubmit: (values: TOutput, changes: Partial<TOutput>) => void
+  onSubmit: (
+    values: TOutput,
+    changes: Partial<TOutput>,
+    reset: (saved: NoInfer<TInput>) => void,
+  ) => void
 }
 
 /** `dirtyFields` mirrors the values: `true` for an edited field, nested for objects and arrays. */
@@ -72,7 +78,7 @@ export function useZodForm<TInput extends FieldValues, TOutput extends object>({
       const changes: Partial<TOutput> = { ...output }
       const dirty: Record<string, unknown> = dirtyFields
       for (const key in changes) if (!isDirty(dirty[key])) delete changes[key]
-      onSubmit(output, changes)
+      onSubmit(output, changes, (saved) => form.reset(saved))
     })(event)
 
   return { ...form, submit }

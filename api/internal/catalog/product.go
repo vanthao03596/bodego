@@ -1,0 +1,384 @@
+// Package catalog manages products, their variants and collections.
+package catalog
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"strings"
+	"uuid"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+)
+
+// ProductRow is a product in the list.
+type ProductRow struct {
+	ID           int64      `json:"id"`
+	Title        string     `json:"title"`
+	Handle       string     `json:"handle"`
+	Status       string     `json:"status" enum:"draft,active,archived"`
+	VariantCount int64      `json:"variantCount"`
+	MinPrice     *int64     `json:"minPrice"`
+	MaxPrice     *int64     `json:"maxPrice"`
+	Available    *int64     `json:"available" doc:"Units that can be sold, over all locations. Null when no variant tracks stock."`
+	ImageID      *uuid.UUID `json:"imageId" doc:"The first image, at /images/{id}."`
+}
+
+// Product is a product with everything the edit page needs.
+type Product struct {
+	ID          int64             `json:"id"`
+	Title       string            `json:"title"`
+	Handle      string            `json:"handle"`
+	Status      string            `json:"status" enum:"draft,active,archived"`
+	Description string            `json:"description" doc:"HTML that is safe to show as is."`
+	Images      []ProductImage    `json:"images" nullable:"false"`
+	Attributes  map[string]string `json:"attributes"`
+	Options     []Option          `json:"options" nullable:"false"`
+	Variants    []VariantDetail   `json:"variants" nullable:"false"`
+	ChannelIDs  []int64           `json:"channelIds" nullable:"false"`
+}
+
+// Option is something the customer chooses, such as size.
+type Option struct {
+	Name   string   `json:"name" minLength:"1" maxLength:"50"`
+	Values []string `json:"values" minItems:"1" maxItems:"100" nullable:"false"`
+}
+
+// Variant is one combination of option values: the thing that is sold.
+type Variant struct {
+	ID               int64    `json:"id,omitempty" minimum:"0" doc:"Leave out for a new variant."`
+	OptionValues     []string `json:"optionValues" nullable:"false" doc:"One value per option, in the order of options."`
+	Price            int64    `json:"price" minimum:"0"`
+	CompareAtPrice   *int64   `json:"compareAtPrice" minimum:"0" required:"false"`
+	SKU              string   `json:"sku" maxLength:"64" required:"false"`
+	UnitCost         *int64   `json:"unitCost" minimum:"0" required:"false"`
+	WeightG          int32    `json:"weightG" minimum:"0" required:"false"`
+	Tracked          bool     `json:"tracked"`
+	RequiresShipping bool     `json:"requiresShipping"`
+	Taxable          bool     `json:"taxable"`
+	Oversell         bool     `json:"oversell" doc:"Keep selling when out of stock."`
+}
+
+// VariantDetail adds what the server knows about a variant.
+type VariantDetail struct {
+	Variant
+	Title           string `json:"title"`
+	InventoryItemID int64  `json:"inventoryItemId"`
+	Available       int64  `json:"available"`
+}
+
+// ProductFields are the parts of a product that can be edited. Options and
+// variants describe each other, so they are always sent together.
+type ProductFields struct {
+	Title       rest.Field[string]            `json:"title,omitzero" minLength:"1" maxLength:"200"`
+	Handle      rest.Field[string]            `json:"handle,omitzero" pattern:"^[a-z0-9]+(-[a-z0-9]+)*$" maxLength:"200"`
+	Status      rest.Field[string]            `json:"status,omitzero" enum:"draft,active,archived"`
+	Description rest.Field[string]            `json:"description,omitzero" maxLength:"50000" doc:"HTML. Anything but simple formatting is taken out."`
+	Images      *[]ProductImage               `json:"images,omitempty" maxItems:"30" doc:"In order; the first one is the main image."`
+	Attributes  rest.Field[map[string]string] `json:"attributes,omitzero"`
+	ChannelIDs  *[]int64                      `json:"channelIds,omitempty"`
+	Options     *[]Option                     `json:"options,omitempty" maxItems:"3"`
+	Variants    *[]Variant                    `json:"variants,omitempty" minItems:"1" maxItems:"500"`
+}
+
+func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
+	return rest.Row[Product](ctx, db, `
+		SELECT p.id, p.title, p.handle, p.status, p.description, p.attributes,
+		       (SELECT coalesce(json_agg(json_build_object('id', m.image_id, 'alt', m.alt) ORDER BY m.position), '[]') FROM product_image m WHERE m.product_id = p.id) AS images,
+		       (SELECT coalesce(json_agg(json_build_object('name', o.name, 'values',
+		          (SELECT coalesce(json_agg(v.name ORDER BY v.position, v.id), '[]') FROM product_option_value v WHERE v.option_id = o.id))
+		          ORDER BY o.position, o.id), '[]') FROM product_option o WHERE o.product_id = p.id) AS options,
+		       (SELECT coalesce(json_agg(json_build_object(
+		          'id', v.id, 'title', v.title, 'price', v.price, 'compareAtPrice', v.compare_at_price, 'taxable', v.taxable,
+		          'oversell', v.oversell, 'inventoryItemId', i.id, 'sku', coalesce(i.sku, ''), 'unitCost', i.unit_cost,
+		          'weightG', i.weight_g, 'tracked', i.tracked, 'requiresShipping', i.requires_shipping,
+		          'available', (SELECT coalesce(sum(s.available), 0) FROM stock_level s WHERE s.inventory_item_id = i.id),
+		          'optionValues', (SELECT coalesce(json_agg(ov.name ORDER BY o.position, o.id), '[]')
+		             FROM variant_option_value x JOIN product_option o ON o.id = x.option_id
+		             JOIN product_option_value ov ON ov.id = x.option_value_id WHERE x.variant_id = v.id))
+		          ORDER BY v.position, v.id), '[]')
+		        FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE v.product_id = p.id) AS variants,
+		       ARRAY(SELECT channel_id FROM product_publication WHERE product_id = p.id ORDER BY 1) AS channel_ids
+		FROM product p WHERE p.id = $1`, id)
+}
+
+// Register adds the product and collection routes.
+func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], currency string) {
+	registerCollections(api, pool)
+	registerChannels(api, pool)
+	registerPriceLists(api, pool, currency)
+	registerImages(mux, api, pool)
+
+	type listInput struct {
+		rest.ListQuery
+		Status    []string `query:"status,explode" enum:"draft,active,archived"`
+		ChannelID int64    `query:"channelId" minimum:"0" doc:"Only products on this channel."`
+	}
+	rest.Handle(api, http.MethodGet, "/v1/products", "List products", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[ProductRow]], error) {
+		return rest.Reply(rest.Find[ProductRow](ctx, pool, in.ListQuery, rest.List{
+			SQL: `SELECT p.id, p.title, p.handle, p.status,
+				(SELECT count(*) FROM product_variant v WHERE v.product_id = p.id) AS variant_count,
+				(SELECT min(price) FROM product_variant v WHERE v.product_id = p.id) AS min_price,
+				(SELECT max(price) FROM product_variant v WHERE v.product_id = p.id) AS max_price,
+				(SELECT sum(coalesce(s.available, 0))::bigint FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id AND i.tracked
+				 LEFT JOIN stock_level s ON s.inventory_item_id = i.id WHERE v.product_id = p.id) AS available,
+				(SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1) AS image_id
+				FROM product p
+				WHERE (strpos(search_text(p.title || ' ' || p.handle), search_text(@q)) > 0 OR EXISTS (
+					SELECT 1 FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id
+					WHERE v.product_id = p.id AND strpos(search_text(i.sku), search_text(@q)) > 0))
+				AND (cardinality(@status::text[]) = 0 OR p.status = ANY (@status))
+				AND (@channel = 0 OR EXISTS (SELECT 1 FROM product_publication x WHERE x.product_id = p.id AND x.channel_id = @channel))`,
+			Args:  pgx.NamedArgs{"status": append([]string{}, in.Status...), "channel": in.ChannelID},
+			Sorts: map[string]string{"": "title", "title": "title", "price": "min_price", "available": "available", "id": "id"},
+		}))
+	})
+
+	type variantRow struct {
+		ID           int64  `json:"id"`
+		ProductID    int64  `json:"productId"`
+		ProductTitle string `json:"productTitle"`
+		Title        string `json:"title"`
+		SKU          string `json:"sku"`
+		Price        int64  `json:"price"`
+		Tracked      bool   `json:"tracked"`
+		Available    int64  `json:"available"`
+	}
+	rest.Handle(api, http.MethodGet, "/v1/variants", "Search the variants on sale", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[variantRow]], error) {
+		return rest.Reply(rest.Find[variantRow](ctx, pool, *in, rest.List{
+			SQL: `SELECT v.id, p.id AS product_id, p.title AS product_title, v.title, coalesce(i.sku, '') AS sku, v.price, i.tracked,
+				(SELECT coalesce(sum(s.available), 0)::bigint FROM stock_level s WHERE s.inventory_item_id = i.id) AS available
+				FROM product_variant v JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
+				WHERE p.status = 'active' AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0`,
+			Sorts: map[string]string{"": "product_title"},
+		}))
+	})
+
+	rest.Handle(api, http.MethodGet, "/v1/products/{id}", "Get a product", func(ctx context.Context, in *rest.ID) (*rest.Output[Product], error) {
+		return rest.Reply(readProduct(ctx, pool, in.ID))
+	})
+
+	// Prices, titles and attributes decide which collections a product is in.
+	refresh := func(ctx context.Context, tx pgx.Tx) error {
+		_, err := jobs.InsertTx(ctx, tx, RebuildArgs{}, nil)
+		return err
+	}
+
+	rest.Handle(api, http.MethodPost, "/v1/products", "Add a product", func(ctx context.Context, in *rest.Input[ProductFields]) (*rest.Output[Product], error) {
+		if in.Body.Variants == nil {
+			return nil, rest.Invalid("variants", "Add a price.")
+		}
+		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+			id, err := productColumns(in.Body).Insert(ctx, tx, "product")
+			if err != nil {
+				return 0, err
+			}
+			if err := saveProductParts(ctx, tx, id, in.Body); err != nil {
+				return 0, err
+			}
+			return id, refresh(ctx, tx)
+		}, readProduct)
+	}, rest.Created)
+
+	rest.Handle(api, http.MethodPatch, "/v1/products/{id}", "Change a product", func(ctx context.Context, in *rest.Change[ProductFields]) (*rest.Output[Product], error) {
+		return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
+			if err := productColumns(in.Body).Update(ctx, tx, "product", in.ID); err != nil {
+				return 0, err
+			}
+			if err := saveProductParts(ctx, tx, in.ID, in.Body); err != nil {
+				return 0, err
+			}
+			return in.ID, refresh(ctx, tx)
+		}, readProduct)
+	})
+
+	rest.Handle(api, http.MethodDelete, "/v1/products/{id}", "Delete a product", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
+		return nil, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+			// Variants first: their option values would block deleting the options.
+			if err := deleteVariants(ctx, tx, in.ID, nil); err != nil {
+				return err
+			}
+			return rest.Changed(tx.Exec(ctx, `DELETE FROM product WHERE id = $1`, in.ID))
+		})
+	})
+}
+
+func productColumns(in ProductFields) *rest.Columns {
+	var c rest.Columns
+	c.Add("title", in.Title)
+	c.Add("handle", in.Handle)
+	c.Add("status", in.Status)
+	in.Description.Value = cleanHTML(in.Description.Value)
+	c.Add("description", in.Description)
+	c.Add("attributes", in.Attributes)
+	return &c
+}
+
+func saveProductParts(ctx context.Context, tx pgx.Tx, id int64, in ProductFields) error {
+	if in.ChannelIDs != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM product_publication WHERE product_id = $1 AND channel_id <> ALL ($2)`, id, *in.ChannelIDs); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO product_publication (channel_id, product_id) SELECT unnest($2::bigint[]), $1 ON CONFLICT DO NOTHING`, id, *in.ChannelIDs); err != nil {
+			return err
+		}
+	}
+	if in.Images != nil {
+		if err := saveImages(ctx, tx, id, *in.Images); err != nil {
+			return err
+		}
+	}
+	if in.Options == nil && in.Variants == nil {
+		return nil
+	}
+	if in.Options == nil || in.Variants == nil {
+		return rest.Invalid("variants", "Options and variants must be sent together.")
+	}
+	if err := checkVariants(*in.Options, *in.Variants); err != nil {
+		return err
+	}
+	return saveVariants(ctx, tx, id, *in.Options, *in.Variants)
+}
+
+func checkVariants(options []Option, variants []Variant) error {
+	names := map[string]bool{}
+	for _, o := range options {
+		if names[o.Name] {
+			return rest.Invalid("options", "Two options have the same name.")
+		}
+		names[o.Name] = true
+		if len(slices.Compact(slices.Sorted(slices.Values(o.Values)))) != len(o.Values) {
+			return rest.Invalid("options", "The option "+o.Name+" has the same value twice.")
+		}
+	}
+	seen := map[string]bool{}
+	for _, v := range variants {
+		if len(v.OptionValues) != len(options) {
+			return rest.Invalid("variants", "Every variant needs one value for each option.")
+		}
+		for i, value := range v.OptionValues {
+			if !slices.Contains(options[i].Values, value) {
+				return rest.Invalid("variants", value+" isn't a value of "+options[i].Name+".")
+			}
+		}
+		key := strings.Join(v.OptionValues, "\x00")
+		if seen[key] {
+			return rest.Invalid("variants", "Two variants have the same options.")
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
+// deleteVariants removes the product's variants except the ones in keep. The
+// inventory items stay, because orders and the stock history refer to them, but
+// give up their SKU so that a new variant can use it.
+func deleteVariants(ctx context.Context, tx pgx.Tx, productID int64, keep []int64) error {
+	_, err := tx.Exec(ctx, `
+		WITH gone AS (DELETE FROM product_variant WHERE product_id = $1 AND id <> ALL (coalesce($2::bigint[], '{}')) RETURNING inventory_item_id)
+		UPDATE inventory_item SET sku = NULL WHERE id IN (SELECT inventory_item_id FROM gone)`, productID, keep)
+	return err
+}
+
+// saveVariants makes the product's options and variants equal to the given ones.
+// Variants keep their ID, and with it their stock, sales and price-list prices.
+func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Option, variants []Variant) error {
+	keep := []int64{}
+	for _, v := range variants {
+		if v.ID != 0 {
+			keep = append(keep, v.ID)
+		}
+	}
+	var known int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM product_variant WHERE product_id = $1 AND id = ANY ($2)`, productID, keep).Scan(&known); err != nil {
+		return err
+	}
+	if known != len(keep) {
+		return rest.Conflict("Someone else changed the variants of this product. Reload the page and try again.")
+	}
+	if err := deleteVariants(ctx, tx, productID, keep); err != nil {
+		return err
+	}
+
+	// Options and values are matched by name, so renaming one replaces it.
+	if _, err := tx.Exec(ctx, `DELETE FROM variant_option_value WHERE product_id = $1`, productID); err != nil {
+		return err
+	}
+	names := make([]string, len(options))
+	for i, o := range options {
+		names[i] = o.Name
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM product_option WHERE product_id = $1 AND name <> ALL ($2)`, productID, names); err != nil {
+		return err
+	}
+	optionIDs := make([]int64, len(options))
+	valueIDs := make([]map[string]int64, len(options))
+	for i, o := range options {
+		if err := tx.QueryRow(ctx, `INSERT INTO product_option (product_id, name, position) VALUES ($1, $2, $3)
+			ON CONFLICT (product_id, name) DO UPDATE SET position = EXCLUDED.position RETURNING id`, productID, o.Name, i+1).Scan(&optionIDs[i]); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM product_option_value WHERE option_id = $1 AND name <> ALL ($2)`, optionIDs[i], o.Values); err != nil {
+			return err
+		}
+		valueIDs[i] = map[string]int64{}
+		for j, value := range o.Values {
+			var id int64
+			if err := tx.QueryRow(ctx, `INSERT INTO product_option_value (option_id, name, position) VALUES ($1, $2, $3)
+				ON CONFLICT (option_id, name) DO UPDATE SET position = EXCLUDED.position RETURNING id`, optionIDs[i], value, j+1).Scan(&id); err != nil {
+				return err
+			}
+			valueIDs[i][value] = id
+		}
+	}
+
+	// Free every SKU first, so two variants can swap theirs.
+	if _, err := tx.Exec(ctx, `UPDATE inventory_item SET sku = NULL
+		WHERE id IN (SELECT inventory_item_id FROM product_variant WHERE product_id = $1)`, productID); err != nil {
+		return err
+	}
+	for i, v := range variants {
+		id, err := saveVariant(ctx, tx, productID, i+1, v)
+		if err != nil {
+			return err
+		}
+		for j, value := range v.OptionValues {
+			if _, err := tx.Exec(ctx, `INSERT INTO variant_option_value (product_id, variant_id, option_id, option_value_id) VALUES ($1, $2, $3, $4)`,
+				productID, id, optionIDs[j], valueIDs[j][value]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, v Variant) (id int64, err error) {
+	title := "Default Title"
+	if len(v.OptionValues) > 0 {
+		title = strings.Join(v.OptionValues, " / ")
+	}
+	sku := strings.TrimSpace(v.SKU)
+	if v.ID == 0 {
+		var item int64
+		if err := tx.QueryRow(ctx, `INSERT INTO inventory_item (sku, tracked, requires_shipping, unit_cost, weight_g)
+			VALUES (nullif($1, ''), $2, $3, $4, $5) RETURNING id`, sku, v.Tracked, v.RequiresShipping, v.UnitCost, v.WeightG).Scan(&item); err != nil {
+			return 0, err
+		}
+		err = tx.QueryRow(ctx, `INSERT INTO product_variant (product_id, inventory_item_id, title, position, price, compare_at_price, taxable, oversell)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+			productID, item, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell).Scan(&id)
+		return id, err
+	}
+	var item int64
+	if err := tx.QueryRow(ctx, `UPDATE product_variant SET title = $2, position = $3, price = $4, compare_at_price = $5, taxable = $6, oversell = $7
+		WHERE id = $1 RETURNING inventory_item_id`, v.ID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell).Scan(&item); err != nil {
+		return 0, err
+	}
+	_, err = tx.Exec(ctx, `UPDATE inventory_item SET sku = nullif($2, ''), tracked = $3, requires_shipping = $4, unit_cost = $5, weight_g = $6 WHERE id = $1`,
+		item, sku, v.Tracked, v.RequiresShipping, v.UnitCost, v.WeightG)
+	return v.ID, err
+}

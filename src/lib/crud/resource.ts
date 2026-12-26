@@ -8,14 +8,20 @@ import { http } from '../api/http'
 import { pageSchema } from '../api/types'
 import type { Id, QueryParams } from '../api/types'
 
-interface ResourceOptions<TItem extends { id: Id }, TCreate, TUpdate> {
+interface ResourceOptions<TItem extends { id: Id }, TCreate, TUpdate, TRow> {
   /** First element of every query key for this resource, e.g. `'users'`. */
   key: string
   /** Collection path on the API, e.g. `'/users'`. Items live at `${path}/${id}`. */
   path: string
-  /** Validates every item the API returns. */
+  /** Validates a complete item: what the detail endpoint and every write return. */
   schema: z.ZodType<TItem>
-  /** Payload schemas for create and update. Leave out for a read-only resource. */
+  /** Validates the rows of the list, when they have other fields than the item. */
+  row?: z.ZodType<TRow>
+  /**
+   * Payload schemas for create and update. Leave out for a read-only resource,
+   * and for one whose form schema turns text into other values: a payload can't
+   * go through that twice.
+   */
   input?: { create: z.ZodType<TCreate>; update: z.ZodType<TUpdate> }
 }
 
@@ -36,11 +42,15 @@ interface ResourceOptions<TItem extends { id: Id }, TCreate, TUpdate> {
  * also bring the cache up to date. POST and PATCH must answer with the complete
  * saved item, because it's cached as that item's detail.
  */
-export function createResource<TItem extends { id: Id }, TCreate = never, TUpdate = TCreate>(
-  options: ResourceOptions<TItem, TCreate, TUpdate>,
-) {
+export function createResource<
+  TItem extends { id: Id },
+  TCreate = never,
+  TUpdate = TCreate,
+  TRow = TItem,
+>(options: ResourceOptions<TItem, TCreate, TUpdate, TRow>) {
   const { key, path, schema, input } = options
-  const listSchema = pageSchema(schema)
+  // Without `row`, TRow is TItem.
+  const listSchema = pageSchema((options.row ?? schema) as z.ZodType<TRow>)
   const itemPath = (id: TItem['id']) => `${path}/${encodeURIComponent(String(id))}`
 
   const api = {
@@ -154,5 +164,13 @@ export function createResource<TItem extends { id: Id }, TCreate = never, TUpdat
       }),
   }
 
-  return { key, keys, api, queries, mutations, invalidate }
+  /** A POST to `/path/:id/<action>` that answers with the changed item, like shipping an order. */
+  function action<TBody = void>(id: TItem['id'], name: string) {
+    return mutationOptions({
+      mutationFn: (body: TBody) => http.post(`${itemPath(id)}/${name}`, schema, { body }),
+      onSuccess: (item, _body, _onMutateResult, { client }) => saved(client, item),
+    })
+  }
+
+  return { key, keys, api, queries, mutations, action, saved, invalidate }
 }
