@@ -70,7 +70,14 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 
 	rest.Handle(api, http.MethodPatch, "/v1/users/{id}", "Change a staff member", func(ctx context.Context, in *rest.Change[MemberFields]) (*rest.Output[Member], error) {
 		return activity.Save(ctx, pool, "users", in.ID, func(tx pgx.Tx) (int64, error) {
+			var email string
+			if err := tx.QueryRow(ctx, `SELECT email FROM users WHERE id = $1 FOR UPDATE`, in.ID).Scan(&email); err != nil {
+				return 0, err
+			}
 			if err := columns(in.Body).Update(ctx, tx, "users", in.ID); err != nil {
+				return 0, err
+			}
+			if err := endAccess(ctx, tx, in.ID, email); err != nil {
 				return 0, err
 			}
 			return in.ID, keepAnAdmin(ctx, tx)
@@ -88,6 +95,18 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			return keepAnAdmin(ctx, tx)
 		}, read)
 	}, auth.AdminOnly)
+}
+
+// endAccess signs someone out for good when they may no longer log in. With
+// another email address than before, the account is for whoever has that one:
+// it lets go of the identity that used it, and waits for a first login.
+func endAccess(ctx context.Context, tx pgx.Tx, id int64, emailBefore string) error {
+	if _, err := tx.Exec(ctx, `UPDATE users SET issuer = NULL, subject = NULL, status = CASE status WHEN 'active' THEN 'invited' ELSE status END
+		WHERE id = $1 AND lower(email) <> lower($2)`, id, emailBefore); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM sessions s USING users u WHERE u.id = $1 AND s.user_id = u.id AND u.status <> 'active'`, id)
+	return err
 }
 
 func columns(in MemberFields) *rest.Columns {

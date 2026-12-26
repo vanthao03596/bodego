@@ -19,6 +19,7 @@ interface UserFormProps {
   saving: boolean
   /** The failed save, if any. Field-level messages from the API show next to their fields. */
   error: Error | null
+  emailHint?: string
   /** A link back, written by the page so it stays type-checked against the route tree. */
   cancel: ReactNode
   /** `values` has every field, for a create; `changes` only the edited ones, for an update. */
@@ -26,7 +27,15 @@ interface UserFormProps {
 }
 
 /** Shared by the create and edit pages. The page owns the mutation and the navigation after it. */
-export function UserForm({ values, submitLabel, saving, error, cancel, onSubmit }: UserFormProps) {
+export function UserForm({
+  values,
+  submitLabel,
+  saving,
+  error,
+  emailHint,
+  cancel,
+  onSubmit,
+}: UserFormProps) {
   const { data: roles } = useSuspenseQuery(allRolesQuery)
   const {
     register,
@@ -50,6 +59,7 @@ export function UserForm({ values, submitLabel, saving, error, cancel, onSubmit 
           <TextField
             label="Email"
             type="email"
+            hint={emailHint}
             autoComplete="off"
             error={errors.email?.message}
             {...register('email')}

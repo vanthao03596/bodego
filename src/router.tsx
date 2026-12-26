@@ -84,12 +84,20 @@ declare module '@tanstack/react-router' {
 // here; the login page's guard sends a signed-in user on. Hearing
 // about the same user again changes nothing on screen.
 let userId: number | null | undefined
+let permissions: string | undefined
 auth.subscribe(() => {
-  const nextUserId = auth.getUser()?.id ?? null
+  const user = auth.getUser()
+  const nextUserId = user?.id ?? null
+  const before = permissions
+  permissions = user?.permissions.toSorted().join()
   // The first time is a guard finding out who is signed in; nothing to undo yet.
   const first = userId === undefined
   if (first) userId = nextUserId
-  if (nextUserId === userId) return
+  if (nextUserId === userId) {
+    // With another role, the API hides or shows other parts of the same records.
+    if (!first && permissions !== before) void queryClient.invalidateQueries()
+    return
+  }
   userId = nextUserId
   queryClient.clear()
   router.clearCache()

@@ -116,6 +116,9 @@ func registerDrafts(api huma.API, h handlers, currency string) {
 
 // saveDraft replaces the cart's contents and returns the codes that don't exist.
 func (h handlers) saveDraft(ctx context.Context, id string, in Draft, currency string) (unknown []string, err error) {
+	if err := customer.CheckMasks(in.Address, in.BillingAddress); err != nil {
+		return nil, err
+	}
 	phone, err := customer.NormalizePhone(in.Phone)
 	if err != nil {
 		return nil, err

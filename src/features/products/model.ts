@@ -64,7 +64,8 @@ export const productSchema = z.object({
       price: z.number().int(),
       compareAtPrice: z.number().int().nullable(),
       sku: z.string(),
-      unitCost: z.number().int().nullable(),
+      /** Left out for people who may not see costs. */
+      unitCost: z.number().int().nullable().optional(),
       weightG: z.number().int(),
       tracked: z.boolean(),
       requiresShipping: z.boolean(),
@@ -107,6 +108,8 @@ export const variantFormSchema = z.object({
   compareAtPrice: optionalMoney,
   sku: z.string().trim().max(64, 'Nhập tối đa 64 ký tự.'),
   unitCost: optionalMoney,
+  /** The cost was left out when this page loaded, so an empty box doesn't mean that there is none. */
+  costHidden: z.boolean(),
   weightG: z.string().transform((text, context) => {
     const grams = Number(text || '0')
     if (!Number.isInteger(grams) || grams < 0 || grams > 10_000_000) {
@@ -128,6 +131,17 @@ export const variantFormSchema = z.object({
   oversell: z.boolean(),
 })
 export type VariantForm = z.input<typeof variantFormSchema>
+
+/** What is left out stays as it is. */
+const withoutHiddenCost = ({
+  costHidden,
+  unitCost,
+  ...variant
+}: z.output<typeof variantFormSchema>): Omit<
+  z.output<typeof variantFormSchema>,
+  'costHidden' | 'unitCost'
+> & { unitCost?: number | null } =>
+  costHidden && unitCost === null ? variant : { ...variant, unitCost }
 
 export const handlePattern = /^[a-z0-9]+(-[a-z0-9]+)*$/
 export const handleField = z
@@ -166,7 +180,9 @@ export const productFormSchema = z.object({
       values: z.array(z.string().trim().min(1, 'Nhập giá trị.')),
     }),
   ),
-  variants: z.array(variantFormSchema).min(1, 'Sản phẩm cần ít nhất một biến thể.'),
+  variants: z
+    .array(variantFormSchema.transform(withoutHiddenCost))
+    .min(1, 'Sản phẩm cần ít nhất một biến thể.'),
 })
 export type ProductForm = z.input<typeof productFormSchema>
 export type ProductInput = z.output<typeof productFormSchema>
@@ -179,6 +195,7 @@ export const blankVariant: VariantForm = {
   compareAtPrice: '',
   sku: '',
   unitCost: '',
+  costHidden: false,
   weightG: '0',
   initialStock: '',
   tracked: true,
@@ -208,7 +225,8 @@ export function toProductForm(product: Product): ProductForm {
       price: moneyText(variant.price),
       compareAtPrice: moneyText(variant.compareAtPrice),
       sku: variant.sku,
-      unitCost: moneyText(variant.unitCost),
+      unitCost: moneyText(variant.unitCost ?? null),
+      costHidden: variant.unitCost === undefined,
       weightG: String(variant.weightG),
       initialStock: '',
       tracked: variant.tracked,

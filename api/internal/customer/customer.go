@@ -180,6 +180,9 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in Fields) error {
 		if (address == Address{}) {
 			continue
 		}
+		if err := CheckMasks(&address); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO customer_address (customer_id, is_default, address) VALUES ($1, $2, $3)`, id, first, address); err != nil {
 			return err
 		}
@@ -209,7 +212,10 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	}
 	activity.List(api, pool, "/v1/customers", "List customers", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
 		q := in.ListQuery
-		args := ContactSearch(ctx, q.Q)
+		args, err := ContactSearch(ctx, pool, q.Q)
+		if err != nil {
+			return nil, err
+		}
 		args["state"], args["group"] = append([]string{}, in.State...), in.GroupID
 		page, err := rest.Find[Row](ctx, pool, q, rest.List{
 			SQL: `SELECT c.id, coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''), c.email, c.phone, '') AS name,

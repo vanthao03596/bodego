@@ -66,7 +66,10 @@ func registerSavedDrafts(api huma.API, h handlers) {
 		Kind string `query:"kind" enum:"draft,abandoned" default:"draft" doc:"abandoned: carts of customers who can be reached and did nothing for an hour, nor ordered since."`
 	}
 	activity.List(api, h.pool, "/v1/draft-orders", "List drafts and abandoned carts", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[CartRow]], error) {
-		args := customer.ContactSearch(ctx, in.Q)
+		args, err := customer.ContactSearch(ctx, h.pool, in.Q)
+		if err != nil {
+			return nil, err
+		}
 		args["kind"] = in.Kind
 		page, err := rest.Find[CartRow](ctx, h.pool, in.ListQuery, rest.List{
 			SQL: `SELECT c.id::text AS id, c.draft, coalesce(` + cartCustomer + `, nullif(concat_ws(' ', c.shipping_address->>'last_name', c.shipping_address->>'first_name'), ''), c.email, c.phone, '') AS customer,
@@ -78,7 +81,7 @@ func registerSavedDrafts(api huma.API, h handlers) {
 				WHERE c.status = 'active' AND l.item_count > 0 AND CASE @kind WHEN 'draft' THEN c.draft
 				  ELSE NOT c.draft AND num_nonnulls(c.email, c.phone, c.customer_id) > 0 AND c.updated_at < now() - interval '1 hour'
 				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND (o.customer_id = c.customer_id OR o.email = c.email OR o.phone = c.phone)) END
-				AND (strpos(search_text(concat_ws(' ', k.last_name, k.first_name, k.last_name, c.shipping_address->>'last_name', c.shipping_address->>'first_name', c.shipping_address->>'last_name', c.note)), search_text(@q)) > 0
+				AND (strpos(search_text(concat_ws(' ', k.last_name, k.first_name, k.last_name, c.shipping_address->>'last_name', c.shipping_address->>'first_name', c.shipping_address->>'last_name', CASE WHEN @contacts THEN c.note END)), search_text(@q)) > 0
 				  OR ` + customer.ContactMatches([]string{"c.email"}, []string{"c.phone", "k.phone"}) + `)`,
 			Args:  args,
 			Sorts: map[string]string{"": "updated_at", "updatedAt": "updated_at", "customer": rest.ByText("customer"), "subtotal": "subtotal"},
@@ -104,6 +107,10 @@ func registerSavedDrafts(api huma.API, h handlers) {
 		customer.HidePhone(ctx, &draft.Phone)
 		customer.HideAddress(ctx, draft.Address)
 		customer.HideAddress(ctx, draft.BillingAddress)
+		customer.HideNote(ctx, &draft.Note)
+		for _, line := range draft.Lines {
+			hideProperties(ctx, line.Properties)
+		}
 		return rest.Reply(draft, err)
 	}, auth.Needs(auth.OrdersView))
 	rest.Handle(api, http.MethodDelete, "/v1/draft-orders/{id}", "Delete a draft", func(ctx context.Context, in *draftID) (*struct{}, error) {

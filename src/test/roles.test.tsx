@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { fakeApi, openApp, roles, staff } from './app'
+import { changeSessionInAnotherTab, fakeApi, openApp, roles, staff } from './app'
 
 let api: ReturnType<typeof fakeApi>
 
@@ -98,6 +98,19 @@ describe('Someone with few permissions', () => {
     api.forbidden.add('/v1/customers')
     await router.navigate({ to: '/customers' })
     await waitFor(async () => expect(await menu()).not.toContain('Khách hàng'))
+  })
+
+  it('gets everything again with a changed role', async () => {
+    api.signedIn = staff(8, 'Kim', ['orders.view', 'customers.view'])
+    await openApp('/orders')
+    await menu()
+    const lists = () => api.requests.filter(({ path }) => path === '/v1/orders').length
+    await waitFor(() => expect(lists()).toBe(1))
+    changeSessionInAnotherTab(
+      api,
+      staff(8, 'Kim', ['orders.view', 'customers.view', 'contacts.view']),
+    )
+    await waitFor(() => expect(lists()).toBe(2))
   })
 })
 

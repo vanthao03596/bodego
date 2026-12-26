@@ -452,6 +452,48 @@ describe('the variants of a product', () => {
   })
 })
 
+describe('someone who may edit products', () => {
+  const sized: Product = {
+    ...bag,
+    options: [{ name: 'Size', values: ['S', 'M'] }],
+    variants: ['S', 'M'].map((size, index) => ({
+      ...variant,
+      id: index + 1,
+      sku: size,
+      optionValues: [size],
+      tracked: true,
+      available: 4,
+    })),
+  }
+
+  it("leaves out a cost that the page didn't get, also once they may see it", async () => {
+    const user = userEvent.setup()
+    const { unitCost: _, ...hidden } = variant
+    api.signedIn = staff(8, 'Kim', ['products.view', 'products.edit'])
+    api.on['GET /v1/products/1'] = () => ({ ...bag, variants: [hidden] })
+    api.on['PATCH /v1/products/1'] = () => bag
+    await openApp('/products/1')
+    await user.type(await screen.findByLabelText('Giá'), '0')
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByText('Đã lưu Bag.')
+    const { variants } = sent('PATCH', '/v1/products/1')[0].body as {
+      variants: Array<object>
+    }
+    expect(variants[0]).toHaveProperty('price')
+    expect(variants[0]).not.toHaveProperty('unitCost')
+    expect(variants[0]).not.toHaveProperty('costHidden')
+  })
+
+  it('hears before saving that they may not delete a variant in stock', async () => {
+    const user = userEvent.setup()
+    api.signedIn = staff(8, 'Kim', ['products.view', 'products.edit'])
+    api.on['GET /v1/products/1'] = () => sized
+    await openApp('/products/1')
+    await user.click((await screen.findAllByRole('button', { name: 'Bỏ M' }))[0])
+    expect(await screen.findByText(/đang còn 4 trong kho.*không được xóa biến thể còn hàng/)).toBeTruthy()
+  })
+})
+
 describe('the sheet of a form', () => {
   it('fills in the variants of a product', async () => {
     const user = userEvent.setup()

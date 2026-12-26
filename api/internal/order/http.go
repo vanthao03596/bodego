@@ -187,7 +187,10 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 		To          string   `query:"to" format:"date" doc:"Placed on this day or earlier."`
 	}
 	activity.List(api, pool, "/v1/orders", "List orders", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
-		args := customer.ContactSearch(ctx, in.Q)
+		args, err := customer.ContactSearch(ctx, pool, in.Q)
+		if err != nil {
+			return nil, err
+		}
 		maps.Copy(args, pgx.NamedArgs{
 			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "from": in.From, "to": in.To, "timezone": timezone,
 			"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...),
@@ -224,6 +227,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 		for i := range page.Items {
 			customer.HideName(ctx, &page.Items[i].Customer)
 			customer.HidePhone(ctx, page.Items[i].Phone)
+			customer.HideNote(ctx, page.Items[i].Note)
 		}
 		return rest.Reply(page, err)
 	}, auth.Needs(auth.OrdersView))
@@ -398,6 +402,9 @@ func items(in []UnshippedItem) []store.Item {
 }
 
 func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
+	if err := customer.CheckMasks(in.ShippingAddress, in.BillingAddress); err != nil {
+		return err
+	}
 	for _, f := range []*rest.Field[string]{&in.Email, &in.Phone, &in.Note} {
 		f.Value = strings.TrimSpace(f.Value)
 		f.Null = f.Null || f.Value == ""

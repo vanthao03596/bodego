@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button } from '../../components/button'
 import { CheckboxGroup } from '../../components/form-fields'
 import { PlusIcon } from '../../components/icons'
+import { useCan } from '../../lib/auth/auth'
 import { allGroupsQuery } from './api'
 import { GroupDialog } from './group-dialog'
 
@@ -18,6 +19,7 @@ export function GroupsField({
   onValueChange: (value: Array<number>) => void
 }) {
   const { data: groups } = useSuspenseQuery(allGroupsQuery)
+  const canCreate = useCan('settings.edit')
   const [creating, setCreating] = useState(false)
   return (
     <>
@@ -28,10 +30,12 @@ export function GroupsField({
         onValueChange={onValueChange}
         empty="Chưa có nhóm nào."
       />
-      <Button size="sm" className="justify-self-start" onClick={() => setCreating(true)}>
-        <PlusIcon />
-        Tạo nhóm
-      </Button>
+      {canCreate && (
+        <Button size="sm" className="justify-self-start" onClick={() => setCreating(true)}>
+          <PlusIcon />
+          Tạo nhóm
+        </Button>
+      )}
       {creating && (
         <GroupDialog
           group={null}

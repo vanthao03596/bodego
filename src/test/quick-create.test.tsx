@@ -171,6 +171,13 @@ it('makes a customer group and ticks it', async () => {
   expect(screen.getByRole('checkbox', { name: 'VIP', checked: false })).toBeTruthy()
 })
 
+it("doesn't offer to make a group to someone who may not", async () => {
+  api.signedIn = staff(8, 'Kim', ['customers.view', 'customers.edit', 'contacts.view'])
+  await openApp('/customers/new')
+  await screen.findByRole('checkbox', { name: 'VIP' })
+  expect(screen.queryByRole('button', { name: 'Tạo nhóm' })).toBeNull()
+})
+
 it('puts what was searched for in the right field of a customer', () => {
   expect(guessCustomer('0901 234 567')).toMatchObject({ phone: '0901 234 567', firstName: '' })
   expect(guessCustomer('an@example.com')).toMatchObject({ email: 'an@example.com', firstName: '' })
