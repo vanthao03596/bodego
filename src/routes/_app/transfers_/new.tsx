@@ -6,8 +6,8 @@ import { Button } from '../../../components/button'
 import { FormDateField } from '../../../components/date-field'
 import { FormSelectField, recordOptions, TextField } from '../../../components/form-fields'
 import { CloseIcon } from '../../../components/icons'
-import { Input } from '../../../components/input'
 import { ButtonLink } from '../../../components/links'
+import { FormNumberInput } from '../../../components/number-input'
 import { FormFooter, FormSection, RecordHeader, RecordPending } from '../../../components/record'
 import { SearchPicker } from '../../../components/search-picker'
 import { toast } from '../../../components/toaster'
@@ -128,13 +128,13 @@ function NewTransferPage() {
                 {items.fields.map((item, index) => (
                   <li key={item.key} className="flex items-center gap-3 py-3">
                     <p className="min-w-0 flex-1 font-medium">{item.label}</p>
-                    <Input
+                    <FormNumberInput
                       aria-label={`Số lượng ${item.label}`}
-                      inputMode="numeric"
-                      autoComplete="off"
                       invalid={errors.items?.[index]?.quantity !== undefined}
-                      className="w-24 text-right"
-                      {...register(`items.${index}.quantity`)}
+                      className="w-24"
+                      align="right"
+                      control={control}
+                      name={`items.${index}.quantity`}
                     />
                     <Button
                       variant="ghost"

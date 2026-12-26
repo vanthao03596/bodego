@@ -7,6 +7,7 @@ import {
   TextField,
   TextareaField,
 } from '../../../../components/form-fields'
+import { FormNumberField } from '../../../../components/number-input'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { PickedList, SearchPicker } from '../../../../components/search-picker'
 import { useCanEdit } from '../../../../lib/auth/auth'
@@ -115,15 +116,15 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
                       />
                     )}
                   />
-                  <TextField
+                  <FormNumberField
                     label={valueType === 'percentage' ? 'Giảm (%)' : 'Số tiền giảm'}
-                    inputMode="decimal"
-                    autoComplete="off"
                     hint={
                       isBuy && valueType === 'percentage' ? 'Nhập 100 để tặng miễn phí.' : undefined
                     }
                     error={errors.value?.message}
-                    {...register('value')}
+                    control={control}
+                    name="value"
+                    kind={valueType === 'percentage' ? 'percent' : 'money'}
                   />
                 </>
               )}
@@ -141,13 +142,12 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
 
           {isBuy && (
             <FormSection title="Khách phải mua">
-              <TextField
+              <FormNumberField
                 label="Số lượng phải mua"
-                inputMode="numeric"
-                autoComplete="off"
                 className="sm:max-w-40"
                 error={errors.buysQuantity?.message}
-                {...register('buysQuantity')}
+                control={control}
+                name="buysQuantity"
               />
               <FormCheckboxField label="Mọi sản phẩm" control={control} name="buysAll" />
               {!buysAll && (
@@ -170,20 +170,18 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
             <FormSection title={isBuy ? 'Khách được nhận' : 'Sản phẩm được giảm'}>
               {isBuy && (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField
+                  <FormNumberField
                     label="Số lượng được nhận"
-                    inputMode="numeric"
-                    autoComplete="off"
                     error={errors.getsQuantity?.message}
-                    {...register('getsQuantity')}
+                    control={control}
+                    name="getsQuantity"
                   />
-                  <TextField
+                  <FormNumberField
                     label="Số lần mỗi đơn"
-                    inputMode="numeric"
-                    autoComplete="off"
                     hint="Để trống nếu không giới hạn."
                     error={errors.usesPerOrder?.message}
-                    {...register('usesPerOrder')}
+                    control={control}
+                    name="usesPerOrder"
                   />
                 </div>
               )}
@@ -216,37 +214,35 @@ export function DiscountForm({ values, submitLabel, saving, error, onSubmit }: D
             <div className="grid gap-4 sm:grid-cols-2">
               {!isBuy && (
                 <>
-                  <TextField
+                  <FormNumberField
                     label="Giá trị đơn tối thiểu"
-                    inputMode="numeric"
-                    autoComplete="off"
                     error={errors.minSubtotal?.message}
-                    {...register('minSubtotal')}
+                    control={control}
+                    name="minSubtotal"
+                    kind="money"
                   />
-                  <TextField
+                  <FormNumberField
                     label="Số sản phẩm tối thiểu"
-                    inputMode="numeric"
-                    autoComplete="off"
                     error={errors.minQuantity?.message}
-                    {...register('minQuantity')}
+                    control={control}
+                    name="minQuantity"
                   />
                 </>
               )}
               {kind === 'free_shipping' && (
-                <TextField
+                <FormNumberField
                   label="Chỉ áp dụng cho phí vận chuyển đến"
-                  inputMode="numeric"
-                  autoComplete="off"
                   error={errors.maxShippingPrice?.message}
-                  {...register('maxShippingPrice')}
+                  control={control}
+                  name="maxShippingPrice"
+                  kind="money"
                 />
               )}
-              <TextField
+              <FormNumberField
                 label="Tổng số lượt dùng"
-                inputMode="numeric"
-                autoComplete="off"
                 error={errors.usageLimit?.message}
-                {...register('usageLimit')}
+                control={control}
+                name="usageLimit"
               />
             </div>
             <FormCheckboxField label="Mỗi khách một lần" control={control} name="oncePerCustomer" />

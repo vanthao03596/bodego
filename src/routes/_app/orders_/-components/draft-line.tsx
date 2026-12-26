@@ -1,13 +1,14 @@
 import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { UseFormRegisterReturn } from 'react-hook-form'
+import type { Control, UseFormRegisterReturn } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
 import { TextField } from '../../../../components/form-fields'
 import { CloseIcon } from '../../../../components/icons'
-import { Input } from '../../../../components/input'
+import { FormNumberInput } from '../../../../components/number-input'
 import { propertyLabel } from '../../../../features/orders/draft'
 import type { DraftForm } from '../../../../features/orders/draft'
+import type { Draft } from '../../../../features/orders/api'
 import type { Quote } from '../../../../features/orders/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { formatCount } from '../../../../lib/format'
@@ -19,7 +20,9 @@ interface DraftLineProps {
   price: Quote['lines'][number] | undefined
   /** Of this product in the whole order, which can have it on several lines. */
   wanted: number
-  quantity: UseFormRegisterReturn
+  control: Control<DraftForm, unknown, Draft>
+  /** Of the line in the form. */
+  index: number
   quantityInvalid: boolean
   note: UseFormRegisterReturn
   noteError: string | undefined
@@ -30,7 +33,8 @@ export function DraftLine({
   line,
   price,
   wanted,
-  quantity,
+  control,
+  index,
   quantityInvalid,
   note,
   noteError,
@@ -83,14 +87,14 @@ export function DraftLine({
           </Button>
         )}
       </div>
-      <Input
+      <FormNumberInput
         aria-label={`Số lượng ${line.label}`}
         aria-describedby={short ? shortageId : undefined}
-        inputMode="numeric"
-        autoComplete="off"
         invalid={quantityInvalid}
-        className="w-20 text-right"
-        {...quantity}
+        align="right"
+        className="w-20"
+        control={control}
+        name={`lines.${index}.quantity`}
       />
       <Button variant="ghost" size="sm" aria-label={`Bỏ ${line.label}`} onClick={onRemove}>
         <CloseIcon />

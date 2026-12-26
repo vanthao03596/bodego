@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { FormDialog } from '../../../../components/form-dialog'
 import { CheckboxField, TextField } from '../../../../components/form-fields'
+import { NumberField } from '../../../../components/number-input'
 import { formatCount } from '../../../../lib/format'
 import { variantFormSchema } from '../../../../features/products/model'
 import type { VariantForm } from '../../../../features/products/model'
@@ -79,18 +80,20 @@ export function VariantDetailsDialog({
         {texts
           // Every variant has its own SKU.
           .filter(([field]) => !several || field !== 'sku')
-          .map(([field, label]) => (
-            <TextField
-              key={field}
-              label={label}
-              inputMode={field === 'sku' ? undefined : 'numeric'}
-              autoComplete="off"
-              placeholder={shared(field) === undefined ? 'Nhiều giá trị' : undefined}
-              error={errorOf(field)}
-              value={changes[field] ?? shared(field) ?? ''}
-              onChange={(event) => edit(field, event.target.value)}
-            />
-          ))}
+          .map(([field, label]) => {
+            const props = {
+              label,
+              placeholder: shared(field) === undefined ? 'Nhiều giá trị' : undefined,
+              error: errorOf(field),
+              value: changes[field] ?? shared(field) ?? '',
+              onValueChange: (text: string) => edit(field, text),
+            }
+            return field === 'sku' ? (
+              <TextField key={field} autoComplete="off" {...props} />
+            ) : (
+              <NumberField key={field} kind={field === 'weightG' ? 'whole' : 'money'} {...props} />
+            )
+          })}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {flags.map(([field, label]) => (

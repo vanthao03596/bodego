@@ -4,6 +4,7 @@ import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
 import { Button } from '../../../../components/button'
 import { FormCheckboxField, ChoiceField, TextField } from '../../../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
+import { FormNumberField } from '../../../../components/number-input'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { useCanEdit } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
@@ -172,25 +173,25 @@ function MethodSection({
       {steps.map((rate, step) => (
         <div key={rate.key} className="flex items-start gap-3">
           {basis !== 'flat' && (
-            <TextField
+            <FormNumberField
               label={basis === 'weight' ? 'Từ cân nặng (g)' : 'Từ giá trị'}
-              inputMode="numeric"
-              autoComplete="off"
               className="w-40"
               // The first step always starts at zero.
               readOnly={step === 0}
               error={errors?.rates?.[step]?.fromValue?.message}
-              {...register(`${method}.rates.${step}.fromValue`)}
+              control={control}
+              name={`${method}.rates.${step}.fromValue`}
+              kind={basis === 'weight' ? 'whole' : 'money'}
             />
           )}
-          <TextField
+          <FormNumberField
             label="Phí vận chuyển"
-            inputMode="numeric"
-            autoComplete="off"
             className="w-48"
             hint={step > 0 ? 'Để trống nếu không giao.' : undefined}
             error={errors?.rates?.[step]?.price?.message}
-            {...register(`${method}.rates.${step}.price`)}
+            control={control}
+            name={`${method}.rates.${step}.price`}
+            kind="money"
           />
           {step > 0 && (
             <Button
@@ -215,27 +216,25 @@ function MethodSection({
         </Button>
       )}
       <div className="grid gap-4 sm:grid-cols-3">
-        <TextField
+        <FormNumberField
           label="Miễn phí từ"
-          inputMode="numeric"
-          autoComplete="off"
           hint="Giá trị hàng sau khuyến mãi."
           error={errors?.freeFrom?.message}
-          {...register(`${method}.freeFrom`)}
+          control={control}
+          name={`${method}.freeFrom`}
+          kind="money"
         />
-        <TextField
+        <FormNumberField
           label="Giao nhanh nhất (ngày)"
-          inputMode="numeric"
-          autoComplete="off"
           error={errors?.minDays?.message}
-          {...register(`${method}.minDays`)}
+          control={control}
+          name={`${method}.minDays`}
         />
-        <TextField
+        <FormNumberField
           label="Giao chậm nhất (ngày)"
-          inputMode="numeric"
-          autoComplete="off"
           error={errors?.maxDays?.message}
-          {...register(`${method}.maxDays`)}
+          control={control}
+          name={`${method}.maxDays`}
         />
       </div>
       <FormCheckboxField

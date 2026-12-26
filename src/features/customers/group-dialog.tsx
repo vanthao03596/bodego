@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 
 import { FormDialog } from '../../components/form-dialog'
 import { TextField } from '../../components/form-fields'
+import { FormNumberField } from '../../components/number-input'
 import type { QuickCreate } from '../../components/quick-create'
 import { toast } from '../../components/toaster'
 import { wholeText } from '../../lib/money'
@@ -32,6 +33,7 @@ export function GroupDialog({ group, text = '', onClose, onSaved }: GroupDialogP
   }
   const {
     register,
+    control,
     submit,
     formState: { errors, isDirty },
   } = useZodForm({
@@ -58,13 +60,12 @@ export function GroupDialog({ group, text = '', onClose, onSaved }: GroupDialogP
         error={errors.name?.message}
         {...register('name')}
       />
-      <TextField
+      <FormNumberField
         label="Số đơn để tự động vào nhóm"
-        inputMode="numeric"
-        autoComplete="off"
         hint="Để trống nếu chỉ thêm khách thủ công ở trang của khách."
         error={errors.minOrders?.message}
-        {...register('minOrders')}
+        control={control}
+        name="minOrders"
       />
     </FormDialog>
   )

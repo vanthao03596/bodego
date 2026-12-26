@@ -1,6 +1,7 @@
 import type { FieldErrors, UseFormRegister } from 'react-hook-form'
 
 import { FormCheckboxField, TextField } from '../../../../components/form-fields'
+import { FormNumberField } from '../../../../components/number-input'
 import type { Product, ProductForm } from '../../../../features/products/model'
 import { Available } from './variant-table'
 import type { FormControl } from './variant-table'
@@ -21,26 +22,26 @@ export function SingleVariant({
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <TextField
+        <FormNumberField
           label="Giá"
-          inputMode="numeric"
-          autoComplete="off"
           error={wrong?.price?.message}
-          {...register('variants.0.price')}
+          control={control}
+          name="variants.0.price"
+          kind="money"
         />
-        <TextField
+        <FormNumberField
           label="Giá so sánh"
-          inputMode="numeric"
-          autoComplete="off"
           error={wrong?.compareAtPrice?.message}
-          {...register('variants.0.compareAtPrice')}
+          control={control}
+          name="variants.0.compareAtPrice"
+          kind="money"
         />
-        <TextField
+        <FormNumberField
           label="Giá vốn"
-          inputMode="numeric"
-          autoComplete="off"
           error={wrong?.unitCost?.message}
-          {...register('variants.0.unitCost')}
+          control={control}
+          name="variants.0.unitCost"
+          kind="money"
         />
         <TextField
           label="SKU"
@@ -48,12 +49,11 @@ export function SingleVariant({
           error={wrong?.sku?.message}
           {...register('variants.0.sku')}
         />
-        <TextField
+        <FormNumberField
           label="Cân nặng (g)"
-          inputMode="numeric"
-          autoComplete="off"
           error={wrong?.weightG?.message}
-          {...register('variants.0.weightG')}
+          control={control}
+          name="variants.0.weightG"
         />
         {saved ? (
           <div className="grid content-start gap-2 text-sm">
@@ -63,12 +63,11 @@ export function SingleVariant({
             </span>
           </div>
         ) : (
-          <TextField
+          <FormNumberField
             label="Tồn kho"
-            inputMode="numeric"
-            autoComplete="off"
             error={wrong?.initialStock?.message}
-            {...register('variants.0.initialStock')}
+            control={control}
+            name="variants.0.initialStock"
           />
         )}
       </div>

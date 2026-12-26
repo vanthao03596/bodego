@@ -256,8 +256,8 @@ describe('the variants of a product', () => {
     const price = within(dialog).getByLabelText('Giá')
     await user.clear(price)
     await user.type(price, 'x')
+    expect(price).toHaveProperty('value', '')
     expect(apply).toHaveProperty('disabled', true)
-    await user.clear(price)
     await user.type(price, '250.000')
     expect(within(dialog).getByLabelText('Cân nặng (g)')).toHaveProperty(
       'placeholder',

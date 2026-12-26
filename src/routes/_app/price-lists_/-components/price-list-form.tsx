@@ -5,7 +5,7 @@ import { useFieldArray, useWatch } from 'react-hook-form'
 import { Button } from '../../../../components/button'
 import { FormSelectField, recordOptions, TextField } from '../../../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
-import { Input } from '../../../../components/input'
+import { FormNumberField, FormNumberInput } from '../../../../components/number-input'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { FormRecordPicker } from '../../../../components/record-picker'
 import { SearchPicker } from '../../../../components/search-picker'
@@ -104,12 +104,14 @@ export function PriceListForm({
               error={errors.name?.message}
               {...register('name')}
             />
-            <TextField
+            <FormNumberField
               label="Thay đổi mọi giá (%)"
-              autoComplete="off"
               hint="-10 là giảm mọi giá 10%. 0 là giữ giá gốc."
               error={errors.adjustmentBps?.message}
-              {...register('adjustmentBps')}
+              control={control}
+              name="adjustmentBps"
+              kind="percent"
+              negative
             />
           </div>
         </FormSection>
@@ -140,12 +142,11 @@ export function PriceListForm({
                 name={`assignments.${index}.channelId`}
                 options={[{ value: '', label: 'Tất cả' }, ...recordOptions(channels.items)]}
               />
-              <TextField
+              <FormNumberField
                 label="Ưu tiên"
-                inputMode="numeric"
-                autoComplete="off"
                 error={errors.assignments?.[index]?.priority?.message}
-                {...register(`assignments.${index}.priority`)}
+                control={control}
+                name={`assignments.${index}.priority`}
               />
               <Button
                 variant="ghost"
@@ -255,13 +256,13 @@ export function PriceListForm({
                           ] as const
                         ).map(([column, label, width]) => (
                           <td key={column} data-heading={label} className="py-1.5 pr-3">
-                            <Input
+                            <FormNumberInput
                               aria-label={`${label}, ${name}`}
                               invalid={rowErrors?.[column] !== undefined}
-                              inputMode="numeric"
-                              autoComplete="off"
                               className={cn('max-md:w-full', width)}
-                              {...register(`prices.${index}.${column}`)}
+                              control={control}
+                              name={`prices.${index}.${column}`}
+                              kind={column === 'price' ? 'money' : 'whole'}
                             />
                             {rowErrors?.[column] && (
                               <p className="mt-1 max-w-36 text-xs text-danger">

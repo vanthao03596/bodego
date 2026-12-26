@@ -192,8 +192,19 @@
     outline-width: 2px;
   }
 
+  /* A number box without step buttons looks like any other input. */
+  [data-slot='number-input-control'] {
+    width: 9.25rem;
+    padding-inline: 0.625rem;
+
+    &::placeholder {
+      color: var(--ui-muted-foreground);
+      opacity: 1;
+    }
+  }
+
   /* An input in a table has no field to mark it invalid. */
-  [data-slot='input'][aria-invalid='true'] {
+  :is([data-slot='input'], [data-slot='number-input-control'])[aria-invalid='true'] {
     border-color: var(--ui-destructive);
   }
 

@@ -2,8 +2,9 @@ import { useMutation } from '@tanstack/react-query'
 import { Controller } from 'react-hook-form'
 import { z } from 'zod'
 
-import { ChoiceField, FormSelectField, TextField } from '../../../../components/form-fields'
+import { ChoiceField, FormSelectField } from '../../../../components/form-fields'
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
+import { FormNumberField } from '../../../../components/number-input'
 import { formatCount } from '../../../../lib/format'
 import { useOnceKey } from '../../../../lib/use-once-key'
 import { useZodForm } from '../../../../lib/use-zod-form'
@@ -34,7 +35,6 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
   const key = useOnceKey()
   const adjust = useMutation(inventoryResource.action<Adjustment>(item.id, 'adjustments'))
   const {
-    register,
     control,
     submit,
     watch,
@@ -69,16 +69,17 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
         }))}
         error={errors.locationId?.message}
       />
-      <TextField
+      <FormNumberField
         label="Thêm hoặc bớt"
+        control={control}
+        name="delta"
+        negative
         placeholder="10 hoặc -3"
-        autoComplete="off"
         hint={
           level &&
           `Có thể bán: hiện có ${formatCount(level.available)}, sau điều chỉnh còn ${formatCount(after)}.`
         }
         error={errors.delta?.message}
-        {...register('delta')}
       />
       <Controller
         control={control}

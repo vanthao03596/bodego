@@ -2,7 +2,8 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
-import { ChoiceField, RecordField, TextField } from '../../../../components/form-fields'
+import { ChoiceField, RecordField } from '../../../../components/form-fields'
+import { NumberField } from '../../../../components/number-input'
 import { formatCount } from '../../../../lib/format'
 import { useOnceKey } from '../../../../lib/use-once-key'
 import { inventoryResource } from '../../../../features/inventory/api'
@@ -70,12 +71,10 @@ export function SetAsideDialog({ item, onClose }: { item: InventoryItem; onClose
         value={direction}
         onValueChange={(next) => next && setDirection(next)}
       />
-      <TextField
+      <NumberField
         label="Số lượng"
-        inputMode="numeric"
-        autoComplete="off"
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onValueChange={setText}
         error={text !== '' && !valid ? `Nhập từ 1 đến ${formatCount(max)}.` : undefined}
         hint={`Ở đây có ${formatCount(max)} ${direction === 'aside' ? 'đang bán' : 'đang giữ lại'}.`}
       />

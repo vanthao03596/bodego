@@ -1,6 +1,7 @@
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
 import { Link } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { useWatch } from 'react-hook-form'
 import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
 
@@ -15,8 +16,9 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from '../../../../components/menu'
+import { FormNumberInput, NumberInput } from '../../../../components/number-input'
 import { formatCount } from '../../../../lib/format'
-import { moneyText, parseMoney, tidyMoney } from '../../../../lib/money'
+import { moneyText, parseMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
 import {
   keyOf,
@@ -431,38 +433,25 @@ function GroupPrice({
   const [draft, setDraft] = useState<string | null>(null)
   const prices = indexes.map((index) => variants[index]?.price ?? '')
   const same = prices.every((price) => price === prices[0])
-  const wrong = draft !== null && draft.trim() !== '' && Number.isNaN(parseMoney(draft))
   const amounts = prices.map(parseMoney).filter((amount) => !Number.isNaN(amount))
-
-  const commit = () => {
-    if (draft === null || wrong) return
-    if (draft.trim() !== '') onPrice(tidyMoney(draft))
-    setDraft(null)
-  }
   return (
-    <>
-      <Input
-        aria-label={`Giá cả nhóm ${name}`}
-        invalid={wrong}
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder={
-          amounts.length > 1
-            ? `${moneyText(Math.min(...amounts))} – ${moneyText(Math.max(...amounts))}`
-            : undefined
-        }
-        value={draft ?? (same ? prices[0] : '')}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter') return
-          event.preventDefault()
-          commit()
-        }}
-        className="w-full min-w-24"
-      />
-      {wrong && <p className="mt-1 text-xs text-danger">Nhập số tiền.</p>}
-    </>
+    <NumberInput
+      aria-label={`Giá cả nhóm ${name}`}
+      kind="money"
+      enterSubmits={false}
+      placeholder={
+        amounts.length > 1
+          ? `${moneyText(Math.min(...amounts))} – ${moneyText(Math.max(...amounts))}`
+          : undefined
+      }
+      value={draft ?? (same ? prices[0] : '')}
+      onValueChange={setDraft}
+      onValueCommit={(price) => {
+        if (price !== '') onPrice(price)
+        setDraft(null)
+      }}
+      className="w-full min-w-24"
+    />
   )
 }
 
@@ -523,26 +512,29 @@ function VariantRow({
         {label}
         <Facts control={control} index={index} />
       </th>
-      <Cell
+      <NumberCell
         heading="Giá"
         label={`Giá, ${name}`}
-        inputMode="numeric"
         error={rowErrors?.price?.message}
-        {...register(`variants.${index}.price`)}
+        control={control}
+        name={`variants.${index}.price`}
+        kind="money"
       />
-      <Cell
+      <NumberCell
         heading="Giá so sánh"
         label={`Giá so sánh, ${name}`}
-        inputMode="numeric"
         error={rowErrors?.compareAtPrice?.message}
-        {...register(`variants.${index}.compareAtPrice`)}
+        control={control}
+        name={`variants.${index}.compareAtPrice`}
+        kind="money"
       />
-      <Cell
+      <NumberCell
         heading="Giá vốn"
         label={`Giá vốn, ${name}`}
-        inputMode="numeric"
         error={rowErrors?.unitCost?.message}
-        {...register(`variants.${index}.unitCost`)}
+        control={control}
+        name={`variants.${index}.unitCost`}
+        kind="money"
       />
       <Cell
         heading="SKU"
@@ -555,13 +547,13 @@ function VariantRow({
           <Available variant={saved} />
         </td>
       ) : (
-        <Cell
+        <NumberCell
           heading="Tồn kho"
           label={`Tồn kho, ${name}`}
-          inputMode="numeric"
           placeholder={isNew ? undefined : 'Tồn kho'}
           error={rowErrors?.initialStock?.message}
-          {...register(`variants.${index}.initialStock`)}
+          control={control}
+          name={`variants.${index}.initialStock`}
         />
       )}
       <td data-corner className="py-1.5">
@@ -622,19 +614,25 @@ function Facts({ control, index }: { control: FormControl; index: number }) {
   return <span className="block text-xs font-normal text-muted-foreground">{facts.join(', ')}</span>
 }
 
-function Cell({
-  heading,
-  label,
-  error,
-  ...props
-}: React.ComponentProps<typeof Input> & {
+interface CellProps {
   /** Of the column, which a phone shows in every cell. */
   heading: string
   label: string
   error?: string
-}) {
+}
+
+function CellBox({ heading, error, children }: Omit<CellProps, 'label'> & { children: ReactNode }) {
   return (
     <td data-heading={heading} className="px-2 py-1.5">
+      {children}
+      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
+    </td>
+  )
+}
+
+function Cell({ heading, label, error, ...props }: CellProps & ComponentProps<typeof Input>) {
+  return (
+    <CellBox heading={heading} error={error}>
       <Input
         aria-label={label}
         invalid={error !== undefined}
@@ -642,8 +640,30 @@ function Cell({
         className="w-full min-w-18"
         {...props}
       />
-      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
-    </td>
+    </CellBox>
+  )
+}
+
+function NumberCell({
+  heading,
+  label,
+  error,
+  ...props
+}: CellProps & {
+  control: FormControl
+  name: `variants.${number}.${'price' | 'compareAtPrice' | 'unitCost' | 'initialStock'}`
+  kind?: 'money'
+  placeholder?: string
+}) {
+  return (
+    <CellBox heading={heading} error={error}>
+      <FormNumberInput
+        aria-label={label}
+        invalid={error !== undefined}
+        className="w-full min-w-18"
+        {...props}
+      />
+    </CellBox>
   )
 }
 

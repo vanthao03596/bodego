@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { formatCount } from '../../lib/format'
 import { moneyText, requiredMoney } from '../../lib/money'
+import { percentText } from '../../lib/numbers'
 
 export const priceListSortKeys = ['name', 'adjustmentBps'] as const
 export type PriceListSortKey = (typeof priceListSortKeys)[number]
@@ -127,7 +128,7 @@ export const blankPriceList: PriceListForm = {
 export function toPriceListForm(list: PriceList): PriceListForm {
   return {
     name: list.name,
-    adjustmentBps: String(list.adjustmentBps / 100).replace('.', ','),
+    adjustmentBps: percentText(list.adjustmentBps),
     assignments: list.assignments.map(({ channelId, groupId, priority }) => ({
       channelId: String(channelId ?? ''),
       groupId: String(groupId ?? ''),
