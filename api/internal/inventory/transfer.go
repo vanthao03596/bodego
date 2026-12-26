@@ -8,6 +8,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
@@ -91,7 +92,7 @@ func registerTransfers(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		rest.ListQuery
 		Status string `query:"status" enum:"in_transit,received,cancelled"`
 	}
-	rest.Handle(api, http.MethodGet, "/v1/transfers", "List stock transfers", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[TransferRow]], error) {
+	activity.List(api, pool, "/v1/transfers", "List stock transfers", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[TransferRow]], error) {
 		return rest.Reply(rest.Find[TransferRow](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT ` + transferColumns + transferTables + `
 				WHERE strpos(search_text(concat_ws(' ', t.reference, a.name, b.name)), search_text(@q)) > 0 AND (@status = '' OR t.status = @status)`,

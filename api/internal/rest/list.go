@@ -24,6 +24,9 @@ type ListQuery struct {
 	PageSize int    `query:"pageSize" minimum:"1" maximum:"100" default:"25"`
 }
 
+// Everything asks for all rows at once, up to limit.
+func (q *ListQuery) Everything(limit int) { q.Page, q.PageSize = 1, limit }
+
 // Page is one page of a list.
 type Page[T any] struct {
 	Items     []T `json:"items" nullable:"false"`

@@ -11,6 +11,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
@@ -89,12 +90,19 @@ const totals = `
 	 WHERE o.customer_id = c.id AND t.status = 'success' AND t.kind IN ('sale', 'capture', 'refund')) AS spent`
 
 func read(ctx context.Context, db rest.DB, id int64) (Customer, error) {
-	return rest.Row[Customer](ctx, db, `
+	c, err := rest.Row[Customer](ctx, db, `
 		SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.state, c.accepts_marketing, c.created_at, `+totals+`,
 		       ARRAY(SELECT group_id FROM customer_group_member WHERE customer_id = c.id ORDER BY 1) AS group_ids,
 		       (SELECT address FROM customer_address a WHERE a.customer_id = c.id AND a.is_default) AS address,
 		       (SELECT coalesce(json_agg(a.address ORDER BY a.is_default DESC, a.id), '[]') FROM customer_address a WHERE a.customer_id = c.id) AS addresses
 		FROM customer c WHERE c.id = $1`, id)
+	HideEmail(ctx, c.Email)
+	HidePhone(ctx, c.Phone)
+	HideAddress(ctx, c.Address)
+	for i := range c.Addresses {
+		HideAddress(ctx, &c.Addresses[i])
+	}
+	return c, err
 }
 
 // PhoneSearch makes the part of a stored number that a search for 0901 234 567
@@ -199,19 +207,27 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		State   []string `query:"state,explode" enum:"guest,active,disabled"`
 		GroupID int64    `query:"groupId" minimum:"0"`
 	}
-	rest.Handle(api, http.MethodGet, "/v1/customers", "List customers", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
+	activity.List(api, pool, "/v1/customers", "List customers", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
 		q := in.ListQuery
-		phone := PhoneSearch(q.Q)
-		return rest.Reply(rest.Find[Row](ctx, pool, q, rest.List{
+		args := ContactSearch(ctx, q.Q)
+		args["state"], args["group"] = append([]string{}, in.State...), in.GroupID
+		page, err := rest.Find[Row](ctx, pool, q, rest.List{
 			SQL: `SELECT c.id, coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''), c.email, c.phone, '') AS name,
 				c.email, c.phone, c.state, c.created_at, ` + totals + `
 				FROM customer c
-				WHERE (strpos(search_text(concat_ws(' ', c.last_name, c.first_name, c.last_name, c.email)), search_text(@q)) > 0 OR (@phone <> '' AND strpos(c.phone, @phone) > 0))
+				WHERE (strpos(search_text(concat_ws(' ', c.last_name, c.first_name, c.last_name)), search_text(@q)) > 0 OR ` + ContactMatches([]string{"c.email"}, []string{"c.phone"}) + `)
 				AND (cardinality(@state::text[]) = 0 OR c.state = ANY (@state))
 				AND (@group = 0 OR customer_in_group(c.id, @group))`,
-			Args:  pgx.NamedArgs{"phone": phone, "state": append([]string{}, in.State...), "group": in.GroupID},
+			Args:  args,
 			Sorts: map[string]string{"": "created_at", "name": rest.ByText("name"), "createdAt": "created_at", "orderCount": "order_count", "spent": "spent"},
-		}))
+		})
+		for i := range page.Items {
+			row := &page.Items[i]
+			HideName(ctx, &row.Name)
+			HideEmail(ctx, row.Email)
+			HidePhone(ctx, row.Phone)
+		}
+		return rest.Reply(page, err)
 	}, auth.Needs(auth.CustomersView))
 	rest.Handle(api, http.MethodGet, "/v1/customers/{id}", "Get a customer", func(ctx context.Context, in *rest.ID) (*rest.Output[Customer], error) {
 		return rest.Reply(read(ctx, pool, in.ID))

@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
@@ -166,7 +167,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		LocationID int64 `query:"locationId" minimum:"0" doc:"0 adds all locations together."`
 		Low        bool  `query:"low" doc:"Only items on sale with 5 or fewer available."`
 	}
-	rest.Handle(api, http.MethodGet, "/v1/inventory", "List stock", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[StockRow]], error) {
+	activity.List(api, pool, "/v1/inventory", "List stock", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[StockRow]], error) {
 		return rest.Reply(rest.Find[StockRow](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT i.id, p.id AS product_id, p.title AS product_title, v.title AS variant_title, coalesce(i.sku, '') AS sku, v.oversell,
 				s.available, s.committed, s.unavailable, s.on_hand, s.incoming

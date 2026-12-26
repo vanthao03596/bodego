@@ -200,6 +200,11 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	if err != nil {
 		return o, err
 	}
+	customer.HideName(ctx, &o.CustomerName)
+	customer.HideEmail(ctx, o.Email)
+	customer.HidePhone(ctx, o.Phone)
+	customer.HideAddress(ctx, o.ShippingAddress)
+	customer.HideAddress(ctx, o.BillingAddress)
 	if o.Lines, err = rest.Rows[Line](ctx, db, `
 		SELECT l.id, l.product_id,
 		       coalesce((SELECT v.image_id FROM product_variant v WHERE v.id = l.variant_id),

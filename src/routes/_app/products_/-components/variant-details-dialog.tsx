@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { FormDialog } from '../../../../components/form-dialog'
 import { CheckboxField, TextField } from '../../../../components/form-fields'
 import { NumberField } from '../../../../components/number-input'
+import { useCan } from '../../../../lib/auth/auth'
 import { formatCount } from '../../../../lib/format'
 import { variantFormSchema } from '../../../../features/products/model'
 import type { VariantForm } from '../../../../features/products/model'
@@ -35,6 +36,7 @@ export function VariantDetailsDialog({
   onClose: () => void
 }) {
   const [changes, setChanges] = useState<VariantChanges>({})
+  const canSeeCosts = useCan('costs.view')
   const several = variants.length > 1
   /** Undefined when they differ. */
   const shared = <K extends TextKey | Flag>(field: K): VariantForm[K] | undefined =>
@@ -79,7 +81,9 @@ export function VariantDetailsDialog({
       <div className="grid gap-4 sm:grid-cols-2">
         {texts
           // Every variant has its own SKU.
-          .filter(([field]) => !several || field !== 'sku')
+          .filter(
+            ([field]) => (!several || field !== 'sku') && (canSeeCosts || field !== 'unitCost'),
+          )
           .map(([field, label]) => {
             const props = {
               label,

@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
@@ -48,7 +49,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		RoleID int64    `query:"roleId" minimum:"0"`
 		Status []string `query:"status,explode" enum:"active,invited,disabled"`
 	}
-	rest.Handle(api, http.MethodGet, "/v1/users", "List staff", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Member]], error) {
+	activity.List(api, pool, "/v1/users", "List staff", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Member]], error) {
 		return rest.Reply(rest.Find[Member](ctx, pool, in.ListQuery, rest.List{
 			SQL: selectMember + ` WHERE strpos(search_text(u.name || ' ' || u.email), search_text(@q)) > 0
 				AND (@role = 0 OR u.role_id = @role) AND (cardinality(@status::text[]) = 0 OR u.status = ANY (@status))`,

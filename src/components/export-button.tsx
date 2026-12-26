@@ -2,17 +2,14 @@ import { useMutation } from '@tanstack/react-query'
 import { useSearch } from '@tanstack/react-router'
 
 import type { Page, QueryParams } from '../lib/api/types'
-import { fetchAll } from '../lib/crud/fetch-all'
 import { formatCount } from '../lib/format'
-import { useColumns } from '../lib/list-settings'
+import { useColumns, viewSearch } from '../lib/list-settings'
 import { errorMessage } from '../lib/utils'
 import { Button } from './button'
 import { DownloadIcon } from './icons'
 import type { ListColumn } from './list'
 import { toast } from './toaster'
 import { BusyLabel } from './ui'
-
-const MAX_ROWS = 10_000
 
 interface ExportButtonProps<TRow> {
   list: string
@@ -22,13 +19,8 @@ interface ExportButtonProps<TRow> {
   rows: (query: QueryParams) => Promise<Page<TRow>>
 }
 
-/** Saves the list as an Excel file: every page of it, with the filters, order and columns on screen. */
-export function ExportButton<TRow extends { id: PropertyKey }>({
-  list,
-  columns,
-  name,
-  rows,
-}: ExportButtonProps<TRow>) {
+/** Saves the list as an Excel file: all of it, with the filters, order and columns on screen. */
+export function ExportButton<TRow>({ list, columns, name, rows }: ExportButtonProps<TRow>) {
   const search = useSearch({ strict: false, structuralSharing: false })
   const { ordered, hidden } = useColumns(list, columns)
   const save = useMutation({
@@ -40,19 +32,19 @@ export function ExportButton<TRow extends { id: PropertyKey }>({
         )
       const [{ writeXlsx }, found] = await Promise.all([
         import('../lib/xlsx'),
-        fetchAll(rows, search, MAX_ROWS),
+        rows(viewSearch(search) as QueryParams),
       ])
       const file = writeXlsx(
         fields.map(([header]) => header),
-        found.rows.map((row) => fields.map(([, value]) => value(row))),
+        found.items.map((row) => fields.map(([, value]) => value(row))),
       )
       download(file, `${name}-${new Date().toLocaleDateString('sv')}.xlsx`)
       return found
     },
-    onSuccess: ({ rows: saved, total }) => {
-      if (total > saved.length && saved.length === MAX_ROWS) {
+    onSuccess: ({ items: saved, total }) => {
+      if (total > saved.length) {
         toast.error(
-          `File chỉ có ${formatCount(MAX_ROWS)} dòng đầu trong ${formatCount(total)} dòng. Hãy lọc bớt rồi xuất từng phần.`,
+          `File chỉ có ${formatCount(saved.length)} dòng đầu trong ${formatCount(total)} dòng. Hãy lọc bớt rồi xuất từng phần.`,
         )
       } else toast.success(`Đã xuất ${formatCount(saved.length)} dòng.`)
     },

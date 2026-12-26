@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -164,6 +164,16 @@ describe('product images and description', () => {
         { id: 'new-1', alt: '' },
       ],
     })
+  })
+
+  it('shows the cost only to those who may see it', async () => {
+    await openApp('/products/1')
+    await screen.findAllByLabelText(/^Giá vốn/)
+    cleanup()
+    api.signedIn = staff(8, 'Sam', ['products.view', 'products.edit'])
+    await openApp('/products/1')
+    await button('Lưu thay đổi')
+    expect(screen.queryAllByLabelText(/^Giá vốn/)).toHaveLength(0)
   })
 
   it('can remove the last image', async () => {

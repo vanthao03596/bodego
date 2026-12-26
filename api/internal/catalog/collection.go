@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
@@ -80,7 +81,7 @@ func readCollection(ctx context.Context, db rest.DB, id int64) (Collection, erro
 }
 
 func registerCollections(api huma.API, pool *pgxpool.Pool) {
-	rest.Handle(api, http.MethodGet, "/v1/collections", "List collections", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[CollectionRow]], error) {
+	activity.List(api, pool, "/v1/collections", "List collections", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[CollectionRow]], error) {
 		return rest.Reply(rest.Find[CollectionRow](ctx, pool, *in, rest.List{
 			SQL: `SELECT c.id, c.title, c.handle, c.rebuilt_at,
 				(SELECT count(*) FROM collection_condition k WHERE k.collection_id = c.id) AS condition_count,

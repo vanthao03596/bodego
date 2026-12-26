@@ -29,9 +29,14 @@ const (
 	CustomersEdit   Permission = "customers.edit"
 	CustomersDelete Permission = "customers.delete"
 
+	// Full phone numbers, email addresses and street addresses. Others see them masked.
+	ContactsView Permission = "contacts.view"
+
 	ProductsView   Permission = "products.view" // Also collections.
 	ProductsEdit   Permission = "products.edit" // Also categories.
 	ProductsDelete Permission = "products.delete"
+
+	CostsView Permission = "costs.view" // Seeing what products cost the shop, and with products.edit changing it.
 
 	InventoryView     Permission = "inventory.view"
 	InventoryAdjust   Permission = "inventory.adjust"
@@ -41,6 +46,7 @@ const (
 	DiscountsEdit Permission = "discounts.edit"
 
 	ReportsView  Permission = "reports.view"
+	Export       Permission = "export"        // Any list they can see. Each export is logged.
 	SettingsEdit Permission = "settings.edit" // Channels, shipping, locations and customer groups. Everyone sees them.
 )
 
@@ -48,16 +54,18 @@ const (
 // entered without looking up a customer and a product, for example.
 var needs = map[Permission][]Permission{
 	OrdersView:        nil,
-	OrdersEdit:        {OrdersView, CustomersView, ProductsView},
+	OrdersEdit:        {OrdersView, CustomersView, ProductsView, ContactsView},
 	OrdersPay:         {OrdersView},
 	OrdersShip:        {OrdersView},
 	OrdersReturn:      {OrdersView},
 	OrdersCancel:      {OrdersView},
 	OrdersRefund:      {OrdersView},
 	CustomersView:     nil,
-	CustomersEdit:     {CustomersView},
+	CustomersEdit:     {CustomersView, ContactsView},
 	CustomersDelete:   {CustomersView},
+	ContactsView:      nil,
 	ProductsView:      nil,
+	CostsView:         {ProductsView},
 	ProductsEdit:      {ProductsView},
 	ProductsDelete:    {ProductsView},
 	InventoryView:     {ProductsView},
@@ -66,6 +74,7 @@ var needs = map[Permission][]Permission{
 	DiscountsView:     {ProductsView},
 	DiscountsEdit:     {DiscountsView, ProductsView},
 	ReportsView:       nil,
+	Export:            nil,
 	SettingsEdit:      nil,
 }
 

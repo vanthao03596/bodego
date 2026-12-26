@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
@@ -67,7 +68,7 @@ type Variant struct {
 	Price            int64      `json:"price" minimum:"0"`
 	CompareAtPrice   *int64     `json:"compareAtPrice" minimum:"0" required:"false"`
 	SKU              string     `json:"sku" maxLength:"64" required:"false"`
-	UnitCost         *int64     `json:"unitCost" minimum:"0" required:"false"`
+	UnitCost         *int64     `json:"unitCost" minimum:"0" required:"false" doc:"Null, and left as it is, for people who may not see costs."`
 	WeightG          int32      `json:"weightG" minimum:"0" required:"false"`
 	Tracked          bool       `json:"tracked"`
 	RequiresShipping bool       `json:"requiresShipping"`
@@ -100,7 +101,7 @@ type ProductFields struct {
 }
 
 func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
-	return rest.Row[Product](ctx, db, `
+	p, err := rest.Row[Product](ctx, db, `
 		SELECT p.id, p.title, p.handle, p.status, p.description, p.category_id, p.attributes,
 		       (SELECT coalesce(json_agg(json_build_object('id', m.image_id, 'alt', m.alt) ORDER BY m.position), '[]') FROM product_image m WHERE m.product_id = p.id) AS images,
 		       (SELECT coalesce(json_agg(json_build_object('name', o.name, 'values',
@@ -119,6 +120,12 @@ func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 		       (SELECT coalesce(json_agg(json_build_object('channelId', x.channel_id, 'publishAt', x.publish_at) ORDER BY x.channel_id), '[]')
 		        FROM product_publication x WHERE x.product_id = p.id) AS channels
 		FROM product p WHERE p.id = $1`, id)
+	if !auth.Can(ctx, auth.CostsView) {
+		for i := range p.Variants {
+			p.Variants[i].UnitCost = nil
+		}
+	}
+	return p, err
 }
 
 // Register adds the product and collection routes.
@@ -135,7 +142,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 		ChannelID  int64    `query:"channelId" minimum:"0" doc:"Only products on this channel, also if their date is still to come."`
 		CategoryID int64    `query:"categoryId" minimum:"0"`
 	}
-	rest.Handle(api, http.MethodGet, "/v1/products", "List products", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[ProductRow]], error) {
+	activity.List(api, pool, "/v1/products", "List products", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[ProductRow]], error) {
 		return rest.Reply(rest.Find[ProductRow](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT p.id, p.title, p.handle, p.status, (SELECT name FROM category WHERE id = p.category_id) AS category,
 				(SELECT count(*) FROM product_variant v WHERE v.product_id = p.id) AS variant_count,
@@ -405,6 +412,11 @@ func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, 
 		title = strings.Join(v.OptionValues, " / ")
 	}
 	sku := strings.TrimSpace(v.SKU)
+	// Who doesn't see costs sends none, which must not clear them.
+	setCost := auth.Can(ctx, auth.CostsView)
+	if !setCost {
+		v.UnitCost = nil
+	}
 	if v.ID == 0 {
 		var item int64
 		if err := tx.QueryRow(ctx, `INSERT INTO inventory_item (sku, tracked, requires_shipping, unit_cost, weight_g)
@@ -427,8 +439,9 @@ func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, 
 		WHERE id = $1 RETURNING inventory_item_id`, v.ID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageID).Scan(&item); err != nil {
 		return 0, err
 	}
-	_, err = tx.Exec(ctx, `UPDATE inventory_item SET sku = nullif($2, ''), tracked = $3, requires_shipping = $4, unit_cost = $5, weight_g = $6 WHERE id = $1`,
-		item, sku, v.Tracked, v.RequiresShipping, v.UnitCost, v.WeightG)
+	_, err = tx.Exec(ctx, `UPDATE inventory_item SET sku = nullif($2, ''), tracked = $3, requires_shipping = $4, weight_g = $5,
+		unit_cost = CASE WHEN $6 THEN $7 ELSE unit_cost END WHERE id = $1`,
+		item, sku, v.Tracked, v.RequiresShipping, v.WeightG, setCost, v.UnitCost)
 	return v.ID, err
 }
 

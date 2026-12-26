@@ -50,7 +50,7 @@ function TransfersLayout() {
       <ListToolbar
         list="transfers"
         columns={columns}
-        file={{ name: 'chuyen-kho', rows: transfersResource.api.list }}
+        file={{ name: 'chuyen-kho', rows: transfersResource.api.export }}
         placeholder="Mã tham chiếu hoặc địa điểm"
         filters={[status]}
       >
