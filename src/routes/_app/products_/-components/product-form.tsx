@@ -16,6 +16,7 @@ import { createCategory } from '../../../../features/categories/category-dialog'
 import { allChannelsQuery } from '../../../../features/channels/api'
 import { ChannelField } from './channel-field'
 import { ImageField } from './image-field'
+import type { RemovedImage } from './image-field'
 import {
   productFormSchema,
   productStatusLabels,
@@ -59,7 +60,10 @@ export function ProductForm({
   const { data: channels } = useSuspenseQuery(allChannelsQuery)
   const { data: categories } = useSuspenseQuery(allCategoriesQuery)
   const canEdit = useCan('products.edit')
-  const [uploading, setUploading] = useState(false)
+  // Counted: the images and the choice of a variant's image can both be uploading.
+  const [uploading, setUploading] = useState(0)
+  const onUploading = (now: boolean) => setUploading((count) => count + (now ? 1 : -1))
+  const [removedImages, setRemovedImages] = useState<ReadonlyArray<RemovedImage>>([])
   const [removed, setRemoved] = useState<OptionState['removed']>([])
   const {
     register,
@@ -90,6 +94,7 @@ export function ProductForm({
       onSubmit(output, changes, (saved) => {
         reset(saved)
         setRemoved([])
+        setRemovedImages([])
       })
     },
   })
@@ -211,7 +216,10 @@ export function ProductForm({
           </FormSection>
         </div>
 
-        <FormSection title="Hình ảnh" description="Ảnh đầu tiên hiện trong danh sách.">
+        <FormSection
+          title="Hình ảnh"
+          description="Ảnh đầu tiên là ảnh chính, hiện trong danh sách."
+        >
           <Controller
             control={control}
             name="images"
@@ -220,7 +228,14 @@ export function ProductForm({
                 value={field.value}
                 // From the form, not from this render: uploads finish later.
                 onValueChange={(next) => field.onChange(next(getValues('images')))}
-                onUploading={setUploading}
+                removed={removedImages}
+                onRemovedChange={setRemovedImages}
+                usesOf={(id) =>
+                  options.length === 0
+                    ? 0
+                    : getValues('variants').filter(({ imageId }) => imageId === id).length
+                }
+                onUploading={onUploading}
                 disabled={saving || !canEdit}
                 error={fieldState.error?.message}
               />
@@ -289,7 +304,7 @@ export function ProductForm({
               onImage={(image) =>
                 setValue('images', [...getValues('images'), image], { shouldDirty: true })
               }
-              onUploading={setUploading}
+              onUploading={onUploading}
             />
           )}
           {product && <ResumedTracking control={control} product={product} />}
@@ -348,7 +363,7 @@ export function ProductForm({
         needs="products.edit"
         dirty={isDirty}
         saving={saving}
-        waiting={uploading}
+        waiting={uploading > 0 && 'Đang tải ảnh lên, xong mới lưu được.'}
         error={error}
         submitLabel={submitLabel}
       />

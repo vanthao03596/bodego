@@ -1,53 +1,39 @@
 import { FileInput, FileInputDropzone, FileInputTrigger } from '@ui-sdk/react/file-input'
-import { useMutation } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 
-import { PlusIcon } from '../../../../components/icons'
+import { Button } from '../../../../components/button'
+import { AlertIcon, CloseIcon, PlusIcon } from '../../../../components/icons'
 import { toast } from '../../../../components/toaster'
 import { Spinner } from '../../../../components/ui'
-import { errorMessage } from '../../../../lib/utils'
-import { uploadImage } from '../../../../features/products/api'
-import type { ProductImage } from '../../../../features/products/model'
+import { cn } from '../../../../lib/utils'
+import type { ImageUpload } from './use-image-uploads'
 
 export const MAX_IMAGES = 30
 
-/** Uploads images at once, before the form is saved, and hands over each one. */
+/** Takes images dropped or pasted anywhere on its children, or chosen with an `AddImage` in it. */
 export function ImageDropzone({
   room,
   multiple = false,
   disabled,
-  onImage,
-  onUploading,
+  onFiles,
+  className,
+  children,
 }: {
   /** How many more the product can have. */
   room: number
   multiple?: boolean
   disabled: boolean
-  onImage: (image: ProductImage) => void
-  onUploading: (uploading: boolean) => void
+  onFiles: (files: Array<File>) => void
+  className?: string
+  children: ReactNode
 }) {
-  const upload = useMutation({
-    mutationFn: async (files: Array<File>) => {
-      // One at a time: decoding many large photos at once can crash a phone's browser.
-      for (const file of files) {
-        try {
-          const { id } = await uploadImage(file)
-          onImage({ id, alt: '' })
-        } catch (cause) {
-          toast.error(`${file.name}: ${errorMessage(cause)}`)
-        }
-      }
-    },
-    onMutate: () => onUploading(true),
-    onSettled: () => onUploading(false),
-  })
-
   return (
     <FileInput
       multiple={multiple}
       accept="image/*"
       // The files go straight to the server, so this holds none itself.
       value={[]}
-      disabled={disabled || upload.isPending || room <= 0}
+      disabled={disabled || room <= 0}
       maxFiles={multiple ? room : 1}
       onReject={(rejected) => {
         if (rejected.some(({ reasons }) => reasons.includes('too-many-files')))
@@ -57,16 +43,93 @@ export function ImageDropzone({
         for (const { file, reasons } of rejected)
           if (reasons.includes('file-type')) toast.error(`${file.name} không phải là ảnh.`)
       }}
-      onValueChange={(files) => upload.mutate(files)}
+      onValueChange={(files) => onFiles(files)}
+      announcement={({ added }) => (added.length > 0 ? `Đang tải lên ${added.length} ảnh.` : null)}
       className="max-w-none"
     >
-      <FileInputDropzone className="p-4">
-        <FileInputTrigger className="mt-0! bg-surface">
-          {upload.isPending ? <Spinner className="size-3.5" /> : <PlusIcon />}
-          {upload.isPending ? 'Đang tải lên' : multiple ? 'Thêm ảnh' : 'Tải ảnh mới'}
-        </FileInputTrigger>
-        <span>hoặc thả ảnh vào đây</span>
+      <FileInputDropzone
+        className={cn(
+          'data-drag-accept:border-primary data-drag-accept:bg-primary-subtle data-drag-reject:border-danger',
+          className,
+        )}
+      >
+        {children}
       </FileInputDropzone>
     </FileInput>
+  )
+}
+
+/** The look of a dropzone around images: only there while files are dragged over it. */
+export const aroundImages =
+  '-m-2 block border-transparent p-2 text-start text-foreground data-dragging:border-input'
+
+/** Opens the file picker. A tile the size of the images beside it, or a button. */
+export function AddImage({ tile = false, children }: { tile?: boolean; children: ReactNode }) {
+  return (
+    <FileInputTrigger
+      className={
+        tile
+          ? 'aspect-square h-auto w-full flex-col border-dashed px-1 text-center whitespace-normal'
+          : 'mt-0! bg-surface'
+      }
+    >
+      <PlusIcon />
+      {children}
+    </FileInputTrigger>
+  )
+}
+
+/** Stands where the image will be. A failed one stays until someone tries again or drops it. */
+export function UploadTile({
+  upload,
+  onRetry,
+  onDismiss,
+}: {
+  upload: ImageUpload
+  onRetry: () => void
+  onDismiss: () => void
+}) {
+  const { file, state, error } = upload
+  return (
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1">
+      <div
+        className={cn(
+          'relative flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-md border p-2 text-center text-xs',
+          state === 'failed'
+            ? 'border-danger bg-danger-subtle text-danger'
+            : 'border-border bg-muted text-muted-foreground',
+        )}
+      >
+        {state === 'uploading' && <Spinner />}
+        {state === 'failed' ? (
+          <>
+            <AlertIcon className="size-4 shrink-0 pointer-coarse:hidden" />
+            <p role="alert" className="line-clamp-3 pointer-coarse:mt-8" title={error}>
+              <span className="sr-only">{file.name}: </span>
+              {error}
+            </p>
+            <Button size="sm" aria-label={`Thử lại ${file.name}`} onClick={onRetry}>
+              Thử lại
+            </Button>
+          </>
+        ) : (
+          <span>{state === 'uploading' ? 'Đang tải lên' : 'Đang chờ'}</span>
+        )}
+        {state !== 'uploading' && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Bỏ ${file.name}`}
+            onClick={onDismiss}
+            className="absolute top-1 right-1"
+          >
+            <CloseIcon />
+          </Button>
+        )}
+      </div>
+      <span className="truncate text-xs text-muted-foreground" title={file.name}>
+        {file.name}
+      </span>
+    </div>
   )
 }

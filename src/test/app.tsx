@@ -148,7 +148,7 @@ export function fakeApi() {
     if (pathname === '/v1/me') return json(api.signedIn)
     if (api.forbidden.has(pathname)) return problem(403, 'Bạn không có quyền làm việc này.')
     const handler = api.on[`${method} ${pathname}`]
-    if (handler) return json(handler(body, searchParams))
+    if (handler) return json(await handler(body, searchParams))
     if (pathname === '/v1/users') {
       if (method === 'POST') {
         api.user = withRole({ ...ann, ...(body as Partial<User>) })

@@ -86,8 +86,8 @@ export function FormFooter({
   needs: Permission | 'admin'
   dirty: boolean
   saving: boolean
-  /** Holds back saving, for example until a file is uploaded. */
-  waiting?: boolean
+  /** Holds back saving, for example until a file is uploaded, and says why. */
+  waiting?: string | false
   error: Error | null
   submitLabel: string
 }) {
@@ -99,10 +99,15 @@ export function FormFooter({
           Không lưu được: {errorMessage(error)}
         </p>
       )}
-      <Button type="submit" variant="primary" disabled={!dirty || saving || waiting}>
+      {waiting && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {waiting}
+        </p>
+      )}
+      <Button type="submit" variant="primary" disabled={!dirty || saving || waiting !== false}>
         <BusyLabel busy={saving}>{submitLabel}</BusyLabel>
       </Button>
-      <UnsavedChangesGuard dirty={dirty || waiting} saving={saving} />
+      <UnsavedChangesGuard dirty={dirty || waiting !== false} saving={saving} />
     </div>
   )
 }
