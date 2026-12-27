@@ -34,7 +34,11 @@ export function ButtonAnchor({
   ...props
 }: AnchorProps & ButtonStyleProps) {
   return (
-    <UiButton {...buttonLook({ variant, size })} className={className} render={<a {...props} />}>
+    <UiButton
+      {...buttonLook({ variant, size } as ButtonStyleProps)}
+      className={className}
+      render={<a {...props} />}
+    >
       {children}
     </UiButton>
   )
@@ -112,7 +116,7 @@ function FilterChipAnchor({ selected, className, ...props }: AnchorProps & { sel
   return (
     <a
       className={cn(
-        'inline-flex h-7 items-center rounded-full border px-3 text-sm font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-97 motion-reduce:active:scale-100 pointer-coarse:h-11 pointer-coarse:px-4',
+        'inline-flex h-8 items-center rounded-full border px-3 text-sm font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-97 motion-reduce:active:scale-100 pointer-coarse:h-11 pointer-coarse:px-4',
         selected
           ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border-strong bg-surface text-foreground hover:border-input',

@@ -375,7 +375,6 @@ export function ProductForm({
             </p>
           )}
           <Button
-            size="sm"
             className="justify-self-start"
             onClick={() => attributes.append({ name: '', value: '' })}
           >

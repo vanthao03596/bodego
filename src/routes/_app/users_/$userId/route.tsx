@@ -6,7 +6,7 @@ import { BackButton } from '../../../../components/back-button'
 import { NotFoundPanel } from '../../../../components/boundaries'
 import { Button } from '../../../../components/button'
 import { ConfirmDialog } from '../../../../components/confirm-dialog'
-import { ArrowLeftIcon, TrashIcon } from '../../../../components/icons'
+import { TrashIcon } from '../../../../components/icons'
 import { ButtonLink, TabLink, Tabs } from '../../../../components/links'
 import { toast } from '../../../../components/toaster'
 import { Avatar, Skeleton } from '../../../../components/ui'
@@ -66,26 +66,27 @@ function UserLayout() {
   const { data: user } = useSuspenseQuery(userQueryOptions)
 
   return (
-    <div className="space-y-6">
-      <BackButton
-        fallback={
-          <ButtonLink to="/users" variant="ghost" size="sm" className="-ml-2.5">
-            <ArrowLeftIcon />
-            Tất cả nhân viên
-          </ButtonLink>
-        }
-      />
+    <div className="max-w-2xl space-y-6">
+      <div className="space-y-4">
+        <BackButton
+          fallback={
+            <ButtonLink to="/users" variant="ghost" size="sm" className="flush-l">
+              Tất cả nhân viên
+            </ButtonLink>
+          }
+        />
 
-      <div className="flex flex-wrap items-center gap-4">
-        <Avatar name={user.name} size="lg" />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight break-words">{user.name}</h1>
-          <p className="text-sm text-muted-foreground">{user.email}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <RoleBadge role={user.role} admin={user.admin} />
-          <UserStatusBadge status={user.status} />
-          <DeleteUserButton user={user} />
+        <div className="flex flex-wrap items-center gap-4">
+          <Avatar name={user.name} size="lg" />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-semibold tracking-tight break-words">{user.name}</h1>
+            <p className="text-sm text-muted-foreground">{user.email}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <RoleBadge role={user.role} admin={user.admin} />
+            <UserStatusBadge status={user.status} />
+            <DeleteUserButton user={user} />
+          </div>
         </div>
       </div>
 
@@ -115,7 +116,7 @@ function DeleteUserButton({ user }: { user: User }) {
 
   return (
     <>
-      <Button size="sm" className="text-danger" onClick={() => setConfirming(true)}>
+      <Button className="text-danger" onClick={() => setConfirming(true)}>
         <TrashIcon />
         Xóa
       </Button>
@@ -155,7 +156,7 @@ function DeleteUserButton({ user }: { user: User }) {
 
 function UserPending() {
   return (
-    <div className="space-y-6" role="status" aria-label="Đang tải">
+    <div className="max-w-2xl space-y-6" role="status" aria-label="Đang tải">
       <Skeleton className="h-8 w-20" />
       <div className="flex items-center gap-4">
         <Skeleton className="size-14 rounded-full" />
@@ -164,7 +165,7 @@ function UserPending() {
           <Skeleton className="h-4 w-56" />
         </div>
       </div>
-      <Skeleton className="h-40 max-w-2xl" />
+      <Skeleton className="h-40" />
     </div>
   )
 }

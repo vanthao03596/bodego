@@ -53,10 +53,10 @@ function RolePage() {
       : 'Chưa nhân viên nào có vai trò này.'
 
   return (
-    <div key={role.id} className="space-y-6">
+    <div key={role.id} className="max-w-4xl space-y-6">
       <RecordHeader
         back={
-          <ButtonLink to="/roles" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/roles" variant="ghost" size="sm" className="flush-l">
             Tất cả vai trò
           </ButtonLink>
         }
@@ -69,7 +69,7 @@ function RolePage() {
         actions={
           !role.admin && (
             <>
-              <ButtonLink to="/roles/new" search={{ from: role.id }} size="sm">
+              <ButtonLink to="/roles/new" search={{ from: role.id }}>
                 Nhân bản
               </ButtonLink>
               {role.memberCount === 0 && (
@@ -87,7 +87,7 @@ function RolePage() {
         }
       />
       {role.admin ? (
-        <Card className="max-w-4xl p-5 text-sm">
+        <Card className="p-5 text-sm">
           Vai trò này làm được mọi việc, và là vai trò duy nhất quản lý được nhân viên và vai trò.
           Không sửa hay xóa được.
         </Card>

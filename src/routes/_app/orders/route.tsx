@@ -131,7 +131,7 @@ function OrdersLayout() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="Đơn hàng"
         actions={

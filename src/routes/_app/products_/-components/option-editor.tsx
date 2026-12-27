@@ -141,7 +141,7 @@ function OptionRow({
   return (
     <>
       <div className="flex flex-wrap items-end gap-2">
-        {movable && <Grip label={`Kéo phân loại ${option.name}`} className="mb-0.5" />}
+        {movable && <Grip label={`Kéo phân loại ${option.name}`} className="pointer-fine:mb-0.5" />}
         <TextField
           label="Tên phân loại"
           autoComplete="off"
@@ -153,7 +153,7 @@ function OptionRow({
         <Button
           variant="ghost"
           size="sm"
-          className="mb-0.5 sm:order-last sm:ml-auto"
+          className="sm:order-last sm:ml-auto pointer-fine:mb-0.5"
           aria-label={`Bỏ phân loại ${option.name}`}
           onClick={onRemove}
         >
@@ -252,7 +252,7 @@ function ValueChip({
     setDraft(value)
   }
   return (
-    <span className="flex max-w-full items-center rounded-md border border-input bg-surface">
+    <span className="flex h-8 max-w-full items-center rounded-md border border-input bg-surface pointer-coarse:h-11">
       {movable && <Grip label={`Kéo ${value}`} />}
       {display === 'color' && <ValueColor value={value} />}
       <Input
@@ -343,7 +343,7 @@ function NewOption({
 
   if (!open) {
     return (
-      <Button ref={opener} size="sm" className="justify-self-start" onClick={() => show(true)}>
+      <Button ref={opener} className="justify-self-start" onClick={() => show(true)}>
         <PlusIcon />
         Thêm phân loại
       </Button>
@@ -386,10 +386,10 @@ function NewOption({
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={add} disabled={!ready}>
+        <Button onClick={add} disabled={!ready}>
           Thêm
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => show(false)}>
+        <Button variant="ghost" onClick={() => show(false)}>
           Hủy
         </Button>
         {ready && (

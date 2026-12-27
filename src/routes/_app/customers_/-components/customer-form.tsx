@@ -99,7 +99,7 @@ export function CustomerForm({
               return (
                 <fieldset
                   key={address.key}
-                  className="grid min-w-0 gap-3 border-b border-divider pb-4"
+                  className="grid min-w-0 gap-4 border-b border-divider pb-4"
                 >
                   <legend className="sr-only">{name}</legend>
                   <div className="flex min-h-8 items-center gap-2">
@@ -136,7 +136,6 @@ export function CustomerForm({
               )
             })}
             <Button
-              size="sm"
               className="justify-self-start"
               onClick={() => addresses.append(toAddressForm(null))}
             >

@@ -34,7 +34,7 @@ export function RoleForm({ values, record, submitLabel, saving, error, onSubmit 
 
   return (
     <form onSubmit={submit} noValidate>
-      <fieldset disabled={saving} className="max-w-4xl min-w-0 space-y-6">
+      <fieldset disabled={saving} className="min-w-0 space-y-6">
         <FormSection title="Thông tin">
           <TextField
             label="Tên"
@@ -105,7 +105,7 @@ function Group({
   onChange: (chosen: Array<string>) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="grid gap-2.5">
+    <div role="group" aria-label={label} className="grid gap-2">
       <h3 className="text-sm font-semibold">{label}</h3>
       {(Object.entries(permissions) as Array<[Permission, string]>).map(([permission, name]) => (
         <CheckboxField

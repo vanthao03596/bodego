@@ -198,7 +198,7 @@ export function ListToolbar<TRow extends { id: PropertyKey }>({
         label="Tìm kiếm"
         placeholder={placeholder}
         value={q}
-        className="min-w-0 flex-1 md:w-64 md:flex-none"
+        className="min-w-0 flex-1 md:max-w-64 md:basis-44"
         // Typing replaces the history entry instead of adding one per keystroke.
         onSearch={(next) =>
           navigate({
@@ -265,7 +265,7 @@ function AppliedFilterLink({ label, value, params }: AppliedFilter) {
       })}
       selected={false}
       aria-label={`Bỏ lọc ${label}: ${value}`}
-      className="my-0.5 gap-1.5"
+      className="gap-1.5"
       resetScroll={false}
     >
       <span className="text-muted-foreground">{label}:</span>

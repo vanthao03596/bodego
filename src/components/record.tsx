@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { isOutdated } from '../lib/crud/seen'
 import { useCan } from '../lib/auth/auth'
 import type { Permission } from '../lib/auth/permissions'
-import { errorMessage } from '../lib/utils'
+import { cn, errorMessage } from '../lib/utils'
 import { BackButton } from './back-button'
 import { Button } from './button'
 import { ConfirmDialog } from './confirm-dialog'
@@ -40,7 +40,8 @@ export function RecordHeader({
         {siblings && <div className="flex gap-1">{siblings}</div>}
       </div>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
+        {/* As in `PageHeader`. */}
+        <div className={cn('min-w-0', Boolean(actions) && 'pointer-coarse:pt-1.5')}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
             {badges}
@@ -97,7 +98,7 @@ export function FormFooter({
 }) {
   if (!useCan(needs)) return null
   return (
-    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
+    <div className="sticky bottom-0 z-10 -mx-1 mt-6 flex flex-wrap items-center justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
       {error && (
         <p role="alert" className="min-w-0 flex-1 text-sm text-danger">
           Không lưu được: {errorMessage(error)}
@@ -146,7 +147,7 @@ export function DeleteButton({
   if (!useCan(needs)) return null
   return (
     <>
-      <Button size="sm" className="text-danger" onClick={() => setConfirming(true)}>
+      <Button className="text-danger" onClick={() => setConfirming(true)}>
         <TrashIcon />
         Xóa
       </Button>

@@ -116,7 +116,7 @@ function Group({
 }) {
   return (
     <section>
-      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-1.5">
+      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-1.5">
         <h3 className="font-medium">{title}</h3>
         {badge}
         {detail && <p className="text-muted-foreground">{detail}</p>}

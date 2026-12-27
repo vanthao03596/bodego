@@ -26,13 +26,13 @@ export function SelectionBar({
     <div
       role="group"
       aria-label={`${noun.charAt(0).toUpperCase()}${noun.slice(1)} đã chọn`}
-      className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-2 rounded-lg border border-border-strong bg-surface px-4 py-3 shadow-lg"
+      className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-2 rounded-lg border border-border-strong bg-surface px-5 py-3 shadow-lg"
     >
       <p className="mr-2 text-sm font-medium" role="status">
         Đã chọn {formatCount(count)} {noun}
       </p>
       {more && (
-        <Button size="sm" variant="ghost" disabled={more.pending} onClick={more.select}>
+        <Button variant="ghost" disabled={more.pending} onClick={more.select}>
           <BusyLabel busy={more.pending}>
             {more.count < more.total
               ? `Chọn ${formatCount(more.count)} ${noun} đầu tiên`
@@ -46,7 +46,7 @@ export function SelectionBar({
         </p>
       )}
       {children}
-      <Button size="sm" variant="ghost" className="ml-auto" onClick={onClear}>
+      <Button variant="ghost" className="ml-auto" onClick={onClear}>
         Bỏ chọn
       </Button>
     </div>

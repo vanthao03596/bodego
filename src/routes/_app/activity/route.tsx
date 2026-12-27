@@ -50,7 +50,7 @@ function ActivityLayout() {
   const navigate = Route.useNavigate()
   const { data: staff } = useQuery(staffQuery)
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="Nhật ký"
         description="Ai đã thêm, sửa, xóa hay xuất file. Lịch sử của đơn hàng và tồn kho nằm ở trang của từng đơn, từng sản phẩm trong kho."

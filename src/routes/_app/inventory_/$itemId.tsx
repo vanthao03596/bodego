@@ -152,7 +152,7 @@ function InventoryItemPage() {
     <div className="space-y-6">
       <RecordHeader
         back={
-          <ButtonLink to="/inventory" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/inventory" variant="ghost" size="sm" className="flush-l">
             Tồn kho
           </ButtonLink>
         }

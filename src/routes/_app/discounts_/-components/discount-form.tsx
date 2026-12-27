@@ -284,17 +284,23 @@ export function DiscountForm({
             />
           </FormSection>
           <FormSection title="Dùng chung với">
-            <FormCheckboxField
-              label="Khuyến mãi sản phẩm"
-              control={control}
-              name="combinesProduct"
-            />
-            <FormCheckboxField label="Khuyến mãi đơn hàng" control={control} name="combinesOrder" />
-            <FormCheckboxField
-              label="Miễn phí vận chuyển"
-              control={control}
-              name="combinesShipping"
-            />
+            <div className="grid gap-2">
+              <FormCheckboxField
+                label="Khuyến mãi sản phẩm"
+                control={control}
+                name="combinesProduct"
+              />
+              <FormCheckboxField
+                label="Khuyến mãi đơn hàng"
+                control={control}
+                name="combinesOrder"
+              />
+              <FormCheckboxField
+                label="Miễn phí vận chuyển"
+                control={control}
+                name="combinesShipping"
+              />
+            </div>
           </FormSection>
           <FormSection
             title="Nhóm khách hàng"

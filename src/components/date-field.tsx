@@ -37,7 +37,7 @@ export function DateField({
   const [day = '', time = pickedTime] = value.split('T')
   return (
     <LabelledField {...field}>
-      <div className="flex gap-1.5">
+      <div className="flex items-center gap-1.5">
         <DateInput
           controller={input}
           onBlur={onBlur}

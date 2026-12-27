@@ -104,6 +104,20 @@
   --radius-lg: calc(var(--ui-radius) * 4 / 3);
 }
 
+/* Lines the text of a `ghost` `sm` button up with the edge of what's above or below it. */
+@utility flush-l {
+  margin-inline-start: calc(-0.625rem - 1px);
+  @media (pointer: coarse) {
+    margin-inline-start: calc(-0.875rem - 1px);
+  }
+}
+@utility flush-r {
+  margin-inline-end: calc(-0.625rem - 1px);
+  @media (pointer: coarse) {
+    margin-inline-end: calc(-0.875rem - 1px);
+  }
+}
+
 @theme {
   /* Starts fast, so that what opens feels immediate. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);

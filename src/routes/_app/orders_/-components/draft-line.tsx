@@ -79,7 +79,7 @@ export function DraftLine({
           <Button
             variant="ghost"
             size="sm"
-            className="-ml-2.5"
+            className="flush-l"
             aria-label={`Thêm ghi chú cho ${line.label}`}
             onClick={openNote}
           >

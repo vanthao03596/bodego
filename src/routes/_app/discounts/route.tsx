@@ -41,7 +41,7 @@ function DiscountsLayout() {
   const navigate = Route.useNavigate()
   const canEdit = useCan('discounts.edit')
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="Khuyến mãi"
         actions={

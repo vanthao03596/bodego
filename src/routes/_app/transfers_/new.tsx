@@ -80,7 +80,7 @@ function NewTransferPage() {
     <div className="space-y-6">
       <RecordHeader
         back={
-          <ButtonLink to="/transfers" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/transfers" variant="ghost" size="sm" className="flush-l">
             Tất cả phiếu chuyển
           </ButtonLink>
         }

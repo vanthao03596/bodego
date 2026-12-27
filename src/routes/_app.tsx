@@ -169,6 +169,7 @@ function UserMenu({ user }: { user: SessionUser }) {
       <Button
         variant="ghost"
         size="sm"
+        className="flush-r"
         // The session ends in that route, not here, so a form with unsaved
         // changes can still ask first (see `routes/logout.tsx`).
         onClick={() => navigate({ to: '/logout' })}

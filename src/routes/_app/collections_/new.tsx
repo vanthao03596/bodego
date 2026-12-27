@@ -40,7 +40,7 @@ function NewCollectionPage() {
     <div className="space-y-6">
       <RecordHeader
         back={
-          <ButtonLink to="/collections" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/collections" variant="ghost" size="sm" className="flush-l">
             Tất cả bộ sưu tập
           </ButtonLink>
         }

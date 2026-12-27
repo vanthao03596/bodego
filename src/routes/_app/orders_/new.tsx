@@ -295,11 +295,11 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
       <RecordHeader
         back={
           saved ? (
-            <ButtonLink to="/drafts" variant="ghost" size="sm" className="-ml-2.5">
+            <ButtonLink to="/drafts" variant="ghost" size="sm" className="flush-l">
               Đơn nháp và giỏ hàng
             </ButtonLink>
           ) : (
-            <ButtonLink to="/orders" variant="ghost" size="sm" className="-ml-2.5">
+            <ButtonLink to="/orders" variant="ghost" size="sm" className="flush-l">
               Tất cả đơn hàng
             </ButtonLink>
           )

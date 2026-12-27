@@ -61,7 +61,7 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
         {error instanceof ApiError ? 'Không tải được phần này' : 'Đã xảy ra lỗi'}
       </h2>
       <p className="mt-1 text-sm text-danger">{errorMessage(error)}</p>
-      <Button className="mt-4" size="sm" onClick={retry} disabled={retrying}>
+      <Button className="mt-4" onClick={retry} disabled={retrying}>
         {retrying ? <Spinner className="size-3.5" /> : <RefreshIcon className="size-3.5" />}
         Thử lại
       </Button>

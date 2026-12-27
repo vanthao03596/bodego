@@ -38,9 +38,9 @@ export function ParcelActions({
     )
 
   return (
-    <span className="flex items-center gap-1">
+    <span className="flush-r flex items-center gap-1">
       {parcel.deliveryStatus === 'in_transit' && (
-        <Button size="sm" disabled={deliver.isPending} onClick={() => say('delivered')}>
+        <Button disabled={deliver.isPending} onClick={() => say('delivered')}>
           Khách đã nhận
         </Button>
       )}

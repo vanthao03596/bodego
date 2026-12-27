@@ -18,7 +18,7 @@ const parts = createParts(sheet, {
   redo: 'button',
 })
 
-const undoLook = { ...buttonLook({ size: 'sm' }), className: 'aria-disabled:opacity-50' }
+const undoLook = { ...buttonLook(), className: 'aria-disabled:opacity-50' }
 
 export interface SheetColumn<TRow> {
   id: string

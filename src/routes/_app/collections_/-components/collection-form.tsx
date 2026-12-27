@@ -212,7 +212,7 @@ export function CollectionForm({
                   )}
                   <Button
                     variant="ghost"
-                    className="mt-5"
+                    className="mt-6.5"
                     aria-label="Bỏ điều kiện này"
                     onClick={() => conditions.remove(index)}
                   >
@@ -222,7 +222,6 @@ export function CollectionForm({
               )
             })}
             <Button
-              size="sm"
               className="justify-self-start"
               onClick={() =>
                 conditions.append({

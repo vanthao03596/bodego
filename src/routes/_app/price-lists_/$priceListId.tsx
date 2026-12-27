@@ -55,7 +55,7 @@ function PriceListPage() {
     <div key={record.id} className="space-y-6">
       <RecordHeader
         back={
-          <ButtonLink to="/price-lists" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/price-lists" variant="ghost" size="sm" className="flush-l">
             Tất cả bảng giá
           </ButtonLink>
         }

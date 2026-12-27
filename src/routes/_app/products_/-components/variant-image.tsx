@@ -54,7 +54,7 @@ export function VariantImageButton({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        'shrink-0 overflow-hidden p-0 pointer-coarse:size-11',
+        'flex shrink-0 overflow-hidden p-0 pointer-coarse:size-11',
         small ? 'size-8' : 'size-9',
         !imageId && 'border-dashed text-muted-foreground',
       )}

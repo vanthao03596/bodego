@@ -83,7 +83,7 @@ export function OrderPeek({ order, orders, onChange }: OrderPeekProps) {
               >
                 <ArrowDownIcon />
               </Button>
-              <ButtonLink to="/orders/$orderId" params={{ orderId: shown.id }} size="sm">
+              <ButtonLink to="/orders/$orderId" params={{ orderId: shown.id }}>
                 Mở đơn
               </ButtonLink>
               <DrawerClose aria-label="Đóng" {...buttonLook({ variant: 'ghost', size: 'sm' })}>

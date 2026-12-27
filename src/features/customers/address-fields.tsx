@@ -38,11 +38,7 @@ export function AddressFields({
     value.country.trim().toUpperCase() === 'VN' ? suggestWards(units, value.city, value.ward) : []
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Button
-        size="sm"
-        className="justify-self-start sm:col-span-2"
-        onClick={() => setPasting(true)}
-      >
+      <Button className="justify-self-start sm:col-span-2" onClick={() => setPasting(true)}>
         Dán từ tin nhắn
       </Button>
       {field('last_name', 'Họ')}

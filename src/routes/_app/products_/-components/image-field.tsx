@@ -142,6 +142,7 @@ export function ImageField({
                         {movable && <Grip label={`Kéo ${name}`} className={onPhoto} />}
                         <Menu>
                           <MenuTrigger
+                            variant="ghost"
                             size="sm"
                             aria-label={`Thao tác với ${name}`}
                             className={cn(onPhoto, 'ml-auto')}
@@ -213,7 +214,6 @@ export function ImageField({
               {uses > 0 && ` ${formatCount(uses)} biến thể đang dùng ảnh vừa bỏ sẽ theo ảnh chính.`}
             </p>
             <Button
-              size="sm"
               className="shrink-0"
               disabled={disabled || room <= 0}
               onClick={() => {

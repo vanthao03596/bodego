@@ -31,7 +31,7 @@ export function GroupsField({
         empty="Chưa có nhóm nào."
       />
       {canCreate && (
-        <Button size="sm" className="justify-self-start" onClick={() => setCreating(true)}>
+        <Button className="justify-self-start" onClick={() => setCreating(true)}>
           <PlusIcon />
           Tạo nhóm
         </Button>

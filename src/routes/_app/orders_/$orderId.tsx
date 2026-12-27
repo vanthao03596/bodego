@@ -260,7 +260,7 @@ function OrderPage() {
     <div key={order.id} className="space-y-6">
       <RecordHeader
         back={
-          <ButtonLink to="/orders" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/orders" variant="ghost" size="sm" className="flush-l">
             Tất cả đơn hàng
           </ButtonLink>
         }
@@ -435,7 +435,6 @@ function ReturnCard({
           canReturn && isOpen ? (
             <span className="flex gap-2">
               <Button
-                size="sm"
                 disabled={closeReturn.isPending}
                 onClick={() =>
                   closeReturn.mutate(undefined, {
@@ -446,21 +445,18 @@ function ReturnCard({
               >
                 Không nhận thêm nữa
               </Button>
-              <Button size="sm" onClick={onReceive}>
-                Nhận hàng
-              </Button>
+              <Button onClick={onReceive}>Nhận hàng</Button>
             </span>
           ) : (
             <span className="flex items-center gap-2">
               <Badge tone={statusTone}>{statusLabel}</Badge>
               {canReturn && record.status === 'requested' && (
                 <>
-                  <Button size="sm" disabled={approve.isPending} onClick={onDecline}>
+                  <Button disabled={approve.isPending} onClick={onDecline}>
                     Từ chối
                   </Button>
                   <Button
                     variant="primary"
-                    size="sm"
                     disabled={approve.isPending}
                     onClick={() =>
                       approve.mutate(
@@ -560,6 +556,7 @@ function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) 
             <Button
               size="sm"
               variant="ghost"
+              className="flush-r"
               aria-label="Sửa liên hệ, địa chỉ và ghi chú"
               onClick={onEdit}
             >

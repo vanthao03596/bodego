@@ -15,7 +15,7 @@ function UserOverview() {
   const { data: user } = useSuspenseQuery(userQueryOptions)
 
   return (
-    <Card className="max-w-2xl">
+    <Card>
       <CardHeader title="Thông tin" />
       <DescriptionList
         className="px-5 pt-3 pb-5"

@@ -282,6 +282,18 @@ Components name what a color is for, such as `bg-surface`, `text-muted-foregroun
 `text-link` or `text-danger`, never a palette color (`bg-gray-100`) or a `dark:`
 variant: `src/styles.test.ts` fails on those.
 
+**Spacing.** Every page uses the same few steps, so that things on one line, and pages one after
+the other, match:
+
+- Between the parts of a page, and between cards: `gap-6`/`space-y-6`. A page that isn't full width
+  sets its `max-w-*` on the whole page, heading included.
+- Inside a card: 20px from the edge (`px-5`), also for the first and last column of a table;
+  `gap-4` between fields, `gap-2` between checkboxes and between buttons.
+- Everything with a border is 32px high (44px on touch): buttons, inputs, selects, chips.
+  `size="sm"` is only for `ghost` buttons, and the types refuse it on others.
+- A `ghost` button at the edge of a page or card gets `flush-l` or `flush-r`, so that its text, not
+  its invisible box, lines up. One beside a field with a label gets `mt-6.5`, the label's height.
+
 **Session.** `src/router.tsx` reacts to the signed-in user changing, whichever
 way it happens (signing in or out, a 401, another tab): it clears the query and
 router caches and re-runs the route guards. Sign out by navigating to `/logout`,

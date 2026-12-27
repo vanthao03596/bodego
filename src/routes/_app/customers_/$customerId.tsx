@@ -59,7 +59,7 @@ function CustomerPage() {
     <div key={record.id} className="space-y-6">
       <RecordHeader
         back={
-          <ButtonLink to="/customers" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/customers" variant="ghost" size="sm" className="flush-l">
             Tất cả khách hàng
           </ButtonLink>
         }
