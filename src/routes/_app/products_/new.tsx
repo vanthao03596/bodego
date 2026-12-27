@@ -11,6 +11,7 @@ import { allColorsQuery } from '../../../features/colors/api'
 import { productsResource } from '../../../features/products/api'
 import { blankVariant } from '../../../features/products/model'
 import type { ProductForm as Values } from '../../../features/products/model'
+import { allSpecsQuery } from '../../../features/specs/api'
 import { ProductForm } from './-components/product-form'
 import { loadQuery } from '../../../lib/route-loading'
 
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/_app/products_/new')({
       loadQuery(context.queryClient, allChannelsQuery),
       loadQuery(context.queryClient, allCategoriesQuery),
       loadQuery(context.queryClient, allColorsQuery),
+      loadQuery(context.queryClient, allSpecsQuery),
     ])
   },
   head: () => ({ meta: [{ title: pageTitle('Thêm sản phẩm', 'Sản phẩm') }] }),
@@ -33,6 +35,7 @@ const blankProduct: Values = {
   status: 'draft',
   description: '',
   images: [],
+  specs: [],
   attributes: [],
   categoryId: null,
   channels: [],

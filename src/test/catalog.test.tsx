@@ -50,6 +50,7 @@ const bag: Product = {
     { id: 'aaa', alt: 'Front' },
     { id: 'bbb', alt: '' },
   ],
+  specs: [],
   attributes: {},
   options: [],
   variants: [variant],
@@ -73,7 +74,7 @@ beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace', 'editor')
   api.on['GET /v1/channels'] = () => page([website])
-  api.on['GET /v1/categories'] = () => page([{ id: 6, name: 'Bags', productCount: 1 }])
+  api.on['GET /v1/categories'] = () => page([{ id: 6, name: 'Bags', groups: [], productCount: 1 }])
   api.on['GET /v1/customer-groups'] = () =>
     page([{ id: 3, name: 'Wholesale', minOrders: null, memberCount: 0 }])
 })

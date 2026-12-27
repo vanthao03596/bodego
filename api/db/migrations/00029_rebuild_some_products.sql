@@ -25,9 +25,14 @@ BEGIN
        WHEN 'price'    THEN EXISTS (SELECT 1 FROM product_variant v WHERE v.product_id = p.id AND
                               CASE k.relation WHEN 'gt' THEN v.price > k.value::bigint WHEN 'lt' THEN v.price < k.value::bigint ELSE v.price = k.value::bigint END)
        WHEN 'category' THEN p.category_id = k.value::bigint
-       ELSE CASE k.relation WHEN 'eq' THEN lower(t.txt) = lower(k.value) ELSE strpos(lower(t.txt), lower(k.value)) > 0 END
-     END, false) AS ok
-     FROM (SELECT CASE k.field WHEN 'title' THEN p.title ELSE p.attributes->>k.attribute_key END AS txt) t) m
+       ELSE EXISTS (
+         SELECT 1 FROM (
+           SELECT CASE k.field WHEN 'title' THEN p.title ELSE p.attributes->>k.attribute_key END
+           UNION ALL
+           SELECT coalesce(v.name, x.text, x.number::text) FROM product_spec x JOIN spec s ON s.id = x.spec_id LEFT JOIN spec_value v ON v.id = x.value_id
+            WHERE k.field = 'attribute' AND x.product_id = p.id AND color_key(s.name) = color_key(k.attribute_key)) t(txt)
+          WHERE CASE k.relation WHEN 'eq' THEN lower(t.txt) = lower(k.value) ELSE strpos(lower(t.txt), lower(k.value)) > 0 END)
+     END, false) AS ok) m
      GROUP BY p.id
      HAVING CASE v_match WHEN 'all' THEN bool_and(m.ok) ELSE bool_or(m.ok) END
      UNION
@@ -66,9 +71,14 @@ BEGIN
        WHEN 'price'    THEN EXISTS (SELECT 1 FROM product_variant v WHERE v.product_id = p.id AND
                               CASE k.relation WHEN 'gt' THEN v.price > k.value::bigint WHEN 'lt' THEN v.price < k.value::bigint ELSE v.price = k.value::bigint END)
        WHEN 'category' THEN p.category_id = k.value::bigint
-       ELSE CASE k.relation WHEN 'eq' THEN lower(t.txt) = lower(k.value) ELSE strpos(lower(t.txt), lower(k.value)) > 0 END
-     END, false) AS ok
-     FROM (SELECT CASE k.field WHEN 'title' THEN p.title ELSE p.attributes->>k.attribute_key END AS txt) t) m
+       ELSE EXISTS (
+         SELECT 1 FROM (
+           SELECT CASE k.field WHEN 'title' THEN p.title ELSE p.attributes->>k.attribute_key END
+           UNION ALL
+           SELECT coalesce(v.name, x.text, x.number::text) FROM product_spec x JOIN spec s ON s.id = x.spec_id LEFT JOIN spec_value v ON v.id = x.value_id
+            WHERE k.field = 'attribute' AND x.product_id = p.id AND color_key(s.name) = color_key(k.attribute_key)) t(txt)
+          WHERE CASE k.relation WHEN 'eq' THEN lower(t.txt) = lower(k.value) ELSE strpos(lower(t.txt), lower(k.value)) > 0 END)
+     END, false) AS ok) m
      GROUP BY p.id
      HAVING CASE v_match WHEN 'all' THEN bool_and(m.ok) ELSE bool_or(m.ok) END
      UNION

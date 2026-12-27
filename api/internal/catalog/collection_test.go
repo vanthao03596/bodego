@@ -22,6 +22,7 @@ func collectionShop(t *testing.T) *pgxpool.Pool {
 		  SELECT 'Áo ' || i, 'p' || i, 'active', 1 + i % 2, jsonb_build_object('material', 'Linen') FROM generate_series(1, 40) i;
 		INSERT INTO inventory_item (sku) SELECT 'S' || i FROM generate_series(1, 80) i;
 		INSERT INTO product_variant (product_id, inventory_item_id, price) SELECT 1 + i % 40, i, i * 10 FROM generate_series(1, 80) i;
+		INSERT INTO spec (name, type) VALUES ('Material', 'text');
 		INSERT INTO collection (title, handle, match_type) SELECT 'C' || i, 'c' || i, CASE WHEN i > 5 THEN 'any' ELSE 'all' END FROM generate_series(1, 9) i;
 		INSERT INTO collection_condition (collection_id, field, attribute_key, relation, value) VALUES
 		  (1, 'price', NULL, 'gt', '400'), (2, 'category', NULL, 'eq', '1'), (3, 'title', NULL, 'contains', 'áo'), (4, 'attribute', 'material', 'eq', 'linen'),
@@ -57,7 +58,7 @@ func rebuild(ctx context.Context, pool *pgxpool.Pool, products ...int64) error {
 	return NewRebuildWorker(pool).Work(ctx, &river.Job[RebuildArgs]{Args: RebuildArgs{ProductIDs: products}})
 }
 
-// changeProducts gives products another title, material, category and price, and returns which ones.
+// changeProducts gives products another title, attributes, category, price and spec, and returns which ones.
 func changeProducts(ctx context.Context, pool *pgxpool.Pool, random *rand.Rand) ([]int64, error) {
 	ids := make([]int64, 1+random.IntN(3))
 	for i := range ids {
@@ -69,6 +70,12 @@ func changeProducts(ctx context.Context, pool *pgxpool.Pool, random *rand.Rand) 
 		UPDATE product_variant SET price = $5 WHERE product_id IN (SELECT id FROM p) AND id % 2 = $6`,
 		ids, []string{"Áo x", "áo", "Quần", "xx", "100%_"}[random.IntN(5)], attributes[random.IntN(len(attributes))], random.IntN(3),
 		[]int64{0, 100, 400, 401, 499, 500}[random.IntN(6)], random.IntN(2))
+	if err != nil {
+		return nil, err
+	}
+	_, err = pool.Exec(ctx, `INSERT INTO product_spec (product_id, spec_id, type, text)
+		SELECT p.id, s.id, s.type, $2 FROM product p, spec s WHERE p.id = ANY ($1) AND s.name = 'Material' ORDER BY p.id
+		ON CONFLICT (product_id, spec_id) WHERE type <> 'choices' DO UPDATE SET text = EXCLUDED.text`, ids, []string{"linen", "Cotton", "Len"}[random.IntN(3)])
 	return ids, err
 }
 

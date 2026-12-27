@@ -27,14 +27,14 @@ const sent = (path: string) =>
 beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace', 'editor')
-  categories = [{ id: 6, name: 'Áo', productCount: 1 }]
+  categories = [{ id: 6, name: 'Áo', groups: [], productCount: 1 }]
   groups = [{ id: 3, name: 'VIP', minOrders: null, memberCount: 0 }]
   api.on['GET /v1/channels'] = () => page([])
   api.on['GET /v1/locations'] = () => page([])
   api.on['GET /v1/categories'] = () => page(categories)
   api.on['GET /v1/customer-groups'] = () => page(groups)
   api.on['POST /v1/categories'] = (body) => {
-    const added = { id: 8, productCount: 0, ...(body as { name: string }) }
+    const added = { id: 8, groups: [], productCount: 0, ...(body as { name: string }) }
     categories = [...categories, added]
     return added
   }

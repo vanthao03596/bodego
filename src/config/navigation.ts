@@ -20,6 +20,7 @@ import {
   ReportsIcon,
   RolesIcon,
   ShippingIcon,
+  SpecsIcon,
   SuppliersIcon,
   TaxesIcon,
   TransfersIcon,
@@ -57,6 +58,7 @@ const productsNavigation = linkOptions([
   { to: '/products', label: 'Sản phẩm', icon: ProductsIcon, needs: 'products.view' },
   { to: '/collections', label: 'Bộ sưu tập', icon: CollectionsIcon, needs: 'products.view' },
   { to: '/categories', label: 'Danh mục', icon: CategoriesIcon, needs: 'products.view' },
+  { to: '/specs', label: 'Thông số', icon: SpecsIcon, needs: 'products.view' },
   { to: '/colors', label: 'Bảng màu', icon: ColorsIcon, needs: 'products.view' },
 ])
 
