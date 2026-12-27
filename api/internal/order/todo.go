@@ -24,6 +24,16 @@ type Todo struct {
 	AbandonedAmount     int64  `json:"abandonedAmount"`
 }
 
+// balances is order_id and balance of the view order_balance, for all orders at once. The view
+// looks up the money of each order by itself, which is right for a few orders and slow for all.
+const balances = `(
+	SELECT o.id AS order_id, coalesce(p.net, 0) - (o.total - coalesce(l.amount, 0) - coalesce(f.adjustment, 0)) AS balance
+	FROM orders o
+	LEFT JOIN (SELECT order_id, sum(CASE WHEN kind = 'refund' THEN -amount ELSE amount END) AS net FROM payment_transaction
+	           WHERE status = 'success' AND kind IN ('sale', 'capture', 'refund') GROUP BY order_id) p ON p.order_id = o.id
+	LEFT JOIN (SELECT f.order_id, sum(l.amount) AS amount FROM refund_line l JOIN refund f ON f.id = l.refund_id GROUP BY f.order_id) l ON l.order_id = o.id
+	LEFT JOIN (SELECT order_id, sum(adjustment) AS adjustment FROM refund GROUP BY order_id) f ON f.order_id = o.id)`
+
 // CountTodo counts what waits right now. Days start at midnight in timezone.
 func CountTodo(ctx context.Context, db rest.DB, timezone string) (Todo, error) {
 	return rest.Row[Todo](ctx, db, `
@@ -39,7 +49,7 @@ func CountTodo(ctx context.Context, db rest.DB, timezone string) (Todo, error) {
 		         count(*) FILTER (WHERE in_return) AS open_returns, count(*) FILTER (WHERE in_return AND refused) AS refused_returns
 		  FROM (SELECT o.created_at, b.balance, `+needsShipping+` AS ship, `+needsReturn+` AS in_return,
 		               `+hasParcel("'delivered'")+` AS delivered, `+hasParcel("'refused'")+` AS refused
-		        FROM orders o JOIN order_balance b ON b.order_id = o.id) o) o
+		        FROM orders o JOIN `+balances+` b ON b.order_id = o.id) o) o
 		CROSS JOIN (
 		  SELECT count(*) AS abandoned_carts, coalesce(sum(l.subtotal), 0)::bigint AS abandoned_amount
 		  FROM cart c `+cartLines+` WHERE c.status = 'active' AND l.item_count > 0 AND `+abandoned+`) c`, timezone)

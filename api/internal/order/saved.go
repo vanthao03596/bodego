@@ -68,8 +68,12 @@ var cartLines = `CROSS JOIN LATERAL (SELECT coalesce(sum(x.quantity), 0) AS item
 				  FROM cart_line x WHERE x.cart_id = c.id) l`
 
 // abandoned is whether a customer left a cart "c" behind that they can be reached about.
+// The orders are looked up in three steps, as an index can't serve them joined by OR. The one on
+// email holds it in lower case; the exact email still has to match.
 const abandoned = `(NOT c.draft AND num_nonnulls(c.email, c.phone, c.customer_id) > 0 AND c.updated_at < now() - interval '1 hour'
-				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND (o.customer_id = c.customer_id OR o.email = c.email OR o.phone = c.phone)))`
+				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND o.customer_id = c.customer_id)
+				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND lower(o.email) = lower(c.email) AND o.email = c.email)
+				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND o.phone = c.phone))`
 
 func registerSavedDrafts(api huma.API, h handlers) {
 	type listInput struct {
