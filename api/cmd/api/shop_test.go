@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/vanthao03596/tanstack-admin/api/internal/demo"
@@ -571,11 +570,10 @@ func TestDemoShop(t *testing.T) {
 	if todo.Stock.IdleValue == nil || *todo.Stock.IdleValue == 0 {
 		t.Errorf("stock: %+v", todo.Stock)
 	}
-	tomorrow := time.Now().AddDate(0, 0, 1)
 	for period, points := range map[string]int{
 		"today": 24, "7d": 7, "30d": 30, "90d": 90, "30d&channelId=1": 30, "30d&compare=year": 30, "month": 0, "last_month": 0,
 		// Longer than the shop exists, by month.
-		"30d&from=" + tomorrow.AddDate(0, 0, -300).Format(time.DateOnly): 0,
+		"30d&from=" + shopDay(t, -299): 0,
 	} {
 		var s summary
 		b.want(200, "GET", "/v1/dashboard/summary?range="+period, "").decode(t, &s)
@@ -640,7 +638,7 @@ func TestDemoShop(t *testing.T) {
 	// Every list works with every way of sorting that the panel offers.
 	for path, sorts := range map[string][]string{
 		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "price-lists": {"name", "adjustmentBps"}, "channels": {"name"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},
-		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "transfers": {"createdAt", "expectedOn"}, "purchase-orders": {"createdAt", "expectedOn", "supplier", "total"}, "suppliers": {"name", "orderCount"}, "draft-orders": {"updatedAt", "customer", "subtotal"}, "categories": {"name"}, "users": {"name", "email", "createdAt"},
+		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "transfers": {"createdAt", "expectedOn"}, "purchase-orders": {"createdAt", "expectedOn", "supplier", "total"}, "suppliers": {"name", "orderCount"}, "draft-orders": {"updatedAt", "customer", "subtotal"}, "categories": {"name"}, "customer-groups": {"name"}, "locations": {"name"}, "users": {"name", "email", "createdAt"},
 	} {
 		for _, sort := range sorts {
 			b.want(200, "GET", "/v1/"+path+"?sort="+sort+"&dir=desc&page=1&pageSize=10&q=a", "")

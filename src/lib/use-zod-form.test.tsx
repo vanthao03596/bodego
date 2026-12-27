@@ -39,7 +39,7 @@ function TestForm({
       <TextField label="Name" error={formState.errors.name?.message} {...register('name')} />
       <TextField label="City" error={formState.errors.city?.message} {...register('city')} />
       <TextField label="Tag" {...register('tags.0')} />
-      <output>{formState.isDirty ? 'edited' : 'clean'}</output>
+      <output aria-label="State">{formState.isDirty ? 'edited' : 'clean'}</output>
       <button type="submit">Save</button>
       <button type="button" onClick={discard}>
         Discard
@@ -49,7 +49,7 @@ function TestForm({
 }
 
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label)
-const status = () => screen.getByRole('status').textContent
+const status = () => screen.getByLabelText('State').textContent
 
 async function replace(label: string, text: string) {
   const user = userEvent.setup()
