@@ -8,13 +8,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 
 import { Button, ButtonLink, Link, iconLook } from '../../components/button'
-import { Totals } from '../../components/cart-drawer'
+import { Totals, worksOut } from '../../components/cart-drawer'
 import { useCart } from '../../components/cart-provider'
 import { BackIcon } from '../../components/icons'
 import { Photo } from '../../components/photo'
 import { Message } from '../../components/problem-page'
 import { arrival, formatFee, formatMoney, phoneProblem } from '../../lib/format'
 import { pageHead } from '../../lib/head'
+import { sameQuantities, withAsked } from '../../lib/line-changes'
+import type { Asked } from '../../lib/line-changes'
 import type { Cart, Details } from '../../lib/shop'
 import { useShop } from '../../lib/use-shop'
 import { placeOrder, takeUnseenOrder } from '../../shop/cart.functions'
@@ -81,7 +83,7 @@ function check(details: Details): Problems {
 
 function Checkout({ cart }: { cart: Cart }) {
   const { site } = useShop()
-  const { save, settle, refresh, clear, busy, notice } = useCart()
+  const { asked, save, settle, refresh, clear, busy, notice } = useCart()
   const navigate = useNavigate()
   const form = useRef<HTMLFormElement>(null)
   const alert = useRef<HTMLDivElement>(null)
@@ -94,6 +96,7 @@ function Checkout({ cart }: { cart: Cart }) {
   const [refused, setRefused] = useState<Problems>({})
   const [problem, setProblem] = useState<string>()
 
+  const lines = withAsked(cart.lines, asked)
   const shippingId = cart.shipping.some((one) => one.id === way) ? way : cart.shippingId
   const all = { ...details, shippingId }
   const found = check(all)
@@ -131,13 +134,18 @@ function Checkout({ cart }: { cart: Cart }) {
     setProblem(undefined)
     const wrong = order.find((name) => found[name])
     if (wrong) return focus(wrong)
-    const now = await settle()
-    // Something was still being worked out. Nobody orders for a total they haven't seen.
-    if (now && now.total !== cart.total) {
-      setProblem(`Tổng tiền vừa đổi thành ${formatMoney(now.total)}. Xem lại rồi bấm Đặt hàng.`)
-      return
-    }
     try {
+      const now = await settle()
+      // Something was still being worked out. Nobody orders for a total they haven't seen.
+      if (now && now.total !== cart.total) {
+        setProblem(`Tổng tiền vừa đổi thành ${formatMoney(now.total)}. Xem lại rồi bấm Đặt hàng.`)
+        return
+      }
+      // The shop refused a quantity, which can leave the total as it was.
+      if (now && !sameQuantities(lines, now.lines)) {
+        setProblem('Số lượng trong giỏ vừa đổi. Xem lại rồi bấm Đặt hàng.')
+        return
+      }
       const result = await placeOrder({
         data: { details: all, paymentMethod: payment, total: cart.total },
       })
@@ -161,13 +169,17 @@ function Checkout({ cart }: { cart: Cart }) {
   }
 
   const ready = cart.inStock && (cart.shippingId !== 0 || !cart.needsShipping)
-  const items = <Items cart={cart} />
+  const changing = asked.size > 0 || undefined
+  const items = <Items cart={cart} asked={asked} />
   return (
     <>
       <Collapsible className="border-b border-border bg-tile md:hidden">
         <CollapsibleTrigger className="flex min-h-14 w-full items-center gap-2 border-0 bg-transparent px-4 text-base font-semibold">
-          Xem đơn hàng ({cart.count} món)
-          <span className="order-last ml-auto shrink-0 text-lg whitespace-nowrap">
+          Xem đơn hàng ({lines.reduce((sum, line) => sum + line.quantity, 0)} món)
+          <span
+            className={`order-last ml-auto shrink-0 text-lg whitespace-nowrap ${worksOut}`}
+            data-busy={changing}
+          >
             {formatMoney(cart.total)}
           </span>
         </CollapsibleTrigger>
@@ -317,7 +329,9 @@ function Checkout({ cart }: { cart: Cart }) {
           </Step>
           <div className="flex flex-col gap-4 md:hidden">
             <CodeForm cart={cart} />
-            <Totals cart={cart} label="Tổng cộng" />
+            <div className={worksOut} data-busy={changing}>
+              <Totals cart={cart} label="Tổng cộng" />
+            </div>
           </div>
           <div className="flex flex-col gap-3">
             <div ref={alert} role="alert" className="font-semibold text-sale empty:hidden">
@@ -359,7 +373,9 @@ function Checkout({ cart }: { cart: Cart }) {
         >
           {items}
           <CodeForm cart={cart} />
-          <Totals cart={cart} label="Tổng cộng" />
+          <div className={worksOut} data-busy={changing}>
+            <Totals cart={cart} label="Tổng cộng" />
+          </div>
         </aside>
       </main>
     </>
@@ -427,21 +443,29 @@ function ChoiceCard({
   )
 }
 
-function Items({ cart }: { cart: Cart }) {
+function Items({ cart, asked }: { cart: Cart; asked: Asked }) {
   return (
     <ul className="flex flex-col gap-3.5">
       {cart.lines.map((line) => (
-        <li key={line.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3">
+        <li
+          key={line.id}
+          className={`${asked.get(line.id) === 0 ? 'hidden' : 'grid'} grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3`}
+        >
           <div className="aspect-[5/6] overflow-hidden rounded-sm bg-white">
             <Photo id={line.imageId} alt="" />
           </div>
           <div className="min-w-0 text-sm">
             <p className="font-semibold break-words">{line.title}</p>
             <p className="text-muted-foreground">
-              {[line.variantTitle, `Số lượng ${line.quantity}`].filter(Boolean).join('. ')}
+              {[line.variantTitle, `Số lượng ${asked.get(line.id) ?? line.quantity}`]
+                .filter(Boolean)
+                .join('. ')}
             </p>
           </div>
-          <p className="text-sm font-semibold whitespace-nowrap">
+          <p
+            className={`text-sm font-semibold whitespace-nowrap ${worksOut}`}
+            data-busy={asked.size > 0 || undefined}
+          >
             {formatMoney(line.unitPrice * line.quantity - line.discount)}
           </p>
         </li>
