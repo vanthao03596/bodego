@@ -108,8 +108,7 @@ func (g group) columns() string {
 	return list + ","
 }
 
-// salesNumbers are the columns of SalesNumbers. s is the line's order_line_sales
-// and c the cost of its order: null if one of its products has none.
+// salesNumbers are the columns of SalesNumbers, from the lines in sold.
 const salesNumbers = `
 	count(DISTINCT o.id) FILTER (WHERE NOT before) AS orders,
 	coalesce(sum(l.quantity) FILTER (WHERE NOT before), 0)::bigint AS quantity,
@@ -117,18 +116,46 @@ const salesNumbers = `
 	coalesce(sum(s.goods) FILTER (WHERE NOT before), 0)::bigint AS goods,
 	coalesce(sum(s.discounts) FILTER (WHERE NOT before), 0)::bigint AS discounts,
 	coalesce(sum(s.returns) FILTER (WHERE NOT before), 0)::bigint AS returns,
-	coalesce(sum(s.goods - s.discounts - s.returns) FILTER (WHERE NOT before), 0)::bigint AS sales,
-	coalesce(sum(s.goods - s.discounts - s.returns) FILTER (WHERE before), 0)::bigint AS previous_sales,
-	CASE WHEN $8 THEN coalesce(sum(x.cost) FILTER (WHERE NOT before AND c.cost IS NOT NULL), 0)::bigint END AS cost,
-	CASE WHEN $8 THEN coalesce(sum(s.goods - s.discounts - s.returns - x.cost) FILTER (WHERE NOT before AND c.cost IS NOT NULL), 0)::bigint END AS profit,
-	CASE WHEN $8 THEN count(DISTINCT o.id) FILTER (WHERE NOT before AND c.cost IS NULL) END AS unknown_cost`
+	coalesce(sum(s.sales) FILTER (WHERE NOT before), 0)::bigint AS sales,
+	coalesce(sum(s.sales) FILTER (WHERE before), 0)::bigint AS previous_sales,
+	CASE WHEN $8 THEN coalesce(sum(s.cost) FILTER (WHERE NOT before AND NOT s.unknown), 0)::bigint END AS cost,
+	CASE WHEN $8 THEN coalesce(sum(s.sales - s.cost) FILTER (WHERE NOT before AND NOT s.unknown), 0)::bigint END AS profit,
+	CASE WHEN $8 THEN count(DISTINCT o.id) FILTER (WHERE NOT before AND s.unknown) END AS unknown_cost`
 
-const salesLines = `
-	FROM ` + orders + ` JOIN order_profit c ON c.order_id = o.id
-	JOIN order_line l ON l.order_id = o.id JOIN order_line_sales s ON s.order_line_id = l.id
-	LEFT JOIN product p ON p.id = l.product_id
-	CROSS JOIN LATERAL (SELECT coalesce(l.unit_cost, 0) * (l.quantity - s.restocked) AS cost) x
-	WHERE counted AND ($7::bigint = 0 OR p.category_id = $7)`
+// sold is the order_line_sales of each line in the report. OFFSET 0 and o.id keep
+// Postgres from working them out for all orders of the shop, which it does when
+// the view is joined. A cost is unknown when that of its order is in order_profit.
+const sold = `sold AS MATERIALIZED (
+	SELECT l.id, s.goods::bigint AS goods, s.discounts::bigint AS discounts, s.returns::bigint AS returns, s.returned,
+	       (s.goods - s.discounts - s.returns)::bigint AS sales, coalesce(l.unit_cost, 0) * (l.quantity - s.restocked) AS cost,
+	       bool_or(l.unit_cost IS NULL AND l.quantity > s.restocked) OVER (PARTITION BY o.id) AS unknown
+	FROM ` + orders + ` JOIN order_line l ON l.order_id = o.id
+	CROSS JOIN LATERAL (SELECT * FROM order_line_sales WHERE order_line_id = l.id AND order_id = o.id OFFSET 0) s
+	WHERE counted)`
+
+// places has the city_key of each way to write a city. It's slow, so not for every line.
+const places = `, place AS MATERIALIZED (
+	SELECT city, city_key(city) AS key FROM (SELECT DISTINCT o.shipping_address->>'city' AS city FROM ` + orders + `) c)`
+
+// salesRow is a row of the report, or all of them together.
+type salesRow struct {
+	Together bool
+	SalesRow
+}
+
+// salesBy selects the rows of a report and the one of all together.
+func salesBy(by group) string {
+	with, place := sold, ""
+	if by == groups["city"] {
+		by.id = `nullif(c.key, '')`
+		with += places
+		place = ` LEFT JOIN place c ON c.city = o.shipping_address->>'city'`
+	}
+	return `WITH ` + with + ` SELECT GROUPING(` + by.id + `) = 1 AS together, ` + by.columns() + salesNumbers + `
+		FROM ` + orders + ` JOIN order_line l ON l.order_id = o.id JOIN sold s ON s.id = l.id LEFT JOIN product p ON p.id = l.product_id` + place + `
+		WHERE $7::bigint = 0 OR p.category_id = $7
+		GROUP BY GROUPING SETS ((), (` + by.id + `))`
+}
 
 var salesSorts = map[string]string{
 	"name": rest.ByText("coalesce(name, '')"), "orders": "orders", "quantity": "quantity", "returned": "returned", "goods": "goods", "discounts": "discounts",
@@ -156,55 +183,56 @@ func readSales(ctx context.Context, db rest.DB, p period, in *salesInput) (Sales
 		return r, huma.Error403Forbidden("Vai trò của bạn không được xem giá vốn.")
 	}
 	args := []any{p.first, nextDay(p.last), p.previousFirst, nextDay(p.previousLast), p.previousUntil, in.ChannelID, in.CategoryID, costs}
-	var err error
 	if in.byTime() {
-		if r.Total, err = rest.Row[SalesNumbers](ctx, db, `SELECT `+salesNumbers+salesLines, args...); err != nil {
-			return r, err
-		}
-		rows, err := salesByTime(ctx, db, p, in.By, costs, args)
-		r.Page = whole(rows)
+		rows, total, err := salesByTime(ctx, db, p, in.By, costs, args)
+		r.Total, r.Page = total, whole(rows)
 		return r, err
 	}
 
-	by := groups[in.By]
-	totals, err := rest.Row[struct {
-		SalesNumbers
-		Rows int64
-	}](ctx, db, `SELECT `+salesNumbers+`, count(DISTINCT coalesce(`+by.id+`, '')) AS rows`+salesLines, args...)
-	if err != nil {
-		return r, err
-	}
-	r.Total = totals.SalesNumbers
-	r.Page.Total = int(totals.Rows)
-	r.PageCount = (r.Page.Total + in.PageSize - 1) / in.PageSize
 	dir := " DESC"
 	if in.Dir == "asc" {
 		dir = " ASC"
 	}
-	r.Items, err = rest.Rows[SalesRow](ctx, db, `SELECT * FROM (SELECT `+by.columns()+salesNumbers+salesLines+` GROUP BY 1) t
-		ORDER BY `+salesSorts[in.Sort]+dir+` NULLS LAST, id`+dir+` LIMIT $9 OFFSET $10`, append(args, in.PageSize, (in.Page-1)*in.PageSize)...)
-	if in.By == "customer" {
-		for i := range r.Items {
-			if r.Items[i].Name != nil {
-				customer.HideName(ctx, r.Items[i].Name)
-			}
-		}
+	// The first row is all of them together, also when the page has no others.
+	found, err := rest.Rows[struct {
+		Position, Rows int
+		salesRow
+	}](ctx, db, `SELECT * FROM (
+			SELECT *, count(*) OVER () - 1 AS rows, row_number() OVER (ORDER BY together DESC, `+salesSorts[in.Sort]+dir+` NULLS LAST, id`+dir+`) - 1 AS position
+			FROM (`+salesBy(groups[in.By])+`) t) t
+		WHERE position = 0 OR position > $10 AND position <= $10::bigint + $9 ORDER BY position`, append(args, in.PageSize, (in.Page-1)*in.PageSize)...)
+	if err != nil {
+		return r, err
 	}
-	return r, err
+	r.Total = found[0].SalesNumbers
+	r.Page.Total = found[0].Rows
+	r.PageCount = (r.Page.Total + in.PageSize - 1) / in.PageSize
+	r.Items = []SalesRow{}
+	for _, row := range found[1:] {
+		if in.By == "customer" && row.Name != nil {
+			customer.HideName(ctx, row.Name)
+		}
+		r.Items = append(r.Items, row.SalesRow)
+	}
+	return r, nil
 }
 
 // salesByTime has a row for every step of the period, also those that sold
 // nothing. The orders of the period before count on the day that they stand for.
-func salesByTime(ctx context.Context, db rest.DB, p period, unit string, costs bool, args []any) ([]SalesRow, error) {
+func salesByTime(ctx context.Context, db rest.DB, p period, unit string, costs bool, args []any) ([]SalesRow, SalesNumbers, error) {
 	p.unit = unit
-	found, err := rest.Rows[SalesRow](ctx, db, `
-		SELECT `+byTime.columns()+salesNumbers+salesLines+` GROUP BY 1`, append(args, unit, p.first.Location().String(), p.daysBetween())...)
+	var total SalesNumbers
+	found, err := rest.Rows[salesRow](ctx, db, salesBy(byTime), append(args, unit, p.first.Location().String(), p.daysBetween())...)
 	if err != nil {
-		return nil, err
+		return nil, total, err
 	}
 	at := map[string]SalesRow{}
 	for _, row := range found {
-		at[row.ID] = row
+		if row.Together {
+			total = row.SalesNumbers
+		} else {
+			at[row.ID] = row.SalesRow
+		}
 	}
 	rows := []SalesRow{}
 	for _, step := range p.points() {
@@ -215,5 +243,5 @@ func salesByTime(ctx context.Context, db rest.DB, p period, unit string, costs b
 		row.ID, row.From, row.To = step.Date, &step.Date, &step.Until
 		rows = append(rows, row)
 	}
-	return rows, nil
+	return rows, total, nil
 }
