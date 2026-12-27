@@ -2,14 +2,19 @@ package catalog
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
+	"errors"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"io"
+	"strings"
 	"testing"
+	"time"
 )
 
 // stripes is green in the middle square and red outside of it.
@@ -60,7 +65,7 @@ func TestMakeThumb(t *testing.T) {
 		"upright, noted":  {withOrientation(asJPEG(t, stripes(1200, 600, green)), 1), "jpeg", 255},
 		"the largest one": {asPNG(t, stripes(2000, 2000, green)), "jpeg", 255},
 	} {
-		thumb := makeThumb(c.data)
+		thumb, _ := makeThumb(t.Context(), c.data)
 		img, format, err := image.Decode(bytes.NewReader(thumb))
 		if err != nil || format != c.format || img.Bounds() != image.Rect(0, 0, thumbSide, thumbSide) {
 			t.Errorf("%s: %s, %v", name, format, err)
@@ -88,9 +93,38 @@ func TestMakeThumb(t *testing.T) {
 		"turned photo":    withOrientation(asJPEG(t, stripes(1200, 600, green)), 6),
 		"part of a GIF":   animation.Bytes(),
 	} {
-		if thumb := makeThumb(data); thumb == nil || len(thumb) > 0 {
+		if thumb, _ := makeThumb(t.Context(), data); len(thumb) > 0 {
 			t.Errorf("%s: %d bytes, want the image itself", name, len(thumb))
 		}
+	}
+}
+
+// slowPhoto is a small JPEG that takes minutes to unpack: a photo of 4 million
+// pixels that claims to be made sharper thousands of times.
+func slowPhoto() []byte {
+	photo := []byte("\xff\xd8" +
+		"\xff\xc2\x00\x0b\x08\x07\xd0\x07\xd0\x01\x01\x11\x00" + // Progressive, 2000 x 2000, gray.
+		"\xff\xc4\x00\x14\x10\x01" + strings.Repeat("\x00", 15) + "\xe0") // The code 0 is: skip 16384 blocks and more.
+	pass := "\xff\xda\x00\x08\x01\x01\x00\x01\x3f\x10" + "\x7f\xfe\xff\x00\xfc" // Skips all, twice 32767 blocks.
+	return append(append(photo, strings.Repeat(pass, 100_000)...), "\xff\xd9"...)
+}
+
+func TestThumbOfHostileFile(t *testing.T) {
+	start := time.Now()
+	if thumb, err := makeThumb(t.Context(), slowPhoto()); !errors.Is(err, context.DeadlineExceeded) || thumb != nil {
+		t.Errorf("slow photo: %d bytes, %v", len(thumb), err)
+	}
+	if took := time.Since(start); took > 3*maxThumbTime { // Room for a busy machine.
+		t.Errorf("slow photo took %v", took)
+	}
+
+	image.RegisterFormat("mistake", "mistake", func(io.Reader) (image.Image, error) {
+		panic("out of range")
+	}, func(io.Reader) (image.Config, error) {
+		return image.Config{Width: 200, Height: 200}, nil
+	})
+	if thumb, err := makeThumb(t.Context(), []byte("mistake")); err == nil || thumb != nil {
+		t.Errorf("panic in a decoder: %d bytes, %v", len(thumb), err)
 	}
 }
 
