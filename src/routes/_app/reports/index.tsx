@@ -2,6 +2,7 @@ import { Link, createFileRoute, linkOptions } from '@tanstack/react-router'
 
 import { Card, CardHeader, PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
+import { usePermissions } from '../../../lib/auth/auth'
 
 export const Route = createFileRoute('/_app/reports/')({
   head: () => ({ meta: [{ title: pageTitle('Báo cáo') }] }),
@@ -40,14 +41,32 @@ const groups = [
       },
     ]),
   },
-]
+  {
+    title: 'Kho',
+    needs: 'inventory.view',
+    reports: linkOptions([
+      {
+        to: '/reports/stock',
+        label: 'Xuất nhập tồn',
+        about: 'Đầu kỳ, nhập, xuất, cuối kỳ của từng mặt hàng, từng địa điểm, và giá trị còn lại.',
+      },
+      {
+        to: '/reports/stock-health',
+        label: 'Hàng sắp hết và tồn lâu',
+        about: 'Còn đủ bán mấy ngày, món nào lâu không ai mua, bao nhiêu vốn đang nằm trong kho.',
+      },
+    ]),
+  },
+] as const
 
 function ReportsPage() {
+  const can = usePermissions()
+  const shown = groups.filter((group) => !('needs' in group) || can(group.needs))
   return (
     <div className="space-y-page">
       <PageHeader title="Báo cáo" />
       <div className="grid items-start gap-page lg:grid-cols-2">
-        {groups.map(({ title, reports }) => (
+        {shown.map(({ title, reports }) => (
           <Card key={title}>
             <CardHeader title={title} />
             <ul className="mt-3 divide-y divide-divider border-t border-divider">

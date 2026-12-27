@@ -7,6 +7,8 @@ import {
   paymentListSchema,
   paymentReportSchema,
   salesReportSchema,
+  stockHealthSchema,
+  stockReportSchema,
   taxDocumentsSchema,
   taxReportSchema,
   unpaidReportSchema,
@@ -31,3 +33,5 @@ export const paymentList = report('payments/entries', paymentListSchema)
 export const unpaidReport = report('unpaid', unpaidReportSchema)
 export const taxReport = report('tax', taxReportSchema)
 export const taxDocuments = report('tax/entries', taxDocumentsSchema)
+export const stockReport = report('stock', stockReportSchema)
+export const stockHealth = report('stock-health', stockHealthSchema)

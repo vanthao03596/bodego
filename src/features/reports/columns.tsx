@@ -50,3 +50,6 @@ export function Change({ current, previous }: { current: number; previous: numbe
     </span>
   )
 }
+
+/** Its name in a file, unless the product has only one. */
+export const ownVariant = (variant: string | null) => (variant === 'Default Title' ? null : variant)

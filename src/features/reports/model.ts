@@ -202,3 +202,91 @@ export type TaxDocument = z.infer<typeof taxDocumentSchema>
 export const taxDocumentsSchema = pageSchema(taxDocumentSchema).and(
   z.object({ ...days, totals: taxTotalsSchema }),
 )
+
+const stockNumbers = {
+  opening: z.number(),
+  in: z.number(),
+  out: z.number(),
+  /** opening + in - out */
+  closing: z.number(),
+  /** What `in` and `out` are: received + returned - shipped + transferred + adjusted. */
+  received: z.number(),
+  returned: z.number(),
+  shipped: z.number(),
+  transferred: z.number(),
+  adjusted: z.number(),
+  /** `closing` at today's cost. Null without `costs.view`, like the number of items without a cost. */
+  value: z.number().nullable(),
+  unknownCost: z.number().nullable(),
+}
+const stockRowSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  /** Null for a location. */
+  variant: z.string().nullable(),
+  sku: z.string().nullable(),
+  ...stockNumbers,
+})
+export type StockRow = z.infer<typeof stockRowSchema>
+export const stockReportSchema = pageSchema(stockRowSchema).and(
+  z.object({ ...days, totals: z.object(stockNumbers) }),
+)
+export const stockSortKeys = [
+  'name',
+  'opening',
+  'in',
+  'out',
+  'closing',
+  'received',
+  'returned',
+  'shipped',
+  'transferred',
+  'adjusted',
+  'value',
+] as const
+export type StockSortKey = (typeof stockSortKeys)[number]
+
+export const stockHealthGroups = ['low', 'idle', 'all'] as const
+export const stockHealthSortKeys = [
+  'daysLeft',
+  'name',
+  'available',
+  'sold',
+  'incoming',
+  'onHand',
+  'lastSoldAt',
+  'value',
+] as const
+export type StockHealthSortKey = (typeof stockHealthSortKeys)[number]
+
+const stockHealthRowSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  variant: z.string(),
+  sku: z.string(),
+  available: z.number(),
+  incoming: z.number(),
+  onHand: z.number(),
+  /** Ordered in the last 30 days. */
+  sold: z.number(),
+  /** Null if nothing sells. */
+  daysLeft: z.number().nullable(),
+  lastSoldAt: z.string().nullable(),
+  /** Null without `costs.view`, and if the item has no cost. */
+  value: z.number().nullable(),
+})
+export type StockHealthRow = z.infer<typeof stockHealthRowSchema>
+const stockHealthGroupSchema = z.object({
+  items: z.number(),
+  value: z.number().nullable(),
+  unknownCost: z.number().nullable(),
+})
+export const stockHealthSchema = pageSchema(stockHealthRowSchema).and(
+  z.object({
+    groups: z.object({
+      low: stockHealthGroupSchema,
+      idle: stockHealthGroupSchema,
+      all: stockHealthGroupSchema,
+    }),
+  }),
+)

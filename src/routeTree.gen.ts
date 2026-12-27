@@ -58,6 +58,8 @@ import { Route as AppProductsNewRouteImport } from './routes/_app/products_/new'
 import { Route as AppReportsIndexRouteImport } from './routes/_app/reports/index'
 import { Route as AppReportsPaymentsRouteImport } from './routes/_app/reports/payments'
 import { Route as AppReportsSalesRouteImport } from './routes/_app/reports/sales'
+import { Route as AppReportsStockRouteImport } from './routes/_app/reports/stock'
+import { Route as AppReportsStockHealthRouteImport } from './routes/_app/reports/stock-health'
 import { Route as AppReportsTaxRouteImport } from './routes/_app/reports/tax'
 import { Route as AppReportsUnpaidRouteImport } from './routes/_app/reports/unpaid'
 import { Route as AppRolesRoleIdRouteImport } from './routes/_app/roles_/$roleId'
@@ -319,6 +321,16 @@ const AppReportsSalesRoute = AppReportsSalesRouteImport.update({
   path: '/reports/sales',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReportsStockRoute = AppReportsStockRouteImport.update({
+  id: '/reports/stock',
+  path: '/reports/stock',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsStockHealthRoute = AppReportsStockHealthRouteImport.update({
+  id: '/reports/stock-health',
+  path: '/reports/stock-health',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppReportsTaxRoute = AppReportsTaxRouteImport.update({
   id: '/reports/tax',
   path: '/reports/tax',
@@ -430,6 +442,8 @@ export interface FileRoutesByFullPath {
   '/products/new': typeof AppProductsNewRoute
   '/reports/payments': typeof AppReportsPaymentsRoute
   '/reports/sales': typeof AppReportsSalesRoute
+  '/reports/stock': typeof AppReportsStockRoute
+  '/reports/stock-health': typeof AppReportsStockHealthRoute
   '/reports/tax': typeof AppReportsTaxRoute
   '/reports/unpaid': typeof AppReportsUnpaidRoute
   '/roles/$roleId': typeof AppRolesRoleIdRoute
@@ -482,6 +496,8 @@ export interface FileRoutesByTo {
   '/products/new': typeof AppProductsNewRoute
   '/reports/payments': typeof AppReportsPaymentsRoute
   '/reports/sales': typeof AppReportsSalesRoute
+  '/reports/stock': typeof AppReportsStockRoute
+  '/reports/stock-health': typeof AppReportsStockHealthRoute
   '/reports/tax': typeof AppReportsTaxRoute
   '/reports/unpaid': typeof AppReportsUnpaidRoute
   '/roles/$roleId': typeof AppRolesRoleIdRoute
@@ -548,6 +564,8 @@ export interface FileRoutesById {
   '/_app/products_/new': typeof AppProductsNewRoute
   '/_app/reports/payments': typeof AppReportsPaymentsRoute
   '/_app/reports/sales': typeof AppReportsSalesRoute
+  '/_app/reports/stock': typeof AppReportsStockRoute
+  '/_app/reports/stock-health': typeof AppReportsStockHealthRoute
   '/_app/reports/tax': typeof AppReportsTaxRoute
   '/_app/reports/unpaid': typeof AppReportsUnpaidRoute
   '/_app/roles_/$roleId': typeof AppRolesRoleIdRoute
@@ -614,6 +632,8 @@ export interface FileRouteTypes {
     | '/products/new'
     | '/reports/payments'
     | '/reports/sales'
+    | '/reports/stock'
+    | '/reports/stock-health'
     | '/reports/tax'
     | '/reports/unpaid'
     | '/roles/$roleId'
@@ -666,6 +686,8 @@ export interface FileRouteTypes {
     | '/products/new'
     | '/reports/payments'
     | '/reports/sales'
+    | '/reports/stock'
+    | '/reports/stock-health'
     | '/reports/tax'
     | '/reports/unpaid'
     | '/roles/$roleId'
@@ -731,6 +753,8 @@ export interface FileRouteTypes {
     | '/_app/products_/new'
     | '/_app/reports/payments'
     | '/_app/reports/sales'
+    | '/_app/reports/stock'
+    | '/_app/reports/stock-health'
     | '/_app/reports/tax'
     | '/_app/reports/unpaid'
     | '/_app/roles_/$roleId'
@@ -1108,6 +1132,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReportsSalesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/reports/stock': {
+      id: '/_app/reports/stock'
+      path: '/reports/stock'
+      fullPath: '/reports/stock'
+      preLoaderRoute: typeof AppReportsStockRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports/stock-health': {
+      id: '/_app/reports/stock-health'
+      path: '/reports/stock-health'
+      fullPath: '/reports/stock-health'
+      preLoaderRoute: typeof AppReportsStockHealthRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/reports/tax': {
       id: '/_app/reports/tax'
       path: '/reports/tax'
@@ -1383,6 +1421,8 @@ interface AppRouteChildren {
   AppProductsNewRoute: typeof AppProductsNewRoute
   AppReportsPaymentsRoute: typeof AppReportsPaymentsRoute
   AppReportsSalesRoute: typeof AppReportsSalesRoute
+  AppReportsStockRoute: typeof AppReportsStockRoute
+  AppReportsStockHealthRoute: typeof AppReportsStockHealthRoute
   AppReportsTaxRoute: typeof AppReportsTaxRoute
   AppReportsUnpaidRoute: typeof AppReportsUnpaidRoute
   AppRolesRoleIdRoute: typeof AppRolesRoleIdRoute
@@ -1432,6 +1472,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppProductsNewRoute: AppProductsNewRoute,
   AppReportsPaymentsRoute: AppReportsPaymentsRoute,
   AppReportsSalesRoute: AppReportsSalesRoute,
+  AppReportsStockRoute: AppReportsStockRoute,
+  AppReportsStockHealthRoute: AppReportsStockHealthRoute,
   AppReportsTaxRoute: AppReportsTaxRoute,
   AppReportsUnpaidRoute: AppReportsUnpaidRoute,
   AppRolesRoleIdRoute: AppRolesRoleIdRoute,
