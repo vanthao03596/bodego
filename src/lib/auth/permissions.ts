@@ -55,7 +55,7 @@ export const permissionGroups = [
   {
     label: 'Dữ liệu nhạy cảm',
     permissions: {
-      'costs.view': 'Xem giá vốn, và sửa nếu sửa được sản phẩm',
+      'costs.view': 'Xem giá vốn và lãi của đơn, sửa giá vốn nếu sửa được sản phẩm',
       'contacts.view': 'Xem đầy đủ SĐT, email, địa chỉ khách và ghi chú đơn',
       export: 'Xuất danh sách ra file',
     },

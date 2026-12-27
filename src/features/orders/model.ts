@@ -53,6 +53,8 @@ export const orderRowSchema = z.object({
   total: z.number().int(),
   /** Above zero the shop owes the customer; below zero the customer still has to pay. */
   balance: z.number().int(),
+  /** Null when a cost isn't known, or for people who may not see costs. */
+  profit: z.number().int().nullable(),
   itemCount: z.number().int(),
   financialStatus: z.string(),
   fulfillmentStatus: z.string(),
@@ -98,6 +100,14 @@ export const orderSchema = z.object({
   paid: z.number().int(),
   refunded: z.number().int(),
   balance: z.number().int(),
+  /** What the products bring in and cost, after returns. Null for people who may not see costs. */
+  profit: z
+    .object({
+      goods: z.number().int(),
+      /** Null when the cost of a product isn't known. */
+      cost: z.number().int().nullable(),
+    })
+    .nullable(),
   lines: z.array(
     z.object({
       id: z.number().int(),
@@ -107,6 +117,8 @@ export const orderSchema = z.object({
       variantTitle: z.string().nullable(),
       sku: z.string().nullable(),
       unitPrice: z.number().int(),
+      /** What one cost the shop when it was ordered. */
+      unitCost: z.number().int().nullable(),
       quantity: z.number().int(),
       removed: z.number().int(),
       returned: z.number().int(),

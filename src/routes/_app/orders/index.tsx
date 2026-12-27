@@ -11,7 +11,7 @@ import { rememberQueue } from '../../../features/orders/queue'
 import { usePermissions } from '../../../lib/auth/auth'
 import { loadQuery } from '../../../lib/route-loading'
 import { useListSelection } from '../../../lib/use-list-selection'
-import { columns } from './-components/columns'
+import { useOrderColumns } from './-components/columns'
 
 export const Route = createFileRoute('/_app/orders/')({
   loaderDeps: ({ search }) => search,
@@ -29,6 +29,7 @@ function OrdersResults() {
   const search = Route.useSearch()
   const [peeking, setPeeking] = useState<OrderRow | null>(null)
   const can = usePermissions()
+  const columns = useOrderColumns()
   const canAct = orderActionPermissions.some(can)
   const selection = useListSelection({ data, search, list: ordersResource.api.list })
   useEffect(() => rememberQueue(data.items.map(({ id }) => id)), [data])

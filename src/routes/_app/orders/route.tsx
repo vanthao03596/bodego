@@ -27,7 +27,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { formatDate } from '../../../lib/format'
 import { useOpenView } from '../../../lib/list-settings'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { columns } from './-components/columns'
+import { useOrderColumns } from './-components/columns'
 
 const search = createListSearch({
   sortKeys: orderSortKeys,
@@ -62,6 +62,7 @@ function describeDays(from: string | undefined, to: string | undefined) {
 function OrdersLayout() {
   const { state, needs, financial, fulfillment, delivery, from, to } = Route.useSearch()
   const canEdit = useCan('orders.edit')
+  const columns = useOrderColumns()
   const { data: counts } = useQuery(orderCountsQuery)
 
   const tabs: Array<{

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { strFromU8, unzipSync } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,6 +25,7 @@ const order: OrderRow = {
   itemCount: 2,
   total: 330_000,
   balance: 0,
+  profit: 120_000,
 }
 const paid: SavedView = {
   id: 5,
@@ -349,6 +350,36 @@ describe('exporting', () => {
     expect(rows[0]).not.toContain('Ngày')
     expect(asked.map(String)).toEqual(['financial=paid&sort=createdAt&dir=desc'])
     await screen.findByText('Đã xuất 130 dòng.')
+  })
+
+  it('has the profit only for those who may see costs', async () => {
+    api.on['GET /v1/orders/export'] = () => ({
+      items: [order],
+      total: 1,
+      page: 1,
+      pageSize: 10_000,
+      pageCount: 1,
+    })
+    // Chosen while they still could.
+    api.on['GET /v1/list-settings'] = () => ({
+      views: [],
+      columns: [{ list: 'orders', ordered: ['total', 'profit'], hidden: [] }],
+    })
+    api.signedIn = staff(7, 'Grace', ['orders.view', 'export'])
+    await openApp('/orders')
+    await userEvent.click(await button('Xuất file'))
+    const [header] = await sheetRows()
+    expect(header).not.toContain('Lãi gộp')
+    expect(screen.queryByRole('columnheader', { name: 'Lãi gộp' })).toBeNull()
+
+    cleanup()
+    saved.length = 0
+    api.signedIn = staff(8, 'Kim', ['orders.view', 'products.view', 'costs.view', 'export'])
+    await openApp('/orders')
+    await screen.findByRole('columnheader', { name: 'Lãi gộp' })
+    await userEvent.click(await button('Xuất file'))
+    const [titles, row] = await sheetRows()
+    expect(row[titles.indexOf('Lãi gộp')]).toBe('120000')
   })
 
   it('is only for those who may', async () => {

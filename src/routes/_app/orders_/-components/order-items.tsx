@@ -132,13 +132,31 @@ function Parts({ order, parts }: { order: Order; parts: ReadonlyArray<Part> }) {
     <ul className="divide-y divide-divider">
       {parts.map(({ lineId, quantity }, index) => {
         const line = order.lines.find(({ id }) => id === lineId)
-        return line && <Item key={`${lineId}-${index}`} line={line} quantity={quantity} />
+        return (
+          line && (
+            <Item
+              key={`${lineId}-${index}`}
+              line={line}
+              quantity={quantity}
+              costs={order.profit !== null}
+            />
+          )
+        )
       })}
     </ul>
   )
 }
 
-function Item({ line, quantity }: { line: Order['lines'][number]; quantity: number }) {
+function Item({
+  line,
+  quantity,
+  costs,
+}: {
+  line: Order['lines'][number]
+  quantity: number
+  /** Whether this person may see them. */
+  costs: boolean
+}) {
   const name = variantName(line.title, line.variantTitle)
   return (
     <li className="flex items-start gap-3 py-3">
@@ -157,6 +175,11 @@ function Item({ line, quantity }: { line: Order['lines'][number]; quantity: numb
           </AreaLink>
         )}
         {line.sku && <p className="text-muted-foreground">SKU {line.sku}</p>}
+        {costs && (
+          <p className="text-muted-foreground">
+            {line.unitCost === null ? 'Chưa có giá vốn' : `Giá vốn ${formatMoney(line.unitCost)}`}
+          </p>
+        )}
         {Object.entries(line.properties ?? {}).map(([key, value]) => (
           <p key={key} className="text-muted-foreground">
             {propertyLabel(key)}: {String(value)}
