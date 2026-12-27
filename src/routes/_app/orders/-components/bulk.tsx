@@ -183,7 +183,22 @@ function useLeft(orders: Array<OrderRow>) {
 
 function OrderList({ columns = false, children }: { columns?: boolean; children: ReactNode }) {
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the keys come from its inputs
     <ul
+      // A barcode scanner ends every number with Enter, which would submit all the orders after the
+      // first one. It goes to the next box instead, and from the last one to the submit button.
+      onKeyDown={(event) => {
+        const box = event.target
+        if (event.key !== 'Enter' || !(box instanceof HTMLInputElement)) return
+        event.preventDefault()
+        if (event.repeat) return
+        const boxes = [...event.currentTarget.querySelectorAll('input')]
+        const next = boxes[boxes.indexOf(box) + 1]
+        if (next) {
+          next.focus()
+          next.select() // As Tab does.
+        } else box.form?.querySelector<HTMLElement>('[type=submit]')?.focus()
+      }}
       className={cn(
         '-mx-1 grid max-h-[45vh] gap-3 overflow-y-auto px-1 py-0.5 text-sm',
         columns && 'sm:grid-cols-2',

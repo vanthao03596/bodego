@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { BadgeTone } from '../../components/ui'
 import { toLocalInput } from '../../lib/format'
 import { variantColorSchema } from '../colors/api'
+import { numberOf, numberText } from '../../lib/numbers'
 import { moneyText, optionalMoney, requiredMoney } from '../../lib/money'
 
 export const productStatuses = ['draft', 'active', 'archived'] as const
@@ -66,6 +67,18 @@ export const productSchema = z.object({
   description: z.string(),
   images: z.array(imageSchema),
   categoryId: z.number().int().nullable(),
+  /** What the shop has in its list of specs. Which field is filled in depends on the type. */
+  specs: z.array(
+    z.object({
+      id: z.number().int(),
+      name: z.string(),
+      values: z.array(z.object({ id: z.number().int(), name: z.string() })),
+      text: z.string().nullable(),
+      number: z.number().nullable(),
+      yes: z.boolean().nullable(),
+    }),
+  ),
+  /** Specs that only this product has. */
   attributes: z.record(z.string(), z.string()),
   options: z.array(optionSchema),
   variants: z.array(
@@ -159,6 +172,39 @@ const withoutHiddenCost = ({
 > & { unitCost?: number | null } =>
   costHidden && unitCost === null ? variant : { ...variant, unitCost }
 
+const specFormSchema = z
+  .object({
+    /** Of the spec. */
+    id: z.number(),
+    valueIds: z.array(z.number()),
+    text: z.string().trim().max(2000, 'Nhập tối đa 2.000 ký tự.'),
+    number: z.string(),
+    yes: z.enum(['', 'yes', 'no']),
+  })
+  .transform(({ number: typed, yes, ...spec }, context) => {
+    const number = numberOf('percent', typed)
+    if (number === null && typed.trim()) {
+      context.addIssue({ code: 'custom', path: ['number'], message: 'Nhập một số.' })
+    }
+    return {
+      ...spec,
+      ...(number !== null && { number }),
+      ...(yes && { yes: yes === 'yes' }),
+    }
+  })
+/** One that is filled in. */
+export type SpecForm = z.input<typeof specFormSchema>
+
+export const blankSpec = (id: number): SpecForm => ({
+  id,
+  valueIds: [],
+  text: '',
+  number: '',
+  yes: '',
+})
+export const isBlankSpec = ({ valueIds, text, number, yes }: SpecForm) =>
+  valueIds.length === 0 && !text.trim() && !number && !yes
+
 export const handlePattern = /^[a-z0-9]+(-[a-z0-9]+)*$/
 export const handleField = z
   .string()
@@ -172,13 +218,14 @@ export const productFormSchema = z.object({
   status: z.enum(productStatuses),
   description: z.string().max(50_000, 'Nội dung quá dài.'),
   images: z.array(imageSchema),
+  specs: z.array(specFormSchema),
   attributes: z
     .array(z.object({ name: z.string().trim(), value: z.string().trim() }))
     .transform((rows, context) => {
       const filled = rows.filter(({ name, value }) => name || value)
       const names = filled.map(({ name }) => name)
       if (names.includes('') || new Set(names).size < names.length) {
-        context.addIssue({ code: 'custom', message: 'Mỗi thông tin cần một tên riêng.' })
+        context.addIssue({ code: 'custom', message: 'Mỗi thông số cần một tên riêng.' })
       }
       return Object.fromEntries(filled.map(({ name, value }) => [name, value]))
     }),
@@ -228,6 +275,15 @@ export function toProductForm(product: Product): ProductForm {
     status: product.status,
     description: product.description,
     images: product.images,
+    specs: product.specs
+      .map(({ id, values, text, number, yes }) => ({
+        id,
+        valueIds: values.map((value) => value.id),
+        text: text ?? '',
+        number: numberText('percent', number),
+        yes: yes === null ? ('' as const) : yes ? ('yes' as const) : ('no' as const),
+      }))
+      .toSorted((a, b) => a.id - b.id),
     attributes: Object.entries(product.attributes).map(([name, value]) => ({ name, value })),
     categoryId: product.categoryId,
     channels: product.channels.map(({ channelId, publishAt }) => ({

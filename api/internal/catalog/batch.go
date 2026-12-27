@@ -26,7 +26,7 @@ type BatchCount struct {
 	Changed int64 `json:"changed"`
 }
 
-func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Context, pgx.Tx) error) {
+func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Context, pgx.Tx, ...int64) error) {
 	type input struct{ Body BatchChange }
 	rest.Handle(api, http.MethodPost, "/v1/products/batch", "Change several products, all of them or none", func(ctx context.Context, in *input) (*rest.Output[BatchCount], error) {
 		var out BatchCount
@@ -71,7 +71,7 @@ func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 					return err
 				}
 			}
-			return refresh(ctx, tx)
+			return refresh(ctx, tx, ids...)
 		})
 		if err != nil {
 			return nil, err

@@ -161,7 +161,10 @@ func saveCollectionParts(ctx context.Context, tx pgx.Tx, id int64, in Collection
 }
 
 // RebuildArgs is the job that works out again which products each collection has.
-type RebuildArgs struct{}
+type RebuildArgs struct {
+	// The products that changed. Without them it's all products, as in jobs from before this field.
+	ProductIDs []int64 `json:"productIds,omitempty"`
+}
 
 // Kind names the job in the queue.
 func (RebuildArgs) Kind() string { return "collections_rebuild" }
@@ -176,7 +179,7 @@ type RebuildWorker struct {
 func NewRebuildWorker(pool *pgxpool.Pool) *RebuildWorker { return &RebuildWorker{pool: pool} }
 
 // Work rebuilds one collection at a time, so no lock is held for long.
-func (w *RebuildWorker) Work(ctx context.Context, _ *river.Job[RebuildArgs]) error {
+func (w *RebuildWorker) Work(ctx context.Context, job *river.Job[RebuildArgs]) error {
 	rows, err := w.pool.Query(ctx, `SELECT DISTINCT collection_id FROM collection_condition ORDER BY 1`)
 	if err != nil {
 		return err
@@ -187,7 +190,7 @@ func (w *RebuildWorker) Work(ctx context.Context, _ *river.Job[RebuildArgs]) err
 	}
 	for _, id := range ids {
 		// A collection deleted in the meantime is not an error.
-		if _, err := w.pool.Exec(ctx, `SELECT rebuild_collection(id) FROM collection WHERE id = $1`, id); err != nil {
+		if _, err := w.pool.Exec(ctx, `SELECT rebuild_collection(id, $2) FROM collection WHERE id = $1`, id, job.Args.ProductIDs); err != nil {
 			return err
 		}
 	}

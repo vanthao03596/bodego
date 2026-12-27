@@ -15,6 +15,7 @@ import {
 import { productStatusLabels } from '../products/model'
 import { purchaseStatusLabels } from '../purchase-orders/model'
 import { rateBasisLabels } from '../shipping/model'
+import { specTypeLabels } from '../specs/api'
 import { paymentTermsLabels } from '../suppliers/model'
 import { userStatusLabels } from '../users/model'
 
@@ -38,6 +39,7 @@ export const activitySubjectLabels = {
   roles: 'vai trò',
   collections: 'bộ sưu tập',
   categories: 'danh mục',
+  specs: 'thông số',
   colors: 'màu',
   channels: 'kênh bán hàng',
   'customer-groups': 'nhóm khách hàng',
@@ -101,7 +103,17 @@ const fieldLabels: Record<string, string> = {
   images: 'Ảnh',
   imageId: 'Ảnh',
   categoryId: 'Danh mục',
-  attributes: 'Thông tin thêm',
+  attributes: 'Thông số riêng',
+  specs: 'Thông số',
+  groups: 'Mẫu thông số',
+  values: 'Giá trị',
+  type: 'Cách nhập',
+  unit: 'Đơn vị',
+  text: 'Nội dung',
+  number: 'Số',
+  yes: 'Có hoặc không',
+  needed: 'Cần điền',
+  highlight: 'Nổi bật',
   options: 'Tùy chọn',
   hex: 'Mã màu',
   hex2: 'Mã màu thứ hai',
@@ -199,6 +211,7 @@ const valueLabels: Record<string, Record<string, string>> = {
   status: { ...discountStatusLabels, ...productStatusLabels },
   method: discountMethodLabels,
   kind: discountKindLabels,
+  type: specTypeLabels,
   valueType: valueTypeLabels,
   state: customerStateLabels,
   matchType: matchTypeLabels,
