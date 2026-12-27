@@ -183,8 +183,8 @@ export function DataTable<TRow, TSortKey extends string = never>({
         <thead
           className={cn(
             'text-xs text-muted-foreground *:*:bg-surface *:*:shadow-[inset_0_-1px_var(--color-border)]',
-            // Below the header of the app, while the page scrolls.
-            !scrolls && '*:*:sticky *:*:top-[calc(3.5rem+env(safe-area-inset-top))] *:*:z-10',
+            // In view while the page scrolls. A phone gets cards instead, so no header is above it.
+            !scrolls && '*:*:sticky *:*:top-0 *:*:z-10',
           )}
         >
           <tr>

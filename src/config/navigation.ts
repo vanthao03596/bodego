@@ -28,12 +28,13 @@ import type { SessionUser } from '../lib/auth/session'
 export const homeLink = linkOptions({ to: '/' })
 
 /**
- * Sidebar entries. `linkOptions` type-checks each `to` against the route tree,
- * so a typo or a deleted route is a compile error. Add each new list page here:
- * the search box finds pages from the same lists.
+ * Sidebar entries, one list for each group. The first page of a group stands for it in the
+ * sidebar, and the others show under it while one of them is open. The home page and the search
+ * box use the same lists, so add each new list page here. `linkOptions` type-checks each `to`
+ * against the route tree, so a typo or a deleted route is a compile error.
  * Without `needs`, everyone on staff sees the page; with several, any one of them is enough.
  */
-export const homeNavigation = linkOptions([
+const homeNavigation = linkOptions([
   {
     to: '/dashboard',
     label: 'Tổng quan',
@@ -43,51 +44,77 @@ export const homeNavigation = linkOptions([
   },
 ])
 
-export const shopNavigation = linkOptions([
+const ordersNavigation = linkOptions([
   { to: '/orders', label: 'Đơn hàng', icon: OrdersIcon, needs: 'orders.view' },
   { to: '/drafts', label: 'Đơn nháp', icon: DraftsIcon, needs: 'orders.view' },
-  { to: '/customers', label: 'Khách hàng', icon: CustomersIcon, needs: 'customers.view' },
-  { to: '/discounts', label: 'Khuyến mãi', icon: DiscountsIcon, needs: 'discounts.view' },
-  { to: '/price-lists', label: 'Bảng giá', icon: PriceListsIcon, needs: 'discounts.view' },
 ])
 
-export const stockNavigation = linkOptions([
+const productsNavigation = linkOptions([
   { to: '/products', label: 'Sản phẩm', icon: ProductsIcon, needs: 'products.view' },
   { to: '/collections', label: 'Bộ sưu tập', icon: CollectionsIcon, needs: 'products.view' },
   { to: '/categories', label: 'Danh mục', icon: CategoriesIcon, needs: 'products.view' },
   { to: '/colors', label: 'Bảng màu', icon: ColorsIcon, needs: 'products.view' },
+])
+
+const inventoryNavigation = linkOptions([
   { to: '/inventory', label: 'Tồn kho', icon: InventoryIcon, needs: 'inventory.view' },
   { to: '/transfers', label: 'Chuyển kho', icon: TransfersIcon, needs: 'inventory.view' },
 ])
 
-export const settingsNavigation = linkOptions([
-  { to: '/channels', label: 'Kênh bán hàng', icon: ChannelsIcon },
+const customersNavigation = linkOptions([
+  { to: '/customers', label: 'Khách hàng', icon: CustomersIcon, needs: 'customers.view' },
+])
+
+const customerGroups = linkOptions([
   { to: '/customer-groups', label: 'Nhóm khách hàng', icon: GroupsIcon },
+])
+
+const discountsNavigation = linkOptions([
+  { to: '/discounts', label: 'Khuyến mãi', icon: DiscountsIcon, needs: 'discounts.view' },
+  { to: '/price-lists', label: 'Bảng giá', icon: PriceListsIcon, needs: 'discounts.view' },
+])
+
+const settingsNavigation = linkOptions([
+  { to: '/channels', label: 'Kênh bán hàng', icon: ChannelsIcon },
   { to: '/shipping', label: 'Vận chuyển', icon: ShippingIcon },
   { to: '/locations', label: 'Địa điểm', icon: LocationsIcon },
 ])
 
 /** Only admins see these. */
-export const adminNavigation = linkOptions([
+const adminNavigation = linkOptions([
   { to: '/users', label: 'Nhân viên', icon: UsersIcon },
   { to: '/roles', label: 'Vai trò', icon: RolesIcon },
   { to: '/activity', label: 'Nhật ký', icon: ActivityIcon },
 ])
 
-/** The groups of the sidebar, with the pages that this person may see. */
+/** The sidebar of this person: the groups with a page that they may see, and the settings. */
 export function navigationFor(user: SessionUser) {
+  // Everyone may see the customer groups. Without the customers, they're a setting.
+  const customers = allows(user, 'customers.view')
   const groups = [
-    { items: homeNavigation },
-    { label: 'Bán hàng', items: shopNavigation },
-    { label: 'Hàng hóa', items: stockNavigation },
-    { label: 'Cài đặt', items: [...settingsNavigation, ...(user.admin ? adminNavigation : [])] },
+    homeNavigation,
+    ordersNavigation,
+    productsNavigation,
+    inventoryNavigation,
+    customers ? [...customersNavigation, ...customerGroups] : [],
+    discountsNavigation,
   ]
-  return groups
-    .map(({ label, items }) => ({
-      label,
-      items: items.filter(
-        (item) => !('needs' in item) || [item.needs].flat().some((needs) => allows(user, needs)),
+    .map((pages) =>
+      pages.filter(
+        (page) => !('needs' in page) || [page.needs].flat().some((needs) => allows(user, needs)),
       ),
-    }))
-    .filter(({ items }) => items.length > 0)
+    )
+    .filter((pages) => pages.length > 0)
+  const settings = [
+    ...settingsNavigation,
+    ...(customers ? [] : customerGroups),
+    ...(user.admin ? adminNavigation : []),
+  ]
+  return { groups, settings }
+}
+
+/** Every page that this person may see, in the order of the sidebar. */
+export function pagesFor(user: SessionUser) {
+  const { groups, settings } = navigationFor(user)
+  return [...groups.flat(), ...settings]
 }

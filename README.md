@@ -55,7 +55,7 @@ api/                    the Go backend
 src/
   config/
     app.ts              app name, locale, currency, localStorage prefix
-    navigation.ts       sidebar entries and the home page
+    navigation.ts       sidebar groups and the home page
   lib/
     api/http.ts         the HTTP client: errors, Zod-validated responses
     api/errors.ts       ApiError (status + per-field messages)
@@ -132,7 +132,8 @@ the console, instead of breaking somewhere deep in a component.
    aren't CRUD get a `queryOptions` written by hand, or `resource.action(id, name)`.
 3. **Pages**: copy `routes/_app/customers*`, the simplest complete example. The form goes in
    `routes/_app/<name>_/-components/`.
-4. **Navigation**: add it to `src/config/navigation.ts`.
+4. **Navigation**: add it to a group in `src/config/navigation.ts`. The first page of a group is
+   always in the sidebar; the others show under it while one of them is open.
 
 Hide what someone's role doesn't allow with `useCan('products.edit')`, give the page `needs` in
 `navigation.ts`, and link to other parts of the shop with `AreaLink`. The API refuses it either
@@ -318,6 +319,11 @@ use in classes. Change a step there, and it changes everywhere.
 way it happens (signing in or out, a 401, another tab): it clears the query and
 router caches and re-runs the route guards. Sign out by navigating to `/logout`,
 not by calling `auth.logout()`, so a form with unsaved changes can ask first.
+
+**App shell.** `src/routes/_app.tsx` puts `Sidebar` beside every page: the menu, the search box and
+the account. People can collapse it to icons, which the browser remembers. A phone has a header
+with a drawer instead, which lists every page. Only one of the two is rendered, because the search
+box also listens for its shortcut.
 
 ## Language
 
