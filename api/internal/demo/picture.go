@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"slices"
 	"strings"
 )
 
@@ -47,18 +48,34 @@ func picture(title, paint string) ([]byte, error) {
 	}
 	back := color.RGBA{226, 230, 236, 255}
 	outline := shapes[shape(title)]
+	var crossed []int // By the line through one row of samples.
 	img := image.NewRGBA(image.Rect(0, 0, size, size))
+	var at [size * samples]float64
+	for i := range at {
+		at[i] = (float64(i/samples) + (float64(i%samples)+.5)/samples) * 100 / size
+	}
 	for y := range size {
-		for x := range size {
-			// The share of the pixel inside the outline gives smooth edges.
-			hits := 0
-			for i := range samples * samples {
-				px := (float64(x) + (float64(i%samples)+.5)/samples) * 100 / size
-				py := (float64(y) + (float64(i/samples)+.5)/samples) * 100 / size
-				if inside(outline, px, py) {
-					hits++
+		// The share of the pixel inside the outline gives smooth edges.
+		var hits [size]int
+		for _, row := range at[y*samples : (y+1)*samples] {
+			for i, a := range outline {
+				b := outline[(i+1)%len(outline)]
+				if (a.y > row) == (b.y > row) {
+					continue
+				}
+				// What lies left of an odd number of lines is inside.
+				left, _ := slices.BinarySearch(at[:], (b.x-a.x)*(row-a.y)/(b.y-a.y)+a.x)
+				crossed = append(crossed, left)
+			}
+			slices.Sort(crossed)
+			for i := 0; i < len(crossed); i += 2 {
+				for x := crossed[i]; x < crossed[i+1]; x++ {
+					hits[x/samples]++
 				}
 			}
+			crossed = crossed[:0]
+		}
+		for x, hits := range hits {
 			mix := func(from, to uint8) uint8 {
 				return uint8((int(from)*(samples*samples-hits) + int(to)*hits) / (samples * samples)) //nolint:gosec // Between two uint8.
 			}
@@ -68,15 +85,4 @@ func picture(title, paint string) ([]byte, error) {
 	var out bytes.Buffer
 	err := png.Encode(&out, img)
 	return out.Bytes(), err
-}
-
-func inside(outline []point, x, y float64) bool {
-	in := false
-	for i, a := range outline {
-		b := outline[(i+1)%len(outline)]
-		if (a.y > y) != (b.y > y) && x < (b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x {
-			in = !in
-		}
-	}
-	return in
 }

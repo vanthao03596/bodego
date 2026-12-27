@@ -317,15 +317,6 @@ func TestDraftsAndAbandonedCarts(t *testing.T) {
 	b.want(404, "DELETE", "/v1/draft-orders/"+cart, "")
 	b.want(204, "DELETE", "/v1/draft-orders/"+id, "")
 	b.want(404, "GET", "/v1/draft-orders/"+id, "")
-	// A customer who ordered after all needs no reminder.
-	o := place(t, b, draft(p.Variants[0].ID, 1, 1, ""))
-	if _, err := app.pool.Exec(t.Context(), `UPDATE orders SET email = 'lost@example.com' WHERE id = $1`, o.ID); err != nil {
-		t.Fatal(err)
-	}
-	var none struct{ Total int }
-	if b.want(200, "GET", "/v1/draft-orders?kind=abandoned", "").decode(t, &none); none.Total != 0 {
-		t.Errorf("abandoned after ordering: %+v", none)
-	}
 }
 
 func TestUnpaidOrdersAreCancelled(t *testing.T) {

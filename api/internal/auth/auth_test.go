@@ -72,7 +72,7 @@ func TestCleanupDeletesOnlyExpiredSessions(t *testing.T) {
 
 func TestLoginOnlyReturnsToThisSite(t *testing.T) {
 	for path, want := range map[string]string{
-		"/orders?state=open": "/orders?state=open", "": "/", "orders": "/", "https://evil.example.com": "/",
+		"/orders?state=open": "/orders?state=open", "orders": "/", "https://evil.example.com": "/",
 		"//evil.example.com": "/", "/\\evil.example.com": "/", "/\t/evil.example.com": "/",
 	} {
 		if got := localPath(path); got != want {

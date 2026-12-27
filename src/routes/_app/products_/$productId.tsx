@@ -16,6 +16,7 @@ import {
   productStatusTones,
   toProductForm,
 } from '../../../features/products/model'
+import { allSpecsQuery } from '../../../features/specs/api'
 import { ProductForm } from './-components/product-form'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
@@ -33,6 +34,7 @@ export const Route = createFileRoute('/_app/products_/$productId')({
       loadQuery(context.queryClient, allChannelsQuery),
       loadQuery(context.queryClient, allCategoriesQuery),
       loadQuery(context.queryClient, allColorsQuery),
+      loadQuery(context.queryClient, allSpecsQuery),
     ])
     return product
   },
