@@ -35,6 +35,7 @@ import (
 	"github.com/vanthao03596/tanstack-admin/api/internal/staff"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
 	"github.com/vanthao03596/tanstack-admin/api/internal/storefront"
+	"github.com/vanthao03596/tanstack-admin/api/internal/tax"
 	"github.com/vanthao03596/tanstack-admin/api/internal/telemetry"
 )
 
@@ -141,7 +142,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	api := httpapi.NewAPI(mux, "Shop admin API", "1.0.0", sessions.Components(), sessions.Middleware)
 	sessions.Register(mux, api)
 
-	shop := &store.Store{DB: pool, TaxRateBps: cfg.Shop.TaxRateBps, TaxIncluded: cfg.Shop.TaxIncluded}
+	shop := &store.Store{DB: pool}
 	if err := dashboard.Register(api, pool, cfg.Shop.Timezone); err != nil {
 		return nil, nil, err
 	}
@@ -154,6 +155,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	customer.Register(api, pool)
 	discount.Register(api, pool)
 	shipping.Register(api, pool)
+	tax.Register(api, pool)
 	staff.Register(api, pool)
 	activity.Register(api, pool, cfg.Shop.Timezone)
 	listing.Register(api, pool)

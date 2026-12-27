@@ -152,6 +152,9 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                   </>
                 )}
               </p>
+              {shop.taxAdded && (
+                <p className="mt-1 text-sm text-muted-foreground">Giá chưa gồm VAT</p>
+              )}
             </div>
             {product.options.length > 0 && (
               <div ref={options} className="flex flex-col gap-5">

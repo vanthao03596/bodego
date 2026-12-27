@@ -21,6 +21,7 @@ import {
   RolesIcon,
   ShippingIcon,
   SuppliersIcon,
+  TaxesIcon,
   TransfersIcon,
   UsersIcon,
 } from '../components/icons'
@@ -107,6 +108,7 @@ const settingsNavigation = linkOptions([
   { to: '/channels', label: 'Kênh bán hàng', icon: ChannelsIcon },
   { to: '/shipping', label: 'Vận chuyển', icon: ShippingIcon },
   { to: '/locations', label: 'Địa điểm', icon: LocationsIcon },
+  { to: '/taxes', label: 'Thuế', icon: TaxesIcon },
 ])
 
 /** Only admins see these. */

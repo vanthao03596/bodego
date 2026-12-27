@@ -94,8 +94,10 @@ export const policies: Record<string, Policy> = {
       <>
         <p>
           Bạn không cần tài khoản để mua hàng. Đơn được ghi nhận khi trang hiện mã đơn.
-          {shop.taxIncluded && ' Giá trên trang đã gồm VAT.'} Tổng tiền của đơn là số hiện ra lúc
-          bạn bấm Đặt hàng.
+          {shop.taxIncluded && ' Giá trên trang đã gồm VAT.'}
+          {shop.taxAdded &&
+            ' Giá trên trang chưa gồm VAT, phần này được cộng thêm trong giỏ hàng.'}{' '}
+          Tổng tiền của đơn là số hiện ra lúc bạn bấm Đặt hàng.
         </p>
         <p>Nếu có món vừa hết hoặc giá vừa đổi, trang sẽ báo để bạn xem lại trước khi đặt.</p>
       </>

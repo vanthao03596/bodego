@@ -43,6 +43,7 @@ export const activitySubjectLabels = {
   'customer-groups': 'nhóm khách hàng',
   'shipping-zones': 'khu vực giao hàng',
   locations: 'địa điểm',
+  'tax-settings': 'cài đặt thuế',
   suppliers: 'nhà cung cấp',
   'purchase-orders': 'đơn nhập hàng',
   // Only exported: they have a history of their own.
@@ -179,6 +180,11 @@ const fieldLabels: Record<string, string> = {
   expectedOn: 'Ngày dự kiến',
   taxInCost: 'Tính VAT vào giá vốn',
   taxRateBps: 'VAT',
+  taxIncluded: 'Giá nhập đã gồm VAT',
+  rateBps: 'Thuế suất',
+  salesIncluded: 'Giá bán đã gồm thuế',
+  purchaseIncluded: 'Giá nhập đã gồm thuế',
+  purchaseInCost: 'Tính thuế vào giá vốn',
   quantity: 'Số lượng',
   lines: 'Sản phẩm',
   charges: 'Chi phí và giảm giá',
@@ -220,7 +226,7 @@ function valueText(subject: string, field: string, value: ActivityChange['from']
   if (value === null || value === undefined || value === '') return 'trống'
   if (typeof value === 'boolean') return value ? 'có' : 'không'
   if (typeof value === 'number') {
-    if (['percentage', 'adjustmentBps', 'taxRateBps'].includes(field))
+    if (['percentage', 'adjustmentBps', 'taxRateBps', 'rateBps'].includes(field))
       return `${percentText(value)}%`
     return money.has(field) ? formatMoney(value) : formatCount(value)
   }

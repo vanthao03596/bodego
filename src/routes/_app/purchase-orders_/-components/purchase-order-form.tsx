@@ -29,6 +29,7 @@ import {
   chargeKinds,
   costField,
   formTotals,
+  lastCost,
   lineTotals,
   purchaseFormSchema,
   quantityField,
@@ -170,26 +171,38 @@ const PurchaseLine = memo(function PurchaseLine({
 
 function LineTotal({ control, index }: { control: FormControl; index: number }) {
   const line = useWatch({ control, name: `lines.${index}` }) as LineRow | undefined
-  return line ? formatMoney(lineTotals(line).goods) : null
+  const taxIncluded = useWatch({ control, name: 'taxIncluded' })
+  return line ? formatMoney(lineTotals(line, taxIncluded).goods) : null
 }
 
 function Totals({ control }: { control: FormControl }) {
-  const [lines, charges] = useWatch({ control, name: ['lines', 'charges'] })
-  const { goods, tax, quantity, total } = formTotals({ lines, charges })
+  const [lines, charges, taxIncluded] = useWatch({
+    control,
+    name: ['lines', 'charges', 'taxIncluded'],
+  })
+  const { goods, tax, quantity, total } = formTotals({ lines, charges, taxIncluded })
   return (
     <dl className="grid gap-2 border-t border-divider pt-4 text-sm tabular-nums">
       <div className="flex justify-between gap-4">
         <dt>Tiền hàng ({formatCount(quantity)} món)</dt>
         <dd>{formatMoney(goods)}</dd>
       </div>
-      <div className="flex justify-between gap-4">
-        <dt>VAT</dt>
-        <dd>{formatMoney(tax)}</dd>
-      </div>
+      {!taxIncluded && (
+        <div className="flex justify-between gap-4">
+          <dt>VAT</dt>
+          <dd>{formatMoney(tax)}</dd>
+        </div>
+      )}
       <div className="flex justify-between gap-4 text-base font-semibold">
         <dt>Tổng cộng</dt>
         <dd>{formatMoney(total)}</dd>
       </div>
+      {taxIncluded && (
+        <div className="flex justify-between gap-4">
+          <dt>Trong đó VAT</dt>
+          <dd>{formatMoney(tax)}</dd>
+        </div>
+      )}
     </dl>
   )
 }
@@ -303,7 +316,7 @@ export function PurchaseOrderForm({
                     sku: item.sku,
                     supplierSku: item.supplierSku,
                     quantity: '1',
-                    unitCost: moneyText(item.unitCost),
+                    unitCost: moneyText(lastCost(item, getValues('taxIncluded'))),
                     // Mostly it's the same for the whole order.
                     taxRate:
                       item.taxRateBps === null
@@ -381,7 +394,7 @@ export function PurchaseOrderForm({
           </FormSection>
           <FormSection
             title="Chi phí và tổng tiền"
-            description="Giá nhập chưa gồm VAT. Chi phí và giảm giá của cả đơn được chia vào giá vốn từng sản phẩm theo giá trị."
+            description="Chi phí và giảm giá của cả đơn được chia vào giá vốn từng sản phẩm theo giá trị."
           >
             {charges.fields.map((charge, index) => (
               <div
@@ -434,6 +447,18 @@ export function PurchaseOrderForm({
                 Thêm chi phí hoặc giảm giá
               </Button>
             )}
+            <FormCheckboxField
+              label="Giá nhập đã gồm VAT"
+              hint="Nếu không chọn, VAT được cộng thêm vào tiền hàng."
+              control={control}
+              name="taxIncluded"
+            />
+            <FormCheckboxField
+              label="Tính VAT vào giá vốn"
+              hint="Chọn khi cửa hàng không được khấu trừ hay hoàn VAT đã trả."
+              control={control}
+              name="taxInCost"
+            />
             <Totals control={control} />
           </FormSection>
         </div>
@@ -478,12 +503,6 @@ export function PurchaseOrderForm({
             {...register('reference')}
           />
           <TextareaField label="Ghi chú" error={errors.note?.message} {...register('note')} />
-          <FormCheckboxField
-            label="Tính VAT vào giá vốn"
-            hint="Chọn khi cửa hàng không được khấu trừ VAT đầu vào, ví dụ hộ kinh doanh."
-            control={control}
-            name="taxInCost"
-          />
         </FormSection>
       </fieldset>
       <FormFooter

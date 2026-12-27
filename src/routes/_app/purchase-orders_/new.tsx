@@ -10,6 +10,7 @@ import { allLocationsQuery } from '../../../features/inventory/api'
 import { purchaseOrdersResource } from '../../../features/purchase-orders/api'
 import { blankPurchase, repeatPurchase } from '../../../features/purchase-orders/model'
 import { activeSuppliersQuery } from '../../../features/suppliers/api'
+import { taxSettingsQuery } from '../../../features/taxes/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { useOnceKey } from '../../../lib/use-once-key'
 import { PurchaseOrderForm } from './-components/purchase-order-form'
@@ -25,6 +26,7 @@ export const Route = createFileRoute('/_app/purchase-orders_/new')({
       from ? loadQuery(queryClient, purchaseOrdersResource.queries.detail(from)) : undefined,
       loadQuery(queryClient, allLocationsQuery),
       loadQuery(queryClient, activeSuppliersQuery),
+      loadQuery(queryClient, taxSettingsQuery),
     ])
     return copied
   },
@@ -40,6 +42,7 @@ function NewPurchaseOrderPage() {
   const { supplierId } = Route.useSearch()
   const { data: suppliers } = useSuspenseQuery(activeSuppliersQuery)
   const { data: locations } = useSuspenseQuery(allLocationsQuery)
+  const { data: taxes } = useSuspenseQuery(taxSettingsQuery)
   const create = useMutation(purchaseOrdersResource.mutations.create())
   const supplier = suppliers.items.find((one) => one.id === supplierId)
 
@@ -62,6 +65,8 @@ function NewPurchaseOrderPage() {
             ? repeatPurchase(copied)
             : {
                 ...blankPurchase,
+                taxIncluded: taxes.purchaseIncluded,
+                taxInCost: taxes.purchaseInCost,
                 supplierId: supplier ? String(supplier.id) : '',
                 paymentTerms: supplier?.paymentTerms ?? '',
                 toLocationId: locations.items.length === 1 ? String(locations.items[0].id) : '',

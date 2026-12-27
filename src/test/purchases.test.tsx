@@ -34,6 +34,7 @@ const bag: PurchaseItem = {
   supplierSku: 'TB-1',
   unitCost: 80_000,
   taxRateBps: 800,
+  taxIncluded: false,
 }
 const cap: PurchaseItem = {
   ...bag,
@@ -43,6 +44,7 @@ const cap: PurchaseItem = {
   supplierSku: '',
   unitCost: null,
   taxRateBps: null,
+  taxIncluded: null,
 }
 const order: PurchaseOrder = {
   id: 12,
@@ -56,6 +58,7 @@ const order: PurchaseOrder = {
   paymentTerms: 'net30',
   status: 'ordered',
   expectedOn: null,
+  taxIncluded: false,
   taxInCost: false,
   quantity: 10,
   received: 0,
@@ -148,6 +151,7 @@ describe('A purchase order', () => {
         note: '',
         paymentTerms: 'net30',
         expectedOn: null,
+        taxIncluded: false,
         taxInCost: false,
         place: true,
         lines: [
@@ -163,6 +167,34 @@ describe('A purchase order', () => {
         charges: [{ kind: 'shipping', amount: 50_000 }],
       },
     ])
+  })
+
+  it('starts with what the settings say about tax', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/tax-settings'] = () => ({
+      rateBps: 0,
+      salesIncluded: true,
+      purchaseIncluded: true,
+      purchaseInCost: true,
+    })
+    await openApp('/purchase-orders/new')
+    const included = await screen.findByRole('checkbox', { name: 'Giá nhập đã gồm VAT' })
+    expect(included.getAttribute('aria-checked')).toBe('true')
+    expect(
+      screen.getByRole('checkbox', { name: 'Tính VAT vào giá vốn' }).getAttribute('aria-checked'),
+    ).toBe('true')
+    await user.click(screen.getByRole('combobox', { name: 'Thêm sản phẩm' }))
+    await user.click(await screen.findByRole('option', { name: /Bag/ }))
+    // The last time it was 80.000 without the 8%.
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Giá nhập, Bag' }).value).toBe(
+      '86.400',
+    )
+    const amount = (label: string) => screen.getByText(label).nextSibling?.textContent
+    expect(amount('Tổng cộng')).toMatch(/^86\.400/)
+    expect(amount('Trong đó VAT')).toMatch(/^6\.400/)
+    await user.click(included)
+    expect(amount('Tổng cộng')).toMatch(/^93\.312/)
+    expect(amount('VAT')).toMatch(/^6\.912/)
   })
 
   it('stays a draft until it is placed', async () => {

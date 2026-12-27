@@ -17,10 +17,7 @@ import (
 )
 
 type Store struct {
-	DB         *pgxpool.Pool
-	TaxRateBps int64 // 1000 = 10%
-	// TaxIncluded: giá đã gồm thuế, xem pricing.Input.
-	TaxIncluded bool
+	DB *pgxpool.Pool
 	// LowestTotal: xem pricing.Input. false = chọn khuyến mãi như Shopify.
 	LowestTotal bool
 }
@@ -51,7 +48,10 @@ func (s *Store) Quote(ctx context.Context, cartID string) (*pricing.Result, erro
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	in := pricing.Input{TaxRateBps: s.TaxRateBps, TaxIncluded: s.TaxIncluded, LowestTotal: s.LowestTotal}
+	in := pricing.Input{LowestTotal: s.LowestTotal}
+	if err := tx.QueryRow(ctx, `SELECT rate_bps, sales_included FROM tax_setting`).Scan(&in.TaxRateBps, &in.TaxIncluded); err != nil {
+		return nil, err
+	}
 	c, err := loadCart(ctx, tx, cartID)
 	if err != nil {
 		return nil, err

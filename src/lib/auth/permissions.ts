@@ -65,7 +65,7 @@ export const permissionGroups = [
   {
     label: 'Cài đặt',
     permissions: {
-      'settings.edit': 'Sửa kênh bán hàng, vận chuyển, địa điểm, nhóm khách hàng',
+      'settings.edit': 'Sửa kênh bán hàng, vận chuyển, địa điểm, thuế, nhóm khách hàng',
     },
   },
 ] as const
