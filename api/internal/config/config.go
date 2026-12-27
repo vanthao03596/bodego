@@ -40,6 +40,9 @@ type Shop struct {
 	WebChannel string
 }
 
+// maxUnpaidMinutes is a year. More is a typing mistake.
+const maxUnpaidMinutes = 365 * 24 * 60
+
 // Load reads the settings through getenv (usually os.Getenv) and reports every
 // problem at once.
 func Load(getenv func(string) string) (Config, error) {
@@ -98,8 +101,10 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.Shop.TaxRateBps, err = strconv.ParseInt(optional("SHOP_TAX_RATE_BPS", "1000"), 10, 64); err != nil || cfg.Shop.TaxRateBps < 0 || cfg.Shop.TaxRateBps > 10_000 {
 		errs = append(errs, errors.New("SHOP_TAX_RATE_BPS must be between 0 and 10000 (1000 = 10%)"))
 	}
-	if cfg.Shop.CancelUnpaidAfter, err = time.ParseDuration(optional("SHOP_CANCEL_UNPAID_AFTER", "0")); err != nil || cfg.Shop.CancelUnpaidAfter < 0 {
-		errs = append(errs, errors.New("SHOP_CANCEL_UNPAID_AFTER must be a duration such as 72h, or 0 for never"))
+	minutes, err := strconv.ParseInt(optional("SHOP_CANCEL_UNPAID_MINUTES", "1440"), 10, 64)
+	if err != nil || minutes < 0 || minutes > maxUnpaidMinutes {
+		errs = append(errs, fmt.Errorf("SHOP_CANCEL_UNPAID_MINUTES must be a whole number of minutes up to %d, such as 1440 for a day, or 0 for never", maxUnpaidMinutes))
 	}
+	cfg.Shop.CancelUnpaidAfter = time.Duration(minutes) * time.Minute
 	return cfg, errors.Join(errs...)
 }

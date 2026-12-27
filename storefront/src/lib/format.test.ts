@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import {
   arrival,
   formatFee,
+  formatMinutes,
   formatMoment,
   formatMoney,
   formatPhone,
@@ -25,6 +26,12 @@ test('days are those in Vietnam', () => {
   expect(arrival({ minDays: null, maxDays: null }, late)).toBeUndefined()
   expect(howLong({ minDays: 3, maxDays: 5 })).toBe('3–5 ngày')
   expect(formatMoment('2026-12-27T18:30:00Z')).toBe('28/12, 01:30')
+})
+
+test('how long there is to pay', () => {
+  expect(formatMinutes(1440)).toBe('24 giờ')
+  expect(formatMinutes(90)).toBe('1 giờ 30 phút')
+  expect(formatMinutes(45)).toBe('45 phút')
 })
 
 test('phone numbers', () => {

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"github.com/vanthao03596/tanstack-admin/api/internal/store"
 )
 
 // cartLifetime is how long a cart or a draft may stay untouched.
@@ -47,22 +48,19 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	return err
 }
 
-// CleanupSchedule runs the cleanup every 15 minutes.
+// CleanupSchedule runs the cleanup every minute, so that orders are cancelled at the
+// time that their customers were told.
 func CleanupSchedule() *river.PeriodicJob {
-	return river.NewPeriodicJob(river.PeriodicInterval(15*time.Minute),
+	return river.NewPeriodicJob(river.PeriodicInterval(time.Minute),
 		func() (river.JobArgs, *river.InsertOpts) { return CleanupArgs{}, nil },
 		&river.PeriodicJobOpts{RunOnStart: true})
 }
 
 // cancelUnpaid cancels orders that were to be paid before shipping and weren't.
-// Cash orders are paid on delivery or at the counter, so those are never late.
 func cancelUnpaid(ctx context.Context, pool *pgxpool.Pool, after time.Duration) (n int, err error) {
 	rows, err := pool.Query(ctx, `
 		SELECT o.id FROM orders o
-		WHERE o.cancelled_at IS NULL AND o.closed_at IS NULL AND o.financial_status = 'pending' AND o.created_at < now() - $1::interval
-		AND EXISTS (SELECT 1 FROM payment_transaction t WHERE t.order_id = o.id AND t.kind = 'sale' AND t.status = 'pending'
-		            AND t.gateway NOT IN ('cod', 'cash', 'manual', 'other'))
-		AND NOT EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id)
+		WHERE o.created_at < now() - $1::interval AND `+store.AwaitsPayment+`
 		-- Someone may be paying right now.
 		AND NOT EXISTS (SELECT 1 FROM payment_attempt a WHERE a.order_id = o.id AND a.created_at > now() - interval '1 hour')
 		ORDER BY o.id LIMIT 500`, after)

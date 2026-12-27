@@ -20,6 +20,8 @@ export const shopSchema = z.object({
   currency: z.string(),
   /** Whether the prices include VAT. */
   taxIncluded: z.boolean(),
+  /** Minutes to pay in advance before the order is cancelled. 0 if it never is. */
+  payWithin: z.number(),
   categories: z.array(place),
   collections: z.array(place),
   deliveries: z.array(
@@ -149,6 +151,8 @@ export const orderSchema = z.object({
   paymentMethod: z.string(),
   paid: z.boolean(),
   due: money,
+  /** The order is cancelled if it isn't paid by then. Null if it won't be. */
+  payBy: z.string().nullable(),
   address: z.object({
     first_name: z.string().default(''),
     last_name: z.string().default(''),

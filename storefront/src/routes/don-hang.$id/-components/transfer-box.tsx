@@ -3,7 +3,7 @@ import { encode } from 'uqr'
 
 import { Button, iconLook } from '../../../components/button'
 import { CheckIcon, CopyIcon } from '../../../components/icons'
-import { formatMoney } from '../../../lib/format'
+import { formatMoment, formatMoney } from '../../../lib/format'
 
 interface Transfer {
   bank: string
@@ -15,7 +15,7 @@ interface Transfer {
 }
 
 /** How to pay by bank transfer: the code to scan, and the same by hand. */
-export function TransferBox({ transfer }: { transfer: Transfer }) {
+export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: string | null }) {
   const { data } = encode(transfer.code, { ecc: 'M', border: 2 })
   const path = data
     .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')))
@@ -52,6 +52,12 @@ export function TransferBox({ transfer }: { transfer: Transfer }) {
         <span>
           <strong className="font-semibold">Đang chờ chuyển khoản.</strong> Trang này tự đổi khi
           shop xác nhận đã nhận tiền.
+          {payBy && (
+            <span className="mt-1 block">
+              Hãy chuyển trước <strong className="font-semibold">{formatMoment(payBy)}</strong>. Sau
+              lúc đó, đơn chưa trả tiền sẽ tự huỷ.
+            </span>
+          )}
         </span>
       </p>
     </>
