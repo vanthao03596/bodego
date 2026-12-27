@@ -41,7 +41,7 @@ func newTestApp(t *testing.T) *testApp {
 	handler, jobs, err := build(t.Context(), config.Config{
 		BaseURL: a.url, OIDCIssuer: a.idp.URL, OIDCClientID: fakeidp.ClientID, OIDCClientSecret: fakeidp.ClientSecret,
 		FirstAdminEmail: "alice@example.com", SessionTTL: time.Hour, PaymentGateway: "fake",
-		Shop: config.Shop{Currency: "VND", Timezone: "Asia/Ho_Chi_Minh", TaxRateBps: 1000},
+		Shop: config.Shop{Currency: "VND", Timezone: "Asia/Ho_Chi_Minh", TaxRateBps: 1000, WebChannel: "Website"},
 	}, a.pool)
 	if err != nil {
 		t.Fatal(err)
@@ -228,6 +228,9 @@ func TestEveryAPIRouteNeedsLogin(t *testing.T) {
 		t.Fatal("no paths in the OpenAPI document")
 	}
 	for path, ops := range spec.Paths {
+		if strings.HasPrefix(path, "/v1/store/") {
+			continue // For the shop's customers.
+		}
 		for method := range ops {
 			path := regexp.MustCompile(`\{\w+\}`).ReplaceAllString(path, "1")
 			b.want(401, strings.ToUpper(method), path, "")

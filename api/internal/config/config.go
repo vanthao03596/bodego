@@ -34,6 +34,8 @@ type Shop struct {
 	TaxRateBps int64  // 1000 = 10%, added on top of prices.
 	// Orders to be paid in advance are cancelled when they aren't by then. 0 = never.
 	CancelUnpaidAfter time.Duration
+	// The sales channel of the shop's website: what is on sale there, at which prices.
+	WebChannel string
 }
 
 // Load reads the settings through getenv (usually os.Getenv) and reports every
@@ -67,6 +69,8 @@ func Load(getenv func(string) string) (Config, error) {
 		Shop: Shop{
 			Currency: optional("SHOP_CURRENCY", "VND"),
 			Timezone: optional("SHOP_TIMEZONE", "Asia/Ho_Chi_Minh"),
+
+			WebChannel: optional("SHOP_WEB_CHANNEL", "Website"),
 		},
 	}
 	if u, err := url.Parse(cfg.BaseURL); cfg.BaseURL != "" &&

@@ -1,0 +1,487 @@
+package storefront
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"uuid"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
+	"github.com/vanthao03596/tanstack-admin/api/internal/pricing"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+)
+
+const (
+	// maxQuantity is the most of one variant in an order. Larger orders are for staff to agree on.
+	maxQuantity = 10
+	maxLines    = 50
+	maxCodes    = 5
+)
+
+// Cart is what a customer is about to order, at today's prices.
+type Cart struct {
+	ID            string      `json:"id"`
+	Lines         []CartLine  `json:"lines" nullable:"false"`
+	Codes         []string    `json:"codes" nullable:"false" doc:"The discount codes that apply."`
+	Shipping      []CartShip  `json:"shipping" nullable:"false" doc:"The ways to deliver to the address."`
+	ShippingID    int64       `json:"shippingId" doc:"The chosen one, 0 if the shop can't deliver there."`
+	Details       CartDetails `json:"details"`
+	Count         int64       `json:"count"`
+	Subtotal      int64       `json:"subtotal"`
+	DiscountTotal int64       `json:"discountTotal"`
+	ShippingTotal int64       `json:"shippingTotal"`
+	TaxTotal      int64       `json:"taxTotal"`
+	Total         int64       `json:"total"`
+	FreeFrom      *int64      `json:"freeFrom" doc:"Delivery is free for this much, after discounts."`
+	InStock       bool        `json:"inStock" doc:"False when no single location has everything."`
+	Notice        string      `json:"notice" doc:"What the shop changed in the cart, if anything."`
+}
+
+// CartLine is one variant in the cart.
+type CartLine struct {
+	ID             int64      `json:"id"`
+	VariantID      int64      `json:"variantId"`
+	Handle         string     `json:"handle"`
+	Title          string     `json:"title"`
+	VariantTitle   string     `json:"variantTitle" doc:"Empty when there is nothing to choose."`
+	ImageID        *uuid.UUID `json:"imageId"`
+	Quantity       int64      `json:"quantity"`
+	Available      *int64     `json:"available"`
+	UnitPrice      int64      `json:"unitPrice"`
+	CompareAtPrice *int64     `json:"compareAtPrice"`
+	Discount       int64      `json:"discount" doc:"Taken off the whole line."`
+}
+
+// CartShip is a way to deliver the cart.
+type CartShip struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Price   int64  `json:"price"`
+	MinDays *int16 `json:"minDays"`
+	MaxDays *int16 `json:"maxDays"`
+}
+
+// CartDetails is who gets the order, and where.
+type CartDetails struct {
+	Name       string `json:"name" maxLength:"150"`
+	Phone      string `json:"phone" maxLength:"30"`
+	Address1   string `json:"address1" maxLength:"300"`
+	Ward       string `json:"ward" maxLength:"100"`
+	City       string `json:"city" maxLength:"100"`
+	Note       string `json:"note" maxLength:"1000"`
+	ShippingID int64  `json:"shippingId" minimum:"0" required:"false"`
+}
+
+type cartID struct {
+	ID string `path:"id" format:"uuid"`
+}
+
+type cartInput[T any] struct {
+	ID   string `path:"id" format:"uuid"`
+	Body T
+}
+
+type addBody struct {
+	VariantID int64 `json:"variantId" minimum:"1"`
+	Quantity  int64 `json:"quantity" minimum:"1" maximum:"10"`
+}
+
+type codeBody struct {
+	Code string `json:"code" minLength:"1" maxLength:"100"`
+}
+
+type orderBody struct {
+	Details       CartDetails `json:"details"`
+	PaymentMethod string      `json:"paymentMethod" enum:"cod,bank_transfer"`
+	Total         int64       `json:"total" doc:"The total on screen. The order is refused if the real one differs."`
+}
+
+func (s *service) registerCart(api huma.API) {
+	handle(api, http.MethodPost, "/carts", "Start a cart with a product", func(ctx context.Context, in *rest.Input[addBody]) (*rest.Output[Cart], error) {
+		channel, err := s.channelID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		var id string
+		// The country alone is enough to show what delivery costs before there is an address.
+		if err := s.pool.QueryRow(ctx, `INSERT INTO cart (currency, channel_id, shipping_address) VALUES ($1, $2, '{"country": "VN"}') RETURNING id::text`,
+			s.currency, channel).Scan(&id); err != nil {
+			return nil, err
+		}
+		return s.changed(ctx, id, s.add(ctx, id, in.Body))
+	})
+	handle(api, http.MethodGet, "/carts/{id}", "Get a cart", func(ctx context.Context, in *cartID) (*rest.Output[Cart], error) {
+		return s.changed(ctx, in.ID, nil)
+	})
+	handle(api, http.MethodPost, "/carts/{id}/lines", "Add a product to a cart", func(ctx context.Context, in *cartInput[addBody]) (*rest.Output[Cart], error) {
+		return s.changed(ctx, in.ID, s.add(ctx, in.ID, in.Body))
+	})
+	handle(api, http.MethodPatch, "/carts/{id}/lines/{line}", "Change how many", func(ctx context.Context, in *struct {
+		ID   string `path:"id" format:"uuid"`
+		Line int64  `path:"line" minimum:"1"`
+		Body struct {
+			Quantity int64 `json:"quantity" minimum:"0" maximum:"10" doc:"0 removes it."`
+		}
+	}) (*rest.Output[Cart], error) {
+		return s.changed(ctx, in.ID, s.setQuantity(ctx, in.ID, in.Line, in.Body.Quantity))
+	})
+	handle(api, http.MethodPut, "/carts/{id}/details", "Save who gets it and where", func(ctx context.Context, in *cartInput[CartDetails]) (*rest.Output[Cart], error) {
+		return s.changed(ctx, in.ID, s.saveDetails(ctx, in.ID, in.Body, false))
+	})
+	handle(api, http.MethodPost, "/carts/{id}/codes", "Use a discount code", func(ctx context.Context, in *cartInput[codeBody]) (*rest.Output[Cart], error) {
+		return s.changed(ctx, in.ID, s.useCode(ctx, in.ID, strings.TrimSpace(in.Body.Code)))
+	})
+	handle(api, http.MethodDelete, "/carts/{id}/codes/{code}", "Stop using a discount code", func(ctx context.Context, in *struct {
+		ID   string `path:"id" format:"uuid"`
+		Code string `path:"code" maxLength:"100"`
+	}) (*rest.Output[Cart], error) {
+		if err := s.open(ctx, s.pool, in.ID); err != nil {
+			return nil, err
+		}
+		return s.changed(ctx, in.ID, s.dropCode(ctx, in.ID, in.Code))
+	})
+	handle(api, http.MethodPost, "/carts/{id}/order", "Place the order", func(ctx context.Context, in *cartInput[orderBody]) (*rest.Output[Order], error) {
+		return rest.Reply(s.placeOrder(ctx, in.ID, in.Body))
+	})
+}
+
+// open finds a customer's own cart that isn't ordered yet, and marks it as used just now.
+func (s *service) open(ctx context.Context, db rest.DB, id string) error {
+	err := rest.Changed(db.Exec(ctx, `UPDATE cart SET updated_at = now() WHERE id = $1 AND status = 'active' AND NOT draft`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.ErrCartNotFound
+	}
+	return err
+}
+
+func (s *service) changed(ctx context.Context, id string, err error) (*rest.Output[Cart], error) {
+	if err != nil {
+		return nil, err
+	}
+	return rest.Reply(s.read(ctx, id))
+}
+
+func (s *service) add(ctx context.Context, id string, in addBody) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := s.open(ctx, tx, id); err != nil {
+			return err
+		}
+		var onSale bool
+		var most *int64
+		var had, others int64
+		if err := tx.QueryRow(ctx, `
+			SELECT p.status = 'active' AND on_channel(p.id, c.channel_id) AND variant_price(v.id, 1, c.currency, c.channel_id, c.customer_id) IS NOT NULL, `+available+`,
+			       coalesce((SELECT sum(quantity) FROM cart_line WHERE cart_id = c.id AND variant_id = v.id), 0),
+			       (SELECT count(*) FROM cart_line WHERE cart_id = c.id AND variant_id <> v.id)
+			FROM product_variant v JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id, cart c
+			WHERE v.id = $1 AND c.id = $2`, in.VariantID, id).Scan(&onSale, &most, &had, &others); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if !onSale {
+			return rest.Conflict("Sản phẩm này vừa ngừng bán.")
+		}
+		if others >= maxLines {
+			return rest.Conflict(fmt.Sprintf("Giỏ hàng chứa được tối đa %d sản phẩm khác nhau.", maxLines))
+		}
+		if err := enough(most, had, had+in.Quantity); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO cart_line (cart_id, variant_id, quantity) VALUES ($1, $2, $3)
+			ON CONFLICT (cart_id, variant_id, properties_hash) DO UPDATE SET quantity = cart_line.quantity + EXCLUDED.quantity`, id, in.VariantID, in.Quantity)
+		return err
+	})
+}
+
+// enough refuses more than there is. Taking some out is always possible.
+func enough(most *int64, had, want int64) error {
+	switch {
+	case want <= had:
+		return nil
+	case most != nil && *most == 0:
+		return rest.Conflict("Sản phẩm này vừa hết hàng.")
+	case most != nil && want > *most && had > 0:
+		return rest.Conflict(fmt.Sprintf("Chỉ còn %d chiếc, trong giỏ của bạn đã có %d.", *most, had))
+	case most != nil && want > *most:
+		return rest.Conflict(fmt.Sprintf("Chỉ còn %d chiếc.", *most))
+	case want > maxQuantity:
+		return rest.Conflict(fmt.Sprintf("Mỗi đơn đặt được tối đa %d chiếc cùng loại. Cần nhiều hơn, hãy nhắn shop.", maxQuantity))
+	}
+	return nil
+}
+
+func (s *service) setQuantity(ctx context.Context, id string, line, quantity int64) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := s.open(ctx, tx, id); err != nil {
+			return err
+		}
+		if quantity == 0 {
+			_, err := tx.Exec(ctx, `DELETE FROM cart_line WHERE cart_id = $1 AND id = $2`, id, line)
+			return err
+		}
+		var most *int64
+		var had int64
+		err := tx.QueryRow(ctx, `SELECT `+available+`, l.quantity FROM cart_line l JOIN product_variant v ON v.id = l.variant_id
+			JOIN inventory_item i ON i.id = v.inventory_item_id WHERE l.cart_id = $1 AND l.id = $2`, id, line).Scan(&most, &had)
+		if errors.Is(err, pgx.ErrNoRows) { // Taken out in another tab.
+			return rest.Conflict("Sản phẩm này không còn trong giỏ.")
+		}
+		if err != nil {
+			return err
+		}
+		if err := enough(most, had, quantity); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE cart_line SET quantity = $2 WHERE id = $1`, line, quantity)
+		return err
+	})
+}
+
+// saveDetails keeps what the customer has typed so far, or, to order, checks that it is complete.
+func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, complete bool) error {
+	for _, field := range []*string{&in.Name, &in.Phone, &in.Address1, &in.Ward, &in.City, &in.Note} {
+		*field = strings.TrimSpace(*field)
+	}
+	if complete {
+		for _, need := range []struct{ field, value, message string }{
+			{"name", in.Name, "Nhập họ tên người nhận."},
+			{"phone", in.Phone, "Nhập số điện thoại để shop gọi khi giao."},
+			{"city", in.City, "Chọn tỉnh, thành phố."},
+			{"ward", in.Ward, "Chọn phường, xã."},
+			{"address1", in.Address1, "Nhập số nhà và tên đường."},
+		} {
+			if need.value == "" {
+				return rest.Invalid(need.field, need.message)
+			}
+		}
+	}
+	phone, err := customer.NormalizePhone(in.Phone)
+	if err != nil {
+		if complete {
+			return err
+		}
+		phone = "" // Still being typed.
+	}
+	// Vietnamese names end with the given name.
+	last, first := "", in.Name
+	if i := strings.LastIndex(in.Name, " "); i >= 0 {
+		last, first = strings.TrimSpace(in.Name[:i]), in.Name[i+1:]
+	}
+	address := customer.Address{FirstName: first, LastName: last, Phone: phone, Address1: in.Address1, Ward: in.Ward, City: in.City, Country: "VN"}
+	if err := s.open(ctx, s.pool, id); err != nil {
+		return err
+	}
+	_, err = s.pool.Exec(ctx, `UPDATE cart SET phone = nullif($2, ''), shipping_address = $3, note = nullif($4, ''),
+		shipping_method_id = coalesce((SELECT id FROM shipping_method WHERE id = $5), shipping_method_id) WHERE id = $1 AND status = 'active'`, id, phone, address, in.Note, in.ShippingID)
+	return err
+}
+
+// refusals say why a code can't be used.
+var refusals = map[pricing.Reason]string{
+	pricing.ReasonNotStarted:     "Mã này chưa tới ngày dùng.",
+	pricing.ReasonExpired:        "Mã này đã hết hạn.",
+	pricing.ReasonUsageLimit:     "Mã này đã hết lượt dùng.",
+	pricing.ReasonAlreadyUsed:    "Bạn đã dùng mã này rồi.",
+	pricing.ReasonNotForCustomer: "Mã này chỉ dành cho một số khách hàng.",
+	pricing.ReasonNoMatchingItem: "Mã này không áp dụng cho sản phẩm trong giỏ.",
+	pricing.ReasonMinimumNotMet:  "Giỏ hàng chưa đủ điều kiện dùng mã này.",
+	pricing.ReasonChooseShipping: "Mã này giảm phí ship. Hãy chọn cách giao trước.",
+	pricing.ReasonShippingTooBig: "Mã này không áp dụng cho cách giao đang chọn.",
+	pricing.ReasonNoEffect:       "Mã này không giảm thêm được gì cho giỏ hàng.",
+	pricing.ReasonBetterChosen:   "Giỏ hàng đang có ưu đãi tốt hơn mã này.",
+}
+
+func (s *service) useCode(ctx context.Context, id, code string) error {
+	if err := s.open(ctx, s.pool, id); err != nil {
+		return err
+	}
+	var had bool
+	var count int
+	var codeID int64
+	err := s.pool.QueryRow(ctx, `SELECT k.id, EXISTS (SELECT 1 FROM cart_discount_code WHERE cart_id = $1 AND discount_code_id = k.id),
+		(SELECT count(*) FROM cart_discount_code WHERE cart_id = $1) FROM discount_code k WHERE lower(k.code) = lower($2)`, id, code).Scan(&codeID, &had, &count)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return rest.Invalid("code", "Không có mã này. Kiểm tra lại từng chữ.")
+	}
+	if err != nil || had {
+		return err
+	}
+	if count >= maxCodes {
+		return rest.Invalid("code", fmt.Sprintf("Mỗi đơn dùng được tối đa %d mã.", maxCodes))
+	}
+	if _, err := s.pool.Exec(ctx, `INSERT INTO cart_discount_code (cart_id, discount_code_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, id, codeID); err != nil {
+		return err
+	}
+	res, err := s.quote(ctx, id)
+	if err == nil {
+		for _, one := range res.Codes {
+			if strings.EqualFold(one.Code, code) && !one.Applied {
+				err = rest.Invalid("code", refusals[one.Reason])
+			}
+		}
+	}
+	if err != nil { // A code that does nothing would only be confusing in the cart.
+		return errors.Join(err, s.dropCode(ctx, id, code))
+	}
+	return nil
+}
+
+func (s *service) dropCode(ctx context.Context, id, code string) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM cart_discount_code WHERE cart_id = $1 AND discount_code_id IN (SELECT id FROM discount_code WHERE lower(code) = lower($2))`, id, code)
+	return err
+}
+
+// quote works out the price, with the cheapest delivery if none is chosen or
+// the chosen one isn't available at this address.
+func (s *service) quote(ctx context.Context, id string) (*pricing.Result, error) {
+	res, err := s.shop.Quote(ctx, id)
+	if err != nil || !res.NeedsShipping || len(res.ShippingOptions) == 0 {
+		return res, err
+	}
+	best := res.ShippingOptions[0]
+	for _, option := range res.ShippingOptions {
+		if option.Price < best.Price {
+			best = option
+		}
+	}
+	if _, err := s.pool.Exec(ctx, `UPDATE cart SET shipping_method_id = $2 WHERE id = $1 AND status = 'active'`, id, best.MethodID); err != nil {
+		return nil, err
+	}
+	return s.shop.Quote(ctx, id)
+}
+
+// read works out what the cart costs now. Products that went off sale leave it.
+func (s *service) read(ctx context.Context, id string) (Cart, error) {
+	out := Cart{ID: id, Lines: []CartLine{}, Codes: []string{}, Shipping: []CartShip{}, InStock: true}
+	var address customer.Address
+	var active bool
+	err := s.pool.QueryRow(ctx, `SELECT status = 'active', coalesce(shipping_address, '{}'), coalesce(note, '') FROM cart WHERE id = $1 AND NOT draft`, id).Scan(&active, &address, &out.Details.Note)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && !active {
+		return out, store.ErrCartNotFound
+	}
+	if err != nil {
+		return out, err
+	}
+	out.Details.Name = strings.TrimSpace(address.LastName + " " + address.FirstName)
+	out.Details.Phone, out.Details.Address1, out.Details.Ward, out.Details.City = local(address.Phone), address.Address1, address.Ward, address.City
+
+	res, err := s.quote(ctx, id)
+	var business *store.OrderError
+	if errors.As(err, &business) && business.Code == "ITEM_UNAVAILABLE" {
+		if out.Notice, err = s.removeGone(ctx, id, business.Detail); err == nil {
+			res, err = s.quote(ctx, id)
+		}
+	}
+	if errors.Is(err, store.ErrCartEmpty) {
+		return out, nil
+	}
+	if err != nil {
+		return out, err
+	}
+
+	q := res.Quote
+	out.Subtotal, out.DiscountTotal, out.ShippingTotal, out.TaxTotal, out.Total = q.Subtotal, q.DiscountTotal, q.ShippingTotal, q.TaxTotal, q.Total
+	for _, code := range res.Codes {
+		if code.Applied {
+			out.Codes = append(out.Codes, code.Code)
+		}
+	}
+	for _, o := range res.ShippingOptions {
+		out.Shipping = append(out.Shipping, CartShip{ID: o.MethodID, Name: o.Name, Price: o.Price, MinDays: o.MinDays, MaxDays: o.MaxDays})
+	}
+	type price struct{ unit, discount int64 }
+	prices := map[int64]price{}
+	for _, line := range q.Lines {
+		var off int64
+		for _, amount := range line.Allocations {
+			off += amount
+		}
+		prices[line.CartLineID] = price{line.UnitPrice, off}
+	}
+	if out.Lines, err = rest.Rows[CartLine](ctx, s.pool, `
+		SELECT l.id, v.id AS variant_id, p.handle, p.title, CASE WHEN v.title = 'Default Title' THEN '' ELSE v.title END AS variant_title,
+		       coalesce(v.image_id, (SELECT image_id FROM product_image WHERE product_id = p.id ORDER BY position LIMIT 1)) AS image_id,
+		       l.quantity, least(`+available+`, $2) AS available, 0::bigint AS unit_price, v.compare_at_price, 0::bigint AS discount
+		FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
+		WHERE l.cart_id = $1 ORDER BY l.id`, id, maxQuantity); err != nil {
+		return out, err
+	}
+	for i := range out.Lines {
+		line := &out.Lines[i]
+		line.UnitPrice, line.Discount = prices[line.ID].unit, prices[line.ID].discount
+		if line.CompareAtPrice != nil && *line.CompareAtPrice <= line.UnitPrice {
+			line.CompareAtPrice = nil
+		}
+		out.Count += line.Quantity
+	}
+	if err := s.pool.QueryRow(ctx, `SELECT coalesce(shipping_method_id, 0), (SELECT min(free_from) FROM shipping_method WHERE id = ANY ($2)) FROM cart WHERE id = $1`,
+		id, methods(res)).Scan(&out.ShippingID, &out.FreeFrom); err != nil {
+		return out, err
+	}
+	if res.NeedsShipping {
+		out.ShippingID = 0
+	}
+	out.InStock, err = s.shop.InStock(ctx, id)
+	return out, err
+}
+
+func methods(res *pricing.Result) []int64 {
+	ids := []int64{}
+	for _, option := range res.ShippingOptions {
+		ids = append(ids, option.MethodID)
+	}
+	return ids
+}
+
+func (s *service) removeGone(ctx context.Context, id, detail string) (notice string, err error) {
+	var gone struct {
+		Lines []int64 `json:"cart_line_ids"`
+	}
+	if err := json.Unmarshal([]byte(detail), &gone); err != nil {
+		return "", err
+	}
+	var titles []string
+	err = s.pool.QueryRow(ctx, `WITH gone AS (DELETE FROM cart_line WHERE cart_id = $1 AND id = ANY ($2) RETURNING variant_id)
+		SELECT coalesce(array_agg(DISTINCT p.title), '{}') FROM gone JOIN product_variant v ON v.id = gone.variant_id JOIN product p ON p.id = v.product_id`, id, gone.Lines).Scan(&titles)
+	return strings.Join(titles, ", ") + " đã ngừng bán nên được bỏ khỏi giỏ.", err
+}
+
+// local writes a Vietnamese number the way people do: 0901234567.
+func local(phone string) string {
+	if rest, ok := strings.CutPrefix(phone, "+84"); ok {
+		return "0" + rest
+	}
+	return phone
+}
+
+func (s *service) placeOrder(ctx context.Context, id string, in orderBody) (Order, error) {
+	var completed bool
+	err := s.pool.QueryRow(ctx, `SELECT status = 'completed' FROM cart WHERE id = $1 AND NOT draft`, id).Scan(&completed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Order{}, store.ErrCartNotFound
+	}
+	if err != nil {
+		return Order{}, err
+	}
+	if !completed {
+		if err := s.saveDetails(ctx, id, in.Details, true); err != nil {
+			return Order{}, err
+		}
+		if _, err := s.pool.Exec(ctx, `UPDATE cart SET payment_method = $2 WHERE id = $1 AND status = 'active'`, id, in.PaymentMethod); err != nil {
+			return Order{}, err
+		}
+		if _, err := s.quote(ctx, id); err != nil && !errors.Is(err, store.ErrCartCompleted) {
+			return Order{}, err
+		}
+	}
+	// Ordering twice, for example with two taps, gives the same order.
+	if _, _, err := s.shop.Checkout(ctx, id, in.Total); err != nil {
+		return Order{}, err
+	}
+	return s.orderOf(ctx, id)
+}

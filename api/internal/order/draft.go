@@ -220,15 +220,8 @@ func (h handlers) quote(ctx context.Context, cart string, res *pricing.Result, u
 	for _, o := range res.ShippingOptions {
 		out.ShippingOptions = append(out.ShippingOptions, QuoteShipping{MethodID: o.MethodID, Name: o.Name, Price: o.Price})
 	}
-	// The same test as in place_order.
-	err := h.pool.QueryRow(ctx, `
-		WITH n AS (
-		  SELECT v.inventory_item_id, bool_or(v.oversell) AS oversell, sum(l.quantity) AS qty
-		  FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id
-		  WHERE l.cart_id = $1 AND i.tracked GROUP BY v.inventory_item_id)
-		SELECT EXISTS (SELECT 1 FROM location c WHERE NOT EXISTS (
-		  SELECT 1 FROM n LEFT JOIN stock_level s ON s.location_id = c.id AND s.inventory_item_id = n.inventory_item_id
-		  WHERE NOT n.oversell AND coalesce(s.available, 0) < n.qty))`, cart).Scan(&out.InStock)
+	var err error
+	out.InStock, err = h.shop.InStock(ctx, cart)
 	return out, err
 }
 

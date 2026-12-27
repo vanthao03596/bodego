@@ -1,0 +1,287 @@
+package storefront
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"time"
+	"uuid"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+)
+
+// Place is somewhere products are listed: a category or a collection.
+type Place struct {
+	Slug    string     `json:"slug"`
+	Title   string     `json:"title"`
+	ImageID *uuid.UUID `json:"imageId" doc:"Of the product in it that sells best."`
+}
+
+// Delivery is a way to deliver, at the price for a small order.
+type Delivery struct {
+	Name     string `json:"name"`
+	Price    int64  `json:"price"`
+	FreeFrom *int64 `json:"freeFrom" doc:"Free for orders of this much."`
+	MinDays  *int64 `json:"minDays"`
+	MaxDays  *int64 `json:"maxDays"`
+}
+
+// Shop is what every page shows, such as the menu.
+type Shop struct {
+	Currency    string     `json:"currency"`
+	Categories  []Place    `json:"categories" nullable:"false"`
+	Collections []Place    `json:"collections" nullable:"false"`
+	Deliveries  []Delivery `json:"deliveries" nullable:"false" doc:"Within Vietnam, the cheapest first."`
+}
+
+// Swatch is a value of an option, with what it looks like if it's a color.
+type Swatch struct {
+	Name string  `json:"name"`
+	Hex  *string `json:"hex"`
+	Hex2 *string `json:"hex2" doc:"The other half of a two-colored one."`
+}
+
+// Card is a product in a list.
+type Card struct {
+	ID             int64      `json:"id"`
+	Handle         string     `json:"handle"`
+	Title          string     `json:"title"`
+	Price          int64      `json:"price" doc:"Of the cheapest variant."`
+	CompareAtPrice *int64     `json:"compareAtPrice"`
+	Ranges         bool       `json:"ranges" doc:"Whether other variants cost more."`
+	ImageID        *uuid.UUID `json:"imageId"`
+	ImageAlt       string     `json:"imageAlt"`
+	Colors         []Swatch   `json:"colors" nullable:"false"`
+	SoldOut        bool       `json:"soldOut"`
+	Sold           int64      `json:"-"`
+	Since          time.Time  `json:"-"`
+}
+
+// Facet is an option to filter by.
+type Facet struct {
+	Name    string   `json:"name"`
+	Display string   `json:"display"`
+	Values  []Swatch `json:"values" nullable:"false"`
+}
+
+// Listing is one page of products.
+type Listing struct {
+	Title     string  `json:"title" doc:"Of the category or collection. Empty for all products."`
+	Items     []Card  `json:"items" nullable:"false"`
+	Total     int     `json:"total"`
+	PageCount int     `json:"pageCount"`
+	Facets    []Facet `json:"facets" nullable:"false" doc:"The options of everything listed here, whatever is chosen already."`
+}
+
+// Image is a picture of a product, at /images/{id}.
+type Image struct {
+	ID  uuid.UUID `json:"id"`
+	Alt string    `json:"alt"`
+}
+
+// Option is something to choose, such as a size.
+type Option struct {
+	Name    string   `json:"name"`
+	Display string   `json:"display" enum:"buttons,dropdown,color,image"`
+	Values  []Swatch `json:"values" nullable:"false"`
+}
+
+// Variant is one combination of option values.
+type Variant struct {
+	ID             int64      `json:"id"`
+	OptionValues   []string   `json:"optionValues" nullable:"false"`
+	Price          int64      `json:"price"`
+	CompareAtPrice *int64     `json:"compareAtPrice"`
+	ImageID        *uuid.UUID `json:"imageId"`
+	Available      *int64     `json:"available" doc:"The most one order can have, up to 10. Null when it can always be sold."`
+}
+
+// Product is everything about a product.
+type Product struct {
+	ID           int64     `json:"id"`
+	Handle       string    `json:"handle"`
+	Title        string    `json:"title"`
+	Description  string    `json:"description" doc:"HTML that is safe to show as is."`
+	Category     *string   `json:"category"`
+	CategorySlug *string   `json:"categorySlug"`
+	Images       []Image   `json:"images" nullable:"false"`
+	Options      []Option  `json:"options" nullable:"false"`
+	Variants     []Variant `json:"variants" nullable:"false"`
+	Related      []Card    `json:"related" nullable:"false" db:"-" doc:"Popular ones from other categories."`
+}
+
+// slug is a category's name in an address: "Váy đầm" is vay-dam.
+const slug = `trim(both '-' from regexp_replace(search_text(c.name), '[^a-z0-9]+', '-', 'g'))`
+
+// available is the most of a variant "v" with item "i" that one location can send.
+const available = `CASE WHEN i.tracked AND NOT v.oversell THEN
+	greatest(0, (SELECT coalesce(max(s.available), 0) FROM stock_level s WHERE s.inventory_item_id = i.id)) END`
+
+// cards selects every product on sale on @channel.
+const cards = `
+	SELECT p.id, p.handle, p.title, p.category_id, v.price, CASE WHEN v.compare_at > v.price THEN v.compare_at END AS compare_at_price, v.ranges, m.image_id, coalesce(m.alt, '') AS image_alt,
+	       (SELECT coalesce(json_agg(json_build_object('name', x.name, 'hex', k.hex, 'hex2', k.hex2) ORDER BY o.position, x.position, x.id), '[]')
+	        FROM product_option o JOIN product_option_value x ON x.option_id = o.id JOIN color k ON color_key(k.name) = color_key(x.name)
+	        WHERE o.product_id = p.id AND o.display = 'color') AS colors,
+	       v.sold_out, b.publish_at AS since,
+	       (SELECT coalesce(sum(l.quantity), 0) FROM order_line l JOIN orders o ON o.id = l.order_id
+	        WHERE l.product_id = p.id AND o.cancelled_at IS NULL AND o.created_at > now() - interval '60 days') AS sold
+	FROM product p
+	JOIN product_publication b ON b.product_id = p.id AND b.channel_id = @channel AND b.publish_at <= now()
+	CROSS JOIN LATERAL (
+	  SELECT (array_agg(x.price ORDER BY x.price, x.position, x.id))[1] AS price, (array_agg(x.compare_at_price ORDER BY x.price, x.position, x.id))[1] AS compare_at,
+	         max(x.price) > min(x.price) AS ranges, bool_and(x.available = 0) IS TRUE AS sold_out
+	  FROM (SELECT v.id, v.position, v.compare_at_price, variant_price(v.id, 1, @currency, @channel, NULL) AS price, coalesce(` + available + `, 1) AS available
+	        FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE v.product_id = p.id) x) v
+	LEFT JOIN LATERAL (SELECT image_id, alt FROM product_image WHERE product_id = p.id ORDER BY position LIMIT 1) m ON true
+	WHERE p.status = 'active' AND v.price IS NOT NULL`
+
+const cardColumns = `id, handle, title, price, compare_at_price, ranges, image_id, image_alt, colors, sold_out, sold, since`
+
+var sorts = map[string]string{
+	"popular":    "sold_out, sold DESC, id",
+	"newest":     "since DESC, id DESC",
+	"price":      "price, id",
+	"price-desc": "price DESC, id",
+}
+
+type listInput struct {
+	Q          string   `query:"q" maxLength:"100"`
+	Category   string   `query:"category" maxLength:"200"`
+	Collection string   `query:"collection" maxLength:"200"`
+	Values     []string `query:"values,explode" maxItems:"50" doc:"Chosen option values, such as \"Size:M\". One of each option is enough."`
+	Sort       string   `query:"sort" enum:"popular,newest,price,price-desc" default:"popular"`
+	Page       int      `query:"page" minimum:"1" maximum:"1000" default:"1"`
+	PageSize   int      `query:"pageSize" minimum:"1" maximum:"60" default:"24"`
+}
+
+func (s *service) registerProducts(api huma.API) {
+	handle(api, http.MethodGet, "/shop", "Get the menu and the prices of delivery", func(ctx context.Context, _ *struct{}) (*rest.Output[Shop], error) {
+		return rest.Reply(s.menu(ctx))
+	})
+	handle(api, http.MethodGet, "/products", "List what is on sale", func(ctx context.Context, in *listInput) (*rest.Output[Listing], error) {
+		return rest.Reply(s.list(ctx, *in))
+	})
+	handle(api, http.MethodGet, "/products/{handle}", "Get a product", func(ctx context.Context, in *struct {
+		Handle string `path:"handle" maxLength:"200"`
+	}) (*rest.Output[Product], error) {
+		return rest.Reply(s.product(ctx, in.Handle))
+	})
+}
+
+func (s *service) menu(ctx context.Context) (Shop, error) {
+	out := Shop{Currency: s.currency}
+	channel, err := s.channelID(ctx)
+	if err != nil {
+		return out, err
+	}
+	args := pgx.NamedArgs{"channel": channel, "currency": s.currency}
+	if out.Categories, err = rest.Rows[Place](ctx, s.pool, `WITH card AS (`+cards+`)
+		SELECT `+slug+` AS slug, c.name AS title, (SELECT image_id FROM card WHERE category_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
+		FROM category c WHERE EXISTS (SELECT 1 FROM card WHERE category_id = c.id) ORDER BY c.id`, args); err != nil {
+		return out, err
+	}
+	if out.Collections, err = rest.Rows[Place](ctx, s.pool, `WITH card AS (`+cards+`)
+		SELECT c.handle AS slug, c.title, (SELECT image_id FROM card JOIN collection_product x ON x.product_id = card.id WHERE x.collection_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
+		FROM collection c WHERE EXISTS (SELECT 1 FROM card JOIN collection_product x ON x.product_id = card.id WHERE x.collection_id = c.id) ORDER BY c.id`, args); err != nil {
+		return out, err
+	}
+	// The zone that covers all of Vietnam. One with only some cities says little about the rest.
+	out.Deliveries, err = rest.Rows[Delivery](ctx, s.pool, `
+		SELECT m.name, r.price, m.free_from, m.min_days, m.max_days
+		FROM (SELECT zone_id FROM shipping_zone_region WHERE country IN ('VN', '*') AND city = '*' ORDER BY country = '*' LIMIT 1) z
+		JOIN shipping_method m ON m.zone_id = z.zone_id AND m.active
+		JOIN shipping_rate r ON r.method_id = m.id AND r.from_value = 0 AND r.price IS NOT NULL ORDER BY r.price, m.id`)
+	return out, err
+}
+
+func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
+	out := Listing{}
+	channel, err := s.channelID(ctx)
+	if err != nil {
+		return out, err
+	}
+	var place int64
+	where := ` WHERE (@q = '' OR strpos(search_text(title), search_text(@q)) > 0)`
+	switch {
+	case in.Category != "":
+		err = s.pool.QueryRow(ctx, `SELECT c.id, c.name FROM category c WHERE `+slug+` = $1 ORDER BY c.id LIMIT 1`, in.Category).Scan(&place, &out.Title)
+		where += ` AND category_id = @place`
+	case in.Collection != "":
+		err = s.pool.QueryRow(ctx, `SELECT id, title FROM collection WHERE handle = $1`, in.Collection).Scan(&place, &out.Title)
+		where += ` AND id IN (SELECT product_id FROM collection_product WHERE collection_id = @place)`
+	}
+	if err != nil {
+		return out, err
+	}
+	names, values := []string{}, []string{}
+	for _, chosen := range in.Values {
+		if name, value, ok := strings.Cut(chosen, ":"); ok {
+			names, values = append(names, name), append(values, value)
+		}
+	}
+	args := pgx.NamedArgs{
+		"channel": channel, "currency": s.currency, "q": strings.TrimSpace(in.Q), "place": place, "names": names, "values": values,
+		"limit": in.PageSize, "offset": (in.Page - 1) * in.PageSize,
+	}
+	all := `WITH card AS MATERIALIZED (SELECT * FROM (` + cards + `) t` + where + `)`
+	if out.Facets, err = rest.Rows[Facet](ctx, s.pool, all+`
+		SELECT name, CASE WHEN bool_or(display = 'color') THEN 'color' ELSE 'buttons' END AS display,
+		       json_agg(json_build_object('name', value, 'hex', hex, 'hex2', hex2) ORDER BY rank, value) AS values
+		FROM (SELECT o.name, x.name AS value, avg(x.position) AS rank, min(o.position) AS position, max(o.display) FILTER (WHERE o.display = 'color') AS display, min(k.hex) AS hex, min(k.hex2) AS hex2
+		      FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id
+		      LEFT JOIN color k ON o.display = 'color' AND color_key(k.name) = color_key(x.name) GROUP BY o.name, x.name) f
+		GROUP BY name ORDER BY min(position), name`, args); err != nil {
+		return out, err
+	}
+	// One variant that can be bought has to have a chosen value of every option chosen from.
+	match := `(cardinality(@names::text[]) = 0 OR EXISTS (
+		SELECT 1 FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id
+		WHERE v.product_id = card.id AND coalesce(` + available + `, 1) > 0 AND NOT EXISTS (
+		  SELECT 1 FROM unnest(@names::text[]) AS w (name) WHERE NOT EXISTS (
+		    SELECT 1 FROM variant_option_value y JOIN product_option o ON o.id = y.option_id JOIN product_option_value x ON x.id = y.option_value_id
+		    JOIN unnest(@names::text[], @values::text[]) AS c (name, value) ON c.name = o.name AND c.value = x.name
+		    WHERE y.variant_id = v.id AND o.name = w.name))))`
+	if err := s.pool.QueryRow(ctx, all+` SELECT count(*) FROM card WHERE `+match, args).Scan(&out.Total); err != nil {
+		return out, err
+	}
+	out.PageCount = (out.Total + in.PageSize - 1) / in.PageSize
+	out.Items, err = rest.Rows[Card](ctx, s.pool, all+` SELECT `+cardColumns+` FROM card WHERE `+match+` ORDER BY `+sorts[in.Sort]+` LIMIT @limit OFFSET @offset`, args)
+	return out, err
+}
+
+func (s *service) product(ctx context.Context, handle string) (Product, error) {
+	channel, err := s.channelID(ctx)
+	if err != nil {
+		return Product{}, err
+	}
+	args := pgx.NamedArgs{"channel": channel, "currency": s.currency, "handle": handle, "most": maxQuantity}
+	out, err := rest.Row[Product](ctx, s.pool, `
+		SELECT p.id, p.handle, p.title, p.description, c.name AS category, `+slug+` AS category_slug,
+		  (SELECT coalesce(json_agg(json_build_object('id', image_id, 'alt', alt) ORDER BY position), '[]') FROM product_image WHERE product_id = p.id) AS images,
+		  (SELECT coalesce(json_agg(json_build_object('name', o.name, 'display', o.display, 'values', (
+		     SELECT json_agg(json_build_object('name', x.name, 'hex', k.hex, 'hex2', k.hex2) ORDER BY x.position, x.id)
+		     FROM product_option_value x LEFT JOIN color k ON o.display = 'color' AND color_key(k.name) = color_key(x.name) WHERE x.option_id = o.id)) ORDER BY o.position, o.id), '[]')
+		   FROM product_option o WHERE o.product_id = p.id) AS options,
+		  (SELECT json_agg(json_build_object('id', v.id, 'price', v.price, 'compareAtPrice', CASE WHEN v.compare_at_price > v.price THEN v.compare_at_price END,
+		     'imageId', v.image_id, 'available', least(v.available, @most), 'optionValues', (
+		       SELECT coalesce(json_agg(x.name ORDER BY o.position, o.id), '[]') FROM variant_option_value y JOIN product_option o ON o.id = y.option_id
+		       JOIN product_option_value x ON x.id = y.option_value_id WHERE y.variant_id = v.id)) ORDER BY v.position, v.id)
+		   FROM (SELECT v.id, v.position, v.compare_at_price, v.image_id, variant_price(v.id, 1, @currency, @channel, NULL) AS price, `+available+` AS available
+		         FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE v.product_id = p.id) v WHERE v.price IS NOT NULL) AS variants
+		FROM product p LEFT JOIN category c ON c.id = p.category_id
+		WHERE p.handle = @handle AND p.status = 'active' AND on_channel(p.id, @channel)`, args)
+	if err != nil {
+		return out, err
+	}
+	// The best seller of each other category first, so that they go together.
+	args["id"] = out.ID
+	out.Related, err = rest.Rows[Card](ctx, s.pool, `
+		SELECT `+cardColumns+` FROM (
+		  SELECT *, row_number() OVER (PARTITION BY category_id ORDER BY sold DESC, id) AS place FROM (`+cards+`) t
+		  WHERE NOT sold_out AND id <> @id AND category_id IS DISTINCT FROM (SELECT category_id FROM product WHERE id = @id)) t
+		ORDER BY place, sold DESC, id LIMIT 4`, args)
+	return out, err
+}
