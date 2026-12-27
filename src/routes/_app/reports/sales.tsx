@@ -16,7 +16,6 @@ import { allChannelsQuery } from '../../../features/channels/api'
 import { daysText, periodDefaults, periodSearch } from '../../../features/dashboard/model'
 import { PeriodPicker } from '../../../features/dashboard/period-picker'
 import { salesReport } from '../../../features/reports/api'
-import { TOTAL } from '../../../features/reports/columns'
 import {
   costSorts,
   isUnit,
@@ -25,6 +24,7 @@ import {
   salesSubjects,
   salesUnits,
 } from '../../../features/reports/model'
+import { everything, ordersBehind, stepName } from '../../../features/reports/subjects'
 import { ReportTabs } from '../../../features/reports/report-tabs'
 import type { SalesReport, SalesRow, SalesUnit } from '../../../features/reports/model'
 import { usePermissions } from '../../../lib/auth/auth'
@@ -34,7 +34,7 @@ import { formatCount, formatDayShort } from '../../../lib/format'
 import { formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
-import { salesColumns, stepName } from './-components/sales-columns'
+import { salesColumns } from './-components/sales-columns'
 
 const LIST = 'report-sales'
 
@@ -101,52 +101,11 @@ function SalesReportPage() {
   const phone = useIsPhone()
   const { from, to, previousFrom, previousTo, totals } = report
 
-  /** The orders that a row counts. None for what has no name to look for, like a deleted product. */
-  const ordersOf = (row: SalesRow) => {
-    const { productId, variantId, customerId } = row
-    const known = {
-      day: row.from,
-      week: row.from,
-      month: row.from,
-      product: productId,
-      variant: variantId,
-      category: row.categoryId,
-      channel: row.channelId,
-      city: row.name,
-      customer: customerId,
-    }[by]
-    if (row.id !== TOTAL && !known) return undefined
-    if (row.orders === 0 || !can('orders.view')) return undefined
-    return {
-      to: '/orders',
-      search: {
-        state: 'valid',
-        from: row.from ?? from,
-        to: row.to ?? to,
-        channelId: row.channelId ?? channelId,
-        categoryId: row.categoryId ?? categoryId,
-        productId: productId ?? undefined,
-        variantId: variantId ?? undefined,
-        customerId: customerId ?? undefined,
-        city: by === 'city' ? (row.name ?? undefined) : undefined,
-      },
-    } as const
-  }
+  const ordersOf = (row: SalesRow) =>
+    row.orders > 0 && can('orders.view')
+      ? ordersBehind(row, { by, from, to, channelId, categoryId, state: 'valid' })
+      : undefined
   const columns = salesColumns({ by, ordersOf, costs: can('costs.view') })
-  const total: SalesRow = {
-    ...totals,
-    id: TOTAL,
-    name: null,
-    variant: null,
-    sku: null,
-    from: null,
-    to: null,
-    productId: null,
-    variantId: null,
-    categoryId: null,
-    channelId: null,
-    customerId: null,
-  }
 
   return (
     <div className="space-y-page">
@@ -216,7 +175,7 @@ function SalesReportPage() {
         columns={columns}
         rowKey={(row) => row.id}
         sort={{ sort, dir }}
-        summary={total}
+        summary={{ ...everything, ...totals }}
         paged={!isUnit(by)}
         empty={
           <EmptyState

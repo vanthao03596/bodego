@@ -2,41 +2,12 @@ import type { LinkProps } from '@tanstack/react-router'
 
 import type { ListColumn } from '../../../../components/list'
 import { RowLink } from '../../../../components/links'
-import { daysText } from '../../../../features/dashboard/model'
-import { Change, TOTAL, minus, moneyColumn, monthText } from '../../../../features/reports/columns'
+import { Change, minus, moneyColumn } from '../../../../features/reports/columns'
+import { subjectHeaders, subjectName } from '../../../../features/reports/subjects'
 import { margin } from '../../../../features/reports/model'
 import type { SalesGroup, SalesRow, SalesSortKey } from '../../../../features/reports/model'
 import { formatCount, formatShare } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
-
-const headers: Record<SalesGroup, string> = {
-  day: 'Ngày',
-  week: 'Tuần',
-  month: 'Tháng',
-  product: 'Sản phẩm',
-  variant: 'Phân loại',
-  category: 'Danh mục',
-  channel: 'Kênh bán',
-  city: 'Khu vực',
-  customer: 'Khách hàng',
-}
-
-/** What the orders, products or customers of the row without a name have in common. */
-const nameless: Partial<Record<SalesGroup, string>> = {
-  category: 'Chưa có danh mục',
-  channel: 'Không có kênh',
-  city: 'Không có địa chỉ giao',
-  customer: 'Khách đã xóa',
-}
-
-export const stepName = (by: SalesGroup, from: string, to: string) =>
-  by === 'month' ? monthText(from, to) : daysText(from, to)
-
-function rowName(by: SalesGroup, { id, name, from, to }: SalesRow) {
-  if (id === TOTAL) return 'Tổng cộng'
-  if (from && to) return stepName(by, from, to)
-  return name ?? nameless[by] ?? ''
-}
 
 interface ColumnOptions {
   by: SalesGroup
@@ -60,20 +31,20 @@ export function salesColumns({ by, ordersOf, costs }: ColumnOptions) {
   const columns: Array<SalesColumn> = [
     {
       id: 'name',
-      header: headers[by],
+      header: subjectHeaders[by],
       sortKey: 'name',
       className: 'min-w-40',
       value:
         by === 'variant'
           ? {
-              'Sản phẩm': (row) => rowName(by, row),
+              'Sản phẩm': (row) => subjectName(by, row),
               'Phân loại': ({ variant }) => variant,
               SKU: ({ sku }) => sku,
             }
-          : (row) => rowName(by, row),
+          : (row) => subjectName(by, row),
       cell: (row) => {
         const link = ordersOf(row)
-        const name = rowName(by, row)
+        const name = subjectName(by, row)
         const details = [row.variant, row.sku].filter(Boolean).join(' · ')
         return (
           <>

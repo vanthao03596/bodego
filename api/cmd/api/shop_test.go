@@ -635,6 +635,7 @@ func TestDemoShop(t *testing.T) {
 	checkSalesReport(t, app, b)
 	checkMoneyReports(t, app, b)
 	checkStockReports(t, app, b)
+	checkOrderReports(t, b)
 	// Every list works with every way of sorting that the panel offers.
 	for path, sorts := range map[string][]string{
 		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "price-lists": {"name", "adjustmentBps"}, "channels": {"name"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},

@@ -1,0 +1,88 @@
+import { daysText } from '../dashboard/model'
+import { TOTAL, monthText } from './columns'
+import type { SalesGroup, Subject } from './model'
+
+export const subjectHeaders: Record<SalesGroup, string> = {
+  day: 'Ngày',
+  week: 'Tuần',
+  month: 'Tháng',
+  product: 'Sản phẩm',
+  variant: 'Phân loại',
+  category: 'Danh mục',
+  channel: 'Kênh bán',
+  city: 'Khu vực',
+  customer: 'Khách hàng',
+}
+
+/** What the orders, products or customers of the row without a name have in common. */
+const nameless: Partial<Record<SalesGroup, string>> = {
+  category: 'Chưa có danh mục',
+  channel: 'Không có kênh',
+  city: 'Không có địa chỉ giao',
+  customer: 'Khách đã xóa',
+}
+
+export const stepName = (by: SalesGroup, from: string, to: string) =>
+  by === 'month' ? monthText(from, to) : daysText(from, to)
+
+export function subjectName(by: SalesGroup, { id, name, from, to }: Subject) {
+  if (id === TOTAL) return 'Tổng cộng'
+  if (from && to) return stepName(by, from, to)
+  return name ?? nameless[by] ?? ''
+}
+
+/** The row that adds up the others is about nothing in particular. */
+export const everything: Subject = {
+  id: TOTAL,
+  name: null,
+  variant: null,
+  sku: null,
+  from: null,
+  to: null,
+  productId: null,
+  variantId: null,
+  categoryId: null,
+  channelId: null,
+  customerId: null,
+}
+
+interface Shown {
+  by: SalesGroup
+  from: string
+  to: string
+  channelId?: number
+  categoryId?: number
+  /** Leaves out the cancelled orders. */
+  state?: 'valid'
+}
+
+/** The orders that a row counts. None for what has no name to look for, like a deleted product. */
+export function ordersBehind(row: Subject, { by, from, to, channelId, categoryId, state }: Shown) {
+  const { productId, variantId, customerId } = row
+  const known = {
+    day: row.from,
+    week: row.from,
+    month: row.from,
+    product: productId,
+    variant: variantId,
+    category: row.categoryId,
+    channel: row.channelId,
+    city: row.name,
+    customer: customerId,
+  }[by]
+  if (row.id !== TOTAL && !known) return undefined
+  return {
+    to: '/orders',
+    search: {
+      state,
+      from: row.from ?? from,
+      to: row.to ?? to,
+      channelId: row.channelId ?? channelId,
+      categoryId: row.categoryId ?? categoryId,
+      productId: productId ?? undefined,
+      variantId: variantId ?? undefined,
+      customerId: customerId ?? undefined,
+      city: by === 'city' ? (row.name ?? undefined) : undefined,
+    },
+  } as const
+}

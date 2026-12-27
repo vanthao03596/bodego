@@ -415,3 +415,117 @@ describe('the stock reports', () => {
     expect(screen.queryByRole('columnheader', { name: /Giá trị/ })).toBeNull()
   })
 })
+
+describe('the report on returns', () => {
+  const rates = {
+    orders: 25,
+    cancelled: 2,
+    reached: 20,
+    refused: 1,
+    delivered: 19,
+    returned: 3,
+    cancelledGoods: 200_000,
+    returnedGoods: 300_000,
+    reason: 'too_small',
+  }
+  const { sales: _sales, ...subject } = row({ id: '5', productId: 5, name: 'Áo thun' })
+  const period = { from: '2026-12-01', to: '2026-12-02' }
+
+  it('shows how often and why, and opens the orders with the cancelled ones', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/products/5'] = () => ({})
+    api.on['GET /v1/reports/returns'] = () => ({
+      ...whole([{ ...subject, ...rates }]),
+      ...period,
+      totals: rates,
+    })
+    const { router } = await openApp('/reports/returns')
+    const link = await screen.findByRole('link', { name: 'Áo thun' })
+    const text = link.closest('tr')?.textContent
+    // Of the orders placed, those that arrived and those that were taken.
+    expect(text).toContain('2 (8%)')
+    expect(text).toContain('1 (5%)')
+    expect(text).toMatch(/3 \(15,8%\)/)
+    expect(text).toContain('Quá nhỏ')
+    await user.click(link)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/orders'))
+    expect(router.state.location.search).toMatchObject({ productId: 5, from: '2026-12-01' })
+    expect(router.state.location.search).not.toHaveProperty('state')
+  })
+
+  it('lists the reasons of each kind', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/reports/returns'] = () => ({ ...whole([]), ...period, totals: rates })
+    api.on['GET /v1/reports/returns/reasons'] = () => ({
+      ...whole([
+        { kind: 'cancelled', reason: 'unpaid', orders: 1, quantity: 1, of: 4 },
+        { kind: 'returned', reason: 'too_small', orders: 2, quantity: 3, of: 3 },
+      ]),
+      ...period,
+    })
+    await openApp('/reports/returns')
+    await user.click(await screen.findByRole('link', { name: 'Lý do' }))
+    const reason = await screen.findByText('Quá hạn thanh toán')
+    expect(reason.closest('tr')?.textContent).toContain('25%')
+  })
+})
+
+describe('the report on discounts', () => {
+  it('counts orders with two codes once in the total', async () => {
+    const used = { orders: 2, products: 20_000, shipping: 0, amount: 20_000, sales: 300_000 }
+    api.on['GET /v1/reports/discounts'] = () => ({
+      ...whole([
+        { ...used, id: '1 ten', discountId: 1, title: 'Mười', code: 'TEN', automatic: false },
+        { ...used, id: '2', discountId: null, title: 'Đã xóa', code: null, automatic: true },
+      ]),
+      from: '2026-12-01',
+      to: '2026-12-02',
+      totals: { ...used, orders: 3 },
+      allOrders: 6,
+      allSales: 900_000,
+    })
+    await openApp('/reports/discounts')
+    expect(await screen.findByText('3 trong 6 đơn')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'TEN' }).getAttribute('href')).toBe('/discounts/1')
+    // Nothing to open.
+    expect(screen.queryByRole('link', { name: 'Đã xóa' })).toBeNull()
+    expect(screen.getByText('Đã xóa').closest('tr')?.textContent).toContain('Tự động')
+    expect(screen.getByText('TEN').closest('tr')?.textContent).toMatch(/150\.000/)
+  })
+})
+
+describe('the report on customers', () => {
+  it('has the months of this year, and opens the orders of one', async () => {
+    const user = userEvent.setup()
+    const numbersOf = {
+      buyers: 4,
+      new: 3,
+      returning: 2,
+      firstOrders: 3,
+      repeatOrders: 2,
+      firstSales: 300_000,
+      repeatSales: 250_000,
+      otherOrders: 1,
+      otherSales: 50_000,
+      sales: 600_000,
+    }
+    let range: string | null = null
+    api.on['GET /v1/reports/customers'] = (_body, query) => {
+      range = query.get('range')
+      return {
+        ...whole([{ id: '2026-11-01', from: '2026-11-01', to: '2026-11-30', ...numbersOf }]),
+        from: '2026-11-01',
+        to: '2026-11-30',
+        totals: numbersOf,
+      }
+    }
+    const { router } = await openApp('/reports/customers')
+    const month = await screen.findByRole('link', { name: '11/2026' })
+    expect(range).toBe('year')
+    expect(month.closest('tr')?.textContent).toContain('50%')
+    expect(screen.getByText(/1 đơn của khách đã xóa/)).toBeTruthy()
+    await user.click(month)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/orders'))
+    expect(router.state.location.search).toMatchObject({ state: 'valid', to: '2026-11-30' })
+  })
+})

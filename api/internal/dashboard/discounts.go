@@ -1,0 +1,87 @@
+package dashboard
+
+import (
+	"context"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+)
+
+// DiscountRow is a code, or a discount with all of its codes.
+type DiscountRow struct {
+	ID         string  `json:"id" doc:"Unique in the report."`
+	DiscountID *int64  `json:"discountId" doc:"Null if it was deleted since."`
+	Title      string  `json:"title"`
+	Code       *string `json:"code" doc:"Null for a discount without codes, or with all of them together."`
+	Automatic  bool    `json:"automatic" doc:"Customers don't enter a code."`
+	DiscountNumbers
+}
+
+// DiscountNumbers are about the orders with a discount, without the cancelled ones.
+type DiscountNumbers struct {
+	Orders   int64 `json:"orders"`
+	Products int64 `json:"products" doc:"Given on products, as customers see it: with tax if prices include it."`
+	Shipping int64 `json:"shipping" doc:"Given on delivery."`
+	Amount   int64 `json:"amount" doc:"products + shipping"`
+	Sales    int64 `json:"sales" doc:"Of those orders: after discounts and returns, without tax and delivery."`
+}
+
+// DiscountReport is a page of rows. Orders with two discounts are in two rows,
+// but count once in the totals.
+type DiscountReport struct {
+	Days
+	Total     DiscountNumbers `json:"totals"`
+	AllOrders int64           `json:"allOrders" doc:"Also those without a discount."`
+	AllSales  int64           `json:"allSales"`
+	rest.Page[DiscountRow]
+}
+
+func registerDiscounts(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
+	type input struct {
+		Choice
+		rest.ListQuery
+		By        string `query:"by" enum:"code,discount" default:"code" doc:"What a row is."`
+		ChannelID int64  `query:"channelId" minimum:"0"`
+	}
+	const from = ` FROM orders o JOIN order_profit s ON s.order_id = o.id
+		WHERE o.created_at >= @first AND o.created_at < @until AND o.cancelled_at IS NULL AND (@channel = 0 OR o.channel_id = @channel)`
+	// One discount of one order.
+	const used = `(SELECT o.id AS order_id, s.goods, a.discount_id, a.title, a.code, g.products, g.shipping
+		FROM orders o JOIN order_profit s ON s.order_id = o.id JOIN discount_application a ON a.order_id = o.id
+		CROSS JOIN LATERAL (SELECT coalesce(sum(amount) FILTER (WHERE order_line_id IS NOT NULL), 0) AS products,
+		                           coalesce(sum(amount) FILTER (WHERE shipping_line_id IS NOT NULL), 0) AS shipping
+		                    FROM discount_allocation WHERE order_id = o.id AND index = a.index) g
+		WHERE o.created_at >= @first AND o.created_at < @until AND o.cancelled_at IS NULL AND (@channel = 0 OR o.channel_id = @channel)) u`
+	handleReport(api, pool, "/v1/reports/discounts", "Report what each discount gave and brought in", func(ctx context.Context, in *input) (DiscountReport, error) {
+		p, err := in.period(time.Now().In(zone))
+		if err != nil {
+			return DiscountReport{}, err
+		}
+		r := DiscountReport{Days: p.days()}
+		args := pgx.NamedArgs{"first": p.first, "until": nextDay(p.last), "channel": in.ChannelID, "by": in.By}
+		if err := pool.QueryRow(ctx, `SELECT count(*), coalesce(sum(s.goods), 0)::bigint`+from, args).Scan(&r.AllOrders, &r.AllSales); err != nil {
+			return r, err
+		}
+		if r.Total, err = rest.Row[DiscountNumbers](ctx, pool, `
+			SELECT count(*) AS orders, coalesce(sum(products), 0)::bigint AS products, coalesce(sum(shipping), 0)::bigint AS shipping,
+			       coalesce(sum(products + shipping), 0)::bigint AS amount, coalesce(sum(goods), 0)::bigint AS sales
+			FROM (SELECT max(goods) AS goods, sum(products) AS products, sum(shipping) AS shipping FROM `+used+` GROUP BY order_id) t`, args); err != nil {
+			return r, err
+		}
+		r.Page, err = rest.Find[DiscountRow](ctx, pool, in.ListQuery, rest.List{
+			// A discount that was renamed is still the same one.
+			SQL: `SELECT concat_ws(' ', coalesce(u.discount_id::text, 'title ' || u.title), CASE WHEN @by = 'code' THEN lower(u.code) END) AS id,
+				u.discount_id, coalesce(max(d.title), max(u.title)) AS title, CASE WHEN @by = 'code' THEN max(u.code) END AS code, bool_and(u.code IS NULL) AS automatic,
+				count(DISTINCT order_id) AS orders, sum(products)::bigint AS products, sum(shipping)::bigint AS shipping, sum(products + shipping)::bigint AS amount, sum(goods)::bigint AS sales
+				FROM ` + used + ` LEFT JOIN discount d ON d.id = u.discount_id GROUP BY 1, 2`,
+			Args: args,
+			Sorts: map[string]string{
+				"": "sales", "title": rest.ByText("title"), "code": "code", "orders": "orders", "products": "products", "shipping": "shipping", "amount": "amount", "sales": "sales",
+			},
+		})
+		return r, err
+	}, func(r DiscountReport) int { return len(r.Items) })
+}
