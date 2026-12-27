@@ -259,7 +259,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			SQL: `SELECT d.id, d.title, d.method, d.kind, d.value_type, d.value, d.starts_at, d.ends_at, ` + status + ` AS status, ` + used + ` AS used_count,
 				(SELECT count(*) FROM discount_code k WHERE k.discount_id = d.id) AS code_count
 				FROM discount d
-				WHERE (strpos(search_text(d.title), search_text(@q)) > 0 OR EXISTS (SELECT 1 FROM discount_code k WHERE k.discount_id = d.id AND strpos(search_text(k.code), search_text(@q)) > 0))
+				WHERE (` + rest.Found(`d.title`) + ` OR EXISTS (SELECT 1 FROM discount_code k WHERE k.discount_id = d.id AND ` + rest.Found(`k.code`) + `))
 				AND (@method = '' OR d.method = @method) AND (cardinality(@status::text[]) = 0 OR ` + status + ` = ANY (@status))`,
 			Args:  pgx.NamedArgs{"method": in.Method, "status": append([]string{}, in.Status...)},
 			Sorts: map[string]string{"": "starts_at", "title": rest.ByText("title"), "startsAt": "starts_at", "usedCount": "used_count"},
@@ -273,9 +273,9 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	}
 	rest.Handle(api, http.MethodGet, "/v1/discount-targets", "Search products, variants and collections", func(ctx context.Context, in *searchInput) (*rest.Output[[]Target], error) {
 		return rest.Reply(rest.Rows[Target](ctx, pool, `
-			(SELECT 'collection' AS type, id, title AS label FROM collection WHERE strpos(search_text(title), search_text($1)) > 0 ORDER BY title COLLATE "vi-x-icu", id LIMIT 5)
+			(SELECT 'collection' AS type, id, title AS label FROM collection WHERE ($1 = '' OR strpos(search_text(title), search_text($1)) > 0) ORDER BY title COLLATE "vi-x-icu", id LIMIT 5)
 			UNION ALL
-			(SELECT 'product', id, title FROM product WHERE status <> 'archived' AND strpos(search_text(title), search_text($1)) > 0 ORDER BY title COLLATE "vi-x-icu", id LIMIT 10)
+			(SELECT 'product', id, title FROM product WHERE status <> 'archived' AND ($1 = '' OR strpos(search_text(title), search_text($1)) > 0) ORDER BY title COLLATE "vi-x-icu", id LIMIT 10)
 			UNION ALL
 			(SELECT 'variant', v.id, p.title || ' / ' || v.title FROM product_variant v JOIN product p ON p.id = v.product_id
 			 JOIN inventory_item i ON i.id = v.inventory_item_id

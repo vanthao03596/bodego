@@ -7,6 +7,8 @@ services:
     environment:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
+    # Big reports need more than Docker's 64 MB of shared memory.
+    shm_size: 256mb
     ports: ["127.0.0.1:5432:5432"]
     volumes: ["db:/var/lib/postgresql"]
     healthcheck:

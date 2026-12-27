@@ -80,7 +80,7 @@ func Fill(ctx context.Context, pool *pgxpool.Pool, s *store.Store, currency stri
 		return ErrNotEmpty
 	}
 	d := &shop{Store: s, currency: currency, random: rand.New(rand.NewPCG(1, 2))} //nolint:gosec // Repeatable on purpose.
-	for _, step := range []func(context.Context) error{d.settings, d.products, d.collections, d.customers, d.priceLists, d.discounts, d.orders, d.unfinished} {
+	for _, step := range []func(context.Context) error{d.settings, d.templates, d.products, d.collections, d.customers, d.priceLists, d.discounts, d.orders, d.unfinished} {
 		if err := step(ctx); err != nil {
 			return err
 		}
@@ -118,12 +118,15 @@ func (d *shop) settings(ctx context.Context) error {
 func (d *shop) products(ctx context.Context) error {
 	for n, p := range products {
 		var id int64
-		if err := d.id(ctx, &id, `INSERT INTO product (title, handle, status, attributes, description, category_id)
-			VALUES ($1, $2, $3, jsonb_build_object('material', $4::text), $5, (SELECT id FROM category WHERE name = $6)) RETURNING id`,
-			p.title, p.handle, p.status, p.material, description(p), category(p)); err != nil {
+		if err := d.id(ctx, &id, `INSERT INTO product (title, handle, status, description, category_id)
+			VALUES ($1, $2, $3, $4, (SELECT id FROM category WHERE name = $5)) RETURNING id`,
+			p.title, p.handle, p.status, description(p), category(p)); err != nil {
 			return err
 		}
 		if err := d.exec(ctx, `INSERT INTO product_publication (channel_id, product_id) SELECT id, $1::bigint FROM channel WHERE id = $2 OR name = 'Cửa hàng' OR $1::bigint % 2 = 0`, id, d.channel); err != nil {
+			return err
+		}
+		if err := d.specs(ctx, id, p); err != nil {
 			return err
 		}
 		if err := d.pictures(ctx, id, p); err != nil {
@@ -173,6 +176,37 @@ func category(p product) string {
 func description(p product) string {
 	return "<p><strong>" + p.title + "</strong>, chất liệu " + strings.ToLower(p.material) + ", dễ phối đồ và mặc được quanh năm.</p>" +
 		"<ul><li>Đổi trả trong 7 ngày</li><li>Giặt máy ở nhiệt độ thường</li></ul>"
+}
+
+// templates gives the clothes the specs that customers ask for, and the ones that have to be on the label.
+func (d *shop) templates(ctx context.Context) error {
+	return d.exec(ctx, `
+		INSERT INTO spec_value (spec_id, name, position) SELECT id, 'Công ty TNHH Áo Quần Mẫu, 12 Lê Lợi, Quận 1, TP. Hồ Chí Minh', 1 FROM spec WHERE name = 'Đơn vị chịu trách nhiệm';
+		INSERT INTO spec_value (spec_id, name, position) SELECT id, 'Canvas', 100 FROM spec WHERE name = 'Chất liệu';
+		INSERT INTO category_spec (category_id, spec_id, group_name, position, needed, highlight)
+		  SELECT c.id, s.id, t.group_name, t.position, t.needed, t.highlight FROM (VALUES
+		    ('', 'Chất liệu', 'Chất liệu & Kiểu dáng', 1, true, true), ('Áo Quần Váy đầm', 'Kiểu dáng', 'Chất liệu & Kiểu dáng', 2, false, true),
+		    ('Áo Váy đầm', 'Kiểu cổ', 'Chất liệu & Kiểu dáng', 3, false, false), ('Áo Váy đầm', 'Kiểu tay', 'Chất liệu & Kiểu dáng', 4, false, false),
+		    ('Quần', 'Kiểu cạp', 'Chất liệu & Kiểu dáng', 5, false, false), ('Váy đầm', 'Độ dài', 'Chất liệu & Kiểu dáng', 6, false, false),
+		    ('', 'Thành phần', 'Bảo quản & Nhãn hàng', 7, true, false), ('', 'Hướng dẫn sử dụng và bảo quản', 'Bảo quản & Nhãn hàng', 8, true, false),
+		    ('', 'Cảnh báo', 'Bảo quản & Nhãn hàng', 9, false, false), ('', 'Xuất xứ', 'Bảo quản & Nhãn hàng', 10, true, false),
+		    ('', 'Đơn vị chịu trách nhiệm', 'Bảo quản & Nhãn hàng', 11, true, false), ('', 'Năm sản xuất', 'Bảo quản & Nhãn hàng', 12, false, false)
+		  ) AS t (categories, spec, group_name, position, needed, highlight)
+		  JOIN spec s ON s.name = t.spec JOIN category c ON t.categories = '' OR strpos(t.categories, c.name) > 0`)
+}
+
+// specs fills in what the product data and the title say.
+func (d *shop) specs(ctx context.Context, id int64, p product) error {
+	if err := d.exec(ctx, `
+		INSERT INTO product_spec (product_id, spec_id, type, value_id)
+		  SELECT $1, s.id, s.type, v.id FROM spec s JOIN spec_value v ON v.spec_id = s.id
+		  WHERE s.name = 'Chất liệu' AND v.name = $2::text OR s.name = 'Xuất xứ' AND v.name = 'Việt Nam' OR s.name = 'Đơn vị chịu trách nhiệm'
+		     OR s.name IN ('Kiểu cổ', 'Kiểu tay', 'Kiểu dáng') AND strpos(lower($3::text), lower(v.name)) > 0`, id, p.material, p.title); err != nil {
+		return err
+	}
+	return d.exec(ctx, `INSERT INTO product_spec (product_id, spec_id, type, text)
+		SELECT $1, id, type, CASE name WHEN 'Thành phần' THEN $2 ELSE 'Giặt máy ở nhiệt độ thường, không dùng thuốc tẩy' END
+		FROM spec WHERE name IN ('Thành phần', 'Hướng dẫn sử dụng và bảo quản')`, id, "100% "+strings.ToLower(p.material))
 }
 
 // pictures adds one image for each color.
@@ -236,7 +270,7 @@ func (d *shop) collections(ctx context.Context) error {
 	return d.exec(ctx, `
 		INSERT INTO collection (title, handle) VALUES ('Đồ linen', 'do-linen'), ('Dưới 200k', 'duoi-200k'), ('Hàng mới về', 'hang-moi-ve');
 		INSERT INTO collection_condition (collection_id, field, attribute_key, relation, value)
-		  SELECT id, 'attribute', 'material', 'eq', 'Linen' FROM collection WHERE handle = 'do-linen';
+		  SELECT id, 'attribute', 'Chất liệu', 'eq', 'Linen' FROM collection WHERE handle = 'do-linen';
 		INSERT INTO collection_condition (collection_id, field, relation, value) SELECT id, 'price', 'lt', '200000' FROM collection WHERE handle = 'duoi-200k';
 		INSERT INTO collection_pick (collection_id, product_id, mode) SELECT c.id, p.id, 'include' FROM collection c, product p
 		  WHERE c.handle = 'hang-moi-ve' AND p.handle IN ('ao-khoac-denim', 'vay-midi-xep-ly', 'dam-linen-dang-suong');

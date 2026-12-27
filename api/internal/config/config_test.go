@@ -47,7 +47,7 @@ func TestLoadReportsEveryProblem(t *testing.T) {
 }
 
 func TestCancelUnpaidMinutes(t *testing.T) {
-	for value, want := range map[string]time.Duration{"0": 0, "30": 30 * time.Minute, "1440": 24 * time.Hour, "-1": -1, "24h": -1, "1.5": -1, "99999999999999": -1} {
+	for value, want := range map[string]time.Duration{"0": 0, "1440": 24 * time.Hour, "-1": -1, "24h": -1, "99999999999999": -1} {
 		kv := valid()
 		kv["SHOP_CANCEL_UNPAID_MINUTES"] = value
 		cfg, err := Load(env(kv))

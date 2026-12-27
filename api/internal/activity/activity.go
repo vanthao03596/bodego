@@ -31,10 +31,15 @@ type Details struct {
 // Log records an entry. Pass the transaction of the change, so that neither is
 // saved without the other.
 func Log(ctx context.Context, db rest.DB, e Entry) error {
-	who := auth.User(ctx)
-	_, err := db.Exec(ctx, `INSERT INTO activity (actor_id, actor, action, subject, subject_id, title, details) VALUES ($1, $2, $3, $4, nullif($5, 0), $6, $7)`,
-		who.ID, who.Name, e.Action, e.Subject, e.SubjectID, e.Title, e.Details)
+	_, err := db.Exec(ctx, insertEntry, e.args(ctx)...)
 	return err
+}
+
+const insertEntry = `INSERT INTO activity (actor_id, actor, action, subject, subject_id, title, details) VALUES ($1, $2, $3, $4, nullif($5, 0), $6, $7)`
+
+func (e Entry) args(ctx context.Context) []any {
+	who := auth.User(ctx)
+	return []any{who.ID, who.Name, e.Action, e.Subject, e.SubjectID, e.Title, e.Details}
 }
 
 type reader[T any] = func(context.Context, rest.DB, int64) (T, error)
@@ -115,13 +120,38 @@ func Delete[T any](ctx context.Context, pool *pgxpool.Pool, subject string, id i
 // Changed logs how a record differs from before, which is nil for a new one.
 // Saving without changing anything leaves no entry.
 func Changed(ctx context.Context, tx pgx.Tx, subject string, id int64, before, after any) error {
+	e, err := entryFor(subject, id, before, after)
+	if err != nil || e == nil {
+		return err
+	}
+	return Log(ctx, tx, *e)
+}
+
+// ChangedAll is Changed for several records that were there before, in the
+// order of ids.
+func ChangedAll[T any](ctx context.Context, tx pgx.Tx, subject string, ids []int64, before, after []T) error {
+	batch := &pgx.Batch{}
+	for i, id := range ids {
+		e, err := entryFor(subject, id, before[i], after[i])
+		if err != nil {
+			return err
+		}
+		if e != nil {
+			batch.Queue(insertEntry, e.args(ctx)...)
+		}
+	}
+	return tx.SendBatch(ctx, batch).Close()
+}
+
+// entryFor is nil when nothing changed.
+func entryFor(subject string, id int64, before, after any) (*Entry, error) {
 	was, err := fieldsOf(before)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	is, err := fieldsOf(after)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	e := Entry{Action: "update", Subject: subject, SubjectID: id, Title: titleOf(is)}
 	if before == nil {
@@ -131,9 +161,9 @@ func Changed(ctx context.Context, tx pgx.Tx, subject string, id int64, before, a
 			e.Details = compare(subject, was, is)
 		}
 	} else if e.Details = compare(subject, was, is); len(e.Details.Changes) == 0 {
-		return nil
+		return nil, nil
 	}
-	return Log(ctx, tx, e)
+	return &e, nil
 }
 
 func fieldsOf(record any) (map[string]any, error) {
