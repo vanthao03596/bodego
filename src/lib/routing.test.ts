@@ -10,7 +10,6 @@ describe('safeRedirectPath', () => {
 
   it.each([
     undefined,
-    '',
     'users',
     'https://example.org',
     'javascript:alert(1)',

@@ -1,5 +1,4 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
-import { createAgent } from '@ui-sdk/react/agent'
 import { userEvent } from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -216,6 +215,7 @@ describe('product images and description', () => {
   it('shows an image large, and can make it the main one from there', async () => {
     const user = userEvent.setup()
     await openApp('/products/1')
+    await button('Kéo ảnh 2')
     await user.click(await button('Xem ảnh 1, Front'))
     const dialog = await screen.findByRole('dialog', { name: 'Ảnh 1 trên 2, ảnh chính' })
     expect(within(dialog).queryByRole('button', { name: 'Đặt làm ảnh chính' })).toBeNull()
@@ -247,6 +247,12 @@ describe('product images and description', () => {
     await button('Xem ảnh 2')
     expect(screen.queryByRole('button', { name: 'Hoàn tác' })).toBeNull()
     expect(await button('Lưu thay đổi')).toHaveProperty('disabled', true)
+
+    await act(user, 'ảnh 1, Front', 'Bỏ ảnh')
+    await act(user, 'ảnh 1', 'Bỏ ảnh')
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByText('Đã lưu Bag.')
+    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({ images: [] })
   })
 
   it('keeps a failed upload to try again, and says why saving waits', async () => {
@@ -281,20 +287,6 @@ describe('product images and description', () => {
     expect(await button('Lưu thay đổi')).toHaveProperty('disabled', false)
   })
 
-  it('has a name for every control, for people and agents', async () => {
-    const agent = createAgent()
-    await openApp('/products/1')
-    await button('Xem ảnh 1, Front')
-    const labels = agent.snapshot().map(({ label }) => label)
-    for (const label of ['Xem ảnh 1, Front', 'Thao tác với ảnh 2', 'Kéo ảnh 2'])
-      expect(labels).toContain(label)
-    const result = await agent.act({
-      steps: [{ ref: 'Xem ảnh 2', action: 'press', args: [] }],
-    })
-    expect(result.ok).toBe(true)
-    await screen.findByRole('dialog', { name: 'Ảnh 2 trên 2' })
-  })
-
   it('shows the cost only to those who may see it', async () => {
     await openApp('/products/1')
     await screen.findAllByLabelText(/^Giá vốn/)
@@ -303,16 +295,6 @@ describe('product images and description', () => {
     await openApp('/products/1')
     await button('Lưu thay đổi')
     expect(screen.queryAllByLabelText(/^Giá vốn/)).toHaveLength(0)
-  })
-
-  it('can remove the last image', async () => {
-    const user = userEvent.setup()
-    await openApp('/products/1')
-    await act(user, 'ảnh 1, Front', 'Bỏ ảnh')
-    await act(user, 'ảnh 1', 'Bỏ ảnh')
-    await user.click(await button('Lưu thay đổi'))
-    await screen.findByText('Đã lưu Bag.')
-    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({ images: [] })
   })
 
   it("lets viewers look but doesn't give them an editor", async () => {

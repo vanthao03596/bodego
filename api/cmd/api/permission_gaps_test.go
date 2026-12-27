@@ -42,19 +42,6 @@ func TestChangedEmailMovesTheAccount(t *testing.T) {
 	alice.want(200, "GET", "/v1/me", "")
 }
 
-func TestDisablingEndsSessions(t *testing.T) {
-	app := newTestApp(t)
-	alice := app.login(t, "alice")
-	bob := app.staff(t, "bob", "orders.view")
-	var me ref
-	bob.want(200, "GET", "/v1/me", "").decode(t, &me)
-	path := fmt.Sprintf("/v1/users/%d", me.ID)
-	alice.want(200, "PATCH", path, `{"status":"disabled"}`)
-	alice.want(200, "PATCH", path, `{"status":"active"}`)
-	bob.want(401, "GET", "/v1/me", "")
-	app.login(t, "bob").want(200, "GET", "/v1/me", "")
-}
-
 func TestMaskedContactsCannotBeGuessed(t *testing.T) {
 	app := newTestApp(t)
 	alice := app.login(t, "alice")

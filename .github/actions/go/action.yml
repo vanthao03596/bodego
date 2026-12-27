@@ -1,0 +1,26 @@
+name: Go with a build cache of its own
+description: >-
+  setup-go names its cache after go.sum alone, so all jobs shared the one that the
+  first job to finish had saved. The others, which build other things (the race
+  detector, sqlc), compiled everything again on every run.
+
+inputs:
+  job:
+    description: Names the cache. Jobs that build different things need different names.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: api/go.mod
+        cache: false
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        # The Makefile has the versions of the tools.
+        key: go-${{ runner.os }}-${{ inputs.job }}-${{ hashFiles('api/go.mod', 'api/go.sum', 'api/Makefile') }}
+        restore-keys: go-${{ runner.os }}-${{ inputs.job }}-
