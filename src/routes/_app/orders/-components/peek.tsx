@@ -63,7 +63,7 @@ export function OrderPeek({ order, orders, onChange }: OrderPeekProps) {
       >
         {shown && (
           <>
-            <div className="flex items-center gap-1 border-b border-border py-2 pr-2 pl-5">
+            <div className="flex items-center gap-1 border-b border-border py-2 pr-2 pl-card">
               <DrawerTitle className="mr-auto text-base">{shown.number}</DrawerTitle>
               <Button
                 variant="ghost"
@@ -92,7 +92,7 @@ export function OrderPeek({ order, orders, onChange }: OrderPeekProps) {
             </div>
             <div
               key={shown.id}
-              className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4 text-sm break-words"
+              className="min-h-0 flex-1 space-y-5 overflow-y-auto px-card py-4 text-sm break-words"
             >
               <div className="space-y-2">
                 <OrderStatus order={shown} />

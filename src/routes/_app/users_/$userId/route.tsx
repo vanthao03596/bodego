@@ -66,7 +66,7 @@ function UserLayout() {
   const { data: user } = useSuspenseQuery(userQueryOptions)
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-page">
       <div className="space-y-4">
         <BackButton
           fallback={
@@ -156,8 +156,8 @@ function DeleteUserButton({ user }: { user: User }) {
 
 function UserPending() {
   return (
-    <div className="max-w-2xl space-y-6" role="status" aria-label="Đang tải">
-      <Skeleton className="h-8 w-20" />
+    <div className="max-w-2xl space-y-page" role="status" aria-label="Đang tải">
+      <Skeleton className="h-control-sm w-20" />
       <div className="flex items-center gap-4">
         <Skeleton className="size-14 rounded-full" />
         <div className="space-y-2">

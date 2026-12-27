@@ -52,7 +52,7 @@ function CollectionPage() {
 
   return (
     // Another collection is another form.
-    <div key={record.id} className="space-y-6">
+    <div key={record.id} className="space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/collections" variant="ghost" size="sm" className="flush-l">

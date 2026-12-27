@@ -129,7 +129,7 @@ export function ColumnChart({
   }
 
   return (
-    <figure className="px-5 pt-3 pb-5">
+    <figure className="px-card pt-3 pb-card">
       <figcaption className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="size-2.5 rounded-xs bg-chart" />

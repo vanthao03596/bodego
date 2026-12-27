@@ -18,7 +18,7 @@ interface AttentionProps {
 /** What costs money without showing in the sales. */
 export function Attention({ summary: { refused, returned }, stock, refusedLink }: AttentionProps) {
   return (
-    <ul className="divide-y divide-divider px-5 pt-1 pb-2 text-sm">
+    <ul className="divide-y divide-divider px-card pt-1 pb-2 text-sm">
       <RateRow
         label="Khách không nhận hàng"
         rate={refused}

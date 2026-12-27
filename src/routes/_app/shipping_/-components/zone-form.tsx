@@ -47,7 +47,7 @@ export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit 
 
   return (
     <form onSubmit={submit} noValidate>
-      <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-6">
+      <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-page">
         <FormSection
           title="Khu vực"
           description="Nơi áp dụng các phương thức vận chuyển này. Nơi cụ thể hơn được ưu tiên."
@@ -85,7 +85,7 @@ export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit 
               />
               <Button
                 variant="ghost"
-                className="mt-6.5"
+                className="mt-label"
                 aria-label="Bỏ nơi này"
                 onClick={() => regions.remove(index)}
               >
@@ -208,7 +208,7 @@ function MethodSection({
           {step > 0 && (
             <Button
               variant="ghost"
-              className="mt-6.5"
+              className="mt-label"
               aria-label="Bỏ giá này"
               onClick={() => rates.remove(step)}
             >

@@ -37,7 +37,7 @@ export function StatTile({
   const Trend = difference > 0 ? TrendUpIcon : TrendDownIcon
 
   return (
-    <Card className="relative px-4 py-3 sm:px-5 sm:py-4">
+    <Card className="relative px-4 py-3 sm:px-card sm:py-4">
       <dt className="text-sm text-muted-foreground">
         {link ? (
           <Link {...link} className="after:absolute after:inset-0 hover:underline">

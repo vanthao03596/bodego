@@ -55,7 +55,7 @@ function ProductsLayout() {
   const { data: categories } = useQuery(allCategoriesQuery)
   const canEdit = useCan('products.edit')
   return (
-    <div className="space-y-6">
+    <div className="space-y-page">
       <PageHeader
         title="Sản phẩm"
         actions={

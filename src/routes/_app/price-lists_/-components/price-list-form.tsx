@@ -102,7 +102,7 @@ export function PriceListForm({
 
   return (
     <form onSubmit={submit} noValidate>
-      <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-6">
+      <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-page">
         <FormSection title="Bảng giá">
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
@@ -157,7 +157,7 @@ export function PriceListForm({
               />
               <Button
                 variant="ghost"
-                className="mt-6.5"
+                className="mt-label"
                 aria-label="Bỏ nhóm khách này"
                 onClick={() => assignments.remove(index)}
               >
@@ -225,7 +225,7 @@ export function PriceListForm({
             />
           )}
           {prices.fields.length > 0 && (
-            <div className="relative -mx-5 overflow-x-auto px-5">
+            <div className="relative -mx-card overflow-x-auto px-card">
               <table className="stacked-table w-full text-left text-sm md:min-w-[34rem]">
                 <thead className="text-xs text-muted-foreground">
                   <tr>

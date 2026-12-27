@@ -169,7 +169,7 @@ export function VariantTable({
 
   return (
     <>
-      <div className="flex min-h-8 flex-wrap items-center gap-2">
+      <div className="flex min-h-control flex-wrap items-center gap-2">
         {chosen.length > 0 ? (
           <>
             <span role="status" className="mr-1 text-sm font-medium">
@@ -206,7 +206,7 @@ export function VariantTable({
         )}
       </div>
 
-      <div className="relative -mx-5 overflow-x-auto px-5">
+      <div className="relative -mx-card overflow-x-auto px-card">
         <table ref={table} className="stacked-table w-full text-left text-sm">
           <thead className="text-xs text-muted-foreground">
             <tr>
@@ -524,7 +524,6 @@ function VariantRow({
           indexes={[index]}
           label={`Ảnh ${name}`}
           onClick={onPicture}
-          small={nested}
         />
       </td>
       <th scope="row" className={cn('pt-3 pr-2 pb-1.5 font-medium', nested ? 'pl-7' : 'pl-2')}>

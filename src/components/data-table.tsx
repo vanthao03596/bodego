@@ -189,7 +189,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
         >
           <tr>
             {selection && (
-              <th scope="col" className="w-10 py-2.5 pl-5">
+              <th scope="col" className="w-10 py-2.5 pl-card">
                 <SelectAll rows={rows} rowKey={rowKey} selection={selection} />
               </th>
             )}
@@ -203,7 +203,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
                   scope="col"
                   aria-sort={ariaSort(direction)}
                   className={cn(
-                    'px-4 py-2.5 font-medium whitespace-nowrap first:pl-5 last:pr-5',
+                    'px-4 py-2.5 font-medium whitespace-nowrap first:pl-card last:pr-card',
                     column.align === 'right' && 'text-right',
                   )}
                 >
@@ -233,7 +233,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
               )}
             >
               {selection && (
-                <td data-select-cell className="w-10 cursor-default py-2.5 pl-5">
+                <td data-select-cell className="w-10 cursor-default py-2.5 pl-card">
                   <SelectRow row={row} rowKey={rowKey} selection={selection} onSelect={selectRow} />
                 </td>
               )}
@@ -241,7 +241,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
                 <td
                   key={column.id}
                   className={cn(
-                    'px-4 py-2.5 first:pl-5 last:pr-5',
+                    'px-4 py-2.5 first:pl-card last:pr-card',
                     column.align === 'right' && 'text-right tabular-nums',
                     column.className,
                   )}
@@ -326,7 +326,7 @@ function Cards<TRow, TSortKey extends string>({
   return (
     <Card className={className}>
       {selection && (
-        <div className="flex items-center gap-3 border-b border-border px-5 py-3 text-sm text-muted-foreground">
+        <div className="flex items-center gap-3 border-b border-border px-card py-3 text-sm text-muted-foreground">
           <SelectAll rows={rows} rowKey={rowKey} selection={selection} />
           <span aria-hidden="true">Chọn tất cả</span>
         </div>
@@ -339,10 +339,10 @@ function Cards<TRow, TSortKey extends string>({
             key={rowKey(row)}
             onClick={pressRow}
             onAuxClick={pressRow}
-            className="flex gap-3 px-5 py-3 has-data-row-action:cursor-pointer has-data-row-action:active:bg-muted/50"
+            className="flex gap-3 px-card py-3 has-data-row-action:cursor-pointer has-data-row-action:active:bg-muted/50"
           >
             {selection && (
-              <span data-select-cell className="-my-3 -ml-5 py-3 pl-5">
+              <span data-select-cell className="-my-3 -ml-card py-3 pl-card">
                 <SelectRow row={row} rowKey={rowKey} selection={selection} onSelect={selectRow} />
               </span>
             )}

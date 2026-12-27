@@ -79,7 +79,7 @@ export function SimpleList<T extends { id: number; name: string }>({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-page">
       <PageHeader
         title={title}
         description={description}

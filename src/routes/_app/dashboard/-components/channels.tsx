@@ -13,13 +13,13 @@ export function Channels({ channels }: { channels: DashboardSummary['channels'] 
   const total = channels.reduce((sum, { sales }) => sum + sales, 0)
   if (channels.length === 0) {
     return (
-      <p className="px-5 pt-3 pb-5 text-sm text-muted-foreground">
+      <p className="px-card pt-3 pb-card text-sm text-muted-foreground">
         Chưa bán được gì trong thời gian này.
       </p>
     )
   }
   return (
-    <ul className="px-5 pt-2 pb-4 text-sm">
+    <ul className="px-card pt-2 pb-4 text-sm">
       {channels.map(({ id, name, sales, orders }) => {
         const share = total === 0 ? 0 : sales / total
         const others = channelId !== undefined && channelId !== id

@@ -342,7 +342,11 @@ export function FilterChips<T extends string>({
       <span data-slot="field-label" className="text-[0.8125rem] font-medium">
         {label}
       </span>
-      <div role="group" aria-label={label} className="flex min-h-8 flex-wrap items-center gap-1.5">
+      <div
+        role="group"
+        aria-label={label}
+        className="flex min-h-control flex-wrap items-center gap-1.5"
+      >
         {options.map((option) => (
           <FilterChipLink
             key={option}

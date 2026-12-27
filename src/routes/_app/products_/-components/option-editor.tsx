@@ -252,7 +252,7 @@ function ValueChip({
     setDraft(value)
   }
   return (
-    <span className="flex h-8 max-w-full items-center rounded-md border border-input bg-surface pointer-coarse:h-11">
+    <span className="flex h-control max-w-full items-center rounded-md border border-input bg-surface">
       {movable && <Grip label={`Kéo ${value}`} />}
       {display === 'color' && <ValueColor value={value} />}
       <Input
@@ -267,7 +267,7 @@ function ValueChip({
           event.preventDefault()
           onEnter() // Leaving the box renames.
         }}
-        className="[field-sizing:content] h-7.5 w-auto max-w-48 min-w-0 border-transparent bg-transparent px-1 not-in-[:has(>button+input)]:pl-3"
+        className="[field-sizing:content] h-full w-auto max-w-48 min-w-0 border-transparent bg-transparent px-1 not-in-[:has(>button+input)]:pl-3"
       />
       <Button
         variant="ghost"
@@ -293,7 +293,7 @@ function ValueColor({ value }: { value: string }) {
         size="sm"
         aria-label={color ? `Đổi màu của ${value}` : `Chọn màu cho ${value}`}
         onClick={() => setOpen(true)}
-        className="size-7 shrink-0 p-0 pointer-coarse:size-11"
+        className="size-control-sm shrink-0 p-0"
       >
         {color ? (
           <Swatch color={color} className="size-5" />

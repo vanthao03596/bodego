@@ -128,7 +128,7 @@ export function ScanField({ quantities }: { quantities: Quantity }) {
           }}
         />
       </Field>
-      <div className="flex min-h-7 flex-wrap items-center justify-between gap-2 text-sm">
+      <div className="flex min-h-control-sm flex-wrap items-center justify-between gap-2 text-sm">
         <p
           role={last?.ok === false ? 'alert' : 'status'}
           className={cn('font-medium', last?.ok === false && 'text-danger')}

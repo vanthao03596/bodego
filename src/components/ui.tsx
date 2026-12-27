@@ -15,7 +15,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       {/* With finger-sized buttons beside it, the title is as high as they are. */}
-      <div className={cn('min-w-0', Boolean(actions) && 'pointer-coarse:pt-1.5')}>
+      <div className={cn('min-w-0', Boolean(actions) && 'title-line')}>
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
@@ -43,7 +43,9 @@ export function CardHeader({
   className?: string
 }) {
   return (
-    <div className={cn('flex flex-wrap items-center justify-between gap-3 px-5 pt-4', className)}>
+    <div
+      className={cn('flex flex-wrap items-center justify-between gap-3 px-card pt-4', className)}
+    >
       <h2 className="text-base font-semibold">{title}</h2>
       {/* No higher than the title, which stays where it is in cards without actions. */}
       {actions && <div className="pointer-fine:-my-1">{actions}</div>}
@@ -164,7 +166,7 @@ export function ListSkeleton({ rows = 8 }: { rows?: number }) {
     <Card className="divide-y divide-divider" aria-busy="true">
       {Array.from({ length: rows }, (_, index) => (
         // As high as a row of a table, so that the page doesn't jump.
-        <div key={index} className="flex items-center gap-4 px-5 py-2.5">
+        <div key={index} className="flex items-center gap-4 px-card py-2.5">
           <Skeleton className="h-5 w-40" />
           <Skeleton className="h-5 w-56 min-w-0 shrink" />
           <Skeleton className="ml-auto h-5 w-16" />

@@ -18,7 +18,7 @@ function UserOverview() {
     <Card>
       <CardHeader title="Thông tin" />
       <DescriptionList
-        className="px-5 pt-3 pb-5"
+        className="px-card pt-3 pb-card"
         items={[
           { label: 'Tên', value: user.name },
           { label: 'Email', value: user.email },

@@ -24,7 +24,7 @@ export function BestSellers({ products, by }: BestSellersProps) {
     .slice(0, 5)
   if (best.length === 0) {
     return (
-      <p className="px-5 pt-3 pb-5 text-sm text-muted-foreground">
+      <p className="px-card pt-3 pb-card text-sm text-muted-foreground">
         {products.length === 0
           ? 'Chưa bán được gì trong thời gian này.'
           : 'Chưa có giá vốn để tính lãi.'}
@@ -32,7 +32,7 @@ export function BestSellers({ products, by }: BestSellersProps) {
     )
   }
   return (
-    <ul className="divide-y divide-divider px-5 pt-1 pb-2 text-sm">
+    <ul className="divide-y divide-divider px-card pt-1 pb-2 text-sm">
       {best.map(({ productId, title, imageId, quantity, sales, profit }) => (
         <li key={productId ?? title} className="flex items-center gap-3 py-2.5">
           <Thumbnail imageId={imageId} />

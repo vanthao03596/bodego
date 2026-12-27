@@ -28,7 +28,7 @@ function NewUserPage() {
   const create = useMutation(usersResource.mutations.create())
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/users" variant="ghost" size="sm" className="flush-l">

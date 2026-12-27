@@ -29,7 +29,7 @@ function NewZonePage() {
   const saving = create.isPending || create.isSuccess
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="max-w-4xl space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/shipping" variant="ghost" size="sm" className="flush-l">

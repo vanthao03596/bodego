@@ -221,10 +221,10 @@ function LinkForm({
           else onCancel()
         }}
       />
-      <Button className="mt-6.5" onClick={apply}>
+      <Button className="mt-label" onClick={apply}>
         Thêm liên kết
       </Button>
-      <Button variant="ghost" className="mt-6.5" onClick={onCancel}>
+      <Button variant="ghost" className="mt-label" onClick={onCancel}>
         Hủy
       </Button>
     </div>

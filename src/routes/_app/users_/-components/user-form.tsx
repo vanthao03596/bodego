@@ -45,7 +45,7 @@ export function UserForm({
   } = useZodForm({ schema: userInputSchema, values, serverError: error, onSubmit })
 
   return (
-    <Card className="p-5">
+    <Card className="p-card">
       <form onSubmit={submit} noValidate className="grid gap-4">
         <fieldset disabled={saving} className="grid gap-4 sm:grid-cols-2">
           {/* Native inputs take `register`; a component with its own value and

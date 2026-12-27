@@ -24,7 +24,7 @@ function ShippingPage() {
   const { data } = useSuspenseQuery(allZonesQuery)
   const canEdit = useCan('settings.edit')
   return (
-    <div className="space-y-6">
+    <div className="space-y-page">
       <PageHeader
         title="Vận chuyển"
         description="Nơi bạn giao hàng và phí giao."

@@ -158,7 +158,7 @@ function SheetCell<TRow>({
       {...place}
       className={({ text }) =>
         cn(
-          'relative scroll-mt-10 border-b border-divider px-3 py-2 outline-none pointer-coarse:h-11',
+          'relative scroll-mt-10 border-b border-divider px-3 py-2 outline-none pointer-coarse:h-touch',
           'data-selected:bg-primary-subtle',
           'data-active:shadow-[inset_0_0_0_2px_var(--color-ring)]',
           column.align === 'right' && 'text-right tabular-nums',

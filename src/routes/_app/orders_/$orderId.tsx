@@ -257,7 +257,7 @@ function OrderPage() {
   const tracking = open?.name === 'tracking' && order.fulfillments.find(({ id }) => id === open.id)
 
   return (
-    <div key={order.id} className="space-y-6">
+    <div key={order.id} className="space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/orders" variant="ghost" size="sm" className="flush-l">
@@ -281,8 +281,8 @@ function OrderPage() {
         }
       />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-6">
+      <div className="grid items-start gap-page lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-page">
           <OrderItems
             order={order}
             onEditParcel={
@@ -301,7 +301,7 @@ function OrderPage() {
           ))}
         </div>
 
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-page">
           <PaymentCard order={order} />
           {order.profit && <ProfitCard {...order.profit} />}
           <CustomerCard
@@ -330,7 +330,7 @@ function OrderPage() {
 }
 
 function Rows({ children }: { children: ReactNode }) {
-  return <dl className="grid gap-2 px-5 pt-3 pb-5 text-sm">{children}</dl>
+  return <dl className="grid gap-2 px-card pt-3 pb-card text-sm">{children}</dl>
 }
 
 function Row({
@@ -565,7 +565,7 @@ function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) 
           )
         }
       />
-      <div className="space-y-4 px-5 pt-3 pb-5 text-sm break-words">
+      <div className="space-y-4 px-card pt-3 pb-card text-sm break-words">
         <div>
           {order.customerId === null ? (
             <p className="font-medium">{order.customerName || 'Không có tên'}</p>
@@ -608,7 +608,7 @@ function Timeline({ order }: { order: Order }) {
   return (
     <Card>
       <CardHeader title="Nhật ký" />
-      <ol className="grid gap-3 px-5 pt-3 pb-5 text-sm">
+      <ol className="grid gap-3 px-card pt-3 pb-card text-sm">
         {order.events.map((event) => (
           <li key={event.id}>
             <p>{describeEvent(event)}</p>

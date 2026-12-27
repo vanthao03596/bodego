@@ -56,7 +56,7 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
     )
   }
   return (
-    <div role="alert" className="rounded-lg border border-danger/25 bg-danger-subtle p-5">
+    <div role="alert" className="rounded-lg border border-danger/25 bg-danger-subtle p-card">
       <h2 className="font-semibold text-danger">
         {error instanceof ApiError ? 'Không tải được phần này' : 'Đã xảy ra lỗi'}
       </h2>

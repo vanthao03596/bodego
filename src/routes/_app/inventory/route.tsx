@@ -38,7 +38,7 @@ function InventoryLayout() {
   const navigate = Route.useNavigate()
   const { data: locations } = useQuery(allLocationsQuery)
   return (
-    <div className="space-y-6">
+    <div className="space-y-page">
       <PageHeader
         title="Tồn kho"
         description="Mọi biến thể có theo dõi tồn kho."

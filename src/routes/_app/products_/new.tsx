@@ -47,7 +47,7 @@ function NewProductPage() {
   const saving = create.isPending || create.isSuccess
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/products" variant="ghost" size="sm" className="flush-l">

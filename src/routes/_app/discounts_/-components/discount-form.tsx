@@ -78,9 +78,9 @@ export function DiscountForm({
     <form onSubmit={submit} noValidate>
       <fieldset
         disabled={saving || !canEdit}
-        className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+        className="grid min-w-0 items-start gap-page lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
       >
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-page">
           <FormSection title="Mức giảm">
             <TextField
               label="Tên"
@@ -265,7 +265,7 @@ export function DiscountForm({
           </FormSection>
         </div>
 
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-page">
           <FormSection title="Thời gian">
             <FormDateField
               label="Bắt đầu"

@@ -58,7 +58,7 @@ function ProductPage() {
 
   return (
     // Another product is another form.
-    <div key={product.id} className="space-y-6">
+    <div key={product.id} className="space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/products" variant="ghost" size="sm" className="flush-l">

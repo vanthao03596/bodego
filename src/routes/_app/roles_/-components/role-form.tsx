@@ -34,7 +34,7 @@ export function RoleForm({ values, record, submitLabel, saving, error, onSubmit 
 
   return (
     <form onSubmit={submit} noValidate>
-      <fieldset disabled={saving} className="min-w-0 space-y-6">
+      <fieldset disabled={saving} className="min-w-0 space-y-page">
         <FormSection title="Thông tin">
           <TextField
             label="Tên"
