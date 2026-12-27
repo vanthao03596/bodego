@@ -40,7 +40,13 @@ export function ColumnPicker({ list, columns }: ColumnPickerProps) {
       <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
         <PopoverTitle>Cột</PopoverTitle>
         <div className="grid gap-1">
-          <CheckboxField label={first.header} checked disabled onCheckedChange={() => undefined} />
+          <CheckboxField
+            className="py-1 pointer-coarse:py-3"
+            label={first.header}
+            checked
+            disabled
+            onCheckedChange={() => undefined}
+          />
           <Sortable
             label="Thứ tự cột"
             items={rest}
@@ -64,7 +70,6 @@ export function ColumnPicker({ list, columns }: ColumnPickerProps) {
         </div>
         {changed && (
           <Button
-            size="sm"
             className="shrink-0"
             onClick={() => mutate(null, { onError: (error) => toast.error(errorMessage(error)) })}
           >

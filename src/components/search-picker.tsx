@@ -176,7 +176,7 @@ export function PickedList<T>({
               data-variant="ghost"
               aria-label={`Bỏ ${label}`}
               onClick={() => onRemove(item)}
-              className="size-6 pointer-coarse:size-11"
+              className="size-6 pointer-coarse:size-touch"
             >
               <CloseIcon className="size-3.5" />
             </Button>

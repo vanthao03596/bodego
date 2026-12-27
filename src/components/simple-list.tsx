@@ -52,7 +52,7 @@ export function SimpleList<T extends { id: number; name: string }>({
     header: <span className="sr-only">Thao tác</span>,
     align: 'right',
     cell: (record) => (
-      <span className="inline-flex gap-1">
+      <span className="inline-flex gap-1 max-md:flush-l md:flush-r">
         {canEdit && (
           <Button
             variant="ghost"
@@ -79,7 +79,7 @@ export function SimpleList<T extends { id: number; name: string }>({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-page">
       <PageHeader
         title={title}
         description={description}

@@ -46,7 +46,7 @@ export const Route = createFileRoute('/_app/users')({
 
 function UsersLayout() {
   return (
-    <div className="space-y-5">
+    <div className="space-y-page">
       <PageHeader
         title="Nhân viên"
         description="Những người đăng nhập được vào đây. Mỗi người có một vai trò, và vai trò quyết định họ làm được gì."

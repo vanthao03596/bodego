@@ -15,7 +15,7 @@ export function BackButton({ fallback }: { fallback: ReactNode }) {
 
   if (!canGoBack) return fallback
   return (
-    <Button variant="ghost" size="sm" className="-ml-2.5" onClick={() => router.history.back()}>
+    <Button variant="ghost" size="sm" className="flush-l" onClick={() => router.history.back()}>
       <ArrowLeftIcon />
       Quay lại
     </Button>

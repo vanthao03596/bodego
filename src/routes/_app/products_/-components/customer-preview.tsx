@@ -91,8 +91,8 @@ export function CustomerPreview({
 const radio =
   'text-sm text-foreground data-checked:border-primary data-checked:outline-2 data-checked:outline-primary'
 const shapes = {
-  text: 'h-9 w-auto min-w-9 rounded-md px-2.5 pointer-coarse:h-11 pointer-coarse:min-w-11',
-  color: 'size-9 rounded-full p-0.5 pointer-coarse:size-11',
+  text: 'h-9 w-auto min-w-9 rounded-md px-2.5 pointer-coarse:h-touch pointer-coarse:min-w-touch',
+  color: 'size-9 rounded-full p-0.5 pointer-coarse:size-touch',
   image: 'size-12 overflow-hidden rounded-md',
 }
 

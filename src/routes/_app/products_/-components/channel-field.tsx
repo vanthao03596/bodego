@@ -22,13 +22,13 @@ export function ChannelField({
   const [scheduling, setScheduling] = useState<Array<number>>([])
   const scheduled = (id: number, publishAt: string) => publishAt !== '' || scheduling.includes(id)
   return (
-    <div role="group" aria-label="Kênh bán hàng" className="grid gap-3">
+    <div role="group" aria-label="Kênh bán hàng" className="grid gap-2">
       <p className="text-[0.8125rem] font-medium">Kênh bán hàng</p>
       {channels.length === 0 && <p className="text-sm text-muted-foreground">Chưa có kênh nào.</p>}
       {channels.map(({ id, name }) => {
         const chosen = value.find(({ channelId }) => channelId === id)
         return (
-          <div key={id} className="grid gap-1.5">
+          <div key={id} className="grid">
             <CheckboxField
               label={name}
               checked={chosen !== undefined}
@@ -43,21 +43,23 @@ export function ChannelField({
               }
             />
             {chosen && !scheduled(id, chosen.publishAt) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ml-3.5 justify-self-start"
-                aria-label={`Hẹn ngày bán trên ${name}`}
-                onClick={() => setScheduling([...scheduling, id])}
-              >
-                Hẹn ngày bán
-              </Button>
+              <div className="ml-6">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="flush-l"
+                  aria-label={`Hẹn ngày bán trên ${name}`}
+                  onClick={() => setScheduling([...scheduling, id])}
+                >
+                  Hẹn ngày bán
+                </Button>
+              </div>
             )}
             {chosen && scheduled(id, chosen.publishAt) && (
               <DateField
                 label={`Bán trên ${name} từ`}
                 pickedTime="00:00"
-                className="ml-6"
+                className="mt-1.5 mb-2 ml-6"
                 hint={chosen.publishAt ? undefined : 'Để trống: bán ngay.'}
                 value={chosen.publishAt}
                 onValueChange={(publishAt) =>

@@ -56,7 +56,7 @@ export function OrderItems({
   return (
     <Card>
       <CardHeader title="Sản phẩm" />
-      <div className="space-y-4 px-5 pt-3 pb-3 text-sm">
+      <div className="space-y-4 px-card pt-3 pb-3 text-sm">
         {waiting.map((shipment) => (
           <Group key={shipment.id} title={shipmentTitle(shipment)}>
             <Parts order={order} parts={shipment.parts} />
@@ -116,7 +116,7 @@ function Group({
 }) {
   return (
     <section>
-      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-1.5">
+      <div className="flex min-h-control flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-1.5">
         <h3 className="font-medium">{title}</h3>
         {badge}
         {detail && <p className="text-muted-foreground">{detail}</p>}

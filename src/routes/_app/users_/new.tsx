@@ -1,10 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
-import { ArrowLeftIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
 import { toast } from '../../../components/toaster'
-import { PageHeader } from '../../../components/ui'
+import { RecordHeader } from '../../../components/record'
 import { pageTitle } from '../../../config/app'
 import { allRolesQuery } from '../../../features/roles/api'
 import { usersResource } from '../../../features/users/api'
@@ -29,12 +28,13 @@ function NewUserPage() {
   const create = useMutation(usersResource.mutations.create())
 
   return (
-    <div className="space-y-6">
-      <ButtonLink to="/users" variant="ghost" size="sm" className="-ml-2.5">
-        <ArrowLeftIcon />
-        Tất cả nhân viên
-      </ButtonLink>
-      <PageHeader
+    <div className="max-w-2xl space-y-page">
+      <RecordHeader
+        back={
+          <ButtonLink to="/users" variant="ghost" size="sm" className="flush-l">
+            Tất cả nhân viên
+          </ButtonLink>
+        }
         title="Thêm nhân viên"
         description="Từ giờ người này đăng nhập được bằng địa chỉ email này. Hệ thống không gửi email, nên bạn hãy báo cho họ."
       />

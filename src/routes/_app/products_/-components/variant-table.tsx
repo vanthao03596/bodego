@@ -169,22 +169,16 @@ export function VariantTable({
 
   return (
     <>
-      <div className="flex min-h-9 flex-wrap items-center gap-2">
+      <div className="flex min-h-control flex-wrap items-center gap-2">
         {chosen.length > 0 ? (
           <>
             <span role="status" className="mr-1 text-sm font-medium">
               Đã chọn {formatCount(chosen.length)} biến thể
             </span>
-            <Button size="sm" onClick={() => setEditing(chosen)}>
-              Sửa mục đã chọn
-            </Button>
-            <Button size="sm" onClick={() => setPicturing(chosen)}>
-              Chọn ảnh
-            </Button>
-            <Button size="sm" onClick={() => remove(chosen)}>
-              Bỏ mục đã chọn
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+            <Button onClick={() => setEditing(chosen)}>Sửa mục đã chọn</Button>
+            <Button onClick={() => setPicturing(chosen)}>Chọn ảnh</Button>
+            <Button onClick={() => remove(chosen)}>Bỏ mục đã chọn</Button>
+            <Button variant="ghost" onClick={() => setSelected(new Set())}>
               Hủy chọn
             </Button>
           </>
@@ -202,17 +196,17 @@ export function VariantTable({
                 onValueChange={setGroupBy}
               />
             )}
-            <Button size="sm" className="max-md:hidden" onClick={() => setQuick(true)}>
+            <Button className="max-md:hidden" onClick={() => setQuick(true)}>
               Nhập nhanh
             </Button>
-            <Button size="sm" className="md:hidden" onClick={() => select(all, true)}>
+            <Button className="md:hidden" onClick={() => select(all, true)}>
               Chọn tất cả
             </Button>
           </>
         )}
       </div>
 
-      <div className="relative -mx-5 overflow-x-auto px-5">
+      <div className="relative -mx-card overflow-x-auto px-card">
         <table ref={table} className="stacked-table w-full text-left text-sm">
           <thead className="text-xs text-muted-foreground">
             <tr>
@@ -520,7 +514,7 @@ function VariantRow({
       data-nested={nested || undefined}
       className={cn('align-top', selected && 'bg-primary-subtle')}
     >
-      <td data-select className="py-2.5 pl-2">
+      <td data-select className="py-3 pl-2">
         <SelectBox label={`Chọn ${name}`} total={1} chosen={selected ? 1 : 0} onSelect={onSelect} />
       </td>
       <td data-heading="Ảnh" className={cn('py-1.5', nested ? 'pl-6' : 'pl-2')}>
@@ -530,10 +524,9 @@ function VariantRow({
           indexes={[index]}
           label={`Ảnh ${name}`}
           onClick={onPicture}
-          small={nested}
         />
       </td>
-      <th scope="row" className={cn('py-2 pr-2 font-medium', nested ? 'pl-7' : 'pl-2')}>
+      <th scope="row" className={cn('pt-3 pr-2 pb-1.5 font-medium', nested ? 'pl-7' : 'pl-2')}>
         {color && <Swatch color={color} className="mr-1.5 size-3.5 align-[-0.125em]" />}
         {label}
         <Facts control={control} index={index} />
@@ -571,11 +564,11 @@ function VariantRow({
         {...register(`variants.${index}.sku`)}
       />
       {saved ? (
-        <td data-heading="Có thể bán" className="px-2 py-2.5 text-right tabular-nums">
+        <td data-heading="Có thể bán" className="px-2 py-3 text-right tabular-nums">
           <Available variant={saved} />
         </td>
       ) : !canStock ? (
-        <td data-heading="Tồn kho" className="px-2 py-2.5 text-right tabular-nums">
+        <td data-heading="Tồn kho" className="px-2 py-3 text-right tabular-nums">
           0
         </td>
       ) : (
@@ -588,7 +581,7 @@ function VariantRow({
           name={`variants.${index}.initialStock`}
         />
       )}
-      <td data-corner className="py-1.5">
+      <td data-corner className="py-2">
         <div className="flex items-center justify-end">
           <Button variant="ghost" size="sm" aria-label={`Chi tiết ${name}`} onClick={onEdit}>
             Chi tiết
@@ -731,7 +724,7 @@ export function RemovedVariants({
       </p>
       {missing.length > 0 && (
         <Menu>
-          <MenuTrigger size="sm">
+          <MenuTrigger>
             <PlusIcon />
             Thêm lại
           </MenuTrigger>
@@ -785,7 +778,7 @@ export function ResumedTracking({ control, product }: { control: FormControl; pr
         lúc tắt theo dõi. {saved ? 'Hãy kiểm kho để có số đúng.' : 'Lưu xong hãy kiểm kho.'}
       </p>
       {saved && canCount && (
-        <ButtonLink to="/inventory/count" search={{ q: product.title.slice(0, 100) }} size="sm">
+        <ButtonLink to="/inventory/count" search={{ q: product.title.slice(0, 100) }}>
           Kiểm kho
         </ButtonLink>
       )}

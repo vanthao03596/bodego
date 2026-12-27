@@ -102,7 +102,7 @@ export function PriceListForm({
 
   return (
     <form onSubmit={submit} noValidate>
-      <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-6">
+      <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-page">
         <FormSection title="Bảng giá">
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
@@ -133,7 +133,7 @@ export function PriceListForm({
           {assignments.fields.map((field, index) => (
             <div
               key={field.id}
-              className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_auto]"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-sm:*:data-[slot=field]:not-nth-3:col-span-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_auto]"
             >
               <FormRecordPicker
                 label="Khách hàng"
@@ -157,7 +157,7 @@ export function PriceListForm({
               />
               <Button
                 variant="ghost"
-                className="justify-self-start sm:mt-5"
+                className="mt-label"
                 aria-label="Bỏ nhóm khách này"
                 onClick={() => assignments.remove(index)}
               >
@@ -166,7 +166,6 @@ export function PriceListForm({
             </div>
           ))}
           <Button
-            size="sm"
             className="justify-self-start"
             onClick={() => assignments.append({ channelId: '', groupId: '', priority: '100' })}
           >
@@ -204,11 +203,7 @@ export function PriceListForm({
             }
           />
           {prices.fields.length > 1 && (
-            <Button
-              size="sm"
-              className="justify-self-start max-md:hidden"
-              onClick={() => setQuick(true)}
-            >
+            <Button className="justify-self-start max-md:hidden" onClick={() => setQuick(true)}>
               Nhập nhanh
             </Button>
           )}
@@ -230,7 +225,7 @@ export function PriceListForm({
             />
           )}
           {prices.fields.length > 0 && (
-            <div className="relative -mx-5 overflow-x-auto px-5">
+            <div className="relative -mx-card overflow-x-auto px-card">
               <table className="stacked-table w-full text-left text-sm md:min-w-[34rem]">
                 <thead className="text-xs text-muted-foreground">
                   <tr>
@@ -250,10 +245,10 @@ export function PriceListForm({
                     const rowErrors = errors.prices?.[index]
                     return (
                       <tr key={field.id} className="align-top">
-                        <th scope="row" className="py-2.5 pr-3 font-medium">
+                        <th scope="row" className="py-3 pr-3 font-medium">
                           {name}
                         </th>
-                        <td data-heading="Giá gốc" className="py-2.5 pr-3 tabular-nums">
+                        <td data-heading="Giá gốc" className="py-3 pr-3 tabular-nums">
                           {formatMoney(field.basePrice)}
                         </td>
                         {(
@@ -278,7 +273,7 @@ export function PriceListForm({
                             )}
                           </td>
                         ))}
-                        <td data-corner className="py-1.5 text-right">
+                        <td data-corner className="py-2 text-right">
                           <Button
                             variant="ghost"
                             size="sm"

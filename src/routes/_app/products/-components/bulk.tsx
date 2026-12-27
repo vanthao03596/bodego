@@ -56,9 +56,7 @@ export function BulkBar({
       {ids.length > 0 && (
         <SelectionBar noun="sản phẩm" count={ids.length} more={more} onClear={onClear}>
           <Menu>
-            <MenuTrigger size="sm" disabled={change.isPending}>
-              Đổi trạng thái
-            </MenuTrigger>
+            <MenuTrigger disabled={change.isPending}>Đổi trạng thái</MenuTrigger>
             <MenuContent>
               {productStatuses.map((status) => (
                 <MenuItem
@@ -71,12 +69,8 @@ export function BulkBar({
               ))}
             </MenuContent>
           </Menu>
-          <Button size="sm" onClick={() => setOpen({ name: 'category', ids })}>
-            Đổi danh mục
-          </Button>
-          <Button size="sm" onClick={() => setOpen({ name: 'channel', ids })}>
-            Kênh bán hàng
-          </Button>
+          <Button onClick={() => setOpen({ name: 'category', ids })}>Đổi danh mục</Button>
+          <Button onClick={() => setOpen({ name: 'channel', ids })}>Kênh bán hàng</Button>
         </SelectionBar>
       )}
       {confirming && (

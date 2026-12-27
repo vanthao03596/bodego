@@ -12,7 +12,7 @@ export function Breakdown({
   const { goods, discounts, returns, shipping, tax, adjustments, total } = breakdown
   const margin = profit && profit.sales > 0 ? formatShare(profit.current / profit.sales) : undefined
   return (
-    <dl className="px-5 pt-2 pb-4 text-sm">
+    <dl className="px-card pt-2 pb-4 text-sm">
       <Amount label="Tiền hàng" value={goods} />
       <Amount label="Giảm giá" value={-discounts} />
       <Amount label="Hàng trả hoặc bỏ khỏi đơn" value={-returns} />

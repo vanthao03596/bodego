@@ -52,7 +52,6 @@ export function ImageDialog({
                 aria-label="Ảnh trước"
                 disabled={index === 0}
                 onClick={() => onShow(images[index - 1].id)}
-                className="size-9 p-0 pointer-coarse:size-11"
               >
                 <ChevronLeftIcon />
               </Button>
@@ -60,7 +59,6 @@ export function ImageDialog({
                 aria-label="Ảnh sau"
                 disabled={index === images.length - 1}
                 onClick={() => onShow(images[index + 1].id)}
-                className="size-9 p-0 pointer-coarse:size-11"
               >
                 <ChevronRightIcon />
               </Button>

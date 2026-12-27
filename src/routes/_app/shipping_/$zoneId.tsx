@@ -43,10 +43,10 @@ function ZonePage() {
 
   return (
     // Another zone is another form.
-    <div key={record.id} className="space-y-6">
+    <div key={record.id} className="max-w-4xl space-y-page">
       <RecordHeader
         back={
-          <ButtonLink to="/shipping" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/shipping" variant="ghost" size="sm" className="flush-l">
             Tất cả khu vực
           </ButtonLink>
         }

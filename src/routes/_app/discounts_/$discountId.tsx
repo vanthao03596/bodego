@@ -61,10 +61,10 @@ function DiscountPage() {
 
   return (
     // Another discount is another form.
-    <div key={record.id} className="space-y-6">
+    <div key={record.id} className="space-y-page">
       <RecordHeader
         back={
-          <ButtonLink to="/discounts" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/discounts" variant="ghost" size="sm" className="flush-l">
             Tất cả khuyến mãi
           </ButtonLink>
         }
@@ -116,7 +116,6 @@ function EndButton({ discount }: { discount: Discount }) {
   if (!canEdit || discount.status === 'expired') return null
   return (
     <Button
-      size="sm"
       disabled={end.isPending}
       onClick={() =>
         end.mutate(undefined, {

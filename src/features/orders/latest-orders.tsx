@@ -85,7 +85,7 @@ export function LatestOrders({ customerId, channelId, count }: LatestOrdersProps
       ) : error ? (
         <div role="alert" className="text-sm text-danger">
           <p>{errorMessage(error)}</p>
-          <Button size="sm" className="mt-2" onClick={() => void refetch()}>
+          <Button className="mt-2" onClick={() => void refetch()}>
             Thử lại
           </Button>
         </div>

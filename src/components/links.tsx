@@ -34,7 +34,11 @@ export function ButtonAnchor({
   ...props
 }: AnchorProps & ButtonStyleProps) {
   return (
-    <UiButton {...buttonLook({ variant, size })} className={className} render={<a {...props} />}>
+    <UiButton
+      {...buttonLook({ variant, size } as ButtonStyleProps)}
+      className={className}
+      render={<a {...props} />}
+    >
       {children}
     </UiButton>
   )
@@ -72,7 +76,7 @@ function SegmentAnchor({ className, ...props }: AnchorProps) {
   return (
     <a
       className={cn(
-        'inline-flex h-7 items-center rounded-sm px-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground active:text-foreground min-[22.5rem]:px-2.5 pointer-coarse:h-11',
+        'inline-flex h-full items-center rounded-sm px-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground active:text-foreground min-[22.5rem]:px-2.5',
         'data-[status=active]:bg-raised data-[status=active]:text-foreground data-[status=active]:shadow-sm',
         '',
         className,
@@ -97,7 +101,10 @@ export function SegmentedControl({
     <div
       role="group"
       aria-label={label}
-      className={cn('inline-flex items-center gap-0.5 rounded-md bg-muted p-0.5', className)}
+      className={cn(
+        'inline-flex h-control items-center gap-0.5 rounded-md bg-muted p-0.5',
+        className,
+      )}
     >
       {children}
     </div>
@@ -112,7 +119,7 @@ function FilterChipAnchor({ selected, className, ...props }: AnchorProps & { sel
   return (
     <a
       className={cn(
-        'inline-flex h-7 items-center rounded-full border px-3 text-sm font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-97 motion-reduce:active:scale-100 pointer-coarse:h-11 pointer-coarse:px-4',
+        'inline-flex h-control items-center rounded-full border px-3 text-sm font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-97 motion-reduce:active:scale-100 pointer-coarse:px-4',
         selected
           ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border-strong bg-surface text-foreground hover:border-input',
@@ -193,7 +200,7 @@ export const ViewLink = createLink(ViewAnchor)
 
 export function Tabs({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <nav aria-label={label} className="flex gap-6 border-b border-border">
+    <nav aria-label={label} className="flex gap-5 border-b border-border">
       {children}
     </nav>
   )

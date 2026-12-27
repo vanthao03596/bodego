@@ -78,7 +78,7 @@ export function SingleVariant({
           )
         )}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-2">
         <FormCheckboxField control={control} name="variants.0.tracked" label="Theo dõi tồn kho" />
         <FormCheckboxField control={control} name="variants.0.oversell" label="Bán khi hết hàng" />
         <FormCheckboxField

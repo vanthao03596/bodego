@@ -34,7 +34,7 @@ function TransfersLayout() {
   const { status } = Route.useSearch()
   const canEdit = useCan('inventory.transfer')
   return (
-    <div className="space-y-5">
+    <div className="space-y-page">
       <PageHeader
         title="Chuyển kho"
         description="Hàng đang về từ nhà cung cấp hoặc chuyển giữa các địa điểm."

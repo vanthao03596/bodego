@@ -31,10 +31,10 @@ function NewRolePage() {
   const saving = create.isPending || create.isSuccess
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-4xl space-y-page">
       <RecordHeader
         back={
-          <ButtonLink to="/roles" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/roles" variant="ghost" size="sm" className="flush-l">
             Tất cả vai trò
           </ButtonLink>
         }

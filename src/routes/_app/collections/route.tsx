@@ -27,7 +27,7 @@ export const Route = createFileRoute('/_app/collections')({
 function CollectionsLayout() {
   const canEdit = useCan('products.edit')
   return (
-    <div className="space-y-5">
+    <div className="space-y-page">
       <PageHeader
         title="Bộ sưu tập"
         actions={

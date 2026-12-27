@@ -104,17 +104,12 @@ export function BulkBar({
       {orders.length > 0 && (
         <SelectionBar noun="đơn" count={orders.length} more={more} onClear={onClear}>
           {toShip.length > 0 && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setOpen({ name: 'ship', orders: toShip })}
-            >
+            <Button variant="primary" onClick={() => setOpen({ name: 'ship', orders: toShip })}>
               Giao hàng ({formatCount(toShip.length)})
             </Button>
           )}
           {toDeliver.length > 0 && (
             <Button
-              size="sm"
               disabled={deliver.isPending}
               onClick={() =>
                 ask(`Khách của ${formatCount(toDeliver.length)} đơn đã nhận hàng?`, () =>
@@ -126,16 +121,13 @@ export function BulkBar({
             </Button>
           )}
           {toPay.length > 0 && (
-            <Button size="sm" onClick={() => setOpen({ name: 'pay', orders: toPay })}>
+            <Button onClick={() => setOpen({ name: 'pay', orders: toPay })}>
               Ghi nhận thanh toán ({formatCount(toPay.length)})
             </Button>
           )}
-          <Button size="sm" onClick={print}>
-            In phiếu giao hàng
-          </Button>
+          <Button onClick={print}>In phiếu giao hàng</Button>
           {toArchive.length > 0 && (
             <Button
-              size="sm"
               disabled={archive.isPending}
               onClick={() =>
                 ask(`Lưu trữ ${formatCount(toArchive.length)} đơn?`, () =>

@@ -93,7 +93,7 @@ function TodoItem({ label, count, amount, link, urgent }: TodoItemProps) {
   return (
     <li
       className={cn(
-        'relative flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-1.5 text-sm hover:bg-muted/50',
+        'relative flex min-h-touch items-center justify-between gap-4 rounded-md px-3 py-1.5 text-sm hover:bg-muted/50',
         'lg:flex-col-reverse lg:items-start lg:justify-end lg:gap-1 lg:py-2',
         // Nothing to do here, so it steps back.
         count === 0 && 'text-muted-foreground',

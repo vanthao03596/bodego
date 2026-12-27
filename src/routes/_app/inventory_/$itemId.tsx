@@ -149,10 +149,10 @@ function InventoryItemPage() {
   const canEdit = useCan('inventory.adjust')
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-page">
       <RecordHeader
         back={
-          <ButtonLink to="/inventory" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/inventory" variant="ghost" size="sm" className="flush-l">
             Tồn kho
           </ButtonLink>
         }

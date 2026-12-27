@@ -45,9 +45,9 @@ export function UserForm({
   } = useZodForm({ schema: userInputSchema, values, serverError: error, onSubmit })
 
   return (
-    <Card className="max-w-2xl p-5">
-      <form onSubmit={submit} noValidate className="grid gap-5">
-        <fieldset disabled={saving} className="grid gap-5 sm:grid-cols-2">
+    <Card className="p-card">
+      <form onSubmit={submit} noValidate className="grid gap-4">
+        <fieldset disabled={saving} className="grid gap-4 sm:grid-cols-2">
           {/* Native inputs take `register`; a component with its own value and
               change props goes through `Controller`. */}
           <TextField
@@ -75,6 +75,9 @@ export function UserForm({
                 error={fieldState.error?.message}
                 onValueChange={onChange}
                 {...field}
+                // A new one has no role yet.
+                value={field.value || null}
+                emptyLabel={field.value ? undefined : 'Chọn vai trò'}
               />
             )}
           />

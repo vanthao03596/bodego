@@ -27,7 +27,7 @@ export const Route = createFileRoute('/_app/price-lists')({
 function PriceListsLayout() {
   const canEdit = useCan('discounts.edit')
   return (
-    <div className="space-y-5">
+    <div className="space-y-page">
       <PageHeader
         title="Bảng giá"
         description="Giá khác cho một số khách hoặc kênh bán hàng, ví dụ giá sỉ."

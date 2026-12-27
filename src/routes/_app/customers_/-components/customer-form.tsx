@@ -60,9 +60,9 @@ export function CustomerForm({
     <form onSubmit={submit} noValidate>
       <fieldset
         disabled={saving || !canEdit}
-        className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+        className="grid min-w-0 items-start gap-page lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
       >
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-page">
           <FormSection title="Liên hệ">
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
@@ -99,10 +99,10 @@ export function CustomerForm({
               return (
                 <fieldset
                   key={address.key}
-                  className="grid min-w-0 gap-3 border-b border-divider pb-4"
+                  className="grid min-w-0 gap-4 border-b border-divider pb-4"
                 >
                   <legend className="sr-only">{name}</legend>
-                  <div className="flex min-h-8 items-center gap-2">
+                  <div className="flex min-h-control items-center gap-2">
                     <p className="flex-1 text-sm font-medium">{name}</p>
                     {index > 0 && (
                       <Button size="sm" variant="ghost" onClick={() => addresses.move(index, 0)}>
@@ -136,7 +136,6 @@ export function CustomerForm({
               )
             })}
             <Button
-              size="sm"
               className="justify-self-start"
               onClick={() => addresses.append(toAddressForm(null))}
             >
@@ -145,7 +144,7 @@ export function CustomerForm({
             </Button>
           </FormSection>
         </div>
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-page">
           <FormSection title="Tài khoản">
             <Controller
               control={control}

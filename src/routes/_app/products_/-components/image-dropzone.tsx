@@ -108,7 +108,7 @@ export function UploadTile({
               <span className="sr-only">{file.name}: </span>
               {error}
             </p>
-            <Button size="sm" aria-label={`Thử lại ${file.name}`} onClick={onRetry}>
+            <Button aria-label={`Thử lại ${file.name}`} onClick={onRetry}>
               Thử lại
             </Button>
           </>

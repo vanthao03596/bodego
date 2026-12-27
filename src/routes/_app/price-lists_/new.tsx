@@ -31,10 +31,10 @@ function NewPriceListPage() {
   const saving = create.isPending || create.isSuccess
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-page">
       <RecordHeader
         back={
-          <ButtonLink to="/price-lists" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/price-lists" variant="ghost" size="sm" className="flush-l">
             Tất cả bảng giá
           </ButtonLink>
         }

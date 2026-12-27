@@ -12,5 +12,5 @@ export function MenuTrigger({
   size,
   ...props
 }: ComponentProps<typeof UiMenuTrigger> & ButtonStyleProps) {
-  return <UiMenuTrigger {...buttonLook({ variant, size })} {...props} />
+  return <UiMenuTrigger {...buttonLook({ variant, size } as ButtonStyleProps)} {...props} />
 }

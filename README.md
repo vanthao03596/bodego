@@ -282,6 +282,25 @@ Components name what a color is for, such as `bg-surface`, `text-muted-foregroun
 `text-link` or `text-danger`, never a palette color (`bg-gray-100`) or a `dark:`
 variant: `src/styles.test.ts` fails on those.
 
+**Spacing.** Every page uses the same few steps, so that things on one line, and pages one after
+the other, match. The ones below are variables at the top of `src/styles.css`, each with a name to
+use in classes. Change a step there, and it changes everywhere.
+
+| Variable              | In classes                  | For                                                     |
+| --------------------- | --------------------------- | ------------------------------------------------------- |
+| `--control-height`    | `h-control`, `size-control` | everything with a border: buttons, inputs, chips (32px) |
+| `--control-height-sm` | `h-control-sm`              | `sm` buttons, which are always `ghost` (28px)           |
+| `--touch-height`      | `h-touch`, `size-touch`     | all controls on a touchscreen (44px)                    |
+| `--page-gap`          | `space-y-page`, `gap-page`  | between the parts of a page, and between cards (24px)   |
+| `--card-inset`        | `px-card`, `p-card`         | the edge of a card, and of a table's outer cells (20px) |
+| `--label-height`      | `mt-label`                  | a button beside a field with a label (26px)             |
+
+- `h-control` is the touch height on a touchscreen by itself, so it needs no `pointer-coarse:`.
+- A page that isn't full width sets its `max-w-*` on the whole page, heading included.
+- Inside a card, `gap-4` between fields, `gap-2` between checkboxes and between buttons.
+- A `ghost` button at the edge of a page or card gets `flush-l` or `flush-r`, so that its text, not
+  its invisible box, lines up.
+
 **Session.** `src/router.tsx` reacts to the signed-in user changing, whichever
 way it happens (signing in or out, a 401, another tab): it clears the query and
 router caches and re-runs the route guards. Sign out by navigating to `/logout`,

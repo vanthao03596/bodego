@@ -93,7 +93,7 @@ function DashboardPage() {
   const { data: todo } = useSuspenseQuery(dashboardQueries.todo)
   const can = usePermissions()
   return (
-    <div className="space-y-6">
+    <div className="space-y-page">
       <PageHeader title="Tổng quan" />
       <Todo todo={todo} />
       {can('reports.view') ? <Sales /> : can('orders.view') && <LatestOrders count={10} />}
@@ -138,16 +138,16 @@ function Sales() {
       </div>
 
       {/* Short reloads keep the previous numbers on screen, dimmed, instead of a skeleton. */}
-      <div className={cn('space-y-6 transition-opacity', refreshing && 'opacity-60')}>
+      <div className={cn('space-y-page transition-opacity', refreshing && 'opacity-60')}>
         <KpiGrid summary={summary} />
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-6">
+        <div className="grid items-start gap-page xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-page">
             {/* Someone's link can ask for a profit that this person may not see. */}
             <SalesChart
               summary={summary}
               metric={chart === 'profit' && !profit ? 'sales' : chart}
             />
-            <div className="grid items-start gap-6 md:grid-cols-2 md:*:only:col-span-2">
+            <div className="grid items-start gap-page md:grid-cols-2 md:*:only:col-span-2">
               {(channels.length > 1 || channelId !== undefined) && (
                 <Card>
                   <CardHeader title="Theo kênh bán" />
@@ -165,7 +165,7 @@ function Sales() {
             </div>
             {can('orders.view') && <LatestOrders channelId={channelId} count={5} />}
           </div>
-          <div className="min-w-0 space-y-6">
+          <div className="min-w-0 space-y-page">
             <Card>
               <CardHeader title="Doanh thu gồm những gì" />
               <Breakdown summary={summary} />
@@ -354,23 +354,26 @@ function KpiGrid({ summary }: { summary: DashboardSummary }) {
 
 function DashboardPending() {
   return (
-    <div className="space-y-6" role="status" aria-label="Đang tải trang tổng quan">
+    <div className="space-y-page" role="status" aria-label="Đang tải trang tổng quan">
       <div className="space-y-2">
         <Skeleton className="h-8 w-40" />
       </div>
-      <Card className="p-5">
+      <Card className="p-card">
         <Skeleton className="h-52 w-full lg:h-24" />
       </Card>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
         {Array.from({ length: 5 }, (_, index) => (
-          <Card key={index} className="space-y-3 px-5 py-4 max-xl:first:col-span-2">
+          <Card
+            key={index}
+            className="space-y-3 px-4 py-3 max-xl:first:col-span-2 sm:px-card sm:py-4"
+          >
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-8 w-28" />
             <Skeleton className="h-4 w-36" />
           </Card>
         ))}
       </div>
-      <Card className="p-5">
+      <Card className="p-card">
         <Skeleton className="h-64 w-full" />
       </Card>
     </div>

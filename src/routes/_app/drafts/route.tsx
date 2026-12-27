@@ -30,7 +30,7 @@ function DraftsLayout() {
   const { kind } = Route.useSearch()
   const canEdit = useCan('orders.edit')
   return (
-    <div className="space-y-5">
+    <div className="space-y-page">
       <PageHeader
         title="Đơn nháp và giỏ hàng"
         description={

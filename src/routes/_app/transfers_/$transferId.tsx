@@ -93,10 +93,10 @@ function TransferPage() {
   const close = () => setOpen(null)
 
   return (
-    <div key={transfer.id} className="space-y-6">
+    <div key={transfer.id} className="space-y-page">
       <RecordHeader
         back={
-          <ButtonLink to="/transfers" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/transfers" variant="ghost" size="sm" className="flush-l">
             Tất cả phiếu chuyển
           </ButtonLink>
         }
@@ -111,10 +111,10 @@ function TransferPage() {
           canEdit &&
           transfer.status === 'in_transit' && (
             <>
-              <Button size="sm" className="text-danger" onClick={() => setOpen('cancel')}>
+              <Button className="text-danger" onClick={() => setOpen('cancel')}>
                 {transfer.received > 0 ? 'Hủy phần còn lại' : 'Hủy phiếu chuyển'}
               </Button>
-              <Button size="sm" variant="primary" onClick={() => setOpen('receive')}>
+              <Button variant="primary" onClick={() => setOpen('receive')}>
                 Nhận hàng
               </Button>
             </>

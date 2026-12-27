@@ -288,7 +288,7 @@ export function CheckboxGroup({
       onValueChange={(next) => onValueChange(next.map(Number))}
     >
       {options.map(({ id, name }) => (
-        <label data-slot="label" key={id}>
+        <label data-slot="label" key={id} className="gap-2">
           <Checkbox value={String(id)}>
             <CheckboxIndicator />
           </Checkbox>

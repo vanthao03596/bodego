@@ -31,6 +31,22 @@ test('colors come from the theme in src/styles.css', () => {
   expect(found, 'Use a color of the theme, such as bg-surface or text-danger').toEqual([])
 })
 
+test('spacing comes from the theme in src/styles.css', () => {
+  // The steps that have a name there: h-control, size-touch, space-y-page, px-card, mt-label.
+  const named =
+    /(?<![\w-])(?:min-)?(?:h|size)-11\b|(?<![\w-])(?:min-)?h-8 [^"'`]*items-center|(?<![\w-])space-y-6\b|(?<![\w-])-?(?:p|px|mx)-5\b|(?<![\w-])mt-6\.5\b/g
+  expect(
+    'pointer-coarse:size-11 flex min-h-8 items-center space-y-6 first:px-5 -mx-5 mt-6.5'.match(
+      named,
+    ),
+  ).toHaveLength(6)
+
+  const found = Object.entries(files).flatMap(([file, text]) =>
+    (text.match(named) ?? []).map((name) => `${file}: ${name}`),
+  )
+  expect(found, 'Use the name, such as h-control, space-y-page or px-card').toEqual([])
+})
+
 test('dates and numbers use the inputs of ui-sdk', () => {
   // `DateField` and `NumberField`, which read both the same way in every browser.
   const native =

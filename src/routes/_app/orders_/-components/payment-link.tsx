@@ -20,7 +20,6 @@ export function PaymentLinkButton({ order }: { order: Order }) {
   return (
     <>
       <Button
-        size="sm"
         disabled={link.isPending}
         onClick={() =>
           link.mutate(undefined, {

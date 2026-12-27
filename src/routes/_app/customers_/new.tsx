@@ -38,10 +38,10 @@ function NewCustomerPage() {
   const saving = create.isPending || create.isSuccess
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-page">
       <RecordHeader
         back={
-          <ButtonLink to="/customers" variant="ghost" size="sm" className="-ml-2.5">
+          <ButtonLink to="/customers" variant="ghost" size="sm" className="flush-l">
             Tất cả khách hàng
           </ButtonLink>
         }

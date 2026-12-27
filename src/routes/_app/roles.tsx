@@ -22,7 +22,7 @@ export const Route = createFileRoute('/_app/roles')({
 function RolesPage() {
   const { data } = useSuspenseQuery(allRolesQuery)
   return (
-    <div className="space-y-5">
+    <div className="space-y-page">
       <PageHeader
         title="Vai trò"
         description="Mỗi vai trò là một danh sách việc được làm. Mỗi nhân viên có một vai trò."

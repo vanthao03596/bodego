@@ -71,7 +71,7 @@ function AppShell({ user }: { user: SessionUser }) {
             <UserMenu user={user} />
           </div>
         </header>
-        <main id="content" tabIndex={-1} className="flex-1 px-4 py-6 outline-none md:px-6">
+        <main id="content" tabIndex={-1} className="flex-1 px-4 py-page outline-none md:px-6">
           <Outlet />
         </main>
       </div>
@@ -169,6 +169,7 @@ function UserMenu({ user }: { user: SessionUser }) {
       <Button
         variant="ghost"
         size="sm"
+        className="flush-r"
         // The session ends in that route, not here, so a form with unsaved
         // changes can still ask first (see `routes/logout.tsx`).
         onClick={() => navigate({ to: '/logout' })}

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { isOutdated } from '../lib/crud/seen'
 import { useCan } from '../lib/auth/auth'
 import type { Permission } from '../lib/auth/permissions'
-import { errorMessage } from '../lib/utils'
+import { cn, errorMessage } from '../lib/utils'
 import { BackButton } from './back-button'
 import { Button } from './button'
 import { ConfirmDialog } from './confirm-dialog'
@@ -40,7 +40,8 @@ export function RecordHeader({
         {siblings && <div className="flex gap-1">{siblings}</div>}
       </div>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
+        {/* As in `PageHeader`. */}
+        <div className={cn('min-w-0', Boolean(actions) && 'title-line')}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
             {badges}
@@ -68,8 +69,8 @@ export function FormSection({
   return (
     <Card>
       <CardHeader title={title} actions={actions} />
-      {description && <p className="px-5 pt-1 text-sm text-muted-foreground">{description}</p>}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 px-5 pt-4 pb-5">{children}</div>
+      {description && <p className="px-card pt-1 text-sm text-muted-foreground">{description}</p>}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 px-card pt-4 pb-card">{children}</div>
     </Card>
   )
 }
@@ -97,7 +98,7 @@ export function FormFooter({
 }) {
   if (!useCan(needs)) return null
   return (
-    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
+    <div className="sticky bottom-0 z-10 -mx-1 mt-page flex flex-wrap items-center justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
       {error && (
         <p role="alert" className="min-w-0 flex-1 text-sm text-danger">
           Không lưu được: {errorMessage(error)}
@@ -146,7 +147,7 @@ export function DeleteButton({
   if (!useCan(needs)) return null
   return (
     <>
-      <Button size="sm" className="text-danger" onClick={() => setConfirming(true)}>
+      <Button className="text-danger" onClick={() => setConfirming(true)}>
         <TrashIcon />
         Xóa
       </Button>
@@ -179,10 +180,10 @@ export function DeleteButton({
 
 export function RecordPending() {
   return (
-    <div className="space-y-6" role="status" aria-label="Đang tải">
-      <Skeleton className="h-8 w-20" />
+    <div className="space-y-page" role="status" aria-label="Đang tải">
+      <Skeleton className="h-control-sm w-20" />
       <Skeleton className="h-8 w-64" />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid gap-page lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Skeleton className="h-72" />
         <Skeleton className="h-48" />
       </div>
