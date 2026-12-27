@@ -294,6 +294,23 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 			FROM orders o JOIN `+balances+` b ON b.order_id = o.id`))
 	}, auth.Needs(auth.OrdersView))
 
+	type several struct {
+		IDs []int64 `query:"ids,explode" required:"true" minItems:"1" maxItems:"25"`
+	}
+	type details struct {
+		Items []Order `json:"items" nullable:"false"`
+	}
+	rest.Handle(api, http.MethodGet, "/v1/orders/details", "Get several orders, in the order asked for", func(ctx context.Context, in *several) (*rest.Output[details], error) {
+		out := details{Items: make([]Order, len(in.IDs))}
+		for i, id := range in.IDs {
+			var err error
+			if out.Items[i], err = read(ctx, pool, id); err != nil {
+				return nil, err
+			}
+		}
+		return rest.Reply(out, nil)
+	}, auth.Needs(auth.OrdersView))
+
 	rest.Handle(api, http.MethodGet, "/v1/orders/{id}", "Get an order", func(ctx context.Context, in *rest.ID) (*rest.Output[Order], error) {
 		return rest.Reply(read(ctx, pool, in.ID))
 	}, auth.Needs(auth.OrdersView))
