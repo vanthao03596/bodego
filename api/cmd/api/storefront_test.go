@@ -97,6 +97,131 @@ func TestStorefrontProducts(t *testing.T) {
 	}
 }
 
+// The list works out prices, stock and sales itself, so it has to agree with variant_price() and
+// with the page of the product.
+func TestStorefrontPrices(t *testing.T) {
+	staff, visitor, p := openWebsite(t)
+	m, l := p.Variants[0].ID, p.Variants[1].ID
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := staff.app.pool.Exec(t.Context(), sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// addList adds a price list with one assignment. Channel and group can be NULL.
+	addList := func(currency string, adjustment int, channel, group string, priority int) (id int64) {
+		t.Helper()
+		if err := staff.app.pool.QueryRow(t.Context(), `WITH l AS (INSERT INTO price_list (name, currency, adjustment_bps) VALUES ('List', $1, $2) RETURNING id)
+			INSERT INTO price_list_assignment (price_list_id, channel_id, customer_group_id, priority)
+			SELECT id, (SELECT id FROM channel WHERE name = $3), (SELECT id FROM customer_group WHERE name = $4), $5 FROM l RETURNING price_list_id`,
+			currency, adjustment, channel, group, priority).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	check := func(what string, price int64, ranges bool) {
+		t.Helper()
+		var list struct {
+			Items []struct {
+				Price  int64
+				Ranges bool
+			}
+		}
+		visitor.want(200, "GET", "/v1/store/products", "").decode(t, &list)
+		if len(list.Items) != 1 || list.Items[0].Price != price || list.Items[0].Ranges != ranges {
+			t.Errorf("%s: %+v, want %d and %t", what, list.Items, price, ranges)
+		}
+		var least, most int64
+		if err := staff.app.pool.QueryRow(t.Context(), `SELECT min(x), max(x) FROM (
+			SELECT variant_price(v.id, 1, 'VND', (SELECT id FROM channel WHERE name = 'Website'), NULL) AS x FROM product_variant v) v`).Scan(&least, &most); err != nil {
+			t.Fatal(err)
+		}
+		if least != price || (most > least) != ranges {
+			t.Errorf("%s: variant_price says %d to %d, want %d and %t", what, least, most, price, ranges)
+		}
+	}
+
+	exec(`INSERT INTO channel (name) VALUES ('Shopee')`)
+	exec(`INSERT INTO customer_group (name, min_orders) VALUES ('Friends', NULL), ('Returning', 1)`)
+	exec(`UPDATE product_variant SET price = 100005 WHERE id = $1`, m)
+	check("no list", 100_005, true)
+	addList("VND", -5000, "", "Friends", 1)
+	addList("VND", -5000, "", "Returning", 1)
+	addList("VND", -5000, "Website", "Friends", 1)
+	check("lists for groups", 100_005, true)
+	addList("USD", -5000, "", "", 1)
+	check("another currency", 100_005, true)
+	addList("VND", -5000, "Shopee", "", 1)
+	check("another channel", 100_005, true)
+	everyone := addList("VND", -1000, "", "", 50)
+	check("a list for everyone, rounded up", 90_005, true) // 90,004.5
+	addList("VND", -2000, "", "", 50)
+	check("a tie goes to the older one", 90_005, true)
+	exec(`INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 2, 10)`, everyone, m)
+	check("a price for two or more", 90_005, true)
+	exec(`INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 1, 130000)`, everyone, m)
+	check("a price of its own, above the other variant", 108_000, true)
+	exec(`INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 1, 130000)`, everyone, l)
+	check("both the same", 130_000, false)
+	website := addList("VND", 500, "Website", "", 10)
+	check("a list that comes first", 105_005, true) // 105,005.25
+	exec(`INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 1, 0)`, website, l)
+	check("free", 0, true)
+}
+
+func TestStorefrontStockAndSales(t *testing.T) {
+	staff, visitor, p := openWebsite(t)
+	m := p.Variants[0]
+	var hat productDetail
+	staff.want(201, "POST", "/v1/products", strings.NewReplacer(`"Tee"`, `"Hat"`, `"tee"`, `"hat"`, "TEE-", "HAT-").Replace(product)).decode(t, &hat)
+	staff.want(200, "POST", "/v1/channels/1/publish-all", "")
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := staff.app.pool.Exec(t.Context(), sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// check reads the list with the best seller first, "-" before what is sold out.
+	check := func(what, want string) {
+		t.Helper()
+		var list struct {
+			Items []struct {
+				Handle  string
+				SoldOut bool
+			}
+		}
+		visitor.want(200, "GET", "/v1/store/products", "").decode(t, &list)
+		var got []string
+		for _, item := range list.Items {
+			if item.SoldOut {
+				item.Handle = "-" + item.Handle
+			}
+			got = append(got, item.Handle)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s: %q, want %q", what, got, want)
+		}
+	}
+	check("a product that never had stock", "tee -hat")
+	exec(`INSERT INTO location (name) VALUES ('Second')`)
+	exec(`INSERT INTO stock_level (location_id, inventory_item_id, available) SELECT id, $1, -3 FROM location WHERE name = 'Second'`, m.InventoryItemID)
+	check("one location is short", "tee -hat")
+	exec(`UPDATE stock_level SET available = -1`)
+	check("both are", "-tee -hat")
+	exec(`UPDATE inventory_item SET tracked = false WHERE id = $1`, hat.Variants[0].InventoryItemID)
+	check("not tracked", "hat -tee")
+	exec(`UPDATE product_variant SET oversell = true WHERE id = $1`, m.ID)
+	check("sold without stock", "tee hat")
+
+	first := placeOrder(t, staff, hat.Variants[0].ID, 2)
+	placeOrder(t, staff, m.ID, 1)
+	check("the best seller first", "hat tee")
+	exec(`UPDATE orders SET created_at = now() - interval '61 days' WHERE id = $1`, first.ID)
+	check("sold too long ago", "tee hat")
+	exec(`UPDATE orders SET created_at = now(), cancelled_at = now() WHERE id = $1`, first.ID)
+	check("cancelled", "tee hat")
+}
+
 func TestStorefrontOrder(t *testing.T) {
 	staff, visitor, p := openWebsite(t)
 	m, l := p.Variants[0].ID, p.Variants[1].ID
