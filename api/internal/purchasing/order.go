@@ -258,7 +258,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 	activity.List(api, pool, "/v1/purchase-orders", "List purchase orders", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[OrderRow]], error) {
 		return rest.Reply(rest.Find[OrderRow](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT ` + orderColumns + orderTables + `
-				WHERE strpos(search_text(concat_ws(' ', '#PO' || o.id, o.reference, s.name)), search_text(@q)) > 0
+				WHERE ` + rest.Found(`concat_ws(' ', '#PO' || o.id, o.reference, s.name)`) + `
 				AND (cardinality(@status::text[]) = 0 OR t.status = ANY (@status)) AND (@supplier = 0 OR o.supplier_id = @supplier)`,
 			Args: pgx.NamedArgs{"status": append([]string{}, in.Status...), "supplier": in.SupplierID},
 			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "expectedOn": "expected_on", "total": "total",

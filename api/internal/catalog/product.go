@@ -42,7 +42,8 @@ type Product struct {
 	Description string            `json:"description" doc:"HTML that is safe to show as is."`
 	Images      []ProductImage    `json:"images" nullable:"false"`
 	CategoryID  *int64            `json:"categoryId"`
-	Attributes  map[string]string `json:"attributes"`
+	Specs       []ProductSpec     `json:"specs" nullable:"false"`
+	Attributes  map[string]string `json:"attributes" doc:"Specs that only this product has. Customers see them after the others."`
 	Options     []Option          `json:"options" nullable:"false"`
 	Variants    []VariantDetail   `json:"variants" nullable:"false"`
 	Channels    []Publication     `json:"channels" nullable:"false"`
@@ -95,6 +96,7 @@ type ProductFields struct {
 	Status      rest.Field[string]            `json:"status,omitzero" enum:"draft,active,archived"`
 	Description rest.Field[string]            `json:"description,omitzero" maxLength:"50000" doc:"HTML. Anything but simple formatting is taken out."`
 	Images      *[]ProductImage               `json:"images,omitempty" maxItems:"30" doc:"In order; the first one is the main image."`
+	Specs       *[]ProductSpecFields          `json:"specs,omitempty" maxItems:"200" doc:"All of them. They don't have to be in the template of the category."`
 	Attributes  rest.Field[map[string]string] `json:"attributes,omitzero"`
 	CategoryID  rest.Field[int64]             `json:"categoryId,omitzero"`
 	Channels    *[]Publication                `json:"channels,omitempty" maxItems:"100"`
@@ -105,7 +107,7 @@ type ProductFields struct {
 
 func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 	p, err := rest.Row[Product](ctx, db, `
-		SELECT p.id, p.title, p.handle, p.status, p.description, p.category_id, p.attributes,
+		SELECT p.id, p.title, p.handle, p.status, p.description, p.category_id, p.attributes, `+productSpecs+` AS specs,
 		       (SELECT coalesce(json_agg(json_build_object('id', m.image_id, 'alt', m.alt) ORDER BY m.position), '[]') FROM product_image m WHERE m.product_id = p.id) AS images,
 		       (SELECT coalesce(json_agg(json_build_object('name', o.name, 'display', o.display, 'values',
 		          (SELECT coalesce(json_agg(v.name ORDER BY v.position, v.id), '[]') FROM product_option_value v WHERE v.option_id = o.id))
@@ -133,12 +135,18 @@ func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 
 // Register adds the product and collection routes.
 func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], currency string) {
+	// Prices, titles, specs and attributes decide which collections a product is in.
+	refresh := func(ctx context.Context, tx pgx.Tx, products ...int64) error {
+		_, err := jobs.InsertTx(ctx, tx, RebuildArgs{ProductIDs: products}, nil)
+		return err
+	}
 	registerCollections(api, pool)
 	registerCategories(api, pool)
 	registerChannels(api, pool)
 	registerColors(api, pool)
+	registerSpecs(api, pool, refresh)
 	registerPriceLists(api, pool, currency)
-	registerImages(mux, api, pool)
+	registerImages(mux, api, pool, jobs)
 
 	type listInput struct {
 		rest.ListQuery
@@ -190,7 +198,10 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 				coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1)) AS image_id,
 				variant_color(v.id) AS color
 				FROM product_variant v JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
-				WHERE p.status = 'active' AND on_channel(p.id, nullif(@channel::bigint, 0)) AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0`,
+				WHERE p.status = 'active'
+				-- on_channel, for all products at once.
+				AND (@channel::bigint = 0 OR p.id IN (SELECT product_id FROM product_publication WHERE channel_id = @channel AND publish_at <= now()))
+				AND ` + rest.Found(`concat_ws(' ', p.title, v.title, i.sku)`),
 			Args:  pgx.NamedArgs{"channel": in.ChannelID},
 			Sorts: map[string]string{"": rest.ByText("product_title")},
 		}))
@@ -200,11 +211,6 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 		return rest.Reply(readProduct(ctx, pool, in.ID))
 	}, auth.Needs(auth.ProductsView))
 
-	// Prices, titles and attributes decide which collections a product is in.
-	refresh := func(ctx context.Context, tx pgx.Tx) error {
-		_, err := jobs.InsertTx(ctx, tx, RebuildArgs{}, nil)
-		return err
-	}
 	registerBatch(api, pool, refresh)
 
 	rest.Handle(api, http.MethodPost, "/v1/products", "Add a product", func(ctx context.Context, in *rest.Input[ProductFields]) (*rest.Output[Product], error) {
@@ -219,7 +225,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 			if err := saveProductParts(ctx, tx, id, in.Body); err != nil {
 				return 0, err
 			}
-			return id, refresh(ctx, tx)
+			return id, refresh(ctx, tx, id)
 		}, readProduct)
 	}, rest.Created, auth.Needs(auth.ProductsEdit))
 
@@ -231,7 +237,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 			if err := saveProductParts(ctx, tx, in.ID, in.Body); err != nil {
 				return 0, err
 			}
-			return in.ID, refresh(ctx, tx)
+			return in.ID, refresh(ctx, tx, in.ID)
 		}, readProduct)
 	}, auth.Needs(auth.ProductsEdit))
 
@@ -266,6 +272,11 @@ func saveProductParts(ctx context.Context, tx pgx.Tx, id int64, in ProductFields
 	}
 	if in.Images != nil {
 		if err := saveImages(ctx, tx, id, *in.Images); err != nil {
+			return err
+		}
+	}
+	if in.Specs != nil {
+		if err := saveSpecs(ctx, tx, id, *in.Specs); err != nil {
 			return err
 		}
 	}

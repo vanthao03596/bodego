@@ -93,7 +93,7 @@ func registerSavedDrafts(api huma.API, h handlers) {
 				` + cartLines + `
 				WHERE c.status = 'active' AND l.item_count > 0 AND CASE @kind WHEN 'draft' THEN c.draft
 				  ELSE ` + abandoned + ` END
-				AND (strpos(search_text(concat_ws(' ', k.last_name, k.first_name, k.last_name, c.shipping_address->>'last_name', c.shipping_address->>'first_name', c.shipping_address->>'last_name', CASE WHEN @contacts THEN c.note END)), search_text(@q)) > 0
+				AND (` + rest.Found(`concat_ws(' ', k.last_name, k.first_name, k.last_name, c.shipping_address->>'last_name', c.shipping_address->>'first_name', c.shipping_address->>'last_name', CASE WHEN @contacts THEN c.note END)`) + `
 				  OR ` + customer.ContactMatches([]string{"c.email"}, []string{"c.phone", "k.phone"}) + `)`,
 			Args:  args,
 			Sorts: map[string]string{"": "updated_at", "updatedAt": "updated_at", "customer": rest.ByText("customer"), "subtotal": "subtotal"},

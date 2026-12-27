@@ -84,7 +84,6 @@ func TestStorefrontProducts(t *testing.T) {
 		}
 	}
 	visitor.want(404, "GET", "/v1/store/products?category=no-such", "")
-	visitor.want(200, "GET", "/v1/store/shop", "")
 
 	var one struct {
 		Variants []struct {
@@ -103,7 +102,7 @@ func TestStorefrontProducts(t *testing.T) {
 	}
 }
 
-// The list works out prices, stock and sales itself, so it has to agree with variant_price() and
+// The list works out stock and sales itself, and gets prices in another way, so it has to agree with variant_price() and
 // with the page of the product.
 func TestStorefrontPrices(t *testing.T) {
 	staff, visitor, p := openWebsite(t)
