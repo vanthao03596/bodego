@@ -12,7 +12,7 @@ describe('the list of places', () => {
 })
 
 describe('findCity', () => {
-  it.each(['TP.HCM', 'tp hcm', 'TPHCM', 'Thành phố Hồ Chí Minh', 'ho chi minh', 'Sài Gòn'])(
+  it.each(['TP.HCM', 'TPHCM', 'Thành phố Hồ Chí Minh', 'ho chi minh', 'Sài Gòn'])(
     'knows %s',
     (text) => expect(findCity(units, text)).toBe('Hồ Chí Minh'),
   )

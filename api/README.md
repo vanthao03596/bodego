@@ -31,7 +31,7 @@ internal/store/      the shop's rules that need the database: carts, placing ord
                      payments, shipping, returns, refunds, stock
 internal/pricing/    discounts, tax and shipping prices; no database
 internal/order/      orders and draft orders over HTTP
-internal/catalog/    products, images, collections, categories, colors, sales channels, price lists
+internal/catalog/    products, images, collections, categories, specs, colors, sales channels, price lists
 internal/payment/    payment links and gateways
 internal/inventory/  stock, locations and transfers
 internal/purchasing/ suppliers and purchase orders
@@ -66,6 +66,7 @@ internal/postgres/   connection pool, migrations and test databases
 - **Online payments go through a `payment.Gateway`.** The only one so far is `fake` (`PAYMENT_GATEWAY`): its page pretends to pay, and anyone with a payment link can mark that order as paid, so leave it off in a live shop. To connect a real one, implement the interface in `internal/payment` and check the provider's signature before calling `settle`. Payments made another way, and all refunds, are records that staff enter.
 - **Carts and drafts are the same thing.** An order that staff are entering is a cart with `draft` set. Ones nobody touched for 90 days are dropped.
 - **Orders to be paid in advance are cancelled** when no payment is recorded within `SHOP_CANCEL_UNPAID_MINUTES` (a day by default, 0 for never), and their stock is freed. A job looks every minute. The website shows customers the deadline. Cash orders are left alone.
+- **Specs are what customers read about a product but don't choose** (material, origin). The shop has one list of them (`spec`, `spec_value`), each category has a template (`category_spec`: groups, order, which ones staff are reminded of, which ones customers see first), and `product_spec` has what they are. A product keeps its specs when its category or the template changes. `product.attributes` is for specs that only one product has. Collections can choose by both.
 - **Images are stored in Postgres**, so a database backup has them too, and served at `/images/{id}`. The panel makes them smaller before it uploads them. `?size=thumb` gives a small square for lists, made by a job right after the upload and kept with the image. Until then, and for images that can't be read, it gives the image itself. Ones that no product uses are deleted after a day.
 - **Searches ignore accents**, through the SQL function `search_text`.
 - **Handlers can return any error.** Unexpected ones are logged and the client gets a plain 500.
@@ -91,6 +92,7 @@ docker run --env-file prod.env -p 8080:8080 shop-admin
 - Settings are listed in `.env.example`. Leave out the quotes in a Docker env file.
 - Register `BASE_URL/auth/callback` at your login provider (Google, Microsoft Entra, Auth0, Keycloak...). Use an `https://` `BASE_URL`; it turns on secure cookies.
 - `FIRST_ADMIN_EMAIL` becomes admin at the very first login. Add everyone else on the Staff page.
+- If the live database runs in Docker too, give it `--shm-size=256m` (`shm_size` in Compose). With Docker's 64 MB, big reports fail with "could not resize shared memory segment".
 - Use `/healthz` for liveness and `/readyz` for readiness checks.
 - Old and new versions overlap during a release, so keep migrations compatible with the previous version.
 - Shutdown takes up to 27 seconds. Kubernetes allows 30 by default, but `docker stop` allows only 10, so use `docker stop -t 30`.

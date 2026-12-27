@@ -7,6 +7,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
@@ -21,22 +22,16 @@ func stripes(w, h int, green color.NRGBA) *image.NRGBA {
 	side := min(w, h)
 	middle := image.Rect(0, 0, side, side).Add(image.Pt((w-side)/2, (h-side)/2))
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := range h {
-		for x := range w {
-			if image.Pt(x, y).In(middle) {
-				img.SetNRGBA(x, y, green)
-			} else {
-				img.SetNRGBA(x, y, color.NRGBA{255, 0, 0, 255})
-			}
-		}
-	}
+	draw.Draw(img, img.Rect, image.NewUniform(color.NRGBA{255, 0, 0, 255}), image.Point{}, draw.Src)
+	draw.Draw(img, middle, image.NewUniform(green), image.Point{}, draw.Src)
 	return img
 }
 
 func asPNG(t *testing.T, img image.Image) []byte {
 	t.Helper()
 	var out bytes.Buffer
-	if err := png.Encode(&out, img); err != nil {
+	encoder := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := encoder.Encode(&out, img); err != nil {
 		t.Fatal(err)
 	}
 	return out.Bytes()
