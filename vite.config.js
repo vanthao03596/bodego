@@ -27,5 +27,11 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     unstubGlobals: true,
+    // `openApp` starts every test with fresh modules, so the files can share theirs.
+    isolate: false,
+    // The default leaves one core idle: half of the two that CI has.
+    maxWorkers: '100%',
+    // Only a test that is stuck takes this long. On a busy machine 5 seconds failed good ones.
+    testTimeout: 30_000,
   },
 })

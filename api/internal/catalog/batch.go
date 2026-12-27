@@ -26,14 +26,15 @@ type BatchCount struct {
 	Changed int64 `json:"changed"`
 }
 
-func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Context, pgx.Tx) error) {
+func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Context, pgx.Tx, ...int64) error) {
 	type input struct{ Body BatchChange }
 	rest.Handle(api, http.MethodPost, "/v1/products/batch", "Change several products, all of them or none", func(ctx context.Context, in *input) (*rest.Output[BatchCount], error) {
 		var out BatchCount
 		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 			var ids []int64
 			// In the same order each time, so that two batches don't wait for each other.
-			if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(id), '{}') FROM (SELECT id FROM product WHERE id = ANY ($1) ORDER BY id FOR UPDATE) p`,
+			// NO KEY, because orders for these products would wait too otherwise.
+			if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(id), '{}') FROM (SELECT id FROM product WHERE id = ANY ($1) ORDER BY id FOR NO KEY UPDATE) p`,
 				in.Body.ProductIDs).Scan(&ids); err != nil {
 				return err
 			}
@@ -66,7 +67,7 @@ func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 			if err := activity.ChangedAll(ctx, tx, "products", ids, before, after); err != nil {
 				return err
 			}
-			return refresh(ctx, tx)
+			return refresh(ctx, tx, ids...)
 		})
 		if err != nil {
 			return nil, err

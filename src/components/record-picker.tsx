@@ -1,5 +1,8 @@
 import {
   Combobox,
+  ComboboxChip,
+  ComboboxChipRemove,
+  ComboboxChips,
   ComboboxClear,
   ComboboxContent,
   ComboboxEmpty,
@@ -8,8 +11,9 @@ import {
   ComboboxItemIndicator,
   ComboboxList,
   ComboboxTrigger,
+  ComboboxValue,
 } from '@ui-sdk/react/combobox'
-import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { useState } from 'react'
 import type { Ref } from 'react'
 import { useController } from 'react-hook-form'
@@ -27,6 +31,9 @@ interface RecordPickerProps {
   /** Shown while nothing is chosen, and says what that means, e.g. "Không có". */
   emptyLabel: string
   create?: QuickCreate<{ id: number }>
+  /** Like `create`, for something that is only a name, so there's no dialog. */
+  add?: { noun: string; onAdd: (name: string) => void }
+  hint?: string
   error?: string
   className?: string
   name?: string
@@ -43,6 +50,8 @@ export function RecordPicker({
   onValueChange,
   emptyLabel,
   create,
+  add,
+  hint,
   error,
   className,
   name,
@@ -85,10 +94,15 @@ export function RecordPicker({
               </ComboboxItem>
             ))}
             {create && <CreateOption noun={create.noun} onCreate={setCreating} />}
+            {add && <CreateOption noun={add.noun} onCreate={add.onAdd} />}
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      {error !== undefined && <FieldError match>{error}</FieldError>}
+      {error !== undefined ? (
+        <FieldError match>{error}</FieldError>
+      ) : (
+        hint && <FieldDescription>{hint}</FieldDescription>
+      )}
       {create && creating !== null && (
         <CreateDialog
           create={create}
@@ -97,6 +111,70 @@ export function RecordPicker({
           onSaved={({ id }) => onValueChange(id)}
         />
       )}
+    </Field>
+  )
+}
+
+interface RecordsPickerProps extends Pick<
+  RecordPickerProps,
+  'label' | 'options' | 'emptyLabel' | 'add' | 'hint' | 'disabled'
+> {
+  value: ReadonlyArray<number>
+  onValueChange: (ids: Array<number>) => void
+}
+
+/** A `RecordPicker` for any number of them. */
+export function RecordsPicker({
+  label,
+  options,
+  value,
+  onValueChange,
+  emptyLabel,
+  add,
+  hint,
+  disabled,
+}: RecordsPickerProps) {
+  const nameOf = (id: string) => options.find((option) => String(option.id) === id)?.name ?? ''
+  return (
+    <Field>
+      <FieldLabel>{label}</FieldLabel>
+      <Combobox
+        multiple
+        value={value.map(String)}
+        onValueChange={(ids) => onValueChange(ids.map(Number))}
+        itemToLabel={nameOf}
+        autoHighlight="always"
+        disabled={disabled}
+      >
+        <ComboboxChips>
+          <ComboboxValue>
+            {() =>
+              value.map((id) => (
+                <ComboboxChip key={id} value={String(id)}>
+                  {nameOf(String(id))}
+                  <ComboboxChipRemove aria-label={`Bỏ ${nameOf(String(id))}`}>
+                    <CloseIcon className="size-3" />
+                  </ComboboxChipRemove>
+                </ComboboxChip>
+              ))
+            }
+          </ComboboxValue>
+          <ComboboxInput placeholder={value.length === 0 ? emptyLabel : undefined} />
+        </ComboboxChips>
+        <ComboboxContent>
+          <ComboboxEmpty>Không tìm thấy</ComboboxEmpty>
+          <ComboboxList>
+            {options.map((option) => (
+              <ComboboxItem key={option.id} value={String(option.id)} label={option.name}>
+                {option.name}
+                <ComboboxItemIndicator />
+              </ComboboxItem>
+            ))}
+            {add && <CreateOption noun={add.noun} onCreate={add.onAdd} />}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
+      {hint && <FieldDescription>{hint}</FieldDescription>}
     </Field>
   )
 }

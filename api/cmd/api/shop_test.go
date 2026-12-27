@@ -1,12 +1,17 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/tanstack-admin/api/internal/demo"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
 )
@@ -427,6 +432,90 @@ func TestProductBatch(t *testing.T) {
 	found("status=active", 0)
 }
 
+// A bulk change of many products takes seconds. Customers can order them in the
+// meantime, while other changes to the same products wait their turn.
+func TestOrderDuringProductBatch(t *testing.T) {
+	b, p, _ := openShop(t)
+	db := b.app.pool
+	var category, channel ref
+	b.want(201, "POST", "/v1/categories", `{"name":"Tops"}`).decode(t, &category)
+	b.want(201, "POST", "/v1/channels", `{"name":"Fair"}`).decode(t, &channel)
+	product := fmt.Sprintf("/v1/products/%d", p.ID)
+
+	for i, change := range []struct{ name, fields string }{
+		{"category", fmt.Sprintf(`"categoryId":%d`, category.ID)},
+		{"add channel", fmt.Sprintf(`"addChannelId":%d`, channel.ID)},
+		{"remove channel", fmt.Sprintf(`"removeChannelId":%d`, channel.ID)},
+		{"status", `"status":"archived"`}, // Last: it can't be ordered after this.
+	} {
+		t.Run(change.name, func(t *testing.T) {
+			b := &browser{t: t, app: b.app, c: b.c}
+			// Holds up the bulk change at its last step, the job that rebuilds the collections. A connection
+			// of its own leaves those of the pool to the API.
+			conn, err := pgx.ConnectConfig(t.Context(), db.Config().ConnConfig)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close(context.Background()) }()
+			tx, err := conn.Begin(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tx.Exec(t.Context(), `LOCK TABLE river_job IN EXCLUSIVE MODE`); err != nil {
+				t.Fatal(err)
+			}
+			// waiting returns once so many requests wait for a lock.
+			waiting := func(want int) {
+				t.Helper()
+				for range 200 {
+					var n int
+					if err := db.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n); err != nil {
+						t.Fatal(err)
+					}
+					if n == want {
+						return
+					}
+					time.Sleep(25 * time.Millisecond)
+				}
+				t.Fatalf("never %d requests that wait", want)
+			}
+
+			body := fmt.Sprintf(`{"productIds":[%d],%s}`, p.ID, change.fields)
+			var wait sync.WaitGroup
+			defer wait.Wait()
+			defer func() { _ = tx.Rollback(context.Background()) }()
+			var first, second, edit atomic.Int64
+			wait.Go(func() { first.Store(int64(b.do("POST", "/v1/products/batch", body).status)) })
+			waiting(1)
+
+			placeOrder(t, b, p.Variants[0].ID, 1)
+
+			wait.Go(func() { second.Store(int64(b.do("POST", "/v1/products/batch", body).status)) })
+			waiting(2)
+			wait.Go(func() { edit.Store(int64(b.do("PATCH", product, `{"title":"`+change.name+`"}`).status)) })
+			waiting(3)
+			if first.Load() != 0 || second.Load() != 0 || edit.Load() != 0 {
+				t.Errorf("done before the first bulk change: %d %d %d", first.Load(), second.Load(), edit.Load())
+			}
+			if err := tx.Rollback(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			wait.Wait()
+			if first.Load() != 200 || second.Load() != 200 || edit.Load() != 200 {
+				t.Errorf("answers: %d %d %d", first.Load(), second.Load(), edit.Load())
+			}
+			// The second bulk change looked after the first one was done, so it had nothing left to change.
+			var logged int
+			if err := db.QueryRow(t.Context(), `SELECT count(*) FROM activity WHERE action = 'update' AND subject = 'products'`).Scan(&logged); err != nil {
+				t.Fatal(err)
+			}
+			if want := 2 * (i + 1); logged != want {
+				t.Errorf("logged %d changes, want %d: each time one of the bulk changes and the title", logged, want)
+			}
+		})
+	}
+}
+
 func TestCollections(t *testing.T) {
 	b, p, _ := openShop(t)
 	type collection struct {
@@ -453,6 +542,29 @@ func TestCollections(t *testing.T) {
 	}
 	b.want(422, "PATCH", path, `{"conditions":[{"field":"price","relation":"gt","value":"cheap"}]}`)
 	b.want(204, "DELETE", path, "")
+}
+
+// Saving products queues work for those products only, and nothing when it fails.
+func TestCollectionJobs(t *testing.T) {
+	b, p, _ := openShop(t)
+	var other productDetail
+	b.want(201, "POST", "/v1/products", strings.NewReplacer(`"tee"`, `"tee-2"`, "TEE-", "TEE2-").Replace(product)).decode(t, &other)
+	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"title":"Hat"}`)
+	b.want(409, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"handle":"tee-2"}`)
+	b.want(200, "POST", "/v1/products/batch", fmt.Sprintf(`{"productIds":[%d,%d,999999],"status":"draft"}`, other.ID, p.ID))
+	b.want(409, "POST", "/v1/products/batch", fmt.Sprintf(`{"productIds":[%d],"categoryId":999999}`, p.ID))
+	rows, err := b.app.pool.Query(t.Context(), `SELECT args->>'productIds' FROM river_job WHERE kind = 'collections_rebuild' ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{fmt.Sprintf("[%d]", p.ID), fmt.Sprintf("[%d]", other.ID), fmt.Sprintf("[%d]", p.ID), fmt.Sprintf("[%d, %d]", p.ID, other.ID)}
+	if !slices.Equal(got, want) {
+		t.Errorf("jobs for %q, want %q", got, want)
+	}
 }
 
 func TestDiscounts(t *testing.T) {
@@ -636,11 +748,10 @@ func TestDemoShop(t *testing.T) {
 	if todo.Stock.IdleValue == nil || *todo.Stock.IdleValue == 0 {
 		t.Errorf("stock: %+v", todo.Stock)
 	}
-	tomorrow := time.Now().AddDate(0, 0, 1)
 	for period, points := range map[string]int{
 		"today": 24, "7d": 7, "30d": 30, "90d": 90, "30d&channelId=1": 30, "30d&compare=year": 30, "month": 0, "last_month": 0,
 		// Longer than the shop exists, by month.
-		"30d&from=" + tomorrow.AddDate(0, 0, -300).Format(time.DateOnly): 0,
+		"30d&from=" + shopDay(t, -299): 0,
 	} {
 		var s summary
 		b.want(200, "GET", "/v1/dashboard/summary?range="+period, "").decode(t, &s)
@@ -705,11 +816,14 @@ func TestDemoShop(t *testing.T) {
 	// Every list works with every way of sorting that the panel offers.
 	for path, sorts := range map[string][]string{
 		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "price-lists": {"name", "adjustmentBps"}, "channels": {"name"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},
-		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "transfers": {"createdAt", "expectedOn"}, "purchase-orders": {"createdAt", "expectedOn", "supplier", "total"}, "suppliers": {"name", "orderCount"}, "draft-orders": {"updatedAt", "customer", "subtotal"}, "categories": {"name"}, "users": {"name", "email", "createdAt"},
+		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "transfers": {"createdAt", "expectedOn"}, "purchase-orders": {"createdAt", "expectedOn", "supplier", "total"}, "suppliers": {"name", "orderCount"}, "draft-orders": {"updatedAt", "customer", "subtotal"}, "categories": {"name"}, "customer-groups": {"name"}, "locations": {"name"}, "users": {"name", "email", "createdAt"},
 	} {
 		for _, sort := range sorts {
 			b.want(200, "GET", "/v1/"+path+"?sort="+sort+"&dir=desc&page=1&pageSize=10&q=a", "")
 		}
 	}
 	checkLists(t, app, b)
+	checkSearch(t, b)
+	checkRandomLists(t, app, b)
+	checkListSnapshot(t, app, b)
 }

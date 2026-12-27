@@ -25,7 +25,7 @@ function CategoriesPage() {
     <SimpleList
       needs={{ edit: 'products.edit', remove: 'products.delete' }}
       title="Danh mục"
-      description="Cho biết sản phẩm thuộc loại nào. Bộ sưu tập có thể chọn sản phẩm theo danh mục."
+      description="Cho biết sản phẩm thuộc loại nào và có những thông số gì. Bộ sưu tập có thể chọn sản phẩm theo danh mục."
       noun="danh mục"
       rows={data.items}
       columns={[
@@ -33,6 +33,24 @@ function CategoriesPage() {
           id: 'name',
           header: 'Tên',
           cell: ({ name }) => <span className="font-medium">{name}</span>,
+        },
+        {
+          id: 'groups',
+          header: 'Mẫu thông số',
+          cell: ({ id, name, groups }) => {
+            const count = groups.reduce((sum, { specs }) => sum + specs.length, 0)
+            const text = count > 0 ? `${formatCount(count)} thông số` : 'Chưa có'
+            return (
+              <AreaLink
+                needs="products.view"
+                to="/categories/$categoryId"
+                params={{ categoryId: id }}
+                aria-label={`Mẫu thông số của ${name}: ${text.toLowerCase()}`}
+              >
+                {text}
+              </AreaLink>
+            )
+          },
         },
         {
           id: 'productCount',
