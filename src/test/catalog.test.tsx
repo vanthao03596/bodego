@@ -5,6 +5,7 @@ import type { UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { Channel } from '../features/channels/api'
+import type { Color } from '../features/colors/api'
 import type { Customer } from '../features/customers/model'
 import type { PriceList } from '../features/price-lists/model'
 import type { Product, VariantRow } from '../features/products/model'
@@ -360,8 +361,8 @@ describe('the variants of a product', () => {
   const shirt: Product = {
     ...bag,
     options: [
-      { name: 'Color', values: ['Red', 'Blue'] },
-      { name: 'Size', values: ['S', 'M'] },
+      { name: 'Color', display: 'buttons', values: ['Red', 'Blue'] },
+      { name: 'Size', display: 'buttons', values: ['S', 'M'] },
     ],
     variants: names.map((name, index) => ({
       ...first,
@@ -458,7 +459,7 @@ describe('the variants of a product', () => {
     )
     expect(await saved(user)).toMatchObject({
       options: [
-        { name: 'Size', values: ['S', 'M'] },
+        { name: 'Size', display: 'buttons', values: ['S', 'M'] },
         { name: 'Color', values: ['Blue', 'Red'] },
       ],
       variants: [
@@ -544,10 +545,112 @@ describe('the variants of a product', () => {
   })
 })
 
+describe('how an option shows', () => {
+  const hat: Product = {
+    ...bag,
+    options: [{ name: 'Màu', display: 'buttons', values: ['Đen', 'Lạ'] }],
+    variants: ['Đen', 'Lạ'].map((color, index) => ({
+      ...variant,
+      id: index + 1,
+      sku: `H${index}`,
+      price: 100_000 * (index + 1),
+      imageId: index === 0 ? null : 'bbb',
+      optionValues: [color],
+    })),
+  }
+  const preview = async () => within(await screen.findByRole('region', { name: 'Khách sẽ thấy' }))
+  const dots = (inside: HTMLElement) =>
+    [...inside.querySelectorAll('[data-swatch]')].map((dot) => dot.getAttribute('data-swatch'))
+  let colors: Array<Color>
+
+  beforeEach(() => {
+    colors = [{ id: 1, name: 'đen ', hex: '#1a1a1a', hex2: null }]
+    api.on['GET /v1/colors'] = () => page(colors)
+    api.on['GET /v1/products/1'] = () => hat
+    api.on['PATCH /v1/products/1'] = (body) => ({ ...hat, options: (body as Product).options })
+  })
+
+  it('changes in the preview, and is saved', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    const shown = await preview()
+    await user.click(shown.getByRole('radio', { name: 'Lạ' }))
+    expect(shown.getByRole('status').textContent).toMatch(/200\.000/)
+
+    await choose(user, screen.getByLabelText('Kiểu hiển thị'), 'Ô màu')
+    // Found by its name, whatever the letters.
+    expect(dots(shown.getByRole('radio', { name: 'Đen' }))).toEqual(['#1a1a1a'])
+    expect(shown.getByRole('radio', { name: 'Lạ' }).textContent).toBe('Lạ')
+
+    await choose(user, screen.getByLabelText('Kiểu hiển thị'), 'Ô ảnh')
+    expect(shown.getByRole('radio', { name: 'Đen' }).textContent).toBe('Đen')
+    expect(shown.getByRole('radio', { name: 'Lạ' }).querySelector('img')?.src).toMatch(/bbb$/)
+
+    await choose(user, screen.getByLabelText('Kiểu hiển thị'), 'Danh sách thả xuống')
+    expect(shown.getByLabelText('Màu').textContent).toMatch(/Lạ/)
+
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByText('Đã lưu Bag.')
+    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({
+      options: [{ name: 'Màu', display: 'dropdown', values: ['Đen', 'Lạ'] }],
+    })
+  })
+
+  it('gets a color for a value that has none, for all products at once', async () => {
+    const user = userEvent.setup()
+    api.on['POST /v1/colors'] = (body) => {
+      const color = { id: 2, ...(body as Omit<Color, 'id'>) }
+      colors = [...colors, color]
+      return color
+    }
+    await openApp('/products/1')
+    await choose(user, await screen.findByLabelText('Kiểu hiển thị'), 'Ô màu')
+    await user.click(await button('Chọn màu cho Lạ'))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Màu của Lạ' }))
+    const type = async (label: string, hex: string) => {
+      const input = dialog.getByLabelText(label)
+      await user.clear(input)
+      await user.type(input, hex)
+      await user.tab()
+    }
+    await type('Màu: mã màu', '#AA0000')
+    await user.click(dialog.getByRole('checkbox', { name: 'Phối hai màu' }))
+    await type('Màu thứ hai: mã màu', 'white')
+    await user.click(dialog.getByRole('button', { name: 'Lưu' }))
+    await button('Đổi màu của Lạ')
+    expect(sent('POST', '/v1/colors')[0].body).toEqual({
+      name: 'Lạ',
+      hex: '#aa0000',
+      hex2: '#ffffff',
+    })
+    expect(dots((await preview()).getByRole('radio', { name: 'Lạ' }))).toEqual(['#aa0000#ffffff'])
+    // The product isn't saved with it: its own change is still there.
+    expect(sent('PATCH', '/v1/products/1')).toEqual([])
+    expect(await button('Lưu thay đổi')).toHaveProperty('disabled', false)
+  })
+
+  it('has a page with all colors', async () => {
+    const user = userEvent.setup()
+    api.on['PATCH /v1/colors/1'] = (body) => ({ ...colors[0], ...(body as Partial<Color>) })
+    await openApp('/colors')
+    await user.click(await button(/^Sửa/))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Sửa màu' }))
+    await user.clear(dialog.getByLabelText('Tên'))
+    await user.type(dialog.getByLabelText('Tên'), 'Đen tuyền')
+    await user.click(dialog.getByRole('button', { name: 'Lưu' }))
+    await screen.findByText('Đã lưu màu Đen tuyền.')
+    expect(sent('PATCH', '/v1/colors/1')[0].body).toEqual({
+      name: 'Đen tuyền',
+      hex: '#1a1a1a',
+      hex2: null,
+    })
+  })
+})
+
 describe('someone who may edit products', () => {
   const sized: Product = {
     ...bag,
-    options: [{ name: 'Size', values: ['S', 'M'] }],
+    options: [{ name: 'Size', display: 'buttons', values: ['S', 'M'] }],
     variants: ['S', 'M'].map((size, index) => ({
       ...variant,
       id: index + 1,
@@ -598,7 +701,11 @@ describe('the sheet of a form', () => {
       sku: size,
       optionValues: [size],
     }))
-    const sized = { ...bag, options: [{ name: 'Size', values: ['S', 'M'] }], variants }
+    const sized = {
+      ...bag,
+      options: [{ name: 'Size', display: 'buttons', values: ['S', 'M'] }],
+      variants,
+    }
     api.on['GET /v1/products/1'] = () => sized
     api.on['PATCH /v1/products/1'] = () => sized
     await openApp('/products/1')
@@ -730,6 +837,7 @@ describe('price lists', () => {
       title: 'Default Title',
       sku: 'BAG',
       price: 100_000,
+      color: null,
       tracked: false,
       imageId: null,
       available: 0,

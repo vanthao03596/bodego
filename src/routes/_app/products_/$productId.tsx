@@ -9,6 +9,7 @@ import { Badge } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { allCategoriesQuery } from '../../../features/categories/api'
 import { allChannelsQuery } from '../../../features/channels/api'
+import { allColorsQuery } from '../../../features/colors/api'
 import { productsResource } from '../../../features/products/api'
 import {
   productStatusLabels,
@@ -31,6 +32,7 @@ export const Route = createFileRoute('/_app/products_/$productId')({
       loadQuery(context.queryClient, context.productQuery),
       loadQuery(context.queryClient, allChannelsQuery),
       loadQuery(context.queryClient, allCategoriesQuery),
+      loadQuery(context.queryClient, allColorsQuery),
     ])
     return product
   },

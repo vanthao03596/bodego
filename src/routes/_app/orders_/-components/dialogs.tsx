@@ -16,6 +16,7 @@ import { formatCount } from '../../../../lib/format'
 import { formatMoney, moneyText, parseMoney } from '../../../../lib/money'
 import { useOnceKey } from '../../../../lib/use-once-key'
 import { allLocationsQuery } from '../../../../features/inventory/api'
+import { Swatch } from '../../../../features/colors/swatch'
 import { variantSearch } from '../../../../features/products/api'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { variantName } from '../../../../features/products/model'
@@ -230,7 +231,12 @@ export function AddDialog({ order, onClose }: DialogProps) {
           option={(found) => ({
             key: String(found.id),
             label: variantName(found.productTitle, found.title),
-            picture: <Thumbnail imageId={found.imageId} />,
+            picture: (
+              <>
+                <Thumbnail imageId={found.imageId} />
+                {found.color && <Swatch color={found.color} />}
+              </>
+            ),
             detail: `${formatMoney(found.price)}${found.tracked ? `, còn ${formatCount(found.available)}` : ''}`,
           })}
           onPick={setVariant}

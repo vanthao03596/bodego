@@ -12,6 +12,7 @@ import {
   reorderOptions,
   reorderValues,
   restoreVariants,
+  showOptionAs,
 } from './variants'
 import type { OptionState } from './variants'
 
@@ -32,6 +33,16 @@ describe('options and variants', () => {
       [0, '', '100'],
     ])
     expect(names(both)).toEqual(['M Red', 'M Blue', 'L Red', 'L Blue'])
+  })
+
+  it('shows a color as colors, and anything else as buttons', () => {
+    const displays = ['Màu', ' màu sắc', 'Mầu mực', 'Size'].map(
+      (name) => addOption(start, name, ['1']).options[0].display,
+    )
+    expect(displays).toEqual(['color', 'color', 'buttons', 'buttons'])
+    const shown = showOptionAs(both, 0, 'dropdown')
+    expect(shown.options.map(({ display }) => display)).toEqual(['dropdown', 'color'])
+    expect(renameValue(shown, 0, 'M', 'Medium').options[0].display).toBe('dropdown')
   })
 
   it('adds a value in every combination', () => {

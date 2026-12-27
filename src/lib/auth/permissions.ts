@@ -29,8 +29,8 @@ export const permissionGroups = [
     label: 'Sản phẩm',
     permissions: {
       'products.view': 'Xem sản phẩm và bộ sưu tập',
-      'products.edit': 'Thêm và sửa sản phẩm, bộ sưu tập, danh mục',
-      'products.delete': 'Xóa sản phẩm, biến thể còn hàng, bộ sưu tập, danh mục',
+      'products.edit': 'Thêm và sửa sản phẩm, bộ sưu tập, danh mục, bảng màu',
+      'products.delete': 'Xóa sản phẩm, biến thể còn hàng, bộ sưu tập, danh mục, màu',
     },
   },
   {

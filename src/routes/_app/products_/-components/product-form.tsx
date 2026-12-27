@@ -15,6 +15,7 @@ import { allCategoriesQuery } from '../../../../features/categories/api'
 import { createCategory } from '../../../../features/categories/category-dialog'
 import { allChannelsQuery } from '../../../../features/channels/api'
 import { ChannelField } from './channel-field'
+import { CustomerPreview } from './customer-preview'
 import { ImageField } from './image-field'
 import type { RemovedImage } from './image-field'
 import {
@@ -263,19 +264,32 @@ export function ProductForm({
               {errors.options?.message ?? errors.options?.root?.message}
             </p>
           )}
-          <OptionEditor
-            options={options}
-            variantCount={variants.fields.length}
-            lossOf={lossOf}
-            errorOf={(index) =>
-              errors.options?.[index]?.name?.message ??
-              (options.findIndex(({ name }) => name === options[index].name) < index
-                ? 'Đã có phân loại tên này.'
-                : undefined)
+          <div
+            className={
+              options.length > 0
+                ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]'
+                : undefined
             }
-            change={change}
-            disabled={saving || !canEdit}
-          />
+          >
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+              <OptionEditor
+                options={options}
+                variantCount={variants.fields.length}
+                lossOf={lossOf}
+                errorOf={(index) =>
+                  errors.options?.[index]?.name?.message ??
+                  (options.findIndex(({ name }) => name === options[index].name) < index
+                    ? 'Đã có phân loại tên này.'
+                    : undefined)
+                }
+                change={change}
+                disabled={saving || !canEdit}
+              />
+            </div>
+            {options.length > 0 && (
+              <CustomerPreview control={control} options={options} images={images} />
+            )}
+          </div>
         </FormSection>
 
         <FormSection

@@ -2,10 +2,15 @@ import { useRef, useState } from 'react'
 
 import { Button } from '../../../../components/button'
 import { ConfirmDialog } from '../../../../components/confirm-dialog'
-import { TextField } from '../../../../components/form-fields'
+import { ChoiceField, TextField } from '../../../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
 import { Input } from '../../../../components/input'
 import { Grip, Sortable } from '../../../../components/sortable'
+import { useColorOf } from '../../../../features/colors/api'
+import { ColorDialog } from '../../../../features/colors/color-dialog'
+import { Swatch } from '../../../../features/colors/swatch'
+import { optionDisplayLabels, optionDisplays } from '../../../../features/products/model'
+import type { OptionDisplay } from '../../../../features/products/model'
 import { formatCount } from '../../../../lib/format'
 import {
   addOption,
@@ -17,6 +22,7 @@ import {
   renameValue,
   reorderOptions,
   reorderValues,
+  showOptionAs,
 } from '../../../../features/products/variants'
 import type { Options, OptionState } from '../../../../features/products/variants'
 
@@ -122,6 +128,7 @@ function OptionRow({
   onRemove: () => void
 }) {
   const [draft, setDraft] = useState('')
+  const colorOf = useColorOf()
   const newValue = useRef<HTMLInputElement>(null)
   const add = () => {
     const values = split(draft)
@@ -133,12 +140,12 @@ function OptionRow({
 
   return (
     <>
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2">
         {movable && <Grip label={`Kéo phân loại ${option.name}`} className="mb-0.5" />}
         <TextField
           label="Tên phân loại"
           autoComplete="off"
-          className="w-56 min-w-0"
+          className="w-44 min-w-0 flex-1 sm:max-w-56"
           error={error}
           value={option.name}
           onChange={(event) => change((state) => renameOption(state, index, event.target.value))}
@@ -146,12 +153,23 @@ function OptionRow({
         <Button
           variant="ghost"
           size="sm"
-          className="mb-0.5 ml-auto"
+          className="mb-0.5 sm:order-last sm:ml-auto"
           aria-label={`Bỏ phân loại ${option.name}`}
           onClick={onRemove}
         >
           <CloseIcon />
         </Button>
+        <ChoiceField
+          label="Kiểu hiển thị"
+          className="w-full sm:w-48"
+          options={optionDisplays}
+          labels={optionDisplayLabels}
+          value={option.display}
+          onValueChange={(display) =>
+            display && change((state) => showOptionAs(state, index, display))
+          }
+          disabled={disabled}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Sortable
@@ -168,6 +186,7 @@ function OptionRow({
           {(value) => (
             <ValueChip
               value={value}
+              display={option.display}
               movable={option.values.length > 1}
               onRename={(next) => change((state) => renameValue(state, index, value, next))}
               onRemove={() => {
@@ -195,6 +214,16 @@ function OptionRow({
           className="w-32"
         />
       </div>
+      {option.display === 'image' && (
+        <p className="text-xs text-muted-foreground">
+          Lấy ảnh đã chọn cho biến thể ở bảng bên dưới. Giá trị chưa có ảnh hiện bằng chữ.
+        </p>
+      )}
+      {option.display === 'color' && option.values.some((value) => !colorOf(value)) && (
+        <p className="text-xs text-muted-foreground">
+          Bấm dấu cộng để chọn màu. Giá trị chưa có màu hiện bằng chữ.
+        </p>
+      )}
     </>
   )
 }
@@ -202,12 +231,14 @@ function OptionRow({
 /** Renames when the box is left, so half-typed names never reach the variants. */
 function ValueChip({
   value,
+  display,
   movable,
   onRename,
   onRemove,
   onEnter,
 }: {
   value: string
+  display: OptionDisplay
   movable: boolean
   onRename: (next: string) => void
   onRemove: () => void
@@ -223,6 +254,7 @@ function ValueChip({
   return (
     <span className="flex max-w-full items-center rounded-md border border-input bg-surface">
       {movable && <Grip label={`Kéo ${value}`} />}
+      {display === 'color' && <ValueColor value={value} />}
       <Input
         aria-label={`Giá trị ${value}`}
         autoComplete="off"
@@ -247,6 +279,32 @@ function ValueChip({
         <CloseIcon className="size-3.5" />
       </Button>
     </span>
+  )
+}
+
+/** The color of a value, shared by all products, and the way to change it. */
+function ValueColor({ value }: { value: string }) {
+  const color = useColorOf()(value)
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={color ? `Đổi màu của ${value}` : `Chọn màu cho ${value}`}
+        onClick={() => setOpen(true)}
+        className="size-7 shrink-0 p-0 pointer-coarse:size-11"
+      >
+        {color ? (
+          <Swatch color={color} className="size-5" />
+        ) : (
+          <span className="grid size-5 place-items-center rounded-full border border-dashed border-input text-muted-foreground">
+            <PlusIcon className="size-3" />
+          </span>
+        )}
+      </Button>
+      {open && <ColorDialog color={color} value={value} onClose={() => setOpen(false)} />}
+    </>
   )
 }
 

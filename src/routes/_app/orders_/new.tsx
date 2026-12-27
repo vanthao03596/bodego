@@ -52,6 +52,7 @@ import {
 } from '../../../features/orders/draft'
 import { gatewayLabels, gateways, quoteReason } from '../../../features/orders/model'
 import type { Quote, SavedDraft } from '../../../features/orders/model'
+import { Swatch } from '../../../features/colors/swatch'
 import { variantSearch } from '../../../features/products/api'
 import { Thumbnail } from '../../../features/products/thumbnail'
 import { variantName } from '../../../features/products/model'
@@ -358,7 +359,12 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                 option={(variant) => ({
                   key: String(variant.id),
                   label: variantName(variant.productTitle, variant.title),
-                  picture: <Thumbnail imageId={variant.imageId} />,
+                  picture: (
+                    <>
+                      <Thumbnail imageId={variant.imageId} />
+                      {variant.color && <Swatch color={variant.color} />}
+                    </>
+                  ),
                   detail: `${formatMoney(variant.price)}${variant.tracked ? `, còn ${formatCount(variant.available)}` : ''}`,
                 })}
                 onPick={addVariant}

@@ -5,6 +5,7 @@ import {
   ChannelsIcon,
   CategoriesIcon,
   CollectionsIcon,
+  ColorsIcon,
   CustomersIcon,
   DashboardIcon,
   DiscountsIcon,
@@ -48,6 +49,7 @@ export const stockNavigation = linkOptions([
   { to: '/products', label: 'Sản phẩm', icon: ProductsIcon, needs: 'products.view' },
   { to: '/collections', label: 'Bộ sưu tập', icon: CollectionsIcon, needs: 'products.view' },
   { to: '/categories', label: 'Danh mục', icon: CategoriesIcon, needs: 'products.view' },
+  { to: '/colors', label: 'Bảng màu', icon: ColorsIcon, needs: 'products.view' },
   { to: '/inventory', label: 'Tồn kho', icon: InventoryIcon, needs: 'inventory.view' },
   { to: '/transfers', label: 'Chuyển kho', icon: TransfersIcon, needs: 'inventory.view' },
 ])

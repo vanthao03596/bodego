@@ -56,8 +56,9 @@ type Publication struct {
 
 // Option is something the customer chooses, such as size.
 type Option struct {
-	Name   string   `json:"name" minLength:"1" maxLength:"50"`
-	Values []string `json:"values" minItems:"1" maxItems:"100" nullable:"false"`
+	Name    string   `json:"name" minLength:"1" maxLength:"50"`
+	Display string   `json:"display,omitempty" enum:"buttons,dropdown,color,image" doc:"How customers choose a value. Colors come from /v1/colors, by name; images from the variants. Left out, it stays as it is, or buttons for a new option."`
+	Values  []string `json:"values" minItems:"1" maxItems:"100" nullable:"false"`
 }
 
 // Variant is one combination of option values: the thing that is sold.
@@ -106,7 +107,7 @@ func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 	p, err := rest.Row[Product](ctx, db, `
 		SELECT p.id, p.title, p.handle, p.status, p.description, p.category_id, p.attributes,
 		       (SELECT coalesce(json_agg(json_build_object('id', m.image_id, 'alt', m.alt) ORDER BY m.position), '[]') FROM product_image m WHERE m.product_id = p.id) AS images,
-		       (SELECT coalesce(json_agg(json_build_object('name', o.name, 'values',
+		       (SELECT coalesce(json_agg(json_build_object('name', o.name, 'display', o.display, 'values',
 		          (SELECT coalesce(json_agg(v.name ORDER BY v.position, v.id), '[]') FROM product_option_value v WHERE v.option_id = o.id))
 		          ORDER BY o.position, o.id), '[]') FROM product_option o WHERE o.product_id = p.id) AS options,
 		       (SELECT coalesce(json_agg(json_build_object(
@@ -135,6 +136,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 	registerCollections(api, pool)
 	registerCategories(api, pool)
 	registerChannels(api, pool)
+	registerColors(api, pool)
 	registerPriceLists(api, pool, currency)
 	registerImages(mux, api, pool)
 
@@ -175,6 +177,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 		Tracked      bool       `json:"tracked"`
 		Available    int64      `json:"available"`
 		ImageID      *uuid.UUID `json:"imageId" doc:"The variant's own image, or else the product's first."`
+		Color        *Paint     `json:"color" doc:"What its color looks like, if an option shows as colors."`
 	}
 	type variantInput struct {
 		rest.ListQuery
@@ -184,7 +187,8 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 		return rest.Reply(rest.Find[variantRow](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT v.id, p.id AS product_id, p.title AS product_title, v.title, coalesce(i.sku, '') AS sku, v.price, i.tracked,
 				(SELECT coalesce(sum(s.available), 0)::bigint FROM stock_level s WHERE s.inventory_item_id = i.id) AS available,
-				coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1)) AS image_id
+				coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1)) AS image_id,
+				variant_color(v.id) AS color
 				FROM product_variant v JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
 				WHERE p.status = 'active' AND on_channel(p.id, nullif(@channel::bigint, 0)) AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0`,
 			Args:  pgx.NamedArgs{"channel": in.ChannelID},
@@ -382,8 +386,8 @@ func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Opt
 	optionIDs := make([]int64, len(options))
 	valueIDs := make([]map[string]int64, len(options))
 	for i, o := range options {
-		if err := tx.QueryRow(ctx, `INSERT INTO product_option (product_id, name, position) VALUES ($1, $2, $3)
-			ON CONFLICT (product_id, name) DO UPDATE SET position = EXCLUDED.position RETURNING id`, productID, o.Name, i+1).Scan(&optionIDs[i]); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO product_option AS o (product_id, name, position, display) VALUES ($1, $2, $3, coalesce(nullif($4, ''), 'buttons'))
+			ON CONFLICT (product_id, name) DO UPDATE SET position = EXCLUDED.position, display = coalesce(nullif($4, ''), o.display) RETURNING id`, productID, o.Name, i+1, o.Display).Scan(&optionIDs[i]); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM product_option_value WHERE option_id = $1 AND name <> ALL ($2)`, optionIDs[i], o.Values); err != nil {
