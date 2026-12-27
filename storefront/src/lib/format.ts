@@ -58,7 +58,10 @@ export function phoneProblem(text: string) {
   if (/^\+[1-9]\d{7,14}$/.test(number)) return undefined // From abroad.
   if (!/^\d+$/.test(number)) return 'Số điện thoại chỉ có chữ số.'
   if (!number.startsWith('0')) return 'Số điện thoại bắt đầu bằng số 0.'
-  if (number.length < 10) return `Số điện thoại còn thiếu ${10 - number.length} số.`
-  if (number.length > 10) return `Số điện thoại thừa ${number.length - 10} số.`
+  // Landlines, such as 024 3825 1234, have one digit more than mobile numbers.
+  const length = number.startsWith('02') ? 11 : 10
+  if (number.length < length) return `Số điện thoại còn thiếu ${length - number.length} số.`
+  if (number.length > length) return `Số điện thoại thừa ${number.length - length} số.`
+  if (!/^0[235789]/.test(number)) return 'Không có đầu số này. Kiểm tra lại số điện thoại.'
   return undefined
 }

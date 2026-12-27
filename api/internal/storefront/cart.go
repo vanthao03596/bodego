@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
+	"unicode"
 	"uuid"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -30,7 +32,8 @@ type Cart struct {
 	Lines         []CartLine  `json:"lines" nullable:"false"`
 	Codes         []string    `json:"codes" nullable:"false" doc:"The discount codes that apply."`
 	Shipping      []CartShip  `json:"shipping" nullable:"false" doc:"The ways to deliver to the address."`
-	ShippingID    int64       `json:"shippingId" doc:"The chosen one, 0 if the shop can't deliver there."`
+	ShippingID    int64       `json:"shippingId" doc:"The chosen one, 0 if there is none."`
+	NeedsShipping bool        `json:"needsShipping" doc:"False when nothing in it has to be delivered."`
 	Details       CartDetails `json:"details"`
 	Count         int64       `json:"count"`
 	Subtotal      int64       `json:"subtotal"`
@@ -242,10 +245,19 @@ func (s *service) setQuantity(ctx context.Context, id string, line, quantity int
 	})
 }
 
+// vietnamese is a mobile number, or a landline with its area code. A courier can't
+// call one with a digit too many.
+var vietnamese = regexp.MustCompile(`^\+84([35789]\d{8}|2\d{9})$`)
+
 // saveDetails keeps what the customer has typed so far, or, to order, checks that it is complete.
 func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, complete bool) error {
 	for _, field := range []*string{&in.Name, &in.Phone, &in.Address1, &in.Ward, &in.City, &in.Note} {
-		*field = strings.TrimSpace(*field)
+		*field = strings.TrimSpace(strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) && r != '\n' { // Postgres refuses some of these.
+				return -1
+			}
+			return r
+		}, *field))
 	}
 	if complete {
 		for _, need := range []struct{ field, value, message string }{
@@ -261,6 +273,9 @@ func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, co
 		}
 	}
 	phone, err := customer.NormalizePhone(in.Phone)
+	if err == nil && strings.HasPrefix(phone, "+84") && !vietnamese.MatchString(phone) {
+		err = rest.Invalid("phone", "Số điện thoại thiếu hoặc thừa số. Hãy kiểm tra lại.")
+	}
 	if err != nil {
 		if complete {
 			return err
@@ -389,8 +404,15 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 	for _, code := range res.Codes {
 		if code.Applied {
 			out.Codes = append(out.Codes, code.Code)
+			continue
 		}
+		// It fitted when it was added. Left in the cart, it would come and go without a word.
+		if err := s.dropCode(ctx, id, code.Code); err != nil {
+			return out, err
+		}
+		out.Notice = strings.TrimSpace(fmt.Sprintf("%s Đã bỏ mã %s. %s", out.Notice, code.Code, refusals[code.Reason]))
 	}
+	out.NeedsShipping = res.NeedsShipping || len(res.ShippingOptions) > 0
 	for _, o := range res.ShippingOptions {
 		out.Shipping = append(out.Shipping, CartShip{ID: o.MethodID, Name: o.Name, Price: o.Price, MinDays: o.MinDays, MaxDays: o.MaxDays})
 	}
@@ -477,6 +499,13 @@ func (s *service) placeOrder(ctx context.Context, id string, in orderBody) (Orde
 		}
 		if _, err := s.quote(ctx, id); err != nil && !errors.Is(err, store.ErrCartCompleted) {
 			return Order{}, err
+		}
+		var kept bool
+		if err := s.pool.QueryRow(ctx, `SELECT $2 = 0 OR shipping_method_id = $2 OR shipping_method_id IS NULL OR status <> 'active' FROM cart WHERE id = $1`, id, in.Details.ShippingID).Scan(&kept); err != nil {
+			return Order{}, err
+		}
+		if !kept {
+			return Order{}, rest.Conflict("Cách giao bạn chọn không còn dùng được cho đơn này. Hãy chọn lại.")
 		}
 	}
 	// Ordering twice, for example with two taps, gives the same order.

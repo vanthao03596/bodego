@@ -15,9 +15,9 @@ type storeCart struct {
 		ID, Quantity, UnitPrice, Discount int64
 		Available                         *int64
 	}
-	Details struct{ Name, Phone, City string }
-	Notice  string
-	InStock bool
+	Details                struct{ Name, Phone, City string }
+	Notice                 string
+	InStock, NeedsShipping bool
 }
 
 type storeOrder struct {
@@ -142,7 +142,10 @@ func TestStorefrontOrder(t *testing.T) {
 	}
 	refused(422, "POST", path+"/order", order(strings.Replace(receiver, "Phường Ba Đình", " ", 1), c.Total), "Chọn phường")
 	refused(422, "POST", path+"/order", order(strings.Replace(receiver, "0901 234 567", "12", 1), c.Total), "số điện thoại")
+	refused(422, "POST", path+"/order", order(strings.Replace(receiver, "0901 234 567", "0901 234 5678", 1), c.Total), "thừa số")
 	refused(409, "POST", path+"/order", order(receiver, c.Total-1), "Tổng tiền vừa thay đổi")
+	refused(409, "POST", path+"/order", order(strings.Replace(receiver, "{", `{"shippingId":999,`, 1), c.Total), "Cách giao bạn chọn")
+	visitor.want(200, "PUT", path+"/details", `{"name":"A\u0000n","phone":"","address1":"","ward":"","city":"","note":""}`)
 	visitor.want(404, "GET", path+"/order", "")
 	var o, again storeOrder
 	visitor.want(200, "POST", path+"/order", order(receiver, c.Total)).decode(t, &o)
@@ -173,6 +176,29 @@ func TestStorefrontCartKeepsUp(t *testing.T) {
 	var c storeCart
 	visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":2}`, p.Variants[0].ID)).decode(t, &c)
 	path := "/v1/store/carts/" + c.ID
+
+	// A code that stops fitting leaves the cart, and says so.
+	staff.want(201, "POST", "/v1/discounts", `{"title":"Two","method":"code","kind":"amount_off_order","valueType":"percentage","value":1000,"minSubtotal":200000,"startsAt":"2020-01-01T00:00:00Z","codes":["TWO"]}`)
+	visitor.want(200, "POST", path+"/codes", `{"code":"TWO"}`)
+	visitor.want(200, "PATCH", fmt.Sprintf("%s/lines/%d", path, c.Lines[0].ID), `{"quantity":1}`).decode(t, &c)
+	if len(c.Codes) != 0 || !strings.Contains(c.Notice, "Đã bỏ mã TWO") {
+		t.Errorf("below the minimum: %+v", c)
+	}
+	visitor.want(422, "POST", path+"/codes", `{"code":"TWO"}`)
+	visitor.want(200, "PATCH", fmt.Sprintf("%s/lines/%d", path, c.Lines[0].ID), `{"quantity":2}`)
+
+	// Something that isn't delivered can be ordered without a way to deliver it.
+	if _, err := staff.app.pool.Exec(t.Context(), `UPDATE inventory_item SET requires_shipping = false`); err != nil {
+		t.Fatal(err)
+	}
+	c = storeCart{}
+	visitor.want(200, "GET", path, "").decode(t, &c)
+	if c.NeedsShipping || c.ShippingTotal != 0 {
+		t.Errorf("nothing to deliver: %+v", c)
+	}
+	if _, err := staff.app.pool.Exec(t.Context(), `UPDATE inventory_item SET requires_shipping = true`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := staff.app.pool.Exec(t.Context(), `UPDATE stock_level SET available = 1`); err != nil {
 		t.Fatal(err)
 	}

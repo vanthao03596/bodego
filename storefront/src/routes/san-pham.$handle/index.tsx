@@ -251,10 +251,13 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
           </section>
         )}
       </main>
-      <div className="sticky bottom-0 z-10 flex items-center gap-4 border-t border-border bg-background px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:hidden">
+      <section
+        aria-label="Mua"
+        className="sticky bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:hidden"
+      >
         <p className="shrink-0 text-lg font-semibold">{formatMoney(price)}</p>
-        {buyButton('flex-1')}
-      </div>
+        {buyButton('min-w-40 flex-1')}
+      </section>
     </>
   )
 }
@@ -271,7 +274,7 @@ function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 function Fold({ value, title, children }: { value: string; title: string; children: ReactNode }) {
   return (
     <AccordionItem value={value}>
-      <AccordionHeader>
+      <AccordionHeader aria-level={2}>
         <AccordionTrigger className="min-h-13 text-base font-semibold">{title}</AccordionTrigger>
       </AccordionHeader>
       <AccordionPanel className="pb-4 text-base">{children}</AccordionPanel>

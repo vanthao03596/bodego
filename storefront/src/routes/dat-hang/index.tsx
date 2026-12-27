@@ -1,10 +1,10 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible'
 import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
 import { Textarea } from '@ui-sdk/react/textarea'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 
 import { Button, ButtonLink, Link, iconLook } from '../../components/button'
@@ -17,11 +17,16 @@ import { arrival, formatFee, formatMoney, phoneProblem } from '../../lib/format'
 import { pageHead } from '../../lib/head'
 import type { Cart, Details } from '../../lib/shop'
 import { useShop } from '../../lib/use-shop'
-import { placeOrder } from '../../shop/cart.functions'
+import { placeOrder, takeUnseenOrder } from '../../shop/cart.functions'
 import { CodeForm } from './-components/code-form'
 import { PlaceFields } from './-components/place-fields'
 
 export const Route = createFileRoute('/dat-hang/')({
+  // Only for a page load: inside the app the cart is known.
+  beforeLoad: async () => {
+    const id = import.meta.env.SSR ? await takeUnseenOrder() : null
+    if (id) throw redirect({ to: '/don-hang/$id', params: { id } })
+  },
   head: ({ matches }) => pageHead(matches, { title: 'Đặt hàng', path: '/dat-hang', hidden: true }),
   component: CheckoutPage,
 })
@@ -76,18 +81,21 @@ function check(details: Details): Problems {
 
 function Checkout({ cart }: { cart: Cart }) {
   const { site } = useShop()
-  const { save, settle, refresh, clear, busy } = useCart()
+  const { save, settle, refresh, clear, busy, notice } = useCart()
   const navigate = useNavigate()
   const form = useRef<HTMLFormElement>(null)
   const alert = useRef<HTMLDivElement>(null)
   const [details, setDetails] = useState(cart.details)
+  /** What was tapped, which shows and is sent before the shop has answered. */
+  const [way, setWay] = useState(cart.shippingId)
   const [payment, setPayment] = useState<'cod' | 'bank_transfer'>('cod')
   /** Fields that the customer has left, so that nobody is corrected while typing. */
   const [left, setLeft] = useState<ReadonlySet<Name>>(new Set())
   const [refused, setRefused] = useState<Problems>({})
   const [problem, setProblem] = useState<string>()
 
-  const all = { ...details, shippingId: cart.shippingId }
+  const shippingId = cart.shipping.some((one) => one.id === way) ? way : cart.shippingId
+  const all = { ...details, shippingId }
   const found = check(all)
   const errorOf = (name: Name) => (left.has(name) ? (found[name] ?? refused[name]) : undefined)
   const leave = (name: Name) => setLeft((names) => new Set(names).add(name))
@@ -96,6 +104,20 @@ function Checkout({ cart }: { cart: Cart }) {
     setRefused({})
   }
   const keep = (change: Partial<Details>) => void save({ ...all, ...change })
+
+  // On a slow connection people type, and browsers fill in, before the page listens.
+  useLayoutEffect(() => {
+    const typed = (name: string) =>
+      form.current?.querySelector<HTMLInputElement>(`[data-name="${name}"] :is(input, textarea)`)
+        ?.value
+    setDetails((now) => ({
+      ...now,
+      name: typed('name') || now.name,
+      phone: typed('phone') || now.phone,
+      address1: typed('address1') || now.address1,
+      note: typed('note') || now.note,
+    }))
+  }, [])
 
   useEffect(() => {
     if (problem) alert.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -109,7 +131,12 @@ function Checkout({ cart }: { cart: Cart }) {
     setProblem(undefined)
     const wrong = order.find((name) => found[name])
     if (wrong) return focus(wrong)
-    await settle()
+    const now = await settle()
+    // Something was still being worked out. Nobody orders for a total they haven't seen.
+    if (now && now.total !== cart.total) {
+      setProblem(`Tổng tiền vừa đổi thành ${formatMoney(now.total)}. Xem lại rồi bấm Đặt hàng.`)
+      return
+    }
     try {
       const result = await placeOrder({
         data: { details: all, paymentMethod: payment, total: cart.total },
@@ -133,14 +160,16 @@ function Checkout({ cart }: { cart: Cart }) {
     }
   }
 
-  const ready = cart.inStock && cart.shippingId !== 0
+  const ready = cart.inStock && (cart.shippingId !== 0 || !cart.needsShipping)
   const items = <Items cart={cart} />
   return (
     <>
       <Collapsible className="border-b border-border bg-tile md:hidden">
         <CollapsibleTrigger className="flex min-h-14 w-full items-center gap-2 border-0 bg-transparent px-4 text-base font-semibold">
           Xem đơn hàng ({cart.count} món)
-          <span className="order-last ml-auto text-lg">{formatMoney(cart.total)}</span>
+          <span className="order-last ml-auto shrink-0 text-lg whitespace-nowrap">
+            {formatMoney(cart.total)}
+          </span>
         </CollapsibleTrigger>
         <CollapsiblePanel className="px-4 pb-5">{items}</CollapsiblePanel>
       </Collapsible>
@@ -155,6 +184,11 @@ function Checkout({ cart }: { cart: Cart }) {
           }}
         >
           <h1 className="text-3xl font-extrabold">Đặt hàng</h1>
+          {notice && (
+            <p role="status" className="rounded-md bg-tile p-4">
+              {notice}
+            </p>
+          )}
           <Step title="Người nhận">
             <TextField
               name="name"
@@ -208,7 +242,7 @@ function Checkout({ cart }: { cart: Cart }) {
                 keep({})
               }}
             />
-            <Field>
+            <Field data-name="note">
               <FieldLabel>
                 Ghi chú cho người giao{' '}
                 <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
@@ -222,39 +256,44 @@ function Checkout({ cart }: { cart: Cart }) {
               />
             </Field>
           </Step>
-          <Step title="Cách giao" id="cach-giao">
-            {cart.shipping.length > 0 ? (
-              <RadioGroup
-                aria-labelledby="cach-giao"
-                value={String(cart.shippingId)}
-                onValueChange={(id) => keep({ shippingId: Number(id) })}
-                className="gap-2.5"
-              >
-                {cart.shipping.map((way) => (
-                  <ChoiceCard
-                    key={way.id}
-                    value={String(way.id)}
-                    title={way.name}
-                    detail={arrival(way) && `Nhận khoảng ${arrival(way)}`}
-                    price={formatFee(way.price)}
-                  />
-                ))}
-              </RadioGroup>
-            ) : (
-              <p className="rounded-md bg-tile p-4">
-                Shop chưa giao được tới địa chỉ này.
-                {site.zalo && (
-                  <>
-                    {' '}
-                    <a href={site.zalo} className="text-primary underline">
-                      Nhắn Zalo cho shop
-                    </a>{' '}
-                    để được giúp.
-                  </>
-                )}
-              </p>
-            )}
-          </Step>
+          {cart.needsShipping && (
+            <Step title="Cách giao" id="cach-giao">
+              {cart.shipping.length > 0 ? (
+                <RadioGroup
+                  aria-labelledby="cach-giao"
+                  value={String(shippingId)}
+                  onValueChange={(id) => {
+                    setWay(Number(id))
+                    keep({ shippingId: Number(id) })
+                  }}
+                  className="gap-2.5"
+                >
+                  {cart.shipping.map((way) => (
+                    <ChoiceCard
+                      key={way.id}
+                      value={String(way.id)}
+                      title={way.name}
+                      detail={arrival(way) && `Nhận khoảng ${arrival(way)}`}
+                      price={formatFee(way.price)}
+                    />
+                  ))}
+                </RadioGroup>
+              ) : (
+                <p className="rounded-md bg-tile p-4">
+                  Shop chưa giao được tới địa chỉ này.
+                  {site.zalo && (
+                    <>
+                      {' '}
+                      <a href={site.zalo} className="text-primary underline">
+                        Nhắn Zalo cho shop
+                      </a>{' '}
+                      để được giúp.
+                    </>
+                  )}
+                </p>
+              )}
+            </Step>
+          )}
           <Step title="Cách trả tiền" id="cach-tra">
             <RadioGroup
               aria-labelledby="cach-tra"
@@ -402,7 +441,7 @@ function Items({ cart }: { cart: Cart }) {
               {[line.variantTitle, `Số lượng ${line.quantity}`].filter(Boolean).join('. ')}
             </p>
           </div>
-          <p className="text-sm font-semibold">
+          <p className="text-sm font-semibold whitespace-nowrap">
             {formatMoney(line.unitPrice * line.quantity - line.discount)}
           </p>
         </li>

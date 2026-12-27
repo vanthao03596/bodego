@@ -51,7 +51,7 @@ function OrderPage() {
   const when = orderArrival(order)
   const fresh = !order.cancelledAt && order.parcels.length === 0
   return (
-    <main className="shell grid gap-7 pt-7 pb-12 md:grid-cols-2 md:items-start md:gap-12 md:pt-12">
+    <main className="shell grid grid-cols-1 gap-7 pt-7 pb-12 md:grid-cols-2 md:items-start md:gap-12 md:pt-12">
       <div className="flex flex-col gap-6">
         {transfer ? (
           <>

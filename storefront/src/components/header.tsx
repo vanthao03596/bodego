@@ -23,12 +23,12 @@ export function Header({ shop, site }: { shop: Shop; site: Site }) {
   return (
     <>
       {Number.isFinite(freeFrom) && (
-        <p className="bg-ink px-4 py-2 text-center text-sm text-white">
+        <aside aria-label="Ưu đãi" className="bg-ink px-4 py-2 text-center text-sm text-white">
           Miễn phí ship cho đơn từ {formatMoney(freeFrom)}
-        </p>
+        </aside>
       )}
       <header className="sticky top-0 z-20 border-b border-border bg-background pt-[env(safe-area-inset-top,0px)]">
-        <div className="shell grid h-14 grid-cols-[5.5rem_1fr_5.5rem] items-center md:flex md:h-[4.5rem] md:gap-8">
+        <div className="shell grid h-14 grid-cols-[88px_minmax(0,1fr)_88px] items-center md:flex md:h-[4.5rem] md:gap-8">
           <div className="-ml-2.5 md:hidden">
             <Menu shop={shop} site={site} />
           </div>

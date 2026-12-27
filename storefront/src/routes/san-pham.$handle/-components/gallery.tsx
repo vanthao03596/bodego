@@ -34,6 +34,7 @@ export function Gallery({ title, images, active }: GalleryProps) {
     <div className="min-w-0">
       <ul
         ref={strip}
+        aria-label="Ảnh sản phẩm"
         onScroll={(event) => {
           const list = event.currentTarget
           setSeen(images[Math.round(list.scrollLeft / list.clientWidth)]?.id)

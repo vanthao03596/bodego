@@ -38,6 +38,6 @@ export const ButtonLink = createLink(LookLink)
 
 /** A square button or link with only an icon. */
 export const iconLook =
-  'inline-flex size-11 shrink-0 items-center justify-center rounded-md border-0 bg-transparent p-0 text-foreground transition-colors hover:bg-muted active:bg-border'
+  'inline-flex size-[44px] shrink-0 items-center justify-center rounded-md border-0 bg-transparent p-0 text-foreground transition-colors hover:bg-muted active:bg-border'
 
 export { Link }

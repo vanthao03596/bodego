@@ -17,7 +17,7 @@ import { Photo } from './photo'
 import { useSheetSide } from './use-sheet-side'
 
 export function CartDrawer() {
-  const { cart, open, setOpen, busy } = useCart()
+  const { cart, notice, open, setOpen, busy } = useCart()
   const side = useSheetSide('right')
   const lines = cart?.lines ?? []
   return (
@@ -32,9 +32,9 @@ export function CartDrawer() {
             <CloseIcon />
           </DrawerClose>
         </div>
-        {cart?.notice && (
+        {notice && (
           <p role="status" className="mx-4 mb-3 rounded-md bg-tile p-3 text-sm md:mx-6">
-            {cart.notice}
+            {notice}
           </p>
         )}
         {cart && lines.length > 0 ? (

@@ -116,6 +116,7 @@ export const cartSchema = z.object({
     }),
   ),
   shippingId: id,
+  needsShipping: z.boolean(),
   details: z.object({
     name: z.string(),
     phone: z.string(),

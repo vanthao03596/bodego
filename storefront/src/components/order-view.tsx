@@ -26,7 +26,9 @@ export function OrderItems({ order }: { order: Order }) {
                 {[line.variantTitle, `Số lượng ${line.quantity}`].filter(Boolean).join('. ')}
               </p>
             </div>
-            <p className="text-sm font-semibold">{formatMoney(line.unitPrice * line.quantity)}</p>
+            <p className="text-sm font-semibold whitespace-nowrap">
+              {formatMoney(line.unitPrice * line.quantity)}
+            </p>
           </li>
         ))}
       </ul>

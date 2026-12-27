@@ -58,7 +58,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
       <h1 className="text-3xl font-extrabold md:text-4xl">{title}</h1>
       {children}
       {places && places.length > 1 && (
-        <nav aria-label="Danh mục">
+        <nav aria-label="Loại sản phẩm">
           <ul className="strip gap-2 py-0.5">
             <li className="shrink-0">
               <Link
@@ -104,7 +104,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
             <p role="status" className="hidden flex-1 text-sm text-muted-foreground md:block">
               {products.total} sản phẩm
             </p>
-            <div className="flex-1 md:w-56 md:flex-none">
+            <div className="min-w-0 flex-auto md:w-56 md:flex-none">
               <Select
                 items={Object.entries(sortNames).map(([value, label]) => ({ value, label }))}
                 value={search.sap ?? 'ban-chay'}
@@ -121,7 +121,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
                   })
                 }
               >
-                <SelectTrigger aria-label="Sắp xếp">
+                <SelectTrigger aria-label="Sắp xếp" className="w-full min-w-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent />
@@ -155,6 +155,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
             </ul>
           )}
           <p className="text-sm text-muted-foreground md:hidden">{products.total} sản phẩm</p>
+          <h2 className="sr-only">Sản phẩm</h2>
           {products.items.length > 0 ? (
             <ul
               className={`${cardGrid} transition-opacity data-loading:opacity-60`}
