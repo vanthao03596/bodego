@@ -301,3 +301,117 @@ describe('the revenue book', () => {
     expect(router.state.location.search).toMatchObject({ by: 'entry', from: '2026-11-01' })
   })
 })
+
+describe('the stock reports', () => {
+  const flow = {
+    opening: 10,
+    in: 26,
+    out: 7,
+    closing: 29,
+    received: 20,
+    returned: 0,
+    shipped: 1,
+    transferred: -2,
+    adjusted: 2,
+    value: 2_900_000,
+    unknownCost: 0,
+  }
+  let queries: Array<URLSearchParams>
+  beforeEach(() => {
+    queries = []
+    api.on['GET /v1/locations'] = () =>
+      whole([
+        { id: 1, name: 'Kho chính', priority: 1, pickup: false },
+        { id: 2, name: 'Kho hai', priority: 2, pickup: false },
+      ])
+    api.on['GET /v1/reports/stock'] = (_body, query) => {
+      queries.push(query)
+      const locations = query.get('by') === 'location'
+      return {
+        ...whole(
+          locations
+            ? [{ ...flow, id: 2, name: 'Kho hai', variant: null, sku: null }]
+            : [
+                { ...flow, id: 5, name: 'Áo thun', variant: 'M', sku: 'AT-M' },
+                {
+                  ...flow,
+                  id: 6,
+                  name: 'Áo mới',
+                  variant: 'Default Title',
+                  sku: '',
+                  value: 0,
+                  unknownCost: 1,
+                },
+              ],
+        ),
+        from: '2026-12-01',
+        to: '2026-12-27',
+        totals: { ...flow, unknownCost: 1 },
+      }
+    }
+  })
+
+  it('goes from a location to its items, and says which have no cost', async () => {
+    const user = userEvent.setup()
+    await openApp('/reports/stock?by=location')
+    await user.click(await screen.findByRole('link', { name: 'Kho hai' }))
+    await screen.findByRole('link', { name: 'Áo thun, M' })
+    expect(queries.at(-1)?.get('range')).toBe('month')
+    expect(queries.at(-1)?.get('locationId')).toBe('2')
+    const rows = within(screen.getByRole('table')).getAllByRole('row')
+    expect(rows[1].textContent).toMatch(/Tổng cộng.*2\.900\.000/)
+    // Not known, so not worth nothing.
+    expect(rows[3].textContent).toContain('Áo mới')
+    expect(rows[3].textContent).not.toContain('₫')
+    expect(screen.getByText(/1 mặt hàng chưa có giá vốn/)).toBeTruthy()
+  })
+
+  it('lists what runs out first, and what costs the most among the idle', async () => {
+    const user = userEvent.setup()
+    const group = { items: 1, value: 875_000, unknownCost: 0 }
+    api.on['GET /v1/reports/stock-health'] = (_body, query) => {
+      queries.push(query)
+      return {
+        ...whole([
+          {
+            id: 5,
+            name: 'Thắt lưng',
+            variant: 'Default Title',
+            sku: 'TL',
+            available: 5,
+            incoming: 0,
+            onHand: 5,
+            sold: 0,
+            daysLeft: null,
+            lastSoldAt: null,
+            value: 875_000,
+          },
+        ]),
+        groups: { low: group, idle: group, all: group },
+      }
+    }
+    await openApp('/reports/stock-health')
+    await user.click(await screen.findByRole('link', { name: /^Tồn lâu/ }))
+    await waitFor(() => expect(queries.at(-1)?.get('group')).toBe('idle'))
+    expect(queries[0].get('sort')).toBe('daysLeft')
+    expect(queries.at(-1)?.get('sort')).toBe('value')
+    expect(queries.at(-1)?.get('dir')).toBe('desc')
+    expect(await screen.findByText('Chưa ai đặt')).toBeTruthy()
+  })
+
+  it('are only for people who may see the stock', async () => {
+    api.signedIn = staff(7, 'Grace', ['reports.view'])
+    await openApp('/reports')
+    await screen.findByRole('heading', { name: 'Bán hàng' })
+    expect(screen.queryByRole('heading', { name: 'Kho' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Xuất nhập tồn' })).toBeNull()
+  })
+
+  it('do not sort by cost for people who may not see it', async () => {
+    api.signedIn = staff(7, 'Grace', ['reports.view', 'inventory.view'])
+    await openApp('/reports/stock?sort=value')
+    await screen.findByRole('table')
+    expect(queries.at(-1)?.get('sort')).toBe('name')
+    expect(screen.queryByRole('columnheader', { name: /Giá trị/ })).toBeNull()
+  })
+})

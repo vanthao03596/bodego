@@ -75,12 +75,20 @@ const discountsNavigation = linkOptions([
   { to: '/price-lists', label: 'Bảng giá', icon: PriceListsIcon, needs: 'discounts.view' },
 ])
 
+/** All of them need `reports.view` as well. */
 const reportsNavigation = linkOptions([
-  { to: '/reports', label: 'Báo cáo', icon: ReportsIcon, needs: 'reports.view' },
-  { to: '/reports/sales', label: 'Bán hàng và lãi gộp', icon: ReportsIcon, needs: 'reports.view' },
-  { to: '/reports/payments', label: 'Tiền đã thu', icon: ReportsIcon, needs: 'reports.view' },
-  { to: '/reports/unpaid', label: 'Đơn chưa thu tiền', icon: ReportsIcon, needs: 'reports.view' },
-  { to: '/reports/tax', label: 'VAT và sổ doanh thu', icon: ReportsIcon, needs: 'reports.view' },
+  { to: '/reports', label: 'Báo cáo', icon: ReportsIcon },
+  { to: '/reports/sales', label: 'Bán hàng và lãi gộp', icon: ReportsIcon },
+  { to: '/reports/payments', label: 'Tiền đã thu', icon: ReportsIcon },
+  { to: '/reports/unpaid', label: 'Đơn chưa thu tiền', icon: ReportsIcon },
+  { to: '/reports/tax', label: 'VAT và sổ doanh thu', icon: ReportsIcon },
+  { to: '/reports/stock', label: 'Xuất nhập tồn', icon: ReportsIcon, needs: 'inventory.view' },
+  {
+    to: '/reports/stock-health',
+    label: 'Sắp hết và tồn lâu',
+    icon: ReportsIcon,
+    needs: 'inventory.view',
+  },
 ])
 
 const settingsNavigation = linkOptions([
@@ -107,7 +115,7 @@ export function navigationFor(user: SessionUser) {
     inventoryNavigation,
     customers ? [...customersNavigation, ...customerGroups] : [],
     discountsNavigation,
-    reportsNavigation,
+    allows(user, 'reports.view') ? reportsNavigation : [],
   ]
     .map((pages) =>
       pages.filter(

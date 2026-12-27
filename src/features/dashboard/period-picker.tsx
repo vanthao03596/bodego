@@ -41,6 +41,8 @@ interface PeriodPickerProps {
   shown: { from: string; to: string }
   /** False for a report that isn't compared with another period. */
   comparable?: boolean
+  /** False for a report that has nothing to do with the sales channels. */
+  channels?: boolean
   /** More filters, before the others. */
   children?: ReactNode
 }
@@ -49,7 +51,12 @@ interface PeriodPickerProps {
  * Which days and which channel the numbers are about, and what they are compared with.
  * For any route whose search has `periodSearch`.
  */
-export function PeriodPicker({ shown, comparable = true, children }: PeriodPickerProps) {
+export function PeriodPicker({
+  shown,
+  comparable = true,
+  channels: byChannel = true,
+  children,
+}: PeriodPickerProps) {
   const search = useSearch({ strict: false, structuralSharing: false })
   const { range, from, to, compare, channelId } = {
     ...periodDefaults,
@@ -63,13 +70,13 @@ export function PeriodPicker({ shown, comparable = true, children }: PeriodPicke
       search: (prev) => ({ ...prev, ...change, page: undefined }),
       resetScroll: false,
     })
-  const { data: channels } = useQuery(allChannelsQuery)
+  const { data: channels } = useQuery({ ...allChannelsQuery, enabled: byChannel })
   const custom = from !== undefined
 
   return (
     <div className="flex flex-wrap items-end gap-2 [&>*>[data-slot=field-label]]:sr-only">
       {children}
-      {channels && (channels.items.length > 1 || channelId !== undefined) && (
+      {byChannel && channels && (channels.items.length > 1 || channelId !== undefined) && (
         <RecordField
           label="Kênh bán hàng"
           emptyLabel="Mọi kênh"
