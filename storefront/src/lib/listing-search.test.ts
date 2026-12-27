@@ -1,0 +1,46 @@
+import { expect, test } from 'vitest'
+
+import { askedSearch, readChoices, writeChoices } from './listing-search'
+
+const at = (pathname: string, search: object = {}) => ({ pathname, search })
+const shown = { loc: 'Size:M', trang: 2 }
+const here = at('/san-pham', shown)
+
+test('a filter counts as chosen while its products are on their way', () => {
+  const going = { isLoading: true, location: at('/san-pham', { loc: 'Size:M~Size:L' }) }
+  const asked = askedSearch({ ...going, resolvedLocation: here }, shown)
+  expect(readChoices(asked.loc)).toEqual([
+    { name: 'Size', value: 'M' },
+    { name: 'Size', value: 'L' },
+  ])
+})
+
+test('a filter that was taken off, or all of them, is off at once', () => {
+  const going = { isLoading: true, location: at('/san-pham', { sap: 'moi' }) }
+  expect(askedSearch({ ...going, resolvedLocation: here }, shown)).toEqual({ sap: 'moi' })
+})
+
+test('the list stays as it is shown when nothing loads, and on the way to another page', () => {
+  const other = at('/danh-muc/ao', { loc: 'Size:L' })
+  const cases = [
+    { isLoading: false, location: here, resolvedLocation: here },
+    { isLoading: true, location: other, resolvedLocation: here },
+    // The first load, on the server and in the browser.
+    { isLoading: true, location: here },
+  ]
+  for (const state of cases) expect(askedSearch(state, shown)).toBe(shown)
+})
+
+test('ignores what it cannot use in an address that is still loading', () => {
+  const going = { isLoading: true, location: at('/san-pham', { loc: 5, sap: 'x', trang: 'y' }) }
+  expect(askedSearch({ ...going, resolvedLocation: here }, shown)).toEqual({})
+})
+
+test('reads back the choices it wrote', () => {
+  const choices = [
+    { name: 'Màu', value: 'Be' },
+    { name: 'Tỉ lệ', value: '1:2' },
+  ]
+  expect(readChoices(writeChoices(choices))).toEqual(choices)
+  expect(writeChoices([])).toBeUndefined()
+})
