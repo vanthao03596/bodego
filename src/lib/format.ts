@@ -12,12 +12,14 @@ const percent = new Intl.NumberFormat(locale, {
   maximumFractionDigits: 1,
   signDisplay: 'exceptZero',
 })
+const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
 const share = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
 const date = new Intl.DateTimeFormat(locale, {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
 })
+const month = new Intl.DateTimeFormat(locale, { month: 'numeric', year: 'numeric' })
 const shortDate = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'numeric' })
 const weekdayDate = new Intl.DateTimeFormat(locale, {
   weekday: 'long',
@@ -51,6 +53,10 @@ export function fromDateKey(key: string) {
   return new Date(year, month - 1, day)
 }
 export const formatDayShort = (key: string) => shortDate.format(fromDateKey(key))
+/** "27/12/2026" */
+export const formatDay = (key: string) => date.format(fromDateKey(key))
+/** "12/2026" */
+export const formatMonth = (key: string) => month.format(fromDateKey(key))
 export const formatDayLong = (key: string) => weekdayDate.format(fromDateKey(key))
 
 const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
@@ -73,6 +79,12 @@ export function formatRelative(iso: string) {
 export function formatChange(current: number, previous: number) {
   if (previous === 0) return current === 0 ? 'Không đổi' : 'Mới'
   return percent.format((current - previous) / previous)
+}
+
+/** The change between two shares, in percentage points: from 0.4 to 0.37 is "-3 điểm". */
+export function formatPoints(current: number, previous: number) {
+  const points = Math.round((current - previous) * 1000) / 10
+  return points === 0 ? 'Không đổi' : `${points > 0 ? '+' : ''}${decimal.format(points)} điểm`
 }
 
 /** What a `DateField` with a time works with: local time, without a zone. */

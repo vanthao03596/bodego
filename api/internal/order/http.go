@@ -184,6 +184,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 		Delivery    string   `query:"delivery" enum:"in_transit,delivered,refused" doc:"Orders with a parcel that is on its way, arrived or was refused."`
 		Needs       string   `query:"needs" enum:"shipping,payment,refund,return" doc:"The orders behind the counts on the dashboard."`
 		CustomerID  int64    `query:"customerId" minimum:"0"`
+		ChannelID   int64    `query:"channelId" minimum:"0"`
 		From        string   `query:"from" format:"date" doc:"Placed on this day or later."`
 		To          string   `query:"to" format:"date" doc:"Placed on this day or earlier."`
 	}
@@ -193,7 +194,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 			return nil, err
 		}
 		maps.Copy(args, pgx.NamedArgs{
-			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "from": in.From, "to": in.To, "timezone": timezone, "costs": auth.Can(ctx, auth.CostsView),
+			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "channel": in.ChannelID, "from": in.From, "to": in.To, "timezone": timezone, "costs": auth.Can(ctx, auth.CostsView),
 			"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...),
 		})
 		page, err := rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
@@ -220,7 +221,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 					WHEN 'refund' THEN ` + needsRefund + `
 					WHEN 'return' THEN ` + needsReturn + `
 					ELSE true END
-				AND (@customer = 0 OR o.customer_id = @customer)
+				AND (@customer = 0 OR o.customer_id = @customer) AND (@channel = 0 OR o.channel_id = @channel)
 				AND o.created_at >= coalesce(nullif(@from, '')::date::timestamp AT TIME ZONE @timezone, '-infinity')
 				AND o.created_at < coalesce((nullif(@to, '')::date + 1)::timestamp AT TIME ZONE @timezone, 'infinity')`,
 			Args:  args,

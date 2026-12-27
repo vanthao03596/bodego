@@ -328,9 +328,9 @@ func TestPermissions(t *testing.T) {
 	seller.want(200, "GET", "/v1/orders", "")
 	seller.want(403, "GET", "/v1/dashboard/summary", "")
 	// The to-do list is for everyone, but only with what they may see.
-	var todo struct{ Orders, LowStock any }
+	var todo struct{ Orders, Stock any }
 	seller.want(200, "GET", "/v1/dashboard/todo", "").decode(t, &todo)
-	if todo.Orders == nil || todo.LowStock != nil {
+	if todo.Orders == nil || todo.Stock != nil {
 		t.Errorf("seller's to-do: %+v", todo)
 	}
 	var accounts struct{ Sales, Profit any }
@@ -683,9 +683,9 @@ func TestRoleWithoutPermissions(t *testing.T) {
 		t.Errorf("open to everyone:\n got %q\nwant %q", open, want)
 	}
 	// This one leaves out what they may not see, which is all of it.
-	var todo struct{ Orders, LowStock any }
+	var todo struct{ Orders, Stock any }
 	b.want(200, "GET", "/v1/dashboard/todo", "").decode(t, &todo)
-	if todo.Orders != nil || todo.LowStock != nil {
+	if todo.Orders != nil || todo.Stock != nil {
 		t.Errorf("to-do of someone without permissions: %+v", todo)
 	}
 }

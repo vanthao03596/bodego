@@ -4,35 +4,49 @@ package dashboard
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
+	"github.com/vanthao03596/tanstack-admin/api/internal/inventory"
 	"github.com/vanthao03596/tanstack-admin/api/internal/order"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
-// Comparison is a number for the chosen period up to now, and for the period
-// before it up to the same time. Today until 10:00 is compared with yesterday
-// until 10:00, not with all of yesterday.
+// Comparison is a number for the chosen period, and for the one it is compared
+// with. If the period isn't over, both stop at the same time of day: today until
+// 10:00 is compared with yesterday until 10:00, not with all of yesterday.
 type Comparison struct {
 	Current  int64 `json:"current"`
 	Previous int64 `json:"previous"`
 }
 
-// Point is one step of the chart: a day, or an hour when the period is today.
+// Rate is how many out of how many.
+type Rate struct {
+	Count Comparison `json:"count"`
+	Of    Comparison `json:"of"`
+}
+
+// Point is one step of the chart: an hour of a single day, a day, or a month of
+// a long period. The previous numbers are of the same step of the other period,
+// all of it.
 type Point struct {
-	Date          string `json:"date" format:"date" doc:"In the shop's time zone."`
-	Hour          *int64 `json:"hour" doc:"0 to 23, or null when the point is a whole day."`
-	Sales         int64  `json:"sales"`
-	Orders        int64  `json:"orders"`
-	PreviousSales int64  `json:"previousSales" doc:"At the same point of the period before, all of it."`
+	Date           string `json:"date" format:"date" doc:"The first day, in the shop's time zone."`
+	Until          string `json:"until" format:"date" doc:"The last day: the same one, unless the point is a month."`
+	Hour           *int64 `json:"hour" doc:"0 to 23, or null when the point is a whole day or more."`
+	Sales          int64  `json:"sales"`
+	Orders         int64  `json:"orders"`
+	Profit         *int64 `json:"profit" doc:"Null for people who may not see costs."`
+	PreviousSales  int64  `json:"previousSales"`
+	PreviousOrders int64  `json:"previousOrders"`
+	PreviousProfit *int64 `json:"previousProfit"`
 }
 
 // Todo counts what needs someone's attention, whatever the period.
 type Todo struct {
-	Orders   *order.Todo `json:"orders" doc:"Null for people who may not see orders."`
-	LowStock *int64      `json:"lowStock" doc:"Tracked items on sale with 5 or fewer available. Null for people who may not see the stock."`
+	Orders *order.Todo       `json:"orders" doc:"Null for people who may not see orders."`
+	Stock  *inventory.Health `json:"stock" doc:"Null for people who may not see the stock."`
 }
 
 // BestSeller is a product and what it sold in the period.
@@ -42,6 +56,15 @@ type BestSeller struct {
 	ImageID   *string `json:"imageId" doc:"The product's first image."`
 	Quantity  int64   `json:"quantity"`
 	Sales     int64   `json:"sales" doc:"After discounts, before tax."`
+	Profit    *int64  `json:"profit" doc:"Null if a cost is unknown, and for people who may not see costs."`
+}
+
+// ChannelSales is what one sales channel sold in the period.
+type ChannelSales struct {
+	ID     *int64  `json:"id" doc:"Null for orders without a channel."`
+	Name   *string `json:"name"`
+	Sales  int64   `json:"sales"`
+	Orders int64   `json:"orders"`
 }
 
 // Breakdown is how the sales of the period come about, and what customers pay
@@ -67,26 +90,43 @@ type Profit struct {
 
 // Summary is how the period went.
 type Summary struct {
-	Sales       Comparison   `json:"sales" doc:"Net: products after discounts and returns, without shipping and tax. Cancelled orders don't count."`
-	Orders      Comparison   `json:"orders"`
-	Customers   Comparison   `json:"customers" doc:"New customers."`
-	Profit      *Profit      `json:"profit" doc:"Null for people who may not see costs."`
-	Breakdown   Breakdown    `json:"breakdown"`
-	Points      []Point      `json:"points" nullable:"false"`
-	BestSellers []BestSeller `json:"bestSellers" nullable:"false"`
+	From         string         `json:"from" format:"date"`
+	To           string         `json:"to" format:"date" doc:"Included. Never after today."`
+	PreviousFrom string         `json:"previousFrom" format:"date"`
+	PreviousTo   string         `json:"previousTo" format:"date"`
+	Sales        Comparison     `json:"sales" doc:"Net: products after discounts and returns, without shipping and tax. Cancelled orders don't count."`
+	Orders       Comparison     `json:"orders"`
+	Profit       *Profit        `json:"profit" doc:"Null for people who may not see costs."`
+	Returning    Rate           `json:"returning" doc:"Of the customers who ordered, those who had before."`
+	Refused      Rate           `json:"refused" doc:"Of the orders whose parcels reached the customer, those with one that was refused."`
+	Returned     Rate           `json:"returned" doc:"Of the orders that were delivered, those with something sent back."`
+	Breakdown    Breakdown      `json:"breakdown"`
+	Points       []Point        `json:"points" nullable:"false"`
+	BestSellers  []BestSeller   `json:"bestSellers" nullable:"false" doc:"The top five by sales, by quantity and by profit, together."`
+	Channels     []ChannelSales `json:"channels" nullable:"false" doc:"All of them, also when the rest is of one."`
 }
 
 // Register adds the dashboard routes. Days start at midnight in timezone.
-func Register(api huma.API, pool *pgxpool.Pool, timezone string) {
-	type input struct {
-		Range string `query:"range" enum:"today,7d,30d,90d" default:"30d"`
+func Register(api huma.API, pool *pgxpool.Pool, timezone string) error {
+	zone, err := time.LoadLocation(timezone)
+	if err != nil {
+		return err
 	}
-	rest.Handle(api, http.MethodGet, "/v1/dashboard/summary", "Sum up today or the last days", func(ctx context.Context, in *input) (*rest.Output[Summary], error) {
-		return rest.Reply(read(ctx, pool, timezone, map[string]int{"today": 1, "7d": 7, "30d": 30, "90d": 90}[in.Range]))
+	type input struct {
+		Choice
+		ChannelID int64 `query:"channelId" minimum:"0" doc:"0 adds all channels together."`
+	}
+	rest.Handle(api, http.MethodGet, "/v1/dashboard/summary", "Sum up a period", func(ctx context.Context, in *input) (*rest.Output[Summary], error) {
+		p, err := in.period(time.Now().In(zone))
+		if err != nil {
+			return nil, err
+		}
+		return rest.Reply(read(ctx, pool, p, in.ChannelID))
 	}, auth.Needs(auth.ReportsView))
 	rest.Handle(api, http.MethodGet, "/v1/dashboard/todo", "Count what needs attention, of what one may see", func(ctx context.Context, _ *struct{}) (*rest.Output[Todo], error) {
 		return rest.Reply(readTodo(ctx, pool, timezone))
 	}, auth.Everyone)
+	return nil
 }
 
 func readTodo(ctx context.Context, db rest.DB, timezone string) (Todo, error) {
@@ -99,87 +139,120 @@ func readTodo(ctx context.Context, db rest.DB, timezone string) (Todo, error) {
 		t.Orders = &orders
 	}
 	if auth.Can(ctx, auth.InventoryView) {
-		type count struct{ LowStock int64 }
-		c, err := rest.Row[count](ctx, db, `
-			SELECT count(*) AS low_stock FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id
-			WHERE i.tracked AND p.status = 'active'
-			AND (SELECT coalesce(sum(available), 0) FROM stock_level s WHERE s.inventory_item_id = i.id) <= 5`)
+		stock, err := inventory.CheckHealth(ctx, db)
 		if err != nil {
 			return t, err
 		}
-		t.LowStock = &c.LowStock
+		t.Stock = &stock
 	}
 	return t, nil
 }
 
-func read(ctx context.Context, db rest.DB, timezone string, days int) (Summary, error) {
-	var s Summary
-	// Whole days that include today, and as many before them. A single day is
-	// split into hours. The previous period counts twice: all of it for the
-	// chart, and up to this time of day for the comparison.
-	type step struct {
-		Date                                          string
-		Hour                                          *int64
-		Sales, Orders, Profit, ProfitSales            int64
-		UnknownCost                                   int64
-		PreviousSales                                 int64
-		UntilNowSales, UntilNowOrders, UntilNowProfit int64
+// orders are those of both periods that count, as "o". before is whether it's of
+// the previous one; counted leaves out what came later than this time of day.
+const orders = `(
+	SELECT o.*, false AS before, true AS counted FROM orders o
+	WHERE o.created_at >= $1 AND o.created_at < $2 AND o.cancelled_at IS NULL AND ($6::bigint = 0 OR o.channel_id = $6)
+	UNION ALL
+	SELECT o.*, true, o.created_at < $5 FROM orders o
+	WHERE o.created_at >= $3 AND o.created_at < $4 AND o.cancelled_at IS NULL AND ($6::bigint = 0 OR o.channel_id = $6)) o`
+
+func read(ctx context.Context, db rest.DB, p period, channel int64) (Summary, error) {
+	s := Summary{
+		From: p.first.Format(time.DateOnly), To: p.last.Format(time.DateOnly),
+		PreviousFrom: p.previousFirst.Format(time.DateOnly), PreviousTo: p.previousLast.Format(time.DateOnly),
 	}
-	steps, err := rest.Rows[step](ctx, db, `
-		WITH period AS (
-		  SELECT (now() AT TIME ZONE $1)::date - ($2::int - 1) AS first, CASE WHEN $2::int = 1 THEN interval '1 hour' ELSE interval '1 day' END AS size
-		), sold AS (
-		  -- Orders of both periods, each at its step within its own.
-		  SELECT local.placed < first AS before, date_bin(size, local.placed + CASE WHEN local.placed < first THEN make_interval(days => $2::int) ELSE interval '0' END, first::timestamp) AS starts,
-		         local.placed + make_interval(days => $2::int) <= now() AT TIME ZONE $1 AS until_now, p.goods, p.cost
-		  FROM period
-		  JOIN orders o ON o.created_at >= (first - $2::int)::timestamp AT TIME ZONE $1 AND o.created_at < (first + $2::int)::timestamp AT TIME ZONE $1
-		  CROSS JOIN LATERAL (SELECT o.created_at AT TIME ZONE $1 AS placed) local
-		  JOIN order_profit p ON p.order_id = o.id
-		  WHERE o.cancelled_at IS NULL
-		)
-		SELECT to_char(g.starts, 'YYYY-MM-DD') AS date, CASE WHEN $2::int = 1 THEN extract(hour FROM g.starts)::bigint END AS hour,
-		       coalesce(sum(goods) FILTER (WHERE NOT before), 0)::bigint AS sales, count(*) FILTER (WHERE NOT before) AS orders,
-		       coalesce(sum(goods - cost) FILTER (WHERE NOT before), 0)::bigint AS profit,
-		       coalesce(sum(goods) FILTER (WHERE NOT before AND cost IS NOT NULL), 0)::bigint AS profit_sales,
-		       count(*) FILTER (WHERE NOT before AND cost IS NULL) AS unknown_cost,
-		       coalesce(sum(goods) FILTER (WHERE before), 0)::bigint AS previous_sales,
-		       coalesce(sum(goods) FILTER (WHERE before AND until_now), 0)::bigint AS until_now_sales, count(*) FILTER (WHERE before AND until_now) AS until_now_orders,
-		       coalesce(sum(goods - cost) FILTER (WHERE before AND until_now), 0)::bigint AS until_now_profit
-		FROM period CROSS JOIN LATERAL generate_series(first::timestamp, first + $2::int - size, size) g(starts)
-		LEFT JOIN sold ON sold.starts = g.starts
-		GROUP BY g.starts ORDER BY g.starts`, timezone, days)
+	costs := auth.Can(ctx, auth.CostsView)
+	args := []any{p.first, nextDay(p.last), p.previousFirst, nextDay(p.previousLast), p.previousUntil, channel}
+
+	type sum struct {
+		Before                                     bool
+		Starts                                     string
+		Sales, Orders, Profit                      int64
+		CountedSales, CountedOrders, CountedProfit int64
+		KnownSales, UnknownCost                    int64
+	}
+	steps, err := rest.Rows[sum](ctx, db, `
+		SELECT before, to_char(date_trunc($7, o.created_at AT TIME ZONE $8 + CASE WHEN before THEN make_interval(days => $9::int) ELSE interval '0' END), 'YYYY-MM-DD HH24') AS starts,
+		       sum(goods)::bigint AS sales, count(*) AS orders, coalesce(sum(goods - cost), 0)::bigint AS profit,
+		       coalesce(sum(goods) FILTER (WHERE counted), 0)::bigint AS counted_sales, count(*) FILTER (WHERE counted) AS counted_orders,
+		       coalesce(sum(goods - cost) FILTER (WHERE counted), 0)::bigint AS counted_profit,
+		       coalesce(sum(goods) FILTER (WHERE cost IS NOT NULL), 0)::bigint AS known_sales, count(*) FILTER (WHERE cost IS NULL) AS unknown_cost
+		FROM `+orders+` JOIN order_profit p ON p.order_id = o.id GROUP BY 1, 2`,
+		append(args, p.unit, p.first.Location().String(), p.daysBetween())...)
 	if err != nil {
 		return s, err
 	}
 	var profit Profit
-	for _, p := range steps {
-		s.Points = append(s.Points, Point{Date: p.Date, Hour: p.Hour, Sales: p.Sales, Orders: p.Orders, PreviousSales: p.PreviousSales})
-		s.Sales.Current += p.Sales
-		s.Sales.Previous += p.UntilNowSales
-		s.Orders.Current += p.Orders
-		s.Orders.Previous += p.UntilNowOrders
-		profit.Current += p.Profit
-		profit.Previous += p.UntilNowProfit
-		profit.Sales += p.ProfitSales
-		profit.UnknownCost += p.UnknownCost
+	type key struct {
+		before bool
+		starts string
 	}
-	if auth.Can(ctx, auth.CostsView) {
+	at := map[key]sum{}
+	for _, one := range steps {
+		at[key{one.Before, one.Starts}] = one
+		if one.Before {
+			s.Sales.Previous += one.CountedSales
+			s.Orders.Previous += one.CountedOrders
+			profit.Previous += one.CountedProfit
+			continue
+		}
+		s.Sales.Current += one.Sales
+		s.Orders.Current += one.Orders
+		profit.Current += one.Profit
+		profit.Sales += one.KnownSales
+		profit.UnknownCost += one.UnknownCost
+	}
+	for _, point := range p.points() {
+		now, before := at[key{false, point.starts}], at[key{true, point.starts}]
+		point.Sales, point.Orders = now.Sales, now.Orders
+		point.PreviousSales, point.PreviousOrders = before.Sales, before.Orders
+		if costs {
+			point.Profit, point.PreviousProfit = &now.Profit, &before.Profit
+		}
+		s.Points = append(s.Points, point.Point)
+	}
+	if costs {
 		s.Profit = &profit
 	}
 
-	if s.Customers, err = rest.Row[Comparison](ctx, db, `
-		SELECT count(*) FILTER (WHERE created_at >= first::timestamp AT TIME ZONE $1) AS current,
-		       count(*) FILTER (WHERE created_at < first::timestamp AT TIME ZONE $1 AND created_at <= (now() AT TIME ZONE $1 - make_interval(days => $2::int)) AT TIME ZONE $1) AS previous
-		FROM (SELECT (now() AT TIME ZONE $1)::date - ($2::int - 1) AS first) period
-		JOIN customer ON created_at >= (first - $2::int)::timestamp AT TIME ZONE $1`, timezone, days); err != nil {
+	type rates struct {
+		Before                                                   bool
+		Buyers, Returning, Reached, Refused, Delivered, Returned int64
+	}
+	both, err := rest.Rows[rates](ctx, db, `
+		SELECT before, count(DISTINCT customer_id) AS buyers, count(DISTINCT customer_id) FILTER (WHERE again) AS returning,
+		       count(*) FILTER (WHERE delivered OR refused) AS reached, count(*) FILTER (WHERE refused) AS refused,
+		       count(*) FILTER (WHERE delivered) AS delivered, count(*) FILTER (WHERE delivered AND returned) AS returned
+		FROM `+orders+`
+		CROSS JOIN LATERAL (
+		  SELECT EXISTS (SELECT 1 FROM orders e WHERE e.customer_id = o.customer_id AND e.created_at < o.created_at AND e.cancelled_at IS NULL) AS again,
+		         EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id AND f.delivery_status = 'delivered') AS delivered,
+		         EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id AND f.delivery_status = 'refused') AS refused,
+		         EXISTS (SELECT 1 FROM order_return r JOIN return_line l ON l.return_id = r.id
+		                 WHERE r.order_id = o.id AND r.status NOT IN ('declined', 'cancelled') AND l.reason <> 'refused') AS returned) x
+		WHERE counted GROUP BY before`, args...)
+	if err != nil {
 		return s, err
 	}
+	for _, r := range both {
+		for _, rate := range []struct {
+			to        *Rate
+			count, of int64
+		}{{&s.Returning, r.Returning, r.Buyers}, {&s.Refused, r.Refused, r.Reached}, {&s.Returned, r.Returned, r.Delivered}} {
+			if r.Before {
+				rate.to.Count.Previous, rate.to.Of.Previous = rate.count, rate.of
+			} else {
+				rate.to.Count.Current, rate.to.Of.Current = rate.count, rate.of
+			}
+		}
+	}
+
 	if s.Breakdown, err = rest.Row[Breakdown](ctx, db, `
 		SELECT coalesce(sum(l.goods), 0)::bigint AS goods, coalesce(sum(d.products), 0)::bigint AS discounts, coalesce(sum(r.returns), 0)::bigint AS returns,
 		       coalesce(sum(o.shipping_total - d.shipping), 0)::bigint AS shipping, coalesce(sum(o.tax_total - r.tax), 0)::bigint AS tax,
 		       coalesce(sum(a.adjustments), 0)::bigint AS adjustments, coalesce(sum(b.current_total), 0)::bigint AS total
-		FROM orders o JOIN order_balance b ON b.order_id = o.id
+		FROM `+orders+` JOIN order_balance b ON b.order_id = o.id
 		CROSS JOIN LATERAL (SELECT coalesce(sum(unit_price * quantity), 0) AS goods FROM order_line WHERE order_id = o.id) l
 		CROSS JOIN LATERAL (SELECT coalesce(sum(amount) FILTER (WHERE a.order_line_id IS NOT NULL), 0) AS products,
 		                           coalesce(sum(amount) FILTER (WHERE a.shipping_line_id IS NOT NULL), 0) AS shipping
@@ -187,19 +260,37 @@ func read(ctx context.Context, db rest.DB, timezone string, days int) (Summary, 
 		CROSS JOIN LATERAL (SELECT coalesce(sum(x.subtotal - x.discount), 0) AS returns, coalesce(sum(x.tax), 0) AS tax
 		                    FROM refund_line x JOIN refund f ON f.id = x.refund_id WHERE f.order_id = o.id) r
 		CROSS JOIN LATERAL (SELECT coalesce(sum(adjustment), 0) AS adjustments FROM refund WHERE order_id = o.id) a
-		WHERE o.cancelled_at IS NULL AND o.created_at >= ((now() AT TIME ZONE $1)::date - ($2::int - 1))::timestamp AT TIME ZONE $1`, timezone, days); err != nil {
+		WHERE NOT before`, args...); err != nil {
 		return s, err
 	}
-	s.BestSellers, err = rest.Rows[BestSeller](ctx, db, `
-		SELECT l.product_id, max(l.title) AS title,
-		       (SELECT m.image_id::text FROM product_image m WHERE m.product_id = l.product_id ORDER BY m.position LIMIT 1) AS image_id,
-		       sum(l.quantity - r.quantity)::bigint AS quantity,
-		       sum(l.unit_price * l.quantity - a.amount - r.amount)::bigint AS sales
-		FROM order_line l JOIN orders o ON o.id = l.order_id
-		CROSS JOIN LATERAL (SELECT coalesce(sum(amount), 0) AS amount FROM discount_allocation WHERE order_line_id = l.id) a
-		CROSS JOIN LATERAL (SELECT coalesce(sum(quantity), 0) AS quantity, coalesce(sum(subtotal - discount), 0) AS amount FROM refund_line WHERE order_line_id = l.id) r
-		WHERE o.cancelled_at IS NULL AND o.created_at >= ((now() AT TIME ZONE $1)::date - ($2::int - 1))::timestamp AT TIME ZONE $1
-		GROUP BY l.product_id, CASE WHEN l.product_id IS NULL THEN l.title END
-		HAVING sum(l.quantity - r.quantity) > 0 ORDER BY sales DESC, title LIMIT 5`, timezone, days)
+	if s.BestSellers, err = rest.Rows[BestSeller](ctx, db, `
+		WITH sold AS (
+		  SELECT l.product_id, max(l.title) AS title, sum(l.quantity - r.quantity)::bigint AS quantity, sum(x.sales)::bigint AS sales,
+		         CASE WHEN $7 AND NOT bool_or(l.unit_cost IS NULL AND l.quantity > r.restocked)
+		              THEN sum(x.sales - coalesce(l.unit_cost, 0) * (l.quantity - r.restocked))::bigint END AS profit
+		  FROM `+orders+` JOIN order_line l ON l.order_id = o.id
+		  CROSS JOIN LATERAL (SELECT coalesce(sum(amount), 0) AS amount FROM discount_allocation WHERE order_line_id = l.id) a
+		  CROSS JOIN LATERAL (SELECT coalesce(sum(quantity), 0) AS quantity, coalesce(sum(subtotal - discount), 0) AS amount,
+		                             coalesce(sum(quantity) FILTER (WHERE restock_type <> 'no_restock'), 0) AS restocked
+		                      FROM refund_line WHERE order_line_id = l.id) r
+		  CROSS JOIN LATERAL (SELECT l.unit_price * l.quantity - a.amount - r.amount AS sales) x
+		  WHERE NOT before
+		  GROUP BY l.product_id, CASE WHEN l.product_id IS NULL THEN l.title END
+		  HAVING sum(l.quantity - r.quantity) > 0
+		), ranked AS (
+		  SELECT *, row_number() OVER (ORDER BY sales DESC, title) AS by_sales, row_number() OVER (ORDER BY quantity DESC, title) AS by_quantity,
+		         CASE WHEN profit IS NOT NULL THEN row_number() OVER (ORDER BY profit DESC NULLS LAST, title) END AS by_profit
+		  FROM sold
+		)
+		SELECT product_id, title, quantity, sales, profit,
+		       (SELECT m.image_id::text FROM product_image m WHERE m.product_id = r.product_id ORDER BY m.position LIMIT 1) AS image_id
+		FROM ranked r WHERE least(by_sales, by_quantity, by_profit) <= 5 ORDER BY by_sales`, append(args, costs)...); err != nil {
+		return s, err
+	}
+	args[len(args)-1] = int64(0)
+	s.Channels, err = rest.Rows[ChannelSales](ctx, db, `
+		SELECT o.channel_id AS id, max(h.name) AS name, sum(p.goods)::bigint AS sales, count(*) AS orders
+		FROM `+orders+` JOIN order_profit p ON p.order_id = o.id LEFT JOIN channel h ON h.id = o.channel_id
+		WHERE NOT before GROUP BY o.channel_id ORDER BY sales DESC, name`, args...)
 	return s, err
 }

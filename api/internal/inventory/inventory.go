@@ -43,6 +43,7 @@ type StockRow struct {
 	Unavailable  int64  `json:"unavailable"`
 	OnHand       int64  `json:"onHand"`
 	Incoming     int64  `json:"incoming" doc:"On its way, not part of onHand."`
+	Sold         int64  `json:"sold" doc:"Ordered in the last 30 days."`
 }
 
 // Level is the stock of an item at one location.
@@ -165,21 +166,18 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 	type listInput struct {
 		rest.ListQuery
 		LocationID int64 `query:"locationId" minimum:"0" doc:"0 adds all locations together."`
-		Low        bool  `query:"low" doc:"Only items on sale with 5 or fewer available."`
+		Low        bool  `query:"low" doc:"Only items on sale that are out of stock, or will be within 14 days at the speed of the last 30."`
+		Idle       bool  `query:"idle" doc:"Only items in stock that nobody ordered for 60 days."`
 	}
 	activity.List(api, pool, "/v1/inventory", "List stock", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[StockRow]], error) {
 		return rest.Reply(rest.Find[StockRow](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT i.id, p.id AS product_id, p.title AS product_title, v.title AS variant_title, coalesce(i.sku, '') AS sku, v.oversell,
-				s.available, s.committed, s.unavailable, s.on_hand, s.incoming
+				s.available, s.committed, s.unavailable, s.on_hand, s.incoming, s.sold
 				FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id
-				CROSS JOIN LATERAL (
-					SELECT coalesce(sum(available), 0)::bigint AS available, coalesce(sum(committed), 0)::bigint AS committed,
-					       coalesce(sum(unavailable), 0)::bigint AS unavailable, coalesce(sum(on_hand), 0)::bigint AS on_hand,
-					       coalesce(sum(incoming), 0)::bigint AS incoming
-					FROM stock_level WHERE inventory_item_id = i.id AND (@location = 0 OR location_id = @location)) s
+				` + stock + `
 				WHERE i.tracked AND p.status <> 'archived' AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0
-				AND (NOT @low OR (p.status = 'active' AND s.available <= 5))`,
-			Args:  pgx.NamedArgs{"location": in.LocationID, "low": in.Low},
+				AND (NOT @low OR ` + low + `) AND (NOT @idle OR s.idle)`,
+			Args:  pgx.NamedArgs{"location": in.LocationID, "low": in.Low, "idle": in.Idle},
 			Sorts: map[string]string{"": rest.ByText("product_title"), "product": rest.ByText("product_title"), "sku": "sku", "available": "available", "onHand": "on_hand"},
 		}))
 	}, auth.Needs(auth.InventoryView))
