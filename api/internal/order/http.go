@@ -152,6 +152,17 @@ type Counts struct {
 	Return    int64 `json:"return"`
 }
 
+// Maker is a staff member who has made orders.
+type Maker struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// Makers are all of them, also those who left.
+type Makers struct {
+	Items []Maker `json:"items" nullable:"false"`
+}
+
 // What an order "o" waits for, in SQL. The list filters by these and Counts counts them.
 const (
 	needsShipping = `(o.cancelled_at IS NULL AND o.closed_at IS NULL AND o.fulfillment_status IN ('unfulfilled', 'partially_fulfilled'))`
@@ -185,6 +196,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 		Needs       string   `query:"needs" enum:"shipping,payment,refund,return" doc:"The orders behind the counts on the dashboard."`
 		CustomerID  int64    `query:"customerId" minimum:"0"`
 		ChannelID   int64    `query:"channelId" minimum:"0"`
+		StaffID     int64    `query:"staffId" minimum:"0" doc:"Orders that this staff member made in the panel."`
 		ProductID   int64    `query:"productId" minimum:"0" doc:"Orders with this product."`
 		VariantID   int64    `query:"variantId" minimum:"0" doc:"Orders with this variant."`
 		CategoryID  int64    `query:"categoryId" minimum:"0" doc:"Orders with a product that is in this category now."`
@@ -198,7 +210,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 			return nil, err
 		}
 		maps.Copy(args, pgx.NamedArgs{
-			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "channel": in.ChannelID,
+			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "channel": in.ChannelID, "staff": in.StaffID,
 			"product": in.ProductID, "variant": in.VariantID, "category": in.CategoryID, "city": in.City, "from": in.From, "to": in.To, "timezone": timezone, "costs": auth.Can(ctx, auth.CostsView),
 			"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...),
 		})
@@ -215,7 +227,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 		page, err := rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT o.id, o.number, o.created_at, ` + CustomerName + ` AS customer,
 				coalesce(o.phone, nullif(o.shipping_address->>'phone', ''), c.phone) AS phone, o.financial_status, o.fulfillment_status, o.return_status, ` + deliveryStatus + ` AS delivery_status,
-				o.cancelled_at, o.closed_at, (SELECT name FROM channel WHERE id = o.channel_id) AS channel, nullif(o.shipping_address->>'city', '') AS city, nullif(o.note, '') AS note,
+				o.cancelled_at, o.closed_at, (SELECT name FROM channel WHERE id = o.channel_id) AS channel, ` + staffName + ` AS staff, nullif(o.shipping_address->>'city', '') AS city, nullif(o.note, '') AS note,
 				(SELECT current_total::bigint FROM order_balance b WHERE b.order_id = o.id) AS total,
 				(SELECT balance::bigint FROM order_balance b WHERE b.order_id = o.id) AS balance,
 				CASE WHEN @costs THEN (SELECT goods - cost FROM order_profit p WHERE p.order_id = o.id) END AS profit,
@@ -236,7 +248,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 					WHEN 'refund' THEN ` + needsRefund + `
 					WHEN 'return' THEN ` + needsReturn + `
 					ELSE true END
-				AND (@customer = 0 OR o.customer_id = @customer) AND (@channel = 0 OR o.channel_id = @channel)
+				AND (@customer = 0 OR o.customer_id = @customer) AND (@channel = 0 OR o.channel_id = @channel) AND (@staff = 0 OR o.staff_id = @staff)
 				AND (@product = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.product_id = @product))
 				AND (@variant = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.variant_id = @variant))
 				AND (@category = 0 OR EXISTS (SELECT 1 FROM order_line l JOIN product p ON p.id = l.product_id WHERE l.order_id = o.id AND p.category_id = @category))
@@ -253,6 +265,14 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 			customer.HideNote(ctx, page.Items[i].Note)
 		}
 		return rest.Reply(page, err)
+	}, auth.Needs(auth.OrdersView))
+
+	// The list of staff itself is only for admins.
+	rest.Handle(api, http.MethodGet, "/v1/orders/staff", "List who has made orders in the panel", func(ctx context.Context, _ *struct{}) (*rest.Output[Makers], error) {
+		items, err := rest.Rows[Maker](ctx, pool, `SELECT * FROM (
+			SELECT o.staff_id AS id, coalesce((SELECT name FROM users WHERE id = o.staff_id), max(o.staff_name)) AS name
+			FROM orders o WHERE o.staff_id IS NOT NULL GROUP BY o.staff_id) s ORDER BY `+rest.ByText("name")+`, id`)
+		return rest.Reply(Makers{items}, err)
 	}, auth.Needs(auth.OrdersView))
 
 	rest.Handle(api, http.MethodGet, "/v1/orders/counts", "Count the orders that wait for something", func(ctx context.Context, _ *struct{}) (*rest.Output[Counts], error) {

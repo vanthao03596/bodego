@@ -12,6 +12,7 @@ import { addressLines } from '../../../../features/customers/model'
 import { ordersResource } from '../../../../features/orders/api'
 import { DeliveryBadge, OrderStatus } from '../../../../features/orders/badges'
 import { lineName } from '../../../../features/orders/draft'
+import { orderOrigin } from '../../../../features/orders/model'
 import type { Order, OrderRow } from '../../../../features/orders/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { formatCount, formatDateTime, formatPhone } from '../../../../lib/format'
@@ -98,7 +99,7 @@ export function OrderPeek({ order, orders, onChange }: OrderPeekProps) {
                 <OrderStatus order={shown} />
                 <p className="text-muted-foreground">
                   {formatDateTime(shown.createdAt)}
-                  {shown.channel && `, từ ${shown.channel}`}
+                  {orderOrigin(shown)}
                 </p>
               </div>
               <Details id={shown.id} />

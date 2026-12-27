@@ -87,10 +87,19 @@ func (s *Store) Quote(ctx context.Context, cartID string) (*pricing.Result, erro
 // Checkout đặt hàng. seenTotal là tổng tiền khách đang thấy trên màn hình; đây là con số duy nhất
 // nhận từ trình duyệt, và chỉ dùng để so sánh. Giỏ đã đặt rồi thì trả về đúng đơn cũ.
 func (s *Store) Checkout(ctx context.Context, cartID string, seenTotal int64) (orderID int64, res *pricing.Result, err error) {
+	return s.checkout(ctx, cartID, seenTotal, 0)
+}
+
+// CheckoutDraft giống Checkout, cho đơn nháp mà nhân viên staffID đặt hộ khách. Đơn ghi lại người đặt đầu tiên.
+func (s *Store) CheckoutDraft(ctx context.Context, cartID string, seenTotal, staffID int64) (orderID int64, res *pricing.Result, err error) {
+	return s.checkout(ctx, cartID, seenTotal, staffID)
+}
+
+func (s *Store) checkout(ctx context.Context, cartID string, seenTotal, staffID int64) (orderID int64, res *pricing.Result, err error) {
 	res, err = s.Quote(ctx, cartID)
 	switch {
 	case errors.Is(err, ErrCartCompleted):
-		orderID, err = s.place(ctx, cartID, pricing.Quote{})
+		orderID, err = s.place(ctx, cartID, pricing.Quote{}, staffID)
 		return orderID, nil, err
 	case err != nil:
 		return 0, nil, err
@@ -112,7 +121,7 @@ func (s *Store) Checkout(ctx context.Context, cartID string, seenTotal int64) (o
 	if !addressed {
 		return 0, res, &OrderError{Code: "ADDRESS_REQUIRED"}
 	}
-	orderID, err = s.place(ctx, cartID, res.Quote)
+	orderID, err = s.place(ctx, cartID, res.Quote, staffID)
 	return orderID, res, err
 }
 
@@ -136,12 +145,24 @@ func (s *Store) InStock(ctx context.Context, cartID string) (ok bool, err error)
 	return ok, err
 }
 
-func (s *Store) place(ctx context.Context, cartID string, q pricing.Quote) (id int64, err error) {
+func (s *Store) place(ctx context.Context, cartID string, q pricing.Quote, staffID int64) (id int64, err error) {
 	body, err := json.Marshal(q)
 	if err != nil {
 		return 0, err
 	}
-	err = s.DB.QueryRow(ctx, `SELECT place_order($1, $2)`, cartID, body).Scan(&id)
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT place_order($1, $2)`, cartID, body).Scan(&id); err != nil || staffID == 0 {
+			return err
+		}
+		// Chỉ đơn nháp: giỏ khách tự đặt không tính cho nhân viên nào.
+		_, err := tx.Exec(ctx, `
+			WITH made AS (
+			  UPDATE orders o SET staff_id = u.id, staff_name = u.name FROM users u, cart c
+			   WHERE o.id = $1 AND o.staff_id IS NULL AND u.id = $2 AND c.id = o.cart_id AND c.draft
+			  RETURNING o.id, o.staff_id)
+			INSERT INTO order_event (order_id, type, actor_id) SELECT id, 'order_created_in_admin', staff_id FROM made`, id, staffID)
+		return err
+	})
 	return id, businessError(err)
 }
 

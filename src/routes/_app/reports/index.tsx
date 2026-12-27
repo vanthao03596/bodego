@@ -17,7 +17,7 @@ const groups = [
       {
         to: '/reports/sales',
         label: 'Bán hàng và lãi gộp',
-        about: 'Theo ngày, sản phẩm, danh mục, kênh bán, khu vực và khách hàng.',
+        about: 'Theo ngày, sản phẩm, danh mục, kênh bán, khu vực, khách hàng và nhân viên.',
       },
       {
         to: '/reports/returns',

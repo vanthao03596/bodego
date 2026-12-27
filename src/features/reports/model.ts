@@ -12,6 +12,7 @@ export const salesSubjects = [
   'channel',
   'city',
   'customer',
+  'staff',
 ] as const
 export const salesGroups = [...salesUnits, ...salesSubjects] as const
 export type SalesGroup = (typeof salesGroups)[number]
@@ -67,6 +68,8 @@ const subjectSchema = z.object({
   categoryId: z.number().int().nullable(),
   channelId: z.number().int().nullable(),
   customerId: z.number().int().nullable(),
+  /** Who made the orders in the panel. */
+  staffId: z.number().int().nullable(),
 })
 export type Subject = z.infer<typeof subjectSchema>
 

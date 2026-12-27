@@ -113,6 +113,7 @@ export function fakeApi() {
     forbidden: new Set<string>(),
     /** More endpoints: `api.on['GET /v1/orders/1'] = () => order`. For an error return a `problem`. */
     on: {
+      'GET /v1/orders/staff': () => ({ items: [] }),
       // Every page asks how many orders there are to ship.
       'GET /v1/orders/counts': () => ({
         shipping: 0,

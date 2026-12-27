@@ -19,9 +19,9 @@ type salesReport struct {
 	Totals   salesNumbers
 	Total    int
 	Items    []struct {
-		ID                                                      string
-		Name, Variant, From, To                                 *string
-		ProductID, VariantID, CategoryID, ChannelID, CustomerID *int64
+		ID                                                               string
+		Name, Variant, From, To                                          *string
+		ProductID, VariantID, CategoryID, ChannelID, CustomerID, StaffID *int64
 		salesNumbers
 	}
 }
@@ -40,7 +40,7 @@ func checkSalesReport(t *testing.T, app *testApp, b *browser) {
 			Profit        struct{ Current, UnknownCost int64 }
 		}
 		b.want(200, "GET", "/v1/dashboard/summary?"+period, "").decode(t, &overview)
-		for _, by := range []string{"day", "week", "month", "product", "variant", "category", "channel", "city", "customer"} {
+		for _, by := range []string{"day", "week", "month", "product", "variant", "category", "channel", "city", "customer", "staff"} {
 			name := by + " " + period
 			var r salesReport
 			b.want(200, "GET", "/v1/reports/sales/export?by="+by+"&"+period, "").decode(t, &r)
@@ -67,11 +67,14 @@ func checkSalesReport(t *testing.T, app *testApp, b *browser) {
 			}
 			// The first row opens a list of exactly its orders.
 			row := r.Items[0]
+			if by == "staff" && row.StaffID == nil && len(r.Items) > 1 {
+				row = r.Items[1] // Nothing opens what customers ordered themselves.
+			}
 			query := url.Values{"state": {"valid"}, "from": {r.From}, "to": {r.To}}
 			if period == "range=90d&channelId=1" {
 				query.Set("channelId", "1")
 			}
-			for param, id := range map[string]*int64{"productId": row.ProductID, "variantId": row.VariantID, "categoryId": row.CategoryID, "channelId": row.ChannelID, "customerId": row.CustomerID} {
+			for param, id := range map[string]*int64{"productId": row.ProductID, "variantId": row.VariantID, "categoryId": row.CategoryID, "channelId": row.ChannelID, "customerId": row.CustomerID, "staffId": row.StaffID} {
 				if id != nil {
 					query.Set(param, fmt.Sprint(*id))
 				}
@@ -126,7 +129,7 @@ func checkSalesByView(t *testing.T, app *testApp, b *browser) {
 	}
 	for by, id := range map[string]string{
 		"variant": "coalesce(l.variant_id::text, concat_ws(' ', 'title', l.title, l.variant_title))", "category": "p.category_id::text",
-		"channel": "o.channel_id::text", "city": "city_key(o.shipping_address->>'city')",
+		"channel": "o.channel_id::text", "staff": "o.staff_id::text", "city": "city_key(o.shipping_address->>'city')",
 	} {
 		for _, category := range []int64{0, 1} {
 			var r salesReport

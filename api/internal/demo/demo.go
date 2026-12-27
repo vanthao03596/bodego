@@ -65,6 +65,7 @@ type shop struct {
 	currency string
 	channel  int64
 	location int64
+	staff    []int64
 	variants []int64
 	methods  []int64
 }
@@ -92,6 +93,11 @@ func (d *shop) settings(ctx context.Context) error {
 		return err
 	}
 	if err := d.id(ctx, &d.location, `INSERT INTO location (name, priority, pickup) VALUES ('Kho TP.HCM', 1, true) RETURNING id`); err != nil {
+		return err
+	}
+	if err := d.ids(ctx, &d.staff, `INSERT INTO users (name, email, role_id, status)
+		SELECT n.name, n.email, r.id, 'invited' FROM (VALUES ('Trần Ngọc Lan', 'lan@example.com'), ('Lê Quang Minh', 'minh@example.com'), ('Phạm Thu Hà', 'ha@example.com')) AS n(name, email), staff_role r
+		WHERE r.id = 2 RETURNING id`); err != nil {
 		return err
 	}
 	return d.exec(ctx, `
@@ -418,10 +424,14 @@ func (d *shop) purchases(ctx context.Context, items []int64) error {
 
 func (d *shop) order(ctx context.Context, customer int64, age time.Duration) error {
 	cart := uuid.New().String()
+	var seller int64 // Staff enter the orders of the store.
+	if customer%4 == 0 {
+		seller = d.staff[customer/4%int64(len(d.staff))]
+	}
 	gateway := []string{"cod", "cod", "bank_transfer"}[d.random.IntN(3)]
-	if err := d.exec(ctx, `INSERT INTO cart (id, customer_id, channel_id, currency, email, phone, shipping_address, shipping_method_id, payment_method)
-		SELECT $1, c.id, CASE WHEN c.id % 4 = 0 THEN (SELECT id FROM channel WHERE name = 'Cửa hàng') ELSE $3 END, $4, c.email, c.phone, a.address, $5, $6 FROM customer c JOIN customer_address a ON a.customer_id = c.id WHERE c.id = $2`,
-		cart, customer, d.channel, d.currency, d.methods[d.random.IntN(len(d.methods))], gateway); err != nil {
+	if err := d.exec(ctx, `INSERT INTO cart (id, customer_id, channel_id, currency, email, phone, shipping_address, shipping_method_id, payment_method, draft)
+		SELECT $1, c.id, CASE WHEN c.id % 4 = 0 THEN (SELECT id FROM channel WHERE name = 'Cửa hàng') ELSE $3 END, $4, c.email, c.phone, a.address, $5, $6, $7 FROM customer c JOIN customer_address a ON a.customer_id = c.id WHERE c.id = $2`,
+		cart, customer, d.channel, d.currency, d.methods[d.random.IntN(len(d.methods))], gateway, seller != 0); err != nil {
 		return err
 	}
 	for range 1 + d.random.IntN(3) {
@@ -445,7 +455,7 @@ func (d *shop) order(ctx context.Context, customer int64, age time.Duration) err
 	if err != nil {
 		return err
 	}
-	id, _, err := d.Checkout(ctx, cart, res.Quote.Total)
+	id, _, err := d.CheckoutDraft(ctx, cart, res.Quote.Total, seller)
 	if err != nil {
 		return err
 	}

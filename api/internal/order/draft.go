@@ -101,14 +101,8 @@ func registerDrafts(api huma.API, h handlers, currency string) {
 	}
 	rest.Handle(api, http.MethodPost, "/v1/draft-orders/{id}/place", "Turn a draft into an order",
 		func(ctx context.Context, in *draftChange[placeBody]) (*rest.Output[Order], error) {
-			id, _, err := h.shop.Checkout(ctx, in.ID, in.Body.Total)
+			id, _, err := h.shop.CheckoutDraft(ctx, in.ID, in.Body.Total, auth.User(ctx).ID)
 			if err != nil {
-				return nil, err
-			}
-			// Placing twice returns the same order; the note about who did it is added once.
-			if _, err := h.pool.Exec(ctx, `INSERT INTO order_event (order_id, type, actor_id)
-				SELECT $1, 'order_created_in_admin', $2 WHERE NOT EXISTS (SELECT 1 FROM order_event WHERE order_id = $1 AND type = 'order_created_in_admin')`,
-				id, auth.User(ctx).ID); err != nil {
 				return nil, err
 			}
 			return rest.Reply(read(ctx, h.pool, id))

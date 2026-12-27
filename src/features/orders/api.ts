@@ -10,6 +10,7 @@ import {
   orderCountsSchema,
   orderRowSchema,
   orderSchema,
+  orderStaffSchema,
   quoteSchema,
   savedDraftRowSchema,
   savedDraftSchema,
@@ -47,6 +48,12 @@ export const ordersResource = createResource<Order, never, Partial<OrderDetails>
 export const orderCountsQuery = queryOptions({
   queryKey: [...ordersResource.keys.all, 'counts'],
   queryFn: ({ signal }) => http.get('/orders/counts', orderCountsSchema, { signal }),
+})
+
+/** The staff page is only for admins; these names are for whoever sees orders. */
+export const orderStaffQuery = queryOptions({
+  queryKey: [...ordersResource.keys.all, 'staff'],
+  queryFn: ({ signal }) => http.get('/orders/staff', orderStaffSchema, { signal }),
 })
 
 /**
