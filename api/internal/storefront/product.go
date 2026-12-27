@@ -101,22 +101,53 @@ type Variant struct {
 	Available      *int64     `json:"available" doc:"The most one order can have, up to 10. Null when it can always be sold."`
 }
 
+// SpecGroup is a part of the table of specs.
+type SpecGroup struct {
+	Name  string `json:"name" doc:"Empty for what isn't in the template of the category."`
+	Specs []Spec `json:"specs" nullable:"false"`
+}
+
+// Spec is one line of the table. One of values, number and yes has what to show.
+type Spec struct {
+	Name      string   `json:"name"`
+	Highlight bool     `json:"highlight" doc:"Among the most important ones."`
+	Values    []string `json:"values" nullable:"false" doc:"What was chosen, or a text."`
+	Number    *float64 `json:"number"`
+	Unit      *string  `json:"unit"`
+	Yes       *bool    `json:"yes"`
+}
+
 // Product is everything about a product.
 type Product struct {
-	ID           int64     `json:"id"`
-	Handle       string    `json:"handle"`
-	Title        string    `json:"title"`
-	Description  string    `json:"description" doc:"HTML that is safe to show as is."`
-	Category     *string   `json:"category"`
-	CategorySlug *string   `json:"categorySlug"`
-	Images       []Image   `json:"images" nullable:"false"`
-	Options      []Option  `json:"options" nullable:"false"`
-	Variants     []Variant `json:"variants" nullable:"false"`
-	Related      []Card    `json:"related" nullable:"false" db:"-" doc:"Popular ones from other categories."`
+	ID           int64       `json:"id"`
+	Handle       string      `json:"handle"`
+	Title        string      `json:"title"`
+	Description  string      `json:"description" doc:"HTML that is safe to show as is."`
+	Category     *string     `json:"category"`
+	CategorySlug *string     `json:"categorySlug"`
+	Images       []Image     `json:"images" nullable:"false"`
+	Options      []Option    `json:"options" nullable:"false"`
+	Variants     []Variant   `json:"variants" nullable:"false"`
+	Specs        []SpecGroup `json:"specs" nullable:"false" doc:"Only what is filled in."`
+	Related      []Card      `json:"related" nullable:"false" db:"-" doc:"Popular ones from other categories."`
 }
 
 // slug is a category's name in an address: "Váy đầm" is vay-dam.
 const slug = `trim(both '-' from regexp_replace(search_text(c.name), '[^a-z0-9]+', '-', 'g'))`
+
+// specGroups are the specs of product "p", in the order of its category's template. What the
+// template doesn't have comes last, and then what only this product has.
+const specGroups = `(SELECT coalesce(json_agg(json_build_object('name', g.name, 'specs', g.specs) ORDER BY g.position), '[]') FROM (
+	SELECT l.group_name AS name, min(l.position) AS position,
+	       json_agg(json_build_object('name', l.name, 'highlight', l.highlight, 'values', l.values, 'number', l.number, 'unit', l.unit, 'yes', l.yes) ORDER BY l.position, l.name) AS specs
+	FROM (
+	  SELECT coalesce(t.group_name, '') AS group_name, coalesce(t.position, 1000000) AS position, s.name, coalesce(t.highlight, false) AS highlight, s.unit, min(x.number) AS number, bool_and(x.yes) AS yes,
+	         coalesce(json_agg(coalesce(v.name, x.text) ORDER BY v.position, v.id) FILTER (WHERE coalesce(v.name, x.text) IS NOT NULL), '[]') AS values
+	  FROM product_spec x JOIN spec s ON s.id = x.spec_id LEFT JOIN spec_value v ON v.id = x.value_id LEFT JOIN category_spec t ON t.category_id = p.category_id AND t.spec_id = s.id
+	  WHERE x.product_id = p.id GROUP BY s.id, t.group_name, t.position, t.highlight
+	  UNION ALL
+	  SELECT '', 1000001, key, false, NULL, NULL, NULL, json_build_array(value) FROM jsonb_each_text(p.attributes) WHERE value <> '') l
+	GROUP BY l.group_name) g)`
 
 // available is the most of a variant "v" with item "i" that one location can send.
 const available = `CASE WHEN i.tracked AND NOT v.oversell THEN
@@ -289,7 +320,8 @@ func (s *service) product(ctx context.Context, handle string) (Product, error) {
 		       SELECT coalesce(json_agg(x.name ORDER BY o.position, o.id), '[]') FROM variant_option_value y JOIN product_option o ON o.id = y.option_id
 		       JOIN product_option_value x ON x.id = y.option_value_id WHERE y.variant_id = v.id)) ORDER BY v.position, v.id)
 		   FROM (SELECT v.id, v.position, v.compare_at_price, v.image_id, variant_price(v.id, 1, @currency, @channel, NULL) AS price, `+available+` AS available
-		         FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE v.product_id = p.id) v WHERE v.price IS NOT NULL) AS variants
+		         FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE v.product_id = p.id) v WHERE v.price IS NOT NULL) AS variants,
+		  `+specGroups+` AS specs
 		FROM product p LEFT JOIN category c ON c.id = p.category_id
 		WHERE p.handle = @handle AND p.status = 'active' AND on_channel(p.id, @channel)`, args)
 	if err != nil {
