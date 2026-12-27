@@ -627,7 +627,7 @@ describe('lists', () => {
     await user.type(box(4), 'G4')
     await user.type(box(2), '{Backspace}9')
     expect([1, 2, 3, 4].map((id) => box(id).value)).toEqual([' G1 ', 'G9', '', 'G4'])
-    await user.keyboard('{Enter}')
+    await user.click(await button('Xác nhận đã gửi'))
 
     // Those that worked leave, and the reasons are at the right orders.
     await screen.findByText('Không còn gì để giao.')
