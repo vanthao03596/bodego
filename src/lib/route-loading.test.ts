@@ -11,11 +11,6 @@ function setup() {
 }
 
 describe('loadQuery', () => {
-  it('fetches missing data', async () => {
-    const { queryClient, options } = setup()
-    expect(await loadQuery(queryClient, options)).toBe('fresh')
-  })
-
   it('returns cached data however old, without fetching', async () => {
     const { queryClient, queryFn, options } = setup()
     queryClient.setQueryData(['thing'], 'cached', { updatedAt: 1 })

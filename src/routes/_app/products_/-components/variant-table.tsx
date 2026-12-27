@@ -1,5 +1,5 @@
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
-import { useId, useRef, useState } from 'react'
+import { memo, useId, useRef, useState } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import { useWatch } from 'react-hook-form'
 import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
@@ -24,6 +24,7 @@ import { formatCount } from '../../../../lib/format'
 import { moneyText, parseMoney } from '../../../../lib/money'
 import { useCan } from '../../../../lib/auth/auth'
 import { cn } from '../../../../lib/utils'
+import { useLatest } from '../../../../lib/use-latest'
 import {
   keyOf,
   missingCombinations,
@@ -142,11 +143,25 @@ export function VariantTable({
     })
   }
 
+  // The same on every render, for the rows in `memo`.
+  const on = useLatest({
+    picture: (index: number) => setPicturing([index]),
+    select: (index: number, checked: boolean) => select([index], checked),
+    edit: (index: number) => setEditing([index]),
+    remove: (index: number) => remove([index]),
+  })
+  const savedById = new Map(product?.variants.map((variant) => [variant.id, variant]))
   const rowsOf = (indexes: ReadonlyArray<number>) =>
     indexes.map((index) => (
       <VariantRow
         key={fields[index].key}
-        {...form}
+        control={form.control}
+        register={form.register}
+        priceError={form.errors?.[index]?.price?.message}
+        compareAtPriceError={form.errors?.[index]?.compareAtPrice?.message}
+        unitCostError={form.errors?.[index]?.unitCost?.message}
+        skuError={form.errors?.[index]?.sku?.message}
+        initialStockError={form.errors?.[index]?.initialStock?.message}
         index={index}
         variant={fields[index]}
         label={nameOf(fields[index].optionValues.filter((_, option) => option !== grouped))}
@@ -155,15 +170,12 @@ export function VariantTable({
             ? null
             : colorOf(fields[index].optionValues[colored])
         }
-        saved={product?.variants.find(({ id }) => id === fields[index].id)}
+        saved={savedById.get(fields[index].id)}
         isNew={product === undefined}
         nested={grouped !== null}
         images={images}
-        onPicture={() => setPicturing([index])}
         selected={selected.has(keyOf(fields[index].optionValues))}
-        onSelect={(checked) => select([index], checked)}
-        onEdit={() => setEditing([index])}
-        onRemove={() => remove([index])}
+        on={on}
       />
     ))
 
@@ -470,10 +482,15 @@ function GroupPrice({
   )
 }
 
-function VariantRow({
+/** On its own, so that a key in one box doesn't render the rows of all the others. */
+const VariantRow = memo(function VariantRow({
   control,
   register,
-  errors,
+  priceError,
+  compareAtPriceError,
+  unitCostError,
+  skuError,
+  initialStockError,
   index,
   variant,
   label,
@@ -482,12 +499,15 @@ function VariantRow({
   isNew,
   nested,
   images,
-  onPicture,
   selected,
-  onSelect,
-  onEdit,
-  onRemove,
-}: FormParts & {
+  on,
+}: Omit<FormParts, 'errors'> & {
+  // Only the texts: React Hook Form changes the errors of a row in place, which `memo` can't see.
+  priceError?: string
+  compareAtPriceError?: string
+  unitCostError?: string
+  skuError?: string
+  initialStockError?: string
   index: number
   variant: VariantField
   /** What it's called inside its group. */
@@ -499,23 +519,29 @@ function VariantRow({
   /** It's below the row of its group. */
   nested: boolean
   images: ReadonlyArray<ProductImage>
-  onPicture: () => void
   selected: boolean
-  onSelect: (checked: boolean) => void
-  onEdit: () => void
-  onRemove: () => void
+  on: {
+    picture: (index: number) => void
+    select: (index: number, checked: boolean) => void
+    edit: (index: number) => void
+    remove: (index: number) => void
+  }
 }) {
   const canStock = useCan('inventory.adjust')
   const canSeeCosts = useCan('costs.view')
   const name = nameOf(variant.optionValues)
-  const rowErrors = errors?.[index]
   return (
     <tr
       data-nested={nested || undefined}
       className={cn('align-top', selected && 'bg-primary-subtle')}
     >
       <td data-select className="py-3 pl-2">
-        <SelectBox label={`Chọn ${name}`} total={1} chosen={selected ? 1 : 0} onSelect={onSelect} />
+        <SelectBox
+          label={`Chọn ${name}`}
+          total={1}
+          chosen={selected ? 1 : 0}
+          onSelect={(checked) => on.select(index, checked)}
+        />
       </td>
       <td data-heading="Ảnh" className={cn('py-1.5', nested ? 'pl-6' : 'pl-2')}>
         <VariantImageButton
@@ -523,7 +549,7 @@ function VariantRow({
           images={images}
           indexes={[index]}
           label={`Ảnh ${name}`}
-          onClick={onPicture}
+          onClick={() => on.picture(index)}
         />
       </td>
       <th scope="row" className={cn('pt-3 pr-2 pb-1.5 font-medium', nested ? 'pl-7' : 'pl-2')}>
@@ -534,7 +560,7 @@ function VariantRow({
       <NumberCell
         heading="Giá"
         label={`Giá, ${name}`}
-        error={rowErrors?.price?.message}
+        error={priceError}
         control={control}
         name={`variants.${index}.price`}
         kind="money"
@@ -542,7 +568,7 @@ function VariantRow({
       <NumberCell
         heading="Giá so sánh"
         label={`Giá so sánh, ${name}`}
-        error={rowErrors?.compareAtPrice?.message}
+        error={compareAtPriceError}
         control={control}
         name={`variants.${index}.compareAtPrice`}
         kind="money"
@@ -551,7 +577,7 @@ function VariantRow({
         <NumberCell
           heading="Giá vốn"
           label={`Giá vốn, ${name}`}
-          error={rowErrors?.unitCost?.message}
+          error={unitCostError}
           control={control}
           name={`variants.${index}.unitCost`}
           kind="money"
@@ -560,7 +586,7 @@ function VariantRow({
       <Cell
         heading="SKU"
         label={`SKU, ${name}`}
-        error={rowErrors?.sku?.message}
+        error={skuError}
         {...register(`variants.${index}.sku`)}
       />
       {saved ? (
@@ -576,14 +602,19 @@ function VariantRow({
           heading="Tồn kho"
           label={`Tồn kho, ${name}`}
           placeholder={isNew ? undefined : 'Tồn kho'}
-          error={rowErrors?.initialStock?.message}
+          error={initialStockError}
           control={control}
           name={`variants.${index}.initialStock`}
         />
       )}
       <td data-corner className="py-2">
         <div className="flex items-center justify-end">
-          <Button variant="ghost" size="sm" aria-label={`Chi tiết ${name}`} onClick={onEdit}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Chi tiết ${name}`}
+            onClick={() => on.edit(index)}
+          >
             Chi tiết
           </Button>
           <Button
@@ -591,7 +622,7 @@ function VariantRow({
             size="sm"
             data-remove-variant
             aria-label={`Bỏ ${name}`}
-            onClick={onRemove}
+            onClick={() => on.remove(index)}
           >
             <CloseIcon />
           </Button>
@@ -599,7 +630,7 @@ function VariantRow({
       </td>
     </tr>
   )
-}
+})
 
 /** Units in stock, with a link to where they change. */
 export function Available({ variant }: { variant: Product['variants'][number] }) {

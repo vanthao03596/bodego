@@ -93,6 +93,7 @@ it('an agent can find every control of the variants, and set a price', async () 
     status: 'active',
     description: '',
     images: [],
+    specs: [],
     attributes: {},
     options: [{ name: 'Size', display: 'buttons', values: ['Small', 'Large'] }],
     variants: [variant(1, 'Small'), variant(2, 'Large')],

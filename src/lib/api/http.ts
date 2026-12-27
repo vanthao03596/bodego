@@ -116,6 +116,7 @@ async function send(method: HttpMethod, path: string, options: RequestOptions = 
   const userId = session.get()?.id
 
   let response: Response
+  let data: unknown
   try {
     response = await fetch(`${API_URL}${path}${search ? `?${search}` : ''}`, {
       method,
@@ -123,12 +124,13 @@ async function send(method: HttpMethod, path: string, options: RequestOptions = 
       body: isFile ? body : JSON.stringify(body),
       signal,
     })
+    // Inside the try: the connection can also be lost halfway through the answer.
+    data = await readBody(response)
   } catch (cause) {
     if (signal?.aborted) throw cause
     throw new ApiError('Không kết nối được với máy chủ. Kiểm tra mạng rồi thử lại.', 0)
   }
 
-  const data = await readBody(response)
   if (response.ok) return data
   // A late 401 for a user who was replaced since (another tab signed in, say)
   // says nothing about the current session.

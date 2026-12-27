@@ -44,6 +44,35 @@ export const ordersResource = createResource<Order, never, Partial<OrderDetails>
   row: orderRowSchema,
 })
 
+/** The most orders that the API reads in one request, and how many requests go out at once. */
+const DETAILS_SIZE = 25
+const DETAILS_AT_ONCE = 4
+
+const getDetails = async (ids: ReadonlyArray<number>) => {
+  try {
+    const schema = z.object({ items: z.array(orderSchema) })
+    return (await http.get('/orders/details', schema, { query: { ids } })).items
+  } catch (error) {
+    // The version of the API before this one, during a release, takes "details" for an id.
+    if (!(error instanceof ApiError && error.status === 422)) throw error
+    return Promise.all(ids.map((id) => ordersResource.api.get(id)))
+  }
+}
+
+/** Everything about these orders, in the same order. Fails when one of them can't be read. */
+export async function getOrders(ids: ReadonlyArray<number>) {
+  // The API reads the orders of a request one after another, so a few are spread out too.
+  const size = Math.min(DETAILS_SIZE, Math.ceil(ids.length / DETAILS_AT_ONCE))
+  const parts: Array<ReadonlyArray<number>> = []
+  for (let start = 0; start < ids.length; start += size) parts.push(ids.slice(start, start + size))
+  const orders: Array<Order> = []
+  for (let start = 0; start < parts.length; start += DETAILS_AT_ONCE) {
+    const answers = parts.slice(start, start + DETAILS_AT_ONCE).map(getDetails)
+    orders.push(...(await Promise.all(answers)).flat())
+  }
+  return orders
+}
+
 /** Under the key of the orders, so that every change to one counts them again. */
 export const orderCountsQuery = queryOptions({
   queryKey: [...ordersResource.keys.all, 'counts'],
