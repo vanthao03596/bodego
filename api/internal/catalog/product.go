@@ -156,7 +156,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 				 LEFT JOIN stock_level s ON s.inventory_item_id = i.id WHERE v.product_id = p.id) AS available,
 				(SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1) AS image_id
 				FROM product p
-				WHERE (strpos(search_text(p.title || ' ' || p.handle), search_text(@q)) > 0 OR EXISTS (
+				WHERE (@q = '' OR strpos(search_text(p.title || ' ' || p.handle), search_text(@q)) > 0 OR EXISTS (
 					SELECT 1 FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id
 					WHERE v.product_id = p.id AND strpos(search_text(i.sku), search_text(@q)) > 0))
 				AND (cardinality(@status::text[]) = 0 OR p.status = ANY (@status))
