@@ -2,9 +2,27 @@ import { z } from 'zod'
 
 import { createResource } from '../../lib/crud/resource'
 
+const groupSchema = z.object({
+  name: z.string(),
+  specs: z.array(
+    z.object({
+      /** Of the spec. */
+      id: z.number().int(),
+      /** Staff are reminded to fill it in. */
+      needed: z.boolean(),
+      /** Customers see it first. */
+      highlight: z.boolean(),
+    }),
+  ),
+})
+/** A part of the template of a category. */
+export type SpecGroup = z.infer<typeof groupSchema>
+
 const categorySchema = z.object({
   id: z.number().int(),
   name: z.string(),
+  /** The specs that its products have, in the order that customers see them. */
+  groups: z.array(groupSchema),
   productCount: z.number().int(),
 })
 export type Category = z.infer<typeof categorySchema>
@@ -12,7 +30,7 @@ export type Category = z.infer<typeof categorySchema>
 export const categoryFormSchema = z.object({
   name: z.string().trim().min(1, 'Nhập tên.').max(100, 'Nhập tối đa 100 ký tự.'),
 })
-type CategoryInput = z.output<typeof categoryFormSchema>
+type CategoryInput = z.output<typeof categoryFormSchema> & { groups?: Array<SpecGroup> }
 
 export const categoriesResource = createResource<Category, CategoryInput, Partial<CategoryInput>>({
   key: 'categories',

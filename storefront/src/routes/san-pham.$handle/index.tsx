@@ -22,6 +22,7 @@ import { choose, findVariant, firstChoices, photoOf } from '../../lib/variants'
 import { getProduct } from '../../shop/products.functions'
 import { Gallery } from './-components/gallery'
 import { OptionPicker } from './-components/option-picker'
+import { SpecTable } from './-components/spec-table'
 
 export const Route = createFileRoute('/san-pham/$handle/')({
   // The variant to show, for links from the cart.
@@ -204,7 +205,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                 Trả tiền khi nhận hàng{site.transfer && ' hoặc chuyển khoản'}
               </Fact>
             </ul>
-            <Accordion multiple defaultValue={['mo-ta']}>
+            <Accordion multiple defaultValue={['mo-ta', 'thong-so']}>
               {product.description && (
                 <Fold value="mo-ta" title="Mô tả">
                   {/* The API only keeps harmless tags. */}
@@ -212,6 +213,11 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                     className="prose"
                     dangerouslySetInnerHTML={{ __html: product.description }}
                   />
+                </Fold>
+              )}
+              {product.specs.length > 0 && (
+                <Fold value="thong-so" title="Thông số">
+                  <SpecTable groups={product.specs} />
                 </Fold>
               )}
               <Fold value="giao-hang" title="Giao hàng và đổi trả">
