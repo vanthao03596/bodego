@@ -17,6 +17,9 @@ const rangeLabels: Record<DashboardRange, string> = {
   '90d': '90 ngày',
   month: 'Tháng này',
   last_month: 'Tháng trước',
+  quarter: 'Quý này',
+  last_quarter: 'Quý trước',
+  year: 'Năm nay',
   custom: 'Tự chọn ngày',
 }
 
@@ -36,6 +39,8 @@ export function withinAYear([from, to]: DateRange, now: string): DateRange {
 interface PeriodPickerProps {
   /** The days on screen. */
   shown: { from: string; to: string }
+  /** False for a report that isn't compared with another period. */
+  comparable?: boolean
   /** More filters, before the others. */
   children?: ReactNode
 }
@@ -44,7 +49,7 @@ interface PeriodPickerProps {
  * Which days and which channel the numbers are about, and what they are compared with.
  * For any route whose search has `periodSearch`.
  */
-export function PeriodPicker({ shown, children }: PeriodPickerProps) {
+export function PeriodPicker({ shown, comparable = true, children }: PeriodPickerProps) {
   const search = useSearch({ strict: false, structuralSharing: false })
   const { range, from, to, compare, channelId } = {
     ...periodDefaults,
@@ -98,13 +103,15 @@ export function PeriodPicker({ shown, children }: PeriodPickerProps) {
           }}
         />
       )}
-      <ChoiceField
-        label="So sánh"
-        options={dashboardComparisons}
-        labels={comparisonLabels}
-        value={compare}
-        onValueChange={(next) => choose({ compare: next })}
-      />
+      {comparable && (
+        <ChoiceField
+          label="So sánh"
+          options={dashboardComparisons}
+          labels={comparisonLabels}
+          value={compare}
+          onValueChange={(next) => choose({ compare: next })}
+        />
+      )}
     </div>
   )
 }

@@ -80,6 +80,8 @@ describe('the sales report', () => {
     const user = userEvent.setup()
     await openApp('/users')
     await user.click(await screen.findByRole('link', { name: 'Báo cáo' }))
+    const main = await screen.findByRole('main')
+    await user.click(await within(main).findByRole('link', { name: /^Bán hàng và lãi gộp/ }))
     await screen.findByRole('group', { name: /^Doanh thu thuần theo ngày/ })
     const rows = within(screen.getByRole('table')).getAllByRole('row')
     expect(rows[1].textContent).toContain('Tổng cộng')
@@ -141,5 +143,161 @@ describe('the sales report', () => {
     await openApp('/orders')
     await screen.findByRole('link', { name: 'Đơn hàng' })
     expect(screen.queryByRole('link', { name: 'Báo cáo' })).toBeNull()
+  })
+})
+
+const money = {
+  payments: 3,
+  collected: 900_000,
+  refunded: 100_000,
+  net: 800_000,
+  previousNet: 400_000,
+  gateways: { cod: 500_000, bank_transfer: 300_000 },
+}
+const nothing = { ...money, payments: 0, collected: 0, refunded: 0, net: 0, gateways: {} }
+const step = (date: string) => ({ id: date, from: date, to: date, gateway: null })
+const whole = <T,>(items: Array<T>) => ({
+  items,
+  total: items.length,
+  page: 1,
+  pageSize: 25,
+  pageCount: 1,
+})
+
+describe('the payment report', () => {
+  it('has a column for each way of paying, and opens the payments behind a day', async () => {
+    const user = userEvent.setup()
+    let entries: URLSearchParams | undefined
+    api.on['GET /v1/reports/payments'] = () => ({
+      ...whole([
+        { ...step('2026-12-01'), ...money },
+        { ...step('2026-12-02'), ...nothing },
+      ]),
+      from: '2026-12-01',
+      to: '2026-12-02',
+      previousFrom: '2026-11-29',
+      previousTo: '2026-11-30',
+      totals: money,
+    })
+    api.on['GET /v1/reports/payments/entries'] = (_body, query) => {
+      entries = query
+      return {
+        ...whole([
+          {
+            id: 9,
+            at: '2026-12-01T03:00:00Z',
+            orderId: 4,
+            number: '#1004',
+            gateway: 'cod',
+            reference: null,
+            amount: -100_000,
+          },
+        ]),
+        from: '2026-12-01',
+        to: '2026-12-01',
+        amount: -100_000,
+      }
+    }
+    await openApp('/reports/payments')
+    const table = await screen.findByRole('table')
+    expect(within(table).getByRole('columnheader', { name: 'Thu hộ (COD)' })).toBeTruthy()
+    const rows = within(table).getAllByRole('row')
+    expect(within(rows[3]).queryByRole('link')).toBeNull()
+    await user.click(within(rows[2]).getByRole('link', { name: '01/12/2026' }))
+    const order = await screen.findByRole('link', { name: '#1004' })
+    expect(order.closest('tr')?.textContent).toContain('Hoàn')
+    expect(entries?.get('from')).toBe('2026-12-01')
+    expect(entries?.get('to')).toBe('2026-12-01')
+  })
+})
+
+describe('the orders that are not paid', () => {
+  it('shows a group of them, without names for people who may not see orders', async () => {
+    const user = userEvent.setup()
+    api.signedIn = staff(7, 'Grace', ['reports.view'])
+    const groups: Array<string | null> = []
+    api.on['GET /v1/reports/unpaid'] = (_body, query) => {
+      groups.push(query.get('group'))
+      return {
+        ...whole([
+          {
+            id: 4,
+            number: '#1004',
+            customer: null,
+            channel: null,
+            gateway: 'cod',
+            createdAt: '2026-12-01T03:00:00Z',
+            days: 12,
+            delivered: true,
+            deliveredAt: null,
+            total: 500_000,
+            paid: 200_000,
+            owed: 300_000,
+          },
+        ]),
+        groups: {
+          all: { orders: 5, amount: 900_000 },
+          delivered: { orders: 1, amount: 300_000 },
+          week: { orders: 1, amount: 300_000 },
+          month: { orders: 0, amount: 0 },
+        },
+      }
+    }
+    await openApp('/reports/unpaid')
+    await user.click(await screen.findByRole('link', { name: /^Đã giao, chưa thu/ }))
+    await waitFor(() => expect(groups.at(-1)).toBe('delivered'))
+    expect(screen.getByText(/đã 12 ngày/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: '#1004' })).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Khách hàng' })).toBeNull()
+  })
+})
+
+describe('the revenue book', () => {
+  it('starts with the months of this year, and opens the documents of one', async () => {
+    const user = userEvent.setup()
+    const amounts = {
+      goods: 500_000,
+      shipping: 30_000,
+      returns: 100_000,
+      revenue: 430_000,
+      tax: 43_000,
+      adjustments: -20_000,
+      total: 493_000,
+    }
+    let range: string | null = null
+    api.on['GET /v1/reports/tax'] = (_body, query) => {
+      range = query.get('range')
+      return {
+        ...whole([
+          { id: '2026-11-01', from: '2026-11-01', to: '2026-11-30', documents: 2, ...amounts },
+        ]),
+        from: '2026-11-01',
+        to: '2026-11-30',
+        documents: 2,
+        totals: amounts,
+      }
+    }
+    api.on['GET /v1/reports/tax/entries'] = () => ({
+      ...whole([
+        {
+          id: 'r1',
+          date: '2026-11-03',
+          kind: 'return',
+          number: '#1004-R1',
+          orderId: 4,
+          ...amounts,
+        },
+      ]),
+      from: '2026-11-01',
+      to: '2026-11-30',
+      totals: amounts,
+    })
+    const { router } = await openApp('/reports/tax')
+    await user.click(await screen.findByRole('link', { name: '11/2026' }))
+    expect(range).toBe('year')
+    const document = (await screen.findByRole('link', { name: '#1004-R1' })).closest('tr')
+    expect(document?.textContent).toContain('Nhận hàng trả')
+    expect(document?.textContent).toContain('03/11/2026')
+    expect(router.state.location.search).toMatchObject({ by: 'entry', from: '2026-11-01' })
   })
 })

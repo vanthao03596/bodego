@@ -503,6 +503,7 @@ func (d *shop) backdate(ctx context.Context, id int64, age time.Duration) error 
 			`UPDATE payment_transaction SET created_at = now() - make_interval(secs => $2::float8 - CASE WHEN status = 'pending' THEN 0 ELSE $3::float8 END) WHERE order_id = $1`,
 			`UPDATE fulfillment SET created_at = now() - make_interval(secs => $2::float8 - $3::float8),
 			   delivery_changed_at = now() - make_interval(secs => $2::float8 - $3::float8) WHERE order_id = $1`,
+			`UPDATE refund SET created_at = now() - make_interval(secs => $2::float8 - $3::float8) WHERE order_id = $1`,
 			`UPDATE order_return SET created_at = now() - make_interval(secs => $2::float8 - $3::float8) WHERE order_id = $1`,
 			`UPDATE stock_movement SET created_at = now() - make_interval(secs => $2::float8 - CASE reason WHEN 'order_created' THEN 0 ELSE $3::float8 END) WHERE reference_type = 'order' AND reference_id = $1`,
 		} {

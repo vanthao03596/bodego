@@ -86,3 +86,119 @@ export function margin({ cost, profit }: Pick<SalesRow, 'cost' | 'profit'>) {
   if (cost === null || profit === null || cost + profit <= 0) return null
   return profit / (cost + profit)
 }
+
+const days = { from: z.string(), to: z.string() }
+const previousDays = { previousFrom: z.string(), previousTo: z.string() }
+
+/** What a row of the payment report is: a step of time, a way of paying or a single payment. */
+export const paymentGroups = [...salesUnits, 'gateway', 'entry'] as const
+
+const paymentNumbers = {
+  /** How many times money moved, refunds included. */
+  payments: z.number(),
+  collected: z.number(),
+  refunded: z.number(),
+  net: z.number(),
+  previousNet: z.number(),
+  /** `net`, by the way of paying. */
+  gateways: z.record(z.string(), z.number()),
+}
+const paymentRowSchema = z.object({
+  id: z.string(),
+  /** Of a step of time. */
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  gateway: z.string().nullable(),
+  ...paymentNumbers,
+})
+export type PaymentRow = z.infer<typeof paymentRowSchema>
+export const paymentReportSchema = pageSchema(paymentRowSchema).and(
+  z.object({ ...days, ...previousDays, totals: z.object(paymentNumbers) }),
+)
+export type PaymentReport = z.infer<typeof paymentReportSchema>
+
+const paymentSchema = z.object({
+  id: z.number().int(),
+  at: z.string(),
+  orderId: z.number().int(),
+  /** Of the order. */
+  number: z.string(),
+  gateway: z.string(),
+  reference: z.string().nullable(),
+  /** Below zero for a refund. */
+  amount: z.number(),
+})
+export type Payment = z.infer<typeof paymentSchema>
+export const paymentListSchema = pageSchema(paymentSchema).and(
+  z.object({ ...days, amount: z.number() }),
+)
+
+export const unpaidGroups = ['delivered', 'week', 'month'] as const
+
+const unpaidSchema = z.object({
+  id: z.number().int(),
+  number: z.string(),
+  /** Null for people who may not see orders. */
+  customer: z.string().nullable(),
+  channel: z.string().nullable(),
+  /** How the customer said they would pay. */
+  gateway: z.string().nullable(),
+  createdAt: z.string(),
+  /** Since it was placed. */
+  days: z.number(),
+  delivered: z.boolean(),
+  deliveredAt: z.string().nullable(),
+  total: z.number(),
+  paid: z.number(),
+  owed: z.number(),
+})
+export type Unpaid = z.infer<typeof unpaidSchema>
+const owedSchema = z.object({ orders: z.number(), amount: z.number() })
+export const unpaidReportSchema = pageSchema(unpaidSchema).and(
+  z.object({
+    groups: z.object({
+      all: owedSchema,
+      delivered: owedSchema,
+      week: owedSchema,
+      month: owedSchema,
+    }),
+  }),
+)
+
+export const taxGroups = ['month', 'day', 'entry'] as const
+
+const taxNumbers = {
+  /** After discounts. Everything but `adjustments` and `total` is without VAT. */
+  goods: z.number(),
+  shipping: z.number(),
+  returns: z.number(),
+  /** goods + shipping - returns */
+  revenue: z.number(),
+  tax: z.number(),
+  /** Given back on top of the products. Below zero: fees the shop kept. */
+  adjustments: z.number(),
+  /** revenue + tax - adjustments */
+  total: z.number(),
+}
+const taxTotalsSchema = z.object(taxNumbers)
+export type TaxTotals = z.infer<typeof taxTotalsSchema>
+const taxRowSchema = z.object({ id: z.string(), ...days, documents: z.number(), ...taxNumbers })
+export type TaxRow = z.infer<typeof taxRowSchema>
+export const taxReportSchema = pageSchema(taxRowSchema).and(
+  z.object({ ...days, documents: z.number(), totals: taxTotalsSchema }),
+)
+
+const taxDocumentSchema = z.object({
+  id: z.string(),
+  /** `YYYY-MM-DD`, where the shop is. */
+  date: z.string(),
+  kind: z.enum(['shipment', 'return', 'adjustment']),
+  /** Of the parcel, the return or the order. */
+  number: z.string(),
+  orderId: z.number().int(),
+  ...taxNumbers,
+})
+export type TaxDocument = z.infer<typeof taxDocumentSchema>
+export const taxDocumentsSchema = pageSchema(taxDocumentSchema).and(
+  z.object({ ...days, totals: taxTotalsSchema }),
+)

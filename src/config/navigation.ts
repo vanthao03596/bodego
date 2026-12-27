@@ -76,7 +76,11 @@ const discountsNavigation = linkOptions([
 ])
 
 const reportsNavigation = linkOptions([
-  { to: '/reports/sales', label: 'Báo cáo', icon: ReportsIcon, needs: 'reports.view' },
+  { to: '/reports', label: 'Báo cáo', icon: ReportsIcon, needs: 'reports.view' },
+  { to: '/reports/sales', label: 'Bán hàng và lãi gộp', icon: ReportsIcon, needs: 'reports.view' },
+  { to: '/reports/payments', label: 'Tiền đã thu', icon: ReportsIcon, needs: 'reports.view' },
+  { to: '/reports/unpaid', label: 'Đơn chưa thu tiền', icon: ReportsIcon, needs: 'reports.view' },
+  { to: '/reports/tax', label: 'VAT và sổ doanh thu', icon: ReportsIcon, needs: 'reports.view' },
 ])
 
 const settingsNavigation = linkOptions([

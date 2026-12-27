@@ -633,6 +633,7 @@ func TestDemoShop(t *testing.T) {
 	}
 	b.want(422, "GET", "/v1/orders?from=26/12/2026", "")
 	checkSalesReport(t, app, b)
+	checkMoneyReports(t, app, b)
 	// Every list works with every way of sorting that the panel offers.
 	for path, sorts := range map[string][]string{
 		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "price-lists": {"name", "adjustmentBps"}, "channels": {"name"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},

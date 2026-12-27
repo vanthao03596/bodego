@@ -3,14 +3,11 @@ import type { LinkProps } from '@tanstack/react-router'
 import type { ListColumn } from '../../../../components/list'
 import { RowLink } from '../../../../components/links'
 import { daysText } from '../../../../features/dashboard/model'
+import { Change, TOTAL, minus, moneyColumn, monthText } from '../../../../features/reports/columns'
 import { margin } from '../../../../features/reports/model'
 import type { SalesGroup, SalesRow, SalesSortKey } from '../../../../features/reports/model'
-import { formatChange, formatCount, formatMonth, formatShare } from '../../../../lib/format'
+import { formatCount, formatShare } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
-import { cn } from '../../../../lib/utils'
-
-/** The id of the row that adds up the others. */
-export const TOTAL = 'total'
 
 const headers: Record<SalesGroup, string> = {
   day: 'Ngày',
@@ -32,13 +29,8 @@ const nameless: Partial<Record<SalesGroup, string>> = {
   customer: 'Khách đã xóa',
 }
 
-/** Months that are cut off by the period say which days they have. */
-export function stepName(by: SalesGroup, from: string, to: string) {
-  const [year, month] = from.split('-').map(Number)
-  const last = new Date(year, month, 0).getDate()
-  const whole = from.endsWith('-01') && Number(to.slice(8)) === last
-  return by === 'month' && whole ? formatMonth(from) : daysText(from, to)
-}
+export const stepName = (by: SalesGroup, from: string, to: string) =>
+  by === 'month' ? monthText(from, to) : daysText(from, to)
 
 function rowName(by: SalesGroup, { id, name, from, to }: SalesRow) {
   if (id === TOTAL) return 'Tổng cộng'
@@ -53,9 +45,6 @@ interface ColumnOptions {
   costs: boolean
 }
 
-/** Below zero for what is taken off, but no "-0". */
-const minus = (amount: number) => (amount === 0 ? 0 : -amount)
-
 export function salesColumns({ by, ordersOf, costs }: ColumnOptions) {
   type SalesColumn = ListColumn<SalesRow, SalesSortKey>
   const amount = (
@@ -63,20 +52,7 @@ export function salesColumns({ by, ordersOf, costs }: ColumnOptions) {
     header: string,
     value: (row: SalesRow) => number | null,
     more?: Partial<SalesColumn>,
-  ): SalesColumn => ({
-    id,
-    header,
-    sortKey: id,
-    sortFirst: 'desc',
-    align: 'right',
-    className: 'whitespace-nowrap',
-    value,
-    cell: (row) => {
-      const number = value(row)
-      return number === null ? null : formatMoney(number)
-    },
-    ...more,
-  })
+  ): SalesColumn => moneyColumn(id, header, value, { sortKey: id, ...more })
   const count = (id: 'orders' | 'quantity' | 'returned', header: string) =>
     amount(id, header, (row) => row[id], { cell: (row) => formatCount(row[id]) })
 
@@ -116,17 +92,7 @@ export function salesColumns({ by, ordersOf, costs }: ColumnOptions) {
     amount('sales', 'Doanh thu thuần', ({ sales }) => sales, { phone: 'aside' }),
     amount('previousSales', 'So kỳ trước', ({ previousSales }) => previousSales, {
       value: { 'Doanh thu kỳ trước': ({ previousSales }) => previousSales },
-      cell: ({ sales, previousSales }) => (
-        <span
-          title={`Kỳ trước: ${formatMoney(previousSales)}`}
-          className={cn(
-            sales > previousSales && 'text-success',
-            sales < previousSales && 'text-danger',
-          )}
-        >
-          {formatChange(sales, previousSales)}
-        </span>
-      ),
+      cell: ({ sales, previousSales }) => <Change current={sales} previous={previousSales} />,
     }),
   ]
   if (costs) {

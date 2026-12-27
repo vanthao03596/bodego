@@ -10,6 +10,9 @@ export const dashboardRanges = [
   '90d',
   'month',
   'last_month',
+  'quarter',
+  'last_quarter',
+  'year',
   'custom',
 ] as const
 export type DashboardRange = (typeof dashboardRanges)[number]

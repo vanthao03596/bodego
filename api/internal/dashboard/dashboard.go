@@ -124,6 +124,9 @@ func Register(api huma.API, pool *pgxpool.Pool, timezone string) error {
 		return rest.Reply(read(ctx, pool, p, in.ChannelID))
 	}, auth.Needs(auth.ReportsView))
 	registerSales(api, pool, zone)
+	registerPayments(api, pool, zone)
+	registerUnpaid(api, pool, zone)
+	registerTax(api, pool, zone)
 	rest.Handle(api, http.MethodGet, "/v1/dashboard/todo", "Count what needs attention, of what one may see", func(ctx context.Context, _ *struct{}) (*rest.Output[Todo], error) {
 		return rest.Reply(readTodo(ctx, pool, timezone))
 	}, auth.Everyone)

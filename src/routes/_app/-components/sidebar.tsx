@@ -163,6 +163,8 @@ export function Navigation({
           <div key={label} className="grid gap-0.5">
             <EntryLink
               to={first.to}
+              // Only one of them is marked, also when the others are below it.
+              activeOptions={{ exact: pages.some(({ to }) => to.startsWith(`${first.to}/`)) }}
               className={cn(linkStyles, open && 'text-foreground')}
               onClick={onNavigate}
             >
