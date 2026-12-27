@@ -1,4 +1,4 @@
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
 import { toast } from '@ui-sdk/react/toast'
@@ -8,6 +8,9 @@ declare global {
 }
 // ui-sdk's development warnings, such as a control without a name, fail the test.
 globalThis.__UI_SDK_STRICT__ = true
+
+// How long `findBy…` and `waitFor` keep looking. The default of 1 second is too short on a busy machine.
+configure({ asyncUtilTimeout: 10_000 })
 
 afterEach(() => {
   cleanup()

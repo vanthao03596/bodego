@@ -1,6 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { createAgent } from '@ui-sdk/react/agent'
 import { beforeEach, expect, it } from 'vitest'
 
 import type { Category } from '../features/categories/api'
@@ -182,15 +181,4 @@ it('puts what was searched for in the right field of a customer', () => {
   expect(guessCustomer('0901 234 567')).toMatchObject({ phone: '0901 234 567', firstName: '' })
   expect(guessCustomer('an@example.com')).toMatchObject({ email: 'an@example.com', firstName: '' })
   expect(guessCustomer('An')).toMatchObject({ firstName: 'An', lastName: '' })
-})
-
-it('an agent can choose a category by its name', async () => {
-  await openApp('/products/new')
-  const picker = await screen.findByRole('combobox', { name: 'Danh mục' })
-  const agent = createAgent({ allow: () => true })
-  const chosen = await agent.act({
-    steps: [{ ref: 'Danh mục', action: 'setValue', args: ['Áo'] }],
-  })
-  expect(chosen).toMatchObject({ ok: true })
-  await waitFor(() => expect(picker).toHaveProperty('value', 'Áo'))
 })

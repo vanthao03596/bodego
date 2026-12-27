@@ -6,7 +6,7 @@ import (
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
-// maxDays keeps a period from overlapping with the year before it.
+// maxDays keeps a period from overlapping with the year before it by more than a day.
 const maxDays = 366
 
 // Choice is the period that someone asks for.

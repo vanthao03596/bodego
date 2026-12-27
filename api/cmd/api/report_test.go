@@ -147,7 +147,7 @@ func checkSalesByView(t *testing.T, app *testApp, b *browser) {
 				FROM orders o JOIN order_profit c ON c.order_id = o.id JOIN order_line l ON l.order_id = o.id JOIN order_line_sales s ON s.order_line_id = l.id
 				LEFT JOIN product p ON p.id = l.product_id CROSS JOIN LATERAL (SELECT coalesce(l.unit_cost, 0) * (l.quantity - s.restocked) AS cost) x
 				WHERE o.cancelled_at IS NULL AND (o.created_at AT TIME ZONE $1)::date BETWEEN $2::text::date AND $3::text::date AND ($4::bigint = 0 OR p.category_id = $4)
-				GROUP BY 1`, "Asia/Ho_Chi_Minh", r.From, r.To, category)
+				GROUP BY 1`, shopTimezone, r.From, r.To, category)
 			if err != nil {
 				t.Fatal(err)
 			}
