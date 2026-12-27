@@ -20,6 +20,7 @@ const search = createListSearch({
   filters: {
     locationId: z.number().int().positive().optional().catch(undefined),
     low: z.literal('true').optional().catch(undefined),
+    idle: z.literal('true').optional().catch(undefined),
   },
 })
 
@@ -32,7 +33,7 @@ export const Route = createFileRoute('/_app/inventory')({
 })
 
 function InventoryLayout() {
-  const { q, locationId, low } = Route.useSearch()
+  const { q, locationId, low, idle } = Route.useSearch()
   const canEdit = useCan('inventory.adjust')
   const navigate = Route.useNavigate()
   const { data: locations } = useQuery(allLocationsQuery)
@@ -43,7 +44,7 @@ function InventoryLayout() {
         description="Mọi biến thể có theo dõi tồn kho."
         actions={
           canEdit && (
-            <ButtonLink to="/inventory/count" search={{ q, locationId, low }}>
+            <ButtonLink to="/inventory/count" search={{ q, locationId, low, idle }}>
               Kiểm kho
             </ButtonLink>
           )
@@ -54,7 +55,7 @@ function InventoryLayout() {
         columns={columns}
         file={{ name: 'ton-kho', rows: inventoryResource.api.export }}
         placeholder="Sản phẩm hoặc SKU"
-        filters={[low, locationId]}
+        filters={[low, idle, locationId]}
       >
         <RecordField
           label="Địa điểm"
@@ -72,8 +73,15 @@ function InventoryLayout() {
           label="Tồn kho"
           param="low"
           options={['true']}
-          labels={{ true: 'Còn từ 5 trở xuống' }}
+          labels={{ true: 'Hết trong 14 ngày' }}
           value={low}
+        />
+        <FilterChips
+          label="Hàng tồn lâu"
+          param="idle"
+          options={['true']}
+          labels={{ true: '60 ngày không ai mua' }}
+          value={idle}
         />
       </ListToolbar>
       <Outlet />

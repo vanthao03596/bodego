@@ -15,8 +15,14 @@ export const stockRowSchema = z.object({
   unavailable: z.number().int(),
   onHand: z.number().int(),
   incoming: z.number().int(),
+  /** Ordered in the last 30 days. */
+  sold: z.number().int(),
 })
 export type StockRow = z.infer<typeof stockRowSchema>
+
+/** For how many days the stock lasts at the speed of the last 30, or null if nothing sells. */
+export const daysLeft = ({ available, sold }: Pick<StockRow, 'available' | 'sold'>) =>
+  available <= 0 ? 0 : sold === 0 ? null : Math.floor((available * 30) / sold)
 
 export const inventoryItemSchema = z.object({
   id: z.number().int(),

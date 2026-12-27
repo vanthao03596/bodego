@@ -140,7 +140,9 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	sessions.Register(mux, api)
 
 	shop := &store.Store{DB: pool, TaxRateBps: cfg.Shop.TaxRateBps}
-	dashboard.Register(api, pool, cfg.Shop.Timezone)
+	if err := dashboard.Register(api, pool, cfg.Shop.Timezone); err != nil {
+		return nil, nil, err
+	}
 	order.Register(api, pool, shop, cfg.Shop.Currency, cfg.Shop.Timezone)
 	catalog.Register(mux, api, pool, jobs, cfg.Shop.Currency)
 	payment.Register(mux, api, pool, shop, gateway, cfg.BaseURL)

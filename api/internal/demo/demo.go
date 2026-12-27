@@ -117,7 +117,7 @@ func (d *shop) products(ctx context.Context) error {
 			p.title, p.handle, p.status, p.material, description(p), category(p)); err != nil {
 			return err
 		}
-		if err := d.exec(ctx, `INSERT INTO product_publication (channel_id, product_id) SELECT id, $1::bigint FROM channel WHERE id = $2 OR $1::bigint % 2 = 0`, id, d.channel); err != nil {
+		if err := d.exec(ctx, `INSERT INTO product_publication (channel_id, product_id) SELECT id, $1::bigint FROM channel WHERE id = $2 OR name = 'Cửa hàng' OR $1::bigint % 2 = 0`, id, d.channel); err != nil {
 			return err
 		}
 		if err := d.pictures(ctx, id, p); err != nil {
@@ -296,7 +296,25 @@ func (d *shop) orders(ctx context.Context) error {
 		}
 	}
 	// The first stock came in before the first order.
-	return d.exec(ctx, `UPDATE stock_movement SET created_at = (SELECT min(created_at) FROM orders) - interval '1 day' WHERE reason = 'initial'`)
+	if err := d.exec(ctx, `UPDATE stock_movement SET created_at = (SELECT min(created_at) FROM orders) - interval '1 day' WHERE reason = 'initial'`); err != nil {
+		return err
+	}
+	// Two that sell well are almost gone.
+	var popular []int64
+	if err := d.ids(ctx, &popular, `SELECT l.inventory_item_id FROM order_line l JOIN orders o ON o.id = l.order_id JOIN stock_level s ON s.inventory_item_id = l.inventory_item_id AND s.location_id = $1
+		WHERE o.created_at > now() - interval '30 days' AND o.cancelled_at IS NULL AND s.available > 1 GROUP BY 1 ORDER BY sum(l.quantity) DESC, 1 LIMIT 2`, d.location); err != nil {
+		return err
+	}
+	for _, item := range popular {
+		var available int64
+		if err := d.DB.QueryRow(ctx, `SELECT available FROM stock_level WHERE inventory_item_id = $1 AND location_id = $2`, item, d.location).Scan(&available); err != nil {
+			return err
+		}
+		if _, err := d.AdjustStock(ctx, uuid.New().String(), d.location, item, 1-available, "correction", 0); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // unfinished adds what is still going on: a draft, carts that customers left, and stock on its way.
@@ -339,7 +357,7 @@ func (d *shop) order(ctx context.Context, customer int64, age time.Duration) err
 	cart := uuid.New().String()
 	gateway := []string{"cod", "cod", "bank_transfer"}[d.random.IntN(3)]
 	if err := d.exec(ctx, `INSERT INTO cart (id, customer_id, channel_id, currency, email, phone, shipping_address, shipping_method_id, payment_method)
-		SELECT $1, c.id, $3, $4, c.email, c.phone, a.address, $5, $6 FROM customer c JOIN customer_address a ON a.customer_id = c.id WHERE c.id = $2`,
+		SELECT $1, c.id, CASE WHEN c.id % 4 = 0 THEN (SELECT id FROM channel WHERE name = 'Cửa hàng') ELSE $3 END, $4, c.email, c.phone, a.address, $5, $6 FROM customer c JOIN customer_address a ON a.customer_id = c.id WHERE c.id = $2`,
 		cart, customer, d.channel, d.currency, d.methods[d.random.IntN(len(d.methods))], gateway); err != nil {
 		return err
 	}

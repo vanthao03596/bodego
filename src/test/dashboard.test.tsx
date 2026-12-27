@@ -4,15 +4,42 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { DashboardSummary, DashboardTodo } from '../features/dashboard/model'
-import { fakeApi, openApp, staff } from './app'
+import { withinAYear } from '../routes/_app/dashboard/-components/period-picker'
+import { choose, fakeApi, openApp, staff } from './app'
 
 const summary: DashboardSummary = {
+  from: '2026-12-25',
+  to: '2026-12-26',
+  previousFrom: '2026-12-23',
+  previousTo: '2026-12-24',
   sales: { current: 500_000, previous: 400_000 },
   orders: { current: 2, previous: 2 },
-  customers: { current: 0, previous: 1 },
+  returning: { count: { current: 1, previous: 1 }, of: { current: 2, previous: 4 } },
+  refused: { count: { current: 1, previous: 0 }, of: { current: 4, previous: 0 } },
+  returned: { count: { current: 0, previous: 0 }, of: { current: 0, previous: 0 } },
   points: [
-    { date: '2026-12-25', hour: null, sales: 200_000, orders: 1, previousSales: 100_000 },
-    { date: '2026-12-26', hour: null, sales: 300_000, orders: 1, previousSales: 300_000 },
+    {
+      date: '2026-12-25',
+      until: '2026-12-25',
+      hour: null,
+      sales: 200_000,
+      orders: 1,
+      profit: -50_000,
+      previousSales: 100_000,
+      previousOrders: 1,
+      previousProfit: 40_000,
+    },
+    {
+      date: '2026-12-26',
+      until: '2026-12-26',
+      hour: null,
+      sales: 300_000,
+      orders: 1,
+      profit: 200_000,
+      previousSales: 300_000,
+      previousOrders: 1,
+      previousProfit: 160_000,
+    },
   ],
   profit: { current: 150_000, previous: 200_000, sales: 300_000, unknownCost: 1 },
   breakdown: {
@@ -24,7 +51,14 @@ const summary: DashboardSummary = {
     adjustments: 0,
     total: 580_000,
   },
-  bestSellers: [],
+  bestSellers: [
+    { productId: 1, title: 'Đầm', imageId: null, quantity: 1, sales: 300_000, profit: 100_000 },
+    { productId: 2, title: 'Áo', imageId: null, quantity: 5, sales: 200_000, profit: null },
+  ],
+  channels: [
+    { id: 1, name: 'Website', sales: 400_000, orders: 1 },
+    { id: 2, name: 'Cửa hàng', sales: 100_000, orders: 1 },
+  ],
 }
 
 const todo: DashboardTodo = {
@@ -43,7 +77,7 @@ const todo: DashboardTodo = {
     abandonedCarts: 4,
     abandonedAmount: 700_000,
   },
-  lowStock: 5,
+  stock: { low: 5, idle: 2, idleValue: 1_000_000 },
 }
 
 let api: ReturnType<typeof fakeApi>
@@ -71,7 +105,7 @@ describe('the overview', () => {
     expect(
       screen.getByText(
         (text) =>
-          text.startsWith('Thứ Sáu, 25/12, 1 đơn hàng: 200.000') && text.includes('30 ngày trước'),
+          text.startsWith('Thứ Sáu, 25/12, 1 đơn hàng: 200.000') && text.includes('Kỳ trước'),
       ),
     ).toBeTruthy()
     await user.keyboard('{Enter}')
@@ -87,7 +121,7 @@ describe('the overview', () => {
   it('opens the orders behind a number', async () => {
     const user = userEvent.setup()
     const { router } = await openApp('/dashboard')
-    const numbers = (await screen.findByText('Khách hàng mới')).closest('dl')!
+    const numbers = (await screen.findByText('Khách mua lại')).closest('dl')!
     await user.click(within(numbers).getByRole('link', { name: 'Doanh thu thuần' }))
     await screen.findByRole('heading', { name: 'Đơn hàng' })
     expect(router.state.location.search).toMatchObject({ from: '2026-12-25', to: '2026-12-26' })
@@ -105,7 +139,7 @@ describe('the overview', () => {
     await openApp('/dashboard?range=today')
     await screen.findByRole('group', { name: /^Doanh thu thuần theo giờ/ })
     expect(range).toBe('today')
-    expect(screen.getAllByText('so với cùng giờ hôm qua')).toHaveLength(5)
+    expect(screen.getAllByText('so với kỳ trước')).toHaveLength(5)
   })
 })
 
@@ -126,11 +160,11 @@ describe('what is waiting', () => {
 
   it('is all that staff without reports see, and the sales are never asked for', async () => {
     api.signedIn = staff(8, 'Kim', ['orders.view'])
-    api.on['GET /v1/dashboard/todo'] = () => ({ ...todo, lowStock: null })
+    api.on['GET /v1/dashboard/todo'] = () => ({ ...todo, stock: null })
     const { router } = await openApp('/')
     await screen.findByRole('link', { name: 'Đơn chờ giao' })
     expect(router.state.location.pathname).toBe('/dashboard')
-    expect(screen.queryByText('Biến thể sắp hết hàng')).toBeNull()
+    expect(screen.queryByText('Sắp hết hoặc hết hàng')).toBeNull()
     expect(screen.queryByText('Tình hình bán hàng')).toBeNull()
     expect(api.requests.map(({ path }) => path)).not.toContain('/v1/dashboard/summary')
   })
@@ -149,6 +183,97 @@ describe('the gross profit', () => {
     await openApp('/dashboard')
     await screen.findByText('Doanh thu gồm những gì')
     expect(screen.queryByText('Lãi gộp')).toBeNull()
+  })
+})
+
+describe('the period', () => {
+  let asked: URLSearchParams | undefined
+  beforeEach(() => {
+    api.on['GET /v1/channels'] = () => ({
+      items: [
+        { id: 1, name: 'Website', productCount: 3 },
+        { id: 2, name: 'Cửa hàng', productCount: 3 },
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 100,
+      pageCount: 1,
+    })
+    api.on['GET /v1/dashboard/summary'] = (_body, query) => {
+      asked = query
+      return summary
+    }
+  })
+
+  it('can be a month, compared with a year ago', async () => {
+    const user = userEvent.setup()
+    await openApp('/dashboard')
+    await choose(user, await screen.findByLabelText('Khoảng thời gian'), 'Tháng này')
+    await choose(user, screen.getByLabelText('So sánh'), 'So với năm trước')
+    await waitFor(() => expect(asked?.get('compare')).toBe('year'))
+    expect(asked?.get('range')).toBe('month')
+    expect(await screen.findAllByText('so với năm trước')).toHaveLength(5)
+  })
+
+  it('starts from the days on screen when someone picks their own', async () => {
+    const user = userEvent.setup()
+    const { router } = await openApp('/dashboard')
+    await choose(user, await screen.findByLabelText('Khoảng thời gian'), 'Tự chọn ngày')
+    await screen.findByLabelText('Ngày: từ ngày')
+    expect(router.state.location.search).toMatchObject({ from: '2026-12-25', to: '2026-12-26' })
+    await choose(user, screen.getByLabelText('Khoảng thời gian'), '7 ngày')
+    await waitFor(() => expect(asked?.get('range')).toBe('7d'))
+    expect(asked?.has('from')).toBe(false)
+  })
+
+  it('is never longer than a year or later than today', () => {
+    expect(withinAYear(['2020-01-01', '2026-12-31'], '2026-12-27')).toEqual([
+      '2025-12-27',
+      '2026-12-27',
+    ])
+    expect(withinAYear(['2027-01-01', '2027-01-05'], '2026-12-27')).toEqual([
+      '2026-12-27',
+      '2026-12-27',
+    ])
+  })
+
+  it('can be of one channel, and so are the orders behind it', async () => {
+    const user = userEvent.setup()
+    const { router } = await openApp('/dashboard')
+    await user.click(await screen.findByRole('link', { name: 'Cửa hàng' }))
+    await waitFor(() => expect(asked?.get('channelId')).toBe('2'))
+    await user.click(screen.getByRole('link', { name: 'Khách không nhận hàng' }))
+    await screen.findByRole('link', { name: 'Bỏ lọc Kênh: Cửa hàng' })
+    expect(router.state.location.search).toMatchObject({ channelId: 2, delivery: 'refused' })
+  })
+})
+
+describe('the chart and the best sellers', () => {
+  it('can be about the profit, also when it is a loss', async () => {
+    const user = userEvent.setup()
+    await openApp('/dashboard')
+    const kinds = within(await screen.findByRole('group', { name: 'Biểu đồ' }))
+    await user.click(kinds.getByRole('link', { name: 'Lãi gộp' }))
+    const chart = await screen.findByRole('group', { name: /^Lãi gộp theo ngày/ })
+    chart.focus()
+    await user.keyboard('{ArrowLeft}')
+    expect(
+      screen.getByText((text) => text.startsWith('Thứ Sáu, 25/12, 1 đơn hàng: -50.000')),
+    ).toBeTruthy()
+  })
+
+  it('are sorted by what someone chooses', async () => {
+    const user = userEvent.setup()
+    await openApp('/dashboard')
+    const by = within(await screen.findByRole('group', { name: 'Xếp theo' }))
+    const names = () =>
+      screen.getAllByRole('link', { name: /^(Đầm|Áo)$/ }).map((a) => a.textContent)
+    expect(names()).toEqual(['Đầm', 'Áo'])
+    await user.click(by.getByRole('link', { name: 'Số lượng' }))
+    await waitFor(() => expect(names()).toEqual(['Áo', 'Đầm']))
+    // The cost of the other isn't known.
+    await user.click(by.getByRole('link', { name: 'Lãi' }))
+    await waitFor(() => expect(names()).toEqual(['Đầm']))
   })
 })
 

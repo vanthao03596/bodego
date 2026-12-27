@@ -35,11 +35,20 @@ const MAX_INTERVALS = 4
 
 /** Rounds a raw tick interval up to 1, 2, 2.5 or 5 times a power of ten. */
 function niceStep(raw: number) {
-  if (raw <= 0) return 1
+  // Money and orders come in whole numbers, and so do the ticks.
+  if (raw <= 1) return 1
   const magnitude = 10 ** Math.floor(Math.log10(raw))
   const normalized = raw / magnitude
   const nice =
-    normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 2.5 ? 2.5 : normalized <= 5 ? 5 : 10
+    normalized <= 1
+      ? 1
+      : normalized <= 2
+        ? 2
+        : normalized <= 2.5 && raw > 10
+          ? 2.5
+          : normalized <= 5
+            ? 5
+            : 10
   return nice * magnitude
 }
 
@@ -67,12 +76,19 @@ export function ColumnChart({
   const [active, setActive] = useState<number | null>(null)
   const readoutId = useId()
 
-  const max = Math.max(0, ...data.flatMap((datum) => [datum.value, datum.previous]))
-  const step = niceStep(max / MAX_INTERVALS)
-  // End the axis at the first tick at or above the tallest column.
-  const intervals = Math.max(1, Math.ceil(max / step))
-  const top = step * intervals
-  const ticks = Array.from({ length: intervals + 1 }, (_, index) => index * step)
+  const values = data.flatMap((datum) => [datum.value, datum.previous])
+  const max = Math.max(0, ...values)
+  // Below zero only when something sold at a loss.
+  const min = Math.min(0, ...values)
+  const step = niceStep((max - min) / MAX_INTERVALS)
+  // The axis goes from the first tick at or below the lowest column to the first at or above the tallest.
+  const bottom = Math.floor(min / step) * step
+  const top = Math.max(step, Math.ceil(max / step) * step)
+  const height = top - bottom
+  const ticks = Array.from(
+    { length: Math.round(height / step) + 1 },
+    (_, index) => bottom + index * step,
+  )
   const labelEvery = Math.max(1, Math.ceil(data.length / 6))
   const line = data.map(({ previous }, index) => `${index + 0.5},${top - previous}`).join(' ')
   const activeDatum = active === null ? undefined : data[active]
@@ -133,7 +149,7 @@ export function ColumnChart({
             <span
               key={tick}
               className="absolute right-0 translate-y-1/2"
-              style={{ bottom: percent(tick, top) }}
+              style={{ bottom: percent(tick - bottom, height) }}
             >
               {formatTick(tick)}
             </span>
@@ -161,7 +177,7 @@ export function ColumnChart({
               key={tick}
               aria-hidden="true"
               className="absolute inset-x-0 border-t border-border"
-              style={{ bottom: percent(tick, top) }}
+              style={{ bottom: percent(tick - bottom, height) }}
             />
           ))}
 
@@ -171,14 +187,18 @@ export function ColumnChart({
                 key={datum.key}
                 onPointerEnter={() => setActive(index)}
                 onPointerUp={(event) => onPointerUp(event, index)}
-                className="flex h-full min-w-0 flex-1 cursor-pointer items-end justify-center"
+                className="relative flex h-full min-w-0 flex-1 cursor-pointer justify-center"
               >
                 <div
                   data-active={active === index || undefined}
-                  className="w-full max-w-6 rounded-t-sm bg-chart transition-[filter] data-active:brightness-125"
+                  className={cn(
+                    'absolute w-full max-w-6 bg-chart transition-[filter] data-active:brightness-125',
+                    datum.value < 0 ? 'rounded-b-sm' : 'rounded-t-sm',
+                  )}
                   style={{
-                    height: percent(datum.value, top),
-                    minHeight: datum.value > 0 ? 2 : 0,
+                    bottom: percent(Math.min(0, datum.value) - bottom, height),
+                    height: percent(Math.abs(datum.value), height),
+                    minHeight: datum.value === 0 ? 0 : 2,
                   }}
                 />
               </div>
@@ -187,7 +207,7 @@ export function ColumnChart({
 
           <svg
             aria-hidden="true"
-            viewBox={`0 0 ${data.length} ${top}`}
+            viewBox={`0 0 ${data.length} ${height}`}
             preserveAspectRatio="none"
             className="pointer-events-none absolute inset-0 size-full overflow-visible"
           >
@@ -218,7 +238,7 @@ export function ColumnChart({
               )}
               style={{
                 left: percent(active + 0.5, data.length),
-                bottom: `calc(${percent(Math.max(activeDatum.value, activeDatum.previous), top)} + 8px)`,
+                bottom: `calc(${percent(Math.max(activeDatum.value, activeDatum.previous) - bottom, height)} + 8px)`,
               }}
             >
               <div className="text-sm font-semibold text-foreground tabular-nums">

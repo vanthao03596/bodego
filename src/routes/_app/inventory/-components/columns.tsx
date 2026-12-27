@@ -1,6 +1,7 @@
 import { RowLink } from '../../../../components/links'
 import { variantName } from '../../../../features/products/model'
 import { formatCount } from '../../../../lib/format'
+import { daysLeft } from '../../../../features/inventory/model'
 import type { InventorySortKey, StockRow } from '../../../../features/inventory/model'
 import type { ListColumn } from '../../../../components/list'
 
@@ -35,6 +36,16 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
         {formatCount(item.available)}
       </span>
     ),
+  },
+  {
+    id: 'daysLeft',
+    header: 'Đủ bán',
+    align: 'right',
+    value: daysLeft,
+    cell: (item) => {
+      const days = daysLeft(item)
+      return days === null ? '–' : `${formatCount(days)} ngày`
+    },
   },
   {
     id: 'committed',

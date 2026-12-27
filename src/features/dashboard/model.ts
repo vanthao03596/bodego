@@ -1,16 +1,56 @@
 import { z } from 'zod'
 
-export const dashboardRanges = ['today', '7d', '30d', '90d'] as const
+/** `custom` is any range of days, chosen on a calendar. */
+export const dashboardRanges = [
+  'today',
+  '7d',
+  '30d',
+  '90d',
+  'month',
+  'last_month',
+  'custom',
+] as const
 export type DashboardRange = (typeof dashboardRanges)[number]
+
+export const dashboardComparisons = ['previous', 'year'] as const
+export type DashboardComparison = (typeof dashboardComparisons)[number]
+
+/** Which orders the numbers are about. Without `from` and `to`, they are those of `range`. */
+export interface DashboardPeriod {
+  range: Exclude<DashboardRange, 'custom'>
+  from?: string
+  to?: string
+  compare: DashboardComparison
+  channelId?: number
+}
+
+export const dashboardMetrics = ['sales', 'profit', 'orders'] as const
+export type DashboardMetric = (typeof dashboardMetrics)[number]
+
+export const bestSellerOrders = ['sales', 'quantity', 'profit'] as const
+export type BestSellerOrder = (typeof bestSellerOrders)[number]
 
 /** `previous` stops at the same time of day as `current`: today until now against yesterday until now. */
 const kpiSchema = z.object({ current: z.number(), previous: z.number() })
+/** How many out of how many. */
+const rateSchema = z.object({ count: kpiSchema, of: kpiSchema })
+export type Rate = z.infer<typeof rateSchema>
 
 export const dashboardSummarySchema = z.object({
+  /** `YYYY-MM-DD`, both included. */
+  from: z.string(),
+  to: z.string(),
+  previousFrom: z.string(),
+  previousTo: z.string(),
   /** Net: products after discounts and returns, without shipping and tax. */
   sales: kpiSchema,
   orders: kpiSchema,
-  customers: kpiSchema,
+  /** Of the customers who ordered, those who had before. */
+  returning: rateSchema,
+  /** Of the orders that reached the customer, those they refused. */
+  refused: rateSchema,
+  /** Of the delivered orders, those with something sent back. */
+  returned: rateSchema,
   /** Null without `costs.view`. Orders with an unknown cost aren't in it: `sales` is of those that are. */
   profit: kpiSchema.extend({ sales: z.number(), unknownCost: z.number() }).nullable(),
   /** goods - discounts - returns = net sales; + shipping + tax - adjustments = total. */
@@ -23,18 +63,23 @@ export const dashboardSummarySchema = z.object({
     adjustments: z.number(),
     total: z.number(),
   }),
-  /** One per day in the shop's time zone, or one per hour of today. `date` is `YYYY-MM-DD`. */
+  /** An hour of a single day, a day, or a month of a long period. `date` and `until` are `YYYY-MM-DD`. */
   points: z
     .array(
       z.object({
         date: z.string(),
+        until: z.string(),
         hour: z.number().nullable(),
         sales: z.number(),
         orders: z.number(),
+        profit: z.number().nullable(),
         previousSales: z.number(),
+        previousOrders: z.number(),
+        previousProfit: z.number().nullable(),
       }),
     )
     .min(1),
+  /** The top five by each of `bestSellerOrders`, together. */
   bestSellers: z.array(
     z.object({
       productId: z.number().int().nullable(),
@@ -42,6 +87,17 @@ export const dashboardSummarySchema = z.object({
       imageId: z.string().nullable(),
       quantity: z.number(),
       sales: z.number(),
+      /** Null if a cost is unknown, or for people who may not see costs. */
+      profit: z.number().nullable(),
+    }),
+  ),
+  /** All of them, also when the rest is of one. */
+  channels: z.array(
+    z.object({
+      id: z.number().int().nullable(),
+      name: z.string().nullable(),
+      sales: z.number(),
+      orders: z.number(),
     }),
   ),
 })
@@ -67,6 +123,14 @@ export const dashboardTodoSchema = z.object({
       abandonedAmount: z.number(),
     })
     .nullable(),
-  lowStock: z.number().nullable(),
+  stock: z
+    .object({
+      /** Gone, or will be within 14 days at the speed of the last 30. */
+      low: z.number(),
+      /** In stock, but nobody ordered any for 60 days. */
+      idle: z.number(),
+      idleValue: z.number().nullable(),
+    })
+    .nullable(),
 })
 export type DashboardTodo = z.infer<typeof dashboardTodoSchema>

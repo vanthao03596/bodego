@@ -11,10 +11,23 @@ import { ordersResource } from './api'
 import { OrderStatus } from './badges'
 import type { OrderRow } from './model'
 
-/** The latest orders, of one customer or of everyone. Loads after the page around it. */
-export function LatestOrders({ customerId, count }: { customerId?: number; count: number }) {
+interface LatestOrdersProps {
+  /** Without it, those of everyone. */
+  customerId?: number
+  channelId?: number
+  count: number
+}
+
+/** The latest orders. Loads after the page around it. */
+export function LatestOrders({ customerId, channelId, count }: LatestOrdersProps) {
   const { data, error, refetch } = useQuery(
-    ordersResource.queries.list({ customerId, sort: 'createdAt', dir: 'desc', pageSize: count }),
+    ordersResource.queries.list({
+      customerId,
+      channelId,
+      sort: 'createdAt',
+      dir: 'desc',
+      pageSize: count,
+    }),
   )
   return (
     <section className="space-y-3">

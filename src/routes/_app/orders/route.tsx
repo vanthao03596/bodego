@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
+import { allChannelsQuery } from '../../../features/channels/api'
 import { orderCountsQuery, ordersResource } from '../../../features/orders/api'
+import { RecordField } from '../../../components/form-fields'
 import { PlusIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
 import { DateRangeFilter, FilterChips, ListToolbar, SelectFilter } from '../../../components/list'
@@ -39,6 +41,7 @@ const search = createListSearch({
     financial: z.enum(financialStatuses).optional().catch(undefined),
     fulfillment: z.enum(fulfillmentStatuses).optional().catch(undefined),
     delivery: z.enum(deliveryStatuses).optional().catch(undefined),
+    channelId: z.number().int().positive().optional().catch(undefined),
     from: z.iso.date().optional().catch(undefined),
     to: z.iso.date().optional().catch(undefined),
   },
@@ -60,9 +63,11 @@ function describeDays(from: string | undefined, to: string | undefined) {
 }
 
 function OrdersLayout() {
-  const { state, needs, financial, fulfillment, delivery, from, to } = Route.useSearch()
+  const { state, needs, financial, fulfillment, delivery, channelId, from, to } = Route.useSearch()
   const canEdit = useCan('orders.edit')
   const columns = useOrderColumns()
+  const navigate = Route.useNavigate()
+  const { data: channels } = useQuery(allChannelsQuery)
   const { data: counts } = useQuery(orderCountsQuery)
 
   const tabs: Array<{
@@ -112,6 +117,13 @@ function OrdersLayout() {
       label: 'Giao đến khách',
       value: deliveryLabels[delivery],
       params: ['delivery'],
+    })
+  }
+  if (channelId) {
+    applied.push({
+      label: 'Kênh',
+      value: channels?.items.find(({ id }) => id === channelId)?.name ?? `số ${channelId}`,
+      params: ['channelId'],
     })
   }
   if (from ?? to) {
@@ -170,6 +182,18 @@ function OrdersLayout() {
                 options={deliveryStatuses}
                 labels={deliveryLabels}
                 value={delivery}
+              />
+              <RecordField
+                label="Kênh bán hàng"
+                emptyLabel="Tất cả"
+                options={channels?.items ?? []}
+                value={channelId}
+                onValueChange={(id) =>
+                  void navigate({
+                    search: (prev) => ({ ...prev, channelId: id ?? undefined, page: 1 }),
+                    resetScroll: false,
+                  })
+                }
               />
               <DateRangeFilter
                 label="Ngày đặt"

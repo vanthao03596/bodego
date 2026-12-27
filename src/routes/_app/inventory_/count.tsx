@@ -37,6 +37,7 @@ const search = createListSearch({
   filters: {
     locationId: z.number().int().positive().optional().catch(undefined),
     low: z.literal('true').optional().catch(undefined),
+    idle: z.literal('true').optional().catch(undefined),
   },
 })
 

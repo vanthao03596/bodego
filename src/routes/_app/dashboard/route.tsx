@@ -1,80 +1,93 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute, stripSearchParams } from '@tanstack/react-router'
-import type { LinkProps } from '@tanstack/react-router'
+import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { ColumnChart } from './-components/column-chart'
-import { AreaLink, SegmentLink, SegmentedControl } from '../../../components/links'
-import { StatTile } from './-components/stat-tile'
+import { SegmentLink, SegmentedControl } from '../../../components/links'
 import { Card, CardHeader, PageHeader, Skeleton } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
+import { allChannelsQuery } from '../../../features/channels/api'
 import { dashboardQueries } from '../../../features/dashboard/api'
-import { dashboardRanges } from '../../../features/dashboard/model'
-import type {
-  DashboardRange,
-  DashboardSummary,
-  DashboardTodo,
+import {
+  bestSellerOrders,
+  dashboardComparisons,
+  dashboardMetrics,
+  dashboardRanges,
 } from '../../../features/dashboard/model'
+import type { DashboardMetric, DashboardSummary } from '../../../features/dashboard/model'
 import { LatestOrders } from '../../../features/orders/latest-orders'
-import type { OrderNeed } from '../../../features/orders/model'
-import { Thumbnail } from '../../../features/products/thumbnail'
-import { formatCount, formatDayLong, formatDayShort, formatShare } from '../../../lib/format'
-import { formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { usePermissions } from '../../../lib/auth/auth'
 import { allows } from '../../../lib/auth/session'
-import { loadQuery } from '../../../lib/route-loading'
+import {
+  formatCount,
+  formatCountCompact,
+  formatDay,
+  formatDayLong,
+  formatDayShort,
+  formatMonth,
+  formatPoints,
+  formatShare,
+} from '../../../lib/format'
+import { formatMoney, formatMoneyCompact } from '../../../lib/money'
+import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsRefreshing } from '../../../lib/use-is-refreshing'
 import { cn } from '../../../lib/utils'
+import { Attention } from './-components/attention'
+import { BestSellers, bestSellerLabels } from './-components/best-sellers'
+import { Breakdown } from './-components/breakdown'
+import { Channels } from './-components/channels'
+import { ColumnChart } from './-components/column-chart'
+import { PeriodPicker } from './-components/period-picker'
+import { StatTile } from './-components/stat-tile'
+import { Todo } from './-components/todo'
 
-const searchDefaults = { range: '30d' } as const
+const searchDefaults = {
+  range: '30d',
+  compare: 'previous',
+  chart: 'sales',
+  best: 'sales',
+} as const
 
 const dashboardSearchSchema = z.object({
-  range: z.enum(dashboardRanges).default(searchDefaults.range).catch(searchDefaults.range),
+  range: z
+    .enum(dashboardRanges)
+    .exclude(['custom'])
+    .default(searchDefaults.range)
+    .catch(searchDefaults.range),
+  /** The person's own days, instead of `range`. */
+  from: z.iso.date().optional().catch(undefined),
+  to: z.iso.date().optional().catch(undefined),
+  compare: z.enum(dashboardComparisons).default('previous').catch('previous'),
+  channelId: z.number().int().positive().optional().catch(undefined),
+  /** What the chart shows. */
+  chart: z.enum(dashboardMetrics).default('sales').catch('sales'),
+  /** What makes a product a best seller. */
+  best: z.enum(bestSellerOrders).default('sales').catch('sales'),
 })
 
 export const Route = createFileRoute('/_app/dashboard')({
   validateSearch: dashboardSearchSchema,
   // Default values stay out of the URL, so `/dashboard` and `/dashboard?range=30d` are one link.
   search: { middlewares: [stripSearchParams(searchDefaults)] },
-  loaderDeps: ({ search: { range } }) => ({ range }),
+  loaderDeps: ({ search: { range, from, to, compare, channelId } }) => ({
+    period: { range, from, to, compare, channelId },
+  }),
   // Runs only when the loader deps change. The loader prefetches these exact
   // options and the components subscribe to them, so the two can't drift apart.
-  context: ({ deps: { range } }) => ({
-    summaryQueryOptions: dashboardQueries.summary(range),
+  context: ({ deps: { period } }) => ({
+    summaryQueryOptions: dashboardQueries.summary(period),
   }),
   loader: async ({ context: { queryClient, summaryQueryOptions, auth } }) => {
+    const reports = allows(auth.getUser(), 'reports.view')
+    if (reports) deferQuery(queryClient, allChannelsQuery)
     await Promise.all([
       loadQuery(queryClient, dashboardQueries.todo),
-      allows(auth.getUser(), 'reports.view') && loadQuery(queryClient, summaryQueryOptions),
+      reports && loadQuery(queryClient, summaryQueryOptions),
     ])
   },
   head: () => ({ meta: [{ title: pageTitle('Tổng quan') }] }),
   pendingComponent: DashboardPending,
   component: DashboardPage,
 })
-
-const ranges: Record<DashboardRange, { label: string; description: string; previous: string }> = {
-  today: {
-    label: 'Hôm nay',
-    description: 'Hôm nay đến giờ này, so với hôm qua cùng giờ.',
-    previous: 'cùng giờ hôm qua',
-  },
-  '7d': daysRange(7),
-  '30d': daysRange(30),
-  '90d': daysRange(90),
-}
-
-function daysRange(days: number) {
-  return {
-    label: `${days} ngày`,
-    description: `${days} ngày gần đây, so với ${days} ngày trước đó.`,
-    previous: `${days} ngày trước`,
-  }
-}
-
-/** The orders that the numbers for these days count. */
-const ordersBetween = (from: string, to: string) =>
-  ({ to: '/orders', search: { from, to, state: 'valid' } }) as const
 
 function DashboardPage() {
   const { data: todo } = useSuspenseQuery(dashboardQueries.todo)
@@ -88,65 +101,69 @@ function DashboardPage() {
   )
 }
 
+/** The orders that the numbers for these days count. */
+function useOrdersBetween() {
+  const { channelId } = Route.useSearch()
+  const can = usePermissions()
+  return (from: string, to: string, delivery?: 'refused') =>
+    can('orders.view')
+      ? ({ to: '/orders', search: { from, to, state: 'valid', channelId, delivery } } as const)
+      : undefined
+}
+
+/** "28/11/2026 đến 27/12/2026" */
+const days = (from: string, to: string) =>
+  from === to ? formatDay(from) : `${formatDay(from)} đến ${formatDay(to)}`
+
 function Sales() {
   const { summaryQueryOptions } = Route.useRouteContext()
   const { data: summary } = useSuspenseQuery(summaryQueryOptions)
-  const { range } = Route.useSearch()
+  const { data: todo } = useSuspenseQuery(dashboardQueries.todo)
+  const { chart, best, channelId } = Route.useSearch()
   const can = usePermissions()
   const refreshing = useIsRefreshing()
-  const today = range === 'today'
-  const chartTitle = today ? 'Doanh thu thuần theo giờ' : 'Doanh thu thuần theo ngày'
+  const ordersBetween = useOrdersBetween()
+  const { from, to, previousFrom, previousTo, profit, channels } = summary
 
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">Tình hình bán hàng</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{ranges[range].description}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {days(from, to)}, so với {days(previousFrom, previousTo)}
+          </p>
         </div>
-        <SegmentedControl label="Khoảng thời gian">
-          {dashboardRanges.map((value) => (
-            <SegmentLink
-              key={value}
-              from={Route.fullPath}
-              search={(prev) => ({ ...prev, range: value })}
-              activeOptions={{ exact: true }}
-              resetScroll={false}
-            >
-              {ranges[value].label}
-            </SegmentLink>
-          ))}
-        </SegmentedControl>
+        <PeriodPicker summary={summary} />
       </div>
 
       {/* Short reloads keep the previous numbers on screen, dimmed, instead of a skeleton. */}
       <div className={cn('space-y-6 transition-opacity', refreshing && 'opacity-60')}>
-        <KpiGrid summary={summary} range={range} />
+        <KpiGrid summary={summary} />
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-6">
-            <Card>
-              <CardHeader title={chartTitle} />
-              <ColumnChart
-                title={chartTitle}
-                series={
-                  today
-                    ? { value: 'Hôm nay', previous: 'Hôm qua' }
-                    : { value: ranges[range].label, previous: ranges[range].previous }
-                }
-                pointLabel={today ? 'Giờ' : 'Ngày'}
-                data={summary.points.map((point) => ({
-                  key: `${point.date} ${point.hour}`,
-                  label: `${point.hour === null ? formatDayLong(point.date) : `${point.hour}h đến ${point.hour + 1}h`}, ${formatCount(point.orders)} đơn hàng`,
-                  axisLabel: point.hour === null ? formatDayShort(point.date) : `${point.hour}h`,
-                  value: point.sales,
-                  previous: point.previousSales,
-                  link: can('orders.view') ? ordersBetween(point.date, point.date) : undefined,
-                }))}
-                formatValue={formatMoney}
-                formatTick={formatMoneyCompact}
-              />
-            </Card>
-            {can('orders.view') && <LatestOrders count={5} />}
+            {/* Someone's link can ask for a profit that this person may not see. */}
+            <SalesChart
+              summary={summary}
+              metric={chart === 'profit' && !profit ? 'sales' : chart}
+            />
+            <div className="grid items-start gap-6 md:grid-cols-2 md:*:only:col-span-2">
+              {(channels.length > 1 || channelId !== undefined) && (
+                <Card>
+                  <CardHeader title="Theo kênh bán" />
+                  <Channels channels={channels} />
+                </Card>
+              )}
+              <Card>
+                <CardHeader title="Cần để mắt" />
+                <Attention
+                  summary={summary}
+                  stock={todo.stock}
+                  refusedLink={ordersBetween(from, to, 'refused')}
+                />
+              </Card>
+            </div>
+            {can('orders.view') && <LatestOrders channelId={channelId} count={5} />}
           </div>
           <div className="min-w-0 space-y-6">
             <Card>
@@ -154,8 +171,31 @@ function Sales() {
               <Breakdown summary={summary} />
             </Card>
             <Card>
-              <CardHeader title="Bán chạy nhất" />
-              <BestSellers products={summary.bestSellers} />
+              <CardHeader
+                title="Bán chạy nhất"
+                actions={
+                  <SegmentedControl label="Xếp theo">
+                    {bestSellerOrders.map(
+                      (by) =>
+                        (by !== 'profit' || profit) && (
+                          <SegmentLink
+                            key={by}
+                            from={Route.fullPath}
+                            search={(prev) => ({ ...prev, best: by })}
+                            activeOptions={{ exact: true }}
+                            resetScroll={false}
+                          >
+                            {bestSellerLabels[by]}
+                          </SegmentLink>
+                        ),
+                    )}
+                  </SegmentedControl>
+                }
+              />
+              <BestSellers
+                products={summary.bestSellers}
+                by={best === 'profit' && !profit ? 'sales' : best}
+              />
             </Card>
           </div>
         </div>
@@ -164,16 +204,103 @@ function Sales() {
   )
 }
 
-function KpiGrid({ summary, range }: { summary: DashboardSummary; range: DashboardRange }) {
-  const comparison = `so với ${ranges[range].previous}`
-  const { sales, orders, customers, profit, points } = summary
+const metrics: Record<
+  DashboardMetric,
+  { label: string; title: string; format: (n: number) => string; tick: (n: number) => string }
+> = {
+  sales: {
+    label: 'Doanh thu',
+    title: 'Doanh thu thuần',
+    format: formatMoney,
+    tick: formatMoneyCompact,
+  },
+  profit: { label: 'Lãi gộp', title: 'Lãi gộp', format: formatMoney, tick: formatMoneyCompact },
+  orders: { label: 'Số đơn', title: 'Số đơn', format: formatCount, tick: formatCountCompact },
+}
+
+type Point = DashboardSummary['points'][number]
+
+/** How the chart calls a step: an hour, a day, a month or a part of one. */
+function pointNames({ date, until, hour }: Point) {
+  if (hour !== null) return { label: `${hour}h đến ${hour + 1}h`, axisLabel: `${hour}h` }
+  if (date === until) return { label: formatDayLong(date), axisLabel: formatDayShort(date) }
+  return { label: days(date, until), axisLabel: formatMonth(date) }
+}
+
+function SalesChart({ summary, metric }: { summary: DashboardSummary; metric: DashboardMetric }) {
+  const { compare } = Route.useSearch()
+  const ordersBetween = useOrdersBetween()
+  const { points, profit } = summary
+  const { title, format, tick } = metrics[metric]
+  const unit =
+    points[0].hour !== null
+      ? 'Giờ'
+      : points.some(({ date, until }) => date !== until)
+        ? 'Tháng'
+        : 'Ngày'
+  const chartTitle = `${title} theo ${unit.toLowerCase()}`
+  return (
+    <Card>
+      <CardHeader
+        title={chartTitle}
+        actions={
+          <SegmentedControl label="Biểu đồ">
+            {dashboardMetrics.map(
+              (one) =>
+                (one !== 'profit' || profit) && (
+                  <SegmentLink
+                    key={one}
+                    from={Route.fullPath}
+                    search={(prev) => ({ ...prev, chart: one })}
+                    activeOptions={{ exact: true }}
+                    resetScroll={false}
+                  >
+                    {metrics[one].label}
+                  </SegmentLink>
+                ),
+            )}
+          </SegmentedControl>
+        }
+      />
+      <ColumnChart
+        title={chartTitle}
+        series={{ value: 'Kỳ này', previous: compare === 'year' ? 'Năm trước' : 'Kỳ trước' }}
+        pointLabel={unit}
+        data={points.map((point) => {
+          const { label, axisLabel } = pointNames(point)
+          const previous = {
+            sales: point.previousSales,
+            profit: point.previousProfit,
+            orders: point.previousOrders,
+          }
+          return {
+            key: `${point.date} ${point.hour}`,
+            label: metric === 'orders' ? label : `${label}, ${formatCount(point.orders)} đơn hàng`,
+            axisLabel,
+            value: point[metric] ?? 0,
+            previous: previous[metric] ?? 0,
+            link: ordersBetween(point.date, point.until),
+          }
+        })}
+        formatValue={format}
+        formatTick={tick}
+      />
+    </Card>
+  )
+}
+
+function KpiGrid({ summary }: { summary: DashboardSummary }) {
+  const { compare } = Route.useSearch()
+  const ordersBetween = useOrdersBetween()
+  const comparison = compare === 'year' ? 'so với năm trước' : 'so với kỳ trước'
+  const { sales, orders, returning, profit, from, to } = summary
   const average = (period: 'current' | 'previous') =>
     orders[period] === 0 ? 0 : Math.round(sales[period] / orders[period])
   const averages = { current: average('current'), previous: average('previous') }
-  const can = usePermissions()
-  const link = can('orders.view')
-    ? ordersBetween(points[0].date, points[points.length - 1].date)
-    : undefined
+  const share = (period: 'current' | 'previous') =>
+    returning.of[period] === 0 ? 0 : returning.count[period] / returning.of[period]
+  const shares = { current: share('current'), previous: share('previous') }
+  const link = ordersBetween(from, to)
   return (
     <dl
       className={cn(
@@ -213,233 +340,15 @@ function KpiGrid({ summary, range }: { summary: DashboardSummary; range: Dashboa
         comparison={comparison}
       />
       <StatTile
-        label="Khách hàng mới"
-        value={formatCount(customers.current)}
-        change={customers}
+        label="Khách mua lại"
+        value={returning.of.current === 0 ? '–' : formatShare(shares.current)}
+        hint={`${formatCount(returning.count.current)} trong ${formatCount(returning.of.current)} khách`}
+        // Without customers on either side there's no share to compare.
+        change={returning.of.current > 0 && returning.of.previous > 0 ? shares : undefined}
+        formatChange={formatPoints}
         comparison={comparison}
-        // Its list starts with the newest.
-        link={can('customers.view') ? { to: '/customers' } : undefined}
       />
     </dl>
-  )
-}
-
-/** How the net sales come about, and what customers paid on top of them. */
-function Breakdown({ summary: { sales, profit, breakdown } }: { summary: DashboardSummary }) {
-  const { goods, discounts, returns, shipping, tax, adjustments, total } = breakdown
-  const margin = profit && profit.sales > 0 ? formatShare(profit.current / profit.sales) : undefined
-  return (
-    <dl className="px-5 pt-2 pb-4 text-sm">
-      <Amount label="Tiền hàng" value={goods} />
-      <Amount label="Giảm giá" value={-discounts} />
-      <Amount label="Hàng trả hoặc bỏ khỏi đơn" value={-returns} />
-      <Amount label="Doanh thu thuần" value={sales.current} sum />
-      {profit && (
-        <>
-          <Amount label="Giá vốn" value={profit.current - profit.sales} />
-          {profit.unknownCost > 0 && (
-            <Amount
-              label={`${formatCount(profit.unknownCost)} đơn thiếu giá vốn, chưa tính`}
-              value={profit.sales - sales.current}
-            />
-          )}
-          <Amount
-            label="Lãi gộp"
-            hint={margin && `${margin} doanh thu thuần`}
-            value={profit.current}
-            sum
-          />
-        </>
-      )}
-      <Amount label="Phí giao hàng" value={shipping} />
-      <Amount label="Thuế" value={tax} />
-      {adjustments !== 0 && <Amount label="Hoàn thêm cho khách" value={-adjustments} />}
-      <Amount
-        label="Tổng khách phải trả"
-        hint="Doanh thu thuần, phí giao và thuế"
-        value={total}
-        sum
-      />
-    </dl>
-  )
-}
-
-function Amount({
-  label,
-  hint,
-  value,
-  sum = false,
-}: {
-  label: string
-  hint?: string
-  value: number
-  /** The result of the rows above. */
-  sum?: boolean
-}) {
-  return (
-    <div
-      className={cn(
-        'flex items-start justify-between gap-4 py-1.5',
-        sum && 'mb-2 border-t border-border font-semibold last:mb-0',
-      )}
-    >
-      <dt>
-        {label}
-        {hint && <span className="block font-normal text-muted-foreground">{hint}</span>}
-      </dt>
-      <dd className="shrink-0 tabular-nums">{formatMoney(value)}</dd>
-    </div>
-  )
-}
-
-/** What's waiting right now, whatever the period below. */
-function Todo({ todo: { orders, lowStock } }: { todo: DashboardTodo }) {
-  const items: Array<TodoItemProps> = []
-  if (orders) {
-    items.push(
-      {
-        label: 'Đơn chờ giao',
-        count: orders.toShip,
-        link: needing('shipping'),
-        urgent: {
-          count: orders.lateToShip,
-          text: `${formatCount(orders.lateToShip)} đơn từ ${formatDayShort(orders.lateUntil)} về trước`,
-          link: { to: '/orders', search: { needs: 'shipping', to: orders.lateUntil } },
-        },
-      },
-      {
-        label: 'Đơn chờ thu tiền',
-        count: orders.unpaid,
-        amount: orders.unpaidAmount,
-        link: needing('payment'),
-        urgent: {
-          count: orders.deliveredUnpaid,
-          text: `${formatCount(orders.deliveredUnpaid)} đơn đã giao: ${formatMoney(orders.deliveredUnpaidAmount)}`,
-          link: { to: '/orders', search: { needs: 'payment', delivery: 'delivered' } },
-        },
-      },
-      {
-        label: 'Khách chờ hoàn tiền',
-        count: orders.owed,
-        amount: orders.owedAmount,
-        link: needing('refund'),
-      },
-      {
-        label: 'Đơn đang trả hàng',
-        count: orders.openReturns,
-        link: needing('return'),
-        urgent: {
-          count: orders.refusedReturns,
-          text: `${formatCount(orders.refusedReturns)} đơn khách không nhận`,
-          link: { to: '/orders', search: { needs: 'return', delivery: 'refused' } },
-        },
-      },
-      {
-        label: 'Giỏ hàng bỏ dở',
-        count: orders.abandonedCarts,
-        amount: orders.abandonedAmount,
-        link: { to: '/drafts', search: { kind: 'abandoned' } },
-      },
-    )
-  }
-  if (lowStock !== null) {
-    items.push({
-      label: 'Biến thể sắp hết hàng',
-      count: lowStock,
-      link: { to: '/inventory', search: { low: 'true' } },
-    })
-  }
-  if (items.length === 0) return null
-  return (
-    <Card>
-      <CardHeader title="Việc cần làm" />
-      <ul className="grid px-2 pt-2 pb-2 lg:auto-cols-fr lg:grid-flow-col lg:pt-1 lg:pb-3">
-        {items.map((item) => (
-          <TodoItem key={item.label} {...item} />
-        ))}
-      </ul>
-    </Card>
-  )
-}
-
-type TodoLink = Pick<LinkProps, 'to' | 'search'>
-
-interface TodoItemProps {
-  label: string
-  count: number
-  amount?: number
-  link: TodoLink
-  /** The part of them that can't wait. */
-  urgent?: { count: number; text: string; link: TodoLink }
-}
-
-function TodoItem({ label, count, amount, link, urgent }: TodoItemProps) {
-  return (
-    <li
-      className={cn(
-        'relative flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-1.5 text-sm hover:bg-muted/50',
-        'lg:flex-col-reverse lg:items-start lg:justify-end lg:gap-1 lg:py-2',
-        // Nothing to do here, so it steps back.
-        count === 0 && 'text-muted-foreground',
-      )}
-    >
-      <div>
-        <Link {...link} className="after:absolute after:inset-0 after:rounded-md">
-          {label}
-        </Link>
-        {amount !== undefined && count > 0 && (
-          <span className="block text-muted-foreground">{formatMoney(amount)}</span>
-        )}
-        {urgent && urgent.count > 0 && (
-          <Link
-            {...urgent.link}
-            className="relative block font-medium text-warning hover:underline pointer-coarse:py-2"
-          >
-            {urgent.text}
-          </Link>
-        )}
-      </div>
-      <span className={cn('text-lg tabular-nums lg:text-2xl', count > 0 && 'font-semibold')}>
-        {formatCount(count)}
-      </span>
-    </li>
-  )
-}
-
-const needing = (needs: OrderNeed) => ({ to: '/orders', search: { needs } }) as const
-
-function BestSellers({ products }: { products: DashboardSummary['bestSellers'] }) {
-  if (products.length === 0) {
-    return (
-      <p className="px-5 pt-3 pb-5 text-sm text-muted-foreground">
-        Chưa bán được gì trong thời gian này.
-      </p>
-    )
-  }
-  return (
-    <ul className="divide-y divide-divider px-5 pb-2 text-sm">
-      {products.map(({ productId, title, imageId, quantity, sales }) => (
-        <li key={productId ?? title} className="flex items-center gap-3 py-2.5">
-          <Thumbnail imageId={imageId} />
-          <div className="min-w-0 flex-1">
-            {productId === null ? (
-              title
-            ) : (
-              <AreaLink
-                needs="products.view"
-                to="/products/$productId"
-                params={{ productId }}
-                className="font-medium hover:underline"
-              >
-                {title}
-              </AreaLink>
-            )}
-            <p className="text-muted-foreground">Đã bán {formatCount(quantity)}</p>
-          </div>
-          <span className="shrink-0 tabular-nums">{formatMoney(sales)}</span>
-        </li>
-      ))}
-    </ul>
   )
 }
 
@@ -452,9 +361,9 @@ function DashboardPending() {
       <Card className="p-5">
         <Skeleton className="h-52 w-full lg:h-24" />
       </Card>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        {Array.from({ length: 4 }, (_, index) => (
-          <Card key={index} className="space-y-3 px-5 py-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+        {Array.from({ length: 5 }, (_, index) => (
+          <Card key={index} className="space-y-3 px-5 py-4 max-xl:first:col-span-2">
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-8 w-28" />
             <Skeleton className="h-4 w-36" />

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/vanthao03596/tanstack-admin/api/internal/demo"
@@ -518,11 +519,16 @@ func TestDemoShop(t *testing.T) {
 		Profit        *struct{ Current, Sales, UnknownCost int64 }
 		Breakdown     struct{ Goods, Discounts, Returns, Shipping, Tax, Adjustments, Total int64 }
 		Points        []struct {
-			Date                         string
+			Date, Until                  string
 			Hour                         *int
 			Sales, Orders, PreviousSales int64
 		}
-		BestSellers []struct{ ImageID *string }
+		Channels    []struct{ ID, Sales, Orders int64 }
+		BestSellers []struct {
+			ImageID *string
+			Profit  *int64
+		}
+		Returning, Refused, Returned struct{ Count, Of struct{ Current int64 } }
 	}
 	// Each number on the to-do list opens a list with exactly that many rows.
 	var todo struct {
@@ -530,7 +536,10 @@ func TestDemoShop(t *testing.T) {
 			ToShip, LateToShip, Unpaid, DeliveredUnpaid, Owed, OpenReturns, RefusedReturns, AbandonedCarts int
 			LateUntil                                                                                      string
 		}
-		LowStock int
+		Stock struct {
+			Low, Idle int
+			IdleValue *int
+		}
 	}
 	b.want(200, "GET", "/v1/dashboard/todo", "").decode(t, &todo)
 	// So does each tab above the orders.
@@ -550,7 +559,7 @@ func TestDemoShop(t *testing.T) {
 		"orders?needs=shipping": todo.Orders.ToShip, "orders?needs=shipping&to=" + todo.Orders.LateUntil: todo.Orders.LateToShip,
 		"orders?needs=payment": todo.Orders.Unpaid, "orders?needs=payment&delivery=delivered": todo.Orders.DeliveredUnpaid,
 		"orders?needs=refund": todo.Orders.Owed, "orders?needs=return": todo.Orders.OpenReturns, "orders?needs=return&delivery=refused": todo.Orders.RefusedReturns,
-		"draft-orders?kind=abandoned": todo.Orders.AbandonedCarts, "inventory?low=true": todo.LowStock,
+		"draft-orders?kind=abandoned": todo.Orders.AbandonedCarts, "inventory?low=true": todo.Stock.Low, "inventory?idle=true": todo.Stock.Idle,
 	} {
 		var list struct{ Total int }
 		b.want(200, "GET", "/v1/"+path, "").decode(t, &list)
@@ -558,9 +567,20 @@ func TestDemoShop(t *testing.T) {
 			t.Errorf("%s has %d rows, the dashboard says %d", path, list.Total, want)
 		}
 	}
-	for period, points := range map[string]int{"today": 24, "7d": 7, "30d": 30, "90d": 90} {
+	if todo.Stock.IdleValue == nil || *todo.Stock.IdleValue == 0 {
+		t.Errorf("stock: %+v", todo.Stock)
+	}
+	tomorrow := time.Now().AddDate(0, 0, 1)
+	for period, points := range map[string]int{
+		"today": 24, "7d": 7, "30d": 30, "90d": 90, "30d&channelId=1": 30, "30d&compare=year": 30, "month": 0, "last_month": 0,
+		// Longer than the shop exists, by month.
+		"30d&from=" + tomorrow.AddDate(0, 0, -300).Format(time.DateOnly): 0,
+	} {
 		var s summary
 		b.want(200, "GET", "/v1/dashboard/summary?range="+period, "").decode(t, &s)
+		if points == 0 {
+			points = len(s.Points)
+		}
 		if len(s.Points) != points || (s.Points[0].Hour != nil) != (period == "today") {
 			t.Fatalf("%s: points = %+v", period, s.Points)
 		}
@@ -569,10 +589,10 @@ func TestDemoShop(t *testing.T) {
 			sales, orders, previous = sales+p.Sales, orders+p.Orders, previous+p.PreviousSales
 		}
 		// The chart shows all of the period before; the comparison stops at this time of day.
-		if sales != s.Sales.Current || orders != s.Orders.Current || previous < s.Sales.Previous {
+		if sales != s.Sales.Current || orders != s.Orders.Current || previous < s.Sales.Previous && period != "last_month" {
 			t.Errorf("%s: sales %d of %d, orders %d of %d, before %d of %d", period, sales, s.Sales.Current, orders, s.Orders.Current, s.Sales.Previous, previous)
 		}
-		if period == "30d" && (orders == 0 || s.Orders.Previous == 0 || len(s.BestSellers) != 5 || s.BestSellers[0].ImageID == nil) {
+		if period == "30d" && (orders == 0 || s.Orders.Previous == 0 || len(s.BestSellers) < 5 || s.BestSellers[0].ImageID == nil || s.BestSellers[0].Profit == nil) {
 			t.Errorf("summary = %+v", s)
 		}
 		if d := s.Breakdown; d.Goods-d.Discounts-d.Returns != s.Sales.Current || s.Sales.Current+d.Shipping+d.Tax-d.Adjustments != d.Total {
@@ -582,10 +602,26 @@ func TestDemoShop(t *testing.T) {
 			t.Errorf("%s: profit %+v of %d", period, s.Profit, s.Sales.Current)
 		}
 		// The numbers open a list of exactly those orders.
+		channel := ""
+		if _, id, ok := strings.Cut(period, "&channelId="); ok {
+			channel = "&channelId=" + id
+		}
 		var list struct{ Total int64 }
-		b.want(200, "GET", "/v1/orders?state=valid&from="+s.Points[0].Date+"&to="+s.Points[points-1].Date, "").decode(t, &list)
+		b.want(200, "GET", "/v1/orders?state=valid&from="+s.Points[0].Date+"&to="+s.Points[points-1].Until+channel, "").decode(t, &list)
 		if list.Total != orders {
 			t.Errorf("%s: %d orders in the list, %d on the dashboard", period, list.Total, orders)
+		}
+		var ofChannels, ordersOfChannels int64
+		for _, c := range s.Channels {
+			ofChannels, ordersOfChannels = ofChannels+c.Sales, ordersOfChannels+c.Orders
+		}
+		if one := channel != ""; !one && (ofChannels != sales || ordersOfChannels != orders) || one && (len(s.Channels) < 2 || s.Orders.Current >= ordersOfChannels) {
+			t.Errorf("%s: %d of %d in %+v", period, sales, ofChannels, s.Channels)
+		}
+		for name, rate := range map[string]struct{ Count, Of struct{ Current int64 } }{"returning": s.Returning, "refused": s.Refused, "returned": s.Returned} {
+			if rate.Count.Current > rate.Of.Current || rate.Of.Current > orders || period == "90d" && rate.Count.Current == 0 {
+				t.Errorf("%s: %s %+v", period, name, rate)
+			}
 		}
 		if period == "7d" {
 			day := s.Points[3]
