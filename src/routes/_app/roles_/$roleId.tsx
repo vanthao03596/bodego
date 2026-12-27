@@ -25,7 +25,7 @@ export const Route = createFileRoute('/_app/roles_/$roleId')({
   head: ({ loaderData }) => ({
     meta: [{ title: pageTitle(loaderData?.name ?? 'Vai trò', 'Vai trò') }],
   }),
-  pendingComponent: RecordPending,
+  pendingComponent: () => <RecordPending className="max-w-short" />,
   notFoundComponent: () => (
     <NotFoundPanel
       title="Không tìm thấy vai trò"
@@ -53,7 +53,7 @@ function RolePage() {
       : 'Chưa nhân viên nào có vai trò này.'
 
   return (
-    <div key={role.id} className="max-w-4xl space-y-page">
+    <div key={role.id} className="max-w-short space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/roles" variant="ghost" size="sm" className="flush-l">

@@ -52,7 +52,7 @@ function PriceListPage() {
 
   return (
     // Another price list is another form.
-    <div key={record.id} className="space-y-page">
+    <div key={record.id} className="max-w-record space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/price-lists" variant="ghost" size="sm" className="flush-l">

@@ -294,9 +294,16 @@ use in classes. Change a step there, and it changes everywhere.
 | `--page-gap`          | `space-y-page`, `gap-page`  | between the parts of a page, and between cards (24px)   |
 | `--card-inset`        | `px-card`, `p-card`         | the edge of a card, and of a table's outer cells (20px) |
 | `--label-height`      | `mt-label`                  | a button beside a field with a label (26px)             |
+| `--page-width`        | none: every page has it     | the most a list or the overview grows to (1600px)       |
+| `--record-width`      | `max-w-record`              | a page about one record (1200px)                        |
+| `--short-width`       | `max-w-short`               | the short tables and forms of the settings (1000px)     |
+| `--aside-width`       | `grid-cols-aside`           | the column beside a record (320px)                      |
 
 - `h-control` is the touch height on a touchscreen by itself, so it needs no `pointer-coarse:`.
-- A page that isn't full width sets its `max-w-*` on the whole page, heading included.
+- Pages stop growing at a width and are centered beyond it. One that needs less than a list does
+  sets its `max-w-*` on the whole page, heading included.
+- Beside a record goes what is about it (customer, status, history). What people work on, such as
+  the products and payment of an order, goes in the main column.
 - Inside a card, `gap-4` between fields, `gap-2` between checkboxes and between buttons.
 - A `ghost` button at the edge of a page or card gets `flush-l` or `flush-r`, so that its text, not
   its invisible box, lines up.

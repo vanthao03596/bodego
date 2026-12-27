@@ -27,7 +27,7 @@ export const Route = createFileRoute('/_app/channels')({
     await loadQuery(context.queryClient, allChannelsQuery)
   },
   head: () => ({ meta: [{ title: pageTitle('Kênh bán hàng') }] }),
-  pendingComponent: () => <ListSkeleton />,
+  pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: ChannelsPage,
 })
 

@@ -12,7 +12,7 @@ import { ZoneForm } from './-components/zone-form'
 
 export const Route = createFileRoute('/_app/shipping_/new')({
   head: () => ({ meta: [{ title: pageTitle('Thêm khu vực', 'Vận chuyển') }] }),
-  pendingComponent: RecordPending,
+  pendingComponent: () => <RecordPending className="max-w-short" />,
   component: NewZonePage,
 })
 
@@ -29,7 +29,7 @@ function NewZonePage() {
   const saving = create.isPending || create.isSuccess
 
   return (
-    <div className="max-w-4xl space-y-page">
+    <div className="max-w-short space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/shipping" variant="ghost" size="sm" className="flush-l">

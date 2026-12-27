@@ -15,7 +15,7 @@ export const Route = createFileRoute('/_app/categories')({
     await loadQuery(context.queryClient, allCategoriesQuery)
   },
   head: () => ({ meta: [{ title: pageTitle('Danh mục') }] }),
-  pendingComponent: () => <ListSkeleton />,
+  pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: CategoriesPage,
 })
 

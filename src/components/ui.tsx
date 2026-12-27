@@ -161,9 +161,9 @@ export function DescriptionList({
 }
 
 /** A generic pending state for a list or table. */
-export function ListSkeleton({ rows = 8 }: { rows?: number }) {
+export function ListSkeleton({ rows = 8, className }: { rows?: number; className?: string }) {
   return (
-    <Card className="divide-y divide-divider" aria-busy="true">
+    <Card className={cn('divide-y divide-divider', className)} aria-busy="true">
       {Array.from({ length: rows }, (_, index) => (
         // As high as a row of a table, so that the page doesn't jump.
         <div key={index} className="flex items-center gap-4 px-card py-2.5">
