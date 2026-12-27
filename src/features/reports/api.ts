@@ -4,8 +4,12 @@ import type { ZodType } from 'zod'
 import { http } from '../../lib/api/http'
 import type { QueryParams } from '../../lib/api/types'
 import {
+  buyerReportSchema,
+  discountReportSchema,
   paymentListSchema,
   paymentReportSchema,
+  returnReasonsSchema,
+  returnReportSchema,
   salesReportSchema,
   stockHealthSchema,
   stockReportSchema,
@@ -35,3 +39,7 @@ export const taxReport = report('tax', taxReportSchema)
 export const taxDocuments = report('tax/entries', taxDocumentsSchema)
 export const stockReport = report('stock', stockReportSchema)
 export const stockHealth = report('stock-health', stockHealthSchema)
+export const returnReport = report('returns', returnReportSchema)
+export const returnReasonReport = report('returns/reasons', returnReasonsSchema)
+export const discountReport = report('discounts', discountReportSchema)
+export const buyerReport = report('customers', buyerReportSchema)

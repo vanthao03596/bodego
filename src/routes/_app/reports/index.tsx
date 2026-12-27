@@ -19,6 +19,21 @@ const groups = [
         label: 'Bán hàng và lãi gộp',
         about: 'Theo ngày, sản phẩm, danh mục, kênh bán, khu vực và khách hàng.',
       },
+      {
+        to: '/reports/returns',
+        label: 'Hoàn và hủy',
+        about: 'Bao nhiêu đơn bị hủy, không nhận, trả lại, vì sao, ở sản phẩm và khu vực nào.',
+      },
+      {
+        to: '/reports/discounts',
+        label: 'Hiệu quả khuyến mãi',
+        about: 'Mỗi mã có bao nhiêu đơn, đã giảm bao nhiêu, mang về bao nhiêu doanh thu.',
+      },
+      {
+        to: '/reports/customers',
+        label: 'Khách mới và quay lại',
+        about: 'Số khách và doanh thu của từng nhóm qua từng tháng.',
+      },
     ]),
   },
   {

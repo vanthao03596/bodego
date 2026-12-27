@@ -53,7 +53,8 @@ const numbers = {
   unknownCost: z.number().nullable(),
 }
 
-const salesRowSchema = z.object({
+/** What a row is about, in a report by product, day, province... */
+const subjectSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
   variant: z.string().nullable(),
@@ -66,8 +67,10 @@ const salesRowSchema = z.object({
   categoryId: z.number().int().nullable(),
   channelId: z.number().int().nullable(),
   customerId: z.number().int().nullable(),
-  ...numbers,
 })
+export type Subject = z.infer<typeof subjectSchema>
+
+const salesRowSchema = subjectSchema.extend(numbers)
 export type SalesRow = z.infer<typeof salesRowSchema>
 
 export const salesReportSchema = pageSchema(salesRowSchema).and(
@@ -290,3 +293,114 @@ export const stockHealthSchema = pageSchema(stockHealthRowSchema).and(
     }),
   }),
 )
+
+export const returnSubjects = ['product', 'variant', 'category', 'city', 'channel'] as const
+/** What a row of the report on returns is: also a step of time, or a reason. */
+export const returnGroups = [...returnSubjects, ...salesUnits, 'reason'] as const
+export const returnSortKeys = [
+  'returned',
+  'name',
+  'orders',
+  'cancelled',
+  'refused',
+  'cancelledGoods',
+  'returnedGoods',
+] as const
+export type ReturnSortKey = (typeof returnSortKeys)[number]
+
+const returnNumbers = {
+  /** Also the cancelled ones, which the other reports leave out. */
+  orders: z.number(),
+  cancelled: z.number(),
+  /** A parcel came to the customer, who took it or `refused` it. */
+  reached: z.number(),
+  refused: z.number(),
+  delivered: z.number(),
+  /** Of the delivered ones. */
+  returned: z.number(),
+  cancelledGoods: z.number(),
+  returnedGoods: z.number(),
+  /** Why customers send it back, most of the time. */
+  reason: z.string().nullable(),
+}
+const returnRowSchema = subjectSchema.extend(returnNumbers)
+export type ReturnRow = z.infer<typeof returnRowSchema>
+export const returnReportSchema = pageSchema(returnRowSchema).and(
+  z.object({ ...days, totals: z.object(returnNumbers) }),
+)
+
+const returnReasonSchema = z.object({
+  kind: z.enum(['cancelled', 'refused', 'returned']),
+  reason: z.string(),
+  orders: z.number(),
+  /** Units. */
+  quantity: z.number(),
+  /** The units of all reasons of this kind. */
+  of: z.number(),
+})
+export type ReturnReasonRow = z.infer<typeof returnReasonSchema>
+export const returnReasonsSchema = pageSchema(returnReasonSchema).and(z.object(days))
+
+export const discountSortKeys = [
+  'sales',
+  'title',
+  'code',
+  'orders',
+  'products',
+  'shipping',
+  'amount',
+] as const
+export type DiscountSortKey = (typeof discountSortKeys)[number]
+
+const discountNumbers = {
+  orders: z.number(),
+  products: z.number(),
+  shipping: z.number(),
+  /** products + shipping, as customers see it. */
+  amount: z.number(),
+  /** Of those orders, after discounts and returns. */
+  sales: z.number(),
+}
+const discountRowSchema = z.object({
+  id: z.string(),
+  /** Null if it was deleted since. */
+  discountId: z.number().int().nullable(),
+  title: z.string(),
+  code: z.string().nullable(),
+  /** Customers don't enter a code. */
+  automatic: z.boolean(),
+  ...discountNumbers,
+})
+export type DiscountRow = z.infer<typeof discountRowSchema>
+export const discountReportSchema = pageSchema(discountRowSchema).and(
+  z.object({
+    ...days,
+    /** Each order once, also if it's in two rows. */
+    totals: z.object(discountNumbers),
+    /** Also those without a discount. */
+    allOrders: z.number(),
+    allSales: z.number(),
+  }),
+)
+
+const buyerNumbers = {
+  buyers: z.number(),
+  /** Their first order is among these. */
+  new: z.number(),
+  /** They had ordered before. Someone can be in both. */
+  returning: z.number(),
+  firstOrders: z.number(),
+  repeatOrders: z.number(),
+  firstSales: z.number(),
+  repeatSales: z.number(),
+  /** Of customers who were deleted. */
+  otherOrders: z.number(),
+  otherSales: z.number(),
+  sales: z.number(),
+}
+const buyerRowSchema = z.object({ id: z.string(), ...days, ...buyerNumbers })
+export type BuyerRow = z.infer<typeof buyerRowSchema>
+export const buyerReportSchema = pageSchema(buyerRowSchema).and(
+  z.object({ ...days, totals: z.object(buyerNumbers) }),
+)
+export type BuyerReport = z.infer<typeof buyerReportSchema>

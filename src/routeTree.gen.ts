@@ -56,7 +56,10 @@ import { Route as AppProductsIndexRouteImport } from './routes/_app/products/ind
 import { Route as AppProductsProductIdRouteImport } from './routes/_app/products_/$productId'
 import { Route as AppProductsNewRouteImport } from './routes/_app/products_/new'
 import { Route as AppReportsIndexRouteImport } from './routes/_app/reports/index'
+import { Route as AppReportsCustomersRouteImport } from './routes/_app/reports/customers'
+import { Route as AppReportsDiscountsRouteImport } from './routes/_app/reports/discounts'
 import { Route as AppReportsPaymentsRouteImport } from './routes/_app/reports/payments'
+import { Route as AppReportsReturnsRouteImport } from './routes/_app/reports/returns'
 import { Route as AppReportsSalesRouteImport } from './routes/_app/reports/sales'
 import { Route as AppReportsStockRouteImport } from './routes/_app/reports/stock'
 import { Route as AppReportsStockHealthRouteImport } from './routes/_app/reports/stock-health'
@@ -311,9 +314,24 @@ const AppReportsIndexRoute = AppReportsIndexRouteImport.update({
   path: '/reports/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReportsCustomersRoute = AppReportsCustomersRouteImport.update({
+  id: '/reports/customers',
+  path: '/reports/customers',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsDiscountsRoute = AppReportsDiscountsRouteImport.update({
+  id: '/reports/discounts',
+  path: '/reports/discounts',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppReportsPaymentsRoute = AppReportsPaymentsRouteImport.update({
   id: '/reports/payments',
   path: '/reports/payments',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsReturnsRoute = AppReportsReturnsRouteImport.update({
+  id: '/reports/returns',
+  path: '/reports/returns',
   getParentRoute: () => AppRoute,
 } as any)
 const AppReportsSalesRoute = AppReportsSalesRouteImport.update({
@@ -440,7 +458,10 @@ export interface FileRoutesByFullPath {
   '/price-lists/new': typeof AppPriceListsNewRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/products/new': typeof AppProductsNewRoute
+  '/reports/customers': typeof AppReportsCustomersRoute
+  '/reports/discounts': typeof AppReportsDiscountsRoute
   '/reports/payments': typeof AppReportsPaymentsRoute
+  '/reports/returns': typeof AppReportsReturnsRoute
   '/reports/sales': typeof AppReportsSalesRoute
   '/reports/stock': typeof AppReportsStockRoute
   '/reports/stock-health': typeof AppReportsStockHealthRoute
@@ -494,7 +515,10 @@ export interface FileRoutesByTo {
   '/price-lists/new': typeof AppPriceListsNewRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/products/new': typeof AppProductsNewRoute
+  '/reports/customers': typeof AppReportsCustomersRoute
+  '/reports/discounts': typeof AppReportsDiscountsRoute
   '/reports/payments': typeof AppReportsPaymentsRoute
+  '/reports/returns': typeof AppReportsReturnsRoute
   '/reports/sales': typeof AppReportsSalesRoute
   '/reports/stock': typeof AppReportsStockRoute
   '/reports/stock-health': typeof AppReportsStockHealthRoute
@@ -562,7 +586,10 @@ export interface FileRoutesById {
   '/_app/price-lists_/new': typeof AppPriceListsNewRoute
   '/_app/products_/$productId': typeof AppProductsProductIdRoute
   '/_app/products_/new': typeof AppProductsNewRoute
+  '/_app/reports/customers': typeof AppReportsCustomersRoute
+  '/_app/reports/discounts': typeof AppReportsDiscountsRoute
   '/_app/reports/payments': typeof AppReportsPaymentsRoute
+  '/_app/reports/returns': typeof AppReportsReturnsRoute
   '/_app/reports/sales': typeof AppReportsSalesRoute
   '/_app/reports/stock': typeof AppReportsStockRoute
   '/_app/reports/stock-health': typeof AppReportsStockHealthRoute
@@ -630,7 +657,10 @@ export interface FileRouteTypes {
     | '/price-lists/new'
     | '/products/$productId'
     | '/products/new'
+    | '/reports/customers'
+    | '/reports/discounts'
     | '/reports/payments'
+    | '/reports/returns'
     | '/reports/sales'
     | '/reports/stock'
     | '/reports/stock-health'
@@ -684,7 +714,10 @@ export interface FileRouteTypes {
     | '/price-lists/new'
     | '/products/$productId'
     | '/products/new'
+    | '/reports/customers'
+    | '/reports/discounts'
     | '/reports/payments'
+    | '/reports/returns'
     | '/reports/sales'
     | '/reports/stock'
     | '/reports/stock-health'
@@ -751,7 +784,10 @@ export interface FileRouteTypes {
     | '/_app/price-lists_/new'
     | '/_app/products_/$productId'
     | '/_app/products_/new'
+    | '/_app/reports/customers'
+    | '/_app/reports/discounts'
     | '/_app/reports/payments'
+    | '/_app/reports/returns'
     | '/_app/reports/sales'
     | '/_app/reports/stock'
     | '/_app/reports/stock-health'
@@ -1118,11 +1154,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReportsIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/reports/customers': {
+      id: '/_app/reports/customers'
+      path: '/reports/customers'
+      fullPath: '/reports/customers'
+      preLoaderRoute: typeof AppReportsCustomersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports/discounts': {
+      id: '/_app/reports/discounts'
+      path: '/reports/discounts'
+      fullPath: '/reports/discounts'
+      preLoaderRoute: typeof AppReportsDiscountsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/reports/payments': {
       id: '/_app/reports/payments'
       path: '/reports/payments'
       fullPath: '/reports/payments'
       preLoaderRoute: typeof AppReportsPaymentsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports/returns': {
+      id: '/_app/reports/returns'
+      path: '/reports/returns'
+      fullPath: '/reports/returns'
+      preLoaderRoute: typeof AppReportsReturnsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/reports/sales': {
@@ -1419,7 +1476,10 @@ interface AppRouteChildren {
   AppPriceListsNewRoute: typeof AppPriceListsNewRoute
   AppProductsProductIdRoute: typeof AppProductsProductIdRoute
   AppProductsNewRoute: typeof AppProductsNewRoute
+  AppReportsCustomersRoute: typeof AppReportsCustomersRoute
+  AppReportsDiscountsRoute: typeof AppReportsDiscountsRoute
   AppReportsPaymentsRoute: typeof AppReportsPaymentsRoute
+  AppReportsReturnsRoute: typeof AppReportsReturnsRoute
   AppReportsSalesRoute: typeof AppReportsSalesRoute
   AppReportsStockRoute: typeof AppReportsStockRoute
   AppReportsStockHealthRoute: typeof AppReportsStockHealthRoute
@@ -1470,7 +1530,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppPriceListsNewRoute: AppPriceListsNewRoute,
   AppProductsProductIdRoute: AppProductsProductIdRoute,
   AppProductsNewRoute: AppProductsNewRoute,
+  AppReportsCustomersRoute: AppReportsCustomersRoute,
+  AppReportsDiscountsRoute: AppReportsDiscountsRoute,
   AppReportsPaymentsRoute: AppReportsPaymentsRoute,
+  AppReportsReturnsRoute: AppReportsReturnsRoute,
   AppReportsSalesRoute: AppReportsSalesRoute,
   AppReportsStockRoute: AppReportsStockRoute,
   AppReportsStockHealthRoute: AppReportsStockHealthRoute,
