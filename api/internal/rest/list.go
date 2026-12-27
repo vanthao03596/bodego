@@ -44,6 +44,11 @@ type List struct {
 	// Sorts maps the sort values clients may send to column names. Only these
 	// strings ever reach the query. "" is the default. Wrap names in ByText.
 	Sorts map[string]string
+	// PageFirst finds the ids of the page before it reads the other columns, so
+	// that those are worked out for these rows only. For long lists with columns
+	// that take time. It runs SQL twice, so not when SQL has to read everything
+	// before it knows a row, as with GROUP BY, or when id isn't a table's own.
+	PageFirst bool
 }
 
 // Find reads the page that q asks for.
@@ -57,15 +62,25 @@ func Find[T any](ctx context.Context, db DB, q ListQuery, list List) (Page[T], e
 	if q.Dir == "desc" {
 		dir = "DESC"
 	}
-	args := pgx.NamedArgs{"q": q.Q, "limit": q.PageSize, "offset": (q.Page - 1) * q.PageSize}
-	maps.Copy(args, list.Args)
+	named := pgx.NamedArgs{"q": q.Q, "limit": q.PageSize, "offset": (q.Page - 1) * q.PageSize}
+	maps.Copy(named, list.Args)
+	args := []any{named}
+	order := fmt.Sprintf("%s %s NULLS LAST, id %s", column, dir, dir)
+	sql := fmt.Sprintf("SELECT * FROM (%s) t ORDER BY %s LIMIT @limit OFFSET @offset", list.SQL, order)
+	if list.PageFirst {
+		sql = fmt.Sprintf(`SELECT t.* FROM (SELECT id AS page_id FROM (%[1]s) t ORDER BY %[2]s LIMIT @limit OFFSET @offset) p
+			JOIN (%[1]s) t ON t.id = p.page_id ORDER BY %[2]s`, list.SQL, order)
+		// After five runs of a prepared query Postgres can choose a plan without
+		// looking at the values. That one works out every row again, for filters that
+		// aren't even used. This mode plans each time.
+		args = []any{pgx.QueryExecModeCacheDescribe, named}
+	}
 
-	if err := db.QueryRow(ctx, "SELECT count(*) FROM ("+list.SQL+") t", args).Scan(&page.Total); err != nil {
+	if err := db.QueryRow(ctx, "SELECT count(*) FROM ("+list.SQL+") t", args...).Scan(&page.Total); err != nil {
 		return page, err
 	}
 	page.PageCount = (page.Total + q.PageSize - 1) / q.PageSize
 	var err error
-	page.Items, err = Rows[T](ctx, db, fmt.Sprintf("SELECT * FROM (%s) t ORDER BY %s %s NULLS LAST, id %s LIMIT @limit OFFSET @offset",
-		list.SQL, column, dir, dir), args)
+	page.Items, err = Rows[T](ctx, db, sql, args...)
 	return page, err
 }

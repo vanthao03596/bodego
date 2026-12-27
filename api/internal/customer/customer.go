@@ -90,6 +90,12 @@ const totals = `
 	 FROM payment_transaction t JOIN orders o ON o.id = t.order_id
 	 WHERE o.customer_id = c.id AND t.status = 'success' AND t.kind IN ('sale', 'capture', 'refund')) AS spent`
 
+// inGroup is the rule of customer_in_group for a list of customers "c": it goes
+// through the orders once, where the function looks up those of each customer.
+const inGroup = `c.id IN (SELECT customer_id FROM customer_group_member WHERE group_id = @group
+	UNION ALL SELECT customer_id FROM orders WHERE customer_id IS NOT NULL AND cancelled_at IS NULL GROUP BY customer_id
+	HAVING count(*) >= (SELECT min_orders FROM customer_group WHERE id = @group))`
+
 func read(ctx context.Context, db rest.DB, id int64) (Customer, error) {
 	c, err := rest.Row[Customer](ctx, db, `
 		SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.state, c.accepts_marketing, c.created_at, `+totals+`,
@@ -222,11 +228,12 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			SQL: `SELECT c.id, coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''), c.email, c.phone, '') AS name,
 				c.email, c.phone, c.state, c.created_at, ` + totals + `
 				FROM customer c
-				WHERE (strpos(search_text(concat_ws(' ', c.last_name, c.first_name, c.last_name)), search_text(@q)) > 0 OR ` + ContactMatches([]string{"c.email"}, []string{"c.phone"}) + `)
+				WHERE (@q = '' OR strpos(search_text(concat_ws(' ', c.last_name, c.first_name, c.last_name)), search_text(@q)) > 0 OR ` + ContactMatches([]string{"c.email"}, []string{"c.phone"}) + `)
 				AND (cardinality(@state::text[]) = 0 OR c.state = ANY (@state))
-				AND (@group = 0 OR customer_in_group(c.id, @group))`,
-			Args:  args,
-			Sorts: map[string]string{"": "created_at", "name": rest.ByText("name"), "createdAt": "created_at", "orderCount": "order_count", "spent": "spent"},
+				AND (@group = 0 OR ` + inGroup + `)`,
+			Args:      args,
+			Sorts:     map[string]string{"": "created_at", "name": rest.ByText("name"), "createdAt": "created_at", "orderCount": "order_count", "spent": "spent"},
+			PageFirst: true,
 		})
 		for i := range page.Items {
 			row := &page.Items[i]
