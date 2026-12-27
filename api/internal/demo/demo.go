@@ -45,6 +45,21 @@ var products = []product{
 	{"Áo thun Tết 2026", "ao-thun-tet-2026", "archived", "Cotton", nil, []string{"M", "L"}, 219_000, 0, 180, 0},
 }
 
+// cuts are the values of the specs about shape, by the handle of the product.
+var cuts = map[string][]string{
+	"ao-thun-cotton-co-tron": {"Vừa", "Cổ tròn", "Ngắn tay"},
+	"ao-so-mi-linen-tay-dai": {"Rộng", "Cổ sơ mi", "Dài tay"},
+	"ao-polo-pique":          {"Vừa", "Cổ bẻ", "Ngắn tay"},
+	"ao-khoac-denim":         {"Rộng", "Cổ bẻ", "Dài tay"},
+	"quan-jean-ong-dung":     {"Suông", "Cạp vừa", "Dài tới mắt cá"},
+	"quan-chinos-slim":       {"Ôm", "Cạp vừa", "Dài tới mắt cá"},
+	"quan-short-kaki":        {"Vừa", "Cạp chun", "Trên gối"},
+	"vay-midi-xep-ly":        {"Vừa", "Qua gối"},
+	"dam-linen-dang-suong":   {"Suông", "Cổ tròn", "Sát nách", "Ngang gối"},
+	"ao-len-co-lo":           {"Vừa", "Cổ lọ", "Dài tay"},
+	"ao-thun-tet-2026":       {"Rộng", "Cổ tròn", "Ngắn tay"},
+}
+
 var (
 	familyNames = []string{"Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Vũ", "Đặng", "Bùi", "Đỗ", "Ngô"}
 	givenNames  = []string{"An", "Bình", "Chi", "Dũng", "Giang", "Hà", "Khánh", "Linh", "Minh", "Ngọc", "Phúc", "Quỳnh", "Sơn", "Trang", "Vy"}
@@ -187,7 +202,7 @@ func (d *shop) templates(ctx context.Context) error {
 		  SELECT c.id, s.id, t.group_name, t.position, t.needed, t.highlight FROM (VALUES
 		    ('', 'Chất liệu', 'Chất liệu & Kiểu dáng', 1, true, true), ('Áo Quần Váy đầm', 'Kiểu dáng', 'Chất liệu & Kiểu dáng', 2, false, true),
 		    ('Áo Váy đầm', 'Kiểu cổ', 'Chất liệu & Kiểu dáng', 3, false, false), ('Áo Váy đầm', 'Kiểu tay', 'Chất liệu & Kiểu dáng', 4, false, false),
-		    ('Quần', 'Kiểu cạp', 'Chất liệu & Kiểu dáng', 5, false, false), ('Váy đầm', 'Độ dài', 'Chất liệu & Kiểu dáng', 6, false, false),
+		    ('Quần', 'Kiểu cạp', 'Chất liệu & Kiểu dáng', 5, false, false), ('Quần Váy đầm', 'Độ dài', 'Chất liệu & Kiểu dáng', 6, false, false),
 		    ('', 'Thành phần', 'Bảo quản & Nhãn hàng', 7, true, false), ('', 'Hướng dẫn sử dụng và bảo quản', 'Bảo quản & Nhãn hàng', 8, true, false),
 		    ('', 'Cảnh báo', 'Bảo quản & Nhãn hàng', 9, false, false), ('', 'Xuất xứ', 'Bảo quản & Nhãn hàng', 10, true, false),
 		    ('', 'Đơn vị chịu trách nhiệm', 'Bảo quản & Nhãn hàng', 11, true, false), ('', 'Năm sản xuất', 'Bảo quản & Nhãn hàng', 12, false, false)
@@ -195,13 +210,13 @@ func (d *shop) templates(ctx context.Context) error {
 		  JOIN spec s ON s.name = t.spec JOIN category c ON t.categories = '' OR strpos(t.categories, c.name) > 0`)
 }
 
-// specs fills in what the product data and the title say.
+// specs fills in what the product data and cuts say.
 func (d *shop) specs(ctx context.Context, id int64, p product) error {
 	if err := d.exec(ctx, `
 		INSERT INTO product_spec (product_id, spec_id, type, value_id)
 		  SELECT $1, s.id, s.type, v.id FROM spec s JOIN spec_value v ON v.spec_id = s.id
 		  WHERE s.name = 'Chất liệu' AND v.name = $2::text OR s.name = 'Xuất xứ' AND v.name = 'Việt Nam' OR s.name = 'Đơn vị chịu trách nhiệm'
-		     OR s.name IN ('Kiểu cổ', 'Kiểu tay', 'Kiểu dáng') AND strpos(lower($3::text), lower(v.name)) > 0`, id, p.material, p.title); err != nil {
+		     OR s.name IN ('Kiểu dáng', 'Kiểu cổ', 'Kiểu tay', 'Kiểu cạp', 'Độ dài') AND v.name = ANY ($3::text[])`, id, p.material, cuts[p.handle]); err != nil {
 		return err
 	}
 	return d.exec(ctx, `INSERT INTO product_spec (product_id, spec_id, type, text)

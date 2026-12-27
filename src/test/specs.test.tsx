@@ -19,6 +19,7 @@ const spec = (id: number, name: string, type: Spec['type'], values: Array<string
   name,
   type,
   unit: type === 'number' ? 'cm' : null,
+  filter: false,
   values: values.map((value, index) => ({ id: id * 10 + index, name: value })),
   productCount: 0,
 })
@@ -198,12 +199,14 @@ it('keeps a value that was typed but not entered, and the commas in it', async (
   const dialog = await screen.findByRole('dialog', { name: 'Sửa thông số' })
   await user.click(within(dialog).getByRole('button', { name: 'Bỏ Cổ tim' }))
   await user.type(within(dialog).getByLabelText('Giá trị mới'), 'Cổ bẻ, có cúc')
+  await user.click(within(dialog).getByRole('checkbox', { name: /^Khách lọc được/ }))
   await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
   await waitFor(() => expect(sent('PATCH', '/v1/specs/2')).toHaveLength(1))
   expect(sent('PATCH', '/v1/specs/2')[0]).toMatchObject({
     name: 'Kiểu cổ',
     type: 'choice',
     unit: null,
+    filter: true,
     values: [
       { id: 20, name: 'Cổ tròn' },
       { id: 0, name: 'Cổ bẻ, có cúc' },

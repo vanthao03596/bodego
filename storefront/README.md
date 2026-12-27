@@ -22,7 +22,8 @@ environment; `Dockerfile` builds an image from the root of the repository.
 The website is a sales channel in the admin panel, called "Website" unless `SHOP_WEB_CHANNEL` of the
 API says otherwise. A product shows up when it is active and published on that channel, at that
 channel's prices. Categories become the menu, and `SHOP_HERO` picks the collection at the top of the
-home page. The table of specs on a product's page follows the template of its category. Delivery and its prices come from the shipping zones.
+home page. The table of specs on a product's page follows the template of its category, and
+staff choose under Thông số which of them customers can filter by. Delivery and its prices come from the shipping zones.
 
 ## How it works
 

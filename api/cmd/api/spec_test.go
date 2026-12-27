@@ -136,3 +136,66 @@ func TestSpecs(t *testing.T) {
 	staff.want(204, "DELETE", fabricPath, "")
 	staff.want(204, "DELETE", categoryPath, "")
 }
+
+func TestFilterBySpecs(t *testing.T) {
+	staff, visitor, p := openWebsite(t)
+	fabric := newSpec(t, staff, `{"name":"Fabric","type":"choices","filter":true,"values":[{"name":"Wool"},{"name":"Silk"},{"name":"Felt"}]}`)
+	lined := newSpec(t, staff, `{"name":"Lined","type":"boolean","filter":true}`)
+	origin := newSpec(t, staff, `{"name":"Origin","type":"choice","values":[{"name":"Huế"}]}`)
+	weight := newSpec(t, staff, `{"name":"Density","type":"number","filter":true}`)
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), fmt.Sprintf(`{"specs":[{"id":%d,"valueIds":[%d,%d]},{"id":%d,"yes":true},{"id":%d,"valueIds":[%d]},{"id":%d,"number":5}]}`,
+		fabric.ID, fabric.Values[1].ID, fabric.Values[0].ID, lined.ID, origin.ID, origin.Values[0].ID, weight.ID))
+
+	type listing struct {
+		Total  int
+		Facets []struct {
+			Name   string
+			Spec   bool
+			Values []struct{ Name string }
+		}
+	}
+	list := func(query string) (l listing) {
+		t.Helper()
+		visitor.want(200, "GET", "/v1/store/products?"+query, "").decode(t, &l)
+		return l
+	}
+	facets := func() string {
+		t.Helper()
+		var all []string
+		for _, f := range list("").Facets {
+			text := fmt.Sprint(f.Name, " ", f.Spec)
+			for _, v := range f.Values {
+				text += " " + v.Name
+			}
+			all = append(all, text)
+		}
+		return strings.Join(all, ", ")
+	}
+	// Options come first. A number and what the shop doesn't filter by aren't there.
+	if got, want := facets(), "Size false M L, Fabric true Wool Silk, Lined true Có"; got != want {
+		t.Errorf("filters: %q, want %q", got, want)
+	}
+	// L is sold out.
+	check := func(when string, wants map[string]int) {
+		t.Helper()
+		for query, want := range wants {
+			if got := list(query).Total; got != want {
+				t.Errorf("%s, %s: %d products, want %d", when, query, got, want)
+			}
+		}
+	}
+	check("in stock", map[string]int{
+		"values=Fabric:Wool": 1, "values=Fabric:Felt": 0, "values=Fabric:Felt&values=Fabric:Silk": 1, "values=Fabric:Wool&values=Lined:Không": 0,
+		"values=Fabric:Wool&values=Size:M": 1, "values=Fabric:Wool&values=Size:L": 0, "values=Fabric:Felt&values=Size:M": 0, "values=Origin:Huế": 0,
+	})
+	// What is sold out is in the whole list, so it stays when only specs are chosen.
+	if _, err := staff.app.pool.Exec(t.Context(), `UPDATE stock_level SET available = 0`); err != nil {
+		t.Fatal(err)
+	}
+	check("sold out", map[string]int{"": 1, "values=Fabric:Wool": 1, "values=Fabric:Wool&values=Size:M": 0})
+
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/specs/%d", fabric.ID), `{"filter":false}`)
+	if got, want := facets(), "Size false M L, Lined true Có"; got != want {
+		t.Errorf("without the fabric: %q, want %q", got, want)
+	}
+}
