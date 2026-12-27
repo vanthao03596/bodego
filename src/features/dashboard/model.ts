@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { formatDay } from '../../lib/format'
+
 /** `custom` is any range of days, chosen on a calendar. */
 export const dashboardRanges = [
   'today',
@@ -23,6 +25,28 @@ export interface DashboardPeriod {
   compare: DashboardComparison
   channelId?: number
 }
+
+/** The search params of a page about a period. Their defaults go to `stripSearchParams`. */
+export const periodDefaults = { range: '30d', compare: 'previous' } as const
+export const periodSearch = {
+  range: z
+    .enum(dashboardRanges)
+    .exclude(['custom'])
+    .default(periodDefaults.range)
+    .catch(periodDefaults.range),
+  /** The person's own days, instead of `range`. */
+  from: z.iso.date().optional().catch(undefined),
+  to: z.iso.date().optional().catch(undefined),
+  compare: z
+    .enum(dashboardComparisons)
+    .default(periodDefaults.compare)
+    .catch(periodDefaults.compare),
+  channelId: z.number().int().positive().optional().catch(undefined),
+}
+
+/** "28/11/2026 đến 27/12/2026" */
+export const daysText = (from: string, to: string) =>
+  from === to ? formatDay(from) : `${formatDay(from)} đến ${formatDay(to)}`
 
 export const dashboardMetrics = ['sales', 'profit', 'orders'] as const
 export type DashboardMetric = (typeof dashboardMetrics)[number]

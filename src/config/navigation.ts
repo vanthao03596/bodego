@@ -16,6 +16,7 @@ import {
   OrdersIcon,
   PriceListsIcon,
   ProductsIcon,
+  ReportsIcon,
   RolesIcon,
   ShippingIcon,
   TransfersIcon,
@@ -74,6 +75,10 @@ const discountsNavigation = linkOptions([
   { to: '/price-lists', label: 'Bảng giá', icon: PriceListsIcon, needs: 'discounts.view' },
 ])
 
+const reportsNavigation = linkOptions([
+  { to: '/reports/sales', label: 'Báo cáo', icon: ReportsIcon, needs: 'reports.view' },
+])
+
 const settingsNavigation = linkOptions([
   { to: '/channels', label: 'Kênh bán hàng', icon: ChannelsIcon },
   { to: '/shipping', label: 'Vận chuyển', icon: ShippingIcon },
@@ -98,6 +103,7 @@ export function navigationFor(user: SessionUser) {
     inventoryNavigation,
     customers ? [...customersNavigation, ...customerGroups] : [],
     discountsNavigation,
+    reportsNavigation,
   ]
     .map((pages) =>
       pages.filter(

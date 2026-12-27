@@ -185,6 +185,10 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 		Needs       string   `query:"needs" enum:"shipping,payment,refund,return" doc:"The orders behind the counts on the dashboard."`
 		CustomerID  int64    `query:"customerId" minimum:"0"`
 		ChannelID   int64    `query:"channelId" minimum:"0"`
+		ProductID   int64    `query:"productId" minimum:"0" doc:"Orders with this product."`
+		VariantID   int64    `query:"variantId" minimum:"0" doc:"Orders with this variant."`
+		CategoryID  int64    `query:"categoryId" minimum:"0" doc:"Orders with a product that is in this category now."`
+		City        string   `query:"city" maxLength:"100" doc:"Orders delivered to this province or city, however it's written."`
 		From        string   `query:"from" format:"date" doc:"Placed on this day or later."`
 		To          string   `query:"to" format:"date" doc:"Placed on this day or earlier."`
 	}
@@ -194,7 +198,8 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 			return nil, err
 		}
 		maps.Copy(args, pgx.NamedArgs{
-			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "channel": in.ChannelID, "from": in.From, "to": in.To, "timezone": timezone, "costs": auth.Can(ctx, auth.CostsView),
+			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "channel": in.ChannelID,
+			"product": in.ProductID, "variant": in.VariantID, "category": in.CategoryID, "city": in.City, "from": in.From, "to": in.To, "timezone": timezone, "costs": auth.Can(ctx, auth.CostsView),
 			"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...),
 		})
 		page, err := rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
@@ -222,6 +227,10 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 					WHEN 'return' THEN ` + needsReturn + `
 					ELSE true END
 				AND (@customer = 0 OR o.customer_id = @customer) AND (@channel = 0 OR o.channel_id = @channel)
+				AND (@product = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.product_id = @product))
+				AND (@variant = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.variant_id = @variant))
+				AND (@category = 0 OR EXISTS (SELECT 1 FROM order_line l JOIN product p ON p.id = l.product_id WHERE l.order_id = o.id AND p.category_id = @category))
+				AND (@city = '' OR city_key(o.shipping_address->>'city') = city_key(@city))
 				AND o.created_at >= coalesce(nullif(@from, '')::date::timestamp AT TIME ZONE @timezone, '-infinity')
 				AND o.created_at < coalesce((nullif(@to, '')::date + 1)::timestamp AT TIME ZONE @timezone, 'infinity')`,
 			Args:  args,

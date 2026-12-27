@@ -49,6 +49,19 @@ func TestPeriod(t *testing.T) {
 		}
 	}
 	now := time.Date(2026, 12, 27, 10, 30, 0, 0, zone)
+	// Weeks go from Monday to Sunday, and stop where the period does.
+	p, err := Choice{Range: "30d"}.period(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.unit = "week"
+	weeks := ""
+	for _, w := range p.points() {
+		weeks += w.starts[5:10] + ":" + w.Date[5:] + "/" + w.Until[5:] + " "
+	}
+	if weeks != "11-23:11-28/11-29 11-30:11-30/12-06 12-07:12-07/12-13 12-14:12-14/12-20 12-21:12-21/12-27 " {
+		t.Errorf("weeks: %s", weeks)
+	}
 	for _, wrong := range []Choice{{From: "2026-12-28"}, {From: "2026-12-10", To: "2026-12-01"}, {From: "2025-12-01"}} {
 		if _, err := wrong.period(now); err == nil {
 			t.Errorf("%+v is accepted", wrong)

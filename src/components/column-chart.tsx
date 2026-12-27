@@ -4,7 +4,7 @@ import type { LinkProps } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 
-import { cn } from '../../../../lib/utils'
+import { cn } from '../lib/utils'
 
 export interface ColumnDatum {
   key: string
@@ -29,6 +29,8 @@ interface ColumnChartProps {
   data: ReadonlyArray<ColumnDatum>
   formatValue: (value: number) => string
   formatTick: (value: number) => string
+  /** False where the page has a table of the same numbers. */
+  table?: boolean
 }
 
 const MAX_INTERVALS = 4
@@ -70,6 +72,7 @@ export function ColumnChart({
   data,
   formatValue,
   formatTick,
+  table = true,
 }: ColumnChartProps) {
   const navigate = useNavigate()
   const tapped = useRef<number | null>(null)
@@ -273,48 +276,50 @@ export function ColumnChart({
           : ''}
       </p>
 
-      <Collapsible className="mt-3">
-        <CollapsibleTrigger>Xem dạng bảng</CollapsibleTrigger>
-        <CollapsiblePanel className="mt-1 max-h-64 overflow-auto rounded-md border border-border">
-          <table className="w-full text-left">
-            <caption className="sr-only">{title}</caption>
-            <thead className="sticky top-0 bg-canvas text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  {pointLabel}
-                </th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">
-                  {series.value}
-                </th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">
-                  {series.previous}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-divider">
-              {data.map((datum) => (
-                <tr key={datum.key}>
-                  <td className="px-3 py-1.5">
-                    {datum.link ? (
-                      <Link {...datum.link} className="hover:underline">
-                        {datum.label}
-                      </Link>
-                    ) : (
-                      datum.label
-                    )}
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
-                    {formatValue(datum.value)}
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
-                    {formatValue(datum.previous)}
-                  </td>
+      {table && (
+        <Collapsible className="mt-3">
+          <CollapsibleTrigger>Xem dạng bảng</CollapsibleTrigger>
+          <CollapsiblePanel className="mt-1 max-h-64 overflow-auto rounded-md border border-border">
+            <table className="w-full text-left">
+              <caption className="sr-only">{title}</caption>
+              <thead className="sticky top-0 bg-canvas text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    {pointLabel}
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                    {series.value}
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                    {series.previous}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </CollapsiblePanel>
-      </Collapsible>
+              </thead>
+              <tbody className="divide-y divide-divider">
+                {data.map((datum) => (
+                  <tr key={datum.key}>
+                    <td className="px-3 py-1.5">
+                      {datum.link ? (
+                        <Link {...datum.link} className="hover:underline">
+                          {datum.label}
+                        </Link>
+                      ) : (
+                        datum.label
+                      )}
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">
+                      {formatValue(datum.value)}
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">
+                      {formatValue(datum.previous)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CollapsiblePanel>
+        </Collapsible>
+      )}
     </figure>
   )
 }

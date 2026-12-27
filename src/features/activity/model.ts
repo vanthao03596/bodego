@@ -46,6 +46,7 @@ export const activitySubjectLabels = {
   'draft-orders': 'đơn nháp',
   inventory: 'tồn kho',
   transfers: 'chuyển kho',
+  reports: 'báo cáo',
 }
 export type ActivitySubject = keyof typeof activitySubjectLabels
 export const activitySubjects = Object.keys(activitySubjectLabels) as [

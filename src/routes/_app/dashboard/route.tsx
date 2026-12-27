@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
+import { ColumnChart } from '../../../components/column-chart'
 import { SegmentLink, SegmentedControl } from '../../../components/links'
 import { Card, CardHeader, PageHeader, Skeleton } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -9,18 +10,19 @@ import { allChannelsQuery } from '../../../features/channels/api'
 import { dashboardQueries } from '../../../features/dashboard/api'
 import {
   bestSellerOrders,
-  dashboardComparisons,
   dashboardMetrics,
-  dashboardRanges,
+  daysText,
+  periodDefaults,
+  periodSearch,
 } from '../../../features/dashboard/model'
 import type { DashboardMetric, DashboardSummary } from '../../../features/dashboard/model'
+import { PeriodPicker } from '../../../features/dashboard/period-picker'
 import { LatestOrders } from '../../../features/orders/latest-orders'
 import { usePermissions } from '../../../lib/auth/auth'
 import { allows } from '../../../lib/auth/session'
 import {
   formatCount,
   formatCountCompact,
-  formatDay,
   formatDayLong,
   formatDayShort,
   formatMonth,
@@ -35,29 +37,17 @@ import { Attention } from './-components/attention'
 import { BestSellers, bestSellerLabels } from './-components/best-sellers'
 import { Breakdown } from './-components/breakdown'
 import { Channels } from './-components/channels'
-import { ColumnChart } from './-components/column-chart'
-import { PeriodPicker } from './-components/period-picker'
 import { StatTile } from './-components/stat-tile'
 import { Todo } from './-components/todo'
 
 const searchDefaults = {
-  range: '30d',
-  compare: 'previous',
+  ...periodDefaults,
   chart: 'sales',
   best: 'sales',
 } as const
 
 const dashboardSearchSchema = z.object({
-  range: z
-    .enum(dashboardRanges)
-    .exclude(['custom'])
-    .default(searchDefaults.range)
-    .catch(searchDefaults.range),
-  /** The person's own days, instead of `range`. */
-  from: z.iso.date().optional().catch(undefined),
-  to: z.iso.date().optional().catch(undefined),
-  compare: z.enum(dashboardComparisons).default('previous').catch('previous'),
-  channelId: z.number().int().positive().optional().catch(undefined),
+  ...periodSearch,
   /** What the chart shows. */
   chart: z.enum(dashboardMetrics).default('sales').catch('sales'),
   /** What makes a product a best seller. */
@@ -111,10 +101,6 @@ function useOrdersBetween() {
       : undefined
 }
 
-/** "28/11/2026 đến 27/12/2026" */
-const days = (from: string, to: string) =>
-  from === to ? formatDay(from) : `${formatDay(from)} đến ${formatDay(to)}`
-
 function Sales() {
   const { summaryQueryOptions } = Route.useRouteContext()
   const { data: summary } = useSuspenseQuery(summaryQueryOptions)
@@ -131,10 +117,10 @@ function Sales() {
         <div>
           <h2 className="text-base font-semibold">Tình hình bán hàng</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {days(from, to)}, so với {days(previousFrom, previousTo)}
+            {daysText(from, to)}, so với {daysText(previousFrom, previousTo)}
           </p>
         </div>
-        <PeriodPicker summary={summary} />
+        <PeriodPicker shown={summary} />
       </div>
 
       {/* Short reloads keep the previous numbers on screen, dimmed, instead of a skeleton. */}
@@ -224,7 +210,7 @@ type Point = DashboardSummary['points'][number]
 function pointNames({ date, until, hour }: Point) {
   if (hour !== null) return { label: `${hour}h đến ${hour + 1}h`, axisLabel: `${hour}h` }
   if (date === until) return { label: formatDayLong(date), axisLabel: formatDayShort(date) }
-  return { label: days(date, until), axisLabel: formatMonth(date) }
+  return { label: daysText(date, until), axisLabel: formatMonth(date) }
 }
 
 function SalesChart({ summary, metric }: { summary: DashboardSummary; metric: DashboardMetric }) {

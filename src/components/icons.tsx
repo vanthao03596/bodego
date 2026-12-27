@@ -292,3 +292,9 @@ export const SidebarIcon = (props: IconProps) => (
     <path d="M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zM9.5 4v16" />
   </Icon>
 )
+
+export const ReportsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 20h16M7 20v-7M12 20V5M17 20v-10" />
+  </Icon>
+)
