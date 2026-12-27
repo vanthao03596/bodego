@@ -21,13 +21,13 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { SearchIcon } from '../../../components/icons'
-import { navigationFor } from '../../../config/navigation'
+import { pagesFor } from '../../../config/navigation'
 import { useSessionUser } from '../../../lib/auth/auth'
 import { allows } from '../../../lib/auth/session'
 import { formatPhone } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { useDebounced } from '../../../lib/use-debounced'
-import { errorMessage } from '../../../lib/utils'
+import { cn, errorMessage } from '../../../lib/utils'
 import { customersResource } from '../../../features/customers/api'
 import { ordersResource } from '../../../features/orders/api'
 import { productsResource } from '../../../features/products/api'
@@ -40,19 +40,32 @@ const plain = (text: string) =>
     .replaceAll(/[đĐ]/g, 'd')
     .toLowerCase()
 
-/** Finds an order, product, customer or page from anywhere. */
-export function GlobalSearch() {
+interface GlobalSearchProps {
+  className?: string
+  /** Shows the button as an icon only. */
+  collapsed?: boolean
+}
+
+/**
+ * Finds an order, product, customer or page from anywhere. The app shell shows it once,
+ * because it also listens for the shortcut.
+ */
+export function GlobalSearch({ className, collapsed = false }: GlobalSearchProps) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         shortcut="mod+k"
         aria-label="Tìm đơn hàng, sản phẩm, khách hàng"
-        className="min-w-0 justify-start gap-2 text-muted-foreground md:w-72"
+        className={cn('min-w-0 gap-2 text-muted-foreground', className)}
       >
         <SearchIcon className="size-4 shrink-0" />
-        <span className="truncate">Tìm kiếm</span>
-        <DialogShortcut className="ml-auto max-md:hidden" />
+        {!collapsed && (
+          <>
+            <span className="truncate">Tìm kiếm</span>
+            <DialogShortcut className="ml-auto max-md:hidden" />
+          </>
+        )}
       </DialogTrigger>
       <DialogBackdrop data-instant />
       {/* At the top, where it stays while the number of results changes. */}
@@ -99,9 +112,7 @@ function Search({ onDone }: { onDone: () => void }) {
   const error = queries.find((query) => query.error)?.error
   const loading = q !== '' && (q !== settled || queries.some((query) => query.isLoading))
 
-  const pages = (user ? navigationFor(user) : [])
-    .flatMap(({ items }) => items)
-    .filter(({ label }) => plain(label).includes(plain(q)))
+  const pages = (user ? pagesFor(user) : []).filter(({ label }) => plain(label).includes(plain(q)))
 
   // Not before all of them are there: a quick Enter would open something else.
   const fresh = q !== '' && !loading
