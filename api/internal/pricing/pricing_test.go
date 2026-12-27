@@ -219,6 +219,27 @@ func TestOrderDiscounts(t *testing.T) {
 	}
 }
 
+// Giá đã gồm thuế: khách trả đúng giá, thuế = tiền × thuế suất / (1 + thuế suất).
+func TestTaxIncluded(t *testing.T) {
+	for _, c := range []struct{ amount, bps, want int64 }{
+		{459_000, 1000, 41_727}, {110_000, 1000, 10_000}, {108_000, 800, 8_000}, {100_000, 0, 0}, {0, 1000, 0},
+		{5, 1000, 0}, {6, 1000, 1}, {5_500, 1000, 500}, {1 << 60, 1000, 104_811_045_873_349_725}, {1 << 60, 10_000, 1 << 59},
+	} {
+		if got := included(c.amount, c.bps); got != c.want {
+			t.Errorf("thuế trong %d với %d: %d, đúng ra %d", c.amount, c.bps, got, c.want)
+		}
+	}
+	in := Input{Lines: []Line{line(1, 1, 1, 459_000)}, ShippingMethodID: express, TaxRateBps: 1000, TaxIncluded: true}
+	q := calculate(t, in).Quote
+	if q.Total != 459_000+q.ShippingTotal || q.TaxTotal != 41_727+included(q.ShippingTotal, 1000) || q.ShippingTotal == 0 {
+		t.Errorf("%+v", q)
+	}
+	in.Lines[0].Taxable = false // không có hàng chịu thuế thì phí ship cũng không
+	if q := calculate(t, in).Quote; q.TaxTotal != 0 || q.Total != 459_000+q.ShippingTotal {
+		t.Errorf("hàng không chịu thuế: %+v", q)
+	}
+}
+
 func TestSpreadIsExact(t *testing.T) {
 	for _, c := range []struct {
 		amount int64
@@ -265,7 +286,7 @@ func checkInvariants(t *testing.T, in Input, r *Result) {
 	}
 	for i, l := range q.Lines {
 		gross := l.UnitPrice * l.Quantity
-		if len(l.Allocations) != len(q.Discounts) || slices.ContainsFunc(l.Allocations, func(a int64) bool { return a < 0 }) || sum(l.Allocations) > gross {
+		if len(l.Allocations) != len(q.Discounts) || slices.ContainsFunc(l.Allocations, func(a int64) bool { return a < 0 }) || sum(l.Allocations) > gross || in.TaxIncluded && l.Tax > gross-sum(l.Allocations) {
 			t.Fatalf("dòng %d phân bổ sai: %+v", i, l)
 		}
 		product := 0
@@ -285,6 +306,10 @@ func checkInvariants(t *testing.T, in Input, r *Result) {
 		sub, off, tax = sub+gross, off+sum(l.Allocations), tax+l.Tax
 	}
 	if q.Shipping != nil {
+		if q.Shipping.Tax > 0 && !in.TaxIncluded || q.Shipping.Tax > q.Shipping.Price-sum(q.Shipping.Allocations) {
+			t.Fatalf("thuế phí ship sai: %+v", q.Shipping)
+		}
+		tax += q.Shipping.Tax
 		if len(q.Shipping.Allocations) != len(q.Discounts) || sum(q.Shipping.Allocations) > q.Shipping.Price {
 			t.Fatalf("phân bổ phí ship sai: %+v", q.Shipping)
 		}
@@ -293,7 +318,11 @@ func checkInvariants(t *testing.T, in Input, r *Result) {
 		}
 		off += sum(q.Shipping.Allocations)
 	}
-	if q.Subtotal != sub || q.DiscountTotal != off || q.TaxTotal != tax || q.Total != sub-off+q.ShippingTotal+tax {
+	added := tax
+	if in.TaxIncluded {
+		added = 0
+	}
+	if q.TaxIncluded != in.TaxIncluded || q.Subtotal != sub || q.DiscountTotal != off || q.TaxTotal != tax || q.Total != sub-off+q.ShippingTotal+added {
 		t.Fatalf("tổng không khớp từng dòng: %+v", q)
 	}
 	for i, a := range q.Discounts {
@@ -310,7 +339,7 @@ func checkInvariants(t *testing.T, in Input, r *Result) {
 
 func randomInput(r *rand.Rand, discounts int) Input {
 	coin := func() bool { return r.IntN(2) == 0 }
-	in := Input{TaxRateBps: []int64{0, 800, 1000}[r.IntN(3)], ShippingMethodID: int64(r.IntN(3)), LowestTotal: coin()}
+	in := Input{TaxRateBps: []int64{0, 800, 1000}[r.IntN(3)], TaxIncluded: coin(), ShippingMethodID: int64(r.IntN(3)), LowestTotal: coin()}
 	for i := range 1 + r.IntN(5) {
 		in.Lines = append(in.Lines, Line{ID: int64(i + 1), VariantID: int64(r.IntN(6)), ProductID: int64(r.IntN(4)), CollectionIDs: []int64{int64(r.IntN(3))},
 			Quantity: 1 + r.Int64N(7), UnitPrice: r.Int64N(200000), Taxable: r.IntN(5) > 0, RequiresShipping: r.IntN(5) > 0})

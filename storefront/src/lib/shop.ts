@@ -18,6 +18,8 @@ export type Place = z.infer<typeof place>
 
 export const shopSchema = z.object({
   currency: z.string(),
+  /** Whether the prices include VAT. */
+  taxIncluded: z.boolean(),
   categories: z.array(place),
   collections: z.array(place),
   deliveries: z.array(
@@ -130,6 +132,8 @@ export const cartSchema = z.object({
   discountTotal: money,
   shippingTotal: money,
   taxTotal: money,
+  /** The tax is part of the prices, and not added to them. */
+  taxIncluded: z.boolean(),
   total: money,
   freeFrom: money.nullable(),
   inStock: z.boolean(),
@@ -179,6 +183,8 @@ export const orderSchema = z.object({
   discountTotal: money,
   shippingTotal: money,
   taxTotal: money,
+  /** The tax is part of the prices, and not added to them. */
+  taxIncluded: z.boolean(),
   total: money,
 })
 export type Order = z.infer<typeof orderSchema>

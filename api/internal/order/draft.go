@@ -45,6 +45,7 @@ type Quote struct {
 	DiscountTotal   int64           `json:"discountTotal"`
 	ShippingTotal   int64           `json:"shippingTotal"`
 	TaxTotal        int64           `json:"taxTotal"`
+	TaxIncluded     bool            `json:"taxIncluded" doc:"Whether the tax is part of the prices, and not added to them."`
 	Total           int64           `json:"total"`
 	Lines           []QuoteLine     `json:"lines" nullable:"false"`
 	Codes           []QuoteCode     `json:"codes" nullable:"false"`
@@ -194,7 +195,7 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft, currency s
 func (h handlers) quote(ctx context.Context, cart string, res *pricing.Result, unknown []string) (Quote, error) {
 	q := res.Quote
 	out := Quote{
-		Subtotal: q.Subtotal, DiscountTotal: q.DiscountTotal, ShippingTotal: q.ShippingTotal, TaxTotal: q.TaxTotal, Total: q.Total,
+		Subtotal: q.Subtotal, DiscountTotal: q.DiscountTotal, ShippingTotal: q.ShippingTotal, TaxTotal: q.TaxTotal, TaxIncluded: q.TaxIncluded, Total: q.Total,
 		Lines: []QuoteLine{}, Codes: []QuoteCode{}, ShippingOptions: []QuoteShipping{}, NeedsShipping: res.NeedsShipping,
 	}
 	for _, line := range q.Lines {

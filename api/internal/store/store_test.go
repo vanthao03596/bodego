@@ -297,7 +297,7 @@ func TestRandomCartsAreAcceptedByPlaceOrder(t *testing.T) {
 		for _, k := range r.Perm(len(codes))[:r.IntN(6)] {
 			use = append(use, codes[k])
 		}
-		s.LowestTotal = r.IntN(2) == 0
+		s.LowestTotal, s.TaxIncluded = r.IntN(2) == 0, r.IntN(2) == 0
 		id := s.cart(t, fmt.Sprintf("k%d@example.com", r.IntN(60)), []int64{1, 2, 3, 9}[r.IntN(4)], use, lines...)
 		q := s.quote(t, id)
 		if q.NeedsShipping { // cách 9 không nhận đơn từ 900.000đ
@@ -322,10 +322,11 @@ func TestRandomCartsAreAcceptedByPlaceOrder(t *testing.T) {
 	if placed < 300 || several < 50 {
 		t.Error("dữ liệu ngẫu nhiên chưa đủ đa dạng để kết luận")
 	}
-	if !get[bool](t, s, `SELECT bool_and(o.discount_total = coalesce(a.amount, 0) AND o.tax_total = coalesce(x.amount, 0))
+	if !get[bool](t, s, `SELECT bool_and(o.discount_total = coalesce(a.amount, 0) AND o.tax_total = coalesce(x.amount, 0) + coalesce(h.tax, 0) AND (o.tax_included OR coalesce(h.tax, 0) = 0))
 		FROM orders o
 		LEFT JOIN (SELECT order_id, sum(amount) AS amount FROM discount_allocation GROUP BY 1) a ON a.order_id = o.id
-		LEFT JOIN (SELECT l.order_id, sum(t.amount) AS amount FROM tax_line t JOIN order_line l ON l.id = t.order_line_id GROUP BY 1) x ON x.order_id = o.id`) {
+		LEFT JOIN (SELECT l.order_id, sum(t.amount) AS amount FROM tax_line t JOIN order_line l ON l.id = t.order_line_id GROUP BY 1) x ON x.order_id = o.id
+		LEFT JOIN (SELECT order_id, sum(tax) AS tax FROM order_shipping_line GROUP BY 1) h ON h.order_id = o.id`) {
 		t.Error("tổng của đơn không khớp các dòng")
 	}
 }

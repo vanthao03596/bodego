@@ -310,7 +310,9 @@ function OrderPage() {
               can('orders.edit') && !cancelled ? () => setOpen({ name: 'details' }) : undefined
             }
           />
-          {order.profit && <ProfitCard {...order.profit} />}
+          {order.profit && (
+            <ProfitCard {...order.profit} taxIncluded={order.taxIncluded && order.taxTotal > 0} />
+          )}
           <Timeline order={order} />
         </div>
       </div>
@@ -376,8 +378,13 @@ function PaymentCard({ order }: { order: Order }) {
           label={shipping ? `Vận chuyển: ${shipping}` : 'Vận chuyển'}
           value={formatMoney(order.shippingTotal)}
         />
-        {order.taxTotal > 0 && <Row label="Thuế" value={formatMoney(order.taxTotal)} />}
+        {order.taxTotal > 0 && !order.taxIncluded && (
+          <Row label="Thuế" value={formatMoney(order.taxTotal)} />
+        )}
         <Row label="Tổng cộng" value={formatMoney(order.total)} strong />
+        {order.taxTotal > 0 && order.taxIncluded && (
+          <Row label="Trong đó thuế VAT" value={formatMoney(order.taxTotal)} />
+        )}
         {order.currentTotal !== order.total && (
           <Row label="Sau thay đổi" value={formatMoney(order.currentTotal)} strong />
         )}
@@ -507,7 +514,11 @@ function ReturnCard({
   )
 }
 
-function ProfitCard({ goods, cost }: NonNullable<Order['profit']>) {
+function ProfitCard({
+  goods,
+  cost,
+  taxIncluded,
+}: NonNullable<Order['profit']> & { taxIncluded: boolean }) {
   if (goods === 0 && cost === 0) return null // Cancelled, or everything came back.
   const share = cost !== null && goods > 0 && Math.round(((goods - cost) / goods) * 100)
   return (
@@ -526,7 +537,9 @@ function ProfitCard({ goods, cost }: NonNullable<Order['profit']>) {
         <p className="text-muted-foreground">
           {cost === null
             ? 'Có sản phẩm chưa có giá vốn. Nhập giá vốn ở trang sản phẩm thì đơn này sẽ tính được lãi.'
-            : 'Tiền hàng đã trừ giảm giá và hàng trả. Chưa tính phí giao và thuế.'}
+            : taxIncluded
+              ? 'Tiền hàng đã trừ giảm giá, hàng trả và VAT. Chưa tính phí giao.'
+              : 'Tiền hàng đã trừ giảm giá và hàng trả. Chưa tính phí giao và thuế.'}
         </p>
       </Rows>
     </Card>

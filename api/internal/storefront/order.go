@@ -34,6 +34,7 @@ type Order struct {
 	DiscountTotal int64            `json:"discountTotal"`
 	ShippingTotal int64            `json:"shippingTotal"`
 	TaxTotal      int64            `json:"taxTotal"`
+	TaxIncluded   bool             `json:"taxIncluded"`
 	Total         int64            `json:"total"`
 }
 
@@ -108,7 +109,7 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 		     'status', f.delivery_status, 'sentAt', f.created_at, 'changedAt', f.delivery_changed_at) ORDER BY f.id), '[]')
 		   FROM fulfillment f WHERE f.order_id = o.id) AS parcels,
 		  o.fulfillment_status = 'fulfilled' AS shipped, coalesce(x.title, '') AS shipping_name, m.min_days, m.max_days,
-		  o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.total
+		  o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.tax_included, o.total
 		FROM orders o JOIN order_balance b ON b.order_id = o.id
 		LEFT JOIN LATERAL (SELECT title, shipping_method_id FROM order_shipping_line WHERE order_id = o.id ORDER BY id LIMIT 1) x ON true
 		LEFT JOIN shipping_method m ON m.id = x.shipping_method_id

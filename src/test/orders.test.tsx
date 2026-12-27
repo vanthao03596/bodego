@@ -33,6 +33,7 @@ const order: Order = {
   discountTotal: 0,
   shippingTotal: 30_000,
   taxTotal: 0,
+  taxIncluded: true,
   total: 330_000,
   currentTotal: 330_000,
   paid: 0,
@@ -88,6 +89,7 @@ const quote: Quote = {
   discountTotal: 0,
   shippingTotal: 0,
   taxTotal: 0,
+  taxIncluded: true,
   total: 300_000,
   lines: [{ variantId: 5, unitPrice: 150_000, discount: 0, available: 9 }],
   codes: [],
@@ -231,6 +233,15 @@ describe('the profit of an order', () => {
     const row = (await screen.findByText('Lãi gộp (40%)')).parentElement
     expect(row?.textContent).toContain('120.000')
     screen.getByText(/^Giá vốn 90\.000/)
+  })
+
+  it('leaves out the VAT that is part of the prices', async () => {
+    api.on['GET /v1/orders/1'] = () => ({ ...costs(90_000), taxTotal: 30_000, taxIncluded: true })
+    await openApp('/orders/1')
+    const row = (await screen.findByText('Trong đó thuế VAT')).parentElement
+    expect(row?.textContent).toContain('30.000')
+    expect(row?.previousElementSibling?.textContent).toMatch(/^Tổng cộng330\.000/)
+    screen.getByText(/hàng trả và VAT/)
   })
 
   it("isn't known without every cost", async () => {

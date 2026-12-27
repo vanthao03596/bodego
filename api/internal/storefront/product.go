@@ -31,6 +31,7 @@ type Delivery struct {
 // Shop is what every page shows, such as the menu.
 type Shop struct {
 	Currency    string     `json:"currency"`
+	TaxIncluded bool       `json:"taxIncluded" doc:"Whether the prices include VAT."`
 	Categories  []Place    `json:"categories" nullable:"false"`
 	Collections []Place    `json:"collections" nullable:"false"`
 	Deliveries  []Delivery `json:"deliveries" nullable:"false" doc:"Within Vietnam, the cheapest first."`
@@ -172,7 +173,7 @@ func (s *service) registerProducts(api huma.API) {
 }
 
 func (s *service) menu(ctx context.Context) (Shop, error) {
-	out := Shop{Currency: s.currency}
+	out := Shop{Currency: s.currency, TaxIncluded: s.shop.TaxIncluded && s.shop.TaxRateBps > 0}
 	channel, err := s.channelID(ctx)
 	if err != nil {
 		return out, err

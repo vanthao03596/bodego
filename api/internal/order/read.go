@@ -147,7 +147,7 @@ type Event struct {
 // Profit is what the products of an order bring in and cost, after removals and
 // returns. Shipping, tax and other money given back aren't in it.
 type Profit struct {
-	Goods int64  `json:"goods" doc:"The price of the products after discounts."`
+	Goods int64  `json:"goods" doc:"The price of the products after discounts, without tax."`
 	Cost  *int64 `json:"cost" doc:"Without what went back into stock. Null when the cost of a product isn't known."`
 }
 
@@ -177,6 +177,7 @@ type Order struct {
 	DiscountTotal     int64             `json:"discountTotal"`
 	ShippingTotal     int64             `json:"shippingTotal"`
 	TaxTotal          int64             `json:"taxTotal"`
+	TaxIncluded       bool              `json:"taxIncluded" doc:"Whether the tax is part of the prices, and not added to them."`
 	Total             int64             `json:"total" doc:"When the order was placed."`
 	CurrentTotal      int64             `json:"currentTotal" doc:"After removals, returns and adjustments."`
 	Paid              int64             `json:"paid"`
@@ -204,7 +205,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `
 		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status, `+deliveryStatus+` AS delivery_status,
 		       ch.name AS channel, o.channel_id, o.currency, o.note, o.customer_id, `+customerName+` AS customer_name, o.email, o.phone, o.shipping_address, o.billing_address,
-		       o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.balance::bigint
+		       o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.balance::bigint
 		FROM orders o JOIN order_balance b ON b.order_id = o.id
 		LEFT JOIN customer c ON c.id = o.customer_id LEFT JOIN channel ch ON ch.id = o.channel_id
 		WHERE o.id = $1`, id)
