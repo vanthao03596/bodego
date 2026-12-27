@@ -32,6 +32,7 @@ import type {
 import { MAX_VARIANTS, removeOption } from '../../../../features/products/variants'
 import type { OptionState } from '../../../../features/products/variants'
 import { OptionEditor } from './option-editor'
+import { SpecFields, SpecGroupTitle } from './spec-fields'
 import { SingleVariant } from './single-variant'
 import type { VariantChanges } from './variant-details-dialog'
 import { RemovedVariants, ResumedTracking, VariantTable } from './variant-table'
@@ -114,6 +115,7 @@ export function ProductForm({
   const variants = useFieldArray({ control, name: 'variants', keyName: 'key' })
   const options = useWatch({ control, name: 'options' })
   const images = useWatch({ control, name: 'images' })
+  const categoryId = useWatch({ control, name: 'categoryId' })
 
   const change = (next: (state: OptionState) => OptionState) => {
     const before = { options: getValues('options'), variants: getValues('variants'), removed }
@@ -343,44 +345,72 @@ export function ProductForm({
         </FormSection>
 
         <FormSection
-          title="Thông tin thêm"
-          description="Thông tin như chất liệu hoặc thương hiệu. Bộ sưu tập có thể chọn sản phẩm theo thông tin này."
+          title="Thông số"
+          description="Khách đọc trong bảng thông số trên trang sản phẩm. Bộ sưu tập cũng có thể chọn sản phẩm theo thông số."
         >
-          {attributes.fields.map((field, index) => (
-            <div key={field.id} className="flex items-end gap-3">
-              <TextField
-                label="Tên"
-                autoComplete="off"
-                className="min-w-0 flex-1"
-                {...register(`attributes.${index}.name`)}
+          <Controller
+            control={control}
+            name="specs"
+            render={({ field }) => (
+              <SpecFields
+                category={categories.items.find(({ id }) => id === categoryId)}
+                value={field.value}
+                onValueChange={field.onChange}
+                errorOf={(index) =>
+                  errors.specs?.[index]?.text?.message ?? errors.specs?.[index]?.number?.message
+                }
+                disabled={saving || !canEdit}
               />
-              <TextField
-                label="Giá trị"
-                autoComplete="off"
-                className="min-w-0 flex-1"
-                {...register(`attributes.${index}.value`)}
-              />
-              <Button
-                variant="ghost"
-                aria-label="Bỏ thông tin này"
-                onClick={() => attributes.remove(index)}
-              >
-                <CloseIcon />
-              </Button>
+            )}
+          />
+          {errors.specs?.message && (
+            <p role="alert" className="text-xs text-danger">
+              {errors.specs.message}
+            </p>
+          )}
+          {attributes.fields.length > 0 && (
+            <div role="group" aria-label="Thông số riêng" className="grid gap-3">
+              <SpecGroupTitle title="Thông số riêng" description="Chỉ sản phẩm này có." />
+              {attributes.fields.map((field, index) => (
+                <div key={field.id} className="flex items-end gap-3">
+                  <TextField
+                    label="Tên"
+                    autoComplete="off"
+                    className="min-w-0 flex-1"
+                    {...register(`attributes.${index}.name`)}
+                  />
+                  <TextField
+                    label="Giá trị"
+                    autoComplete="off"
+                    className="min-w-0 flex-1"
+                    {...register(`attributes.${index}.value`)}
+                  />
+                  <Button
+                    variant="ghost"
+                    aria-label="Bỏ thông số riêng này"
+                    onClick={() => attributes.remove(index)}
+                  >
+                    <CloseIcon />
+                  </Button>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
           {errors.attributes?.message && (
             <p role="alert" className="text-xs text-danger">
               {errors.attributes.message}
             </p>
           )}
-          <Button
-            className="justify-self-start"
-            onClick={() => attributes.append({ name: '', value: '' })}
-          >
-            <PlusIcon />
-            Thêm thông tin
-          </Button>
+          {canEdit && (
+            <Button
+              variant="ghost"
+              className="flush-l justify-self-start"
+              onClick={() => attributes.append({ name: '', value: '' })}
+            >
+              <PlusIcon />
+              Thêm thông số riêng cho sản phẩm này
+            </Button>
+          )}
         </FormSection>
       </fieldset>
       <FormFooter

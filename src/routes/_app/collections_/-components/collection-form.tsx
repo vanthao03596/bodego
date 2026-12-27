@@ -157,7 +157,7 @@ export function CollectionForm({
                   {field === 'attribute' && (
                     <TextField
                       label="Tên"
-                      placeholder="material"
+                      placeholder="Chất liệu"
                       autoComplete="off"
                       className="w-32"
                       error={rowErrors?.attributeKey?.message}

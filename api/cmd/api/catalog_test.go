@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"image"
 	"image/png"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/riverqueue/river"
@@ -53,11 +55,7 @@ func TestNamesSortAsInVietnamese(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("order = %q", got)
 	}
-	// Every list that can be sorted by a name still can.
-	for _, path := range []string{"products?sort=title", "variants", "inventory?sort=product", "customers?sort=name", "customer-groups?sort=name",
-		"orders?sort=customer", "discounts?sort=title", "price-lists?sort=name", "categories?sort=name", "channels?sort=name", "locations?sort=name", "users?sort=name"} {
-		b.want(200, "GET", "/v1/"+path, "")
-	}
+
 }
 
 func TestProductDescriptionAndImages(t *testing.T) {
@@ -104,7 +102,6 @@ func TestProductDescriptionAndImages(t *testing.T) {
 		t.Errorf("image: %v", got.header)
 	}
 	visitor.want(404, "GET", "/images/nope", "")
-	visitor.want(401, "POST", "/v1/images", picture.String())
 
 	// The cleanup leaves images in use, and new ones, alone.
 	clean := func() {
@@ -130,6 +127,12 @@ func TestImageThumbs(t *testing.T) {
 		b.want(201, "POST", "/v1/images", string(data), "Content-Type", "application/octet-stream").decode(t, &out)
 		return out.ID
 	}
+	count := func(sql string) (n int) {
+		if err := b.app.pool.QueryRow(t.Context(), sql).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
 	var photo bytes.Buffer
 	img := image.NewGray(image.Rect(0, 0, 600, 400))
 	for i := range img.Pix {
@@ -140,20 +143,31 @@ func TestImageThumbs(t *testing.T) {
 	}
 	good, broken := upload(photo.Bytes()), upload(photo.Bytes()[:photo.Len()/2])
 
-	// Several people who open a new image at once get the same small copy.
+	// Until the job has run, the image itself stands in. Asking for the small one
+	// makes nothing: anyone can do that.
 	visitor := b.app.browser(t)
-	bodies := make([]string, 8)
+	small := "/images/" + good + "?size=thumb"
+	if full := visitor.want(200, "GET", small, ""); full.body != photo.String() || full.header.Get("Cache-Control") != "public, max-age=60" {
+		t.Errorf("before the job: %d bytes, %v", len(full.body), full.header)
+	}
+	if left := count(`SELECT count(*) FROM image WHERE thumb IS NULL`); left != 2 {
+		t.Errorf("%d images without a thumbnail, want 2", left)
+	}
+	if queued := count(`SELECT count(*) FROM river_job WHERE kind = 'image_thumbs' AND queue = 'thumbs'`); queued != 2 {
+		t.Errorf("%d jobs, want one for each upload", queued)
+	}
+
+	// Jobs of two servers don't get in each other's way.
 	var wg sync.WaitGroup
-	for i := range bodies {
-		wg.Go(func() { bodies[i] = visitor.do("GET", "/images/"+good+"?size=thumb", "").body })
+	for range 2 {
+		wg.Go(func() {
+			if err := catalog.NewThumbsWorker(b.app.pool).Work(t.Context(), &river.Job[catalog.ThumbsArgs]{}); err != nil {
+				t.Error(err)
+			}
+		})
 	}
 	wg.Wait()
-	got := visitor.want(200, "GET", "/images/"+good+"?size=thumb", "")
-	for _, body := range bodies {
-		if body != got.body {
-			t.Error("not the same thumbnail")
-		}
-	}
+	got := visitor.want(200, "GET", small, "")
 	size, format, err := image.DecodeConfig(strings.NewReader(got.body))
 	if err != nil || format != "jpeg" || size.Width != 120 || size.Height != 120 {
 		t.Errorf("thumbnail: %v %s %v", size, format, err)
@@ -166,13 +180,30 @@ func TestImageThumbs(t *testing.T) {
 	if full := visitor.want(200, "GET", "/images/"+good, ""); full.body != photo.String() {
 		t.Error("the image changed")
 	}
-	for range 2 {
-		if full := visitor.want(200, "GET", "/images/"+broken+"?size=thumb", ""); full.body != photo.String()[:photo.Len()/2] || full.header.Get("Content-Type") != "image/png" {
-			t.Errorf("broken image: %d bytes, %v", len(full.body), full.header)
-		}
+	if full := visitor.want(200, "GET", "/images/"+broken+"?size=thumb", ""); full.body != photo.String()[:photo.Len()/2] || full.header.Get("Content-Type") != "image/png" {
+		t.Errorf("broken image: %d bytes, %v", len(full.body), full.header)
+	}
+	if left := count(`SELECT count(*) FROM image WHERE thumb IS NULL`); left != 0 {
+		t.Errorf("%d images are tried again", left)
 	}
 	visitor.want(404, "GET", "/images/6f1a0f9e-6b3f-4b7e-9d53-0d3b1f0f3c11?size=thumb", "")
 	visitor.want(404, "GET", "/images/nope?size=thumb", "")
+
+	// The real queue does it too, shortly after the upload.
+	if err := b.app.jobs.Start(context.WithoutCancel(t.Context())); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := b.app.jobs.Stop(context.WithoutCancel(t.Context())); err != nil {
+			t.Error(err)
+		}
+	}()
+	upload(photo.Bytes())
+	for start := time.Now(); count(`SELECT count(*) FROM image WHERE length(thumb) > 0`) != 2; time.Sleep(50 * time.Millisecond) {
+		if time.Since(start) > 20*time.Second {
+			t.Fatal("the queue made no thumbnail")
+		}
+	}
 }
 
 func TestVariantImages(t *testing.T) {

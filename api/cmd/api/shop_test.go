@@ -2,11 +2,12 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
-	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/tanstack-admin/api/internal/demo"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
 )
@@ -390,6 +391,29 @@ func TestCollections(t *testing.T) {
 	b.want(204, "DELETE", path, "")
 }
 
+// Saving products queues work for those products only, and nothing when it fails.
+func TestCollectionJobs(t *testing.T) {
+	b, p, _ := openShop(t)
+	var other productDetail
+	b.want(201, "POST", "/v1/products", strings.NewReplacer(`"tee"`, `"tee-2"`, "TEE-", "TEE2-").Replace(product)).decode(t, &other)
+	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"title":"Hat"}`)
+	b.want(409, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"handle":"tee-2"}`)
+	b.want(200, "POST", "/v1/products/batch", fmt.Sprintf(`{"productIds":[%d,%d,999999],"status":"draft"}`, other.ID, p.ID))
+	b.want(409, "POST", "/v1/products/batch", fmt.Sprintf(`{"productIds":[%d],"categoryId":999999}`, p.ID))
+	rows, err := b.app.pool.Query(t.Context(), `SELECT args->>'productIds' FROM river_job WHERE kind = 'collections_rebuild' ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{fmt.Sprintf("[%d]", p.ID), fmt.Sprintf("[%d]", other.ID), fmt.Sprintf("[%d]", p.ID), fmt.Sprintf("[%d, %d]", p.ID, other.ID)}
+	if !slices.Equal(got, want) {
+		t.Errorf("jobs for %q, want %q", got, want)
+	}
+}
+
 func TestDiscounts(t *testing.T) {
 	b, p, _ := openShop(t)
 	var d struct {
@@ -571,11 +595,10 @@ func TestDemoShop(t *testing.T) {
 	if todo.Stock.IdleValue == nil || *todo.Stock.IdleValue == 0 {
 		t.Errorf("stock: %+v", todo.Stock)
 	}
-	tomorrow := time.Now().AddDate(0, 0, 1)
 	for period, points := range map[string]int{
 		"today": 24, "7d": 7, "30d": 30, "90d": 90, "30d&channelId=1": 30, "30d&compare=year": 30, "month": 0, "last_month": 0,
 		// Longer than the shop exists, by month.
-		"30d&from=" + tomorrow.AddDate(0, 0, -300).Format(time.DateOnly): 0,
+		"30d&from=" + shopDay(t, -299): 0,
 	} {
 		var s summary
 		b.want(200, "GET", "/v1/dashboard/summary?range="+period, "").decode(t, &s)
@@ -640,7 +663,7 @@ func TestDemoShop(t *testing.T) {
 	// Every list works with every way of sorting that the panel offers.
 	for path, sorts := range map[string][]string{
 		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "price-lists": {"name", "adjustmentBps"}, "channels": {"name"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},
-		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "transfers": {"createdAt", "expectedOn"}, "purchase-orders": {"createdAt", "expectedOn", "supplier", "total"}, "suppliers": {"name", "orderCount"}, "draft-orders": {"updatedAt", "customer", "subtotal"}, "categories": {"name"}, "users": {"name", "email", "createdAt"},
+		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "transfers": {"createdAt", "expectedOn"}, "purchase-orders": {"createdAt", "expectedOn", "supplier", "total"}, "suppliers": {"name", "orderCount"}, "draft-orders": {"updatedAt", "customer", "subtotal"}, "categories": {"name"}, "customer-groups": {"name"}, "locations": {"name"}, "users": {"name", "email", "createdAt"},
 	} {
 		for _, sort := range sorts {
 			b.want(200, "GET", "/v1/"+path+"?sort="+sort+"&dir=desc&page=1&pageSize=10&q=a", "")
