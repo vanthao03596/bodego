@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -361,6 +365,90 @@ func TestProductBatch(t *testing.T) {
 	change(422, `"status":null`)
 	change(409, `"status":"active","categoryId":999999`)
 	found("status=active", 0)
+}
+
+// A bulk change of many products takes seconds. Customers can order them in the
+// meantime, while other changes to the same products wait their turn.
+func TestOrderDuringProductBatch(t *testing.T) {
+	b, p, _ := openShop(t)
+	db := b.app.pool
+	var category, channel ref
+	b.want(201, "POST", "/v1/categories", `{"name":"Tops"}`).decode(t, &category)
+	b.want(201, "POST", "/v1/channels", `{"name":"Fair"}`).decode(t, &channel)
+	product := fmt.Sprintf("/v1/products/%d", p.ID)
+
+	for i, change := range []struct{ name, fields string }{
+		{"category", fmt.Sprintf(`"categoryId":%d`, category.ID)},
+		{"add channel", fmt.Sprintf(`"addChannelId":%d`, channel.ID)},
+		{"remove channel", fmt.Sprintf(`"removeChannelId":%d`, channel.ID)},
+		{"status", `"status":"archived"`}, // Last: it can't be ordered after this.
+	} {
+		t.Run(change.name, func(t *testing.T) {
+			b := &browser{t: t, app: b.app, c: b.c}
+			// Holds up the bulk change at its last step, the job that rebuilds the collections. A connection
+			// of its own leaves those of the pool to the API.
+			conn, err := pgx.ConnectConfig(t.Context(), db.Config().ConnConfig)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close(context.Background()) }()
+			tx, err := conn.Begin(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tx.Exec(t.Context(), `LOCK TABLE river_job IN EXCLUSIVE MODE`); err != nil {
+				t.Fatal(err)
+			}
+			// waiting returns once so many requests wait for a lock.
+			waiting := func(want int) {
+				t.Helper()
+				for range 200 {
+					var n int
+					if err := db.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n); err != nil {
+						t.Fatal(err)
+					}
+					if n == want {
+						return
+					}
+					time.Sleep(25 * time.Millisecond)
+				}
+				t.Fatalf("never %d requests that wait", want)
+			}
+
+			body := fmt.Sprintf(`{"productIds":[%d],%s}`, p.ID, change.fields)
+			var wait sync.WaitGroup
+			defer wait.Wait()
+			defer func() { _ = tx.Rollback(context.Background()) }()
+			var first, second, edit atomic.Int64
+			wait.Go(func() { first.Store(int64(b.do("POST", "/v1/products/batch", body).status)) })
+			waiting(1)
+
+			placeOrder(t, b, p.Variants[0].ID, 1)
+
+			wait.Go(func() { second.Store(int64(b.do("POST", "/v1/products/batch", body).status)) })
+			waiting(2)
+			wait.Go(func() { edit.Store(int64(b.do("PATCH", product, `{"title":"`+change.name+`"}`).status)) })
+			waiting(3)
+			if first.Load() != 0 || second.Load() != 0 || edit.Load() != 0 {
+				t.Errorf("done before the first bulk change: %d %d %d", first.Load(), second.Load(), edit.Load())
+			}
+			if err := tx.Rollback(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			wait.Wait()
+			if first.Load() != 200 || second.Load() != 200 || edit.Load() != 200 {
+				t.Errorf("answers: %d %d %d", first.Load(), second.Load(), edit.Load())
+			}
+			// The second bulk change looked after the first one was done, so it had nothing left to change.
+			var logged int
+			if err := db.QueryRow(t.Context(), `SELECT count(*) FROM activity WHERE action = 'update' AND subject = 'products'`).Scan(&logged); err != nil {
+				t.Fatal(err)
+			}
+			if want := 2 * (i + 1); logged != want {
+				t.Errorf("logged %d changes, want %d: each time one of the bulk changes and the title", logged, want)
+			}
+		})
+	}
 }
 
 func TestCollections(t *testing.T) {

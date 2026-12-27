@@ -33,7 +33,8 @@ func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 			var ids []int64
 			// In the same order each time, so that two batches don't wait for each other.
-			if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(id), '{}') FROM (SELECT id FROM product WHERE id = ANY ($1) ORDER BY id FOR UPDATE) p`,
+			// NO KEY, because orders for these products would wait too otherwise.
+			if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(id), '{}') FROM (SELECT id FROM product WHERE id = ANY ($1) ORDER BY id FOR NO KEY UPDATE) p`,
 				in.Body.ProductIDs).Scan(&ids); err != nil {
 				return err
 			}
