@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"testing"
-	"time"
 	"uuid"
 )
 
@@ -59,7 +58,7 @@ type buyerReport struct {
 // in the demo shop with the overview, the sales report and the list of orders.
 func checkOrderReports(t *testing.T, b *browser) {
 	t.Helper()
-	for _, period := range []string{"range=30d", "range=90d", "range=90d&channelId=1", "from=" + time.Now().AddDate(0, 0, -300).Format(time.DateOnly)} {
+	for _, period := range []string{"range=30d", "range=90d", "range=90d&channelId=1", "from=" + shopDay(t, -300)} {
 		type rate struct{ Count, Of struct{ Current int64 } }
 		var overview struct {
 			Sales, Orders                struct{ Current int64 }

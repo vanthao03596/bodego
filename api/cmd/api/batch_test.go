@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"net/url"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -92,4 +94,67 @@ func TestBatches(t *testing.T) {
 		t.Errorf("%d orders are archived", list.Total)
 	}
 	b.want(422, "POST", "/v1/orders/batch/archive", `{"orderIds":[]}`)
+}
+
+// Reading several orders shows each person exactly what reading them one by one does.
+func TestReadSeveralOrders(t *testing.T) {
+	app := newTestApp(t)
+	b, p, _ := openShopIn(t, app)
+	first, second, last := placeOrder(t, b, p.Variants[0].ID, 2), placeOrder(t, b, p.Variants[0].ID, 1), placeOrder(t, b, p.Variants[0].ID, 1)
+	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/cancel", last.ID), `{"reason":"customer","restock":true}`)
+	if _, err := app.pool.Exec(t.Context(), `UPDATE order_line SET unit_cost = 40, properties = '{"Gọi": "0901234567"}'`); err != nil {
+		t.Fatal(err)
+	}
+	path, lot := fmt.Sprintf("/v1/orders/%d", first.ID), first.FulfillmentOrders[0]
+	b.want(200, "POST", path+"/payments", fmt.Sprintf(`{"key":"%s","amount":1000,"gateway":"cash"}`, uuid.New()))
+	b.want(200, "POST", path+"/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":2}],"carrier":"GHN","trackingNumber":"G1"}`,
+		uuid.New(), lot.ID, lot.Lines[0].ID)).decode(t, &first)
+	b.want(200, "POST", path+"/returns", fmt.Sprintf(`{"key":"%s","items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"too_small","note":"0901234567"}],"shippingFee":0}`,
+		uuid.New(), first.Fulfillments[0].ID, lot.Lines[0].ID))
+
+	several := func(ids ...int64) string {
+		q := url.Values{}
+		for _, id := range ids {
+			q.Add("ids", fmt.Sprint(id))
+		}
+		return "/v1/orders/details?" + q.Encode()
+	}
+	asked := []int64{last.ID, first.ID, second.ID}
+	for _, who := range []struct {
+		name            string
+		b               *browser
+		contacts, costs bool
+	}{
+		{"admin", b, true, true},
+		{"no costs", app.staff(t, "a", "orders.view", "contacts.view"), true, false},
+		{"no contacts", app.staff(t, "b", "orders.view", "costs.view"), false, true},
+		{"neither", app.staff(t, "c", "orders.view"), false, false},
+	} {
+		res := who.b.want(200, "GET", several(asked...), "")
+		var got struct{ Items []map[string]any }
+		res.decode(t, &got)
+		if len(got.Items) != len(asked) {
+			t.Fatalf("%s: %d orders", who.name, len(got.Items))
+		}
+		for i, id := range asked {
+			var one map[string]any
+			who.b.want(200, "GET", fmt.Sprintf("/v1/orders/%d", id), "").decode(t, &one)
+			delete(one, "$schema")
+			if !reflect.DeepEqual(got.Items[i], one) {
+				t.Errorf("%s, order %d:\n%v\nalone:\n%v", who.name, id, got.Items[i], one)
+			}
+			if seen := one["profit"] != nil; seen != who.costs {
+				t.Errorf("%s: sees the profit: %t", who.name, seen)
+			}
+		}
+		if seen := strings.Contains(res.body, "901234567"); seen != who.contacts {
+			t.Errorf("%s: sees the phone number: %t", who.name, seen)
+		}
+	}
+
+	b.want(404, "GET", several(first.ID, 999), "")
+	b.want(200, "GET", several(slices.Repeat(asked[:1], 25)...), "")
+	b.want(422, "GET", several(slices.Repeat(asked[:1], 26)...), "")
+	b.want(422, "GET", "/v1/orders/details", "")
+	app.staff(t, "d", "products.view").want(403, "GET", several(first.ID), "")
 }

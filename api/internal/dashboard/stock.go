@@ -94,7 +94,7 @@ func canSeeStock(ctx context.Context, sort string) (costs bool, err error) {
 
 // stockFlow works back from the stock as it is now, so it always ends there. The
 // states of a change are taken together: setting a unit aside moves nothing.
-const stockFlow = `
+var stockFlow = `
 	WITH change AS (
 		SELECT m.inventory_item_id, m.location_id, sum(m.delta) AS units, min(m.created_at) >= @until AS later,
 			CASE min(m.reference_type) WHEN 'order' THEN 'shipped' WHEN 'order_return' THEN 'returned'
@@ -128,7 +128,7 @@ const stockFlow = `
 		LEFT JOIN flow f ON f.inventory_item_id = l.inventory_item_id AND f.location_id = l.location_id
 		LEFT JOIN cost c ON c.inventory_item_id = i.id
 		WHERE i.tracked AND (@location = 0 OR l.location_id = @location) AND (@category = 0 OR p.category_id = @category)
-		AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0
+		AND ` + rest.Found(`concat_ws(' ', p.title, v.title, i.sku)`) + `
 	)`
 
 // The columns of StockNumbers, from "item".
@@ -196,7 +196,7 @@ func registerStock(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 			CASE WHEN @costs THEN s.on_hand * i.unit_cost END AS value, i.unit_cost IS NULL AND s.on_hand <> 0 AS unknown, ` + inventory.Low + ` AS low, s.idle
 			FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id ` + inventory.Stock + `
 			WHERE i.tracked AND p.status <> 'archived' AND (@category = 0 OR p.category_id = @category)
-			AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0`
+			AND ` + rest.Found(`concat_ws(' ', p.title, v.title, i.sku)`)
 		args := pgx.NamedArgs{"location": in.LocationID, "category": in.CategoryID, "costs": costs, "group": in.Group, "q": in.Q}
 		groups, err := rest.Rows[struct {
 			Name string

@@ -177,7 +177,7 @@ func registerTransfers(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 	activity.List(api, pool, "/v1/transfers", "List stock transfers", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[TransferRow]], error) {
 		return rest.Reply(rest.Find[TransferRow](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT ` + transferColumns + transferTables + `
-				WHERE strpos(search_text(concat_ws(' ', t.reference, a.name, b.name, s.name, '#PO' || t.purchase_order_id)), search_text(@q)) > 0
+				WHERE ` + rest.Found(`concat_ws(' ', t.reference, a.name, b.name, s.name, '#PO' || t.purchase_order_id)`) + `
 				AND (@status = '' OR t.status = @status)`,
 			Args:  pgx.NamedArgs{"status": in.Status},
 			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "expectedOn": "expected_on"},

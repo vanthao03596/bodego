@@ -297,7 +297,7 @@ func registerGroups(api huma.API, pool *pgxpool.Pool) {
 	}
 	rest.Handle(api, http.MethodGet, "/v1/customer-groups", "List customer groups", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Group]], error) {
 		return rest.Reply(rest.Find[Group](ctx, pool, *in, rest.List{
-			SQL:   selectGroup + ` WHERE strpos(search_text(g.name), search_text(@q)) > 0`,
+			SQL:   selectGroup + ` WHERE ` + rest.Found(`g.name`),
 			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name")},
 		}))
 	}, auth.Everyone)

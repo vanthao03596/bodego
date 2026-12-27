@@ -530,6 +530,36 @@ describe('lists', () => {
     await screen.findByRole('heading', { name: '#1001' })
   })
 
+  it('go to the next parcel on Enter, which a barcode scanner sends after each number', async () => {
+    api.on['GET /v1/orders'] = () =>
+      page([1, 2].map((id) => ({ ...row(id, order.createdAt), fulfillmentStatus: 'unfulfilled' })))
+    api.on['POST /v1/orders/batch/shipments'] = () => ({
+      results: [1, 2].map((orderId) => ({ orderId, error: null })),
+    })
+    const user = userEvent.setup()
+    await openApp('/orders')
+    await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
+    await user.click(await button('Giao hàng (2)'))
+    const dialog = await screen.findByRole('dialog', { name: 'Giao 2 đơn hàng' })
+    await user.click(within(dialog).getByLabelText(/^Mã vận đơn #1001/))
+    await user.keyboard('G1{Enter}')
+    expect(api.requests.filter(({ method }) => method === 'POST')).toEqual([])
+    expect(document.activeElement).toBe(within(dialog).getByLabelText(/^Mã vận đơn #1002/))
+    await user.keyboard('G2{Enter}')
+    expect(document.activeElement).toBe(
+      within(dialog).getByRole('button', { name: 'Xác nhận đã gửi' }),
+    )
+    expect(api.requests.filter(({ method }) => method === 'POST')).toEqual([])
+    await user.keyboard('{Enter}')
+    await screen.findByText('Đã gửi 2 đơn.')
+    expect(api.requests.find(({ method }) => method === 'POST')?.body).toMatchObject({
+      items: [
+        { orderId: 1, trackingNumber: 'G1' },
+        { orderId: 2, trackingNumber: 'G2' },
+      ],
+    })
+  })
+
   it('mark the parcels of several orders as delivered', async () => {
     const user = userEvent.setup()
     const orders = [row(1, order.createdAt), row(2, order.createdAt), row(3, order.createdAt)]
@@ -544,6 +574,67 @@ describe('lists', () => {
     await screen.findByText('Khách của 2 đơn đã nhận hàng.')
     expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
       orderIds: [2, 3],
+    })
+  })
+
+  describe('print the packing slips of the selected orders', () => {
+    const ids = Array.from({ length: 130 }, (_, i) => 130 - i)
+    const detail = (id: number): Order => ({ ...order, id, number: `#${id}` })
+    const printed = vi.fn<() => Array<string | null>>(() =>
+      [...document.querySelectorAll('.print-sheet h1 + p')].map(({ textContent }) => textContent),
+    )
+    const press = async () => {
+      api.on['GET /v1/orders'] = () => page(ids.map((id) => row(id, order.createdAt)))
+      const user = userEvent.setup()
+      await openApp('/orders')
+      await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
+      const print = await button('In phiếu giao hàng')
+      await user.click(print)
+      return print
+    }
+    beforeEach(() => {
+      printed.mockClear()
+      vi.stubGlobal('print', printed)
+    })
+
+    it('in the order of the list, with few requests, and busy meanwhile', async () => {
+      const asked: Array<Array<number>> = []
+      let answer = () => {}
+      const gate = new Promise<void>((resolve) => (answer = resolve))
+      api.on['GET /v1/orders/details'] = async (_body, query) => {
+        const part = query.getAll('ids').map(Number)
+        asked.push(part)
+        if (part.includes(130)) await gate // The first part answers last.
+        return { items: part.map(detail) }
+      }
+      const print = await press()
+      expect(print).toHaveProperty('disabled', true)
+      expect(asked).toHaveLength(4)
+      answer()
+      await waitFor(() => expect(printed).toHaveBeenCalledOnce())
+      expect(printed.mock.results[0].value).toEqual(ids.map((id) => `Đơn hàng #${id}`))
+      expect(asked.map((part) => part.length)).toEqual([25, 25, 25, 25, 25, 5])
+      expect(print).toHaveProperty('disabled', false)
+    })
+
+    it('or nothing at all when a part fails', async () => {
+      api.on['GET /v1/orders/details'] = (_body, query) => {
+        const part = query.getAll('ids').map(Number)
+        return part.includes(1) ? problem(500, 'Hỏng rồi.') : { items: part.map(detail) }
+      }
+      const print = await press()
+      await screen.findByText('Hỏng rồi.')
+      expect(print).toHaveProperty('disabled', false)
+      expect(document.querySelector('.print-sheets')).toBeNull()
+      expect(printed).not.toHaveBeenCalled()
+    })
+
+    it('also from an API that only reads one at a time', async () => {
+      api.on['GET /v1/orders/details'] = () => problem(422, 'validation failed')
+      for (const id of ids) api.on[`GET /v1/orders/${id}`] = () => detail(id)
+      await press()
+      await waitFor(() => expect(printed).toHaveBeenCalledOnce())
+      expect(printed.mock.results[0].value).toEqual(ids.map((id) => `Đơn hàng #${id}`))
     })
   })
 

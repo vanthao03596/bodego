@@ -49,7 +49,7 @@ func registerColors(api huma.API, pool *pgxpool.Pool) {
 		// The panel finds the color of a value by its name, so it needs every one of them.
 		in.Everything(10_000)
 		return rest.Reply(rest.Find[Color](ctx, pool, *in, rest.List{
-			SQL:   selectColor + ` WHERE strpos(search_text(c.name), search_text(@q)) > 0`,
+			SQL:   selectColor + ` WHERE ` + rest.Found(`c.name`),
 			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name")},
 		}))
 	}, auth.Needs(auth.ProductsView))

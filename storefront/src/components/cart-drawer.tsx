@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import {
   Drawer,
   DrawerBackdrop,
@@ -6,7 +6,7 @@ import {
   DrawerContent,
   DrawerTitle,
 } from '@ui-sdk/react/drawer'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { formatFee, formatMoney } from '../lib/format'
 import type { Cart, CartLine } from '../lib/shop'
@@ -20,6 +20,7 @@ export function CartDrawer() {
   const { cart, notice, open, setOpen, busy } = useCart()
   const side = useSheetSide('right')
   const lines = cart?.lines ?? []
+  usePreparedCheckout(open && lines.length > 0)
   return (
     <Drawer open={open} onOpenChange={setOpen} side={side}>
       <DrawerBackdrop />
@@ -40,18 +41,19 @@ export function CartDrawer() {
         {cart && lines.length > 0 ? (
           <>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 md:px-6">
-              <FreeShipping cart={cart} />
+              <div className={worksOut} data-busy={busy || undefined}>
+                <FreeShipping cart={cart} />
+              </div>
               <ul className="mt-5 flex flex-col gap-5">
                 {lines.map((line) => (
                   <Line key={line.id} line={line} />
                 ))}
               </ul>
             </div>
-            <div
-              className="flex flex-col gap-3 border-t border-border px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] transition-opacity data-busy:opacity-60 md:px-6"
-              data-busy={busy || undefined}
-            >
-              <Totals cart={cart} label="Tổng tạm tính" />
+            <div className="flex flex-col gap-3 border-t border-border px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] md:px-6">
+              <div className={worksOut} data-busy={busy || undefined}>
+                <Totals cart={cart} label="Tổng tạm tính" />
+              </div>
               <ButtonLink to="/dat-hang" onClick={() => setOpen(false)}>
                 Đặt hàng
               </ButtonLink>
@@ -68,6 +70,15 @@ export function CartDrawer() {
       </DrawerContent>
     </Drawer>
   )
+}
+
+/** Loads the code of the checkout page while the customer looks at the cart. It has no data to load. */
+function usePreparedCheckout(likely: boolean) {
+  const router = useRouter()
+  useEffect(() => {
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
+    if (likely && !connection?.saveData) void router.preloadRoute({ to: '/dat-hang' })
+  }, [likely, router])
 }
 
 /** How much more makes delivery free. */
@@ -93,13 +104,21 @@ function FreeShipping({ cart }: { cart: Cart }) {
 }
 
 function Line({ line }: { line: CartLine }) {
-  const { setLine, setOpen, busy } = useCart()
+  const { setLine, setOpen, busy, asked } = useCart()
   const [problem, setProblem] = useState<string>()
-  const change = async (quantity: number) => setProblem((await setLine(line.id, quantity))?.message)
-  const short = line.available !== null && line.available < line.quantity
+  const change = async (quantity: number) => {
+    setProblem(undefined)
+    setProblem((await setLine(line.id, quantity))?.message)
+  }
+  const quantity = asked.get(line.id) ?? line.quantity
+  const leaving = quantity === 0
+  const short = line.available !== null && line.available < quantity
   const most = line.available ?? 10
   return (
-    <li className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-3.5">
+    <li
+      className={`grid grid-cols-[5.25rem_minmax(0,1fr)] gap-3.5 ${worksOut}`}
+      data-busy={leaving || undefined}
+    >
       <Link
         to="/san-pham/$handle"
         params={{ handle: line.handle }}
@@ -127,7 +146,7 @@ function Line({ line }: { line: CartLine }) {
               <p className="text-sm text-muted-foreground">{line.variantTitle}</p>
             )}
           </div>
-          <div className="shrink-0 text-right">
+          <div className={`shrink-0 text-right ${worksOut}`} data-busy={busy || undefined}>
             <p className="font-semibold">
               {formatMoney(line.unitPrice * line.quantity - line.discount)}
             </p>
@@ -147,20 +166,20 @@ function Line({ line }: { line: CartLine }) {
             <button
               type="button"
               aria-label="Bớt một"
-              disabled={busy || line.quantity <= 1}
-              onClick={() => change(line.quantity - 1)}
+              disabled={quantity <= 1}
+              onClick={() => change(quantity - 1)}
               className={stepLook}
             >
               <MinusIcon width={18} height={18} />
             </button>
             <span aria-live="polite" className="min-w-8 text-center font-semibold tabular-nums">
-              {line.quantity}
+              {quantity}
             </span>
             <button
               type="button"
               aria-label="Thêm một"
-              disabled={busy || line.quantity >= most}
-              onClick={() => change(line.quantity + 1)}
+              disabled={leaving || quantity >= most}
+              onClick={() => change(quantity + 1)}
               className={stepLook}
             >
               <PlusIcon width={18} height={18} />
@@ -168,7 +187,7 @@ function Line({ line }: { line: CartLine }) {
           </div>
           <button
             type="button"
-            disabled={busy}
+            disabled={leaving}
             aria-label={`Bỏ ${line.title} khỏi giỏ`}
             onClick={() => change(0)}
             className="min-h-11 px-1 text-sm text-muted-foreground underline hover:text-foreground"
@@ -188,6 +207,9 @@ function Line({ line }: { line: CartLine }) {
     </li>
   )
 }
+
+/** Grey while the shop works it out. */
+export const worksOut = 'transition-opacity data-busy:opacity-60'
 
 const stepLook =
   'inline-flex size-11 items-center justify-center rounded-md transition-colors hover:bg-muted active:bg-border disabled:text-gray-400 disabled:hover:bg-transparent'

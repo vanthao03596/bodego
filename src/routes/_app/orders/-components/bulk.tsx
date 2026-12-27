@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -7,13 +7,14 @@ import { FormDialog } from '../../../../components/form-dialog'
 import { ChoiceField, TextField } from '../../../../components/form-fields'
 import { ConfirmManyDialog, SelectionBar } from '../../../../components/selection-bar'
 import { toast } from '../../../../components/toaster'
+import { BusyLabel } from '../../../../components/ui'
 import { usePermissions } from '../../../../lib/auth/auth'
 import { formatCount } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import type { BulkSelection } from '../../../../lib/use-list-selection'
 import { useOnceKey } from '../../../../lib/use-once-key'
 import { cn, errorMessage } from '../../../../lib/utils'
-import { batchActions, ordersResource } from '../../../../features/orders/api'
+import { batchActions, getOrders } from '../../../../features/orders/api'
 import { lastCarrier, rememberCarrier } from '../../../../features/orders/carrier'
 import { gatewayLabels, gateways } from '../../../../features/orders/model'
 import type { Gateway, Order, OrderRow } from '../../../../features/orders/model'
@@ -43,9 +44,13 @@ export function BulkBar({
   const [open, setOpen] = useState<{ name: 'ship' | 'pay'; orders: Array<OrderRow> } | null>(null)
   const [confirming, setConfirming] = useState<{ title: string; run: () => void } | null>(null)
   const [slips, setSlips] = useState<Array<Order> | null>(null)
-  const queryClient = useQueryClient()
   const archive = useMutation(batchActions.archive())
   const deliver = useMutation(batchActions.deliver())
+  const print = useMutation({
+    mutationFn: () => getOrders(orders.map(({ id }) => id)),
+    onSuccess: setSlips,
+    onError: (error) => toast.error(errorMessage(error)),
+  })
   const close = () => setOpen(null)
   const done = () => {
     close()
@@ -82,23 +87,6 @@ export function BulkBar({
   const ask = (title: string, run: () => void) =>
     beyondPage ? setConfirming({ title, run }) : run()
 
-  const print = async () => {
-    try {
-      const loaded: Array<Order> = []
-      for (let start = 0; start < orders.length; start += 10) {
-        const part = orders.slice(start, start + 10)
-        loaded.push(
-          ...(await Promise.all(
-            part.map(({ id }) => queryClient.fetchQuery(ordersResource.queries.detail(id))),
-          )),
-        )
-      }
-      setSlips(loaded)
-    } catch (error) {
-      toast.error(errorMessage(error))
-    }
-  }
-
   return (
     <>
       {orders.length > 0 && (
@@ -125,7 +113,9 @@ export function BulkBar({
               Ghi nhận thanh toán ({formatCount(toPay.length)})
             </Button>
           )}
-          <Button onClick={print}>In phiếu giao hàng</Button>
+          <Button disabled={print.isPending} onClick={() => print.mutate()}>
+            <BusyLabel busy={print.isPending}>In phiếu giao hàng</BusyLabel>
+          </Button>
           {toArchive.length > 0 && (
             <Button
               disabled={archive.isPending}
@@ -183,7 +173,22 @@ function useLeft(orders: Array<OrderRow>) {
 
 function OrderList({ columns = false, children }: { columns?: boolean; children: ReactNode }) {
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the keys come from its inputs
     <ul
+      // A barcode scanner ends every number with Enter, which would submit all the orders after the
+      // first one. It goes to the next box instead, and from the last one to the submit button.
+      onKeyDown={(event) => {
+        const box = event.target
+        if (event.key !== 'Enter' || !(box instanceof HTMLInputElement)) return
+        event.preventDefault()
+        if (event.repeat) return
+        const boxes = [...event.currentTarget.querySelectorAll('input')]
+        const next = boxes[boxes.indexOf(box) + 1]
+        if (next) {
+          next.focus()
+          next.select() // As Tab does.
+        } else box.form?.querySelector<HTMLElement>('[type=submit]')?.focus()
+      }}
       className={cn(
         '-mx-1 grid max-h-[45vh] gap-3 overflow-y-auto px-1 py-0.5 text-sm',
         columns && 'sm:grid-cols-2',
