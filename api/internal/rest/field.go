@@ -94,7 +94,8 @@ func (c *Columns) Insert(ctx context.Context, db DB, table string) (id int64, er
 // column changed. It returns pgx.ErrNoRows if there is no such row.
 func (c *Columns) Update(ctx context.Context, db DB, table string, id int64) error {
 	if len(c.names) == 0 {
-		return db.QueryRow(ctx, "SELECT id FROM "+table+" WHERE id = $1 FOR UPDATE", id).Scan(new(int64))
+		// The same lock as an update below that leaves the keys alone, so new rows can still refer to this one.
+		return db.QueryRow(ctx, "SELECT id FROM "+table+" WHERE id = $1 FOR NO KEY UPDATE", id).Scan(new(int64))
 	}
 	set := make([]string, 0, len(c.names))
 	for i, name := range c.names {
