@@ -439,6 +439,12 @@ interface ListResultsProps<TRow, TSortKey extends string> {
   sort: { sort: TSortKey; dir: SortDirection }
   selection?: Selection<TRow>
   peek?: Peek<TRow>
+  /** A row above the others that adds them up, on every page. */
+  summary?: TRow
+  /** False for a list that is always whole, and has no page links. */
+  paged?: boolean
+  /** Shown when there are no rows, if a cleared filter wouldn't bring any. */
+  empty?: ReactNode
 }
 
 export function ListResults<TRow, TSortKey extends string>({
@@ -451,6 +457,9 @@ export function ListResults<TRow, TSortKey extends string>({
   sort,
   selection,
   peek,
+  summary,
+  paged = true,
+  empty,
 }: ListResultsProps<TRow, TSortKey>) {
   const navigate = useNavigate()
   const refreshing = useIsRefreshing()
@@ -463,6 +472,7 @@ export function ListResults<TRow, TSortKey extends string>({
   }
 
   if (data.items.length === 0) {
+    if (empty) return empty
     return (
       <EmptyState
         title={`Không có ${noun} nào`}
@@ -474,10 +484,13 @@ export function ListResults<TRow, TSortKey extends string>({
 
   return (
     <div className={cn('space-y-4 transition-opacity', refreshing && 'opacity-60')}>
-      {phone && <SortField columns={columns} sort={sort} />}
+      {phone && columns.some(({ sortKey }) => sortKey) && (
+        <SortField columns={columns} sort={sort} />
+      )}
       <DataTable
         caption={caption}
         columns={ordered.filter(({ id }) => !hidden.has(id))}
+        summary={summary}
         rows={data.items}
         rowKey={rowKey}
         sort={sort}
@@ -491,13 +504,15 @@ export function ListResults<TRow, TSortKey extends string>({
           />
         )}
       />
-      <ListFooter
-        result={data}
-        noun={noun}
-        onPageSizeChange={(pageSize) =>
-          navigate({ to: '.', search: (prev) => ({ ...prev, pageSize, page: 1 }) })
-        }
-      />
+      {paged && (
+        <ListFooter
+          result={data}
+          noun={noun}
+          onPageSizeChange={(pageSize) =>
+            navigate({ to: '.', search: (prev) => ({ ...prev, pageSize, page: 1 }) })
+          }
+        />
+      )}
     </div>
   )
 }

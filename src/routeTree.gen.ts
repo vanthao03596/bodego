@@ -55,6 +55,7 @@ import { Route as AppPriceListsNewRouteImport } from './routes/_app/price-lists_
 import { Route as AppProductsIndexRouteImport } from './routes/_app/products/index'
 import { Route as AppProductsProductIdRouteImport } from './routes/_app/products_/$productId'
 import { Route as AppProductsNewRouteImport } from './routes/_app/products_/new'
+import { Route as AppReportsSalesRouteImport } from './routes/_app/reports/sales'
 import { Route as AppRolesRoleIdRouteImport } from './routes/_app/roles_/$roleId'
 import { Route as AppRolesNewRouteImport } from './routes/_app/roles_/new'
 import { Route as AppShippingZoneIdRouteImport } from './routes/_app/shipping_/$zoneId'
@@ -299,6 +300,11 @@ const AppProductsNewRoute = AppProductsNewRouteImport.update({
   path: '/products/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReportsSalesRoute = AppReportsSalesRouteImport.update({
+  id: '/reports/sales',
+  path: '/reports/sales',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRolesRoleIdRoute = AppRolesRoleIdRouteImport.update({
   id: '/roles_/$roleId',
   path: '/roles/$roleId',
@@ -398,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/price-lists/new': typeof AppPriceListsNewRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/products/new': typeof AppProductsNewRoute
+  '/reports/sales': typeof AppReportsSalesRoute
   '/roles/$roleId': typeof AppRolesRoleIdRoute
   '/roles/new': typeof AppRolesNewRoute
   '/shipping/$zoneId': typeof AppShippingZoneIdRoute
@@ -445,6 +452,7 @@ export interface FileRoutesByTo {
   '/price-lists/new': typeof AppPriceListsNewRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/products/new': typeof AppProductsNewRoute
+  '/reports/sales': typeof AppReportsSalesRoute
   '/roles/$roleId': typeof AppRolesRoleIdRoute
   '/roles/new': typeof AppRolesNewRoute
   '/shipping/$zoneId': typeof AppShippingZoneIdRoute
@@ -506,6 +514,7 @@ export interface FileRoutesById {
   '/_app/price-lists_/new': typeof AppPriceListsNewRoute
   '/_app/products_/$productId': typeof AppProductsProductIdRoute
   '/_app/products_/new': typeof AppProductsNewRoute
+  '/_app/reports/sales': typeof AppReportsSalesRoute
   '/_app/roles_/$roleId': typeof AppRolesRoleIdRoute
   '/_app/roles_/new': typeof AppRolesNewRoute
   '/_app/shipping_/$zoneId': typeof AppShippingZoneIdRoute
@@ -567,6 +576,7 @@ export interface FileRouteTypes {
     | '/price-lists/new'
     | '/products/$productId'
     | '/products/new'
+    | '/reports/sales'
     | '/roles/$roleId'
     | '/roles/new'
     | '/shipping/$zoneId'
@@ -614,6 +624,7 @@ export interface FileRouteTypes {
     | '/price-lists/new'
     | '/products/$productId'
     | '/products/new'
+    | '/reports/sales'
     | '/roles/$roleId'
     | '/roles/new'
     | '/shipping/$zoneId'
@@ -674,6 +685,7 @@ export interface FileRouteTypes {
     | '/_app/price-lists_/new'
     | '/_app/products_/$productId'
     | '/_app/products_/new'
+    | '/_app/reports/sales'
     | '/_app/roles_/$roleId'
     | '/_app/roles_/new'
     | '/_app/shipping_/$zoneId'
@@ -1027,6 +1039,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProductsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/reports/sales': {
+      id: '/_app/reports/sales'
+      path: '/reports/sales'
+      fullPath: '/reports/sales'
+      preLoaderRoute: typeof AppReportsSalesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/roles_/$roleId': {
       id: '/_app/roles_/$roleId'
       path: '/roles/$roleId'
@@ -1286,6 +1305,7 @@ interface AppRouteChildren {
   AppPriceListsNewRoute: typeof AppPriceListsNewRoute
   AppProductsProductIdRoute: typeof AppProductsProductIdRoute
   AppProductsNewRoute: typeof AppProductsNewRoute
+  AppReportsSalesRoute: typeof AppReportsSalesRoute
   AppRolesRoleIdRoute: typeof AppRolesRoleIdRoute
   AppRolesNewRoute: typeof AppRolesNewRoute
   AppShippingZoneIdRoute: typeof AppShippingZoneIdRoute
@@ -1330,6 +1350,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPriceListsNewRoute: AppPriceListsNewRoute,
   AppProductsProductIdRoute: AppProductsProductIdRoute,
   AppProductsNewRoute: AppProductsNewRoute,
+  AppReportsSalesRoute: AppReportsSalesRoute,
   AppRolesRoleIdRoute: AppRolesRoleIdRoute,
   AppRolesNewRoute: AppRolesNewRoute,
   AppShippingZoneIdRoute: AppShippingZoneIdRoute,

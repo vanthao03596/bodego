@@ -30,6 +30,7 @@ import { formatDate } from '../../../lib/format'
 import { useOpenView } from '../../../lib/list-settings'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { useOrderColumns } from './-components/columns'
+import { useReportFilters } from './-components/report-filters'
 
 const search = createListSearch({
   sortKeys: orderSortKeys,
@@ -42,6 +43,12 @@ const search = createListSearch({
     fulfillment: z.enum(fulfillmentStatuses).optional().catch(undefined),
     delivery: z.enum(deliveryStatuses).optional().catch(undefined),
     channelId: z.number().int().positive().optional().catch(undefined),
+    // Only the reports link to these: the orders behind a row.
+    productId: z.number().int().positive().optional().catch(undefined),
+    variantId: z.number().int().positive().optional().catch(undefined),
+    categoryId: z.number().int().positive().optional().catch(undefined),
+    customerId: z.number().int().positive().optional().catch(undefined),
+    city: z.string().max(100).optional().catch(undefined),
     from: z.iso.date().optional().catch(undefined),
     to: z.iso.date().optional().catch(undefined),
   },
@@ -126,6 +133,7 @@ function OrdersLayout() {
       params: ['channelId'],
     })
   }
+  applied.push(...useReportFilters())
   if (from ?? to) {
     applied.push({ label: 'Ngày đặt', value: describeDays(from, to), params: ['from', 'to'] })
   }

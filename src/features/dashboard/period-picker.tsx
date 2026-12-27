@@ -1,17 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { addDays, todayDate } from '@ui-sdk/core/date'
+import type { ReactNode } from 'react'
 
-import { DateRangeField } from '../../../../components/date-range-field'
-import { ChoiceField, RecordField } from '../../../../components/form-fields'
-import { allChannelsQuery } from '../../../../features/channels/api'
-import { dashboardComparisons, dashboardRanges } from '../../../../features/dashboard/model'
-import type {
-  DashboardComparison,
-  DashboardRange,
-  DashboardSummary,
-} from '../../../../features/dashboard/model'
-import type { DateRange } from '../../../../lib/date-ranges'
+import { DateRangeField } from '../../components/date-range-field'
+import { ChoiceField, RecordField } from '../../components/form-fields'
+import type { DateRange } from '../../lib/date-ranges'
+import { allChannelsQuery } from '../channels/api'
+import { dashboardComparisons, dashboardRanges, periodDefaults } from './model'
+import type { DashboardComparison, DashboardPeriod, DashboardRange } from './model'
 
 const rangeLabels: Record<DashboardRange, string> = {
   today: 'Hôm nay',
@@ -28,8 +25,6 @@ const comparisonLabels: Record<DashboardComparison, string> = {
   year: 'So với năm trước',
 }
 
-const route = getRouteApi('/_app/dashboard')
-
 /** The API refuses more than a year, and there is nothing to tell about days to come. */
 export function withinAYear([from, to]: DateRange, now: string): DateRange {
   const last = to < now ? to : now
@@ -38,27 +33,44 @@ export function withinAYear([from, to]: DateRange, now: string): DateRange {
   return [first > earliest ? first : earliest, last]
 }
 
-/** Which days and which channel the numbers are about, and what they are compared with. */
-export function PeriodPicker({ summary }: { summary: DashboardSummary }) {
-  const { range, from, to, compare, channelId } = route.useSearch()
-  const navigate = route.useNavigate()
+interface PeriodPickerProps {
+  /** The days on screen. */
+  shown: { from: string; to: string }
+  /** More filters, before the others. */
+  children?: ReactNode
+}
+
+/**
+ * Which days and which channel the numbers are about, and what they are compared with.
+ * For any route whose search has `periodSearch`.
+ */
+export function PeriodPicker({ shown, children }: PeriodPickerProps) {
+  const search = useSearch({ strict: false, structuralSharing: false })
+  const { range, from, to, compare, channelId } = {
+    ...periodDefaults,
+    ...search,
+  } as DashboardPeriod
+  const navigate = useNavigate()
+  const choose = (change: Partial<DashboardPeriod>) =>
+    void navigate({
+      to: '.',
+      // A list below it starts over.
+      search: (prev) => ({ ...prev, ...change, page: undefined }),
+      resetScroll: false,
+    })
   const { data: channels } = useQuery(allChannelsQuery)
   const custom = from !== undefined
 
   return (
     <div className="flex flex-wrap items-end gap-2 [&>*>[data-slot=field-label]]:sr-only">
+      {children}
       {channels && (channels.items.length > 1 || channelId !== undefined) && (
         <RecordField
           label="Kênh bán hàng"
           emptyLabel="Mọi kênh"
           options={channels.items}
           value={channelId}
-          onValueChange={(id) =>
-            void navigate({
-              search: (prev) => ({ ...prev, channelId: id ?? undefined }),
-              resetScroll: false,
-            })
-          }
+          onValueChange={(id) => choose({ channelId: id ?? undefined })}
         />
       )}
       <ChoiceField
@@ -67,14 +79,12 @@ export function PeriodPicker({ summary }: { summary: DashboardSummary }) {
         labels={rangeLabels}
         value={custom ? 'custom' : range}
         onValueChange={(next = '30d') =>
-          void navigate({
-            search: (prev) =>
-              next === 'custom'
-                ? // Starts from the days on screen.
-                  { ...prev, from: summary.from, to: summary.to }
-                : { ...prev, range: next, from: undefined, to: undefined },
-            resetScroll: false,
-          })
+          choose(
+            next === 'custom'
+              ? // Starts from the days on screen.
+                { from: shown.from, to: shown.to }
+              : { range: next, from: undefined, to: undefined },
+          )
         }
       />
       {custom && (
@@ -84,10 +94,7 @@ export function PeriodPicker({ summary }: { summary: DashboardSummary }) {
           to={to}
           onChange={(chosen) => {
             const [first, last] = chosen ? withinAYear(chosen, todayDate()) : []
-            void navigate({
-              search: (prev) => ({ ...prev, from: first, to: last }),
-              resetScroll: false,
-            })
+            choose({ from: first, to: last })
           }}
         />
       )}
@@ -96,9 +103,7 @@ export function PeriodPicker({ summary }: { summary: DashboardSummary }) {
         options={dashboardComparisons}
         labels={comparisonLabels}
         value={compare}
-        onValueChange={(next) =>
-          void navigate({ search: (prev) => ({ ...prev, compare: next }), resetScroll: false })
-        }
+        onValueChange={(next) => choose({ compare: next })}
       />
     </div>
   )

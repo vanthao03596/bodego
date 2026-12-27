@@ -68,6 +68,8 @@ interface DataTableProps<TRow, TSortKey extends string> {
    * type-checked there; this component only decides what the next sort is.
    */
   renderSortLink?: (next: SortState<TSortKey>, props: SortLinkProps) => ReactNode
+  /** A row above the others that adds them up. */
+  summary?: TRow
   caption?: string
   /** Adds a column of checkboxes. */
   selection?: Selection<TRow>
@@ -148,6 +150,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
   rowKey,
   sort,
   renderSortLink,
+  summary,
   caption,
   selection,
   peek,
@@ -165,6 +168,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
     return (
       <Cards
         columns={columns}
+        summary={summary}
         rows={rows}
         rowKey={rowKey}
         caption={caption}
@@ -220,6 +224,23 @@ export function DataTable<TRow, TSortKey extends string = never>({
           </tr>
         </thead>
         <tbody ref={body} className="divide-y divide-divider">
+          {summary && (
+            <tr className="bg-muted/50 font-semibold">
+              {selection && <td aria-label="Tổng cộng" />}
+              {columns.map((column) => (
+                <td
+                  key={column.id}
+                  className={cn(
+                    'px-4 py-2.5 first:pl-card last:pr-card',
+                    column.align === 'right' && 'text-right tabular-nums',
+                    column.className,
+                  )}
+                >
+                  {column.cell(summary)}
+                </td>
+              ))}
+            </tr>
+          )}
           {rows.map((row) => (
             // A shortcut for the mouse. The keyboard and screen readers use the link in the row.
             <tr
@@ -308,6 +329,7 @@ function useSelectRow<TRow>(
 /** The rows on a phone. Sorting is a select above them (see `ListResults`). */
 function Cards<TRow, TSortKey extends string>({
   columns,
+  summary,
   rows,
   rowKey,
   caption,
@@ -332,16 +354,19 @@ function Cards<TRow, TSortKey extends string>({
         </div>
       )}
       <ul aria-label={caption} className="divide-y divide-divider text-sm">
-        {rows.map((row) => (
+        {(summary ? [summary, ...rows] : rows).map((row) => (
           // A shortcut for touch, like the rows of the table.
           // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the keyboard uses the link in the card
           <li
             key={rowKey(row)}
             onClick={pressRow}
             onAuxClick={pressRow}
-            className="flex gap-3 px-card py-3 has-data-row-action:cursor-pointer has-data-row-action:active:bg-muted/50"
+            className={cn(
+              'flex gap-3 px-card py-3 has-data-row-action:cursor-pointer has-data-row-action:active:bg-muted/50',
+              row === summary && 'bg-muted/50 font-semibold',
+            )}
           >
-            {selection && (
+            {selection && row !== summary && (
               <span data-select-cell className="-my-3 -ml-card py-3 pl-card">
                 <SelectRow row={row} rowKey={rowKey} selection={selection} onSelect={selectRow} />
               </span>

@@ -4,7 +4,7 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { DashboardSummary, DashboardTodo } from '../features/dashboard/model'
-import { withinAYear } from '../routes/_app/dashboard/-components/period-picker'
+import { withinAYear } from '../features/dashboard/period-picker'
 import { choose, fakeApi, openApp, staff } from './app'
 
 const summary: DashboardSummary = {

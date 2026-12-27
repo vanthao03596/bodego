@@ -37,7 +37,7 @@ internal/inventory/  stock, locations and transfers
 internal/customer/   customers and groups
 internal/discount/   discounts and codes
 internal/shipping/   shipping zones and prices
-internal/dashboard/  the numbers on the first page
+internal/dashboard/  the numbers on the first page, and the reports
 internal/staff/      who may sign in, and their roles
 internal/listing/    each person's saved tabs and columns
 internal/rest/       lists with search, sorting and pages; partial updates

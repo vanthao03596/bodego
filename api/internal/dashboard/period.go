@@ -23,7 +23,7 @@ type period struct {
 	first, last                 time.Time
 	previousFirst, previousLast time.Time
 	previousUntil               time.Time // As far as the period has come: its end, or this time of day.
-	unit                        string    // A step of the chart: hour, day or month.
+	unit                        string    // A step of the chart: hour, day, week or month.
 }
 
 func day(t time.Time) time.Time {
@@ -116,6 +116,17 @@ type step struct {
 	starts string
 }
 
+// within cuts off the days that aren't part of the period.
+func (p period) within(from, until time.Time) (time.Time, time.Time) {
+	if from.Before(p.first) {
+		from = p.first
+	}
+	if until.After(p.last) {
+		until = p.last
+	}
+	return from, until
+}
+
 func (p period) points() []step {
 	var steps []step
 	add := func(starts string, from, until time.Time, hour *int64) {
@@ -126,15 +137,15 @@ func (p period) points() []step {
 		for h := range int64(24) {
 			add(time.Date(p.first.Year(), p.first.Month(), p.first.Day(), int(h), 0, 0, 0, time.UTC).Format("2006-01-02 15"), p.first, p.first, &h)
 		}
+	case "week":
+		// From Monday to Sunday.
+		for m := p.first.AddDate(0, 0, -(int(p.first.Weekday())+6)%7); !m.After(p.last); m = m.AddDate(0, 0, 7) {
+			from, until := p.within(m, m.AddDate(0, 0, 6))
+			add(m.Format(time.DateOnly)+" 00", from, until, nil)
+		}
 	case "month":
 		for m := p.first.AddDate(0, 0, 1-p.first.Day()); !m.After(p.last); m = m.AddDate(0, 1, 0) {
-			from, until := m, m.AddDate(0, 1, -1)
-			if from.Before(p.first) {
-				from = p.first
-			}
-			if until.After(p.last) {
-				until = p.last
-			}
+			from, until := p.within(m, m.AddDate(0, 1, -1))
 			add(m.Format(time.DateOnly)+" 00", from, until, nil)
 		}
 	default:
