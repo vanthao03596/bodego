@@ -132,6 +132,8 @@ export function fakeApi() {
       }),
       // The product form finds the colors of option values in it.
       'GET /v1/colors': () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 }),
+      // The product form has a box for each one in the template of the category.
+      'GET /v1/specs': () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 }),
       // The orders and the dashboard can be of one of them.
       'GET /v1/channels': () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 }),
       'GET /v1/tax-settings': () => ({

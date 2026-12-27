@@ -55,7 +55,7 @@ export type ConditionField = (typeof conditionFields)[number]
 export const conditionFieldLabels: Record<ConditionField, string> = {
   title: 'Tên sản phẩm',
   price: 'Giá',
-  attribute: 'Thông tin thêm',
+  attribute: 'Thông số',
   category: 'Danh mục',
 }
 
