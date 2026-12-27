@@ -50,7 +50,7 @@ export const permissionGroups = [
   },
   {
     label: 'Báo cáo',
-    permissions: { 'reports.view': 'Xem doanh thu và trang tổng quan' },
+    permissions: { 'reports.view': 'Xem doanh thu và số liệu bán hàng trên trang tổng quan' },
   },
   {
     label: 'Dữ liệu nhạy cảm',

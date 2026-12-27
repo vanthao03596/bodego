@@ -31,10 +31,16 @@ export const homeLink = linkOptions({ to: '/' })
  * Sidebar entries. `linkOptions` type-checks each `to` against the route tree,
  * so a typo or a deleted route is a compile error. Add each new list page here:
  * the search box finds pages from the same lists.
- * Without `needs`, everyone on staff sees the page.
+ * Without `needs`, everyone on staff sees the page; with several, any one of them is enough.
  */
 export const homeNavigation = linkOptions([
-  { to: '/dashboard', label: 'Tổng quan', icon: DashboardIcon, needs: 'reports.view' },
+  {
+    to: '/dashboard',
+    label: 'Tổng quan',
+    icon: DashboardIcon,
+    // Without reports, it's only what's waiting for them.
+    needs: ['reports.view', 'orders.view', 'inventory.view'],
+  },
 ])
 
 export const shopNavigation = linkOptions([
@@ -79,7 +85,9 @@ export function navigationFor(user: SessionUser) {
   return groups
     .map(({ label, items }) => ({
       label,
-      items: items.filter((item) => !('needs' in item) || allows(user, item.needs)),
+      items: items.filter(
+        (item) => !('needs' in item) || [item.needs].flat().some((needs) => allows(user, needs)),
+      ),
     }))
     .filter(({ items }) => items.length > 0)
 }

@@ -405,6 +405,9 @@ func (d *shop) handle(ctx context.Context, id int64, gateway string, age time.Du
 		return err
 	}
 	if gateway == "cod" {
+		if age < 8*24*time.Hour && luck < 50 {
+			return nil // The carrier still has the money.
+		}
 		if err := d.pay(ctx, id, gateway); err != nil {
 			return err
 		}

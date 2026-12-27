@@ -61,6 +61,16 @@ type draftID struct {
 
 const cartCustomer = `nullif(concat_ws(' ', k.last_name, k.first_name), '')`
 
+// cartLines adds up the products of a cart "c", as "l".
+var cartLines = `CROSS JOIN LATERAL (SELECT coalesce(sum(x.quantity), 0) AS item_count,
+				    -- A price can go up after saveDraft looked at the total.
+				    least(coalesce(sum(x.quantity * variant_price(x.variant_id, x.quantity, c.currency, c.channel_id, c.customer_id)::numeric), 0), ` + strconv.Itoa(maxTotal) + `)::bigint AS subtotal
+				  FROM cart_line x WHERE x.cart_id = c.id) l`
+
+// abandoned is whether a customer left a cart "c" behind that they can be reached about.
+const abandoned = `(NOT c.draft AND num_nonnulls(c.email, c.phone, c.customer_id) > 0 AND c.updated_at < now() - interval '1 hour'
+				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND (o.customer_id = c.customer_id OR o.email = c.email OR o.phone = c.phone)))`
+
 func registerSavedDrafts(api huma.API, h handlers) {
 	type listInput struct {
 		rest.ListQuery
@@ -76,13 +86,9 @@ func registerSavedDrafts(api huma.API, h handlers) {
 			SQL: `SELECT c.id::text AS id, c.draft, coalesce(` + cartCustomer + `, nullif(concat_ws(' ', c.shipping_address->>'last_name', c.shipping_address->>'first_name'), ''), c.email, c.phone, '') AS customer,
 				coalesce(c.phone, c.email, k.phone, k.email, '') AS contact, h.name AS channel, l.item_count, l.subtotal, c.updated_at
 				FROM cart c LEFT JOIN customer k ON k.id = c.customer_id LEFT JOIN channel h ON h.id = c.channel_id
-				CROSS JOIN LATERAL (SELECT coalesce(sum(x.quantity), 0) AS item_count,
-				    -- A price can go up after saveDraft looked at the total.
-				    least(coalesce(sum(x.quantity * variant_price(x.variant_id, x.quantity, c.currency, c.channel_id, c.customer_id)::numeric), 0), ` + strconv.Itoa(maxTotal) + `)::bigint AS subtotal
-				  FROM cart_line x WHERE x.cart_id = c.id) l
+				` + cartLines + `
 				WHERE c.status = 'active' AND l.item_count > 0 AND CASE @kind WHEN 'draft' THEN c.draft
-				  ELSE NOT c.draft AND num_nonnulls(c.email, c.phone, c.customer_id) > 0 AND c.updated_at < now() - interval '1 hour'
-				    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.created_at > c.updated_at AND (o.customer_id = c.customer_id OR o.email = c.email OR o.phone = c.phone)) END
+				  ELSE ` + abandoned + ` END
 				AND (strpos(search_text(concat_ws(' ', k.last_name, k.first_name, k.last_name, c.shipping_address->>'last_name', c.shipping_address->>'first_name', c.shipping_address->>'last_name', CASE WHEN @contacts THEN c.note END)), search_text(@q)) > 0
 				  OR ` + customer.ContactMatches([]string{"c.email"}, []string{"c.phone", "k.phone"}) + `)`,
 			Args:  args,

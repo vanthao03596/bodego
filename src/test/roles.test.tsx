@@ -65,10 +65,10 @@ describe('Someone with few permissions', () => {
   it('starts on the first page they may see, with only those pages in the menu', async () => {
     api.signedIn = staff(8, 'Kim', ['orders.view', 'orders.ship', 'products.view'])
     const { router } = await openApp('/')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/orders'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'))
     const pages = await menu()
-    expect(pages).toEqual(expect.arrayContaining(['Đơn hàng', 'Sản phẩm']))
-    for (const hidden of ['Tổng quan', 'Khách hàng', 'Giảm giá', 'Tồn kho', 'Nhân viên', 'Vai trò'])
+    expect(pages).toEqual(expect.arrayContaining(['Tổng quan', 'Đơn hàng', 'Sản phẩm']))
+    for (const hidden of ['Khách hàng', 'Giảm giá', 'Tồn kho', 'Nhân viên', 'Vai trò'])
       expect(pages).not.toContain(hidden)
     // They ship orders, they don't take them.
     expect(screen.queryByRole('link', { name: 'Tạo đơn hàng' })).toBeNull()

@@ -327,6 +327,17 @@ func TestPermissions(t *testing.T) {
 	seller := app.staff(t, "seller", "orders.view", "orders.pay")
 	seller.want(200, "GET", "/v1/orders", "")
 	seller.want(403, "GET", "/v1/dashboard/summary", "")
+	// The to-do list is for everyone, but only with what they may see.
+	var todo struct{ Orders, LowStock any }
+	seller.want(200, "GET", "/v1/dashboard/todo", "").decode(t, &todo)
+	if todo.Orders == nil || todo.LowStock != nil {
+		t.Errorf("seller's to-do: %+v", todo)
+	}
+	var accounts struct{ Sales, Profit any }
+	app.staff(t, "accounts", "reports.view").want(200, "GET", "/v1/dashboard/summary", "").decode(t, &accounts)
+	if accounts.Sales == nil || accounts.Profit != nil {
+		t.Errorf("profit without costs.view: %+v", accounts)
+	}
 	seller.want(403, "GET", "/v1/customers", "")
 	// Allowed gets past the check: there is no such order.
 	key := `"key":"6d6b0a5c-6d0e-4a0b-9a35-111111111111"`
@@ -664,12 +675,18 @@ func TestRoleWithoutPermissions(t *testing.T) {
 	slices.Sort(open)
 	want := []string{
 		"DELETE /v1/list-columns/{list}", "DELETE /v1/saved-views/{id}",
-		"GET /v1/categories", "GET /v1/channels", "GET /v1/customer-groups", "GET /v1/list-settings", "GET /v1/locations",
+		"GET /v1/categories", "GET /v1/channels", "GET /v1/customer-groups", "GET /v1/dashboard/todo", "GET /v1/list-settings", "GET /v1/locations",
 		"GET /v1/me", "GET /v1/payment-gateway", "GET /v1/shipping-zones", "GET /v1/shipping-zones/{id}",
 		"PATCH /v1/saved-views/{id}", "POST /v1/saved-views", "PUT /v1/list-columns/{list}",
 	}
 	if !slices.Equal(open, want) {
 		t.Errorf("open to everyone:\n got %q\nwant %q", open, want)
+	}
+	// This one leaves out what they may not see, which is all of it.
+	var todo struct{ Orders, LowStock any }
+	b.want(200, "GET", "/v1/dashboard/todo", "").decode(t, &todo)
+	if todo.Orders != nil || todo.LowStock != nil {
+		t.Errorf("to-do of someone without permissions: %+v", todo)
 	}
 }
 

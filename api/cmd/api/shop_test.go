@@ -515,6 +515,8 @@ func TestDemoShop(t *testing.T) {
 	b := app.login(t, "alice")
 	type summary struct {
 		Sales, Orders struct{ Current, Previous int64 }
+		Profit        *struct{ Current, Sales, UnknownCost int64 }
+		Breakdown     struct{ Goods, Discounts, Returns, Shipping, Tax, Adjustments, Total int64 }
 		Points        []struct {
 			Date                         string
 			Hour                         *int
@@ -524,9 +526,13 @@ func TestDemoShop(t *testing.T) {
 	}
 	// Each number on the to-do list opens a list with exactly that many rows.
 	var todo struct {
-		Todo struct{ ToShip, Unpaid, Owed, OpenReturns, LowStock int }
+		Orders struct {
+			ToShip, LateToShip, Unpaid, DeliveredUnpaid, Owed, OpenReturns, RefusedReturns, AbandonedCarts int
+			LateUntil                                                                                      string
+		}
+		LowStock int
 	}
-	b.want(200, "GET", "/v1/dashboard/summary?range=30d", "").decode(t, &todo)
+	b.want(200, "GET", "/v1/dashboard/todo", "").decode(t, &todo)
 	// So does each tab above the orders.
 	var counts struct{ Shipping, Payment, InTransit, Refund, Return int }
 	b.want(200, "GET", "/v1/orders/counts", "").decode(t, &counts)
@@ -541,8 +547,10 @@ func TestDemoShop(t *testing.T) {
 		}
 	}
 	for path, want := range map[string]int{
-		"orders?needs=shipping": todo.Todo.ToShip, "orders?needs=payment": todo.Todo.Unpaid, "orders?needs=refund": todo.Todo.Owed,
-		"orders?needs=return": todo.Todo.OpenReturns, "inventory?low=true": todo.Todo.LowStock,
+		"orders?needs=shipping": todo.Orders.ToShip, "orders?needs=shipping&to=" + todo.Orders.LateUntil: todo.Orders.LateToShip,
+		"orders?needs=payment": todo.Orders.Unpaid, "orders?needs=payment&delivery=delivered": todo.Orders.DeliveredUnpaid,
+		"orders?needs=refund": todo.Orders.Owed, "orders?needs=return": todo.Orders.OpenReturns, "orders?needs=return&delivery=refused": todo.Orders.RefusedReturns,
+		"draft-orders?kind=abandoned": todo.Orders.AbandonedCarts, "inventory?low=true": todo.LowStock,
 	} {
 		var list struct{ Total int }
 		b.want(200, "GET", "/v1/"+path, "").decode(t, &list)
@@ -566,6 +574,12 @@ func TestDemoShop(t *testing.T) {
 		}
 		if period == "30d" && (orders == 0 || s.Orders.Previous == 0 || len(s.BestSellers) != 5 || s.BestSellers[0].ImageID == nil) {
 			t.Errorf("summary = %+v", s)
+		}
+		if d := s.Breakdown; d.Goods-d.Discounts-d.Returns != s.Sales.Current || s.Sales.Current+d.Shipping+d.Tax-d.Adjustments != d.Total {
+			t.Errorf("%s: %d in sales don't add up: %+v", period, s.Sales.Current, d)
+		}
+		if s.Profit == nil || s.Profit.UnknownCost == 0 && s.Profit.Sales != s.Sales.Current || s.Profit.Current > s.Profit.Sales {
+			t.Errorf("%s: profit %+v of %d", period, s.Profit, s.Sales.Current)
 		}
 		// The numbers open a list of exactly those orders.
 		var list struct{ Total int64 }
