@@ -97,11 +97,25 @@ func (c *Columns) Update(ctx context.Context, db DB, table string, id int64) err
 		// The same lock as an update below that leaves the keys alone, so new rows can still refer to this one.
 		return db.QueryRow(ctx, "SELECT id FROM "+table+" WHERE id = $1 FOR NO KEY UPDATE", id).Scan(new(int64))
 	}
+	return Changed(db.Exec(ctx, "UPDATE "+table+" SET "+c.set()+" WHERE id = $1", append([]any{id}, c.args...)...))
+}
+
+// UpdateAll changes several rows, which the caller has locked already.
+func (c *Columns) UpdateAll(ctx context.Context, db DB, table string, ids []int64) error {
+	if len(c.names) == 0 {
+		return nil
+	}
+	_, err := db.Exec(ctx, "UPDATE "+table+" SET "+c.set()+" WHERE id = ANY ($1)", append([]any{ids}, c.args...)...)
+	return err
+}
+
+// set lists the columns with their arguments, after $1.
+func (c *Columns) set() string {
 	set := make([]string, 0, len(c.names))
 	for i, name := range c.names {
 		set = append(set, name+" = "+placeholder(i+2))
 	}
-	return Changed(db.Exec(ctx, "UPDATE "+table+" SET "+strings.Join(set, ", ")+" WHERE id = $1", append([]any{id}, c.args...)...))
+	return strings.Join(set, ", ")
 }
 
 func placeholder(n int) string { return "$" + strconv.Itoa(n) }
