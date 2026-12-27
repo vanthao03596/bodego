@@ -92,7 +92,7 @@ const categoryGroups = `(SELECT coalesce(json_agg(json_build_object('name', g.na
 	       json_agg(json_build_object('id', x.spec_id, 'needed', x.needed, 'highlight', x.highlight) ORDER BY x.position) AS specs
 	FROM category_spec x WHERE x.category_id = c.id GROUP BY x.group_name) g)`
 
-func registerSpecs(api huma.API, pool *pgxpool.Pool, refresh func(context.Context, pgx.Tx) error) {
+func registerSpecs(api huma.API, pool *pgxpool.Pool, refresh func(context.Context, pgx.Tx, ...int64) error) {
 	const selectSpec = `SELECT s.id, s.name, s.type, s.unit,
 		(SELECT coalesce(json_agg(json_build_object('id', v.id, 'name', v.name) ORDER BY v.position, v.id), '[]') FROM spec_value v WHERE v.spec_id = s.id) AS values,
 		(SELECT count(DISTINCT x.product_id) FROM product_spec x WHERE x.spec_id = s.id) AS product_count FROM spec s`

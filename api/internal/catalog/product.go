@@ -136,8 +136,8 @@ func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 // Register adds the product and collection routes.
 func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], currency string) {
 	// Prices, titles, specs and attributes decide which collections a product is in.
-	refresh := func(ctx context.Context, tx pgx.Tx) error {
-		_, err := jobs.InsertTx(ctx, tx, RebuildArgs{}, nil)
+	refresh := func(ctx context.Context, tx pgx.Tx, products ...int64) error {
+		_, err := jobs.InsertTx(ctx, tx, RebuildArgs{ProductIDs: products}, nil)
 		return err
 	}
 	registerCollections(api, pool)
@@ -222,7 +222,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 			if err := saveProductParts(ctx, tx, id, in.Body); err != nil {
 				return 0, err
 			}
-			return id, refresh(ctx, tx)
+			return id, refresh(ctx, tx, id)
 		}, readProduct)
 	}, rest.Created, auth.Needs(auth.ProductsEdit))
 
@@ -234,7 +234,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 			if err := saveProductParts(ctx, tx, in.ID, in.Body); err != nil {
 				return 0, err
 			}
-			return in.ID, refresh(ctx, tx)
+			return in.ID, refresh(ctx, tx, in.ID)
 		}, readProduct)
 	}, auth.Needs(auth.ProductsEdit))
 
