@@ -32,6 +32,30 @@ export const listingSearch = z.object({
 })
 export type ListingSearch = z.infer<typeof listingSearch>
 
+interface Place {
+  pathname: string
+  search: object
+}
+
+/** The part of the router's state that says where it is, and where it is going. */
+interface RouterPlace {
+  isLoading: boolean
+  location: Place
+  resolvedLocation?: Place
+}
+
+/**
+ * What the customer asked of this list last. The address says so before its products are here, and
+ * `shown` only after. On the way to another page, the list stays as it is shown.
+ */
+export const askedSearch = (
+  { isLoading, location, resolvedLocation }: RouterPlace,
+  shown: ListingSearch,
+): ListingSearch =>
+  isLoading && location.pathname === resolvedLocation?.pathname
+    ? listingSearch.parse(location.search)
+    : shown
+
 export interface Choice {
   name: string
   value: string

@@ -42,7 +42,7 @@ type stockHealth struct {
 func checkStockReports(t *testing.T, app *testApp, b *browser) {
 	t.Helper()
 	today := time.Now()
-	date := func(days int) string { return today.AddDate(0, 0, days).Format(time.DateOnly) }
+	date := func(days int) string { return shopDay(t, days) }
 	for _, filter := range []string{"", "&locationId=1", "&categoryId=1", "&q=ao"} {
 		var closing int64
 		for i, period := range []string{"from=" + date(-300) + "&to=" + date(-41), "from=" + date(-40) + "&to=" + date(-8), "from=" + date(-7)} {
@@ -163,7 +163,7 @@ func TestStockReport(t *testing.T) {
 		fmt.Sprintf("range=7d&locationId=%d", first.ID):  {Opening: 10, In: 3, Out: 7, Closing: 6, Shipped: 1, Transferred: -5, Adjusted: 2},
 		fmt.Sprintf("range=7d&locationId=%d", second.ID): {In: 23, Closing: 23, Received: 20, Transferred: 3},
 		"range=30d": {In: 36, Out: 7, Closing: 29, Received: 30, Shipped: 1, Transferred: -2, Adjusted: 2},
-		"from=" + time.Now().AddDate(0, 0, -15).Format(time.DateOnly) + "&to=" + time.Now().AddDate(0, 0, -10).Format(time.DateOnly): {Opening: 10, Closing: 10},
+		"from=" + shopDay(t, -15) + "&to=" + shopDay(t, -10): {Opening: 10, Closing: 10},
 	} {
 		var r stockReport
 		b.want(200, "GET", "/v1/reports/stock?"+query, "").decode(t, &r)
@@ -199,7 +199,7 @@ func TestStockReportCosts(t *testing.T) {
 	exec(`UPDATE stock_movement SET created_at = created_at - interval '20 days'`)
 	check := func(when string, daysAgo int, value, unknown int64) {
 		t.Helper()
-		day := time.Now().AddDate(0, 0, -daysAgo).Format(time.DateOnly)
+		day := shopDay(t, -daysAgo)
 		for _, by := range []string{"item", "location"} {
 			var r stockReport
 			b.want(200, "GET", "/v1/reports/stock?by="+by+"&from="+day+"&to="+day, "").decode(t, &r)

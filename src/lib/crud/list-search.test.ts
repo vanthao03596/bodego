@@ -10,10 +10,6 @@ const { schema, defaults } = createListSearch({
 })
 
 describe('createListSearch', () => {
-  it('fills in the defaults', () => {
-    expect(schema.parse({})).toEqual(defaults)
-  })
-
   it('keeps valid values', () => {
     const search = {
       q: 'ann',

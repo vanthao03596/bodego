@@ -4,17 +4,19 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	_ "image/gif" // For image.Decode, which reads the formats that are imported.
 	"image/jpeg"
 	"image/png"
+	"io"
 	"log/slog"
-	"net/http"
-	"runtime"
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp" // For image.Decode.
 )
@@ -25,80 +27,112 @@ const (
 	// maxThumbSource is the largest image, in pixels, that is unpacked in memory.
 	// The panel never sends a larger one.
 	maxThumbSource = 2000 * 2000
-	// maxThumbWait is how long a request waits for its turn to make one.
-	maxThumbWait = 10 * time.Second
+	// maxThumbTime is how long unpacking one image may take. A normal one takes
+	// a tenth of a second.
+	maxThumbTime = 4 * time.Second
+	// maxThumbsTurn is how long one job goes on, so that it never holds up a
+	// shutdown for long.
+	maxThumbsTurn = 4 * time.Second
 )
 
-var errThumbsBusy = errors.New("too many thumbnails to make")
+// ThumbsQueue is a queue of its own, for ThumbsArgs jobs. It has room for one job
+// at a time, and photos that wait there don't hold up other jobs.
+const ThumbsQueue = "thumbs"
 
-// thumbs makes the small copies of images that lists show, each one once.
-type thumbs struct {
+// ThumbsArgs is the job that makes the small copies of images that lists show,
+// for all images that have none yet.
+type ThumbsArgs struct{}
+
+// Kind names the job in the queue.
+func (ThumbsArgs) Kind() string { return "image_thumbs" }
+
+// InsertOpts puts the job in its queue.
+func (ThumbsArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{Queue: ThumbsQueue} }
+
+// ThumbsWorker runs ThumbsArgs jobs.
+type ThumbsWorker struct {
+	river.WorkerDefaults[ThumbsArgs]
 	pool *pgxpool.Pool
-	// turns keeps a page full of new images from taking all processors and
-	// memory. Requests that wait for one hold no connection and no image.
-	turns chan struct{}
 }
 
-func newThumbs(pool *pgxpool.Pool) *thumbs {
-	return &thumbs{pool: pool, turns: make(chan struct{}, max(1, runtime.GOMAXPROCS(0)/2))}
-}
+// NewThumbsWorker returns a worker that uses pool.
+func NewThumbsWorker(pool *pgxpool.Pool) *ThumbsWorker { return &ThumbsWorker{pool: pool} }
 
-// read returns the small copy of an image, or the image itself if it has none.
-func (t *thumbs) read(ctx context.Context, id uuid.UUID) (kind string, data []byte, err error) {
-	var thumb []byte
-	if err := t.pool.QueryRow(ctx, `SELECT thumb FROM image WHERE id = $1`, id).Scan(&thumb); err != nil {
-		return "", nil, err
-	}
-	if thumb == nil {
-		if thumb, err = t.add(ctx, id); err != nil {
-			return "", nil, err
+// Work starts with the newest image: someone may be about to look at it.
+func (w *ThumbsWorker) Work(ctx context.Context, _ *river.Job[ThumbsArgs]) error {
+	for start := time.Now(); time.Since(start) < maxThumbsTurn; {
+		var id uuid.UUID
+		var data []byte
+		// It counts as having no small copy from here on. So an image that takes
+		// down the whole API is tried once, not again at every start.
+		err := w.pool.QueryRow(ctx, `UPDATE image SET thumb = '' WHERE id = (
+			SELECT id FROM image WHERE thumb IS NULL ORDER BY created_at DESC LIMIT 1 FOR UPDATE SKIP LOCKED
+			) RETURNING id, data`).Scan(&id, &data)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		thumb, err := makeThumb(ctx, data)
+		if err != nil {
+			slog.WarnContext(ctx, "no thumbnail for this image", "id", id, "err", err)
+			continue
+		}
+		if _, err := w.pool.Exec(ctx, `UPDATE image SET thumb = $2 WHERE id = $1`, id, thumb); err != nil {
+			return err
 		}
 	}
-	if len(thumb) == 0 {
-		return readImage(ctx, t.pool, id)
-	}
-	return http.DetectContentType(thumb), thumb, nil
+	return river.JobSnooze(0) // There may be more.
 }
 
-func (t *thumbs) add(ctx context.Context, id uuid.UUID) ([]byte, error) {
-	select {
-	case t.turns <- struct{}{}:
-		defer func() { <-t.turns }()
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-time.After(maxThumbWait):
-		return nil, errThumbsBusy
+// ThumbsSchedule looks for images without a small copy at the start, for those
+// from before there were any, and then every ten minutes, for those that the
+// previous version of the API took in during a release.
+func ThumbsSchedule() *river.PeriodicJob {
+	return river.NewPeriodicJob(river.PeriodicInterval(10*time.Minute),
+		func() (river.JobArgs, *river.InsertOpts) { return ThumbsArgs{}, nil },
+		&river.PeriodicJobOpts{RunOnStart: true})
+}
+
+// timedReader stops an image.Decode that takes too long: some files make it do
+// much work for every byte.
+type timedReader struct {
+	ctx context.Context //nolint:containedctx // A reader can't be given one another way.
+	r   io.Reader
+}
+
+func (t timedReader) Read(p []byte) (int, error) {
+	if err := t.ctx.Err(); err != nil {
+		return 0, err
 	}
-	// Another request may have made it in the meantime.
-	var thumb, data []byte
-	if err := t.pool.QueryRow(ctx, `SELECT thumb, CASE WHEN thumb IS NULL THEN data END FROM image WHERE id = $1`, id).Scan(&thumb, &data); err != nil {
-		return nil, err
-	}
-	if thumb != nil {
-		return thumb, nil
-	}
-	thumb = makeThumb(data)
-	// Also when the client has left: the work is done.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-	if _, err := t.pool.Exec(ctx, `UPDATE image SET thumb = $2 WHERE id = $1`, id, thumb); err != nil {
-		slog.ErrorContext(ctx, "save thumbnail", "err", err)
-	}
-	return thumb, nil
+	return t.r.Read(p[:min(len(p), 512)]) // A few bytes at a time, to look at the clock often.
 }
 
 // makeThumb cuts the middle square out of an image, which is what lists show,
 // and makes it small. The result is empty when the image itself should be used.
-func makeThumb(data []byte) []byte {
-	none := []byte{}
+func makeThumb(ctx context.Context, data []byte) (thumb []byte, err error) {
+	ctx, cancel := context.WithTimeout(ctx, maxThumbTime)
+	defer cancel()
+	defer func() {
+		if cause := recover(); cause != nil { // A mistake in a decoder.
+			thumb, err = nil, fmt.Errorf("unpack image: %v", cause)
+		}
+	}()
 	size, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || size.Width*size.Height > maxThumbSource || turned(data) {
-		return none
+	if err != nil {
+		return nil, err
 	}
-	img, format, err := image.Decode(bytes.NewReader(data))
+	if size.Width*size.Height > maxThumbSource || turned(data) {
+		return []byte{}, nil
+	}
+	img, format, err := image.Decode(timedReader{ctx, bytes.NewReader(data)})
+	if err != nil {
+		return nil, err
+	}
 	// The first frame of an animation can be smaller than the whole picture.
-	if err != nil || img.Bounds() != image.Rect(0, 0, size.Width, size.Height) {
-		return none
+	if img.Bounds() != image.Rect(0, 0, size.Width, size.Height) {
+		return []byte{}, nil
 	}
 	if format == "webp" {
 		fullRange(img)
@@ -114,10 +148,13 @@ func makeThumb(data []byte) []byte {
 	} else {
 		err = png.Encode(&out, small)
 	}
-	if err != nil || out.Len() >= len(data) {
-		return none
+	if err != nil {
+		return nil, err
 	}
-	return out.Bytes()
+	if out.Len() >= len(data) {
+		return []byte{}, nil
+	}
+	return out.Bytes(), nil
 }
 
 // turned reports whether the camera noted in the file that the photo has to be

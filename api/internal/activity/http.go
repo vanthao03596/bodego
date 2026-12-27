@@ -37,7 +37,7 @@ func Register(api huma.API, pool *pgxpool.Pool, timezone string) {
 	rest.Handle(api, http.MethodGet, "/v1/activity", "List who did what", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
 		return rest.Reply(rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT id, created_at, actor, action, subject, subject_id, title, details FROM activity
-				WHERE strpos(search_text(title), search_text(@q)) > 0
+				WHERE ` + rest.Found(`title`) + `
 				AND (@actor = 0 OR actor_id = @actor) AND (@action = '' OR action = @action) AND (@subject = '' OR subject = @subject)
 				AND created_at >= coalesce(nullif(@from, '')::date::timestamp AT TIME ZONE @timezone, '-infinity')
 				AND created_at < coalesce((nullif(@to, '')::date + 1)::timestamp AT TIME ZONE @timezone, 'infinity')`,
