@@ -543,6 +543,192 @@ describe('the variants of a product', () => {
     )
     expect(sent('PATCH', '/v1/products/1')).toEqual([])
   })
+
+  /** The boxes with an error, with its text. */
+  const wrong = () =>
+    [...document.querySelectorAll('.stacked-table [aria-invalid=true]')].map((box) =>
+      [box.getAttribute('aria-label'), box.closest('td')?.querySelector('p')?.textContent].join(
+        ': ',
+      ),
+    )
+
+  it('show each error in its own box, until that box is right', async () => {
+    const user = userEvent.setup()
+    const long = 'SKU, Red / M: Nhập tối đa 64 ký tự.'
+    await openApp('/products/1')
+    const price = await screen.findByLabelText('Giá, Red / M')
+    const sku = screen.getByLabelText('SKU, Red / M')
+    await user.clear(price)
+    await user.clear(sku)
+    await user.click(sku)
+    await user.paste('x'.repeat(65))
+    await user.clear(screen.getByLabelText('Giá, Blue / S'))
+    await user.click(await button('Lưu thay đổi'))
+    await waitFor(() =>
+      expect(wrong()).toEqual([
+        'Giá, Red / M: Nhập số tiền.',
+        long,
+        'Giá, Blue / S: Nhập số tiền.',
+      ]),
+    )
+
+    // Of the two in one row, only the one that is right goes, and it can come back.
+    await user.type(price, '5')
+    await waitFor(() => expect(wrong()).toEqual([long, 'Giá, Blue / S: Nhập số tiền.']))
+    await user.clear(price)
+    await waitFor(() => expect(wrong()).toHaveLength(3))
+    await user.type(price, '200000')
+    await user.type(sku, '{Backspace}')
+    await waitFor(() => expect(wrong()).toEqual(['Giá, Blue / S: Nhập số tiền.']))
+
+    // The row above goes, and the error stays with its variant.
+    await user.click(await button('Bỏ Red / M'))
+    await waitFor(() => expect(wrong()).toEqual(['Giá, Blue / S: Nhập số tiền.']))
+    await user.type(screen.getByLabelText('Giá, Blue / S'), '300000')
+    await waitFor(() => expect(wrong()).toEqual([]))
+    expect(await saved(user)).toMatchObject({
+      variants: [
+        { id: 1, price: first.price },
+        { id: 3, price: 300_000 },
+        { id: 4, price: first.price },
+      ],
+    })
+  })
+
+  it('keep every edit when typing, ticking and bulk changes take turns', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    const type = async (label: string, text: string) => {
+      await user.clear(await screen.findByLabelText(label))
+      await user.type(screen.getByLabelText(label), text)
+    }
+    const tick = async (name: string) =>
+      user.click(await screen.findByRole('checkbox', { name: `Chọn ${name}` }))
+    await type('Giá, Red / S', '110000')
+    await type('SKU, Blue / M', 'NEW')
+    await tick('Red / S')
+    await tick('Blue / M')
+    await tick('Blue / S')
+    await tick('Blue / S')
+    await screen.findByText('Đã chọn 2 biến thể')
+    await type('Giá, Red / S', '120000')
+    await type('Giá so sánh, Blue / S', '130000')
+    await user.click(await button('Sửa mục đã chọn'))
+    const dialog = await screen.findByRole('dialog', { name: 'Sửa 2 biến thể' })
+    await user.type(within(dialog).getByLabelText('Cân nặng (g)'), '700')
+    await user.click(within(dialog).getByRole('button', { name: 'Áp dụng' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await type('SKU, Red / S', 'LAST')
+    const [one, two, three, four] = shirt.variants.map((stored) => {
+      const { title: _title, inventoryItemId: _item, available: _available, ...kept } = stored
+      return { ...kept, initialStock: 0 }
+    })
+    // The whole request: nothing else may change.
+    expect(await saved(user)).toEqual({
+      options: shirt.options,
+      variants: [
+        { ...one, price: 120_000, sku: 'LAST', weightG: 700 },
+        two,
+        { ...three, compareAtPrice: 130_000 },
+        { ...four, sku: 'NEW', weightG: 700 },
+      ],
+      seen: expect.anything(),
+    })
+  })
+
+  it('have buttons for their own row after the rows moved, were renamed and added', async () => {
+    const user = userEvent.setup()
+    await openApp('/products/1')
+    await user.type(await screen.findByLabelText('SKU, Red / M'), '-x')
+    await user.click(screen.getByRole('checkbox', { name: 'Chọn Red / M' }))
+    ;(await button('Kéo Blue')).focus()
+    await user.keyboard(' {ArrowLeft} ')
+    const value = await screen.findByLabelText('Giá trị Blue')
+    await user.clear(value)
+    await user.type(value, 'Green{Enter}')
+    await user.type(screen.getByLabelText('Giá trị mới cho Size'), 'L{Enter}')
+    await user.type(await screen.findByLabelText('SKU, Green / L'), 'GL')
+    // Ticked before the others came: still the same one.
+    expect(
+      screen
+        .getAllByRole('checkbox', { checked: true })
+        .map((box) => box.getAttribute('aria-label')),
+    ).toContain('Chọn Red / M')
+    await screen.findByText('Đã chọn 1 biến thể')
+
+    await user.click(await button('Chi tiết Red / M'))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Cân nặng (g)')).toHaveProperty('value', '101')
+    await user.clear(within(dialog).getByLabelText('Cân nặng (g)'))
+    await user.type(within(dialog).getByLabelText('Cân nặng (g)'), '555')
+    await user.click(within(dialog).getByRole('button', { name: 'Áp dụng' }))
+    await screen.findByText('555 g')
+    await user.click(await button('Ảnh Green / M'))
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Ảnh của Green / M' })).getByRole('button', {
+        name: 'Front',
+      }),
+    )
+    await user.click(await button('Bỏ Green / S'))
+    expect(await saved(user)).toMatchObject({
+      variants: [
+        { id: 4, optionValues: ['Green', 'M'], imageId: 'aaa', weightG: 103 },
+        { id: 0, optionValues: ['Green', 'L'], imageId: null, sku: 'GL' },
+        { id: 1, optionValues: ['Red', 'S'], imageId: null, weightG: 100 },
+        { id: 2, optionValues: ['Red', 'M'], imageId: null, weightG: 555, sku: 'T2-x' },
+        { id: 0, optionValues: ['Red', 'L'], imageId: null },
+      ],
+    })
+  })
+
+  it('show what was saved, and can be edited, dropped and saved again', async () => {
+    const user = userEvent.setup()
+    let stored = shirt
+    let outdated = false
+    api.on['GET /v1/products/1'] = () => stored
+    api.on['PATCH /v1/products/1'] = (body) => {
+      if (outdated) return problem(409, 'Người khác vừa sửa.', { seen: 'Người khác vừa sửa.' })
+      const { variants } = body as Product
+      // The API tidies the SKU, and something was sold meanwhile.
+      stored = {
+        ...shirt,
+        variants: shirt.variants.map((before, index) => ({
+          ...before,
+          price: variants[index].price,
+          sku: variants[index].sku.toUpperCase(),
+          available: 7,
+        })),
+      }
+      return stored
+    }
+    await openApp('/products/1')
+    const sku = () => screen.getByLabelText<HTMLInputElement>('SKU, Blue / S')
+    await screen.findByLabelText('SKU, Blue / S')
+    await user.clear(sku())
+    await user.type(sku(), 'one')
+    await user.click(await button('Lưu thay đổi'))
+    await waitFor(() => expect(sku().value).toBe('ONE'))
+    expect(screen.getAllByRole('link', { name: '7' })).toHaveLength(4)
+
+    // Leaving asks first, as long as something isn't saved.
+    await user.type(sku(), '-two')
+    await user.click(screen.getByRole('link', { name: 'Tất cả sản phẩm' }))
+    await user.click(await button('Sửa tiếp'))
+    expect(sku().value).toBe('ONE-two')
+    // Someone else was first: their version, with nothing left of the edits.
+    outdated = true
+    await user.click(await button('Lưu thay đổi'))
+    await user.click(await button('Bỏ thay đổi, xem bản mới'))
+    await waitFor(() => expect(sku().value).toBe('ONE'))
+    outdated = false
+
+    await user.type(sku(), '-three')
+    await user.click(await button('Lưu thay đổi'))
+    await waitFor(() => expect(sku().value).toBe('ONE-THREE'))
+    expect(sent('PATCH', '/v1/products/1')[2].body).toMatchObject({
+      variants: [{ sku: 'T1' }, { sku: 'T2' }, { sku: 'ONE-three' }, { sku: 'T4' }],
+    })
+  })
 })
 
 describe('how an option shows', () => {
