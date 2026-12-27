@@ -11,7 +11,7 @@ const maxDays = 366
 
 // Choice is the period that someone asks for.
 type Choice struct {
-	Range   string `query:"range" enum:"today,7d,30d,90d,month,last_month" default:"30d" doc:"month is this month until today. Ignored with from."`
+	Range   string `query:"range" enum:"today,7d,30d,90d,month,last_month,quarter,last_quarter,year" default:"30d" doc:"month, quarter and year are this one until today. Ignored with from."`
 	From    string `query:"from" format:"date"`
 	To      string `query:"to" format:"date" doc:"Included. Today if it's left out or later."`
 	Compare string `query:"compare" enum:"previous,year" default:"previous" doc:"The period before it, or the same days a year earlier."`
@@ -41,7 +41,7 @@ func daysFrom(a, b time.Time) int {
 func (c Choice) period(now time.Time) (period, error) {
 	today := day(now)
 	p := period{first: today, last: today}
-	month := false
+	months := 0 // How many a month, quarter or year has.
 	if c.From != "" {
 		var err error
 		if p.first, err = time.ParseInLocation(time.DateOnly, c.From, now.Location()); err != nil {
@@ -69,11 +69,14 @@ func (c Choice) period(now time.Time) (period, error) {
 			p.first = today.AddDate(0, 0, -6)
 		case "90d":
 			p.first = today.AddDate(0, 0, -89)
-		case "month", "last_month":
-			month = true
-			p.first = today.AddDate(0, 0, 1-today.Day())
-			if c.Range == "last_month" {
-				p.first, p.last = p.first.AddDate(0, -1, 0), p.first.AddDate(0, 0, -1)
+		case "month", "last_month", "quarter", "last_quarter", "year":
+			months = map[string]int{"quarter": 3, "last_quarter": 3, "year": 12}[c.Range]
+			if months == 0 {
+				months = 1
+			}
+			p.first = today.AddDate(0, -(int(today.Month())-1)%months, 1-today.Day())
+			if c.Range == "last_month" || c.Range == "last_quarter" {
+				p.first, p.last = p.first.AddDate(0, -months, 0), p.first.AddDate(0, 0, -1)
 			}
 		default:
 			p.first = today.AddDate(0, 0, -29)
@@ -84,10 +87,10 @@ func (c Choice) period(now time.Time) (period, error) {
 	switch {
 	case c.Compare == "year":
 		p.previousFirst, p.previousLast = p.first.AddDate(-1, 0, 0), p.last.AddDate(-1, 0, 0)
-	case month:
+	case months > 0:
 		// Month by month, however many days they have.
-		p.previousFirst, p.previousLast = p.first.AddDate(0, -1, 0), p.first.AddDate(0, 0, -1)
-		if until := p.previousFirst.AddDate(0, 0, days-1); c.Range == "month" && until.Before(p.previousLast) {
+		p.previousFirst, p.previousLast = p.first.AddDate(0, -months, 0), p.first.AddDate(0, 0, -1)
+		if until := p.previousFirst.AddDate(0, 0, days-1); p.last.Equal(today) && until.Before(p.previousLast) {
 			p.previousLast = until
 		}
 	default:

@@ -1,0 +1,52 @@
+import type { ListColumn } from '../../components/list'
+import { formatChange, formatMonth } from '../../lib/format'
+import { formatMoney } from '../../lib/money'
+import { cn } from '../../lib/utils'
+import { daysText } from '../dashboard/model'
+
+/** The id of the row that adds up the others. */
+export const TOTAL = 'total'
+
+/** Below zero for what is taken off, but no "-0". */
+export const minus = (amount: number) => (amount === 0 ? 0 : -amount)
+
+/** "11/2026". Months that are cut off by the period say which days they have. */
+export function monthText(from: string, to: string) {
+  const [year, month] = from.split('-').map(Number)
+  const last = new Date(year, month, 0).getDate()
+  const whole = from.endsWith('-01') && Number(to.slice(8)) === last
+  return whole ? formatMonth(from) : daysText(from, to)
+}
+
+export function moneyColumn<TRow, TSortKey extends string>(
+  id: string,
+  header: string,
+  value: (row: TRow) => number | null,
+  more?: Partial<ListColumn<TRow, TSortKey>>,
+): ListColumn<TRow, TSortKey> {
+  return {
+    id,
+    header,
+    sortFirst: 'desc',
+    align: 'right',
+    className: 'whitespace-nowrap',
+    value,
+    cell: (row) => {
+      const number = value(row)
+      return number === null ? null : formatMoney(number)
+    },
+    ...more,
+  }
+}
+
+/** How much more or less than in the period before. */
+export function Change({ current, previous }: { current: number; previous: number }) {
+  return (
+    <span
+      title={`Kỳ trước: ${formatMoney(previous)}`}
+      className={cn(current > previous && 'text-success', current < previous && 'text-danger')}
+    >
+      {formatChange(current, previous)}
+    </span>
+  )
+}

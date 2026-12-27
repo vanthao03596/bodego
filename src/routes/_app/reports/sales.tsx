@@ -15,7 +15,8 @@ import { allCategoriesQuery } from '../../../features/categories/api'
 import { allChannelsQuery } from '../../../features/channels/api'
 import { daysText, periodDefaults, periodSearch } from '../../../features/dashboard/model'
 import { PeriodPicker } from '../../../features/dashboard/period-picker'
-import { exportSales, salesReportQuery } from '../../../features/reports/api'
+import { salesReport } from '../../../features/reports/api'
+import { TOTAL } from '../../../features/reports/columns'
 import {
   costSorts,
   isUnit,
@@ -24,6 +25,7 @@ import {
   salesSubjects,
   salesUnits,
 } from '../../../features/reports/model'
+import { ReportTabs } from '../../../features/reports/report-tabs'
 import type { SalesReport, SalesRow, SalesUnit } from '../../../features/reports/model'
 import { usePermissions } from '../../../lib/auth/auth'
 import { allows } from '../../../lib/auth/session'
@@ -32,7 +34,7 @@ import { formatCount, formatDayShort } from '../../../lib/format'
 import { formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
-import { TOTAL, salesColumns, stepName } from './-components/sales-columns'
+import { salesColumns, stepName } from './-components/sales-columns'
 
 const LIST = 'report-sales'
 
@@ -54,7 +56,7 @@ export const Route = createFileRoute('/_app/reports/sales')({
   },
   loaderDeps: ({ search: { q: _q, view: _view, ...query } }) => ({ query }),
   context: ({ deps: { query }, context: { auth } }) => ({
-    reportQueryOptions: salesReportQuery(
+    reportQueryOptions: salesReport.query(
       // Someone's link can sort by what this person may not see.
       costSorts.includes(query.sort) && !allows(auth.getUser(), 'costs.view')
         ? { ...query, sort: 'sales' }
@@ -155,40 +157,35 @@ function SalesReportPage() {
           // A phone has no room for it, and little use.
           can('export') &&
           !phone && (
-            <ExportButton list={LIST} columns={columns} name="ban-hang" rows={exportSales} />
+            <ExportButton list={LIST} columns={columns} name="ban-hang" rows={salesReport.export} />
           )
         }
       />
       <div className="space-y-3">
-        <div className="border-b border-border">
-          <nav
-            aria-label="Xem theo"
-            className="-mb-px flex [scrollbar-width:none] gap-5 overflow-x-auto"
+        <ReportTabs>
+          <ViewLink
+            to="."
+            search={(prev) => ({ ...prev, by: 'day', page: 1 })}
+            selected={isUnit(by)}
+            resetScroll={false}
           >
-            <ViewLink
-              to="."
-              search={(prev) => ({ ...prev, by: 'day', page: 1 })}
-              selected={isUnit(by)}
-              resetScroll={false}
-            >
-              Thời gian
-            </ViewLink>
-            {salesSubjects.map(
-              (subject) =>
-                (subject !== 'customer' || can('customers.view')) && (
-                  <ViewLink
-                    key={subject}
-                    to="."
-                    search={(prev) => ({ ...prev, by: subject, page: 1 })}
-                    selected={by === subject}
-                    resetScroll={false}
-                  >
-                    {subjectLabels[subject]}
-                  </ViewLink>
-                ),
-            )}
-          </nav>
-        </div>
+            Thời gian
+          </ViewLink>
+          {salesSubjects.map(
+            (subject) =>
+              (subject !== 'customer' || can('customers.view')) && (
+                <ViewLink
+                  key={subject}
+                  to="."
+                  search={(prev) => ({ ...prev, by: subject, page: 1 })}
+                  selected={by === subject}
+                  resetScroll={false}
+                >
+                  {subjectLabels[subject]}
+                </ViewLink>
+              ),
+          )}
+        </ReportTabs>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <PeriodPicker shown={report}>
             {categories && (categories.items.length > 0 || categoryId !== undefined) && (

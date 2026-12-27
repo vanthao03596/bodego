@@ -2,19 +2,14 @@ package dashboard
 
 import (
 	"context"
-	"net/http"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
 	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
-
-// maxExported is how many rows a file can have, as for the lists.
-const maxExported = 10_000
 
 // SalesNumbers are the columns of the sales report. They follow the overview:
 // what came back counts on the day of its order, cancelled orders don't count,
@@ -52,11 +47,9 @@ type SalesRow struct {
 
 // SalesReport is a page of rows, with the numbers of all of them together.
 type SalesReport struct {
-	From         string       `json:"from" format:"date"`
-	To           string       `json:"to" format:"date"`
-	PreviousFrom string       `json:"previousFrom" format:"date"`
-	PreviousTo   string       `json:"previousTo" format:"date"`
-	Total        SalesNumbers `json:"totals"`
+	Days
+	PreviousDays
+	Total SalesNumbers `json:"totals"`
 	rest.Page[SalesRow]
 }
 
@@ -71,6 +64,9 @@ type salesInput struct {
 	Page       int    `query:"page" minimum:"1" maximum:"1000000" default:"1"`
 	PageSize   int    `query:"pageSize" minimum:"1" maximum:"100" default:"25"`
 }
+
+// Everything asks for all rows at once, up to limit.
+func (in *salesInput) Everything(limit int) { in.Page, in.PageSize = 1, limit }
 
 func (in *salesInput) byTime() bool { return in.By == "day" || in.By == "week" || in.By == "month" }
 
@@ -141,37 +137,20 @@ var salesSorts = map[string]string{
 }
 
 func registerSales(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
-	find := func(ctx context.Context, in *salesInput) (*rest.Output[SalesReport], error) {
+	handleReport(api, pool, "/v1/reports/sales", "Report the sales by product, day, province...", func(ctx context.Context, in *salesInput) (SalesReport, error) {
 		if in.By == "customer" && !auth.Can(ctx, auth.CustomersView) {
-			return nil, huma.Error403Forbidden("Vai trò của bạn không được xem khách hàng.")
+			return SalesReport{}, huma.Error403Forbidden("Vai trò của bạn không được xem khách hàng.")
 		}
 		p, err := in.period(time.Now().In(zone))
 		if err != nil {
-			return nil, err
+			return SalesReport{}, err
 		}
-		return rest.Reply(readSales(ctx, pool, p, in))
-	}
-	const path = "/v1/reports/sales"
-	rest.Handle(api, http.MethodGet, path, "Report the sales by product, day, province...", find, auth.Needs(auth.ReportsView))
-	rest.Handle(api, http.MethodGet, path+"/export", "Report the sales, all rows at once for a file", func(ctx context.Context, in *salesInput) (*rest.Output[SalesReport], error) {
-		if !auth.Can(ctx, auth.Export) {
-			return nil, huma.Error403Forbidden("Vai trò của bạn không được xuất file.")
-		}
-		in.Page, in.PageSize = 1, maxExported
-		out, err := find(ctx, in)
-		if err != nil {
-			return nil, err
-		}
-		return out, activity.Log(ctx, pool, activity.Entry{Action: "export", Subject: "reports", Details: activity.Details{Rows: len(out.Body.Items)}})
-	}, auth.Needs(auth.ReportsView))
+		return readSales(ctx, pool, p, in)
+	}, func(r SalesReport) int { return len(r.Items) })
 }
 
 func readSales(ctx context.Context, db rest.DB, p period, in *salesInput) (SalesReport, error) {
-	r := SalesReport{
-		From: p.first.Format(time.DateOnly), To: p.last.Format(time.DateOnly),
-		PreviousFrom: p.previousFirst.Format(time.DateOnly), PreviousTo: p.previousLast.Format(time.DateOnly),
-		Page: rest.Page[SalesRow]{Page: in.Page, PageSize: in.PageSize},
-	}
+	r := SalesReport{Days: p.days(), PreviousDays: p.previousDays(), Page: rest.Page[SalesRow]{Page: in.Page, PageSize: in.PageSize}}
 	costs := auth.Can(ctx, auth.CostsView)
 	if !costs && (in.Sort == "cost" || in.Sort == "profit" || in.Sort == "margin") {
 		return r, huma.Error403Forbidden("Vai trò của bạn không được xem giá vốn.")
@@ -182,9 +161,8 @@ func readSales(ctx context.Context, db rest.DB, p period, in *salesInput) (Sales
 		if r.Total, err = rest.Row[SalesNumbers](ctx, db, `SELECT `+salesNumbers+salesLines, args...); err != nil {
 			return r, err
 		}
-		r.Items, err = salesByTime(ctx, db, p, in.By, costs, args)
-		r.Page.Page, r.Page.Total, r.PageCount = 1, len(r.Items), 1
-		r.PageSize = len(r.Items)
+		rows, err := salesByTime(ctx, db, p, in.By, costs, args)
+		r.Page = whole(rows)
 		return r, err
 	}
 

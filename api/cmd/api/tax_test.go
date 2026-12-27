@@ -68,7 +68,18 @@ func TestTaxIncluded(t *testing.T) {
 	}
 	sales(272_727, 27_272, 81_818, 27_273, 19_090, 210_000)
 
+	book := func(want taxNumbers) {
+		t.Helper()
+		var r taxReport
+		b.want(200, "GET", "/v1/reports/tax?range=year", "").decode(t, &r)
+		if r.Totals != want {
+			t.Errorf("in the books: %+v, want %+v", r.Totals, want)
+		}
+	}
+	shipped := taxNumbers{Goods: 245_455, Shipping: 27_273, Returns: 81_818, Revenue: 190_910, Tax: 19_090, Total: 210_000}
+	book(shipped)
 	do("/items", `{"key":"%s","variantId":%d,"quantity":1}`, uuid.New(), variant)
+	book(shipped) // Nothing until it leaves.
 	if o.CurrentTotal != 310_000 || o.TaxTotal != 27_272+9_091 {
 		t.Errorf("added: %+v", o)
 	}

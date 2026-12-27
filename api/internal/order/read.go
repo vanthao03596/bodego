@@ -167,7 +167,7 @@ type Order struct {
 	Currency          string            `json:"currency"`
 	Note              *string           `json:"note"`
 	CustomerID        *int64            `json:"customerId"`
-	CustomerName      string            `json:"customerName"`
+	CustomerName      string            `json:"CustomerName"`
 	Email             *string           `json:"email"`
 	Phone             *string           `json:"phone"`
 	ShippingAddress   *customer.Address `json:"shippingAddress"`
@@ -195,7 +195,8 @@ type Order struct {
 	Events            []Event            `json:"events" nullable:"false" db:"-"`
 }
 
-const customerName = `coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''),
+// CustomerName is the SQL for who an order is for, from the order "o" and its customer "c".
+const CustomerName = `coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''),
 	nullif(concat_ws(' ', o.shipping_address->>'last_name', o.shipping_address->>'first_name'), ''), o.email, o.phone, '')`
 
 const deliveryStatus = `(SELECT CASE WHEN bool_or(f.delivery_status = 'in_transit') THEN 'in_transit' WHEN bool_or(f.delivery_status = 'refused') THEN 'refused'
@@ -204,7 +205,7 @@ const deliveryStatus = `(SELECT CASE WHEN bool_or(f.delivery_status = 'in_transi
 func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `
 		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status, `+deliveryStatus+` AS delivery_status,
-		       ch.name AS channel, o.channel_id, o.currency, o.note, o.customer_id, `+customerName+` AS customer_name, o.email, o.phone, o.shipping_address, o.billing_address,
+		       ch.name AS channel, o.channel_id, o.currency, o.note, o.customer_id, `+CustomerName+` AS customer_name, o.email, o.phone, o.shipping_address, o.billing_address,
 		       o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.balance::bigint
 		FROM orders o JOIN order_balance b ON b.order_id = o.id
 		LEFT JOIN customer c ON c.id = o.customer_id LEFT JOIN channel ch ON ch.id = o.channel_id
