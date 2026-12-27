@@ -1,7 +1,7 @@
 import { RowLink } from '../../../../components/links'
 import { Badge } from '../../../../components/ui'
 import {
-  supplierLabel,
+  originOf,
   transferStatusLabels,
   transferStatusTones,
 } from '../../../../features/transfers/model'
@@ -29,8 +29,8 @@ export const columns: Array<ListColumn<TransferRow, TransferSortKey>> = [
   {
     id: 'from',
     header: 'Từ',
-    value: ({ from }) => from ?? supplierLabel,
-    cell: ({ from }) => from ?? supplierLabel,
+    value: originOf,
+    cell: originOf,
   },
   { id: 'to', header: 'Đến', value: ({ to }) => to, cell: ({ to }) => to },
   {
@@ -59,7 +59,7 @@ export const columns: Array<ListColumn<TransferRow, TransferSortKey>> = [
   },
   {
     id: 'createdAt',
-    header: 'Ngày gửi',
+    header: 'Ngày tạo',
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-muted-foreground',

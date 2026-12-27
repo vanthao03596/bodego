@@ -83,6 +83,8 @@ export function FormFooter({
   waiting = false,
   error,
   submitLabel,
+  secondary,
+  ready = false,
   onDiscard,
 }: {
   /** What it takes to save. */
@@ -93,6 +95,10 @@ export function FormFooter({
   waiting?: string | false
   error: Error | null
   submitLabel: string
+  /** Another way to save, before the main one. */
+  secondary?: ReactNode
+  /** The main button works without edits too, because it does more than save. */
+  ready?: boolean
   /** Drops the edits. Offered when someone else changed the record meanwhile. */
   onDiscard?: () => void
 }) {
@@ -112,7 +118,12 @@ export function FormFooter({
           {waiting}
         </p>
       )}
-      <Button type="submit" variant="primary" disabled={!dirty || saving || waiting !== false}>
+      {secondary}
+      <Button
+        type="submit"
+        variant="primary"
+        disabled={!(dirty || ready) || saving || waiting !== false}
+      >
         <BusyLabel busy={saving}>{submitLabel}</BusyLabel>
       </Button>
       <UnsavedChangesGuard dirty={dirty || waiting !== false} saving={saving} />

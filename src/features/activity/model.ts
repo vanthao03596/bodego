@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { formatCount, formatDateTime } from '../../lib/format'
+import { formatCount, formatDateTime, formatDay } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { percentText } from '../../lib/numbers'
 import { permissionGroups } from '../../lib/auth/permissions'
@@ -13,7 +13,9 @@ import {
   valueTypeLabels,
 } from '../discounts/model'
 import { productStatusLabels } from '../products/model'
+import { purchaseStatusLabels } from '../purchase-orders/model'
 import { rateBasisLabels } from '../shipping/model'
+import { paymentTermsLabels } from '../suppliers/model'
 import { userStatusLabels } from '../users/model'
 
 export const activityActions = ['create', 'update', 'delete', 'publish', 'export'] as const
@@ -41,6 +43,8 @@ export const activitySubjectLabels = {
   'customer-groups': 'nhóm khách hàng',
   'shipping-zones': 'khu vực giao hàng',
   locations: 'địa điểm',
+  suppliers: 'nhà cung cấp',
+  'purchase-orders': 'đơn nhập hàng',
   // Only exported: they have a history of their own.
   orders: 'đơn hàng',
   'draft-orders': 'đơn nháp',
@@ -164,6 +168,20 @@ const fieldLabels: Record<string, string> = {
   rates: 'Phí',
   priority: 'Thứ tự ưu tiên',
   pickup: 'Khách đến lấy',
+  contactName: 'Người liên hệ',
+  address: 'Địa chỉ',
+  note: 'Ghi chú',
+  paymentTerms: 'Hạn thanh toán',
+  supplier: 'Nhà cung cấp',
+  supplierSku: 'Mã của nhà cung cấp',
+  to: 'Nhập về',
+  reference: 'Mã tham chiếu',
+  expectedOn: 'Ngày dự kiến',
+  taxInCost: 'Tính VAT vào giá vốn',
+  taxRateBps: 'VAT',
+  quantity: 'Số lượng',
+  lines: 'Sản phẩm',
+  charges: 'Chi phí và giảm giá',
 }
 
 const permissionLabels = Object.assign(
@@ -179,6 +197,13 @@ const valueLabels: Record<string, Record<string, string>> = {
   state: customerStateLabels,
   matchType: matchTypeLabels,
   rateBasis: rateBasisLabels,
+  paymentTerms: paymentTermsLabels,
+}
+
+/** Of subjects whose statuses have the same names as others. */
+const statusLabels: Record<string, Record<string, string>> = {
+  users: userStatusLabels,
+  'purchase-orders': purchaseStatusLabels,
 }
 
 const money = new Set([
@@ -195,14 +220,13 @@ function valueText(subject: string, field: string, value: ActivityChange['from']
   if (value === null || value === undefined || value === '') return 'trống'
   if (typeof value === 'boolean') return value ? 'có' : 'không'
   if (typeof value === 'number') {
-    if (field === 'percentage' || field === 'adjustmentBps') return `${percentText(value)}%`
+    if (['percentage', 'adjustmentBps', 'taxRateBps'].includes(field))
+      return `${percentText(value)}%`
     return money.has(field) ? formatMoney(value) : formatCount(value)
   }
   if (field.endsWith('At')) return formatDateTime(value)
-  const labels =
-    subject === 'users' && field === 'status'
-      ? (userStatusLabels as Record<string, string>)
-      : valueLabels[field]
+  if (field === 'expectedOn') return formatDay(value)
+  const labels = (field === 'status' && statusLabels[subject]) || valueLabels[field]
   return labels?.[value] ?? value
 }
 

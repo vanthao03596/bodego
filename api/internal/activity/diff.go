@@ -27,7 +27,9 @@ const (
 var derived = map[string]bool{
 	"id": true, "available": true, "inventoryItemId": true, "optionValues": true, "basePrice": true, "productTitle": true,
 	"orderCount": true, "spent": true, "memberCount": true, "productCount": true, "usedCount": true, "lastLoginAt": true,
-	"rebuiltAt": true, "products": true, "total": true, "address": true, "roleId": true, "admin": true,
+	"rebuiltAt": true, "products": true, "total": true, "roleId": true, "admin": true,
+	"supplierId": true, "toLocationId": true, "transferId": true, "productId": true, "orderedAt": true, "goods": true, "tax": true,
+	"subtotal": true, "landedUnitCost": true, "received": true, "rejected": true, "cancelled": true,
 }
 
 // compare lists the fields that differ.
@@ -44,6 +46,8 @@ func compare(subject string, before, after map[string]any) Details {
 		}
 	}
 	if subject == "customers" {
+		// The default one is also in the list of addresses.
+		changes = slices.DeleteFunc(changes, func(c Change) bool { return c.Field == "address" })
 		// The log outlives a customer who asked to be forgotten.
 		for i, c := range changes {
 			if c.Field != "state" {
@@ -51,6 +55,10 @@ func compare(subject string, before, after map[string]any) Details {
 			}
 		}
 		changes = slices.CompactFunc(changes, func(a, b Change) bool { return a.Kind == "edited" && b.Kind == "edited" && a.Field == b.Field })
+	}
+	if subject == "purchase-orders" {
+		// Adds up what the lines say.
+		changes = slices.DeleteFunc(changes, func(c Change) bool { return c.Field == "quantity" && c.Item == "" })
 	}
 	more := max(0, len(changes)-maxChanges)
 	return Details{Changes: changes[:len(changes)-more], More: more}
@@ -134,6 +142,9 @@ func partsOf(value any) ([]part, bool) {
 			parts[i] = part{key: e, name: e}
 		case map[string]any:
 			name := titleOf(e)
+			if variant, ok := e["variantTitle"].(string); ok {
+				name = variant
+			}
 			if product, ok := e["productTitle"].(string); ok {
 				name = product + " / " + name
 			}

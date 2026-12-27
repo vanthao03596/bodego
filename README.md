@@ -1,7 +1,7 @@
 # Shop admin
 
-An admin panel for an online shop: orders, products, stock, customers, discounts,
-shipping and staff. The frontend is TanStack Router, TanStack Query, React Hook Form,
+An admin panel for an online shop: orders, products, stock, purchasing, customers,
+discounts, shipping and staff. The frontend is TanStack Router, TanStack Query, React Hook Form,
 React 19, Zod 4 and Tailwind CSS 4. The backend, in [`api/`](api/README.md), is Go
 and Postgres.
 

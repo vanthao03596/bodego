@@ -38,7 +38,9 @@ export const permissionGroups = [
     permissions: {
       'inventory.view': 'Xem tồn kho',
       'inventory.adjust': 'Kiểm kho và chỉnh tồn',
-      'inventory.transfer': 'Chuyển kho và nhập hàng',
+      'inventory.transfer': 'Chuyển kho và nhận hàng về kho',
+      'purchases.view': 'Xem đơn nhập, giá nhập và nhà cung cấp',
+      'purchases.edit': 'Tạo và sửa đơn nhập, nhà cung cấp',
     },
   },
   {
@@ -87,6 +89,8 @@ const needs: Partial<Record<Permission, ReadonlyArray<Permission>>> = {
   'inventory.view': ['products.view'],
   'inventory.adjust': ['inventory.view', 'products.view'],
   'inventory.transfer': ['inventory.view', 'products.view'],
+  'purchases.view': ['costs.view', 'inventory.view', 'products.view'],
+  'purchases.edit': ['purchases.view', 'costs.view', 'inventory.view', 'products.view'],
   'discounts.view': ['products.view'],
   'discounts.edit': ['discounts.view', 'products.view'],
 }

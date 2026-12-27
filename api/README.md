@@ -34,6 +34,7 @@ internal/order/      orders and draft orders over HTTP
 internal/catalog/    products, images, collections, categories, colors, sales channels, price lists
 internal/payment/    payment links and gateways
 internal/inventory/  stock, locations and transfers
+internal/purchasing/ suppliers and purchase orders
 internal/customer/   customers and groups
 internal/discount/   discounts and codes
 internal/shipping/   shipping zones and prices
@@ -53,6 +54,8 @@ internal/postgres/   connection pool, migrations and test databases
 - **Money and stock move in SQL functions** (`db/migrations/00003_shop_functions.sql`, some replaced by later migrations), each in one transaction. `internal/store` calls them, and nothing else should write those tables.
 - **Orders keep the cost of their products** (`order_line.unit_cost`), copied by a trigger when a product is added. The view `order_profit` says what an order earns; use it for reports too. Sales on the dashboard are its `goods`: after discounts and returns, without shipping and tax.
 - **Prices include VAT** unless `SHOP_TAX_INCLUDED` is `false`. An order keeps which of the two it was placed with (`orders.tax_included`): `tax_total` is then the part of `total` that is VAT, on delivery too. For sales without VAT, use the view `order_line_sales`, and `refund_line.amount` for what a customer gets back.
+- **A purchase order moves no stock.** Placing it (`place_purchase_order`) makes one transfer from the supplier, and `receive_transfer` takes in what arrives, in as many parts as it takes. Units that are refused go into no stock, and only a supplier can send more than the transfer says.
+- **Receiving from a purchase order changes what a product costs** (`inventory_item.unit_cost`): the average of what was in stock and what arrived, by quantity. What arrived counts without VAT, unless the order has `tax_in_cost`, and with its share of the order's charges, by value. `transfer_receipt_line` keeps the cost before and after.
 - **Running out** means that the stock lasts less than 14 days at the speed of the last 30, **idle** that nobody bought it for 60 days (`internal/inventory/health.go`).
 - **Actions that move money or stock take a `key`.** Sending the same one again changes nothing, so a client can safely retry.
 - **Every route says who may use it**: `auth.Needs(auth.OrdersRefund)`, `auth.AdminOnly`, or `auth.Everyone` for what is only theirs and for lists that forms choose from. The API doesn't start when one doesn't. Roles are rows in `staff_role` with a list of permissions; a change counts from the next request on. `internal/store` itself doesn't check anything.

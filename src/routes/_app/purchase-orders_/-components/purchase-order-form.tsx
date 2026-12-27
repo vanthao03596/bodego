@@ -1,0 +1,524 @@
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { memo, useRef, useState } from 'react'
+import { useController, useFieldArray, useWatch } from 'react-hook-form'
+import type { Control, UseFormRegister } from 'react-hook-form'
+
+import { Button } from '../../../../components/button'
+import { ConfirmDialog } from '../../../../components/confirm-dialog'
+import { FormDateField } from '../../../../components/date-field'
+import {
+  FormCheckboxField,
+  FormSelectField,
+  recordOptions,
+  TextField,
+  TextareaField,
+} from '../../../../components/form-fields'
+import { CloseIcon, PlusIcon } from '../../../../components/icons'
+import { Input } from '../../../../components/input'
+import { FormNumberField, FormNumberInput } from '../../../../components/number-input'
+import { FormFooter, FormSection } from '../../../../components/record'
+import { RecordPicker } from '../../../../components/record-picker'
+import { SearchPicker } from '../../../../components/search-picker'
+import type { SheetColumn } from '../../../../components/sheet'
+import { SheetDialog } from '../../../../components/sheet/dialog'
+import { allLocationsQuery } from '../../../../features/inventory/api'
+import { variantName } from '../../../../features/products/model'
+import { purchaseItemSearch } from '../../../../features/purchase-orders/api'
+import {
+  chargeKindLabels,
+  chargeKinds,
+  costField,
+  formTotals,
+  lineTotals,
+  purchaseFormSchema,
+  quantityField,
+  taxField,
+} from '../../../../features/purchase-orders/model'
+import type {
+  PurchaseForm as Values,
+  PurchaseInput,
+  PurchaseOrder,
+} from '../../../../features/purchase-orders/model'
+import { activeSuppliersQuery, suppliersWith } from '../../../../features/suppliers/api'
+import { paymentTermsOptions } from '../../../../features/suppliers/model'
+import { createSupplier } from '../../../../features/suppliers/supplier-dialog'
+import { useCan } from '../../../../lib/auth/auth'
+import { formatCount, plainCount } from '../../../../lib/format'
+import { formatMoney, moneyText, tidyMoney } from '../../../../lib/money'
+import { percentText } from '../../../../lib/numbers'
+import { useZodForm } from '../../../../lib/use-zod-form'
+import { cn } from '../../../../lib/utils'
+
+type LineRow = Values['lines'][number]
+type FormControl = Control<Values, unknown, PurchaseInput>
+
+const errorOf = (field: typeof quantityField) => (text: string) =>
+  text === '' ? undefined : field.safeParse(text).error?.issues[0].message
+const sheetColumns: Array<SheetColumn<LineRow>> = [
+  { id: 'label', header: 'Sản phẩm', text: (row) => row.label },
+  { id: 'sku', header: 'SKU', text: (row) => row.sku },
+  {
+    id: 'supplierSku',
+    header: 'Mã của nhà cung cấp',
+    text: (row) => row.supplierSku,
+    error: (text) => (text.length > 100 ? 'Nhập tối đa 100 ký tự.' : undefined),
+  },
+  {
+    id: 'quantity',
+    header: 'Số lượng',
+    align: 'right',
+    text: (row) => row.quantity,
+    format: plainCount,
+    error: errorOf(quantityField),
+  },
+  {
+    id: 'unitCost',
+    header: 'Giá nhập',
+    align: 'right',
+    className: 'min-w-28',
+    text: (row) => row.unitCost,
+    format: tidyMoney,
+    error: errorOf(costField),
+  },
+  {
+    id: 'taxRate',
+    header: 'VAT (%)',
+    align: 'right',
+    text: (row) => row.taxRate,
+    error: errorOf(taxField),
+  },
+]
+const sheetFields = ['supplierSku', 'quantity', 'unitCost', 'taxRate'] as const
+
+interface PurchaseLineProps {
+  control: FormControl
+  register: UseFormRegister<Values>
+  index: number
+  label: string
+  sku: string
+  quantityError: string | undefined
+  costError: string | undefined
+  taxError: string | undefined
+  onRemove: (index: number) => void
+}
+
+/** On its own, because the form renders on the first edit of each box, and there can be 500 rows. */
+const PurchaseLine = memo(function PurchaseLine({
+  control,
+  register,
+  index,
+  label,
+  sku,
+  quantityError,
+  costError,
+  taxError,
+  onRemove,
+}: PurchaseLineProps) {
+  return (
+    <tr className="align-top">
+      <th scope="row" className="py-3 pr-3 font-medium">
+        {label}
+        {sku && <span className="block text-xs font-normal text-muted-foreground">{sku}</span>}
+      </th>
+      <td data-heading="Mã của nhà cung cấp" className="py-1.5 pr-3">
+        <Input
+          aria-label={`Mã của nhà cung cấp, ${label}`}
+          autoComplete="off"
+          className="max-md:w-full md:w-28"
+          {...register(`lines.${index}.supplierSku`)}
+        />
+      </td>
+      {(
+        [
+          ['quantity', 'Số lượng', 'whole', 'md:w-20', quantityError],
+          ['unitCost', 'Giá nhập', 'money', 'md:w-28', costError],
+          ['taxRate', 'VAT (%)', 'percent', 'md:w-16', taxError],
+        ] as const
+      ).map(([field, heading, kind, width, error]) => (
+        <td key={field} data-heading={heading} className="py-1.5 pr-3">
+          <FormNumberInput
+            aria-label={`${heading}, ${label}`}
+            invalid={error !== undefined}
+            className={cn('max-md:w-full', width)}
+            align="right"
+            control={control}
+            name={`lines.${index}.${field}`}
+            kind={kind}
+          />
+          {error && <p className="mt-1 max-w-28 text-xs text-danger">{error}</p>}
+        </td>
+      ))}
+      <td
+        data-heading="Thành tiền"
+        className="py-3 pr-3 whitespace-nowrap tabular-nums md:text-right"
+      >
+        <LineTotal control={control} index={index} />
+      </td>
+      <td data-corner className="py-2 text-right">
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`Bỏ ${label}`}
+          onClick={() => onRemove(index)}
+        >
+          <CloseIcon />
+        </Button>
+      </td>
+    </tr>
+  )
+})
+
+function LineTotal({ control, index }: { control: FormControl; index: number }) {
+  const line = useWatch({ control, name: `lines.${index}` }) as LineRow | undefined
+  return line ? formatMoney(lineTotals(line).goods) : null
+}
+
+function Totals({ control }: { control: FormControl }) {
+  const [lines, charges] = useWatch({ control, name: ['lines', 'charges'] })
+  const { goods, tax, quantity, total } = formTotals({ lines, charges })
+  return (
+    <dl className="grid gap-2 border-t border-divider pt-4 text-sm tabular-nums">
+      <div className="flex justify-between gap-4">
+        <dt>Tiền hàng ({formatCount(quantity)} món)</dt>
+        <dd>{formatMoney(goods)}</dd>
+      </div>
+      <div className="flex justify-between gap-4">
+        <dt>VAT</dt>
+        <dd>{formatMoney(tax)}</dd>
+      </div>
+      <div className="flex justify-between gap-4 text-base font-semibold">
+        <dt>Tổng cộng</dt>
+        <dd>{formatMoney(total)}</dd>
+      </div>
+    </dl>
+  )
+}
+
+interface PurchaseOrderFormProps {
+  values: Values
+  /** The draft being edited. */
+  record?: PurchaseOrder
+  /** It can be ordered as it is, without edits. */
+  ready?: boolean
+  saving: boolean
+  error: Error | null
+  onSubmit: (
+    /** With `place` when it's to be ordered. */
+    values: PurchaseInput,
+    changes: Partial<PurchaseInput>,
+    reset: (saved: Values) => void,
+    opened: PurchaseOrder | undefined,
+  ) => void
+}
+
+/** A purchase order that isn't ordered yet. */
+export function PurchaseOrderForm({
+  values,
+  record,
+  ready,
+  saving,
+  error,
+  onSubmit,
+}: PurchaseOrderFormProps) {
+  const canEdit = useCan('purchases.edit')
+  const queryClient = useQueryClient()
+  const { data: locations } = useSuspenseQuery(allLocationsQuery)
+  const { data: suppliers } = useSuspenseQuery(activeSuppliersQuery)
+  const [filling, setFilling] = useState(false)
+  /** What to do once the person is sure, and what they are to be sure of. */
+  const [asking, setAsking] = useState<{ about: string; order: () => void } | null>(null)
+  /** Which button was pressed. */
+  const asDraft = useRef(false)
+  const {
+    register,
+    control,
+    submit,
+    discard,
+    getValues,
+    setValue,
+    formState: { errors, isDirty },
+  } = useZodForm({
+    schema: purchaseFormSchema,
+    values,
+    record,
+    serverError: error,
+    onSubmit: (order: PurchaseInput, changes: Partial<PurchaseInput>, reset, opened) => {
+      if (asDraft.current) return onSubmit(order, changes, reset, opened)
+      const units = order.lines.reduce((sum, { quantity }) => sum + quantity, 0)
+      const to = locations.items.find(({ id }) => id === order.toLocationId)?.name ?? ''
+      setAsking({
+        about: `${formatCount(units)} món sẽ được tính là hàng đang về ${to}. Sản phẩm, số lượng và giá không sửa được nữa.`,
+        order: () =>
+          onSubmit({ ...order, place: true }, { ...changes, place: true }, reset, opened),
+      })
+    },
+  })
+  const lines = useFieldArray({ control, name: 'lines', keyName: 'key' })
+  const charges = useFieldArray({ control, name: 'charges', keyName: 'key' })
+  const { value, onChange, ...supplierField } = useController({ control, name: 'supplierId' }).field
+  const supplierId = Number(value) || undefined
+
+  const pickSupplier = (id: number | null) => {
+    // Read from the cache: one that was just added is there before this renders again.
+    const known = queryClient.getQueryData(activeSuppliersQuery.queryKey)?.items ?? []
+    const termsOf = (one: number | null | undefined) =>
+      known.find((other) => other.id === one)?.paymentTerms ?? ''
+    // Terms that the person chose themselves stay.
+    if (['', termsOf(supplierId)].includes(getValues('paymentTerms'))) {
+      setValue('paymentTerms', termsOf(id), { shouldDirty: true })
+    }
+    onChange(id === null ? '' : String(id))
+  }
+
+  return (
+    <form
+      onSubmit={(event) => {
+        asDraft.current = false
+        submit(event)
+      }}
+      noValidate
+    >
+      <fieldset
+        disabled={saving || !canEdit}
+        className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
+      >
+        <div className="min-w-0 space-y-page">
+          <FormSection title="Sản phẩm">
+            <SearchPicker
+              label="Thêm sản phẩm"
+              placeholder="Tên, SKU hoặc mã của nhà cung cấp"
+              query={(q) => purchaseItemSearch(q, supplierId)}
+              items={(page) => page.items}
+              option={(item) => ({
+                key: String(item.id),
+                label: variantName(item.productTitle, item.variantTitle),
+                detail: `còn ${formatCount(item.onHand)}${item.incoming > 0 ? `, đang về ${formatCount(item.incoming)}` : ''}`,
+              })}
+              exclude={lines.fields.map(({ inventoryItemId }) => String(inventoryItemId))}
+              onPick={(item) =>
+                lines.append(
+                  {
+                    inventoryItemId: item.id,
+                    label: variantName(item.productTitle, item.variantTitle),
+                    sku: item.sku,
+                    supplierSku: item.supplierSku,
+                    quantity: '1',
+                    unitCost: moneyText(item.unitCost),
+                    // Mostly it's the same for the whole order.
+                    taxRate:
+                      item.taxRateBps === null
+                        ? (getValues('lines').at(-1)?.taxRate ?? '0')
+                        : percentText(item.taxRateBps),
+                  },
+                  { shouldFocus: false },
+                )
+              }
+              error={errors.lines?.message ?? errors.lines?.root?.message}
+            />
+            {lines.fields.length > 1 && (
+              <Button className="justify-self-start max-md:hidden" onClick={() => setFilling(true)}>
+                Nhập nhanh
+              </Button>
+            )}
+            {filling && (
+              <SheetDialog
+                title="Nhập nhanh số lượng và giá"
+                columns={sheetColumns}
+                rows={getValues('lines')}
+                rowLabel={(row) => row.label}
+                onApply={(index, texts) => {
+                  for (const field of sheetFields) {
+                    const text = texts[field]
+                    if (text === undefined) continue
+                    setValue(`lines.${index}.${field}`, text, {
+                      shouldDirty: true,
+                      shouldValidate: errors.lines !== undefined,
+                    })
+                  }
+                }}
+                onClose={() => setFilling(false)}
+              />
+            )}
+            {lines.fields.length > 0 && (
+              <div className="relative -mx-card overflow-x-auto px-card">
+                <table className="stacked-table w-full text-left text-sm md:min-w-[42rem]">
+                  <thead className="text-xs text-muted-foreground">
+                    <tr>
+                      {['Sản phẩm', 'Mã của NCC', 'Số lượng', 'Giá nhập', 'VAT (%)'].map(
+                        (heading) => (
+                          <th key={heading} scope="col" className="pr-3 pb-1.5 font-medium">
+                            {heading}
+                          </th>
+                        ),
+                      )}
+                      <th scope="col" className="pr-3 pb-1.5 text-right font-medium">
+                        Thành tiền
+                      </th>
+                      <th scope="col">
+                        <span className="sr-only">Bỏ</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lines.fields.map((line, index) => (
+                      <PurchaseLine
+                        key={line.key}
+                        control={control}
+                        register={register}
+                        index={index}
+                        label={line.label}
+                        sku={line.sku}
+                        quantityError={errors.lines?.[index]?.quantity?.message}
+                        costError={errors.lines?.[index]?.unitCost?.message}
+                        taxError={errors.lines?.[index]?.taxRate?.message}
+                        onRemove={lines.remove}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </FormSection>
+          <FormSection
+            title="Chi phí và tổng tiền"
+            description="Giá nhập chưa gồm VAT. Chi phí và giảm giá của cả đơn được chia vào giá vốn từng sản phẩm theo giá trị."
+          >
+            {charges.fields.map((charge, index) => (
+              <div
+                key={charge.key}
+                className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-3"
+              >
+                <FormSelectField
+                  label="Loại"
+                  control={control}
+                  name={`charges.${index}.kind`}
+                  options={chargeKinds.map((kind) => ({
+                    value: kind,
+                    label: chargeKindLabels[kind],
+                  }))}
+                />
+                <FormNumberField
+                  label="Số tiền"
+                  error={errors.charges?.[index]?.amount?.message}
+                  control={control}
+                  name={`charges.${index}.amount`}
+                  kind="money"
+                  align="right"
+                />
+                <Button
+                  variant="ghost"
+                  className="mt-label"
+                  aria-label="Bỏ khoản này"
+                  onClick={() => charges.remove(index)}
+                >
+                  <CloseIcon />
+                </Button>
+              </div>
+            ))}
+            {errors.charges?.message && (
+              <p role="alert" className="text-sm text-danger">
+                {errors.charges.message}
+              </p>
+            )}
+            {charges.fields.length < 20 && (
+              <Button
+                className="justify-self-start"
+                onClick={() =>
+                  charges.append(
+                    { kind: 'shipping', amount: '' },
+                    { focusName: `charges.${charges.fields.length}.amount` },
+                  )
+                }
+              >
+                <PlusIcon />
+                Thêm chi phí hoặc giảm giá
+              </Button>
+            )}
+            <Totals control={control} />
+          </FormSection>
+        </div>
+        <FormSection title="Đơn nhập">
+          <RecordPicker
+            label="Nhà cung cấp"
+            emptyLabel="Tìm hoặc thêm mới"
+            options={suppliersWith(
+              suppliers.items,
+              record && { id: record.supplierId, name: record.supplier },
+            )}
+            create={createSupplier}
+            error={errors.supplierId?.message}
+            {...supplierField}
+            value={supplierId ?? null}
+            onValueChange={pickSupplier}
+          />
+          <FormSelectField
+            label="Nhập về"
+            control={control}
+            name="toLocationId"
+            error={errors.toLocationId?.message}
+            options={[{ value: '', label: 'Chọn' }, ...recordOptions(locations.items)]}
+          />
+          <FormDateField
+            label="Ngày dự kiến"
+            control={control}
+            name="expectedOn"
+            error={errors.expectedOn?.message}
+          />
+          <FormSelectField
+            label="Hạn thanh toán"
+            control={control}
+            name="paymentTerms"
+            options={paymentTermsOptions}
+          />
+          <TextField
+            label="Mã tham chiếu"
+            autoComplete="off"
+            hint="Số đơn hoặc số hóa đơn của nhà cung cấp."
+            error={errors.reference?.message}
+            {...register('reference')}
+          />
+          <TextareaField label="Ghi chú" error={errors.note?.message} {...register('note')} />
+          <FormCheckboxField
+            label="Tính VAT vào giá vốn"
+            hint="Chọn khi cửa hàng không được khấu trừ VAT đầu vào, ví dụ hộ kinh doanh."
+            control={control}
+            name="taxInCost"
+          />
+        </FormSection>
+      </fieldset>
+      <FormFooter
+        needs="purchases.edit"
+        dirty={isDirty}
+        ready={ready}
+        saving={saving}
+        error={error}
+        submitLabel="Đặt hàng"
+        secondary={
+          <Button
+            disabled={!isDirty || saving}
+            onClick={(event) => {
+              asDraft.current = true
+              submit(event)
+            }}
+          >
+            Lưu nháp
+          </Button>
+        }
+        onDiscard={discard}
+      />
+      {asking && (
+        <ConfirmDialog
+          title="Đặt đơn nhập này?"
+          description={asking.about}
+          tone="primary"
+          confirmLabel="Đặt hàng"
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null)
+            asking.order()
+          }}
+        />
+      )}
+    </form>
+  )
+}

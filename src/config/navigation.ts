@@ -16,9 +16,11 @@ import {
   OrdersIcon,
   PriceListsIcon,
   ProductsIcon,
+  PurchaseOrdersIcon,
   ReportsIcon,
   RolesIcon,
   ShippingIcon,
+  SuppliersIcon,
   TransfersIcon,
   UsersIcon,
 } from '../components/icons'
@@ -59,7 +61,14 @@ const productsNavigation = linkOptions([
 
 const inventoryNavigation = linkOptions([
   { to: '/inventory', label: 'Tồn kho', icon: InventoryIcon, needs: 'inventory.view' },
+  {
+    to: '/purchase-orders',
+    label: 'Đơn nhập hàng',
+    icon: PurchaseOrdersIcon,
+    needs: 'purchases.view',
+  },
   { to: '/transfers', label: 'Chuyển kho', icon: TransfersIcon, needs: 'inventory.view' },
+  { to: '/suppliers', label: 'Nhà cung cấp', icon: SuppliersIcon, needs: 'purchases.view' },
 ])
 
 const customersNavigation = linkOptions([
