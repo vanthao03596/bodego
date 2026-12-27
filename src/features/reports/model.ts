@@ -218,7 +218,7 @@ const stockNumbers = {
   shipped: z.number(),
   transferred: z.number(),
   adjusted: z.number(),
-  /** `closing` at today's cost. Null without `costs.view`, like the number of items without a cost. */
+  /** `closing` at what it cost when the period ended. Null without `costs.view`, like the number of items without a cost. */
   value: z.number().nullable(),
   unknownCost: z.number().nullable(),
 }

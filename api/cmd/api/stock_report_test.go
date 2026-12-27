@@ -185,6 +185,58 @@ func TestStockReport(t *testing.T) {
 	}
 }
 
+// The value of a period is at what things cost when it ended.
+func TestStockReportCosts(t *testing.T) {
+	app := newTestApp(t)
+	b, p, main := openShopIn(t, app)
+	m, l := p.Variants[0].InventoryItemID, p.Variants[1].InventoryItemID
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := app.pool.Exec(t.Context(), sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`UPDATE stock_movement SET created_at = created_at - interval '20 days'`)
+	check := func(when string, daysAgo int, value, unknown int64) {
+		t.Helper()
+		day := time.Now().AddDate(0, 0, -daysAgo).Format(time.DateOnly)
+		for _, by := range []string{"item", "location"} {
+			var r stockReport
+			b.want(200, "GET", "/v1/reports/stock?by="+by+"&from="+day+"&to="+day, "").decode(t, &r)
+			if *r.Totals.Value != value || *r.Totals.UnknownCost != unknown {
+				t.Errorf("%s, by %s: worth %d with %d unknown, want %d with %d", when, by, *r.Totals.Value, *r.Totals.UnknownCost, value, unknown)
+			}
+		}
+	}
+	exec(`UPDATE inventory_item SET unit_cost = NULL WHERE id = $1`, m)
+	exec(`DELETE FROM inventory_cost_change`)
+	check("without a cost", 0, 0, 1)
+
+	// Entered late, it's also what the ten cost before.
+	exec(`UPDATE inventory_item SET unit_cost = 50000 WHERE id = $1`, m)
+	check("entered late", 15, 500_000, 0)
+	exec(`UPDATE inventory_item SET unit_cost = 60000 WHERE id = $1`, m)
+	exec(`UPDATE inventory_item SET unit_cost = 60000 WHERE id = $1`, m)
+	exec(`UPDATE inventory_cost_change SET created_at = created_at - interval '10 days'`)
+
+	// Ten more at 80,000 make it 70,000, and five of what never had a cost.
+	var supplier ref
+	b.want(201, "POST", "/v1/suppliers", `{"name":"Tân Bình"}`).decode(t, &supplier)
+	var o purchaseOrder
+	b.want(201, "POST", "/v1/purchase-orders", keyed(fmt.Sprintf(`"supplierId":%d,"toLocationId":%d,"lines":[{"inventoryItemId":%d,"quantity":10,"unitCost":80000,"taxRateBps":0},{"inventoryItemId":%d,"quantity":5,"unitCost":70000,"taxRateBps":0}]`,
+		supplier.ID, main.ID, m, l))).decode(t, &o)
+	b.want(200, "PATCH", fmt.Sprintf("/v1/purchase-orders/%d", o.ID), `{"place":true}`).decode(t, &o)
+	transfer := fmt.Sprintf("/v1/transfers/%d", *o.TransferID)
+	var tr arrival
+	b.want(200, "GET", transfer, "").decode(t, &tr)
+	b.want(200, "POST", transfer+"/receive", keyed(fmt.Sprintf(`"items":[{"lineId":%d,"quantity":10},{"lineId":%d,"quantity":5}]`, tr.Lines[0].ID, tr.Lines[1].ID)))
+
+	check("before the first change", 15, 500_000, 0)
+	check("on the day of the change", 10, 600_000, 0)
+	check("before the goods came in", 1, 600_000, 0)
+	check("today", 0, 20*70_000+5*70_000, 0)
+}
+
 func TestStockReportPermissions(t *testing.T) {
 	app := newTestApp(t)
 	openShopIn(t, app)
