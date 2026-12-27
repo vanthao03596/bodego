@@ -1,5 +1,5 @@
 -- Whether prices include tax is up to the shop, in the panel: when it sells, and when it buys. What was sold or
--- ordered before keeps the tax it had. SHOP_TAX_RATE_BPS and SHOP_TAX_INCLUDED did this until now, for sales only.
+-- ordered before keeps the tax it had.
 
 -- +goose Up
 CREATE TABLE tax_setting (
