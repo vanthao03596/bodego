@@ -15,7 +15,7 @@ export const Route = createFileRoute('/_app/customer-groups')({
     await loadQuery(context.queryClient, allGroupsQuery)
   },
   head: () => ({ meta: [{ title: pageTitle('Nhóm khách hàng') }] }),
-  pendingComponent: () => <ListSkeleton />,
+  pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: GroupsPage,
 })
 

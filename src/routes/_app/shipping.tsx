@@ -16,7 +16,7 @@ export const Route = createFileRoute('/_app/shipping')({
     await loadQuery(context.queryClient, allZonesQuery)
   },
   head: () => ({ meta: [{ title: pageTitle('Vận chuyển') }] }),
-  pendingComponent: () => <ListSkeleton />,
+  pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: ShippingPage,
 })
 
@@ -24,7 +24,7 @@ function ShippingPage() {
   const { data } = useSuspenseQuery(allZonesQuery)
   const canEdit = useCan('settings.edit')
   return (
-    <div className="space-y-page">
+    <div className="max-w-short space-y-page">
       <PageHeader
         title="Vận chuyển"
         description="Nơi bạn giao hàng và phí giao."

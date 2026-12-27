@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_app/locations')({
     await loadQuery(context.queryClient, allLocationsQuery)
   },
   head: () => ({ meta: [{ title: pageTitle('Địa điểm') }] }),
-  pendingComponent: () => <ListSkeleton />,
+  pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: LocationsPage,
 })
 

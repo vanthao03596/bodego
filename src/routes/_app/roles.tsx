@@ -15,14 +15,14 @@ export const Route = createFileRoute('/_app/roles')({
     await loadQuery(context.queryClient, allRolesQuery)
   },
   head: () => ({ meta: [{ title: pageTitle('Vai trò') }] }),
-  pendingComponent: () => <ListSkeleton />,
+  pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: RolesPage,
 })
 
 function RolesPage() {
   const { data } = useSuspenseQuery(allRolesQuery)
   return (
-    <div className="space-y-page">
+    <div className="max-w-short space-y-page">
       <PageHeader
         title="Vai trò"
         description="Mỗi vai trò là một danh sách việc được làm. Mỗi nhân viên có một vai trò."

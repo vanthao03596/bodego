@@ -60,7 +60,7 @@ export function CustomerForm({
     <form onSubmit={submit} noValidate>
       <fieldset
         disabled={saving || !canEdit}
-        className="grid min-w-0 items-start gap-page lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+        className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
       >
         <div className="min-w-0 space-y-page">
           <FormSection title="Liên hệ">

@@ -17,7 +17,7 @@ export const Route = createFileRoute('/_app/roles_/new')({
     await loadQuery(context.queryClient, allRolesQuery)
   },
   head: () => ({ meta: [{ title: pageTitle('Thêm vai trò', 'Vai trò') }] }),
-  pendingComponent: RecordPending,
+  pendingComponent: () => <RecordPending className="max-w-short" />,
   component: NewRolePage,
 })
 
@@ -31,7 +31,7 @@ function NewRolePage() {
   const saving = create.isPending || create.isSuccess
 
   return (
-    <div className="max-w-4xl space-y-page">
+    <div className="max-w-short space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/roles" variant="ghost" size="sm" className="flush-l">

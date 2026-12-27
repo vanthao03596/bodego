@@ -14,7 +14,7 @@ export const Route = createFileRoute('/_app/colors')({
     await loadQuery(context.queryClient, allColorsQuery)
   },
   head: () => ({ meta: [{ title: pageTitle('Bảng màu') }] }),
-  pendingComponent: () => <ListSkeleton />,
+  pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: ColorsPage,
 })
 

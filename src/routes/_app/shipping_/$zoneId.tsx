@@ -23,7 +23,7 @@ export const Route = createFileRoute('/_app/shipping_/$zoneId')({
   head: ({ loaderData }) => ({
     meta: [{ title: pageTitle(loaderData ? loaderData.name : 'Khu vực', 'Vận chuyển') }],
   }),
-  pendingComponent: RecordPending,
+  pendingComponent: () => <RecordPending className="max-w-short" />,
   notFoundComponent: () => (
     <NotFoundPanel
       title="Không tìm thấy khu vực"
@@ -43,7 +43,7 @@ function ZonePage() {
 
   return (
     // Another zone is another form.
-    <div key={record.id} className="max-w-4xl space-y-page">
+    <div key={record.id} className="max-w-short space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/shipping" variant="ghost" size="sm" className="flush-l">

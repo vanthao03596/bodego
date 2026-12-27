@@ -56,7 +56,7 @@ function CustomerPage() {
 
   return (
     // Another customer is another form.
-    <div key={record.id} className="space-y-page">
+    <div key={record.id} className="max-w-record space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/customers" variant="ghost" size="sm" className="flush-l">

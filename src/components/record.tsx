@@ -178,12 +178,12 @@ export function DeleteButton({
   )
 }
 
-export function RecordPending() {
+export function RecordPending({ className = 'max-w-record' }: { className?: string }) {
   return (
-    <div className="space-y-page" role="status" aria-label="Đang tải">
+    <div className={cn('space-y-page', className)} role="status" aria-label="Đang tải">
       <Skeleton className="h-control-sm w-20" />
       <Skeleton className="h-8 w-64" />
-      <div className="grid gap-page lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid gap-page lg:grid-cols-aside">
         <Skeleton className="h-72" />
         <Skeleton className="h-48" />
       </div>
