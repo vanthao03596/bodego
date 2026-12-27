@@ -547,6 +547,67 @@ describe('lists', () => {
     })
   })
 
+  describe('print the packing slips of the selected orders', () => {
+    const ids = Array.from({ length: 130 }, (_, i) => 130 - i)
+    const detail = (id: number): Order => ({ ...order, id, number: `#${id}` })
+    const printed = vi.fn<() => Array<string | null>>(() =>
+      [...document.querySelectorAll('.print-sheet h1 + p')].map(({ textContent }) => textContent),
+    )
+    const press = async () => {
+      api.on['GET /v1/orders'] = () => page(ids.map((id) => row(id, order.createdAt)))
+      const user = userEvent.setup()
+      await openApp('/orders')
+      await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
+      const print = await button('In phiếu giao hàng')
+      await user.click(print)
+      return print
+    }
+    beforeEach(() => {
+      printed.mockClear()
+      vi.stubGlobal('print', printed)
+    })
+
+    it('in the order of the list, with few requests, and busy meanwhile', async () => {
+      const asked: Array<Array<number>> = []
+      let answer = () => {}
+      const gate = new Promise<void>((resolve) => (answer = resolve))
+      api.on['GET /v1/orders/details'] = async (_body, query) => {
+        const part = query.getAll('ids').map(Number)
+        asked.push(part)
+        if (part.includes(130)) await gate // The first part answers last.
+        return { items: part.map(detail) }
+      }
+      const print = await press()
+      expect(print).toHaveProperty('disabled', true)
+      expect(asked).toHaveLength(4)
+      answer()
+      await waitFor(() => expect(printed).toHaveBeenCalledOnce())
+      expect(printed.mock.results[0].value).toEqual(ids.map((id) => `Đơn hàng #${id}`))
+      expect(asked.map((part) => part.length)).toEqual([25, 25, 25, 25, 25, 5])
+      expect(print).toHaveProperty('disabled', false)
+    })
+
+    it('or nothing at all when a part fails', async () => {
+      api.on['GET /v1/orders/details'] = (_body, query) => {
+        const part = query.getAll('ids').map(Number)
+        return part.includes(1) ? problem(500, 'Hỏng rồi.') : { items: part.map(detail) }
+      }
+      const print = await press()
+      await screen.findByText('Hỏng rồi.')
+      expect(print).toHaveProperty('disabled', false)
+      expect(document.querySelector('.print-sheets')).toBeNull()
+      expect(printed).not.toHaveBeenCalled()
+    })
+
+    it('also from an API that only reads one at a time', async () => {
+      api.on['GET /v1/orders/details'] = () => problem(422, 'validation failed')
+      for (const id of ids) api.on[`GET /v1/orders/${id}`] = () => detail(id)
+      await press()
+      await waitFor(() => expect(printed).toHaveBeenCalledOnce())
+      expect(printed.mock.results[0].value).toEqual(ids.map((id) => `Đơn hàng #${id}`))
+    })
+  })
+
   it('ship several orders at once and keep those that were refused', async () => {
     const waiting = (id: number, customer: string) => ({
       ...row(id, '2026-01-02T03:04:05Z'),
