@@ -51,7 +51,7 @@ function TransfersLayout() {
         list="transfers"
         columns={columns}
         file={{ name: 'chuyen-kho', rows: transfersResource.api.export }}
-        placeholder="Mã tham chiếu hoặc địa điểm"
+        placeholder="Mã tham chiếu, địa điểm hoặc nhà cung cấp"
         filters={[status]}
       >
         <FilterChips

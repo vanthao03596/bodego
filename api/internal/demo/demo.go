@@ -345,12 +345,75 @@ func (d *shop) unfinished(ctx context.Context) error {
 		ExpectedOn: time.Now().AddDate(0, 0, 3).Format(time.DateOnly), Items: []store.TransferItem{{InventoryItemID: items[0], Quantity: 10}, {InventoryItemID: items[1], Quantity: 8}}}, 0); err != nil {
 		return err
 	}
-	if _, err := d.CreateTransfer(ctx, uuid.New().String(), store.Transfer{ToLocationID: d.location, Reference: "Xưởng may Tân Bình, PO-0142",
-		ExpectedOn: time.Now().AddDate(0, 0, 7).Format(time.DateOnly), Items: []store.TransferItem{{InventoryItemID: items[2], Quantity: 50}, {InventoryItemID: items[3], Quantity: 50}}}, 0); err != nil {
+	if err := d.purchases(ctx, items); err != nil {
 		return err
 	}
 	_, err := d.SetAside(ctx, uuid.New().String(), d.location, items[4], 3, "quality_check", 0)
 	return err
+}
+
+// purchases orders three times: one arrived today, one is on its way and one is still a draft.
+func (d *shop) purchases(ctx context.Context, items []int64) error {
+	if err := d.exec(ctx, `
+		INSERT INTO supplier (name, contact_name, phone, email, address, payment_terms) VALUES
+		  ('Xưởng may Tân Bình', 'Chị Lan', '028 3811 0000', 'lan@xuongmay.example', '12 Trường Chinh, Tân Bình, Hồ Chí Minh', 'net30'),
+		  ('Dệt may Phú Thọ', 'Anh Hùng', '0210 384 0000', 'hung@detmay.example', 'KCN Thụy Vân, Việt Trì, Phú Thọ', 'in_advance'),
+		  ('Phụ kiện Minh Quân', '', '0901 000 000', '', '', 'cod')`); err != nil {
+		return err
+	}
+	for _, o := range []struct {
+		supplier, reference string
+		ordered             int // Days ago.
+		expected            int // Days from now.
+		items               []int64
+		quantity            int
+		place               bool
+	}{
+		{"Xưởng may Tân Bình", "HD-0138", 12, 0, items[:2], 60, true},
+		{"Xưởng may Tân Bình", "HD-0142", 2, 7, items[2:4], 50, true},
+		{"Dệt may Phú Thọ", "", 0, 0, items[4:5], 40, false},
+	} {
+		var id int64
+		if err := d.id(ctx, &id, `INSERT INTO purchase_order (supplier_id, to_location_id, reference, payment_terms, expected_on, created_at)
+			SELECT id, $2, $3, payment_terms, CASE WHEN $6 THEN current_date + $5::integer END, now() - make_interval(days => $4) FROM supplier WHERE name = $1 RETURNING id`,
+			o.supplier, d.location, o.reference, o.ordered, o.expected, o.place); err != nil {
+			return err
+		}
+		if err := d.exec(ctx, `INSERT INTO purchase_order_line (purchase_order_id, inventory_item_id, title, variant_title, quantity, unit_cost, tax_rate_bps)
+			SELECT $1, i.id, p.title, v.title, $3, i.unit_cost, 800 FROM unnest($2::bigint[]) WITH ORDINALITY AS x(id, n) JOIN inventory_item i ON i.id = x.id
+			JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id ORDER BY x.n`, id, o.items, o.quantity); err != nil {
+			return err
+		}
+		if err := d.exec(ctx, `INSERT INTO purchase_order_charge (purchase_order_id, kind, amount) VALUES ($1, 'shipping', 250000)`, id); err != nil {
+			return err
+		}
+		if !o.place {
+			continue
+		}
+		var transfer int64
+		if err := d.id(ctx, &transfer, `SELECT place_purchase_order($1)`, id); err != nil {
+			return err
+		}
+		if err := d.exec(ctx, `UPDATE purchase_order SET ordered_at = created_at WHERE id = $1`, id); err != nil {
+			return err
+		}
+		if err := d.exec(ctx, `UPDATE stock_transfer t SET created_at = o.created_at FROM purchase_order o WHERE o.id = t.purchase_order_id AND t.id = $1`, transfer); err != nil {
+			return err
+		}
+	}
+	var transfer int64
+	if err := d.id(ctx, &transfer, `SELECT id FROM stock_transfer WHERE purchase_order_id IS NOT NULL ORDER BY id LIMIT 1`); err != nil {
+		return err
+	}
+	var lines []int64
+	if err := d.ids(ctx, &lines, `SELECT id FROM stock_transfer_line WHERE transfer_id = $1 ORDER BY id`, transfer); err != nil {
+		return err
+	}
+	return d.ReceiveTransfer(ctx, uuid.New().String(), transfer, []store.ArrivedItem{
+		{LineID: lines[0], Quantity: 60, Action: "accept"},
+		{LineID: lines[1], Quantity: 57, Action: "accept"},
+		{LineID: lines[1], Quantity: 3, Action: "reject", Note: "Lỗi đường may"},
+	}, false, 0)
 }
 
 func (d *shop) order(ctx context.Context, customer int64, age time.Duration) error {

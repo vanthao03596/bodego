@@ -3,6 +3,8 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { InventoryItem, StockRow } from '../features/inventory/model'
+import { blankSupplier } from '../features/suppliers/model'
+import type { Supplier } from '../features/suppliers/model'
 import type { Transfer } from '../features/transfers/model'
 import { choose, fakeApi, openApp, staff } from './app'
 
@@ -25,15 +27,30 @@ const item: InventoryItem = {
   levels: [{ locationId: 1, location: 'Warehouse', ...level }],
   movements: [],
 }
+const supplier: Supplier = {
+  ...blankSupplier,
+  id: 4,
+  name: 'Tân Bình',
+  paymentTerms: 'net30',
+  orderCount: 0,
+  createdAt: '2026-01-01T00:00:00Z',
+}
 const transfer: Transfer = {
   id: 3,
   from: null,
+  fromLocationId: null,
+  supplier: 'Tân Bình',
+  supplierId: 4,
   to: 'Shop',
+  toLocationId: 2,
+  purchaseOrderId: null,
   reference: 'INV-7',
   status: 'in_transit',
   expectedOn: null,
   quantity: 5,
   received: 0,
+  rejected: 0,
+  cancelled: 0,
   createdAt: '2026-01-01T00:00:00Z',
   closedAt: null,
   actor: 'Grace',
@@ -46,8 +63,12 @@ const transfer: Transfer = {
       sku: 'BAG',
       quantity: 5,
       received: 0,
+      rejected: 0,
+      cancelled: 0,
+      remaining: 5,
     },
   ],
+  receipts: [],
 }
 
 let api: ReturnType<typeof fakeApi>
@@ -63,6 +84,7 @@ beforeEach(() => {
   api.on['GET /v1/inventory'] = () => page([row])
   api.on['GET /v1/inventory/9'] = () => item
   api.on['GET /v1/transfers/3'] = () => transfer
+  api.on['GET /v1/suppliers'] = () => page([supplier])
 })
 
 describe('transfers', () => {
@@ -79,6 +101,8 @@ describe('transfers', () => {
     await user.click(await button('Tạo phiếu chuyển'))
     await screen.findByText('Chọn một địa điểm.')
     await choose(user, screen.getByLabelText('Đến'), 'Shop')
+    await user.click(screen.getByRole('combobox', { name: 'Nhà cung cấp' }))
+    await user.click(await screen.findByRole('option', { name: 'Tân Bình' }))
     await user.click(await button('Tạo phiếu chuyển'))
 
     await screen.findByRole('heading', { name: 'Phiếu chuyển #3' })
@@ -93,9 +117,11 @@ describe('transfers', () => {
       {
         key: expect.any(String),
         fromLocationId: null,
+        supplierId: 4,
         toLocationId: 2,
         reference: '',
         expectedOn: '',
+        draft: false,
         items: [{ inventoryItemId: 9, quantity: 5 }],
       },
       { key: expect.any(String), items: [{ lineId: 31, quantity: 2 }] },
@@ -106,10 +132,10 @@ describe('transfers', () => {
     const user = userEvent.setup()
     const [line] = transfer.lines
     const lines = [
-      { ...line, quantity: 2 },
-      { ...line, id: 32, productTitle: 'Cap', sku: 'CAP-1', quantity: 1 },
+      { ...line, quantity: 2, remaining: 2 },
+      { ...line, id: 32, productTitle: 'Cap', sku: 'CAP-1', quantity: 1, remaining: 1 },
     ]
-    api.on['GET /v1/transfers/3'] = () => ({ ...transfer, lines })
+    api.on['GET /v1/transfers/3'] = () => ({ ...transfer, from: 'Warehouse', lines })
     api.on['POST /v1/transfers/3/receive'] = () => transfer
     await openApp('/transfers/3')
     await user.click(await button('Nhận hàng'))
@@ -138,6 +164,95 @@ describe('transfers', () => {
           { lineId: 32, quantity: 1 },
         ],
       },
+    ])
+  })
+
+  it('refuse what is broken, and take in more only when the person says so', async () => {
+    const user = userEvent.setup()
+    api.on['POST /v1/transfers/3/receive'] = () => ({
+      ...transfer,
+      status: 'received',
+      received: 6,
+      rejected: 1,
+      lines: [{ ...transfer.lines[0], received: 6, rejected: 1, remaining: 0 }],
+      receipts: [
+        {
+          id: 1,
+          createdAt: '2026-01-02T00:00:00Z',
+          actor: 'Grace',
+          lines: [
+            {
+              lineId: 31,
+              accepted: 6,
+              rejected: 1,
+              cancelled: 0,
+              note: 'rách',
+              costBefore: 100_000,
+              costAfter: 96_000,
+            },
+          ],
+        },
+      ],
+    })
+    const { router } = await openApp('/transfers/3?receive=true')
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nhận tại Shop' }))
+    const arrived = dialog.getByRole<HTMLInputElement>('textbox', { name: 'Bag' })
+    const submit = dialog.getByRole<HTMLButtonElement>('button', { name: 'Nhận hàng' })
+    await user.click(dialog.getByRole('button', { name: 'Có hàng hỏng hoặc sai, Bag' }))
+    expect(arrived.value).toBe('4')
+    const refused = dialog.getByRole('textbox', { name: 'Từ chối' })
+    await user.clear(refused)
+    await user.type(refused, '6')
+    await dialog.findByText('Quá số đang về.')
+    expect(submit.disabled).toBe(true)
+    await user.clear(refused)
+    await user.type(refused, '1')
+    await user.type(dialog.getByRole('textbox', { name: 'Lý do' }), 'rách')
+    await user.clear(arrived)
+    await user.type(arrived, '6')
+    expect(submit.disabled).toBe(true)
+    await user.click(dialog.getByRole('checkbox', { name: 'Nhận dư 2 món so với phiếu' }))
+    await user.click(submit)
+    await screen.findByText('Đã nhập kho tại Shop.')
+    expect(posted()).toEqual([
+      {
+        key: expect.any(String),
+        allowExtra: true,
+        items: [{ lineId: 31, quantity: 6, rejected: 1, note: 'rách' }],
+      },
+    ])
+    expect(screen.getByText(/nhận 6, từ chối 1/).textContent).toContain('100.000')
+    expect(router.state.location.search).toEqual({})
+  })
+
+  it('can wait as a draft', async () => {
+    const user = userEvent.setup()
+    let saved: Transfer = { ...transfer, status: 'draft' }
+    api.on['GET /v1/transfers/3'] = () => saved
+    api.on['PATCH /v1/transfers/3'] = (body) => {
+      const { draft, reference } = body as { draft: boolean; reference: string }
+      return (saved = { ...saved, reference, status: draft ? 'draft' : 'in_transit' })
+    }
+    await openApp('/transfers/3')
+    const draftButton = (await button('Lưu nháp')) as HTMLButtonElement
+    expect(draftButton.disabled).toBe(true)
+    await user.type(screen.getByLabelText('Mã tham chiếu'), 'B')
+    await user.click(draftButton)
+    await screen.findByText('Đã lưu nháp phiếu chuyển #3.')
+    await user.click(await button('Bắt đầu chuyển'))
+    await button('Nhận hàng')
+    const patched = api.requests.filter(({ method }) => method === 'PATCH')
+    const sent = {
+      fromLocationId: null,
+      supplierId: 4,
+      toLocationId: 2,
+      reference: 'INV-7B',
+      expectedOn: '',
+      items: [{ inventoryItemId: 9, quantity: 5 }],
+    }
+    expect(patched.map(({ body }) => body)).toEqual([
+      { ...sent, draft: true },
+      { ...sent, draft: false },
     ])
   })
 

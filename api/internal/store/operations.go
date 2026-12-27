@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"encoding/json"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // Các thao tác trên đơn đã đặt. Luật nằm trong sql/order_operations.sql; ở đây chỉ chuyển tham số.
@@ -139,9 +141,11 @@ func (s *Store) SetAside(ctx context.Context, key string, locationID, inventoryI
 // Transfer là một chuyến hàng: từ kho khác, hoặc từ nhà cung cấp khi FromLocationID = 0.
 type Transfer struct {
 	FromLocationID, ToLocationID int64
+	SupplierID                   int64 // 0 = không rõ. Chỉ có khi FromLocationID = 0.
 	Reference                    string
 	ExpectedOn                   string // 2006-01-02, rỗng = không rõ
 	Items                        []TransferItem
+	Draft                        bool // chưa gửi: kho chưa đổi gì
 }
 
 type TransferItem struct {
@@ -151,18 +155,40 @@ type TransferItem struct {
 
 // CreateTransfer gửi hàng đi: kho gửi bị trừ ngay, kho nhận thấy hàng đang về. Trả về stock_transfer.id.
 func (s *Store) CreateTransfer(ctx context.Context, key string, t Transfer, actorID int64) (int64, error) {
-	return s.call(ctx, `SELECT create_transfer(nullif($1, '')::uuid, nullif($2::bigint, 0), $3, $4, nullif($5, '')::date, $6::jsonb, nullif($7::bigint, 0))`,
-		key, t.FromLocationID, t.ToLocationID, t.Reference, t.ExpectedOn, list(t.Items), actorID)
+	return s.call(ctx, `SELECT create_transfer(nullif($1, '')::uuid, nullif($2::bigint, 0), $3, $4, nullif($5, '')::date, $6::jsonb,
+		nullif($7::bigint, 0), nullif($8::bigint, 0), $9)`,
+		key, t.FromLocationID, t.ToLocationID, t.Reference, t.ExpectedOn, list(t.Items), actorID, t.SupplierID, t.Draft)
+}
+
+// ChangeTransfer ghi lại toàn bộ một phiếu nháp, và gửi hàng đi nếu t.Draft = false.
+func (s *Store) ChangeTransfer(ctx context.Context, id int64, t Transfer, actorID int64) error {
+	return s.do(ctx, `SELECT change_transfer($1, nullif($2::bigint, 0), $3, $4, nullif($5, '')::date, $6::jsonb, nullif($7::bigint, 0), nullif($8::bigint, 0), $9)`,
+		id, t.FromLocationID, t.ToLocationID, t.Reference, t.ExpectedOn, list(t.Items), actorID, t.SupplierID, t.Draft)
+}
+
+// DeleteTransfer xoá phiếu nháp. Phiếu đã gửi thì ở lại vì sổ kho trỏ tới nó.
+func (s *Store) DeleteTransfer(ctx context.Context, id int64) error {
+	return s.do(ctx, `SELECT delete_transfer($1)`, id)
 }
 
 type ArrivedItem struct {
-	LineID   int64 `json:"line_id"`
-	Quantity int64 `json:"quantity"`
+	LineID   int64  `json:"line_id"`
+	Quantity int64  `json:"quantity"`
+	Action   string `json:"action"` // accept: nhập kho. reject: hỏng hoặc sai, không vào kho nào. cancel: không về nữa.
+	Note     string `json:"note,omitempty"`
 }
 
-// ReceiveTransfer nhập phần hàng đã về. Nhận nhiều đợt được; đủ hết thì chuyến hàng tự đóng.
-func (s *Store) ReceiveTransfer(ctx context.Context, key string, id int64, items []ArrivedItem, actorID int64) error {
-	return s.do(ctx, `SELECT receive_transfer($1, nullif($2, '')::uuid, $3::jsonb, nullif($4::bigint, 0))`, id, key, list(items), actorID)
+// ReceiveTransfer nhập phần hàng đã về. Nhận nhiều đợt được; không còn gì phải chờ thì chuyến hàng tự đóng.
+// allowExtra cho nhận nhiều hơn số trên phiếu, chỉ với hàng từ nhà cung cấp.
+func (s *Store) ReceiveTransfer(ctx context.Context, key string, id int64, items []ArrivedItem, allowExtra bool, actorID int64) error {
+	return s.do(ctx, `SELECT receive_transfer($1, nullif($2, '')::uuid, $3::jsonb, nullif($4::bigint, 0), $5)`, id, key, list(items), actorID, allowExtra)
+}
+
+// PlacePurchaseOrder đặt đơn nhập: đơn thôi là nháp, hàng của nó thành hàng đang về.
+// Nhận tx vì đơn thường vừa được lưu trong cùng giao dịch.
+func (s *Store) PlacePurchaseOrder(ctx context.Context, tx pgx.Tx, id, actorID int64) error {
+	_, err := tx.Exec(ctx, `SELECT place_purchase_order($1, nullif($2::bigint, 0))`, id, actorID)
+	return businessError(err)
 }
 
 // CancelTransfer: phần chưa về sẽ không về nữa, được trả lại kho gửi.

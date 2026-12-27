@@ -1,15 +1,18 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
+import { variantName } from '../products/model'
 
-export const transferStatuses = ['in_transit', 'received', 'cancelled'] as const
+export const transferStatuses = ['draft', 'in_transit', 'received', 'cancelled'] as const
 export type TransferStatus = (typeof transferStatuses)[number]
 export const transferStatusLabels: Record<TransferStatus, string> = {
+  draft: 'Nháp',
   in_transit: 'Đang chuyển',
   received: 'Đã nhận',
   cancelled: 'Đã hủy',
 }
 export const transferStatusTones: Record<TransferStatus, BadgeTone> = {
+  draft: 'gray',
   in_transit: 'amber',
   received: 'green',
   cancelled: 'gray',
@@ -22,19 +25,31 @@ export const transferRowSchema = z.object({
   id: z.number().int(),
   /** Null: goods from a supplier. */
   from: z.string().nullable(),
+  /** Null too when nobody said which one. */
+  supplier: z.string().nullable(),
   to: z.string(),
+  /** The purchase order that brought it. */
+  purchaseOrderId: z.number().int().nullable(),
   reference: z.string(),
   status: z.enum(transferStatuses),
   /** YYYY-MM-DD */
   expectedOn: z.string().nullable(),
   quantity: z.number().int(),
+  /** Into stock. Can be more than `quantity`, when a supplier sent extra. */
   received: z.number().int(),
+  /** Arrived broken or wrong, and went into no stock. */
+  rejected: z.number().int(),
+  /** Aren't coming. */
+  cancelled: z.number().int(),
   createdAt: z.string(),
   closedAt: z.string().nullable(),
 })
 export type TransferRow = z.infer<typeof transferRowSchema>
 
 export const transferSchema = transferRowSchema.extend({
+  fromLocationId: z.number().int().nullable(),
+  toLocationId: z.number().int(),
+  supplierId: z.number().int().nullable(),
   actor: z.string().nullable(),
   lines: z.array(
     z.object({
@@ -46,17 +61,49 @@ export const transferSchema = transferRowSchema.extend({
       sku: z.string().nullable(),
       quantity: z.number().int(),
       received: z.number().int(),
+      rejected: z.number().int(),
+      cancelled: z.number().int(),
+      /** Still to come. */
+      remaining: z.number().int(),
+    }),
+  ),
+  /** What arrived when, or was given up on. The latest first. */
+  receipts: z.array(
+    z.object({
+      id: z.number().int(),
+      createdAt: z.string(),
+      actor: z.string().nullable(),
+      lines: z.array(
+        z.object({
+          lineId: z.number().int(),
+          accepted: z.number().int(),
+          rejected: z.number().int(),
+          cancelled: z.number().int(),
+          note: z.string(),
+          /** What a unit cost before and after. Null when that didn't change, or for people who can't see it. */
+          costBefore: z.number().int().nullable(),
+          costAfter: z.number().int().nullable(),
+        }),
+      ),
     }),
   ),
 })
 export type Transfer = z.infer<typeof transferSchema>
+export type TransferLine = Transfer['lines'][number]
 
 export const supplierLabel = 'Nhà cung cấp'
+/** Where the goods come from. */
+export const originOf = ({ from, supplier }: Pick<TransferRow, 'from' | 'supplier'>) =>
+  from ?? supplier ?? supplierLabel
+
+export const transferLineName = ({ productTitle, variantTitle }: TransferLine) =>
+  productTitle === null ? 'Sản phẩm đã xóa' : variantName(productTitle, variantTitle)
 
 export const transferFormSchema = z
   .object({
     /** Empty for a supplier. */
     fromLocationId: z.string().transform((text) => Number(text) || null),
+    supplierId: z.number().int().nullable(),
     toLocationId: z.coerce.number<string>().int().positive('Chọn một địa điểm.'),
     reference: z.string().trim().max(200, 'Nhập tối đa 200 ký tự.'),
     expectedOn: z.string(),
@@ -85,9 +132,35 @@ export const transferFormSchema = z
       })
     }
   })
-  .transform(({ items, ...rest }) => ({
+  .transform(({ items, supplierId, ...rest }) => ({
     ...rest,
+    supplierId: rest.fromLocationId === null ? supplierId : null,
     items: items.map(({ inventoryItemId, quantity }) => ({ inventoryItemId, quantity })),
   }))
 export type TransferForm = z.input<typeof transferFormSchema>
-export type TransferInput = z.output<typeof transferFormSchema> & { key: string }
+export type TransferInput = z.output<typeof transferFormSchema> & {
+  /** Nothing leaves yet. */
+  draft: boolean
+}
+
+export const blankTransfer: TransferForm = {
+  fromLocationId: '',
+  supplierId: null,
+  toLocationId: '',
+  reference: '',
+  expectedOn: '',
+  items: [],
+}
+
+export const toTransferForm = (transfer: Transfer): TransferForm => ({
+  fromLocationId: String(transfer.fromLocationId ?? ''),
+  supplierId: transfer.supplierId,
+  toLocationId: String(transfer.toLocationId),
+  reference: transfer.reference,
+  expectedOn: transfer.expectedOn ?? '',
+  items: transfer.lines.map((line) => ({
+    inventoryItemId: line.inventoryItemId,
+    label: transferLineName(line),
+    quantity: String(line.quantity),
+  })),
+})

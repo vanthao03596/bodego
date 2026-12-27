@@ -45,7 +45,8 @@ export const staff = (
       ? [...role]
       : role === 'viewer'
         ? every.filter(
-            (permission) => permission.endsWith('.view') && !/^(costs|contacts)/.test(permission),
+            (permission) =>
+              permission.endsWith('.view') && !/^(costs|contacts|purchases)/.test(permission),
           )
         : every,
 })

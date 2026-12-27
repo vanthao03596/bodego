@@ -1,0 +1,93 @@
+import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
+import { createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
+
+import { ButtonLink } from '../../../components/links'
+import { RecordHeader, RecordPending } from '../../../components/record'
+import { toast } from '../../../components/toaster'
+import { pageTitle } from '../../../config/app'
+import { allLocationsQuery } from '../../../features/inventory/api'
+import { purchaseOrdersResource } from '../../../features/purchase-orders/api'
+import { blankPurchase, repeatPurchase } from '../../../features/purchase-orders/model'
+import { activeSuppliersQuery } from '../../../features/suppliers/api'
+import { loadQuery } from '../../../lib/route-loading'
+import { useOnceKey } from '../../../lib/use-once-key'
+import { PurchaseOrderForm } from './-components/purchase-order-form'
+
+const id = z.number().int().positive().optional().catch(undefined)
+
+export const Route = createFileRoute('/_app/purchase-orders_/new')({
+  /** Starts with a supplier, or as a copy of another order. */
+  validateSearch: z.object({ supplierId: id, from: id }),
+  loaderDeps: ({ search: { from } }) => ({ from }),
+  loader: async ({ context: { queryClient }, deps: { from } }) => {
+    const [copied] = await Promise.all([
+      from ? loadQuery(queryClient, purchaseOrdersResource.queries.detail(from)) : undefined,
+      loadQuery(queryClient, allLocationsQuery),
+      loadQuery(queryClient, activeSuppliersQuery),
+    ])
+    return copied
+  },
+  head: () => ({ meta: [{ title: pageTitle('Tạo đơn nhập', 'Đơn nhập hàng') }] }),
+  pendingComponent: RecordPending,
+  component: NewPurchaseOrderPage,
+})
+
+function NewPurchaseOrderPage() {
+  const navigate = Route.useNavigate()
+  const key = useOnceKey()
+  const copied = Route.useLoaderData()
+  const { supplierId } = Route.useSearch()
+  const { data: suppliers } = useSuspenseQuery(activeSuppliersQuery)
+  const { data: locations } = useSuspenseQuery(allLocationsQuery)
+  const create = useMutation(purchaseOrdersResource.mutations.create())
+  const supplier = suppliers.items.find((one) => one.id === supplierId)
+
+  return (
+    <div className="max-w-record space-y-page">
+      <RecordHeader
+        back={
+          <ButtonLink to="/purchase-orders" variant="ghost" size="sm" className="flush-l">
+            Tất cả đơn nhập
+          </ButtonLink>
+        }
+        title="Tạo đơn nhập"
+        description={copied && `Chép từ ${copied.name}.`}
+      />
+      <PurchaseOrderForm
+        // Another start is another form.
+        key={copied?.id}
+        values={
+          copied
+            ? repeatPurchase(copied)
+            : {
+                ...blankPurchase,
+                supplierId: supplier ? String(supplier.id) : '',
+                paymentTerms: supplier?.paymentTerms ?? '',
+                toLocationId: locations.items.length === 1 ? String(locations.items[0].id) : '',
+              }
+        }
+        ready={copied !== undefined}
+        // Stays locked after a successful save, until the navigation away unmounts the form.
+        saving={create.isPending || create.isSuccess}
+        error={create.error}
+        onSubmit={(values) =>
+          create.mutate(
+            { key, ...values },
+            {
+              onSuccess: async (saved) => {
+                toast.success(values.place ? `Đã đặt ${saved.name}.` : `Đã lưu nháp ${saved.name}.`)
+                await navigate({
+                  to: '/purchase-orders/$orderId',
+                  params: { orderId: saved.id },
+                  replace: true,
+                  ignoreBlocker: true,
+                })
+              },
+            },
+          )
+        }
+      />
+    </div>
+  )
+}

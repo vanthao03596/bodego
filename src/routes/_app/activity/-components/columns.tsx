@@ -108,6 +108,18 @@ function Subject({ row: { action, subject, subjectId: id, title } }: { row: Acti
             {name}
           </Link>
         )
+      case 'suppliers':
+        return (
+          <Link to="/suppliers/$supplierId" params={{ supplierId: id }} className={look}>
+            {name}
+          </Link>
+        )
+      case 'purchase-orders':
+        return (
+          <Link to="/purchase-orders/$orderId" params={{ orderId: id }} className={look}>
+            {name}
+          </Link>
+        )
       case 'collections':
         return (
           <Link to="/collections/$collectionId" params={{ collectionId: id }} className={look}>

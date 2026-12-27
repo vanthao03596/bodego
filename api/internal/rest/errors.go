@@ -40,6 +40,7 @@ var taken = map[string]struct{ field, message string }{
 	"color_name_key":                   {"name", "Đã có màu khác dùng tên này."},
 	"saved_view_name_key":              {"name", "Bạn đã có tab khác dùng tên này."},
 	"staff_role_name_key":              {"name", "Đã có vai trò khác dùng tên này."},
+	"supplier_name_key":                {"name", "Đã có nhà cung cấp khác dùng tên này."},
 	"users_email_key":                  {"email", "Email này đã có quyền truy cập."},
 }
 
@@ -56,6 +57,9 @@ var inUse = map[string]string{
 	"cart_pickup_location_id_fkey":          "Có đơn hàng hoặc đơn nháp nhận tại địa điểm này nên không xóa được.",
 	"stock_transfer_from_location_id_fkey":  "Đã có phiếu chuyển kho từ hoặc đến địa điểm này nên không xóa được.",
 	"stock_transfer_to_location_id_fkey":    "Đã có phiếu chuyển kho từ hoặc đến địa điểm này nên không xóa được.",
+	"purchase_order_to_location_id_fkey":    "Đã có đơn nhập hàng về địa điểm này nên không xóa được.",
+	"purchase_order_supplier_id_fkey":       "Đã có đơn nhập từ nhà cung cấp này nên không xóa được. Hãy ngừng dùng thay vì xóa.",
+	"stock_transfer_supplier_id_fkey":       "Đã có phiếu chuyển kho từ nhà cung cấp này nên không xóa được. Hãy ngừng dùng thay vì xóa.",
 	"product_category_id_fkey":              "Danh mục này không còn nữa.",
 	"users_role_id_fkey":                    "Vai trò này không còn nữa, hoặc vẫn có nhân viên giữ nó.",
 }
@@ -80,6 +84,9 @@ var business = map[string]explanation{
 	"RETURN_NOT_REQUESTED":        {409, "Phiếu trả hàng này đã được duyệt, từ chối hoặc đóng."},
 	"TRANSFER_NOT_FOUND":          {404, "Phiếu chuyển kho này không tồn tại."},
 	"TRANSFER_NOT_OPEN":           {409, "Phiếu chuyển kho này đã đóng."},
+	"TRANSFER_NOT_DRAFT":          {409, "Hàng của phiếu này đã lên đường nên không sửa hay xóa được nữa."},
+	"TRANSFER_IS_DRAFT":           {409, "Phiếu này còn là bản nháp, chưa có hàng nào đang về."},
+	"PURCHASE_ORDER_NOT_FOUND":    {404, "Đơn nhập này không tồn tại."},
 	"CUSTOMER_BLOCKED":            {409, "Khách hàng này đã bị chặn nên không đặt hàng được."},
 	"RETURN_NOT_OPEN":             {409, "Phiếu trả hàng này đã đóng."},
 	"IDEMPOTENCY_CONFLICT":        {409, "Yêu cầu này đã được gửi với giá trị khác. Đóng hộp thoại rồi thử lại."},

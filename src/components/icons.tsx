@@ -273,6 +273,18 @@ export const TransfersIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const PurchaseOrdersIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M9 4H6v17h12V4h-3M9 2.500h6v3.500H9zM12 9.500v7M9 13.500l3 3 3-3" />
+  </Icon>
+)
+
+export const SuppliersIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M3 21V10l6 4v-4l6 4V4h6v17zM7.500 17.500h2M14.500 17.500h2" />
+  </Icon>
+)
+
 export const DraftsIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M13 3H6v18h12v-8M10.500 13.500l8.500-8.500 1.500 1.500-8.500 8.500H10.500z" />

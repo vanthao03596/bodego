@@ -18,37 +18,54 @@ interface QuantityRow {
 
 type Scanned = { ok: true; message: string } | { ok: false; message: string }
 
-/** How many of each product, as text while typing. Starts with `initial` of each. */
-export function useQuantities(rows: ReadonlyArray<QuantityRow>, initial: 'all' | 'none') {
+/**
+ * How many of each product, as text while typing. Starts with `initial` of each. With `over`
+ * a row can go past its `max`, and `extra` says by how much they do.
+ */
+export function useQuantities(
+  rows: ReadonlyArray<QuantityRow>,
+  initial: 'all' | 'none',
+  over = false,
+) {
   const [texts, setTexts] = useState<Record<number, string>>({})
   /** Counting by scanning starts from nothing: what isn't scanned isn't there. */
   const [counting, setCounting] = useState(false)
   const of = (row: QuantityRow) =>
     texts[row.key] ?? (initial === 'all' && !counting ? String(row.max) : '0')
   const chosen = rows.map((row) => ({ row, quantity: Number(of(row) || '0') }))
-  const valid = chosen.every(
-    ({ row, quantity }) => Number.isInteger(quantity) && quantity >= 0 && quantity <= row.max,
-  )
+  const fits = (row: QuantityRow, quantity: number) =>
+    Number.isInteger(quantity) && quantity >= 0 && (over || quantity <= row.max)
+  const valid = chosen.every(({ row, quantity }) => fits(row, quantity))
 
   return {
     rows,
     of,
+    fits,
+    valid,
     set: (key: number, text: string) => setTexts((prev) => ({ ...prev, [key]: text })),
     /** The rows with a quantity above zero, or none while something is wrong. */
     picked: valid ? chosen.filter(({ quantity }) => quantity > 0) : [],
     counting,
     total: rows.reduce((sum, { max }) => sum + max, 0),
     count: valid ? chosen.reduce((sum, { quantity }) => sum + quantity, 0) : 0,
+    extra: valid
+      ? chosen.reduce((sum, { row, quantity }) => sum + Math.max(0, quantity - row.max), 0)
+      : 0,
     /** Counts one of the product with this SKU. */
     scan: (code: string): Scanned => {
       const matches = rows.filter(({ sku }) => sku?.trim().toLowerCase() === code.toLowerCase())
       if (matches.length === 0) return { ok: false, message: `${code} không có trong danh sách.` }
       const countOf = (row: QuantityRow) => (counting ? Number(of(row)) || 0 : 0)
-      const row = matches.find((match) => countOf(match) < match.max)
+      const row =
+        matches.find((match) => countOf(match) < match.max) ?? (over ? matches[0] : undefined)
       if (!row) return { ok: false, message: `${matches[0].label} đã đủ số lượng.` }
       const next = countOf(row) + 1
       setTexts((prev) => ({ ...(counting && prev), [row.key]: String(next) }))
       setCounting(true)
+      // Counted, but worth a look: it could be the same one twice.
+      if (next > row.max) {
+        return { ok: false, message: `${row.label}: dư ${formatCount(next - row.max)} món.` }
+      }
       return {
         ok: true,
         message: `${row.label}: ${formatCount(next)}/${formatCount(row.max)}`,
@@ -158,17 +175,20 @@ export function ScanField({ quantities }: { quantities: Quantity }) {
 export function Quantities({
   quantities,
   children,
+  footer,
 }: {
   quantities: Quantity
   /** More fields for a row that's chosen. */
   children?: (row: QuantityRow) => ReactNode
+  /** The same for every row, chosen or not. */
+  footer?: (row: QuantityRow) => ReactNode
 }) {
   return (
     <ul className="grid gap-3">
       {quantities.rows.map((row) => {
         const text = quantities.of(row)
         const quantity = Number(text || '0')
-        const wrong = !Number.isInteger(quantity) || quantity < 0 || quantity > row.max
+        const wrong = !quantities.fits(row, quantity)
         const full = quantities.counting && quantity === row.max
         return (
           <li key={row.key} className="grid gap-2">
@@ -194,6 +214,7 @@ export function Quantities({
               </span>
             </Field>
             {!wrong && quantity > 0 && children?.(row)}
+            {footer?.(row)}
           </li>
         )
       })}

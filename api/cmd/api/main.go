@@ -30,6 +30,7 @@ import (
 	"github.com/vanthao03596/tanstack-admin/api/internal/order"
 	"github.com/vanthao03596/tanstack-admin/api/internal/payment"
 	"github.com/vanthao03596/tanstack-admin/api/internal/postgres"
+	"github.com/vanthao03596/tanstack-admin/api/internal/purchasing"
 	"github.com/vanthao03596/tanstack-admin/api/internal/shipping"
 	"github.com/vanthao03596/tanstack-admin/api/internal/staff"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
@@ -148,6 +149,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	catalog.Register(mux, api, pool, jobs, cfg.Shop.Currency)
 	payment.Register(mux, api, pool, shop, gateway, cfg.BaseURL)
 	inventory.Register(api, pool, shop)
+	purchasing.Register(api, pool, shop)
 	storefront.Register(api, pool, shop, cfg.Shop.Currency, cfg.Shop.WebChannel, cfg.Shop.CancelUnpaidAfter)
 	customer.Register(api, pool)
 	discount.Register(api, pool)

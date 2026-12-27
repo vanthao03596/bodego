@@ -40,7 +40,10 @@ const (
 
 	InventoryView     Permission = "inventory.view"
 	InventoryAdjust   Permission = "inventory.adjust"
-	InventoryTransfer Permission = "inventory.transfer"
+	InventoryTransfer Permission = "inventory.transfer" // Also taking in what a purchase order brings.
+
+	PurchasesView Permission = "purchases.view" // Purchase orders, with what they cost, and suppliers.
+	PurchasesEdit Permission = "purchases.edit"
 
 	DiscountsView Permission = "discounts.view" // Also price lists.
 	DiscountsEdit Permission = "discounts.edit"
@@ -71,6 +74,8 @@ var needs = map[Permission][]Permission{
 	InventoryView:     {ProductsView},
 	InventoryAdjust:   {InventoryView, ProductsView},
 	InventoryTransfer: {InventoryView, ProductsView},
+	PurchasesView:     {CostsView, InventoryView, ProductsView},
+	PurchasesEdit:     {PurchasesView, CostsView, InventoryView, ProductsView},
 	DiscountsView:     {ProductsView},
 	DiscountsEdit:     {DiscountsView, ProductsView},
 	ReportsView:       nil,
