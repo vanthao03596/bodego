@@ -26,30 +26,28 @@ type BatchCount struct {
 	Changed int64 `json:"changed"`
 }
 
-func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Context, pgx.Tx) error) {
+func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Context, pgx.Tx, ...int64) error) {
 	type input struct{ Body BatchChange }
 	rest.Handle(api, http.MethodPost, "/v1/products/batch", "Change several products, all of them or none", func(ctx context.Context, in *input) (*rest.Output[BatchCount], error) {
 		var out BatchCount
 		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 			var ids []int64
 			// In the same order each time, so that two batches don't wait for each other.
-			if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(id), '{}') FROM (SELECT id FROM product WHERE id = ANY ($1) ORDER BY id FOR UPDATE) p`,
+			// NO KEY, because orders for these products would wait too otherwise.
+			if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(id), '{}') FROM (SELECT id FROM product WHERE id = ANY ($1) ORDER BY id FOR NO KEY UPDATE) p`,
 				in.Body.ProductIDs).Scan(&ids); err != nil {
 				return err
 			}
 			out.Changed = int64(len(ids))
-			before := make([]Product, len(ids))
-			for i, id := range ids {
-				var err error
-				if before[i], err = readProduct(ctx, tx, id); err != nil {
-					return err
-				}
-				var c rest.Columns
-				c.Add("status", in.Body.Status)
-				c.Add("category_id", in.Body.CategoryID)
-				if err := c.Update(ctx, tx, "product", id); err != nil {
-					return err
-				}
+			before, err := readProducts(ctx, tx, ids)
+			if err != nil {
+				return err
+			}
+			var c rest.Columns
+			c.Add("status", in.Body.Status)
+			c.Add("category_id", in.Body.CategoryID)
+			if err := c.UpdateAll(ctx, tx, "product", ids); err != nil {
+				return err
 			}
 			if in.Body.RemoveChannelID != 0 {
 				if _, err := tx.Exec(ctx, `DELETE FROM product_publication WHERE channel_id = $1 AND product_id = ANY ($2)`, in.Body.RemoveChannelID, ids); err != nil {
@@ -62,16 +60,14 @@ func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 					return err
 				}
 			}
-			for i, id := range ids {
-				after, err := readProduct(ctx, tx, id)
-				if err != nil {
-					return err
-				}
-				if err := activity.Changed(ctx, tx, "products", id, before[i], after); err != nil {
-					return err
-				}
+			after, err := readProducts(ctx, tx, ids)
+			if err != nil {
+				return err
 			}
-			return refresh(ctx, tx)
+			if err := activity.ChangedAll(ctx, tx, "products", ids, before, after); err != nil {
+				return err
+			}
+			return refresh(ctx, tx, ids...)
 		})
 		if err != nil {
 			return nil, err

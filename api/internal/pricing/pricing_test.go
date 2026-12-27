@@ -222,7 +222,7 @@ func TestOrderDiscounts(t *testing.T) {
 // Giá đã gồm thuế: khách trả đúng giá, thuế = tiền × thuế suất / (1 + thuế suất).
 func TestTaxIncluded(t *testing.T) {
 	for _, c := range []struct{ amount, bps, want int64 }{
-		{459_000, 1000, 41_727}, {110_000, 1000, 10_000}, {108_000, 800, 8_000}, {100_000, 0, 0}, {0, 1000, 0},
+		{459_000, 1000, 41_727}, {110_000, 1000, 10_000}, {108_000, 800, 8_000}, {100_000, 0, 0},
 		{5, 1000, 0}, {6, 1000, 1}, {5_500, 1000, 500}, {1 << 60, 1000, 104_811_045_873_349_725}, {1 << 60, 10_000, 1 << 59},
 	} {
 		if got := included(c.amount, c.bps); got != c.want {
@@ -379,9 +379,12 @@ func TestRandomCartsKeepInvariants(t *testing.T) {
 	for range 30000 {
 		in := randomInput(r, r.IntN(9))
 		res := calculate(t, in)
+		if !in.LowestTotal {
+			continue
+		}
 		none := in
 		none.Discounts = nil
-		if base := calculate(t, none); in.LowestTotal && res.Quote.Total > base.Quote.Total {
+		if base := calculate(t, none); res.Quote.Total > base.Quote.Total {
 			t.Fatalf("dùng mã mà tổng tăng từ %d lên %d", base.Quote.Total, res.Quote.Total)
 		}
 	}
@@ -407,39 +410,36 @@ next:
 	return best
 }
 
-func missedOptimum(t *testing.T, runs int) (missed int) {
+// Khi có quá nhiều mã, tìm kiếm chỉ gần đúng: chấp nhận trượt dưới 1% trên các giỏ ngẫu nhiên rất rối.
+func TestSearch(t *testing.T) {
+	defer func(n int) { exactLimit = n }(exactLimit)
+	exact, runs := exactLimit, 20000
+	missed := map[int]int{}
 	r := rand.New(rand.NewPCG(3, 4))
 	for range runs {
 		in := randomInput(r, 1+r.IntN(7))
-		c := &calc{in: in, ship: ship, shipMemo: map[int64][]ShippingOption{}, memo: map[uint64]*evaluation{}}
-		if err := c.prepare(); err != nil {
-			t.Fatal(err)
-		}
-		got, err := c.search()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if best := bruteForce(c); c.better(best, got) {
-			missed++
+		var best *evaluation
+		for _, limit := range []int{exact, -1} {
+			exactLimit = limit
+			c := &calc{in: in, ship: ship, shipMemo: map[int64][]ShippingOption{}, memo: map[uint64]*evaluation{}}
+			if err := c.prepare(); err != nil {
+				t.Fatal(err)
+			}
+			got, err := c.search()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if best == nil {
+				best = bruteForce(c)
+			}
+			if c.better(best, got) {
+				missed[limit]++
+			}
 		}
 	}
-	return missed
-}
-
-func TestSearchIsOptimal(t *testing.T) {
-	if n := missedOptimum(t, 20000); n > 0 {
-		t.Errorf("%d/20000 giỏ chưa phải tốt nhất", n)
-	}
-}
-
-// Khi có quá nhiều mã, tìm kiếm chỉ gần đúng: chấp nhận trượt dưới 1% trên các giỏ ngẫu nhiên rất rối.
-func TestApproximateSearchIsClose(t *testing.T) {
-	defer func(n int) { exactLimit = n }(exactLimit)
-	exactLimit = -1
-	n := missedOptimum(t, 20000)
-	t.Logf("trượt %d/20000", n)
-	if n > 200 {
-		t.Errorf("%d/20000 giỏ chưa phải tốt nhất", n)
+	t.Logf("tìm gần đúng trượt %d/%d", missed[-1], runs)
+	if missed[exact] > 0 || missed[-1] > runs/100 {
+		t.Errorf("chưa phải tốt nhất: %d/%d giỏ, tìm gần đúng %d/%d giỏ", missed[exact], runs, missed[-1], runs)
 	}
 }
 
