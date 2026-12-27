@@ -364,6 +364,7 @@ describe('the stock reports', () => {
     expect(rows[3].textContent).toContain('Áo mới')
     expect(rows[3].textContent).not.toContain('₫')
     expect(screen.getByText(/1 mặt hàng chưa có giá vốn/)).toBeTruthy()
+    expect(screen.getByText(/theo giá vốn vào cuối kỳ/)).toBeTruthy()
   })
 
   it('lists what runs out first, and what costs the most among the idle', async () => {

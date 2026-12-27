@@ -198,7 +198,8 @@ function StockReportPage() {
         Tồn là hàng đang nằm trong kho, kể cả hàng chờ giao và hàng để riêng. Hàng đang trên đường
         giữa hai địa điểm không thuộc bên nào cho đến khi nhận. Bật thêm cột Mua vào, Khách trả,
         Giao khách, Chuyển kho và Điều chỉnh để xem vì sao hàng ra vào.
-        {totals.value !== null && ' Giá trị tính theo giá vốn hiện tại.'}
+        {totals.value !== null &&
+          ' Giá trị tính theo giá vốn vào cuối kỳ. Khi nhận hàng từ đơn nhập, giá vốn được tính lại theo bình quân.'}
         {Boolean(totals.unknownCost) &&
           ` ${formatCount(totals.unknownCost ?? 0)} mặt hàng chưa có giá vốn nên không nằm trong giá trị.`}
       </p>

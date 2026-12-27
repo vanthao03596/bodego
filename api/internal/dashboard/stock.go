@@ -25,7 +25,7 @@ type StockNumbers struct {
 	Shipped     int64  `json:"shipped" doc:"Sent to customers."`
 	Transferred int64  `json:"transferred" doc:"From other locations, less what went to them."`
 	Adjusted    int64  `json:"adjusted" doc:"Counts, damage, loss... Below zero if more was taken off."`
-	Value       *int64 `json:"value" doc:"What closing costs at today's cost, as far as known. Null for people who may not see costs."`
+	Value       *int64 `json:"value" doc:"What closing cost when the last day ended, as far as known. Null for people who may not see costs."`
 	UnknownCost *int64 `json:"unknownCost" doc:"Items in closing without a cost."`
 }
 
@@ -114,14 +114,19 @@ const stockFlow = `
 			coalesce(sum(units) FILTER (WHERE NOT later AND kind = 'transferred'), 0) AS transferred,
 			coalesce(sum(units) FILTER (WHERE NOT later AND kind = 'adjusted'), 0) AS adjusted
 		FROM change GROUP BY 1, 2
+	), cost AS (
+		-- What it cost at the end is what it cost until the first change after that.
+		SELECT DISTINCT ON (inventory_item_id) inventory_item_id, cost_before
+		FROM inventory_cost_change WHERE created_at >= @until ORDER BY inventory_item_id, id
 	), item AS (
-		SELECT i.id, i.unit_cost, coalesce(i.sku, '') AS sku, p.title AS name, v.title AS variant, l.location_id,
+		SELECT i.id, coalesce(c.cost_before, i.unit_cost) AS unit_cost, coalesce(i.sku, '') AS sku, p.title AS name, v.title AS variant, l.location_id,
 			l.on_hand - coalesce(f.later, 0) - coalesce(f.in, 0) + coalesce(f.out, 0) AS opening, l.on_hand - coalesce(f.later, 0) AS closing,
 			coalesce(f.in, 0) AS "in", coalesce(f.out, 0) AS "out", coalesce(f.received, 0) AS received, coalesce(f.returned, 0) AS returned,
 			coalesce(f.shipped, 0) AS shipped, coalesce(f.transferred, 0) AS transferred, coalesce(f.adjusted, 0) AS adjusted
 		FROM stock_level l JOIN inventory_item i ON i.id = l.inventory_item_id
 		JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id
 		LEFT JOIN flow f ON f.inventory_item_id = l.inventory_item_id AND f.location_id = l.location_id
+		LEFT JOIN cost c ON c.inventory_item_id = i.id
 		WHERE i.tracked AND (@location = 0 OR l.location_id = @location) AND (@category = 0 OR p.category_id = @category)
 		AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0
 	)`
