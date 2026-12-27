@@ -92,6 +92,7 @@ docker run --env-file prod.env -p 8080:8080 shop-admin
 - Settings are listed in `.env.example`. Leave out the quotes in a Docker env file.
 - Register `BASE_URL/auth/callback` at your login provider (Google, Microsoft Entra, Auth0, Keycloak...). Use an `https://` `BASE_URL`; it turns on secure cookies.
 - `FIRST_ADMIN_EMAIL` becomes admin at the very first login. Add everyone else on the Staff page.
+- If the live database runs in Docker too, give it `--shm-size=256m` (`shm_size` in Compose). With Docker's 64 MB, big reports fail with "could not resize shared memory segment".
 - Use `/healthz` for liveness and `/readyz` for readiness checks.
 - Old and new versions overlap during a release, so keep migrations compatible with the previous version.
 - Shutdown takes up to 27 seconds. Kubernetes allows 30 by default, but `docker stop` allows only 10, so use `docker stop -t 30`.
