@@ -93,7 +93,7 @@ function TransferPage() {
   const close = () => setOpen(null)
 
   return (
-    <div key={transfer.id} className="space-y-page">
+    <div key={transfer.id} className="max-w-record space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/transfers" variant="ghost" size="sm" className="flush-l">

@@ -257,7 +257,7 @@ function OrderPage() {
   const tracking = open?.name === 'tracking' && order.fulfillments.find(({ id }) => id === open.id)
 
   return (
-    <div key={order.id} className="space-y-page">
+    <div key={order.id} className="max-w-record space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/orders" variant="ghost" size="sm" className="flush-l">
@@ -281,7 +281,7 @@ function OrderPage() {
         }
       />
 
-      <div className="grid items-start gap-page lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-page lg:grid-cols-aside">
         <div className="min-w-0 space-y-page">
           <OrderItems
             order={order}
@@ -299,17 +299,18 @@ function OrderPage() {
               onDecline={() => setOpen({ name: 'decline', id: record.id })}
             />
           ))}
+
+          <PaymentCard order={order} />
         </div>
 
         <div className="min-w-0 space-y-page">
-          <PaymentCard order={order} />
-          {order.profit && <ProfitCard {...order.profit} />}
           <CustomerCard
             order={order}
             onEdit={
               can('orders.edit') && !cancelled ? () => setOpen({ name: 'details' }) : undefined
             }
           />
+          {order.profit && <ProfitCard {...order.profit} />}
           <Timeline order={order} />
         </div>
       </div>

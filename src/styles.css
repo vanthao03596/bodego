@@ -29,6 +29,16 @@
   --page-gap: 1.5rem;
   /* From the edge of a card or table to what's in it. */
   --card-inset: 1.25rem;
+  /* The most that a page grows to; it's centered beyond that. In components: `max-w-record`,
+     `max-w-short`. */
+  /* Lists and the overview: every page that doesn't say otherwise. */
+  --page-width: 100rem;
+  /* A page about one record, with a column beside it. */
+  --record-width: 75rem;
+  /* Settings: tables and forms with little in them. */
+  --short-width: 62.5rem;
+  /* The column beside a record (`grid-cols-aside`). */
+  --aside-width: 20rem;
   /* A field's label with the gap below it. */
   --label-height: 1.625rem;
 
@@ -126,6 +136,10 @@
   --spacing-card: var(--card-inset);
   --spacing-label: var(--label-height);
 
+  --container-record: var(--record-width);
+  --container-short: var(--short-width);
+  --grid-template-columns-aside: minmax(0, 1fr) var(--aside-width);
+
   --radius-xs: calc(var(--ui-radius) / 3);
   --radius-sm: calc(var(--ui-radius) * 2 / 3);
   --radius-md: var(--ui-radius);
@@ -174,6 +188,11 @@
     color-scheme: light dark;
     /* Pages keep their width whether or not they are long enough to scroll. */
     scrollbar-gutter: stable;
+  }
+
+  main > * {
+    max-width: var(--page-width);
+    margin-inline: auto;
   }
 
   body {

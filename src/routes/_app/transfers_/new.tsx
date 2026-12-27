@@ -77,7 +77,7 @@ function NewTransferPage() {
   const from = Number(useWatch({ control, name: 'fromLocationId' })) || undefined
 
   return (
-    <div className="space-y-page">
+    <div className="max-w-record space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/transfers" variant="ghost" size="sm" className="flush-l">
@@ -90,7 +90,7 @@ function NewTransferPage() {
       <form onSubmit={submit} noValidate>
         <fieldset
           disabled={saving || !canEdit}
-          className="grid min-w-0 items-start gap-page lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+          className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
         >
           <FormSection title="Sản phẩm">
             <SearchPicker

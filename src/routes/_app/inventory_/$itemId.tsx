@@ -149,7 +149,7 @@ function InventoryItemPage() {
   const canEdit = useCan('inventory.adjust')
 
   return (
-    <div className="space-y-page">
+    <div className="max-w-record space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/inventory" variant="ghost" size="sm" className="flush-l">

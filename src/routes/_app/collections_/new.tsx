@@ -37,7 +37,7 @@ function NewCollectionPage() {
   const saving = create.isPending || create.isSuccess
 
   return (
-    <div className="space-y-page">
+    <div className="max-w-record space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/collections" variant="ghost" size="sm" className="flush-l">

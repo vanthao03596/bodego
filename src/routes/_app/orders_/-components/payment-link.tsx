@@ -20,6 +20,7 @@ export function PaymentLinkButton({ order }: { order: Order }) {
   return (
     <>
       <Button
+        className="sm:justify-self-end"
         disabled={link.isPending}
         onClick={() =>
           link.mutate(undefined, {

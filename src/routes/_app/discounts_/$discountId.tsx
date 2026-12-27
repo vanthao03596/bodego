@@ -61,7 +61,7 @@ function DiscountPage() {
 
   return (
     // Another discount is another form.
-    <div key={record.id} className="space-y-page">
+    <div key={record.id} className="max-w-record space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/discounts" variant="ghost" size="sm" className="flush-l">
