@@ -670,4 +670,6 @@ func TestDemoShop(t *testing.T) {
 		}
 	}
 	checkLists(t, app, b)
+	checkRandomLists(t, app, b)
+	checkListSnapshot(t, app, b)
 }
