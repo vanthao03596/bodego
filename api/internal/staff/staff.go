@@ -51,7 +51,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	}
 	activity.List(api, pool, "/v1/users", "List staff", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Member]], error) {
 		return rest.Reply(rest.Find[Member](ctx, pool, in.ListQuery, rest.List{
-			SQL: selectMember + ` WHERE strpos(search_text(u.name || ' ' || u.email), search_text(@q)) > 0
+			SQL: selectMember + ` WHERE ` + rest.Found(`u.name || ' ' || u.email`) + `
 				AND (@role = 0 OR u.role_id = @role) AND (cardinality(@status::text[]) = 0 OR u.status = ANY (@status))`,
 			Args:  pgx.NamedArgs{"role": in.RoleID, "status": append([]string{}, in.Status...)},
 			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name"), "email": "email", "createdAt": "created_at"},

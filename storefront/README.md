@@ -22,13 +22,16 @@ environment; `Dockerfile` builds an image from the root of the repository.
 The website is a sales channel in the admin panel, called "Website" unless `SHOP_WEB_CHANNEL` of the
 API says otherwise. A product shows up when it is active and published on that channel, at that
 channel's prices. Categories become the menu, and `SHOP_HERO` picks the collection at the top of the
-home page. Delivery and its prices come from the shipping zones.
+home page. The table of specs on a product's page follows the template of its category. Delivery and its prices come from the shipping zones.
 
 ## How it works
 
 - The browser only talks to this app. Server functions (`src/shop/*.functions.ts`) call the Go API's
   public routes under `/v1/store`, so the API can stay on a private network. Everything it returns is
   checked with the schemas in `src/lib/shop.ts`.
+- The menu, lists and product pages are the same for everybody, so visitors share an answer of the API
+  for up to 10 seconds (`src/server/shared.server.ts`). Searches, filters, carts and orders are always
+  asked for again.
 - The cart lives in the API's database. The browser has its ID in a cookie that scripts can't read,
   and `components/cart-provider.tsx` holds what is in it. Prices, discounts, shipping and stock are
   always worked out by the API; the order is refused if the total on the screen is out of date.

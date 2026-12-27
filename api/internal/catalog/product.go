@@ -42,7 +42,8 @@ type Product struct {
 	Description string            `json:"description" doc:"HTML that is safe to show as is."`
 	Images      []ProductImage    `json:"images" nullable:"false"`
 	CategoryID  *int64            `json:"categoryId"`
-	Attributes  map[string]string `json:"attributes"`
+	Specs       []ProductSpec     `json:"specs" nullable:"false"`
+	Attributes  map[string]string `json:"attributes" doc:"Specs that only this product has. Customers see them after the others."`
 	Options     []Option          `json:"options" nullable:"false"`
 	Variants    []VariantDetail   `json:"variants" nullable:"false"`
 	Channels    []Publication     `json:"channels" nullable:"false"`
@@ -95,6 +96,7 @@ type ProductFields struct {
 	Status      rest.Field[string]            `json:"status,omitzero" enum:"draft,active,archived"`
 	Description rest.Field[string]            `json:"description,omitzero" maxLength:"50000" doc:"HTML. Anything but simple formatting is taken out."`
 	Images      *[]ProductImage               `json:"images,omitempty" maxItems:"30" doc:"In order; the first one is the main image."`
+	Specs       *[]ProductSpecFields          `json:"specs,omitempty" maxItems:"200" doc:"All of them. They don't have to be in the template of the category."`
 	Attributes  rest.Field[map[string]string] `json:"attributes,omitzero"`
 	CategoryID  rest.Field[int64]             `json:"categoryId,omitzero"`
 	Channels    *[]Publication                `json:"channels,omitempty" maxItems:"100"`
@@ -103,9 +105,8 @@ type ProductFields struct {
 	Seen        rest.Seen                     `json:"seen,omitempty"`
 }
 
-func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
-	p, err := rest.Row[Product](ctx, db, `
-		SELECT p.id, p.title, p.handle, p.status, p.description, p.category_id, p.attributes,
+const selectProduct = `
+		SELECT p.id, p.title, p.handle, p.status, p.description, p.category_id, p.attributes, ` + productSpecs + ` AS specs,
 		       (SELECT coalesce(json_agg(json_build_object('id', m.image_id, 'alt', m.alt) ORDER BY m.position), '[]') FROM product_image m WHERE m.product_id = p.id) AS images,
 		       (SELECT coalesce(json_agg(json_build_object('name', o.name, 'display', o.display, 'values',
 		          (SELECT coalesce(json_agg(v.name ORDER BY v.position, v.id), '[]') FROM product_option_value v WHERE v.option_id = o.id))
@@ -122,23 +123,45 @@ func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
 		        FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE v.product_id = p.id) AS variants,
 		       (SELECT coalesce(json_agg(json_build_object('channelId', x.channel_id, 'publishAt', x.publish_at) ORDER BY x.channel_id), '[]')
 		        FROM product_publication x WHERE x.product_id = p.id) AS channels
-		FROM product p WHERE p.id = $1`, id)
+		FROM product p WHERE p.id = `
+
+func readProduct(ctx context.Context, db rest.DB, id int64) (Product, error) {
+	p, err := rest.Row[Product](ctx, db, selectProduct+`$1`, id)
+	hideCosts(ctx, &p)
+	return p, err
+}
+
+// readProducts reads several at once, in the order of their IDs.
+func readProducts(ctx context.Context, db rest.DB, ids []int64) ([]Product, error) {
+	products, err := rest.Rows[Product](ctx, db, selectProduct+`ANY ($1) ORDER BY p.id`, ids)
+	for i := range products {
+		hideCosts(ctx, &products[i])
+	}
+	return products, err
+}
+
+func hideCosts(ctx context.Context, p *Product) {
 	if !auth.Can(ctx, auth.CostsView) {
 		for i := range p.Variants {
 			p.Variants[i].UnitCost = rest.Field[int64]{}
 		}
 	}
-	return p, err
 }
 
 // Register adds the product and collection routes.
 func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], currency string) {
+	// Prices, titles, specs and attributes decide which collections a product is in.
+	refresh := func(ctx context.Context, tx pgx.Tx, products ...int64) error {
+		_, err := jobs.InsertTx(ctx, tx, RebuildArgs{ProductIDs: products}, nil)
+		return err
+	}
 	registerCollections(api, pool)
 	registerCategories(api, pool)
 	registerChannels(api, pool)
 	registerColors(api, pool)
+	registerSpecs(api, pool, refresh)
 	registerPriceLists(api, pool, currency)
-	registerImages(mux, api, pool)
+	registerImages(mux, api, pool, jobs)
 
 	type listInput struct {
 		rest.ListQuery
@@ -190,7 +213,10 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 				coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1)) AS image_id,
 				variant_color(v.id) AS color
 				FROM product_variant v JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
-				WHERE p.status = 'active' AND on_channel(p.id, nullif(@channel::bigint, 0)) AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0`,
+				WHERE p.status = 'active'
+				-- on_channel, for all products at once.
+				AND (@channel::bigint = 0 OR p.id IN (SELECT product_id FROM product_publication WHERE channel_id = @channel AND publish_at <= now()))
+				AND ` + rest.Found(`concat_ws(' ', p.title, v.title, i.sku)`),
 			Args:  pgx.NamedArgs{"channel": in.ChannelID},
 			Sorts: map[string]string{"": rest.ByText("product_title")},
 		}))
@@ -200,11 +226,6 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 		return rest.Reply(readProduct(ctx, pool, in.ID))
 	}, auth.Needs(auth.ProductsView))
 
-	// Prices, titles and attributes decide which collections a product is in.
-	refresh := func(ctx context.Context, tx pgx.Tx) error {
-		_, err := jobs.InsertTx(ctx, tx, RebuildArgs{}, nil)
-		return err
-	}
 	registerBatch(api, pool, refresh)
 
 	rest.Handle(api, http.MethodPost, "/v1/products", "Add a product", func(ctx context.Context, in *rest.Input[ProductFields]) (*rest.Output[Product], error) {
@@ -219,7 +240,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 			if err := saveProductParts(ctx, tx, id, in.Body); err != nil {
 				return 0, err
 			}
-			return id, refresh(ctx, tx)
+			return id, refresh(ctx, tx, id)
 		}, readProduct)
 	}, rest.Created, auth.Needs(auth.ProductsEdit))
 
@@ -231,7 +252,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 			if err := saveProductParts(ctx, tx, in.ID, in.Body); err != nil {
 				return 0, err
 			}
-			return in.ID, refresh(ctx, tx)
+			return in.ID, refresh(ctx, tx, in.ID)
 		}, readProduct)
 	}, auth.Needs(auth.ProductsEdit))
 
@@ -269,6 +290,11 @@ func saveProductParts(ctx context.Context, tx pgx.Tx, id int64, in ProductFields
 			return err
 		}
 	}
+	if in.Specs != nil {
+		if err := saveSpecs(ctx, tx, id, *in.Specs); err != nil {
+			return err
+		}
+	}
 	if in.Options == nil && in.Variants == nil {
 		return nil
 	}
@@ -289,15 +315,14 @@ func savePublications(ctx context.Context, tx pgx.Tx, id int64, channels []Publi
 	if _, err := tx.Exec(ctx, `DELETE FROM product_publication WHERE product_id = $1 AND channel_id <> ALL ($2)`, id, keep); err != nil {
 		return err
 	}
+	batch := &pgx.Batch{}
 	for _, p := range channels {
 		// Without a date: on sale now, or since the day it already was.
-		if _, err := tx.Exec(ctx, `INSERT INTO product_publication (channel_id, product_id, publish_at) VALUES ($1, $2, coalesce($3, now()))
+		batch.Queue(`INSERT INTO product_publication (channel_id, product_id, publish_at) VALUES ($1, $2, coalesce($3, now()))
 			ON CONFLICT (channel_id, product_id) DO UPDATE SET publish_at = coalesce($3, least(product_publication.publish_at, now()))`,
-			p.ChannelID, id, p.PublishAt); err != nil {
-			return err
-		}
+			p.ChannelID, id, p.PublishAt)
 	}
-	return nil
+	return tx.SendBatch(ctx, batch).Close()
 }
 
 func checkVariants(options []Option, variants []Variant) error {
@@ -342,6 +367,8 @@ func deleteVariants(ctx context.Context, tx pgx.Tx, productID int64, keep []int6
 
 // saveVariants makes the product's options and variants equal to the given ones.
 // Variants keep their ID, and with it their stock, sales and price-list prices.
+// Statements go in batches, so that many variants don't each wait for the
+// database a few times. The first one that fails, in order, is the error.
 func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Option, variants []Variant) error {
 	keep := []int64{}
 	for _, v := range variants {
@@ -384,24 +411,27 @@ func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Opt
 		return err
 	}
 	optionIDs := make([]int64, len(options))
-	valueIDs := make([]map[string]int64, len(options))
+	batch := &pgx.Batch{}
 	for i, o := range options {
-		if err := tx.QueryRow(ctx, `INSERT INTO product_option AS o (product_id, name, position, display) VALUES ($1, $2, $3, coalesce(nullif($4, ''), 'buttons'))
-			ON CONFLICT (product_id, name) DO UPDATE SET position = EXCLUDED.position, display = coalesce(nullif($4, ''), o.display) RETURNING id`, productID, o.Name, i+1, o.Display).Scan(&optionIDs[i]); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM product_option_value WHERE option_id = $1 AND name <> ALL ($2)`, optionIDs[i], o.Values); err != nil {
-			return err
-		}
-		valueIDs[i] = map[string]int64{}
+		batch.Queue(`INSERT INTO product_option AS o (product_id, name, position, display) VALUES ($1, $2, $3, coalesce(nullif($4, ''), 'buttons'))
+			ON CONFLICT (product_id, name) DO UPDATE SET position = EXCLUDED.position, display = coalesce(nullif($4, ''), o.display) RETURNING id`,
+			productID, o.Name, i+1, o.Display).QueryRow(scan(&optionIDs[i]))
+	}
+	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+		return err
+	}
+	valueIDs := make([][]int64, len(options))
+	batch = &pgx.Batch{}
+	for i, o := range options {
+		batch.Queue(`DELETE FROM product_option_value WHERE option_id = $1 AND name <> ALL ($2)`, optionIDs[i], o.Values)
+		valueIDs[i] = make([]int64, len(o.Values))
 		for j, value := range o.Values {
-			var id int64
-			if err := tx.QueryRow(ctx, `INSERT INTO product_option_value (option_id, name, position) VALUES ($1, $2, $3)
-				ON CONFLICT (option_id, name) DO UPDATE SET position = EXCLUDED.position RETURNING id`, optionIDs[i], value, j+1).Scan(&id); err != nil {
-				return err
-			}
-			valueIDs[i][value] = id
+			batch.Queue(`INSERT INTO product_option_value (option_id, name, position) VALUES ($1, $2, $3)
+				ON CONFLICT (option_id, name) DO UPDATE SET position = EXCLUDED.position RETURNING id`, optionIDs[i], value, j+1).QueryRow(scan(&valueIDs[i][j]))
 		}
+	}
+	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+		return err
 	}
 
 	// Free every SKU first, so two variants can swap theirs.
@@ -409,22 +439,44 @@ func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Opt
 		WHERE id IN (SELECT inventory_item_id FROM product_variant WHERE product_id = $1)`, productID); err != nil {
 		return err
 	}
+	saved := make([]savedVariant, len(variants))
+	batch = &pgx.Batch{}
 	for i, v := range variants {
-		id, err := saveVariant(ctx, tx, productID, i+1, v)
-		if err != nil {
-			return err
+		queueVariant(ctx, batch, productID, i+1, v, &saved[i])
+	}
+	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+		return err
+	}
+	actor := auth.User(ctx).ID
+	batch = &pgx.Batch{}
+	for i, v := range variants {
+		if saved[i].resumed { // Orders didn't touch its stock in the meantime.
+			batch.Queue(`SELECT resume_tracking($1, $2)`, saved[i].item, actor)
+		}
+		if saved[i].location != 0 {
+			batch.Queue(`SELECT move_stock(gen_random_uuid(), $1, $2, $3::integer, 0, 'initial', NULL, NULL, $4)`, saved[i].location, saved[i].item, v.InitialStock, actor)
 		}
 		for j, value := range v.OptionValues {
-			if _, err := tx.Exec(ctx, `INSERT INTO variant_option_value (product_id, variant_id, option_id, option_value_id) VALUES ($1, $2, $3, $4)`,
-				productID, id, optionIDs[j], valueIDs[j][value]); err != nil {
-				return err
-			}
+			batch.Queue(`INSERT INTO variant_option_value (product_id, variant_id, option_id, option_value_id) VALUES ($1, $2, $3, $4)`,
+				productID, saved[i].id, optionIDs[j], valueIDs[j][slices.Index(options[j].Values, value)])
 		}
 	}
-	return nil
+	return tx.SendBatch(ctx, batch).Close()
 }
 
-func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, v Variant) (id int64, err error) {
+// scan reads the row of a statement in a batch.
+func scan(into ...any) func(pgx.Row) error {
+	return func(row pgx.Row) error { return row.Scan(into...) }
+}
+
+// savedVariant is what the database answered to queueVariant.
+type savedVariant struct {
+	id, item int64
+	resumed  bool  // Its stock is tracked again.
+	location int64 // Where its first stock goes, if it has any.
+}
+
+func queueVariant(ctx context.Context, batch *pgx.Batch, productID int64, position int, v Variant, saved *savedVariant) {
 	title := "Default Title"
 	if len(v.OptionValues) > 0 {
 		title = strings.Join(v.OptionValues, " / ")
@@ -435,50 +487,32 @@ func saveVariant(ctx context.Context, tx pgx.Tx, productID int64, position int, 
 	if setCost && !v.UnitCost.Null {
 		cost = &v.UnitCost.Value
 	}
-	if v.ID == 0 {
-		var item int64
-		if err := tx.QueryRow(ctx, `INSERT INTO inventory_item (sku, tracked, requires_shipping, unit_cost, weight_g)
-			VALUES (nullif($1, ''), $2, $3, $4, $5) RETURNING id`, sku, v.Tracked, v.RequiresShipping, cost, v.WeightG).Scan(&item); err != nil {
-			return 0, err
-		}
-		err = tx.QueryRow(ctx, `INSERT INTO product_variant (product_id, inventory_item_id, title, position, price, compare_at_price, taxable, oversell, image_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-			productID, item, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageID).Scan(&id)
-		if err != nil || !v.Tracked || v.InitialStock == 0 {
-			return id, err
-		}
+	if v.ID != 0 {
+		batch.Queue(`UPDATE product_variant SET title = $2, position = $3, price = $4, compare_at_price = $5, taxable = $6, oversell = $7, image_id = $8
+			WHERE id = $1 RETURNING id, inventory_item_id`,
+			v.ID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageID).QueryRow(scan(&saved.id, &saved.item))
+		batch.Queue(`UPDATE inventory_item SET sku = nullif($2, ''), tracked = $3, requires_shipping = $4, weight_g = $5,
+			unit_cost = CASE WHEN $6 THEN $7 ELSE unit_cost END WHERE id = (SELECT inventory_item_id FROM product_variant WHERE id = $1) RETURNING new.tracked AND NOT old.tracked`,
+			v.ID, sku, v.Tracked, v.RequiresShipping, v.WeightG, setCost, cost).QueryRow(scan(&saved.resumed))
+		return
+	}
+	batch.Queue(`WITH item AS (INSERT INTO inventory_item (sku, tracked, requires_shipping, unit_cost, weight_g) VALUES (nullif($1, ''), $2, $3, $4, $5) RETURNING id)
+		INSERT INTO product_variant (product_id, inventory_item_id, title, position, price, compare_at_price, taxable, oversell, image_id)
+		SELECT $6, id, $7, $8, $9, $10, $11, $12, $13 FROM item RETURNING id, inventory_item_id`,
+		sku, v.Tracked, v.RequiresShipping, cost, v.WeightG,
+		productID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageID).QueryRow(scan(&saved.id, &saved.item))
+	if !v.Tracked || v.InitialStock == 0 {
+		return
+	}
+	// First stock goes to the location that orders ship from first.
+	batch.Queue(`SELECT id FROM location ORDER BY priority, id LIMIT 1`).QueryRow(func(row pgx.Row) error {
 		if !auth.Can(ctx, auth.InventoryAdjust) {
-			return id, huma.Error403Forbidden("Vai trò của bạn không được nhập tồn kho. Hãy để trống số lượng ban đầu.")
+			return huma.Error403Forbidden("Vai trò của bạn không được nhập tồn kho. Hãy để trống số lượng ban đầu.")
 		}
-		return id, firstStock(ctx, tx, item, v.InitialStock)
-	}
-	var item int64
-	if err := tx.QueryRow(ctx, `UPDATE product_variant SET title = $2, position = $3, price = $4, compare_at_price = $5, taxable = $6, oversell = $7, image_id = $8
-		WHERE id = $1 RETURNING inventory_item_id`, v.ID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageID).Scan(&item); err != nil {
-		return 0, err
-	}
-	var resumed bool
-	if err := tx.QueryRow(ctx, `UPDATE inventory_item SET sku = nullif($2, ''), tracked = $3, requires_shipping = $4, weight_g = $5,
-		unit_cost = CASE WHEN $6 THEN $7 ELSE unit_cost END WHERE id = $1 RETURNING new.tracked AND NOT old.tracked`,
-		item, sku, v.Tracked, v.RequiresShipping, v.WeightG, setCost, cost).Scan(&resumed); err != nil {
-		return 0, err
-	}
-	if resumed { // Orders didn't touch its stock in the meantime.
-		_, err = tx.Exec(ctx, `SELECT resume_tracking($1, $2)`, item, auth.User(ctx).ID)
-	}
-	return v.ID, err
-}
-
-// firstStock puts a new variant in stock at the location that orders ship from first.
-func firstStock(ctx context.Context, tx pgx.Tx, item, quantity int64) error {
-	var location int64
-	err := tx.QueryRow(ctx, `SELECT id FROM location ORDER BY priority, id LIMIT 1`).Scan(&location)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return rest.Invalid("variants", "Hãy thêm một địa điểm trước để có nơi chứa hàng.")
-	}
-	if err != nil {
+		err := row.Scan(&saved.location)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return rest.Invalid("variants", "Hãy thêm một địa điểm trước để có nơi chứa hàng.")
+		}
 		return err
-	}
-	_, err = tx.Exec(ctx, `SELECT move_stock(gen_random_uuid(), $1, $2, $3::integer, 0, 'initial', NULL, NULL, $4)`, location, item, quantity, auth.User(ctx).ID)
-	return err
+	})
 }

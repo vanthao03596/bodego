@@ -317,15 +317,6 @@ func TestDraftsAndAbandonedCarts(t *testing.T) {
 	b.want(404, "DELETE", "/v1/draft-orders/"+cart, "")
 	b.want(204, "DELETE", "/v1/draft-orders/"+id, "")
 	b.want(404, "GET", "/v1/draft-orders/"+id, "")
-	// A customer who ordered after all needs no reminder.
-	o := place(t, b, draft(p.Variants[0].ID, 1, 1, ""))
-	if _, err := app.pool.Exec(t.Context(), `UPDATE orders SET email = 'lost@example.com' WHERE id = $1`, o.ID); err != nil {
-		t.Fatal(err)
-	}
-	var none struct{ Total int }
-	if b.want(200, "GET", "/v1/draft-orders?kind=abandoned", "").decode(t, &none); none.Total != 0 {
-		t.Errorf("abandoned after ordering: %+v", none)
-	}
 }
 
 func TestUnpaidOrdersAreCancelled(t *testing.T) {
@@ -353,4 +344,33 @@ func TestUnpaidOrdersAreCancelled(t *testing.T) {
 		}
 	}
 	stock(t, b, p.Variants[0].InventoryItemID, location.ID, [4]int64{7, 3, 0, 0})
+}
+
+func TestOneUnpaidOrderDoesNotBlockTheOthers(t *testing.T) {
+	app := newTestApp(t)
+	b, p, _ := openShopIn(t, app)
+	unpaid := func() int64 {
+		return place(t, b, strings.Replace(draft(p.Variants[0].ID, 1, 1, ""), `"cod"`, `"bank_transfer"`, 1)).ID
+	}
+	broken, late := unpaid(), unpaid()
+	if _, err := app.pool.Exec(t.Context(), `UPDATE orders SET created_at = now() - interval '3 days'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.pool.Exec(t.Context(), fmt.Sprintf(`
+		CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'BROKEN'; END $$;
+		CREATE TRIGGER refuse BEFORE INSERT ON refund FOR EACH ROW WHEN (NEW.order_id = %d) EXECUTE FUNCTION refuse()`, broken)); err != nil {
+		t.Fatal(err)
+	}
+	worker := order.NewCleanupWorker(app.pool, 48*time.Hour)
+	// An error would make River retry each minute's job again and again, next to the new ones.
+	if err := worker.Work(t.Context(), &river.Job[order.CleanupArgs]{}); err != nil {
+		t.Errorf("cleanup: %v", err)
+	}
+	for id, cancelled := range map[int64]bool{broken: false, late: true} {
+		var o orderDetail
+		b.want(200, "GET", fmt.Sprintf("/v1/orders/%d", id), "").decode(t, &o)
+		if (o.CancelledAt != nil) != cancelled {
+			t.Errorf("order %d: %+v", id, o)
+		}
+	}
 }

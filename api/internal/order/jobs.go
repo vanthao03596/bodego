@@ -56,7 +56,9 @@ func CleanupSchedule() *river.PeriodicJob {
 		&river.PeriodicJobOpts{RunOnStart: true})
 }
 
-// cancelUnpaid cancels orders that were to be paid before shipping and weren't.
+// cancelUnpaid cancels orders that were to be paid before shipping and weren't. One that can't be
+// cancelled is logged and left for the next run: it isn't an error, because River would retry this
+// job for weeks, next to the new one of every minute.
 func cancelUnpaid(ctx context.Context, pool *pgxpool.Pool, after time.Duration) (n int, err error) {
 	rows, err := pool.Query(ctx, `
 		SELECT o.id FROM orders o
@@ -72,6 +74,7 @@ func cancelUnpaid(ctx context.Context, pool *pgxpool.Pool, after time.Duration) 
 		return 0, err
 	}
 	for _, id := range ids {
+		cancelled := false
 		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 			// Looks again now that it's locked: it may have been paid or shipped meanwhile.
 			tag, err := tx.Exec(ctx, `SELECT 1 FROM orders WHERE id = $1 AND financial_status = 'pending' AND fulfillment_status IN ('unfulfilled', 'not_required')
@@ -79,12 +82,18 @@ func cancelUnpaid(ctx context.Context, pool *pgxpool.Pool, after time.Duration) 
 			if err != nil || tag.RowsAffected() == 0 {
 				return err
 			}
-			n++
+			cancelled = true
 			_, err = tx.Exec(ctx, `SELECT cancel_order($1, 'unpaid')`, id)
 			return err
 		})
 		if err != nil {
-			return n, err
+			// Without a database, or out of time, the other orders would fail too.
+			if pingErr := pool.Ping(ctx); pingErr != nil {
+				return n, err
+			}
+			slog.ErrorContext(ctx, "unpaid order not cancelled", "order", id, "err", err)
+		} else if cancelled {
+			n++
 		}
 	}
 	return n, nil

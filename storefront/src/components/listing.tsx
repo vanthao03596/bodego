@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectTrigger, SelectValue } from '@ui-sdk/react
 import { Toggle } from '@ui-sdk/react/toggle'
 import type { ReactNode } from 'react'
 
-import { PAGE_SIZE, readChoices, sortNames, writeChoices } from '../lib/listing-search'
+import { PAGE_SIZE, askedSearch, readChoices, sortNames, writeChoices } from '../lib/listing-search'
 import type { Choice, ListingSearch, Sort } from '../lib/listing-search'
 import type { Facet, Listing as Products, Place } from '../lib/shop'
 import { Button, ButtonLink, buttonLook, iconLook } from './button'
@@ -36,7 +36,10 @@ interface ListingProps {
 export function Listing({ title, products, search, places, children }: ListingProps) {
   const navigate = useNavigate()
   const loading = useRouterState({ select: (state) => state.isLoading })
-  const choices = readChoices(search.loc)
+  // What was tapped last shows at once, while its products are still on their way.
+  const loc = useRouterState({ select: (state) => askedSearch(state, search).loc })
+  const sap = useRouterState({ select: (state) => askedSearch(state, search).sap })
+  const choices = readChoices(loc)
   const choose = (next: Array<Choice>) =>
     navigate({
       to: '.',
@@ -97,7 +100,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
             {facets.length > 0 && (
-              <FilterDrawer total={products.total} count={choices.length}>
+              <FilterDrawer total={products.total} count={choices.length} loading={loading}>
                 {filters}
               </FilterDrawer>
             )}
@@ -107,13 +110,13 @@ export function Listing({ title, products, search, places, children }: ListingPr
             <div className="min-w-0 flex-auto md:w-56 md:flex-none">
               <Select
                 items={Object.entries(sortNames).map(([value, label]) => ({ value, label }))}
-                value={search.sap ?? 'ban-chay'}
-                onValueChange={(sap) =>
+                value={sap ?? 'ban-chay'}
+                onValueChange={(next) =>
                   navigate({
                     to: '.',
                     search: (old) => ({
                       ...old,
-                      sap: sap === 'ban-chay' ? undefined : (sap as Sort),
+                      sap: next === 'ban-chay' ? undefined : (next as Sort),
                       trang: undefined,
                     }),
                     replace: true,
@@ -170,7 +173,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
           ) : (
             <div className="flex flex-col items-start gap-4 py-8">
               <p>Không có sản phẩm nào phù hợp.</p>
-              {choices.length > 0 ? (
+              {readChoices(search.loc).length > 0 ? (
                 <Button look="outline" onClick={() => choose([])}>
                   Bỏ lọc
                 </Button>
@@ -235,10 +238,12 @@ function Filters({ facets, choices, onToggle }: FiltersProps) {
 function FilterDrawer({
   total,
   count,
+  loading,
   children,
 }: {
   total: number
   count: number
+  loading: boolean
   children: ReactNode
 }) {
   const side = useSheetSide('right')
@@ -261,7 +266,12 @@ function FilterDrawer({
         </div>
         <div className="border-t border-border px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
           <DrawerClose className={buttonLook('solid', 'w-full')}>
-            {total > 0 ? `Xem ${total} sản phẩm` : 'Không có sản phẩm nào'}
+            <span
+              className="transition-opacity data-loading:opacity-60"
+              data-loading={loading || undefined}
+            >
+              {total > 0 ? `Xem ${total} sản phẩm` : 'Không có sản phẩm nào'}
+            </span>
           </DrawerClose>
         </div>
       </DrawerContent>

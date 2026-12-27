@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"testing"
-	"time"
 	"uuid"
 )
 
@@ -150,7 +149,7 @@ func checkMoneyReports(t *testing.T, app *testApp, b *browser) {
 func checkBooks(t *testing.T, app *testApp, b *browser) {
 	t.Helper()
 	var documents documentList
-	b.want(200, "GET", "/v1/reports/tax/entries/export?from="+time.Now().AddDate(0, 0, -360).Format(time.DateOnly), "").decode(t, &documents)
+	b.want(200, "GET", "/v1/reports/tax/entries/export?from="+shopDay(t, -360), "").decode(t, &documents)
 	booked := map[int64]int64{}
 	for _, d := range documents.Items {
 		booked[d.OrderID] += d.Total

@@ -1,10 +1,15 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Các thao tác trên đơn đã đặt. Luật nằm trong sql/order_operations.sql; ở đây chỉ chuyển tham số.
@@ -126,10 +131,21 @@ func (s *Store) AdjustStock(ctx context.Context, key string, locationID, invento
 		locationID, inventoryItemID, key, delta, reason, actorID)
 }
 
-// CountStock đặt tồn thực tế bằng số vừa đếm. was là số trang đang hiện: nếu tồn đã đổi từ lúc đó thì từ chối.
-func (s *Store) CountStock(ctx context.Context, key string, locationID, inventoryItemID, was, counted int64, reason string, actorID int64) error {
-	return s.do(ctx, `SELECT count_stock($1, $2, nullif($3, '')::uuid, $4::integer, $5::integer, $6, nullif($7::bigint, 0))`,
-		locationID, inventoryItemID, key, was, counted, reason, actorID)
+// Count là số vừa đếm của một món. Was là số trang đang hiện: nếu tồn đã đổi từ lúc đó thì từ chối.
+type Count struct {
+	Key                           string
+	InventoryItemID, Was, Counted int64
+}
+
+// CountStock đặt tồn thực tế bằng số vừa đếm. Mỗi món một giao dịch, nên món này bị từ chối thì món khác vẫn được ghi.
+// Trả về lỗi của từng món, theo đúng thứ tự.
+func (s *Store) CountStock(ctx context.Context, locationID int64, reason string, counts []Count, actorID int64) []error {
+	text := func(n int64) []byte { return strconv.AppendInt(nil, n, 10) }
+	args := make([][][]byte, len(counts))
+	for i, c := range counts {
+		args[i] = [][]byte{text(locationID), text(c.InventoryItemID), []byte(c.Key), text(c.Was), text(c.Counted), []byte(reason), text(actorID)}
+	}
+	return s.doEach(ctx, `SELECT set_config('synchronous_commit', 'off', true), count_stock($1, $2, nullif($3, '')::uuid, $4::integer, $5::integer, $6, nullif($7::bigint, 0))`, args)
 }
 
 // SetAside để riêng hàng (delta > 0) hoặc đưa trở lại bán (delta < 0), trả về số available mới.
@@ -199,6 +215,64 @@ func (s *Store) CancelTransfer(ctx context.Context, id, actorID int64) error {
 func (s *Store) do(ctx context.Context, sql string, args ...any) error {
 	_, err := s.DB.Exec(ctx, sql, args...)
 	return businessError(err)
+}
+
+// doEach chạy sql một lần cho mỗi bộ tham số, lần lượt, mỗi lần một giao dịch như do. Các câu được gửi đi cùng lúc
+// thay vì chờ câu trước trả lời, nên cả loạt chỉ tốn một lượt đi về tới Postgres. Trả về lỗi của từng lần.
+//
+// sql được tắt synchronous_commit để không chờ ghi đĩa sau từng câu: ở cuối có một lần ghi đĩa chung cho cả loạt,
+// chưa tới đó thì chưa câu nào được báo là xong.
+func (s *Store) doEach(ctx context.Context, sql string, args [][][]byte) []error {
+	errs := make([]error, len(args))
+	// Không biết những câu chưa có lỗi đã được ghi hay chưa.
+	unknown := func(err error) []error {
+		for i := range errs {
+			errs[i] = cmp.Or(errs[i], err)
+		}
+		return errs
+	}
+	conn, err := s.DB.Acquire(ctx)
+	if err != nil {
+		return unknown(err)
+	}
+	defer conn.Release()
+	p := conn.Conn().PgConn().StartPipeline(ctx)
+	defer func() { _ = p.Close() }()
+	for _, a := range args {
+		p.SendQueryParams(sql, a, nil, nil, nil)
+		p.SendPipelineSync() // Hết một giao dịch: lỗi trước chỗ này không chạm tới câu sau.
+	}
+	// Một giao dịch có ghi gì đó thì khi xong, mọi giao dịch trước nó cũng đã nằm trên đĩa.
+	p.SendQueryParams(`SELECT pg_logical_emit_message(true, 'flush', '')`, nil, nil, nil, nil)
+	if err := p.Sync(); err != nil {
+		return unknown(err)
+	}
+	for i := range errs {
+		if errs[i], err = nextSync(p); err != nil {
+			return unknown(err)
+		}
+		errs[i] = businessError(errs[i])
+	}
+	failed, err := nextSync(p)
+	return unknown(cmp.Or(err, failed))
+}
+
+// nextSync đọc hết kết quả của một giao dịch. failed là lỗi của riêng nó, err là mất kết nối.
+func nextSync(p *pgconn.Pipeline) (failed, err error) {
+	for {
+		result, err := p.GetResults()
+		var pg *pgconn.PgError
+		switch _, done := result.(*pgconn.PipelineSync); {
+		case done:
+			return failed, nil
+		case errors.As(err, &pg) && pg.SeverityUnlocalized == "ERROR":
+			failed = err
+		case err != nil:
+			return nil, err
+		case result == nil:
+			return nil, io.ErrUnexpectedEOF
+		}
+	}
 }
 
 func (s *Store) call(ctx context.Context, sql string, args ...any) (id int64, err error) {

@@ -186,11 +186,15 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 	type countInput struct{ Body StockCount }
 	rest.Handle(api, http.MethodPost, "/v1/inventory/counts", "Set the stock on hand of several items", func(ctx context.Context, in *countInput) (*rest.Output[StockCountResults], error) {
 		count := in.Body
-		out := StockCountResults{Results: make([]StockCountResult, len(count.Items))}
+		counts := make([]store.Count, len(count.Items))
 		for i, item := range count.Items {
-			out.Results[i].ID = item.ID
-			if err := shop.CountStock(ctx, rest.PartKey(count.Key, item.ID), count.LocationID, item.ID, item.Was, item.Counted, count.Reason, auth.User(ctx).ID); err != nil {
-				out.Results[i].Error = new(rest.Explain(ctx, "item", item.ID, err))
+			counts[i] = store.Count{Key: rest.PartKey(count.Key, item.ID), InventoryItemID: item.ID, Was: item.Was, Counted: item.Counted}
+		}
+		out := StockCountResults{Results: make([]StockCountResult, len(counts))}
+		for i, err := range shop.CountStock(ctx, count.LocationID, count.Reason, counts, auth.User(ctx).ID) {
+			out.Results[i].ID = counts[i].InventoryItemID
+			if err != nil {
+				out.Results[i].Error = new(rest.Explain(ctx, "item", counts[i].InventoryItemID, err))
 			}
 		}
 		return &rest.Output[StockCountResults]{Body: out}, nil
@@ -231,7 +235,7 @@ func registerLocations(api huma.API, pool *pgxpool.Pool) {
 	}
 	rest.Handle(api, http.MethodGet, "/v1/locations", "List locations", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Location]], error) {
 		return rest.Reply(rest.Find[Location](ctx, pool, *in, rest.List{
-			SQL:   `SELECT id, name, priority, pickup FROM location WHERE strpos(search_text(name), search_text(@q)) > 0`,
+			SQL:   `SELECT id, name, priority, pickup FROM location WHERE ` + rest.Found(`name`),
 			Sorts: map[string]string{"": "priority", "name": rest.ByText("name"), "priority": "priority"},
 		}))
 	}, auth.Everyone)
