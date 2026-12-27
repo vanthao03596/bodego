@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { useFieldArray, useWatch } from 'react-hook-form'
+import { memo, useState } from 'react'
+import { useFieldArray } from 'react-hook-form'
+import type { Control } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
 import { FormSelectField, recordOptions, TextField } from '../../../../components/form-fields'
@@ -58,6 +59,61 @@ const priceColumns: Array<SheetColumn<PriceRow>> = [
   },
 ]
 
+interface PriceTableRowProps {
+  control: Control<Values, unknown, PriceListInput>
+  index: number
+  name: string
+  basePrice: number
+  minQtyError: string | undefined
+  priceError: string | undefined
+  onRemove: (index: number) => void
+}
+
+/** On its own, because the form renders on the first edit of each box, and there can be 2,000 rows. */
+const PriceTableRow = memo(function PriceTableRow({
+  control,
+  index,
+  name,
+  basePrice,
+  minQtyError,
+  priceError,
+  onRemove,
+}: PriceTableRowProps) {
+  return (
+    <tr className="align-top">
+      <th scope="row" className="py-3 pr-3 font-medium">
+        {name}
+      </th>
+      <td data-heading="Giá gốc" className="py-3 pr-3 tabular-nums">
+        {formatMoney(basePrice)}
+      </td>
+      {(
+        [
+          ['minQty', 'Từ số lượng', 'w-24', minQtyError],
+          ['price', 'Giá', 'w-32', priceError],
+        ] as const
+      ).map(([column, label, width, error]) => (
+        <td key={column} data-heading={label} className="py-1.5 pr-3">
+          <FormNumberInput
+            aria-label={`${label}, ${name}`}
+            invalid={error !== undefined}
+            className={cn('max-md:w-full', width)}
+            control={control}
+            name={`prices.${index}.${column}`}
+            kind={column === 'price' ? 'money' : 'whole'}
+          />
+          {error && <p className="mt-1 max-w-36 text-xs text-danger">{error}</p>}
+        </td>
+      ))}
+      <td data-corner className="py-2 text-right">
+        <Button variant="ghost" size="sm" aria-label={`Bỏ ${name}`} onClick={() => onRemove(index)}>
+          <CloseIcon />
+        </Button>
+      </td>
+    </tr>
+  )
+})
+
 interface PriceListFormProps {
   values: Values
   /** The one being edited. */
@@ -97,8 +153,6 @@ export function PriceListForm({
   } = useZodForm({ schema: priceListFormSchema, values, record, serverError: error, onSubmit })
   const assignments = useFieldArray({ control, name: 'assignments' })
   const prices = useFieldArray({ control, name: 'prices' })
-  // `fields` doesn't follow typing, and the row labels depend on the quantity.
-  const quantities = useWatch({ control, name: 'prices' })
 
   return (
     <form onSubmit={submit} noValidate>
@@ -195,7 +249,10 @@ export function PriceListForm({
                   productTitle: variant.productTitle,
                   title: variant.title,
                   basePrice: variant.price,
-                  minQty: quantities.some(({ variantId }) => variantId === variant.id) ? '' : '1',
+                  // Read here: watching the prices would render every row on each key.
+                  minQty: getValues('prices').some(({ variantId }) => variantId === variant.id)
+                    ? ''
+                    : '1',
                   price: '',
                 },
                 { focusName: `prices.${prices.fields.length}.price` },
@@ -240,52 +297,18 @@ export function PriceListForm({
                   </tr>
                 </thead>
                 <tbody>
-                  {prices.fields.map((field, index) => {
-                    const name = variantName(field.productTitle, field.title)
-                    const rowErrors = errors.prices?.[index]
-                    return (
-                      <tr key={field.id} className="align-top">
-                        <th scope="row" className="py-3 pr-3 font-medium">
-                          {name}
-                        </th>
-                        <td data-heading="Giá gốc" className="py-3 pr-3 tabular-nums">
-                          {formatMoney(field.basePrice)}
-                        </td>
-                        {(
-                          [
-                            ['minQty', 'Từ số lượng', 'w-24'],
-                            ['price', 'Giá', 'w-32'],
-                          ] as const
-                        ).map(([column, label, width]) => (
-                          <td key={column} data-heading={label} className="py-1.5 pr-3">
-                            <FormNumberInput
-                              aria-label={`${label}, ${name}`}
-                              invalid={rowErrors?.[column] !== undefined}
-                              className={cn('max-md:w-full', width)}
-                              control={control}
-                              name={`prices.${index}.${column}`}
-                              kind={column === 'price' ? 'money' : 'whole'}
-                            />
-                            {rowErrors?.[column] && (
-                              <p className="mt-1 max-w-36 text-xs text-danger">
-                                {rowErrors[column].message}
-                              </p>
-                            )}
-                          </td>
-                        ))}
-                        <td data-corner className="py-2 text-right">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Bỏ ${name}`}
-                            onClick={() => prices.remove(index)}
-                          >
-                            <CloseIcon />
-                          </Button>
-                        </td>
-                      </tr>
-                    )
-                  })}
+                  {prices.fields.map((field, index) => (
+                    <PriceTableRow
+                      key={field.id}
+                      control={control}
+                      index={index}
+                      name={variantName(field.productTitle, field.title)}
+                      basePrice={field.basePrice}
+                      minQtyError={errors.prices?.[index]?.minQty?.message}
+                      priceError={errors.prices?.[index]?.price?.message}
+                      onRemove={prices.remove}
+                    />
+                  ))}
                 </tbody>
               </table>
             </div>
