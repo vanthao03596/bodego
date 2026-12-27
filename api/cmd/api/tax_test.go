@@ -5,8 +5,6 @@ import (
 	"testing"
 
 	"uuid"
-
-	"github.com/vanthao03596/tanstack-admin/api/internal/config"
 )
 
 type taxedOrder struct {
@@ -18,7 +16,8 @@ type taxedOrder struct {
 
 // Prices include VAT: customers pay the price, and the shop's numbers leave the VAT out.
 func TestTaxIncluded(t *testing.T) {
-	app := newTestApp(t, func(s *config.Shop) { s.TaxIncluded = true })
+	app := newTestApp(t)
+	app.taxes(t, 1000, true)
 	b, p, location := openShopIn(t, app)
 	variant := p.Variants[0].ID
 	b.want(201, "POST", "/v1/discounts", `{"title":"Ten","method":"code","kind":"amount_off_order","valueType":"percentage","value":1000,"startsAt":"2020-01-01T00:00:00Z","codes":["TEN"]}`)
@@ -86,14 +85,109 @@ func TestTaxIncluded(t *testing.T) {
 	sales(363_636, 27_272, 81_818, 27_273, 28_181, 310_000)
 }
 
-// A shop that doesn't charge VAT, such as a household business.
+// A shop that doesn't charge VAT.
 func TestNoTax(t *testing.T) {
-	b, p, _ := openShopIn(t, newTestApp(t, func(s *config.Shop) { s.TaxIncluded, s.TaxRateBps = true, 0 }))
+	app := newTestApp(t)
+	app.taxes(t, 0, true)
+	b, p, _ := openShopIn(t, app)
 	path := "/v1/draft-orders/" + uuid.New().String()
 	b.want(200, "PUT", path, draft(p.Variants[0].ID, 3, 1, ""))
 	var o taxedOrder
 	b.want(201, "POST", path+"/place", `{"total":330000}`).decode(t, &o)
 	if o.Total != 330_000 || o.TaxTotal != 0 || o.Profit.Goods != 300_000 {
 		t.Errorf("order: %+v", o)
+	}
+}
+
+// Staff choose whether prices include tax. What was sold before stays as it was.
+func TestTaxSettings(t *testing.T) {
+	app := newTestApp(t)
+	b, p, location := openShopIn(t, app)
+	type settings struct {
+		RateBps                                         int
+		SalesIncluded, PurchaseIncluded, PurchaseInCost bool
+	}
+	var s settings
+	b.want(200, "GET", "/v1/tax-settings", "").decode(t, &s)
+	if s != (settings{RateBps: 1000}) {
+		t.Errorf("at first: %+v", s)
+	}
+	b.want(201, "POST", "/v1/channels", `{"name":"Website"}`)
+	added := place(t, b, draft(p.Variants[0].ID, 1, 1, ""))
+	menu := func(included, onTop bool) {
+		t.Helper()
+		var shop struct{ TaxIncluded, TaxAdded bool }
+		b.want(200, "GET", "/v1/store/shop", "").decode(t, &shop)
+		if shop.TaxIncluded != included || shop.TaxAdded != onTop {
+			t.Errorf("on the website: %+v", shop)
+		}
+	}
+	menu(false, true)
+
+	app.staff(t, "viewer", "products.view").want(403, "PATCH", "/v1/tax-settings", `{"salesIncluded":true}`)
+	b.want(422, "PATCH", "/v1/tax-settings", `{"rateBps":10001}`)
+	b.want(422, "PATCH", "/v1/tax-settings", `{"salesIncluded":null}`)
+	b.want(200, "PATCH", "/v1/tax-settings", `{"rateBps":800,"salesIncluded":true,"purchaseIncluded":true,"seen":{"rateBps":1000,"salesIncluded":false,"purchaseIncluded":false}}`).decode(t, &s)
+	b.want(409, "PATCH", "/v1/tax-settings", `{"rateBps":500,"seen":{"rateBps":1000}}`)
+	if s != (settings{RateBps: 800, SalesIncluded: true, PurchaseIncluded: true}) {
+		t.Errorf("changed: %+v", s)
+	}
+	menu(true, false)
+
+	included := place(t, b, draft(p.Variants[0].ID, 1, 1, ""))
+	for _, want := range []struct {
+		id, total, tax int64
+		included       bool
+	}{{added.ID, 140_000, 10_000, false}, {included.ID, 130_000, 9_629, true}} {
+		var o taxedOrder
+		b.want(200, "GET", fmt.Sprintf("/v1/orders/%d", want.id), "").decode(t, &o)
+		if o.Total != want.total || o.TaxTotal != want.tax || o.TaxIncluded != want.included {
+			t.Errorf("want %+v: %+v", want, o)
+		}
+	}
+	b.want(200, "PATCH", "/v1/tax-settings", `{"rateBps":0}`)
+	menu(false, false)
+	var log struct {
+		Items []struct {
+			Details struct {
+				Changes []struct{ Field string }
+			}
+		}
+	}
+	b.want(200, "GET", "/v1/activity?subject=tax-settings&dir=asc", "").decode(t, &log)
+	if len(log.Items) != 2 || len(log.Items[0].Details.Changes) != 3 {
+		t.Errorf("the log: %+v", log)
+	}
+
+	// Ten for 108,000 each with 8% in it, or for 100,000 without: the shop pays and stores the same.
+	var supplier ref
+	b.want(201, "POST", "/v1/suppliers", `{"name":"Tân Bình"}`).decode(t, &supplier)
+	item := p.Variants[1].InventoryItemID
+	for _, c := range []struct {
+		included, inCost bool
+		unitCost         int
+		landed           int64
+	}{{false, false, 100_000, 105_000}, {true, false, 108_000, 105_000}, {false, true, 100_000, 113_000}, {true, true, 108_000, 113_000}} {
+		var o struct {
+			purchaseOrder
+			TaxIncluded, TaxInCost bool
+		}
+		b.want(201, "POST", "/v1/purchase-orders", keyed(fmt.Sprintf(
+			`"supplierId":%d,"toLocationId":%d,"taxIncluded":%t,"taxInCost":%t,"place":true,"charges":[{"kind":"shipping","amount":50000}],"lines":[{"inventoryItemId":%d,"quantity":10,"unitCost":%d,"taxRateBps":800}]`,
+			supplier.ID, location.ID, c.included, c.inCost, item, c.unitCost))).decode(t, &o)
+		if o.Total != 1_130_000 || o.Tax != 80_000 || o.Lines[0].LandedUnitCost != c.landed || o.TaxIncluded != c.included || o.TaxInCost != c.inCost {
+			t.Errorf("%+v: %+v", c, o)
+		}
+		b.want(409, "PATCH", fmt.Sprintf("/v1/purchase-orders/%d", o.ID), `{"taxIncluded":false}`)
+		var items struct {
+			Items []struct {
+				ID, UnitCost int64
+				TaxIncluded  *bool
+			}
+		}
+		b.want(200, "GET", fmt.Sprintf("/v1/purchase-items?supplierId=%d", supplier.ID), "").decode(t, &items)
+		if i := items.Items[0]; i.ID != item || i.UnitCost != int64(c.unitCost) || *i.TaxIncluded != c.included || items.Items[1].TaxIncluded != nil {
+			t.Errorf("the next time: %+v", items)
+		}
 	}
 }

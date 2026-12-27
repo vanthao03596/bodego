@@ -36,9 +36,10 @@ func newTestApp(t *testing.T, change ...func(*config.Shop)) *testApp {
 	t.Helper()
 	t.Parallel()
 	a := &testApp{pool: pgtest.New(t), idp: fakeidp.New(t)}
+	a.taxes(t, 1000, false) // Easier to add up than what a new shop starts with.
 	srv := httptest.NewUnstartedServer(nil)
 	a.url = "http://" + srv.Listener.Addr().String()
-	shop := config.Shop{Currency: "VND", Timezone: "Asia/Ho_Chi_Minh", TaxRateBps: 1000, WebChannel: "Website"}
+	shop := config.Shop{Currency: "VND", Timezone: "Asia/Ho_Chi_Minh", WebChannel: "Website"}
 	for _, f := range change {
 		f(&shop)
 	}
@@ -55,6 +56,14 @@ func newTestApp(t *testing.T, change ...func(*config.Shop)) *testApp {
 	srv.Start()
 	t.Cleanup(srv.Close)
 	return a
+}
+
+// taxes sets the tax on sales, and whether prices include it.
+func (a *testApp) taxes(t *testing.T, rateBps int, included bool) {
+	t.Helper()
+	if _, err := a.pool.Exec(t.Context(), `UPDATE tax_setting SET rate_bps = $1, sales_included = $2`, rateBps, included); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // browser is an HTTP client with its own cookies.
@@ -686,7 +695,7 @@ func TestRoleWithoutPermissions(t *testing.T) {
 	want := []string{
 		"DELETE /v1/list-columns/{list}", "DELETE /v1/saved-views/{id}",
 		"GET /v1/categories", "GET /v1/channels", "GET /v1/customer-groups", "GET /v1/dashboard/todo", "GET /v1/list-settings", "GET /v1/locations",
-		"GET /v1/me", "GET /v1/payment-gateway", "GET /v1/shipping-zones", "GET /v1/shipping-zones/{id}",
+		"GET /v1/me", "GET /v1/payment-gateway", "GET /v1/shipping-zones", "GET /v1/shipping-zones/{id}", "GET /v1/tax-settings",
 		"PATCH /v1/saved-views/{id}", "POST /v1/saved-views", "PUT /v1/list-columns/{list}",
 	}
 	if !slices.Equal(open, want) {

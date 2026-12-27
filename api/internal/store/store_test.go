@@ -32,7 +32,15 @@ func newStore(t *testing.T) *Store {
 	if _, err := conn.Conn().PgConn().Exec(t.Context(), string(demo)).ReadAll(); err != nil {
 		t.Fatal(err)
 	}
-	return &Store{DB: db, TaxRateBps: 1000}
+	s := &Store{DB: db}
+	s.taxIncluded(t, false)
+	return s
+}
+
+// taxIncluded chọn giá đã gồm thuế, hay thuế cộng thêm vào giá.
+func (s *Store) taxIncluded(t *testing.T, included bool) {
+	t.Helper()
+	s.exec(t, `UPDATE tax_setting SET sales_included = $1`, included)
 }
 
 func (s *Store) exec(t *testing.T, sql string, args ...any) {
@@ -297,7 +305,8 @@ func TestRandomCartsAreAcceptedByPlaceOrder(t *testing.T) {
 		for _, k := range r.Perm(len(codes))[:r.IntN(6)] {
 			use = append(use, codes[k])
 		}
-		s.LowestTotal, s.TaxIncluded = r.IntN(2) == 0, r.IntN(2) == 0
+		s.LowestTotal = r.IntN(2) == 0
+		s.taxIncluded(t, r.IntN(2) == 0)
 		id := s.cart(t, fmt.Sprintf("k%d@example.com", r.IntN(60)), []int64{1, 2, 3, 9}[r.IntN(4)], use, lines...)
 		q := s.quote(t, id)
 		if q.NeedsShipping { // cách 9 không nhận đơn từ 900.000đ

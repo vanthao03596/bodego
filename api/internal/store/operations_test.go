@@ -434,7 +434,7 @@ func TestRandomOperationsConcurrently(t *testing.T) {
 		for _, v := range r.Perm(3)[:1+r.IntN(3)] {
 			lines = append(lines, [2]int64{int64(v + 1), int64(1 + r.IntN(7))})
 		}
-		s.TaxIncluded = i%2 == 0 // đơn cũ và đơn mới có thể tính thuế khác nhau
+		s.taxIncluded(t, i%2 == 0) // đơn cũ và đơn mới có thể tính thuế khác nhau
 		id := s.cart(t, fmt.Sprintf("n%d@example.com", i), int64(1+r.IntN(3)), nil, lines...)
 		orders = append(orders, must[int64](t)(first(s.Checkout(ctx, id, s.quote(t, id).Quote.Total))))
 	}

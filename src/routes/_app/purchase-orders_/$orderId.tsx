@@ -281,7 +281,12 @@ function Details({ order }: { order: PurchaseOrder }) {
     ['Hạn thanh toán', order.paymentTerms && paymentTermsLabels[order.paymentTerms]],
     ['Mã tham chiếu', order.reference],
     ['Ghi chú', order.note],
-    ['VAT', order.taxInCost && 'Tính vào giá vốn'],
+    [
+      'VAT',
+      [order.taxIncluded && 'Đã gồm trong giá nhập', order.taxInCost && 'Tính vào giá vốn']
+        .filter(Boolean)
+        .join('. '),
+    ],
     ['Đặt lúc', order.orderedAt && formatDateTime(order.orderedAt)],
     ['Người tạo', order.actor],
   ] as const
@@ -302,7 +307,7 @@ function Details({ order }: { order: PurchaseOrder }) {
 function TotalsCard({ order }: { order: PurchaseOrder }) {
   const rows = [
     [`Tiền hàng (${formatCount(order.quantity)} món)`, order.goods],
-    ['VAT', order.tax],
+    ...(order.taxIncluded ? [] : ([['VAT', order.tax]] as const)),
     ...order.charges.map(
       ({ kind, amount }) =>
         [chargeKindLabels[kind], kind === 'discount' ? -amount : amount] as const,
@@ -322,6 +327,12 @@ function TotalsCard({ order }: { order: PurchaseOrder }) {
           <dt>Tổng cộng</dt>
           <dd>{formatMoney(order.total)}</dd>
         </div>
+        {order.taxIncluded && order.tax > 0 && (
+          <div className="flex justify-between gap-4">
+            <dt>Trong đó VAT</dt>
+            <dd>{formatMoney(order.tax)}</dd>
+          </div>
+        )}
       </dl>
     </Card>
   )

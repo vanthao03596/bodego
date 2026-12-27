@@ -41,11 +41,12 @@ type Order struct {
 	ToLocationID int64    `json:"toLocationId"`
 	Note         string   `json:"note"`
 	PaymentTerms *string  `json:"paymentTerms" enum:"cod,on_receipt,in_advance,net7,net15,net30,net45,net60"`
+	TaxIncluded  bool     `json:"taxIncluded" doc:"Whether the unit costs of the lines, and so goods, are with VAT."`
 	TaxInCost    bool     `json:"taxInCost" doc:"The shop can't deduct the VAT, so it's part of what the goods cost."`
 	Actor        *string  `json:"actor" doc:"Who entered it."`
 	TransferID   *int64   `json:"transferId" doc:"The goods on their way. Null for a draft."`
-	Goods        int64    `json:"goods" doc:"Without VAT and charges."`
-	Tax          int64    `json:"tax"`
+	Goods        int64    `json:"goods" doc:"Without charges."`
+	Tax          int64    `json:"tax" doc:"Part of goods if taxIncluded, and else on top of it."`
 	Rejected     int64    `json:"rejected"`
 	Cancelled    int64    `json:"cancelled"`
 	Lines        []Line   `json:"lines" nullable:"false" db:"-"`
@@ -62,7 +63,7 @@ type Line struct {
 	SKU             *string `json:"sku"`
 	SupplierSKU     string  `json:"supplierSku" doc:"What the supplier calls it."`
 	Quantity        int64   `json:"quantity"`
-	UnitCost        int64   `json:"unitCost" doc:"Without VAT."`
+	UnitCost        int64   `json:"unitCost" doc:"With VAT if the order has taxIncluded."`
 	TaxRateBps      int32   `json:"taxRateBps" doc:"1000 is 10%."`
 	Subtotal        int64   `json:"subtotal"`
 	LandedUnitCost  int64   `json:"landedUnitCost" doc:"What a unit costs the shop: with its share of the charges, by value. This goes into the cost of the product when it arrives."`
@@ -94,6 +95,7 @@ type OrderFields struct {
 	Note         rest.Field[string] `json:"note,omitzero" maxLength:"2000"`
 	PaymentTerms rest.Field[string] `json:"paymentTerms,omitzero" enum:"cod,on_receipt,in_advance,net7,net15,net30,net45,net60"`
 	ExpectedOn   rest.Field[string] `json:"expectedOn,omitzero" format:"date"`
+	TaxIncluded  rest.Field[bool]   `json:"taxIncluded,omitzero"`
 	TaxInCost    rest.Field[bool]   `json:"taxInCost,omitzero"`
 	Lines        *[]LineFields      `json:"lines,omitempty" minItems:"1" maxItems:"500"`
 	Charges      *[]Charge          `json:"charges,omitempty" maxItems:"20"`
@@ -118,6 +120,7 @@ type Item struct {
 	SupplierSKU  string `json:"supplierSku" doc:"What this supplier calls it."`
 	UnitCost     *int64 `json:"unitCost" doc:"What this supplier asked for it the last time. If it never sold it, what it costs the shop now."`
 	TaxRateBps   *int32 `json:"taxRateBps" doc:"Null when this supplier never sold it."`
+	TaxIncluded  *bool  `json:"taxIncluded" doc:"Whether unitCost is with VAT. Null when this supplier never sold it."`
 }
 
 const orderColumns = `o.id, '#PO' || o.id AS name, s.name AS supplier, l.name AS "to", o.reference, t.status, to_char(o.expected_on, 'YYYY-MM-DD') AS expected_on,
@@ -127,7 +130,7 @@ const orderTables = ` FROM purchase_order o JOIN supplier s ON s.id = o.supplier
 	JOIN purchase_order_total t ON t.purchase_order_id = o.id`
 
 func readOrder(ctx context.Context, db rest.DB, id int64) (Order, error) {
-	o, err := rest.Row[Order](ctx, db, `SELECT `+orderColumns+`, o.supplier_id, o.to_location_id, o.note, o.payment_terms, o.tax_in_cost,
+	o, err := rest.Row[Order](ctx, db, `SELECT `+orderColumns+`, o.supplier_id, o.to_location_id, o.note, o.payment_terms, o.tax_included, o.tax_in_cost,
 		(SELECT name FROM users WHERE id = o.actor_id) AS actor, (SELECT id FROM stock_transfer WHERE purchase_order_id = o.id) AS transfer_id,
 		t.goods, t.tax, t.rejected, t.cancelled`+orderTables+` WHERE o.id = $1`, id)
 	if err != nil {
@@ -158,6 +161,7 @@ func orderColumnsOf(in OrderFields) *rest.Columns {
 	c.Add("note", in.Note)
 	c.Add("payment_terms", in.PaymentTerms)
 	c.Add("expected_on", in.ExpectedOn)
+	c.Add("tax_included", in.TaxIncluded)
 	c.Add("tax_in_cost", in.TaxInCost)
 	return &c
 }
@@ -231,7 +235,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in OrderFields) error {
 
 // placed refuses to change what was ordered. The rest is about paper, and can still change.
 func placed(ctx context.Context, tx pgx.Tx, id int64, in OrderFields) error {
-	if in.SupplierID.Sent || in.ToLocationID.Sent || in.TaxInCost.Sent || in.Lines != nil || in.Charges != nil {
+	if in.SupplierID.Sent || in.ToLocationID.Sent || in.TaxIncluded.Sent || in.TaxInCost.Sent || in.Lines != nil || in.Charges != nil {
 		return rest.Conflict("Đơn này đã đặt nên chỉ còn sửa được mã tham chiếu, ngày dự kiến, hạn thanh toán và ghi chú.")
 	}
 	if err := orderColumnsOf(in).Update(ctx, tx, "purchase_order", id); err != nil {
@@ -327,7 +331,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			SQL: `SELECT i.id, p.title AS product_title, v.title AS variant_title, coalesce(i.sku, '') AS sku,
 				(SELECT coalesce(sum(on_hand), 0) FROM stock_level WHERE inventory_item_id = i.id) AS on_hand,
 				(SELECT coalesce(sum(incoming), 0) FROM stock_level WHERE inventory_item_id = i.id) AS incoming,
-				coalesce(b.supplier_sku, '') AS supplier_sku, coalesce(b.unit_cost, i.unit_cost) AS unit_cost, b.tax_rate_bps
+				coalesce(b.supplier_sku, '') AS supplier_sku, coalesce(b.unit_cost, i.unit_cost) AS unit_cost, b.tax_rate_bps, b.tax_included
 				FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id
 				LEFT JOIN supplier_item b ON b.inventory_item_id = i.id AND b.supplier_id = @supplier
 				WHERE i.tracked AND p.status <> 'archived'

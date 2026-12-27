@@ -64,6 +64,8 @@ export const purchaseOrderSchema = purchaseRowSchema.extend({
   toLocationId: z.number().int(),
   note: z.string(),
   paymentTerms: z.enum(paymentTerms).nullable(),
+  /** The unit costs, and so `goods`, are with VAT. If not, it comes on top of them. */
+  taxIncluded: z.boolean(),
   /** VAT is part of what the goods cost, for a shop that can't deduct it. */
   taxInCost: z.boolean(),
   actor: z.string().nullable(),
@@ -84,7 +86,7 @@ export const purchaseOrderSchema = purchaseRowSchema.extend({
       sku: z.string().nullable(),
       supplierSku: z.string(),
       quantity: z.number().int(),
-      /** Without VAT. */
+      /** With VAT if the order has `taxIncluded`. */
       unitCost: z.number().int(),
       /** Hundredths of a percent. */
       taxRateBps: z.number().int(),
@@ -114,6 +116,8 @@ export const purchaseItemSchema = z.object({
   unitCost: z.number().int().nullable(),
   /** Null when this supplier never sold it. */
   taxRateBps: z.number().int().nullable(),
+  /** Whether `unitCost` is with VAT. Null when this supplier never sold it. */
+  taxIncluded: z.boolean().nullable(),
 })
 export type PurchaseItem = z.infer<typeof purchaseItemSchema>
 
@@ -153,6 +157,7 @@ export type PurchaseDetailsForm = z.input<typeof purchaseDetailsSchema>
 export const purchaseFormSchema = purchaseDetailsSchema.extend({
   supplierId: idField('Chọn nhà cung cấp.'),
   toLocationId: idField('Chọn nơi nhận hàng.'),
+  taxIncluded: z.boolean(),
   taxInCost: z.boolean(),
   lines: z
     .array(
@@ -196,6 +201,7 @@ export const blankPurchase: PurchaseForm = {
   expectedOn: '',
   paymentTerms: '',
   note: '',
+  taxIncluded: false,
   taxInCost: false,
   lines: [],
   charges: [],
@@ -212,6 +218,7 @@ export const toPurchaseForm = (order: PurchaseOrder): PurchaseForm => ({
   ...toPurchaseDetails(order),
   supplierId: String(order.supplierId),
   toLocationId: String(order.toLocationId),
+  taxIncluded: order.taxIncluded,
   taxInCost: order.taxInCost,
   lines: order.lines.map((line) => ({
     inventoryItemId: line.inventoryItemId,
@@ -234,14 +241,28 @@ export function repeatPurchase(order: PurchaseOrder): PurchaseForm {
 type LineTexts = Pick<PurchaseForm['lines'][number], 'quantity' | 'unitCost' | 'taxRate'>
 
 /** What a line costs so far, counting as the API does. Something that's no number yet counts as zero. */
-export function lineTotals({ quantity, unitCost, taxRate }: LineTexts) {
+export function lineTotals({ quantity, unitCost, taxRate }: LineTexts, taxIncluded: boolean) {
   const goods = (parseMoney(unitCost) || 0) * (Number(quantity) || 0)
   const taxRateBps = Math.round((numberOf('percent', taxRate) ?? 0) * 100)
-  return { goods, tax: Math.round((goods * taxRateBps) / 10_000) }
+  return {
+    goods,
+    tax: Math.round((goods * taxRateBps) / (10_000 + (taxIncluded ? taxRateBps : 0))),
+  }
 }
 
-export function formTotals({ lines, charges }: Pick<PurchaseForm, 'lines' | 'charges'>) {
-  const each = lines.map(lineTotals)
+/** What an item cost the last time, with or without VAT as this order wants it. */
+export function lastCost({ unitCost, taxRateBps, taxIncluded }: PurchaseItem, wanted: boolean) {
+  if (unitCost === null || taxRateBps === null || taxIncluded === wanted) return unitCost
+  const rate = 1 + taxRateBps / 10_000
+  return Math.round(wanted ? unitCost * rate : unitCost / rate)
+}
+
+export function formTotals({
+  lines,
+  charges,
+  taxIncluded,
+}: Pick<PurchaseForm, 'lines' | 'charges' | 'taxIncluded'>) {
+  const each = lines.map((line) => lineTotals(line, taxIncluded))
   const goods = each.reduce((sum, line) => sum + line.goods, 0)
   const tax = each.reduce((sum, line) => sum + line.tax, 0)
   const extra = charges.reduce((sum, { kind, amount }) => {
@@ -249,5 +270,5 @@ export function formTotals({ lines, charges }: Pick<PurchaseForm, 'lines' | 'cha
     return sum + (kind === 'discount' ? -value : value)
   }, 0)
   const quantity = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0)
-  return { goods, tax, quantity, total: goods + tax + extra }
+  return { goods, tax, quantity, total: goods + (taxIncluded ? 0 : tax) + extra }
 }

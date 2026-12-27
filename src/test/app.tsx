@@ -133,6 +133,12 @@ export function fakeApi() {
       'GET /v1/colors': () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 }),
       // The orders and the dashboard can be of one of them.
       'GET /v1/channels': () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 }),
+      'GET /v1/tax-settings': () => ({
+        rateBps: 1000,
+        salesIncluded: true,
+        purchaseIncluded: false,
+        purchaseInCost: false,
+      }),
       'GET /v1/list-settings': () => ({ views: [], columns: [] }),
       'GET /v1/orders': () => ({ items: [], total: 0, page: 1, pageSize: 1, pageCount: 0 }),
     } as Record<string, Handler>,

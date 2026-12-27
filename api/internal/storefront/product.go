@@ -32,6 +32,7 @@ type Delivery struct {
 type Shop struct {
 	Currency    string     `json:"currency"`
 	TaxIncluded bool       `json:"taxIncluded" doc:"Whether the prices include VAT."`
+	TaxAdded    bool       `json:"taxAdded" doc:"Whether VAT is added to the prices at checkout. Neither: there is none."`
 	PayWithin   int64      `json:"payWithin" doc:"Minutes to pay in advance before the order is cancelled. 0 if it never is."`
 	Categories  []Place    `json:"categories" nullable:"false"`
 	Collections []Place    `json:"collections" nullable:"false"`
@@ -185,9 +186,12 @@ func (s *service) registerProducts(api huma.API) {
 }
 
 func (s *service) menu(ctx context.Context) (Shop, error) {
-	out := Shop{Currency: s.currency, TaxIncluded: s.shop.TaxIncluded && s.shop.TaxRateBps > 0, PayWithin: int64(s.payWithin / time.Minute)}
+	out := Shop{Currency: s.currency, PayWithin: int64(s.payWithin / time.Minute)}
 	channel, err := s.channelID(ctx)
 	if err != nil {
+		return out, err
+	}
+	if err := s.pool.QueryRow(ctx, `SELECT rate_bps > 0 AND sales_included, rate_bps > 0 AND NOT sales_included FROM tax_setting`).Scan(&out.TaxIncluded, &out.TaxAdded); err != nil {
 		return out, err
 	}
 	args := pgx.NamedArgs{"channel": channel, "currency": s.currency}

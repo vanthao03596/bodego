@@ -20,6 +20,8 @@ export const shopSchema = z.object({
   currency: z.string(),
   /** Whether the prices include VAT. */
   taxIncluded: z.boolean(),
+  /** Whether it's added to them at checkout. Neither: there is none. */
+  taxAdded: z.boolean(),
   /** Minutes to pay in advance before the order is cancelled. 0 if it never is. */
   payWithin: z.number(),
   categories: z.array(place),

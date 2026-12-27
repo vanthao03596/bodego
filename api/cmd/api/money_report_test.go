@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 	"uuid"
-
-	"github.com/vanthao03596/tanstack-admin/api/internal/config"
 )
 
 type paymentNumbers struct {
@@ -183,7 +181,8 @@ func checkBooks(t *testing.T, app *testApp, b *browser) {
 
 // An order that leaves in parts counts part by part, and what was taken off it never does.
 func TestBooksOfAnOrderInParts(t *testing.T) {
-	app := newTestApp(t, func(s *config.Shop) { s.TaxIncluded = true })
+	app := newTestApp(t)
+	app.taxes(t, 1000, true)
 	b, p, location := openShopIn(t, app)
 	b.want(201, "POST", "/v1/discounts", `{"title":"Odd","method":"code","kind":"amount_off_order","valueType":"fixed","value":10000,"startsAt":"2020-01-01T00:00:00Z","codes":["ODD"]}`)
 	o := place(t, b, draft(p.Variants[0].ID, 4, 1, `"ODD"`))

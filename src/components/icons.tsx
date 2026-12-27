@@ -240,6 +240,12 @@ export const ShippingIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const TaxesIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M5 21V3l2.500 1.500L10 3l2 1.500L14 3l2.500 1.500L19 3v18l-2.500-1.500L14 21l-2-1.500L10 21l-2.500-1.500zM14.500 9l-5 6M9.500 9.500h.01M14.500 14.500h.01" />
+  </Icon>
+)
+
 export const LocationsIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z" />

@@ -47,9 +47,8 @@ Change it there and nowhere else. The logo is the shop's name, in `components/he
 
 - Fill in `.env`: the address of the site (search engines are kept out without it), who runs the
   shop, the bank account, days to return things.
-- Enter prices with VAT included. The API works out how much of each order is VAT, and the pages say
-  so. Set its rate with `SHOP_TAX_RATE_BPS` in `api/.env`: 10% unless you change it, and `0` for a shop
-  that doesn't charge VAT, which also takes the mentions of it off the pages.
+- Choose under Thuế in the admin panel whether prices include VAT, and its rate. The pages say which
+  of the two it is, or nothing if there's no VAT.
 - Read and complete `src/content/policies.tsx`.
 - Put a proxy in front that limits how many requests one visitor can make.
 

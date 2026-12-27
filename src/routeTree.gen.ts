@@ -32,6 +32,7 @@ import { Route as AppPurchaseOrdersRouteRouteImport } from './routes/_app/purcha
 import { Route as AppRolesRouteImport } from './routes/_app/roles'
 import { Route as AppShippingRouteImport } from './routes/_app/shipping'
 import { Route as AppSuppliersRouteRouteImport } from './routes/_app/suppliers/route'
+import { Route as AppTaxesRouteImport } from './routes/_app/taxes'
 import { Route as AppTransfersRouteRouteImport } from './routes/_app/transfers/route'
 import { Route as AppUsersRouteRouteImport } from './routes/_app/users/route'
 import { Route as AppActivityIndexRouteImport } from './routes/_app/activity/index'
@@ -198,6 +199,11 @@ const AppShippingRoute = AppShippingRouteImport.update({
 const AppSuppliersRouteRoute = AppSuppliersRouteRouteImport.update({
   id: '/suppliers',
   path: '/suppliers',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTaxesRoute = AppTaxesRouteImport.update({
+  id: '/taxes',
+  path: '/taxes',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTransfersRouteRoute = AppTransfersRouteRouteImport.update({
@@ -494,6 +500,7 @@ export interface FileRoutesByFullPath {
   '/locations': typeof AppLocationsRoute
   '/roles': typeof AppRolesRoute
   '/shipping': typeof AppShippingRoute
+  '/taxes': typeof AppTaxesRoute
   '/users/$userId': typeof AppUsersUserIdRouteRouteWithChildren
   '/collections/$collectionId': typeof AppCollectionsCollectionIdRoute
   '/collections/new': typeof AppCollectionsNewRoute
@@ -558,6 +565,7 @@ export interface FileRoutesByTo {
   '/locations': typeof AppLocationsRoute
   '/roles': typeof AppRolesRoute
   '/shipping': typeof AppShippingRoute
+  '/taxes': typeof AppTaxesRoute
   '/collections/$collectionId': typeof AppCollectionsCollectionIdRoute
   '/collections/new': typeof AppCollectionsNewRoute
   '/customers/$customerId': typeof AppCustomersCustomerIdRoute
@@ -636,6 +644,7 @@ export interface FileRoutesById {
   '/_app/locations': typeof AppLocationsRoute
   '/_app/roles': typeof AppRolesRoute
   '/_app/shipping': typeof AppShippingRoute
+  '/_app/taxes': typeof AppTaxesRoute
   '/_app/users_/$userId': typeof AppUsersUserIdRouteRouteWithChildren
   '/_app/collections_/$collectionId': typeof AppCollectionsCollectionIdRoute
   '/_app/collections_/new': typeof AppCollectionsNewRoute
@@ -715,6 +724,7 @@ export interface FileRouteTypes {
     | '/locations'
     | '/roles'
     | '/shipping'
+    | '/taxes'
     | '/users/$userId'
     | '/collections/$collectionId'
     | '/collections/new'
@@ -779,6 +789,7 @@ export interface FileRouteTypes {
     | '/locations'
     | '/roles'
     | '/shipping'
+    | '/taxes'
     | '/collections/$collectionId'
     | '/collections/new'
     | '/customers/$customerId'
@@ -856,6 +867,7 @@ export interface FileRouteTypes {
     | '/_app/locations'
     | '/_app/roles'
     | '/_app/shipping'
+    | '/_app/taxes'
     | '/_app/users_/$userId'
     | '/_app/collections_/$collectionId'
     | '/_app/collections_/new'
@@ -1077,6 +1089,13 @@ declare module '@tanstack/react-router' {
       path: '/suppliers'
       fullPath: '/suppliers'
       preLoaderRoute: typeof AppSuppliersRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/taxes': {
+      id: '/_app/taxes'
+      path: '/taxes'
+      fullPath: '/taxes'
+      preLoaderRoute: typeof AppTaxesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/transfers': {
@@ -1637,6 +1656,7 @@ interface AppRouteChildren {
   AppLocationsRoute: typeof AppLocationsRoute
   AppRolesRoute: typeof AppRolesRoute
   AppShippingRoute: typeof AppShippingRoute
+  AppTaxesRoute: typeof AppTaxesRoute
   AppUsersUserIdRouteRoute: typeof AppUsersUserIdRouteRouteWithChildren
   AppCollectionsCollectionIdRoute: typeof AppCollectionsCollectionIdRoute
   AppCollectionsNewRoute: typeof AppCollectionsNewRoute
@@ -1697,6 +1717,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppLocationsRoute: AppLocationsRoute,
   AppRolesRoute: AppRolesRoute,
   AppShippingRoute: AppShippingRoute,
+  AppTaxesRoute: AppTaxesRoute,
   AppUsersUserIdRouteRoute: AppUsersUserIdRouteRouteWithChildren,
   AppCollectionsCollectionIdRoute: AppCollectionsCollectionIdRoute,
   AppCollectionsNewRoute: AppCollectionsNewRoute,

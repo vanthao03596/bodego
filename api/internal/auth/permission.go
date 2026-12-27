@@ -50,7 +50,7 @@ const (
 
 	ReportsView  Permission = "reports.view"
 	Export       Permission = "export"        // Any list they can see. Each export is logged.
-	SettingsEdit Permission = "settings.edit" // Channels, shipping, locations and customer groups. Everyone sees them.
+	SettingsEdit Permission = "settings.edit" // Channels, shipping, locations, taxes and customer groups. Everyone sees them.
 )
 
 // needs says which other permissions one is useless without. An order can't be
