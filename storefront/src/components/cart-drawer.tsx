@@ -1,0 +1,232 @@
+import { Link } from '@tanstack/react-router'
+import {
+  Drawer,
+  DrawerBackdrop,
+  DrawerClose,
+  DrawerContent,
+  DrawerTitle,
+} from '@ui-sdk/react/drawer'
+import { useState } from 'react'
+
+import { formatFee, formatMoney } from '../lib/format'
+import type { Cart, CartLine } from '../lib/shop'
+import { ButtonLink, iconLook } from './button'
+import { useCart } from './cart-provider'
+import { CloseIcon, MinusIcon, PlusIcon } from './icons'
+import { Photo } from './photo'
+import { useSheetSide } from './use-sheet-side'
+
+export function CartDrawer() {
+  const { cart, notice, open, setOpen, busy } = useCart()
+  const side = useSheetSide('right')
+  const lines = cart?.lines ?? []
+  return (
+    <Drawer open={open} onOpenChange={setOpen} side={side}>
+      <DrawerBackdrop />
+      <DrawerContent initialFocus="content" className="outline-none">
+        <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 md:px-6">
+          <DrawerTitle className="text-xl font-extrabold">
+            Giỏ hàng{cart && cart.count > 0 && ` (${cart.count})`}
+          </DrawerTitle>
+          <DrawerClose aria-label="Đóng giỏ hàng" className={`${iconLook} -mr-2.5`}>
+            <CloseIcon />
+          </DrawerClose>
+        </div>
+        {notice && (
+          <p role="status" className="mx-4 mb-3 rounded-md bg-tile p-3 text-sm md:mx-6">
+            {notice}
+          </p>
+        )}
+        {cart && lines.length > 0 ? (
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 md:px-6">
+              <FreeShipping cart={cart} />
+              <ul className="mt-5 flex flex-col gap-5">
+                {lines.map((line) => (
+                  <Line key={line.id} line={line} />
+                ))}
+              </ul>
+            </div>
+            <div
+              className="flex flex-col gap-3 border-t border-border px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] transition-opacity data-busy:opacity-60 md:px-6"
+              data-busy={busy || undefined}
+            >
+              <Totals cart={cart} label="Tổng tạm tính" />
+              <ButtonLink to="/dat-hang" onClick={() => setOpen(false)}>
+                Đặt hàng
+              </ButtonLink>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-col items-start gap-4 px-4 pt-2 pb-8 md:px-6">
+            <p className="text-muted-foreground">Bạn chưa chọn sản phẩm nào.</p>
+            <ButtonLink to="/san-pham" onClick={() => setOpen(false)}>
+              Xem sản phẩm
+            </ButtonLink>
+          </div>
+        )}
+      </DrawerContent>
+    </Drawer>
+  )
+}
+
+/** How much more makes delivery free. */
+function FreeShipping({ cart }: { cart: Cart }) {
+  if (cart.freeFrom === null || cart.freeFrom === 0) return null
+  const spent = cart.subtotal - cart.discountTotal
+  const left = Math.max(0, cart.freeFrom - spent)
+  return (
+    <div className="rounded-md bg-primary-subtle p-3 text-sm">
+      <p className="font-semibold">
+        {left > 0
+          ? `Mua thêm ${formatMoney(left)} để được miễn phí ship`
+          : 'Đơn này được miễn phí ship'}
+      </p>
+      <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/10">
+        <div
+          className="h-full origin-left rounded-full bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none"
+          style={{ transform: `scaleX(${Math.min(1, spent / cart.freeFrom)})` }}
+        />
+      </div>
+    </div>
+  )
+}
+
+function Line({ line }: { line: CartLine }) {
+  const { setLine, setOpen, busy } = useCart()
+  const [problem, setProblem] = useState<string>()
+  const change = async (quantity: number) => setProblem((await setLine(line.id, quantity))?.message)
+  const short = line.available !== null && line.available < line.quantity
+  const most = line.available ?? 10
+  return (
+    <li className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-3.5">
+      <Link
+        to="/san-pham/$handle"
+        params={{ handle: line.handle }}
+        search={{ v: line.variantId }}
+        onClick={() => setOpen(false)}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="aspect-[5/6] overflow-hidden rounded-md bg-tile"
+      >
+        <Photo id={line.imageId} alt="" />
+      </Link>
+      <div className="flex min-w-0 flex-col justify-between gap-2">
+        <div className="flex justify-between gap-3">
+          <div className="min-w-0">
+            <Link
+              to="/san-pham/$handle"
+              params={{ handle: line.handle }}
+              search={{ v: line.variantId }}
+              onClick={() => setOpen(false)}
+              className="font-semibold break-words hover:underline"
+            >
+              {line.title}
+            </Link>
+            {line.variantTitle && (
+              <p className="text-sm text-muted-foreground">{line.variantTitle}</p>
+            )}
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="font-semibold">
+              {formatMoney(line.unitPrice * line.quantity - line.discount)}
+            </p>
+            {line.discount > 0 && (
+              <s className="text-sm text-muted-foreground">
+                {formatMoney(line.unitPrice * line.quantity)}
+              </s>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label={`Số lượng ${line.title}`}
+            className="flex items-center rounded-md border border-gray-400"
+          >
+            <button
+              type="button"
+              aria-label="Bớt một"
+              disabled={busy || line.quantity <= 1}
+              onClick={() => change(line.quantity - 1)}
+              className={stepLook}
+            >
+              <MinusIcon width={18} height={18} />
+            </button>
+            <span aria-live="polite" className="min-w-8 text-center font-semibold tabular-nums">
+              {line.quantity}
+            </span>
+            <button
+              type="button"
+              aria-label="Thêm một"
+              disabled={busy || line.quantity >= most}
+              onClick={() => change(line.quantity + 1)}
+              className={stepLook}
+            >
+              <PlusIcon width={18} height={18} />
+            </button>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={`Bỏ ${line.title} khỏi giỏ`}
+            onClick={() => change(0)}
+            className="min-h-11 px-1 text-sm text-muted-foreground underline hover:text-foreground"
+          >
+            Bỏ
+          </button>
+        </div>
+        {(problem ?? short) && (
+          <p role="alert" className="text-sm text-sale">
+            {problem ??
+              (line.available === 0
+                ? 'Vừa hết hàng. Hãy bỏ khỏi giỏ để đặt các món khác.'
+                : `Chỉ còn ${line.available} chiếc. Hãy bớt số lượng.`)}
+          </p>
+        )}
+      </div>
+    </li>
+  )
+}
+
+const stepLook =
+  'inline-flex size-11 items-center justify-center rounded-md transition-colors hover:bg-muted active:bg-border disabled:text-gray-400 disabled:hover:bg-transparent'
+
+export function Totals({ cart, label }: { cart: Cart; label: string }) {
+  const chosen = cart.shipping.find((way) => way.id === cart.shippingId)
+  return (
+    <dl className="flex flex-col gap-1.5">
+      <Row name="Tiền hàng" value={formatMoney(cart.subtotal)} />
+      {cart.discountTotal > 0 && (
+        <Row
+          name={cart.codes.length > 0 ? `Giảm giá (${cart.codes.join(', ')})` : 'Giảm giá'}
+          value={`-${formatMoney(cart.discountTotal)}`}
+        />
+      )}
+      {chosen && <Row name="Phí ship" value={formatFee(cart.shippingTotal)} />}
+      {cart.taxTotal > 0 && <Row name="Thuế VAT" value={formatMoney(cart.taxTotal)} />}
+      <Row name={label} value={formatMoney(cart.total)} strong />
+      <TaxIncluded taxTotal={cart.taxTotal} />
+    </dl>
+  )
+}
+
+/** Without a tax of its own, the prices already include it. */
+export function TaxIncluded({ taxTotal }: { taxTotal: number }) {
+  if (taxTotal > 0) return null
+  return (
+    <div className="text-right text-sm text-muted-foreground">
+      <dt className="sr-only">Thuế</dt>
+      <dd>Đã gồm VAT</dd>
+    </div>
+  )
+}
+
+export function Row({ name, value, strong }: { name: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-3 ${strong ? 'pt-1 text-lg font-semibold' : ''}`}>
+      <dt>{name}</dt>
+      <dd className="shrink-0 tabular-nums">{value}</dd>
+    </div>
+  )
+}

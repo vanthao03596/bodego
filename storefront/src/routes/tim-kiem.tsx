@@ -1,0 +1,33 @@
+import { createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
+
+import { SearchForm } from '../components/header'
+import { Listing } from '../components/listing'
+import { pageHead } from '../lib/head'
+import { listInput, listingSearch } from '../lib/listing-search'
+import { getProducts } from '../shop/products.functions'
+
+export const Route = createFileRoute('/tim-kiem')({
+  validateSearch: listingSearch.extend({
+    // A search for 501 arrives as a number.
+    q: z.coerce.string().trim().max(100).optional().catch(undefined),
+  }),
+  loaderDeps: ({ search }) => search,
+  loader: ({ deps: { q, ...rest } }) => getProducts({ data: { ...listInput(rest), q } }),
+  head: ({ matches }) =>
+    pageHead(matches, { title: 'Tìm sản phẩm', path: '/tim-kiem', hidden: true }),
+  component: SearchPage,
+})
+
+function SearchPage() {
+  const { q, ...search } = Route.useSearch()
+  return (
+    <Listing
+      title={q ? `Kết quả cho “${q}”` : 'Tìm sản phẩm'}
+      products={Route.useLoaderData()}
+      search={search}
+    >
+      <SearchForm initial={q} focus={!q} className="flex md:hidden" />
+    </Listing>
+  )
+}

@@ -1,0 +1,303 @@
+import { createFileRoute, useRouter } from '@tanstack/react-router'
+import {
+  Accordion,
+  AccordionHeader,
+  AccordionItem,
+  AccordionPanel,
+  AccordionTrigger,
+} from '@ui-sdk/react/accordion'
+import { useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { z } from 'zod'
+
+import { Button, Link } from '../../components/button'
+import { useCart } from '../../components/cart-provider'
+import { CashIcon, SwapIcon, TruckIcon } from '../../components/icons'
+import { ProductCard, cardGrid } from '../../components/product-card'
+import { arrival, formatFee, formatMoney, howLong, percentOff } from '../../lib/format'
+import { pageHead } from '../../lib/head'
+import type { Product } from '../../lib/shop'
+import { useShop } from '../../lib/use-shop'
+import { choose, findVariant, firstChoices, photoOf } from '../../lib/variants'
+import { getProduct } from '../../shop/products.functions'
+import { Gallery } from './-components/gallery'
+import { OptionPicker } from './-components/option-picker'
+
+export const Route = createFileRoute('/san-pham/$handle/')({
+  // The variant to show, for links from the cart.
+  validateSearch: z.object({ v: z.number().int().optional().catch(undefined) }),
+  loader: ({ params }) => getProduct({ data: { handle: params.handle } }),
+  head: ({ matches, loaderData: product, params }) => {
+    const image = product?.images.at(0)
+    return pageHead(matches, {
+      title: product?.title,
+      path: `/san-pham/${params.handle}`,
+      description: product && plainText(product.description).slice(0, 160),
+      image: image && `/images/${image.id}`,
+    })
+  },
+  component: ProductPage,
+})
+
+const plainText = (html: string) =>
+  html
+    .replaceAll(/<[^>]+>/g, ' ')
+    .replaceAll(/&nbsp;|\s+/g, ' ')
+    .replaceAll('&amp;', '&')
+    .trim()
+
+function ProductPage() {
+  const product = Route.useLoaderData()
+  const { v } = Route.useSearch()
+  // Another product, or another variant from the cart, starts the choices over.
+  return <Details key={`${product.id}-${v}`} product={product} asked={v} />
+}
+
+function Details({ product, asked }: { product: Product; asked?: number }) {
+  const { shop, site } = useShop()
+  const { add, setOpen } = useCart()
+  const router = useRouter()
+  const [choices, setChoices] = useState(() => firstChoices(product, asked))
+  const [problem, setProblem] = useState<string>()
+  const options = useRef<HTMLDivElement>(null)
+
+  const variant = findVariant(product, choices)
+  const missing = product.options.findIndex((_, index) => choices[index] === undefined)
+  // Everything is gone, or every size of the chosen color is.
+  const soldOut = product.variants.every(
+    (one) =>
+      one.available === 0 ||
+      choices.some((choice, index) => choice !== undefined && choice !== one.optionValues[index]),
+  )
+  const prices = product.variants.map((one) => one.price)
+  const price = variant?.price ?? Math.min(...prices)
+  const before = variant
+    ? variant.compareAtPrice
+    : (product.variants.find((one) => one.price === price)?.compareAtPrice ?? null)
+  const from = !variant && Math.max(...prices) > price
+
+  const pick = (option: number, value: string) => {
+    setProblem(undefined)
+    setChoices((now) => choose(product, now, option, value))
+  }
+  const buy = async () => {
+    if (!variant) {
+      // The bar at the bottom of a phone is far from the sizes: go there.
+      const group = options.current?.children[missing]
+      group?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      group?.querySelector<HTMLElement>('[role="radio"], button')?.focus({ preventScroll: true })
+      setProblem(`Chọn ${product.options[missing].name.toLowerCase()} trước khi thêm vào giỏ.`)
+      return
+    }
+    const refusal = await add(variant.id, 1)
+    setProblem(refusal?.message)
+    if (!refusal) setOpen(true)
+    // Something was sold in the meantime: show what is left.
+    else if (refusal.status === 409) await router.invalidate()
+  }
+  const label = soldOut
+    ? 'Hết hàng'
+    : missing >= 0
+      ? `Chọn ${product.options[missing].name.toLowerCase()}`
+      : 'Thêm vào giỏ'
+  const buyButton = (className: string) => (
+    <Button onClick={buy} disabled={soldOut} className={className}>
+      {label}
+    </Button>
+  )
+  const way = shop.deliveries.at(0)
+
+  return (
+    <>
+      <main className="pb-10 md:pt-6 md:pb-16">
+        <script
+          type="application/ld+json"
+          // Everything in it is JSON, and "<" can't end the script.
+          dangerouslySetInnerHTML={{ __html: structuredData(product, site.url, shop.currency) }}
+        />
+        {product.category && product.categorySlug && (
+          <nav aria-label="Đường dẫn" className="shell mb-3 hidden text-sm md:block">
+            <Link
+              to="/danh-muc/$slug"
+              params={{ slug: product.categorySlug }}
+              className="text-muted-foreground hover:underline"
+            >
+              {product.category}
+            </Link>
+          </nav>
+        )}
+        <div className="md:shell md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] md:items-start md:gap-10">
+          <Gallery
+            title={product.title}
+            images={product.images}
+            active={photoOf(product, choices)}
+          />
+          <div className="shell flex flex-col gap-5 pt-5 md:sticky md:top-24 md:px-0 md:pt-0">
+            <div>
+              <h1 className="text-2xl leading-snug font-extrabold md:text-3xl">{product.title}</h1>
+              <p aria-live="polite" className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5">
+                <span className="text-2xl font-extrabold">
+                  {from && <span className="text-base font-normal">Từ </span>}
+                  {formatMoney(price)}
+                </span>
+                {before && percentOff(price, before) > 0 && (
+                  <>
+                    <s className="text-muted-foreground">
+                      <span className="sr-only">Giá trước đây </span>
+                      {formatMoney(before)}
+                    </s>
+                    <span className="text-sm font-semibold text-sale">
+                      -{percentOff(price, before)}%
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+            {product.options.length > 0 && (
+              <div ref={options} className="flex flex-col gap-5">
+                {product.options.map((option, index) => (
+                  <OptionPicker
+                    key={option.name}
+                    product={product}
+                    choices={choices}
+                    index={index}
+                    onPick={(value) => pick(index, value)}
+                  />
+                ))}
+              </div>
+            )}
+            {variant &&
+              variant.available !== null &&
+              variant.available > 0 &&
+              variant.available <= 3 && (
+                <p className="text-sm font-semibold text-sale">Chỉ còn {variant.available} chiếc</p>
+              )}
+            {problem && (
+              <p role="alert" className="text-sm font-semibold text-sale">
+                {problem}
+              </p>
+            )}
+            <div className="hidden md:grid">{buyButton('')}</div>
+            <ul className="flex flex-col gap-2.5 rounded-md bg-tile p-4 text-sm">
+              {way && (
+                <Fact icon={<TruckIcon width={20} height={20} />}>
+                  {arrival(way) ? (
+                    <>
+                      Đặt hôm nay, nhận khoảng <strong>{arrival(way)}</strong>.{' '}
+                    </>
+                  ) : (
+                    'Giao toàn quốc. '
+                  )}
+                  Ship {formatFee(way.price)}
+                  {way.freeFrom !== null && `, miễn phí cho đơn từ ${formatMoney(way.freeFrom)}`}.
+                </Fact>
+              )}
+              {site.returnDays > 0 && (
+                <Fact icon={<SwapIcon width={20} height={20} />}>
+                  Đổi trả trong {site.returnDays} ngày
+                </Fact>
+              )}
+              <Fact icon={<CashIcon width={20} height={20} />}>
+                Trả tiền khi nhận hàng{site.transfer && ' hoặc chuyển khoản'}
+              </Fact>
+            </ul>
+            <Accordion multiple defaultValue={['mo-ta']}>
+              {product.description && (
+                <Fold value="mo-ta" title="Mô tả">
+                  {/* The API only keeps harmless tags. */}
+                  <div
+                    className="prose"
+                    dangerouslySetInnerHTML={{ __html: product.description }}
+                  />
+                </Fold>
+              )}
+              <Fold value="giao-hang" title="Giao hàng và đổi trả">
+                <div className="prose">
+                  <ul>
+                    {shop.deliveries.map((one) => (
+                      <li key={one.name}>
+                        {one.name}: {formatFee(one.price)}
+                        {howLong(one) && `, ${howLong(one)}`}
+                      </li>
+                    ))}
+                    {site.returnDays > 0 && (
+                      <li>Đổi trả trong {site.returnDays} ngày từ lúc nhận hàng</li>
+                    )}
+                  </ul>
+                  <p>
+                    <Link
+                      to="/chinh-sach/$page"
+                      params={{ page: 'doi-tra' }}
+                      className="text-primary underline"
+                    >
+                      Xem cách đổi trả
+                    </Link>
+                  </p>
+                </div>
+              </Fold>
+            </Accordion>
+          </div>
+        </div>
+        {product.related.length > 0 && (
+          <section className="shell mt-10 md:mt-16">
+            <h2 className="mb-4 text-xl font-extrabold md:text-2xl">Mặc cùng</h2>
+            <ul className={cardGrid}>
+              {product.related.map((other) => (
+                <li key={other.id}>
+                  <ProductCard product={other} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </main>
+      <section
+        aria-label="Mua"
+        className="sticky bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:hidden"
+      >
+        <p className="shrink-0 text-lg font-semibold">{formatMoney(price)}</p>
+        {buyButton('min-w-40 flex-1')}
+      </section>
+    </>
+  )
+}
+
+function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className="shrink-0">{icon}</span>
+      <span>{children}</span>
+    </li>
+  )
+}
+
+function Fold({ value, title, children }: { value: string; title: string; children: ReactNode }) {
+  return (
+    <AccordionItem value={value}>
+      <AccordionHeader aria-level={2}>
+        <AccordionTrigger className="min-h-13 text-base font-semibold">{title}</AccordionTrigger>
+      </AccordionHeader>
+      <AccordionPanel className="pb-4 text-base">{children}</AccordionPanel>
+    </AccordionItem>
+  )
+}
+
+/** What Google needs to show the price and stock in its results. */
+function structuredData(product: Product, url: string, currency: string) {
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.title,
+    description: plainText(product.description),
+    image: url ? product.images.map((image) => `${url}/images/${image.id}`) : undefined,
+    offers: product.variants.map((variant) => ({
+      '@type': 'Offer',
+      name: variant.optionValues.join(' / ') || undefined,
+      price: variant.price,
+      priceCurrency: currency,
+      availability: `https://schema.org/${variant.available === 0 ? 'OutOfStock' : 'InStock'}`,
+      url: url ? `${url}/san-pham/${product.handle}?v=${variant.id}` : undefined,
+    })),
+  }
+  return JSON.stringify(data).replaceAll('<', String.raw`\u003c`)
+}

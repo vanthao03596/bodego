@@ -1,0 +1,205 @@
+import { z } from 'zod'
+
+/** What the API answers. The Go side is in `api/internal/storefront`. */
+
+const id = z.number().int()
+const money = z.number().int()
+const imageId = z.string().nullable()
+
+const swatch = z.object({
+  name: z.string(),
+  hex: z.string().nullable(),
+  hex2: z.string().nullable(),
+})
+export type Swatch = z.infer<typeof swatch>
+
+const place = z.object({ slug: z.string(), title: z.string(), imageId })
+export type Place = z.infer<typeof place>
+
+export const shopSchema = z.object({
+  currency: z.string(),
+  categories: z.array(place),
+  collections: z.array(place),
+  deliveries: z.array(
+    z.object({
+      name: z.string(),
+      price: money,
+      freeFrom: money.nullable(),
+      minDays: z.number().nullable(),
+      maxDays: z.number().nullable(),
+    }),
+  ),
+})
+export type Shop = z.infer<typeof shopSchema>
+export type Delivery = Shop['deliveries'][number]
+
+const card = z.object({
+  id,
+  handle: z.string(),
+  title: z.string(),
+  price: money,
+  compareAtPrice: money.nullable(),
+  ranges: z.boolean(),
+  imageId,
+  imageAlt: z.string(),
+  colors: z.array(swatch),
+  soldOut: z.boolean(),
+})
+export type Card = z.infer<typeof card>
+
+export const listingSchema = z.object({
+  title: z.string(),
+  items: z.array(card),
+  total: z.number(),
+  pageCount: z.number(),
+  facets: z.array(z.object({ name: z.string(), display: z.string(), values: z.array(swatch) })),
+})
+export type Listing = z.infer<typeof listingSchema>
+export type Facet = Listing['facets'][number]
+
+export const productSchema = z.object({
+  id,
+  handle: z.string(),
+  title: z.string(),
+  description: z.string(),
+  category: z.string().nullable(),
+  categorySlug: z.string().nullable(),
+  images: z.array(z.object({ id: z.string(), alt: z.string() })),
+  options: z.array(
+    z.object({
+      name: z.string(),
+      display: z.enum(['buttons', 'dropdown', 'color', 'image']),
+      values: z.array(swatch),
+    }),
+  ),
+  variants: z.array(
+    z.object({
+      id,
+      optionValues: z.array(z.string()),
+      price: money,
+      compareAtPrice: money.nullable(),
+      imageId,
+      available: z.number().nullable(),
+    }),
+  ),
+  related: z.array(card),
+})
+export type Product = z.infer<typeof productSchema>
+export type Variant = Product['variants'][number]
+export type Option = Product['options'][number]
+
+export const cartSchema = z.object({
+  id: z.string(),
+  lines: z.array(
+    z.object({
+      id,
+      variantId: id,
+      handle: z.string(),
+      title: z.string(),
+      variantTitle: z.string(),
+      imageId,
+      quantity: z.number(),
+      available: z.number().nullable(),
+      unitPrice: money,
+      compareAtPrice: money.nullable(),
+      discount: money,
+    }),
+  ),
+  codes: z.array(z.string()),
+  shipping: z.array(
+    z.object({
+      id,
+      name: z.string(),
+      price: money,
+      minDays: z.number().nullable(),
+      maxDays: z.number().nullable(),
+    }),
+  ),
+  shippingId: id,
+  needsShipping: z.boolean(),
+  details: z.object({
+    name: z.string(),
+    phone: z.string(),
+    address1: z.string(),
+    ward: z.string(),
+    city: z.string(),
+    note: z.string(),
+  }),
+  count: z.number(),
+  subtotal: money,
+  discountTotal: money,
+  shippingTotal: money,
+  taxTotal: money,
+  total: money,
+  freeFrom: money.nullable(),
+  inStock: z.boolean(),
+  notice: z.string(),
+})
+export type Cart = z.infer<typeof cartSchema>
+export type CartLine = Cart['lines'][number]
+
+export const orderSchema = z.object({
+  number: z.string(),
+  placedAt: z.string(),
+  cancelledAt: z.string().nullable(),
+  paymentMethod: z.string(),
+  paid: z.boolean(),
+  due: money,
+  address: z.object({
+    first_name: z.string().default(''),
+    last_name: z.string().default(''),
+    phone: z.string().default(''),
+    address1: z.string().default(''),
+    ward: z.string().default(''),
+    city: z.string().default(''),
+  }),
+  lines: z.array(
+    z.object({
+      title: z.string(),
+      variantTitle: z.string(),
+      quantity: z.number(),
+      unitPrice: money,
+      imageId,
+    }),
+  ),
+  parcels: z.array(
+    z.object({
+      carrier: z.string(),
+      trackingNumber: z.string(),
+      status: z.enum(['in_transit', 'delivered', 'refused']),
+      sentAt: z.string(),
+      changedAt: z.string().nullable(),
+    }),
+  ),
+  shipped: z.boolean(),
+  shippingName: z.string(),
+  minDays: z.number().nullable(),
+  maxDays: z.number().nullable(),
+  subtotal: money,
+  discountTotal: money,
+  shippingTotal: money,
+  taxTotal: money,
+  total: money,
+})
+export type Order = z.infer<typeof orderSchema>
+
+/** What a form sends when the customer orders. The API checks it again. */
+export const detailsSchema = z.object({
+  name: z.string().max(150),
+  phone: z.string().max(30),
+  address1: z.string().max(300),
+  ward: z.string().max(100),
+  city: z.string().max(100),
+  note: z.string().max(1000),
+  shippingId: z.number().int().min(0),
+})
+export type Details = z.infer<typeof detailsSchema>
+
+/** An answer that a customer can run into: it says what to do, next to the field it is about. */
+export interface Refusal {
+  ok: false
+  status: number
+  message: string
+  field?: string
+}
+export type Result<T> = { ok: true; value: T } | Refusal

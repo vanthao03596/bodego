@@ -1,0 +1,115 @@
+import { useState } from 'react'
+import { encode } from 'uqr'
+
+import { Button, iconLook } from '../../../components/button'
+import { CheckIcon, CopyIcon } from '../../../components/icons'
+import { formatMoney } from '../../../lib/format'
+
+interface Transfer {
+  bank: string
+  account: string
+  holder: string
+  amount: number
+  note: string
+  code: string
+}
+
+/** How to pay by bank transfer: the code to scan, and the same by hand. */
+export function TransferBox({ transfer }: { transfer: Transfer }) {
+  const { data } = encode(transfer.code, { ecc: 'M', border: 2 })
+  const path = data
+    .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')))
+    .join('')
+  return (
+    <>
+      <div className="flex flex-col items-center gap-4 rounded-lg bg-hero p-6">
+        <svg
+          role="img"
+          aria-label={`Mã QR chuyển ${formatMoney(transfer.amount)}, nội dung ${transfer.note}`}
+          viewBox={`0 0 ${data.length} ${data.length}`}
+          shapeRendering="crispEdges"
+          className="w-full max-w-64 rounded-md bg-white"
+        >
+          <path d={path} />
+        </svg>
+        {/* On one phone the code can't be scanned. Bank apps read it from a picture instead. */}
+        <Button look="outline" onClick={() => saveImage(data, `ma-qr-${transfer.note}.png`)}>
+          Lưu ảnh mã QR
+        </Button>
+      </div>
+      <dl className="-mt-2 divide-y divide-border">
+        {transfer.bank && <Line name="Ngân hàng" value={transfer.bank} />}
+        <Line name="Số tài khoản" value={transfer.account} copy={transfer.account} />
+        {transfer.holder && <Line name="Chủ tài khoản" value={transfer.holder} />}
+        <Line name="Số tiền" value={formatMoney(transfer.amount)} copy={String(transfer.amount)} />
+        <Line name="Nội dung" value={transfer.note} copy={transfer.note} />
+      </dl>
+      <p role="status" className="flex gap-3 rounded-md bg-tile p-3.5">
+        <span
+          aria-hidden="true"
+          className="mt-2 size-2.5 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
+        />
+        <span>
+          <strong className="font-semibold">Đang chờ chuyển khoản.</strong> Trang này tự đổi khi
+          shop xác nhận đã nhận tiền.
+        </span>
+      </p>
+    </>
+  )
+}
+
+function Line({ name, value, copy }: { name: string; value: string; copy?: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="flex min-h-14 items-center gap-2 py-1.5">
+      <div className="min-w-0 flex-1">
+        <dt className="text-sm text-muted-foreground">{name}</dt>
+        <dd className="font-semibold break-words">{value}</dd>
+      </div>
+      {copy && (
+        <button
+          type="button"
+          aria-label={copied ? `Đã chép ${name.toLowerCase()}` : `Chép ${name.toLowerCase()}`}
+          onClick={async () => {
+            await navigator.clipboard.writeText(copy)
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
+          }}
+          className={`${iconLook} text-primary`}
+        >
+          {copied ? <CheckIcon width={20} height={20} /> : <CopyIcon width={20} height={20} />}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Hands the code over as a picture: phones offer to save it to the photos, others download it. */
+async function saveImage(cells: Array<Array<boolean>>, name: string) {
+  const size = 16
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = cells.length * size
+  const draw = canvas.getContext('2d')
+  if (!draw) return
+  draw.fillStyle = '#fff'
+  draw.fillRect(0, 0, canvas.width, canvas.height)
+  draw.fillStyle = '#000'
+  cells.forEach((row, y) =>
+    row.forEach((dark, x) => {
+      if (dark) draw.fillRect(x * size, y * size, size, size)
+    }),
+  )
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
+  if (!blob) return
+  const file = new File([blob], name, { type: 'image/png' })
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    // Closing the share sheet isn't a failure.
+    await navigator.share({ files: [file] }).catch(() => undefined)
+    return
+  }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(link.href)
+}

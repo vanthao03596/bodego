@@ -1,0 +1,42 @@
+name: Storefront
+
+on:
+  pull_request:
+    paths:
+      [storefront/**, src/features/customers/vietnam-units.json, .github/workflows/storefront.yml]
+  push:
+    branches: [main]
+    paths:
+      [storefront/**, src/features/customers/vietnam-units.json, .github/workflows/storefront.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storefront-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: storefront
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: storefront/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: storefront/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm test
+      - run: pnpm build # includes the type-check
+      - run: pnpm lint --format=github # after the build, which writes routeTree.gen.ts
+      - name: Check that routeTree.gen.ts is committed and up to date
+        run: git diff --exit-code src/routeTree.gen.ts

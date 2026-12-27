@@ -1,6 +1,8 @@
 @import '@ui-sdk/core/layer.css';
 @import 'tailwindcss' source('../');
 @import '@ui-sdk/core/web.css' layer(components);
+/* The shop's website has a stylesheet of its own. */
+@source not '../storefront';
 
 /*
  * The theme. To change how the panel looks, change this block and nothing else: ui-sdk's parts read

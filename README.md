@@ -92,6 +92,12 @@ Short lists (locations, customer groups) are one page with a dialog. The `_app.t
 layout has the auth guard and the app shell. The Vite plugin generates
 `src/routeTree.gen.ts` (don't edit it) and splits each route into its own chunk.
 
+## The shop's website
+
+`storefront/` is the website where customers order: a TanStack Start app with its own packages. Its
+[README](storefront/README.md) explains how to run it. It uses the API's public routes under
+`/v1/store`, in `api/internal/storefront`, which need no login: whatever they return, anyone can read.
+
 ## API conventions
 
 | Request                                                        | Response                                                          |

@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react", "jsx-a11y", "import", "promise", "vitest"],
+  "jsPlugins": ["@tanstack/eslint-plugin-router"],
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-misused-promises": [
+      "error",
+      { "checksVoidReturn": { "attributes": false, "properties": false } }
+    ],
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "@tanstack/router/create-route-property-order": "error",
+    "@tanstack/router/route-param-names": "error"
+  },
+  "ignorePatterns": [".output", "src/routeTree.gen.ts"]
+}

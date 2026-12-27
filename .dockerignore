@@ -10,3 +10,6 @@ api/bin
 api/dev
 *.md
 **/*.md
+**/.output
+**/.tanstack
+**/.nitro

@@ -1,0 +1,206 @@
+@import '@fontsource/be-vietnam-pro/400.css';
+@import '@fontsource/be-vietnam-pro/600.css';
+@import '@fontsource/be-vietnam-pro/800.css';
+@import '@ui-sdk/core/layer.css';
+@import 'tailwindcss' source('./');
+@import '@ui-sdk/core/web.css' layer(components);
+
+/*
+ * The theme. To change how the shop looks, change this block and nothing else: ui-sdk's parts read
+ * the `--ui-*` tokens, and the classes (`bg-tile`, `text-muted-foreground`...) come from it too.
+ */
+:root {
+  color-scheme: light;
+
+  /* The brand: buttons, links, what is chosen, focus rings. White text on it needs 4.5:1. */
+  --ui-primary: var(--color-blue-600);
+  --ui-primary-foreground: var(--color-white);
+  /* A chosen card. */
+  --primary-subtle: color-mix(in oklab, var(--ui-primary) 6%, white);
+  /* The top of the home page. */
+  --hero: color-mix(in oklab, var(--ui-primary) 22%, white);
+
+  /* The bar at the top, chosen filters and sizes. */
+  --ink: var(--color-gray-900);
+  /* Behind photos and in boxes. */
+  --tile: #f1f4f8;
+  --sale: #b42318;
+
+  --ui-background: var(--color-white);
+  --ui-foreground: var(--ink);
+  --ui-muted: var(--color-gray-100);
+  --ui-muted-foreground: var(--color-gray-600);
+  --ui-border: var(--color-gray-200);
+  --ui-input: var(--color-gray-500);
+  --ui-ring: var(--ui-primary);
+  --ui-ring-border: var(--ui-primary);
+  --ui-destructive: var(--sale);
+  --ui-overlay: rgb(17 24 39 / 0.5);
+
+  /* Corners of buttons, fields and photos. Use a unit, also for 0px. */
+  --ui-radius: 0.5rem;
+  --ui-font-size: 1rem;
+  --ui-line-height: 1.5;
+  --ui-font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+
+  /* Heights of buttons, fields and what is tapped. */
+  --control-height: 3rem;
+}
+
+@theme inline {
+  --font-sans: var(--ui-font-sans);
+  --color-background: var(--ui-background);
+  --color-foreground: var(--ui-foreground);
+  --color-muted: var(--ui-muted);
+  --color-muted-foreground: var(--ui-muted-foreground);
+  --color-border: var(--ui-border);
+  --color-input: var(--ui-input);
+  --color-primary: var(--ui-primary);
+  --color-primary-foreground: var(--ui-primary-foreground);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-hero: var(--hero);
+  --color-ink: var(--ink);
+  --color-tile: var(--tile);
+  --color-sale: var(--sale);
+  --spacing-control: var(--control-height);
+  --radius-md: var(--ui-radius);
+  --radius-sm: calc(var(--ui-radius) * 2 / 3);
+  --radius-lg: calc(var(--ui-radius) * 3 / 2);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-block: 5rem 6rem;
+  }
+  body {
+    font-family: var(--ui-font-sans);
+    background: var(--ui-background);
+    color: var(--ui-foreground);
+    /* A name without spaces must not make the page wider than the phone. */
+    overflow-wrap: anywhere;
+  }
+  button,
+  a,
+  label,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+  button,
+  [role='radio'] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+/* The page's width and its margins, which keep clear of a phone's notch. */
+@utility shell {
+  width: 100%;
+  max-width: 75rem;
+  margin-inline: auto;
+  padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  @media (width >= 48rem) {
+    padding-inline: 1.5rem;
+  }
+}
+
+/* A row that scrolls sideways to the edges of the screen, without a scrollbar. */
+@utility strip {
+  /* Holds what is only for screen readers, which would widen the page otherwise. */
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-inline: -1rem;
+  padding-inline: 1rem;
+  scroll-padding-inline: 1rem;
+}
+
+/* A product's description, which the shop writes in the admin panel. */
+@utility prose {
+  & > * + * {
+    margin-top: 0.75rem;
+  }
+  & ul {
+    list-style: disc;
+    padding-inline-start: 1.25rem;
+  }
+  & ol {
+    list-style: decimal;
+    padding-inline-start: 1.25rem;
+  }
+  & a {
+    color: var(--ui-primary);
+    text-decoration: underline;
+  }
+  & :is(h2, h3) {
+    font-weight: 600;
+  }
+}
+
+@layer components {
+  a {
+    color: inherit;
+    text-decoration: none;
+    &:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  /* Fields are as high as buttons, and big enough that iPhones don't zoom in on them. */
+  [data-slot='input'],
+  [data-slot='combobox-input'],
+  [data-slot='textarea'],
+  [data-slot='select-trigger'] {
+    width: 100%;
+    padding-inline: 0.875rem;
+    font-size: 1rem;
+  }
+  [data-slot='input'],
+  [data-slot='combobox-input'],
+  [data-slot='select-trigger'] {
+    height: var(--control-height);
+  }
+  [data-slot='field'] {
+    gap: 0.375rem;
+  }
+  [data-slot='field-label'] {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  [data-slot='field-error'] {
+    font-size: 0.875rem;
+  }
+
+  [data-slot='accordion'] {
+    max-width: none;
+  }
+
+  [data-slot='drawer-content'] {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    &[data-side='bottom'] {
+      max-width: none;
+      max-height: 90dvh;
+      border-radius: 1rem 1rem 0 0;
+    }
+    &[data-side='right'] {
+      width: 27.5rem;
+      max-width: 100vw;
+    }
+  }
+}

@@ -31,9 +31,11 @@ type Config struct {
 type Shop struct {
 	Currency   string // ISO 4217 code. Amounts are in its smallest unit.
 	Timezone   string // Decides when a day starts in reports.
-	TaxRateBps int64  // 1000 = 10%, added on top of prices.
+	TaxRateBps int64  // 1000 = 10%, added on top of prices. 0 when prices already include it.
 	// Orders to be paid in advance are cancelled when they aren't by then. 0 = never.
 	CancelUnpaidAfter time.Duration
+	// The sales channel of the shop's website: what is on sale there, at which prices.
+	WebChannel string
 }
 
 // Load reads the settings through getenv (usually os.Getenv) and reports every
@@ -67,6 +69,8 @@ func Load(getenv func(string) string) (Config, error) {
 		Shop: Shop{
 			Currency: optional("SHOP_CURRENCY", "VND"),
 			Timezone: optional("SHOP_TIMEZONE", "Asia/Ho_Chi_Minh"),
+
+			WebChannel: optional("SHOP_WEB_CHANNEL", "Website"),
 		},
 	}
 	if u, err := url.Parse(cfg.BaseURL); cfg.BaseURL != "" &&
@@ -86,7 +90,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if _, err := time.LoadLocation(cfg.Shop.Timezone); err != nil {
 		errs = append(errs, errors.New("SHOP_TIMEZONE must be a name such as Asia/Ho_Chi_Minh"))
 	}
-	if cfg.Shop.TaxRateBps, err = strconv.ParseInt(optional("SHOP_TAX_RATE_BPS", "1000"), 10, 64); err != nil || cfg.Shop.TaxRateBps < 0 || cfg.Shop.TaxRateBps > 10_000 {
+	if cfg.Shop.TaxRateBps, err = strconv.ParseInt(optional("SHOP_TAX_RATE_BPS", "0"), 10, 64); err != nil || cfg.Shop.TaxRateBps < 0 || cfg.Shop.TaxRateBps > 10_000 {
 		errs = append(errs, errors.New("SHOP_TAX_RATE_BPS must be between 0 and 10000 (1000 = 10%)"))
 	}
 	if cfg.Shop.CancelUnpaidAfter, err = time.ParseDuration(optional("SHOP_CANCEL_UNPAID_AFTER", "0")); err != nil || cfg.Shop.CancelUnpaidAfter < 0 {

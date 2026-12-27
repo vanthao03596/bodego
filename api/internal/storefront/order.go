@@ -1,0 +1,160 @@
+package storefront
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+	"uuid"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
+	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+)
+
+// Order is an order as its customer sees it.
+type Order struct {
+	Number        string           `json:"number"`
+	PlacedAt      time.Time        `json:"placedAt"`
+	CancelledAt   *time.Time       `json:"cancelledAt"`
+	PaymentMethod string           `json:"paymentMethod"`
+	Paid          bool             `json:"paid"`
+	Due           int64            `json:"due" doc:"What is left to pay."`
+	Address       customer.Address `json:"address" doc:"Only the ward and the city for someone who looked the order up."`
+	Lines         []OrderLine      `json:"lines" nullable:"false"`
+	Parcels       []Parcel         `json:"parcels" nullable:"false"`
+	Shipped       bool             `json:"shipped" doc:"Whether everything is on its way."`
+	ShippingName  string           `json:"shippingName"`
+	MinDays       *int64           `json:"minDays"`
+	MaxDays       *int64           `json:"maxDays"`
+	Subtotal      int64            `json:"subtotal"`
+	DiscountTotal int64            `json:"discountTotal"`
+	ShippingTotal int64            `json:"shippingTotal"`
+	TaxTotal      int64            `json:"taxTotal"`
+	Total         int64            `json:"total"`
+}
+
+// OrderLine is one product in an order.
+type OrderLine struct {
+	Title        string     `json:"title"`
+	VariantTitle string     `json:"variantTitle"`
+	Quantity     int64      `json:"quantity"`
+	UnitPrice    int64      `json:"unitPrice"`
+	ImageID      *uuid.UUID `json:"imageId"`
+}
+
+// Parcel is a part of the order that was sent.
+type Parcel struct {
+	Carrier        string     `json:"carrier"`
+	TrackingNumber string     `json:"trackingNumber"`
+	Status         string     `json:"status" enum:"in_transit,delivered,refused"`
+	SentAt         time.Time  `json:"sentAt"`
+	ChangedAt      *time.Time `json:"changedAt"`
+}
+
+type lookupBody struct {
+	Number string `json:"number" minLength:"1" maxLength:"20"`
+	Phone  string `json:"phone" minLength:"1" maxLength:"30"`
+}
+
+func (s *service) registerOrders(api huma.API) {
+	handle(api, http.MethodGet, "/carts/{id}/order", "Get the order a cart became", func(ctx context.Context, in *cartID) (*rest.Output[Order], error) {
+		return rest.Reply(s.orderOf(ctx, in.ID))
+	})
+	handle(api, http.MethodPost, "/orders/lookup", "Find an order by its number and phone number", func(ctx context.Context, in *rest.Input[lookupBody]) (*rest.Output[Order], error) {
+		return rest.Reply(s.lookup(ctx, in.Body))
+	})
+}
+
+func (s *service) orderOf(ctx context.Context, cart string) (Order, error) {
+	return s.order(ctx, `o.cart_id = $1 AND NOT EXISTS (SELECT 1 FROM cart WHERE id = $1 AND draft)`, cart)
+}
+
+func (s *service) lookup(ctx context.Context, in lookupBody) (Order, error) {
+	number := "#" + strings.TrimLeft(strings.TrimSpace(in.Number), "#")
+	phone, err := customer.NormalizePhone(in.Phone)
+	if err != nil {
+		return Order{}, err
+	}
+	if !s.lookups.allow(number, time.Now()) {
+		return Order{}, huma.Error429TooManyRequests("Bạn đã thử nhiều lần. Hãy đợi 15 phút, hoặc nhắn shop để được giúp.")
+	}
+	order, err := s.order(ctx, `o.number = $1 AND $2 IN (o.phone, o.shipping_address->>'phone')`, number, phone)
+	if err != nil {
+		// One answer for a wrong number and a wrong phone, so that nobody learns which orders exist.
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Order{}, huma.Error404NotFound("Không tìm thấy đơn này. Kiểm tra lại mã đơn và số điện thoại lúc đặt.")
+		}
+		return Order{}, err
+	}
+	s.lookups.forget(number)
+	order.Address = customer.Address{Ward: order.Address.Ward, City: order.Address.City}
+	return order, nil
+}
+
+func (s *service) order(ctx context.Context, where string, args ...any) (Order, error) {
+	return rest.Row[Order](ctx, s.pool, `
+		SELECT o.number, o.created_at AS placed_at, o.cancelled_at,
+		  coalesce((SELECT payment_method FROM cart WHERE id = o.cart_id), '') AS payment_method,
+		  b.balance >= 0 AND b.paid > 0 AS paid, greatest(0, -b.balance) AS due, coalesce(o.shipping_address, '{}') AS address,
+		  (SELECT coalesce(json_agg(json_build_object('title', l.title, 'variantTitle', CASE WHEN l.variant_title = 'Default Title' THEN '' ELSE coalesce(l.variant_title, '') END,
+		     'quantity', l.quantity, 'unitPrice', l.unit_price,
+		     'imageId', coalesce(v.image_id, (SELECT image_id FROM product_image WHERE product_id = l.product_id ORDER BY position LIMIT 1))) ORDER BY l.id), '[]')
+		   FROM order_line l LEFT JOIN product_variant v ON v.id = l.variant_id WHERE l.order_id = o.id) AS lines,
+		  (SELECT coalesce(json_agg(json_build_object('carrier', coalesce(f.carrier, ''), 'trackingNumber', coalesce(f.tracking_number, ''),
+		     'status', f.delivery_status, 'sentAt', f.created_at, 'changedAt', f.delivery_changed_at) ORDER BY f.id), '[]')
+		   FROM fulfillment f WHERE f.order_id = o.id) AS parcels,
+		  o.fulfillment_status = 'fulfilled' AS shipped, coalesce(x.title, '') AS shipping_name, m.min_days, m.max_days,
+		  o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.total
+		FROM orders o JOIN order_balance b ON b.order_id = o.id
+		LEFT JOIN LATERAL (SELECT title, shipping_method_id FROM order_shipping_line WHERE order_id = o.id ORDER BY id LIMIT 1) x ON true
+		LEFT JOIN shipping_method m ON m.id = x.shipping_method_id
+		WHERE `+where, args...)
+}
+
+const (
+	lookupWindow = 15 * time.Minute
+	maxLookups   = 10
+)
+
+// limiter stops people from trying phone numbers until one fits an order. It is
+// kept in memory: a restart or a second server only gives a few more tries.
+type limiter struct {
+	mu    sync.Mutex
+	tries map[string][]time.Time
+}
+
+func newLimiter() *limiter { return &limiter{tries: map[string][]time.Time{}} }
+
+// allow counts one more try for key and says whether that is still fine.
+func (l *limiter) allow(key string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.tries) > 10_000 { // Rather than growing without end.
+		for old, tries := range l.tries {
+			if now.Sub(tries[len(tries)-1]) > lookupWindow {
+				delete(l.tries, old)
+			}
+		}
+	}
+	recent := l.tries[key][:0]
+	for _, at := range l.tries[key] {
+		if now.Sub(at) < lookupWindow {
+			recent = append(recent, at)
+		}
+	}
+	if len(recent) >= maxLookups {
+		return false
+	}
+	l.tries[key] = append(recent, now)
+	return true
+}
+
+func (l *limiter) forget(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.tries, key)
+}

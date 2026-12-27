@@ -33,6 +33,7 @@ import (
 	"github.com/vanthao03596/tanstack-admin/api/internal/shipping"
 	"github.com/vanthao03596/tanstack-admin/api/internal/staff"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+	"github.com/vanthao03596/tanstack-admin/api/internal/storefront"
 	"github.com/vanthao03596/tanstack-admin/api/internal/telemetry"
 )
 
@@ -147,6 +148,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	catalog.Register(mux, api, pool, jobs, cfg.Shop.Currency)
 	payment.Register(mux, api, pool, shop, gateway, cfg.BaseURL)
 	inventory.Register(api, pool, shop)
+	storefront.Register(api, pool, shop, cfg.Shop.Currency, cfg.Shop.WebChannel)
 	customer.Register(api, pool)
 	discount.Register(api, pool)
 	shipping.Register(api, pool)
