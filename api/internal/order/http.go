@@ -247,11 +247,11 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 	rest.Handle(api, http.MethodGet, "/v1/orders/counts", "Count the orders that wait for something", func(ctx context.Context, _ *struct{}) (*rest.Output[Counts], error) {
 		return rest.Reply(rest.Row[Counts](ctx, pool, `SELECT
 			count(*) FILTER (WHERE `+needsShipping+`) AS shipping,
-			count(*) FILTER (WHERE `+needsPayment+`) AS payment,
+			count(*) FILTER (WHERE b.balance < 0) AS payment,
 			count(*) FILTER (WHERE `+hasParcel("'in_transit'")+`) AS in_transit,
-			count(*) FILTER (WHERE `+needsRefund+`) AS refund,
+			count(*) FILTER (WHERE b.balance > 0) AS refund,
 			count(*) FILTER (WHERE `+needsReturn+`) AS return
-			FROM orders o`))
+			FROM orders o JOIN `+balances+` b ON b.order_id = o.id`))
 	}, auth.Needs(auth.OrdersView))
 
 	rest.Handle(api, http.MethodGet, "/v1/orders/{id}", "Get an order", func(ctx context.Context, in *rest.ID) (*rest.Output[Order], error) {
