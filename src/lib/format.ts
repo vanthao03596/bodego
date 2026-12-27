@@ -12,6 +12,7 @@ const percent = new Intl.NumberFormat(locale, {
   maximumFractionDigits: 1,
   signDisplay: 'exceptZero',
 })
+const share = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
 const date = new Intl.DateTimeFormat(locale, {
   day: '2-digit',
   month: '2-digit',
@@ -36,6 +37,8 @@ const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
 
 export const formatCount = (value: number) => count.format(value)
 export const formatCountCompact = (value: number) => countCompact.format(value)
+/** 0.4 is "40%". */
+export const formatShare = (value: number) => share.format(value)
 export const formatList = (items: ReadonlyArray<string>) => list.format(items)
 /** The way people in Vietnam write their numbers. Others keep the country code. */
 export const formatPhone = (phone: string) => phone.replace(/^\+84(?=\d{9,10}$)/, '0')

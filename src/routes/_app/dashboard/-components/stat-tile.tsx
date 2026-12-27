@@ -19,7 +19,7 @@ interface StatTileProps {
   link?: Pick<LinkProps, 'to' | 'search'>
 }
 
-/** A KPI tile. Render several inside a `<dl>`. */
+/** A KPI tile. Render several inside a `<dl>`, with a `--stat-size` if they get narrow. */
 export function StatTile({ label, value, change, comparison, link }: StatTileProps) {
   const difference = change ? change.current - change.previous : 0
   const Trend = difference > 0 ? TrendUpIcon : TrendDownIcon
@@ -35,7 +35,7 @@ export function StatTile({ label, value, change, comparison, link }: StatTilePro
           label
         )}
       </dt>
-      <dd className="@container mt-1 text-xl font-semibold tracking-tight sm:text-3xl">
+      <dd className="@container mt-1 text-xl font-semibold tracking-tight sm:text-[length:var(--stat-size,1.875rem)] sm:leading-9">
         {/* A long amount gets smaller instead of leaving its tile: a digit is about 0.6em wide. */}
         <span
           style={{ '--size': `${100 / (value.length * 0.6)}cqi` } as CSSProperties}

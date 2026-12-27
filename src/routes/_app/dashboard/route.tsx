@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import type { LinkProps } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { ColumnChart } from './-components/column-chart'
@@ -9,13 +10,18 @@ import { Card, CardHeader, PageHeader, Skeleton } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { dashboardQueries } from '../../../features/dashboard/api'
 import { dashboardRanges } from '../../../features/dashboard/model'
-import type { DashboardRange, DashboardSummary } from '../../../features/dashboard/model'
+import type {
+  DashboardRange,
+  DashboardSummary,
+  DashboardTodo,
+} from '../../../features/dashboard/model'
 import { LatestOrders } from '../../../features/orders/latest-orders'
 import type { OrderNeed } from '../../../features/orders/model'
 import { Thumbnail } from '../../../features/products/thumbnail'
-import { formatCount, formatDayLong, formatDayShort } from '../../../lib/format'
+import { formatCount, formatDayLong, formatDayShort, formatShare } from '../../../lib/format'
 import { formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { usePermissions } from '../../../lib/auth/auth'
+import { allows } from '../../../lib/auth/session'
 import { loadQuery } from '../../../lib/route-loading'
 import { useIsRefreshing } from '../../../lib/use-is-refreshing'
 import { cn } from '../../../lib/utils'
@@ -36,8 +42,11 @@ export const Route = createFileRoute('/_app/dashboard')({
   context: ({ deps: { range } }) => ({
     summaryQueryOptions: dashboardQueries.summary(range),
   }),
-  loader: async ({ context }) => {
-    await loadQuery(context.queryClient, context.summaryQueryOptions)
+  loader: async ({ context: { queryClient, summaryQueryOptions, auth } }) => {
+    await Promise.all([
+      loadQuery(queryClient, dashboardQueries.todo),
+      allows(auth.getUser(), 'reports.view') && loadQuery(queryClient, summaryQueryOptions),
+    ])
   },
   head: () => ({ meta: [{ title: pageTitle('Tổng quan') }] }),
   pendingComponent: DashboardPending,
@@ -68,20 +77,28 @@ const ordersBetween = (from: string, to: string) =>
   ({ to: '/orders', search: { from, to, state: 'valid' } }) as const
 
 function DashboardPage() {
+  const { data: todo } = useSuspenseQuery(dashboardQueries.todo)
+  const can = usePermissions()
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Tổng quan" />
+      <Todo todo={todo} />
+      {can('reports.view') ? <Sales /> : can('orders.view') && <LatestOrders count={10} />}
+    </div>
+  )
+}
+
+function Sales() {
   const { summaryQueryOptions } = Route.useRouteContext()
   const { data: summary } = useSuspenseQuery(summaryQueryOptions)
   const { range } = Route.useSearch()
   const can = usePermissions()
   const refreshing = useIsRefreshing()
   const today = range === 'today'
-  const chartTitle = today ? 'Doanh thu theo giờ' : 'Doanh thu theo ngày'
+  const chartTitle = today ? 'Doanh thu thuần theo giờ' : 'Doanh thu thuần theo ngày'
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Tổng quan" />
-
-      <Todo todo={summary.todo} />
-
+    <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">Tình hình bán hàng</h2>
@@ -131,19 +148,25 @@ function DashboardPage() {
             </Card>
             {can('orders.view') && <LatestOrders count={5} />}
           </div>
-          <Card>
-            <CardHeader title="Bán chạy nhất" />
-            <BestSellers products={summary.bestSellers} />
-          </Card>
+          <div className="min-w-0 space-y-6">
+            <Card>
+              <CardHeader title="Doanh thu gồm những gì" />
+              <Breakdown summary={summary} />
+            </Card>
+            <Card>
+              <CardHeader title="Bán chạy nhất" />
+              <BestSellers products={summary.bestSellers} />
+            </Card>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   )
 }
 
 function KpiGrid({ summary, range }: { summary: DashboardSummary; range: DashboardRange }) {
   const comparison = `so với ${ranges[range].previous}`
-  const { sales, orders, customers, points } = summary
+  const { sales, orders, customers, profit, points } = summary
   const average = (period: 'current' | 'previous') =>
     orders[period] === 0 ? 0 : Math.round(sales[period] / orders[period])
   const averages = { current: average('current'), previous: average('previous') }
@@ -152,14 +175,30 @@ function KpiGrid({ summary, range }: { summary: DashboardSummary; range: Dashboa
     ? ordersBetween(points[0].date, points[points.length - 1].date)
     : undefined
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <dl
+      className={cn(
+        'grid grid-cols-2 gap-3 sm:gap-4',
+        // Five in two columns: the first gets a row of its own.
+        profit
+          ? 'max-xl:*:first:col-span-2 xl:grid-cols-5 xl:[--stat-size:1.5rem]'
+          : 'xl:grid-cols-4',
+      )}
+    >
       <StatTile
-        label="Doanh thu"
+        label="Doanh thu thuần"
         value={formatMoney(sales.current)}
         change={sales}
         comparison={comparison}
         link={link}
       />
+      {profit && (
+        <StatTile
+          label="Lãi gộp"
+          value={formatMoney(profit.current)}
+          change={profit}
+          comparison={comparison}
+        />
+      )}
       <StatTile
         label="Đơn hàng"
         value={formatCount(orders.current)}
@@ -185,71 +224,185 @@ function KpiGrid({ summary, range }: { summary: DashboardSummary; range: Dashboa
   )
 }
 
+/** How the net sales come about, and what customers paid on top of them. */
+function Breakdown({ summary: { sales, profit, breakdown } }: { summary: DashboardSummary }) {
+  const { goods, discounts, returns, shipping, tax, adjustments, total } = breakdown
+  const margin = profit && profit.sales > 0 ? formatShare(profit.current / profit.sales) : undefined
+  return (
+    <dl className="px-5 pt-2 pb-4 text-sm">
+      <Amount label="Tiền hàng" value={goods} />
+      <Amount label="Giảm giá" value={-discounts} />
+      <Amount label="Hàng trả hoặc bỏ khỏi đơn" value={-returns} />
+      <Amount label="Doanh thu thuần" value={sales.current} sum />
+      {profit && (
+        <>
+          <Amount label="Giá vốn" value={profit.current - profit.sales} />
+          {profit.unknownCost > 0 && (
+            <Amount
+              label={`${formatCount(profit.unknownCost)} đơn thiếu giá vốn, chưa tính`}
+              value={profit.sales - sales.current}
+            />
+          )}
+          <Amount
+            label="Lãi gộp"
+            hint={margin && `${margin} doanh thu thuần`}
+            value={profit.current}
+            sum
+          />
+        </>
+      )}
+      <Amount label="Phí giao hàng" value={shipping} />
+      <Amount label="Thuế" value={tax} />
+      {adjustments !== 0 && <Amount label="Hoàn thêm cho khách" value={-adjustments} />}
+      <Amount
+        label="Tổng khách phải trả"
+        hint="Doanh thu thuần, phí giao và thuế"
+        value={total}
+        sum
+      />
+    </dl>
+  )
+}
+
+function Amount({
+  label,
+  hint,
+  value,
+  sum = false,
+}: {
+  label: string
+  hint?: string
+  value: number
+  /** The result of the rows above. */
+  sum?: boolean
+}) {
+  return (
+    <div
+      className={cn(
+        'flex items-start justify-between gap-4 py-1.5',
+        sum && 'mb-2 border-t border-border font-semibold last:mb-0',
+      )}
+    >
+      <dt>
+        {label}
+        {hint && <span className="block font-normal text-muted-foreground">{hint}</span>}
+      </dt>
+      <dd className="shrink-0 tabular-nums">{formatMoney(value)}</dd>
+    </div>
+  )
+}
+
 /** What's waiting right now, whatever the period below. */
-function Todo({ todo }: { todo: DashboardSummary['todo'] }) {
-  const can = usePermissions()
-  const items = [
-    { label: 'Đơn chờ giao', count: todo.toShip, needs: 'orders.view', link: needing('shipping') },
-    {
-      label: 'Đơn chờ thu tiền',
-      count: todo.unpaid,
-      amount: todo.unpaidAmount,
-      needs: 'orders.view',
-      link: needing('payment'),
-    },
-    {
-      label: 'Khách chờ hoàn tiền',
-      count: todo.owed,
-      amount: todo.owedAmount,
-      needs: 'orders.view',
-      link: needing('refund'),
-    },
-    {
-      label: 'Phiếu trả hàng đang mở',
-      count: todo.openReturns,
-      needs: 'orders.view',
-      link: needing('return'),
-    },
-    {
+function Todo({ todo: { orders, lowStock } }: { todo: DashboardTodo }) {
+  const items: Array<TodoItemProps> = []
+  if (orders) {
+    items.push(
+      {
+        label: 'Đơn chờ giao',
+        count: orders.toShip,
+        link: needing('shipping'),
+        urgent: {
+          count: orders.lateToShip,
+          text: `${formatCount(orders.lateToShip)} đơn từ ${formatDayShort(orders.lateUntil)} về trước`,
+          link: { to: '/orders', search: { needs: 'shipping', to: orders.lateUntil } },
+        },
+      },
+      {
+        label: 'Đơn chờ thu tiền',
+        count: orders.unpaid,
+        amount: orders.unpaidAmount,
+        link: needing('payment'),
+        urgent: {
+          count: orders.deliveredUnpaid,
+          text: `${formatCount(orders.deliveredUnpaid)} đơn đã giao: ${formatMoney(orders.deliveredUnpaidAmount)}`,
+          link: { to: '/orders', search: { needs: 'payment', delivery: 'delivered' } },
+        },
+      },
+      {
+        label: 'Khách chờ hoàn tiền',
+        count: orders.owed,
+        amount: orders.owedAmount,
+        link: needing('refund'),
+      },
+      {
+        label: 'Đơn đang trả hàng',
+        count: orders.openReturns,
+        link: needing('return'),
+        urgent: {
+          count: orders.refusedReturns,
+          text: `${formatCount(orders.refusedReturns)} đơn khách không nhận`,
+          link: { to: '/orders', search: { needs: 'return', delivery: 'refused' } },
+        },
+      },
+      {
+        label: 'Giỏ hàng bỏ dở',
+        count: orders.abandonedCarts,
+        amount: orders.abandonedAmount,
+        link: { to: '/drafts', search: { kind: 'abandoned' } },
+      },
+    )
+  }
+  if (lowStock !== null) {
+    items.push({
       label: 'Biến thể sắp hết hàng',
-      count: todo.lowStock,
-      needs: 'inventory.view',
+      count: lowStock,
       link: { to: '/inventory', search: { low: 'true' } },
-    },
-  ] as const
-  const shown = items.filter(({ needs }) => can(needs))
-  if (shown.length === 0) return null
+    })
+  }
+  if (items.length === 0) return null
   return (
     <Card>
       <CardHeader title="Việc cần làm" />
-      <ul className="grid px-2 pt-2 pb-2 lg:grid-cols-5 lg:pt-1 lg:pb-3">
-        {shown.map(({ label, count, link, ...rest }) => (
-          <li key={label}>
-            <Link
-              {...link}
-              className={cn(
-                'flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-1.5 text-sm hover:bg-muted/50',
-                'lg:h-full lg:flex-col-reverse lg:items-start lg:justify-end lg:gap-1 lg:py-2',
-                // Nothing to do here, so it steps back.
-                count === 0 && 'text-muted-foreground',
-              )}
-            >
-              <span>
-                {label}
-                {'amount' in rest && count > 0 && (
-                  <span className="block text-muted-foreground">{formatMoney(rest.amount)}</span>
-                )}
-              </span>
-              <span
-                className={cn('text-lg tabular-nums lg:text-2xl', count > 0 && 'font-semibold')}
-              >
-                {formatCount(count)}
-              </span>
-            </Link>
-          </li>
+      <ul className="grid px-2 pt-2 pb-2 lg:auto-cols-fr lg:grid-flow-col lg:pt-1 lg:pb-3">
+        {items.map((item) => (
+          <TodoItem key={item.label} {...item} />
         ))}
       </ul>
     </Card>
+  )
+}
+
+type TodoLink = Pick<LinkProps, 'to' | 'search'>
+
+interface TodoItemProps {
+  label: string
+  count: number
+  amount?: number
+  link: TodoLink
+  /** The part of them that can't wait. */
+  urgent?: { count: number; text: string; link: TodoLink }
+}
+
+function TodoItem({ label, count, amount, link, urgent }: TodoItemProps) {
+  return (
+    <li
+      className={cn(
+        'relative flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-1.5 text-sm hover:bg-muted/50',
+        'lg:flex-col-reverse lg:items-start lg:justify-end lg:gap-1 lg:py-2',
+        // Nothing to do here, so it steps back.
+        count === 0 && 'text-muted-foreground',
+      )}
+    >
+      <div>
+        <Link {...link} className="after:absolute after:inset-0 after:rounded-md">
+          {label}
+        </Link>
+        {amount !== undefined && count > 0 && (
+          <span className="block text-muted-foreground">{formatMoney(amount)}</span>
+        )}
+        {urgent && urgent.count > 0 && (
+          <Link
+            {...urgent.link}
+            className="relative block font-medium text-warning hover:underline pointer-coarse:py-2"
+          >
+            {urgent.text}
+          </Link>
+        )}
+      </div>
+      <span className={cn('text-lg tabular-nums lg:text-2xl', count > 0 && 'font-semibold')}>
+        {formatCount(count)}
+      </span>
+    </li>
   )
 }
 

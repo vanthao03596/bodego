@@ -120,6 +120,7 @@ export function fakeApi() {
         refund: 0,
         return: 0,
       }),
+      'GET /v1/dashboard/todo': () => ({ orders: null, lowStock: null }),
       'GET /v1/roles': () => ({
         items: roles,
         total: roles.length,

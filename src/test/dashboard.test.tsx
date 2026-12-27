@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { DashboardSummary } from '../features/dashboard/model'
+import type { DashboardSummary, DashboardTodo } from '../features/dashboard/model'
 import { fakeApi, openApp, staff } from './app'
 
 const summary: DashboardSummary = {
@@ -14,16 +14,36 @@ const summary: DashboardSummary = {
     { date: '2026-12-25', hour: null, sales: 200_000, orders: 1, previousSales: 100_000 },
     { date: '2026-12-26', hour: null, sales: 300_000, orders: 1, previousSales: 300_000 },
   ],
-  todo: {
+  profit: { current: 150_000, previous: 200_000, sales: 300_000, unknownCost: 1 },
+  breakdown: {
+    goods: 600_000,
+    discounts: 60_000,
+    returns: 40_000,
+    shipping: 30_000,
+    tax: 50_000,
+    adjustments: 0,
+    total: 580_000,
+  },
+  bestSellers: [],
+}
+
+const todo: DashboardTodo = {
+  orders: {
     toShip: 3,
-    unpaid: 0,
-    unpaidAmount: 0,
+    lateToShip: 1,
+    lateUntil: '2026-12-24',
+    unpaid: 2,
+    unpaidAmount: 900_000,
+    deliveredUnpaid: 1,
+    deliveredUnpaidAmount: 400_000,
     owed: 0,
     owedAmount: 0,
     openReturns: 0,
-    lowStock: 0,
+    refusedReturns: 0,
+    abandonedCarts: 4,
+    abandonedAmount: 700_000,
   },
-  bestSellers: [],
+  lowStock: 5,
 }
 
 let api: ReturnType<typeof fakeApi>
@@ -33,6 +53,7 @@ beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace')
   api.on['GET /v1/dashboard/summary'] = () => summary
+  api.on['GET /v1/dashboard/todo'] = () => todo
   api.on['GET /v1/orders'] = (_body, query) => {
     ordersAsked = query
     return { items: [], total: 0, page: 1, pageSize: 25, pageCount: 0 }
@@ -43,7 +64,7 @@ describe('the overview', () => {
   it('opens the orders behind a day of the chart', async () => {
     const user = userEvent.setup()
     const { router } = await openApp('/dashboard')
-    const chart = await screen.findByRole('group', { name: /^Doanh thu theo ngày/ })
+    const chart = await screen.findByRole('group', { name: /^Doanh thu thuần theo ngày/ })
 
     chart.focus()
     await user.keyboard('{ArrowLeft}')
@@ -67,7 +88,7 @@ describe('the overview', () => {
     const user = userEvent.setup()
     const { router } = await openApp('/dashboard')
     const numbers = (await screen.findByText('Khách hàng mới')).closest('dl')!
-    await user.click(within(numbers).getByRole('link', { name: 'Doanh thu' }))
+    await user.click(within(numbers).getByRole('link', { name: 'Doanh thu thuần' }))
     await screen.findByRole('heading', { name: 'Đơn hàng' })
     expect(router.state.location.search).toMatchObject({ from: '2026-12-25', to: '2026-12-26' })
   })
@@ -82,9 +103,52 @@ describe('the overview', () => {
       }
     }
     await openApp('/dashboard?range=today')
-    await screen.findByRole('group', { name: /^Doanh thu theo giờ/ })
+    await screen.findByRole('group', { name: /^Doanh thu thuần theo giờ/ })
     expect(range).toBe('today')
-    expect(screen.getAllByText('so với cùng giờ hôm qua')).toHaveLength(4)
+    expect(screen.getAllByText('so với cùng giờ hôm qua')).toHaveLength(5)
+  })
+})
+
+describe('what is waiting', () => {
+  it('opens all of them, or only those that can wait no longer', async () => {
+    const user = userEvent.setup()
+    const { router } = await openApp('/dashboard')
+    await user.click(await screen.findByRole('link', { name: '1 đơn từ 24/12 về trước' }))
+    await screen.findByRole('heading', { name: 'Đơn hàng' })
+    expect(router.state.location.search).toMatchObject({ needs: 'shipping', to: '2026-12-24' })
+
+    await router.navigate({ to: '/dashboard' })
+    await user.click(await screen.findByRole('link', { name: 'Đơn chờ thu tiền' }))
+    await screen.findByRole('heading', { name: 'Đơn hàng' })
+    expect(router.state.location.search).toMatchObject({ needs: 'payment' })
+    expect(router.state.location.search).not.toHaveProperty('delivery')
+  })
+
+  it('is all that staff without reports see, and the sales are never asked for', async () => {
+    api.signedIn = staff(8, 'Kim', ['orders.view'])
+    api.on['GET /v1/dashboard/todo'] = () => ({ ...todo, lowStock: null })
+    const { router } = await openApp('/')
+    await screen.findByRole('link', { name: 'Đơn chờ giao' })
+    expect(router.state.location.pathname).toBe('/dashboard')
+    expect(screen.queryByText('Biến thể sắp hết hàng')).toBeNull()
+    expect(screen.queryByText('Tình hình bán hàng')).toBeNull()
+    expect(api.requests.map(({ path }) => path)).not.toContain('/v1/dashboard/summary')
+  })
+})
+
+describe('the gross profit', () => {
+  it('says how many orders it leaves out', async () => {
+    await openApp('/dashboard')
+    await screen.findByText('1 đơn thiếu giá vốn, chưa tính')
+    expect(screen.getByText('50% doanh thu thuần')).toBeTruthy()
+  })
+
+  it('stays hidden from people who may not see costs', async () => {
+    api.signedIn = staff(8, 'Kim', ['reports.view'])
+    api.on['GET /v1/dashboard/summary'] = () => ({ ...summary, profit: null })
+    await openApp('/dashboard')
+    await screen.findByText('Doanh thu gồm những gì')
+    expect(screen.queryByText('Lãi gộp')).toBeNull()
   })
 })
 
