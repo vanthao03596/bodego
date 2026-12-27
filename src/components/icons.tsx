@@ -278,3 +278,17 @@ export const DraftsIcon = (props: IconProps) => (
     <path d="M13 3H6v18h12v-8M10.500 13.500l8.500-8.500 1.500 1.500-8.500 8.500H10.500z" />
   </Icon>
 )
+
+export const SettingsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+    <circle cx="16" cy="7" r="2" />
+    <circle cx="8" cy="17" r="2" />
+  </Icon>
+)
+
+export const SidebarIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zM9.5 4v16" />
+  </Icon>
+)

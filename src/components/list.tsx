@@ -247,10 +247,10 @@ export function ListToolbar<TRow extends { id: PropertyKey }>({
   )
   if (!tabs && saved.length === 0) return row
   return (
-    <>
+    <div className="space-y-3">
       <ListViews list={list} {...(tabs ?? allRows)} />
       {row}
-    </>
+    </div>
   )
 }
 

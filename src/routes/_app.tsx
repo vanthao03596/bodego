@@ -1,5 +1,5 @@
-import { noop, useQuery } from '@tanstack/react-query'
-import { Link, Outlet, createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
+import { noop } from '@tanstack/react-query'
+import { Outlet, createFileRoute, redirect } from '@tanstack/react-router'
 import {
   Drawer,
   DrawerBackdrop,
@@ -10,20 +10,24 @@ import {
 } from '@ui-sdk/react/drawer'
 import { useState } from 'react'
 
-import { Button } from '../components/button'
-import { CloseIcon, MenuIcon, SignOutIcon } from '../components/icons'
+import { CloseIcon, MenuIcon } from '../components/icons'
 import { buttonLook } from '../components/styles'
 import { Avatar } from '../components/ui'
 import { appConfig } from '../config/app'
-import { homeLink, navigationFor } from '../config/navigation'
-import { orderCountsQuery } from '../features/orders/api'
 import { GlobalSearch } from './_app/-components/global-search'
+import {
+  Navigation,
+  Sidebar,
+  SignOutButton,
+  rememberSidebarCollapsed,
+  sidebarCollapsed,
+} from './_app/-components/sidebar'
 import { useSessionUser } from '../lib/auth/auth'
-import { allows } from '../lib/auth/session'
 import type { SessionUser } from '../lib/auth/session'
-import { formatCount } from '../lib/format'
 import { listSettingsQuery } from '../lib/list-settings'
 import { loadQuery } from '../lib/route-loading'
+import { useIsPhone } from '../lib/use-is-phone'
+import { cn } from '../lib/utils'
 
 /** Pathless layout: guards every route below it and renders the app shell. */
 export const Route = createFileRoute('/_app')({
@@ -39,9 +43,6 @@ export const Route = createFileRoute('/_app')({
   component: AppLayout,
 })
 
-const navLinkStyles =
-  'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm pointer-coarse:py-3 font-medium text-muted-foreground transition-colors active:bg-muted-strong hover:bg-muted hover:text-foreground data-[status=active]:bg-muted data-[status=active]:text-foreground'
-
 function AppLayout() {
   const user = useSessionUser()
 
@@ -53,24 +54,30 @@ function AppLayout() {
 }
 
 function AppShell({ user }: { user: SessionUser }) {
-  return (
-    <div className="min-h-dvh md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
-      <SkipLink />
-      <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-border bg-surface px-3 py-4 md:flex">
-        <Link {...homeLink} className="px-2.5 text-sm font-semibold tracking-tight">
-          {appConfig.name}
-        </Link>
-        <Navigation user={user} />
-      </aside>
+  const phone = useIsPhone()
+  const [collapsed, setCollapsed] = useState(sidebarCollapsed)
+  const toggle = () => {
+    setCollapsed(!collapsed)
+    rememberSidebarCollapsed(!collapsed)
+  }
 
+  return (
+    <div
+      className={cn(
+        'min-h-dvh md:grid',
+        collapsed ? 'md:grid-cols-[3.5rem_minmax(0,1fr)]' : 'md:grid-cols-[14rem_minmax(0,1fr)]',
+      )}
+    >
+      <SkipLink />
+      {!phone && <Sidebar user={user} collapsed={collapsed} onToggle={toggle} />}
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b border-border bg-surface/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:px-6">
-          <MobileMenu user={user} />
-          <GlobalSearch />
-          <div className="ml-auto flex items-center gap-1">
+        {phone && (
+          <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b border-border bg-surface/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur">
+            <MobileMenu user={user} />
+            <GlobalSearch />
             <UserMenu user={user} />
-          </div>
-        </header>
+          </header>
+        )}
         <main id="content" tabIndex={-1} className="flex-1 px-4 py-page outline-none md:px-6">
           <Outlet />
         </main>
@@ -96,87 +103,41 @@ function SkipLink() {
   )
 }
 
-function Navigation({ user, onNavigate }: { user: SessionUser; onNavigate?: () => void }) {
-  // Kept up to date by every change to an order, like any list.
-  const { data } = useQuery({ ...orderCountsQuery, enabled: allows(user, 'orders.view') })
-  const toShip = data?.shipping ?? 0
-  return (
-    <nav aria-label="Chính" className="mt-6 grid gap-4">
-      {navigationFor(user).map(({ label: group, items }) => (
-        <div key={group ?? ''} className="grid gap-0.5">
-          {group && (
-            <p className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">{group}</p>
-          )}
-          {items.map(({ label, icon: Icon, ...options }) => (
-            <Link key={options.to} {...options} className={navLinkStyles} onClick={onNavigate}>
-              <Icon />
-              {label}{' '}
-              {options.to === '/orders' && toShip > 0 && (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="ml-auto rounded-full bg-primary px-1.5 text-xs leading-5 font-medium text-primary-foreground tabular-nums"
-                  >
-                    {formatCount(toShip)}
-                  </span>
-                  <span className="sr-only">{formatCount(toShip)} đơn chờ giao</span>
-                </>
-              )}
-            </Link>
-          ))}
-        </div>
-      ))}
-    </nav>
-  )
-}
-
 /** The sidebar on small screens, opened from the header. */
 function MobileMenu({ user }: { user: SessionUser }) {
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="md:hidden">
-      <Drawer side="left" open={open} onOpenChange={setOpen}>
-        <DrawerTrigger
-          aria-label="Mở menu"
-          className="-ml-2"
-          {...buttonLook({ variant: 'ghost', size: 'sm' })}
-        >
-          <MenuIcon className="size-5" />
-        </DrawerTrigger>
-        <DrawerBackdrop />
-        <DrawerContent className="w-64 gap-0 overflow-y-auto px-3 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-between pl-2.5">
-            <DrawerTitle className="text-sm tracking-tight">{appConfig.name}</DrawerTitle>
-            <DrawerClose aria-label="Đóng menu" {...buttonLook({ variant: 'ghost', size: 'sm' })}>
-              <CloseIcon />
-            </DrawerClose>
-          </div>
-          <Navigation user={user} onNavigate={() => setOpen(false)} />
-        </DrawerContent>
-      </Drawer>
-    </div>
+    <Drawer side="left" open={open} onOpenChange={setOpen}>
+      <DrawerTrigger
+        aria-label="Mở menu"
+        className="-ml-2"
+        {...buttonLook({ variant: 'ghost', size: 'sm' })}
+      >
+        <MenuIcon className="size-5" />
+      </DrawerTrigger>
+      <DrawerBackdrop />
+      <DrawerContent className="w-64 gap-0 overflow-y-auto px-3 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between pl-2.5">
+          <DrawerTitle className="text-sm tracking-tight">{appConfig.name}</DrawerTitle>
+          <DrawerClose aria-label="Đóng menu" {...buttonLook({ variant: 'ghost', size: 'sm' })}>
+            <CloseIcon />
+          </DrawerClose>
+        </div>
+        <Navigation user={user} expanded onNavigate={() => setOpen(false)} />
+      </DrawerContent>
+    </Drawer>
   )
 }
 
+/** On a phone, where the sidebar with the account isn't in view. */
 function UserMenu({ user }: { user: SessionUser }) {
-  const navigate = useNavigate()
-
   return (
-    <div className="flex items-center gap-2">
+    <div className="ml-auto flex items-center gap-2">
       <Avatar name={user.name} />
-      <span className="hidden text-sm font-medium lg:inline">{user.name}</span>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="flush-r"
-        // The session ends in that route, not here, so a form with unsaved
-        // changes can still ask first (see `routes/logout.tsx`).
-        onClick={() => navigate({ to: '/logout' })}
-      >
-        <SignOutIcon />
+      <SignOutButton className="flush-r">
         <span className="sr-only sm:not-sr-only">Đăng xuất</span>
-      </Button>
+      </SignOutButton>
     </div>
   )
 }
