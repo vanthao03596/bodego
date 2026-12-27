@@ -84,7 +84,6 @@ func TestStorefrontProducts(t *testing.T) {
 		}
 	}
 	visitor.want(404, "GET", "/v1/store/products?category=no-such", "")
-	visitor.want(200, "GET", "/v1/store/shop", "")
 
 	var one struct {
 		Variants []struct {

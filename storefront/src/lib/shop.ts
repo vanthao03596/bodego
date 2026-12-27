@@ -88,9 +88,27 @@ export const productSchema = z.object({
       available: z.number().nullable(),
     }),
   ),
+  /** The table of specs, in groups. What isn't in the template of the category has no name. */
+  specs: z.array(
+    z.object({
+      name: z.string(),
+      specs: z.array(
+        z.object({
+          name: z.string(),
+          highlight: z.boolean(),
+          values: z.array(z.string()),
+          number: z.number().nullable(),
+          unit: z.string().nullable(),
+          yes: z.boolean().nullable(),
+        }),
+      ),
+    }),
+  ),
   related: z.array(card),
 })
 export type Product = z.infer<typeof productSchema>
+export type SpecGroup = Product['specs'][number]
+export type Spec = SpecGroup['specs'][number]
 export type Variant = Product['variants'][number]
 export type Option = Product['options'][number]
 
