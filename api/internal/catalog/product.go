@@ -138,7 +138,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 	registerChannels(api, pool)
 	registerColors(api, pool)
 	registerPriceLists(api, pool, currency)
-	registerImages(mux, api, pool)
+	registerImages(mux, api, pool, jobs)
 
 	type listInput struct {
 		rest.ListQuery

@@ -32,7 +32,7 @@ type ProductImage struct {
 	Alt string    `json:"alt" maxLength:"200" required:"false" doc:"What the image shows, for people who can't see it."`
 }
 
-func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool) {
+func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) {
 	type upload struct {
 		RawBody []byte `contentType:"application/octet-stream"`
 	}
@@ -46,7 +46,13 @@ func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool) {
 			return nil, huma.Error415UnsupportedMediaType("Dùng ảnh JPEG, PNG, WebP hoặc GIF.")
 		}
 		var out stored
-		err := pool.QueryRow(ctx, `INSERT INTO image (content_type, data) VALUES ($1, $2) RETURNING id`, kind, in.RawBody).Scan(&out.ID)
+		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+			if err := tx.QueryRow(ctx, `INSERT INTO image (content_type, data) VALUES ($1, $2) RETURNING id`, kind, in.RawBody).Scan(&out.ID); err != nil {
+				return err
+			}
+			_, err := jobs.InsertTx(ctx, tx, ThumbsArgs{}, nil)
+			return err
+		})
 		return rest.Reply(out, err)
 	}, rest.Created, func(op *huma.Operation) {
 		op.MaxBodyBytes = maxImageBytes
@@ -55,8 +61,8 @@ func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool) {
 
 	// Public, because the shop's customers see these too. The random ID is the
 	// only way to find one, and its content never changes. With ?size=thumb it's
-	// a small square for lists.
-	small := newThumbs(pool)
+	// a small square for lists, if ThumbsWorker has made one: never here, because
+	// anyone can ask.
 	mux.HandleFunc("GET /images/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, err := uuid.Parse(r.PathValue("id"))
 		if err != nil {
@@ -67,13 +73,19 @@ func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool) {
 		var kind string
 		var data []byte
 		if r.URL.Query().Get("size") == "thumb" {
-			kind, data, err = small.read(r.Context(), id)
-			if errors.Is(err, errThumbsBusy) {
-				cache = "no-store" // The next request may get the small one.
-				kind, data, err = readImage(r.Context(), pool, id)
+			// An empty one means that the image itself has to do.
+			err = pool.QueryRow(r.Context(), `SELECT thumb FROM image WHERE id = $1`, id).Scan(&data)
+			switch {
+			case len(data) > 0:
+				kind = http.DetectContentType(data)
+			case data == nil: // Not made yet. The image itself stands in for a moment.
+				cache = "public, max-age=60"
+			default:
+				cache = "public, max-age=86400"
 			}
-		} else {
-			kind, data, err = readImage(r.Context(), pool, id)
+		}
+		if err == nil && len(data) == 0 {
+			err = pool.QueryRow(r.Context(), `SELECT content_type, data FROM image WHERE id = $1`, id).Scan(&kind, &data)
 		}
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
@@ -92,11 +104,6 @@ func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool) {
 		h.Set("Content-Security-Policy", "default-src 'none'")
 		_, _ = w.Write(data) //nolint:gosec // Only imageTypes are stored, and these headers stop scripts.
 	})
-}
-
-func readImage(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID) (kind string, data []byte, err error) {
-	err = pool.QueryRow(ctx, `SELECT content_type, data FROM image WHERE id = $1`, id).Scan(&kind, &data)
-	return kind, data, err
 }
 
 func saveImages(ctx context.Context, tx pgx.Tx, productID int64, images []ProductImage) error {
