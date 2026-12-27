@@ -29,6 +29,7 @@ type Row struct {
 	CancelledAt       *time.Time `json:"cancelledAt"`
 	ClosedAt          *time.Time `json:"closedAt"`
 	Channel           *string    `json:"channel"`
+	Staff             *string    `json:"staff" doc:"Who made the order in the panel. Null when the customer ordered."`
 	City              *string    `json:"city" doc:"The province or city it's delivered to."`
 	Note              *string    `json:"note"`
 }
@@ -164,6 +165,7 @@ type Order struct {
 	ReturnStatus      string            `json:"returnStatus"`
 	DeliveryStatus    *string           `json:"deliveryStatus"`
 	Channel           *string           `json:"channel"`
+	Staff             *string           `json:"staff" doc:"Who made the order in the panel. Null when the customer ordered."`
 	Currency          string            `json:"currency"`
 	Note              *string           `json:"note"`
 	CustomerID        *int64            `json:"customerId"`
@@ -199,13 +201,16 @@ type Order struct {
 const CustomerName = `coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''),
 	nullif(concat_ws(' ', o.shipping_address->>'last_name', o.shipping_address->>'first_name'), ''), o.email, o.phone, '')`
 
+// staffName is who made the order "o", as they are called now.
+const staffName = `coalesce((SELECT name FROM users WHERE id = o.staff_id), o.staff_name)`
+
 const deliveryStatus = `(SELECT CASE WHEN bool_or(f.delivery_status = 'in_transit') THEN 'in_transit' WHEN bool_or(f.delivery_status = 'refused') THEN 'refused'
 	WHEN count(*) > 0 THEN 'delivered' END FROM fulfillment f WHERE f.order_id = o.id)`
 
 func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `
 		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status, `+deliveryStatus+` AS delivery_status,
-		       ch.name AS channel, o.channel_id, o.currency, o.note, o.customer_id, `+CustomerName+` AS customer_name, o.email, o.phone, o.shipping_address, o.billing_address,
+		       ch.name AS channel, `+staffName+` AS staff, o.channel_id, o.currency, o.note, o.customer_id, `+CustomerName+` AS customer_name, o.email, o.phone, o.shipping_address, o.billing_address,
 		       o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.balance::bigint
 		FROM orders o JOIN order_balance b ON b.order_id = o.id
 		LEFT JOIN customer c ON c.id = o.customer_id LEFT JOIN channel ch ON ch.id = o.channel_id

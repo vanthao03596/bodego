@@ -12,6 +12,7 @@ export const subjectHeaders: Record<SalesGroup, string> = {
   channel: 'Kênh bán',
   city: 'Khu vực',
   customer: 'Khách hàng',
+  staff: 'Nhân viên',
 }
 
 /** What the orders, products or customers of the row without a name have in common. */
@@ -20,6 +21,7 @@ const nameless: Partial<Record<SalesGroup, string>> = {
   channel: 'Không có kênh',
   city: 'Không có địa chỉ giao',
   customer: 'Khách đã xóa',
+  staff: 'Khách tự đặt',
 }
 
 export const stepName = (by: SalesGroup, from: string, to: string) =>
@@ -44,6 +46,7 @@ export const everything: Subject = {
   categoryId: null,
   channelId: null,
   customerId: null,
+  staffId: null,
 }
 
 interface Shown {
@@ -58,7 +61,7 @@ interface Shown {
 
 /** The orders that a row counts. None for what has no name to look for, like a deleted product. */
 export function ordersBehind(row: Subject, { by, from, to, channelId, categoryId, state }: Shown) {
-  const { productId, variantId, customerId } = row
+  const { productId, variantId, customerId, staffId } = row
   const known = {
     day: row.from,
     week: row.from,
@@ -69,6 +72,7 @@ export function ordersBehind(row: Subject, { by, from, to, channelId, categoryId
     channel: row.channelId,
     city: row.name,
     customer: customerId,
+    staff: staffId,
   }[by]
   if (row.id !== TOTAL && !known) return undefined
   return {
@@ -82,6 +86,7 @@ export function ordersBehind(row: Subject, { by, from, to, channelId, categoryId
       productId: productId ?? undefined,
       variantId: variantId ?? undefined,
       customerId: customerId ?? undefined,
+      staffId: staffId ?? undefined,
       city: by === 'city' ? (row.name ?? undefined) : undefined,
     },
   } as const

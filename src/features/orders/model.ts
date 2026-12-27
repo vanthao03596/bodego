@@ -64,11 +64,18 @@ export const orderRowSchema = z.object({
   cancelledAt: z.string().nullable(),
   closedAt: z.string().nullable(),
   channel: z.string().nullable(),
+  /** Who made it in the panel. Null when the customer ordered. */
+  staff: z.string().nullable(),
   /** The province or city it's delivered to. */
   city: z.string().nullable(),
   note: z.string().nullable(),
 })
 export type OrderRow = z.infer<typeof orderRowSchema>
+
+/** Staff who have made orders, also those who left. */
+export const orderStaffSchema = z.object({
+  items: z.array(z.object({ id: z.number().int(), name: z.string() })),
+})
 
 export const orderSchema = z.object({
   id: z.number().int(),
@@ -83,6 +90,8 @@ export const orderSchema = z.object({
   deliveryStatus: z.string().nullable(),
   channelId: z.number().int().nullable(),
   channel: z.string().nullable(),
+  /** Who made it in the panel. Null when the customer ordered. */
+  staff: z.string().nullable(),
   note: z.string().nullable(),
   customerId: z.number().int().nullable(),
   customerName: z.string(),
@@ -376,6 +385,10 @@ export function returnReasonName(reason: string) {
   const known = returnReasons.find((name) => name === reason)
   return known ? returnReasonLabels[known] : readable(reason)
 }
+
+/** ", từ Shopee, do Lan tạo", to put after the date. */
+export const orderOrigin = ({ channel, staff }: Pick<OrderRow, 'channel' | 'staff'>) =>
+  (channel ? `, từ ${channel}` : '') + (staff ? `, do ${staff} tạo` : '')
 
 const eventTexts: Record<string, string> = {
   order_placed: 'Khách đặt hàng',

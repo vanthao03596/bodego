@@ -35,6 +35,7 @@ import {
   describeEvent,
   expectedGateway,
   gatewayName,
+  orderOrigin,
   returnReasonName,
   returnStatusBadge,
   transactionStatusName,
@@ -274,7 +275,7 @@ function OrderPage() {
             <ReturnBadge status={order.returnStatus} />
           </span>
         }
-        description={`${formatDateTime(order.createdAt)}, ${order.channel ? `từ ${order.channel}` : 'do nhân viên tạo'}`}
+        description={`${formatDateTime(order.createdAt)}${orderOrigin(order)}`}
         siblings={<Siblings id={order.id} />}
         actions={
           orderActionPermissions.some(can) && <OrderActions order={order} onOpen={setOpen} />

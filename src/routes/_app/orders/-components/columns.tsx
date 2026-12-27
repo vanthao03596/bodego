@@ -91,6 +91,13 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
     cell: ({ channel }) => channel,
   },
   {
+    id: 'staff',
+    header: 'Nhân viên tạo',
+    startsHidden: true,
+    value: ({ staff }) => staff,
+    cell: ({ staff }) => staff,
+  },
+  {
     id: 'city',
     header: 'Tỉnh thành',
     startsHidden: true,

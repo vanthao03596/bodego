@@ -37,6 +37,7 @@ type ReturnRow struct {
 	CategoryID *int64  `json:"categoryId"`
 	ChannelID  *int64  `json:"channelId"`
 	CustomerID *int64  `json:"customerId"`
+	StaffID    *int64  `json:"staffId"`
 	ReturnNumbers
 }
 

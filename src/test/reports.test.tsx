@@ -30,6 +30,7 @@ const row = (values: Partial<SalesRow>): SalesRow => ({
   categoryId: null,
   channelId: null,
   customerId: null,
+  staffId: null,
   ...numbers,
   ...values,
 })
@@ -112,6 +113,21 @@ describe('the sales report', () => {
     // It can be taken off again.
     await user.click(await screen.findByRole('link', { name: /Sản phẩm.*số 5/ }))
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('productId'))
+  })
+
+  it('opens the orders of a staff member, not those of customers themselves', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/reports/sales'] = () =>
+      report([row({ id: '4', staffId: 4, name: 'Lan' }), row({ id: '', name: null })])
+    api.on['GET /v1/orders/staff'] = () => ({ items: [{ id: 4, name: 'Lan' }] })
+    const { router } = await openApp('/reports/sales?by=staff')
+    await screen.findByText('Khách tự đặt')
+    expect(screen.queryByRole('link', { name: 'Khách tự đặt' })).toBeNull()
+    await user.click(await screen.findByRole('link', { name: 'Lan' }))
+    await screen.findByRole('heading', { name: 'Đơn hàng' })
+    expect(router.state.location.search).toMatchObject({ state: 'valid', staffId: 4 })
+    await user.click(await screen.findByRole('link', { name: /Nhân viên tạo.*Lan/ }))
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('staffId'))
   })
 
   it('starts at the first page when the period changes', async () => {

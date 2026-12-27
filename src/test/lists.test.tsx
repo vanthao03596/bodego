@@ -20,6 +20,7 @@ const order: OrderRow = {
   cancelledAt: null,
   closedAt: null,
   channel: 'Facebook',
+  staff: null,
   city: 'Hà Nội',
   note: 'Gọi trước',
   itemCount: 2,
@@ -156,8 +157,18 @@ describe('columns', () => {
     ])
     await waitFor(() => expect(sent('PUT')).toHaveLength(2))
     expect(sent('PUT').at(-1)?.body).toEqual({
-      ordered: ['createdAt', 'customer', 'status', 'items', 'total', 'channel', 'city', 'note'],
-      hidden: ['channel', 'note', 'createdAt'],
+      ordered: [
+        'createdAt',
+        'customer',
+        'status',
+        'items',
+        'total',
+        'channel',
+        'staff',
+        'city',
+        'note',
+      ],
+      hidden: ['channel', 'staff', 'note', 'createdAt'],
     })
 
     await user.click(within(picker).getByRole('button', { name: 'Về mặc định' }))

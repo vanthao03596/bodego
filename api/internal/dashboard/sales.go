@@ -42,6 +42,7 @@ type SalesRow struct {
 	CategoryID *int64  `json:"categoryId"`
 	ChannelID  *int64  `json:"channelId"`
 	CustomerID *int64  `json:"customerId"`
+	StaffID    *int64  `json:"staffId"`
 	SalesNumbers
 }
 
@@ -56,7 +57,7 @@ type SalesReport struct {
 // salesInput chooses what the report is about.
 type salesInput struct {
 	Choice
-	By         string `query:"by" enum:"day,week,month,product,variant,category,channel,city,customer" default:"product" doc:"What a row is. By time there is one for every step, all on one page."`
+	By         string `query:"by" enum:"day,week,month,product,variant,category,channel,city,customer,staff" default:"product" doc:"What a row is. By time there is one for every step, all on one page."`
 	ChannelID  int64  `query:"channelId" minimum:"0"`
 	CategoryID int64  `query:"categoryId" minimum:"0" doc:"Only products that are in it now."`
 	Sort       string `query:"sort" enum:"name,orders,quantity,returned,goods,discounts,returns,sales,previousSales,cost,profit,margin" default:"sales"`
@@ -72,7 +73,7 @@ func (in *salesInput) byTime() bool { return in.By == "day" || in.By == "week" |
 
 // group says what makes a row, from the order "o", its line "l" and the product
 // "p" as it is now. id is null for the row of whatever has none.
-type group struct{ id, name, variant, sku, productID, variantID, categoryID, channelID, customerID string }
+type group struct{ id, name, variant, sku, productID, variantID, categoryID, channelID, customerID, staffID string }
 
 var groups = map[string]group{
 	"product": {id: `coalesce(l.product_id::text, 'title ' || l.title)`, name: `coalesce(max(p.title), max(l.title))`, productID: `max(l.product_id)`},
@@ -82,6 +83,8 @@ var groups = map[string]group{
 	},
 	"category": {id: `p.category_id::text`, name: `(SELECT name FROM category WHERE id = max(p.category_id))`, categoryID: `max(p.category_id)`},
 	"channel":  {id: `o.channel_id::text`, name: `(SELECT name FROM channel WHERE id = max(o.channel_id))`, channelID: `max(o.channel_id)`},
+	// Who made the order in the panel. The row without one is what customers ordered themselves.
+	"staff": {id: `o.staff_id::text`, name: `coalesce((SELECT name FROM users WHERE id = max(o.staff_id)), max(o.staff_name))`, staffID: `max(o.staff_id)`},
 	// People write the same place in several ways; the most common one is shown.
 	"city": {id: `nullif(city_key(o.shipping_address->>'city'), '')`, name: `nullif(mode() WITHIN GROUP (ORDER BY o.shipping_address->>'city'), '')`},
 	"customer": {
@@ -98,7 +101,7 @@ func (g group) columns() string {
 	list := `coalesce(` + g.id + `, '') AS id`
 	for _, c := range []struct{ name, kind, value string }{
 		{"name", "text", g.name}, {"variant", "text", g.variant}, {"sku", "text", g.sku}, {"product_id", "bigint", g.productID}, {"variant_id", "bigint", g.variantID},
-		{"category_id", "bigint", g.categoryID}, {"channel_id", "bigint", g.channelID}, {"customer_id", "bigint", g.customerID},
+		{"category_id", "bigint", g.categoryID}, {"channel_id", "bigint", g.channelID}, {"customer_id", "bigint", g.customerID}, {"staff_id", "bigint", g.staffID},
 	} {
 		if c.value == "" {
 			c.value = "NULL"

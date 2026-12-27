@@ -80,6 +80,7 @@ const subjectLabels: Record<(typeof salesSubjects)[number], string> = {
   channel: 'Kênh bán',
   city: 'Khu vực',
   customer: 'Khách hàng',
+  staff: 'Nhân viên',
 }
 const subjectNouns = {
   product: 'sản phẩm',
@@ -88,6 +89,7 @@ const subjectNouns = {
   channel: 'kênh bán',
   city: 'khu vực',
   customer: 'khách hàng',
+  staff: 'nhân viên',
 }
 const unitLabels: Record<SalesUnit, string> = { day: 'Ngày', week: 'Tuần', month: 'Tháng' }
 
@@ -187,6 +189,7 @@ function SalesReportPage() {
       <p className="max-w-prose text-sm text-muted-foreground">
         Tính theo ngày đặt đơn, như trang Tổng quan: hàng trả được trừ vào ngày khách đặt. Doanh thu
         thuần chưa gồm VAT và phí giao, và không tính đơn đã hủy.
+        {by === 'staff' && ' Đơn được tính cho nhân viên bấm đặt đơn.'}
         {Boolean(totals.unknownCost) &&
           ` ${formatCount(totals.unknownCost ?? 0)} đơn có sản phẩm thiếu giá vốn nên không nằm trong giá vốn và lãi gộp.`}
       </p>
