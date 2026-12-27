@@ -6,11 +6,11 @@ import { ChoiceField, TextField } from '../../../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
 import { Input } from '../../../../components/input'
 import { Grip, Sortable } from '../../../../components/sortable'
+import { ValueChip } from '../../../../components/value-chip'
 import { useColorOf } from '../../../../features/colors/api'
 import { ColorDialog } from '../../../../features/colors/color-dialog'
 import { Swatch } from '../../../../features/colors/swatch'
 import { optionDisplayLabels, optionDisplays } from '../../../../features/products/model'
-import type { OptionDisplay } from '../../../../features/products/model'
 import { formatCount } from '../../../../lib/format'
 import {
   addOption,
@@ -186,7 +186,7 @@ function OptionRow({
           {(value) => (
             <ValueChip
               value={value}
-              display={option.display}
+              before={option.display === 'color' && <ValueColor value={value} />}
               movable={option.values.length > 1}
               onRename={(next) => change((state) => renameValue(state, index, value, next))}
               onRemove={() => {
@@ -225,60 +225,6 @@ function OptionRow({
         </p>
       )}
     </>
-  )
-}
-
-/** Renames when the box is left, so half-typed names never reach the variants. */
-function ValueChip({
-  value,
-  display,
-  movable,
-  onRename,
-  onRemove,
-  onEnter,
-}: {
-  value: string
-  display: OptionDisplay
-  movable: boolean
-  onRename: (next: string) => void
-  onRemove: () => void
-  onEnter: () => void
-}) {
-  const [draft, setDraft] = useState(value)
-  const commit = () => {
-    const next = draft.trim()
-    if (next && next !== value) onRename(next)
-    // If the name was taken nothing changed, and this puts the old one back.
-    setDraft(value)
-  }
-  return (
-    <span className="flex h-control max-w-full items-center rounded-md border border-input bg-surface">
-      {movable && <Grip label={`Kéo ${value}`} />}
-      {display === 'color' && <ValueColor value={value} />}
-      <Input
-        aria-label={`Giá trị ${value}`}
-        autoComplete="off"
-        size={Math.max(draft.length, 2)}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter') return
-          event.preventDefault()
-          onEnter() // Leaving the box renames.
-        }}
-        className="[field-sizing:content] h-full w-auto max-w-48 min-w-0 border-transparent bg-transparent px-1 not-in-[:has(>button+input)]:pl-3"
-      />
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={`Bỏ ${value}`}
-        onClick={onRemove}
-        className="shrink-0"
-      >
-        <CloseIcon className="size-3.5" />
-      </Button>
-    </span>
   )
 }
 

@@ -128,8 +128,9 @@ const salesNumbers = `
 // sold is the order_line_sales of each line in the report. OFFSET 0 and o.id keep
 // Postgres from working them out for all orders of the shop, which it does when
 // the view is joined. A cost is unknown when that of its order is in order_profit.
+// A day can be in both periods: 366 days have their first one in the year before too.
 const sold = `sold AS MATERIALIZED (
-	SELECT l.id, s.goods::bigint AS goods, s.discounts::bigint AS discounts, s.returns::bigint AS returns, s.returned,
+	SELECT l.id, o.before AS previous, s.goods::bigint AS goods, s.discounts::bigint AS discounts, s.returns::bigint AS returns, s.returned,
 	       (s.goods - s.discounts - s.returns)::bigint AS sales, coalesce(l.unit_cost, 0) * (l.quantity - s.restocked) AS cost,
 	       bool_or(l.unit_cost IS NULL AND l.quantity > s.restocked) OVER (PARTITION BY o.id) AS unknown
 	FROM ` + orders + ` JOIN order_line l ON l.order_id = o.id
@@ -155,7 +156,7 @@ func salesBy(by group) string {
 		place = ` LEFT JOIN place c ON c.city = o.shipping_address->>'city'`
 	}
 	return `WITH ` + with + ` SELECT GROUPING(` + by.id + `) = 1 AS together, ` + by.columns() + salesNumbers + `
-		FROM ` + orders + ` JOIN order_line l ON l.order_id = o.id JOIN sold s ON s.id = l.id LEFT JOIN product p ON p.id = l.product_id` + place + `
+		FROM ` + orders + ` JOIN order_line l ON l.order_id = o.id JOIN sold s ON s.id = l.id AND s.previous = o.before LEFT JOIN product p ON p.id = l.product_id` + place + `
 		WHERE $7::bigint = 0 OR p.category_id = $7
 		GROUP BY GROUPING SETS ((), (` + by.id + `))`
 }
