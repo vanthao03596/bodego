@@ -1,0 +1,78 @@
+import { notFound } from '@tanstack/react-router'
+import { z } from 'zod'
+
+import type { Result } from '../lib/shop'
+import { apiUrl } from './env.server'
+
+/** An answer other than 2xx from the Go API. */
+class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly field?: string,
+  ) {
+    super(message)
+  }
+}
+
+const problemSchema = z.object({
+  detail: z.string().optional(),
+  errors: z.array(z.object({ location: z.string().optional() })).optional(),
+})
+
+interface Request {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown
+}
+
+/** Calls the Go API. `path` starts after `/v1/store`. */
+export async function api<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  { method = 'GET', body }: Request = {},
+): Promise<T> {
+  const response = await fetch(`${apiUrl()}/v1/store${path}`, {
+    method,
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+  })
+  if (!response.ok) {
+    const problem = problemSchema.safeParse(await response.json().catch(() => null)).data
+    throw new ApiError(
+      response.status,
+      problem?.detail || 'Shop đang gặp trục trặc.',
+      problem?.errors?.[0]?.location?.replace(/^body\.(details\.)?/, ''),
+    )
+  }
+  return schema.parse(await response.json())
+}
+
+export const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
+
+/** For pages: what doesn't exist shows the "not found" page. */
+export async function orNotFound<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request
+  } catch (error) {
+    if (isMissing(error)) throw notFound()
+    throw error
+  }
+}
+
+/** For actions: what the customer can fix comes back as a result, not as an error. */
+export async function attempt<T>(request: () => Promise<T>): Promise<Result<T>> {
+  try {
+    return { ok: true, value: await request() }
+  } catch (error) {
+    if (error instanceof ApiError && error.status < 500) {
+      return { ok: false, status: error.status, message: error.message, field: error.field }
+    }
+    console.error(error)
+    return {
+      ok: false,
+      status: 503,
+      message: 'Shop đang gặp trục trặc. Hãy đợi một chút rồi thử lại.',
+    }
+  }
+}

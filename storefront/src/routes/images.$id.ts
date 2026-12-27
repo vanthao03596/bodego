@@ -1,0 +1,30 @@
+import { createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
+
+import { apiUrl } from '../server/env.server'
+
+/** Product photos come from the API, which customers can't reach themselves. */
+export const Route = createFileRoute('/images/$id')({
+  server: {
+    handlers: {
+      GET: async ({ params, request }) => {
+        if (!z.uuid().safeParse(params.id).success) return new Response(null, { status: 404 })
+        const image = await fetch(`${apiUrl()}/images/${params.id}`, { signal: request.signal })
+        if (!image.ok) {
+          return new Response(null, { status: image.status === 404 ? 404 : 502 })
+        }
+        const headers = new Headers()
+        for (const name of [
+          'content-type',
+          'content-length',
+          'cache-control',
+          'content-security-policy',
+        ]) {
+          const value = image.headers.get(name)
+          if (value) headers.set(name, value)
+        }
+        return new Response(image.body, { headers })
+      },
+    },
+  },
+})

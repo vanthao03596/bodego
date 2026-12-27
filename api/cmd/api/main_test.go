@@ -668,6 +668,9 @@ func TestRoleWithoutPermissions(t *testing.T) {
 	b.want(200, "GET", "/openapi.json", "").decode(t, &spec)
 	open := []string{}
 	for path, ops := range spec.Paths {
+		if strings.HasPrefix(path, "/v1/store/") {
+			continue // For the shop's customers.
+		}
 		for method := range ops {
 			address := regexp.MustCompile(`\{\w+\}`).ReplaceAllString(path, "1")
 			if b.do(strings.ToUpper(method), address, "").status != http.StatusForbidden {

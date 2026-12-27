@@ -154,7 +154,7 @@ type listInput struct {
 	Values     []string `query:"values,explode" maxItems:"50" doc:"Chosen option values, such as \"Size:M\". One of each option is enough."`
 	Sort       string   `query:"sort" enum:"popular,newest,price,price-desc" default:"popular"`
 	Page       int      `query:"page" minimum:"1" maximum:"1000" default:"1"`
-	PageSize   int      `query:"pageSize" minimum:"1" maximum:"60" default:"24"`
+	PageSize   int      `query:"pageSize" minimum:"1" maximum:"960" default:"24"`
 }
 
 func (s *service) registerProducts(api huma.API) {
@@ -229,8 +229,10 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	all := `WITH card AS MATERIALIZED (SELECT * FROM (` + cards + `) t` + where + `)`
 	if out.Facets, err = rest.Rows[Facet](ctx, s.pool, all+`
 		SELECT name, CASE WHEN bool_or(display = 'color') THEN 'color' ELSE 'buttons' END AS display,
-		       json_agg(json_build_object('name', value, 'hex', hex, 'hex2', hex2) ORDER BY rank, value) AS values
-		FROM (SELECT o.name, x.name AS value, avg(x.position) AS rank, min(o.position) AS position, max(o.display) FILTER (WHERE o.display = 'color') AS display, min(k.hex) AS hex, min(k.hex2) AS hex2
+		       json_agg(json_build_object('name', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values
+		FROM (SELECT o.name, x.name AS value, avg(x.position) AS rank,
+		             -- 29, 30, 31 come from fewer products than S, M, L and would end up between them.
+		             CASE WHEN x.name ~ '^[0-9]{1,6}$' THEN x.name::int ELSE 0 END AS size, min(o.position) AS position, max(o.display) FILTER (WHERE o.display = 'color') AS display, min(k.hex) AS hex, min(k.hex2) AS hex2
 		      FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id
 		      LEFT JOIN color k ON o.display = 'color' AND color_key(k.name) = color_key(x.name) GROUP BY o.name, x.name) f
 		GROUP BY name ORDER BY min(position), name`, args); err != nil {

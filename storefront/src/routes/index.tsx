@@ -1,0 +1,146 @@
+import { Link, createFileRoute } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+
+import { ButtonLink } from '../components/button'
+import { Photo } from '../components/photo'
+import { ProductCard, cardGrid } from '../components/product-card'
+import { Promises } from '../components/promises'
+import { formatMoney } from '../lib/format'
+import type { Listing } from '../lib/shop'
+import { useShop } from '../lib/use-shop'
+import { getShop } from '../shop/shop.functions'
+import { getProducts } from '../shop/products.functions'
+
+export const Route = createFileRoute('/')({
+  loader: async () => {
+    const { site, shop } = await getShop()
+    const place = shop.collections.find((one) => one.slug === site.hero) ?? shop.collections.at(0)
+    const [popular, newest, hero] = await Promise.all([
+      getProducts({ data: { pageSize: 8 } }),
+      getProducts({ data: { sort: 'newest', pageSize: 8 } }),
+      place && getProducts({ data: { collection: place.slug, pageSize: 3 } }),
+    ])
+    return { popular, newest, hero: place && hero && { ...place, products: hero } }
+  },
+  component: Home,
+})
+
+function Home() {
+  const { popular, newest, hero } = Route.useLoaderData()
+  const { shop, site } = useShop()
+  return (
+    <main className="flex flex-col gap-9 pb-10 md:gap-14 md:pb-16">
+      {hero ? (
+        <Hero title={hero.title} handle={hero.slug} products={hero.products} />
+      ) : (
+        <h1 className="sr-only">{site.name}</h1>
+      )}
+      {shop.categories.length > 0 && (
+        <nav aria-label="Danh mục sản phẩm" className="shell">
+          <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {shop.categories.map((place) => (
+              <li key={place.slug}>
+                <Link
+                  to="/danh-muc/$slug"
+                  params={{ slug: place.slug }}
+                  className="group relative block aspect-square overflow-hidden rounded-md bg-tile"
+                >
+                  <Photo id={place.imageId} alt="" />
+                  <span className="absolute top-2.5 left-2.5 rounded-sm bg-white px-2.5 py-1 text-base font-semibold group-hover:underline">
+                    {place.title}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      {popular.items.length > 0 && (
+        <Section title="Bán chạy" more={<MoreLink sap={undefined} />}>
+          <ul className={cardGrid}>
+            {popular.items.map((product) => (
+              <li key={product.id}>
+                <ProductCard product={product} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {newest.items.length > 0 && (
+        <Section title="Hàng mới về" more={<MoreLink sap="moi" />}>
+          <ul className="strip snap-x gap-3 md:gap-5">
+            {newest.items.map((product) => (
+              <li key={product.id} className="w-38 shrink-0 snap-start md:w-56">
+                <ProductCard product={product} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      <Promises shop={shop} site={site} />
+    </main>
+  )
+}
+
+const MoreLink = ({ sap }: { sap: 'moi' | undefined }) => (
+  <Link
+    to="/san-pham"
+    search={{ sap }}
+    className="flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
+  >
+    Xem tất cả
+  </Link>
+)
+
+function Section({
+  title,
+  more,
+  children,
+}: {
+  title: string
+  more: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section className="shell">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-xl font-extrabold md:text-2xl">{title}</h2>
+        {more}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Hero({ title, handle, products }: { title: string; handle: string; products: Listing }) {
+  const from = Math.min(...products.items.map((product) => product.price))
+  return (
+    <section className="bg-hero">
+      <div className="shell flex flex-col gap-5 py-5 md:flex-row-reverse md:items-center md:gap-12 md:py-10">
+        <div className="flex gap-2 md:flex-[1.6] md:justify-end md:gap-4">
+          {products.items.map((product) => (
+            <div
+              key={product.id}
+              className="aspect-[5/6] max-w-[45%] flex-1 overflow-hidden rounded-md bg-white/50"
+            >
+              <Photo id={product.imageId} alt={product.imageAlt || product.title} first />
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-col items-start gap-2 md:flex-1 md:gap-3">
+          <h1 className="text-4xl leading-tight font-extrabold tracking-tight md:text-6xl">
+            {title}
+          </h1>
+          {Number.isFinite(from) && (
+            <p className="md:text-lg">
+              {products.total} sản phẩm, từ {formatMoney(from)}.
+            </p>
+          )}
+          <ButtonLink to="/bo-suu-tap/$handle" params={{ handle }} className="mt-2">
+            Xem {title.charAt(0).toLowerCase() + title.slice(1)}
+          </ButtonLink>
+        </div>
+      </div>
+    </section>
+  )
+}

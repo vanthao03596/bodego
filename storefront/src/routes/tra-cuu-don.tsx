@@ -1,0 +1,130 @@
+import { createFileRoute } from '@tanstack/react-router'
+import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
+import { Input } from '@ui-sdk/react/input'
+import { useState } from 'react'
+import { z } from 'zod'
+
+import { Button, buttonLook } from '../components/button'
+import { ChatIcon } from '../components/icons'
+import {
+  OrderAddress,
+  OrderItems,
+  OrderTimeline,
+  orderArrival,
+  orderState,
+} from '../components/order-view'
+import { phoneProblem } from '../lib/format'
+import { pageHead } from '../lib/head'
+import type { Order } from '../lib/shop'
+import { useShop } from '../lib/use-shop'
+import { findOrder } from '../shop/orders.functions'
+
+export const Route = createFileRoute('/tra-cuu-don')({
+  // The order's number, for links. A phone number has no place in an address.
+  validateSearch: z.object({ ma: z.coerce.string().max(20).optional().catch(undefined) }),
+  head: ({ matches }) =>
+    pageHead(matches, { title: 'Tra cứu đơn hàng', path: '/tra-cuu-don', hidden: true }),
+  component: LookupPage,
+})
+
+function LookupPage() {
+  const { ma } = Route.useSearch()
+  const [number, setNumber] = useState(ma ?? '')
+  const [phone, setPhone] = useState('')
+  const [tried, setTried] = useState(false)
+  const [problem, setProblem] = useState<string>()
+  const [order, setOrder] = useState<Order>()
+
+  const numberError = tried && !number.trim() ? 'Nhập mã đơn, ví dụ 1142.' : undefined
+  const phoneError = tried
+    ? phone.trim()
+      ? phoneProblem(phone)
+      : 'Nhập số điện thoại lúc đặt hàng.'
+    : undefined
+
+  const find = async () => {
+    setTried(true)
+    setProblem(undefined)
+    if (!number.trim() || phoneProblem(phone)) return
+    try {
+      const result = await findOrder({ data: { number, phone } })
+      setOrder(result.ok ? result.value : undefined)
+      if (!result.ok) setProblem(result.message)
+    } catch {
+      setProblem('Chưa kết nối được. Kiểm tra mạng rồi thử lại.')
+    }
+  }
+
+  return (
+    <main className="shell flex max-w-2xl flex-col gap-7 pt-7 pb-12 md:pt-12">
+      <h1 className="text-3xl font-extrabold">Tra cứu đơn hàng</h1>
+      <form
+        noValidate
+        className="flex flex-col gap-3.5"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void find()
+        }}
+      >
+        <Field invalid={numberError !== undefined}>
+          <FieldLabel>Mã đơn</FieldLabel>
+          <Input
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={20}
+            value={number}
+            onChange={(event) => setNumber(event.target.value)}
+          />
+          <FieldError match>{numberError}</FieldError>
+        </Field>
+        <Field invalid={phoneError !== undefined}>
+          <FieldLabel>Số điện thoại đặt hàng</FieldLabel>
+          <Input
+            type="tel"
+            autoComplete="tel"
+            maxLength={30}
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+          />
+          <FieldError match>{phoneError}</FieldError>
+        </Field>
+        <Button type="button" onClick={find}>
+          Xem đơn hàng
+        </Button>
+        {/* Lets Enter send the form: the button above keeps itself busy. */}
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+        <p role="alert" className="font-semibold text-sale empty:hidden">
+          {problem}
+        </p>
+      </form>
+      {order && <Found order={order} />}
+    </main>
+  )
+}
+
+function Found({ order }: { order: Order }) {
+  const { site } = useShop()
+  const state = orderState(order)
+  const when = orderArrival(order)
+  return (
+    <section className="flex flex-col gap-6 border-t border-border pt-7" aria-live="polite">
+      <div>
+        <h2 className="text-xl font-extrabold">
+          Đơn {order.number} {state}
+        </h2>
+        {when && (state === 'đang giao' || state === 'đang được chuẩn bị') && (
+          <p className="text-muted-foreground">Nhận khoảng {when}</p>
+        )}
+      </div>
+      <OrderTimeline order={order} />
+      <OrderItems order={order} />
+      <OrderAddress address={order.address} />
+      {site.zalo && (
+        <a href={site.zalo} className={buttonLook('outline')}>
+          <ChatIcon width={20} height={20} />
+          Nhắn Zalo cho shop
+        </a>
+      )}
+    </section>
+  )
+}

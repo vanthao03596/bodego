@@ -7,6 +7,19 @@
 - To build a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading, and
   read `rendering.md` next to it.
 
+## Storefront
+
+`storefront/` is a separate TanStack Start app with its own packages and checks. Run its commands
+there. TanStack's own skills come inside its packages and match the installed version, so there is
+nothing to install. Before changing routes, loaders or server functions, read the ones that fit:
+
+- `storefront/node_modules/@tanstack/react-start/skills/`
+- `storefront/node_modules/.pnpm/node_modules/@tanstack/start-client-core/skills/`
+- `storefront/node_modules/.pnpm/node_modules/@tanstack/router-core/skills/`
+
+What the design skills below say about staff doesn't hold there: its visitors are customers, most of
+them on phones.
+
 ## Design skills
 
 Seven skills from [emilkowalski/skills](https://github.com/emilkowalski/skills) are in
