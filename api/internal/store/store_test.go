@@ -19,6 +19,7 @@ const openCart = "c0000000-0000-4000-8000-000000000001" // giỏ đang mở tron
 
 func newStore(t *testing.T) *Store {
 	t.Helper()
+	t.Parallel()
 	db := pgtest.New(t)
 	demo, err := os.ReadFile("testdata/demo.sql")
 	if err != nil {

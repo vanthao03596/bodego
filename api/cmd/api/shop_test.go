@@ -640,7 +640,7 @@ func TestDemoShop(t *testing.T) {
 	// Every list works with every way of sorting that the panel offers.
 	for path, sorts := range map[string][]string{
 		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "price-lists": {"name", "adjustmentBps"}, "channels": {"name"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},
-		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "transfers": {"createdAt", "expectedOn"}, "purchase-orders": {"createdAt", "expectedOn", "supplier", "total"}, "suppliers": {"name", "orderCount"}, "draft-orders": {"updatedAt", "customer", "subtotal"}, "categories": {"name"}, "users": {"name", "email", "createdAt"},
+		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "transfers": {"createdAt", "expectedOn"}, "purchase-orders": {"createdAt", "expectedOn", "supplier", "total"}, "suppliers": {"name", "orderCount"}, "draft-orders": {"updatedAt", "customer", "subtotal"}, "categories": {"name"}, "customer-groups": {"name"}, "locations": {"name"}, "users": {"name", "email", "createdAt"},
 	} {
 		for _, sort := range sorts {
 			b.want(200, "GET", "/v1/"+path+"?sort="+sort+"&dir=desc&page=1&pageSize=10&q=a", "")

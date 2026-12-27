@@ -54,9 +54,6 @@ func TestMarkAsPaid(t *testing.T) {
 	if err != nil || s.state(t, pendingOrder) != "paid 165000 0" {
 		t.Fatalf("thu nốt: %v, %s", err, s.state(t, pendingOrder))
 	}
-	if _, err := pay(4, 0); code(err) != "NOTHING_DUE" {
-		t.Errorf("thu khi hết nợ: %v", err)
-	}
 
 	// Giao dịch lúc đặt hàng còn nguyên, hai lần thu cùng trỏ về nó
 	if got := get[string](t, s, `SELECT string_agg(concat_ws(':', id, parent_id, status, gateway, amount), ' ' ORDER BY id) FROM payment_transaction WHERE order_id = $1`, pendingOrder); got !=

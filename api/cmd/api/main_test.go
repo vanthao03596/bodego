@@ -300,6 +300,11 @@ func TestOnlyInvitedPeopleGetIn(t *testing.T) {
 	bob.want(401, "GET", "/v1/me", "")
 	app.idp.LoginAs("bob")
 	app.browser(t).wantLoginError("/auth/login", "no_access")
+
+	// Coming back takes a new login: the old session stays ended.
+	alice.want(200, "PATCH", path, `{"status":"active"}`)
+	bob.want(401, "GET", "/v1/me", "")
+	app.login(t, "bob").want(200, "GET", "/v1/me", "")
 }
 
 // staff adds someone with a new role that lets them do only this, and signs them in.
