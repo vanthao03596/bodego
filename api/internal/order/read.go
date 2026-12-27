@@ -167,7 +167,7 @@ type Order struct {
 	Currency          string            `json:"currency"`
 	Note              *string           `json:"note"`
 	CustomerID        *int64            `json:"customerId"`
-	CustomerName      string            `json:"CustomerName"`
+	CustomerName      string            `json:"customerName"`
 	Email             *string           `json:"email"`
 	Phone             *string           `json:"phone"`
 	ShippingAddress   *customer.Address `json:"shippingAddress"`

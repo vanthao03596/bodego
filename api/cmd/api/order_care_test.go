@@ -100,3 +100,17 @@ func TestDraftWithATotalThatIsTooLarge(t *testing.T) {
 		t.Errorf("listed: %+v", list)
 	}
 }
+
+// The panel refuses a response without this exact name, and tests that decode into a struct don't
+// notice: Go matches field names in any case.
+func TestNamesOfFieldsThePanelReads(t *testing.T) {
+	b, p, _ := openShop(t)
+	path := "/v1/draft-orders/" + uuid.New().String()
+	b.want(200, "PUT", path, draft(p.Variants[0].ID, 1, 1, ""))
+	o := placeOrder(t, b, p.Variants[0].ID, 1)
+	for _, path := range []string{path, fmt.Sprintf("/v1/orders/%d", o.ID)} {
+		if res := b.want(200, "GET", path, ""); !strings.Contains(res.body, `"customerName":`) {
+			t.Errorf("%s has no customerName: %s", path, res.body)
+		}
+	}
+}

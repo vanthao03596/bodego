@@ -31,7 +31,7 @@ type SavedDraft struct {
 	ID               string            `json:"id"`
 	Draft            bool              `json:"draft" doc:"False for a customer's own cart: copy it to a new draft, it can't be changed."`
 	CustomerID       *int64            `json:"customerId"`
-	CustomerName     string            `json:"CustomerName"`
+	CustomerName     string            `json:"customerName"`
 	Email            string            `json:"email"`
 	Phone            string            `json:"phone"`
 	Address          *customer.Address `json:"address"`
