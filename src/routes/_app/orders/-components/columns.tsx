@@ -1,13 +1,14 @@
 import { RowLink } from '../../../../components/links'
 import { OrderStatus } from '../../../../features/orders/badges'
 import { QuickView } from './quick-view'
+import { useCan } from '../../../../lib/auth/auth'
 import { formatDateTime, formatPhone } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { orderStatusNames } from '../../../../features/orders/model'
 import type { OrderRow, OrderSortKey } from '../../../../features/orders/model'
 import type { ListColumn } from '../../../../components/list'
 
-export const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
+const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
   {
     id: 'number',
     header: 'Đơn hàng',
@@ -75,6 +76,14 @@ export const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
     cell: (order) => formatMoney(order.total),
   },
   {
+    id: 'profit',
+    header: 'Lãi gộp',
+    startsHidden: true,
+    align: 'right',
+    value: ({ profit }) => profit,
+    cell: ({ profit }) => profit !== null && formatMoney(profit),
+  },
+  {
     id: 'channel',
     header: 'Kênh bán',
     startsHidden: true,
@@ -102,3 +111,7 @@ export const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
       ),
   },
 ]
+const withoutProfit = columns.filter(({ id }) => id !== 'profit')
+
+/** The columns that this person may see. */
+export const useOrderColumns = () => (useCan('costs.view') ? columns : withoutProfit)

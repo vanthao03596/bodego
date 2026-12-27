@@ -303,6 +303,7 @@ function OrderPage() {
 
         <div className="min-w-0 space-y-6">
           <PaymentCard order={order} />
+          {order.profit && <ProfitCard {...order.profit} />}
           <CustomerCard
             order={order}
             onEdit={
@@ -504,6 +505,32 @@ function ReturnCard({
           <Row label="Phí gửi trả khách chịu" value={formatMoney(record.shippingFee)} />
         )}
         {record.declineReason && <p>Từ chối: {record.declineReason}</p>}
+      </Rows>
+    </Card>
+  )
+}
+
+function ProfitCard({ goods, cost }: NonNullable<Order['profit']>) {
+  if (goods === 0 && cost === 0) return null // Cancelled, or everything came back.
+  const share = cost !== null && goods > 0 && Math.round(((goods - cost) / goods) * 100)
+  return (
+    <Card>
+      <CardHeader title="Lãi của đơn" />
+      <Rows>
+        <Row label="Tiền hàng" value={formatMoney(goods)} />
+        <Row label="Giá vốn" value={cost === null ? 'Chưa đủ' : formatMoney(-cost)} />
+        {cost !== null && (
+          <Row
+            label={share === false ? 'Lãi gộp' : `Lãi gộp (${share}%)`}
+            value={formatMoney(goods - cost)}
+            strong
+          />
+        )}
+        <p className="text-muted-foreground">
+          {cost === null
+            ? 'Có sản phẩm chưa có giá vốn. Nhập giá vốn ở trang sản phẩm thì đơn này sẽ tính được lãi.'
+            : 'Tiền hàng đã trừ giảm giá và hàng trả. Chưa tính phí giao và thuế.'}
+        </p>
       </Rows>
     </Card>
   )

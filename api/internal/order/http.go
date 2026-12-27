@@ -193,7 +193,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 			return nil, err
 		}
 		maps.Copy(args, pgx.NamedArgs{
-			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "from": in.From, "to": in.To, "timezone": timezone,
+			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "from": in.From, "to": in.To, "timezone": timezone, "costs": auth.Can(ctx, auth.CostsView),
 			"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...),
 		})
 		page, err := rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
@@ -202,6 +202,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				o.cancelled_at, o.closed_at, (SELECT name FROM channel WHERE id = o.channel_id) AS channel, nullif(o.shipping_address->>'city', '') AS city, nullif(o.note, '') AS note,
 				(SELECT current_total::bigint FROM order_balance b WHERE b.order_id = o.id) AS total,
 				(SELECT balance::bigint FROM order_balance b WHERE b.order_id = o.id) AS balance,
+				CASE WHEN @costs THEN (SELECT goods - cost FROM order_profit p WHERE p.order_id = o.id) END AS profit,
 				(SELECT coalesce(sum(quantity), 0) FROM order_line l WHERE l.order_id = o.id) AS item_count
 				FROM orders o LEFT JOIN customer c ON c.id = o.customer_id
 				WHERE (strpos(search_text(concat_ws(' ', o.number, c.last_name, c.first_name, c.last_name,
