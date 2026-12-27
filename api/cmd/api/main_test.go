@@ -32,16 +32,20 @@ type testApp struct {
 	jobs *river.Client[pgx.Tx]
 }
 
-func newTestApp(t *testing.T) *testApp {
+func newTestApp(t *testing.T, change ...func(*config.Shop)) *testApp {
 	t.Helper()
 	t.Parallel()
 	a := &testApp{pool: pgtest.New(t), idp: fakeidp.New(t)}
 	srv := httptest.NewUnstartedServer(nil)
 	a.url = "http://" + srv.Listener.Addr().String()
+	shop := config.Shop{Currency: "VND", Timezone: "Asia/Ho_Chi_Minh", TaxRateBps: 1000, WebChannel: "Website"}
+	for _, f := range change {
+		f(&shop)
+	}
 	handler, jobs, err := build(t.Context(), config.Config{
 		BaseURL: a.url, OIDCIssuer: a.idp.URL, OIDCClientID: fakeidp.ClientID, OIDCClientSecret: fakeidp.ClientSecret,
 		FirstAdminEmail: "alice@example.com", SessionTTL: time.Hour, PaymentGateway: "fake",
-		Shop: config.Shop{Currency: "VND", Timezone: "Asia/Ho_Chi_Minh", TaxRateBps: 1000, WebChannel: "Website"},
+		Shop: shop,
 	}, a.pool)
 	if err != nil {
 		t.Fatal(err)

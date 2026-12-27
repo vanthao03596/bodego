@@ -101,7 +101,10 @@ type Input struct {
 	Lines            []Line
 	Discounts        []Discount // mã khách nhập đứng trước, rồi tới chương trình tự động
 	ShippingMethodID int64      // 0 = khách chưa chọn
-	TaxRateBps       int64      // thuế cộng thêm vào giá; phí ship không tính thuế
+	TaxRateBps       int64
+	// TaxIncluded = true: giá và phí ship đã gồm thuế, thuế chỉ được tách ra chứ không cộng thêm.
+	// false: thuế cộng thêm vào tiền hàng; phí ship không tính thuế.
+	TaxIncluded bool
 	// LowestTotal = true thì chọn cách cho tổng tiền thấp nhất.
 	// Mặc định (false) làm như Shopify: khi không cộng dồn được, giảm giá hàng luôn thắng
 	// giảm phí ship, kể cả khi khách phải trả nhiều hơn.
@@ -138,6 +141,7 @@ type Quote struct {
 	DiscountTotal int64           `json:"discount_total"`
 	ShippingTotal int64           `json:"shipping_total"`
 	TaxTotal      int64           `json:"tax_total"`
+	TaxIncluded   bool            `json:"tax_included"` // thuế đã nằm trong Total
 	Total         int64           `json:"total"`
 	Discounts     []QuoteDiscount `json:"discounts"`
 	Shipping      *QuoteShipping  `json:"shipping"`
@@ -153,6 +157,7 @@ type QuoteDiscount struct {
 type QuoteShipping struct {
 	Price       int64   `json:"price"`
 	Allocations []int64 `json:"allocations"`
+	Tax         int64   `json:"tax"`
 }
 
 type QuoteLine struct {

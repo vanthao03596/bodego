@@ -8,6 +8,7 @@ import (
 
 type storeCart struct {
 	ID                                                             string
+	TaxIncluded                                                    bool
 	Count, Subtotal, DiscountTotal, ShippingTotal, TaxTotal, Total int64
 	ShippingID                                                     int64
 	Codes                                                          []string

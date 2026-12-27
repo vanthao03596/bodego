@@ -37,5 +37,5 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
-	return demo.Fill(ctx, pool, &store.Store{DB: pool, TaxRateBps: cfg.Shop.TaxRateBps}, cfg.Shop.Currency)
+	return demo.Fill(ctx, pool, &store.Store{DB: pool, TaxRateBps: cfg.Shop.TaxRateBps, TaxIncluded: cfg.Shop.TaxIncluded}, cfg.Shop.Currency)
 }

@@ -79,6 +79,14 @@ func (s *Store) checkBooks(t *testing.T) {
 				SELECT sum(quantity) q, sum(discount) d, sum(tax) t FROM refund_line WHERE order_line_id = o.id) r ON r.q = o.quantity
 			WHERE r.d <> (SELECT coalesce(sum(amount), 0) FROM discount_allocation WHERE order_line_id = o.id)
 			   OR r.t <> (SELECT coalesce(sum(amount), 0) FROM tax_line WHERE order_line_id = o.id)`,
+		"doanh thu không thuế + thuế = tiền hàng khách phải trả": `SELECT count(*) FROM orders o
+			CROSS JOIN LATERAL (SELECT sum(goods - discounts - returns) AS net FROM order_line_sales WHERE order_id = o.id) s
+			CROSS JOIN LATERAL (SELECT coalesce(sum(t.amount), 0) - (SELECT coalesce(sum(r.tax), 0) FROM refund_line r JOIN order_line l ON l.id = r.order_line_id WHERE l.order_id = o.id) AS tax
+			                    FROM tax_line t JOIN order_line l ON l.id = t.order_line_id WHERE l.order_id = o.id) t
+			WHERE s.net + t.tax <> (SELECT sum(l.unit_price * l.quantity) FROM order_line l WHERE l.order_id = o.id)
+			  - (SELECT coalesce(sum(a.amount), 0) FROM discount_allocation a WHERE a.order_id = o.id AND a.order_line_id IS NOT NULL)
+			  - (SELECT coalesce(sum(r.subtotal - r.discount), 0) FROM refund_line r JOIN order_line l ON l.id = r.order_line_id WHERE l.order_id = o.id)
+			  + CASE WHEN o.tax_included THEN 0 ELSE t.tax END`,
 		"đơn huỷ: khách không còn nợ, không còn gì phải giao": `SELECT count(*) FROM orders o JOIN order_balance b ON b.order_id = o.id WHERE o.cancelled_at IS NOT NULL
 			AND (b.balance < 0 OR EXISTS (SELECT 1 FROM fulfillment_order_line l JOIN fulfillment_order f ON f.id = l.fulfillment_order_id WHERE f.order_id = o.id AND l.remaining_quantity > 0))`,
 	} {
@@ -426,6 +434,7 @@ func TestRandomOperationsConcurrently(t *testing.T) {
 		for _, v := range r.Perm(3)[:1+r.IntN(3)] {
 			lines = append(lines, [2]int64{int64(v + 1), int64(1 + r.IntN(7))})
 		}
+		s.TaxIncluded = i%2 == 0 // đơn cũ và đơn mới có thể tính thuế khác nhau
 		id := s.cart(t, fmt.Sprintf("n%d@example.com", i), int64(1+r.IntN(3)), nil, lines...)
 		orders = append(orders, must[int64](t)(first(s.Checkout(ctx, id, s.quote(t, id).Quote.Total))))
 	}

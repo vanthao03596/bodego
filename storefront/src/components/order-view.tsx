@@ -38,9 +38,11 @@ export function OrderItems({ order }: { order: Order }) {
           <Row name="Giảm giá" value={`-${formatMoney(order.discountTotal)}`} />
         )}
         {order.shippingName && <Row name="Phí ship" value={formatFee(order.shippingTotal)} />}
-        {order.taxTotal > 0 && <Row name="Thuế VAT" value={formatMoney(order.taxTotal)} />}
+        {order.taxTotal > 0 && !order.taxIncluded && (
+          <Row name="Thuế VAT" value={formatMoney(order.taxTotal)} />
+        )}
         <Row name="Tổng cộng" value={formatMoney(order.total)} strong />
-        <TaxIncluded taxTotal={order.taxTotal} />
+        <TaxIncluded of={order} />
       </dl>
     </section>
   )

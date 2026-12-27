@@ -192,13 +192,13 @@ func (c *calc) better(a, b *evaluation) bool {
 }
 
 func (c *calc) result(e *evaluation) (*Result, error) {
-	q := Quote{Subtotal: sum(c.gross), TaxTotal: sum(e.tax), Total: e.total, Discounts: []QuoteDiscount{}}
+	q := Quote{Subtotal: sum(c.gross), TaxTotal: sum(e.tax) + e.shipTax, TaxIncluded: c.in.TaxIncluded, Total: e.total, Discounts: []QuoteDiscount{}}
 	for l, line := range c.in.Lines {
 		q.Lines = append(q.Lines, QuoteLine{CartLineID: line.ID, Quantity: line.Quantity, UnitPrice: line.UnitPrice,
 			Allocations: []int64{}, TaxRateBps: c.in.TaxRateBps, Tax: e.tax[l]})
 	}
 	if c.needsShipping {
-		q.Shipping = &QuoteShipping{Price: e.shipping, Allocations: []int64{}}
+		q.Shipping = &QuoteShipping{Price: e.shipping, Allocations: []int64{}, Tax: e.shipTax}
 		q.ShippingTotal = e.shipping
 	}
 	r := &Result{Codes: []CodeStatus{}, ShippingOptions: e.options, NeedsShipping: c.needsShipping && !e.shipFound}

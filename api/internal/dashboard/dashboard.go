@@ -249,34 +249,28 @@ func read(ctx context.Context, db rest.DB, p period, channel int64) (Summary, er
 	}
 
 	if s.Breakdown, err = rest.Row[Breakdown](ctx, db, `
-		SELECT coalesce(sum(l.goods), 0)::bigint AS goods, coalesce(sum(d.products), 0)::bigint AS discounts, coalesce(sum(r.returns), 0)::bigint AS returns,
-		       coalesce(sum(o.shipping_total - d.shipping), 0)::bigint AS shipping, coalesce(sum(o.tax_total - r.tax), 0)::bigint AS tax,
+		SELECT coalesce(sum(l.goods), 0)::bigint AS goods, coalesce(sum(l.discounts), 0)::bigint AS discounts, coalesce(sum(l.returns), 0)::bigint AS returns,
+		       coalesce(sum(o.shipping_total - d.shipping - h.tax), 0)::bigint AS shipping, coalesce(sum(o.tax_total - r.tax), 0)::bigint AS tax,
 		       coalesce(sum(a.adjustments), 0)::bigint AS adjustments, coalesce(sum(b.current_total), 0)::bigint AS total
 		FROM `+orders+` JOIN order_balance b ON b.order_id = o.id
-		CROSS JOIN LATERAL (SELECT coalesce(sum(unit_price * quantity), 0) AS goods FROM order_line WHERE order_id = o.id) l
-		CROSS JOIN LATERAL (SELECT coalesce(sum(amount) FILTER (WHERE a.order_line_id IS NOT NULL), 0) AS products,
-		                           coalesce(sum(amount) FILTER (WHERE a.shipping_line_id IS NOT NULL), 0) AS shipping
-		                    FROM discount_allocation a WHERE a.order_id = o.id) d
-		CROSS JOIN LATERAL (SELECT coalesce(sum(x.subtotal - x.discount), 0) AS returns, coalesce(sum(x.tax), 0) AS tax
-		                    FROM refund_line x JOIN refund f ON f.id = x.refund_id WHERE f.order_id = o.id) r
+		CROSS JOIN LATERAL (SELECT sum(goods) AS goods, sum(discounts) AS discounts, sum(returns) AS returns FROM order_line_sales WHERE order_id = o.id) l
+		CROSS JOIN LATERAL (SELECT coalesce(sum(amount), 0) AS shipping FROM discount_allocation WHERE order_id = o.id AND shipping_line_id IS NOT NULL) d
+		CROSS JOIN LATERAL (SELECT coalesce(sum(tax), 0) AS tax FROM order_shipping_line WHERE order_id = o.id) h
+		CROSS JOIN LATERAL (SELECT coalesce(sum(x.tax), 0) AS tax FROM refund_line x JOIN refund f ON f.id = x.refund_id WHERE f.order_id = o.id) r
 		CROSS JOIN LATERAL (SELECT coalesce(sum(adjustment), 0) AS adjustments FROM refund WHERE order_id = o.id) a
 		WHERE NOT before`, args...); err != nil {
 		return s, err
 	}
 	if s.BestSellers, err = rest.Rows[BestSeller](ctx, db, `
 		WITH sold AS (
-		  SELECT l.product_id, max(l.title) AS title, sum(l.quantity - r.quantity)::bigint AS quantity, sum(x.sales)::bigint AS sales,
+		  SELECT l.product_id, max(l.title) AS title, sum(l.quantity - r.returned)::bigint AS quantity, sum(x.sales)::bigint AS sales,
 		         CASE WHEN $7 AND NOT bool_or(l.unit_cost IS NULL AND l.quantity > r.restocked)
 		              THEN sum(x.sales - coalesce(l.unit_cost, 0) * (l.quantity - r.restocked))::bigint END AS profit
-		  FROM `+orders+` JOIN order_line l ON l.order_id = o.id
-		  CROSS JOIN LATERAL (SELECT coalesce(sum(amount), 0) AS amount FROM discount_allocation WHERE order_line_id = l.id) a
-		  CROSS JOIN LATERAL (SELECT coalesce(sum(quantity), 0) AS quantity, coalesce(sum(subtotal - discount), 0) AS amount,
-		                             coalesce(sum(quantity) FILTER (WHERE restock_type <> 'no_restock'), 0) AS restocked
-		                      FROM refund_line WHERE order_line_id = l.id) r
-		  CROSS JOIN LATERAL (SELECT l.unit_price * l.quantity - a.amount - r.amount AS sales) x
+		  FROM `+orders+` JOIN order_line l ON l.order_id = o.id JOIN order_line_sales r ON r.order_line_id = l.id
+		  CROSS JOIN LATERAL (SELECT r.goods - r.discounts - r.returns AS sales) x
 		  WHERE NOT before
 		  GROUP BY l.product_id, CASE WHEN l.product_id IS NULL THEN l.title END
-		  HAVING sum(l.quantity - r.quantity) > 0
+		  HAVING sum(l.quantity - r.returned) > 0
 		), ranked AS (
 		  SELECT *, row_number() OVER (ORDER BY sales DESC, title) AS by_sales, row_number() OVER (ORDER BY quantity DESC, title) AS by_quantity,
 		         CASE WHEN profit IS NOT NULL THEN row_number() OVER (ORDER BY profit DESC NULLS LAST, title) END AS by_profit

@@ -12,6 +12,7 @@ type evaluation struct {
 	alloc     [][]int64 // alloc[khuyến mãi][dòng]
 	shipOff   []int64   // shipOff[khuyến mãi]
 	tax       []int64
+	shipTax   int64 // chỉ khi giá đã gồm thuế
 	goods     int64 // tiền hàng sau giảm giá, chưa thuế
 	shipping  int64 // phí ship trước giảm giá
 	shipFound bool
@@ -40,7 +41,12 @@ func (c *calc) evaluate(set uint64) (*evaluation, error) {
 		return nil, err
 	}
 	for i, l := range c.in.Lines {
-		if l.Taxable {
+		switch {
+		case !l.Taxable:
+		case c.in.TaxIncluded:
+			e.tax[i] = included(left[i], c.in.TaxRateBps)
+			e.shipTax = included(e.shipping-sum(e.shipOff), c.in.TaxRateBps)
+		default:
 			e.tax[i] = percent(left[i], c.in.TaxRateBps)
 		}
 	}
@@ -49,7 +55,10 @@ func (c *calc) evaluate(set uint64) (*evaluation, error) {
 			e.set |= 1 << i
 		}
 	}
-	e.total = e.goods + e.shipping - sum(e.shipOff) + sum(e.tax)
+	e.total = e.goods + e.shipping - sum(e.shipOff)
+	if !c.in.TaxIncluded {
+		e.total += sum(e.tax)
+	}
 	c.memo[set] = e
 	return e, nil
 }
@@ -365,6 +374,15 @@ func percent(amount, bps int64) int64 {
 	hi, lo := bits.Mul64(uint64(amount), uint64(bps))
 	lo, carry := bits.Add64(lo, 5000, 0)
 	q, _ := bits.Div64(hi+carry, lo, 10000)
+	return int64(q)
+}
+
+// included tính phần thuế nằm trong amount: amount × bps / (10000 + bps), làm tròn nửa lên.
+func included(amount, bps int64) int64 {
+	hi, lo := bits.Mul64(uint64(amount), uint64(bps))
+	of := uint64(10000 + bps)
+	lo, carry := bits.Add64(lo, of/2, 0)
+	q, _ := bits.Div64(hi+carry, lo, of)
 	return int64(q)
 }
 

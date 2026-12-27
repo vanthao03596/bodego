@@ -61,25 +61,25 @@ export function TransferBox({ transfer }: { transfer: Transfer }) {
 function Line({ name, value, copy }: { name: string; value: string; copy?: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <div className="flex min-h-14 items-center gap-2 py-1.5">
-      <div className="min-w-0 flex-1">
-        <dt className="text-sm text-muted-foreground">{name}</dt>
-        <dd className="font-semibold break-words">{value}</dd>
-      </div>
-      {copy && (
-        <button
-          type="button"
-          aria-label={copied ? `Đã chép ${name.toLowerCase()}` : `Chép ${name.toLowerCase()}`}
-          onClick={async () => {
-            await navigator.clipboard.writeText(copy)
-            setCopied(true)
-            setTimeout(() => setCopied(false), 2000)
-          }}
-          className={`${iconLook} text-primary`}
-        >
-          {copied ? <CheckIcon width={20} height={20} /> : <CopyIcon width={20} height={20} />}
-        </button>
-      )}
+    <div className="relative flex min-h-14 flex-col justify-center py-1.5">
+      <dt className="text-sm text-muted-foreground">{name}</dt>
+      <dd className={`font-semibold break-words ${copy ? 'pr-13' : ''}`}>
+        {value}
+        {copy && (
+          <button
+            type="button"
+            aria-label={copied ? `Đã chép ${name.toLowerCase()}` : `Chép ${name.toLowerCase()}`}
+            onClick={async () => {
+              await navigator.clipboard.writeText(copy)
+              setCopied(true)
+              setTimeout(() => setCopied(false), 2000)
+            }}
+            className={`${iconLook} absolute top-1/2 right-0 -translate-y-1/2 text-primary`}
+          >
+            {copied ? <CheckIcon width={20} height={20} /> : <CopyIcon width={20} height={20} />}
+          </button>
+        )}
+      </dd>
     </div>
   )
 }

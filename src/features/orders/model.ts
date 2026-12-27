@@ -95,6 +95,8 @@ export const orderSchema = z.object({
   discountTotal: z.number().int(),
   shippingTotal: z.number().int(),
   taxTotal: z.number().int(),
+  /** The tax is part of the prices, and not added to them. */
+  taxIncluded: z.boolean(),
   total: z.number().int(),
   currentTotal: z.number().int(),
   paid: z.number().int(),
@@ -435,6 +437,8 @@ export const quoteSchema = z.object({
   discountTotal: z.number().int(),
   shippingTotal: z.number().int(),
   taxTotal: z.number().int(),
+  /** The tax is part of the prices, and not added to them. */
+  taxIncluded: z.boolean(),
   total: z.number().int(),
   lines: z.array(
     z.object({

@@ -40,6 +40,7 @@ type Cart struct {
 	DiscountTotal int64       `json:"discountTotal"`
 	ShippingTotal int64       `json:"shippingTotal"`
 	TaxTotal      int64       `json:"taxTotal"`
+	TaxIncluded   bool        `json:"taxIncluded" doc:"Whether the tax is part of the prices, and not added to them."`
 	Total         int64       `json:"total"`
 	FreeFrom      *int64      `json:"freeFrom" doc:"Delivery is free for this much, after discounts."`
 	InStock       bool        `json:"inStock" doc:"False when no single location has everything."`
@@ -401,6 +402,7 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 
 	q := res.Quote
 	out.Subtotal, out.DiscountTotal, out.ShippingTotal, out.TaxTotal, out.Total = q.Subtotal, q.DiscountTotal, q.ShippingTotal, q.TaxTotal, q.Total
+	out.TaxIncluded = q.TaxIncluded
 	for _, code := range res.Codes {
 		if code.Applied {
 			out.Codes = append(out.Codes, code.Code)

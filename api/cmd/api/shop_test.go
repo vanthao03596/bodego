@@ -506,7 +506,7 @@ func TestCountStock(t *testing.T) {
 
 func TestDemoShop(t *testing.T) {
 	app := newTestApp(t)
-	shop := &store.Store{DB: app.pool, TaxRateBps: 1000}
+	shop := &store.Store{DB: app.pool, TaxRateBps: 1000, TaxIncluded: true}
 	if err := demo.Fill(t.Context(), app.pool, shop, "VND"); err != nil {
 		t.Fatal(err)
 	}
