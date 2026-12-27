@@ -32,6 +32,19 @@ type testApp struct {
 	jobs *river.Client[pgx.Tx]
 }
 
+const shopTimezone = "Asia/Ho_Chi_Minh"
+
+// shopDay is a date as the shop counts them. The computer's own date is another
+// one for part of each day: in UTC, until 7 in the morning in Vietnam.
+func shopDay(t *testing.T, daysFromNow int) string {
+	t.Helper()
+	zone, err := time.LoadLocation(shopTimezone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return time.Now().In(zone).AddDate(0, 0, daysFromNow).Format(time.DateOnly)
+}
+
 func newTestApp(t *testing.T, change ...func(*config.Shop)) *testApp {
 	t.Helper()
 	t.Parallel()
@@ -39,7 +52,7 @@ func newTestApp(t *testing.T, change ...func(*config.Shop)) *testApp {
 	a.taxes(t, 1000, false) // Easier to add up than what a new shop starts with.
 	srv := httptest.NewUnstartedServer(nil)
 	a.url = "http://" + srv.Listener.Addr().String()
-	shop := config.Shop{Currency: "VND", Timezone: "Asia/Ho_Chi_Minh", WebChannel: "Website"}
+	shop := config.Shop{Currency: "VND", Timezone: shopTimezone, WebChannel: "Website"}
 	for _, f := range change {
 		f(&shop)
 	}
