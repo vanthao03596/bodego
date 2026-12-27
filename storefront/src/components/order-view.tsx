@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import { arrival, formatFee, formatMoment, formatMoney, formatPhone } from '../lib/format'
 import type { Order } from '../lib/shop'
-import { Row } from './cart-drawer'
+import { Row, TaxIncluded } from './cart-drawer'
 import { CheckIcon } from './icons'
 import { Photo } from './photo'
 
@@ -38,6 +38,7 @@ export function OrderItems({ order }: { order: Order }) {
         {order.shippingName && <Row name="Phí ship" value={formatFee(order.shippingTotal)} />}
         {order.taxTotal > 0 && <Row name="Thuế VAT" value={formatMoney(order.taxTotal)} />}
         <Row name="Tổng cộng" value={formatMoney(order.total)} strong />
+        <TaxIncluded taxTotal={order.taxTotal} />
       </dl>
     </section>
   )

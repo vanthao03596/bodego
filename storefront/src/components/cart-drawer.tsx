@@ -206,7 +206,19 @@ export function Totals({ cart, label }: { cart: Cart; label: string }) {
       {chosen && <Row name="Phí ship" value={formatFee(cart.shippingTotal)} />}
       {cart.taxTotal > 0 && <Row name="Thuế VAT" value={formatMoney(cart.taxTotal)} />}
       <Row name={label} value={formatMoney(cart.total)} strong />
+      <TaxIncluded taxTotal={cart.taxTotal} />
     </dl>
+  )
+}
+
+/** Without a tax of its own, the prices already include it. */
+export function TaxIncluded({ taxTotal }: { taxTotal: number }) {
+  if (taxTotal > 0) return null
+  return (
+    <div className="text-right text-sm text-muted-foreground">
+      <dt className="sr-only">Thuế</dt>
+      <dd>Đã gồm VAT</dd>
+    </div>
   )
 }
 

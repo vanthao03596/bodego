@@ -91,8 +91,8 @@ export const policies: Record<string, Policy> = {
     body: () => (
       <>
         <p>
-          Bạn không cần tài khoản để mua hàng. Đơn được ghi nhận khi trang hiện mã đơn. Giá, phí
-          ship và thuế của đơn là số hiện ra lúc bạn bấm Đặt hàng.
+          Bạn không cần tài khoản để mua hàng. Đơn được ghi nhận khi trang hiện mã đơn. Giá trên
+          trang đã gồm VAT. Tổng tiền của đơn là số hiện ra lúc bạn bấm Đặt hàng.
         </p>
         <p>Nếu có món vừa hết hoặc giá vừa đổi, trang sẽ báo để bạn xem lại trước khi đặt.</p>
       </>

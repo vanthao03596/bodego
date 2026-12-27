@@ -47,8 +47,8 @@ Change it there and nowhere else. The logo is the shop's name, in `components/he
 
 - Fill in `.env`: the address of the site (search engines are kept out without it), who runs the
   shop, the bank account, days to return things.
-- Decide about tax. The API adds `SHOP_TAX_RATE_BPS` (10%) on top of the prices, which customers see
-  as a line of its own. Set it to 0 if the prices already include it.
+- Enter prices with VAT included, as the pages say they are. `SHOP_TAX_RATE_BPS` of the API would add
+  it on top as a line of its own; if you set it, change `src/content/policies.tsx` too.
 - Read and complete `src/content/policies.tsx`.
 - Put a proxy in front that limits how many requests one visitor can make.
 

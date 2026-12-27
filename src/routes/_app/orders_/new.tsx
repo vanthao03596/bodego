@@ -670,7 +670,7 @@ function Totals({ quote, className }: { quote: Quote; className?: string }) {
     ['Tạm tính', quote.subtotal],
     ...(quote.discountTotal > 0 ? ([['Khuyến mãi', -quote.discountTotal]] as const) : []),
     ['Vận chuyển', quote.needsShipping ? null : quote.shippingTotal],
-    ['Thuế', quote.taxTotal],
+    ...(quote.taxTotal > 0 ? ([['Thuế', quote.taxTotal]] as const) : []),
   ] as const
   return (
     <dl className={cn('grid gap-2 text-sm transition-opacity', className)}>

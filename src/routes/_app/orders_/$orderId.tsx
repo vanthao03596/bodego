@@ -375,7 +375,7 @@ function PaymentCard({ order }: { order: Order }) {
           label={shipping ? `Vận chuyển: ${shipping}` : 'Vận chuyển'}
           value={formatMoney(order.shippingTotal)}
         />
-        <Row label="Thuế" value={formatMoney(order.taxTotal)} />
+        {order.taxTotal > 0 && <Row label="Thuế" value={formatMoney(order.taxTotal)} />}
         <Row label="Tổng cộng" value={formatMoney(order.total)} strong />
         {order.currentTotal !== order.total && (
           <Row label="Sau thay đổi" value={formatMoney(order.currentTotal)} strong />

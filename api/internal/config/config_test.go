@@ -23,7 +23,8 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Addr != ":8080" || cfg.SessionTTL != 168*time.Hour || cfg.BaseURL != "https://api.example.com" {
+	if cfg.Addr != ":8080" || cfg.SessionTTL != 168*time.Hour || cfg.BaseURL != "https://api.example.com" ||
+		cfg.Shop.TaxRateBps != 0 { // Prices include VAT.
 		t.Errorf("unexpected defaults: %+v", cfg)
 	}
 }
