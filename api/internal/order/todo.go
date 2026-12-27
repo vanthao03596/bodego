@@ -26,6 +26,7 @@ type Todo struct {
 
 // balances is order_id and balance of the view order_balance, for all orders at once. The view
 // looks up the money of each order by itself, which is right for a few orders and slow for all.
+// TestBalancesFollowTheView checks that they agree.
 const balances = `(
 	SELECT o.id AS order_id, coalesce(p.net, 0) - (o.total - coalesce(l.amount, 0) - coalesce(f.adjustment, 0)) AS balance
 	FROM orders o

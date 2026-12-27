@@ -94,7 +94,7 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
 				(SELECT coalesce(json_agg(json_build_object('channel', c.name, 'group', g.name) ORDER BY a.priority, a.id), '[]')
 				 FROM price_list_assignment a LEFT JOIN channel c ON c.id = a.channel_id LEFT JOIN customer_group g ON g.id = a.customer_group_id
 				 WHERE a.price_list_id = l.id) AS audiences
-				FROM price_list l WHERE strpos(search_text(l.name), search_text(@q)) > 0`,
+				FROM price_list l WHERE ` + rest.Found(`l.name`),
 			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name"), "adjustmentBps": "adjustment_bps"},
 		}))
 	}, auth.Needs(auth.DiscountsView))
