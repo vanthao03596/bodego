@@ -87,7 +87,7 @@ func registerCollections(api huma.API, pool *pgxpool.Pool) {
 			SQL: `SELECT c.id, c.title, c.handle, c.rebuilt_at,
 				(SELECT count(*) FROM collection_condition k WHERE k.collection_id = c.id) AS condition_count,
 				(SELECT count(*) FROM collection_product x WHERE x.collection_id = c.id) AS product_count
-				FROM collection c WHERE strpos(search_text(c.title || ' ' || c.handle), search_text(@q)) > 0`,
+				FROM collection c WHERE ` + rest.Found(`c.title || ' ' || c.handle`),
 			Sorts: map[string]string{"": rest.ByText("title"), "title": rest.ByText("title"), "productCount": "product_count"},
 		}))
 	}, auth.Needs(auth.ProductsView))

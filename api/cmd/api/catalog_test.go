@@ -291,6 +291,23 @@ func TestChannels(t *testing.T) {
 			t.Errorf("channel %d has %d products, want %d", id, list.Total, want)
 		}
 	}
+	// A new order offers what the channel sells now, not what it will sell later.
+	picker := func(want map[int64]int) {
+		t.Helper()
+		for id, want := range want {
+			var list struct{ Total int }
+			b.want(200, "GET", fmt.Sprintf("/v1/variants?channelId=%d", id), "").decode(t, &list)
+			if list.Total != want {
+				t.Errorf("channel %d offers %d variants, want %d", id, list.Total, want)
+			}
+		}
+	}
+	all := len(p.Variants)
+	picker(map[int64]int{0: all, website.ID: all, market.ID: 0, 1 << 40: 0})
+	if _, err := b.app.pool.Exec(t.Context(), `INSERT INTO product_publication (channel_id, product_id, publish_at) VALUES ($1, $2, now() + interval '1 hour')`, market.ID, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	picker(map[int64]int{0: all, website.ID: all, market.ID: 0})
 	o := placeOrder(t, b, p.Variants[0].ID, 1)
 	if _, err := b.app.pool.Exec(t.Context(), `UPDATE orders SET channel_id = $1 WHERE id = $2`, website.ID, o.ID); err != nil {
 		t.Fatal(err)

@@ -37,7 +37,7 @@ func registerChannels(api huma.API, pool *pgxpool.Pool) {
 	}
 	rest.Handle(api, http.MethodGet, "/v1/channels", "List sales channels", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Channel]], error) {
 		return rest.Reply(rest.Find[Channel](ctx, pool, *in, rest.List{
-			SQL:   selectChannel + ` WHERE strpos(search_text(c.name), search_text(@q)) > 0`,
+			SQL:   selectChannel + ` WHERE ` + rest.Found(`c.name`),
 			Sorts: map[string]string{"": "id", "name": rest.ByText("name")},
 		}))
 	}, auth.Everyone)

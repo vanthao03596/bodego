@@ -231,7 +231,7 @@ func registerLocations(api huma.API, pool *pgxpool.Pool) {
 	}
 	rest.Handle(api, http.MethodGet, "/v1/locations", "List locations", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Location]], error) {
 		return rest.Reply(rest.Find[Location](ctx, pool, *in, rest.List{
-			SQL:   `SELECT id, name, priority, pickup FROM location WHERE strpos(search_text(name), search_text(@q)) > 0`,
+			SQL:   `SELECT id, name, priority, pickup FROM location WHERE ` + rest.Found(`name`),
 			Sorts: map[string]string{"": "priority", "name": rest.ByText("name"), "priority": "priority"},
 		}))
 	}, auth.Everyone)

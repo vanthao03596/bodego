@@ -82,7 +82,7 @@ func registerSuppliers(api huma.API, pool *pgxpool.Pool) {
 	}
 	activity.List(api, pool, "/v1/suppliers", "List suppliers", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Supplier]], error) {
 		return rest.Reply(rest.Find[Supplier](ctx, pool, in.ListQuery, rest.List{
-			SQL: selectSupplier + ` WHERE strpos(search_text(concat_ws(' ', s.name, s.contact_name, s.phone, s.email)), search_text(@q)) > 0
+			SQL: selectSupplier + ` WHERE ` + rest.Found(`concat_ws(' ', s.name, s.contact_name, s.phone, s.email)`) + `
 				AND (@active = '' OR s.active = (@active = 'true'))`,
 			Args:  pgx.NamedArgs{"active": in.Active},
 			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name"), "orderCount": "order_count", "createdAt": "created_at"},
