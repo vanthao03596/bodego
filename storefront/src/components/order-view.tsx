@@ -98,7 +98,8 @@ export function OrderTimeline({ order }: { order: Order }) {
               title={order.due > 0 ? 'Chờ chuyển khoản' : 'Shop đã nhận tiền'}
               done={order.due === 0}
             >
-              {order.due > 0 && formatMoney(order.due)}
+              {order.due > 0 &&
+                `${formatMoney(order.due)}${order.payBy ? `, trước ${formatMoment(order.payBy)}` : ''}`}
             </Event>
           )}
           {parcels.length === 0 && <Event title="Đang giao" />}

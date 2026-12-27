@@ -4,6 +4,10 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
+	"uuid"
+
+	"github.com/vanthao03596/tanstack-admin/api/internal/config"
 )
 
 type storeCart struct {
@@ -24,6 +28,8 @@ type storeCart struct {
 type storeOrder struct {
 	Number, PaymentMethod string
 	Paid                  bool
+	PlacedAt              time.Time
+	PayBy                 *time.Time
 	Due, Total            int64
 	Address               map[string]string
 	Lines                 []struct{ Quantity int64 }
@@ -32,9 +38,9 @@ type storeOrder struct {
 
 // openWebsite puts the product of openShop on sale on the website, and returns
 // staff, a customer and the product.
-func openWebsite(t *testing.T) (staff, visitor *browser, p productDetail) {
+func openWebsite(t *testing.T, change ...func(*config.Shop)) (staff, visitor *browser, p productDetail) {
 	t.Helper()
-	app := newTestApp(t)
+	app := newTestApp(t, change...)
 	staff, p, _ = openShopIn(t, app)
 	visitor = app.browser(t)
 	visitor.want(503, "GET", "/v1/store/products", "")
@@ -221,4 +227,44 @@ func TestStorefrontCartKeepsUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	visitor.want(404, "GET", path, "")
+}
+
+// Customers see when an unpaid transfer gets their order cancelled, and only then.
+func TestStorefrontPayBy(t *testing.T) {
+	for _, within := range []time.Duration{0, 90 * time.Minute} {
+		t.Run(within.String(), func(t *testing.T) {
+			staff, visitor, p := openWebsite(t, func(s *config.Shop) { s.CancelUnpaidAfter = within })
+			var shop struct{ PayWithin int64 }
+			if visitor.want(200, "GET", "/v1/store/shop", "").decode(t, &shop); shop.PayWithin != int64(within/time.Minute) {
+				t.Errorf("shop: %+v", shop)
+			}
+			order := func(method string) (path string, o storeOrder) {
+				var c storeCart
+				visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, p.Variants[0].ID)).decode(t, &c)
+				path = "/v1/store/carts/" + c.ID + "/order"
+				visitor.want(200, "POST", path, fmt.Sprintf(`{"details":%s,"paymentMethod":%q,"total":%d}`, receiver, method, c.Total)).decode(t, &o)
+				return path, o
+			}
+			if _, cod := order("cod"); cod.PayBy != nil {
+				t.Errorf("cash on delivery: %+v", cod)
+			}
+			path, o := order("bank_transfer")
+			if within == 0 {
+				if o.PayBy != nil {
+					t.Errorf("never cancelled, but pay by %v", o.PayBy)
+				}
+				return
+			}
+			if o.PayBy == nil || !o.PayBy.Equal(o.PlacedAt.Add(within)) {
+				t.Fatalf("pay by %v, placed at %v", o.PayBy, o.PlacedAt)
+			}
+			var list struct{ Items []struct{ ID int64 } }
+			staff.want(200, "GET", "/v1/orders?q="+strings.TrimPrefix(o.Number, "#"), "").decode(t, &list)
+			staff.want(200, "POST", fmt.Sprintf("/v1/orders/%d/payments", list.Items[0].ID), fmt.Sprintf(`{"key":"%s","amount":%d,"gateway":"bank_transfer"}`, uuid.New(), o.Due))
+			o = storeOrder{}
+			if visitor.want(200, "GET", path, "").decode(t, &o); o.PayBy != nil || !o.Paid {
+				t.Errorf("after paying: %+v", o)
+			}
+		})
+	}
 }

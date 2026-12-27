@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { formatFee, formatMoney, howLong } from '../lib/format'
+import { formatFee, formatMinutes, formatMoney, howLong } from '../lib/format'
 import type { Shop } from '../lib/shop'
 import type { Site } from '../server/env.server'
 
@@ -51,13 +51,15 @@ export const policies: Record<string, Policy> = {
   },
   'thanh-toan': {
     title: 'Thanh toán',
-    body: ({ site }) => (
+    body: ({ shop, site }) => (
       <ul>
         <li>Trả tiền khi nhận hàng: bạn đưa tiền mặt cho người giao.</li>
         {site.transfer && (
           <li>
             Chuyển khoản bằng mã QR: mã hiện ra sau khi bạn đặt hàng, đã có sẵn số tiền và nội dung.
             Shop gửi hàng sau khi nhận được tiền.
+            {shop.payWithin > 0 &&
+              ` Đơn chưa trả tiền sau ${formatMinutes(shop.payWithin)} sẽ tự huỷ.`}
           </li>
         )}
       </ul>

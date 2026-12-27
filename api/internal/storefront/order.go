@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/tanstack-admin/api/internal/store"
 )
 
 // Order is an order as its customer sees it.
@@ -23,6 +24,7 @@ type Order struct {
 	PaymentMethod string           `json:"paymentMethod"`
 	Paid          bool             `json:"paid"`
 	Due           int64            `json:"due" doc:"What is left to pay."`
+	PayBy         *time.Time       `json:"payBy" doc:"When the order is cancelled if it isn't paid. Null if that won't happen."`
 	Address       customer.Address `json:"address" doc:"Only the ward and the city for someone who looked the order up."`
 	Lines         []OrderLine      `json:"lines" nullable:"false"`
 	Parcels       []Parcel         `json:"parcels" nullable:"false"`
@@ -97,10 +99,11 @@ func (s *service) lookup(ctx context.Context, in lookupBody) (Order, error) {
 }
 
 func (s *service) order(ctx context.Context, where string, args ...any) (Order, error) {
-	return rest.Row[Order](ctx, s.pool, `
+	out, err := rest.Row[Order](ctx, s.pool, `
 		SELECT o.number, o.created_at AS placed_at, o.cancelled_at,
 		  coalesce((SELECT payment_method FROM cart WHERE id = o.cart_id), '') AS payment_method,
-		  b.balance >= 0 AND b.paid > 0 AS paid, greatest(0, -b.balance) AS due, coalesce(o.shipping_address, '{}') AS address,
+		  b.balance >= 0 AND b.paid > 0 AS paid, greatest(0, -b.balance) AS due,
+		  CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS pay_by, coalesce(o.shipping_address, '{}') AS address,
 		  (SELECT coalesce(json_agg(json_build_object('title', l.title, 'variantTitle', CASE WHEN l.variant_title = 'Default Title' THEN '' ELSE coalesce(l.variant_title, '') END,
 		     'quantity', l.quantity, 'unitPrice', l.unit_price,
 		     'imageId', coalesce(v.image_id, (SELECT image_id FROM product_image WHERE product_id = l.product_id ORDER BY position LIMIT 1))) ORDER BY l.id), '[]')
@@ -114,6 +117,12 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 		LEFT JOIN LATERAL (SELECT title, shipping_method_id FROM order_shipping_line WHERE order_id = o.id ORDER BY id LIMIT 1) x ON true
 		LEFT JOIN shipping_method m ON m.id = x.shipping_method_id
 		WHERE `+where, args...)
+	if s.payWithin <= 0 {
+		out.PayBy = nil
+	} else if out.PayBy != nil {
+		*out.PayBy = out.PayBy.Add(s.payWithin)
+	}
+	return out, err
 }
 
 const (

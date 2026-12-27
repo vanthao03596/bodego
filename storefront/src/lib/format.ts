@@ -47,6 +47,15 @@ export function howLong({ minDays, maxDays }: Days) {
   return all.length > 0 ? `${all.join('–')} ngày` : undefined
 }
 
+/** "24 giờ", "1 giờ 30 phút". */
+export const formatMinutes = (minutes: number) =>
+  [
+    minutes >= 60 && `${digits.format(Math.floor(minutes / 60))} giờ`,
+    minutes % 60 > 0 && `${minutes % 60} phút`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
 /** 0901 234 567 */
 export const formatPhone = (phone: string) =>
   phone.replace(/^\+84/, '0').replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3')

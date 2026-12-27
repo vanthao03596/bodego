@@ -10,7 +10,7 @@ import {
   orderArrival,
   orderState,
 } from '../../components/order-view'
-import { formatMoney } from '../../lib/format'
+import { formatMoment, formatMoney } from '../../lib/format'
 import { pageHead } from '../../lib/head'
 import { getOrder } from '../../shop/orders.functions'
 import { TransferBox } from './-components/transfer-box'
@@ -39,13 +39,21 @@ function OrderPage() {
   useEffect(() => {
     if (!waiting) return
     const start = Date.now()
-    const timer = setInterval(() => {
-      if (Date.now() - start > giveUp) clearInterval(timer)
-      else if (!document.hidden) {
+    const check = () => {
+      if (!document.hidden) {
         void router.invalidate({ filter: (match) => match.routeId === '/don-hang/$id/' })
       }
+    }
+    const timer = setInterval(() => {
+      if (Date.now() - start > giveUp) clearInterval(timer)
+      else check()
     }, every)
-    return () => clearInterval(timer)
+    // Someone who comes back much later must not pay for an order that was cancelled meanwhile.
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
   }, [waiting, router])
 
   const when = orderArrival(order)
@@ -61,7 +69,7 @@ function OrderPage() {
               </h1>
               <p className="mt-2">Mở app ngân hàng và quét mã. Số tiền và nội dung đã điền sẵn.</p>
             </div>
-            <TransferBox transfer={transfer} />
+            <TransferBox transfer={transfer} payBy={order.payBy} />
           </>
         ) : (
           <div className="flex flex-col items-start gap-3">
@@ -91,7 +99,11 @@ function OrderPage() {
                 )}
                 .
                 {order.due > 0 && order.paymentMethod === 'bank_transfer' && (
-                  <> Shop sẽ liên hệ để bạn chuyển khoản {formatMoney(order.due)}.</>
+                  <>
+                    {' '}
+                    Shop sẽ liên hệ để bạn chuyển khoản {formatMoney(order.due)}
+                    {order.payBy && ` trước ${formatMoment(order.payBy)}, sau đó đơn sẽ tự huỷ`}.
+                  </>
                 )}
               </p>
             )}

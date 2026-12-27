@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -25,12 +26,15 @@ type service struct {
 	currency string
 	channel  string
 	lookups  *limiter
+	// How long customers have to pay in advance before the order is cancelled. 0 = as long as they like.
+	payWithin time.Duration
 }
 
 // Register adds the storefront's routes. channel is the name of the sales
-// channel that the website is.
-func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, channel string) {
-	s := &service{pool: pool, shop: shop, currency: currency, channel: channel, lookups: newLimiter()}
+// channel that the website is. Orders to be paid in advance are cancelled after
+// payWithin; 0 is never.
+func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, channel string, payWithin time.Duration) {
+	s := &service{pool: pool, shop: shop, currency: currency, channel: channel, lookups: newLimiter(), payWithin: payWithin}
 	s.registerProducts(api)
 	s.registerCart(api)
 	s.registerOrders(api)

@@ -32,6 +32,7 @@ type Delivery struct {
 type Shop struct {
 	Currency    string     `json:"currency"`
 	TaxIncluded bool       `json:"taxIncluded" doc:"Whether the prices include VAT."`
+	PayWithin   int64      `json:"payWithin" doc:"Minutes to pay in advance before the order is cancelled. 0 if it never is."`
 	Categories  []Place    `json:"categories" nullable:"false"`
 	Collections []Place    `json:"collections" nullable:"false"`
 	Deliveries  []Delivery `json:"deliveries" nullable:"false" doc:"Within Vietnam, the cheapest first."`
@@ -173,7 +174,7 @@ func (s *service) registerProducts(api huma.API) {
 }
 
 func (s *service) menu(ctx context.Context) (Shop, error) {
-	out := Shop{Currency: s.currency, TaxIncluded: s.shop.TaxIncluded && s.shop.TaxRateBps > 0}
+	out := Shop{Currency: s.currency, TaxIncluded: s.shop.TaxIncluded && s.shop.TaxRateBps > 0, PayWithin: int64(s.payWithin / time.Minute)}
 	channel, err := s.channelID(ctx)
 	if err != nil {
 		return out, err
