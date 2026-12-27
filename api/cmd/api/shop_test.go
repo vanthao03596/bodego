@@ -2,11 +2,13 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/tanstack-admin/api/internal/demo"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
 )
@@ -388,6 +390,29 @@ func TestCollections(t *testing.T) {
 	}
 	b.want(422, "PATCH", path, `{"conditions":[{"field":"price","relation":"gt","value":"cheap"}]}`)
 	b.want(204, "DELETE", path, "")
+}
+
+// Saving products queues work for those products only, and nothing when it fails.
+func TestCollectionJobs(t *testing.T) {
+	b, p, _ := openShop(t)
+	var other productDetail
+	b.want(201, "POST", "/v1/products", strings.NewReplacer(`"tee"`, `"tee-2"`, "TEE-", "TEE2-").Replace(product)).decode(t, &other)
+	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"title":"Hat"}`)
+	b.want(409, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"handle":"tee-2"}`)
+	b.want(200, "POST", "/v1/products/batch", fmt.Sprintf(`{"productIds":[%d,%d,999999],"status":"draft"}`, other.ID, p.ID))
+	b.want(409, "POST", "/v1/products/batch", fmt.Sprintf(`{"productIds":[%d],"categoryId":999999}`, p.ID))
+	rows, err := b.app.pool.Query(t.Context(), `SELECT args->>'productIds' FROM river_job WHERE kind = 'collections_rebuild' ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{fmt.Sprintf("[%d]", p.ID), fmt.Sprintf("[%d]", other.ID), fmt.Sprintf("[%d]", p.ID), fmt.Sprintf("[%d, %d]", p.ID, other.ID)}
+	if !slices.Equal(got, want) {
+		t.Errorf("jobs for %q, want %q", got, want)
+	}
 }
 
 func TestDiscounts(t *testing.T) {
