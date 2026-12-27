@@ -1,8 +1,10 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 
+import { PAGE_SIZE } from '../lib/listing-search'
 import { listingSchema, productSchema } from '../lib/shop'
 import { api, orNotFound } from '../server/api.server'
+import { shared } from '../server/shared.server'
 
 const listInput = z.object({
   q: z.string().max(100).optional(),
@@ -21,11 +23,13 @@ export const getProducts = createServerFn()
     for (const [key, value] of Object.entries(data)) {
       for (const one of [value].flat()) if (one !== undefined) query.append(key, String(one))
     }
-    return orNotFound(api(`/products?${query}`, listingSchema))
+    // Only what many visitors open: anyone can make up endless searches, filters and page sizes.
+    const ask = data.q || data.values?.length || (data.pageSize ?? 0) > PAGE_SIZE ? api : shared
+    return orNotFound(ask(`/products?${query}`, listingSchema))
   })
 
 export const getProduct = createServerFn()
   .validator(z.object({ handle: z.string().min(1).max(200) }))
   .handler(({ data }) =>
-    orNotFound(api(`/products/${encodeURIComponent(data.handle)}`, productSchema)),
+    orNotFound(shared(`/products/${encodeURIComponent(data.handle)}`, productSchema)),
   )

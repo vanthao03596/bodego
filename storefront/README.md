@@ -29,6 +29,9 @@ home page. Delivery and its prices come from the shipping zones.
 - The browser only talks to this app. Server functions (`src/shop/*.functions.ts`) call the Go API's
   public routes under `/v1/store`, so the API can stay on a private network. Everything it returns is
   checked with the schemas in `src/lib/shop.ts`.
+- The menu, lists and product pages are the same for everybody, so visitors share an answer of the API
+  for up to 10 seconds (`src/server/shared.server.ts`). Searches, filters, carts and orders are always
+  asked for again.
 - The cart lives in the API's database. The browser has its ID in a cookie that scripts can't read,
   and `components/cart-provider.tsx` holds what is in it. Prices, discounts, shipping and stock are
   always worked out by the API; the order is refused if the total on the screen is out of date.
