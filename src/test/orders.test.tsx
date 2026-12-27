@@ -592,6 +592,78 @@ describe('lists', () => {
     ])
   })
 
+  it('keep each tracking number with its order, after a paste and a refusal too', async () => {
+    const waiting = [1, 2, 3, 4].map((id) => ({
+      ...row(id, order.createdAt),
+      fulfillmentStatus: 'unfulfilled',
+    }))
+    api.on['GET /v1/orders'] = () => page(waiting)
+    const refused = new Map([
+      [2, 'Không còn gì để giao.'],
+      [4, 'Đơn đã hủy.'],
+    ])
+    api.on['POST /v1/orders/batch/shipments'] = (body) => ({
+      results: (body as { items: Array<{ orderId: number }> }).items.map(({ orderId }) => ({
+        orderId,
+        error: refused.get(orderId) ?? null,
+      })),
+    })
+    const user = userEvent.setup()
+    await openApp('/orders')
+    await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
+    await user.click(await button('Giao hàng (4)'))
+    const box = (id: number) => screen.getByLabelText<HTMLInputElement>(`Mã vận đơn #100${id}, Mai`)
+    const sent = () =>
+      api.requests
+        .filter(({ method }) => method === 'POST')
+        .map(({ body }) => body as { key: string; items: Array<unknown> })
+
+    await screen.findByRole('dialog', { name: 'Giao 4 đơn hàng' })
+    await user.click(box(1))
+    await user.paste(' G1 ')
+    await user.tab()
+    expect(document.activeElement).toBe(box(2))
+    await user.keyboard('G2')
+    await user.type(box(4), 'G4')
+    await user.type(box(2), '{Backspace}9')
+    expect([1, 2, 3, 4].map((id) => box(id).value)).toEqual([' G1 ', 'G9', '', 'G4'])
+    await user.keyboard('{Enter}')
+
+    // Those that worked leave, and the reasons are at the right orders.
+    await screen.findByText('Không còn gì để giao.')
+    expect(screen.queryByLabelText('Mã vận đơn #1001, Mai')).toBeNull()
+    expect(box(2).closest('li')?.textContent).toContain('Không còn gì để giao.')
+    expect(box(4).closest('li')?.textContent).toContain('Đơn đã hủy.')
+    expect([box(2).value, box(4).value]).toEqual(['G9', 'G4'])
+
+    refused.delete(2)
+    await user.type(box(2), '0')
+    expect(box(2).closest('li')?.textContent).toContain('Không còn gì để giao.')
+    await user.click(await button('Thử lại'))
+    await waitFor(() => expect(screen.queryByLabelText('Mã vận đơn #1002, Mai')).toBeNull())
+    expect(box(4).closest('li')?.textContent).toContain('Đơn đã hủy.')
+    expect(sent().map(({ items }) => items)).toEqual([
+      [
+        { orderId: 1, trackingNumber: 'G1' },
+        { orderId: 2, trackingNumber: 'G9' },
+        { orderId: 3, trackingNumber: '' },
+        { orderId: 4, trackingNumber: 'G4' },
+      ],
+      [
+        { orderId: 2, trackingNumber: 'G90' },
+        { orderId: 4, trackingNumber: 'G4' },
+      ],
+    ])
+    expect(sent()[1].key).toBe(sent()[0].key)
+
+    // Opened again it starts empty.
+    await user.click(await button('Đóng'))
+    await user.click(await button('Giao hàng (4)'))
+    await screen.findByRole('dialog', { name: 'Giao 4 đơn hàng' })
+    expect([1, 2, 3, 4].map((id) => box(id).value)).toEqual(['', '', '', ''])
+    expect(box(4).closest('li')?.textContent).not.toContain('Đơn đã hủy.')
+  })
+
   it('show what is in an order, and go on to the next one from its page', async () => {
     api.on['GET /v1/orders'] = () => page([row(1, order.createdAt), row(2, order.createdAt)])
     api.on['GET /v1/orders/2'] = () => ({ ...order, id: 2, number: '#1002' })

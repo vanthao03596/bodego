@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { memo, useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { Button } from '../../../../components/button'
@@ -208,6 +208,10 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
   const { left, worked, errorOf, take } = useLeft(orders)
   const [carrier, setCarrier] = useState(lastCarrier)
   const [numbers, setNumbers] = useState<Record<number, string>>({})
+  const setNumber = useCallback(
+    (id: number, text: string) => setNumbers((prev) => ({ ...prev, [id]: text })),
+    [],
+  )
   const ship = useMutation(batchActions.ship())
   return (
     <FormDialog
@@ -251,21 +255,44 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
       />
       <OrderList columns>
         {left.map((order) => (
-          <li key={order.id}>
-            <TextField
-              label={`Mã vận đơn ${order.number}, ${order.customer}`}
-              autoComplete="off"
-              maxLength={100}
-              error={errorOf(order.id)}
-              value={numbers[order.id] ?? ''}
-              onChange={(event) => setNumbers({ ...numbers, [order.id]: event.target.value })}
-            />
-          </li>
+          <ParcelNumber
+            key={order.id}
+            order={order}
+            error={errorOf(order.id)}
+            value={numbers[order.id] ?? ''}
+            onChange={setNumber}
+          />
         ))}
       </OrderList>
     </FormDialog>
   )
 }
+
+/** On its own, because typing in one must not render the others: there can be 500. */
+const ParcelNumber = memo(function ParcelNumber({
+  order,
+  error,
+  value,
+  onChange,
+}: {
+  order: OrderRow
+  error: string | undefined
+  value: string
+  onChange: (id: number, text: string) => void
+}) {
+  return (
+    <li>
+      <TextField
+        label={`Mã vận đơn ${order.number}, ${order.customer}`}
+        autoComplete="off"
+        maxLength={100}
+        error={error}
+        value={value}
+        onChange={(event) => onChange(order.id, event.target.value)}
+      />
+    </li>
+  )
+})
 
 function PayManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
   const key = useOnceKey()
