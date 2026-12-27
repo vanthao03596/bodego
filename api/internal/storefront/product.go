@@ -121,23 +121,34 @@ const slug = `trim(both '-' from regexp_replace(search_text(c.name), '[^a-z0-9]+
 const available = `CASE WHEN i.tracked AND NOT v.oversell THEN
 	greatest(0, (SELECT coalesce(max(s.available), 0) FROM stock_level s WHERE s.inventory_item_id = i.id)) END`
 
-// cards selects every product on sale on @channel.
+// cards selects every product on sale on @channel. It joins totals of all variants and orders, which
+// takes far less work than looking them up for each product. For the same reason it has its own copy
+// of what variant_price() does for one piece and a visitor who isn't signed in, and so isn't in any
+// customer group. TestStorefrontPrices checks that they agree.
 const cards = `
 	SELECT p.id, p.handle, p.title, p.category_id, v.price, CASE WHEN v.compare_at > v.price THEN v.compare_at END AS compare_at_price, v.ranges, m.image_id, coalesce(m.alt, '') AS image_alt,
 	       (SELECT coalesce(json_agg(json_build_object('name', x.name, 'hex', k.hex, 'hex2', k.hex2) ORDER BY o.position, x.position, x.id), '[]')
 	        FROM product_option o JOIN product_option_value x ON x.option_id = o.id JOIN color k ON color_key(k.name) = color_key(x.name)
 	        WHERE o.product_id = p.id AND o.display = 'color') AS colors,
 	       v.sold_out, b.publish_at AS since,
-	       (SELECT coalesce(sum(l.quantity), 0) FROM order_line l JOIN orders o ON o.id = l.order_id
-	        WHERE l.product_id = p.id AND o.cancelled_at IS NULL AND o.created_at > now() - interval '60 days') AS sold
+	       coalesce(n.sold, 0) AS sold
 	FROM product p
 	JOIN product_publication b ON b.product_id = p.id AND b.channel_id = @channel AND b.publish_at <= now()
-	CROSS JOIN LATERAL (
-	  SELECT (array_agg(x.price ORDER BY x.price, x.position, x.id))[1] AS price, (array_agg(x.compare_at_price ORDER BY x.price, x.position, x.id))[1] AS compare_at,
+	JOIN (
+	  SELECT x.product_id, (array_agg(x.price ORDER BY x.price, x.position, x.id))[1] AS price, (array_agg(x.compare_at_price ORDER BY x.price, x.position, x.id))[1] AS compare_at,
 	         max(x.price) > min(x.price) AS ranges, bool_and(x.available = 0) IS TRUE AS sold_out
-	  FROM (SELECT v.id, v.position, v.compare_at_price, variant_price(v.id, 1, @currency, @channel, NULL) AS price, coalesce(` + available + `, 1) AS available
-	        FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE v.product_id = p.id) x) v
+	  FROM (SELECT v.product_id, v.id, v.position, v.compare_at_price, coalesce(o.price, round(v.price * (10000 + coalesce(pl.adjustment_bps, 0)) / 10000.0)::bigint) AS price,
+	               CASE WHEN i.tracked AND NOT v.oversell THEN greatest(0, coalesce(s.available, 0)) ELSE 1 END AS available
+	        FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id
+	        LEFT JOIN (SELECT inventory_item_id, max(available) AS available FROM stock_level GROUP BY inventory_item_id) s ON s.inventory_item_id = i.id
+	        LEFT JOIN (SELECT l.id, l.adjustment_bps FROM price_list l JOIN price_list_assignment a ON a.price_list_id = l.id
+	                   WHERE l.currency = @currency AND (a.channel_id IS NULL OR a.channel_id = @channel) AND a.customer_group_id IS NULL
+	                   ORDER BY a.priority, a.id LIMIT 1) pl ON true
+	        LEFT JOIN price_list_price o ON o.price_list_id = pl.id AND o.variant_id = v.id AND o.min_qty = 1) x
+	  GROUP BY x.product_id) v ON v.product_id = p.id
 	LEFT JOIN LATERAL (SELECT image_id, alt FROM product_image WHERE product_id = p.id ORDER BY position LIMIT 1) m ON true
+	LEFT JOIN (SELECT l.product_id, sum(l.quantity) AS sold FROM orders o JOIN order_line l ON l.order_id = o.id
+	           WHERE o.cancelled_at IS NULL AND o.created_at > now() - interval '60 days' GROUP BY l.product_id) n ON n.product_id = p.id
 	WHERE p.status = 'active' AND v.price IS NOT NULL`
 
 const cardColumns = `id, handle, title, price, compare_at_price, ranges, image_id, image_alt, colors, sold_out, sold, since`
@@ -228,7 +239,7 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 		"channel": channel, "currency": s.currency, "q": strings.TrimSpace(in.Q), "place": place, "names": names, "values": values,
 		"limit": in.PageSize, "offset": (in.Page - 1) * in.PageSize,
 	}
-	all := `WITH card AS MATERIALIZED (SELECT * FROM (` + cards + `) t` + where + `)`
+	all := `WITH card AS (SELECT * FROM (` + cards + `) t` + where + `)`
 	if out.Facets, err = rest.Rows[Facet](ctx, s.pool, all+`
 		SELECT name, CASE WHEN bool_or(display = 'color') THEN 'color' ELSE 'buttons' END AS display,
 		       json_agg(json_build_object('name', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values

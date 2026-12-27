@@ -887,6 +887,65 @@ describe('price lists', () => {
       ],
     })
   })
+
+  it('gives only the first price of a variant a quantity', async () => {
+    const user = userEvent.setup()
+    const found = (id: number, productTitle: string): VariantRow => ({
+      id,
+      productId: id,
+      productTitle,
+      title: 'Default Title',
+      sku: productTitle,
+      price: 100_000,
+      color: null,
+      tracked: false,
+      imageId: null,
+      available: 0,
+    })
+    api.on['GET /v1/variants'] = () => page([found(5, 'Bag'), found(6, 'Cap')])
+    api.on['GET /v1/price-lists/4'] = () => ({
+      id: 4,
+      name: 'Wholesale prices',
+      adjustmentBps: 0,
+      assignments: [],
+      prices: [
+        {
+          variantId: 5,
+          minQty: 1,
+          price: 90_000,
+          productTitle: 'Bag',
+          title: 'Default Title',
+          basePrice: 100_000,
+        },
+      ],
+    })
+    const add = async (name: RegExp) => {
+      await user.click(screen.getByRole('combobox', { name: 'Thêm sản phẩm' }))
+      await user.click(await screen.findByRole('option', { name }))
+    }
+    const texts = (label: string) =>
+      screen.queryAllByLabelText<HTMLInputElement>(label).map((input) => input.value)
+
+    await openApp('/price-lists/4')
+    const price = await screen.findByLabelText('Giá, Bag')
+    await user.clear(price)
+    await user.type(price, '80000')
+    const quantity = screen.getByLabelText('Từ số lượng, Bag')
+    await user.clear(quantity)
+    await user.type(quantity, '2')
+
+    await add(/Bag/)
+    await add(/Cap/)
+    expect(texts('Từ số lượng, Bag')).toEqual(['2', ''])
+    expect(texts('Giá, Bag')).toEqual(['80.000', ''])
+    expect(texts('Từ số lượng, Cap')).toEqual(['1'])
+
+    // Once its prices are gone, the next one is the first again.
+    await user.click(screen.getAllByRole('button', { name: 'Bỏ Bag' })[0])
+    await user.click(screen.getByRole('button', { name: 'Bỏ Bag' }))
+    await add(/Bag/)
+    expect(texts('Từ số lượng, Bag')).toEqual(['1'])
+  })
 })
 
 describe('sales channels', () => {

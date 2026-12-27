@@ -645,4 +645,5 @@ func TestDemoShop(t *testing.T) {
 			b.want(200, "GET", "/v1/"+path+"?sort="+sort+"&dir=desc&page=1&pageSize=10&q=a", "")
 		}
 	}
+	checkLists(t, app, b)
 }

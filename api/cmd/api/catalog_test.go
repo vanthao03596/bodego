@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"uuid"
 
@@ -120,6 +121,58 @@ func TestProductDescriptionAndImages(t *testing.T) {
 	visitor.want(404, "GET", "/images/"+unused, "")
 	visitor.want(200, "GET", "/images/"+front, "")
 	b.want(204, "DELETE", path, "")
+}
+
+func TestImageThumbs(t *testing.T) {
+	b, _, _ := openShop(t)
+	upload := func(data []byte) string {
+		var out struct{ ID string }
+		b.want(201, "POST", "/v1/images", string(data), "Content-Type", "application/octet-stream").decode(t, &out)
+		return out.ID
+	}
+	var photo bytes.Buffer
+	img := image.NewGray(image.Rect(0, 0, 600, 400))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i * i / 7)
+	}
+	if err := png.Encode(&photo, img); err != nil {
+		t.Fatal(err)
+	}
+	good, broken := upload(photo.Bytes()), upload(photo.Bytes()[:photo.Len()/2])
+
+	// Several people who open a new image at once get the same small copy.
+	visitor := b.app.browser(t)
+	bodies := make([]string, 8)
+	var wg sync.WaitGroup
+	for i := range bodies {
+		wg.Go(func() { bodies[i] = visitor.do("GET", "/images/"+good+"?size=thumb", "").body })
+	}
+	wg.Wait()
+	got := visitor.want(200, "GET", "/images/"+good+"?size=thumb", "")
+	for _, body := range bodies {
+		if body != got.body {
+			t.Error("not the same thumbnail")
+		}
+	}
+	size, format, err := image.DecodeConfig(strings.NewReader(got.body))
+	if err != nil || format != "jpeg" || size.Width != 120 || size.Height != 120 {
+		t.Errorf("thumbnail: %v %s %v", size, format, err)
+	}
+	if got.header.Get("Content-Type") != "image/jpeg" || !strings.Contains(got.header.Get("Cache-Control"), "immutable") {
+		t.Errorf("thumbnail: %v", got.header)
+	}
+
+	// The image itself stays as it is, and stands in for what can't be read.
+	if full := visitor.want(200, "GET", "/images/"+good, ""); full.body != photo.String() {
+		t.Error("the image changed")
+	}
+	for range 2 {
+		if full := visitor.want(200, "GET", "/images/"+broken+"?size=thumb", ""); full.body != photo.String()[:photo.Len()/2] || full.header.Get("Content-Type") != "image/png" {
+			t.Errorf("broken image: %d bytes, %v", len(full.body), full.header)
+		}
+	}
+	visitor.want(404, "GET", "/images/6f1a0f9e-6b3f-4b7e-9d53-0d3b1f0f3c11?size=thumb", "")
+	visitor.want(404, "GET", "/images/nope?size=thumb", "")
 }
 
 func TestVariantImages(t *testing.T) {

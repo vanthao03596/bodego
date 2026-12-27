@@ -62,7 +62,7 @@ internal/postgres/   connection pool, migrations and test databases
 - **Online payments go through a `payment.Gateway`.** The only one so far is `fake` (`PAYMENT_GATEWAY`): its page pretends to pay, and anyone with a payment link can mark that order as paid, so leave it off in a live shop. To connect a real one, implement the interface in `internal/payment` and check the provider's signature before calling `settle`. Payments made another way, and all refunds, are records that staff enter.
 - **Carts and drafts are the same thing.** An order that staff are entering is a cart with `draft` set. Ones nobody touched for 90 days are dropped.
 - **Orders to be paid in advance are cancelled** when no payment is recorded within `SHOP_CANCEL_UNPAID_MINUTES` (a day by default, 0 for never), and their stock is freed. A job looks every minute. The website shows customers the deadline. Cash orders are left alone.
-- **Images are stored in Postgres**, so a database backup has them too, and served at `/images/{id}`. The panel makes them smaller before it uploads them. Ones that no product uses are deleted after a day.
+- **Images are stored in Postgres**, so a database backup has them too, and served at `/images/{id}`. The panel makes them smaller before it uploads them. `?size=thumb` gives a small square for lists, made at the first request and kept with the image. Ones that no product uses are deleted after a day.
 - **Searches ignore accents**, through the SQL function `search_text`.
 - **Handlers can return any error.** Unexpected ones are logged and the client gets a plain 500.
 - **Jobs must be safe to repeat.** River retries failed jobs. Queue them with `InsertTx` in the same transaction as your data.

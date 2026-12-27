@@ -202,6 +202,16 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 			"product": in.ProductID, "variant": in.VariantID, "category": in.CategoryID, "city": in.City, "from": in.From, "to": in.To, "timezone": timezone, "costs": auth.Can(ctx, auth.CostsView),
 			"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...),
 		})
+		// Every way the city is written, so that city_key runs once for each and not
+		// for every order. OFFSET 0 keeps it from running before DISTINCT.
+		cities := []string{}
+		if in.City != "" {
+			if err := pool.QueryRow(ctx, `SELECT coalesce(array_agg(city), '{}') FROM (SELECT DISTINCT shipping_address->>'city' AS city FROM orders OFFSET 0) c
+				WHERE city_key(city) = city_key($1)`, in.City).Scan(&cities); err != nil {
+				return nil, err
+			}
+		}
+		args["cities"] = cities
 		page, err := rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT o.id, o.number, o.created_at, ` + CustomerName + ` AS customer,
 				coalesce(o.phone, nullif(o.shipping_address->>'phone', ''), c.phone) AS phone, o.financial_status, o.fulfillment_status, o.return_status, ` + deliveryStatus + ` AS delivery_status,
@@ -211,7 +221,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				CASE WHEN @costs THEN (SELECT goods - cost FROM order_profit p WHERE p.order_id = o.id) END AS profit,
 				(SELECT coalesce(sum(quantity), 0) FROM order_line l WHERE l.order_id = o.id) AS item_count
 				FROM orders o LEFT JOIN customer c ON c.id = o.customer_id
-				WHERE (strpos(search_text(concat_ws(' ', o.number, c.last_name, c.first_name, c.last_name,
+				WHERE (@q = '' OR strpos(search_text(concat_ws(' ', o.number, c.last_name, c.first_name, c.last_name,
 					o.shipping_address->>'last_name', o.shipping_address->>'first_name', o.shipping_address->>'last_name')), search_text(@q)) > 0
 					OR EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id AND strpos(lower(f.tracking_number), lower(@q)) > 0)
 					OR ` + customer.ContactMatches([]string{"o.email"}, []string{"o.phone", "c.phone", "o.shipping_address->>'phone'"}) + `)
@@ -230,11 +240,12 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 				AND (@product = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.product_id = @product))
 				AND (@variant = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.variant_id = @variant))
 				AND (@category = 0 OR EXISTS (SELECT 1 FROM order_line l JOIN product p ON p.id = l.product_id WHERE l.order_id = o.id AND p.category_id = @category))
-				AND (@city = '' OR city_key(o.shipping_address->>'city') = city_key(@city))
+				AND (@city = '' OR o.shipping_address->>'city' = ANY (@cities::text[]))
 				AND o.created_at >= coalesce(nullif(@from, '')::date::timestamp AT TIME ZONE @timezone, '-infinity')
 				AND o.created_at < coalesce((nullif(@to, '')::date + 1)::timestamp AT TIME ZONE @timezone, 'infinity')`,
-			Args:  args,
-			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "total": "total", "customer": rest.ByText("customer")},
+			Args:      args,
+			Sorts:     map[string]string{"": "created_at", "createdAt": "created_at", "total": "total", "customer": rest.ByText("customer")},
+			PageFirst: true,
 		})
 		for i := range page.Items {
 			customer.HideName(ctx, &page.Items[i].Customer)
@@ -247,11 +258,11 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 	rest.Handle(api, http.MethodGet, "/v1/orders/counts", "Count the orders that wait for something", func(ctx context.Context, _ *struct{}) (*rest.Output[Counts], error) {
 		return rest.Reply(rest.Row[Counts](ctx, pool, `SELECT
 			count(*) FILTER (WHERE `+needsShipping+`) AS shipping,
-			count(*) FILTER (WHERE `+needsPayment+`) AS payment,
+			count(*) FILTER (WHERE b.balance < 0) AS payment,
 			count(*) FILTER (WHERE `+hasParcel("'in_transit'")+`) AS in_transit,
-			count(*) FILTER (WHERE `+needsRefund+`) AS refund,
+			count(*) FILTER (WHERE b.balance > 0) AS refund,
 			count(*) FILTER (WHERE `+needsReturn+`) AS return
-			FROM orders o`))
+			FROM orders o JOIN `+balances+` b ON b.order_id = o.id`))
 	}, auth.Needs(auth.OrdersView))
 
 	rest.Handle(api, http.MethodGet, "/v1/orders/{id}", "Get an order", func(ctx context.Context, in *rest.ID) (*rest.Output[Order], error) {

@@ -7,7 +7,7 @@ export function Thumbnail({ imageId, compact }: { imageId: string | null; compac
   const size = compact ? 'size-10 md:-my-1.5 md:size-8' : 'size-10'
   return imageId ? (
     <img
-      src={imageUrl(imageId)}
+      src={`${imageUrl(imageId)}?size=thumb`}
       alt=""
       loading="lazy"
       className={cn('shrink-0 self-start rounded-sm border border-border object-cover', size)}
