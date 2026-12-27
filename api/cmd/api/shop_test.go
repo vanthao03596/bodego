@@ -313,6 +313,57 @@ func TestProducts(t *testing.T) {
 	b.want(404, "GET", path, "")
 }
 
+func TestProductSaveFailsInOrder(t *testing.T) {
+	app := newTestApp(t)
+	b := app.login(t, "alice")
+	variant := func(size, sku string, more string) string {
+		return fmt.Sprintf(`{"optionValues":[%q],"price":1000,"sku":%q,"tracked":true,"requiresShipping":true,"taxable":true,"oversell":false%s}`, size, sku, more)
+	}
+	body := func(handle string, variants ...string) string {
+		return fmt.Sprintf(`{"title":"A","handle":%q,"options":[{"name":"Size","values":["S","M","L"]}],"variants":[%s]}`, handle, strings.Join(variants, ","))
+	}
+	fails := func(b *browser, status int, message, method, path, body string) {
+		t.Helper()
+		if res := b.want(status, method, path, body); !strings.Contains(res.body, message) {
+			t.Errorf("%s, want %q", res.body, message)
+		}
+	}
+	const stock = `,"initialStock":5`
+	// Nowhere to put the stock, in a variant before the one with a taken SKU, and after it.
+	fails(b, 422, "Hãy thêm một địa điểm", "POST", "/v1/products", body("a", variant("S", "A", stock), variant("M", "B", ""), variant("L", "B", "")))
+	fails(b, 409, "SKU", "POST", "/v1/products", body("a", variant("S", "A", ""), variant("M", "A", ""), variant("L", "B", stock)))
+
+	b.want(201, "POST", "/v1/locations", `{"name":"Main","priority":1}`)
+	var p productDetail
+	b.want(201, "POST", "/v1/products", body("a", variant("S", "A", stock), variant("M", "B", ""), variant("L", "C", `,"initialStock":7`))).decode(t, &p)
+	if v := p.Variants; v[0].Available != 5 || v[1].Available != 0 || v[2].Available != 7 || v[2].Title != "L" || v[2].SKU != "C" {
+		t.Errorf("created: %+v", p)
+	}
+
+	path := fmt.Sprintf("/v1/products/%d", p.ID)
+	id := func(i int) string { return fmt.Sprintf(`,"id":%d`, p.Variants[i].ID) }
+	writer := app.staff(t, "writer", "products.view", "products.edit")
+	fails(writer, 403, "nhập tồn kho", "PATCH", path, strings.Replace(body("a", variant("S", "A", id(0)), variant("XL", "D", stock), variant("M", "C", id(1)), variant("L", "C", id(2))), `"L"]`, `"L","XL"]`, 1))
+	fails(b, 409, "SKU", "PATCH", path, body("a", variant("S", "A", id(0)), variant("M", "A", id(1)), variant("L", "C", id(2))))
+	fails(b, 409, "Ảnh của biến thể", "PATCH", path, body("a", variant("S", "A", id(0)), variant("M", "B", id(1)), variant("L", "C", id(2)+`,"imageId":"00000000-0000-4000-8000-000000000000"`)))
+
+	// None of that changed anything. Two swap their SKU and all change places, but keep their stock.
+	var after productDetail
+	b.want(200, "GET", path, "").decode(t, &after)
+	if fmt.Sprint(after) != fmt.Sprint(p) {
+		t.Errorf("after the errors: %+v, before: %+v", after, p)
+	}
+	b.want(200, "PATCH", path, body("a", variant("L", "A", id(2)), variant("M", "B", id(1)), variant("S", "C", id(0)))).decode(t, &after)
+	for i, want := range []struct {
+		sku       string
+		available int64
+	}{{"A", 7}, {"B", 0}, {"C", 5}} {
+		if v := after.Variants[i]; v.ID != p.Variants[2-i].ID || v.SKU != want.sku || v.Available != want.available {
+			t.Errorf("after the swap: %+v", after)
+		}
+	}
+}
+
 func TestProductBatch(t *testing.T) {
 	b, p, _ := openShop(t)
 	var other productDetail
@@ -355,6 +406,20 @@ func TestProductBatch(t *testing.T) {
 	found(inCategory, 2) // The rest stays as it is.
 	change(200, `"categoryId":null`)
 	found(inCategory, 0)
+
+	// Each product has its own entry in the log, and only when it changed.
+	logged := func() (n int) {
+		t.Helper()
+		var log struct{ Total int }
+		b.want(200, "GET", "/v1/activity?subject=products", "").decode(t, &log)
+		return log.Total
+	}
+	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"status":"draft"}`)
+	was := logged()
+	change(200, `"status":"draft"`)
+	if n := logged() - was; n != 1 {
+		t.Errorf("%d new entries in the log, want 1", n)
+	}
 
 	change(422, `"status":"gone"`)
 	change(422, `"status":null`)

@@ -38,18 +38,15 @@ func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 				return err
 			}
 			out.Changed = int64(len(ids))
-			before := make([]Product, len(ids))
-			for i, id := range ids {
-				var err error
-				if before[i], err = readProduct(ctx, tx, id); err != nil {
-					return err
-				}
-				var c rest.Columns
-				c.Add("status", in.Body.Status)
-				c.Add("category_id", in.Body.CategoryID)
-				if err := c.Update(ctx, tx, "product", id); err != nil {
-					return err
-				}
+			before, err := readProducts(ctx, tx, ids)
+			if err != nil {
+				return err
+			}
+			var c rest.Columns
+			c.Add("status", in.Body.Status)
+			c.Add("category_id", in.Body.CategoryID)
+			if err := c.UpdateAll(ctx, tx, "product", ids); err != nil {
+				return err
 			}
 			if in.Body.RemoveChannelID != 0 {
 				if _, err := tx.Exec(ctx, `DELETE FROM product_publication WHERE channel_id = $1 AND product_id = ANY ($2)`, in.Body.RemoveChannelID, ids); err != nil {
@@ -62,14 +59,12 @@ func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 					return err
 				}
 			}
-			for i, id := range ids {
-				after, err := readProduct(ctx, tx, id)
-				if err != nil {
-					return err
-				}
-				if err := activity.Changed(ctx, tx, "products", id, before[i], after); err != nil {
-					return err
-				}
+			after, err := readProducts(ctx, tx, ids)
+			if err != nil {
+				return err
+			}
+			if err := activity.ChangedAll(ctx, tx, "products", ids, before, after); err != nil {
+				return err
 			}
 			return refresh(ctx, tx)
 		})

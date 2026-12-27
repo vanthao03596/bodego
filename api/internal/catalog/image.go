@@ -103,11 +103,13 @@ func saveImages(ctx context.Context, tx pgx.Tx, productID int64, images []Produc
 	if _, err := tx.Exec(ctx, `DELETE FROM product_image WHERE product_id = $1`, productID); err != nil {
 		return err
 	}
+	batch := &pgx.Batch{}
 	for i, image := range images {
-		if _, err := tx.Exec(ctx, `INSERT INTO product_image (product_id, image_id, alt, position) VALUES ($1, $2, $3, $4)`,
-			productID, image.ID, image.Alt, i+1); err != nil {
-			return err
-		}
+		batch.Queue(`INSERT INTO product_image (product_id, image_id, alt, position) VALUES ($1, $2, $3, $4)`,
+			productID, image.ID, image.Alt, i+1)
+	}
+	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+		return err
 	}
 	// A variant can't keep an image that its product no longer has.
 	_, err := tx.Exec(ctx, `UPDATE product_variant v SET image_id = NULL WHERE product_id = $1 AND image_id IS NOT NULL
