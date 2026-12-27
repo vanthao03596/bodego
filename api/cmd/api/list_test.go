@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -121,5 +122,56 @@ func checkLists(t *testing.T, app *testApp, b *browser) {
 		if city == "hcm" && len(want) == 0 {
 			t.Error("no orders to Hồ Chí Minh")
 		}
+	}
+}
+
+// checkSearch compares the lists without a search, with a search that finds some
+// rows whatever the accents and capitals, and with one that finds none.
+func checkSearch(t *testing.T, b *browser) {
+	t.Helper()
+	total := func(path, q string) int {
+		t.Helper()
+		path, filter, _ := strings.Cut(path, "?")
+		var list struct{ Total int }
+		b.want(200, "GET", "/v1/"+path+"?"+filter+"&q="+url.QueryEscape(q), "").decode(t, &list)
+		return list.Total
+	}
+	b.want(201, "POST", "/v1/suppliers", `{"name":"Xưởng 50% Đồ_Da"}`)
+	b.want(201, "POST", "/v1/categories", `{"name":"Giày dép"}`)
+	for path, some := range map[string]string{
+		"activity": "50% do_da", "suppliers": "50% do_da", "categories": "GIAY", "channels": "shopee", "colors": "den", "collections": "do linen", "price-lists": "gia vip",
+		"customer-groups": "khach", "shipping-zones": "toan quoc", "roles": "ban hang", "locations": "ha noi", "users": "alice", "discounts": "linen15",
+		"transfers": "bo sung", "purchase-orders": "hd-0142", "purchase-items": "ao", "variants": "ao", "variants?channelId=1": "ao", "draft-orders?kind=abandoned": "nguyen",
+		"reports/stock": "ao", "reports/stock-health?group=all": "ao",
+	} {
+		all, found, none := total(path, ""), total(path, some), total(path, "%zz_")
+		if all == 0 || found == 0 || found > all || none != 0 {
+			t.Errorf("%s has %d rows, %d with %q and %d with nonsense", path, all, found, some, none)
+		}
+		if found == all && path != "users" {
+			t.Errorf("%s: %q finds every row", path, some)
+		}
+		if spaces := total(path, "   "); spaces >= all {
+			t.Errorf("%s: three spaces find %d of %d rows", path, spaces, all)
+		}
+	}
+	// The groups above the stock report are of the same rows.
+	var health struct {
+		Total  int
+		Groups struct{ All struct{ Items int } }
+	}
+	b.want(200, "GET", "/v1/reports/stock-health?group=all", "").decode(t, &health)
+	if health.Total == 0 || health.Groups.All.Items != health.Total {
+		t.Errorf("stock health = %+v", health)
+	}
+	// Before there is a search, a discount can be for any collection and product.
+	var targets []struct{ Type string }
+	b.want(200, "GET", "/v1/discount-targets", "").decode(t, &targets)
+	count := map[string]int{}
+	for _, target := range targets {
+		count[target.Type]++
+	}
+	if count["collection"] == 0 || count["product"] != 10 || count["variant"] != 0 {
+		t.Errorf("targets = %v", count)
 	}
 }

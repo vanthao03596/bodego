@@ -190,7 +190,10 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 				coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1)) AS image_id,
 				variant_color(v.id) AS color
 				FROM product_variant v JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
-				WHERE p.status = 'active' AND on_channel(p.id, nullif(@channel::bigint, 0)) AND strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0`,
+				WHERE p.status = 'active'
+				-- on_channel, for all products at once.
+				AND (@channel::bigint = 0 OR p.id IN (SELECT product_id FROM product_publication WHERE channel_id = @channel AND publish_at <= now()))
+				AND ` + rest.Found(`concat_ws(' ', p.title, v.title, i.sku)`),
 			Args:  pgx.NamedArgs{"channel": in.ChannelID},
 			Sorts: map[string]string{"": rest.ByText("product_title")},
 		}))

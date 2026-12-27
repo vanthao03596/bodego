@@ -647,4 +647,5 @@ func TestDemoShop(t *testing.T) {
 		}
 	}
 	checkLists(t, app, b)
+	checkSearch(t, b)
 }

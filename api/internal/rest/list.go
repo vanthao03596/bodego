@@ -15,6 +15,13 @@ func ByText(column string) string {
 	return column + ` COLLATE "vi-x-icu"`
 }
 
+// Found is the condition that text, SQL that is never NULL, has the search text @q in it,
+// whatever the accents and capitals. Without a search it doesn't work out search_text for
+// every row, which is slow in a long list.
+func Found(text string) string {
+	return `(@q = '' OR strpos(search_text(` + text + `), search_text(@q)) > 0)`
+}
+
 // ListQuery is the query string every list accepts. Embed it and add filters.
 type ListQuery struct {
 	Q        string `query:"q" maxLength:"100" doc:"Text to search for."`

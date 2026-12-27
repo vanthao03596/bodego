@@ -36,7 +36,7 @@ func registerCategories(api huma.API, pool *pgxpool.Pool) {
 	}
 	rest.Handle(api, http.MethodGet, "/v1/categories", "List categories", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Category]], error) {
 		return rest.Reply(rest.Find[Category](ctx, pool, *in, rest.List{
-			SQL:   selectCategory + ` WHERE strpos(search_text(c.name), search_text(@q)) > 0`,
+			SQL:   selectCategory + ` WHERE ` + rest.Found(`c.name`),
 			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name")},
 		}))
 	}, auth.Everyone)
