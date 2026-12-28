@@ -9,12 +9,17 @@ COPY src ./src
 COPY api/internal/address/countries.json ./api/internal/address/
 RUN pnpm exec vite build
 
+# What Go compiled before. Empty, unless the build gets a folder for it, as in CI:
+# --build-context go-cache=<folder>
+FROM scratch AS go-cache
+
 FROM golang:1.27-alpine AS api
 WORKDIR /src
 COPY api/go.mod api/go.sum ./
 RUN go mod download
 COPY api/ ./
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/migrate
+RUN --mount=type=cache,target=/root/.cache/go-build,from=go-cache \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/migrate
 
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=api /out/ /app/
