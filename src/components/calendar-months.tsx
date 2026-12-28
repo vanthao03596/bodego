@@ -10,16 +10,17 @@ import {
 } from '@ui-sdk/react/date-picker'
 
 import { ChevronLeftIcon, ChevronRightIcon } from './icons'
+import { t } from '../lib/text'
 
 /** What a date picker's popup shows: months next to each other, and the buttons to page. */
 export function CalendarMonths({ count = 1 }: { count?: 1 | 2 }) {
   return (
     <>
-      <CalendarPrevious aria-label="Tháng trước">
+      <CalendarPrevious aria-label={t('Tháng trước')}>
         <ChevronLeftIcon />
       </CalendarPrevious>
       <CalendarHeading className="first-letter:uppercase" />
-      <CalendarNext aria-label="Tháng sau">
+      <CalendarNext aria-label={t('Tháng sau')}>
         <ChevronRightIcon />
       </CalendarNext>
       <div className="flex justify-center gap-6">

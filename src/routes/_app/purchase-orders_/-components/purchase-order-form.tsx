@@ -49,6 +49,7 @@ import { formatMoney, moneyText, tidyMoney } from '../../../../lib/money'
 import { percentText } from '../../../../lib/numbers'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { cn } from '../../../../lib/utils'
+import { t } from '../../../../lib/text'
 
 type LineRow = Values['lines'][number]
 type FormControl = Control<Values, unknown, PurchaseInput>
@@ -56,17 +57,17 @@ type FormControl = Control<Values, unknown, PurchaseInput>
 const errorOf = (field: typeof quantityField) => (text: string) =>
   text === '' ? undefined : field.safeParse(text).error?.issues[0].message
 const sheetColumns: Array<SheetColumn<LineRow>> = [
-  { id: 'label', header: 'Sản phẩm', text: (row) => row.label },
+  { id: 'label', header: t('Sản phẩm // one'), text: (row) => row.label },
   { id: 'sku', header: 'SKU', text: (row) => row.sku },
   {
     id: 'supplierSku',
-    header: 'Mã của nhà cung cấp',
+    header: t('Mã của nhà cung cấp'),
     text: (row) => row.supplierSku,
-    error: (text) => (text.length > 100 ? 'Nhập tối đa 100 ký tự.' : undefined),
+    error: (text) => (text.length > 100 ? t('Nhập tối đa 100 ký tự.') : undefined),
   },
   {
     id: 'quantity',
-    header: 'Số lượng',
+    header: t('Số lượng'),
     align: 'right',
     text: (row) => row.quantity,
     format: plainCount,
@@ -74,7 +75,7 @@ const sheetColumns: Array<SheetColumn<LineRow>> = [
   },
   {
     id: 'unitCost',
-    header: 'Giá nhập',
+    header: t('Giá nhập'),
     align: 'right',
     className: 'min-w-28',
     text: (row) => row.unitCost,
@@ -123,9 +124,9 @@ const PurchaseLine = memo(function PurchaseLine({
         {label}
         {sku && <span className="block text-xs font-normal text-muted-foreground">{sku}</span>}
       </th>
-      <td data-heading="Mã của nhà cung cấp" className="py-1.5 pr-3">
+      <td data-heading={t('Mã của nhà cung cấp')} className="py-1.5 pr-3">
         <Input
-          aria-label={`Mã của nhà cung cấp, ${label}`}
+          aria-label={t('Mã của nhà cung cấp, {name}', { name: label })}
           autoComplete="off"
           className="max-md:w-full md:w-28"
           {...register(`lines.${index}.supplierSku`)}
@@ -133,8 +134,8 @@ const PurchaseLine = memo(function PurchaseLine({
       </td>
       {(
         [
-          ['quantity', 'Số lượng', 'whole', 'md:w-20', quantityError],
-          ['unitCost', 'Giá nhập', 'money', 'md:w-28', costError],
+          ['quantity', t('Số lượng'), 'whole', 'md:w-20', quantityError],
+          ['unitCost', t('Giá nhập'), 'money', 'md:w-28', costError],
           ['taxRate', `${taxName()} (%)`, 'percent', 'md:w-16', taxError],
         ] as const
       ).map(([field, heading, kind, width, error]) => (
@@ -152,7 +153,7 @@ const PurchaseLine = memo(function PurchaseLine({
         </td>
       ))}
       <td
-        data-heading="Thành tiền"
+        data-heading={t('Thành tiền')}
         className="py-3 pr-3 whitespace-nowrap tabular-nums md:text-right"
       >
         <LineTotal control={control} index={index} />
@@ -161,7 +162,7 @@ const PurchaseLine = memo(function PurchaseLine({
         <Button
           variant="ghost"
           size="sm"
-          aria-label={`Bỏ ${label}`}
+          aria-label={t('Bỏ {name}', { name: label })}
           onClick={() => onRemove(index)}
         >
           <CloseIcon />
@@ -186,7 +187,7 @@ function Totals({ control }: { control: FormControl }) {
   return (
     <dl className="grid gap-2 border-t border-divider pt-4 text-sm tabular-nums">
       <div className="flex justify-between gap-4">
-        <dt>Tiền hàng ({formatCount(quantity)} món)</dt>
+        <dt>{t('Tiền hàng ({count} món)', { count: formatCount(quantity) })}</dt>
         <dd>{formatMoney(goods)}</dd>
       </div>
       {!taxIncluded && (
@@ -196,12 +197,12 @@ function Totals({ control }: { control: FormControl }) {
         </div>
       )}
       <div className="flex justify-between gap-4 text-base font-semibold">
-        <dt>Tổng cộng</dt>
+        <dt>{t('Tổng cộng')}</dt>
         <dd>{formatMoney(total)}</dd>
       </div>
       {taxIncluded && (
         <div className="flex justify-between gap-4">
-          <dt>Trong đó {taxName()}</dt>
+          <dt>{t('Trong đó {tax}', { tax: taxName() })}</dt>
           <dd>{formatMoney(tax)}</dd>
         </div>
       )}
@@ -262,7 +263,10 @@ export function PurchaseOrderForm({
       const units = order.lines.reduce((sum, { quantity }) => sum + quantity, 0)
       const to = locations.items.find(({ id }) => id === order.toLocationId)?.name ?? ''
       setAsking({
-        about: `${formatCount(units)} món sẽ được tính là hàng đang về ${to}. Sản phẩm, số lượng và giá không sửa được nữa.`,
+        about: t(
+          '{count} món sẽ được tính là hàng đang về {to}. Sản phẩm, số lượng và giá không sửa được nữa.',
+          { count: formatCount(units), to },
+        ),
         order: () =>
           onSubmit({ ...order, place: true }, { ...changes, place: true }, reset, opened),
       })
@@ -298,16 +302,20 @@ export function PurchaseOrderForm({
         className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
       >
         <div className="min-w-0 space-y-page">
-          <FormSection title="Sản phẩm">
+          <FormSection title={t('Sản phẩm')}>
             <SearchPicker
-              label="Thêm sản phẩm"
-              placeholder="Tên, SKU hoặc mã của nhà cung cấp"
+              label={t('Thêm sản phẩm')}
+              placeholder={t('Tên, SKU hoặc mã của nhà cung cấp')}
               query={(q) => purchaseItemSearch(q, supplierId)}
               items={(page) => page.items}
               option={(item) => ({
                 key: String(item.id),
                 label: variantName(item.productTitle, item.variantTitle),
-                detail: `còn ${formatCount(item.onHand)}${item.incoming > 0 ? `, đang về ${formatCount(item.incoming)}` : ''}`,
+                detail:
+                  t('còn {count}', { count: formatCount(item.onHand) }) +
+                  (item.incoming > 0
+                    ? t(', đang về {count}', { count: formatCount(item.incoming) })
+                    : ''),
               })}
               exclude={lines.fields.map(({ inventoryItemId }) => String(inventoryItemId))}
               onPick={(item) =>
@@ -332,12 +340,12 @@ export function PurchaseOrderForm({
             />
             {lines.fields.length > 1 && (
               <Button className="justify-self-start max-md:hidden" onClick={() => setFilling(true)}>
-                Nhập nhanh
+                {t('Nhập nhanh')}
               </Button>
             )}
             {filling && (
               <SheetDialog
-                title="Nhập nhanh số lượng và giá"
+                title={t('Nhập nhanh số lượng và giá')}
                 columns={sheetColumns}
                 rows={getValues('lines')}
                 rowLabel={(row) => row.label}
@@ -359,18 +367,22 @@ export function PurchaseOrderForm({
                 <table className="stacked-table w-full text-left text-sm md:min-w-[42rem]">
                   <thead className="text-xs text-muted-foreground">
                     <tr>
-                      {['Sản phẩm', 'Mã của NCC', 'Số lượng', 'Giá nhập', `${taxName()} (%)`].map(
-                        (heading) => (
-                          <th key={heading} scope="col" className="pr-3 pb-1.5 font-medium">
-                            {heading}
-                          </th>
-                        ),
-                      )}
+                      {[
+                        t('Sản phẩm // one'),
+                        t('Mã của NCC'),
+                        t('Số lượng'),
+                        t('Giá nhập'),
+                        `${taxName()} (%)`,
+                      ].map((heading) => (
+                        <th key={heading} scope="col" className="pr-3 pb-1.5 font-medium">
+                          {heading}
+                        </th>
+                      ))}
                       <th scope="col" className="pr-3 pb-1.5 text-right font-medium">
-                        Thành tiền
+                        {t('Thành tiền')}
                       </th>
                       <th scope="col">
-                        <span className="sr-only">Bỏ</span>
+                        <span className="sr-only">{t('Bỏ')}</span>
                       </th>
                     </tr>
                   </thead>
@@ -395,8 +407,10 @@ export function PurchaseOrderForm({
             )}
           </FormSection>
           <FormSection
-            title="Chi phí và tổng tiền"
-            description="Chi phí và giảm giá của cả đơn được chia vào giá vốn từng sản phẩm theo giá trị."
+            title={t('Chi phí và tổng tiền')}
+            description={t(
+              'Chi phí và giảm giá của cả đơn được chia vào giá vốn từng sản phẩm theo giá trị.',
+            )}
           >
             {charges.fields.map((charge, index) => (
               <div
@@ -404,7 +418,7 @@ export function PurchaseOrderForm({
                 className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-3"
               >
                 <FormSelectField
-                  label="Loại"
+                  label={t('Loại')}
                   control={control}
                   name={`charges.${index}.kind`}
                   options={chargeKinds.map((kind) => ({
@@ -413,7 +427,7 @@ export function PurchaseOrderForm({
                   }))}
                 />
                 <FormNumberField
-                  label="Số tiền"
+                  label={t('Số tiền')}
                   error={errors.charges?.[index]?.amount?.message}
                   control={control}
                   name={`charges.${index}.amount`}
@@ -423,7 +437,7 @@ export function PurchaseOrderForm({
                 <Button
                   variant="ghost"
                   className="mt-label"
-                  aria-label="Bỏ khoản này"
+                  aria-label={t('Bỏ khoản này')}
                   onClick={() => charges.remove(index)}
                 >
                   <CloseIcon />
@@ -446,28 +460,30 @@ export function PurchaseOrderForm({
                 }
               >
                 <PlusIcon />
-                Thêm chi phí hoặc giảm giá
+                {t('Thêm chi phí hoặc giảm giá')}
               </Button>
             )}
             <FormCheckboxField
-              label={`Giá nhập đã gồm ${taxName()}`}
-              hint={`Nếu không chọn, ${taxName()} được cộng thêm vào tiền hàng.`}
+              label={t('Giá nhập đã gồm {tax}', { tax: taxName() })}
+              hint={t('Nếu không chọn, {tax} được cộng thêm vào tiền hàng.', { tax: taxName() })}
               control={control}
               name="taxIncluded"
             />
             <FormCheckboxField
-              label={`Tính ${taxName()} vào giá vốn`}
-              hint={`Chọn khi cửa hàng không được khấu trừ hay hoàn ${taxName()} đã trả.`}
+              label={t('Tính {tax} vào giá vốn', { tax: taxName() })}
+              hint={t('Chọn khi cửa hàng không được khấu trừ hay hoàn {tax} đã trả.', {
+                tax: taxName(),
+              })}
               control={control}
               name="taxInCost"
             />
             <Totals control={control} />
           </FormSection>
         </div>
-        <FormSection title="Đơn nhập">
+        <FormSection title={t('Đơn nhập')}>
           <RecordPicker
-            label="Nhà cung cấp"
-            emptyLabel="Tìm hoặc thêm mới"
+            label={t('Nhà cung cấp // one')}
+            emptyLabel={t('Tìm hoặc thêm mới')}
             options={suppliersWith(
               suppliers.items,
               record && { id: record.supplierId, name: record.supplier },
@@ -479,32 +495,32 @@ export function PurchaseOrderForm({
             onValueChange={pickSupplier}
           />
           <FormSelectField
-            label="Nhập về"
+            label={t('Nhập về')}
             control={control}
             name="toLocationId"
             error={errors.toLocationId?.message}
-            options={[{ value: '', label: 'Chọn' }, ...recordOptions(locations.items)]}
+            options={[{ value: '', label: t('Chọn') }, ...recordOptions(locations.items)]}
           />
           <FormDateField
-            label="Ngày dự kiến"
+            label={t('Ngày dự kiến')}
             control={control}
             name="expectedOn"
             error={errors.expectedOn?.message}
           />
           <FormSelectField
-            label="Hạn thanh toán"
+            label={t('Hạn thanh toán')}
             control={control}
             name="paymentTerms"
             options={paymentTermsOptions}
           />
           <TextField
-            label="Mã tham chiếu"
+            label={t('Mã tham chiếu')}
             autoComplete="off"
-            hint="Số đơn hoặc số hóa đơn của nhà cung cấp."
+            hint={t('Số đơn hoặc số hóa đơn của nhà cung cấp.')}
             error={errors.reference?.message}
             {...register('reference')}
           />
-          <TextareaField label="Ghi chú" error={errors.note?.message} {...register('note')} />
+          <TextareaField label={t('Ghi chú')} error={errors.note?.message} {...register('note')} />
         </FormSection>
       </fieldset>
       <FormFooter
@@ -513,7 +529,7 @@ export function PurchaseOrderForm({
         ready={ready}
         saving={saving}
         error={error}
-        submitLabel="Đặt hàng"
+        submitLabel={t('Đặt hàng')}
         secondary={
           <Button
             disabled={!isDirty || saving}
@@ -522,17 +538,17 @@ export function PurchaseOrderForm({
               submit(event)
             }}
           >
-            Lưu nháp
+            {t('Lưu nháp')}
           </Button>
         }
         onDiscard={discard}
       />
       {asking && (
         <ConfirmDialog
-          title="Đặt đơn nhập này?"
+          title={t('Đặt đơn nhập này?')}
           description={asking.about}
           tone="primary"
-          confirmLabel="Đặt hàng"
+          confirmLabel={t('Đặt hàng')}
           onCancel={() => setAsking(null)}
           onConfirm={() => {
             setAsking(null)

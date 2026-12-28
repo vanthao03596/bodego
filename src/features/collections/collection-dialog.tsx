@@ -11,6 +11,7 @@ import { collectionsResource } from './api'
 import { collectionFormSchema, toCollectionInput } from './model'
 import type { Collection } from './model'
 import { ProductPicker } from './product-picker'
+import { t } from '../../lib/text'
 
 /** A new collection of products picked by hand. Conditions are on the collection's page. */
 function CollectionDialog({
@@ -46,15 +47,15 @@ function CollectionDialog({
         onSuccess: (saved) => {
           onClose()
           onSaved(saved)
-          toast.success(`Đã tạo ${saved.title}.`)
+          toast.success(t('Đã tạo {name}.', { name: saved.title }))
         },
       }),
   })
 
   return (
     <FormDialog
-      title="Thêm bộ sưu tập"
-      submitLabel="Tạo và chọn"
+      title={t('Thêm bộ sưu tập')}
+      submitLabel={t('Tạo và chọn')}
       wide
       pending={create.isPending}
       error={create.error}
@@ -62,7 +63,7 @@ function CollectionDialog({
       onClose={onClose}
     >
       <TextField
-        label="Tên"
+        label={t('Tên')}
         autoComplete="off"
         error={errors.title?.message}
         {...register('title', {
@@ -72,9 +73,9 @@ function CollectionDialog({
         })}
       />
       <TextField
-        label="Đường dẫn"
+        label={t('Đường dẫn')}
         autoComplete="off"
-        hint="Phần cuối trong địa chỉ web của bộ sưu tập."
+        hint={t('Phần cuối trong địa chỉ web của bộ sưu tập.')}
         error={errors.handle?.message}
         {...register('handle')}
       />
@@ -83,14 +84,14 @@ function CollectionDialog({
         name="included"
         render={({ field }) => (
           <ProductPicker
-            label="Sản phẩm trong bộ sưu tập"
+            label={t('Sản phẩm trong bộ sưu tập')}
             value={field.value}
             onValueChange={field.onChange}
           />
         )}
       />
       <p className="text-sm text-muted-foreground">
-        Muốn tự động thêm sản phẩm theo điều kiện, mở trang của bộ sưu tập sau khi tạo.
+        {t('Muốn tự động thêm sản phẩm theo điều kiện, mở trang của bộ sưu tập sau khi tạo.')}
       </p>
     </FormDialog>
   )
@@ -98,6 +99,6 @@ function CollectionDialog({
 
 /** For a picker of collections. */
 export const createCollection: QuickCreate<Collection> = {
-  noun: 'bộ sưu tập',
+  noun: t('bộ sưu tập // noun'),
   dialog: (props) => <CollectionDialog {...props} />,
 }

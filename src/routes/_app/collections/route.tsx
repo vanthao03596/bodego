@@ -10,6 +10,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { collectionsResource } from '../../../features/collections/api'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: collectionSortKeys,
@@ -20,7 +21,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/collections')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults })] },
-  head: () => ({ meta: [{ title: pageTitle('Bộ sưu tập') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Bộ sưu tập')) }] }),
   component: CollectionsLayout,
 })
 
@@ -29,12 +30,12 @@ function CollectionsLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Bộ sưu tập"
+        title={t('Bộ sưu tập')}
         actions={
           canEdit && (
             <ButtonLink to="/collections/new" variant="primary">
               <PlusIcon />
-              Thêm bộ sưu tập
+              {t('Thêm bộ sưu tập')}
             </ButtonLink>
           )
         }
@@ -43,7 +44,7 @@ function CollectionsLayout() {
         list="collections"
         columns={columns}
         file={{ name: 'bo-suu-tap', rows: collectionsResource.api.export }}
-        placeholder="Tên"
+        placeholder={t('Tên')}
       />
       <Outlet />
     </div>

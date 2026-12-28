@@ -6,16 +6,17 @@ import { moneyText, optionalMoney, parseMoney, requiredMoney } from '../../lib/m
 import { numberOf, percentText } from '../../lib/numbers'
 import { variantName } from '../products/model'
 import { paymentTerms, paymentTermsField } from '../suppliers/model'
+import { t } from '../../lib/text'
 
 /** What happened to the goods. */
 export const purchaseStatuses = ['draft', 'ordered', 'partial', 'received', 'cancelled'] as const
 export type PurchaseStatus = (typeof purchaseStatuses)[number]
 export const purchaseStatusLabels: Record<PurchaseStatus, string> = {
-  draft: 'Nháp',
-  ordered: 'Đã đặt',
-  partial: 'Nhận một phần',
-  received: 'Đã nhận',
-  cancelled: 'Đã hủy',
+  draft: t('Nháp'),
+  ordered: t('Đã đặt'),
+  partial: t('Nhận một phần'),
+  received: t('Đã nhận'),
+  cancelled: t('Đã hủy'),
 }
 export const purchaseStatusTones: Record<PurchaseStatus, BadgeTone> = {
   draft: 'gray',
@@ -28,11 +29,11 @@ export const purchaseStatusTones: Record<PurchaseStatus, BadgeTone> = {
 export const chargeKinds = ['shipping', 'customs', 'insurance', 'other', 'discount'] as const
 export type ChargeKind = (typeof chargeKinds)[number]
 export const chargeKindLabels: Record<ChargeKind, string> = {
-  shipping: 'Vận chuyển',
-  customs: 'Thuế nhập khẩu',
-  insurance: 'Bảo hiểm',
-  other: 'Chi phí khác',
-  discount: 'Giảm giá',
+  shipping: t('Vận chuyển'),
+  customs: t('Thuế nhập khẩu'),
+  insurance: t('Bảo hiểm'),
+  other: t('Chi phí khác'),
+  discount: t('Giảm giá'),
 }
 
 export const purchaseSortKeys = ['createdAt', 'expectedOn', 'supplier', 'total'] as const
@@ -124,7 +125,7 @@ export type PurchaseItem = z.infer<typeof purchaseItemSchema>
 export const quantityField = z.string().transform((text, context) => {
   const quantity = Number(text || NaN)
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) {
-    context.addIssue({ code: 'custom', message: 'Nhập số lượng.' })
+    context.addIssue({ code: 'custom', message: t('Nhập số lượng.') })
   }
   return quantity
 })
@@ -133,7 +134,7 @@ export const costField = requiredMoney
 export const taxField = z.string().transform((text, context) => {
   const rate = text.trim() === '' ? 0 : (numberOf('percent', text) ?? NaN)
   if (!(rate >= 0 && rate <= 100)) {
-    context.addIssue({ code: 'custom', message: 'Nhập từ 0 đến 100.' })
+    context.addIssue({ code: 'custom', message: t('Nhập từ 0 đến 100.') })
   }
   return Math.round(rate * 100)
 })
@@ -142,7 +143,7 @@ const text = (max: number) =>
   z
     .string()
     .trim()
-    .max(max, `Nhập tối đa ${formatCount(max)} ký tự.`)
+    .max(max, t('Nhập tối đa {max} ký tự.', { max: formatCount(max) }))
 const idField = (message: string) => z.coerce.number<string>().int().positive(message)
 
 /** What can still change once it's ordered. */
@@ -155,8 +156,8 @@ export const purchaseDetailsSchema = z.object({
 export type PurchaseDetailsForm = z.input<typeof purchaseDetailsSchema>
 
 export const purchaseFormSchema = purchaseDetailsSchema.extend({
-  supplierId: idField('Chọn nhà cung cấp.'),
-  toLocationId: idField('Chọn nơi nhận hàng.'),
+  supplierId: idField(t('Chọn nhà cung cấp.')),
+  toLocationId: idField(t('Chọn nơi nhận hàng.')),
   taxIncluded: z.boolean(),
   taxInCost: z.boolean(),
   lines: z
@@ -180,7 +181,7 @@ export const purchaseFormSchema = purchaseDetailsSchema.extend({
           taxRateBps: taxRate,
         })),
     )
-    .min(1, 'Thêm ít nhất một sản phẩm.'),
+    .min(1, t('Thêm ít nhất một sản phẩm.')),
   charges: z
     // One without an amount is none.
     .array(z.object({ kind: z.enum(chargeKinds), amount: optionalMoney }))

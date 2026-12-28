@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { t } from '../../lib/text'
 
 /*
  * Everything the app knows about a user, in one place: the shape the API
@@ -26,9 +27,13 @@ export type User = z.infer<typeof userSchema>
 
 /** What create sends. The form validates with it too. */
 export const userInputSchema = z.object({
-  name: z.string().trim().min(2, 'Nhập ít nhất 2 ký tự.').max(80, 'Nhập tối đa 80 ký tự.'),
-  email: z.string().trim().toLowerCase().pipe(z.email('Nhập địa chỉ email hợp lệ.')),
-  roleId: z.number().int().positive('Chọn vai trò.'),
+  name: z.string().trim().min(2, t('Nhập ít nhất 2 ký tự.')).max(80, t('Nhập tối đa 80 ký tự.')),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email(t('Nhập địa chỉ email hợp lệ.'))),
+  roleId: z.number().int().positive(t('Chọn vai trò.')),
   status: z.enum(userStatuses),
 })
 export type UserInput = z.output<typeof userInputSchema>
@@ -39,7 +44,7 @@ export const userUpdateSchema = userInputSchema.partial()
 export type UserUpdate = z.output<typeof userUpdateSchema>
 
 export const userStatusLabels: Record<UserStatus, string> = {
-  active: 'Đang hoạt động',
-  invited: 'Đã mời',
-  disabled: 'Đã tắt',
+  active: t('Đang hoạt động'),
+  invited: t('Đã mời'),
+  disabled: t('Đã tắt'),
 }

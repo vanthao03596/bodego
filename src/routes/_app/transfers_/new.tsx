@@ -11,12 +11,13 @@ import { blankTransfer } from '../../../features/transfers/model'
 import { loadQuery } from '../../../lib/route-loading'
 import { useOnceKey } from '../../../lib/use-once-key'
 import { TransferForm } from './-components/transfer-form'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/transfers_/new')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allLocationsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Tạo phiếu chuyển', 'Chuyển kho') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Tạo phiếu chuyển'), t('Chuyển kho')) }] }),
   pendingComponent: RecordPending,
   component: NewTransferPage,
 })
@@ -30,15 +31,17 @@ function NewTransferPage() {
       <RecordHeader
         back={
           <ButtonLink to="/transfers" variant="ghost" size="sm" className="flush-l">
-            Tất cả phiếu chuyển
+            {t('Tất cả phiếu chuyển')}
           </ButtonLink>
         }
-        title="Tạo phiếu chuyển"
-        description="Hàng được tính là sắp về cho đến khi bạn nhận. Nếu chuyển từ địa điểm khác, hàng rời kho ở đó ngay."
+        title={t('Tạo phiếu chuyển')}
+        description={t(
+          'Hàng được tính là sắp về cho đến khi bạn nhận. Nếu chuyển từ địa điểm khác, hàng rời kho ở đó ngay.',
+        )}
       />
       <TransferForm
         values={blankTransfer}
-        submitLabel="Tạo phiếu chuyển"
+        submitLabel={t('Tạo phiếu chuyển')}
         // Stays locked after a successful save, until the navigation away unmounts the form.
         saving={create.isPending || create.isSuccess}
         error={create.error}
@@ -48,7 +51,9 @@ function NewTransferPage() {
             {
               onSuccess: async ({ id }) => {
                 toast.success(
-                  values.draft ? `Đã lưu nháp phiếu chuyển #${id}.` : `Đã tạo phiếu chuyển #${id}.`,
+                  values.draft
+                    ? t('Đã lưu nháp phiếu chuyển #{id}.', { id })
+                    : t('Đã tạo phiếu chuyển #{id}.', { id }),
                 )
                 await navigate({
                   to: '/transfers/$transferId',

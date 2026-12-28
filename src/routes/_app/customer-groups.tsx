@@ -9,12 +9,13 @@ import { allGroupsQuery, groupsResource } from '../../features/customers/api'
 import { GroupDialog } from '../../features/customers/group-dialog'
 import { formatCount } from '../../lib/format'
 import { loadQuery } from '../../lib/route-loading'
+import { t } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/customer-groups')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allGroupsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Nhóm khách hàng') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Nhóm khách hàng')) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: GroupsPage,
 })
@@ -24,29 +25,29 @@ function GroupsPage() {
   return (
     <SimpleList
       needs={{ edit: 'settings.edit', remove: 'settings.edit' }}
-      title="Nhóm khách hàng"
-      description="Khuyến mãi có thể chỉ dành cho một nhóm."
-      noun="nhóm"
+      title={t('Nhóm khách hàng')}
+      description={t('Khuyến mãi có thể chỉ dành cho một nhóm.')}
+      noun={t('nhóm // noun')}
       rows={data.items}
       columns={[
         {
           id: 'name',
-          header: 'Tên',
+          header: t('Tên'),
           cell: ({ name }) => <span className="font-medium">{name}</span>,
         },
         {
           id: 'minOrders',
-          header: 'Tự động vào nhóm',
+          header: t('Tự động vào nhóm'),
           cell: ({ minOrders }) =>
             minOrders === null
-              ? 'Không'
+              ? t('Không')
               : minOrders === 1
-                ? 'Sau đơn đầu tiên'
-                : `Sau ${formatCount(minOrders)} đơn`,
+                ? t('Sau đơn đầu tiên')
+                : t('Sau {count} đơn', { count: formatCount(minOrders) }),
         },
         {
           id: 'memberCount',
-          header: 'Thêm thủ công',
+          header: t('Thêm thủ công'),
           align: 'right',
           cell: ({ id, memberCount }) =>
             memberCount > 0 ? (
@@ -59,7 +60,9 @@ function GroupsPage() {
         },
       ]}
       remove={groupsResource.mutations.remove}
-      deleteDescription="Khách trong nhóm vẫn còn. Không xóa được nhóm đang gắn với khuyến mãi."
+      deleteDescription={t(
+        'Khách trong nhóm vẫn còn. Không xóa được nhóm đang gắn với khuyến mãi.',
+      )}
       form={(group, onClose) => <GroupDialog group={group} onClose={onClose} />}
     />
   )

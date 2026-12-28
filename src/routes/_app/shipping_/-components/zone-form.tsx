@@ -23,6 +23,7 @@ import {
   zoneFormSchema,
 } from '../../../../features/shipping/model'
 import type { Zone, ZoneForm as Values, ZoneInput } from '../../../../features/shipping/model'
+import { t } from '../../../../lib/text'
 
 interface ZoneFormProps {
   values: Values
@@ -57,11 +58,13 @@ export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit 
     <form onSubmit={submit} noValidate>
       <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-page">
         <FormSection
-          title="Khu vực"
-          description="Nơi áp dụng các phương thức vận chuyển này. Nơi cụ thể hơn được ưu tiên."
+          title={t('Khu vực')}
+          description={t(
+            'Nơi áp dụng các phương thức vận chuyển này. Nơi cụ thể hơn được ưu tiên.',
+          )}
         >
           <TextField
-            label="Tên"
+            label={t('Tên')}
             autoComplete="off"
             className="sm:max-w-sm"
             error={errors.name?.message}
@@ -80,9 +83,9 @@ export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit 
                   name={`regions.${index}.country`}
                   render={({ field: { onChange, ...field } }) => (
                     <SelectField
-                      label="Quốc gia"
+                      label={t('Quốc gia')}
                       className="min-w-0 flex-1"
-                      options={[{ value: '*', label: 'Mọi nơi khác' }, ...countryOptions()]}
+                      options={[{ value: '*', label: t('Mọi nơi khác') }, ...countryOptions()]}
                       onValueChange={(next) => {
                         onChange(next)
                         setValue(`regions.${index}.city`, '')
@@ -98,7 +101,7 @@ export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit 
                     render={({ field: { onChange, ...field } }) => (
                       <PlaceField
                         country={country}
-                        placeholder="Cả nước"
+                        placeholder={t('Cả nước')}
                         className="min-w-0 flex-1"
                         onValueChange={onChange}
                         error={errors.regions?.[index]?.city?.message}
@@ -112,7 +115,7 @@ export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit 
                 <Button
                   variant="ghost"
                   className="mt-label"
-                  aria-label="Bỏ nơi này"
+                  aria-label={t('Bỏ nơi này')}
                   onClick={() => regions.remove(index)}
                 >
                   <CloseIcon />
@@ -130,7 +133,7 @@ export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit 
             onClick={() => regions.append({ country: shopRegion().region.country, city: '' })}
           >
             <PlusIcon />
-            Thêm nơi
+            {t('Thêm nơi')}
           </Button>
         </FormSection>
 
@@ -146,7 +149,7 @@ export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit 
         ))}
         <Button onClick={() => methods.append(blankMethod)}>
           <PlusIcon />
-          Thêm phương thức vận chuyển
+          {t('Thêm phương thức vận chuyển')}
         </Button>
       </fieldset>
       <FormFooter
@@ -181,16 +184,16 @@ function MethodSection({
 
   return (
     <FormSection
-      title={name || 'Phương thức vận chuyển mới'}
+      title={name || t('Phương thức vận chuyển mới')}
       actions={
         <Button variant="ghost" size="sm" className="flush-r" onClick={onRemove}>
-          Bỏ phương thức
+          {t('Bỏ phương thức')}
         </Button>
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
-          label="Tên"
+          label={t('Tên')}
           autoComplete="off"
           error={errors?.name?.message}
           {...register(`${method}.name`)}
@@ -200,7 +203,7 @@ function MethodSection({
           name={`${method}.rateBasis`}
           render={({ field: { onChange, ...field } }) => (
             <ChoiceField
-              label="Cách tính phí"
+              label={t('Cách tính phí')}
               options={rateBases}
               labels={rateBasisLabels}
               onValueChange={onChange}
@@ -213,7 +216,7 @@ function MethodSection({
         <div key={rate.key} className="flex items-start gap-3">
           {basis !== 'flat' && (
             <FormNumberField
-              label={basis === 'weight' ? 'Từ cân nặng (g)' : 'Từ giá trị'}
+              label={basis === 'weight' ? t('Từ cân nặng (g)') : t('Từ giá trị')}
               className="w-40"
               // The first step always starts at zero.
               readOnly={step === 0}
@@ -224,9 +227,9 @@ function MethodSection({
             />
           )}
           <FormNumberField
-            label="Phí vận chuyển"
+            label={t('Phí vận chuyển')}
             className="w-48"
-            hint={step > 0 ? 'Để trống nếu không giao.' : undefined}
+            hint={step > 0 ? t('Để trống nếu không giao.') : undefined}
             error={errors?.rates?.[step]?.price?.message}
             control={control}
             name={`${method}.rates.${step}.price`}
@@ -236,7 +239,7 @@ function MethodSection({
             <Button
               variant="ghost"
               className="mt-label"
-              aria-label="Bỏ giá này"
+              aria-label={t('Bỏ giá này')}
               onClick={() => rates.remove(step)}
             >
               <CloseIcon />
@@ -250,33 +253,33 @@ function MethodSection({
           onClick={() => rates.append({ fromValue: '', price: '' })}
         >
           <PlusIcon />
-          Thêm giá
+          {t('Thêm giá')}
         </Button>
       )}
       <div className="grid gap-4 sm:grid-cols-3">
         <FormNumberField
-          label="Miễn phí từ"
-          hint="Giá trị hàng sau khuyến mãi."
+          label={t('Miễn phí từ')}
+          hint={t('Giá trị hàng sau khuyến mãi.')}
           error={errors?.freeFrom?.message}
           control={control}
           name={`${method}.freeFrom`}
           kind="money"
         />
         <FormNumberField
-          label="Giao nhanh nhất (ngày)"
+          label={t('Giao nhanh nhất (ngày)')}
           error={errors?.minDays?.message}
           control={control}
           name={`${method}.minDays`}
         />
         <FormNumberField
-          label="Giao chậm nhất (ngày)"
+          label={t('Giao chậm nhất (ngày)')}
           error={errors?.maxDays?.message}
           control={control}
           name={`${method}.maxDays`}
         />
       </div>
       <FormCheckboxField
-        label="Cho khách chọn phương thức này"
+        label={t('Cho khách chọn phương thức này')}
         control={control}
         name={`${method}.active`}
       />

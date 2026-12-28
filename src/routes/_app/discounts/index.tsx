@@ -5,6 +5,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { discountsResource } from '../../../features/discounts/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/discounts/')({
   loaderDeps: ({ search }) => search,
@@ -24,8 +25,8 @@ function DiscountsResults() {
     <ListResults
       list="discounts"
       data={data}
-      caption="Khuyến mãi"
-      noun="khuyến mãi"
+      caption={t('Khuyến mãi')}
+      noun={t('khuyến mãi // noun')}
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}

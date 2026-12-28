@@ -7,19 +7,20 @@ import { useCan } from '../../../../lib/auth/auth'
 import { formatCount } from '../../../../lib/format'
 import { variantFormSchema } from '../../../../features/products/model'
 import type { VariantForm } from '../../../../features/products/model'
+import { t } from '../../../../lib/text'
 
 const texts = [
-  ['price', 'Giá'],
-  ['compareAtPrice', 'Giá so sánh'],
-  ['unitCost', 'Giá vốn'],
-  ['weightG', 'Cân nặng (g)'],
+  ['price', t('Giá')],
+  ['compareAtPrice', t('Giá so sánh')],
+  ['unitCost', t('Giá vốn')],
+  ['weightG', t('Cân nặng (g)')],
   ['sku', 'SKU'],
 ] as const
 const flags = [
-  ['tracked', 'Theo dõi tồn kho'],
-  ['oversell', 'Bán khi hết hàng'],
-  ['requiresShipping', 'Cần giao hàng'],
-  ['taxable', 'Tính thuế'],
+  ['tracked', t('Theo dõi tồn kho')],
+  ['oversell', t('Bán khi hết hàng')],
+  ['requiresShipping', t('Cần giao hàng')],
+  ['taxable', t('Tính thuế')],
 ] as const
 type TextKey = (typeof texts)[number][0]
 type Flag = (typeof flags)[number][0]
@@ -61,10 +62,10 @@ export function VariantDetailsDialog({
     <FormDialog
       title={
         several
-          ? `Sửa ${formatCount(variants.length)} biến thể`
-          : `Biến thể ${variants[0].optionValues.join(' / ')}`
+          ? t('Sửa {count} biến thể', { count: formatCount(variants.length) })
+          : t('Biến thể {name}', { name: variants[0].optionValues.join(' / ') })
       }
-      submitLabel="Áp dụng"
+      submitLabel={t('Áp dụng')}
       wide
       pending={false}
       error={null}
@@ -87,7 +88,7 @@ export function VariantDetailsDialog({
           .map(([field, label]) => {
             const props = {
               label,
-              placeholder: shared(field) === undefined ? 'Nhiều giá trị' : undefined,
+              placeholder: shared(field) === undefined ? t('Nhiều giá trị') : undefined,
               error: errorOf(field),
               value: changes[field] ?? shared(field) ?? '',
               onValueChange: (text: string) => edit(field, text),

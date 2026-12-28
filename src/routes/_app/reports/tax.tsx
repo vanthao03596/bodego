@@ -23,6 +23,7 @@ import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, formatDay, fromLocalInput, taxName } from '../../../lib/format'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
+import { t } from '../../../lib/text'
 
 const sortKeys = ['at', 'revenue', 'tax', 'total'] as const
 type TaxSortKey = (typeof sortKeys)[number]
@@ -52,7 +53,7 @@ export const Route = createFileRoute('/_app/reports/tax')({
     if (query.by === 'entry') await loadQuery(queryClient, taxDocuments.query(query))
     else await loadQuery(queryClient, taxReport.query(query))
   },
-  head: () => ({ meta: [{ title: pageTitle(`${taxName()} và sổ doanh thu`) }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('{tax} và sổ doanh thu', { tax: taxName() })) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: TaxPage,
 })
@@ -63,9 +64,9 @@ function TaxPage() {
 }
 
 const tabs = [
-  { by: 'month', label: 'Theo tháng' },
-  { by: 'day', label: 'Theo ngày' },
-  { by: 'entry', label: 'Từng chứng từ' },
+  { by: 'month', label: t('Theo tháng') },
+  { by: 'day', label: t('Theo ngày') },
+  { by: 'entry', label: t('Từng chứng từ') },
 ] as const
 
 interface LayoutProps {
@@ -82,7 +83,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={`${taxName()} và sổ doanh thu`}
+        title={t('{tax} và sổ doanh thu', { tax: taxName() })}
         description={daysText(shown.from, shown.to)}
         // A phone has no room for it, and little use.
         actions={can('export') && !phone && exportButton}
@@ -109,13 +110,15 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
       {children}
       <div className="max-w-prose space-y-2 text-sm text-muted-foreground">
         <p>
-          Doanh thu ghi vào ngày gửi hàng đi, dù khách đã trả tiền hay chưa. Hàng trả được trừ vào
-          ngày shop nhận lại, nên tháng đã qua không tự đổi. Phí giao ghi cùng kiện hàng đầu tiên.
-          Đơn chưa gửi hoặc đã hủy không có trong sổ.
+          {t(
+            'Doanh thu ghi vào ngày gửi hàng đi, dù khách đã trả tiền hay chưa. Hàng trả được trừ vào ngày shop nhận lại, nên tháng đã qua không tự đổi. Phí giao ghi cùng kiện hàng đầu tiên. Đơn chưa gửi hoặc đã hủy không có trong sổ.',
+          )}
         </p>
         <p>
-          Cột Hoàn thêm là tiền hoàn ngoài tiền hàng, như đền bù hay phí giao; số âm là phí shop giữ
-          lại. Phần này chưa tách {taxName()}, hãy hỏi kế toán trước khi kê khai.
+          {t(
+            'Cột Hoàn thêm là tiền hoàn ngoài tiền hàng, như đền bù hay phí giao; số âm là phí shop giữ lại. Phần này chưa tách {tax}, hãy hỏi kế toán trước khi kê khai.',
+            { tax: taxName() },
+          )}
         </p>
       </div>
     </div>
@@ -128,23 +131,33 @@ const amounts = <TRow extends TaxTotals>(
 ): Array<ListColumn<TRow, TaxSortKey>> => {
   const sorts = (sortKey: TaxSortKey) => (sortable ? { sortKey } : {})
   return [
-    moneyColumn('goods', 'Tiền hàng', ({ goods }) => goods),
-    moneyColumn('shipping', 'Phí giao', ({ shipping }) => shipping),
-    moneyColumn('returns', 'Hàng trả', ({ returns }) => minus(returns)),
-    moneyColumn('revenue', `Doanh thu chưa ${taxName()}`, ({ revenue }) => revenue, {
-      ...sorts('revenue'),
-      phone: 'aside',
-    }),
+    moneyColumn('goods', t('Tiền hàng'), ({ goods }) => goods),
+    moneyColumn('shipping', t('Phí giao'), ({ shipping }) => shipping),
+    moneyColumn('returns', t('Hàng trả'), ({ returns }) => minus(returns)),
+    moneyColumn(
+      'revenue',
+      t('Doanh thu chưa {tax}', { tax: taxName() }),
+      ({ revenue }) => revenue,
+      {
+        ...sorts('revenue'),
+        phone: 'aside',
+      },
+    ),
     moneyColumn('tax', taxName(), ({ tax }) => tax, sorts('tax')),
-    moneyColumn('adjustments', 'Hoàn thêm', ({ adjustments }) => minus(adjustments)),
-    moneyColumn('total', `Tổng có ${taxName()}`, ({ total }) => total, sorts('total')),
+    moneyColumn('adjustments', t('Hoàn thêm'), ({ adjustments }) => minus(adjustments)),
+    moneyColumn(
+      'total',
+      t('Tổng có {tax}', { tax: taxName() }),
+      ({ total }) => total,
+      sorts('total'),
+    ),
   ]
 }
 
 const nothing = (
   <EmptyState
-    title="Chưa có doanh thu"
-    description="Không có kiện hàng nào được gửi đi hay trả lại trong thời gian này."
+    title={t('Chưa có doanh thu')}
+    description={t('Không có kiện hàng nào được gửi đi hay trả lại trong thời gian này.')}
   />
 )
 
@@ -153,13 +166,13 @@ function Sums({ by }: { by: 'month' | 'day' }) {
   const { data: report } = useSuspenseQuery(taxReport.query(query))
   const list = 'report-tax'
   const name = ({ id, ...row }: TaxRow) => {
-    if (id === TOTAL) return 'Tổng cộng'
+    if (id === TOTAL) return t('Tổng cộng')
     return by === 'month' ? monthText(row.from, row.to) : daysText(row.from, row.to)
   }
   const columns: Array<ListColumn<TaxRow, TaxSortKey>> = [
     {
       id: 'name',
-      header: by === 'month' ? 'Tháng' : 'Ngày',
+      header: by === 'month' ? t('Tháng') : t('Ngày // a unit'),
       className: 'min-w-32',
       value: name,
       cell: (row) =>
@@ -176,7 +189,7 @@ function Sums({ by }: { by: 'month' | 'day' }) {
     },
     {
       id: 'documents',
-      header: 'Chứng từ',
+      header: t('Chứng từ'),
       align: 'right',
       value: ({ documents }) => documents,
       cell: ({ documents }) => formatCount(documents),
@@ -194,7 +207,7 @@ function Sums({ by }: { by: 'month' | 'day' }) {
       <ListResults
         list={list}
         data={report}
-        caption={`${taxName()} và sổ doanh thu`}
+        caption={t('{tax} và sổ doanh thu', { tax: taxName() })}
         noun=""
         columns={columns}
         rowKey={({ id }) => id}
@@ -214,9 +227,9 @@ function Sums({ by }: { by: 'month' | 'day' }) {
 }
 
 const kinds: Record<TaxDocument['kind'], string> = {
-  shipment: 'Gửi hàng',
-  return: 'Nhận hàng trả',
-  adjustment: 'Hoàn thêm',
+  shipment: t('Gửi hàng // in the ledger'),
+  return: t('Nhận hàng trả'),
+  adjustment: t('Hoàn thêm'),
 }
 
 function Documents() {
@@ -227,7 +240,7 @@ function Documents() {
   const columns: Array<ListColumn<TaxDocument, TaxSortKey>> = [
     {
       id: 'number',
-      header: 'Số chứng từ',
+      header: t('Số chứng từ'),
       className: 'whitespace-nowrap',
       value: ({ number }) => number,
       cell: ({ id, number, orderId }) =>
@@ -241,7 +254,7 @@ function Documents() {
     },
     {
       id: 'at',
-      header: 'Ngày',
+      header: t('Ngày'),
       phone: 'plain',
       sortKey: 'at',
       className: 'whitespace-nowrap text-muted-foreground',
@@ -250,7 +263,7 @@ function Documents() {
     },
     {
       id: 'kind',
-      header: 'Diễn giải',
+      header: t('Diễn giải'),
       phone: 'plain',
       className: 'whitespace-nowrap',
       value: ({ kind }) => kinds[kind],
@@ -274,8 +287,8 @@ function Documents() {
       <ListResults
         list={list}
         data={documents}
-        caption="Từng chứng từ"
-        noun="chứng từ"
+        caption={t('Từng chứng từ')}
+        noun={t('chứng từ // noun')}
         columns={columns}
         rowKey={({ id }) => id}
         sort={query}
@@ -284,7 +297,7 @@ function Documents() {
           id: TOTAL,
           date: '',
           kind: 'shipment',
-          number: 'Tổng cộng',
+          number: t('Tổng cộng'),
           orderId: 0,
         }}
         empty={nothing}

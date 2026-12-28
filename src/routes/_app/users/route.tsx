@@ -14,6 +14,7 @@ import { allRolesQuery } from '../../../features/roles/api'
 import { usersResource } from '../../../features/users/api'
 import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 /*
  * The list keeps all of its state in the URL, so any view can be bookmarked,
@@ -40,7 +41,7 @@ export const Route = createFileRoute('/_app/users')({
   // Default values stay out of the URL: `/users` and `/users?page=1` are the same link.
   search: { middlewares: [stripSearchParams({ ...usersSearch.defaults, status: [] })] },
   loader: ({ context }) => deferQuery(context.queryClient, allRolesQuery),
-  head: () => ({ meta: [{ title: pageTitle('Nhân viên') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Nhân viên')) }] }),
   component: UsersLayout,
 })
 
@@ -48,12 +49,14 @@ function UsersLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Nhân viên"
-        description="Những người đăng nhập được vào đây. Mỗi người có một vai trò, và vai trò quyết định họ làm được gì."
+        title={t('Nhân viên')}
+        description={t(
+          'Những người đăng nhập được vào đây. Mỗi người có một vai trò, và vai trò quyết định họ làm được gì.',
+        )}
         actions={
           <ButtonLink to="/users/new" variant="primary">
             <PlusIcon />
-            Thêm nhân viên
+            {t('Thêm nhân viên')}
           </ButtonLink>
         }
       />
@@ -72,12 +75,12 @@ function Toolbar() {
       list="users"
       columns={columns}
       file={{ name: 'nhan-vien', rows: usersResource.api.export }}
-      placeholder="Tên hoặc email"
+      placeholder={t('Tên hoặc email')}
       filters={[roleId, status]}
     >
       <RecordField
-        label="Vai trò"
-        emptyLabel="Tất cả vai trò"
+        label={t('Vai trò // one')}
+        emptyLabel={t('Tất cả vai trò')}
         options={roles?.items ?? []}
         value={roleId}
         onValueChange={(id) =>
@@ -88,7 +91,7 @@ function Toolbar() {
         }
       />
       <FilterChips
-        label="Trạng thái"
+        label={t('Trạng thái')}
         param="status"
         options={userStatuses}
         labels={userStatusLabels}

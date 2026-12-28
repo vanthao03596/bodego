@@ -8,14 +8,15 @@ import {
 import { formatCount, formatDate, formatDayLong, fromLocalInput } from '../../../../lib/format'
 import type { TransferRow, TransferSortKey } from '../../../../features/transfers/model'
 import type { ListColumn } from '../../../../components/list'
+import { t } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<TransferRow, TransferSortKey>> = [
   {
     id: 'id',
-    header: 'Phiếu chuyển',
+    header: t('Phiếu chuyển'),
     value: {
-      'Phiếu chuyển': ({ id }) => `#${id}`,
-      'Mã tham chiếu': ({ reference }) => reference,
+      [t('Phiếu chuyển')]: ({ id }) => `#${id}`,
+      [t('Mã tham chiếu')]: ({ reference }) => reference,
     },
     cell: ({ id, reference }) => (
       <>
@@ -28,15 +29,15 @@ export const columns: Array<ListColumn<TransferRow, TransferSortKey>> = [
   },
   {
     id: 'from',
-    header: 'Từ',
+    header: t('Từ'),
     value: originOf,
     cell: originOf,
   },
-  { id: 'to', header: 'Đến', value: ({ to }) => to, cell: ({ to }) => to },
+  { id: 'to', header: t('Đến'), value: ({ to }) => to, cell: ({ to }) => to },
   {
     id: 'status',
     phone: 'aside',
-    header: 'Trạng thái',
+    header: t('Trạng thái'),
     value: ({ status }) => transferStatusLabels[status],
     cell: ({ status }) => (
       <Badge tone={transferStatusTones[status]}>{transferStatusLabels[status]}</Badge>
@@ -44,14 +45,17 @@ export const columns: Array<ListColumn<TransferRow, TransferSortKey>> = [
   },
   {
     id: 'received',
-    header: 'Đã nhận',
+    header: t('Đã nhận'),
     align: 'right',
-    value: { 'Đã nhận': ({ received }) => received, 'Đã gửi': ({ quantity }) => quantity },
+    value: {
+      [t('Đã nhận')]: ({ received }) => received,
+      [t('Đã gửi')]: ({ quantity }) => quantity,
+    },
     cell: ({ received, quantity }) => `${formatCount(received)}/${formatCount(quantity)}`,
   },
   {
     id: 'expectedOn',
-    header: 'Dự kiến',
+    header: t('Dự kiến'),
     sortKey: 'expectedOn',
     className: 'whitespace-nowrap',
     value: ({ expectedOn }) => expectedOn && fromLocalInput(expectedOn),
@@ -59,7 +63,7 @@ export const columns: Array<ListColumn<TransferRow, TransferSortKey>> = [
   },
   {
     id: 'createdAt',
-    header: 'Ngày tạo',
+    header: t('Ngày tạo'),
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-muted-foreground',

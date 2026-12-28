@@ -16,6 +16,7 @@ import type { Spec } from '../../../../features/specs/api'
 import { SpecPicker } from '../../../../features/specs/spec-picker'
 import { formatCount } from '../../../../lib/format'
 import { errorMessage } from '../../../../lib/utils'
+import { t } from '../../../../lib/text'
 
 interface SpecFieldsProps {
   /** Its template says which boxes there are. */
@@ -69,22 +70,25 @@ export function SpecFields({ category, value, onValueChange, errorOf, disabled }
     <>
       {!category && (
         <p className="text-sm text-muted-foreground">
-          Chọn danh mục để hiện sẵn các ô cần điền. Mỗi danh mục có mẫu riêng.
+          {t('Chọn danh mục để hiện sẵn các ô cần điền. Mỗi danh mục có mẫu riêng.')}
         </p>
       )}
       {category && groups.length === 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-          <p>Danh mục {category.name} chưa có mẫu thông số.</p>
+          <p>{t('Danh mục {name} chưa có mẫu thông số.', { name: category.name })}</p>
           {!disabled && (
             <ButtonLink to="/categories/$categoryId" params={{ categoryId: category.id }} size="sm">
-              Lập mẫu
+              {t('Lập mẫu')}
             </ButtonLink>
           )}
         </div>
       )}
       {missing.length > 0 && !disabled && (
         <p role="status" className="rounded-md bg-warning-subtle px-3 py-2 text-sm text-warning">
-          Còn {formatCount(missing.length)} ô cần điền: {missing.join(', ')}. Bạn vẫn lưu được.
+          {t('Còn {count} ô cần điền: {names}. Bạn vẫn lưu được.', {
+            count: formatCount(missing.length),
+            names: missing.join(', '),
+          })}
         </p>
       )}
       {groups.map((group) => (
@@ -100,8 +104,11 @@ export function SpecFields({ category, value, onValueChange, errorOf, disabled }
         </div>
       ))}
       {others.length > 0 && (
-        <div role="group" aria-label="Thông số khác" className="grid gap-3">
-          <SpecGroupTitle title="Thông số khác" description="Không có trong mẫu của danh mục." />
+        <div role="group" aria-label={t('Thông số khác')} className="grid gap-3">
+          <SpecGroupTitle
+            title={t('Thông số khác')}
+            description={t('Không có trong mẫu của danh mục.')}
+          />
           <div className="grid items-start gap-4 sm:grid-cols-2">
             {others.map((id) => (
               <div key={id} className="flex min-w-0 items-start gap-2">
@@ -110,7 +117,7 @@ export function SpecFields({ category, value, onValueChange, errorOf, disabled }
                   <Button
                     variant="ghost"
                     className="mt-label"
-                    aria-label={`Bỏ ${specOf.get(id)?.name}`}
+                    aria-label={t('Bỏ {name}', { name: specOf.get(id)?.name ?? '' })}
                     onClick={() => {
                       setAdded(added.filter((one) => one !== id))
                       change(blankSpec(id))
@@ -126,7 +133,7 @@ export function SpecFields({ category, value, onValueChange, errorOf, disabled }
       )}
       {!disabled && (
         <SpecPicker
-          label="Thêm thông số khác"
+          label={t('Thêm thông số khác')}
           exclude={[...inTemplate, ...others]}
           onPick={({ id }) => setAdded([...added, id])}
         />
@@ -161,7 +168,7 @@ function SpecField({
 }) {
   const addValue = useMutation(specsResource.action<{ name: string }>(spec.id, 'values'))
   const add = {
-    noun: 'giá trị',
+    noun: t('giá trị // noun'),
     onAdd: (name: string) =>
       addValue.mutate(
         { name },
@@ -183,7 +190,7 @@ function SpecField({
       ),
   }
   const label = specLabel(spec)
-  const emptyLabel = needed ? 'Cần điền' : 'Chưa điền'
+  const emptyLabel = needed ? t('Cần điền') : t('Chưa điền')
 
   if (spec.type === 'choice') {
     return (
@@ -230,8 +237,8 @@ function SpecField({
         label={label}
         options={[
           { value: '', label: emptyLabel },
-          { value: 'yes', label: 'Có' },
-          { value: 'no', label: 'Không' },
+          { value: 'yes', label: t('Có') },
+          { value: 'no', label: t('Không') },
         ]}
         value={value.yes}
         onValueChange={(yes) => onValueChange({ ...value, yes })}

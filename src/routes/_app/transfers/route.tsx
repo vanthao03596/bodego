@@ -15,6 +15,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { transfersResource } from '../../../features/transfers/api'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: transferSortKeys,
@@ -26,7 +27,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/transfers')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
-  head: () => ({ meta: [{ title: pageTitle('Chuyển kho') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Chuyển kho')) }] }),
   component: TransfersLayout,
 })
 
@@ -36,13 +37,13 @@ function TransfersLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Chuyển kho"
-        description="Hàng đang về từ nhà cung cấp hoặc chuyển giữa các địa điểm."
+        title={t('Chuyển kho')}
+        description={t('Hàng đang về từ nhà cung cấp hoặc chuyển giữa các địa điểm.')}
         actions={
           canEdit && (
             <ButtonLink to="/transfers/new" variant="primary">
               <PlusIcon />
-              Tạo phiếu chuyển
+              {t('Tạo phiếu chuyển')}
             </ButtonLink>
           )
         }
@@ -51,11 +52,11 @@ function TransfersLayout() {
         list="transfers"
         columns={columns}
         file={{ name: 'chuyen-kho', rows: transfersResource.api.export }}
-        placeholder="Mã tham chiếu, địa điểm hoặc nhà cung cấp"
+        placeholder={t('Mã tham chiếu, địa điểm hoặc nhà cung cấp')}
         filters={[status]}
       >
         <FilterChips
-          label="Trạng thái"
+          label={t('Trạng thái')}
           param="status"
           options={transferStatuses}
           labels={transferStatusLabels}

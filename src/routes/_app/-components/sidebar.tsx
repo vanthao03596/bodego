@@ -15,6 +15,7 @@ import type { SessionUser } from '../../../lib/auth/session'
 import { formatCount } from '../../../lib/format'
 import { cn } from '../../../lib/utils'
 import { GlobalSearch } from './global-search'
+import { t } from '../../../lib/text'
 
 const COLLAPSED_KEY = `${appConfig.storagePrefix}.sidebar-collapsed`
 
@@ -49,7 +50,7 @@ export function Sidebar({ user, collapsed, onToggle }: SidebarProps) {
             {appConfig.name}
           </Link>
         )}
-        <Hint label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}>
+        <Hint label={collapsed ? t('Mở rộng menu') : t('Thu gọn menu')}>
           <TooltipTrigger onClick={onToggle} {...buttonLook({ variant: 'ghost', size: 'sm' })}>
             <SidebarIcon />
           </TooltipTrigger>
@@ -71,7 +72,7 @@ export function Sidebar({ user, collapsed, onToggle }: SidebarProps) {
           <span className="min-w-0 flex-1 truncate text-sm font-medium">{user.name}</span>
         )}
         <SignOutButton>
-          <span className="sr-only">Đăng xuất</span>
+          <span className="sr-only">{t('Đăng xuất')}</span>
         </SignOutButton>
       </div>
     </aside>
@@ -116,13 +117,13 @@ export function Navigation({
   const menu = [
     ...groups.map(([first, ...pages]) => ({ first, label: first.label, icon: first.icon, pages })),
     // The settings have no page of their own, so all of their pages show under the entry.
-    { first: settings[0], label: 'Cài đặt', icon: SettingsIcon, pages: settings },
+    { first: settings[0], label: t('Cài đặt'), icon: SettingsIcon, pages: settings },
   ]
   const isOpen = (to: string) => pathname === to || pathname.startsWith(`${to}/`)
 
   return (
     <nav
-      aria-label="Chính"
+      aria-label={t('Chính')}
       className={cn(
         'mt-3 flex min-h-0 flex-1 flex-col gap-0.5',
         // Up to the edges, so that the focus rings aren't cut off.
@@ -134,7 +135,7 @@ export function Navigation({
         const open = isOpen(first.to) || pages.some(({ to }) => isOpen(to))
         const own = !pages.some(({ to }) => to === first.to)
         const waiting = first.to === '/orders' ? toShip : 0
-        const waitingLabel = `${formatCount(waiting)} đơn chờ giao`
+        const waitingLabel = t('{count} đơn chờ giao', { count: formatCount(waiting) })
         const EntryLink = own ? Link : GroupLink
 
         if (collapsed)

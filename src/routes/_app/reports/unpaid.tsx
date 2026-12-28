@@ -23,6 +23,7 @@ import { formatCount, formatDate } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
+import { t } from '../../../lib/text'
 
 const LIST = 'report-unpaid'
 const sortKeys = ['createdAt', 'deliveredAt', 'total', 'owed'] as const
@@ -45,23 +46,24 @@ export const Route = createFileRoute('/_app/reports/unpaid')({
     deferQuery(queryClient, allChannelsQuery)
     await loadQuery(queryClient, unpaidReport.query(query))
   },
-  head: () => ({ meta: [{ title: pageTitle('Đơn chưa thu tiền') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Đơn chưa thu tiền')) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: UnpaidPage,
 })
 
 const tabs = [
-  { group: undefined, key: 'all', label: 'Tất cả' },
-  { group: 'delivered', key: 'delivered', label: 'Đã giao, chưa thu' },
-  { group: 'week', key: 'week', label: 'Quá 7 ngày' },
-  { group: 'month', key: 'month', label: 'Quá 30 ngày' },
+  { group: undefined, key: 'all', label: t('Tất cả') },
+  { group: 'delivered', key: 'delivered', label: t('Đã giao, chưa thu') },
+  { group: 'week', key: 'week', label: t('Quá 7 ngày') },
+  { group: 'month', key: 'month', label: t('Quá 30 ngày') },
 ] as const
 
-const waiting = (days: number) => (days === 0 ? 'hôm nay' : `đã ${formatCount(days)} ngày`)
+const waiting = (days: number) =>
+  days === 0 ? t('hôm nay') : t('đã {count} ngày', { count: formatCount(days) })
 
 function delivery({ delivered, deliveredAt }: Unpaid) {
   if (!delivered) return null
-  return deliveredAt ? `Đã giao ${formatDate(deliveredAt)}` : 'Đã giao'
+  return deliveredAt ? t('Đã giao {date}', { date: formatDate(deliveredAt) }) : t('Đã giao')
 }
 
 function UnpaidPage() {
@@ -77,7 +79,7 @@ function UnpaidPage() {
   const columns: Array<ListColumn<Unpaid, (typeof sortKeys)[number]>> = [
     {
       id: 'number',
-      header: 'Đơn hàng',
+      header: t('Đơn hàng // one'),
       value: ({ number }) => number,
       cell: ({ id, number }) =>
         orders ? (
@@ -92,7 +94,7 @@ function UnpaidPage() {
       ? [
           {
             id: 'customer',
-            header: 'Khách hàng',
+            header: t('Khách hàng // one'),
             phone: 'plain',
             value: ({ customer }: Unpaid) => customer,
             cell: ({ customer }: Unpaid) => customer,
@@ -101,12 +103,12 @@ function UnpaidPage() {
       : []),
     {
       id: 'createdAt',
-      header: 'Ngày đặt',
+      header: t('Ngày đặt'),
       sortKey: 'createdAt',
       className: 'whitespace-nowrap',
       value: {
-        'Ngày đặt': ({ createdAt }) => new Date(createdAt),
-        'Số ngày chờ': ({ days }) => days,
+        [t('Ngày đặt')]: ({ createdAt }) => new Date(createdAt),
+        [t('Số ngày chờ')]: ({ days }) => days,
       },
       cell: ({ createdAt, days }) => (
         <>
@@ -117,35 +119,36 @@ function UnpaidPage() {
     },
     {
       id: 'deliveredAt',
-      header: 'Giao hàng',
+      header: t('Giao hàng'),
       sortKey: 'deliveredAt',
       className: 'whitespace-nowrap',
       value: delivery,
-      cell: (row) => delivery(row) ?? <span className="text-muted-foreground">Chưa giao</span>,
+      cell: (row) =>
+        delivery(row) ?? <span className="text-muted-foreground">{t('Chưa giao')}</span>,
     },
     {
       id: 'gateway',
-      header: 'Cách trả',
+      header: t('Cách trả'),
       value: ({ gateway }) => gateway && gatewayName(gateway),
       cell: ({ gateway }) => gateway && gatewayName(gateway),
     },
     {
       id: 'channel',
-      header: 'Kênh bán',
+      header: t('Kênh bán'),
       startsHidden: true,
       value: ({ channel }) => channel,
       cell: ({ channel }) => channel,
     },
-    moneyColumn('total', 'Giá trị đơn', ({ total }) => total, { sortKey: 'total' }),
-    moneyColumn('paid', 'Đã trả', ({ paid }) => paid),
-    moneyColumn('owed', 'Còn thiếu', ({ owed }) => owed, { sortKey: 'owed', phone: 'aside' }),
+    moneyColumn('total', t('Giá trị đơn'), ({ total }) => total, { sortKey: 'total' }),
+    moneyColumn('paid', t('Đã trả'), ({ paid }) => paid),
+    moneyColumn('owed', t('Còn thiếu'), ({ owed }) => owed, { sortKey: 'owed', phone: 'aside' }),
   ]
 
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Đơn chưa thu tiền"
-        description="Tính đến bây giờ"
+        title={t('Đơn chưa thu tiền')}
+        description={t('Tính đến bây giờ')}
         actions={
           // A phone has no room for it, and little use.
           can('export') &&
@@ -180,8 +183,8 @@ function UnpaidPage() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 [&_[data-slot=field-label]]:sr-only">
             {channels && (channels.items.length > 1 || channelId !== undefined) && (
               <RecordField
-                label="Kênh bán hàng"
-                emptyLabel="Mọi kênh"
+                label={t('Kênh bán hàng // one')}
+                emptyLabel={t('Mọi kênh')}
                 options={channels.items}
                 value={channelId}
                 onValueChange={(id) =>
@@ -193,7 +196,7 @@ function UnpaidPage() {
               />
             )}
             <p className="text-sm">
-              Còn thiếu{' '}
+              {t('Còn thiếu')}{' '}
               <strong className="font-semibold tabular-nums">
                 {formatMoney(report.groups[group ?? 'all'].amount)}
               </strong>
@@ -205,15 +208,15 @@ function UnpaidPage() {
       <ListResults
         list={LIST}
         data={report}
-        caption="Đơn chưa thu tiền"
-        noun="đơn hàng"
+        caption={t('Đơn chưa thu tiền')}
+        noun={t('đơn hàng // noun')}
         columns={columns}
         rowKey={({ id }) => id}
         sort={query}
         empty={
           <EmptyState
-            title="Không có đơn nào"
-            description="Không có đơn nào còn thiếu tiền trong nhóm này."
+            title={t('Không có đơn nào')}
+            description={t('Không có đơn nào còn thiếu tiền trong nhóm này.')}
           />
         }
       />

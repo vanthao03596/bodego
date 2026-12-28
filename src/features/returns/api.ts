@@ -5,6 +5,7 @@ import { http } from '../../lib/api/http'
 import { isOutdated } from '../../lib/crud/seen'
 import { wholeText } from '../../lib/money'
 import { numberOf } from '../../lib/numbers'
+import { t } from '../../lib/text'
 
 export const returnSettingsSchema = z.object({
   /** Whole days after the customer got it. 0: the shop promises nothing. */
@@ -27,7 +28,10 @@ export const returnFormSchema = z.object({
   days: z.string().transform((text, context) => {
     const days = daysOf(text)
     if (days === null) {
-      context.addIssue({ code: 'custom', message: `Nhập số ngày từ 0 đến ${MAX_DAYS}.` })
+      context.addIssue({
+        code: 'custom',
+        message: t('Nhập số ngày từ 0 đến {max}.', { max: MAX_DAYS }),
+      })
     }
     return days ?? 0
   }),

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { createResource } from '../../lib/crud/resource'
+import { t } from '../../lib/text'
 
 export const channelSchema = z.object({
   id: z.number().int(),
@@ -11,7 +12,7 @@ export const channelSchema = z.object({
 export type Channel = z.infer<typeof channelSchema>
 
 export const channelFormSchema = z.object({
-  name: z.string().trim().min(1, 'Nhập tên.').max(100, 'Nhập tối đa 100 ký tự.'),
+  name: z.string().trim().min(1, t('Nhập tên.')).max(100, t('Nhập tối đa 100 ký tự.')),
 })
 type ChannelInput = z.output<typeof channelFormSchema>
 

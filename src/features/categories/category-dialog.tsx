@@ -7,6 +7,7 @@ import { toast } from '../../components/toaster'
 import { useZodForm } from '../../lib/use-zod-form'
 import { categoriesResource, categoryFormSchema } from './api'
 import type { Category } from './api'
+import { t } from '../../lib/text'
 
 interface CategoryDialogProps {
   /** The category to edit, or null for a new one. */
@@ -25,7 +26,7 @@ export function CategoryDialog({ category, text = '', onClose, onSaved }: Catego
     onSuccess: (saved: Category) => {
       onClose()
       onSaved?.(saved)
-      toast.success(`Đã lưu ${saved.name}.`)
+      toast.success(t('Đã lưu {name}.', { name: saved.name }))
     },
   }
   const {
@@ -42,8 +43,8 @@ export function CategoryDialog({ category, text = '', onClose, onSaved }: Catego
 
   return (
     <FormDialog
-      title={category ? 'Sửa danh mục' : 'Thêm danh mục'}
-      submitLabel="Lưu"
+      title={category ? t('Sửa danh mục') : t('Thêm danh mục')}
+      submitLabel={t('Lưu')}
       pending={save.isPending}
       error={save.error}
       disabled={!isDirty && !text}
@@ -51,7 +52,7 @@ export function CategoryDialog({ category, text = '', onClose, onSaved }: Catego
       onClose={onClose}
     >
       <TextField
-        label="Tên"
+        label={t('Tên')}
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
@@ -62,6 +63,6 @@ export function CategoryDialog({ category, text = '', onClose, onSaved }: Catego
 
 /** For a picker of categories. */
 export const createCategory: QuickCreate<Category> = {
-  noun: 'danh mục',
+  noun: t('danh mục // noun'),
   dialog: (props) => <CategoryDialog category={null} {...props} />,
 }

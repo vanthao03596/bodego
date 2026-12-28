@@ -2,34 +2,35 @@ import { placeName, shopPlaceLabel } from '../customers/address'
 import { daysText } from '../dashboard/model'
 import { TOTAL, monthText } from './columns'
 import type { SalesGroup, Subject } from './model'
+import { t } from '../../lib/text'
 
 export const subjectHeaders: Record<SalesGroup, string> = {
-  day: 'Ngày',
-  week: 'Tuần',
-  month: 'Tháng',
-  product: 'Sản phẩm',
-  variant: 'Phân loại',
-  category: 'Danh mục',
-  channel: 'Kênh bán',
-  city: 'Khu vực',
-  customer: 'Khách hàng',
-  staff: 'Nhân viên',
+  day: t('Ngày // a unit'),
+  week: t('Tuần'),
+  month: t('Tháng'),
+  product: t('Sản phẩm // one'),
+  variant: t('Phân loại'),
+  category: t('Danh mục // one'),
+  channel: t('Kênh bán'),
+  city: t('Khu vực // in reports'),
+  customer: t('Khách hàng // one'),
+  staff: t('Nhân viên // one'),
 }
 
 /** What the orders, products or customers of the row without a name have in common. */
 const nameless: Partial<Record<SalesGroup, string>> = {
-  category: 'Chưa có danh mục',
-  channel: 'Không có kênh',
-  city: 'Không có địa chỉ giao',
-  customer: 'Khách đã xóa',
-  staff: 'Khách tự đặt',
+  category: t('Chưa có danh mục'),
+  channel: t('Không có kênh'),
+  city: t('Không có địa chỉ giao'),
+  customer: t('Khách đã xóa'),
+  staff: t('Khách tự đặt'),
 }
 
 export const stepName = (by: SalesGroup, from: string, to: string) =>
   by === 'month' ? monthText(from, to) : daysText(from, to)
 
 export function subjectName(by: SalesGroup, { id, name, from, to }: Subject) {
-  if (id === TOTAL) return 'Tổng cộng'
+  if (id === TOTAL) return t('Tổng cộng')
   if (from && to) return stepName(by, from, to)
   if (by === 'city' && name) return placeName(name)
   return name ?? nameless[by] ?? ''

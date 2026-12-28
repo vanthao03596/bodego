@@ -14,6 +14,7 @@ import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 import { RoleForm } from './-components/role-form'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/roles_/$roleId')({
   params: {
@@ -23,14 +24,14 @@ export const Route = createFileRoute('/_app/roles_/$roleId')({
   context: ({ params }) => ({ recordQuery: rolesResource.queries.detail(params.roleId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.name ?? 'Vai trò', 'Vai trò') }],
+    meta: [{ title: pageTitle(loaderData?.name ?? t('Vai trò // one'), t('Vai trò')) }],
   }),
   pendingComponent: () => <RecordPending className="max-w-short" />,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Không tìm thấy vai trò"
-      description="Không có vai trò nào với mã này. Có thể đã bị xóa."
-      action={<ButtonLink to="/roles">Tất cả vai trò</ButtonLink>}
+      title={t('Không tìm thấy vai trò')}
+      description={t('Không có vai trò nào với mã này. Có thể đã bị xóa.')}
+      action={<ButtonLink to="/roles">{t('Tất cả vai trò')}</ButtonLink>}
     />
   ),
   component: RolePage,
@@ -49,34 +50,34 @@ function RolePage() {
   const save = useMutation(rolesResource.mutations.update(role.id))
   const members =
     role.memberCount > 0
-      ? `${formatCount(role.memberCount)} nhân viên có vai trò này.`
-      : 'Chưa nhân viên nào có vai trò này.'
+      ? t('{count} nhân viên có vai trò này.', { count: formatCount(role.memberCount) })
+      : t('Chưa nhân viên nào có vai trò này.')
 
   return (
     <div key={role.id} className="max-w-short space-y-page">
       <RecordHeader
         back={
           <ButtonLink to="/roles" variant="ghost" size="sm" className="flush-l">
-            Tất cả vai trò
+            {t('Tất cả vai trò')}
           </ButtonLink>
         }
         title={role.name}
         description={
           role.admin || role.memberCount === 0
             ? members
-            : `${members} Thay đổi có hiệu lực với họ ngay khi bạn lưu.`
+            : `${members} ${t('Thay đổi có hiệu lực với họ ngay khi bạn lưu.')}`
         }
         actions={
           !role.admin && (
             <>
               <ButtonLink to="/roles/new" search={{ from: role.id }}>
-                Nhân bản
+                {t('Nhân bản')}
               </ButtonLink>
               {role.memberCount === 0 && (
                 <DeleteButton
                   needs="admin"
                   name={role.name}
-                  description="Không thể hoàn tác thao tác này."
+                  description={t('Không thể hoàn tác thao tác này.')}
                   mutation={rolesResource.mutations.remove(role.id)}
                   queryKey={recordQuery.queryKey}
                   leave={() => navigate({ to: '/roles', ignoreBlocker: true })}
@@ -88,21 +89,22 @@ function RolePage() {
       />
       {role.admin ? (
         <Card className="p-card text-sm">
-          Vai trò này làm được mọi việc, và là vai trò duy nhất quản lý được nhân viên và vai trò.
-          Không sửa hay xóa được.
+          {t(
+            'Vai trò này làm được mọi việc, và là vai trò duy nhất quản lý được nhân viên và vai trò. Không sửa hay xóa được.',
+          )}
         </Card>
       ) : (
         <RoleForm
           values={toForm(role)}
           record={role}
-          submitLabel="Lưu thay đổi"
+          submitLabel={t('Lưu thay đổi')}
           saving={save.isPending}
           error={save.error}
           onSubmit={(_values, changes, reset, opened) =>
             save.mutate(withSeen(changes, opened), {
               onSuccess: (saved) => {
                 reset(toForm(saved))
-                toast.success(`Đã lưu ${saved.name}.`)
+                toast.success(t('Đã lưu {name}.', { name: saved.name }))
               },
             })
           }

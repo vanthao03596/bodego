@@ -24,6 +24,7 @@ import { productsResource } from '../../../features/products/api'
 import { columns } from './-components/columns'
 import { ProductSheetDialog } from './-components/product-sheet-dialog'
 import { SpecSheetDialog } from './-components/spec-sheet-dialog'
+import { t } from '../../../lib/text'
 
 /*
  * This layout owns the search schema and the toolbar; the results are the child
@@ -48,7 +49,7 @@ export const Route = createFileRoute('/_app/products')({
     deferQuery(context.queryClient, allChannelsQuery)
     deferQuery(context.queryClient, allCategoriesQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Sản phẩm') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Sản phẩm')) }] }),
   component: ProductsLayout,
 })
 
@@ -63,24 +64,24 @@ function ProductsLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Sản phẩm"
+        title={t('Sản phẩm')}
         actions={
           canEdit && (
             <>
               <Menu>
-                <MenuTrigger>Nhập từ Excel</MenuTrigger>
+                <MenuTrigger>{t('Nhập từ Excel')}</MenuTrigger>
                 <MenuContent>
                   <MenuItem value="products" onSelect={() => setImporting('products')}>
-                    Sản phẩm mới
+                    {t('Sản phẩm mới')}
                   </MenuItem>
                   <MenuItem value="specs" onSelect={() => setImporting('specs')}>
-                    Thông số của sản phẩm
+                    {t('Thông số của sản phẩm')}
                   </MenuItem>
                 </MenuContent>
               </Menu>
               <ButtonLink to="/products/new" variant="primary">
                 <PlusIcon />
-                Thêm sản phẩm
+                {t('Thêm sản phẩm')}
               </ButtonLink>
             </>
           )
@@ -90,19 +91,19 @@ function ProductsLayout() {
         list="products"
         columns={columns}
         file={{ name: 'san-pham', rows: productsResource.api.export }}
-        placeholder="Tên hoặc SKU"
+        placeholder={t('Tên hoặc SKU')}
         filters={[status, channelId, categoryId]}
       >
         <FilterChips
-          label="Trạng thái"
+          label={t('Trạng thái')}
           param="status"
           options={productStatuses}
           labels={productStatusLabels}
           value={status}
         />
         <RecordField
-          label="Kênh bán hàng"
-          emptyLabel="Tất cả kênh bán hàng"
+          label={t('Kênh bán hàng // one')}
+          emptyLabel={t('Tất cả kênh bán hàng')}
           options={channels?.items ?? []}
           value={channelId}
           onValueChange={(id) =>
@@ -113,8 +114,8 @@ function ProductsLayout() {
           }
         />
         <RecordField
-          label="Danh mục"
-          emptyLabel="Tất cả danh mục"
+          label={t('Danh mục // one')}
+          emptyLabel={t('Tất cả danh mục')}
           options={categories?.items ?? []}
           value={categoryId}
           onValueChange={(id) =>

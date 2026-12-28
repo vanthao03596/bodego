@@ -25,6 +25,7 @@ import {
   showOptionAs,
 } from '../../../../features/products/variants'
 import type { Options, OptionState } from '../../../../features/products/variants'
+import { t } from '../../../../lib/text'
 
 export type ChangeVariants = (next: (state: OptionState) => OptionState) => void
 
@@ -65,7 +66,7 @@ export function OptionEditor({
     <>
       {options.length > 0 && (
         <Sortable
-          label="Thứ tự phân loại"
+          label={t('Thứ tự phân loại')}
           items={options.map((option, index) => ({ option, index }))}
           itemKey={({ index }) => String(keys[index])}
           itemLabel={({ option }) => option.name}
@@ -96,9 +97,12 @@ export function OptionEditor({
       )}
       {removing !== null && options[removing] && (
         <ConfirmDialog
-          title={`Bỏ phân loại ${options[removing].name}?`}
-          description={`Các biến thể chỉ khác nhau ở phân loại này sẽ gộp làm một. ${formatCount(lossOf(removing))} biến thể sẽ bị xóa cùng tồn kho khi bạn lưu sản phẩm.`}
-          confirmLabel="Bỏ và gộp"
+          title={t('Bỏ phân loại {name}?', { name: options[removing].name })}
+          description={t(
+            'Các biến thể chỉ khác nhau ở phân loại này sẽ gộp làm một. {count} biến thể sẽ bị xóa cùng tồn kho khi bạn lưu sản phẩm.',
+            { count: formatCount(lossOf(removing)) },
+          )}
+          confirmLabel={t('Bỏ và gộp')}
           onCancel={() => setRemoving(null)}
           onConfirm={() => {
             remove(removing)
@@ -141,9 +145,14 @@ function OptionRow({
   return (
     <>
       <div className="flex flex-wrap items-end gap-2">
-        {movable && <Grip label={`Kéo phân loại ${option.name}`} className="pointer-fine:mb-0.5" />}
+        {movable && (
+          <Grip
+            label={t('Kéo phân loại {name}', { name: option.name })}
+            className="pointer-fine:mb-0.5"
+          />
+        )}
         <TextField
-          label="Tên phân loại"
+          label={t('Tên phân loại')}
           autoComplete="off"
           className="w-44 min-w-0 flex-1 sm:max-w-56"
           error={error}
@@ -154,13 +163,13 @@ function OptionRow({
           variant="ghost"
           size="sm"
           className="sm:order-last sm:ml-auto pointer-fine:mb-0.5"
-          aria-label={`Bỏ phân loại ${option.name}`}
+          aria-label={t('Bỏ phân loại {name}', { name: option.name })}
           onClick={onRemove}
         >
           <CloseIcon />
         </Button>
         <ChoiceField
-          label="Kiểu hiển thị"
+          label={t('Kiểu hiển thị')}
           className="w-full sm:w-48"
           options={optionDisplays}
           labels={optionDisplayLabels}
@@ -173,7 +182,7 @@ function OptionRow({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Sortable
-          label={`Thứ tự giá trị của ${option.name}`}
+          label={t('Thứ tự giá trị của {name}', { name: option.name })}
           grid
           items={option.values}
           itemKey={(value) => value}
@@ -199,8 +208,8 @@ function OptionRow({
         </Sortable>
         <Input
           ref={newValue}
-          aria-label={`Giá trị mới cho ${option.name}`}
-          placeholder="Thêm giá trị"
+          aria-label={t('Giá trị mới cho {name}', { name: option.name })}
+          placeholder={t('Thêm giá trị')}
           autoComplete="off"
           enterKeyHint="done"
           value={draft}
@@ -216,12 +225,12 @@ function OptionRow({
       </div>
       {option.display === 'image' && (
         <p className="text-xs text-muted-foreground">
-          Lấy ảnh đã chọn cho biến thể ở bảng bên dưới. Giá trị chưa có ảnh hiện bằng chữ.
+          {t('Lấy ảnh đã chọn cho biến thể ở bảng bên dưới. Giá trị chưa có ảnh hiện bằng chữ.')}
         </p>
       )}
       {option.display === 'color' && option.values.some((value) => !colorOf(value)) && (
         <p className="text-xs text-muted-foreground">
-          Bấm dấu cộng để chọn màu. Giá trị chưa có màu hiện bằng chữ.
+          {t('Bấm dấu cộng để chọn màu. Giá trị chưa có màu hiện bằng chữ.')}
         </p>
       )}
     </>
@@ -237,7 +246,11 @@ function ValueColor({ value }: { value: string }) {
       <Button
         variant="ghost"
         size="sm"
-        aria-label={color ? `Đổi màu của ${value}` : `Chọn màu cho ${value}`}
+        aria-label={
+          color
+            ? t('Đổi màu của {name}', { name: value })
+            : t('Chọn màu cho {name}', { name: value })
+        }
         onClick={() => setOpen(true)}
         className="size-control-sm shrink-0 p-0"
       >
@@ -291,7 +304,7 @@ function NewOption({
     return (
       <Button ref={opener} className="justify-self-start" onClick={() => show(true)}>
         <PlusIcon />
-        Thêm phân loại
+        {t('Thêm phân loại')}
       </Button>
     )
   }
@@ -300,7 +313,7 @@ function NewOption({
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the keys come from its inputs
     <div
       role="group"
-      aria-label="Phân loại mới"
+      aria-label={t('Phân loại mới')}
       className="grid gap-3 rounded-md border border-dashed border-border-strong p-3"
       onKeyDown={(event) => {
         if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
@@ -311,20 +324,23 @@ function NewOption({
       <div className="grid items-start gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
         <TextField
           ref={first}
-          label="Tên"
-          placeholder="Kích cỡ"
+          label={t('Tên')}
+          placeholder={t('Kích cỡ')}
           autoComplete="off"
-          error={taken ? 'Đã có phân loại tên này.' : undefined}
+          error={taken ? t('Đã có phân loại tên này.') : undefined}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
         <TextField
-          label="Các giá trị, cách nhau bằng dấu phẩy"
+          label={t('Các giá trị, cách nhau bằng dấu phẩy')}
           placeholder="S, M, L"
           autoComplete="off"
           error={
             total > MAX_VARIANTS
-              ? `Mỗi sản phẩm có tối đa ${MAX_VARIANTS} biến thể, thế này là ${formatCount(total)}.`
+              ? t('Mỗi sản phẩm có tối đa {max} biến thể, thế này là {total}.', {
+                  max: MAX_VARIANTS,
+                  total: formatCount(total),
+                })
               : undefined
           }
           value={values}
@@ -333,14 +349,14 @@ function NewOption({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={add} disabled={!ready}>
-          Thêm
+          {t('Thêm')}
         </Button>
         <Button variant="ghost" onClick={() => show(false)}>
-          Hủy
+          {t('Hủy')}
         </Button>
         {ready && (
           <span role="status" className="text-sm text-muted-foreground">
-            Sản phẩm sẽ có {formatCount(total)} biến thể.
+            {t('Sản phẩm sẽ có {count} biến thể.', { count: formatCount(total) })}
           </span>
         )}
       </div>

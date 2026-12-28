@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { FormDialog } from '../form-dialog'
 import { Sheet, sheetCells } from './index'
 import type { SheetColumn } from './index'
+import { t } from '../../lib/text'
 
 interface SheetDialogProps<TRow> {
   title: string
@@ -31,7 +32,7 @@ export function SheetDialog<TRow>({
   return (
     <FormDialog
       title={title}
-      submitLabel="Áp dụng"
+      submitLabel={t('Áp dụng')}
       wide="table"
       keepOnEscape={cells !== before}
       pending={false}

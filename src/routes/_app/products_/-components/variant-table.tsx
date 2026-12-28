@@ -44,6 +44,7 @@ import { VariantDetailsDialog } from './variant-details-dialog'
 import type { VariantChanges } from './variant-details-dialog'
 import { sharedImage, VariantImageButton, VariantImageDialog } from './variant-image'
 import { VariantSheetDialog } from './variant-sheet-dialog'
+import { t } from '../../../../lib/text'
 
 /** With more than this, the groups start closed. */
 const MANY = 30
@@ -185,34 +186,34 @@ export function VariantTable({
         {chosen.length > 0 ? (
           <>
             <span role="status" className="mr-1 text-sm font-medium">
-              Đã chọn {formatCount(chosen.length)} biến thể
+              {t('Đã chọn {count} biến thể', { count: formatCount(chosen.length) })}
             </span>
-            <Button onClick={() => setEditing(chosen)}>Sửa mục đã chọn</Button>
-            <Button onClick={() => setPicturing(chosen)}>Chọn ảnh</Button>
-            <Button onClick={() => remove(chosen)}>Bỏ mục đã chọn</Button>
+            <Button onClick={() => setEditing(chosen)}>{t('Sửa mục đã chọn')}</Button>
+            <Button onClick={() => setPicturing(chosen)}>{t('Chọn ảnh')}</Button>
+            <Button onClick={() => remove(chosen)}>{t('Bỏ mục đã chọn')}</Button>
             <Button variant="ghost" onClick={() => setSelected(new Set())}>
-              Hủy chọn
+              {t('Hủy chọn')}
             </Button>
           </>
         ) : (
           <>
             {options.length > 1 && (
               <SelectField
-                label="Gom theo"
+                label={t('Gom theo')}
                 className="w-auto flex-row items-center gap-2 whitespace-nowrap"
                 options={[
                   ...options.map(({ name }, index) => ({ value: String(index), label: name })),
-                  { value: NO_GROUPS, label: 'Không gom' },
+                  { value: NO_GROUPS, label: t('Không gom') },
                 ]}
                 value={grouped === null ? NO_GROUPS : groupBy}
                 onValueChange={setGroupBy}
               />
             )}
             <Button className="max-md:hidden" onClick={() => setQuick(true)}>
-              Nhập nhanh
+              {t('Nhập nhanh')}
             </Button>
             <Button className="md:hidden" onClick={() => select(all, true)}>
-              Chọn tất cả
+              {t('Chọn tất cả')}
             </Button>
           </>
         )}
@@ -224,23 +225,23 @@ export function VariantTable({
             <tr>
               <th scope="col" className="w-8 pb-1.5 pl-2">
                 <SelectBox
-                  label="Chọn tất cả biến thể"
+                  label={t('Chọn tất cả biến thể')}
                   total={fields.length}
                   chosen={chosen.length}
                   onSelect={(checked) => select(all, checked)}
                 />
               </th>
               <th scope="col">
-                <span className="sr-only">Ảnh</span>
+                <span className="sr-only">{t('Ảnh')}</span>
               </th>
-              <Heading>Biến thể</Heading>
-              <Heading>Giá</Heading>
-              <Heading>Giá so sánh</Heading>
-              {canSeeCosts && <Heading>Giá vốn</Heading>}
+              <Heading>{t('Biến thể // one')}</Heading>
+              <Heading>{t('Giá')}</Heading>
+              <Heading>{t('Giá so sánh')}</Heading>
+              {canSeeCosts && <Heading>{t('Giá vốn')}</Heading>}
               <Heading>SKU</Heading>
-              <Heading className="text-right">{product ? 'Có thể bán' : 'Tồn kho'}</Heading>
+              <Heading className="text-right">{product ? t('Có thể bán') : t('Tồn kho')}</Heading>
               <th scope="col">
-                <span className="sr-only">Thao tác</span>
+                <span className="sr-only">{t('Thao tác')}</span>
               </th>
             </tr>
           </thead>
@@ -289,8 +290,8 @@ export function VariantTable({
         <VariantImageDialog
           title={
             picturing.length === 1
-              ? `Ảnh của ${nameOf(fields[picturing[0]].optionValues)}`
-              : `Ảnh cho ${formatCount(picturing.length)} biến thể`
+              ? t('Ảnh của {name}', { name: nameOf(fields[picturing[0]].optionValues) })
+              : t('Ảnh cho {count} biến thể', { count: formatCount(picturing.length) })
           }
           images={images}
           current={sharedImage(
@@ -396,18 +397,18 @@ function VariantGroup({
       <tr data-group className="border-y border-border bg-muted">
         <td data-select className="py-1.5 pl-2">
           <SelectBox
-            label={`Chọn nhóm ${name}`}
+            label={t('Chọn nhóm {name}', { name })}
             total={indexes.length}
             chosen={chosen}
             onSelect={onSelect}
           />
         </td>
-        <td data-heading="Ảnh cả nhóm" className="py-1.5 pl-2">
+        <td data-heading={t('Ảnh cả nhóm')} className="py-1.5 pl-2">
           <VariantImageButton
             control={control}
             images={images}
             indexes={indexes}
-            label={`Ảnh nhóm ${name}`}
+            label={t('Ảnh nhóm {name}', { name })}
             onClick={onPicture}
           />
         </td>
@@ -428,19 +429,24 @@ function VariantGroup({
             <span className="font-normal text-muted-foreground">{formatCount(indexes.length)}</span>
           </Button>
         </th>
-        <td data-heading="Giá cả nhóm" className="px-2 py-1.5">
+        <td data-heading={t('Giá cả nhóm')} className="px-2 py-1.5">
           <GroupPrice control={control} name={name} indexes={indexes} onPrice={onPrice} />
         </td>
         <td
-          data-heading="Có thể bán"
+          data-heading={t('Có thể bán')}
           colSpan={canSeeCosts ? 4 : 3}
           className="px-2 py-1.5 text-right tabular-nums"
         >
           {available === null ? '' : formatCount(available)}
         </td>
         <td data-corner className="py-1.5 text-left">
-          <Button variant="ghost" size="sm" aria-label={`Sửa nhóm ${name}`} onClick={onEdit}>
-            Sửa nhóm
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t('Sửa nhóm {name}', { name })}
+            onClick={onEdit}
+          >
+            {t('Sửa nhóm')}
           </Button>
         </td>
       </tr>
@@ -463,7 +469,7 @@ function GroupPrice({
   const amounts = prices.map(parseMoney).filter((amount) => !Number.isNaN(amount))
   return (
     <NumberInput
-      aria-label={`Giá cả nhóm ${name}`}
+      aria-label={t('Giá cả nhóm {name}', { name })}
       kind="money"
       enterSubmits={false}
       placeholder={
@@ -537,18 +543,18 @@ const VariantRow = memo(function VariantRow({
     >
       <td data-select className="py-3 pl-2">
         <SelectBox
-          label={`Chọn ${name}`}
+          label={t('Chọn {name}', { name })}
           total={1}
           chosen={selected ? 1 : 0}
           onSelect={(checked) => on.select(index, checked)}
         />
       </td>
-      <td data-heading="Ảnh" className={cn('py-1.5', nested ? 'pl-6' : 'pl-2')}>
+      <td data-heading={t('Ảnh')} className={cn('py-1.5', nested ? 'pl-6' : 'pl-2')}>
         <VariantImageButton
           control={control}
           images={images}
           indexes={[index]}
-          label={`Ảnh ${name}`}
+          label={t('Ảnh {name}', { name })}
           onClick={() => on.picture(index)}
         />
       </td>
@@ -558,16 +564,16 @@ const VariantRow = memo(function VariantRow({
         <Facts control={control} index={index} />
       </th>
       <NumberCell
-        heading="Giá"
-        label={`Giá, ${name}`}
+        heading={t('Giá')}
+        label={t('Giá, {name}', { name })}
         error={priceError}
         control={control}
         name={`variants.${index}.price`}
         kind="money"
       />
       <NumberCell
-        heading="Giá so sánh"
-        label={`Giá so sánh, ${name}`}
+        heading={t('Giá so sánh')}
+        label={t('Giá so sánh, {name}', { name })}
         error={compareAtPriceError}
         control={control}
         name={`variants.${index}.compareAtPrice`}
@@ -575,8 +581,8 @@ const VariantRow = memo(function VariantRow({
       />
       {canSeeCosts && (
         <NumberCell
-          heading="Giá vốn"
-          label={`Giá vốn, ${name}`}
+          heading={t('Giá vốn')}
+          label={t('Giá vốn, {name}', { name })}
           error={unitCostError}
           control={control}
           name={`variants.${index}.unitCost`}
@@ -590,18 +596,18 @@ const VariantRow = memo(function VariantRow({
         {...register(`variants.${index}.sku`)}
       />
       {saved ? (
-        <td data-heading="Có thể bán" className="px-2 py-3 text-right tabular-nums">
+        <td data-heading={t('Có thể bán')} className="px-2 py-3 text-right tabular-nums">
           <Available variant={saved} />
         </td>
       ) : !canStock ? (
-        <td data-heading="Tồn kho" className="px-2 py-3 text-right tabular-nums">
+        <td data-heading={t('Tồn kho')} className="px-2 py-3 text-right tabular-nums">
           0
         </td>
       ) : (
         <NumberCell
-          heading="Tồn kho"
-          label={`Tồn kho, ${name}`}
-          placeholder={isNew ? undefined : 'Tồn kho'}
+          heading={t('Tồn kho')}
+          label={t('Tồn kho, {name}', { name })}
+          placeholder={isNew ? undefined : t('Tồn kho')}
           error={initialStockError}
           control={control}
           name={`variants.${index}.initialStock`}
@@ -612,16 +618,16 @@ const VariantRow = memo(function VariantRow({
           <Button
             variant="ghost"
             size="sm"
-            aria-label={`Chi tiết ${name}`}
+            aria-label={t('Chi tiết {name}', { name })}
             onClick={() => on.edit(index)}
           >
-            Chi tiết
+            {t('Chi tiết')}
           </Button>
           <Button
             variant="ghost"
             size="sm"
             data-remove-variant
-            aria-label={`Bỏ ${name}`}
+            aria-label={t('Bỏ {name}', { name })}
             onClick={() => on.remove(index)}
           >
             <CloseIcon />
@@ -635,7 +641,7 @@ const VariantRow = memo(function VariantRow({
 /** Units in stock, with a link to where they change. */
 export function Available({ variant }: { variant: Product['variants'][number] }) {
   if (!variant.tracked) {
-    return <span className="text-muted-foreground">Không theo dõi</span>
+    return <span className="text-muted-foreground">{t('Không theo dõi')}</span>
   }
   return (
     <AreaLink
@@ -662,10 +668,10 @@ function Facts({ control, index }: { control: FormControl; index: number }) {
   })
   const facts = [
     Number(weight) > 0 && `${formatCount(Number(weight))} g`,
-    !tracked && 'Không theo dõi kho',
-    tracked && oversell && 'Bán cả khi hết hàng',
-    !requiresShipping && 'Không cần giao',
-    !taxable && 'Không tính thuế',
+    !tracked && t('Không theo dõi kho'),
+    tracked && oversell && t('Bán cả khi hết hàng'),
+    !requiresShipping && t('Không cần giao'),
+    !taxable && t('Không tính thuế'),
   ].filter(Boolean)
   return <span className="block text-xs font-normal text-muted-foreground">{facts.join(', ')}</span>
 }
@@ -746,24 +752,27 @@ export function RemovedVariants({
       <p role="status" className="text-muted-foreground">
         {lost.length > 0 && (
           <span className="font-medium text-warning">
-            Khi lưu sẽ xóa {formatCount(lost.length)} biến thể
-            {units > 0 && `, đang còn ${formatCount(units)} trong kho`}.
-            {units > 0 && !canDelete && ' Vai trò của bạn không được xóa biến thể còn hàng.'}{' '}
+            {t('Khi lưu sẽ xóa {count} biến thể', { count: formatCount(lost.length) })}
+            {units > 0 && t(', đang còn {count} trong kho', { count: formatCount(units) })}.
+            {units > 0 &&
+              !canDelete &&
+              ` ${t('Vai trò của bạn không được xóa biến thể còn hàng.')}`}{' '}
           </span>
         )}
-        {missing.length > 0 && `Không bán ${formatCount(missing.length)} cách kết hợp.`}
+        {missing.length > 0 &&
+          t('Không bán {count} cách kết hợp.', { count: formatCount(missing.length) })}
       </p>
       {missing.length > 0 && (
         <Menu>
           <MenuTrigger>
             <PlusIcon />
-            Thêm lại
+            {t('Thêm lại')}
           </MenuTrigger>
           <MenuContent>
             {missing.length > 1 && (
               <>
                 <MenuItem value="all" onSelect={() => restore(missing)}>
-                  Tất cả {formatCount(missing.length)} cách kết hợp
+                  {t('Tất cả {count} cách kết hợp', { count: formatCount(missing.length) })}
                 </MenuItem>
                 <MenuSeparator />
               </>
@@ -801,16 +810,21 @@ export function ResumedTracking({ control, product }: { control: FormControl; pr
   if (resumed.length === 0) return null
   const saved = resumed.every(({ tracked }) => tracked)
   const units = resumed.reduce((sum, { available }) => sum + available, 0)
+  const count = formatCount(units)
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
       <p role="status" className="min-w-0 flex-1 basis-64 font-medium text-warning">
-        {resumed.length > 1 && `${formatCount(resumed.length)} biến thể: `}
-        {saved ? 'Có thể bán' : 'Số tồn đang ghi'} {formatCount(units)}, chưa trừ hàng đã bán trong
-        lúc tắt theo dõi. {saved ? 'Hãy kiểm kho để có số đúng.' : 'Lưu xong hãy kiểm kho.'}
+        {resumed.length > 1 && `${t('{count} biến thể:', { count: formatCount(resumed.length) })} `}
+        {saved
+          ? t('Có thể bán {count}, chưa trừ hàng đã bán trong lúc tắt theo dõi.', { count })
+          : t('Số tồn đang ghi {count}, chưa trừ hàng đã bán trong lúc tắt theo dõi.', {
+              count,
+            })}{' '}
+        {saved ? t('Hãy kiểm kho để có số đúng.') : t('Lưu xong hãy kiểm kho.')}
       </p>
       {saved && canCount && (
         <ButtonLink to="/inventory/count" search={{ q: product.title.slice(0, 100) }}>
-          Kiểm kho
+          {t('Kiểm kho')}
         </ButtonLink>
       )}
     </div>

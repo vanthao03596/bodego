@@ -10,23 +10,24 @@ import { today } from '../../lib/format'
 import { allChannelsQuery } from '../channels/api'
 import { dashboardComparisons, dashboardRanges, periodDefaults } from './model'
 import type { DashboardComparison, DashboardPeriod, DashboardRange } from './model'
+import { t } from '../../lib/text'
 
 const rangeLabels: Record<DashboardRange, string> = {
-  today: 'Hôm nay',
-  '7d': '7 ngày',
-  '30d': '30 ngày',
-  '90d': '90 ngày',
-  month: 'Tháng này',
-  last_month: 'Tháng trước',
-  quarter: 'Quý này',
-  last_quarter: 'Quý trước',
-  year: 'Năm nay',
-  custom: 'Tự chọn ngày',
+  today: t('Hôm nay'),
+  '7d': t('7 ngày'),
+  '30d': t('30 ngày'),
+  '90d': t('90 ngày'),
+  month: t('Tháng này'),
+  last_month: t('Tháng trước'),
+  quarter: t('Quý này'),
+  last_quarter: t('Quý trước'),
+  year: t('Năm nay'),
+  custom: t('Tự chọn ngày'),
 }
 
 const comparisonLabels: Record<DashboardComparison, string> = {
-  previous: 'So với kỳ trước',
-  year: 'So với năm trước',
+  previous: t('So với kỳ trước'),
+  year: t('So với năm trước'),
 }
 
 /** The API refuses more than a year, and there is nothing to tell about days to come. */
@@ -79,15 +80,15 @@ export function PeriodPicker({
       {children}
       {byChannel && channels && (channels.items.length > 1 || channelId !== undefined) && (
         <RecordField
-          label="Kênh bán hàng"
-          emptyLabel="Mọi kênh"
+          label={t('Kênh bán hàng // one')}
+          emptyLabel={t('Mọi kênh')}
           options={channels.items}
           value={channelId}
           onValueChange={(id) => choose({ channelId: id ?? undefined })}
         />
       )}
       <ChoiceField
-        label="Khoảng thời gian"
+        label={t('Khoảng thời gian')}
         options={dashboardRanges}
         labels={rangeLabels}
         value={custom ? 'custom' : range}
@@ -102,7 +103,7 @@ export function PeriodPicker({
       />
       {custom && (
         <DateRangeField
-          label="Ngày"
+          label={t('Ngày')}
           from={from}
           to={to}
           onChange={(chosen) => {
@@ -113,7 +114,7 @@ export function PeriodPicker({
       )}
       {comparable && (
         <ChoiceField
-          label="So sánh"
+          label={t('So sánh')}
           options={dashboardComparisons}
           labels={comparisonLabels}
           value={compare}

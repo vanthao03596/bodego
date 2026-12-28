@@ -4,6 +4,7 @@ import type { PageSize } from '../lib/crud/list-search'
 import { formatCount } from '../lib/format'
 import { SelectField } from './form-fields'
 import { Pagination } from './pagination'
+import { t } from '../lib/text'
 
 interface ListFooterProps {
   result: Page<unknown>
@@ -22,12 +23,17 @@ export function ListFooter({ result, noun, onPageSizeChange }: ListFooterProps) 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <p className="text-sm text-muted-foreground tabular-nums">
-        Hiển thị {formatCount(first)} đến {formatCount(last)} trong {formatCount(total)} {noun}
+        {t('Hiển thị {first} đến {last} trong {total} {noun}', {
+          first: formatCount(first),
+          last: formatCount(last),
+          total: formatCount(total),
+          noun,
+        })}
       </p>
       <div className="flex flex-wrap items-center gap-4">
         {onPageSizeChange && (
           <SelectField
-            label="Số dòng mỗi trang"
+            label={t('Số dòng mỗi trang')}
             className="flex-row items-center gap-2 whitespace-nowrap"
             options={pageSizes.map((size) => ({ value: String(size), label: String(size) }))}
             value={String(pageSize)}

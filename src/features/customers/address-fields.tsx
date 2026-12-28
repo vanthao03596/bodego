@@ -13,6 +13,7 @@ import { PasteDialog } from './paste-dialog'
 import { PlaceField } from './place-field'
 import { useUnits } from './use-units'
 import { suggestWards } from './vietnam'
+import { t } from '../../lib/text'
 
 /** The fields of an address, inside any form that has one. The country decides which there are. */
 export function AddressFields({
@@ -58,7 +59,7 @@ export function AddressFields({
     <div className="grid gap-4 sm:grid-cols-2">
       {inVietnam && (
         <Button className="justify-self-start sm:col-span-2" onClick={() => setPasting(true)}>
-          Dán từ tin nhắn
+          {t('Dán từ tin nhắn')}
         </Button>
       )}
       {nameFields(country).map(({ part, label }) => field(`${part}_name`, label))}
@@ -67,7 +68,7 @@ export function AddressFields({
         <>
           {place('city')}
           <SuggestField
-            label="Phường, xã"
+            label={t('Phường, xã')}
             value={value.ward}
             onValueChange={(text) => {
               // Before there's a province, a suggestion names both.
@@ -84,9 +85,9 @@ export function AddressFields({
           {placeParts(country).map(place)}
         </>
       )}
-      {field('phone', 'Số điện thoại nhận hàng')}
+      {field('phone', t('Số điện thoại nhận hàng'))}
       <SelectField
-        label="Quốc gia"
+        label={t('Quốc gia')}
         options={countryOptions()}
         value={country}
         onValueChange={(next) => {

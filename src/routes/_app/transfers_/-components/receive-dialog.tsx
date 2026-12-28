@@ -11,6 +11,7 @@ import { transferLineName } from '../../../../features/transfers/model'
 import type { Transfer } from '../../../../features/transfers/model'
 import { formatCount } from '../../../../lib/format'
 import { useOnceKey } from '../../../../lib/use-once-key'
+import { t } from '../../../../lib/text'
 
 interface Refusal {
   quantity: string
@@ -54,11 +55,14 @@ export function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClo
 
   return (
     <FormDialog
-      title={`Nhận tại ${transfer.to}`}
+      title={t('Nhận tại {to}', { to: transfer.to })}
       submitLabel={
         quantities.counting
-          ? `Nhận ${formatCount(quantities.count)}/${formatCount(quantities.total)} món`
-          : 'Nhận hàng'
+          ? t('Nhận {count}/{total} món', {
+              count: formatCount(quantities.count),
+              total: formatCount(quantities.total),
+            })
+          : t('Nhận hàng')
       }
       wide
       pending={receive.isPending}
@@ -72,15 +76,15 @@ export function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClo
           closeWith(
             onClose,
             quantities.count > 0
-              ? `Đã nhập kho tại ${transfer.to}.`
-              : 'Đã ghi nhận hàng bị từ chối.',
+              ? t('Đã nhập kho tại {to}.', { to: transfer.to })
+              : t('Đã ghi nhận hàng bị từ chối.'),
           ),
         )
       }
       onClose={onClose}
     >
       <p className="text-sm text-muted-foreground">
-        Nếu còn thiếu, hãy nhập số đã nhận. Phần còn lại vẫn đang chuyển.
+        {t('Nếu còn thiếu, hãy nhập số đã nhận. Phần còn lại vẫn đang chuyển.')}
       </p>
       <ScanField quantities={quantities} />
       <Quantities
@@ -95,25 +99,25 @@ export function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClo
                 size="sm"
                 variant="ghost"
                 className="flush-l justify-self-start text-muted-foreground"
-                aria-label={`Có hàng hỏng hoặc sai, ${label}`}
+                aria-label={t('Có hàng hỏng hoặc sai, {name}', { name: label })}
                 onClick={() => change({ quantity: '1', note: '' })}
               >
-                Có hàng hỏng hoặc sai
+                {t('Có hàng hỏng hoặc sai')}
               </Button>
             )
           }
           return (
             <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-3 rounded-md bg-muted p-3">
               <NumberField
-                label="Từ chối"
+                label={t('Từ chối')}
                 value={refusal.quantity}
                 onValueChange={(quantity) => change({ quantity })}
-                error={refused.get(id) === undefined ? 'Quá số đang về.' : undefined}
+                error={refused.get(id) === undefined ? t('Quá số đang về.') : undefined}
               />
               <TextField
-                label="Lý do"
+                label={t('Lý do')}
                 autoComplete="off"
-                placeholder="Ví dụ: vỡ, sai màu"
+                placeholder={t('Ví dụ: vỡ, sai màu')}
                 maxLength={200}
                 value={refusal.note}
                 onValueChange={(note) => change({ note })}
@@ -124,8 +128,8 @@ export function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClo
       />
       {quantities.extra > 0 && (
         <CheckboxField
-          label={`Nhận dư ${formatCount(quantities.extra)} món so với phiếu`}
-          hint="Hàng dư cũng vào kho, với cùng giá nhập."
+          label={t('Nhận dư {count} món so với phiếu', { count: formatCount(quantities.extra) })}
+          hint={t('Hàng dư cũng vào kho, với cùng giá nhập.')}
           checked={agreed === quantities.extra}
           onCheckedChange={(checked) => setAgreed(checked ? quantities.extra : 0)}
         />

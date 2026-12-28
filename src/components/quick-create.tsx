@@ -2,6 +2,7 @@ import { ComboboxCreate } from '@ui-sdk/react/combobox'
 import type { ReactNode } from 'react'
 
 import { PlusIcon } from './icons'
+import { t } from '../lib/text'
 
 /** Lets a picker make the record that a search didn't find, in a dialog over the page. */
 export interface QuickCreate<T> {
@@ -44,7 +45,7 @@ export function CreateOption({
         <>
           <PlusIcon />
           <span className="min-w-0 truncate">
-            Tạo {noun} “{query.trim()}”
+            {t('Tạo {noun} “{query}”', { noun, query: query.trim() })}
           </span>
         </>
       )}

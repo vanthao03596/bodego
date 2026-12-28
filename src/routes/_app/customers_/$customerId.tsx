@@ -16,6 +16,7 @@ import { formatCount, formatDate } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/customers_/$customerId')({
   params: {
@@ -32,15 +33,20 @@ export const Route = createFileRoute('/_app/customers_/$customerId')({
   },
   head: ({ loaderData }) => ({
     meta: [
-      { title: pageTitle(loaderData ? customerName(loaderData) : 'Khách hàng', 'Khách hàng') },
+      {
+        title: pageTitle(
+          loaderData ? customerName(loaderData) : t('Khách hàng // one'),
+          t('Khách hàng'),
+        ),
+      },
     ],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Không tìm thấy khách hàng"
-      description="Không có khách hàng nào với mã này. Có thể đã bị xóa."
-      action={<ButtonLink to="/customers">Tất cả khách hàng</ButtonLink>}
+      title={t('Không tìm thấy khách hàng')}
+      description={t('Không có khách hàng nào với mã này. Có thể đã bị xóa.')}
+      action={<ButtonLink to="/customers">{t('Tất cả khách hàng')}</ButtonLink>}
     />
   ),
   component: CustomerPage,
@@ -60,17 +66,23 @@ function CustomerPage() {
       <RecordHeader
         back={
           <ButtonLink to="/customers" variant="ghost" size="sm" className="flush-l">
-            Tất cả khách hàng
+            {t('Tất cả khách hàng')}
           </ButtonLink>
         }
         title={name}
-        description={`Khách hàng từ ${formatDate(record.createdAt)}. ${formatCount(record.orderCount)} đơn hàng, đã trả ${formatMoney(record.spent)}.`}
+        description={t('Khách hàng từ {date}. {count} đơn hàng, đã trả {amount}.', {
+          date: formatDate(record.createdAt),
+          count: formatCount(record.orderCount),
+          amount: formatMoney(record.spent),
+        })}
         actions={
           <>
             <DeleteButton
               needs="customers.delete"
               name={name}
-              description="Đơn hàng của khách vẫn còn nhưng không gắn với khách nữa. Không thể hoàn tác thao tác này."
+              description={t(
+                'Đơn hàng của khách vẫn còn nhưng không gắn với khách nữa. Không thể hoàn tác thao tác này.',
+              )}
               mutation={customersResource.mutations.remove(record.id)}
               queryKey={recordQuery.queryKey}
               leave={() => navigate({ to: '/customers', ignoreBlocker: true })}
@@ -81,14 +93,14 @@ function CustomerPage() {
       <CustomerForm
         values={toCustomerForm(record)}
         record={record}
-        submitLabel="Lưu thay đổi"
+        submitLabel={t('Lưu thay đổi')}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset, opened) =>
           save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toCustomerForm(saved))
-              toast.success(`Đã lưu ${customerName(saved)}.`)
+              toast.success(t('Đã lưu {name}.', { name: customerName(saved) }))
             },
           })
         }

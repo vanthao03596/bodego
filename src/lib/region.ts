@@ -1,4 +1,6 @@
 import { appConfig } from '../config/app'
+import { t } from './text'
+import type { Language } from './text'
 
 /*
  * The shop's country, currency and time zone, and the way it writes dates and times. Every amount
@@ -16,9 +18,6 @@ export const dateFormats = [
 export type DateFormat = (typeof dateFormats)[number]
 export const timeFormats = ['24h', '12h'] as const
 export type TimeFormat = (typeof timeFormats)[number]
-/** What customers read. The panel itself is in Vietnamese. */
-export const languages = ['vi', 'en'] as const
-export type Language = (typeof languages)[number]
 
 export interface Region {
   /** ISO 3166-1, such as VN. */
@@ -29,7 +28,7 @@ export interface Region {
   currencyDigits: number
   /** How the country writes numbers. */
   locale: string
-  /** Of the website, the emails and what goes into a parcel. */
+  /** Of the website, the emails and what goes into a parcel. Staff choose their own. */
   language: Language
   /** An IANA name. */
   timezone: string
@@ -113,7 +112,7 @@ export function dateWriter({ dateFormat, timeFormat }: Pick<Region, 'dateFormat'
       const [hours, minutes] = [date.getUTCHours(), pad(date.getUTCMinutes())]
       return timeFormat === '24h'
         ? `${pad(hours)}:${minutes}`
-        : `${hours % 12 || 12}:${minutes} ${hours < 12 ? 'SA' : 'CH'}`
+        : `${hours % 12 || 12}:${minutes} ${hours < 12 ? t('SA') : t('CH')}`
     },
     dateTime: (date: Date) => `${write.time(date)} ${write.date(date)}`,
   }

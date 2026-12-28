@@ -35,6 +35,7 @@ import { formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
 import { salesColumns } from './-components/sales-columns'
+import { t } from '../../../lib/text'
 
 const LIST = 'report-sales'
 
@@ -68,30 +69,34 @@ export const Route = createFileRoute('/_app/reports/sales')({
     deferQuery(queryClient, allCategoriesQuery)
     await loadQuery(queryClient, reportQueryOptions)
   },
-  head: () => ({ meta: [{ title: pageTitle('Bán hàng và lãi gộp') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Bán hàng và lãi gộp')) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: SalesReportPage,
 })
 
 const subjectLabels: Record<(typeof salesSubjects)[number], string> = {
-  product: 'Sản phẩm',
-  variant: 'Phân loại',
-  category: 'Danh mục',
-  channel: 'Kênh bán',
-  city: 'Khu vực',
-  customer: 'Khách hàng',
-  staff: 'Nhân viên',
+  product: t('Sản phẩm // one'),
+  variant: t('Phân loại'),
+  category: t('Danh mục // one'),
+  channel: t('Kênh bán'),
+  city: t('Khu vực // in reports'),
+  customer: t('Khách hàng // one'),
+  staff: t('Nhân viên // one'),
 }
 const subjectNouns = {
-  product: 'sản phẩm',
-  variant: 'phân loại',
-  category: 'danh mục',
-  channel: 'kênh bán',
-  city: 'khu vực',
-  customer: 'khách hàng',
-  staff: 'nhân viên',
+  product: t('sản phẩm // noun'),
+  variant: t('phân loại // noun'),
+  category: t('danh mục // noun'),
+  channel: t('kênh bán // noun'),
+  city: t('khu vực // noun'),
+  customer: t('khách hàng // noun'),
+  staff: t('nhân viên // noun'),
 }
-const unitLabels: Record<SalesUnit, string> = { day: 'Ngày', week: 'Tuần', month: 'Tháng' }
+const unitLabels: Record<SalesUnit, string> = {
+  day: t('Ngày // a unit'),
+  week: t('Tuần'),
+  month: t('Tháng'),
+}
 
 function SalesReportPage() {
   const { reportQueryOptions } = Route.useRouteContext()
@@ -112,8 +117,11 @@ function SalesReportPage() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Bán hàng và lãi gộp"
-        description={`${daysText(from, to)}, so với ${daysText(previousFrom, previousTo)}`}
+        title={t('Bán hàng và lãi gộp')}
+        description={t('{days}, so với {before}', {
+          days: daysText(from, to),
+          before: daysText(previousFrom, previousTo),
+        })}
         actions={
           // A phone has no room for it, and little use.
           can('export') &&
@@ -130,7 +138,7 @@ function SalesReportPage() {
             selected={isUnit(by)}
             resetScroll={false}
           >
-            Thời gian
+            {t('Thời gian')}
           </ViewLink>
           {salesSubjects.map(
             (subject) =>
@@ -152,8 +160,8 @@ function SalesReportPage() {
           <PeriodPicker shown={report}>
             {categories && (categories.items.length > 0 || categoryId !== undefined) && (
               <RecordField
-                label="Danh mục"
-                emptyLabel="Mọi danh mục"
+                label={t('Danh mục // one')}
+                emptyLabel={t('Mọi danh mục')}
                 options={categories.items}
                 value={categoryId}
                 onValueChange={(id) =>
@@ -173,7 +181,7 @@ function SalesReportPage() {
       <ListResults
         list={LIST}
         data={report}
-        caption="Bán hàng và lãi gộp"
+        caption={t('Bán hàng và lãi gộp')}
         noun={isUnit(by) ? '' : subjectNouns[by]}
         columns={columns}
         rowKey={(row) => row.id}
@@ -182,17 +190,19 @@ function SalesReportPage() {
         paged={!isUnit(by)}
         empty={
           <EmptyState
-            title="Chưa bán được gì"
-            description="Không có đơn hàng nào trong thời gian này với bộ lọc đang chọn."
+            title={t('Chưa bán được gì')}
+            description={t('Không có đơn hàng nào trong thời gian này với bộ lọc đang chọn.')}
           />
         }
       />
       <p className="max-w-prose text-sm text-muted-foreground">
-        Tính theo ngày đặt đơn, như trang Tổng quan: hàng trả được trừ vào ngày khách đặt. Doanh thu
-        thuần chưa gồm {taxName()} và phí giao, và không tính đơn đã hủy.
-        {by === 'staff' && ' Đơn được tính cho nhân viên bấm đặt đơn.'}
+        {t(
+          'Tính theo ngày đặt đơn, như trang Tổng quan: hàng trả được trừ vào ngày khách đặt. Doanh thu thuần chưa gồm {tax} và phí giao, và không tính đơn đã hủy.',
+          { tax: taxName() },
+        )}
+        {by === 'staff' && ` ${t('Đơn được tính cho nhân viên bấm đặt đơn.')}`}
         {Boolean(totals.unknownCost) &&
-          ` ${formatCount(totals.unknownCost ?? 0)} đơn có sản phẩm thiếu giá vốn nên không nằm trong giá vốn và lãi gộp.`}
+          ` ${t('{count} đơn có sản phẩm thiếu giá vốn nên không nằm trong giá vốn và lãi gộp.', { count: formatCount(totals.unknownCost ?? 0) })}`}
       </p>
     </div>
   )
@@ -206,13 +216,13 @@ interface SalesChartProps {
 
 function SalesChart({ by, report, ordersOf }: SalesChartProps) {
   const { compare } = Route.useSearch()
-  const title = `Doanh thu thuần theo ${unitLabels[by].toLowerCase()}`
+  const title = t('Doanh thu thuần theo {unit}', { unit: unitLabels[by].toLowerCase() })
   return (
     <Card>
       <CardHeader
         title={title}
         actions={
-          <SegmentedControl label="Chia theo">
+          <SegmentedControl label={t('Chia theo')}>
             {salesUnits.map((unit) => (
               <SegmentLink
                 key={unit}
@@ -229,11 +239,17 @@ function SalesChart({ by, report, ordersOf }: SalesChartProps) {
       />
       <ColumnChart
         title={title}
-        series={{ value: 'Kỳ này', previous: compare === 'year' ? 'Năm trước' : 'Kỳ trước' }}
+        series={{
+          value: t('Kỳ này'),
+          previous: compare === 'year' ? t('Năm trước') : t('Kỳ trước'),
+        }}
         pointLabel={unitLabels[by]}
         data={report.items.map((row) => ({
           key: row.id,
-          label: `${stepName(by, row.from ?? '', row.to ?? '')}, ${formatCount(row.orders)} đơn hàng`,
+          label: t('{name}, {count} đơn hàng', {
+            name: stepName(by, row.from ?? '', row.to ?? ''),
+            count: formatCount(row.orders),
+          }),
           axisLabel: formatDayShort(row.from ?? ''),
           value: row.sales,
           previous: row.previousSales,

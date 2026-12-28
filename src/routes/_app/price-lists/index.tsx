@@ -5,6 +5,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { priceListsResource } from '../../../features/price-lists/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/price-lists/')({
   loaderDeps: ({ search }) => search,
@@ -24,8 +25,8 @@ function PriceListsResults() {
     <ListResults
       list="price-lists"
       data={data}
-      caption="Bảng giá"
-      noun="bảng giá"
+      caption={t('Bảng giá')}
+      noun={t('bảng giá // noun')}
       columns={columns}
       rowKey={(list) => list.id}
       sort={{ sort, dir }}

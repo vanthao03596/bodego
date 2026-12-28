@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { BadgeTone } from '../../components/ui'
 import { formatMoney } from '../../lib/money'
 import { addressSchema } from '../customers/model'
+import { t } from '../../lib/text'
 
 /*
  * Statuses, reasons and event types are plain text here, not enums: the database
@@ -17,20 +18,20 @@ const readable = (value: string) => {
 export const orderStates = ['valid', 'open', 'archived', 'cancelled'] as const
 export type OrderState = (typeof orderStates)[number]
 export const orderStateLabels: Record<OrderState, string> = {
-  valid: 'Không tính đơn hủy',
-  open: 'Đang mở',
-  archived: 'Đã lưu trữ',
-  cancelled: 'Đã hủy',
+  valid: t('Không tính đơn hủy'),
+  open: t('Đang mở'),
+  archived: t('Đã lưu trữ'),
+  cancelled: t('Đã hủy'),
 }
 
 export const orderNeeds = ['shipping', 'payment', 'refund', 'return', 'answer'] as const
 export type OrderNeed = (typeof orderNeeds)[number]
 export const orderNeedLabels: Record<OrderNeed, string> = {
-  shipping: 'Chờ giao',
-  payment: 'Chờ thu tiền',
-  refund: 'Chờ hoàn tiền',
-  return: 'Đang trả hàng',
-  answer: 'Yêu cầu đổi trả chờ duyệt',
+  shipping: t('Chờ giao'),
+  payment: t('Chờ thu tiền'),
+  refund: t('Chờ hoàn tiền'),
+  return: t('Đang trả hàng'),
+  answer: t('Yêu cầu đổi trả chờ duyệt'),
 }
 
 /** How many orders wait for something: the totals of the lists behind the tabs. */
@@ -283,38 +284,38 @@ export const expectedGateway = (order: Order) =>
 
 type StatusBadge = readonly [label: string, tone: BadgeTone]
 const returnStatuses: Record<string, StatusBadge> = {
-  requested: ['Khách yêu cầu', 'amber'],
-  open: ['Đang mở', 'amber'],
-  closed: ['Đã đóng', 'gray'],
-  declined: ['Đã từ chối', 'red'],
-  cancelled: ['Đã hủy', 'gray'],
+  requested: [t('Khách yêu cầu'), 'amber'],
+  open: [t('Đang mở'), 'amber'],
+  closed: [t('Đã đóng'), 'gray'],
+  declined: [t('Đã từ chối'), 'red'],
+  cancelled: [t('Đã hủy'), 'gray'],
 }
 export const returnStatusBadge = (status: string): StatusBadge =>
   returnStatuses[status] ?? [readable(status), 'gray']
 
 const financial: Record<string, [string, BadgeTone]> = {
-  pending: ['Chưa thanh toán', 'amber'],
-  partially_paid: ['Thanh toán một phần', 'amber'],
-  paid: ['Đã thanh toán', 'green'],
-  partially_refunded: ['Hoàn tiền một phần', 'blue'],
-  refunded: ['Đã hoàn tiền', 'gray'],
-  voided: ['Không cần thanh toán', 'gray'],
+  pending: [t('Chưa thanh toán'), 'amber'],
+  partially_paid: [t('Thanh toán một phần'), 'amber'],
+  paid: [t('Đã thanh toán'), 'green'],
+  partially_refunded: [t('Hoàn tiền một phần'), 'blue'],
+  refunded: [t('Đã hoàn tiền'), 'gray'],
+  voided: [t('Không cần thanh toán'), 'gray'],
 }
 const fulfillment: Record<string, [string, BadgeTone]> = {
-  unfulfilled: ['Chưa giao', 'amber'],
-  partially_fulfilled: ['Giao một phần', 'amber'],
-  fulfilled: ['Đã gửi hàng', 'green'],
-  not_required: ['Không cần giao', 'gray'],
+  unfulfilled: [t('Chưa giao'), 'amber'],
+  partially_fulfilled: [t('Giao một phần'), 'amber'],
+  fulfilled: [t('Đã gửi hàng'), 'green'],
+  not_required: [t('Không cần giao'), 'gray'],
 }
 const delivery: Record<string, [string, BadgeTone]> = {
-  in_transit: ['Đang giao', 'blue'],
-  delivered: ['Khách đã nhận', 'green'],
-  refused: ['Khách không nhận', 'red'],
+  in_transit: [t('Đang giao'), 'blue'],
+  delivered: [t('Khách đã nhận'), 'green'],
+  refused: [t('Khách không nhận'), 'red'],
 }
 const returning: Record<string, [string, BadgeTone]> = {
-  requested: ['Yêu cầu trả hàng', 'amber'],
-  in_progress: ['Đang trả hàng', 'amber'],
-  returned: ['Đã trả hàng', 'gray'],
+  requested: [t('Yêu cầu trả hàng'), 'amber'],
+  in_progress: [t('Đang trả hàng'), 'amber'],
+  returned: [t('Đã trả hàng'), 'gray'],
 }
 const statusLabels = <T extends string>(statuses: ReadonlyArray<T>, badges: typeof financial) =>
   Object.fromEntries(statuses.map((status) => [status, badges[status][0]])) as Record<T, string>
@@ -358,7 +359,7 @@ export function orderStatusNames(order: OrderRow) {
     : fulfillmentBadge(fulfillmentStatus)
   return {
     financial: financialBadge(financialStatus)[0],
-    fulfillment: order.cancelledAt ? 'Đã hủy' : fulfillmentName,
+    fulfillment: order.cancelledAt ? t('Đã hủy') : fulfillmentName,
     returned: returnBadge(returnStatus)?.[0],
   }
 }
@@ -366,21 +367,21 @@ export function orderStatusNames(order: OrderRow) {
 export const gateways = ['cash', 'bank_transfer', 'cod', 'card', 'other'] as const
 export type Gateway = (typeof gateways)[number]
 export const gatewayLabels: Record<Gateway, string> = {
-  cash: 'Tiền mặt',
-  bank_transfer: 'Chuyển khoản',
-  cod: 'Thu hộ (COD)',
-  card: 'Thẻ',
-  other: 'Khác',
+  cash: t('Tiền mặt'),
+  bank_transfer: t('Chuyển khoản'),
+  cod: t('Thu hộ (COD)'),
+  card: t('Thẻ'),
+  other: t('Khác'),
 }
 const transactionStatuses: Record<string, string> = {
-  pending: 'đang chờ',
-  success: 'thành công',
-  failure: 'thất bại',
+  pending: t('đang chờ'),
+  success: t('thành công'),
+  failure: t('thất bại'),
 }
 export const transactionStatusName = (status: string) => transactionStatuses[status] ?? status
 
 export function gatewayName(gateway: string) {
-  if (gateway === 'fake') return 'Trực tuyến (thử)'
+  if (gateway === 'fake') return t('Trực tuyến (thử)')
   const known = gateways.find((name) => name === gateway)
   return known ? gatewayLabels[known] : readable(gateway)
 }
@@ -402,17 +403,17 @@ export const cancelReasons = [
 export type CancelReason = (typeof cancelReasons)[number]
 /** Also those that only the system gives. */
 export function cancelReasonName(reason: string) {
-  if (reason === 'unpaid') return 'Quá hạn thanh toán'
+  if (reason === 'unpaid') return t('Quá hạn thanh toán')
   const known = cancelReasons.find((name) => name === reason)
   return known ? cancelReasonLabels[known] : readable(reason)
 }
 export const cancelReasonLabels: Record<CancelReason, string> = {
-  customer: 'Khách đổi ý',
-  inventory: 'Hết hàng',
-  fraud: 'Nghi ngờ gian lận',
-  declined: 'Thanh toán thất bại',
-  staff: 'Lỗi của cửa hàng',
-  other: 'Khác',
+  customer: t('Khách đổi ý'),
+  inventory: t('Hết hàng'),
+  fraud: t('Nghi ngờ gian lận'),
+  declined: t('Thanh toán thất bại'),
+  staff: t('Lỗi của cửa hàng'),
+  other: t('Khác'),
 }
 
 export const returnReasons = [
@@ -426,62 +427,63 @@ export const returnReasons = [
 ] as const
 export type ReturnReason = (typeof returnReasons)[number]
 export const returnReasonLabels: Record<ReturnReason, string> = {
-  too_small: 'Quá nhỏ',
-  too_large: 'Quá lớn',
-  changed_mind: 'Khách đổi ý',
-  not_as_described: 'Không đúng mô tả',
-  wrong_item: 'Giao sai sản phẩm',
-  defective: 'Hư hỏng hoặc lỗi',
-  other: 'Khác',
+  too_small: t('Quá nhỏ'),
+  too_large: t('Quá lớn'),
+  changed_mind: t('Khách đổi ý'),
+  not_as_described: t('Không đúng mô tả'),
+  wrong_item: t('Giao sai sản phẩm'),
+  defective: t('Hư hỏng hoặc lỗi'),
+  other: t('Khác'),
 }
 export function returnReasonName(reason: string) {
   // Only the system gives this one, for a parcel that comes back.
-  if (reason === 'refused') return 'Khách không nhận hàng'
+  if (reason === 'refused') return t('Khách không nhận hàng')
   const known = returnReasons.find((name) => name === reason)
   return known ? returnReasonLabels[known] : readable(reason)
 }
 
 /** ", từ Shopee, do Lan tạo", to put after the date. */
 export const orderOrigin = ({ channel, staff }: Pick<OrderRow, 'channel' | 'staff'>) =>
-  (channel ? `, từ ${channel}` : '') + (staff ? `, do ${staff} tạo` : '')
+  (channel ? t(', từ {channel}', { channel }) : '') +
+  (staff ? t(', do {staff} tạo', { staff }) : '')
 
 const eventTexts: Record<string, string> = {
-  order_placed: 'Khách đặt hàng',
-  order_created_in_admin: 'Nhân viên tạo đơn',
-  order_confirmed: 'Xác nhận đơn hàng',
-  order_sale_pending: 'Chờ thanh toán',
-  order_sale_success: 'Đã nhận thanh toán',
-  order_sale_failure: 'Thanh toán thất bại',
-  order_fulfillment_success: 'Đã gửi hàng',
-  order_delivery_in_transit: 'Đang giao trở lại',
-  order_delivery_delivered: 'Khách đã nhận hàng',
-  order_delivery_refused: 'Khách không nhận hàng',
-  order_items_removed: 'Đã bớt sản phẩm',
-  order_item_added: 'Đã thêm',
-  order_details_changed: 'Đã đổi liên hệ hoặc địa chỉ',
-  order_tracking_changed: 'Đã đổi vận đơn',
-  order_cancelled: 'Hủy đơn hàng',
-  order_return_created: 'Đã tạo phiếu trả hàng',
-  order_return_requested: 'Yêu cầu trả hàng',
-  order_return_approved: 'Đã duyệt trả hàng',
-  order_return_declined: 'Đã từ chối trả hàng',
-  order_return_processed: 'Đã nhận hàng trả',
-  order_return_closed: 'Đã đóng phiếu trả hàng',
-  order_exchange_changed: 'Đã đổi món khách lấy',
-  order_exchange_sent: 'Hàng đổi chuyển sang chờ giao',
-  order_refund_success: 'Đã hoàn tiền',
-  order_refund_failure: 'Khách không nhận được tiền hoàn, cần hoàn lại',
-  order_email_sent: 'Đã gửi email',
-  order_email_failed: 'Không gửi được email',
+  order_placed: t('Khách đặt hàng'),
+  order_created_in_admin: t('Nhân viên tạo đơn'),
+  order_confirmed: t('Xác nhận đơn hàng'),
+  order_sale_pending: t('Chờ thanh toán'),
+  order_sale_success: t('Đã nhận thanh toán'),
+  order_sale_failure: t('Thanh toán thất bại'),
+  order_fulfillment_success: t('Đã gửi hàng'),
+  order_delivery_in_transit: t('Đang giao trở lại'),
+  order_delivery_delivered: t('Khách đã nhận hàng'),
+  order_delivery_refused: t('Khách không nhận hàng'),
+  order_items_removed: t('Đã bớt sản phẩm'),
+  order_item_added: t('Đã thêm'),
+  order_details_changed: t('Đã đổi liên hệ hoặc địa chỉ'),
+  order_tracking_changed: t('Đã đổi vận đơn'),
+  order_cancelled: t('Hủy đơn hàng'),
+  order_return_created: t('Đã tạo phiếu trả hàng'),
+  order_return_requested: t('Yêu cầu trả hàng'),
+  order_return_approved: t('Đã duyệt trả hàng'),
+  order_return_declined: t('Đã từ chối trả hàng'),
+  order_return_processed: t('Đã nhận hàng trả'),
+  order_return_closed: t('Đã đóng phiếu trả hàng'),
+  order_exchange_changed: t('Đã đổi món khách lấy'),
+  order_exchange_sent: t('Hàng đổi chuyển sang chờ giao'),
+  order_refund_success: t('Đã hoàn tiền'),
+  order_refund_failure: t('Khách không nhận được tiền hoàn, cần hoàn lại'),
+  order_email_sent: t('Đã gửi email'),
+  order_email_failed: t('Không gửi được email'),
 }
 
 /** What an email to the customer is about. */
 const emailTexts: Record<string, string> = {
-  order_placed: 'xác nhận đơn',
-  order_sale_success: 'xác nhận đơn',
-  order_fulfillment_success: 'báo đã gửi hàng',
-  order_return_approved: 'báo duyệt trả hàng',
-  order_return_declined: 'báo từ chối trả hàng',
+  order_placed: t('xác nhận đơn'),
+  order_sale_success: t('xác nhận đơn'),
+  order_fulfillment_success: t('báo đã gửi hàng'),
+  order_return_approved: t('báo duyệt trả hàng'),
+  order_return_declined: t('báo từ chối trả hàng'),
 }
 
 /** One line of the timeline, e.g. "Payment received: ₫150,000". */
@@ -492,7 +494,11 @@ export function describeEvent({ type, payload }: Order['events'][number]) {
   }
   if (type.startsWith('order_email_') && payload) {
     const about = emailTexts[String(payload.about)]
-    return `${text}${about ? ` ${about}` : ''} tới ${String(payload.to)}`
+    const to = String(payload.to)
+    if (!about) return `${text}: ${to}`
+    return type === 'order_email_failed'
+      ? t('Không gửi được email {about} tới {to}', { about, to })
+      : t('Đã gửi email {about} tới {to}', { about, to })
   }
   const detail =
     typeof payload?.amount === 'number'
@@ -502,18 +508,18 @@ export function describeEvent({ type, payload }: Order['events'][number]) {
 }
 
 const quoteReasons: Record<string, string> = {
-  NOT_FOUND: 'Mã này không tồn tại.',
-  NOT_STARTED: 'Khuyến mãi này chưa bắt đầu.',
-  EXPIRED: 'Khuyến mãi này đã kết thúc.',
-  USAGE_LIMIT: 'Khuyến mãi này đã hết lượt dùng.',
-  ALREADY_USED: 'Khách này đã dùng rồi.',
-  NOT_FOR_CUSTOMER: 'Khách này không thuộc nhóm được áp dụng.',
-  NO_MATCHING_ITEM: 'Không có sản phẩm nào được áp dụng.',
-  MINIMUM_NOT_MET: 'Đơn chưa đạt mức tối thiểu.',
-  CHOOSE_SHIPPING: 'Chọn phương thức vận chuyển trước.',
-  SHIPPING_TOO_BIG: 'Phí của phương thức vận chuyển này vượt mức cho phép.',
-  NO_EFFECT: 'Không còn gì để giảm.',
-  BETTER_CHOSEN: 'Khuyến mãi khác giảm nhiều hơn và không dùng chung được.',
+  NOT_FOUND: t('Mã này không tồn tại.'),
+  NOT_STARTED: t('Khuyến mãi này chưa bắt đầu.'),
+  EXPIRED: t('Khuyến mãi này đã kết thúc.'),
+  USAGE_LIMIT: t('Khuyến mãi này đã hết lượt dùng.'),
+  ALREADY_USED: t('Khách này đã dùng rồi.'),
+  NOT_FOR_CUSTOMER: t('Khách này không thuộc nhóm được áp dụng.'),
+  NO_MATCHING_ITEM: t('Không có sản phẩm nào được áp dụng.'),
+  MINIMUM_NOT_MET: t('Đơn chưa đạt mức tối thiểu.'),
+  CHOOSE_SHIPPING: t('Chọn phương thức vận chuyển trước.'),
+  SHIPPING_TOO_BIG: t('Phí của phương thức vận chuyển này vượt mức cho phép.'),
+  NO_EFFECT: t('Không còn gì để giảm.'),
+  BETTER_CHOSEN: t('Khuyến mãi khác giảm nhiều hơn và không dùng chung được.'),
 }
 export const quoteReason = (reason: string) => quoteReasons[reason] ?? readable(reason)
 
@@ -547,8 +553,8 @@ export type Quote = z.infer<typeof quoteSchema>
 
 export const draftKinds = ['draft', 'abandoned'] as const
 export const draftKindLabels: Record<(typeof draftKinds)[number], string> = {
-  draft: 'Đơn nháp',
-  abandoned: 'Giỏ hàng bỏ dở',
+  draft: t('Đơn nháp // one'),
+  abandoned: t('Giỏ hàng bỏ dở'),
 }
 export const draftSortKeys = ['updatedAt', 'customer', 'subtotal'] as const
 export type DraftSortKey = (typeof draftSortKeys)[number]

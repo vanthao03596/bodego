@@ -1,6 +1,7 @@
 import { PickedList, SearchPicker } from '../../components/search-picker'
 import { productSearch } from '../products/api'
 import type { ProductRef } from './model'
+import { t } from '../../lib/text'
 
 /** Any number of products, found by typing. */
 export function ProductPicker({
@@ -16,7 +17,7 @@ export function ProductPicker({
     <div className="grid gap-2">
       <SearchPicker
         label={label}
-        placeholder="Tìm sản phẩm"
+        placeholder={t('Tìm sản phẩm')}
         query={productSearch}
         items={(page) => page.items}
         option={({ id, title }) => ({ key: String(id), label: title })}

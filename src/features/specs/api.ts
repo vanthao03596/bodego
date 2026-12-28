@@ -3,15 +3,16 @@ import { z } from 'zod'
 
 import { http } from '../../lib/api/http'
 import { createResource } from '../../lib/crud/resource'
+import { t } from '../../lib/text'
 
 export const specTypes = ['choice', 'choices', 'text', 'number', 'boolean'] as const
 export type SpecType = (typeof specTypes)[number]
 export const specTypeLabels: Record<SpecType, string> = {
-  choice: 'Chọn một giá trị',
-  choices: 'Chọn nhiều giá trị',
-  text: 'Chữ tự nhập',
-  number: 'Số',
-  boolean: 'Có hoặc không',
+  choice: t('Chọn một giá trị'),
+  choices: t('Chọn nhiều giá trị'),
+  text: t('Chữ tự nhập'),
+  number: t('Số'),
+  boolean: t('Có hoặc không'),
 }
 export const hasValues = (type: SpecType) => type === 'choice' || type === 'choices'
 
@@ -57,9 +58,9 @@ export const addValues = <T extends { id: number; name: string }>(
 
 export const specFormSchema = z
   .object({
-    name: z.string().trim().min(1, 'Nhập tên.').max(100, 'Nhập tối đa 100 ký tự.'),
+    name: z.string().trim().min(1, t('Nhập tên.')).max(100, t('Nhập tối đa 100 ký tự.')),
     type: z.enum(specTypes),
-    unit: z.string().trim().max(20, 'Nhập tối đa 20 ký tự.'),
+    unit: z.string().trim().max(20, t('Nhập tối đa 20 ký tự.')),
     filter: z.boolean(),
     values: z.array(z.object({ id: z.number(), name: z.string() })),
     /** What's in the box for new values. It counts even if nobody pressed Enter. */

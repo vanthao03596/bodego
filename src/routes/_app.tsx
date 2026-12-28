@@ -30,6 +30,7 @@ import { startWithRegion } from '../lib/region'
 import { loadQuery } from '../lib/route-loading'
 import { useIsPhone } from '../lib/use-is-phone'
 import { cn } from '../lib/utils'
+import { t } from '../lib/text'
 
 /** Pathless layout: guards every route below it and renders the app shell. */
 export const Route = createFileRoute('/_app')({
@@ -108,7 +109,7 @@ function SkipLink() {
         document.getElementById('content')?.focus()
       }}
     >
-      Đến nội dung chính
+      {t('Đến nội dung chính')}
     </a>
   )
 }
@@ -120,7 +121,7 @@ function MobileMenu({ user }: { user: SessionUser }) {
   return (
     <Drawer side="left" open={open} onOpenChange={setOpen}>
       <DrawerTrigger
-        aria-label="Mở menu"
+        aria-label={t('Mở menu')}
         className="-ml-2"
         {...buttonLook({ variant: 'ghost', size: 'sm' })}
       >
@@ -130,7 +131,10 @@ function MobileMenu({ user }: { user: SessionUser }) {
       <DrawerContent className="w-64 gap-0 overflow-y-auto px-3 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between pl-2.5">
           <DrawerTitle className="text-sm tracking-tight">{appConfig.name}</DrawerTitle>
-          <DrawerClose aria-label="Đóng menu" {...buttonLook({ variant: 'ghost', size: 'sm' })}>
+          <DrawerClose
+            aria-label={t('Đóng menu')}
+            {...buttonLook({ variant: 'ghost', size: 'sm' })}
+          >
             <CloseIcon />
           </DrawerClose>
         </div>
@@ -146,7 +150,7 @@ function UserMenu({ user }: { user: SessionUser }) {
     <div className="ml-auto flex items-center gap-2">
       <Avatar name={user.name} />
       <SignOutButton className="flush-r">
-        <span className="sr-only sm:not-sr-only">Đăng xuất</span>
+        <span className="sr-only sm:not-sr-only">{t('Đăng xuất')}</span>
       </SignOutButton>
     </div>
   )

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { toast } from '../../../../components/toaster'
 import { formatCount } from '../../../../lib/format'
 import { cn, errorMessage } from '../../../../lib/utils'
+import { t } from '../../../../lib/text'
 
 /* What the dialogs that read an Excel file have in common. */
 
@@ -22,7 +23,7 @@ export function SheetInput({
   return (
     <section aria-labelledby="sheet-open" className="grid gap-3">
       <h3 id="sheet-open" className="text-sm font-semibold">
-        2. Chọn file đã điền
+        {t('2. Chọn file đã điền')}
       </h3>
       <FileInput
         accept=".xlsx"
@@ -33,8 +34,8 @@ export function SheetInput({
         onReject={([rejected]) =>
           toast.error(
             rejected.reasons.includes('file-too-large')
-              ? 'File lớn hơn 10 MB. Hãy chia thành nhiều file.'
-              : 'Chỉ đọc được file .xlsx. Hãy lưu lại từ Excel hoặc Google Sheets dạng này.',
+              ? t('File lớn hơn 10 MB. Hãy chia thành nhiều file.')
+              : t('Chỉ đọc được file .xlsx. Hãy lưu lại từ Excel hoặc Google Sheets dạng này.'),
           )
         }
         // What's in it is announced once it has been read.
@@ -43,9 +44,9 @@ export function SheetInput({
       >
         <FileInputDropzone className="flex-row flex-wrap justify-start gap-3 p-4 text-start">
           <FileInputTrigger className="mt-0! bg-surface">
-            {name === undefined ? 'Chọn file' : 'Chọn file khác'}
+            {name === undefined ? t('Chọn file') : t('Chọn file khác')}
           </FileInputTrigger>
-          <p className="min-w-0 text-sm break-words">{name ?? 'hoặc kéo file .xlsx vào đây'}</p>
+          <p className="min-w-0 text-sm break-words">{name ?? t('hoặc kéo file .xlsx vào đây')}</p>
         </FileInputDropzone>
       </FileInput>
       <SheetError error={error} />
@@ -75,19 +76,19 @@ export function SheetProblems({
   if (problems.length === 0) return null
   return (
     <div className="grid gap-1.5">
-      <h4 className="font-medium">Chỗ có lỗi</h4>
+      <h4 className="font-medium">{t('Chỗ có lỗi')}</h4>
       <ul className="grid max-h-40 gap-1 overflow-y-auto rounded-md border border-border px-3 py-2">
         {problems.map(({ line, place, message }) => (
           <li key={`${line} ${place} ${message}`} className="break-words">
             <span className="text-muted-foreground">
-              Dòng {line}
+              {t('Dòng {line}', { line })}
               {place && `, ${place}`}:
             </span>{' '}
             {message}
           </li>
         ))}
       </ul>
-      <Rest shown={problems.length} total={total} noun="chỗ" />
+      <Rest shown={problems.length} total={total} noun={t('chỗ // noun')} />
     </div>
   )
 }
@@ -145,6 +146,10 @@ export function SheetTable({
 const Rest = ({ shown, total, noun }: { shown: number; total: number; noun: string }) =>
   total > shown && (
     <p className="text-muted-foreground">
-      Đang hiện {formatCount(shown)} {noun} đầu tiên trong {formatCount(total)}.
+      {t('Đang hiện {count} {noun} đầu tiên trong {total}.', {
+        count: formatCount(shown),
+        noun,
+        total: formatCount(total),
+      })}
     </p>
   )

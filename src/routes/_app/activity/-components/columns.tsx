@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router'
 
 import type { ListColumn } from '../../../../components/list'
-import { activityActionLabels, changeText, subjectLabel } from '../../../../features/activity/model'
+import { changeText, describeAction } from '../../../../features/activity/model'
 import type { Activity } from '../../../../features/activity/model'
 import { formatCount, formatDateTime } from '../../../../lib/format'
+import { t } from '../../../../lib/text'
 
 /** As many as fit without making the row a page of its own. */
 const SHOWN = 5
@@ -11,43 +12,42 @@ const SHOWN = 5
 function details(entry: Activity) {
   const { changes = [], more = 0, rows } = entry.details
   return [
-    ...(rows === undefined ? [] : [`${formatCount(rows)} dòng`]),
+    ...(rows === undefined ? [] : [t('{count} dòng', { count: formatCount(rows) })]),
     ...changes.map((change) => changeText(entry, change)),
-    ...(more > 0 ? [`và ${formatCount(more)} thay đổi khác`] : []),
+    ...(more > 0 ? [t('và {count} thay đổi khác', { count: formatCount(more) })] : []),
   ]
 }
 
 export const columns: Array<ListColumn<Activity, 'createdAt'>> = [
   {
     id: 'what',
-    header: 'Việc đã làm',
+    header: t('Việc đã làm'),
     className: 'min-w-56',
-    value: ({ action, subject, title }) =>
-      `${activityActionLabels[action]} ${subjectLabel(subject)} ${title}`.trim(),
+    value: (row) => `${describeAction(row)} ${row.title}`.trim(),
     cell: (row) => (
       <>
-        {activityActionLabels[row.action]} {subjectLabel(row.subject)} <Subject row={row} />
+        {describeAction(row)} <Subject row={row} />
       </>
     ),
   },
   {
     id: 'details',
     phone: 'plain',
-    header: 'Chi tiết',
+    header: t('Chi tiết'),
     className: 'text-muted-foreground',
     value: (row) => details(row).join('; '),
     cell: (row) => <Details lines={details(row)} />,
   },
   {
     id: 'actor',
-    header: 'Nhân viên',
+    header: t('Nhân viên // one'),
     className: 'whitespace-nowrap',
     value: ({ actor }) => actor,
     cell: ({ actor }) => actor,
   },
   {
     id: 'createdAt',
-    header: 'Lúc',
+    header: t('Lúc'),
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-muted-foreground',
@@ -72,7 +72,7 @@ function Details({ lines }: { lines: ReadonlyArray<string> }) {
       {list(lines.slice(0, SHOWN))}
       <details className="mt-0.5">
         <summary className="cursor-pointer text-link">
-          Xem thêm {formatCount(lines.length - SHOWN)} thay đổi
+          {t('Xem thêm {count} thay đổi', { count: formatCount(lines.length - SHOWN) })}
         </summary>
         {list(lines.slice(SHOWN))}
       </details>

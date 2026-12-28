@@ -32,6 +32,7 @@ import {
 } from '../components/icons'
 import { allows } from '../lib/auth/session'
 import type { SessionUser } from '../lib/auth/session'
+import { t } from '../lib/text'
 
 /** Goes to the first page that the person may see: see `routes/index.tsx`. */
 export const homeLink = linkOptions({ to: '/' })
@@ -46,7 +47,7 @@ export const homeLink = linkOptions({ to: '/' })
 const homeNavigation = linkOptions([
   {
     to: '/dashboard',
-    label: 'Tổng quan',
+    label: t('Tổng quan'),
     icon: DashboardIcon,
     // Without reports, it's only what's waiting for them.
     needs: ['reports.view', 'orders.view', 'inventory.view'],
@@ -54,84 +55,84 @@ const homeNavigation = linkOptions([
 ])
 
 const ordersNavigation = linkOptions([
-  { to: '/orders', label: 'Đơn hàng', icon: OrdersIcon, needs: 'orders.view' },
-  { to: '/drafts', label: 'Đơn nháp', icon: DraftsIcon, needs: 'orders.view' },
+  { to: '/orders', label: t('Đơn hàng'), icon: OrdersIcon, needs: 'orders.view' },
+  { to: '/drafts', label: t('Đơn nháp'), icon: DraftsIcon, needs: 'orders.view' },
 ])
 
 const productsNavigation = linkOptions([
-  { to: '/products', label: 'Sản phẩm', icon: ProductsIcon, needs: 'products.view' },
-  { to: '/collections', label: 'Bộ sưu tập', icon: CollectionsIcon, needs: 'products.view' },
-  { to: '/categories', label: 'Danh mục', icon: CategoriesIcon, needs: 'products.view' },
-  { to: '/specs', label: 'Thông số', icon: SpecsIcon, needs: 'products.view' },
-  { to: '/colors', label: 'Bảng màu', icon: ColorsIcon, needs: 'products.view' },
+  { to: '/products', label: t('Sản phẩm'), icon: ProductsIcon, needs: 'products.view' },
+  { to: '/collections', label: t('Bộ sưu tập'), icon: CollectionsIcon, needs: 'products.view' },
+  { to: '/categories', label: t('Danh mục'), icon: CategoriesIcon, needs: 'products.view' },
+  { to: '/specs', label: t('Thông số'), icon: SpecsIcon, needs: 'products.view' },
+  { to: '/colors', label: t('Bảng màu'), icon: ColorsIcon, needs: 'products.view' },
 ])
 
 const inventoryNavigation = linkOptions([
-  { to: '/inventory', label: 'Tồn kho', icon: InventoryIcon, needs: 'inventory.view' },
+  { to: '/inventory', label: t('Tồn kho'), icon: InventoryIcon, needs: 'inventory.view' },
   {
     to: '/purchase-orders',
-    label: 'Đơn nhập hàng',
+    label: t('Đơn nhập hàng'),
     icon: PurchaseOrdersIcon,
     needs: 'purchases.view',
   },
-  { to: '/transfers', label: 'Chuyển kho', icon: TransfersIcon, needs: 'inventory.view' },
-  { to: '/suppliers', label: 'Nhà cung cấp', icon: SuppliersIcon, needs: 'purchases.view' },
+  { to: '/transfers', label: t('Chuyển kho'), icon: TransfersIcon, needs: 'inventory.view' },
+  { to: '/suppliers', label: t('Nhà cung cấp'), icon: SuppliersIcon, needs: 'purchases.view' },
 ])
 
 const customersNavigation = linkOptions([
-  { to: '/customers', label: 'Khách hàng', icon: CustomersIcon, needs: 'customers.view' },
+  { to: '/customers', label: t('Khách hàng'), icon: CustomersIcon, needs: 'customers.view' },
 ])
 
 const customerGroups = linkOptions([
-  { to: '/customer-groups', label: 'Nhóm khách hàng', icon: GroupsIcon },
+  { to: '/customer-groups', label: t('Nhóm khách hàng'), icon: GroupsIcon },
 ])
 
 const discountsNavigation = linkOptions([
-  { to: '/discounts', label: 'Khuyến mãi', icon: DiscountsIcon, needs: 'discounts.view' },
-  { to: '/price-lists', label: 'Bảng giá', icon: PriceListsIcon, needs: 'discounts.view' },
+  { to: '/discounts', label: t('Khuyến mãi'), icon: DiscountsIcon, needs: 'discounts.view' },
+  { to: '/price-lists', label: t('Bảng giá'), icon: PriceListsIcon, needs: 'discounts.view' },
 ])
 
 /** All of them need `reports.view` as well. */
 const reportsNavigation = linkOptions([
-  { to: '/reports', label: 'Báo cáo', icon: ReportsIcon },
-  { to: '/reports/sales', label: 'Bán hàng và lãi gộp', icon: ReportsIcon },
-  { to: '/reports/returns', label: 'Hoàn và hủy', icon: ReportsIcon },
-  { to: '/reports/discounts', label: 'Hiệu quả khuyến mãi', icon: ReportsIcon },
-  { to: '/reports/customers', label: 'Khách mới và quay lại', icon: ReportsIcon },
-  { to: '/reports/payments', label: 'Tiền đã thu', icon: ReportsIcon },
-  { to: '/reports/unpaid', label: 'Đơn chưa thu tiền', icon: ReportsIcon },
+  { to: '/reports', label: t('Báo cáo'), icon: ReportsIcon },
+  { to: '/reports/sales', label: t('Bán hàng và lãi gộp'), icon: ReportsIcon },
+  { to: '/reports/returns', label: t('Hoàn và hủy'), icon: ReportsIcon },
+  { to: '/reports/discounts', label: t('Hiệu quả khuyến mãi'), icon: ReportsIcon },
+  { to: '/reports/customers', label: t('Khách mới và quay lại'), icon: ReportsIcon },
+  { to: '/reports/payments', label: t('Tiền đã thu'), icon: ReportsIcon },
+  { to: '/reports/unpaid', label: t('Đơn chưa thu tiền'), icon: ReportsIcon },
   {
     to: '/reports/tax',
     // The shop can call it something else.
     get label() {
-      return `${taxName()} và sổ doanh thu`
+      return t('{tax} và sổ doanh thu', { tax: taxName() })
     },
     icon: ReportsIcon,
   },
-  { to: '/reports/stock', label: 'Xuất nhập tồn', icon: ReportsIcon, needs: 'inventory.view' },
+  { to: '/reports/stock', label: t('Xuất nhập tồn'), icon: ReportsIcon, needs: 'inventory.view' },
   {
     to: '/reports/stock-health',
-    label: 'Sắp hết và tồn lâu',
+    label: t('Sắp hết và tồn lâu'),
     icon: ReportsIcon,
     needs: 'inventory.view',
   },
 ])
 
 const settingsNavigation = linkOptions([
-  { to: '/channels', label: 'Kênh bán hàng', icon: ChannelsIcon },
-  { to: '/shipping', label: 'Vận chuyển', icon: ShippingIcon },
-  { to: '/locations', label: 'Địa điểm', icon: LocationsIcon },
-  { to: '/payments', label: 'Thanh toán', icon: PaymentsIcon },
-  { to: '/taxes', label: 'Thuế', icon: TaxesIcon },
-  { to: '/return-policy', label: 'Đổi trả', icon: ReturnsIcon },
-  { to: '/regional', label: 'Quốc gia và ngày giờ', icon: GlobeIcon },
+  { to: '/channels', label: t('Kênh bán hàng'), icon: ChannelsIcon },
+  { to: '/shipping', label: t('Vận chuyển'), icon: ShippingIcon },
+  { to: '/locations', label: t('Địa điểm'), icon: LocationsIcon },
+  { to: '/payments', label: t('Thanh toán // the settings'), icon: PaymentsIcon },
+  { to: '/taxes', label: t('Thuế'), icon: TaxesIcon },
+  { to: '/return-policy', label: t('Đổi trả'), icon: ReturnsIcon },
+  { to: '/regional', label: t('Quốc gia và ngày giờ'), icon: GlobeIcon },
 ])
 
 /** Only admins see these. */
 const adminNavigation = linkOptions([
-  { to: '/users', label: 'Nhân viên', icon: UsersIcon },
-  { to: '/roles', label: 'Vai trò', icon: RolesIcon },
-  { to: '/activity', label: 'Nhật ký', icon: ActivityIcon },
+  { to: '/users', label: t('Nhân viên'), icon: UsersIcon },
+  { to: '/roles', label: t('Vai trò'), icon: RolesIcon },
+  { to: '/activity', label: t('Nhật ký'), icon: ActivityIcon },
 ])
 
 /** The sidebar of this person: the groups with a page that they may see, and the settings. */

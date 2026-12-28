@@ -25,6 +25,7 @@ import { formatMoney } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
 import { StockFilters } from './-components/stock-filters'
+import { t } from '../../../lib/text'
 
 const LIST = 'report-stock-health'
 
@@ -56,7 +57,7 @@ export const Route = createFileRoute('/_app/reports/stock-health')({
     deferQuery(queryClient, allCategoriesQuery)
     await loadQuery(queryClient, reportQueryOptions)
   },
-  head: () => ({ meta: [{ title: pageTitle('Hàng sắp hết và tồn lâu') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Hàng sắp hết và tồn lâu')) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: StockHealthPage,
 })
@@ -73,9 +74,9 @@ const count = (
   })
 
 const explanations = {
-  low: 'Hàng đang bán đã hết, hoặc sẽ hết trong 14 ngày nếu bán đều như 30 ngày qua.',
-  idle: 'Hàng còn để bán mà 60 ngày qua không ai đặt, và cũng không nhập thêm.',
-  all: 'Mọi mặt hàng có theo dõi tồn kho, trừ sản phẩm đã lưu trữ.',
+  low: t('Hàng đang bán đã hết, hoặc sẽ hết trong 14 ngày nếu bán đều như 30 ngày qua.'),
+  idle: t('Hàng còn để bán mà 60 ngày qua không ai đặt, và cũng không nhập thêm.'),
+  all: t('Mọi mặt hàng có theo dõi tồn kho, trừ sản phẩm đã lưu trữ.'),
 }
 
 function StockHealthPage() {
@@ -90,19 +91,19 @@ function StockHealthPage() {
   // The most money first.
   const largest = { sort: costs ? 'value' : 'onHand', dir: 'desc' } as const
   const tabs = [
-    { group: 'low', label: 'Sắp hết', order: { sort: 'daysLeft', dir: 'asc' } },
-    { group: 'idle', label: 'Tồn lâu', order: largest },
-    { group: 'all', label: 'Tất cả', order: largest },
+    { group: 'low', label: t('Sắp hết'), order: { sort: 'daysLeft', dir: 'asc' } },
+    { group: 'idle', label: t('Tồn lâu'), order: largest },
+    { group: 'all', label: t('Tất cả'), order: largest },
   ] as const
   const columns: Array<ListColumn<StockHealthRow, StockHealthSortKey>> = [
     {
       id: 'name',
-      header: 'Sản phẩm',
+      header: t('Sản phẩm // one'),
       sortKey: 'name',
       className: 'min-w-40',
       value: {
-        'Sản phẩm': ({ name }) => name,
-        'Phân loại': ({ variant }) => ownVariant(variant),
+        [t('Sản phẩm // one')]: ({ name }) => name,
+        [t('Phân loại')]: ({ variant }) => ownVariant(variant),
         SKU: ({ sku }) => sku,
       },
       cell: (row) => (
@@ -114,23 +115,24 @@ function StockHealthPage() {
         </>
       ),
     },
-    count('available', 'Có thể bán', ({ available }) => available, {
+    count('available', t('Có thể bán'), ({ available }) => available, {
       cell: ({ available }) => (
         <span className={available <= 0 ? 'text-danger' : undefined}>{formatCount(available)}</span>
       ),
     }),
-    count('sold', 'Bán 30 ngày qua', ({ sold }) => sold),
-    countColumn('daysLeft', 'Đủ bán', ({ daysLeft }) => daysLeft, {
+    count('sold', t('Bán 30 ngày qua'), ({ sold }) => sold),
+    countColumn('daysLeft', t('Đủ bán'), ({ daysLeft }) => daysLeft, {
       sortKey: 'daysLeft',
       sortFirst: 'asc',
       phone: 'aside',
-      value: { 'Đủ bán (ngày)': ({ daysLeft }) => daysLeft },
-      cell: ({ daysLeft }) => (daysLeft === null ? '–' : `${formatCount(daysLeft)} ngày`),
+      value: { [t('Đủ bán (ngày)')]: ({ daysLeft }) => daysLeft },
+      cell: ({ daysLeft }) =>
+        daysLeft === null ? '–' : t('{count} ngày', { count: formatCount(daysLeft) }),
     }),
-    count('incoming', 'Sắp về', ({ incoming }) => incoming),
+    count('incoming', t('Sắp về'), ({ incoming }) => incoming),
     {
       id: 'lastSoldAt',
-      header: 'Đặt gần nhất',
+      header: t('Đặt gần nhất'),
       sortKey: 'lastSoldAt',
       className: 'whitespace-nowrap',
       value: ({ lastSoldAt }) => lastSoldAt && new Date(lastSoldAt),
@@ -138,15 +140,15 @@ function StockHealthPage() {
         lastSoldAt ? (
           formatDate(lastSoldAt)
         ) : (
-          <span className="text-muted-foreground">Chưa ai đặt</span>
+          <span className="text-muted-foreground">{t('Chưa ai đặt')}</span>
         ),
     },
-    count('onHand', 'Tồn thực tế', ({ onHand }) => onHand),
+    count('onHand', t('Tồn thực tế'), ({ onHand }) => onHand),
     ...(costs
       ? [
           moneyColumn<StockHealthRow, StockHealthSortKey>(
             'value',
-            'Vốn trong kho',
+            t('Vốn trong kho'),
             (row) => row.value,
             { sortKey: 'value' },
           ),
@@ -157,8 +159,8 @@ function StockHealthPage() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Hàng sắp hết và tồn lâu"
-        description="Tính đến bây giờ"
+        title={t('Hàng sắp hết và tồn lâu')}
+        description={t('Tính đến bây giờ')}
         actions={
           // A phone has no room for it, and little use.
           can('export') &&
@@ -200,12 +202,14 @@ function StockHealthPage() {
           {value !== null && group !== 'low' && (
             <>
               {' '}
-              Vốn trong kho:{' '}
+              {t('Vốn trong kho:')}{' '}
               <strong className="font-semibold text-foreground tabular-nums">
                 {formatMoney(value)}
               </strong>
               {Boolean(unknownCost) &&
-                `, chưa kể ${formatCount(unknownCost ?? 0)} mặt hàng thiếu giá vốn`}
+                t(', chưa kể {count} mặt hàng thiếu giá vốn', {
+                  count: formatCount(unknownCost ?? 0),
+                })}
               .
             </>
           )}
@@ -214,15 +218,15 @@ function StockHealthPage() {
       <ListResults
         list={LIST}
         data={report}
-        caption="Hàng sắp hết và tồn lâu"
-        noun="mặt hàng"
+        caption={t('Hàng sắp hết và tồn lâu')}
+        noun={t('mặt hàng // noun')}
         columns={columns}
         rowKey={({ id }) => id}
         sort={{ sort, dir }}
         empty={
           <EmptyState
-            title="Không có mặt hàng nào"
-            description="Không có mặt hàng nào trong nhóm này với bộ lọc đang chọn."
+            title={t('Không có mặt hàng nào')}
+            description={t('Không có mặt hàng nào trong nhóm này với bộ lọc đang chọn.')}
           />
         }
       />

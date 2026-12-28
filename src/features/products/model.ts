@@ -5,13 +5,14 @@ import { fromLocalInput, toLocalInput } from '../../lib/format'
 import { variantColorSchema } from '../colors/api'
 import { numberOf, numberText } from '../../lib/numbers'
 import { moneyText, optionalMoney, requiredMoney } from '../../lib/money'
+import { t } from '../../lib/text'
 
 export const productStatuses = ['draft', 'active', 'archived'] as const
 export type ProductStatus = (typeof productStatuses)[number]
 export const productStatusLabels: Record<ProductStatus, string> = {
-  draft: 'Bản nháp',
-  active: 'Đang bán',
-  archived: 'Đã lưu trữ',
+  draft: t('Bản nháp'),
+  active: t('Đang bán'),
+  archived: t('Đã lưu trữ'),
 }
 export const productStatusTones: Record<ProductStatus, BadgeTone> = {
   draft: 'gray',
@@ -46,10 +47,10 @@ export const imageUrl = (id: string) => `/images/${id}`
 export const optionDisplays = ['buttons', 'dropdown', 'color', 'image'] as const
 export type OptionDisplay = (typeof optionDisplays)[number]
 export const optionDisplayLabels: Record<OptionDisplay, string> = {
-  buttons: 'Nút chữ',
-  dropdown: 'Danh sách thả xuống',
-  color: 'Ô màu',
-  image: 'Ô ảnh',
+  buttons: t('Nút chữ'),
+  dropdown: t('Danh sách thả xuống'),
+  color: t('Ô màu'),
+  image: t('Ô ảnh'),
 }
 
 const optionSchema = z.object({
@@ -135,14 +136,14 @@ export const variantFormSchema = z.object({
   optionValues: z.array(z.string()),
   price: requiredMoney,
   compareAtPrice: optionalMoney,
-  sku: z.string().trim().max(64, 'Nhập tối đa 64 ký tự.'),
+  sku: z.string().trim().max(64, t('Nhập tối đa 64 ký tự.')),
   unitCost: optionalMoney,
   /** The cost was left out when this page loaded, so an empty box doesn't mean that there is none. */
   costHidden: z.boolean(),
   weightG: z.string().transform((text, context) => {
     const grams = Number(text || '0')
     if (!Number.isInteger(grams) || grams < 0 || grams > 10_000_000) {
-      context.addIssue({ code: 'custom', message: 'Nhập số gam nguyên.' })
+      context.addIssue({ code: 'custom', message: t('Nhập số gam nguyên.') })
     }
     return grams
   }),
@@ -150,7 +151,7 @@ export const variantFormSchema = z.object({
   initialStock: z.string().transform((text, context) => {
     const units = Number(text || '0')
     if (!Number.isInteger(units) || units < 0 || units > 1_000_000) {
-      context.addIssue({ code: 'custom', message: 'Nhập số lượng.' })
+      context.addIssue({ code: 'custom', message: t('Nhập số lượng.') })
     }
     return units
   }),
@@ -177,14 +178,14 @@ const specFormSchema = z
     /** Of the spec. */
     id: z.number(),
     valueIds: z.array(z.number()),
-    text: z.string().trim().max(2000, 'Nhập tối đa 2.000 ký tự.'),
+    text: z.string().trim().max(2000, t('Nhập tối đa 2.000 ký tự.')),
     number: z.string(),
     yes: z.enum(['', 'yes', 'no']),
   })
   .transform(({ number: typed, yes, ...spec }, context) => {
     const number = numberOf('percent', typed)
     if (number === null && typed.trim()) {
-      context.addIssue({ code: 'custom', path: ['number'], message: 'Nhập một số.' })
+      context.addIssue({ code: 'custom', path: ['number'], message: t('Nhập một số.') })
     }
     return {
       ...spec,
@@ -209,14 +210,14 @@ export const handlePattern = /^[a-z0-9]+(-[a-z0-9]+)*$/
 export const handleField = z
   .string()
   .trim()
-  .max(200, 'Nhập tối đa 200 ký tự.')
-  .regex(handlePattern, 'Chỉ dùng chữ thường không dấu, số và dấu gạch ngang đơn.')
+  .max(200, t('Nhập tối đa 200 ký tự.'))
+  .regex(handlePattern, t('Chỉ dùng chữ thường không dấu, số và dấu gạch ngang đơn.'))
 
 export const productFormSchema = z.object({
-  title: z.string().trim().min(1, 'Nhập tên.').max(200, 'Nhập tối đa 200 ký tự.'),
+  title: z.string().trim().min(1, t('Nhập tên.')).max(200, t('Nhập tối đa 200 ký tự.')),
   handle: handleField,
   status: z.enum(productStatuses),
-  description: z.string().max(50_000, 'Nội dung quá dài.'),
+  description: z.string().max(50_000, t('Nội dung quá dài.')),
   images: z.array(imageSchema),
   specs: z.array(specFormSchema),
   attributes: z
@@ -225,7 +226,7 @@ export const productFormSchema = z.object({
       const filled = rows.filter(({ name, value }) => name || value)
       const names = filled.map(({ name }) => name)
       if (names.includes('') || new Set(names).size < names.length) {
-        context.addIssue({ code: 'custom', message: 'Mỗi thông số cần một tên riêng.' })
+        context.addIssue({ code: 'custom', message: t('Mỗi thông số cần một tên riêng.') })
       }
       return Object.fromEntries(filled.map(({ name, value }) => [name, value]))
     }),
@@ -239,14 +240,14 @@ export const productFormSchema = z.object({
   ),
   options: z.array(
     z.object({
-      name: z.string().trim().min(1, 'Nhập tên.').max(50, 'Nhập tối đa 50 ký tự.'),
+      name: z.string().trim().min(1, t('Nhập tên.')).max(50, t('Nhập tối đa 50 ký tự.')),
       display: z.enum(optionDisplays),
-      values: z.array(z.string().trim().min(1, 'Nhập giá trị.')),
+      values: z.array(z.string().trim().min(1, t('Nhập giá trị.'))),
     }),
   ),
   variants: z
     .array(variantFormSchema.transform(withoutHiddenCost))
-    .min(1, 'Sản phẩm cần ít nhất một biến thể.'),
+    .min(1, t('Sản phẩm cần ít nhất một biến thể.')),
 })
 export type ProductForm = z.input<typeof productFormSchema>
 export type ProductInput = z.output<typeof productFormSchema>

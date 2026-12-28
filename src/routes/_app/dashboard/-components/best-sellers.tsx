@@ -4,11 +4,12 @@ import type { BestSellerOrder, DashboardSummary } from '../../../../features/das
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { formatCount } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
+import { t } from '../../../../lib/text'
 
 export const bestSellerLabels: Record<(typeof bestSellerOrders)[number], string> = {
-  sales: 'Doanh thu',
-  quantity: 'Số lượng',
-  profit: 'Lãi',
+  sales: t('Doanh thu'),
+  quantity: t('Số lượng'),
+  profit: t('Lãi'),
 }
 
 interface BestSellersProps {
@@ -26,8 +27,8 @@ export function BestSellers({ products, by }: BestSellersProps) {
     return (
       <p className="px-card pt-3 pb-card text-sm text-muted-foreground">
         {products.length === 0
-          ? 'Chưa bán được gì trong thời gian này.'
-          : 'Chưa có giá vốn để tính lãi.'}
+          ? t('Chưa bán được gì trong thời gian này.')
+          : t('Chưa có giá vốn để tính lãi.')}
       </p>
     )
   }
@@ -50,7 +51,9 @@ export function BestSellers({ products, by }: BestSellersProps) {
               </AreaLink>
             )}
             <p className="text-muted-foreground">
-              {by === 'quantity' ? formatMoney(sales) : `Đã bán ${formatCount(quantity)}`}
+              {by === 'quantity'
+                ? formatMoney(sales)
+                : t('Đã bán {count}', { count: formatCount(quantity) })}
             </p>
           </div>
           <span className="shrink-0 tabular-nums">

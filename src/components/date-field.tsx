@@ -10,6 +10,7 @@ import { dateBoxLocale } from '../lib/region'
 import { CalendarMonths } from './calendar-months'
 import { LabelledField } from './form-fields'
 import type { FieldProps } from './form-fields'
+import { t } from '../lib/text'
 
 interface DateFieldProps extends FieldProps {
   /** `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` in the shop's time with `pickedTime`. Empty: ''. */
@@ -62,7 +63,7 @@ export function DateField({
           disabled={disabled}
           className="w-auto shrink-0"
         >
-          <DatePickerTrigger aria-label={`Mở lịch: ${field.label}`} />
+          <DatePickerTrigger aria-label={t('Mở lịch: {label}', { label: field.label })} />
           <DatePickerContent aria-label={field.label} align="end">
             <CalendarMonths />
           </DatePickerContent>

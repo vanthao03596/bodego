@@ -14,6 +14,7 @@ import { TrashIcon } from './icons'
 import { toast } from './toaster'
 import { BusyLabel, Card, CardHeader, Skeleton } from './ui'
 import { UnsavedChangesGuard } from './unsaved-changes-guard'
+import { t } from '../lib/text'
 
 /** The top of a page about one record. */
 export function RecordHeader({
@@ -107,11 +108,11 @@ export function FormFooter({
     <div className="sticky bottom-0 z-10 -mx-1 mt-page flex flex-wrap items-center justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
       {error && (
         <p role="alert" className="min-w-0 flex-1 text-sm text-danger">
-          Không lưu được: {errorMessage(error)}
+          {t('Không lưu được: {error}', { error: errorMessage(error) })}
         </p>
       )}
       {onDiscard && dirty && !saving && isOutdated(error) && (
-        <Button onClick={onDiscard}>Bỏ thay đổi, xem bản mới</Button>
+        <Button onClick={onDiscard}>{t('Bỏ thay đổi, xem bản mới')}</Button>
       )}
       {waiting && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -160,13 +161,13 @@ export function DeleteButton({
     <>
       <Button className="text-danger" onClick={() => setConfirming(true)}>
         <TrashIcon />
-        Xóa
+        {t('Xóa')}
       </Button>
       {confirming && (
         <ConfirmDialog
-          title={`Xóa ${name}?`}
+          title={t('Xóa {name}?', { name })}
           description={description}
-          confirmLabel="Xóa"
+          confirmLabel={t('Xóa')}
           pending={busy}
           error={remove.error ? errorMessage(remove.error) : undefined}
           onCancel={() => {
@@ -178,7 +179,7 @@ export function DeleteButton({
               onSuccess: async () => {
                 await leave()
                 // After leaving, so this dialog no longer hides it from screen readers.
-                toast.success(`Đã xóa ${name}.`)
+                toast.success(t('Đã xóa {name}.', { name }))
                 queryClient.removeQueries({ queryKey, exact: true })
               },
             })
@@ -191,7 +192,7 @@ export function DeleteButton({
 
 export function RecordPending({ className = 'max-w-record' }: { className?: string }) {
   return (
-    <div className={cn('space-y-page', className)} role="status" aria-label="Đang tải">
+    <div className={cn('space-y-page', className)} role="status" aria-label={t('Đang tải')}>
       <Skeleton className="h-control-sm w-20" />
       <Skeleton className="h-8 w-64" />
       <div className="grid gap-page lg:grid-cols-aside">

@@ -11,13 +11,14 @@ import {
 } from '../../lib/money'
 import { shopRegion } from '../../lib/region'
 import { findState, partLabel, placeName, statesOf } from '../customers/address'
+import { t } from '../../lib/text'
 
 export const rateBases = ['flat', 'weight', 'subtotal'] as const
 export type RateBasis = (typeof rateBases)[number]
 export const rateBasisLabels: Record<RateBasis, string> = {
-  flat: 'Một giá',
-  weight: 'Theo cân nặng',
-  subtotal: 'Theo giá trị hàng',
+  flat: t('Một giá'),
+  weight: t('Theo cân nặng'),
+  subtotal: t('Theo giá trị hàng'),
 }
 
 const regionSchema = z.object({ country: z.string(), city: z.string() })
@@ -44,14 +45,14 @@ export type Zone = z.infer<typeof zoneSchema>
 
 /** "California", or "Seoul (Hàn Quốc)" outside the shop's country. */
 function describeRegion({ country, city }: Zone['regions'][number]) {
-  if (country === '*') return 'Mọi nơi khác'
+  if (country === '*') return t('Mọi nơi khác')
   if (city === '*') return formatCountry(country)
   const place = placeName(city, country)
   return country === shopRegion().region.country ? place : `${place} (${formatCountry(country)})`
 }
 
 export const describeRegions = (zone: Zone) =>
-  zone.regions.map(describeRegion).join(', ') || 'Chưa có nơi nào'
+  zone.regions.map(describeRegion).join(', ') || t('Chưa có nơi nào')
 
 export function describeMethod(method: Zone['methods'][number]) {
   const prices = method.rates.flatMap(({ price }) => (price === null ? [] : [price]))
@@ -59,18 +60,18 @@ export function describeMethod(method: Zone['methods'][number]) {
   const high = Math.max(...prices)
   const price =
     prices.length === 0
-      ? 'chưa có giá'
+      ? t('chưa có giá')
       : low === high
         ? formatMoney(low)
-        : `${formatMoney(low)} đến ${formatMoney(high)}`
-  return `${method.name}: ${price}${method.active ? '' : ' (tắt)'}`
+        : t('{from} đến {to}', { from: formatMoney(low), to: formatMoney(high) })
+  return `${method.name}: ${price}${method.active ? '' : ` ${t('(tắt)')}`}`
 }
 
 const methodFormSchema = z
   .object({
     /** 0 for one that isn't saved yet. */
     id: z.number(),
-    name: z.string().trim().min(1, 'Nhập tên.').max(100, 'Nhập tối đa 100 ký tự.'),
+    name: z.string().trim().min(1, t('Nhập tên.')).max(100, t('Nhập tối đa 100 ký tự.')),
     active: z.boolean(),
     rateBasis: z.enum(rateBases),
     freeFrom: optionalMoney,
@@ -84,7 +85,7 @@ const methodFormSchema = z
       context.addIssue({
         code: 'custom',
         path: ['maxDays'],
-        message: 'Nhập không ít hơn thời gian nhanh nhất.',
+        message: t('Nhập không ít hơn thời gian nhanh nhất.'),
       })
     }
     // One price is one step that starts at zero.
@@ -95,7 +96,7 @@ const methodFormSchema = z
           context.addIssue({
             code: 'custom',
             path: ['rates', 0, 'price'],
-            message: 'Nhập giá, hoặc 0 nếu miễn phí.',
+            message: t('Nhập giá, hoặc 0 nếu miễn phí.'),
           })
         }
         return { fromValue: 0, price }
@@ -105,7 +106,7 @@ const methodFormSchema = z
         context.addIssue({
           code: 'custom',
           path: ['rates', index, 'fromValue'],
-          message: 'Nhập mức bắt đầu của giá này.',
+          message: t('Nhập mức bắt đầu của giá này.'),
         })
       }
       return { fromValue: from, price }
@@ -114,13 +115,13 @@ const methodFormSchema = z
   })
 
 export const zoneFormSchema = z.object({
-  name: z.string().trim().min(1, 'Nhập tên.').max(100, 'Nhập tối đa 100 ký tự.'),
+  name: z.string().trim().min(1, t('Nhập tên.')).max(100, t('Nhập tối đa 100 ký tự.')),
   regions: z.array(
     z
       .object({
         country: z.string(),
         /** A state by any of its names: the box has "California (CA)". */
-        city: z.string().trim().max(100, 'Nhập tối đa 100 ký tự.'),
+        city: z.string().trim().max(100, t('Nhập tối đa 100 ký tự.')),
       })
       .transform(({ country, city }, context) => {
         if (country === '*' || !city) return { country, city: '*' }
@@ -130,7 +131,7 @@ export const zoneFormSchema = z.object({
           context.addIssue({
             code: 'custom',
             path: ['city'],
-            message: `Chọn ${name} có trong danh sách.`,
+            message: t('Chọn {name} có trong danh sách.', { name }),
           })
         }
         return { country, city: state?.value ?? city }

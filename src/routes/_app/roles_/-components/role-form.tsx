@@ -7,6 +7,7 @@ import type { Role, RoleInput } from '../../../../features/roles/api'
 import { permissionGroups, togglePermission } from '../../../../lib/auth/permissions'
 import type { Permission } from '../../../../lib/auth/permissions'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import { t } from '../../../../lib/text'
 
 interface RoleFormProps {
   values: RoleInput
@@ -35,24 +36,24 @@ export function RoleForm({ values, record, submitLabel, saving, error, onSubmit 
   return (
     <form onSubmit={submit} noValidate>
       <fieldset disabled={saving} className="min-w-0 space-y-page">
-        <FormSection title="Thông tin">
+        <FormSection title={t('Thông tin')}>
           <TextField
-            label="Tên"
+            label={t('Tên')}
             autoComplete="off"
             error={errors.name?.message}
             {...register('name')}
           />
           <TextField
-            label="Mô tả"
+            label={t('Mô tả')}
             autoComplete="off"
-            hint="Hiện khi chọn vai trò cho nhân viên."
+            hint={t('Hiện khi chọn vai trò cho nhân viên.')}
             error={errors.description?.message}
             {...register('description')}
           />
         </FormSection>
         <FormSection
-          title="Được làm gì"
-          description="Quyền đi kèm được chọn giúp bạn: muốn hoàn tiền thì phải xem được đơn."
+          title={t('Được làm gì')}
+          description={t('Quyền đi kèm được chọn giúp bạn: muốn hoàn tiền thì phải xem được đơn.')}
         >
           <Controller
             control={control}

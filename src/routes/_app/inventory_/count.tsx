@@ -29,6 +29,7 @@ import { formatCount, parseCount, tidyCount } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
 import { errorMessage } from '../../../lib/utils'
+import { t } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: inventorySortKeys,
@@ -45,7 +46,7 @@ export const Route = createFileRoute('/_app/inventory_/count')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
   loader: ({ context }) => loadQuery(context.queryClient, allLocationsQuery),
-  head: () => ({ meta: [{ title: pageTitle('Kiểm kho') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Kiểm kho')) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: CountPage,
 })
@@ -63,17 +64,17 @@ function CountPage() {
       <RecordHeader
         back={
           <ButtonLink to="/inventory" variant="ghost" size="sm" className="flush-l">
-            Tồn kho
+            {t('Tồn kho')}
           </ButtonLink>
         }
-        title="Kiểm kho"
-        description="Nhập số đếm được ở kho. Ô để trống giữ nguyên tồn."
+        title={t('Kiểm kho')}
+        description={t('Nhập số đếm được ở kho. Ô để trống giữ nguyên tồn.')}
       />
       {location ? (
         <>
-          <ListToolbar placeholder="Sản phẩm hoặc SKU">
+          <ListToolbar placeholder={t('Sản phẩm hoặc SKU')}>
             <SelectField
-              label="Địa điểm"
+              label={t('Địa điểm // one')}
               options={locations.items.map(({ id, name: label }) => ({ value: String(id), label }))}
               value={String(location.id)}
               onValueChange={(id) =>
@@ -89,9 +90,9 @@ function CountPage() {
         </>
       ) : (
         <EmptyState
-          title="Chưa có địa điểm nào"
-          description="Thêm một địa điểm để có nơi chứa hàng."
-          action={<ButtonLink to="/locations">Địa điểm</ButtonLink>}
+          title={t('Chưa có địa điểm nào')}
+          description={t('Thêm một địa điểm để có nơi chứa hàng.')}
+          action={<ButtonLink to="/locations">{t('Địa điểm')}</ButtonLink>}
         />
       )}
     </div>
@@ -104,7 +105,7 @@ interface Count {
 }
 
 const countError = (text: string) =>
-  text === '' || parseCount(text) <= 1_000_000 ? undefined : 'Nhập từ 0 đến 1.000.000.'
+  text === '' || parseCount(text) <= 1_000_000 ? undefined : t('Nhập từ 0 đến 1.000.000.')
 
 function Counts({ locationId }: { locationId: number }) {
   const params = Route.useSearch()
@@ -149,7 +150,8 @@ function Counts({ locationId }: { locationId: number }) {
           // Another count of the same item has to count.
           setKey(crypto.randomUUID())
           const saved = changed.length - left.length
-          if (saved > 0) toast.success(`Đã cập nhật tồn của ${formatCount(saved)} mặt hàng.`)
+          if (saved > 0)
+            toast.success(t('Đã cập nhật tồn của {count} mặt hàng.', { count: formatCount(saved) }))
         },
       },
     )
@@ -160,7 +162,7 @@ function Counts({ locationId }: { locationId: number }) {
     <div className="space-y-4">
       {refused.length > 0 && (
         <div role="alert" className="text-sm text-danger">
-          <p>Chưa cập nhật được {formatCount(refused.length)} mặt hàng:</p>
+          <p>{t('Chưa cập nhật được {count} mặt hàng:', { count: formatCount(refused.length) })}</p>
           <ul className="list-disc pl-5">
             {refused.map((count) => (
               <li key={count.row.id}>
@@ -172,8 +174,8 @@ function Counts({ locationId }: { locationId: number }) {
       )}
       {data.items.length === 0 ? (
         <EmptyState
-          title="Không có mặt hàng nào"
-          description="Không có kết quả nào khớp với từ khóa."
+          title={t('Không có mặt hàng nào')}
+          description={t('Không có kết quả nào khớp với từ khóa.')}
         />
       ) : (
         <div inert={isPlaceholderData || save.isPending}>
@@ -187,20 +189,23 @@ function Counts({ locationId }: { locationId: number }) {
           />
         </div>
       )}
-      <ListFooter result={data} noun="mặt hàng" />
+      <ListFooter result={data} noun={t('mặt hàng // noun')} />
       {canEdit && (
         <div className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-end justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
           <p role="status" className="mr-auto self-center text-sm">
             {all.length > 0 &&
-              `Đã đếm ${formatCount(all.length)} mặt hàng, ${formatCount(changed.length)} lệch so với hệ thống.`}
+              t('Đã đếm {count} mặt hàng, {changed} lệch so với hệ thống.', {
+                count: formatCount(all.length),
+                changed: formatCount(changed.length),
+              })}
           </p>
           {save.error && (
             <p role="alert" className="self-center text-sm text-danger">
-              Không lưu được: {errorMessage(save.error)}
+              {t('Không lưu được: {error}', { error: errorMessage(save.error) })}
             </p>
           )}
           <ChoiceField
-            label="Lý do"
+            label={t('Lý do')}
             options={adjustmentReasons}
             labels={adjustmentReasonLabels}
             value={reason}
@@ -211,7 +216,7 @@ function Counts({ locationId }: { locationId: number }) {
             disabled={changed.length === 0 || wrong || save.isPending}
             onClick={submit}
           >
-            <BusyLabel busy={save.isPending}>Cập nhật tồn kho</BusyLabel>
+            <BusyLabel busy={save.isPending}>{t('Cập nhật tồn kho')}</BusyLabel>
           </Button>
         </div>
       )}
@@ -239,17 +244,17 @@ function CountSheet({
   const [rows] = useState(items)
   const phone = useIsPhone()
   const columns: Array<SheetColumn<StockRow>> = [
-    { id: 'product', header: 'Sản phẩm', text: name },
+    { id: 'product', header: t('Sản phẩm // one'), text: name },
     ...(phone ? [] : [{ id: 'sku', header: 'SKU', text: (row: StockRow) => row.sku }]),
     {
       id: 'onHand',
-      header: phone ? 'Tồn' : 'Tồn trên hệ thống',
+      header: phone ? t('Tồn') : t('Tồn trên hệ thống'),
       align: 'right',
       text: (row) => formatCount(row.onHand),
     },
     {
       id: 'counted',
-      header: 'Đếm được',
+      header: t('Đếm được'),
       align: 'right',
       className: 'min-w-28',
       text: (row) => counts.get(row.id)?.text ?? '',
@@ -261,8 +266,8 @@ function CountSheet({
         return (
           <span className="ml-2 text-xs text-muted-foreground">
             {delta === 0
-              ? 'khớp'
-              : `${delta > 0 ? 'thừa' : 'thiếu'} ${formatCount(Math.abs(delta))}`}
+              ? t('khớp')
+              : `${delta > 0 ? t('thừa') : t('thiếu')} ${formatCount(Math.abs(delta))}`}
           </span>
         )
       },
@@ -270,7 +275,7 @@ function CountSheet({
   ]
   return (
     <Sheet
-      label="Số đếm được"
+      label={t('Số đếm được')}
       columns={columns}
       rows={rows}
       rowKey={(row) => row.id}

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { wholeDigits } from './format'
 import { moneyWriter, shopRegion } from './region'
 import type { Region } from './region'
+import { t } from './text'
 
 /*
  * The API sends every amount as a whole number of the currency's smallest unit: 150000 is 150.000 ₫
@@ -44,7 +45,7 @@ function bareAmount(text: string) {
   const names = [
     numbers.symbol,
     region.currency,
-    ...(region.currency === 'VND' ? ['vnđ', 'đ'] : []),
+    ...(region.currency === 'VND' ? [t('vnđ'), t('đ')] : []),
   ]
   const bare = text.trim()
   const small = bare.toLowerCase()
@@ -86,7 +87,9 @@ export function tidyMoney(text: string) {
 
 /** What to say about a text that is no amount. */
 export const amountProblem = () =>
-  moneyDigits() === 0 ? 'Nhập số tiền.' : `Nhập số tiền, ví dụ ${moneyText(123_450)}.`
+  moneyDigits() === 0
+    ? t('Nhập số tiền.')
+    : t('Nhập số tiền, ví dụ {example}.', { example: moneyText(123_450) })
 
 /** Form text to a number: null when empty, NaN never gets through. */
 export const optionalMoney = z.string().transform((text, context) => {
@@ -108,7 +111,7 @@ export const optionalWhole = (min = 1) =>
     if (text.trim() === '') return null
     const value = Number(text)
     if (!Number.isInteger(value) || value < min || value > 1_000_000_000) {
-      context.addIssue({ code: 'custom', message: `Nhập số nguyên từ ${min} trở lên.` })
+      context.addIssue({ code: 'custom', message: t('Nhập số nguyên từ {min} trở lên.', { min }) })
     }
     return value
   })

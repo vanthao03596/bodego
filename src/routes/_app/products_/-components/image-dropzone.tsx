@@ -7,6 +7,7 @@ import { toast } from '../../../../components/toaster'
 import { Spinner } from '../../../../components/ui'
 import { cn } from '../../../../lib/utils'
 import type { ImageUpload } from './use-image-uploads'
+import { t } from '../../../../lib/text'
 
 export const MAX_IMAGES = 30
 
@@ -38,13 +39,18 @@ export function ImageDropzone({
       onReject={(rejected) => {
         if (rejected.some(({ reasons }) => reasons.includes('too-many-files')))
           toast.error(
-            multiple ? `Mỗi sản phẩm có tối đa ${MAX_IMAGES} ảnh.` : 'Chỉ thêm được từng ảnh một.',
+            multiple
+              ? t('Mỗi sản phẩm có tối đa {max} ảnh.', { max: MAX_IMAGES })
+              : t('Chỉ thêm được từng ảnh một.'),
           )
         for (const { file, reasons } of rejected)
-          if (reasons.includes('file-type')) toast.error(`${file.name} không phải là ảnh.`)
+          if (reasons.includes('file-type'))
+            toast.error(t('{name} không phải là ảnh.', { name: file.name }))
       }}
       onValueChange={(files) => onFiles(files)}
-      announcement={({ added }) => (added.length > 0 ? `Đang tải lên ${added.length} ảnh.` : null)}
+      announcement={({ added }) =>
+        added.length > 0 ? t('Đang tải lên {count} ảnh.', { count: added.length }) : null
+      }
       className="max-w-none"
     >
       <FileInputDropzone
@@ -108,18 +114,18 @@ export function UploadTile({
               <span className="sr-only">{file.name}: </span>
               {error}
             </p>
-            <Button aria-label={`Thử lại ${file.name}`} onClick={onRetry}>
-              Thử lại
+            <Button aria-label={t('Thử lại {name}', { name: file.name })} onClick={onRetry}>
+              {t('Thử lại')}
             </Button>
           </>
         ) : (
-          <span>{state === 'uploading' ? 'Đang tải lên' : 'Đang chờ'}</span>
+          <span>{state === 'uploading' ? t('Đang tải lên') : t('Đang chờ')}</span>
         )}
         {state !== 'uploading' && (
           <Button
             variant="ghost"
             size="sm"
-            aria-label={`Bỏ ${file.name}`}
+            aria-label={t('Bỏ {name}', { name: file.name })}
             onClick={onDismiss}
             className="absolute top-1 right-1"
           >

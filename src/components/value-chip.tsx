@@ -5,6 +5,7 @@ import { Button } from './button'
 import { CloseIcon } from './icons'
 import { Input } from './input'
 import { Grip } from './sortable'
+import { t } from '../lib/text'
 
 /**
  * One of several values that can be renamed in place, put in order and taken out. It renames when
@@ -36,10 +37,10 @@ export function ValueChip({
   }
   return (
     <span className="flex h-control max-w-full items-center rounded-md border border-input bg-surface">
-      {movable && <Grip label={`Kéo ${value}`} />}
+      {movable && <Grip label={t('Kéo {name}', { name: value })} />}
       {before}
       <Input
-        aria-label={`Giá trị ${value}`}
+        aria-label={t('Giá trị {name}', { name: value })}
         autoComplete="off"
         size={Math.max(draft.length, 2)}
         value={draft}
@@ -55,7 +56,7 @@ export function ValueChip({
       <Button
         variant="ghost"
         size="sm"
-        aria-label={`Bỏ ${value}`}
+        aria-label={t('Bỏ {name}', { name: value })}
         onClick={onRemove}
         className="shrink-0"
       >

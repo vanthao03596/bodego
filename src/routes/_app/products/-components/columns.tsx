@@ -6,17 +6,21 @@ import { formatCount } from '../../../../lib/format'
 import { amountCell, formatMoney } from '../../../../lib/money'
 import type { ProductRow, ProductSortKey } from '../../../../features/products/model'
 import type { ListColumn } from '../../../../components/list'
+import { t } from '../../../../lib/text'
 
 function priceRange({ minPrice, maxPrice }: ProductRow) {
   if (minPrice === null || maxPrice === null) return ''
   if (minPrice === maxPrice) return formatMoney(minPrice)
-  return `${formatMoney(minPrice)} đến ${formatMoney(maxPrice)}`
+  return t('{from} đến {to}', {
+    from: formatMoney(minPrice),
+    to: formatMoney(maxPrice),
+  })
 }
 
 export const columns: Array<ListColumn<ProductRow, ProductSortKey>> = [
   {
     id: 'title',
-    header: 'Sản phẩm',
+    header: t('Sản phẩm // one'),
     sortKey: 'title',
     value: ({ title }) => title,
     cell: (product) => (
@@ -31,7 +35,7 @@ export const columns: Array<ListColumn<ProductRow, ProductSortKey>> = [
   {
     id: 'status',
     phone: 'plain',
-    header: 'Trạng thái',
+    header: t('Trạng thái'),
     value: ({ status }) => productStatusLabels[status],
     cell: ({ status }) => (
       <Badge tone={productStatusTones[status]}>{productStatusLabels[status]}</Badge>
@@ -40,27 +44,27 @@ export const columns: Array<ListColumn<ProductRow, ProductSortKey>> = [
   {
     id: 'category',
     phone: 'plain',
-    header: 'Danh mục',
+    header: t('Danh mục // one'),
     className: 'text-muted-foreground',
     value: ({ category }) => category,
     cell: ({ category }) => category,
   },
   {
     id: 'variants',
-    header: 'Biến thể',
+    header: t('Biến thể'),
     align: 'right',
     value: ({ variantCount }) => variantCount,
     cell: (product) => formatCount(product.variantCount),
   },
   {
     id: 'available',
-    header: 'Có thể bán',
+    header: t('Có thể bán'),
     sortKey: 'available',
     align: 'right',
-    value: ({ available }) => available ?? 'Không theo dõi',
+    value: ({ available }) => available ?? t('Không theo dõi'),
     cell: ({ available }) =>
       available === null ? (
-        <span className="text-muted-foreground">Không theo dõi</span>
+        <span className="text-muted-foreground">{t('Không theo dõi')}</span>
       ) : (
         <span className={available <= 0 ? 'text-danger' : undefined}>{formatCount(available)}</span>
       ),
@@ -68,12 +72,12 @@ export const columns: Array<ListColumn<ProductRow, ProductSortKey>> = [
   {
     id: 'price',
     phone: 'aside',
-    header: 'Giá',
+    header: t('Giá'),
     sortKey: 'price',
     align: 'right',
     value: {
-      'Giá thấp nhất': ({ minPrice }) => amountCell(minPrice),
-      'Giá cao nhất': ({ maxPrice }) => amountCell(maxPrice),
+      [t('Giá thấp nhất')]: ({ minPrice }) => amountCell(minPrice),
+      [t('Giá cao nhất')]: ({ maxPrice }) => amountCell(maxPrice),
     },
     cell: priceRange,
   },

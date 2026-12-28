@@ -11,6 +11,7 @@ import { DownloadIcon } from './icons'
 import type { ListColumn } from './list'
 import { toast } from './toaster'
 import { BusyLabel } from './ui'
+import { t } from '../lib/text'
 
 interface ExportButtonProps<TRow> {
   list: string
@@ -45,16 +46,19 @@ export function ExportButton<TRow>({ list, columns, name, rows }: ExportButtonPr
     onSuccess: ({ items: saved, total }) => {
       if (total > saved.length) {
         toast.error(
-          `File chỉ có ${formatCount(saved.length)} dòng đầu trong ${formatCount(total)} dòng. Hãy lọc bớt rồi xuất từng phần.`,
+          t('File chỉ có {count} dòng đầu trong {total} dòng. Hãy lọc bớt rồi xuất từng phần.', {
+            count: formatCount(saved.length),
+            total: formatCount(total),
+          }),
         )
-      } else toast.success(`Đã xuất ${formatCount(saved.length)} dòng.`)
+      } else toast.success(t('Đã xuất {count} dòng.', { count: formatCount(saved.length) }))
     },
     onError: (error) => toast.error(errorMessage(error)),
   })
   return (
     <Button disabled={save.isPending} onClick={() => save.mutate()}>
       <DownloadIcon />
-      <BusyLabel busy={save.isPending}>Xuất file</BusyLabel>
+      <BusyLabel busy={save.isPending}>{t('Xuất file')}</BusyLabel>
     </Button>
   )
 }

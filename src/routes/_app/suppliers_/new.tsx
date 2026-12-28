@@ -8,9 +8,10 @@ import { pageTitle } from '../../../config/app'
 import { suppliersResource } from '../../../features/suppliers/api'
 import { blankSupplier } from '../../../features/suppliers/model'
 import { SupplierForm } from './-components/supplier-form'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/suppliers_/new')({
-  head: () => ({ meta: [{ title: pageTitle('Thêm nhà cung cấp', 'Nhà cung cấp') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Thêm nhà cung cấp'), t('Nhà cung cấp')) }] }),
   component: NewSupplierPage,
 })
 
@@ -22,21 +23,21 @@ function NewSupplierPage() {
       <RecordHeader
         back={
           <ButtonLink to="/suppliers" variant="ghost" size="sm" className="flush-l">
-            Tất cả nhà cung cấp
+            {t('Tất cả nhà cung cấp')}
           </ButtonLink>
         }
-        title="Thêm nhà cung cấp"
+        title={t('Thêm nhà cung cấp')}
       />
       <SupplierForm
         values={blankSupplier}
-        submitLabel="Thêm nhà cung cấp"
+        submitLabel={t('Thêm nhà cung cấp')}
         // Stays locked after a successful save, until the navigation away unmounts the form.
         saving={create.isPending || create.isSuccess}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async ({ id, name }) => {
-              toast.success(`Đã thêm ${name}.`)
+              toast.success(t('Đã thêm {name}.', { name }))
               await navigate({
                 to: '/suppliers/$supplierId',
                 params: { supplierId: id },

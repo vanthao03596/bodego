@@ -18,6 +18,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { discountsResource } from '../../../features/discounts/api'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: discountSortKeys,
@@ -32,7 +33,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/discounts')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, status: [] })] },
-  head: () => ({ meta: [{ title: pageTitle('Khuyến mãi') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Khuyến mãi')) }] }),
   component: DiscountsLayout,
 })
 
@@ -43,12 +44,12 @@ function DiscountsLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Khuyến mãi"
+        title={t('Khuyến mãi')}
         actions={
           canEdit && (
             <ButtonLink to="/discounts/new" variant="primary">
               <PlusIcon />
-              Thêm khuyến mãi
+              {t('Thêm khuyến mãi')}
             </ButtonLink>
           )
         }
@@ -57,15 +58,15 @@ function DiscountsLayout() {
         list="discounts"
         columns={columns}
         file={{ name: 'khuyen-mai', rows: discountsResource.api.export }}
-        placeholder="Tên hoặc mã"
+        placeholder={t('Tên hoặc mã')}
         filters={[status, method]}
       >
         <ChoiceField
-          label="Cách áp dụng"
+          label={t('Cách áp dụng')}
           options={discountMethods}
           labels={discountMethodLabels}
           value={method}
-          emptyLabel="Mọi cách áp dụng"
+          emptyLabel={t('Mọi cách áp dụng')}
           onValueChange={(next) =>
             navigate({
               search: (prev) => ({ ...prev, method: next, page: 1 }),
@@ -74,7 +75,7 @@ function DiscountsLayout() {
           }
         />
         <FilterChips
-          label="Trạng thái"
+          label={t('Trạng thái')}
           param="status"
           options={discountStatuses}
           labels={discountStatusLabels}

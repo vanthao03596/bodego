@@ -1,15 +1,15 @@
 import { appConfig } from '../config/app'
 import { shopRegion } from './region'
-import type { Language } from './region'
+import { language, t } from './text'
+import type { Language } from './text'
 
 const { locale } = appConfig
 
 const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' })
 const list = new Intl.ListFormat(locale)
 const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-const countryNames = (language: string) =>
-  new Intl.DisplayNames(language, { type: 'region', style: 'short' })
-const countries = { vi: countryNames(locale), en: countryNames('en') }
+const countryNames = (of: Language) => new Intl.DisplayNames(of, { type: 'region', style: 'short' })
+const countries = { vi: countryNames('vi'), en: countryNames('en') }
 const currencyNames = new Intl.DisplayNames(locale, { type: 'currency' })
 
 export const formatCount = (value: number) => shopRegion().numbers.count.format(value)
@@ -17,11 +17,13 @@ export const formatCountCompact = (value: number) => shopRegion().numbers.countC
 /** 0.4 is "40%". */
 export const formatShare = (value: number) => shopRegion().numbers.share.format(value)
 export const formatList = (items: ReadonlyArray<string>) => list.format(items)
-/** A label inside a sentence. */
-export const lowerFirst = (text: string) => text[0].toLowerCase() + text.slice(1)
+/** A label inside a sentence. Leaves "ZIP code" and "SKU" as they are. */
+export const lowerFirst = (text: string) =>
+  /^\p{Lu}{2}/u.test(text) ? text : text[0].toLowerCase() + text.slice(1)
+export const upperFirst = (text: string) => text[0].toUpperCase() + text.slice(1)
 /** "Mỹ" for US. */
-export const formatCountry = (code: string, language: Language = 'vi') =>
-  countries[language].of(code) ?? code
+export const formatCountry = (code: string, inLanguage: Language = language) =>
+  countries[inLanguage].of(code) ?? code
 /** What the shop calls the tax on its sales: "VAT". */
 export const taxName = () => shopRegion().region.taxName
 /** "Đô la Singapore (SGD)" */
@@ -62,11 +64,11 @@ export function formatRelative(iso: string) {
   for (const [unit, size] of units) {
     if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit)
   }
-  return 'vừa xong'
+  return t('vừa xong')
 }
 
 export function formatChange(current: number, previous: number) {
-  if (previous === 0) return current === 0 ? 'Không đổi' : 'Mới'
+  if (previous === 0) return current === 0 ? t('Không đổi') : t('Mới')
   return shopRegion().numbers.change.format((current - previous) / previous)
 }
 
@@ -74,8 +76,9 @@ export function formatChange(current: number, previous: number) {
 export function formatPoints(current: number, previous: number) {
   const points = Math.round((current - previous) * 1000) / 10
   return points === 0
-    ? 'Không đổi'
-    : `${points > 0 ? '+' : ''}${shopRegion().numbers.decimal.format(points)} điểm`
+    ? t('Không đổi')
+    : (points > 0 ? '+' : '') +
+        t('{count} điểm', { count: shopRegion().numbers.decimal.format(points) })
 }
 
 /** What a `DateField` with a time works with: the time in the shop, without a zone. */

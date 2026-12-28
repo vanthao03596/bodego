@@ -8,10 +8,13 @@ import { appConfig, pageTitle } from '../config/app'
 import { homeLink } from '../config/navigation'
 import { auth, useSessionUser } from '../lib/auth/auth'
 import { safeRedirectPath } from '../lib/routing'
+import { t } from '../lib/text'
 
 const loginErrors = {
-  failed: 'Đăng nhập không thành công. Hãy thử lại.',
-  no_access: 'Tài khoản này chưa có quyền truy cập. Nhờ quản trị viên thêm địa chỉ email của bạn.',
+  failed: t('Đăng nhập không thành công. Hãy thử lại.'),
+  no_access: t(
+    'Tài khoản này chưa có quyền truy cập. Nhờ quản trị viên thêm địa chỉ email của bạn.',
+  ),
 }
 
 const loginSearchSchema = z.object({
@@ -31,7 +34,7 @@ export const Route = createFileRoute('/login')({
       ? redirect({ href: destination, replace: true })
       : redirect({ ...homeLink, replace: true })
   },
-  head: () => ({ meta: [{ title: pageTitle('Đăng nhập') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Đăng nhập')) }] }),
   component: LoginPage,
 })
 
@@ -45,11 +48,11 @@ function LoginPage() {
     <main className="grid min-h-dvh place-items-center px-4">
       <div className="w-full max-w-sm">
         <p className="text-sm font-semibold text-link">{appConfig.name}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Đăng nhập</h1>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t('Đăng nhập')}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {search.redirect
-            ? 'Đăng nhập để tiếp tục đến trang bạn cần.'
-            : 'Đăng nhập bằng tài khoản công việc.'}
+            ? t('Đăng nhập để tiếp tục đến trang bạn cần.')
+            : t('Đăng nhập bằng tài khoản công việc.')}
         </p>
         {search.error && (
           <p role="alert" className="mt-4 text-sm text-danger">
@@ -64,7 +67,7 @@ function LoginPage() {
           onClick={() => setLeaving(true)}
         >
           {busy && <Spinner className="size-3.5" />}
-          {busy ? 'Đang đăng nhập' : 'Tiếp tục đăng nhập'}
+          {busy ? t('Đang đăng nhập') : t('Tiếp tục đăng nhập')}
         </ButtonAnchor>
       </div>
     </main>

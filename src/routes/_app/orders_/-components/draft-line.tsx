@@ -13,6 +13,7 @@ import type { Quote } from '../../../../features/orders/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { formatCount } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
+import { t } from '../../../../lib/text'
 
 interface DraftLineProps {
   line: DraftForm['lines'][number]
@@ -64,31 +65,33 @@ export function DraftLine({
         ))}
         {price && (
           <p className="text-muted-foreground">
-            {formatMoney(price.unitPrice)} mỗi sản phẩm
-            {price.discount > 0 && `, giảm ${formatMoney(price.discount)}`}
-            {available !== null && !short && `, còn ${formatCount(available)}`}
+            {t('{amount} mỗi sản phẩm', { amount: formatMoney(price.unitPrice) })}
+            {price.discount > 0 && t(', giảm {amount}', { amount: formatMoney(price.discount) })}
+            {available !== null && !short && t(', còn {count}', { count: formatCount(available) })}
           </p>
         )}
         <p id={shortageId} role="status" className="text-warning">
           {short &&
             (available === 0
-              ? 'Đã hết hàng.'
-              : `Không đủ hàng: chỉ còn ${formatCount(available)} tại một địa điểm.`)}
+              ? t('Đã hết hàng.')
+              : t('Không đủ hàng: chỉ còn {count} tại một địa điểm.', {
+                  count: formatCount(available),
+                }))}
         </p>
         {!noting && (
           <Button
             variant="ghost"
             size="sm"
             className="flush-l"
-            aria-label={`Thêm ghi chú cho ${line.label}`}
+            aria-label={t('Thêm ghi chú cho {name}', { name: line.label })}
             onClick={openNote}
           >
-            Thêm ghi chú
+            {t('Thêm ghi chú')}
           </Button>
         )}
       </div>
       <FormNumberInput
-        aria-label={`Số lượng ${line.label}`}
+        aria-label={t('Số lượng {name}', { name: line.label })}
         aria-describedby={short ? shortageId : undefined}
         invalid={quantityInvalid}
         align="right"
@@ -96,13 +99,18 @@ export function DraftLine({
         control={control}
         name={`lines.${index}.quantity`}
       />
-      <Button variant="ghost" size="sm" aria-label={`Bỏ ${line.label}`} onClick={onRemove}>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={t('Bỏ {name}', { name: line.label })}
+        onClick={onRemove}
+      >
         <CloseIcon />
       </Button>
       {noting && (
         <TextField
-          label={`Ghi chú cho ${line.label}`}
-          placeholder="Ví dụ: tên cần khắc"
+          label={t('Ghi chú cho {name}', { name: line.label })}
+          placeholder={t('Ví dụ: tên cần khắc')}
           autoComplete="off"
           className="w-full"
           error={noteError}

@@ -1,3 +1,5 @@
+import { t } from '../text'
+
 /*
  * What a role can let people do. The API has the same list, in
  * api/internal/auth/permission.go, and is what enforces it. A permission that only
@@ -6,67 +8,67 @@
 
 export const permissionGroups = [
   {
-    label: 'Đơn hàng',
+    label: t('Đơn hàng'),
     permissions: {
-      'orders.view': 'Xem đơn hàng',
-      'orders.edit': 'Tạo và sửa đơn',
-      'orders.pay': 'Ghi nhận thu tiền',
-      'orders.ship': 'Giao hàng',
-      'orders.return': 'Nhận đổi trả',
-      'orders.cancel': 'Hủy đơn, bớt hàng',
-      'orders.refund': 'Hoàn tiền',
+      'orders.view': t('Xem đơn hàng'),
+      'orders.edit': t('Tạo và sửa đơn'),
+      'orders.pay': t('Ghi nhận thu tiền'),
+      'orders.ship': t('Giao hàng // a permission'),
+      'orders.return': t('Nhận đổi trả'),
+      'orders.cancel': t('Hủy đơn, bớt hàng'),
+      'orders.refund': t('Hoàn tiền'),
     },
   },
   {
-    label: 'Khách hàng',
+    label: t('Khách hàng'),
     permissions: {
-      'customers.view': 'Xem khách hàng',
-      'customers.edit': 'Thêm và sửa khách hàng',
-      'customers.delete': 'Xóa khách hàng',
+      'customers.view': t('Xem khách hàng'),
+      'customers.edit': t('Thêm và sửa khách hàng'),
+      'customers.delete': t('Xóa khách hàng'),
     },
   },
   {
-    label: 'Sản phẩm',
+    label: t('Sản phẩm'),
     permissions: {
-      'products.view': 'Xem sản phẩm và bộ sưu tập',
-      'products.edit': 'Thêm và sửa sản phẩm, bộ sưu tập, danh mục, bảng màu',
-      'products.delete': 'Xóa sản phẩm, biến thể còn hàng, bộ sưu tập, danh mục, màu',
+      'products.view': t('Xem sản phẩm và bộ sưu tập'),
+      'products.edit': t('Thêm và sửa sản phẩm, bộ sưu tập, danh mục, bảng màu'),
+      'products.delete': t('Xóa sản phẩm, biến thể còn hàng, bộ sưu tập, danh mục, màu'),
     },
   },
   {
-    label: 'Kho',
+    label: t('Kho'),
     permissions: {
-      'inventory.view': 'Xem tồn kho',
-      'inventory.adjust': 'Kiểm kho và chỉnh tồn',
-      'inventory.transfer': 'Chuyển kho và nhận hàng về kho',
-      'purchases.view': 'Xem đơn nhập, giá nhập và nhà cung cấp',
-      'purchases.edit': 'Tạo và sửa đơn nhập, nhà cung cấp',
+      'inventory.view': t('Xem tồn kho'),
+      'inventory.adjust': t('Kiểm kho và chỉnh tồn'),
+      'inventory.transfer': t('Chuyển kho và nhận hàng về kho'),
+      'purchases.view': t('Xem đơn nhập, giá nhập và nhà cung cấp'),
+      'purchases.edit': t('Tạo và sửa đơn nhập, nhà cung cấp'),
     },
   },
   {
-    label: 'Khuyến mãi và bảng giá',
+    label: t('Khuyến mãi và bảng giá'),
     permissions: {
-      'discounts.view': 'Xem khuyến mãi và bảng giá',
-      'discounts.edit': 'Thêm, sửa và xóa khuyến mãi, bảng giá',
+      'discounts.view': t('Xem khuyến mãi và bảng giá'),
+      'discounts.edit': t('Thêm, sửa và xóa khuyến mãi, bảng giá'),
     },
   },
   {
-    label: 'Báo cáo',
-    permissions: { 'reports.view': 'Xem báo cáo và số liệu bán hàng trên trang tổng quan' },
+    label: t('Báo cáo'),
+    permissions: { 'reports.view': t('Xem báo cáo và số liệu bán hàng trên trang tổng quan') },
   },
   {
-    label: 'Dữ liệu nhạy cảm',
+    label: t('Dữ liệu nhạy cảm'),
     permissions: {
-      'costs.view': 'Xem giá vốn và lãi của đơn, sửa giá vốn nếu sửa được sản phẩm',
-      'contacts.view': 'Xem đầy đủ SĐT, email, địa chỉ khách và ghi chú đơn',
-      export: 'Xuất danh sách ra file',
+      'costs.view': t('Xem giá vốn và lãi của đơn, sửa giá vốn nếu sửa được sản phẩm'),
+      'contacts.view': t('Xem đầy đủ SĐT, email, địa chỉ khách và ghi chú đơn'),
+      export: t('Xuất danh sách ra file'),
     },
   },
   {
-    label: 'Cài đặt',
+    label: t('Cài đặt'),
     permissions: {
-      'settings.edit': 'Sửa kênh bán hàng, vận chuyển, địa điểm, thuế, nhóm khách hàng',
-      'payments.edit': 'Sửa cách khách trả tiền và tài khoản nhận tiền',
+      'settings.edit': t('Sửa kênh bán hàng, vận chuyển, địa điểm, thuế, nhóm khách hàng'),
+      'payments.edit': t('Sửa cách khách trả tiền và tài khoản nhận tiền'),
     },
   },
 ] as const

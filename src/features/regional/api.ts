@@ -1,12 +1,15 @@
 import { mutationOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 
+import { appConfig } from '../../config/app'
 import { http } from '../../lib/api/http'
 import { isOutdated } from '../../lib/crud/seen'
 import { formatCountry, formatCurrency } from '../../lib/format'
 import { loadPhoneNumbers } from '../../lib/phone'
-import { applyRegion, dateFormats, languages, timeFormats } from '../../lib/region'
-import type { DateFormat, Language, Region, TimeFormat } from '../../lib/region'
+import { applyRegion, dateFormats, timeFormats } from '../../lib/region'
+import type { DateFormat, Region, TimeFormat } from '../../lib/region'
+import { languages, t } from '../../lib/text'
+import type { Language } from '../../lib/text'
 
 /** What the form asks for. */
 export const regionFormSchema = z.object({
@@ -58,7 +61,7 @@ export const countriesQuery = queryOptions({
 })
 
 const byLabel = (one: { label: string }, other: { label: string }) =>
-  one.label.localeCompare(other.label, 'vi')
+  one.label.localeCompare(other.label, appConfig.locale)
 
 /** Vietnam first, as the API sends it, and the others by name. */
 export const countryOptions = (countries: ReadonlyArray<Country>) => {
@@ -75,8 +78,8 @@ export const currencyOptions = (countries: ReadonlyArray<Country>) =>
     .sort(byLabel)
 
 export const languageLabels: Record<Language, string> = {
-  vi: 'Tiếng Việt',
-  en: 'Tiếng Anh',
+  vi: t('Tiếng Việt'),
+  en: t('Tiếng Anh'),
 }
 export const dateFormatLabels: Record<DateFormat, string> = {
   'dd/MM/yyyy': '28/12/2026',
@@ -87,7 +90,7 @@ export const dateFormatLabels: Record<DateFormat, string> = {
 }
 export const timeFormatLabels: Record<TimeFormat, string> = {
   '24h': '14:30',
-  '12h': '2:30 CH',
+  '12h': `2:30 ${t('CH')}`,
 }
 
 /** A city or two for every time that a clock can show, by names that everyone's software knows. */
@@ -98,13 +101,13 @@ const zones: Record<string, string> = {
   'America/Phoenix': 'Arizona',
   'America/Denver': 'Denver',
   'America/Chicago': 'Chicago, Houston, Dallas',
-  'America/Mexico_City': 'Thành phố Mexico',
+  'America/Mexico_City': t('Thành phố Mexico'),
   'America/New_York': 'New York, Washington, Toronto',
   'America/Halifax': 'Halifax',
   'America/St_Johns': 'Newfoundland',
-  'America/Sao_Paulo': 'São Paulo, Rio de Janeiro',
+  'America/Sao_Paulo': t('São Paulo, Rio de Janeiro'),
   'Atlantic/Azores': 'Azores',
-  UTC: 'Giờ quốc tế (UTC)',
+  UTC: t('Giờ quốc tế (UTC)'),
   'Europe/London': 'London, Dublin',
   'Europe/Paris': 'Paris, Berlin, Praha, Warszawa',
   'Europe/Athens': 'Athens, Helsinki, Kyiv',
@@ -118,12 +121,12 @@ const zones: Record<string, string> = {
   'Asia/Kathmandu': 'Kathmandu',
   'Asia/Dhaka': 'Dhaka',
   'Asia/Yangon': 'Yangon',
-  'Asia/Ho_Chi_Minh': 'Hà Nội, TP. Hồ Chí Minh',
-  'Asia/Bangkok': 'Bangkok, Phnom Penh, Viêng Chăn',
+  'Asia/Ho_Chi_Minh': t('Hà Nội, TP. Hồ Chí Minh'),
+  'Asia/Bangkok': t('Bangkok, Phnom Penh, Viêng Chăn'),
   'Asia/Jakarta': 'Jakarta',
   'Asia/Singapore': 'Singapore, Kuala Lumpur, Manila',
-  'Asia/Shanghai': 'Bắc Kinh, Thượng Hải, Hồng Kông',
-  'Asia/Taipei': 'Đài Bắc',
+  'Asia/Shanghai': t('Bắc Kinh, Thượng Hải, Hồng Kông'),
+  'Asia/Taipei': t('Đài Bắc'),
   'Australia/Perth': 'Perth',
   'Asia/Seoul': 'Seoul',
   'Asia/Tokyo': 'Tokyo, Osaka',
@@ -131,7 +134,7 @@ const zones: Record<string, string> = {
   'Australia/Adelaide': 'Adelaide',
   'Australia/Brisbane': 'Brisbane',
   'Australia/Sydney': 'Sydney, Melbourne',
-  'Pacific/Noumea': 'Nouméa',
+  'Pacific/Noumea': t('Nouméa'),
   'Pacific/Auckland': 'Auckland',
   'Pacific/Apia': 'Apia',
 }

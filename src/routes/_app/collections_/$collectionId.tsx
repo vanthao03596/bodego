@@ -13,6 +13,7 @@ import { CollectionForm } from './-components/collection-form'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/collections_/$collectionId')({
   params: {
@@ -30,14 +31,16 @@ export const Route = createFileRoute('/_app/collections_/$collectionId')({
     return collection
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData ? loaderData.title : 'Bộ sưu tập', 'Bộ sưu tập') }],
+    meta: [
+      { title: pageTitle(loaderData ? loaderData.title : t('Bộ sưu tập // one'), t('Bộ sưu tập')) },
+    ],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Không tìm thấy bộ sưu tập"
-      description="Không có bộ sưu tập nào với mã này. Có thể nó đã bị xóa."
-      action={<ButtonLink to="/collections">Tất cả bộ sưu tập</ButtonLink>}
+      title={t('Không tìm thấy bộ sưu tập')}
+      description={t('Không có bộ sưu tập nào với mã này. Có thể nó đã bị xóa.')}
+      action={<ButtonLink to="/collections">{t('Tất cả bộ sưu tập')}</ButtonLink>}
     />
   ),
   component: CollectionPage,
@@ -56,7 +59,7 @@ function CollectionPage() {
       <RecordHeader
         back={
           <ButtonLink to="/collections" variant="ghost" size="sm" className="flush-l">
-            Tất cả bộ sưu tập
+            {t('Tất cả bộ sưu tập')}
           </ButtonLink>
         }
         title={name}
@@ -65,7 +68,7 @@ function CollectionPage() {
             <DeleteButton
               needs="products.delete"
               name={name}
-              description="Sản phẩm trong đó vẫn còn. Không thể hoàn tác thao tác này."
+              description={t('Sản phẩm trong đó vẫn còn. Không thể hoàn tác thao tác này.')}
               mutation={collectionsResource.mutations.remove(record.id)}
               queryKey={recordQuery.queryKey}
               leave={() => navigate({ to: '/collections', ignoreBlocker: true })}
@@ -76,7 +79,7 @@ function CollectionPage() {
       <CollectionForm
         values={toCollectionForm(record)}
         collection={record}
-        submitLabel="Lưu thay đổi"
+        submitLabel={t('Lưu thay đổi')}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset, opened) =>
@@ -85,7 +88,7 @@ function CollectionPage() {
             {
               onSuccess: (saved) => {
                 reset(toCollectionForm(saved))
-                toast.success(`Đã lưu ${saved.title}.`)
+                toast.success(t('Đã lưu {name}.', { name: saved.title }))
               },
             },
           )

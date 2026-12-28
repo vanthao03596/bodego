@@ -11,6 +11,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { draftsResource } from '../../../features/orders/api'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: draftSortKeys,
@@ -22,7 +23,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/drafts')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, kind: 'draft' })] },
-  head: () => ({ meta: [{ title: pageTitle('Đơn nháp và giỏ hàng') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Đơn nháp và giỏ hàng')) }] }),
   component: DraftsLayout,
 })
 
@@ -32,22 +33,22 @@ function DraftsLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Đơn nháp và giỏ hàng"
+        title={t('Đơn nháp và giỏ hàng')}
         description={
           kind === 'draft'
-            ? 'Đơn nhân viên đã tạo dở và có thể hoàn tất.'
-            : 'Khách còn hàng trong giỏ và cách liên hệ.'
+            ? t('Đơn nhân viên đã tạo dở và có thể hoàn tất.')
+            : t('Khách còn hàng trong giỏ và cách liên hệ.')
         }
         actions={
           canEdit && (
             <ButtonLink to="/orders/new" variant="primary">
               <PlusIcon />
-              Tạo đơn hàng
+              {t('Tạo đơn hàng')}
             </ButtonLink>
           )
         }
       />
-      <SegmentedControl label="Nội dung hiển thị">
+      <SegmentedControl label={t('Nội dung hiển thị')}>
         {draftKinds.map((value) => (
           <SegmentLink
             key={value}
@@ -64,7 +65,7 @@ function DraftsLayout() {
         list="drafts"
         columns={columns}
         file={{ name: 'don-nhap', rows: draftsResource.api.export }}
-        placeholder="Tên, email hoặc số điện thoại"
+        placeholder={t('Tên, email hoặc số điện thoại')}
       />
       <Outlet />
     </div>

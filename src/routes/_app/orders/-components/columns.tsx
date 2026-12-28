@@ -11,11 +11,12 @@ import { placeName, shopPlaceLabel } from '../../../../features/customers/addres
 import { orderStatusNames } from '../../../../features/orders/model'
 import type { OrderRow, OrderSortKey } from '../../../../features/orders/model'
 import type { ListColumn } from '../../../../components/list'
+import { t } from '../../../../lib/text'
 
 const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
   {
     id: 'number',
-    header: 'Đơn hàng',
+    header: t('Đơn hàng // one'),
     value: ({ number }) => number,
     cell: (order) => (
       <RowLink to="/orders/$orderId" params={{ orderId: order.id }}>
@@ -26,7 +27,7 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
   {
     id: 'createdAt',
     phone: 'plain',
-    header: 'Ngày',
+    header: t('Ngày'),
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-muted-foreground',
@@ -36,11 +37,11 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
   {
     id: 'customer',
     phone: 'plain',
-    header: 'Khách hàng',
+    header: t('Khách hàng // one'),
     sortKey: 'customer',
     value: {
-      'Khách hàng': ({ customer }) => customer,
-      'Số điện thoại': ({ phone }) => phone && formatPhone(phone),
+      [t('Khách hàng // one')]: ({ customer }) => customer,
+      [t('Số điện thoại')]: ({ phone }) => phone && formatPhone(phone),
     },
     cell: ({ customer, phone }) => (
       <span className="gap-x-2 md:flex md:flex-wrap">
@@ -54,17 +55,17 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
   {
     id: 'status',
     phone: 'plain',
-    header: 'Trạng thái',
+    header: t('Trạng thái'),
     value: {
-      'Thanh toán': (order) => orderStatusNames(order).financial,
-      'Giao hàng': (order) => orderStatusNames(order).fulfillment,
-      'Trả hàng': (order) => orderStatusNames(order).returned,
+      [t('Thanh toán')]: (order) => orderStatusNames(order).financial,
+      [t('Giao hàng')]: (order) => orderStatusNames(order).fulfillment,
+      [t('Trả hàng')]: (order) => orderStatusNames(order).returned,
     },
     cell: (order) => <OrderStatus order={order} />,
   },
   {
     id: 'items',
-    header: 'Số lượng',
+    header: t('Số lượng'),
     align: 'right',
     value: ({ itemCount }) => itemCount,
     cell: (order) => <QuickView order={order} />,
@@ -72,7 +73,7 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
   {
     id: 'total',
     phone: 'aside',
-    header: 'Tổng cộng',
+    header: t('Tổng cộng'),
     sortKey: 'total',
     sortFirst: 'desc',
     align: 'right',
@@ -81,7 +82,7 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
   },
   {
     id: 'profit',
-    header: 'Lãi gộp',
+    header: t('Lãi gộp'),
     startsHidden: true,
     align: 'right',
     value: ({ profit }) => amountCell(profit),
@@ -89,28 +90,28 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
   },
   {
     id: 'channel',
-    header: 'Kênh bán',
+    header: t('Kênh bán'),
     startsHidden: true,
     value: ({ channel }) => channel,
     cell: ({ channel }) => channel,
   },
   {
     id: 'staff',
-    header: 'Nhân viên tạo',
+    header: t('Nhân viên tạo'),
     startsHidden: true,
     value: ({ staff }) => staff,
     cell: ({ staff }) => staff,
   },
   {
     id: 'city',
-    header: 'Tỉnh thành',
+    header: t('Tỉnh thành'),
     startsHidden: true,
     value: ({ city }) => city && placeName(city),
     cell: ({ city }) => city && placeName(city),
   },
   {
     id: 'note',
-    header: 'Ghi chú',
+    header: t('Ghi chú'),
     startsHidden: true,
     className: 'max-w-64',
     value: ({ note }) => note,

@@ -13,6 +13,7 @@ import type { Column } from './data-table'
 import { PlusIcon } from './icons'
 import { toast } from './toaster'
 import { EmptyState, PageHeader } from './ui'
+import { t } from '../lib/text'
 
 interface SimpleListProps<T> {
   /** What it takes to add and change these, and to delete them. */
@@ -49,7 +50,7 @@ export function SimpleList<T extends { id: number; name: string }>({
   const actions: Column<T> = {
     id: 'actions',
     phone: 'plain',
-    header: <span className="sr-only">Thao tác</span>,
+    header: <span className="sr-only">{t('Thao tác')}</span>,
     align: 'right',
     cell: (record) => (
       <span className="inline-flex gap-1 max-md:flush-l md:flush-r">
@@ -58,20 +59,20 @@ export function SimpleList<T extends { id: number; name: string }>({
             variant="ghost"
             size="sm"
             data-row-action
-            aria-label={`Sửa ${record.name}`}
+            aria-label={t('Sửa {name}', { name: record.name })}
             onClick={() => setEditing(record)}
           >
-            Sửa
+            {t('Sửa')}
           </Button>
         )}
         {canRemove && (
           <Button
             variant="ghost"
             size="sm"
-            aria-label={`Xóa ${record.name}`}
+            aria-label={t('Xóa {name}', { name: record.name })}
             onClick={() => setDeleting(record)}
           >
-            Xóa
+            {t('Xóa')}
           </Button>
         )}
       </span>
@@ -87,13 +88,13 @@ export function SimpleList<T extends { id: number; name: string }>({
           canEdit && (
             <Button variant="primary" onClick={() => setEditing('new')}>
               <PlusIcon />
-              Thêm {noun}
+              {t('Thêm {noun}', { noun })}
             </Button>
           )
         }
       />
       {rows.length === 0 ? (
-        <EmptyState title={`Chưa có ${noun} nào`} />
+        <EmptyState title={t('Chưa có {noun} nào', { noun })} />
       ) : (
         <DataTable
           caption={title}
@@ -129,9 +130,9 @@ function DeleteDialog({
   const remove = useMutation(mutation)
   return (
     <ConfirmDialog
-      title={`Xóa ${name}?`}
+      title={t('Xóa {name}?', { name })}
       description={description}
-      confirmLabel="Xóa"
+      confirmLabel={t('Xóa')}
       pending={remove.isPending}
       error={remove.error ? errorMessage(remove.error) : undefined}
       onCancel={onClose}
@@ -139,7 +140,7 @@ function DeleteDialog({
         remove.mutate(undefined, {
           onSuccess: () => {
             onClose()
-            toast.success(`Đã xóa ${name}.`)
+            toast.success(t('Đã xóa {name}.', { name }))
           },
         })
       }

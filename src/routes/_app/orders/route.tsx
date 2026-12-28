@@ -31,6 +31,7 @@ import { useOpenView } from '../../../lib/list-settings'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { useOrderColumns } from './-components/columns'
 import { useReportFilters } from './-components/report-filters'
+import { t } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: orderSortKeys,
@@ -58,15 +59,17 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/orders')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
-  head: () => ({ meta: [{ title: pageTitle('Đơn hàng') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Đơn hàng')) }] }),
   component: OrdersLayout,
 })
 
 /** "01/12/2026 đến 25/12/2026". A link can hold only one of the two days. */
 function describeDays(from: string | undefined, to: string | undefined) {
   if (from === to && from) return formatDay(from)
-  if (!from) return `đến ${formatDay(to ?? '')}`
-  return to ? `${formatDay(from)} đến ${formatDay(to)}` : `từ ${formatDay(from)}`
+  if (!from) return t('đến {price}', { price: formatDay(to ?? '') })
+  return to
+    ? t('{from} đến {to}', { from: formatDay(from), to: formatDay(to) })
+    : t('từ {from}', { from: formatDay(from) })
 }
 
 function OrdersLayout() {
@@ -84,7 +87,7 @@ function OrdersLayout() {
     search: { needs?: OrderNeed; delivery?: DeliveryStatus }
     count?: number
   }> = [
-    { label: 'Tất cả', search: {} },
+    { label: t('Tất cả'), search: {} },
     { label: orderNeedLabels.shipping, search: { needs: 'shipping' }, count: counts?.shipping },
     { label: orderNeedLabels.payment, search: { needs: 'payment' }, count: counts?.payment },
     {
@@ -106,56 +109,61 @@ function OrdersLayout() {
   const open = saved ? tabs[0] : tab
   const applied: Array<AppliedFilter> = []
   if (needs && needs !== open.search.needs) {
-    applied.push({ label: 'Việc cần làm', value: orderNeedLabels[needs], params: ['needs'] })
+    applied.push({ label: t('Việc cần làm'), value: orderNeedLabels[needs], params: ['needs'] })
   }
   if (state) {
-    applied.push({ label: 'Trạng thái', value: orderStateLabels[state], params: ['state'] })
+    applied.push({ label: t('Trạng thái'), value: orderStateLabels[state], params: ['state'] })
   }
   if (financial) {
-    applied.push({ label: 'Thanh toán', value: financialLabels[financial], params: ['financial'] })
+    applied.push({
+      label: t('Thanh toán'),
+      value: financialLabels[financial],
+      params: ['financial'],
+    })
   }
   if (fulfillment) {
     applied.push({
-      label: 'Gửi hàng',
+      label: t('Gửi hàng'),
       value: fulfillmentLabels[fulfillment],
       params: ['fulfillment'],
     })
   }
   if (delivery && !open.search.delivery) {
     applied.push({
-      label: 'Giao đến khách',
+      label: t('Giao đến khách'),
       value: deliveryLabels[delivery],
       params: ['delivery'],
     })
   }
   if (channelId) {
     applied.push({
-      label: 'Kênh',
-      value: channels?.items.find(({ id }) => id === channelId)?.name ?? `số ${channelId}`,
+      label: t('Kênh'),
+      value:
+        channels?.items.find(({ id }) => id === channelId)?.name ?? t('số {id}', { id: channelId }),
       params: ['channelId'],
     })
   }
   if (staffId) {
     applied.push({
-      label: 'Nhân viên tạo',
-      value: staff?.items.find(({ id }) => id === staffId)?.name ?? `số ${staffId}`,
+      label: t('Nhân viên tạo'),
+      value: staff?.items.find(({ id }) => id === staffId)?.name ?? t('số {id}', { id: staffId }),
       params: ['staffId'],
     })
   }
   applied.push(...useReportFilters())
   if (from ?? to) {
-    applied.push({ label: 'Ngày đặt', value: describeDays(from, to), params: ['from', 'to'] })
+    applied.push({ label: t('Ngày đặt'), value: describeDays(from, to), params: ['from', 'to'] })
   }
 
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Đơn hàng"
+        title={t('Đơn hàng')}
         actions={
           canEdit && (
             <ButtonLink to="/orders/new" variant="primary">
               <PlusIcon />
-              Tạo đơn hàng
+              {t('Tạo đơn hàng')}
             </ButtonLink>
           )
         }
@@ -164,15 +172,15 @@ function OrdersLayout() {
         list="orders"
         columns={columns}
         file={{ name: 'don-hang', rows: ordersResource.api.export }}
-        tabs={{ label: 'Đơn hàng theo việc cần làm', views }}
-        placeholder="Tên, SĐT, mã đơn, vận đơn"
+        tabs={{ label: t('Đơn hàng theo việc cần làm'), views }}
+        placeholder={t('Tên, SĐT, mã đơn, vận đơn')}
         view={open.search}
         more={{
           applied,
           fields: (
             <>
               <FilterChips
-                label="Trạng thái"
+                label={t('Trạng thái')}
                 param="state"
                 // Only links from the overview ask for this one; it isn't worth a chip of its own.
                 options={orderStates.filter((option) => option !== 'valid' || state === 'valid')}
@@ -180,29 +188,29 @@ function OrdersLayout() {
                 value={state}
               />
               <SelectFilter
-                label="Thanh toán"
+                label={t('Thanh toán')}
                 param="financial"
                 options={financialStatuses}
                 labels={financialLabels}
                 value={financial}
               />
               <SelectFilter
-                label="Gửi hàng"
+                label={t('Gửi hàng')}
                 param="fulfillment"
                 options={fulfillmentStatuses}
                 labels={fulfillmentLabels}
                 value={fulfillment}
               />
               <SelectFilter
-                label="Giao đến khách"
+                label={t('Giao đến khách')}
                 param="delivery"
                 options={deliveryStatuses}
                 labels={deliveryLabels}
                 value={delivery}
               />
               <RecordField
-                label="Kênh bán hàng"
-                emptyLabel="Tất cả"
+                label={t('Kênh bán hàng // one')}
+                emptyLabel={t('Tất cả')}
                 options={channels?.items ?? []}
                 value={channelId}
                 onValueChange={(id) =>
@@ -214,8 +222,8 @@ function OrdersLayout() {
               />
               {staff && (staff.items.length > 0 || staffId !== undefined) && (
                 <RecordField
-                  label="Nhân viên tạo"
-                  emptyLabel="Tất cả"
+                  label={t('Nhân viên tạo')}
+                  emptyLabel={t('Tất cả')}
                   options={staff.items}
                   value={staffId}
                   onValueChange={(id) =>
@@ -227,7 +235,7 @@ function OrdersLayout() {
                 />
               )}
               <DateRangeFilter
-                label="Ngày đặt"
+                label={t('Ngày đặt')}
                 params={{ from: 'from', to: 'to' }}
                 from={from}
                 to={to}

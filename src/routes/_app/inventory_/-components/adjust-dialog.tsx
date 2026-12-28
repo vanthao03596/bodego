@@ -11,13 +11,14 @@ import { useZodForm } from '../../../../lib/use-zod-form'
 import { inventoryResource } from '../../../../features/inventory/api'
 import { adjustmentReasonLabels, adjustmentReasons } from '../../../../features/inventory/model'
 import type { AdjustmentReason, InventoryItem } from '../../../../features/inventory/model'
+import { t } from '../../../../lib/text'
 
 const formSchema = z.object({
-  locationId: z.coerce.number<string>().int().positive('Chọn một địa điểm.'),
+  locationId: z.coerce.number<string>().int().positive(t('Chọn một địa điểm.')),
   delta: z.string().transform((text, context) => {
     const delta = Number(text.trim().replace('−', '-'))
     if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1_000_000) {
-      context.addIssue({ code: 'custom', message: 'Nhập số lượng cần thêm, hoặc -3 để bớt 3.' })
+      context.addIssue({ code: 'custom', message: t('Nhập số lượng cần thêm, hoặc -3 để bớt 3.') })
     }
     return delta
   }),
@@ -44,7 +45,7 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
     values: { locationId: String(item.levels[0]?.locationId ?? ''), delta: '', reason: 'received' },
     serverError: adjust.error,
     onSubmit: (values) =>
-      adjust.mutate({ key, ...values }, closeWith(onClose, 'Đã cập nhật tồn kho.')),
+      adjust.mutate({ key, ...values }, closeWith(onClose, t('Đã cập nhật tồn kho.'))),
   })
   const [locationId, delta] = watch(['locationId', 'delta'])
   const level = item.levels.find((other) => String(other.locationId) === locationId)
@@ -52,15 +53,15 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
 
   return (
     <FormDialog
-      title="Điều chỉnh tồn kho"
-      submitLabel="Điều chỉnh"
+      title={t('Điều chỉnh tồn kho')}
+      submitLabel={t('Điều chỉnh // a button')}
       pending={adjust.isPending}
       error={adjust.error}
       onSubmit={submit}
       onClose={onClose}
     >
       <FormSelectField
-        label="Địa điểm"
+        label={t('Địa điểm // one')}
         control={control}
         name="locationId"
         options={item.levels.map((other) => ({
@@ -70,14 +71,17 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
         error={errors.locationId?.message}
       />
       <FormNumberField
-        label="Thêm hoặc bớt"
+        label={t('Thêm hoặc bớt')}
         control={control}
         name="delta"
         negative
-        placeholder="10 hoặc -3"
+        placeholder={t('10 hoặc -3')}
         hint={
           level &&
-          `Có thể bán: hiện có ${formatCount(level.available)}, sau điều chỉnh còn ${formatCount(after)}.`
+          t('Có thể bán: hiện có {available}, sau điều chỉnh còn {after}.', {
+            available: formatCount(level.available),
+            after: formatCount(after),
+          })
         }
         error={errors.delta?.message}
       />
@@ -86,7 +90,7 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
         name="reason"
         render={({ field: { onChange, ...field } }) => (
           <ChoiceField
-            label="Lý do"
+            label={t('Lý do')}
             options={adjustmentReasons}
             labels={adjustmentReasonLabels}
             onValueChange={onChange}

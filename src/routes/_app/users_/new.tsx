@@ -10,10 +10,11 @@ import { usersResource } from '../../../features/users/api'
 import type { UserFormValues } from '../../../features/users/model'
 import { loadQuery } from '../../../lib/route-loading'
 import { UserForm } from './-components/user-form'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/users_/new')({
   loader: ({ context }) => loadQuery(context.queryClient, allRolesQuery),
-  head: () => ({ meta: [{ title: pageTitle('Thêm nhân viên', 'Nhân viên') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Thêm nhân viên'), t('Nhân viên')) }] }),
   component: NewUserPage,
 })
 
@@ -32,23 +33,25 @@ function NewUserPage() {
       <RecordHeader
         back={
           <ButtonLink to="/users" variant="ghost" size="sm" className="flush-l">
-            Tất cả nhân viên
+            {t('Tất cả nhân viên')}
           </ButtonLink>
         }
-        title="Thêm nhân viên"
-        description="Từ giờ người này đăng nhập được bằng địa chỉ email này. Hệ thống không gửi email, nên bạn hãy báo cho họ."
+        title={t('Thêm nhân viên')}
+        description={t(
+          'Từ giờ người này đăng nhập được bằng địa chỉ email này. Hệ thống không gửi email, nên bạn hãy báo cho họ.',
+        )}
       />
       <UserForm
         values={blankUser}
-        submitLabel={create.isPending || create.isSuccess ? 'Đang thêm' : 'Thêm nhân viên'}
+        submitLabel={create.isPending || create.isSuccess ? t('Đang thêm') : t('Thêm nhân viên')}
         // Stays locked after a successful save, until the navigation away unmounts the form.
         saving={create.isPending || create.isSuccess}
         error={create.error}
-        cancel={<ButtonLink to="/users">Hủy</ButtonLink>}
+        cancel={<ButtonLink to="/users">{t('Hủy')}</ButtonLink>}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (user) => {
-              toast.success(`Đã thêm ${user.name}.`)
+              toast.success(t('Đã thêm {name}.', { name: user.name }))
               await navigate({
                 to: '/users/$userId',
                 params: { userId: user.id },

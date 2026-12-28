@@ -10,6 +10,7 @@ import { useZodForm } from '../../../../lib/use-zod-form'
 import { allRolesQuery } from '../../../../features/roles/api'
 import { userInputSchema, userStatusLabels, userStatuses } from '../../../../features/users/model'
 import type { UserFormValues, UserInput, UserUpdate } from '../../../../features/users/model'
+import { t } from '../../../../lib/text'
 
 interface UserFormProps {
   /** The user being edited, or blank values. Unedited fields follow it when it changes. */
@@ -51,7 +52,7 @@ export function UserForm({
           {/* Native inputs take `register`; a component with its own value and
               change props goes through `Controller`. */}
           <TextField
-            label="Tên"
+            label={t('Tên')}
             autoComplete="off"
             error={errors.name?.message}
             {...register('name')}
@@ -69,7 +70,7 @@ export function UserForm({
             name="roleId"
             render={({ field: { onChange, ...field }, fieldState }) => (
               <RecordField
-                label="Vai trò"
+                label={t('Vai trò // one')}
                 options={roles.items}
                 hint={roles.items.find(({ id }) => id === field.value)?.description}
                 error={fieldState.error?.message}
@@ -77,7 +78,7 @@ export function UserForm({
                 {...field}
                 // A new one has no role yet.
                 value={field.value || null}
-                emptyLabel={field.value ? undefined : 'Chọn vai trò'}
+                emptyLabel={field.value ? undefined : t('Chọn vai trò')}
               />
             )}
           />
@@ -86,7 +87,7 @@ export function UserForm({
             name="status"
             render={({ field: { onChange, ...field }, fieldState }) => (
               <ChoiceField
-                label="Trạng thái"
+                label={t('Trạng thái')}
                 options={userStatuses}
                 labels={userStatusLabels}
                 error={fieldState.error?.message}

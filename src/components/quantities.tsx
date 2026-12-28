@@ -7,6 +7,7 @@ import { formatCount } from '../lib/format'
 import { cn } from '../lib/utils'
 import { Input } from './input'
 import { NumberInput } from './number-input'
+import { t } from '../lib/text'
 
 interface QuantityRow {
   key: number
@@ -54,17 +55,25 @@ export function useQuantities(
     /** Counts one of the product with this SKU. */
     scan: (code: string): Scanned => {
       const matches = rows.filter(({ sku }) => sku?.trim().toLowerCase() === code.toLowerCase())
-      if (matches.length === 0) return { ok: false, message: `${code} không có trong danh sách.` }
+      if (matches.length === 0)
+        return { ok: false, message: t('{code} không có trong danh sách.', { code }) }
       const countOf = (row: QuantityRow) => (counting ? Number(of(row)) || 0 : 0)
       const row =
         matches.find((match) => countOf(match) < match.max) ?? (over ? matches[0] : undefined)
-      if (!row) return { ok: false, message: `${matches[0].label} đã đủ số lượng.` }
+      if (!row)
+        return { ok: false, message: t('{label} đã đủ số lượng.', { label: matches[0].label }) }
       const next = countOf(row) + 1
       setTexts((prev) => ({ ...(counting && prev), [row.key]: String(next) }))
       setCounting(true)
       // Counted, but worth a look: it could be the same one twice.
       if (next > row.max) {
-        return { ok: false, message: `${row.label}: dư ${formatCount(next - row.max)} món.` }
+        return {
+          ok: false,
+          message: t('{label}: dư {count} món.', {
+            label: row.label,
+            count: formatCount(next - row.max),
+          }),
+        }
       }
       return {
         ok: true,
@@ -124,13 +133,13 @@ export function ScanField({ quantities }: { quantities: Quantity }) {
   return (
     <div className="grid gap-2 rounded-md bg-muted p-3">
       <Field>
-        <FieldLabel>Quét mã SKU</FieldLabel>
+        <FieldLabel>{t('Quét mã SKU')}</FieldLabel>
         <Input
           ref={input}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          placeholder="Quét từng món, hoặc gõ SKU rồi nhấn Enter"
+          placeholder={t('Quét từng món, hoặc gõ SKU rồi nhấn Enter')}
           value={code}
           onValueChange={setCode}
           onKeyDown={(event) => {
@@ -154,7 +163,7 @@ export function ScanField({ quantities }: { quantities: Quantity }) {
         </p>
         {counting && (
           <span className="flex items-center gap-3 tabular-nums">
-            Đã đếm {formatCount(count)}/{formatCount(total)}
+            {t('Đã đếm {count}/{total}', { count: formatCount(count), total: formatCount(total) })}
             <Button
               size="sm"
               variant="ghost"
@@ -163,7 +172,7 @@ export function ScanField({ quantities }: { quantities: Quantity }) {
                 setLast(null)
               }}
             >
-              Điền đủ tất cả
+              {t('Điền đủ tất cả')}
             </Button>
           </span>
         )}

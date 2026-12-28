@@ -9,6 +9,7 @@ import { cn } from '../lib/utils'
 import { Button } from './button'
 import { EyeIcon } from './icons'
 import { Card } from './ui'
+import { t } from '../lib/text'
 
 export interface Column<TRow, TSortKey extends string = never> {
   id: string
@@ -226,7 +227,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
         <tbody ref={body} className="divide-y divide-divider">
           {summary && (
             <tr className="bg-muted/50 font-semibold">
-              {selection && <td aria-label="Tổng cộng" />}
+              {selection && <td aria-label={t('Tổng cộng')} />}
               {columns.map((column) => (
                 <td
                   key={column.id}
@@ -273,8 +274,8 @@ export function DataTable<TRow, TSortKey extends string = never>({
                       <Button
                         variant="ghost"
                         size="sm"
-                        title="Xem nhanh (phím cách)"
-                        aria-label={`Xem nhanh ${peek.label(row)}`}
+                        title={t('Xem nhanh (phím cách)')}
+                        aria-label={t('Xem nhanh {name}', { name: peek.label(row) })}
                         // Over the space between the columns, so that it takes none.
                         className="absolute left-full opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                         onClick={() => peek.onOpen(row)}
@@ -350,7 +351,7 @@ function Cards<TRow, TSortKey extends string>({
       {selection && (
         <div className="flex items-center gap-3 border-b border-border px-card py-3 text-sm text-muted-foreground">
           <SelectAll rows={rows} rowKey={rowKey} selection={selection} />
-          <span aria-hidden="true">Chọn tất cả</span>
+          <span aria-hidden="true">{t('Chọn tất cả')}</span>
         </div>
       )}
       <ul aria-label={caption} className="divide-y divide-divider text-sm">
@@ -420,7 +421,7 @@ function SelectAll<TRow>({
   const all = count === rows.length
   return (
     <Checkbox
-      aria-label="Chọn tất cả trên trang này"
+      aria-label={t('Chọn tất cả trên trang này')}
       className="align-middle"
       checked={all ? true : count > 0 ? 'indeterminate' : false}
       onCheckedChange={() => {
@@ -449,7 +450,7 @@ function SelectRow<TRow>({
   const shift = useRef(false)
   return (
     <Checkbox
-      aria-label={`Chọn ${label(row)}`}
+      aria-label={t('Chọn {name}', { name: label(row) })}
       className="align-middle"
       checked={keys.has(rowKey(row))}
       onMouseDown={(event) => {

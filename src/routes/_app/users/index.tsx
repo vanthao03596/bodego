@@ -5,6 +5,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { usersResource } from '../../../features/users/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/users/')({
   // Every search param here changes the data. A param that only changes
@@ -27,8 +28,8 @@ function UsersResults() {
     <ListResults
       list="users"
       data={data}
-      caption="Nhân viên"
-      noun="nhân viên"
+      caption={t('Nhân viên')}
+      noun={t('nhân viên // noun')}
       columns={columns}
       rowKey={(user) => user.id}
       sort={{ sort, dir }}

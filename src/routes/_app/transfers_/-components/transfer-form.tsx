@@ -23,6 +23,7 @@ import type {
 import { useCan } from '../../../../lib/auth/auth'
 import { formatCount } from '../../../../lib/format'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import { t } from '../../../../lib/text'
 
 interface TransferFormProps {
   values: Values
@@ -82,10 +83,10 @@ export function TransferForm({
         disabled={saving || !canEdit}
         className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
       >
-        <FormSection title="Sản phẩm">
+        <FormSection title={t('Sản phẩm')}>
           <SearchPicker
-            label="Thêm sản phẩm"
-            placeholder="Tên hoặc SKU"
+            label={t('Thêm sản phẩm')}
+            placeholder={t('Tên hoặc SKU')}
             query={(q) =>
               inventoryResource.queries.list({
                 q,
@@ -98,7 +99,7 @@ export function TransferForm({
             option={(item) => ({
               key: String(item.id),
               label: variantName(item.productTitle, item.variantTitle),
-              detail: `còn ${formatCount(item.available)}`,
+              detail: t('còn {count}', { count: formatCount(item.available) }),
             })}
             exclude={items.fields.map(({ inventoryItemId }) => String(inventoryItemId))}
             onPick={(item) =>
@@ -119,7 +120,7 @@ export function TransferForm({
                 <li key={item.key} className="flex items-center gap-3 py-3">
                   <p className="min-w-0 flex-1 font-medium">{item.label}</p>
                   <FormNumberInput
-                    aria-label={`Số lượng ${item.label}`}
+                    aria-label={t('Số lượng {name}', { name: item.label })}
                     invalid={errors.items?.[index]?.quantity !== undefined}
                     className="w-24"
                     align="right"
@@ -129,7 +130,7 @@ export function TransferForm({
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={`Bỏ ${item.label}`}
+                    aria-label={t('Bỏ {name}', { name: item.label })}
                     onClick={() => items.remove(index)}
                   >
                     <CloseIcon />
@@ -139,17 +140,17 @@ export function TransferForm({
             </ul>
           )}
         </FormSection>
-        <FormSection title="Phiếu chuyển">
+        <FormSection title={t('Phiếu chuyển')}>
           <FormSelectField
-            label="Từ"
+            label={t('Từ')}
             control={control}
             name="fromLocationId"
             options={[{ value: '', label: supplierLabel }, ...recordOptions(locations.items)]}
           />
           {from === undefined && seesSuppliers && (
             <RecordPicker
-              label="Nhà cung cấp"
-              emptyLabel="Không ghi"
+              label={t('Nhà cung cấp // one')}
+              emptyLabel={t('Không ghi')}
               options={suppliersWith(
                 suppliers?.items ?? [],
                 record?.supplierId && record.supplier
@@ -163,22 +164,22 @@ export function TransferForm({
             />
           )}
           <FormSelectField
-            label="Đến"
+            label={t('Đến')}
             control={control}
             name="toLocationId"
             error={errors.toLocationId?.message}
-            options={[{ value: '', label: 'Chọn' }, ...recordOptions(locations.items)]}
+            options={[{ value: '', label: t('Chọn') }, ...recordOptions(locations.items)]}
           />
           <FormDateField
-            label="Ngày dự kiến"
+            label={t('Ngày dự kiến')}
             control={control}
             name="expectedOn"
             error={errors.expectedOn?.message}
           />
           <TextField
-            label="Mã tham chiếu"
+            label={t('Mã tham chiếu')}
             autoComplete="off"
-            hint="Số hóa đơn hoặc mã vận đơn."
+            hint={t('Số hóa đơn hoặc mã vận đơn.')}
             error={errors.reference?.message}
             {...register('reference')}
           />
@@ -199,7 +200,7 @@ export function TransferForm({
               submit(event)
             }}
           >
-            Lưu nháp
+            {t('Lưu nháp')}
           </Button>
         }
       />

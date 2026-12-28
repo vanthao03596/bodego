@@ -19,6 +19,7 @@ import { formatCount, formatDateTime } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { formatPhone } from '../../../../lib/phone'
 import { errorMessage } from '../../../../lib/utils'
+import { t } from '../../../../lib/text'
 
 interface OrderPeekProps {
   /** Null: closed. */
@@ -70,7 +71,7 @@ export function OrderPeek({ order, orders, onChange }: OrderPeekProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label="Đơn trên"
+                aria-label={t('Đơn trên')}
                 disabled={!previous}
                 onClick={() => previous && onChange(previous)}
               >
@@ -79,16 +80,16 @@ export function OrderPeek({ order, orders, onChange }: OrderPeekProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label="Đơn dưới"
+                aria-label={t('Đơn dưới')}
                 disabled={!next}
                 onClick={() => next && onChange(next)}
               >
                 <ArrowDownIcon />
               </Button>
               <ButtonLink to="/orders/$orderId" params={{ orderId: shown.id }}>
-                Mở đơn
+                {t('Mở đơn')}
               </ButtonLink>
-              <DrawerClose aria-label="Đóng" {...buttonLook({ variant: 'ghost', size: 'sm' })}>
+              <DrawerClose aria-label={t('Đóng')} {...buttonLook({ variant: 'ghost', size: 'sm' })}>
                 <CloseIcon />
               </DrawerClose>
             </div>
@@ -125,7 +126,7 @@ function Details({ id }: { id: number }) {
   const paid = order.paid - order.refunded
   return (
     <>
-      <Section title="Sản phẩm">
+      <Section title={t('Sản phẩm')}>
         <ul className="grid gap-3">
           {order.lines
             .filter(({ quantity, removed }) => quantity > removed)
@@ -143,24 +144,26 @@ function Details({ id }: { id: number }) {
             ))}
         </ul>
       </Section>
-      <Section title="Thanh toán">
+      <Section title={t('Thanh toán')}>
         <dl className="grid gap-1.5">
-          <Amount label="Tổng cộng" value={order.currentTotal} />
-          <Amount label="Đã trả" value={paid} />
-          {order.balance < 0 && <Amount label="Còn phải thu" value={-order.balance} strong />}
-          {order.balance > 0 && <Amount label="Cần hoàn cho khách" value={order.balance} strong />}
+          <Amount label={t('Tổng cộng')} value={order.currentTotal} />
+          <Amount label={t('Đã trả')} value={paid} />
+          {order.balance < 0 && <Amount label={t('Còn phải thu')} value={-order.balance} strong />}
+          {order.balance > 0 && (
+            <Amount label={t('Cần hoàn cho khách')} value={order.balance} strong />
+          )}
         </dl>
       </Section>
-      <Section title="Khách hàng">
+      <Section title={t('Khách hàng // one')}>
         <Customer order={order} />
       </Section>
       {order.note && (
-        <Section title="Ghi chú">
+        <Section title={t('Ghi chú')}>
           <p className="whitespace-pre-wrap">{order.note}</p>
         </Section>
       )}
       {order.fulfillments.length > 0 && (
-        <Section title="Kiện hàng">
+        <Section title={t('Kiện hàng')}>
           <ul className="grid gap-2">
             {order.fulfillments.map((parcel) => (
               <li key={parcel.id} className="flex items-start justify-between gap-3">
@@ -204,7 +207,7 @@ function Customer({ order }: { order: Order }) {
   const address = order.shippingAddress ? addressLines(order.shippingAddress) : []
   return (
     <div>
-      <p>{order.customerName || 'Không có tên'}</p>
+      <p>{order.customerName || t('Không có tên')}</p>
       {phone && <p className="tabular-nums">{phone}</p>}
       {address
         .filter((line) => line !== order.customerName && line !== phone)

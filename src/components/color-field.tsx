@@ -9,13 +9,17 @@ import {
 } from '@ui-sdk/react/color-picker'
 import { useController } from 'react-hook-form'
 import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form'
+import { t } from '../lib/text'
 
 /** What the area's thumb stands for, in words: ui-sdk only says it in English. */
 function shadeOf(hex: string) {
   const channels = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16))
   const most = Math.max(...channels)
   const saturation = most === 0 ? 0 : (most - Math.min(...channels)) / most
-  return `Độ đậm ${Math.round(saturation * 100)}%, độ sáng ${Math.round((most / 255) * 100)}%`
+  return t('Độ đậm {saturation}%, độ sáng {brightness}%', {
+    saturation: Math.round(saturation * 100),
+    brightness: Math.round((most / 255) * 100),
+  })
 }
 
 /** A color in a form, as a hex code in small letters. */
@@ -46,16 +50,16 @@ export function FormColorField<
       >
         <ColorPickerArea className="h-32">
           <ColorPickerAreaThumb
-            aria-label={`${label}: độ đậm và độ sáng`}
+            aria-label={t('{label}: độ đậm và độ sáng', { label })}
             aria-valuetext={shadeOf(field.value)}
           />
         </ColorPickerArea>
         <ColorPickerSlider channel="hue" className="[background:var(--color-slider-spectrum)]">
-          <ColorPickerSliderThumb aria-label={`${label}: sắc màu`} />
+          <ColorPickerSliderThumb aria-label={t('{label}: sắc màu', { label })} />
         </ColorPickerSlider>
         <div className="flex items-center gap-2">
           <ColorPickerSwatch aria-label={field.value} />
-          <ColorPickerInput aria-label={`${label}: mã màu`} />
+          <ColorPickerInput aria-label={t('{label}: mã màu', { label })} />
         </div>
       </ColorPicker>
     </div>

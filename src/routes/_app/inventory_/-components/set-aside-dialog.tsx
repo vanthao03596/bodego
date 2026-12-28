@@ -9,12 +9,13 @@ import { useOnceKey } from '../../../../lib/use-once-key'
 import { inventoryResource } from '../../../../features/inventory/api'
 import { setAsideReasonLabels, setAsideReasons } from '../../../../features/inventory/model'
 import type { InventoryItem, SetAsideReason } from '../../../../features/inventory/model'
+import { t } from '../../../../lib/text'
 
 const directions = ['aside', 'back'] as const
 type Direction = (typeof directions)[number]
 const directionLabels: Record<Direction, string> = {
-  aside: 'Giữ lại, không bán',
-  back: 'Đưa ra bán lại',
+  aside: t('Giữ lại, không bán'),
+  back: t('Đưa ra bán lại'),
 }
 
 /** Moves stock between "for sale" and "set aside". What's on hand stays the same. */
@@ -39,8 +40,8 @@ export function SetAsideDialog({ item, onClose }: { item: InventoryItem; onClose
 
   return (
     <FormDialog
-      title="Giữ hàng lại"
-      submitLabel={direction === 'aside' ? 'Giữ lại' : 'Đưa ra bán'}
+      title={t('Giữ hàng lại')}
+      submitLabel={direction === 'aside' ? t('Giữ lại') : t('Đưa ra bán')}
       pending={setAside.isPending}
       error={setAside.error}
       disabled={!valid}
@@ -53,33 +54,42 @@ export function SetAsideDialog({ item, onClose }: { item: InventoryItem; onClose
             delta: direction === 'aside' ? quantity : -quantity,
             reason,
           },
-          closeWith(onClose, direction === 'aside' ? 'Đã giữ hàng lại.' : 'Đã đưa ra bán lại.'),
+          closeWith(
+            onClose,
+            direction === 'aside' ? t('Đã giữ hàng lại.') : t('Đã đưa ra bán lại.'),
+          ),
         )
       }
       onClose={onClose}
     >
       <RecordField
-        label="Địa điểm"
+        label={t('Địa điểm // one')}
         options={item.levels.map((other) => ({ id: other.locationId, name: other.location }))}
         value={locationId}
         onValueChange={(id) => id !== null && setLocationId(id)}
       />
       <ChoiceField
-        label="Việc cần làm"
+        label={t('Việc cần làm')}
         options={directions}
         labels={directionLabels}
         value={direction}
         onValueChange={(next) => next && setDirection(next)}
       />
       <NumberField
-        label="Số lượng"
+        label={t('Số lượng')}
         value={text}
         onValueChange={setText}
-        error={text !== '' && !valid ? `Nhập từ 1 đến ${formatCount(max)}.` : undefined}
-        hint={`Ở đây có ${formatCount(max)} ${direction === 'aside' ? 'đang bán' : 'đang giữ lại'}.`}
+        error={
+          text !== '' && !valid ? t('Nhập từ 1 đến {max}.', { max: formatCount(max) }) : undefined
+        }
+        hint={
+          direction === 'aside'
+            ? t('Ở đây có {count} đang bán.', { count: formatCount(max) })
+            : t('Ở đây có {count} đang giữ lại.', { count: formatCount(max) })
+        }
       />
       <ChoiceField
-        label="Lý do"
+        label={t('Lý do')}
         options={setAsideReasons}
         labels={setAsideReasonLabels}
         value={reason}
