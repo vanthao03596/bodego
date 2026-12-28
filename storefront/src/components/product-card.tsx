@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { percentOff } from '../lib/format'
 import type { Card, Swatch } from '../lib/shop'
 import { useMoney } from '../lib/use-shop'
+import { m } from '../messages'
 import { CardCompare } from './compare'
 import { Photo } from './photo'
 
@@ -22,7 +23,7 @@ export function ProductCard({ product, first }: { product: Card; first?: boolean
             <span
               className={`absolute top-2 left-2 rounded-sm bg-white px-2 py-0.5 text-sm font-semibold ${product.soldOut ? '' : 'text-sale'}`}
             >
-              {product.soldOut ? 'Hết hàng' : `-${percentOff(price, before ?? price)}%`}
+              {product.soldOut ? m.soldOut : `-${percentOff(price, before ?? price)}%`}
             </span>
           )}
         </div>
@@ -31,12 +32,12 @@ export function ProductCard({ product, first }: { product: Card; first?: boolean
           <h3 className="text-[0.9375rem] leading-snug group-hover:underline">{product.title}</h3>
           <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
             <span className="font-semibold">
-              {product.ranges && <span className="font-normal">Từ </span>}
+              {product.ranges && <span className="font-normal">{m.from} </span>}
               {formatMoney(price)}
             </span>
             {before && (
               <s className="text-sm text-muted-foreground">
-                <span className="sr-only">Giá trước đây </span>
+                <span className="sr-only">{m.priceBefore} </span>
                 {formatMoney(before)}
               </s>
             )}
@@ -54,7 +55,9 @@ function Dots({ colors }: { colors: Array<Swatch> }) {
   return (
     <div className="flex h-4 items-center gap-1.5">
       {shown.length > 0 && (
-        <span className="sr-only">Màu: {colors.map((color) => color.name).join(', ')}</span>
+        <span className="sr-only">
+          {m.card.colors(colors.map((color) => color.name).join(', '))}
+        </span>
       )}
       {shown.map((color) => (
         <Dot key={color.name} color={color} className="size-3.5" />

@@ -13,6 +13,7 @@ import {
 } from '../../components/order-view'
 import { pageHead } from '../../lib/head'
 import { useDates, useMoney } from '../../lib/use-shop'
+import { m } from '../../messages'
 import { askReturn, getOrder } from '../../shop/orders.functions'
 import { TransferBox } from './-components/transfer-box'
 
@@ -22,7 +23,7 @@ export const Route = createFileRoute('/don-hang/$id/')({
   staleTime: 0,
   head: ({ matches, loaderData }) =>
     pageHead(matches, {
-      title: loaderData ? `Đơn ${loaderData.order.number}` : 'Đơn hàng',
+      title: loaderData ? m.order.title(loaderData.order.number) : m.order.untitled,
       path: '',
       hidden: true,
     }),
@@ -69,9 +70,9 @@ function OrderPage() {
           <>
             <div>
               <h1 className="text-3xl leading-tight font-extrabold">
-                Chuyển {formatMoney(transfer.amount)} để xong đơn {order.number}
+                {m.transfer.title(formatMoney(transfer.amount), order.number)}
               </h1>
-              <p className="mt-2">Mở app ngân hàng và quét mã. Số tiền và nội dung đã điền sẵn.</p>
+              <p className="mt-2">{m.transfer.hint}</p>
             </div>
             <TransferBox transfer={transfer} payBy={order.payBy} />
           </>
@@ -83,32 +84,22 @@ function OrderPage() {
               </span>
             )}
             <h1 className="text-3xl leading-tight font-extrabold">
-              {fresh ? `Đã nhận đơn ${order.number}` : `Đơn ${order.number} ${orderState(order)}`}
+              {fresh ? m.order.received(order.number) : m.order.is[orderState(order)](order.number)}
             </h1>
             {fresh && (
               <p>
-                {when ? (
-                  <>
-                    Bạn sẽ nhận hàng khoảng <strong className="font-semibold">{when}</strong>
-                  </>
-                ) : (
-                  'Shop đang chuẩn bị hàng'
+                {m.order.next(
+                  when && <strong className="font-semibold">{when}</strong>,
+                  order.due > 0 && order.paymentMethod !== 'bank_transfer' && (
+                    <strong className="font-semibold">{formatMoney(order.due)}</strong>
+                  ),
                 )}
-                {order.due > 0 && order.paymentMethod !== 'bank_transfer' && (
-                  <>
-                    {' '}
-                    và trả <strong className="font-semibold">{formatMoney(order.due)}</strong> cho
-                    người giao
-                  </>
-                )}
-                .
-                {order.due > 0 && order.paymentMethod === 'bank_transfer' && (
-                  <>
-                    {' '}
-                    Shop sẽ liên hệ để bạn chuyển khoản {formatMoney(order.due)}
-                    {order.payBy && ` trước ${formatMoment(order.payBy)}, sau đó đơn sẽ tự huỷ`}.
-                  </>
-                )}
+                {order.due > 0 &&
+                  order.paymentMethod === 'bank_transfer' &&
+                  m.order.transferLater(
+                    formatMoney(order.due),
+                    order.payBy ? formatMoment(order.payBy) : undefined,
+                  )}
               </p>
             )}
           </div>
@@ -127,8 +118,8 @@ function OrderPage() {
           }}
         />
         <p className="text-sm text-muted-foreground">
-          {fresh && order.email && `Shop gửi email xác nhận và tin giao hàng tới ${order.email}. `}
-          Lưu mã đơn {order.number} để tra cứu bằng số điện thoại đặt hàng.
+          {fresh && order.email && m.order.emails(order.email)}
+          {m.order.keepNumber(order.number)}
         </p>
         <div className="flex flex-col gap-2.5 sm:flex-row">
           {fresh && (
@@ -137,11 +128,11 @@ function OrderPage() {
               to="/tra-cuu-don"
               search={{ ma: order.number.replace('#', '') }}
             >
-              Theo dõi đơn hàng
+              {m.order.track}
             </ButtonLink>
           )}
           <ButtonLink look="outline" to="/">
-            Mua tiếp
+            {m.order.continue}
           </ButtonLink>
         </div>
       </div>

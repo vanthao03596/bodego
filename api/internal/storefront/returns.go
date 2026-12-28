@@ -3,12 +3,12 @@ package storefront
 import (
 	"context"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
 	"uuid"
 
-	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
@@ -132,9 +132,9 @@ func (s *service) askReturn(ctx context.Context, in ReturnRequest, find func() (
 		return order, err
 	}
 	if !s.lookups.allow("return "+order.Number, time.Now()) {
-		return Order{}, huma.Error429TooManyRequests("Bạn đã gửi nhiều yêu cầu. Hãy đợi 15 phút, hoặc nhắn shop để được giúp.")
+		return Order{}, refuse(http.StatusTooManyRequests, "Bạn đã gửi nhiều yêu cầu. Hãy đợi 15 phút, hoặc nhắn shop để được giúp.")
 	}
-	changed := rest.Conflict("Đơn này vừa thay đổi. Xem lại rồi gửi lại.")
+	changed := conflict("Đơn này vừa thay đổi. Xem lại rồi gửi lại.")
 	request := store.NewReturn{OrderID: order.ID, Requested: true, Online: true}
 	for _, item := range in.Items {
 		at := slices.IndexFunc(order.Returnable, func(r Returnable) bool { return r.ParcelID == item.ParcelID && r.LineID == item.LineID })
@@ -151,7 +151,7 @@ func (s *service) askReturn(ctx context.Context, in ReturnRequest, find func() (
 			continue
 		}
 		if !slices.ContainsFunc(order.Returnable[at].Swaps, func(swap Swap) bool { return swap.VariantID == item.VariantID && !swap.SoldOut }) {
-			return Order{}, rest.Conflict("Loại bạn muốn đổi sang vừa hết hàng. Chọn loại khác rồi gửi lại.")
+			return Order{}, conflict("Loại bạn muốn đổi sang vừa hết hàng. Chọn loại khác rồi gửi lại.")
 		}
 		if known := slices.IndexFunc(request.Exchange, func(e store.ExchangeItem) bool { return e.VariantID == item.VariantID }); known >= 0 {
 			request.Exchange[known].Quantity += item.Quantity

@@ -1,4 +1,4 @@
-// Package regional manages the shop's country and currency, its time zone and how it writes dates and times.
+// Package regional manages the shop's country, currency and language, its time zone and how it writes dates and times.
 package regional
 
 import (
@@ -22,6 +22,7 @@ type Settings struct {
 	CurrencyFixed  bool   `json:"currencyFixed" doc:"There are orders or purchase orders, so it can't change anymore."`
 	CurrencyDigits int    `json:"currencyDigits" db:"-" doc:"How many decimals an amount has. The API counts in the smallest unit."`
 	Locale         string `json:"locale" db:"-" doc:"How the country writes numbers, as a language tag."`
+	Language       string `json:"language" enum:"vi,en" doc:"What customers read on the website, in emails and on the payment page. The panel is in Vietnamese."`
 	Timezone       string `json:"timezone" doc:"An IANA name. It decides when a day starts, and what a time that staff type means."`
 	DateFormat     string `json:"dateFormat" enum:"dd/MM/yyyy,MM/dd/yyyy,dd.MM.yyyy,dd-MM-yyyy,yyyy-MM-dd"`
 	TimeFormat     string `json:"timeFormat" enum:"24h,12h"`
@@ -31,6 +32,7 @@ type Settings struct {
 type Fields struct {
 	Country    rest.Field[string] `json:"country,omitzero" minLength:"2" maxLength:"2"`
 	Currency   rest.Field[string] `json:"currency,omitzero" minLength:"3" maxLength:"3"`
+	Language   rest.Field[string] `json:"language,omitzero" enum:"vi,en"`
 	Timezone   rest.Field[string] `json:"timezone,omitzero" minLength:"1" maxLength:"60"`
 	DateFormat rest.Field[string] `json:"dateFormat,omitzero" enum:"dd/MM/yyyy,MM/dd/yyyy,dd.MM.yyyy,dd-MM-yyyy,yyyy-MM-dd"`
 	TimeFormat rest.Field[string] `json:"timeFormat,omitzero" enum:"24h,12h"`
@@ -41,7 +43,7 @@ type Fields struct {
 const only = 1
 
 func read(ctx context.Context, db rest.DB, id int64) (Settings, error) {
-	s, err := rest.Row[Settings](ctx, db, `SELECT country, currency, `+inUse+` AS currency_fixed, timezone, date_format, time_format
+	s, err := rest.Row[Settings](ctx, db, `SELECT country, currency, `+inUse+` AS currency_fixed, language, timezone, date_format, time_format
 		FROM regional_setting WHERE id = $1`, id)
 	here, _ := country.Get(s.Country)
 	s.Locale, s.CurrencyDigits = here.Locale, country.Digits(s.Currency)
@@ -53,10 +55,10 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	rest.Handle(api, http.MethodGet, "/v1/countries", "List the countries a shop can be in", func(context.Context, *struct{}) (*rest.Output[[]country.Country], error) {
 		return rest.Reply(country.All, nil)
 	}, auth.Everyone)
-	rest.Handle(api, http.MethodGet, "/v1/regional-settings", "Get the country, the currency, the time zone and the date format", func(ctx context.Context, _ *struct{}) (*rest.Output[Settings], error) {
+	rest.Handle(api, http.MethodGet, "/v1/regional-settings", "Get the country, the currency, the language, the time zone and the date format", func(ctx context.Context, _ *struct{}) (*rest.Output[Settings], error) {
 		return rest.Reply(read(ctx, pool, only))
 	}, auth.Everyone)
-	rest.Handle(api, http.MethodPatch, "/v1/regional-settings", "Change the country, the currency, the time zone or the date format", func(ctx context.Context, in *rest.Input[Fields]) (*rest.Output[Settings], error) {
+	rest.Handle(api, http.MethodPatch, "/v1/regional-settings", "Change the country, the currency, the language, the time zone or the date format", func(ctx context.Context, in *rest.Input[Fields]) (*rest.Output[Settings], error) {
 		return activity.Update(ctx, pool, "regional-settings", "regional_setting", only, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
 			if code := in.Body.Country; code.Sent && !code.Null {
 				if _, known := country.Get(code.Value); !known {
@@ -74,6 +76,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 			var c rest.Columns
 			c.Add("country", in.Body.Country)
 			c.Add("currency", in.Body.Currency)
+			c.Add("language", in.Body.Language)
 			c.Add("timezone", in.Body.Timezone)
 			c.Add("date_format", in.Body.DateFormat)
 			c.Add("time_format", in.Body.TimeFormat)

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { howLong } from '../lib/format'
 import { moneyOf } from '../lib/money'
 import type { Shop } from '../lib/shop'
+import { m } from '../messages'
 import type { Site } from '../server/env.server'
 import { CashIcon, SwapIcon, TruckIcon } from './icons'
 
@@ -15,22 +16,22 @@ export function Promises({ shop, site }: { shop: Shop; site: Site }) {
       {way && (
         <Point
           icon={<TruckIcon width={24} height={24} />}
-          title={['Giao toàn quốc', howLong(way)].filter(Boolean).join(' ')}
+          title={m.promises.delivery(howLong(way))}
         >
           {formatFee(way.price)}
-          {way.freeFrom !== null && `, miễn phí cho đơn từ ${formatMoney(way.freeFrom)}`}
+          {way.freeFrom !== null && m.promises.freeFrom(formatMoney(way.freeFrom))}
         </Point>
       )}
       {shop.returnDays > 0 && (
         <Point
           icon={<SwapIcon width={24} height={24} />}
-          title={`Đổi trả trong ${shop.returnDays} ngày`}
+          title={m.promises.returns(shop.returnDays)}
         >
-          Tính từ lúc nhận hàng
+          {m.promises.returnsHint}
         </Point>
       )}
-      <Point icon={<CashIcon width={24} height={24} />} title="Trả tiền khi nhận hàng">
-        {site.transfer ? 'Hoặc chuyển khoản bằng mã QR' : 'Đưa tiền mặt cho người giao'}
+      <Point icon={<CashIcon width={24} height={24} />} title={m.cash}>
+        {site.transfer ? m.promises.transferHint : m.cashHint}
       </Point>
     </ul>
   )

@@ -5,11 +5,14 @@ import (
 	htmltemplate "html/template"
 	"strings"
 	texttemplate "text/template"
+
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
 // letter is what an email says. The two templates only lay it out: one for mail apps that show HTML, one
 // for the rest.
 type letter struct {
+	text.Language
 	Subject     string
 	Title       string
 	Text        []string // Paragraphs.

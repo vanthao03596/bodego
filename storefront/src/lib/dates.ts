@@ -1,3 +1,4 @@
+import { m } from '../messages'
 import type { Shop } from './shop'
 
 interface Days {
@@ -50,7 +51,7 @@ export function createDates({
     const time =
       timeFormat === '24h'
         ? `${String(hour).padStart(2, '0')}:${minute}`
-        : `${hour % 12 || 12}:${minute} ${hour < 12 ? 'SA' : 'CH'}`
+        : `${hour % 12 || 12}:${minute} ${hour < 12 ? m.am : m.pm}`
     return `${formatDay(date)}, ${time}`
   }
 

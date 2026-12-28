@@ -27,6 +27,7 @@ const shopIn = (country: 'US' | 'SG') => {
     currencyDigits: 2,
     currencyFixed: false,
     locale: `en-${country}`,
+    language: 'en',
     timezone: 'Asia/Singapore',
     dateFormat: 'dd/MM/yyyy',
     timeFormat: '24h',

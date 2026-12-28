@@ -149,6 +149,7 @@ export function fakeApi() {
         currencyDigits: 0,
         currencyFixed: false,
         locale: 'vi-VN',
+        language: 'vi',
         timezone: 'Asia/Ho_Chi_Minh',
         dateFormat: 'dd/MM/yyyy',
         timeFormat: '24h',

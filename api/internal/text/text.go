@@ -1,0 +1,58 @@
+// Package text has what customers read, in the language of the shop. The code says it in Vietnamese. Every
+// other language has a file, which finds its words by the Vietnamese ones.
+package text
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+)
+
+// Language is an ISO 639-1 code.
+type Language string
+
+// The languages a shop can talk to its customers in. The website has a file for each of them too:
+// storefront/src/messages.
+const (
+	Vietnamese Language = "vi"
+	English    Language = "en"
+)
+
+//go:embed en.json
+var english []byte
+
+var others = map[Language]map[string]string{English: read(english)}
+
+func read(file []byte) (words map[string]string) {
+	if err := json.Unmarshal(file, &words); err != nil {
+		panic(err) // It's a part of the program.
+	}
+	return words
+}
+
+// Say translates words with verbs for args, as in fmt.
+func (l Language) Say(vietnamese string, args ...any) string {
+	words := vietnamese
+	if own, ok := others[l][vietnamese]; ok {
+		words = own
+	}
+	if len(args) == 0 {
+		return words
+	}
+	return fmt.Sprintf(words, args...)
+}
+
+// Message is something to say once the language is known. It's an error, for what a customer did wrong. As one
+// it's in Vietnamese, which staff read.
+type Message struct {
+	words string
+	args  []any
+}
+
+// New makes a Message of Vietnamese words with verbs for args, as in fmt.
+func New(vietnamese string, args ...any) *Message { return &Message{vietnamese, args} }
+
+// In says it in a language.
+func (m *Message) In(l Language) string { return l.Say(m.words, m.args...) }
+
+func (m *Message) Error() string { return m.In(Vietnamese) }

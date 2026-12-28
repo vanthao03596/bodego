@@ -194,6 +194,19 @@ describe('the next step', () => {
   })
 })
 
+it('prints a packing slip in the language of the customers', async () => {
+  const region = api.on['GET /v1/regional-settings'] as () => object
+  api.on['GET /v1/regional-settings'] = () => ({ ...region(), language: 'en' })
+  const print = vi.fn<() => string | null | undefined>(
+    () => document.querySelector('.print-sheets')?.textContent,
+  )
+  vi.stubGlobal('print', print)
+  await openApp('/orders/1')
+  await more(userEvent.setup(), 'In phiếu giao hàng')
+  await waitFor(() => expect(print).toHaveBeenCalledOnce())
+  expect(print.mock.results[0].value).toMatch(/^Packing slipOrder #1001.*Still to pay: 330\.000/s)
+})
+
 describe('a parcel on its way', () => {
   const shipped = (deliveryStatus: string): Order => ({
     ...order,

@@ -9,8 +9,10 @@ import {
 } from '@ui-sdk/react/drawer'
 import { useState } from 'react'
 
+import { publicPath } from '../lib/addresses'
 import { moneyOf } from '../lib/money'
 import type { Shop } from '../lib/shop'
+import { m } from '../messages'
 import type { Site } from '../server/env.server'
 import { iconLook } from './button'
 import { useCart } from './cart-provider'
@@ -23,8 +25,11 @@ export function Header({ shop, site }: { shop: Shop; site: Site }) {
   return (
     <>
       {Number.isFinite(freeFrom) && (
-        <aside aria-label="Ưu đãi" className="bg-ink px-4 py-2 text-center text-sm text-white">
-          Miễn phí ship cho đơn từ {moneyOf(shop).formatMoney(freeFrom)}
+        <aside
+          aria-label={m.layout.offer}
+          className="bg-ink px-4 py-2 text-center text-sm text-white"
+        >
+          {m.layout.freeFrom(moneyOf(shop).formatMoney(freeFrom))}
         </aside>
       )}
       <header className="sticky top-0 z-20 border-b border-border bg-background pt-[env(safe-area-inset-top,0px)]">
@@ -38,7 +43,10 @@ export function Header({ shop, site }: { shop: Shop; site: Site }) {
           >
             {site.name}
           </Link>
-          <nav aria-label="Danh mục" className="hidden min-w-0 flex-1 overflow-hidden md:block">
+          <nav
+            aria-label={m.layout.categories}
+            className="hidden min-w-0 flex-1 overflow-hidden md:block"
+          >
             <ul className="flex h-11 flex-wrap gap-x-6 overflow-hidden">
               {shop.categories.map((place) => (
                 <li key={place.slug}>
@@ -62,12 +70,12 @@ export function Header({ shop, site }: { shop: Shop; site: Site }) {
           </nav>
           <SearchForm className="hidden w-60 md:flex" />
           <div className="-mr-2.5 flex justify-end">
-            <Link to="/tim-kiem" aria-label="Tìm sản phẩm" className={`${iconLook} md:hidden`}>
+            <Link to="/tim-kiem" aria-label={m.layout.search} className={`${iconLook} md:hidden`}>
               <SearchIcon />
             </Link>
             <button
               type="button"
-              aria-label={count > 0 ? `Giỏ hàng, ${count} món` : 'Giỏ hàng'}
+              aria-label={m.layout.cart(count)}
               onClick={() => setOpen(true)}
               className={`${iconLook} relative`}
             >
@@ -94,25 +102,25 @@ function Menu({ shop, site }: { shop: Shop; site: Site }) {
   const item = 'flex min-h-control items-center border-b border-border text-lg font-semibold'
   return (
     <Drawer open={open} onOpenChange={setOpen} side="left">
-      <DrawerTrigger aria-label="Mở menu" className={iconLook}>
+      <DrawerTrigger aria-label={m.layout.openMenu} className={iconLook}>
         <MenuIcon />
       </DrawerTrigger>
       <DrawerBackdrop />
       <DrawerContent initialFocus="content" className="outline-none">
         <div className="flex items-center justify-between px-4 pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
           <DrawerTitle className="text-lg font-extrabold">{site.name}</DrawerTitle>
-          <DrawerClose aria-label="Đóng menu" className={`${iconLook} -mr-2.5`}>
+          <DrawerClose aria-label={m.layout.closeMenu} className={`${iconLook} -mr-2.5`}>
             <CloseIcon />
           </DrawerClose>
         </div>
         <nav
-          aria-label="Menu"
+          aria-label={m.layout.menu}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8"
         >
           <ul>
             <li>
               <Link to="/san-pham" onClick={close} className={item}>
-                Tất cả sản phẩm
+                {m.allProducts}
               </Link>
             </li>
             {shop.categories.map((place) => (
@@ -141,13 +149,13 @@ function Menu({ shop, site }: { shop: Shop; site: Site }) {
             ))}
             <li>
               <Link to="/tra-cuu-don" onClick={close} className={`${item} font-normal`}>
-                Tra cứu đơn hàng
+                {m.trackOrder}
               </Link>
             </li>
             {site.zalo && (
               <li>
                 <a href={site.zalo} className={`${item} font-normal`}>
-                  Nhắn Zalo cho shop
+                  {m.chatOnZalo}
                 </a>
               </li>
             )}
@@ -172,7 +180,7 @@ export function SearchForm({
     <search className={className}>
       {/* Without JavaScript this is an ordinary form that opens the same page. */}
       <form
-        action="/tim-kiem"
+        action={publicPath('/tim-kiem')}
         className="flex h-11 w-full items-center gap-2 rounded-md border border-gray-400 pl-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
         onSubmit={(event) => {
           event.preventDefault()
@@ -188,8 +196,8 @@ export function SearchForm({
           type="search"
           enterKeyHint="search"
           autoComplete="off"
-          aria-label="Tìm sản phẩm"
-          placeholder="Tìm sản phẩm"
+          aria-label={m.layout.search}
+          placeholder={m.layout.search}
           defaultValue={initial}
           maxLength={100}
           // The search page has nothing else to do.

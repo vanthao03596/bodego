@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
 // fake stands in for a real provider: its page has a button for a payment that
@@ -16,22 +18,24 @@ func (fake) Name() string { return "fake" }
 
 func (fake) Start(_ context.Context, a Attempt) (string, error) {
 	return "/payments/fake?" + url.Values{
-		"reference": {a.Reference}, "order": {a.OrderNumber}, "amount": {strconv.FormatInt(a.Amount, 10)}, "currency": {a.Currency}, "country": {a.Country},
+		"reference": {a.Reference}, "order": {a.OrderNumber}, "amount": {strconv.FormatInt(a.Amount, 10)}, "currency": {a.Currency}, "country": {a.Country}, "language": {string(a.Language)},
 	}.Encode(), nil
 }
 
 func (fake) Routes(mux *http.ServeMux, settle Settle) {
 	mux.HandleFunc("GET /payments/fake", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
+		language := text.Language(q.Get("language"))
 		amount, err := strconv.ParseInt(q.Get("amount"), 10, 64)
 		if err != nil {
-			fail(w, r, ErrUnknownAttempt)
+			fail(w, r, language, ErrUnknownAttempt)
 			return
 		}
 		render(w, r, http.StatusOK, "fake", struct {
-			Reference, Number, Currency, Country string
-			Amount                               int64
-		}{q.Get("reference"), q.Get("order"), q.Get("currency"), q.Get("country"), amount})
+			text.Language
+			Title, Reference, Number, Currency, Country string
+			Amount                                      int64
+		}{language, language.Say("Cổng thanh toán thử"), q.Get("reference"), q.Get("order"), q.Get("currency"), q.Get("country"), amount})
 	})
 	// A real provider reports from its own servers, with a signature to check here.
 	mux.HandleFunc("POST /payments/fake", func(w http.ResponseWriter, r *http.Request) {
@@ -41,7 +45,7 @@ func (fake) Routes(mux *http.ServeMux, settle Settle) {
 			Reference: r.PostFormValue("reference"), Amount: amount, Success: r.PostFormValue("outcome") == "success",
 		})
 		if err != nil {
-			fail(w, r, err)
+			fail(w, r, text.Language(r.PostFormValue("language")), err)
 			return
 		}
 		http.Redirect(w, r, next, http.StatusSeeOther)

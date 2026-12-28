@@ -1,3 +1,4 @@
+import { m } from '../messages'
 import type { Shop } from './shop'
 
 type Market = Pick<Shop, 'locale' | 'currency' | 'currencyDigits'>
@@ -28,7 +29,7 @@ function createMoney({ locale, currency, currencyDigits }: Market) {
     currency === 'VND' ? `${numbers.format(amount)}đ` : writer.format(amount / 10 ** currencyDigits)
 
   /** For what may cost nothing. */
-  const formatFee = (amount: number) => (amount === 0 ? 'Miễn phí' : formatMoney(amount))
+  const formatFee = (amount: number) => (amount === 0 ? m.free : formatMoney(amount))
 
   /** "1234.50", for computers. */
   const plainMoney = (amount: number) => (amount / 10 ** currencyDigits).toFixed(currencyDigits)

@@ -13,6 +13,7 @@ import {
   countryOptions,
   currencyOptions,
   dateFormatLabels,
+  languageLabels,
   regionFormSchema,
   regionQuery,
   saveRegion,
@@ -21,7 +22,14 @@ import {
 } from '../../features/regional/api'
 import { useCan } from '../../lib/auth/auth'
 import { withSeen } from '../../lib/crud/seen'
-import { dateFormats, dateWriter, moneyWriter, timeFormats, wallClock } from '../../lib/region'
+import {
+  dateFormats,
+  dateWriter,
+  languages,
+  moneyWriter,
+  timeFormats,
+  wallClock,
+} from '../../lib/region'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
 
@@ -34,6 +42,7 @@ export const Route = createFileRoute('/_app/regional')({
   component: RegionalPage,
 })
 
+const languageOptions = languages.map((value) => ({ value, label: languageLabels[value] }))
 const dateOptions = dateFormats.map((value) => ({ value, label: dateFormatLabels[value] }))
 const timeOptions = timeFormats.map((value) => ({ value, label: timeFormatLabels[value] }))
 
@@ -73,6 +82,7 @@ function RegionalPage() {
     if (!usual) return
     setValue('country', code, { shouldDirty: true })
     if (!settings.currencyFixed) setValue('currency', usual.currency, { shouldDirty: true })
+    setValue('language', usual.language, { shouldDirty: true })
     setValue('timezone', usual.timezone, { shouldDirty: true })
     setValue('dateFormat', usual.dateFormat, { shouldDirty: true })
   }
@@ -102,8 +112,8 @@ function RegionalPage() {
                 label="Cửa hàng ở"
                 hint={
                   settings.currencyFixed
-                    ? 'Chọn nước thì múi giờ và kiểu ngày bên dưới đổi theo.'
-                    : 'Chọn nước thì tiền tệ, múi giờ và kiểu ngày bên dưới đổi theo.'
+                    ? 'Chọn nước thì ngôn ngữ, múi giờ và kiểu ngày bên dưới đổi theo.'
+                    : 'Chọn nước thì tiền tệ, ngôn ngữ, múi giờ và kiểu ngày đổi theo.'
                 }
                 options={countryOptions(countries)}
                 value={country}
@@ -129,6 +139,16 @@ function RegionalPage() {
                 ? `Giá sẽ hiện như ${price(next)}.`
                 : `${kept}${rounded} Hãy xem lại giá sau khi lưu.`}
             </p>
+          </FormSection>
+          <FormSection title="Ngôn ngữ">
+            <FormSelectField
+              label="Ngôn ngữ cho khách"
+              hint="Dùng trên trang bán hàng, trong email và phiếu giao hàng. Tên sản phẩm, danh mục và cách giao vẫn hiện như bạn đã nhập."
+              options={languageOptions}
+              control={control}
+              name="language"
+              error={errors.language?.message}
+            />
           </FormSection>
           <FormSection title="Múi giờ">
             <FormSelectField

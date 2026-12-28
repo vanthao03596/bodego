@@ -4,11 +4,42 @@ import { createPortal } from 'react-dom'
 import { formatCount, formatDate } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { formatPhone } from '../../lib/phone'
+import { shopRegion } from '../../lib/region'
 import { variantName } from '../products/model'
 import { addressLines } from '../customers/model'
 import { propertyLabel } from './draft'
 import { expectedGateway } from './model'
 import type { Order } from './model'
+
+/** It goes into the parcel, so it's in the language of the shop's customers. */
+const texts = {
+  vi: {
+    title: 'Phiếu giao hàng',
+    order: 'Đơn hàng',
+    recipient: 'Người nhận',
+    phone: 'Điện thoại',
+    product: 'Sản phẩm',
+    quantity: 'Số lượng',
+    note: 'Ghi chú',
+    collect: 'Thu hộ',
+    due: 'Khách còn phải trả',
+    paid: 'Đã thanh toán',
+    property: propertyLabel,
+  },
+  en: {
+    title: 'Packing slip',
+    order: 'Order',
+    recipient: 'Deliver to',
+    phone: 'Phone',
+    product: 'Product',
+    quantity: 'Quantity',
+    note: 'Note',
+    collect: 'Cash to collect',
+    due: 'Still to pay',
+    paid: 'Paid',
+    property: (name: string) => name,
+  },
+}
 
 /** Prints a page for each order when mounted. On screen there's nothing to see. */
 export function PackingSlips({
@@ -58,30 +89,40 @@ function contents(order: Order) {
 function Slip({ order }: { order: Order }) {
   const address = order.shippingAddress
   const phone = address?.phone || order.phone
+  const { language } = shopRegion().region
+  const text = texts[language]
   return (
     <section className="print-sheet text-sm">
       <header className="flex items-start justify-between gap-6 border-b border-current pb-3">
         <div>
-          <h1 className="text-xl font-semibold">Phiếu giao hàng</h1>
-          <p>Đơn hàng {order.number}</p>
+          <h1 className="text-xl font-semibold">{text.title}</h1>
+          <p>
+            {text.order} {order.number}
+          </p>
         </div>
         <p>{formatDate(order.createdAt)}</p>
       </header>
       <div className="py-4">
-        <h2 className="font-semibold">Người nhận</h2>
+        <h2 className="font-semibold">{text.recipient}</h2>
         {address ? (
-          addressLines({ ...address, phone: '' }).map((line, index) => <p key={index}>{line}</p>)
+          addressLines({ ...address, phone: '' }, language).map((line, index) => (
+            <p key={index}>{line}</p>
+          ))
         ) : (
           <p>{order.customerName}</p>
         )}
-        {phone && <p>Điện thoại: {formatPhone(phone)}</p>}
+        {phone && (
+          <p>
+            {text.phone}: {formatPhone(phone)}
+          </p>
+        )}
       </div>
       <table className="w-full text-left">
         <thead>
           <tr className="border-y border-current">
-            <th className="py-1.5 pr-4 font-semibold">Sản phẩm</th>
+            <th className="py-1.5 pr-4 font-semibold">{text.product}</th>
             <th className="py-1.5 pr-4 font-semibold">SKU</th>
-            <th className="py-1.5 text-right font-semibold">Số lượng</th>
+            <th className="py-1.5 text-right font-semibold">{text.quantity}</th>
           </tr>
         </thead>
         <tbody>
@@ -91,7 +132,7 @@ function Slip({ order }: { order: Order }) {
                 {variantName(line.title, line.variantTitle)}
                 {Object.entries(line.properties ?? {}).map(([key, value]) => (
                   <p key={key}>
-                    {propertyLabel(key)}: {String(value)}
+                    {text.property(key)}: {String(value)}
                   </p>
                 ))}
               </td>
@@ -101,11 +142,15 @@ function Slip({ order }: { order: Order }) {
           ))}
         </tbody>
       </table>
-      {order.note && <p className="pt-4 whitespace-pre-wrap">Ghi chú: {order.note}</p>}
+      {order.note && (
+        <p className="pt-4 whitespace-pre-wrap">
+          {text.note}: {order.note}
+        </p>
+      )}
       <p className="pt-4 text-base font-semibold">
         {order.balance < 0
-          ? `${expectedGateway(order) === 'cod' ? 'Thu hộ' : 'Khách còn phải trả'}: ${formatMoney(-order.balance)}`
-          : 'Đã thanh toán'}
+          ? `${expectedGateway(order) === 'cod' ? text.collect : text.due}: ${formatMoney(-order.balance)}`
+          : text.paid}
       </p>
     </section>
   )

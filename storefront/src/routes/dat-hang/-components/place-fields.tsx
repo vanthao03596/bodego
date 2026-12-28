@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 
 import { loadUnits, plain } from '../../../lib/places'
 import type { Units } from '../../../lib/places'
+import { m } from '../../../messages'
 
 interface PlaceFieldsProps {
   city: string
@@ -37,7 +38,7 @@ export function PlaceFields({ city, ward, cityError, wardError, onChange }: Plac
     <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-3">
       <PlaceField
         name="city"
-        label="Tỉnh, thành phố"
+        label={m.address.province}
         value={city}
         options={Object.keys(units)}
         error={cityError}
@@ -49,11 +50,11 @@ export function PlaceFields({ city, ward, cityError, wardError, onChange }: Plac
       <PlaceField
         key={city}
         name="ward"
-        label="Phường, xã"
+        label={m.address.ward}
         value={ward}
         options={units[city] ?? []}
         error={wardError}
-        waiting={city === '' ? 'Chọn tỉnh, thành phố trước.' : undefined}
+        waiting={city === '' ? m.address.provinceFirst : undefined}
         onChange={(value) => onChange({ ward: value })}
       />
     </div>
@@ -86,9 +87,9 @@ function PlaceField({
         onValueChange={(next) => onChange(next ?? '')}
         autoHighlight
       >
-        <ComboboxInput placeholder="Gõ để tìm" autoComplete="off" />
+        <ComboboxInput placeholder={m.address.typeToFind} autoComplete="off" />
         <ComboboxContent>
-          <ComboboxEmpty>{waiting ?? 'Không tìm thấy.'}</ComboboxEmpty>
+          <ComboboxEmpty>{waiting ?? m.address.notFound}</ComboboxEmpty>
           <ComboboxList>
             {options.map((option) => (
               <ComboboxItem key={option} value={option} label={option} keywords={[plain(option)]}>

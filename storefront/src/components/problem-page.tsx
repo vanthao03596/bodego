@@ -1,14 +1,12 @@
 import { useRouter } from '@tanstack/react-router'
 
+import { m } from '../messages'
 import { Button, ButtonLink } from './button'
 
 export function NotFoundPage() {
   return (
-    <Message
-      title="Không tìm thấy trang này"
-      text="Sản phẩm có thể đã ngừng bán, hoặc đường dẫn bị thiếu."
-    >
-      <ButtonLink to="/san-pham">Xem tất cả sản phẩm</ButtonLink>
+    <Message title={m.problems.notFound} text={m.problems.notFoundHint}>
+      <ButtonLink to="/san-pham">{m.seeAllProducts}</ButtonLink>
     </Message>
   )
 }
@@ -16,8 +14,8 @@ export function NotFoundPage() {
 export function ErrorPage() {
   const router = useRouter()
   return (
-    <Message title="Trang chưa tải được" text="Kiểm tra kết nối mạng rồi thử lại.">
-      <Button onClick={() => router.invalidate()}>Thử lại</Button>
+    <Message title={m.problems.notLoaded} text={m.problems.notLoadedHint}>
+      <Button onClick={() => router.invalidate()}>{m.problems.retry}</Button>
     </Message>
   )
 }

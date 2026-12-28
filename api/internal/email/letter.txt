@@ -3,7 +3,7 @@
 {{.}}
 {{end}}
 {{- with .OrderURL}}
-Xem đơn hàng: {{.}}
+{{$.Say "Xem đơn hàng"}}: {{.}}
 {{end}}
 {{- range .Lists}}
 {{with .Title}}{{.}}:
@@ -13,13 +13,13 @@ Xem đơn hàng: {{.}}
 {{- end}}
 {{- if .Total}}
 {{range .Sums}}{{.Name}}: {{.Value}}
-{{end}}Tổng cộng: {{.Total}}{{with .TaxIncluded}} (đã gồm VAT {{.}}){{end}}
+{{end}}{{.Say "Tổng cộng"}}: {{.Total}}{{with .TaxIncluded}} ({{$.Say "đã gồm VAT %s" .}}){{end}}
 {{end}}
 {{- if .Facts}}
 {{range .Facts}}{{.Name}}: {{.Value}}
 {{end}}
 {{- end}}
-{{if .CanReply}}Cần shop giúp, bạn trả lời email này.{{else}}Cần shop giúp, bạn xem cách liên hệ ở cuối trang {{.WebURL}}. Hộp thư này không nhận trả lời.{{end}}
+{{if .CanReply}}{{.Say "Cần shop giúp, bạn trả lời email này."}}{{else}}{{.Say "Cần shop giúp, bạn xem cách liên hệ ở cuối trang"}} {{.WebURL}}. {{.Say "Hộp thư này không nhận trả lời."}}{{end}}
 
 {{.Shop}}
 {{.WebURL}}

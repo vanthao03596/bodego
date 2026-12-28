@@ -1,9 +1,9 @@
 {{define "top"}}<!doctype html>
-<html lang="vi">
+<html lang="{{.Language}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.}}</title>
+<title>{{.Title}}</title>
 <style>
   :root { color-scheme: light dark; --line: #e5e7eb; --muted: #4b5563; --card: #fff; --page: #f9fafb; --text: #111827; --bar: #fef3c7; --bar-text: #78350f }
   @media (prefers-color-scheme: dark) { :root { --line: #1f2937; --muted: #9ca3af; --card: #111827; --page: #030712; --text: #f3f4f6; --bar: #451a03; --bar-text: #fde68a } }
@@ -25,27 +25,28 @@
 {{define "bottom"}}</main></body></html>
 {{end}}
 
-{{define "pay"}}{{template "top" (printf "Thanh toán đơn hàng %s" .Number)}}
-{{if .Fake}}<p class="test">Chế độ thử: không có tiền thật nào được chuyển.</p>{{end}}
-<h1>Đơn hàng {{.Number}}</h1>
-{{if .Cancelled}}<p>Đơn hàng này đã bị hủy.</p>
-{{else if le .Due 0}}<p role="status">Đơn hàng đã được thanh toán đủ. Cảm ơn bạn!</p>
-{{else}}<p>Số tiền cần thanh toán</p>
+{{define "pay"}}{{template "top" .}}
+{{if .Fake}}<p class="test">{{.Say "Chế độ thử: không có tiền thật nào được chuyển."}}</p>{{end}}
+<h1>{{.Say "Đơn hàng %s" .Number}}</h1>
+{{if .Cancelled}}<p>{{.Say "Đơn hàng này đã bị hủy."}}</p>
+{{else if le .Due 0}}<p role="status">{{.Say "Đơn hàng đã được thanh toán đủ. Cảm ơn bạn!"}}</p>
+{{else}}<p>{{.Say "Số tiền cần thanh toán"}}</p>
 <p class="amount">{{money .Due .Currency .Country}}</p>
-{{if .Failed}}<p class="error" role="alert">Thanh toán chưa thành công. Bạn có thể thử lại.</p>{{end}}
-<form method="post"><button>Thanh toán</button></form>
+{{if .Failed}}<p class="error" role="alert">{{.Say "Thanh toán chưa thành công. Bạn có thể thử lại."}}</p>{{end}}
+<form method="post"><button>{{.Say "Thanh toán"}}</button></form>
 {{end}}{{template "bottom"}}{{end}}
 
-{{define "fake"}}{{template "top" "Cổng thanh toán thử"}}
-<p class="test">Đây là cổng thanh toán giả lập. Không có tiền thật nào được chuyển.</p>
-<h1>Đơn hàng {{.Number}}</h1>
+{{define "fake"}}{{template "top" .}}
+<p class="test">{{.Say "Đây là cổng thanh toán giả lập. Không có tiền thật nào được chuyển."}}</p>
+<h1>{{.Say "Đơn hàng %s" .Number}}</h1>
 <p class="amount">{{money .Amount .Currency .Country}}</p>
 <form method="post" action="/payments/fake">
 <input type="hidden" name="reference" value="{{.Reference}}">
 <input type="hidden" name="amount" value="{{.Amount}}">
-<button name="outcome" value="success">Giả lập thanh toán thành công</button>
-<button name="outcome" value="failure" class="other">Giả lập thanh toán thất bại</button>
+<input type="hidden" name="language" value="{{.Language}}">
+<button name="outcome" value="success">{{.Say "Giả lập thanh toán thành công"}}</button>
+<button name="outcome" value="failure" class="other">{{.Say "Giả lập thanh toán thất bại"}}</button>
 </form>
 {{template "bottom"}}{{end}}
 
-{{define "message"}}{{template "top" "Thanh toán"}}<h1>Thanh toán</h1><p>{{.}}</p>{{template "bottom"}}{{end}}
+{{define "message"}}{{template "top" .}}<h1>{{.Title}}</h1><p>{{.Text}}</p>{{template "bottom"}}{{end}}

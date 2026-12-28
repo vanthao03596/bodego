@@ -21,6 +21,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
 // Gateway is a payment provider. To add one, implement this and return it from
@@ -42,6 +43,7 @@ type Attempt struct {
 	Amount      int64
 	Currency    string
 	Country     string // The shop's.
+	Language    text.Language
 	ReturnURL   string // Where the customer goes afterwards.
 	CustomerIP  string
 }
@@ -132,10 +134,11 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, shop *store.
 func (s *service) linkURL(token string) string { return s.baseURL + "/pay/" + token }
 
 type bill struct {
-	OrderID   int64 `db:"id"`
-	Number    string
-	Currency  string
-	Country   string
+	OrderID  int64 `db:"id"`
+	Number   string
+	Currency string
+	Country  string
+	text.Language
 	Cancelled bool
 	Due       int64
 	Token     string
@@ -147,26 +150,27 @@ func (s *service) bill(r *http.Request) (bill, error) {
 		return bill{}, pgx.ErrNoRows
 	}
 	return rest.Row[bill](r.Context(), s.pool, `
-		SELECT o.id, o.number, o.currency, z.country, o.cancelled_at IS NOT NULL AS cancelled, (-b.balance)::bigint AS due, l.token::text
+		SELECT o.id, o.number, o.currency, z.country, z.language, o.cancelled_at IS NOT NULL AS cancelled, (-b.balance)::bigint AS due, l.token::text
 		FROM payment_link l JOIN orders o ON o.id = l.order_id JOIN order_balance b ON b.order_id = o.id CROSS JOIN regional_setting z WHERE l.token = $1`, token.String())
 }
 
 func (s *service) show(w http.ResponseWriter, r *http.Request) {
 	b, err := s.bill(r)
 	if err != nil {
-		fail(w, r, err)
+		s.fail(w, r, err)
 		return
 	}
 	render(w, r, http.StatusOK, "pay", struct {
 		bill
+		Title        string
 		Failed, Fake bool
-	}{b, r.URL.Query().Has("failed"), s.gateway.Name() == "fake"})
+	}{b, b.Say("Thanh toán đơn hàng %s", b.Number), r.URL.Query().Has("failed"), s.gateway.Name() == "fake"})
 }
 
 func (s *service) start(w http.ResponseWriter, r *http.Request) {
 	b, err := s.bill(r)
 	if err != nil {
-		fail(w, r, err)
+		s.fail(w, r, err)
 		return
 	}
 	if b.Due <= 0 {
@@ -174,17 +178,17 @@ func (s *service) start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := Attempt{
-		Reference: strings.ReplaceAll(uuid.New().String(), "-", ""), OrderNumber: b.Number, Amount: b.Due, Currency: b.Currency, Country: b.Country,
+		Reference: strings.ReplaceAll(uuid.New().String(), "-", ""), OrderNumber: b.Number, Amount: b.Due, Currency: b.Currency, Country: b.Country, Language: b.Language,
 		ReturnURL: s.linkURL(b.Token), CustomerIP: r.RemoteAddr,
 	}
 	if _, err := s.pool.Exec(r.Context(), `INSERT INTO payment_attempt (reference, order_id, gateway, amount) VALUES ($1, $2, $3, $4)`,
 		a.Reference, b.OrderID, s.gateway.Name(), a.Amount); err != nil {
-		fail(w, r, err)
+		s.fail(w, r, err)
 		return
 	}
 	url, err := s.gateway.Start(r.Context(), a)
 	if err != nil {
-		fail(w, r, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, url, http.StatusSeeOther)
@@ -213,13 +217,25 @@ func (s *service) settle(ctx context.Context, res Result) (string, error) {
 	return s.linkURL(token) + "?failed", nil
 }
 
-func fail(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, ErrUnknownAttempt) {
-		render(w, r, http.StatusNotFound, "message", "Đường dẫn thanh toán này không đúng.")
-		return
+func (s *service) fail(w http.ResponseWriter, r *http.Request, err error) {
+	language := text.Vietnamese
+	if err := s.pool.QueryRow(r.Context(), `SELECT language FROM regional_setting`).Scan(&language); err != nil {
+		slog.ErrorContext(r.Context(), "language of the payment page", "err", err)
 	}
-	slog.ErrorContext(r.Context(), "payment page failed", "err", err)
-	render(w, r, http.StatusInternalServerError, "message", "Có lỗi xảy ra. Vui lòng thử lại sau ít phút.")
+	fail(w, r, language, err)
+}
+
+func fail(w http.ResponseWriter, r *http.Request, language text.Language, err error) {
+	page := struct {
+		text.Language
+		Title, Text string
+	}{language, language.Say("Thanh toán"), language.Say("Đường dẫn thanh toán này không đúng.")}
+	status := http.StatusNotFound
+	if !errors.Is(err, pgx.ErrNoRows) && !errors.Is(err, ErrUnknownAttempt) {
+		slog.ErrorContext(r.Context(), "payment page failed", "err", err)
+		status, page.Text = http.StatusInternalServerError, language.Say("Có lỗi xảy ra. Vui lòng thử lại sau ít phút.")
+	}
+	render(w, r, status, "message", page)
 }
 
 func render(w http.ResponseWriter, r *http.Request, status int, page string, data any) {

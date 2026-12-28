@@ -1,3 +1,4 @@
+import { m } from '../messages'
 import type { Product } from './shop'
 import { specText } from './specs'
 
@@ -32,6 +33,7 @@ interface Group {
  * other categories may have it in another group, or not at all.
  */
 export function compare(products: ReadonlyArray<Compared>, locale: string): Array<Group> {
+  const { options } = m.compare
   const groups = new Map<string, Map<string, Array<string>>>()
   const placeOf = new Map<string, Array<string>>()
   const add = (group: string, name: string, product: number, text: string) => {
@@ -50,7 +52,7 @@ export function compare(products: ReadonlyArray<Compared>, locale: string): Arra
       add(options, name, index, values.map((value) => value.name).join(', '))
     for (const group of product.specs)
       for (const spec of group.specs)
-        add(group.name || 'Thông tin khác', spec.name, index, specText(spec, locale))
+        add(group.name || m.otherSpecs, spec.name, index, specText(spec, locale))
   }
   return [...groups].map(([name, rows]) => ({
     name,
@@ -61,4 +63,3 @@ export function compare(products: ReadonlyArray<Compared>, locale: string): Arra
     })),
   }))
 }
-const options = 'Có thể chọn'

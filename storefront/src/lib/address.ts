@@ -1,3 +1,4 @@
+import { m } from '../messages'
 import type { AddressForm, Details } from './shop'
 
 /** The parts of an address that a form asks for. */
@@ -25,30 +26,6 @@ export interface State {
   names: ReadonlyArray<string>
 }
 
-/** By `labels` in `api/internal/address/countries.json`. */
-const labels: Record<string, string> = {
-  address1: 'Số nhà, tên đường',
-  address2: 'Căn hộ, tầng',
-  ward: 'Phường, xã',
-  city: 'Thành phố',
-  state: 'Bang',
-  postcode: 'Mã bưu chính',
-  province: 'Tỉnh',
-  prefecture: 'Tỉnh',
-  county: 'Hạt',
-  municipality: 'Thành phố, huyện',
-  emirate: 'Tiểu vương quốc',
-  area: 'Khu vực',
-  district: 'Quận, huyện',
-  subdistrict: 'Phường, xã',
-  barangay: 'Barangay',
-  suburb: 'Khu vực',
-  colonia: 'Khu dân cư (colonia)',
-  bairro: 'Khu phố (bairro)',
-  zip: 'Mã ZIP',
-  eircode: 'Eircode',
-}
-
 const autoComplete: Record<Part, string> = {
   address1: 'address-line1',
   address2: 'address-line2',
@@ -60,6 +37,7 @@ const autoComplete: Record<Part, string> = {
 
 /** What to ask for in a country, in the order people there write it. */
 export function addressFields({ rules }: AddressForm): Array<AddressField> {
+  const labels: Record<string, string> = m.address.labels
   const parts = [...rules.format.matchAll(/\{(\w+)\}/g)].map((found) => found[1] as Part)
   parts.splice(parts.indexOf('address1') + 1, 0, 'address2')
   const fields = parts.map((name) => ({
@@ -98,15 +76,13 @@ export function findState(options: ReadonlyArray<State>, text: string) {
 /** What's missing or can't be chosen. The API checks what's typed. */
 export function addressProblem(field: AddressField, details: Pick<Details, Part>) {
   const text = details[field.name].trim()
-  if (field.name === 'address1') return text ? undefined : 'Nhập số nhà và tên đường.'
+  if (field.name === 'address1') return text ? undefined : m.address.streetMissing
   if (!text) {
     if (field.optional) return undefined
-    return `${field.options.length > 0 ? 'Chọn' : 'Nhập'} ${lowerFirst(field.label)}.`
+    return field.options.length > 0 ? m.address.choose(field.label) : m.address.enter(field.label)
   }
   if (field.options.length > 0 && !findState(field.options, text)) {
-    return `Chọn ${lowerFirst(field.label)} có trong danh sách.`
+    return m.address.chooseFromList(field.label)
   }
   return undefined
 }
-
-const lowerFirst = (text: string) => text[0].toLowerCase() + text.slice(1)

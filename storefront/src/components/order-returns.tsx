@@ -16,6 +16,7 @@ import type {
   Returnable,
 } from '../lib/shop'
 import { useDates, useMoney } from '../lib/use-shop'
+import { m } from '../messages'
 import { Button } from './button'
 import { Photo } from './photo'
 
@@ -39,7 +40,7 @@ export function OrderReturns({ order, ask }: OrderReturnsProps) {
   return (
     <section className="flex flex-col gap-4">
       <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
-        Đổi trả
+        {m.returns.title}
       </h2>
       {returns.length > 0 && (
         <ul className="flex flex-col gap-3">
@@ -51,12 +52,12 @@ export function OrderReturns({ order, ask }: OrderReturnsProps) {
       {returnable.length > 0 && !open && (
         <div className="flex flex-col items-start gap-2">
           <Button look="outline" onClick={() => setOpen(true)}>
-            {returns.length > 0 ? 'Đổi hoặc trả món khác' : 'Đổi hoặc trả hàng'}
+            {returns.length > 0 ? m.returns.askMore : m.returns.ask}
           </Button>
           {returnUntil && (
             <p className="text-sm text-muted-foreground">
               {/* It ends as the next day starts. */}
-              Đến hết ngày {formatDay(new Date(Date.parse(returnUntil) - 1))}
+              {m.returns.until(formatDay(new Date(Date.parse(returnUntil) - 1)))}
             </p>
           )}
         </div>
@@ -76,17 +77,16 @@ const list = (items: OrderReturn['items']) =>
     .join('; ')
 
 function stateOf({ name, status, declineReason, exchange, exchangeSent }: OrderReturn) {
-  const added =
-    exchange.length > 0 && exchangeSent ? ' Hàng đổi được gửi cho bạn trong đơn này.' : ''
+  const added = exchange.length > 0 && exchangeSent ? m.returns.exchangeSent : ''
   switch (status) {
     case 'requested':
-      return 'Đang chờ shop duyệt. Bạn chưa cần gửi hàng về.'
+      return m.returns.requested
     case 'open':
-      return `Shop đã duyệt. Liên hệ shop để hẹn cách gửi hàng về, và ghi ${name} lên kiện hàng.${added}`
+      return m.returns.approved(name) + added
     case 'closed':
-      return `Shop đã xử lý xong.${added}`
+      return m.returns.closed + added
     case 'declined':
-      return `Shop không nhận yêu cầu này${declineReason ? `: ${declineReason}` : '.'}`
+      return m.returns.declined(declineReason)
   }
 }
 
@@ -97,15 +97,15 @@ function Asked({ record }: { record: OrderReturn }) {
   return (
     <li className="rounded-md border border-border p-4 text-sm">
       <p className="text-base font-semibold">
-        {exchange.length > 0 ? 'Đổi hàng' : 'Trả hàng'} {name}
+        {exchange.length > 0 ? m.returns.exchangeName(name) : m.returns.returnName(name)}
       </p>
       <p className="text-muted-foreground">{formatMoment(at)}</p>
       <p className="mt-2">{stateOf(record)}</p>
       <dl className="mt-2 flex flex-col gap-1 text-muted-foreground">
-        <Detail name="Gửi về" value={list(items)} />
-        {exchange.length > 0 && <Detail name="Đổi lấy" value={list(exchange)} />}
+        <Detail name={m.returns.sendBack} value={list(items)} />
+        {exchange.length > 0 && <Detail name={m.returns.getInstead} value={list(exchange)} />}
         {shippingFee > 0 && status !== 'declined' && (
-          <Detail name="Phí gửi trả bạn chịu" value={formatMoney(shippingFee)} />
+          <Detail name={m.returns.postage} value={formatMoney(shippingFee)} />
         )}
       </dl>
     </li>
@@ -137,7 +137,7 @@ function RequestForm({
     const items = toItems(returnable, choices)
     if (!items) {
       const none = returnable.every((item) => !choiceOf(choices, item, only).chosen)
-      setProblem(none ? 'Chọn món bạn muốn đổi hoặc trả.' : 'Còn chỗ chưa chọn ở phía trên.')
+      setProblem(none ? m.returns.nothingChosen : m.returns.unfinished)
       return
     }
     try {
@@ -145,7 +145,7 @@ function RequestForm({
       if (refusal) setProblem(refusal.message)
       else onClose()
     } catch {
-      setProblem('Chưa kết nối được. Kiểm tra mạng rồi bấm lại, yêu cầu sẽ không bị gửi hai lần.')
+      setProblem(m.returns.offline)
     }
   }
 
@@ -182,22 +182,18 @@ function RequestForm({
       </p>
       <div className="flex flex-col gap-2.5 sm:flex-row">
         <Button type="button" onClick={send}>
-          Gửi yêu cầu
+          {m.returns.send}
         </Button>
         <Button type="button" look="outline" onClick={onClose}>
-          Thôi
+          {m.returns.cancel}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Shop xem yêu cầu rồi trả lời tại đây. Bạn chưa cần gửi hàng về.
-      </p>
+      <p className="text-sm text-muted-foreground">{m.returns.hint}</p>
       {/* Lets Enter send the form: the button above keeps itself busy. */}
       <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
     </form>
   )
 }
-
-const reasons = Object.entries(returnReasons).map(([value, label]) => ({ value, label }))
 
 interface ItemProps {
   item: Returnable
@@ -244,7 +240,7 @@ function Item({ item, choice, only, problems, onChange }: ItemProps) {
         <div className="grid gap-3.5 sm:grid-cols-2">
           {quantity > 1 && (
             <Choose
-              label="Số lượng"
+              label={m.returns.quantity}
               options={Array.from({ length: quantity }, (_, index) => ({
                 value: String(index + 1),
                 label: String(index + 1),
@@ -254,15 +250,15 @@ function Item({ item, choice, only, problems, onChange }: ItemProps) {
             />
           )}
           <Choose
-            label="Lý do"
-            options={reasons}
-            placeholder="Chọn lý do"
+            label={m.returns.reason}
+            options={returnReasons.map((value) => ({ value, label: m.returns.reasons[value] }))}
+            placeholder={m.returns.chooseReason}
             value={choice.reason}
             error={problems.reason}
             onChange={(value) => onChange({ reason: value as ReturnReason })}
           />
           <Choose
-            label="Bạn muốn"
+            label={m.returns.wish}
             options={wishes(item, formatMoney)}
             value={String(choice.variantId)}
             error={problems.variantId}
@@ -270,8 +266,8 @@ function Item({ item, choice, only, problems, onChange }: ItemProps) {
           />
           <Field className="sm:col-span-2">
             <FieldLabel>
-              Nói thêm cho shop{' '}
-              <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
+              {m.returns.note}{' '}
+              <span className="font-normal text-muted-foreground">{m.optional}</span>
             </FieldLabel>
             <Textarea
               rows={2}
