@@ -5,7 +5,7 @@ WITH_ENV := set -a; . ./.env; set +a;
 
 export TEST_DATABASE_URL ?= postgres://app:app@localhost:5433/app?sslmode=disable
 
-.PHONY: help up down migrate demo run testdb test lint vuln generate image
+.PHONY: help up down migrate demo run testdb test race lint vuln generate image
 
 help: ## List the commands
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t12
@@ -32,6 +32,9 @@ testdb: ## Start the database for tests
 	docker compose up -d --wait testdb
 
 test: testdb ## Run all tests, each with its own database
+	go test ./...
+
+race: testdb ## Run them with the race detector, as GitHub does for every pull request
 	go test -race ./...
 
 lint: ## Run the linters
