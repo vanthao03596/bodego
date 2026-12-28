@@ -1,0 +1,157 @@
+import { screen } from '@testing-library/react'
+import type { UserEvent } from '@testing-library/user-event'
+
+import type { Customer } from '../features/customers/model'
+import type { Order, Quote } from '../features/orders/model'
+import type { VariantRow } from '../features/products/model'
+import { fakeApi, staff } from './app'
+
+export const order: Order = {
+  id: 1,
+  number: '#1001',
+  createdAt: '2026-01-02T03:04:05Z',
+  cancelledAt: null,
+  cancelReason: null,
+  closedAt: null,
+  financialStatus: 'pending',
+  fulfillmentStatus: 'unfulfilled',
+  returnStatus: 'no_return',
+  deliveryStatus: null,
+  channelId: null,
+  channel: null,
+  staff: null,
+  note: null,
+  customerId: null,
+  customerName: 'Mai',
+  email: null,
+  phone: '0900000000',
+  shippingAddress: null,
+  billingAddress: null,
+  subtotal: 300_000,
+  discountTotal: 0,
+  shippingTotal: 30_000,
+  taxTotal: 0,
+  taxIncluded: true,
+  total: 330_000,
+  currentTotal: 330_000,
+  paid: 0,
+  refunded: 0,
+  expected: 0,
+  balance: -330_000,
+  profit: null,
+  lines: [
+    {
+      id: 11,
+      productId: null,
+      imageId: null,
+      title: 'Shirt',
+      variantTitle: 'M',
+      sku: null,
+      unitPrice: 150_000,
+      unitCost: null,
+      quantity: 2,
+      removed: 0,
+      returned: 0,
+      discount: 0,
+      tax: 0,
+      properties: null,
+    },
+  ],
+  shippingLines: [],
+  discounts: [],
+  fulfillmentOrders: [
+    {
+      id: 21,
+      locationId: 2,
+      location: 'Warehouse',
+      deliveryMethod: 'shipping',
+      status: 'open',
+      lines: [{ id: 31, lineId: 11, quantity: 2, remaining: 2 }],
+    },
+  ],
+  fulfillments: [],
+  returns: [],
+  transactions: [],
+  events: [],
+}
+
+export const openReturn: Order['returns'][number] = {
+  id: 41,
+  name: '#1001-R1',
+  status: 'open',
+  online: false,
+  declineReason: null,
+  shippingFee: 0,
+  createdAt: '2026-01-04T00:00:00Z',
+  closedAt: null,
+  value: 0,
+  exchangeSentAt: null,
+  lines: [],
+  exchange: [],
+}
+
+export const noCounts = { shipping: 0, payment: 0, inTransit: 0, refund: 0, return: 0 }
+
+export const page = (items: Array<unknown>) => ({
+  items,
+  total: items.length,
+  page: 1,
+  pageSize: 100,
+  pageCount: Math.min(1, items.length),
+})
+export const quote: Quote = {
+  subtotal: 300_000,
+  discountTotal: 0,
+  shippingTotal: 0,
+  taxTotal: 0,
+  taxIncluded: true,
+  total: 300_000,
+  lines: [{ variantId: 5, unitPrice: 150_000, discount: 0, available: 9 }],
+  codes: [],
+  shippingOptions: [],
+  needsShipping: false,
+  inStock: true,
+}
+export const shirt: VariantRow = {
+  id: 5,
+  productId: 4,
+  productTitle: 'Shirt',
+  title: 'M',
+  sku: 'S-M',
+  price: 150_000,
+  color: { hex: '#1a1a1a', hex2: null },
+  tracked: true,
+  imageId: null,
+  available: 9,
+}
+export const customer: Customer = {
+  id: 1,
+  firstName: 'Mai',
+  lastName: null,
+  email: null,
+  phone: '+84900000000',
+  state: 'guest',
+  acceptsMarketing: false,
+  createdAt: '2026-01-01T00:00:00Z',
+  orderCount: 0,
+  spent: 0,
+  groupIds: [],
+  addresses: [],
+}
+export const button = (name: string) => screen.findByRole('button', { name })
+/** Presses something in an order's menu. */
+export async function more(user: UserEvent, name: string) {
+  await user.click(await button('Thao tác khác'))
+  await user.click(await screen.findByRole('menuitem', { name }))
+}
+
+/** An API with one order, #1001, for someone who may edit orders. */
+export function ordersApi() {
+  const api = fakeApi()
+  api.signedIn = staff(7, 'Grace', 'editor')
+  api.on['GET /v1/orders/1'] = () => order
+  api.on['GET /v1/payment-gateway'] = () => ({ name: '' })
+  api.on['GET /v1/channels'] = () => page([])
+  api.on['GET /v1/locations'] = () => page([])
+  return api
+}

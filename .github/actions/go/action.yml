@@ -1,8 +1,8 @@
 name: Go with a build cache of its own
 description: >-
-  setup-go names its cache after go.sum alone, so all jobs shared the one that the
+  setup-go names its cache after go.sum alone, so all jobs would share the one that the
   first job to finish had saved. The others, which build other things (the race
-  detector, sqlc), compiled everything again on every run.
+  detector, the linters), would compile everything again on every run.
 
 inputs:
   job:
@@ -16,11 +16,34 @@ runs:
       with:
         go-version-file: api/go.mod
         cache: false
-    - uses: actions/cache@v6
+    # A saved cache never changes, so each version of the code gets its own, which starts
+    # from the one before. The Makefile has the versions of the tools.
+    - id: cache
+      uses: actions/cache/restore@v6
       with:
         path: |
           ~/.cache/go-build
+          ~/.cache/golangci-lint
           ~/go/pkg/mod
-        # The Makefile has the versions of the tools.
-        key: go-${{ runner.os }}-${{ inputs.job }}-${{ hashFiles('api/go.mod', 'api/go.sum', 'api/Makefile') }}
-        restore-keys: go-${{ runner.os }}-${{ inputs.job }}-
+        key: go-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-${{ hashFiles('api/**/*.go', 'api/go.sum', 'api/Makefile') }}
+        restore-keys: go-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-
+    # Only main saves: a pull request's cache would be of no use to other branches.
+    # Files that the last run didn't need go first, or the cache would keep growing.
+    # Go touches a file that it uses if it wasn't in the last hour.
+    - if: github.ref == 'refs/heads/main'
+      shell: bash
+      run: |
+        for dir in ~/.cache/go-build ~/.cache/golangci-lint; do
+          [ -d "$dir" ] || continue
+          last=$(find "$dir" -type f -printf '%T@\n' | sort -n | tail -n 1)
+          find "$dir" -type f ! -newermt "@$((${last%.*} - 2 * 60 * 60))" -delete
+        done
+    - if: github.ref == 'refs/heads/main'
+      uses: actions/cache@v6 # Saves when the job ends, if there's none with this name yet.
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/.cache/golangci-lint
+          ~/go/pkg/mod
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+        lookup-only: true
