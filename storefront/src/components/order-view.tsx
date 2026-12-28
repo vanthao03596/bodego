@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { formatCountry } from '../lib/format'
 import type { Order } from '../lib/shop'
 import { useDates, useMoney } from '../lib/use-shop'
+import { m } from '../messages'
 import { Row, TaxIncluded } from './cart-drawer'
 import { CheckIcon } from './icons'
 import { Photo } from './photo'
@@ -11,7 +12,10 @@ import { Photo } from './photo'
 export function OrderItems({ order }: { order: Order }) {
   const { formatMoney, formatFee } = useMoney()
   return (
-    <section aria-label="Đơn hàng" className="flex flex-col gap-4 rounded-md bg-tile p-4 md:p-6">
+    <section
+      aria-label={m.order.items}
+      className="flex flex-col gap-4 rounded-md bg-tile p-4 md:p-6"
+    >
       <ul className="flex flex-col gap-3.5">
         {order.lines.map((line, index) => (
           <li
@@ -27,9 +31,9 @@ export function OrderItems({ order }: { order: Order }) {
               <p className="text-muted-foreground">
                 {[
                   line.variantTitle,
-                  `Số lượng ${line.quantity}`,
-                  line.returned > 0 && `Đã trả lại ${line.returned}`,
-                  line.removed > 0 && `Đã bỏ ${line.removed}`,
+                  m.quantity(line.quantity),
+                  line.returned > 0 && m.order.returned(line.returned),
+                  line.removed > 0 && m.order.removed(line.removed),
                 ]
                   .filter(Boolean)
                   .join('. ')}
@@ -42,24 +46,24 @@ export function OrderItems({ order }: { order: Order }) {
         ))}
       </ul>
       <dl className="flex flex-col gap-1.5 border-t border-gray-300 pt-3">
-        <Row name="Tiền hàng" value={formatMoney(order.subtotal)} />
+        <Row name={m.subtotal} value={formatMoney(order.subtotal)} />
         {order.discountTotal > 0 && (
-          <Row name="Giảm giá" value={`-${formatMoney(order.discountTotal)}`} />
+          <Row name={m.discount} value={`-${formatMoney(order.discountTotal)}`} />
         )}
-        {order.shippingName && <Row name="Phí ship" value={formatFee(order.shippingTotal)} />}
+        {order.shippingName && <Row name={m.delivery} value={formatFee(order.shippingTotal)} />}
         {order.taxTotal > 0 && !order.taxIncluded && (
-          <Row name="Thuế VAT" value={formatMoney(order.taxTotal)} />
+          <Row name={m.tax} value={formatMoney(order.taxTotal)} />
         )}
         <Row
-          name="Tổng cộng"
+          name={m.total}
           value={formatMoney(order.total)}
           strong={order.currentTotal === order.total}
         />
         <TaxIncluded of={order} />
         {order.currentTotal !== order.total && (
           <>
-            <Row name="Sau khi thay đổi" value={formatMoney(order.currentTotal)} strong />
-            {order.due > 0 && <Row name="Còn phải trả" value={formatMoney(order.due)} />}
+            <Row name={m.order.totalNow} value={formatMoney(order.currentTotal)} strong />
+            {order.due > 0 && <Row name={m.order.due} value={formatMoney(order.due)} />}
           </>
         )}
       </dl>
@@ -73,7 +77,7 @@ export function OrderAddress({ address }: { address: Order['address'] }) {
   if (lines.length === 0) return null
   return (
     <section>
-      <h2 className="font-semibold">Giao đến</h2>
+      <h2 className="font-semibold">{m.order.deliverTo}</h2>
       {(name || phone) && <p>{[name, phone].filter(Boolean).join(', ')}</p>}
       <p>{[...lines, country && formatCountry(country)].filter(Boolean).join(', ')}</p>
     </section>
@@ -84,15 +88,16 @@ const inTransit = (order: Order) => order.parcels.some((parcel) => parcel.status
 const delivered = (order: Order) =>
   order.shipped && order.parcels.every((parcel) => parcel.status === 'delivered')
 
+/** Which of `m.order.is` it is. */
 export function orderState(order: Order) {
-  if (order.cancelledAt) return 'đã huỷ'
+  if (order.cancelledAt) return 'cancelled'
   if (order.parcels.length > 0 && order.parcels.every((parcel) => parcel.status === 'refused')) {
-    return 'giao không thành công'
+    return 'refused'
   }
-  if (delivered(order)) return 'đã giao'
-  if (inTransit(order)) return 'đang giao'
-  if (order.paymentMethod === 'bank_transfer' && order.due > 0) return 'đang chờ chuyển khoản'
-  return 'đang được chuẩn bị'
+  if (delivered(order)) return 'delivered'
+  if (inTransit(order)) return 'inTransit'
+  if (order.paymentMethod === 'bank_transfer' && order.due > 0) return 'unpaid'
+  return 'preparing'
 }
 
 /** What has happened to the order so far and what comes next. */
@@ -104,25 +109,24 @@ export function OrderTimeline({ order }: { order: Order }) {
   const lastParcel = parcels.at(-1)
   return (
     <ol>
-      <Event title="Đã đặt hàng" done last={Boolean(order.cancelledAt)}>
+      <Event title={m.order.placed} done last={Boolean(order.cancelledAt)}>
         {formatMoment(order.placedAt)}
       </Event>
       {order.cancelledAt ? (
-        <Event title="Đã huỷ" done last>
+        <Event title={m.order.cancelled} done last>
           {formatMoment(order.cancelledAt)}
         </Event>
       ) : (
         <>
           {prepaid && (
-            <Event
-              title={order.due > 0 ? 'Chờ chuyển khoản' : 'Shop đã nhận tiền'}
-              done={order.due === 0}
-            >
+            <Event title={order.due > 0 ? m.order.unpaid : m.order.paid} done={order.due === 0}>
               {order.due > 0 &&
-                `${formatMoney(order.due)}${order.payBy ? `, trước ${formatMoment(order.payBy)}` : ''}`}
+                (order.payBy
+                  ? m.order.payBy(formatMoney(order.due), formatMoment(order.payBy))
+                  : formatMoney(order.due))}
             </Event>
           )}
-          {parcels.length === 0 && <Event title="Đang giao" />}
+          {parcels.length === 0 && <Event title={m.order.onItsWay} />}
           {parcels.map((parcel, index) => (
             <Event
               // Parcels are never taken out of an order.
@@ -130,26 +134,29 @@ export function OrderTimeline({ order }: { order: Order }) {
               done
               title={
                 parcel.status === 'refused'
-                  ? 'Giao không thành công'
+                  ? m.order.refused
                   : parcels.length > 1
-                    ? `Đã gửi kiện ${index + 1}`
-                    : 'Đã gửi hàng'
+                    ? m.order.sentParcel(index + 1)
+                    : m.order.sent
               }
             >
               {formatMoment(parcel.sentAt)}
               {(parcel.carrier || parcel.trackingNumber) && (
                 <span className="block break-words">
-                  {[parcel.carrier, parcel.trackingNumber && `mã vận đơn ${parcel.trackingNumber}`]
+                  {[
+                    parcel.carrier,
+                    parcel.trackingNumber && m.order.tracking(parcel.trackingNumber),
+                  ]
                     .filter(Boolean)
                     .join(', ')}
                 </span>
               )}
             </Event>
           ))}
-          <Event title="Đã giao" done={delivered(order)} last>
+          <Event title={m.order.delivered} done={delivered(order)} last>
             {delivered(order)
               ? lastParcel?.changedAt && formatMoment(lastParcel.changedAt)
-              : !prepaid && order.due > 0 && `Trả ${formatMoney(order.due)} khi nhận`}
+              : !prepaid && order.due > 0 && m.order.payOnDelivery(formatMoney(order.due))}
           </Event>
         </>
       )}
@@ -181,7 +188,7 @@ function Event({
       <div className={last ? '' : 'pb-5'}>
         <p className={done ? 'font-semibold' : 'text-muted-foreground'}>
           {title}
-          <span className="sr-only">{done ? ', xong' : ', chưa tới'}</span>
+          <span className="sr-only">{done ? m.order.done : m.order.toCome}</span>
         </p>
         {children && <p className="text-sm text-muted-foreground">{children}</p>}
       </div>

@@ -9,12 +9,13 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Country is what a shop in it starts with. Staff can choose another currency, time zone or date format.
+// Country is what a shop in it starts with. Staff can choose another currency, language, time zone or date format.
 type Country struct {
 	Code           string `json:"code" doc:"ISO 3166-1, such as VN."`
 	Currency       string `json:"currency" doc:"ISO 4217, such as VND."`
 	CurrencyDigits int    `json:"currencyDigits" doc:"How many decimals an amount in it has. The API counts in the smallest unit: 1250 is 12.50 with two."`
 	Locale         string `json:"locale" doc:"How numbers are written there, as a language tag. English where the language has its own script."`
+	Language       string `json:"language" doc:"What a shop there talks to its customers in, of the ones it can choose."`
 	Timezone       string `json:"timezone" doc:"Where most people live, if there are several."`
 	DateFormat     string `json:"dateFormat"`
 	amount         string // An example: ¤ is the currency, _ a space that doesn't break.
@@ -79,8 +80,9 @@ var All = []Country{
 
 func init() {
 	for i := range All {
-		All[i].CurrencyDigits = Digits(All[i].Currency)
+		All[i].CurrencyDigits, All[i].Language = Digits(All[i].Currency), "en"
 	}
+	All[0].Language = "vi"
 }
 
 // Get finds a country, or Vietnam and false for a code that isn't in All.

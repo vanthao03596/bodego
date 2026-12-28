@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { cartSchema, detailsSchema, orderSchema } from '../lib/shop'
 import type { Cart, Result } from '../lib/shop'
+import { m } from '../messages'
 import { api, attempt, isMissing } from '../server/api.server'
 import { forgetCartId, keepCartId, readCartId } from '../server/cart-cookie.server'
 
@@ -13,9 +14,7 @@ async function change(
   body?: unknown,
 ): Promise<Result<Cart>> {
   const id = readCartId()
-  if (!id) {
-    return { ok: false, status: 404, message: 'Giỏ hàng này không còn nữa. Hãy tải lại trang.' }
-  }
+  if (!id) return { ok: false, status: 404, message: m.cart.gone }
   return attempt(() => api(`/carts/${id}${path}`, cartSchema, { method, body }))
 }
 
@@ -90,8 +89,6 @@ export const dropCode = createServerFn({ method: 'POST' })
   .validator(z.object({ code: z.string().min(1).max(100) }))
   .handler(({ data }) => change(`/codes/${encodeURIComponent(data.code)}`, 'DELETE'))
 
-const ordered = 'Giỏ hàng này đã được đặt ở nơi khác hoặc không còn nữa. Hãy tải lại trang.'
-
 /** Orders what is in the cart. The answer is the order page's address. */
 export const placeOrder = createServerFn({ method: 'POST' })
   .validator(
@@ -103,7 +100,7 @@ export const placeOrder = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }): Promise<Result<string>> => {
     const id = readCartId()
-    if (!id) return { ok: false, status: 404, message: ordered }
+    if (!id) return { ok: false, status: 404, message: m.cart.ordered }
     const result = await attempt(() =>
       api(`/carts/${id}/order`, orderSchema, { method: 'POST', body: data }),
     )

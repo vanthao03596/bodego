@@ -17,10 +17,12 @@ import { CashIcon, SwapIcon, TruckIcon } from '../../components/icons'
 import { ProductCard, cardGrid } from '../../components/product-card'
 import { howLong, percentOff } from '../../lib/format'
 import { moneyOf } from '../../lib/money'
+import { publicPath } from '../../lib/addresses'
 import { pageHead } from '../../lib/head'
 import type { Product, Shop } from '../../lib/shop'
 import { useDates, useMoney, useShop } from '../../lib/use-shop'
 import { choose, findVariant, firstChoices, photoOf } from '../../lib/variants'
+import { m } from '../../messages'
 import { getProduct } from '../../shop/products.functions'
 import { Gallery } from './-components/gallery'
 import { OptionPicker } from './-components/option-picker'
@@ -91,7 +93,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
       const group = options.current?.children[missing]
       group?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       group?.querySelector<HTMLElement>('[role="radio"], button')?.focus({ preventScroll: true })
-      setProblem(`Chọn ${product.options[missing].name.toLowerCase()} trước khi thêm vào giỏ.`)
+      setProblem(m.product.chooseFirst(product.options[missing].name))
       return
     }
     const refusal = await add(variant.id, 1)
@@ -101,10 +103,10 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
     else if (refusal.status === 409) await router.invalidate()
   }
   const label = soldOut
-    ? 'Hết hàng'
+    ? m.soldOut
     : missing >= 0
-      ? `Chọn ${product.options[missing].name.toLowerCase()}`
-      : 'Thêm vào giỏ'
+      ? m.product.choose(product.options[missing].name)
+      : m.product.add
   const buyButton = (className: string) => (
     <Button onClick={buy} disabled={soldOut} className={className}>
       {label}
@@ -121,7 +123,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
           dangerouslySetInnerHTML={{ __html: structuredData(product, site.url, shop) }}
         />
         {product.category && product.categorySlug && (
-          <nav aria-label="Đường dẫn" className="shell mb-3 hidden text-sm md:block">
+          <nav aria-label={m.product.breadcrumb} className="shell mb-3 hidden text-sm md:block">
             <Link
               to="/danh-muc/$slug"
               params={{ slug: product.categorySlug }}
@@ -142,13 +144,13 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
               <h1 className="text-2xl leading-snug font-extrabold md:text-3xl">{product.title}</h1>
               <p aria-live="polite" className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5">
                 <span className="text-2xl font-extrabold">
-                  {from && <span className="text-base font-normal">Từ </span>}
+                  {from && <span className="text-base font-normal">{m.from} </span>}
                   {formatMoney(price)}
                 </span>
                 {before && percentOff(price, before) > 0 && (
                   <>
                     <s className="text-muted-foreground">
-                      <span className="sr-only">Giá trước đây </span>
+                      <span className="sr-only">{m.priceBefore} </span>
                       {formatMoney(before)}
                     </s>
                     <span className="text-sm font-semibold text-sale">
@@ -158,7 +160,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                 )}
               </p>
               {shop.taxAdded && (
-                <p className="mt-1 text-sm text-muted-foreground">Giá chưa gồm VAT</p>
+                <p className="mt-1 text-sm text-muted-foreground">{m.product.taxAdded}</p>
               )}
             </div>
             {product.options.length > 0 && (
@@ -178,7 +180,9 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
               variant.available !== null &&
               variant.available > 0 &&
               variant.available <= 3 && (
-                <p className="text-sm font-semibold text-sale">Chỉ còn {variant.available} chiếc</p>
+                <p className="text-sm font-semibold text-sale">
+                  {m.product.left(variant.available)}
+                </p>
               )}
             {problem && (
               <p role="alert" className="text-sm font-semibold text-sale">
@@ -196,29 +200,25 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
             <ul className="flex flex-col gap-2.5 rounded-md bg-tile p-4 text-sm">
               {way && (
                 <Fact icon={<TruckIcon width={20} height={20} />}>
-                  {arrival(way) ? (
-                    <>
-                      Đặt hôm nay, nhận khoảng <strong>{arrival(way)}</strong>.{' '}
-                    </>
-                  ) : (
-                    'Giao toàn quốc. '
-                  )}
-                  Ship {formatFee(way.price)}
-                  {way.freeFrom !== null && `, miễn phí cho đơn từ ${formatMoney(way.freeFrom)}`}.
+                  {arrival(way)
+                    ? m.product.arrival(<strong>{arrival(way)}</strong>)
+                    : m.product.delivers}
+                  {m.product.fee(formatFee(way.price))}
+                  {way.freeFrom !== null && m.promises.freeFrom(formatMoney(way.freeFrom))}.
                 </Fact>
               )}
               {shop.returnDays > 0 && (
                 <Fact icon={<SwapIcon width={20} height={20} />}>
-                  Đổi trả trong {shop.returnDays} ngày
+                  {m.promises.returns(shop.returnDays)}
                 </Fact>
               )}
               <Fact icon={<CashIcon width={20} height={20} />}>
-                Trả tiền khi nhận hàng{site.transfer && ' hoặc chuyển khoản'}
+                {site.transfer ? m.product.cashOrTransfer : m.cash}
               </Fact>
             </ul>
             <Accordion multiple defaultValue={['mo-ta', 'thong-so']}>
               {product.description && (
-                <Fold value="mo-ta" title="Mô tả">
+                <Fold value="mo-ta" title={m.product.description}>
                   {/* The API only keeps harmless tags. */}
                   <div
                     className="prose"
@@ -227,11 +227,11 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                 </Fold>
               )}
               {product.specs.length > 0 && (
-                <Fold value="thong-so" title="Thông số">
+                <Fold value="thong-so" title={m.specs}>
                   <SpecTable groups={product.specs} />
                 </Fold>
               )}
-              <Fold value="giao-hang" title="Giao hàng và đổi trả">
+              <Fold value="giao-hang" title={m.product.deliveryAndReturns}>
                 <div className="prose">
                   <ul>
                     {shop.deliveries.map((one) => (
@@ -240,9 +240,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                         {howLong(one) && `, ${howLong(one)}`}
                       </li>
                     ))}
-                    {shop.returnDays > 0 && (
-                      <li>Đổi trả trong {shop.returnDays} ngày từ lúc nhận hàng</li>
-                    )}
+                    {shop.returnDays > 0 && <li>{m.product.returns(shop.returnDays)}</li>}
                   </ul>
                   <p>
                     <Link
@@ -250,7 +248,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                       params={{ page: 'doi-tra' }}
                       className="text-primary underline"
                     >
-                      Xem cách đổi trả
+                      {m.product.howToReturn}
                     </Link>
                   </p>
                 </div>
@@ -260,7 +258,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
         </div>
         {product.related.length > 0 && (
           <section className="shell mt-10 md:mt-16">
-            <h2 className="mb-4 text-xl font-extrabold md:text-2xl">Mặc cùng</h2>
+            <h2 className="mb-4 text-xl font-extrabold md:text-2xl">{m.product.related}</h2>
             <ul className={cardGrid}>
               {product.related.map((other) => (
                 <li key={other.id}>
@@ -272,7 +270,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
         )}
       </main>
       <section
-        aria-label="Mua"
+        aria-label={m.product.buy}
         className="sticky bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:hidden"
       >
         <p className="shrink-0 text-lg font-semibold">{formatMoney(price)}</p>
@@ -316,7 +314,7 @@ function structuredData(product: Product, url: string, shop: Shop) {
       price: moneyOf(shop).plainMoney(variant.price),
       priceCurrency: shop.currency,
       availability: `https://schema.org/${variant.available === 0 ? 'OutOfStock' : 'InStock'}`,
-      url: url ? `${url}/san-pham/${product.handle}?v=${variant.id}` : undefined,
+      url: url ? `${url}${publicPath(`/san-pham/${product.handle}`)}?v=${variant.id}` : undefined,
     })),
   }
   return JSON.stringify(data).replaceAll('<', String.raw`\u003c`)

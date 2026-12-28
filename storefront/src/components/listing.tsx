@@ -18,10 +18,11 @@ import { Select, SelectContent, SelectTrigger, SelectValue } from '@ui-sdk/react
 import { Toggle } from '@ui-sdk/react/toggle'
 import type { ReactNode } from 'react'
 
-import { PAGE_SIZE, askedSearch, readChoices, sortNames, writeChoices } from '../lib/listing-search'
+import { PAGE_SIZE, askedSearch, readChoices, writeChoices } from '../lib/listing-search'
 import type { Choice, ListingSearch, Sort } from '../lib/listing-search'
-import { choiceText, usefulFacets } from '../lib/facets'
+import { choiceText } from '../lib/facets'
 import type { Facet, Listing as Products, Place } from '../lib/shop'
+import { m } from '../messages'
 import { Button, ButtonLink, buttonLook, iconLook } from './button'
 import { CloseIcon, FilterIcon } from './icons'
 import { Dot, ProductCard, cardGrid } from './product-card'
@@ -59,7 +60,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
     const others = choices.filter((one) => !same(one, choice))
     return choose(others.length < choices.length ? others : [...choices, choice])
   }
-  const facets = usefulFacets(products.facets)
+  const facets = products.facets.filter(({ useful }) => useful)
   const filters = <Filters facets={facets} choices={choices} onToggle={toggle} />
   const left = products.total - products.items.length
 
@@ -68,7 +69,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
       <h1 className="text-3xl font-extrabold md:text-4xl">{title}</h1>
       {children}
       {places && places.length > 1 && (
-        <nav aria-label="Loại sản phẩm">
+        <nav aria-label={m.listing.categories}>
           <ul className="strip gap-2 py-0.5">
             <li className="shrink-0">
               <Link
@@ -77,7 +78,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
                 className={pill}
                 activeProps={{ className: chosen }}
               >
-                Tất cả
+                {m.listing.all}
               </Link>
             </li>
             {places.map((place) => (
@@ -100,7 +101,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
         className={facets.length > 0 ? 'md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8' : ''}
       >
         {facets.length > 0 && (
-          <aside aria-label="Bộ lọc" className="hidden flex-col gap-7 pt-3 md:flex">
+          <aside aria-label={m.listing.filters} className="hidden flex-col gap-7 pt-3 md:flex">
             {filters}
           </aside>
         )}
@@ -112,11 +113,14 @@ export function Listing({ title, products, search, places, children }: ListingPr
               </FilterDrawer>
             )}
             <p role="status" className="hidden flex-1 text-sm text-muted-foreground md:block">
-              {products.total} sản phẩm
+              {m.products(products.total)}
             </p>
             <div className="min-w-0 flex-auto md:w-56 md:flex-none">
               <Select
-                items={Object.entries(sortNames).map(([value, label]) => ({ value, label }))}
+                items={Object.entries(m.listing.sortNames).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
                 value={sap ?? 'ban-chay'}
                 onValueChange={(next) =>
                   navigate({
@@ -131,7 +135,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
                   })
                 }
               >
-                <SelectTrigger aria-label="Sắp xếp" className="w-full min-w-0">
+                <SelectTrigger aria-label={m.listing.sort} className="w-full min-w-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent />
@@ -144,7 +148,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
                 <li key={`${choice.name}:${choice.value}`}>
                   <button
                     type="button"
-                    aria-label={`Bỏ lọc ${choice.name} ${choice.value}`}
+                    aria-label={m.listing.removeFilter(choice.name, choice.value)}
                     onClick={() => toggle(choice)}
                     className="inline-flex h-11 items-center gap-2 rounded-md bg-primary-subtle px-3 text-sm font-semibold"
                   >
@@ -159,13 +163,13 @@ export function Listing({ title, products, search, places, children }: ListingPr
                   onClick={() => choose([])}
                   className="h-11 px-2 text-sm font-semibold text-primary"
                 >
-                  Bỏ lọc
+                  {m.listing.clearFilters}
                 </button>
               </li>
             </ul>
           )}
-          <p className="text-sm text-muted-foreground md:hidden">{products.total} sản phẩm</p>
-          <h2 className="sr-only">Sản phẩm</h2>
+          <p className="text-sm text-muted-foreground md:hidden">{m.products(products.total)}</p>
+          <h2 className="sr-only">{m.listing.heading}</h2>
           {products.items.length > 0 ? (
             <ul
               className={`${cardGrid} transition-opacity data-loading:opacity-60`}
@@ -179,14 +183,14 @@ export function Listing({ title, products, search, places, children }: ListingPr
             </ul>
           ) : (
             <div className="flex flex-col items-start gap-4 py-8">
-              <p>Không có sản phẩm nào phù hợp.</p>
+              <p>{m.listing.nothing}</p>
               {readChoices(search.loc).length > 0 ? (
                 <Button look="outline" onClick={() => choose([])}>
-                  Bỏ lọc
+                  {m.listing.clearFilters}
                 </Button>
               ) : (
                 <ButtonLink look="outline" to="/san-pham">
-                  Xem tất cả sản phẩm
+                  {m.seeAllProducts}
                 </ButtonLink>
               )}
             </div>
@@ -199,7 +203,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
               resetScroll={false}
               className={buttonLook('outline', 'mt-4 self-center')}
             >
-              Xem thêm {Math.min(left, PAGE_SIZE)} sản phẩm
+              {m.listing.more(Math.min(left, PAGE_SIZE))}
             </Link>
           )}
         </div>
@@ -300,13 +304,13 @@ function FilterDrawer({
     <Drawer side={side}>
       <DrawerTrigger className={buttonLook('outline', 'flex-1 md:hidden')}>
         <FilterIcon width={20} height={20} />
-        Lọc{count > 0 && ` (${count})`}
+        {m.listing.openFilters(count)}
       </DrawerTrigger>
       <DrawerBackdrop />
       <DrawerContent initialFocus="content" className="outline-none">
         <div className="flex items-center justify-between px-4 pt-4 pb-2">
-          <DrawerTitle className="text-xl font-extrabold">Bộ lọc</DrawerTitle>
-          <DrawerClose aria-label="Đóng bộ lọc" className={`${iconLook} -mr-2.5`}>
+          <DrawerTitle className="text-xl font-extrabold">{m.listing.filters}</DrawerTitle>
+          <DrawerClose aria-label={m.listing.closeFilters} className={`${iconLook} -mr-2.5`}>
             <CloseIcon />
           </DrawerClose>
         </div>
@@ -319,7 +323,7 @@ function FilterDrawer({
               className="transition-opacity data-loading:opacity-60"
               data-loading={loading || undefined}
             >
-              {total > 0 ? `Xem ${total} sản phẩm` : 'Không có sản phẩm nào'}
+              {m.listing.show(total)}
             </span>
           </DrawerClose>
         </div>

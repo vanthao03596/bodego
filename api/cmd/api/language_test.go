@@ -1,0 +1,153 @@
+package main
+
+import (
+	"fmt"
+	"html"
+	"net/url"
+	"regexp"
+	"strings"
+	"testing"
+	"uuid"
+
+	"github.com/vanthao03596/bodego/api/internal/email/smtptest"
+)
+
+var vietnamese = regexp.MustCompile(`[À-ỹ]`)
+
+// A shop that speaks English does so wherever customers read something: errors, filters, emails and the
+// payment page. Staff still read Vietnamese.
+func TestEnglishForCustomers(t *testing.T) {
+	server := smtptest.New(t)
+	staff, visitor, p := openWebsite(t, withEmails(server))
+	staff.app.startJobs(t)
+	inEnglish := func(what, text string, says ...string) {
+		t.Helper()
+		text = strings.ReplaceAll(html.UnescapeString(text), "Tiệm Áo", "The shop's name")
+		if found := vietnamese.FindString(text); found != "" {
+			t.Errorf("%s has %q: %s", what, found, text)
+		}
+		for _, words := range says {
+			if !strings.Contains(text, words) {
+				t.Errorf("%s doesn't say %q: %s", what, words, text)
+			}
+		}
+	}
+
+	var settings struct{ Language string }
+	staff.want(200, "GET", "/v1/regional-settings", "").decode(t, &settings)
+	if settings.Language != "vi" {
+		t.Errorf("a new shop speaks %q", settings.Language)
+	}
+	staff.want(422, "PATCH", "/v1/regional-settings", `{"language":"xx"}`)
+	staff.want(200, "PATCH", "/v1/regional-settings", `{"country":"US","currency":"USD","language":"en","timezone":"America/New_York","timeFormat":"12h"}`)
+	visitor.want(200, "GET", "/v1/store/shop", "").decode(t, &settings)
+	if settings.Language != "en" {
+		t.Errorf("the website speaks %q", settings.Language)
+	}
+	staff.want(201, "POST", "/v1/shipping-zones", `{"name":"US","regions":[{"country":"US","city":"*"}],
+		"methods":[{"name":"UPS","active":true,"rateBasis":"flat","freeFrom":null,"minDays":1,"maxDays":3,"rates":[{"fromValue":0,"price":900}]}]}`)
+
+	lined := newSpec(t, staff, `{"name":"Lined","type":"boolean","filter":true}`)
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), fmt.Sprintf(`{"specs":[{"id":%d,"yes":true}]}`, lined.ID))
+	var list struct{ Total int }
+	res := visitor.want(200, "GET", "/v1/store/products?values=Lined:Yes", "")
+	inEnglish("the filter", res.body, `"name":"Yes"`)
+	if res.decode(t, &list); list.Total != 1 {
+		t.Errorf("%d products are lined", list.Total)
+	}
+
+	variant := p.Variants[0].ID
+	var c storeCart
+	visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, variant)).decode(t, &c)
+	cart := "/v1/store/carts/" + c.ID
+	const mary = `{"name":"Mary Smith","note":"","phone":"4155552671","email":"mary@example.com","address1":"1 Market St","city":"San Francisco","state":"CA","postcode":"94105"}`
+	order := func(details string, total int64) string {
+		return fmt.Sprintf(`{"details":%s,"paymentMethod":"bank_transfer","total":%d}`, details, total)
+	}
+	for _, refused := range []struct {
+		status             int
+		method, path, body string
+		says               string
+	}{
+		{409, "POST", cart + "/lines", fmt.Sprintf(`{"variantId":%d,"quantity":10}`, variant), "your cart already has 1."},
+		{409, "PATCH", fmt.Sprintf("%s/lines/%d", cart, c.Lines[0].ID+1), `{"quantity":1}`, "no longer in your cart"},
+		{422, "POST", cart + "/codes", `{"code":"NOPE"}`, "This code doesn't exist"},
+		{409, "POST", cart + "/order", order(mary, c.Total+1), "The total has just changed"},
+		{422, "POST", cart + "/order", order(strings.Replace(mary, "94105", "9410", 1), c.Total), "This ZIP code isn't right. Enter one such as "},
+		{422, "POST", cart + "/order", order(strings.Replace(mary, "Mary Smith", "", 1), c.Total), "Enter the recipient's name."},
+		{422, "POST", "/v1/store/orders/lookup", `{"number":"1001","phone":"12"}`, "Enter a phone number, such as ("},
+		{404, "POST", "/v1/store/orders/lookup", `{"number":"1001","phone":"4155552671"}`, "We can't find this order"},
+		{404, "GET", "/v1/store/carts/" + uuid.New().String(), "", "This cart no longer exists."},
+	} {
+		inEnglish(refused.says, visitor.want(refused.status, refused.method, refused.path, refused.body).body, refused.says)
+	}
+	inEnglish("a wrong number", visitor.want(200, "PUT", cart+"/details", strings.Replace(mary, "4155552671", "12", 1)).body, "Enter a phone number, such as (")
+
+	// What the shop changes by itself.
+	staff.want(201, "POST", "/v1/discounts", `{"title":"Less","method":"code","codes":["LESS"],"kind":"amount_off_order","valueType":"fixed","value":1000,"startsAt":"2026-01-01T00:00:00Z"}`)
+	visitor.want(200, "POST", cart+"/codes", `{"code":"LESS"}`)
+	if _, err := staff.app.pool.Exec(t.Context(), `UPDATE discount SET ends_at = '2026-01-02T00:00:00Z'`); err != nil {
+		t.Fatal(err)
+	}
+	inEnglish("the notice", visitor.want(200, "GET", cart, "").body, `"notice":"The code LESS was removed. This code has expired."`)
+
+	placed := func(payment string) (address string, o storeOrder) {
+		return buyFor(t, visitor, variant, 1, mary, payment)
+	}
+	page, o := placed("bank_transfer")
+	const to = "mary@example.com"
+	m := server.Next(t)
+	says(t, m, to, "Order "+o.Number+" is waiting for your bank transfer", website+"/orders/"+strings.Split(page, "/")[4], "Please transfer $", "Please pay before ",
+		"Quantity 1", "Delivery method", "UPS", "Replies to this email aren't read.", "!arrives around")
+	inEnglish("the email", m.Subject+m.Text+m.HTML)
+	if !strings.Contains(m.HTML, `<html lang="en">`) || !regexp.MustCompile(` (AM|PM)\.`).MatchString(m.Text) {
+		t.Errorf("language and time: %s", m.Text)
+	}
+
+	page, o = placed("cod")
+	m = server.Next(t)
+	says(t, m, to, "We've received your order "+o.Number, "Thank you for your order. You pay $", "UPS, arrives around ")
+	inEnglish("the email", m.Subject+m.Text+m.HTML)
+	var orders struct {
+		Items []struct {
+			ID     int64
+			Number string
+		}
+	}
+	staff.want(200, "GET", "/v1/orders?dir=desc", "").decode(t, &orders)
+	path := fmt.Sprintf("/v1/orders/%d", orders.Items[0].ID)
+	var detail orderDetail
+	staff.want(200, "GET", path, "").decode(t, &detail)
+	line := detail.FulfillmentOrders[0].Lines[0].ID
+	staff.want(200, "POST", path+"/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":1}],"carrier":"UPS","trackingNumber":"1Z"}`,
+		uuid.New(), detail.FulfillmentOrders[0].ID, line)).decode(t, &detail)
+	m = server.Next(t)
+	says(t, m, to, "Order "+o.Number+" is on its way", "In this parcel", "Tracking number", "1Z", "to the courier")
+	inEnglish("the email", m.Subject+m.Text+m.HTML)
+
+	parcel := detail.Fulfillments[0].ID
+	staff.want(200, "PATCH", "/v1/return-settings", `{"days":7}`)
+	staff.want(200, "POST", fmt.Sprintf("%s/fulfillments/%d/delivery", path, parcel), `{"status":"delivered"}`)
+	request := func(quantity int) string {
+		return fmt.Sprintf(`{"key":"%s","items":[{"parcelId":%d,"lineId":%d,"quantity":%d,"reason":"other"}]}`, uuid.New(), parcel, line, quantity)
+	}
+	inEnglish("the request", visitor.want(409, "POST", page+"/returns", request(2)).body, "This order has just changed.")
+	visitor.want(200, "POST", page+"/returns", request(1))
+	staff.want(200, "GET", path, "").decode(t, &detail)
+	staff.want(200, "POST", fmt.Sprintf("%s/returns/%d/decline", path, detail.Returns[0].ID), `{"reason":"Worn"}`)
+	m = server.Next(t)
+	says(t, m, to, "We can't accept your return "+o.Number+"-R1", "Reason: Worn", "What you wanted to return")
+	inEnglish("the email", m.Subject+m.Text+m.HTML)
+
+	var link struct{ URL string }
+	unpaid := orders.Items[1]
+	staff.want(200, "POST", fmt.Sprintf("/v1/orders/%d/payment-link", unpaid.ID), "").decode(t, &link)
+	pay := strings.TrimPrefix(link.URL, staff.app.url)
+	inEnglish("the page to pay", visitor.want(200, "GET", pay, "").body, `<html lang="en">`, "<title>Pay for order "+unpaid.Number+"</title>", "Amount to pay", "Test mode")
+	inEnglish("a wrong link", visitor.want(404, "GET", "/pay/nope", "").body, "This payment link isn't right.")
+	inEnglish("the gateway", visitor.want(200, "GET", "/payments/fake?"+url.Values{"language": {"en"}, "amount": {"1"}, "currency": {"USD"}, "country": {"US"}}.Encode(), "").body, "Pretend the payment works")
+
+	if res := staff.want(422, "POST", "/v1/customers", `{"phone":"12"}`); !strings.Contains(res.body, "Nhập số điện thoại, ví dụ (") {
+		t.Errorf("staff read: %s", res.body)
+	}
+}

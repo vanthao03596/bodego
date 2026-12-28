@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -151,6 +152,7 @@ func TestFilterBySpecs(t *testing.T) {
 		Facets []struct {
 			Name   string
 			Spec   bool
+			Useful bool
 			Values []struct{ Name string }
 		}
 	}
@@ -193,6 +195,28 @@ func TestFilterBySpecs(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("sold out", map[string]int{"": 1, "values=Fabric:Wool": 1, "values=Fabric:Wool&values=Size:M": 0})
+
+	// One value leaves nothing out, unless it's a yes: the other products don't have it.
+	useful := func() (names []string) {
+		t.Helper()
+		for _, f := range list("").Facets {
+			if f.Useful {
+				names = append(names, f.Name)
+			}
+		}
+		return names
+	}
+	if got, want := useful(), []string{"Size", "Fabric", "Lined"}; !slices.Equal(got, want) {
+		t.Errorf("useful filters: %q, want %q", got, want)
+	}
+	specs := func(value int64, yes bool) string {
+		return fmt.Sprintf(`{"specs":[{"id":%d,"valueIds":[%d]},{"id":%d,"yes":%t}]}`, fabric.ID, value, lined.ID, yes)
+	}
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), specs(fabric.Values[0].ID, false))
+	if got, want := useful(), []string{"Size"}; !slices.Equal(got, want) {
+		t.Errorf("useful filters with one fabric and no lining: %q, want %q", got, want)
+	}
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), specs(fabric.Values[0].ID, true))
 
 	staff.want(200, "PATCH", fmt.Sprintf("/v1/specs/%d", fabric.ID), `{"filter":false}`)
 	if got, want := facets(), "Size false M L, Lined true Có"; got != want {

@@ -4,6 +4,7 @@ import { encode } from 'uqr'
 import { Button, iconLook } from '../../../components/button'
 import { CheckIcon, CopyIcon } from '../../../components/icons'
 import { useDates, useMoney } from '../../../lib/use-shop'
+import { m } from '../../../messages'
 
 interface Transfer {
   bank: string
@@ -27,7 +28,7 @@ export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: st
       <div className="flex flex-col items-center gap-4 rounded-lg bg-hero p-6">
         <svg
           role="img"
-          aria-label={`Mã QR chuyển ${formatMoney(transfer.amount)}, nội dung ${transfer.note}`}
+          aria-label={m.transfer.code(formatMoney(transfer.amount), transfer.note)}
           viewBox={`0 0 ${data.length} ${data.length}`}
           shapeRendering="crispEdges"
           className="w-full max-w-64 rounded-md bg-white"
@@ -35,20 +36,20 @@ export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: st
           <path d={path} />
         </svg>
         {/* On one phone the code can't be scanned. Bank apps read it from a picture instead. */}
-        <Button look="outline" onClick={() => saveImage(data, `ma-qr-${transfer.note}.png`)}>
-          Lưu ảnh mã QR
+        <Button look="outline" onClick={() => saveImage(data, m.transfer.fileName(transfer.note))}>
+          {m.transfer.save}
         </Button>
       </div>
       <dl className="-mt-2 divide-y divide-border">
-        {transfer.bank && <Line name="Ngân hàng" value={transfer.bank} />}
-        <Line name="Số tài khoản" value={transfer.account} copy={transfer.account} />
-        {transfer.holder && <Line name="Chủ tài khoản" value={transfer.holder} />}
+        {transfer.bank && <Line name={m.transfer.bank} value={transfer.bank} />}
+        <Line name={m.transfer.account} value={transfer.account} copy={transfer.account} />
+        {transfer.holder && <Line name={m.transfer.holder} value={transfer.holder} />}
         <Line
-          name="Số tiền"
+          name={m.transfer.amount}
           value={formatMoney(transfer.amount)}
           copy={plainMoney(transfer.amount)}
         />
-        <Line name="Nội dung" value={transfer.note} copy={transfer.note} />
+        <Line name={m.transfer.note} value={transfer.note} copy={transfer.note} />
       </dl>
       <p role="status" className="flex gap-3 rounded-md bg-tile p-3.5">
         <span
@@ -56,12 +57,13 @@ export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: st
           className="mt-2 size-2.5 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
         />
         <span>
-          <strong className="font-semibold">Đang chờ chuyển khoản.</strong> Trang này tự đổi khi
-          shop xác nhận đã nhận tiền.
+          <strong className="font-semibold">{m.transfer.waiting}</strong>
+          {m.transfer.waitingHint}
           {payBy && (
             <span className="mt-1 block">
-              Hãy chuyển trước <strong className="font-semibold">{formatMoment(payBy)}</strong>. Sau
-              lúc đó, đơn chưa trả tiền sẽ tự huỷ.
+              {m.transfer.deadline(
+                <strong className="font-semibold">{formatMoment(payBy)}</strong>,
+              )}
             </span>
           )}
         </span>
@@ -80,7 +82,7 @@ function Line({ name, value, copy }: { name: string; value: string; copy?: strin
         {copy && (
           <button
             type="button"
-            aria-label={copied ? `Đã chép ${name.toLowerCase()}` : `Chép ${name.toLowerCase()}`}
+            aria-label={copied ? m.transfer.copied(name) : m.transfer.copy(name)}
             onClick={async () => {
               await navigator.clipboard.writeText(copy)
               setCopied(true)

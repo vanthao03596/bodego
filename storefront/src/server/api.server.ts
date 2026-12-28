@@ -2,6 +2,7 @@ import { notFound } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import type { Result } from '../lib/shop'
+import { m } from '../messages'
 import { apiUrl } from './env.server'
 
 /** An answer other than 2xx from the Go API. */
@@ -41,7 +42,7 @@ export async function api<T>(
     const problem = problemSchema.safeParse(await response.json().catch(() => null)).data
     throw new ApiError(
       response.status,
-      problem?.detail || 'Shop đang gặp trục trặc.',
+      problem?.detail || m.trouble,
       problem?.errors?.[0]?.location?.replace(/^body\.(details\.)?/, ''),
     )
   }
@@ -69,10 +70,6 @@ export async function attempt<T>(request: () => Promise<T>): Promise<Result<T>> 
       return { ok: false, status: error.status, message: error.message, field: error.field }
     }
     console.error(error)
-    return {
-      ok: false,
-      status: 503,
-      message: 'Shop đang gặp trục trặc. Hãy đợi một chút rồi thử lại.',
-    }
+    return { ok: false, status: 503, message: m.trouble }
   }
 }

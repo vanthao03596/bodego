@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 
-import { policies } from '../content/policies'
+import { m } from '../messages'
 import type { Site } from '../server/env.server'
 
 export function Footer({ site }: { site: Site }) {
@@ -11,27 +11,35 @@ export function Footer({ site }: { site: Site }) {
         <div className="flex max-w-xs flex-col gap-2 text-sm text-muted-foreground">
           <p className="text-lg font-extrabold text-foreground">{site.name}</p>
           {site.business && <p>{site.business}</p>}
-          {site.taxCode && <p>Mã số thuế {site.taxCode}</p>}
-          {site.address && <p>Địa chỉ: {site.address}</p>}
+          {site.taxCode && (
+            <p>
+              {m.layout.taxCode} {site.taxCode}
+            </p>
+          )}
+          {site.address && (
+            <p>
+              {m.layout.address}: {site.address}
+            </p>
+          )}
           {site.phone && (
             <p>
-              Điện thoại: <a href={`tel:${site.phone.replaceAll(/\s/g, '')}`}>{site.phone}</a>
+              {m.layout.phone}: <a href={`tel:${site.phone.replaceAll(/\s/g, '')}`}>{site.phone}</a>
             </p>
           )}
           {site.email && (
             <p>
-              Email: <a href={`mailto:${site.email}`}>{site.email}</a>
+              {m.layout.email}: <a href={`mailto:${site.email}`}>{site.email}</a>
             </p>
           )}
         </div>
-        <nav aria-label="Trợ giúp">
+        <nav aria-label={m.layout.help}>
           <ul className="grid grid-cols-2 gap-x-10 text-[0.9375rem]">
             <li>
               <Link to="/tra-cuu-don" className={item}>
-                Tra cứu đơn hàng
+                {m.trackOrder}
               </Link>
             </li>
-            {Object.entries(policies).map(([page, { title }]) => (
+            {Object.entries(m.policies).map(([page, { title }]) => (
               <li key={page}>
                 <Link to="/chinh-sach/$page" params={{ page }} className={item}>
                   {title}
@@ -41,7 +49,7 @@ export function Footer({ site }: { site: Site }) {
             {site.zalo && (
               <li>
                 <a href={site.zalo} className={item}>
-                  Nhắn Zalo cho shop
+                  {m.chatOnZalo}
                 </a>
               </li>
             )}

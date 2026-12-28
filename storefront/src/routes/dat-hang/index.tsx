@@ -20,6 +20,7 @@ import { sameQuantities, withAsked } from '../../lib/line-changes'
 import type { Asked } from '../../lib/line-changes'
 import type { Cart, Details } from '../../lib/shop'
 import { useDates, useMoney, useShop } from '../../lib/use-shop'
+import { m } from '../../messages'
 import { placeOrder, takeUnseenOrder } from '../../shop/cart.functions'
 import { getAddressForm } from '../../shop/shop.functions'
 import { AddressFields } from './-components/address-fields'
@@ -34,7 +35,8 @@ export const Route = createFileRoute('/dat-hang/')({
     if (id) throw redirect({ to: '/don-hang/$id', params: { id } })
   },
   loader: () => getAddressForm(),
-  head: ({ matches }) => pageHead(matches, { title: 'Đặt hàng', path: '/dat-hang', hidden: true }),
+  head: ({ matches }) =>
+    pageHead(matches, { title: m.checkout.title, path: '/dat-hang', hidden: true }),
   component: CheckoutPage,
 })
 
@@ -49,7 +51,7 @@ function CheckoutPage() {
     <>
       <header className="border-b border-border pt-[env(safe-area-inset-top,0px)]">
         <div className="shell grid h-14 grid-cols-[2.75rem_1fr_2.75rem] items-center md:h-[4.5rem]">
-          <Link to="/san-pham" aria-label="Quay lại mua hàng" className={`${iconLook} -ml-2.5`}>
+          <Link to="/san-pham" aria-label={m.checkout.back} className={`${iconLook} -ml-2.5`}>
             <BackIcon />
           </Link>
           <Link
@@ -63,8 +65,8 @@ function CheckoutPage() {
       {shown && shown.lines.length > 0 ? (
         <Checkout cart={shown} />
       ) : (
-        <Message title="Giỏ hàng đang trống" text="Chọn sản phẩm rồi quay lại đây để đặt hàng.">
-          <ButtonLink to="/san-pham">Xem sản phẩm</ButtonLink>
+        <Message title={m.checkout.empty} text={m.checkout.emptyHint}>
+          <ButtonLink to="/san-pham">{m.seeProducts}</ButtonLink>
         </Message>
       )}
     </>
@@ -86,14 +88,14 @@ const vietnam: ReadonlyArray<Part> = ['city', 'ward', 'address1']
 
 function check(details: Details, country: string, fields: ReadonlyArray<AddressField>) {
   const found: Partial<Record<Name, string>> = {
-    name: details.name.trim() ? undefined : 'Nhập họ tên người nhận.',
+    name: details.name.trim() ? undefined : m.checkout.nameMissing,
     phone: phoneProblem(details.phone, country),
     email: emailProblem(details.email),
   }
   for (const field of fields) found[field.name] = addressProblem(field, details)
   if (country === 'VN') {
-    found.city = details.city ? undefined : 'Chọn tỉnh, thành phố.'
-    found.ward = details.ward ? undefined : 'Chọn phường, xã.'
+    found.city = details.city ? undefined : m.address.provinceMissing
+    found.ward = details.ward ? undefined : m.address.wardMissing
   }
   return found
 }
@@ -191,12 +193,12 @@ function Checkout({ cart }: { cart: Cart }) {
       const now = await settle()
       // Something was still being worked out. Nobody orders for a total they haven't seen.
       if (now && now.total !== cart.total) {
-        setProblem(`Tổng tiền vừa đổi thành ${formatMoney(now.total)}. Xem lại rồi bấm Đặt hàng.`)
+        setProblem(m.checkout.totalChanged(formatMoney(now.total)))
         return
       }
       // The shop refused a quantity, which can leave the total as it was.
       if (now && !sameQuantities(lines, now.lines)) {
-        setProblem('Số lượng trong giỏ vừa đổi. Xem lại rồi bấm Đặt hàng.')
+        setProblem(m.checkout.quantityChanged)
         return
       }
       const result = await placeOrder({
@@ -217,7 +219,7 @@ function Checkout({ cart }: { cart: Cart }) {
       // The price or the stock changed: show what it is now.
       if (result.status < 500) await refresh()
     } catch {
-      setProblem('Chưa kết nối được. Kiểm tra mạng rồi bấm lại, đơn sẽ không bị đặt hai lần.')
+      setProblem(m.checkout.offline)
     }
   }
 
@@ -228,7 +230,7 @@ function Checkout({ cart }: { cart: Cart }) {
     <>
       <Collapsible className="border-b border-border bg-tile md:hidden">
         <CollapsibleTrigger className="flex min-h-14 w-full items-center gap-2 border-0 bg-transparent px-4 text-base font-semibold">
-          Xem đơn hàng ({lines.reduce((sum, line) => sum + line.quantity, 0)} món)
+          {m.checkout.seeOrder(lines.reduce((sum, line) => sum + line.quantity, 0))}
           <span
             className={`order-last ml-auto shrink-0 text-lg whitespace-nowrap ${worksOut}`}
             data-busy={changing}
@@ -248,17 +250,22 @@ function Checkout({ cart }: { cart: Cart }) {
             void submit()
           }}
         >
-          <h1 className="text-3xl font-extrabold">Đặt hàng</h1>
+          <h1 className="text-3xl font-extrabold">{m.checkout.title}</h1>
           {notice && (
             <p role="status" className="rounded-md bg-tile p-4">
               {notice}
             </p>
           )}
-          <Step title="Người nhận">
-            <TextField {...typedIn('name')} label="Họ tên" autoComplete="name" maxLength={150} />
+          <Step title={m.checkout.recipient}>
+            <TextField
+              {...typedIn('name')}
+              label={m.checkout.name}
+              autoComplete="name"
+              maxLength={150}
+            />
             <TextField
               {...typedIn('phone')}
-              label="Số điện thoại"
+              label={m.checkout.phone}
               type="tel"
               autoComplete="tel"
               maxLength={30}
@@ -266,16 +273,16 @@ function Checkout({ cart }: { cart: Cart }) {
             {shop.emails && (
               <TextField
                 {...typedIn('email')}
-                label="Email"
+                label={m.checkout.email}
                 optional
-                hint="Shop báo vào đây khi nhận đơn và khi gửi hàng."
+                hint={m.checkout.emailHint}
                 type="email"
                 autoComplete="email"
                 maxLength={200}
               />
             )}
           </Step>
-          <Step title="Địa chỉ nhận hàng">
+          <Step title={m.checkout.address}>
             {address.country === 'VN' ? (
               <>
                 <PlaceFields
@@ -290,7 +297,7 @@ function Checkout({ cart }: { cart: Cart }) {
                 />
                 <TextField
                   {...typedIn('address1')}
-                  label="Số nhà, tên đường"
+                  label={m.address.labels.address1}
                   autoComplete="address-line1"
                   maxLength={300}
                 />
@@ -308,7 +315,7 @@ function Checkout({ cart }: { cart: Cart }) {
             )}
             <Field data-name="note">
               <FieldLabel>
-                Ghi chú cho người giao <Optional />
+                {m.checkout.note} <Optional />
               </FieldLabel>
               <Textarea
                 rows={2}
@@ -320,7 +327,7 @@ function Checkout({ cart }: { cart: Cart }) {
             </Field>
           </Step>
           {cart.needsShipping && (
-            <Step title="Cách giao" id="cach-giao">
+            <Step title={m.checkout.delivery} id="cach-giao">
               {cart.shipping.length > 0 ? (
                 <RadioGroup
                   aria-labelledby="cach-giao"
@@ -331,49 +338,45 @@ function Checkout({ cart }: { cart: Cart }) {
                   }}
                   className="gap-2.5"
                 >
-                  {cart.shipping.map((way) => (
-                    <ChoiceCard
-                      key={way.id}
-                      value={String(way.id)}
-                      title={way.name}
-                      detail={arrival(way) && `Nhận khoảng ${arrival(way)}`}
-                      price={formatFee(way.price)}
-                    />
-                  ))}
+                  {cart.shipping.map((way) => {
+                    const when = arrival(way)
+                    return (
+                      <ChoiceCard
+                        key={way.id}
+                        value={String(way.id)}
+                        title={way.name}
+                        detail={when && m.arrives(when)}
+                        price={formatFee(way.price)}
+                      />
+                    )
+                  })}
                 </RadioGroup>
               ) : (
                 <p className="rounded-md bg-tile p-4">
-                  Shop chưa giao được tới địa chỉ này.
-                  {site.zalo && (
-                    <>
-                      {' '}
+                  {m.checkout.noDelivery}
+                  {site.zalo &&
+                    m.checkout.askShop(
                       <a href={site.zalo} className="text-primary underline">
-                        Nhắn Zalo cho shop
-                      </a>{' '}
-                      để được giúp.
-                    </>
-                  )}
+                        {m.chatOnZalo}
+                      </a>,
+                    )}
                 </p>
               )}
             </Step>
           )}
-          <Step title="Cách trả tiền" id="cach-tra">
+          <Step title={m.checkout.payment} id="cach-tra">
             <RadioGroup
               aria-labelledby="cach-tra"
               value={payment}
               onValueChange={(value) => setPayment(value as typeof payment)}
               className="gap-2.5"
             >
-              <ChoiceCard
-                value="cod"
-                title="Trả tiền khi nhận hàng"
-                detail="Đưa tiền mặt cho người giao"
-              />
+              <ChoiceCard value="cod" title={m.cash} detail={m.cashHint} />
               {site.transfer && (
                 <ChoiceCard
                   value="bank_transfer"
-                  title="Chuyển khoản bằng mã QR"
-                  detail="Mã hiện ra sau khi đặt hàng"
+                  title={m.checkout.transfer}
+                  detail={m.checkout.transferHint}
                 />
               )}
             </RadioGroup>
@@ -381,51 +384,39 @@ function Checkout({ cart }: { cart: Cart }) {
           <div className="flex flex-col gap-4 md:hidden">
             <CodeForm cart={cart} />
             <div className={worksOut} data-busy={changing}>
-              <Totals cart={cart} label="Tổng cộng" />
+              <Totals cart={cart} label={m.total} />
             </div>
           </div>
           <div className="flex flex-col gap-3">
             <div ref={alert} role="alert" className="font-semibold text-sale empty:hidden">
-              {problem ??
-                (cart.inStock
-                  ? undefined
-                  : 'Có món trong giỏ không đủ hàng. Hãy mở giỏ hàng để bớt số lượng hoặc bỏ món đó.')}
+              {problem ?? (cart.inStock ? undefined : m.checkout.notInStock)}
             </div>
             {!cart.inStock && <OpenCart />}
             <Button onClick={submit} disabled={!ready} className="w-full">
-              Đặt hàng{ready && !busy && `, ${formatMoney(cart.total)}`}
+              {m.checkout.order(ready && !busy ? formatMoney(cart.total) : undefined)}
             </Button>
             <p className="text-sm text-muted-foreground">
-              Bấm Đặt hàng là bạn đồng ý với{' '}
-              <Link
-                to="/chinh-sach/$page"
-                params={{ page: 'dieu-kien' }}
-                target="_blank"
-                className="text-primary underline"
-              >
-                điều kiện mua hàng
-              </Link>{' '}
-              và{' '}
-              <Link
-                to="/chinh-sach/$page"
-                params={{ page: 'bao-mat' }}
-                target="_blank"
-                className="text-primary underline"
-              >
-                chính sách bảo mật
-              </Link>
-              .
+              {m.checkout.consent((page, text) => (
+                <Link
+                  to="/chinh-sach/$page"
+                  params={{ page }}
+                  target="_blank"
+                  className="text-primary underline"
+                >
+                  {text}
+                </Link>
+              ))}
             </p>
           </div>
         </form>
         <aside
-          aria-label="Đơn hàng"
+          aria-label={m.checkout.summary}
           className="sticky top-6 hidden flex-col gap-5 self-start rounded-md bg-tile p-6 md:flex"
         >
           {items}
           <CodeForm cart={cart} />
           <div className={worksOut} data-busy={changing}>
-            <Totals cart={cart} label="Tổng cộng" />
+            <Totals cart={cart} label={m.total} />
           </div>
         </aside>
       </main>
@@ -437,7 +428,7 @@ function OpenCart() {
   const { setOpen } = useCart()
   return (
     <Button look="outline" onClick={() => setOpen(true)}>
-      Mở giỏ hàng
+      {m.checkout.openCart}
     </Button>
   )
 }
@@ -493,7 +484,7 @@ function Items({ cart, asked }: { cart: Cart; asked: Asked }) {
           <div className="min-w-0 text-sm">
             <p className="font-semibold break-words">{line.title}</p>
             <p className="text-muted-foreground">
-              {[line.variantTitle, `Số lượng ${asked.get(line.id) ?? line.quantity}`]
+              {[line.variantTitle, m.quantity(asked.get(line.id) ?? line.quantity)]
                 .filter(Boolean)
                 .join('. ')}
             </p>

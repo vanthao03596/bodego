@@ -11,6 +11,7 @@ const vietnam = {
   currencyDigits: 0,
   currencyFixed: false,
   locale: 'vi-VN',
+  language: 'vi',
   timezone: 'Asia/Ho_Chi_Minh',
   dateFormat: 'dd/MM/yyyy',
   timeFormat: '24h',
@@ -20,6 +21,7 @@ const singapore = {
   currency: 'SGD',
   currencyDigits: 2,
   locale: 'en-SG',
+  language: 'en',
   timezone: 'Asia/Singapore',
   dateFormat: 'dd/MM/yyyy',
 }
@@ -56,6 +58,7 @@ describe('The country', () => {
     screen.getByText(/theo thứ tự tháng, ngày, năm/)
     await choose(user, field('Cửa hàng ở'), 'Singapore')
     expect(field('Tiền tệ').textContent).toBe('Đô la Singapore (SGD)')
+    expect(field('Ngôn ngữ cho khách').textContent).toBe('Tiếng Anh')
     expect(field('Múi giờ của cửa hàng').textContent).toMatch(/Singapore/)
     screen.getByText(/không quy đổi: 150.000 ₫ thành \$150,000.00/)
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
@@ -64,8 +67,9 @@ describe('The country', () => {
     expect(body).toEqual({
       country: 'SG',
       currency: 'SGD',
+      language: 'en',
       timezone: 'Asia/Singapore',
-      seen: { country: 'VN', currency: 'VND', timezone: 'Asia/Ho_Chi_Minh' },
+      seen: { country: 'VN', currency: 'VND', language: 'vi', timezone: 'Asia/Ho_Chi_Minh' },
     })
   })
 

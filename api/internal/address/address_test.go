@@ -76,7 +76,7 @@ func TestTidy(t *testing.T) {
 		t.Errorf("an empty one: %+v", a)
 	}
 	a = Address{Phone: "8123 456", Country: "SG"}
-	if problems := a.Tidy("VN"); len(problems) != 1 || !strings.Contains(problems[0].Message, "8123 4567") {
+	if problems := a.Tidy("VN"); len(problems) != 1 || !strings.Contains(problems[0].Error(), "8123 4567") {
 		t.Errorf("a phone number that is too short: %+v", problems)
 	}
 }

@@ -19,7 +19,9 @@ export type Place = z.infer<typeof place>
 export const shopSchema = z.object({
   /** ISO 3166-1. It delivers there, and phone numbers without a country code are from there. */
   country: z.string(),
-  /** Writes numbers as the shop's country does. The texts are Vietnamese everywhere. */
+  /** Of the website, the emails and the answers of the API. */
+  language: z.enum(['vi', 'en']),
+  /** Writes numbers as the shop's country does, whatever the language. */
   locale: z.string(),
   currency: z.string(),
   /** How many decimals its amounts have. The API counts in the smallest unit: see `useMoney`. */
@@ -79,6 +81,8 @@ export const listingSchema = z.object({
       name: z.string(),
       /** It describes the products, and isn't chosen when buying. */
       spec: z.boolean(),
+      /** Choosing one of its values can leave products out. */
+      useful: z.boolean(),
       display: z.string(),
       values: z.array(swatch),
     }),
@@ -297,16 +301,16 @@ export type Order = z.infer<typeof orderSchema>
 export type Returnable = Order['returnable'][number]
 export type OrderReturn = Order['returns'][number]
 
-export const returnReasons = {
-  too_small: 'Quá nhỏ',
-  too_large: 'Quá lớn',
-  changed_mind: 'Mình đổi ý',
-  not_as_described: 'Không giống mô tả',
-  wrong_item: 'Shop giao sai món',
-  defective: 'Bị lỗi hoặc hư hỏng',
-  other: 'Lý do khác',
-}
-export type ReturnReason = keyof typeof returnReasons
+export const returnReasons = [
+  'too_small',
+  'too_large',
+  'changed_mind',
+  'not_as_described',
+  'wrong_item',
+  'defective',
+  'other',
+] as const
+export type ReturnReason = (typeof returnReasons)[number]
 
 /** What a customer asks to send back. The API checks it again. */
 export const returnRequestSchema = z.object({
@@ -318,7 +322,7 @@ export const returnRequestSchema = z.object({
         parcelId: id,
         lineId: id,
         quantity: z.number().int().min(1),
-        reason: z.enum(Object.keys(returnReasons) as Array<ReturnReason>),
+        reason: z.enum(returnReasons),
         note: z.string().max(500),
         /** What they want instead. 0: their money. */
         variantId: z.number().int().min(0),

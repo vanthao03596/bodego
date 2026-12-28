@@ -1,12 +1,15 @@
 import { appConfig } from '../config/app'
 import { shopRegion } from './region'
+import type { Language } from './region'
 
 const { locale } = appConfig
 
 const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' })
 const list = new Intl.ListFormat(locale)
 const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-const countryNames = new Intl.DisplayNames(locale, { type: 'region', style: 'short' })
+const countryNames = (language: string) =>
+  new Intl.DisplayNames(language, { type: 'region', style: 'short' })
+const countries = { vi: countryNames(locale), en: countryNames('en') }
 const currencyNames = new Intl.DisplayNames(locale, { type: 'currency' })
 
 export const formatCount = (value: number) => shopRegion().numbers.count.format(value)
@@ -17,7 +20,8 @@ export const formatList = (items: ReadonlyArray<string>) => list.format(items)
 /** A label inside a sentence. */
 export const lowerFirst = (text: string) => text[0].toLowerCase() + text.slice(1)
 /** "Mỹ" for US. */
-export const formatCountry = (code: string) => countryNames.of(code) ?? code
+export const formatCountry = (code: string, language: Language = 'vi') =>
+  countries[language].of(code) ?? code
 /** "Đô la Singapore (SGD)" */
 export const formatCurrency = (code: string) => `${currencyNames.of(code)} (${code})`
 export function formatDate(iso: string) {

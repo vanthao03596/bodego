@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import type { ListInput } from '../shop/products.functions'
 
-/** How many products a list shows at first, and adds with each "Xem thêm". */
+/** How many products a list shows at first, and adds with each press for more. */
 export const PAGE_SIZE = 24
 const maxPages = 40
 
@@ -13,12 +13,6 @@ const sorts = {
   'gia-giam': 'price-desc',
 } as const
 export type Sort = keyof typeof sorts
-export const sortNames: Record<Sort, string> = {
-  'ban-chay': 'Bán chạy',
-  moi: 'Mới nhất',
-  'gia-tang': 'Giá thấp đến cao',
-  'gia-giam': 'Giá cao đến thấp',
-}
 
 /** What the address of a list says. Anything it can't use is ignored, so old links keep working. */
 export const listingSearch = z.object({

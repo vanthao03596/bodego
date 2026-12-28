@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { lineChanges } from '../lib/line-changes'
 import type { Asked } from '../lib/line-changes'
 import type { Cart, Details, Refusal, Result } from '../lib/shop'
+import { m } from '../messages'
 import {
   addToCart,
   applyCode,
@@ -48,12 +49,6 @@ export function useCart() {
   return state
 }
 
-const unreachable: Refusal = {
-  ok: false,
-  status: 0,
-  message: 'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
-}
-
 export function CartProvider({ initial, children }: { initial: Cart | null; children: ReactNode }) {
   const [cart, setShown] = useState(initial)
   const [notice, setNotice] = useState(initial?.notice ?? '')
@@ -85,7 +80,7 @@ export function CartProvider({ initial, children }: { initial: Cart | null; chil
     (send: () => Promise<Result<Cart>>, quiet = false) => {
       if (!quiet) setNotice('')
       setPending((count) => count + 1)
-      const step = queue.current.then(async () => {
+      const step = queue.current.then(async (): Promise<Refusal | undefined> => {
         try {
           const result = await send()
           if (result.ok) {
@@ -97,7 +92,7 @@ export function CartProvider({ initial, children }: { initial: Cart | null; chil
           return result
         } catch {
           unsure.current = true
-          return unreachable
+          return { ok: false, status: 0, message: m.offline }
         } finally {
           setPending((count) => count - 1)
         }

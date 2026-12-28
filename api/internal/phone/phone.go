@@ -2,10 +2,10 @@
 package phone
 
 import (
-	"errors"
 	"strings"
 
 	"github.com/nyaruka/phonenumbers"
+	"github.com/vanthao03596/bodego/api/internal/text"
 	"golang.org/x/text/width"
 )
 
@@ -13,9 +13,9 @@ import (
 // doesn't become two customers. The country is where a number without a country code is from. It only
 // refuses what can't be a number there, such as one with a digit too many: new ranges come into use
 // all the time. A zero in front that isn't dialed there is of a number from another country, except in
-// Italy. The error says what to do.
-func Normalize(text, country string) (string, error) {
-	digits, ok := compact(text)
+// Italy. The problem says what to do.
+func Normalize(typed, country string) (stored string, problem *text.Message) {
+	digits, ok := compact(typed)
 	if digits == "" && ok {
 		return "", nil
 	}
@@ -25,13 +25,13 @@ func Normalize(text, country string) (string, error) {
 	number, err := phonenumbers.Parse(digits, country)
 	if !ok || err != nil || phonenumbers.IsPossibleNumberWithReason(number) != phonenumbers.IS_POSSIBLE ||
 		number.GetItalianLeadingZero() && !phonenumbers.IsValidNumber(number) {
-		return "", errors.New("Nhập số điện thoại, ví dụ " + example(country) + ".") //nolint:staticcheck // Customers read it.
+		return "", text.New("Nhập số điện thoại, ví dụ %s.", example(country))
 	}
 	return phonenumbers.Format(number, phonenumbers.E164), nil
 }
 
 // compact leaves the digits and a plus in front. It isn't ok when there's anything but the usual separators.
-func compact(text string) (digits string, ok bool) {
+func compact(typed string) (digits string, ok bool) {
 	ok = true
 	digits = strings.Map(func(r rune) rune {
 		switch {
@@ -41,7 +41,7 @@ func compact(text string) (digits string, ok bool) {
 			ok = false
 		}
 		return -1
-	}, width.Narrow.String(text))
+	}, width.Narrow.String(typed))
 	return digits, ok && strings.LastIndex(digits, "+") <= 0
 }
 
@@ -100,13 +100,13 @@ type Search struct {
 }
 
 // Find makes a Search of what someone typed.
-func Find(text, country string) Search {
-	digits, ok := compact(text)
+func Find(typed, country string) Search {
+	digits, ok := compact(typed)
 	if !ok || digits == "" {
 		return Search{Whole: []string{}}
 	}
-	stored, err := Normalize(text, country)
-	if err != nil {
+	stored, problem := Normalize(typed, country)
+	if problem != nil {
 		return Search{Part: strings.TrimLeft(digits, "0"), Whole: []string{}}
 	}
 	number, err := phonenumbers.Parse(stored, country)
