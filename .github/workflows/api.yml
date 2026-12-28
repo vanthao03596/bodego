@@ -52,6 +52,7 @@ jobs:
         with:
           version: v2.16.0
           working-directory: api
+          skip-cache: true # The one above has it too, and is newer: this one is saved once a week.
 
   generated:
     runs-on: ubuntu-latest
