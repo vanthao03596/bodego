@@ -232,7 +232,8 @@ it('fills in specs from a file, after showing what it would change', async () =>
     }
   }
   await openApp('/products')
-  await user.click(await screen.findByRole('button', { name: 'Nhập thông số' }))
+  await user.click(await screen.findByRole('button', { name: 'Nhập từ Excel' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Thông số của sản phẩm' }))
   const dialog = await screen.findByRole('dialog', { name: 'Nhập thông số từ Excel' })
   const input = dialog.querySelector<HTMLInputElement>('input[type="file"]')!
 
