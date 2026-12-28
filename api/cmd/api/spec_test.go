@@ -199,3 +199,139 @@ func TestFilterBySpecs(t *testing.T) {
 		t.Errorf("without the fabric: %q, want %q", got, want)
 	}
 }
+
+func TestSpecSheet(t *testing.T) {
+	app := newTestApp(t)
+	staff := app.login(t, "alice")
+	fabric := newSpec(t, staff, `{"name":"Fabric","type":"choices","values":[{"name":"Wool"},{"name":"Silk"}]}`)
+	collar := newSpec(t, staff, `{"name":"Collar","type":"choice","values":[{"name":"Round"},{"name":"Polo"}]}`)
+	weight := newSpec(t, staff, `{"name":"Density","type":"number","unit":"gsm"}`)
+	lined := newSpec(t, staff, `{"name":"Lined","type":"boolean"}`)
+	care := newSpec(t, staff, `{"name":"Care","type":"text"}`)
+	var category, tee, coat ref
+	staff.want(201, "POST", "/v1/categories", `{"name":"Tops"}`).decode(t, &category)
+	staff.want(201, "POST", "/v1/products", fmt.Sprintf(`{"title":"Tee","handle":"tee","categoryId":%d,"options":[],"variants":[{"optionValues":[],"price":1,"tracked":false,"requiresShipping":true,"taxable":true,"oversell":false}],
+		"specs":[{"id":%d,"valueIds":[%d]},{"id":%d,"text":"Cold wash"}]}`, category.ID, fabric.ID, fabric.Values[0].ID, care.ID)).decode(t, &tee)
+	staff.want(201, "POST", "/v1/products", `{"title":"Coat","handle":"coat","options":[],"variants":[{"optionValues":[],"price":1,"tracked":false,"requiresShipping":true,"taxable":true,"oversell":false}]}`).decode(t, &coat)
+
+	type result struct {
+		Products, Cells, Skipped int
+		Changes                  []struct{ Title, Spec, From, To string }
+		Problems                 []struct {
+			Line int
+			Spec string
+		}
+		NewValues []struct {
+			Spec  string
+			Names []string
+		}
+	}
+	send := func(options, rows string) (r result) {
+		t.Helper()
+		staff.want(200, "POST", "/v1/products/specs", fmt.Sprintf(`{"specIds":[%d,%d,%d,%d,%d]%s,"rows":[%s]}`,
+			fabric.ID, collar.ID, weight.ID, lined.ID, care.ID, options, rows)).decode(t, &r)
+		return r
+	}
+	read := func(id int64) string {
+		t.Helper()
+		var p struct {
+			Specs []struct {
+				Name   string
+				Values []struct{ Name string }
+				Text   *string
+				Number *float64
+				Yes    *bool
+			}
+		}
+		staff.want(200, "GET", fmt.Sprintf("/v1/products/%d", id), "").decode(t, &p)
+		var all []string
+		for _, s := range p.Specs {
+			text := s.Name + "="
+			for _, v := range s.Values {
+				text += v.Name + ";"
+			}
+			if s.Text != nil {
+				text += *s.Text
+			}
+			if s.Number != nil {
+				text += fmt.Sprint(*s.Number)
+			}
+			if s.Yes != nil {
+				text += fmt.Sprint(*s.Yes)
+			}
+			all = append(all, text)
+		}
+		return strings.Join(all, " ")
+	}
+
+	rows := fmt.Sprintf(`{"line":2,"productId":%d,"title":" tee ","cells":["silk; WOOL;silk"," polo ","180.5","Có",""]},
+		{"line":3,"productId":%d,"title":"Coat","cells":["Felt; Wool","Round;Polo","heavy","maybe","Dry clean"]},
+		{"line":4,"productId":%[1]d,"cells":["Silk","","","",""]},
+		{"line":5,"productId":999999,"cells":["Silk","","","",""]},
+		{"line":6,"productId":%[2]d,"title":"Hat","cells":["Silk","","","",""]}`, tee.ID, coat.ID)
+	before := read(tee.ID)
+	r := send(`,"preview":true`, rows)
+	if r.Products != 2 || r.Cells != 5 || len(r.Changes) != 5 || r.Skipped != 6 || len(r.Problems) != 6 {
+		t.Errorf("preview: %+v", r)
+	}
+	if c := r.Changes[0]; c.Title != "Tee" || c.Spec != "Fabric" || c.From != "Wool" || c.To != "Silk; Wool" {
+		t.Errorf("first change: %+v", c)
+	}
+	if len(r.NewValues) != 1 || r.NewValues[0].Spec != "Fabric" || !reflect.DeepEqual(r.NewValues[0].Names, []string{"Felt"}) {
+		t.Errorf("new values: %+v", r.NewValues)
+	}
+	if now := read(tee.ID); now != before {
+		t.Errorf("a preview changed %q to %q", before, now)
+	}
+
+	if r := send("", rows); r.Products != 2 || r.Cells != 5 {
+		t.Errorf("saved: %+v", r)
+	}
+	if got, want := read(tee.ID), "Fabric=Wool;Silk; Collar=Polo; Density=180.5 Lined=true Care=Cold wash"; got != want {
+		t.Errorf("tee: %q, want %q", got, want)
+	}
+	if got, want := read(coat.ID), "Care=Dry clean"; got != want {
+		t.Errorf("coat: %q, want %q", got, want)
+	}
+	// Only the new value is still to do.
+	if r := send(`,"addValues":true`, rows); r.Products != 1 || r.Cells != 1 {
+		t.Errorf("with the new value: %+v", r)
+	}
+	if got, want := read(coat.ID), "Fabric=Wool;Felt; Care=Dry clean"; got != want {
+		t.Errorf("coat: %q, want %q", got, want)
+	}
+	if r := send(`,"clear":true`, fmt.Sprintf(`{"line":2,"productId":%d,"cells":["Silk","","","","Cold wash"]}`, tee.ID)); r.Cells != 4 {
+		t.Errorf("cleared: %+v", r)
+	}
+	if got, want := read(tee.ID), "Fabric=Silk; Care=Cold wash"; got != want {
+		t.Errorf("tee: %q, want %q", got, want)
+	}
+
+	var log struct {
+		Items []struct{ Action, Subject, Title string }
+	}
+	staff.want(200, "GET", "/v1/activity?pageSize=100", "").decode(t, &log)
+	count := map[string]int{}
+	for _, e := range log.Items {
+		if e.Action == "update" {
+			count[e.Subject+" "+e.Title]++
+		}
+	}
+	if want := map[string]int{"products Tee": 2, "products Coat": 2, "specs Fabric": 1}; !reflect.DeepEqual(count, want) {
+		t.Errorf("the log has %v, want %v", count, want)
+	}
+
+	var file struct {
+		Items []struct {
+			ID    int64
+			Specs []struct{ Name string }
+		}
+	}
+	staff.want(200, "GET", fmt.Sprintf("/v1/products/specs?categoryId=%d", category.ID), "").decode(t, &file)
+	if len(file.Items) != 1 || file.Items[0].ID != tee.ID || len(file.Items[0].Specs) != 2 {
+		t.Errorf("file: %+v", file)
+	}
+	app.staff(t, "looker", "products.view").want(403, "POST", "/v1/products/specs", fmt.Sprintf(`{"specIds":[%d],"rows":[{"line":2,"productId":%d,"cells":["x"]}]}`, care.ID, tee.ID))
+	app.staff(t, "editor", "products.view", "products.edit").want(403, "GET", "/v1/products/specs", "")
+	staff.want(422, "POST", "/v1/products/specs", fmt.Sprintf(`{"specIds":[%d],"rows":[{"line":2,"productId":%d,"cells":[]}]}`, care.ID, tee.ID))
+}

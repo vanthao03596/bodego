@@ -1,6 +1,9 @@
+import { isNotFound } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 
+import { MOST } from '../lib/compare'
+import type { Compared } from '../lib/compare'
 import { PAGE_SIZE } from '../lib/listing-search'
 import { listingSchema, productSchema } from '../lib/shop'
 import { api, orNotFound } from '../server/api.server'
@@ -28,8 +31,42 @@ export const getProducts = createServerFn()
     return orNotFound(ask(`/products?${query}`, listingSchema))
   })
 
+const handle = z.string().min(1).max(200)
+const readProduct = (one: string) =>
+  orNotFound(shared(`/products/${encodeURIComponent(one)}`, productSchema))
+
 export const getProduct = createServerFn()
-  .validator(z.object({ handle: z.string().min(1).max(200) }))
-  .handler(({ data }) =>
-    orNotFound(shared(`/products/${encodeURIComponent(data.handle)}`, productSchema)),
-  )
+  .validator(z.object({ handle }))
+  .handler(({ data }) => readProduct(data.handle))
+
+/** The products to compare. Leaves out the ones that aren't on sale any more. */
+export const getCompared = createServerFn()
+  .validator(z.object({ handles: z.array(handle).max(MOST) }))
+  .handler(async ({ data }) => {
+    const found = await Promise.all(
+      data.handles.map(async (one) => {
+        try {
+          return await readProduct(one)
+        } catch (error) {
+          if (isNotFound(error)) return null
+          throw error
+        }
+      }),
+    )
+    return found.flatMap((product): Array<Compared> => {
+      if (!product) return []
+      const { id, title, images, options, variants, specs, categorySlug } = product
+      return [
+        {
+          id,
+          handle: product.handle,
+          title,
+          images: images.slice(0, 1),
+          options,
+          variants,
+          specs,
+          categorySlug,
+        },
+      ]
+    })
+  })

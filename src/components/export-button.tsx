@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useSearch } from '@tanstack/react-router'
 
 import type { Page, QueryParams } from '../lib/api/types'
+import { download } from '../lib/download'
 import { formatCount } from '../lib/format'
 import { useColumns, viewSearch } from '../lib/list-settings'
 import { errorMessage } from '../lib/utils'
@@ -56,13 +57,4 @@ export function ExportButton<TRow>({ list, columns, name, rows }: ExportButtonPr
       <BusyLabel busy={save.isPending}>Xuất file</BusyLabel>
     </Button>
   )
-}
-
-function download(file: Blob, name: string) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(file)
-  link.download = name
-  link.click()
-  // Some browsers read it only after this.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }

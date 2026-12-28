@@ -94,10 +94,12 @@ const categoryGroups = `(SELECT coalesce(json_agg(json_build_object('name', g.na
 	       json_agg(json_build_object('id', x.spec_id, 'needed', x.needed, 'highlight', x.highlight) ORDER BY x.position) AS specs
 	FROM category_spec x WHERE x.category_id = c.id GROUP BY x.group_name) g)`
 
+// selectSpec has every spec "s" with its values.
+const selectSpec = `SELECT s.id, s.name, s.type, s.unit, s.filter,
+	(SELECT coalesce(json_agg(json_build_object('id', v.id, 'name', v.name) ORDER BY v.position, v.id), '[]') FROM spec_value v WHERE v.spec_id = s.id) AS values,
+	(SELECT count(DISTINCT x.product_id) FROM product_spec x WHERE x.spec_id = s.id) AS product_count FROM spec s`
+
 func registerSpecs(api huma.API, pool *pgxpool.Pool, refresh func(context.Context, pgx.Tx, ...int64) error) {
-	const selectSpec = `SELECT s.id, s.name, s.type, s.unit, s.filter,
-		(SELECT coalesce(json_agg(json_build_object('id', v.id, 'name', v.name) ORDER BY v.position, v.id), '[]') FROM spec_value v WHERE v.spec_id = s.id) AS values,
-		(SELECT count(DISTINCT x.product_id) FROM product_spec x WHERE x.spec_id = s.id) AS product_count FROM spec s`
 	read := func(ctx context.Context, db rest.DB, id int64) (Spec, error) {
 		return rest.Row[Spec](ctx, db, selectSpec+` WHERE s.id = $1`, id)
 	}
@@ -218,6 +220,9 @@ func saveTemplate(ctx context.Context, tx pgx.Tx, categoryID int64, groups *[]Sp
 	}
 	return nil
 }
+
+// maxSpecValues is how many values a spec can have: what the form of a spec can send.
+const maxSpecValues = 500
 
 // saveSpecs makes the product's specs equal to the given ones. Empty ones are left out.
 func saveSpecs(ctx context.Context, tx pgx.Tx, productID int64, specs []ProductSpecFields) error {

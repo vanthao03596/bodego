@@ -23,7 +23,8 @@ The website is a sales channel in the admin panel, called "Website" unless `SHOP
 API says otherwise. A product shows up when it is active and published on that channel, at that
 channel's prices. Categories become the menu, and `SHOP_HERO` picks the collection at the top of the
 home page. The table of specs on a product's page follows the template of its category, and
-staff choose under Thông số which of them customers can filter by. Delivery and its prices come from the shipping zones.
+staff choose under Thông số which of them customers can filter by. Delivery and its prices come from
+the shipping zones.
 
 ## How it works
 
@@ -40,6 +41,8 @@ staff choose under Thông số which of them customers can filter by. Delivery a
   `/tra-cuu-don` needs the order's number and the phone number, and leaves out the name and the street.
 - Bank transfers use a VietQR code made here (`src/lib/vietqr.ts`), with `DH` and the order's number
   as the note. Nothing checks the bank account: the page changes when staff record the payment.
+- Customers can compare up to three products at `/so-sanh?sp=ao-thun~ao-polo`. What they chose is kept in
+  their browser (`src/lib/use-compared.ts`), and the address has it too, so it can be shared.
 - What only one page uses is in that route's `-components` folder.
 
 ## Theme

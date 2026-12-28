@@ -2,43 +2,47 @@ import { Link } from '@tanstack/react-router'
 
 import { formatMoney, percentOff } from '../lib/format'
 import type { Card, Swatch } from '../lib/shop'
+import { CardCompare } from './compare'
 import { Photo } from './photo'
 
 export function ProductCard({ product, first }: { product: Card; first?: boolean }) {
   const { price, compareAtPrice: before } = product
   return (
-    <Link
-      to="/san-pham/$handle"
-      params={{ handle: product.handle }}
-      className="group flex min-w-0 flex-col gap-2 rounded-md"
-    >
-      <div className="relative aspect-[5/6] overflow-hidden rounded-md bg-tile">
-        <Photo id={product.imageId} alt={product.imageAlt || product.title} first={first} />
-        {(product.soldOut || (before && percentOff(price, before) > 0)) && (
-          <span
-            className={`absolute top-2 left-2 rounded-sm bg-white px-2 py-0.5 text-sm font-semibold ${product.soldOut ? '' : 'text-sale'}`}
-          >
-            {product.soldOut ? 'Hết hàng' : `-${percentOff(price, before ?? price)}%`}
-          </span>
-        )}
-      </div>
-      <Dots colors={product.colors} />
-      <div>
-        <h3 className="text-[0.9375rem] leading-snug group-hover:underline">{product.title}</h3>
-        <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-          <span className="font-semibold">
-            {product.ranges && <span className="font-normal">Từ </span>}
-            {formatMoney(price)}
-          </span>
-          {before && (
-            <s className="text-sm text-muted-foreground">
-              <span className="sr-only">Giá trước đây </span>
-              {formatMoney(before)}
-            </s>
+    <div className="flex min-w-0 flex-col gap-2">
+      <Link
+        to="/san-pham/$handle"
+        params={{ handle: product.handle }}
+        className="group flex min-w-0 flex-col gap-2 rounded-md"
+      >
+        <div className="relative aspect-[5/6] overflow-hidden rounded-md bg-tile">
+          <Photo id={product.imageId} alt={product.imageAlt || product.title} first={first} />
+          {(product.soldOut || (before && percentOff(price, before) > 0)) && (
+            <span
+              className={`absolute top-2 left-2 rounded-sm bg-white px-2 py-0.5 text-sm font-semibold ${product.soldOut ? '' : 'text-sale'}`}
+            >
+              {product.soldOut ? 'Hết hàng' : `-${percentOff(price, before ?? price)}%`}
+            </span>
           )}
-        </p>
-      </div>
-    </Link>
+        </div>
+        <Dots colors={product.colors} />
+        <div>
+          <h3 className="text-[0.9375rem] leading-snug group-hover:underline">{product.title}</h3>
+          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+            <span className="font-semibold">
+              {product.ranges && <span className="font-normal">Từ </span>}
+              {formatMoney(price)}
+            </span>
+            {before && (
+              <s className="text-sm text-muted-foreground">
+                <span className="sr-only">Giá trước đây </span>
+                {formatMoney(before)}
+              </s>
+            )}
+          </p>
+        </div>
+      </Link>
+      <CardCompare product={product} />
+    </div>
   )
 }
 

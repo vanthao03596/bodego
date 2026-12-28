@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 
 import { CartDrawer } from '../components/cart-drawer'
 import { CartProvider } from '../components/cart-provider'
+import { CompareBar } from '../components/compare'
 import { Footer } from '../components/footer'
 import { Header } from '../components/header'
 import { getCart } from '../shop/cart.functions'
@@ -81,6 +82,7 @@ function Layout() {
         <div id="noi-dung" className="flex flex-1 flex-col">
           <Outlet />
         </div>
+        <CompareBar />
         {!ordering && <Footer site={site} />}
       </div>
       <CartDrawer />

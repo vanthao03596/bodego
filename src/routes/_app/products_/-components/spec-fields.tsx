@@ -11,7 +11,7 @@ import { toast } from '../../../../components/toaster'
 import type { Category } from '../../../../features/categories/api'
 import { blankSpec, isBlankSpec } from '../../../../features/products/model'
 import type { SpecForm } from '../../../../features/products/model'
-import { allSpecsQuery, specsResource } from '../../../../features/specs/api'
+import { allSpecsQuery, specLabel, specsResource } from '../../../../features/specs/api'
 import type { Spec } from '../../../../features/specs/api'
 import { SpecPicker } from '../../../../features/specs/spec-picker'
 import { formatCount } from '../../../../lib/format'
@@ -182,7 +182,7 @@ function SpecField({
         },
       ),
   }
-  const label = spec.unit ? `${spec.name} (${spec.unit})` : spec.name
+  const label = specLabel(spec)
   const emptyLabel = needed ? 'Cần điền' : 'Chưa điền'
 
   if (spec.type === 'choice') {
