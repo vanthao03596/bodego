@@ -143,6 +143,15 @@ func ChangedAll[T any](ctx context.Context, tx pgx.Tx, subject string, ids []int
 	return tx.SendBatch(ctx, batch).Close()
 }
 
+// CreatedAll logs several new records with their titles, in the order of ids.
+func CreatedAll(ctx context.Context, tx pgx.Tx, subject string, ids []int64, titles []string) error {
+	batch := &pgx.Batch{}
+	for i, id := range ids {
+		batch.Queue(insertEntry, Entry{Action: "create", Subject: subject, SubjectID: id, Title: titles[i]}.args(ctx)...)
+	}
+	return tx.SendBatch(ctx, batch).Close()
+}
+
 // entryFor is nil when nothing changed.
 func entryFor(subject string, id int64, before, after any) (*Entry, error) {
 	was, err := fieldsOf(before)

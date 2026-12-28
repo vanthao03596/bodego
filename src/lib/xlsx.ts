@@ -3,7 +3,7 @@ import { strToU8, zipSync } from 'fflate'
 import { shopRegion } from './region'
 
 /*
- * Writes a plain Excel file: one sheet with a heading. Excel opens a CSV with Vietnamese text or
+ * Writes a plain Excel file: a sheet with a heading, or a few. Excel opens a CSV with Vietnamese text or
  * phone numbers wrongly on many computers; in this format text, numbers and days stay what they are.
  */
 
@@ -27,7 +27,7 @@ const escape = (text: string) =>
     .replaceAll('"', '&quot;')
 
 /** The places in `cellXfs` below. */
-const style = { heading: 1, number: 2, day: 3, time: 4 }
+const style = { heading: 1, number: 2, day: 3, time: 4, text: 5 }
 const styles = (day: string, time: string) =>
   xml(
     `<styleSheet xmlns="${main}">` +
@@ -36,9 +36,9 @@ const styles = (day: string, time: string) =>
       '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
       '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
       '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-      '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
       '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
-      [3, 164, 165]
+      [3, 164, 165, 49]
         .map(
           (format) =>
             `<xf numFmtId="${format}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`,
@@ -66,14 +66,30 @@ const width = (value: Cell) =>
   value instanceof Date ? 18 : typeof value === 'number' ? 14 : (value?.length ?? 0) + 2
 
 interface SheetOptions {
+  /** What the sheet is called. */
+  name?: string
   /**
    * What each column offers in a list, for someone to fill in. They can still type something else.
-   * The values are on a second sheet.
+   * The values are on a sheet of their own, the last one.
    */
   choices?: ReadonlyArray<ReadonlyArray<string> | undefined>
   /** Shows numbers as they are: 180,5 instead of 181. */
   plain?: boolean
+  /**
+   * What goes in each column of a file that starts empty. Excel leaves alone what is typed in a
+   * text column: elsewhere 0123 becomes 123, and the size 3-4 a day in April.
+   */
+  empty?: ReadonlyArray<{ kind: 'text' | 'number'; width: number }>
+  /** More sheets, to read. */
+  more?: ReadonlyArray<{
+    name: string
+    headings: ReadonlyArray<string>
+    rows: ReadonlyArray<ReadonlyArray<Cell>>
+  }>
 }
+
+/** How many rows of a file that starts empty offer the choices. */
+const EMPTY_ROWS = 5000
 
 /** 0 is A, 26 is AA. */
 const columnName = (index: number): string =>
@@ -82,19 +98,40 @@ const columnName = (index: number): string =>
 
 const choiceSheet = 'Giá trị để chọn'
 
+/** A sheet with a heading that stays in view. `after` goes below its rows. */
+function sheetXml(
+  headings: ReadonlyArray<string>,
+  rows: ReadonlyArray<ReadonlyArray<Cell>>,
+  { plain = false, empty }: Pick<SheetOptions, 'plain' | 'empty'>,
+  after = '',
+) {
+  const columns = headings.map((heading, index) => {
+    const size = Math.min(
+      50,
+      rows.reduce(
+        (most, row) => Math.max(most, width(row[index])),
+        Math.max(width(heading) + 2, empty?.[index].width ?? 0),
+      ),
+    )
+    const look = empty ? ` style="${style[empty[index].kind]}"` : ''
+    return `<col min="${index + 1}" max="${index + 1}" width="${size}" customWidth="1"${look}/>`
+  })
+  const rowXml = (row: ReadonlyArray<Cell>, index: number) =>
+    `<row>${row.map((value) => cell(value, index === 0, plain)).join('')}</row>`
+  return (
+    `<worksheet xmlns="${main}">` +
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    `<cols>${columns.join('')}</cols>` +
+    `<sheetData>${[headings, ...rows].map(rowXml).join('')}</sheetData>${after}</worksheet>`
+  )
+}
+
 export function writeXlsx(
   headings: ReadonlyArray<string>,
   rows: ReadonlyArray<ReadonlyArray<Cell>>,
-  { choices = [], plain = false }: SheetOptions = {},
+  { name = 'Sheet1', choices = [], plain, empty, more = [] }: SheetOptions = {},
 ): Blob {
-  const widths = headings.map((heading, index) =>
-    Math.min(
-      50,
-      rows.reduce((most, row) => Math.max(most, width(row[index])), width(heading) + 2),
-    ),
-  )
-  const rowXml = (row: ReadonlyArray<Cell>, index: number) =>
-    `<row>${row.map((value) => cell(value, index === 0, plain)).join('')}</row>`
+  const last = empty ? EMPTY_ROWS + 1 : Math.max(2, rows.length + 1)
   const offered = headings.flatMap((heading, column) => {
     const values = choices[column]
     return values && values.length > 0 ? [{ heading, column, values }] : []
@@ -102,51 +139,60 @@ export function writeXlsx(
   const lists = offered.map(({ column, values }, index) => {
     const [cells, list] = [columnName(column), columnName(index)]
     return (
-      `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${cells}2:${cells}${Math.max(2, rows.length + 1)}">` +
+      `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${cells}2:${cells}${last}">` +
       `<formula1>'${choiceSheet}'!$${list}$2:$${list}$${values.length + 1}</formula1></dataValidation>`
     )
   })
-  const sheet =
-    `<worksheet xmlns="${main}">` +
-    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
-    `<cols>${widths.map((size, i) => `<col min="${i + 1}" max="${i + 1}" width="${size}" customWidth="1"/>`).join('')}</cols>` +
-    `<sheetData>${[headings, ...rows].map(rowXml).join('')}</sheetData>` +
-    (lists.length > 0
+  const validations =
+    lists.length > 0
       ? `<dataValidations count="${lists.length}">${lists.join('')}</dataValidations>`
-      : '') +
-    '</worksheet>'
-  const longest = Math.max(0, ...offered.map(({ values }) => values.length))
-  const values = [
-    offered.map(({ heading }) => heading),
-    ...Array.from({ length: longest }, (_, row) => offered.map((one) => one.values[row])),
+      : ''
+  const sheets = [
+    { name, text: sheetXml(headings, rows, { plain, empty }, validations) },
+    ...more.map((one) => ({ name: one.name, text: sheetXml(one.headings, one.rows, { plain }) })),
   ]
-  const second = offered.length > 0
+  if (offered.length > 0) {
+    const longest = Math.max(...offered.map(({ values }) => values.length))
+    const values = Array.from({ length: longest }, (_, row) =>
+      offered.map((one) => one.values[row]),
+    )
+    sheets.push({
+      name: choiceSheet,
+      text: sheetXml(
+        offered.map(({ heading }) => heading),
+        values,
+        { plain },
+      ),
+    })
+  }
+  const each = (part: (number: number, name: string) => string) =>
+    sheets.map((one, index) => part(index + 1, escape(one.name))).join('')
 
   const { region } = shopRegion()
   const files = {
     '[Content_Types].xml':
       `<Types xmlns="${packages}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
       `<Override PartName="/xl/workbook.xml" ContentType="${types}.sheet.main+xml"/>` +
-      `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="${types}.worksheet+xml"/>` +
-      (second
-        ? `<Override PartName="/xl/worksheets/sheet2.xml" ContentType="${types}.worksheet+xml"/>`
-        : '') +
+      each(
+        (number) =>
+          `<Override PartName="/xl/worksheets/sheet${number}.xml" ContentType="${types}.worksheet+xml"/>`,
+      ) +
       `<Override PartName="/xl/styles.xml" ContentType="${types}.styles+xml"/></Types>`,
     '_rels/.rels': `<Relationships xmlns="${packages}/relationships"><Relationship Id="rId1" Type="${office}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     'xl/workbook.xml':
-      `<workbook xmlns="${main}" xmlns:r="${office}"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/>` +
-      (second ? `<sheet name="${choiceSheet}" sheetId="2" r:id="rId3"/>` : '') +
+      `<workbook xmlns="${main}" xmlns:r="${office}"><sheets>` +
+      each((number, title) => `<sheet name="${title}" sheetId="${number}" r:id="rId${number}"/>`) +
       '</sheets></workbook>',
     'xl/_rels/workbook.xml.rels':
-      `<Relationships xmlns="${packages}/relationships"><Relationship Id="rId1" Type="${office}/worksheet" Target="worksheets/sheet1.xml"/>` +
-      (second
-        ? `<Relationship Id="rId3" Type="${office}/worksheet" Target="worksheets/sheet2.xml"/>`
-        : '') +
-      `<Relationship Id="rId2" Type="${office}/styles" Target="styles.xml"/></Relationships>`,
-    'xl/worksheets/sheet1.xml': sheet,
-    ...(second && {
-      'xl/worksheets/sheet2.xml': `<worksheet xmlns="${main}"><sheetData>${values.map(rowXml).join('')}</sheetData></worksheet>`,
-    }),
+      `<Relationships xmlns="${packages}/relationships">` +
+      each(
+        (number) =>
+          `<Relationship Id="rId${number}" Type="${office}/worksheet" Target="worksheets/sheet${number}.xml"/>`,
+      ) +
+      `<Relationship Id="rId${sheets.length + 1}" Type="${office}/styles" Target="styles.xml"/></Relationships>`,
+    ...Object.fromEntries(
+      sheets.map(({ text }, index) => [`xl/worksheets/sheet${index + 1}.xml`, text]),
+    ),
   }
   const zip = zipSync({
     ...Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(xml(text))])),

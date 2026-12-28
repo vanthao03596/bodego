@@ -1,5 +1,4 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { FileInput, FileInputDropzone, FileInputTrigger } from '@ui-sdk/react/file-input'
 import { useRef, useState } from 'react'
 
 import { Button } from '../../../../components/button'
@@ -19,9 +18,7 @@ import {
 import type { FilledSheet, SheetResult } from '../../../../features/specs/api'
 import { download } from '../../../../lib/download'
 import { formatCount, today } from '../../../../lib/format'
-import { errorMessage } from '../../../../lib/utils'
-
-const MAX_BYTES = 10_000_000
+import { IgnoredColumns, SheetError, SheetInput, SheetProblems, SheetTable } from './sheet-parts'
 
 interface Opened {
   name: string
@@ -160,41 +157,10 @@ export function SpecSheetDialog({
             <BusyLabel busy={make.isPending}>Tải file mẫu</BusyLabel>
           </Button>
         </div>
-        {make.error && <Problem>{errorMessage(make.error)}</Problem>}
+        <SheetError error={make.error} />
       </section>
 
-      <section aria-labelledby="sheet-open" className="grid gap-3">
-        <h3 id="sheet-open" className="text-sm font-semibold">
-          2. Chọn file đã điền
-        </h3>
-        <FileInput
-          accept=".xlsx"
-          maxSize={MAX_BYTES}
-          // Read at once, so this holds none itself.
-          value={[]}
-          onValueChange={(files) => files[0] && choose(files[0])}
-          onReject={([rejected]) =>
-            toast.error(
-              rejected.reasons.includes('file-too-large')
-                ? 'File lớn hơn 10 MB. Hãy chia thành nhiều file.'
-                : 'Chỉ đọc được file .xlsx. Hãy lưu lại từ Excel hoặc Google Sheets dạng này.',
-            )
-          }
-          // What's in it is announced once it has been read.
-          announcement={() => null}
-          className="max-w-none"
-        >
-          <FileInputDropzone className="flex-row flex-wrap justify-start gap-3 p-4 text-start">
-            <FileInputTrigger className="mt-0! bg-surface">
-              {opened ? 'Chọn file khác' : 'Chọn file'}
-            </FileInputTrigger>
-            <p className="min-w-0 text-sm break-words">
-              {opened ? opened.name : 'hoặc kéo file .xlsx vào đây'}
-            </p>
-          </FileInputDropzone>
-        </FileInput>
-        {open.error && <Problem>{errorMessage(open.error)}</Problem>}
-      </section>
+      <SheetInput name={opened?.name} error={open.error} onChoose={choose} />
 
       {opened && (
         <section aria-labelledby="sheet-check" className="grid gap-3">
@@ -202,11 +168,11 @@ export function SpecSheetDialog({
             3. Kiểm tra trước khi lưu
           </h3>
           {opened.unknown.length > 0 && (
-            <p className="rounded-md bg-warning-subtle px-3 py-2 text-sm text-warning">
-              Bỏ qua cột không có trong danh sách thông số: {opened.unknown.join(', ')}.
-            </p>
+            <IgnoredColumns>
+              {`Bỏ qua cột không có trong danh sách thông số: ${opened.unknown.join(', ')}.`}
+            </IgnoredColumns>
           )}
-          {preview.error && <Problem>{errorMessage(preview.error)}</Problem>}
+          <SheetError error={preview.error} />
           {result ? (
             <Result
               result={result}
@@ -222,12 +188,6 @@ export function SpecSheetDialog({
     </FormDialog>
   )
 }
-
-const Problem = ({ children }: { children: string }) => (
-  <p role="alert" className="text-sm text-danger">
-    {children}
-  </p>
-)
 
 /** What the file would change, and what's wrong with it. */
 function Result({
@@ -275,71 +235,34 @@ function Result({
         disabled={busy}
         onCheckedChange={(clear) => onOptionsChange({ ...options, clear })}
       />
-      {problems.length > 0 && (
-        <div className="grid gap-1.5">
-          <h4 className="font-medium">Chỗ có lỗi</h4>
-          <ul className="grid max-h-40 gap-1 overflow-y-auto rounded-md border border-border px-3 py-2">
-            {problems.map(({ line, spec, message }) => (
-              <li key={`${line} ${spec}`} className="break-words">
-                <span className="text-muted-foreground">
-                  Dòng {line}
-                  {spec && `, ${spec}`}:
-                </span>{' '}
-                {message}
-              </li>
-            ))}
-          </ul>
-          <Rest shown={problems.length} total={skipped} />
-        </div>
-      )}
+      <SheetProblems
+        problems={problems.map(({ line, spec, message }) => ({ line, place: spec, message }))}
+        total={skipped}
+      />
       {changes.length > 0 && (
-        <div className="grid gap-1.5">
-          <div
-            // A box that scrolls can be reached with the keyboard.
-            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-            tabIndex={0}
-            role="region"
-            aria-label="Các thay đổi"
-            className="max-h-72 overflow-auto rounded-md border border-border"
-          >
-            <table className="w-full table-fixed text-left">
-              <thead className="text-xs text-muted-foreground *:*:sticky *:*:top-0 *:*:bg-surface">
-                <tr>
-                  {['Thông số', 'Đang có', 'Sẽ là'].map((heading) => (
-                    <th key={heading} scope="col" className="px-3 py-2 font-medium">
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-divider align-top *:*:break-words">
-                {changes.map(({ line, title, spec, from, to }) => (
-                  <tr key={`${line} ${spec}`}>
-                    <td className="px-3 py-2">
-                      <span className="block font-medium">{spec}</span>
-                      <span className="text-muted-foreground">{title}</span>
-                    </td>
-                    <td className="px-3 py-2 text-muted-foreground">
-                      <span className="line-clamp-3">{from || 'Trống'}</span>
-                    </td>
-                    <td className="px-3 py-2 font-medium">
-                      <span className="line-clamp-3">{to || 'Trống'}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Rest shown={changes.length} total={cells} />
-        </div>
+        <SheetTable
+          label="Các thay đổi"
+          headings={[{ text: 'Thông số' }, { text: 'Đang có' }, { text: 'Sẽ là' }]}
+          shown={changes.length}
+          total={cells}
+          noun="chỗ"
+        >
+          {changes.map(({ line, title, spec, from, to }) => (
+            <tr key={`${line} ${spec}`}>
+              <td className="px-3 py-2">
+                <span className="block font-medium">{spec}</span>
+                <span className="text-muted-foreground">{title}</span>
+              </td>
+              <td className="px-3 py-2 text-muted-foreground">
+                <span className="line-clamp-3">{from || 'Trống'}</span>
+              </td>
+              <td className="px-3 py-2 font-medium">
+                <span className="line-clamp-3">{to || 'Trống'}</span>
+              </td>
+            </tr>
+          ))}
+        </SheetTable>
       )}
     </div>
   )
 }
-
-const Rest = ({ shown, total }: { shown: number; total: number }) =>
-  total > shown && (
-    <p className="text-muted-foreground">
-      Đang hiện {formatCount(shown)} chỗ đầu tiên trong {formatCount(total)}.
-    </p>
-  )
