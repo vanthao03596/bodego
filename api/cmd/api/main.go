@@ -24,6 +24,7 @@ import (
 	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
 	"github.com/vanthao03596/tanstack-admin/api/internal/dashboard"
 	"github.com/vanthao03596/tanstack-admin/api/internal/discount"
+	"github.com/vanthao03596/tanstack-admin/api/internal/email"
 	"github.com/vanthao03596/tanstack-admin/api/internal/httpapi"
 	"github.com/vanthao03596/tanstack-admin/api/internal/inventory"
 	"github.com/vanthao03596/tanstack-admin/api/internal/listing"
@@ -107,12 +108,25 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	river.AddWorker(workers, catalog.NewImageCleanupWorker(pool))
 	river.AddWorker(workers, catalog.NewThumbsWorker(pool))
 	river.AddWorker(workers, order.NewCleanupWorker(pool, cfg.Shop.CancelUnpaidAfter))
+	queues := map[string]river.QueueConfig{
+		river.QueueDefault:  {MaxWorkers: 10},
+		catalog.ThumbsQueue: {MaxWorkers: 1}, // Unpacking a photo takes much memory.
+	}
+	emails := cfg.Email.Host != ""
+	if emails {
+		worker, err := email.NewWorker(pool, email.Config{
+			Host: cfg.Email.Host, Port: cfg.Email.Port, Username: cfg.Email.Username, Password: cfg.Email.Password,
+			From: cfg.Email.From, ReplyTo: cfg.Email.ReplyTo, WebURL: cfg.Shop.WebURL, PayWithin: cfg.Shop.CancelUnpaidAfter,
+		})
+		if err != nil {
+			return nil, nil, fmt.Errorf("SMTP_HOST: %w", err)
+		}
+		river.AddWorker(workers, worker)
+		queues[email.Queue] = river.QueueConfig{MaxWorkers: 2} // Mail servers don't like many connections.
+	}
 	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Logger: slog.Default(),
-		Queues: map[string]river.QueueConfig{
-			river.QueueDefault:  {MaxWorkers: 10},
-			catalog.ThumbsQueue: {MaxWorkers: 1}, // Unpacking a photo takes much memory.
-		},
+		Logger:       slog.Default(),
+		Queues:       queues,
 		Workers:      workers,
 		PeriodicJobs: []*river.PeriodicJob{auth.CleanupSchedule(), catalog.ImageCleanupSchedule(), catalog.ThumbsSchedule(), order.CleanupSchedule()},
 	})
@@ -149,13 +163,16 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	sessions.Register(mux, api)
 
 	shop := &store.Store{DB: pool}
+	if emails {
+		shop.Tell = email.Tell(jobs)
+	}
 	dashboard.Register(api, pool)
 	order.Register(api, pool, shop, cfg.Shop.Currency)
 	catalog.Register(mux, api, pool, jobs, cfg.Shop.Currency)
 	payment.Register(mux, api, pool, shop, gateway, cfg.BaseURL)
 	inventory.Register(api, pool, shop)
 	purchasing.Register(api, pool, shop)
-	storefront.Register(api, pool, shop, cfg.Shop.Currency, cfg.Shop.WebChannel, cfg.Shop.CancelUnpaidAfter)
+	storefront.Register(api, pool, shop, cfg.Shop.Currency, cfg.Shop.WebChannel, cfg.Shop.CancelUnpaidAfter, emails)
 	customer.Register(api, pool)
 	discount.Register(api, pool)
 	shipping.Register(api, pool)

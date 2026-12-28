@@ -38,7 +38,7 @@ type storeOrder struct {
 
 // openWebsite puts the product of openShop on sale on the website, and returns
 // staff, a customer and the product.
-func openWebsite(t *testing.T, change ...func(*config.Shop)) (staff, visitor *browser, p productDetail) {
+func openWebsite(t *testing.T, change ...func(*config.Config)) (staff, visitor *browser, p productDetail) {
 	t.Helper()
 	app := newTestApp(t, change...)
 	staff, p, _ = openShopIn(t, app)
@@ -357,7 +357,7 @@ func TestStorefrontCartKeepsUp(t *testing.T) {
 func TestStorefrontPayBy(t *testing.T) {
 	for _, within := range []time.Duration{0, 90 * time.Minute} {
 		t.Run(within.String(), func(t *testing.T) {
-			staff, visitor, p := openWebsite(t, func(s *config.Shop) { s.CancelUnpaidAfter = within })
+			staff, visitor, p := openWebsite(t, func(c *config.Config) { c.Shop.CancelUnpaidAfter = within })
 			var shop struct{ PayWithin int64 }
 			if visitor.want(200, "GET", "/v1/store/shop", "").decode(t, &shop); shop.PayWithin != int64(within/time.Minute) {
 				t.Errorf("shop: %+v", shop)

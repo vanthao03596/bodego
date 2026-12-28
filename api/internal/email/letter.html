@@ -1,0 +1,49 @@
+{{- /* Mail apps know little CSS, so it's tables with a style on each part. The colors are those of the
+website: the block at the top of storefront/src/styles.css. */ -}}
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{.Subject}}</title>
+</head>
+<body style="margin:0;padding:0;background:#f1f4f8;color:#101828;font:16px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%">
+{{with .Text}}<div style="display:none;max-height:0;overflow:hidden">{{index . 0}}</div>{{end}}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f4f8"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow-wrap:anywhere">
+<tr><td style="padding:20px 24px;border-bottom:1px solid #e5e7eb;font-size:18px;font-weight:800"><a href="{{.WebURL}}" style="color:#101828;text-decoration:none">{{.Shop}}</a></td></tr>
+<tr><td style="padding:28px 24px 8px">
+<h1 style="margin:0;font-size:24px;line-height:1.3;font-weight:800">{{.Title}}</h1>
+{{range .Text}}<p style="margin:12px 0 0">{{.}}</p>
+{{end}}
+{{- if .OrderURL}}<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:20px"><tr><td style="background:#155dfc;border-radius:8px"><a href="{{.OrderURL}}" style="display:inline-block;padding:12px 24px;color:#ffffff;font-weight:600;text-decoration:none">Xem đơn hàng</a></td></tr></table>
+{{end}}</td></tr>
+{{range .Lists}}<tr><td style="padding:16px 24px 0">
+{{with .Title}}<h2 style="margin:0;font-size:16px;font-weight:600">{{.}}</h2>
+{{end}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+{{range .Items}}<tr>
+<td width="56" style="padding:8px 0;vertical-align:top">{{if .ImageURL}}<img src="{{.ImageURL}}" width="56" height="56" alt="" style="display:block;width:56px;height:56px;border-radius:6px;background:#f1f4f8;object-fit:cover">{{else}}<div style="width:56px;height:56px;border-radius:6px;background:#f1f4f8"></div>{{end}}</td>
+<td style="padding:8px 12px;vertical-align:middle;font-size:14px"><strong style="font-weight:600">{{.Title}}</strong><br><span style="color:#4a5565">{{.Detail}}</span></td>
+{{with .Amount}}<td align="right" style="padding:8px 0;vertical-align:middle;font-size:14px;font-weight:600;white-space:nowrap">{{.}}</td>{{end}}
+</tr>
+{{end}}</table>
+</td></tr>
+{{end}}
+{{- if .Total}}<tr><td style="padding:8px 24px 0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e5e7eb">
+<tr><td colspan="2" style="height:8px;line-height:8px;font-size:0">&nbsp;</td></tr>
+{{range .Sums}}<tr><td style="padding:3px 0">{{.Name}}</td><td align="right" style="padding:3px 0;white-space:nowrap">{{.Value}}</td></tr>
+{{end}}<tr><td style="padding:6px 0 0;font-size:18px;font-weight:600">Tổng cộng</td><td align="right" style="padding:6px 0 0;font-size:18px;font-weight:600;white-space:nowrap">{{.Total}}</td></tr>
+{{with .TaxIncluded}}<tr><td colspan="2" align="right" style="font-size:14px;color:#4a5565">Đã gồm VAT {{.}}</td></tr>
+{{end}}</table>
+</td></tr>
+{{end}}
+{{- if .Facts}}<tr><td style="padding:20px 24px 0">
+{{range .Facts}}<p style="margin:0 0 12px"><span style="font-size:14px;color:#4a5565">{{.Name}}</span><br>{{.Value}}</p>
+{{end}}</td></tr>
+{{end}}<tr><td style="padding:20px 24px 24px"><p style="margin:0;padding-top:16px;border-top:1px solid #e5e7eb;font-size:14px;color:#4a5565">{{if .CanReply}}Cần shop giúp, bạn trả lời email này.{{else}}Cần shop giúp, bạn xem cách liên hệ ở cuối trang <a href="{{.WebURL}}" style="color:#155dfc">{{.WebURL}}</a>. Hộp thư này không nhận trả lời.{{end}}</p></td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

@@ -20,6 +20,9 @@ type Store struct {
 	DB *pgxpool.Pool
 	// LowestTotal: xem pricing.Input. false = chọn khuyến mãi như Shopify.
 	LowestTotal bool
+	// Tell báo cho khách việc vừa làm với đơn. Được gọi trong chính giao dịch của việc đó: việc không thành thì
+	// không báo gì. nil = không báo ai.
+	Tell func(ctx context.Context, tx pgx.Tx, orderID int64) error
 }
 
 var (
@@ -151,7 +154,10 @@ func (s *Store) place(ctx context.Context, cartID string, q pricing.Quote, staff
 		return 0, err
 	}
 	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT place_order($1, $2)`, cartID, body).Scan(&id); err != nil || staffID == 0 {
+		if err := tx.QueryRow(ctx, `SELECT place_order($1, $2)`, cartID, body).Scan(&id); err != nil {
+			return err
+		}
+		if err := s.tell(ctx, tx, id); err != nil || staffID == 0 {
 			return err
 		}
 		// Chỉ đơn nháp: giỏ khách tự đặt không tính cho nhân viên nào.
@@ -164,6 +170,13 @@ func (s *Store) place(ctx context.Context, cartID string, q pricing.Quote, staff
 		return err
 	})
 	return id, businessError(err)
+}
+
+func (s *Store) tell(ctx context.Context, tx pgx.Tx, orderID int64) error {
+	if s.Tell == nil {
+		return nil
+	}
+	return s.Tell(ctx, tx, orderID)
 }
 
 // businessError đổi lỗi RAISE EXCEPTION của các hàm SQL thành *OrderError.
@@ -183,12 +196,10 @@ type cart struct {
 func loadCart(ctx context.Context, tx pgx.Tx, id string) (c cart, err error) {
 	var status string
 	var blocked bool
-	// Tìm khách giống hệt cách place_order tìm: theo tài khoản, rồi email, không có email mới tới SĐT.
+	// Tìm khách giống hệt cách place_order tìm.
 	err = tx.QueryRow(ctx, `
 		SELECT c.status, coalesce(c.shipping_method_id, 0), k.id, coalesce(k.state = 'disabled', false)
-		FROM cart c LEFT JOIN customer k ON k.id = coalesce(c.customer_id, CASE WHEN c.email IS NOT NULL
-		         THEN (SELECT id FROM customer WHERE lower(email) = lower(c.email))
-		         ELSE (SELECT id FROM customer WHERE phone = c.phone) END)
+		FROM cart c LEFT JOIN customer k ON k.id = coalesce(c.customer_id, find_customer(c.email, c.phone))
 		WHERE c.id = $1`, id).Scan(&status, &c.shippingMethodID, &c.customerID, &blocked)
 	var pe *pgconn.PgError
 	switch {

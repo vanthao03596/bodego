@@ -1,6 +1,6 @@
 name: shop-admin
 
-# Local development only: a database and a login provider.
+# Local development only: a database, a login provider and a mailbox.
 services:
   db:
     image: postgres:19-alpine
@@ -23,6 +23,15 @@ services:
     volumes: ["./dev/dex.yaml:/etc/dex/config.yaml:ro"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5556/dex/healthz"]
+      interval: 1s
+      retries: 30
+
+  # Keeps every email instead of delivering it: read them on http://localhost:8025.
+  mail:
+    image: axllent/mailpit:v1.35.1
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
       interval: 1s
       retries: 30
 

@@ -13,10 +13,11 @@ make demo   # once: fills the empty database with an example shop
 make run    # http://localhost:8080
 ```
 
-Both start Postgres and a local login provider, and update the database. Use the
+Both start Postgres, a local login provider and a local mailbox, and update the database. Use the
 panel through its own dev server (`pnpm dev` in the folder above, then
 <http://localhost:3000>) and sign in as `dev@example.com` with the password
-`password`. The API's documentation is at <http://localhost:8080/docs>.
+`password`. The API's documentation is at <http://localhost:8080/docs>, and the
+emails that customers would get are at <http://localhost:8025>.
 
 Run `make` to list the other commands, such as `make test` and `make lint`.
 
@@ -36,11 +37,13 @@ internal/payment/    payment links and gateways
 internal/inventory/  stock, locations and transfers
 internal/purchasing/ suppliers and purchase orders
 internal/customer/   customers and groups
+internal/email/      emails that tell customers about their order
 internal/discount/   discounts and codes
 internal/shipping/   shipping zones and prices
 internal/regional/   the shop's time zone and date format
 internal/returns/    how long customers may return something, and whether they can ask on the website
 internal/clock/      reads the time zone, for whatever counts days
+internal/money/      writes amounts for customers
 internal/dashboard/  the numbers on the first page, and the reports
 internal/staff/      who may sign in, and their roles
 internal/listing/    each person's saved tabs and columns
@@ -72,6 +75,8 @@ internal/postgres/   connection pool, migrations and test databases
 - **Online payments go through a `payment.Gateway`.** The only one so far is `fake` (`PAYMENT_GATEWAY`): its page pretends to pay, and anyone with a payment link can mark that order as paid, so leave it off in a live shop. To connect a real one, implement the interface in `internal/payment` and check the provider's signature before calling `settle`. Payments made another way, and all refunds, are records that staff enter.
 - **Carts and drafts are the same thing.** An order that staff are entering is a cart with `draft` set. Ones nobody touched for 90 days are dropped.
 - **Orders to be paid in advance are cancelled** when no payment is recorded within `SHOP_CANCEL_UNPAID_MINUTES` (a day by default, 0 for never), and their stock is freed. A job looks every minute. The website shows customers the deadline. Cash orders are left alone.
+- **Customers get an email** when their order is placed, when a parcel is on its way, and when staff approve or decline a return or exchange, if the order has an address and `SMTP_HOST` is set. The SQL functions record these moments in `order_event`; `store.Store.Tell` queues a job for each in the same transaction, so one that is rolled back or repeated sends nothing. The email is written when it's sent, from what the database says then. A mail server that doesn't answer is tried again for about eleven hours. `order_event` then has `order_email_sent` or `order_email_failed`, which staff see on the order. To tell customers about something else, add its event to `internal/email`; a new function of `internal/store` has to call `tell`.
+- **An order finds its customer by email address, then by phone number** (`find_customer`), and adds a new one when there is none. What someone types at the checkout never changes a customer who is there already.
 - **Specs are what customers read about a product but don't choose** (material, origin). The shop has one list of them (`spec`, `spec_value`), each category has a template (`category_spec`: groups, order, which ones staff are reminded of, which ones customers see first), and `product_spec` has what they are. A product keeps its specs when its category or the template changes. `product.attributes` is for specs that only one product has. Collections can choose by both. Customers can filter by the ones with `spec.filter` that are chosen or yes and no; the facets of `/v1/store/products` have them after the options. Staff can fill them in for many products at once from an Excel file: the panel makes and reads the file, and `POST /v1/products/specs` says what it would change (`preview`) before it does.
 - **Images are stored in Postgres**, so a database backup has them too, and served at `/images/{id}`. The panel makes them smaller before it uploads them. `?size=thumb` gives a small square for lists, made by a job right after the upload and kept with the image. Until then, and for images that can't be read, it gives the image itself. Ones that no product uses are deleted after a day.
 - **Searches ignore accents**, through the SQL function `search_text`.
@@ -97,6 +102,7 @@ docker run --env-file prod.env -p 8080:8080 shop-admin
 
 - Settings are listed in `.env.example`. Leave out the quotes in a Docker env file.
 - Register `BASE_URL/auth/callback` at your login provider (Google, Microsoft Entra, Auth0, Keycloak...). Use an `https://` `BASE_URL`; it turns on secure cookies.
+- Emails to customers go through any service with SMTP. Sign up with one, prove there that the domain of `EMAIL_FROM` is yours (it says which DNS records to add), and fill in `SMTP_*`, `EMAIL_FROM` and `SHOP_WEB_URL`. Port 465 is encrypted from the start; on others the password only goes out once the connection is.
 - `FIRST_ADMIN_EMAIL` becomes admin at the very first login. Add everyone else on the Staff page.
 - If the live database runs in Docker too, give it `--shm-size=256m` (`shm_size` in Compose). With Docker's 64 MB, big reports fail with "could not resize shared memory segment".
 - Use `/healthz` for liveness and `/readyz` for readiness checks.
