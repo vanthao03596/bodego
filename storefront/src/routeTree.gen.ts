@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SoSanhRouteImport } from './routes/so-sanh'
 import { Route as TimKiemRouteImport } from './routes/tim-kiem'
 import { Route as TraCuuDonRouteImport } from './routes/tra-cuu-don'
 import { Route as BoSuuTapHandleRouteImport } from './routes/bo-suu-tap.$handle'
@@ -36,6 +37,11 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SoSanhRoute = SoSanhRouteImport.update({
+  id: '/so-sanh',
+  path: '/so-sanh',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TimKiemRoute = TimKiemRouteImport.update({
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/so-sanh': typeof SoSanhRoute
   '/tim-kiem': typeof TimKiemRoute
   '/tra-cuu-don': typeof TraCuuDonRoute
   '/bo-suu-tap/$handle': typeof BoSuuTapHandleRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/so-sanh': typeof SoSanhRoute
   '/tim-kiem': typeof TimKiemRoute
   '/tra-cuu-don': typeof TraCuuDonRoute
   '/bo-suu-tap/$handle': typeof BoSuuTapHandleRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/so-sanh': typeof SoSanhRoute
   '/tim-kiem': typeof TimKiemRoute
   '/tra-cuu-don': typeof TraCuuDonRoute
   '/bo-suu-tap/$handle': typeof BoSuuTapHandleRoute
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/so-sanh'
     | '/tim-kiem'
     | '/tra-cuu-don'
     | '/bo-suu-tap/$handle'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/so-sanh'
     | '/tim-kiem'
     | '/tra-cuu-don'
     | '/bo-suu-tap/$handle'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/so-sanh'
     | '/tim-kiem'
     | '/tra-cuu-don'
     | '/bo-suu-tap/$handle'
@@ -187,6 +199,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SoSanhRoute: typeof SoSanhRoute
   TimKiemRoute: typeof TimKiemRoute
   TraCuuDonRoute: typeof TraCuuDonRoute
   BoSuuTapHandleRoute: typeof BoSuuTapHandleRoute
@@ -220,6 +233,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/so-sanh': {
+      id: '/so-sanh'
+      path: '/so-sanh'
+      fullPath: '/so-sanh'
+      preLoaderRoute: typeof SoSanhRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tim-kiem': {
@@ -299,6 +319,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SoSanhRoute: SoSanhRoute,
   TimKiemRoute: TimKiemRoute,
   TraCuuDonRoute: TraCuuDonRoute,
   BoSuuTapHandleRoute: BoSuuTapHandleRoute,

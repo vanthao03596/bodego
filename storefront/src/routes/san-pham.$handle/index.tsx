@@ -11,6 +11,7 @@ import type { ReactNode } from 'react'
 import { z } from 'zod'
 
 import { Button, Link } from '../../components/button'
+import { CompareNext, CompareToggle } from '../../components/compare'
 import { useCart } from '../../components/cart-provider'
 import { CashIcon, SwapIcon, TruckIcon } from '../../components/icons'
 import { ProductCard, cardGrid } from '../../components/product-card'
@@ -182,6 +183,13 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
               </p>
             )}
             <div className="hidden md:grid">{buyButton('')}</div>
+            <div className="flex flex-wrap gap-2">
+              <CompareToggle
+                product={{ ...product, imageId: product.images.at(0)?.id ?? null }}
+                className="flex-1 whitespace-nowrap"
+              />
+              <CompareNext slug={product.categorySlug} />
+            </div>
             <ul className="flex flex-col gap-2.5 rounded-md bg-tile p-4 text-sm">
               {way && (
                 <Fact icon={<TruckIcon width={20} height={20} />}>

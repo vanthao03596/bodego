@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import { Suspense, useState } from 'react'
 import { z } from 'zod'
 
+import { Button } from '../../../components/button'
 import { PlusIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
 import { RecordField } from '../../../components/form-fields'
@@ -20,6 +22,7 @@ import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { productsResource } from '../../../features/products/api'
 import { columns } from './-components/columns'
+import { SpecSheetDialog } from './-components/spec-sheet-dialog'
 
 /*
  * This layout owns the search schema and the toolbar; the results are the child
@@ -54,16 +57,20 @@ function ProductsLayout() {
   const { data: channels } = useQuery(allChannelsQuery)
   const { data: categories } = useQuery(allCategoriesQuery)
   const canEdit = useCan('products.edit')
+  const [filling, setFilling] = useState(false)
   return (
     <div className="space-y-page">
       <PageHeader
         title="Sản phẩm"
         actions={
           canEdit && (
-            <ButtonLink to="/products/new" variant="primary">
-              <PlusIcon />
-              Thêm sản phẩm
-            </ButtonLink>
+            <>
+              <Button onClick={() => setFilling(true)}>Nhập thông số</Button>
+              <ButtonLink to="/products/new" variant="primary">
+                <PlusIcon />
+                Thêm sản phẩm
+              </ButtonLink>
+            </>
           )
         }
       />
@@ -107,6 +114,11 @@ function ProductsLayout() {
         />
       </ListToolbar>
       <Outlet />
+      {filling && (
+        <Suspense>
+          <SpecSheetDialog categoryId={categoryId} onClose={() => setFilling(false)} />
+        </Suspense>
+      )}
     </div>
   )
 }

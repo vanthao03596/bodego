@@ -213,3 +213,59 @@ it('keeps a value that was typed but not entered, and the commas in it', async (
     ],
   })
 })
+
+it('fills in specs from a file, after showing what it would change', async () => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 })
+  api.on['GET /v1/products'] = () => page([])
+  api.on['GET /v1/channels'] = () => page([])
+  api.on['POST /v1/products/specs'] = (body) => {
+    const { addValues, clear } = body as { addValues: boolean; clear: boolean }
+    return {
+      products: addValues ? 2 : 1,
+      cells: 2,
+      changes: clear
+        ? [{ line: 2, title: 'Tee', spec: 'Kiểu cổ', from: 'Cổ tròn', to: '' }]
+        : [{ line: 2, title: 'Tee', spec: 'Chất liệu', from: '', to: 'Linen' }],
+      skipped: 1,
+      problems: [{ line: 3, spec: 'Kiểu cổ', message: 'Chỉ chọn được một giá trị.' }],
+      newValues: [{ spec: 'Chất liệu', names: ['Đũi'] }],
+    }
+  }
+  await openApp('/products')
+  await user.click(await screen.findByRole('button', { name: 'Nhập thông số' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Nhập thông số từ Excel' })
+  const input = dialog.querySelector<HTMLInputElement>('input[type="file"]')!
+
+  await user.upload(input, new File(['no'], 'hong.xlsx'))
+  expect((await within(dialog).findByRole('alert')).textContent).toContain('Không đọc được')
+
+  const { writeXlsx } = await import('../lib/xlsx')
+  const file = writeXlsx(
+    ['Mã sản phẩm', 'Sản phẩm', 'Chất liệu', 'Giá sỉ'],
+    [
+      [1, 'Tee', 'Linen', 5],
+      [2, 'Coat', 'Đũi', 6],
+    ],
+  )
+  await user.upload(input, new File([file], 'thong-so.xlsx'))
+  await within(dialog).findByText('Sẽ đổi 2 ô của 1 sản phẩm. Bỏ qua 1 chỗ có lỗi.')
+  expect(within(dialog).getByText(/^Bỏ qua cột.*Giá sỉ/)).toBeTruthy()
+  expect(within(dialog).getByText('Chỉ chọn được một giá trị.')).toBeTruthy()
+  await user.click(within(dialog).getByRole('checkbox', { name: /^Thêm 1 giá trị mới/ }))
+  await user.click(await within(dialog).findByRole('button', { name: 'Lưu 2 sản phẩm' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+  const sheet = {
+    specIds: [1],
+    rows: [
+      { line: 2, productId: 1, title: 'Tee', cells: ['Linen'] },
+      { line: 3, productId: 2, title: 'Coat', cells: ['Đũi'] },
+    ],
+    clear: false,
+  }
+  expect(sent('POST', '/v1/products/specs')).toEqual([
+    { ...sheet, addValues: false, preview: true },
+    { ...sheet, addValues: true, preview: true },
+    { ...sheet, addValues: true, preview: false },
+  ])
+})

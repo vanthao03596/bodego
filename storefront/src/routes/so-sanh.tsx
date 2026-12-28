@@ -1,0 +1,233 @@
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Toggle } from '@ui-sdk/react/toggle'
+import { useState } from 'react'
+import type { CSSProperties } from 'react'
+import { z } from 'zod'
+
+import { ButtonLink, buttonLook, iconLook } from '../components/button'
+import { CheckIcon, CloseIcon, PlusIcon } from '../components/icons'
+import { Photo } from '../components/photo'
+import { MOST, compare, readHandles, writeHandles } from '../lib/compare'
+import type { Compared } from '../lib/compare'
+import { formatMoney } from '../lib/format'
+import { pageHead } from '../lib/head'
+import { useCompared } from '../lib/use-compared'
+import { getCompared } from '../shop/products.functions'
+
+export const Route = createFileRoute('/so-sanh')({
+  validateSearch: z.object({
+    /** The products, such as "ao-thun~ao-polo". */
+    sp: z.string().optional().catch(undefined),
+  }),
+  loaderDeps: ({ search }) => ({ handles: readHandles(search.sp) }),
+  loader: ({ deps }) => getCompared({ data: deps }),
+  head: ({ matches }) =>
+    pageHead(matches, { title: 'So sánh sản phẩm', path: '/so-sanh', hidden: true }),
+  component: ComparePage,
+})
+
+function ComparePage() {
+  const products = Route.useLoaderData()
+  const navigate = useNavigate()
+  const { setChosen } = useCompared()
+  const [onlyDifferent, setOnlyDifferent] = useState(false)
+
+  const groups = compare(products)
+  const same = groups.some(({ rows }) => rows.some((row) => row.same))
+  const shown = groups
+    .map(({ name, rows }) => ({ name, rows: rows.filter((row) => !onlyDifferent || !row.same) }))
+    .filter(({ rows }) => rows.length > 0)
+
+  /** The link may have come from someone else, so what's on the page counts. */
+  const keep = (left: ReadonlyArray<Compared>) =>
+    setChosen(
+      left.map(({ handle, title, images }) => ({
+        handle,
+        title,
+        imageId: images.at(0)?.id ?? null,
+      })),
+    )
+  const remove = (handle: string) => {
+    const left = products.filter((one) => one.handle !== handle)
+    keep(left)
+    void navigate({
+      to: '/so-sanh',
+      search: { sp: writeHandles(left.map((one) => one.handle)) },
+      replace: true,
+      resetScroll: false,
+    })
+  }
+  const slug = products.at(0)?.categorySlug
+  const more = {
+    onClick: () => keep(products),
+    className: buttonLook('outline'),
+    children: (
+      <>
+        <PlusIcon width={18} height={18} />
+        Thêm sản phẩm
+      </>
+    ),
+  }
+
+  return (
+    <main className="shell flex flex-col gap-5 pt-6 pb-14 md:pt-8">
+      <h1 className="text-3xl font-extrabold md:text-4xl">So sánh sản phẩm</h1>
+      {products.length === 0 ? (
+        <div className="flex flex-col items-start gap-4 py-4">
+          <p>
+            Chưa có sản phẩm nào để so sánh. Mở một sản phẩm rồi bấm So sánh, sau đó chọn thêm sản
+            phẩm khác.
+          </p>
+          <ButtonLink look="outline" to="/san-pham">
+            Xem tất cả sản phẩm
+          </ButtonLink>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {products.length < MOST &&
+              (slug ? (
+                <Link to="/danh-muc/$slug" params={{ slug }} {...more} />
+              ) : (
+                <Link to="/san-pham" {...more} />
+              ))}
+            {products.length > 1 && same && (
+              <Toggle
+                pressed={onlyDifferent}
+                onPressedChange={setOnlyDifferent}
+                className={buttonLook(
+                  'outline',
+                  'w-auto data-pressed:border-ink data-pressed:bg-ink data-pressed:text-white',
+                )}
+              >
+                {onlyDifferent && <CheckIcon width={18} height={18} />}
+                Chỉ hiện điểm khác nhau
+              </Toggle>
+            )}
+          </div>
+          {/* The rows are grids, which takes away what a table says to a screen reader. */}
+          <div
+            role="table"
+            aria-label="So sánh sản phẩm"
+            style={{ '--products': products.length } as CSSProperties}
+          >
+            <div role="row" className={row}>
+              <span role="columnheader" className="max-md:hidden">
+                <span className="sr-only">Thông số</span>
+              </span>
+              {products.map(({ handle, title, images }) => (
+                <div key={handle} role="columnheader" className="relative min-w-0">
+                  <Link
+                    to="/san-pham/$handle"
+                    params={{ handle }}
+                    aria-label={title}
+                    className="block aspect-[5/6] max-h-72 w-full overflow-hidden rounded-md bg-tile"
+                  >
+                    <Photo id={images.at(0)?.id ?? null} alt="" first />
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={`Bỏ ${title}`}
+                    onClick={() => remove(handle)}
+                    className={`${iconLook} absolute top-1 right-1 bg-white/90`}
+                  >
+                    <CloseIcon width={18} height={18} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div
+              role="row"
+              className={`${row} sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-10 border-b border-border bg-background py-2.5 md:top-[calc(4.5rem+env(safe-area-inset-top,0px))]`}
+            >
+              <span
+                role="rowheader"
+                className="self-end text-sm text-muted-foreground max-md:sr-only"
+              >
+                Giá
+              </span>
+              {products.map((product) => (
+                <div key={product.handle} role="cell" className="min-w-0">
+                  <Link
+                    to="/san-pham/$handle"
+                    params={{ handle: product.handle }}
+                    className="line-clamp-2 text-sm leading-snug hover:underline md:text-base"
+                  >
+                    {product.title}
+                  </Link>
+                  <Price product={product} />
+                </div>
+              ))}
+            </div>
+            {shown.map(({ name, rows }) => (
+              <div key={name} role="rowgroup" aria-label={name}>
+                <div role="row">
+                  <div role="rowheader" className="pt-6 pb-1 font-semibold">
+                    {name}
+                  </div>
+                </div>
+                {rows.map(({ name: spec, texts }) => (
+                  <div
+                    key={spec}
+                    role="row"
+                    className={`${row} gap-y-1 border-b border-border py-3 text-sm`}
+                  >
+                    <span
+                      role="rowheader"
+                      className="text-muted-foreground max-md:col-span-full max-md:text-xs"
+                    >
+                      {spec}
+                    </span>
+                    {texts.map((text, index) => (
+                      <span
+                        key={products[index].handle}
+                        role="cell"
+                        className="min-w-0 break-words whitespace-pre-line"
+                      >
+                        {text || (
+                          <>
+                            <span aria-hidden="true">–</span>
+                            <span className="sr-only">Chưa có thông tin</span>
+                          </>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+          {shown.length === 0 && (
+            <p>
+              {onlyDifferent
+                ? 'Các sản phẩm này giống nhau về mọi thông số.'
+                : 'Các sản phẩm này chưa có thông số.'}
+            </p>
+          )}
+        </>
+      )}
+    </main>
+  )
+}
+
+/** On a phone the name of a spec is above what the products say, so that three fit. */
+const row =
+  'grid grid-cols-[repeat(var(--products),minmax(0,1fr))] gap-x-3 md:grid-cols-[11rem_repeat(var(--products),minmax(0,18rem))] md:gap-x-6'
+
+function Price({ product: { variants } }: { product: Compared }) {
+  const prices = variants.map(({ price }) => price)
+  const price = Math.min(...prices)
+  if (variants.every(({ available }) => available === 0)) {
+    return (
+      <p className="font-semibold">
+        {formatMoney(price)} <span className="block text-sm font-normal">Hết hàng</span>
+      </p>
+    )
+  }
+  return (
+    <p className="font-semibold">
+      {Math.max(...prices) > price && <span className="font-normal">Từ </span>}
+      {formatMoney(price)}
+    </p>
+  )
+}
