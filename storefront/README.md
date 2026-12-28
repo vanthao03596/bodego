@@ -31,6 +31,15 @@ the shipping zones.
 - The browser only talks to this app. Server functions (`src/shop/*.functions.ts`) call the Go API's
   public routes under `/v1/store`, so the API can stay on a private network. Everything it returns is
   checked with the schemas in `src/lib/shop.ts`.
+- Every text is in `src/messages`, in Vietnamese and in English. The shop chooses one of the two in the
+  panel; `src/start.ts` asks the API which one before each request, and the browser finds it in the
+  page's `lang`. Read a text where it is shown (`m.cart.title`), not in a constant beside the imports,
+  which would keep the language that the server started with.
+- The routes have Vietnamese addresses. `src/lib/addresses.ts` shows them in the shop's language:
+  `/san-pham?sap=gia-tang` is `/products?sort=price` in English. Links in the code always use the
+  route's own address, and an address in the other language leads to the right one. What doesn't go
+  through the router, such as the sitemap, uses `publicPath`. The API's emails link to
+  `/don-hang/` and `/tra-cuu-don`, so those are in `api/internal/text/en.json` too.
 - The menu, lists and product pages are the same for everybody, so visitors share an answer of the API
   for up to 10 seconds (`src/server/shared.server.ts`). Searches, filters, carts and orders are always
   asked for again.
@@ -68,7 +77,7 @@ Change it there and nowhere else. The logo is the shop's name, in `components/he
 - Choose under Thuế in the admin panel whether prices include VAT, and its rate. The pages say which
   of the two it is, or nothing if there's no VAT.
 - Give the API a mail server, so that customers hear about their order: see Deploy in `api/README.md`.
-- Read and complete `src/content/policies.tsx`.
+- Read and complete the `policies` at the end of `src/messages/vi.tsx` or `en.tsx`.
 - Put a proxy in front that limits how many requests one visitor can make.
 
 Not there yet: size charts, reviews, smaller versions of photos, online payment.

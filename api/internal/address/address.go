@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/vanthao03596/bodego/api/internal/phone"
+	"github.com/vanthao03596/bodego/api/internal/text"
 	"golang.org/x/text/width"
 )
 
@@ -98,8 +99,8 @@ func (a *Address) part(name string) *string {
 
 // Problem says what's wrong with a part of an address.
 type Problem struct {
-	Field   string `json:"field"`
-	Message string `json:"message"`
+	Field string
+	*text.Message
 }
 
 // Tidy writes every part the way it's stored: "ec1y8sy" becomes "EC1Y 8SY", "California" CA. An address
@@ -113,10 +114,10 @@ func (a *Address) Tidy(shop string) (problems []Problem) {
 		return nil
 	}
 	a.Country = cmp.Or(a.Country, shop)
-	if number, err := phone.Normalize(a.Phone, a.Country); err == nil {
+	if number, problem := phone.Normalize(a.Phone, a.Country); problem == nil {
 		a.Phone = number
 	} else {
-		problems = append(problems, Problem{"phone", err.Error()})
+		problems = append(problems, Problem{"phone", problem})
 	}
 	r := RulesFor(a.Country)
 	for _, name := range []string{"ward", "city", "state", "postcode"} {
@@ -128,18 +129,18 @@ func (a *Address) Tidy(shop string) (problems []Problem) {
 		if state, ok := State(a.Country, a.State); ok {
 			a.State = state
 		} else {
-			problems = append(problems, Problem{"state", "Chọn bang, tỉnh có trong danh sách."})
+			problems = append(problems, Problem{"state", text.New("Chọn bang, tỉnh có trong danh sách.")})
 		}
 	}
 	if a.Postcode != "" && r.Postcode != nil {
 		if code, ok := r.tidyPostcode(a.Postcode); ok {
 			a.Postcode = code
 		} else {
-			name := "Mã bưu chính"
+			problem := text.New("Mã bưu chính chưa đúng. Nhập ví dụ %s.", r.Postcode.Example)
 			if r.Labels["postcode"] == "zip" {
-				name = "Mã ZIP"
+				problem = text.New("Mã ZIP chưa đúng. Nhập ví dụ %s.", r.Postcode.Example)
 			}
-			problems = append(problems, Problem{"postcode", name + " chưa đúng. Nhập ví dụ " + r.Postcode.Example + "."})
+			problems = append(problems, Problem{"postcode", problem})
 		}
 	}
 	return problems

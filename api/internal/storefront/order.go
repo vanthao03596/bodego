@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/country"
-	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
@@ -85,16 +84,16 @@ type Lookup struct {
 }
 
 func (s *service) registerOrders(api huma.API) {
-	handle(api, http.MethodGet, "/carts/{id}/order", "Get the order a cart became", func(ctx context.Context, in *cartID) (*rest.Output[Order], error) {
+	handle(s, api, http.MethodGet, "/carts/{id}/order", "Get the order a cart became", func(ctx context.Context, in *cartID) (*rest.Output[Order], error) {
 		return rest.Reply(s.orderOf(ctx, in.ID))
 	})
-	handle(api, http.MethodPost, "/orders/lookup", "Find an order by its number and phone number", func(ctx context.Context, in *rest.Input[Lookup]) (*rest.Output[Order], error) {
+	handle(s, api, http.MethodPost, "/orders/lookup", "Find an order by its number and phone number", func(ctx context.Context, in *rest.Input[Lookup]) (*rest.Output[Order], error) {
 		return rest.Reply(s.lookup(ctx, in.Body))
 	})
-	handle(api, http.MethodPost, "/carts/{id}/order/returns", "Ask to return or exchange a part of the order a cart became", func(ctx context.Context, in *cartInput[ReturnRequest]) (*rest.Output[Order], error) {
+	handle(s, api, http.MethodPost, "/carts/{id}/order/returns", "Ask to return or exchange a part of the order a cart became", func(ctx context.Context, in *cartInput[ReturnRequest]) (*rest.Output[Order], error) {
 		return rest.Reply(s.askReturn(ctx, in.Body, func() (Order, error) { return s.orderOf(ctx, in.ID) }))
 	})
-	handle(api, http.MethodPost, "/orders/lookup/returns", "Ask to return or exchange a part of an order found by its number and phone number", func(ctx context.Context, in *rest.Input[lookupReturn]) (*rest.Output[Order], error) {
+	handle(s, api, http.MethodPost, "/orders/lookup/returns", "Ask to return or exchange a part of an order found by its number and phone number", func(ctx context.Context, in *rest.Input[lookupReturn]) (*rest.Output[Order], error) {
 		return rest.Reply(s.askReturn(ctx, in.Body.ReturnRequest, func() (Order, error) { return s.lookup(ctx, in.Body.Lookup) }))
 	})
 }
@@ -105,18 +104,22 @@ func (s *service) orderOf(ctx context.Context, cart string) (Order, error) {
 
 func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
 	number := "#" + strings.TrimLeft(strings.TrimSpace(in.Number), "#")
-	phone, err := customer.NormalizePhone(ctx, s.pool, in.Phone)
+	shop, err := country.OfShop(ctx, s.pool)
 	if err != nil {
 		return Order{}, err
 	}
-	if !s.lookups.allow(number, time.Now()) {
-		return Order{}, huma.Error429TooManyRequests("Bạn đã thử nhiều lần. Hãy đợi 15 phút, hoặc nhắn shop để được giúp.")
+	stored, problem := phone.Normalize(in.Phone, shop)
+	if problem != nil {
+		return Order{}, invalid("phone", problem)
 	}
-	order, err := s.order(ctx, `o.number = $1 AND $2 IN (o.phone, o.shipping_address->>'phone')`, number, phone)
+	if !s.lookups.allow(number, time.Now()) {
+		return Order{}, refuse(http.StatusTooManyRequests, "Bạn đã thử nhiều lần. Hãy đợi 15 phút, hoặc nhắn shop để được giúp.")
+	}
+	order, err := s.order(ctx, `o.number = $1 AND $2 IN (o.phone, o.shipping_address->>'phone')`, number, stored)
 	if err != nil {
 		// One answer for a wrong number and a wrong phone, so that nobody learns which orders exist.
 		if errors.Is(err, pgx.ErrNoRows) {
-			return Order{}, huma.Error404NotFound("Không tìm thấy đơn này. Kiểm tra lại mã đơn và số điện thoại lúc đặt.")
+			return Order{}, refuse(http.StatusNotFound, "Không tìm thấy đơn này. Kiểm tra lại mã đơn và số điện thoại lúc đặt.")
 		}
 		return Order{}, err
 	}

@@ -1,6 +1,14 @@
 name: shop-admin
 
 # Local development only: a database, a login provider and a mailbox.
+
+# Every check starts a process in the container, so once a second is only for
+# starting up. All day long, it used a quarter of a CPU core.
+x-checks: &checks
+  start_period: 2m
+  start_interval: 1s
+  interval: 5m
+
 services:
   db:
     image: postgres:19-alpine
@@ -13,8 +21,7 @@ services:
     volumes: ["db:/var/lib/postgresql"]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "app", "-h", "127.0.0.1"]
-      interval: 1s
-      retries: 30
+      <<: *checks
 
   dex:
     image: dexidp/dex:v2.46.1
@@ -23,8 +30,7 @@ services:
     volumes: ["./dev/dex.yaml:/etc/dex/config.yaml:ro"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5556/dex/healthz"]
-      interval: 1s
-      retries: 30
+      <<: *checks
 
   # Keeps every email instead of delivering it: read them on http://localhost:8025.
   mail:
@@ -32,8 +38,7 @@ services:
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
-      interval: 1s
-      retries: 30
+      <<: *checks
 
   # For `make test`, which gives every test a database of its own. It keeps
   # everything in memory and loses it when it stops, so it skips what makes a

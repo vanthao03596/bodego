@@ -3,6 +3,17 @@
 Before changing the panel (`src/`), read [CONTRIBUTING.md](CONTRIBUTING.md): where things go, and how
 data, forms, colors and spacing work. For the API, read [api/README.md](api/README.md).
 
+## Checks
+
+- Before pushing, run `pnpm check` in the root, once. It runs GitHub's checks for the parts that differ
+  from `origin/main` (panel, website, API), one after the other, and not again for files that passed
+  already. All of them take about 5 minutes. To check one part: `pnpm check api`.
+- While working, run only what covers the change: `pnpm vitest run src/test/orders.test.tsx`, or
+  `go test ./internal/tax`.
+- Don't run several checks at the same time, also not from subagents or other worktrees. Each one uses
+  every core, so together they aren't faster, need twice the memory, and good tests run out of time.
+  `pnpm check` waits for its turn.
+
 ## ui-sdk
 
 - Before using ui-sdk, follow the `ui-sdk` skill if it's installed, and read

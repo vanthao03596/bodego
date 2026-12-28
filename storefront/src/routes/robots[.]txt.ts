@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
+import { publicPath } from '../lib/addresses'
 import { readSite } from '../server/env.server'
 
 export const Route = createFileRoute('/robots.txt')({
@@ -11,8 +12,8 @@ export const Route = createFileRoute('/robots.txt')({
         const lines = url
           ? [
               'User-agent: *',
-              'Disallow: /dat-hang',
-              'Disallow: /don-hang/',
+              `Disallow: ${publicPath('/dat-hang')}`,
+              `Disallow: ${publicPath('/don-hang/')}`,
               `Sitemap: ${url}/sitemap.xml`,
             ]
           : ['User-agent: *', 'Disallow: /']

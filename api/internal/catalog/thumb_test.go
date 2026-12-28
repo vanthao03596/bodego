@@ -27,6 +27,18 @@ func stripes(w, h int, green color.NRGBA) *image.NRGBA {
 	return img
 }
 
+// withPalette is the same as stripes, but quick to pack and unpack: the race
+// detector makes work on every pixel 20 times slower.
+func withPalette(w, h int, green color.NRGBA) *image.Paletted {
+	side := min(w, h)
+	middle := image.Rect(0, 0, side, side).Add(image.Pt((w-side)/2, (h-side)/2))
+	img := image.NewPaletted(image.Rect(0, 0, w, h), color.Palette{color.NRGBA{255, 0, 0, 255}, green})
+	for y := range h {
+		copy(img.Pix[img.PixOffset(middle.Min.X, y):], bytes.Repeat([]byte{1}, side))
+	}
+	return img
+}
+
 func asPNG(t *testing.T, img image.Image) []byte {
 	t.Helper()
 	var out bytes.Buffer
@@ -63,7 +75,7 @@ func TestMakeThumb(t *testing.T) {
 		"tall":            {asJPEG(t, stripes(600, 1200, green)), "jpeg", 255},
 		"see-through":     {asPNG(t, stripes(900, 600, glass)), "png", 100},
 		"upright, noted":  {withOrientation(asJPEG(t, stripes(1200, 600, green)), 1), "jpeg", 255},
-		"the largest one": {asPNG(t, stripes(2000, 2000, green)), "jpeg", 255},
+		"the largest one": {asPNG(t, withPalette(8000, 500, green)), "jpeg", 255},
 	} {
 		thumb, _ := makeThumb(t.Context(), c.data)
 		img, format, err := image.Decode(bytes.NewReader(thumb))
@@ -110,6 +122,7 @@ func slowPhoto() []byte {
 }
 
 func TestThumbOfHostileFile(t *testing.T) {
+	t.Parallel() // It waits until makeThumb gives up.
 	start := time.Now()
 	if thumb, err := makeThumb(t.Context(), slowPhoto()); !errors.Is(err, context.DeadlineExceeded) || thumb != nil {
 		t.Errorf("slow photo: %d bytes, %v", len(thumb), err)

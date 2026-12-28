@@ -6,6 +6,7 @@ import { Button } from '../../../components/button'
 import { useCart } from '../../../components/cart-provider'
 import { CloseIcon } from '../../../components/icons'
 import type { Cart } from '../../../lib/shop'
+import { m } from '../../../messages'
 
 /**
  * Discount codes. Not a form of its own, since it can sit inside the order form: Enter here must
@@ -16,7 +17,7 @@ export function CodeForm({ cart }: { cart: Cart }) {
   const [code, setCode] = useState('')
   const [problem, setProblem] = useState<string>()
   const use = async () => {
-    if (!code.trim()) return setProblem('Nhập mã giảm giá.')
+    if (!code.trim()) return setProblem(m.checkout.codeMissing)
     const refusal = await apply(code)
     setProblem(refusal?.message)
     if (!refusal) setCode('')
@@ -24,7 +25,7 @@ export function CodeForm({ cart }: { cart: Cart }) {
   return (
     <div className="flex flex-col gap-2.5">
       <Field invalid={problem !== undefined}>
-        <FieldLabel>Mã giảm giá</FieldLabel>
+        <FieldLabel>{m.checkout.code}</FieldLabel>
         <div className="flex gap-2">
           <Input
             value={code}
@@ -46,7 +47,7 @@ export function CodeForm({ cart }: { cart: Cart }) {
             className="bg-background"
           />
           <Button type="button" look="outline" onClick={use} className="shrink-0">
-            Áp dụng
+            {m.checkout.useCode}
           </Button>
         </div>
         <FieldError match>{problem}</FieldError>
@@ -57,7 +58,7 @@ export function CodeForm({ cart }: { cart: Cart }) {
             <li key={one}>
               <button
                 type="button"
-                aria-label={`Bỏ mã ${one}`}
+                aria-label={m.checkout.dropCode(one)}
                 onClick={() => drop(one)}
                 className="inline-flex h-11 items-center gap-2 rounded-md bg-primary-subtle px-3 text-sm font-semibold"
               >

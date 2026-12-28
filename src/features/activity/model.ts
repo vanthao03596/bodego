@@ -21,6 +21,7 @@ import {
 import { productStatusLabels } from '../products/model'
 import { purchaseStatusLabels } from '../purchase-orders/model'
 import { rateBasisLabels } from '../shipping/model'
+import { languageLabels } from '../regional/api'
 import { specTypeLabels } from '../specs/api'
 import { paymentTermsLabels } from '../suppliers/model'
 import { userStatusLabels } from '../users/model'
@@ -211,6 +212,7 @@ const fieldLabels: Record<string, string> = {
   purchaseInCost: 'Tính thuế vào giá vốn',
   country: 'Nước',
   currency: 'Tiền tệ',
+  language: 'Ngôn ngữ cho khách',
   timezone: 'Múi giờ',
   dateFormat: 'Kiểu ngày',
   timeFormat: 'Kiểu giờ',
@@ -236,6 +238,7 @@ const valueLabels: Record<string, Record<string, string>> = {
   matchType: matchTypeLabels,
   rateBasis: rateBasisLabels,
   paymentTerms: paymentTermsLabels,
+  language: languageLabels,
 }
 
 /** Of subjects whose statuses have the same names as others. */

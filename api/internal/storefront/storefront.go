@@ -18,6 +18,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
 type service struct {
@@ -41,24 +42,49 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, channel strin
 }
 
 // handle registers a public operation that explains errors to customers.
-func handle[I, O any](api huma.API, method, path, summary string, handler func(context.Context, *I) (*O, error)) {
+func handle[I, O any](s *service, api huma.API, method, path, summary string, handler func(context.Context, *I) (*O, error)) {
 	rest.Handle(api, method, "/v1/store"+path, summary, func(ctx context.Context, in *I) (*O, error) {
 		out, err := handler(ctx, in)
-		return out, explain(err)
+		return out, s.explain(ctx, err)
 	}, func(op *huma.Operation) { op.Security = auth.Public })
 }
 
-// market finds the website's channel and the currency of its prices. Without a channel nothing is on sale.
-func (s *service) market(ctx context.Context) (channel int64, currency string, err error) {
-	err = s.pool.QueryRow(ctx, `SELECT c.id, r.currency FROM channel c, regional_setting r WHERE c.name = $1`, s.channel).Scan(&channel, &currency)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, "", huma.Error503ServiceUnavailable("Cửa hàng chưa mở bán trên website.")
-	}
-	return channel, currency, err
+// market is what everything on sale depends on.
+type market struct {
+	channel  int64 // The website.
+	currency string
+	language text.Language
 }
 
-// problems are the business errors a customer can run into, in words meant for
-// them. The ones in package rest talk to staff.
+// market reads it. Without a channel nothing is on sale.
+func (s *service) market(ctx context.Context) (m market, err error) {
+	err = s.pool.QueryRow(ctx, `SELECT c.id, r.currency, r.language FROM channel c, regional_setting r WHERE c.name = $1`, s.channel).Scan(&m.channel, &m.currency, &m.language)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return m, refuse(http.StatusServiceUnavailable, "Cửa hàng chưa mở bán trên website.")
+	}
+	return m, err
+}
+
+// refusal is an error in words meant for customers. The ones in package rest talk to staff.
+type refusal struct {
+	status int
+	field  string // Empty when it isn't about one.
+	*text.Message
+}
+
+func refuse(status int, vietnamese string, args ...any) error {
+	return refusal{status: status, Message: text.New(vietnamese, args...)}
+}
+
+func conflict(vietnamese string, args ...any) error {
+	return refuse(http.StatusConflict, vietnamese, args...)
+}
+
+func invalid(field string, problem *text.Message) error {
+	return refusal{http.StatusUnprocessableEntity, field, problem}
+}
+
+// problems are the business errors a customer can run into.
 var problems = map[string]string{
 	"CUSTOMER_BLOCKED":     "Shop chưa nhận được đơn từ số điện thoại hoặc email này. Hãy nhắn shop để được giúp.",
 	"ITEM_UNAVAILABLE":     "Có sản phẩm trong giỏ vừa ngừng bán. Hãy xem lại giỏ hàng.",
@@ -71,17 +97,40 @@ var problems = map[string]string{
 	"OUT_OF_STOCK":         "Có sản phẩm trong giỏ vừa hết hàng. Hãy xem lại giỏ hàng.",
 }
 
-func explain(err error) error {
+// reason finds the words for an error of package store.
+func reason(err error) error {
 	var business *store.OrderError
 	switch {
 	case errors.As(err, &business) && problems[business.Code] != "":
-		return huma.NewError(http.StatusConflict, problems[business.Code])
+		return conflict(problems[business.Code])
 	case errors.Is(err, store.ErrTotalChanged):
-		return rest.Conflict("Tổng tiền vừa thay đổi. Hãy xem lại rồi đặt lại.")
+		return conflict("Tổng tiền vừa thay đổi. Hãy xem lại rồi đặt lại.")
 	case errors.Is(err, store.ErrCartEmpty):
-		return rest.Conflict("Giỏ hàng đang trống.")
+		return conflict("Giỏ hàng đang trống.")
 	case errors.Is(err, store.ErrCartNotFound), errors.Is(err, store.ErrCartExpired), errors.Is(err, store.ErrCartCompleted):
-		return huma.Error404NotFound("Giỏ hàng này không còn nữa.")
+		return refuse(http.StatusNotFound, "Giỏ hàng này không còn nữa.")
 	}
 	return err
+}
+
+// explain says a refusal in the shop's language.
+func (s *service) explain(ctx context.Context, err error) error {
+	var refused refusal
+	if err == nil || !errors.As(reason(err), &refused) {
+		return err
+	}
+	language, err := s.language(ctx)
+	if err != nil {
+		return err
+	}
+	if refused.field != "" {
+		return rest.Invalid(refused.field, refused.In(language))
+	}
+	return huma.NewError(refused.status, refused.In(language))
+}
+
+// language is what the shop talks to its customers in. Not inside a transaction: it takes a connection.
+func (s *service) language(ctx context.Context) (language text.Language, err error) {
+	err = s.pool.QueryRow(ctx, `SELECT language FROM regional_setting`).Scan(&language)
+	return language, err
 }

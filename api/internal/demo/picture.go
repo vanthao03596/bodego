@@ -48,15 +48,23 @@ func picture(title, paint string) ([]byte, error) {
 	}
 	back := color.RGBA{226, 230, 236, 255}
 	outline := shapes[shape(title)]
+	// The share of a pixel inside the outline gives smooth edges. There are few, so the
+	// picture is a palette of them: much quicker to write than a color for every pixel.
+	shades := make(color.Palette, samples*samples+1)
+	for hits := range shades {
+		mix := func(from, to uint8) uint8 {
+			return uint8((int(from)*(samples*samples-hits) + int(to)*hits) / (samples * samples)) //nolint:gosec // Between two uint8.
+		}
+		shades[hits] = color.RGBA{mix(back.R, fill.R), mix(back.G, fill.G), mix(back.B, fill.B), 255}
+	}
+	img := image.NewPaletted(image.Rect(0, 0, size, size), shades)
 	var crossed []int // By the line through one row of samples.
-	img := image.NewRGBA(image.Rect(0, 0, size, size))
 	var at [size * samples]float64
 	for i := range at {
 		at[i] = (float64(i/samples) + (float64(i%samples)+.5)/samples) * 100 / size
 	}
 	for y := range size {
-		// The share of the pixel inside the outline gives smooth edges.
-		var hits [size]int
+		pixels := img.Pix[y*img.Stride:][:size]
 		for _, row := range at[y*samples : (y+1)*samples] {
 			for i, a := range outline {
 				b := outline[(i+1)%len(outline)]
@@ -70,16 +78,10 @@ func picture(title, paint string) ([]byte, error) {
 			slices.Sort(crossed)
 			for i := 0; i < len(crossed); i += 2 {
 				for x := crossed[i]; x < crossed[i+1]; x++ {
-					hits[x/samples]++
+					pixels[x/samples]++
 				}
 			}
 			crossed = crossed[:0]
-		}
-		for x, hits := range hits {
-			mix := func(from, to uint8) uint8 {
-				return uint8((int(from)*(samples*samples-hits) + int(to)*hits) / (samples * samples)) //nolint:gosec // Between two uint8.
-			}
-			img.SetRGBA(x, y, color.RGBA{mix(back.R, fill.R), mix(back.G, fill.G), mix(back.B, fill.B), 255})
 		}
 	}
 	var out bytes.Buffer

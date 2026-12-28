@@ -2,6 +2,8 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/react/f
 import { Input } from '@ui-sdk/react/input'
 import type { ComponentProps } from 'react'
 
+import { m } from '../../../messages'
+
 interface TextFieldProps extends ComponentProps<typeof Input> {
   /** What the checkout finds it by. */
   name: string
@@ -35,5 +37,5 @@ export function TextField({
 }
 
 export const Optional = () => (
-  <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
+  <span className="font-normal text-muted-foreground">{m.optional}</span>
 )

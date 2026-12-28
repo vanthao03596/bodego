@@ -102,7 +102,7 @@ func TidyAddresses(ctx context.Context, db rest.DB, addresses ...*address.Addres
 			return huma.Error422UnprocessableEntity("Địa chỉ này đang bị che bớt nên không lưu được. Tải lại trang rồi thử lại.")
 		}
 		if problems := a.Tidy(shop); len(problems) > 0 {
-			return huma.Error422UnprocessableEntity("Địa chỉ chưa đúng. " + problems[0].Message)
+			return huma.Error422UnprocessableEntity("Địa chỉ chưa đúng. " + problems[0].Error())
 		}
 	}
 	return nil

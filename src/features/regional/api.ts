@@ -5,13 +5,14 @@ import { http } from '../../lib/api/http'
 import { isOutdated } from '../../lib/crud/seen'
 import { formatCountry, formatCurrency } from '../../lib/format'
 import { loadPhoneNumbers } from '../../lib/phone'
-import { applyRegion, dateFormats, timeFormats } from '../../lib/region'
-import type { DateFormat, Region, TimeFormat } from '../../lib/region'
+import { applyRegion, dateFormats, languages, timeFormats } from '../../lib/region'
+import type { DateFormat, Language, Region, TimeFormat } from '../../lib/region'
 
 /** What the form asks for. */
 export const regionFormSchema = z.object({
   country: z.string(),
   currency: z.string(),
+  language: z.enum(languages),
   timezone: z.string(),
   dateFormat: z.enum(dateFormats),
   timeFormat: z.enum(timeFormats),
@@ -36,6 +37,7 @@ const countrySchema = z.object({
   currency: z.string(),
   currencyDigits: z.number(),
   locale: z.string(),
+  language: z.enum(languages),
   timezone: z.string(),
   dateFormat: z.enum(dateFormats),
 })
@@ -64,6 +66,10 @@ export const currencyOptions = (countries: ReadonlyArray<Country>) =>
     .map((value) => ({ value, label: formatCurrency(value) }))
     .sort(byLabel)
 
+export const languageLabels: Record<Language, string> = {
+  vi: 'Tiếng Việt',
+  en: 'Tiếng Anh',
+}
 export const dateFormatLabels: Record<DateFormat, string> = {
   'dd/MM/yyyy': '28/12/2026',
   'MM/dd/yyyy': '12/28/2026',

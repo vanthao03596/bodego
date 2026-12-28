@@ -1,31 +1,31 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 
-import { policies } from '../content/policies'
+import { formatMinutes, howLong } from '../lib/format'
 import { pageHead } from '../lib/head'
-import { useShop } from '../lib/use-shop'
+import { useMoney, useShop } from '../lib/use-shop'
+import { m } from '../messages'
+
+const findPolicy = (page: string) => Object.entries(m.policies).find(([one]) => one === page)?.[1]
 
 export const Route = createFileRoute('/chinh-sach/$page')({
   loader: ({ params }) => {
-    if (!Object.hasOwn(policies, params.page)) throw notFound()
+    if (!findPolicy(params.page)) throw notFound()
   },
   head: ({ matches, params }) =>
     pageHead(matches, {
-      title: Object.hasOwn(policies, params.page) ? policies[params.page].title : undefined,
+      title: findPolicy(params.page)?.title,
       path: `/chinh-sach/${params.page}`,
     }),
   component: PolicyPage,
 })
 
 function PolicyPage() {
-  const { page } = Route.useParams()
-  const about = useShop()
-  const { title, body: Body } = policies[page]
+  const policy = findPolicy(Route.useParams().page)
+  const about = { ...useShop(), ...useMoney(), howLong, formatMinutes }
   return (
     <main className="shell flex max-w-3xl flex-col gap-5 pt-7 pb-14 md:pt-12">
-      <h1 className="text-3xl font-extrabold">{title}</h1>
-      <div className="prose">
-        <Body {...about} />
-      </div>
+      <h1 className="text-3xl font-extrabold">{policy?.title}</h1>
+      <div className="prose">{policy?.body(about)}</div>
     </main>
   )
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
 // Place is somewhere products are listed: a category or a collection.
@@ -31,22 +32,23 @@ type Delivery struct {
 
 // Shop is what every page shows, such as the menu.
 type Shop struct {
-	Country        string     `json:"country" doc:"ISO 3166-1, where the shop is."`
-	Locale         string     `json:"locale" doc:"How that country writes numbers, as a language tag."`
-	Currency       string     `json:"currency"`
-	CurrencyDigits int        `json:"currencyDigits" doc:"How many decimals an amount has. The API counts in the smallest unit."`
-	TaxIncluded    bool       `json:"taxIncluded" doc:"Whether the prices include VAT."`
-	TaxAdded       bool       `json:"taxAdded" doc:"Whether VAT is added to the prices at checkout. Neither: there is none."`
-	Timezone       string     `json:"timezone" doc:"An IANA name: the website shows times in it, wherever the customer is."`
-	DateFormat     string     `json:"dateFormat" enum:"dd/MM/yyyy,MM/dd/yyyy,dd.MM.yyyy,dd-MM-yyyy,yyyy-MM-dd"`
-	TimeFormat     string     `json:"timeFormat" enum:"24h,12h"`
-	PayWithin      int64      `json:"payWithin" doc:"Minutes to pay in advance before the order is cancelled. 0 if it never is."`
-	ReturnDays     int64      `json:"returnDays" doc:"Whole days to return something after getting it. 0 if the shop promises nothing."`
-	ReturnsOnline  bool       `json:"returnsOnline" doc:"Whether customers can ask for that on the page of their order."`
-	Emails         bool       `json:"emails" doc:"Whether customers who leave an email address hear about their order there."`
-	Categories     []Place    `json:"categories" nullable:"false"`
-	Collections    []Place    `json:"collections" nullable:"false"`
-	Deliveries     []Delivery `json:"deliveries" nullable:"false" doc:"Within its country, the cheapest first."`
+	Country        string        `json:"country" doc:"ISO 3166-1, where the shop is."`
+	Language       text.Language `json:"language" enum:"vi,en" doc:"What it talks to its customers in."`
+	Locale         string        `json:"locale" doc:"How that country writes numbers, as a language tag."`
+	Currency       string        `json:"currency"`
+	CurrencyDigits int           `json:"currencyDigits" doc:"How many decimals an amount has. The API counts in the smallest unit."`
+	TaxIncluded    bool          `json:"taxIncluded" doc:"Whether the prices include VAT."`
+	TaxAdded       bool          `json:"taxAdded" doc:"Whether VAT is added to the prices at checkout. Neither: there is none."`
+	Timezone       string        `json:"timezone" doc:"An IANA name: the website shows times in it, wherever the customer is."`
+	DateFormat     string        `json:"dateFormat" enum:"dd/MM/yyyy,MM/dd/yyyy,dd.MM.yyyy,dd-MM-yyyy,yyyy-MM-dd"`
+	TimeFormat     string        `json:"timeFormat" enum:"24h,12h"`
+	PayWithin      int64         `json:"payWithin" doc:"Minutes to pay in advance before the order is cancelled. 0 if it never is."`
+	ReturnDays     int64         `json:"returnDays" doc:"Whole days to return something after getting it. 0 if the shop promises nothing."`
+	ReturnsOnline  bool          `json:"returnsOnline" doc:"Whether customers can ask for that on the page of their order."`
+	Emails         bool          `json:"emails" doc:"Whether customers who leave an email address hear about their order there."`
+	Categories     []Place       `json:"categories" nullable:"false"`
+	Collections    []Place       `json:"collections" nullable:"false"`
+	Deliveries     []Delivery    `json:"deliveries" nullable:"false" doc:"Within its country, the cheapest first."`
 }
 
 // Swatch is a value of an option, with what it looks like if it's a color.
@@ -78,6 +80,7 @@ type Facet struct {
 	Spec    bool     `json:"spec" doc:"It describes the products, and isn't chosen when buying."`
 	Display string   `json:"display"`
 	Values  []Swatch `json:"values" nullable:"false"`
+	Useful  bool     `json:"useful" doc:"Whether choosing narrows the list down. A single value doesn't, unless it's a yes: the other products don't have it."`
 }
 
 // Listing is one page of products.
@@ -160,8 +163,8 @@ const specGroups = `(SELECT coalesce(json_agg(json_build_object('name', g.name, 
 	  SELECT '', 1000001, key, false, NULL, NULL, NULL, json_build_array(value) FROM jsonb_each_text(p.attributes) WHERE value <> '') l
 	GROUP BY l.group_name) g)`
 
-// specValues are the values of the specs that customers can filter by, of all products.
-const specValues = `SELECT x.product_id, s.id AS spec_id, s.name, coalesce(v.name, CASE WHEN x.yes THEN 'Có' ELSE 'Không' END) AS value, coalesce(v.position, CASE WHEN x.yes THEN 0 ELSE 1 END) AS rank
+// specValues are the values of the specs that customers can filter by, of all products. It takes the words @yes and @no.
+const specValues = `SELECT x.product_id, s.id AS spec_id, s.name, coalesce(v.name, CASE WHEN x.yes THEN @yes ELSE @no END) AS value, coalesce(v.position, CASE WHEN x.yes THEN 0 ELSE 1 END) AS rank, x.yes
 	FROM product_spec x JOIN spec s ON s.id = x.spec_id LEFT JOIN spec_value v ON v.id = x.value_id WHERE s.filter AND s.type IN ('choice', 'choices', 'boolean')`
 
 // available is the most of a variant "v" with item "i" that one location can send.
@@ -212,13 +215,13 @@ type listInput struct {
 }
 
 func (s *service) registerProducts(api huma.API) {
-	handle(api, http.MethodGet, "/shop", "Get the menu and the prices of delivery", func(ctx context.Context, _ *struct{}) (*rest.Output[Shop], error) {
+	handle(s, api, http.MethodGet, "/shop", "Get the menu and the prices of delivery", func(ctx context.Context, _ *struct{}) (*rest.Output[Shop], error) {
 		return rest.Reply(s.menu(ctx))
 	})
-	handle(api, http.MethodGet, "/products", "List what is on sale", func(ctx context.Context, in *listInput) (*rest.Output[Listing], error) {
+	handle(s, api, http.MethodGet, "/products", "List what is on sale", func(ctx context.Context, in *listInput) (*rest.Output[Listing], error) {
 		return rest.Reply(s.list(ctx, *in))
 	})
-	handle(api, http.MethodGet, "/products/{handle}", "Get a product", func(ctx context.Context, in *struct {
+	handle(s, api, http.MethodGet, "/products/{handle}", "Get a product", func(ctx context.Context, in *struct {
 		Handle string `path:"handle" maxLength:"200"`
 	}) (*rest.Output[Product], error) {
 		return rest.Reply(s.product(ctx, in.Handle))
@@ -227,7 +230,7 @@ func (s *service) registerProducts(api huma.API) {
 
 func (s *service) menu(ctx context.Context) (Shop, error) {
 	out := Shop{PayWithin: int64(s.payWithin / time.Minute), Emails: s.emails}
-	channel, currency, err := s.market(ctx)
+	m, err := s.market(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -236,8 +239,8 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 		return out, err
 	}
 	here, _ := country.Get(out.Country)
-	out.Locale, out.Currency, out.CurrencyDigits = here.Locale, currency, country.Digits(currency)
-	args := pgx.NamedArgs{"channel": channel, "currency": currency}
+	out.Language, out.Locale, out.Currency, out.CurrencyDigits = m.language, here.Locale, m.currency, country.Digits(m.currency)
+	args := pgx.NamedArgs{"channel": m.channel, "currency": m.currency}
 	if out.Categories, err = rest.Rows[Place](ctx, s.pool, `WITH card AS (`+cards+`)
 		SELECT `+slug+` AS slug, c.name AS title, (SELECT image_id FROM card WHERE category_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
 		FROM category c WHERE EXISTS (SELECT 1 FROM card WHERE category_id = c.id) ORDER BY c.id`, args); err != nil {
@@ -259,7 +262,7 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 
 func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	out := Listing{}
-	channel, currency, err := s.market(ctx)
+	m, err := s.market(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -283,21 +286,22 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 		}
 	}
 	args := pgx.NamedArgs{
-		"channel": channel, "currency": currency, "q": strings.TrimSpace(in.Q), "place": place, "names": names, "values": values,
+		"channel": m.channel, "currency": m.currency, "q": strings.TrimSpace(in.Q), "place": place, "names": names, "values": values,
+		"yes": m.language.Say("Có"), "no": m.language.Say("Không"),
 		"limit": in.PageSize, "offset": (in.Page - 1) * in.PageSize,
 	}
 	all := `WITH card AS (SELECT * FROM (` + cards + `) t` + where + `)`
 	if out.Facets, err = rest.Rows[Facet](ctx, s.pool, all+`
 		SELECT name, bool_and(spec) AS spec, CASE WHEN bool_or(display = 'color') THEN 'color' ELSE 'buttons' END AS display,
-		       json_agg(json_build_object('name', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values
+		       json_agg(json_build_object('name', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values, count(*) > 1 OR bool_or(yes) IS TRUE AS useful
 		FROM (SELECT name, value, avg(rank) AS rank,
 		             -- 29, 30, 31 come from fewer products than S, M, L and would end up between them.
-		             CASE WHEN value ~ '^[0-9]{1,6}$' THEN value::int ELSE 0 END AS size, min(position) AS position, max(display) FILTER (WHERE display = 'color') AS display, min(hex) AS hex, min(hex2) AS hex2, bool_and(spec) AS spec
-		      FROM (SELECT o.name, x.name AS value, x.position AS rank, o.position, o.display, k.hex, k.hex2, false AS spec
+		             CASE WHEN value ~ '^[0-9]{1,6}$' THEN value::int ELSE 0 END AS size, min(position) AS position, max(display) FILTER (WHERE display = 'color') AS display, min(hex) AS hex, min(hex2) AS hex2, bool_and(spec) AS spec, bool_or(yes) AS yes
+		      FROM (SELECT o.name, x.name AS value, x.position AS rank, o.position, o.display, k.hex, k.hex2, false AS spec, NULL::boolean AS yes
 		            FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id
 		            LEFT JOIN color k ON o.display = 'color' AND color_key(k.name) = color_key(x.name)
 		            UNION ALL
-		            SELECT s.name, s.value, s.rank, 1000 + coalesce(t.position, 1000), NULL, NULL, NULL, true
+		            SELECT s.name, s.value, s.rank, 1000 + coalesce(t.position, 1000), NULL, NULL, NULL, true, s.yes
 		            FROM card JOIN (`+specValues+`) s ON s.product_id = card.id LEFT JOIN category_spec t ON t.category_id = card.category_id AND t.spec_id = s.spec_id) l
 		      GROUP BY name, value) f
 		GROUP BY name ORDER BY min(position), name`, args); err != nil {
@@ -323,11 +327,11 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 }
 
 func (s *service) product(ctx context.Context, handle string) (Product, error) {
-	channel, currency, err := s.market(ctx)
+	m, err := s.market(ctx)
 	if err != nil {
 		return Product{}, err
 	}
-	args := pgx.NamedArgs{"channel": channel, "currency": currency, "handle": handle, "most": maxQuantity}
+	args := pgx.NamedArgs{"channel": m.channel, "currency": m.currency, "handle": handle, "most": maxQuantity}
 	out, err := rest.Row[Product](ctx, s.pool, `
 		SELECT p.id, p.handle, p.title, p.description, c.name AS category, `+slug+` AS category_slug,
 		  (SELECT coalesce(json_agg(json_build_object('id', image_id, 'alt', alt) ORDER BY position), '[]') FROM product_image WHERE product_id = p.id) AS images,

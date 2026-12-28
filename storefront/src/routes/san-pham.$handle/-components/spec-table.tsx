@@ -4,6 +4,7 @@ import { Button } from '../../../components/button'
 import type { SpecGroup } from '../../../lib/shop'
 import { firstSpecs, specText } from '../../../lib/specs'
 import { useShop } from '../../../lib/use-shop'
+import { m } from '../../../messages'
 
 /** What the product is like, in groups. A long table starts with what matters most. */
 export function SpecTable({ groups }: { groups: ReadonlyArray<SpecGroup> }) {
@@ -21,7 +22,7 @@ export function SpecTable({ groups }: { groups: ReadonlyArray<SpecGroup> }) {
         {groups.map(({ name, specs }) => (
           <section key={name} hidden={!specs.some(shows)}>
             {(name || groups.length > 1) && (
-              <h3 className="mb-1 text-sm font-semibold">{name || 'Thông tin khác'}</h3>
+              <h3 className="mb-1 text-sm font-semibold">{name || m.otherSpecs}</h3>
             )}
             <dl>
               {specs.map((spec, index) => (
@@ -48,7 +49,7 @@ export function SpecTable({ groups }: { groups: ReadonlyArray<SpecGroup> }) {
           className="mt-4 w-full"
           onClick={() => setOpen(!open)}
         >
-          {open ? 'Thu gọn' : `Xem tất cả ${total} thông số`}
+          {open ? m.product.fewerSpecs : m.product.allSpecs(total)}
         </Button>
       )}
     </>

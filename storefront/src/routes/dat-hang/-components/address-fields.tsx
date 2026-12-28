@@ -11,6 +11,7 @@ import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { findState } from '../../../lib/address'
 import type { AddressField, Part } from '../../../lib/address'
 import { plain } from '../../../lib/places'
+import { m } from '../../../messages'
 import { Optional, TextField } from './text-field'
 
 interface AddressFieldsProps {
@@ -91,7 +92,7 @@ function StateField({
       </FieldLabel>
       <Autocomplete value={value} onValueChange={onChange} autoHighlight>
         <AutocompleteInput
-          placeholder="Gõ để tìm"
+          placeholder={m.address.typeToFind}
           autoComplete={autoComplete}
           maxLength={100}
           onBlur={() => {
@@ -101,7 +102,7 @@ function StateField({
           }}
         />
         <AutocompleteContent>
-          <AutocompleteEmpty>Không tìm thấy.</AutocompleteEmpty>
+          <AutocompleteEmpty>{m.address.notFound}</AutocompleteEmpty>
           <AutocompleteList>
             {options.map((option) => (
               <AutocompleteItem

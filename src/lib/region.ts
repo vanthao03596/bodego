@@ -16,6 +16,9 @@ export const dateFormats = [
 export type DateFormat = (typeof dateFormats)[number]
 export const timeFormats = ['24h', '12h'] as const
 export type TimeFormat = (typeof timeFormats)[number]
+/** What customers read. The panel itself is in Vietnamese. */
+export const languages = ['vi', 'en'] as const
+export type Language = (typeof languages)[number]
 
 export interface Region {
   /** ISO 3166-1, such as VN. */
@@ -26,6 +29,8 @@ export interface Region {
   currencyDigits: number
   /** How the country writes numbers. */
   locale: string
+  /** Of the website, the emails and what goes into a parcel. */
+  language: Language
   /** An IANA name. */
   timezone: string
   dateFormat: DateFormat
@@ -171,6 +176,7 @@ let current = prepare({
   currency: 'VND',
   currencyDigits: 0,
   locale: 'vi-VN',
+  language: 'vi',
   timezone: 'Asia/Ho_Chi_Minh',
   dateFormat: 'dd/MM/yyyy',
   timeFormat: '24h',

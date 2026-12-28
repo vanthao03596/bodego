@@ -56,7 +56,7 @@ type buyerReport struct {
 
 // checkOrderReports compares the reports about returns, discounts and customers
 // in the demo shop with the overview, the sales report and the list of orders.
-func checkOrderReports(t *testing.T, b *browser) {
+func checkOrderReports(t *testing.T, _ *testApp, b *browser) {
 	t.Helper()
 	for _, period := range []string{"range=30d", "range=90d", "range=90d&channelId=1", "from=" + shopDay(t, -300)} {
 		type rate struct{ Count, Of struct{ Current int64 } }

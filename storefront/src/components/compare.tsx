@@ -4,6 +4,7 @@ import { Toggle } from '@ui-sdk/react/toggle'
 import { MOST, writeHandles } from '../lib/compare'
 import { useCompared } from '../lib/use-compared'
 import type { Chosen } from '../lib/use-compared'
+import { m } from '../messages'
 import { ButtonLink, buttonLook, iconLook } from './button'
 import { CheckIcon, CloseIcon, PlusIcon } from './icons'
 import { Photo } from './photo'
@@ -23,7 +24,7 @@ export function CompareToggle({
     <Toggle
       pressed={on}
       disabled={full && !on}
-      aria-label={`So sánh ${product.title}`}
+      aria-label={m.compare.add(product.title)}
       onPressedChange={() =>
         setChosen(
           on
@@ -41,7 +42,7 @@ export function CompareToggle({
       )}
     >
       <Icon width={18} height={18} />
-      So sánh
+      {m.compare.button}
     </Toggle>
   )
 }
@@ -62,7 +63,7 @@ export function CompareBar() {
   if (chosen.length === 0 || elsewhere) return null
   return (
     <section
-      aria-label="Sản phẩm để so sánh"
+      aria-label={m.compare.chosen}
       className="sticky bottom-0 z-10 border-t border-border bg-background pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
     >
       <div className="shell flex items-center gap-3">
@@ -73,17 +74,13 @@ export function CompareBar() {
             </li>
           ))}
           <li className="hidden self-center text-sm text-muted-foreground sm:block">
-            {chosen.length < MOST ? `Chọn tối đa ${MOST} sản phẩm.` : `Đã đủ ${MOST} sản phẩm.`}
+            {chosen.length < MOST ? m.compare.most(MOST) : m.compare.full(MOST)}
           </li>
         </ul>
-        {chosen.length > 1 ? (
-          <CompareLink />
-        ) : (
-          <p className="text-sm">Chọn thêm sản phẩm để so sánh.</p>
-        )}
+        {chosen.length > 1 ? <CompareLink /> : <p className="text-sm">{m.compare.needsMore}</p>}
         <button
           type="button"
-          aria-label="Bỏ so sánh tất cả"
+          aria-label={m.compare.clear}
           onClick={() => setChosen([])}
           className={`${iconLook} -mr-2.5`}
         >
@@ -110,7 +107,7 @@ export function CompareLink({
       look={look}
       className={className}
     >
-      So sánh {chosen.length} sản phẩm
+      {m.compare.open(chosen.length)}
     </ButtonLink>
   )
 }
@@ -123,11 +120,11 @@ export function CompareNext({ slug }: { slug: string | null }) {
   const look = 'flex-1 whitespace-nowrap'
   return slug ? (
     <ButtonLink look="outline" to="/danh-muc/$slug" params={{ slug }} className={look}>
-      Chọn thêm sản phẩm
+      {m.compare.chooseMore}
     </ButtonLink>
   ) : (
     <ButtonLink look="outline" to="/san-pham" className={look}>
-      Chọn thêm sản phẩm
+      {m.compare.chooseMore}
     </ButtonLink>
   )
 }

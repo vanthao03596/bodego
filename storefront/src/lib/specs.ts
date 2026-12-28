@@ -1,3 +1,4 @@
+import { m } from '../messages'
 import type { Spec, SpecGroup } from './shop'
 
 /** "Cotton, Linen", "1,5 kg" or "Có". `locale` is the shop's, for the numbers. */
@@ -6,7 +7,7 @@ export function specText({ values, number, unit, yes }: Spec, locale: string) {
     const text = number.toLocaleString(locale, { maximumFractionDigits: 2 })
     return [text, unit].filter(Boolean).join(' ')
   }
-  if (yes !== null) return yes ? 'Có' : 'Không'
+  if (yes !== null) return yes ? m.yes : m.no
   return values.join(', ')
 }
 

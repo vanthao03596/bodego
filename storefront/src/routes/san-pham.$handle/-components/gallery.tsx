@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Photo } from '../../../components/photo'
 import type { Product } from '../../../lib/shop'
+import { m } from '../../../messages'
 
 interface GalleryProps {
   title: string
@@ -34,7 +35,7 @@ export function Gallery({ title, images, active }: GalleryProps) {
     <div className="min-w-0">
       <ul
         ref={strip}
-        aria-label="Ảnh sản phẩm"
+        aria-label={m.product.photos}
         onScroll={(event) => {
           const list = event.currentTarget
           setSeen(images[Math.round(list.scrollLeft / list.clientWidth)]?.id)
@@ -52,7 +53,7 @@ export function Gallery({ title, images, active }: GalleryProps) {
           >
             <Photo
               id={image.id}
-              alt={image.alt || `${title}, ảnh ${index + 1}`}
+              alt={image.alt || m.product.photo(title, index + 1)}
               first={image.id === main}
             />
           </li>
@@ -60,14 +61,14 @@ export function Gallery({ title, images, active }: GalleryProps) {
       </ul>
       {images.length > 1 && (
         <ul
-          aria-label="Các ảnh"
+          aria-label={m.product.thumbnails}
           className="flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 pt-2.5 md:hidden"
         >
           {images.map((image, index) => (
             <li key={image.id} className="shrink-0">
               <button
                 type="button"
-                aria-label={`Xem ảnh ${index + 1}`}
+                aria-label={m.product.showPhoto(index + 1)}
                 aria-current={image.id === seen}
                 onClick={() => show(image.id, 'smooth')}
                 className="block h-18 w-15 overflow-hidden rounded-sm border-2 border-transparent bg-tile aria-[current=true]:border-ink"

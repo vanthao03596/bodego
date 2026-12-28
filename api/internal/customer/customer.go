@@ -111,9 +111,9 @@ func NormalizePhone(ctx context.Context, db rest.DB, text string) (string, error
 	if err != nil {
 		return "", err
 	}
-	number, err := phone.Normalize(text, shop)
-	if err != nil {
-		return "", rest.Invalid("phone", err.Error())
+	number, problem := phone.Normalize(text, shop)
+	if problem != nil {
+		return "", rest.Invalid("phone", problem.Error())
 	}
 	return number, nil
 }

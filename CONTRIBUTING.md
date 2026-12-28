@@ -14,8 +14,9 @@ pnpm lint       # oxlint; pnpm lint:fix applies the safe fixes
 pnpm format     # oxfmt; pnpm format:check only reports
 ```
 
-GitHub runs the lint, the format check, the tests and the build on every pull request. For a change in
-`api/`, run `make test` and `make lint` there; for one in `storefront/`, the same `pnpm` commands there.
+GitHub runs the lint, the format check, the tests and the build on every pull request, for the panel, for
+`api/` and for `storefront/`. `pnpm check` here runs the same for the parts that your branch changes, one
+at a time, and skips files that passed in the last day.
 
 The website uses the API's public routes under `/v1/store`, in `api/internal/storefront`, which need no
 login: whatever they return, anyone can read.
@@ -318,12 +319,26 @@ box also listens for its shortcut.
 
 ## Language
 
-The panel and the API's messages are in Vietnamese, written directly in the code:
+The panel, and what the API answers it, are in Vietnamese, written directly in the code:
 there's one language, so there's no translation layer. Code, comments and logs are
 in English. Dates, numbers and amounts always go through `src/lib/format.ts` and
 `src/lib/money.ts`, never through a format of their own. Names show the family name
 first. An API message can reach the screen as it is, so write it for the shop's
 staff and say what to do next.
+
+What customers read is in the language that the shop chose (`regional_setting.language`):
+
+- The website's texts are in `storefront/src/messages`, one file for each language. Pages read them
+  as `m.cart.title`. A text that one of the files lacks doesn't compile.
+- The emails, the payment pages and the answers to the website are Vietnamese in the Go code, as
+  `language.Say("Giỏ hàng đang trống.")`. `api/internal/text/en.json` has the English, by the
+  Vietnamese. A test says which one is missing, or isn't used any more.
+- The packing slip goes into the parcel, so `packing-slips.tsx` has its few words in both.
+
+For another language, translate `storefront/src/messages/en.tsx`, `api/internal/text/en.json` and the
+packing slip, and add its code where `'en'` is: `languages` in the website and the panel
+(`src/lib/region.ts`), `text.go`, and the `enum` in `regional.go`. The compiler and the tests find
+the rest. The names of products, categories and ways to deliver are what staff typed, in any language.
 
 ## Tests
 

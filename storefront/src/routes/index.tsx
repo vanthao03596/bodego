@@ -7,6 +7,7 @@ import { ProductCard, cardGrid } from '../components/product-card'
 import { Promises } from '../components/promises'
 import type { Listing } from '../lib/shop'
 import { useMoney, useShop } from '../lib/use-shop'
+import { m } from '../messages'
 import { getShop } from '../shop/shop.functions'
 import { getProducts } from '../shop/products.functions'
 
@@ -35,7 +36,7 @@ function Home() {
         <h1 className="sr-only">{site.name}</h1>
       )}
       {shop.categories.length > 0 && (
-        <nav aria-label="Danh mục sản phẩm" className="shell">
+        <nav aria-label={m.home.categories} className="shell">
           <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {shop.categories.map((place) => (
               <li key={place.slug}>
@@ -55,7 +56,7 @@ function Home() {
         </nav>
       )}
       {popular.items.length > 0 && (
-        <Section title="Bán chạy" more={<MoreLink sap={undefined} />}>
+        <Section title={m.home.popular} more={<MoreLink sap={undefined} />}>
           <ul className={cardGrid}>
             {popular.items.map((product) => (
               <li key={product.id}>
@@ -66,7 +67,7 @@ function Home() {
         </Section>
       )}
       {newest.items.length > 0 && (
-        <Section title="Hàng mới về" more={<MoreLink sap="moi" />}>
+        <Section title={m.home.newest} more={<MoreLink sap="moi" />}>
           <ul className="strip snap-x gap-3 md:gap-5">
             {newest.items.map((product) => (
               <li key={product.id} className="w-38 shrink-0 snap-start md:w-56">
@@ -87,7 +88,7 @@ const MoreLink = ({ sap }: { sap: 'moi' | undefined }) => (
     search={{ sap }}
     className="flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
   >
-    Xem tất cả
+    {m.home.seeAll}
   </Link>
 )
 
@@ -133,11 +134,11 @@ function Hero({ title, handle, products }: { title: string; handle: string; prod
           </h1>
           {Number.isFinite(from) && (
             <p className="md:text-lg">
-              {products.total} sản phẩm, từ {formatMoney(from)}.
+              {m.home.range(m.products(products.total), formatMoney(from))}
             </p>
           )}
           <ButtonLink to="/bo-suu-tap/$handle" params={{ handle }} className="mt-2">
-            Xem {title.charAt(0).toLowerCase() + title.slice(1)}
+            {m.home.seeCollection(title)}
           </ButtonLink>
         </div>
       </div>

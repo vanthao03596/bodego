@@ -1,8 +1,9 @@
 import type { Site } from '../server/env.server'
+import { publicPath } from './addresses'
 
 interface Page {
   title: string | undefined
-  /** The page's own address, without filters: search engines count all of them as this one. */
+  /** The route's address, without filters: search engines count all of them as this one. */
   path: string
   description?: string
   image?: string
@@ -13,7 +14,7 @@ interface Page {
 /** The `<head>` of a page. The matches bring the shop's name, which the root route loaded. */
 export function pageHead(matches: ReadonlyArray<{ loaderData?: unknown }>, page: Page) {
   const site = (matches[0]?.loaderData as { site?: Site } | undefined)?.site
-  const url = site?.url ?? ''
+  const url = site?.url && !page.hidden ? site.url + publicPath(page.path) : undefined
   const title = [page.title, site?.name].filter(Boolean).join(' | ')
   return {
     meta: [
@@ -25,10 +26,12 @@ export function pageHead(matches: ReadonlyArray<{ loaderData?: unknown }>, page:
             { property: 'og:description', content: page.description },
           ]
         : []),
-      ...(page.image && url ? [{ property: 'og:image', content: url + page.image }] : []),
+      ...(page.image && site?.url
+        ? [{ property: 'og:image', content: site.url + page.image }]
+        : []),
       ...(page.hidden ? [{ name: 'robots', content: 'noindex' }] : []),
-      ...(url && !page.hidden ? [{ property: 'og:url', content: url + page.path }] : []),
+      ...(url ? [{ property: 'og:url', content: url }] : []),
     ],
-    links: url && !page.hidden ? [{ rel: 'canonical', href: url + page.path }] : [],
+    links: url ? [{ rel: 'canonical', href: url }] : [],
   }
 }

@@ -16,8 +16,9 @@ staff, and the Go API behind both.**
 | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | ![An order with its parcel, payment, customer, profit and history](.github/images/order.webp) | ![A product with its colors, sizes, delivery date and return period](.github/images/website.webp) |
 
-A bodega is the small shop on the corner, and this one runs on Go. The panel and the website are in
-Vietnamese; the code and its documentation are in English.
+A bodega is the small shop on the corner, and this one runs on Go. The panel is in
+Vietnamese, the website and its emails in Vietnamese or English, and the code and its documentation
+in English.
 
 > [!NOTE]
 > This is still being developed and hasn't run a live shop yet. See [what's missing](#not-there-yet).
@@ -83,7 +84,8 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 
 A shop in another country can choose it in the settings: prices, the time zone and dates follow, and
 so do the parts of an address, phone numbers and the order of names. Delivery is priced by state, or
-by city where addresses have no states. See [what's missing](#not-there-yet) for that.
+by city where addresses have no states. Customers read the website and the emails in the language that
+the shop chooses. See [what's missing](#not-there-yet) for that.
 
 ## How it's built
 
@@ -111,8 +113,8 @@ flowchart LR
 
 ### Is it for you?
 
-This is one shop's own software: one country, one currency, one language, and changes are made in the code. If
-you need plugins, several countries or a large community, look at [Medusa](https://github.com/medusajs/medusa),
+This is one shop's own software: one country, one currency, one language for customers, and changes are
+made in the code. If you need plugins, several countries or a large community, look at [Medusa](https://github.com/medusajs/medusa),
 [Saleor](https://github.com/saleor/saleor) or [Vendure](https://github.com/vendurehq/vendure).
 
 ## Deploy
@@ -134,7 +136,7 @@ Leave `PAYMENT_GATEWAY` empty in a live shop: the only one so far is a fake one,
 - Online payment through a real provider, and bank transfers that confirm themselves
 - Delivery companies such as GHN and GHTK: staff enter the tracking numbers
 - Electronic invoices
-- Shops outside Vietnam: all texts are Vietnamese, and there is one tax rate, called VAT
+- Shops outside Vietnam: the panel is in Vietnamese only, and there is one tax rate, called VAT
 - Size charts and reviews on the website
 
 ## Contributing

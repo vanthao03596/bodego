@@ -1,12 +1,31 @@
+import { m } from '../messages'
+
 const read = (name: string) => process.env[name]?.trim() ?? ''
 
 export const apiUrl = () => read('SHOP_API_URL') || 'http://localhost:8080'
 
-/** The shop's own details, from the environment: see `.env.example`. */
-export function readSite(currency?: string) {
+/** The shop's own details, from the environment: see `.env.example`. Empty where it has none. */
+export interface Site {
+  name: string
+  description: string
+  url: string
+  /** The collection at the top of the home page. */
+  hero: string
+  phone: string
+  /** The address of a chat with the shop. */
+  zalo: string
+  email: string
+  business: string
+  taxCode: string
+  address: string
+  /** Whether customers can pay by bank transfer. */
+  transfer: boolean
+}
+
+export function readSite(currency?: string): Site {
   const zalo = read('SHOP_ZALO').replaceAll(/\D/g, '')
   return {
-    name: read('SHOP_NAME') || '[Tên shop]',
+    name: read('SHOP_NAME') || m.unnamedShop,
     description: read('SHOP_DESCRIPTION'),
     url: read('SHOP_URL').replace(/\/+$/, ''),
     hero: read('SHOP_HERO'),
@@ -16,11 +35,9 @@ export function readSite(currency?: string) {
     business: read('SHOP_BUSINESS_NAME'),
     taxCode: read('SHOP_TAX_CODE'),
     address: read('SHOP_ADDRESS'),
-    /** Whether customers can pay by bank transfer. */
     transfer: readBank(currency) !== undefined,
   }
 }
-export type Site = ReturnType<typeof readSite>
 
 /** The account behind the VietQR codes, which only know đồng. */
 export function readBank(currency?: string) {
