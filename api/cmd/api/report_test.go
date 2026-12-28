@@ -123,33 +123,37 @@ func checkSalesByView(t *testing.T, app *testApp, b *browser) {
 		"channel": "o.channel_id::text", "staff": "o.staff_id::text", "city": "city_key(o.shipping_address->>'city')",
 	} {
 		for _, category := range []int64{0, 1} {
-			var r salesReport
-			b.want(200, "GET", fmt.Sprintf("/v1/reports/sales/export?by=%s&range=90d&categoryId=%d", by, category), "").decode(t, &r)
-			got := map[string]string{}
-			for _, row := range r.Items {
-				if row.Orders > 0 {
-					got[row.ID] = fmt.Sprint(row.Orders, row.Quantity, row.Returned, row.Goods, row.Discounts, row.Returns, row.Sales, *row.Cost, *row.Profit, *row.UnknownCost)
+			t.Run(fmt.Sprint(by, category), func(t *testing.T) {
+				t.Parallel()
+				b := &browser{t: t, app: app, c: b.c}
+				var r salesReport
+				b.want(200, "GET", fmt.Sprintf("/v1/reports/sales/export?by=%s&range=90d&categoryId=%d", by, category), "").decode(t, &r)
+				got := map[string]string{}
+				for _, row := range r.Items {
+					if row.Orders > 0 {
+						got[row.ID] = fmt.Sprint(row.Orders, row.Quantity, row.Returned, row.Goods, row.Discounts, row.Returns, row.Sales, *row.Cost, *row.Profit, *row.UnknownCost)
+					}
 				}
-			}
-			rows, err := app.pool.Query(t.Context(), `
-				SELECT coalesce(`+id+`, ''), concat_ws(' ', count(DISTINCT o.id), sum(l.quantity), sum(s.returned), sum(s.goods), sum(s.discounts), sum(s.returns), sum(s.goods - s.discounts - s.returns),
-				       coalesce(sum(x.cost) FILTER (WHERE c.cost IS NOT NULL), 0), coalesce(sum(s.goods - s.discounts - s.returns - x.cost) FILTER (WHERE c.cost IS NOT NULL), 0),
-				       count(DISTINCT o.id) FILTER (WHERE c.cost IS NULL))
-				FROM orders o JOIN order_profit c ON c.order_id = o.id JOIN order_line l ON l.order_id = o.id JOIN order_line_sales s ON s.order_line_id = l.id
-				LEFT JOIN product p ON p.id = l.product_id CROSS JOIN LATERAL (SELECT coalesce(l.unit_cost, 0) * (l.quantity - s.restocked) AS cost) x
-				WHERE o.cancelled_at IS NULL AND (o.created_at AT TIME ZONE $1)::date BETWEEN $2::text::date AND $3::text::date AND ($4::bigint = 0 OR p.category_id = $4)
-				GROUP BY 1`, shopTimezone, r.From, r.To, category)
-			if err != nil {
-				t.Fatal(err)
-			}
-			want := map[string]string{}
-			var key, numbers string
-			if _, err := pgx.ForEachRow(rows, []any{&key, &numbers}, func() error { want[key] = numbers; return nil }); err != nil {
-				t.Fatal(err)
-			}
-			if len(want) == 0 || !maps.Equal(got, want) {
-				t.Errorf("sales by %s of category %d: %v, the views say %v", by, category, got, want)
-			}
+				rows, err := app.pool.Query(t.Context(), `
+					SELECT coalesce(`+id+`, ''), concat_ws(' ', count(DISTINCT o.id), sum(l.quantity), sum(s.returned), sum(s.goods), sum(s.discounts), sum(s.returns), sum(s.goods - s.discounts - s.returns),
+					       coalesce(sum(x.cost) FILTER (WHERE c.cost IS NOT NULL), 0), coalesce(sum(s.goods - s.discounts - s.returns - x.cost) FILTER (WHERE c.cost IS NOT NULL), 0),
+					       count(DISTINCT o.id) FILTER (WHERE c.cost IS NULL))
+					FROM orders o JOIN order_profit c ON c.order_id = o.id JOIN order_line l ON l.order_id = o.id JOIN order_line_sales s ON s.order_line_id = l.id
+					LEFT JOIN product p ON p.id = l.product_id CROSS JOIN LATERAL (SELECT coalesce(l.unit_cost, 0) * (l.quantity - s.restocked) AS cost) x
+					WHERE o.cancelled_at IS NULL AND (o.created_at AT TIME ZONE $1)::date BETWEEN $2::text::date AND $3::text::date AND ($4::bigint = 0 OR p.category_id = $4)
+					GROUP BY 1`, shopTimezone, r.From, r.To, category)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := map[string]string{}
+				var key, numbers string
+				if _, err := pgx.ForEachRow(rows, []any{&key, &numbers}, func() error { want[key] = numbers; return nil }); err != nil {
+					t.Fatal(err)
+				}
+				if len(want) == 0 || !maps.Equal(got, want) {
+					t.Errorf("sales by %s of category %d: %v, the views say %v", by, category, got, want)
+				}
+			})
 		}
 	}
 }
