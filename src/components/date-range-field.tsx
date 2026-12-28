@@ -1,4 +1,3 @@
-import { todayDate } from '@ui-sdk/core/date'
 import {
   DatePicker,
   DatePickerClear,
@@ -12,6 +11,7 @@ import { useId } from 'react'
 import { appConfig } from '../config/app'
 import { rangePresets } from '../lib/date-ranges'
 import type { DateRange } from '../lib/date-ranges'
+import { today } from '../lib/format'
 import { useIsPhone } from '../lib/use-is-phone'
 import { CalendarMonths } from './calendar-months'
 
@@ -34,7 +34,7 @@ interface DateRangeFieldProps {
 export function DateRangeField({ label, from, to, onChange }: DateRangeFieldProps) {
   const labelId = useId()
   const phone = useIsPhone()
-  const now = todayDate()
+  const now = today()
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -48,6 +48,7 @@ export function DateRangeField({ label, from, to, onChange }: DateRangeFieldProp
         weekdayFormat="narrow"
         months={phone ? 1 : 2}
         presentation="auto"
+        today={now}
         value={toRange(from, to, now)}
         onValueChange={(value) => onChange(value as DateRange | null)}
         className="w-full md:w-80"

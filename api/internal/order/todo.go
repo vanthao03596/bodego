@@ -3,6 +3,7 @@ package order
 import (
 	"context"
 
+	"github.com/vanthao03596/tanstack-admin/api/internal/clock"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -35,8 +36,13 @@ const balances = `(
 	LEFT JOIN (SELECT f.order_id, sum(l.amount) AS amount FROM refund_line l JOIN refund f ON f.id = l.refund_id GROUP BY f.order_id) l ON l.order_id = o.id
 	LEFT JOIN (SELECT order_id, sum(adjustment) AS adjustment FROM refund GROUP BY order_id) f ON f.order_id = o.id)`
 
-// CountTodo counts what waits right now. Days start at midnight in timezone.
-func CountTodo(ctx context.Context, db rest.DB, timezone string) (Todo, error) {
+// CountTodo counts what waits right now. Days start at midnight in the shop's
+// time zone.
+func CountTodo(ctx context.Context, db rest.DB) (Todo, error) {
+	zone, err := clock.Zone(ctx, db)
+	if err != nil {
+		return Todo{}, err
+	}
 	return rest.Row[Todo](ctx, db, `
 		SELECT o.*, c.*, to_char(late.day, 'YYYY-MM-DD') AS late_until
 		FROM (SELECT (now() AT TIME ZONE $1)::date - 2 AS day) late
@@ -53,5 +59,5 @@ func CountTodo(ctx context.Context, db rest.DB, timezone string) (Todo, error) {
 		        FROM orders o JOIN `+balances+` b ON b.order_id = o.id) o) o
 		CROSS JOIN (
 		  SELECT count(*) AS abandoned_carts, coalesce(sum(l.subtotal), 0)::bigint AS abandoned_amount
-		  FROM cart c `+cartLines+` WHERE c.status = 'active' AND l.item_count > 0 AND `+abandoned+`) c`, timezone)
+		  FROM cart c `+cartLines+` WHERE c.status = 'active' AND l.item_count > 0 AND `+abandoned+`) c`, zone.String())
 }

@@ -106,41 +106,37 @@ type Summary struct {
 	Channels     []ChannelSales `json:"channels" nullable:"false" doc:"All of them, also when the rest is of one."`
 }
 
-// Register adds the dashboard routes. Days start at midnight in timezone.
-func Register(api huma.API, pool *pgxpool.Pool, timezone string) error {
-	zone, err := time.LoadLocation(timezone)
-	if err != nil {
-		return err
-	}
+// Register adds the dashboard routes. Days start at midnight in the shop's
+// time zone.
+func Register(api huma.API, pool *pgxpool.Pool) {
 	type input struct {
 		Choice
 		ChannelID int64 `query:"channelId" minimum:"0" doc:"0 adds all channels together."`
 	}
 	rest.Handle(api, http.MethodGet, "/v1/dashboard/summary", "Sum up a period", func(ctx context.Context, in *input) (*rest.Output[Summary], error) {
-		p, err := in.period(time.Now().In(zone))
+		p, err := in.now(ctx, pool)
 		if err != nil {
 			return nil, err
 		}
 		return rest.Reply(read(ctx, pool, p, in.ChannelID))
 	}, auth.Needs(auth.ReportsView))
-	registerSales(api, pool, zone)
-	registerPayments(api, pool, zone)
-	registerUnpaid(api, pool, zone)
-	registerTax(api, pool, zone)
-	registerStock(api, pool, zone)
-	registerReturns(api, pool, zone)
-	registerDiscounts(api, pool, zone)
-	registerBuyers(api, pool, zone)
+	registerSales(api, pool)
+	registerPayments(api, pool)
+	registerUnpaid(api, pool)
+	registerTax(api, pool)
+	registerStock(api, pool)
+	registerReturns(api, pool)
+	registerDiscounts(api, pool)
+	registerBuyers(api, pool)
 	rest.Handle(api, http.MethodGet, "/v1/dashboard/todo", "Count what needs attention, of what one may see", func(ctx context.Context, _ *struct{}) (*rest.Output[Todo], error) {
-		return rest.Reply(readTodo(ctx, pool, timezone))
+		return rest.Reply(readTodo(ctx, pool))
 	}, auth.Everyone)
-	return nil
 }
 
-func readTodo(ctx context.Context, db rest.DB, timezone string) (Todo, error) {
+func readTodo(ctx context.Context, db rest.DB) (Todo, error) {
 	var t Todo
 	if auth.Can(ctx, auth.OrdersView) {
-		orders, err := order.CountTodo(ctx, db, timezone)
+		orders, err := order.CountTodo(ctx, db)
 		if err != nil {
 			return t, err
 		}
@@ -187,7 +183,7 @@ func read(ctx context.Context, db rest.DB, p period, channel int64) (Summary, er
 		       coalesce(sum(goods - cost) FILTER (WHERE counted), 0)::bigint AS counted_profit,
 		       coalesce(sum(goods) FILTER (WHERE cost IS NOT NULL), 0)::bigint AS known_sales, count(*) FILTER (WHERE cost IS NULL) AS unknown_cost
 		FROM `+orders+` JOIN order_profit p ON p.order_id = o.id GROUP BY 1, 2`,
-		append(args, p.unit, p.first.Location().String(), p.daysBetween())...)
+		append(args, p.unit, p.zone(), p.daysBetween())...)
 	if err != nil {
 		return s, err
 	}

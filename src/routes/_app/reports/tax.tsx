@@ -20,7 +20,7 @@ import type { TaxDocument, TaxRow, TaxTotals } from '../../../features/reports/m
 import { ReportTabs } from '../../../features/reports/report-tabs'
 import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { formatCount, formatDay, fromDateKey } from '../../../lib/format'
+import { formatCount, formatDay, fromLocalInput } from '../../../lib/format'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
 
@@ -245,7 +245,7 @@ function Documents() {
       phone: 'plain',
       sortKey: 'at',
       className: 'whitespace-nowrap text-muted-foreground',
-      value: ({ date }) => fromDateKey(date),
+      value: ({ date }) => fromLocalInput(date),
       cell: ({ date }) => date && formatDay(date),
     },
     {

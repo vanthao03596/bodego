@@ -18,7 +18,7 @@ import {
 } from '../../../../features/specs/api'
 import type { FilledSheet, SheetResult } from '../../../../features/specs/api'
 import { download } from '../../../../lib/download'
-import { formatCount } from '../../../../lib/format'
+import { formatCount, today } from '../../../../lib/format'
 import { errorMessage } from '../../../../lib/utils'
 
 const MAX_BYTES = 10_000_000
@@ -60,7 +60,7 @@ export function SpecSheetDialog({
         order.length > 0 ? specs.items.filter(({ id }) => used.has(id)) : specs.items
       ).toSorted((a, b) => (place(a) === place(b) ? 0 : place(a) - place(b)))
       const { makeSheet } = await import('../../../../features/specs/sheet')
-      download(makeSheet(items, columns), `thong-so-${new Date().toLocaleDateString('sv')}.xlsx`)
+      download(makeSheet(items, columns), `thong-so-${today()}.xlsx`)
     },
   })
   const preview = useMutation(previewSheet())

@@ -3,7 +3,8 @@ import { encode } from 'uqr'
 
 import { Button, iconLook } from '../../../components/button'
 import { CheckIcon, CopyIcon } from '../../../components/icons'
-import { formatMoment, formatMoney } from '../../../lib/format'
+import { formatMoney } from '../../../lib/format'
+import { useDates } from '../../../lib/use-shop'
 
 interface Transfer {
   bank: string
@@ -16,6 +17,7 @@ interface Transfer {
 
 /** How to pay by bank transfer: the code to scan, and the same by hand. */
 export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: string | null }) {
+  const { formatMoment } = useDates()
   const { data } = encode(transfer.code, { ecc: 'M', border: 2 })
   const path = data
     .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')))

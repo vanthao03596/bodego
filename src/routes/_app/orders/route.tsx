@@ -26,7 +26,7 @@ import {
 } from '../../../features/orders/model'
 import type { DeliveryStatus, OrderNeed } from '../../../features/orders/model'
 import { useCan } from '../../../lib/auth/auth'
-import { formatDate } from '../../../lib/format'
+import { formatDay } from '../../../lib/format'
 import { useOpenView } from '../../../lib/list-settings'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { useOrderColumns } from './-components/columns'
@@ -64,10 +64,9 @@ export const Route = createFileRoute('/_app/orders')({
 
 /** "01/12/2026 đến 25/12/2026". A link can hold only one of the two days. */
 function describeDays(from: string | undefined, to: string | undefined) {
-  const day = (key: string) => formatDate(`${key}T00:00`)
-  if (from === to && from) return day(from)
-  if (!from) return `đến ${day(to ?? '')}`
-  return to ? `${day(from)} đến ${day(to)}` : `từ ${day(from)}`
+  if (from === to && from) return formatDay(from)
+  if (!from) return `đến ${formatDay(to ?? '')}`
+  return to ? `${formatDay(from)} đến ${formatDay(to)}` : `từ ${formatDay(from)}`
 }
 
 function OrdersLayout() {

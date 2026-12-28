@@ -139,7 +139,7 @@ const stockNumbers = `
 	CASE WHEN @costs THEN coalesce(sum(closing * unit_cost), 0)::bigint END AS value,
 	CASE WHEN @costs THEN count(DISTINCT item.id) FILTER (WHERE closing <> 0 AND unit_cost IS NULL) END AS unknown_cost`
 
-func registerStock(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
+func registerStock(api huma.API, pool *pgxpool.Pool) {
 	type flowInput struct {
 		rest.ListQuery
 		Choice
@@ -152,7 +152,7 @@ func registerStock(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 		if err != nil {
 			return StockReport{}, err
 		}
-		p, err := in.period(time.Now().In(zone))
+		p, err := in.now(ctx, pool)
 		if err != nil {
 			return StockReport{}, err
 		}

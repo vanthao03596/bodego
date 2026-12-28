@@ -2,7 +2,6 @@ package dashboard
 
 import (
 	"context"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -167,12 +166,12 @@ var salesSorts = map[string]string{
 	"margin": "profit::numeric / nullif(profit + cost, 0)",
 }
 
-func registerSales(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
+func registerSales(api huma.API, pool *pgxpool.Pool) {
 	handleReport(api, pool, "/v1/reports/sales", "Report the sales by product, day, province...", func(ctx context.Context, in *salesInput) (SalesReport, error) {
 		if in.By == "customer" && !auth.Can(ctx, auth.CustomersView) {
 			return SalesReport{}, huma.Error403Forbidden("Vai trò của bạn không được xem khách hàng.")
 		}
-		p, err := in.period(time.Now().In(zone))
+		p, err := in.now(ctx, pool)
 		if err != nil {
 			return SalesReport{}, err
 		}
@@ -226,7 +225,7 @@ func readSales(ctx context.Context, db rest.DB, p period, in *salesInput) (Sales
 func salesByTime(ctx context.Context, db rest.DB, p period, unit string, costs bool, args []any) ([]SalesRow, SalesNumbers, error) {
 	p.unit = unit
 	var total SalesNumbers
-	found, err := rest.Rows[salesRow](ctx, db, salesBy(byTime), append(args, unit, p.first.Location().String(), p.daysBetween())...)
+	found, err := rest.Rows[salesRow](ctx, db, salesBy(byTime), append(args, unit, p.zone(), p.daysBetween())...)
 	if err != nil {
 		return nil, total, err
 	}

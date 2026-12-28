@@ -10,8 +10,8 @@ import {
   OrderAddress,
   OrderItems,
   OrderTimeline,
-  orderArrival,
   orderState,
+  useOrderArrival,
 } from '../components/order-view'
 import { phoneProblem } from '../lib/format'
 import { pageHead } from '../lib/head'
@@ -105,7 +105,7 @@ function LookupPage() {
 function Found({ order }: { order: Order }) {
   const { site } = useShop()
   const state = orderState(order)
-  const when = orderArrival(order)
+  const when = useOrderArrival(order)
   return (
     <section className="flex flex-col gap-6 border-t border-border pt-7" aria-live="polite">
       <div>

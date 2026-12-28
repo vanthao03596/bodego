@@ -96,14 +96,14 @@ const taxNumbers = `coalesce(sum(goods), 0)::bigint AS goods, coalesce(sum(shipp
 	coalesce(sum(revenue), 0)::bigint AS revenue, coalesce(sum(tax), 0)::bigint AS tax, coalesce(sum(adjustments), 0)::bigint AS adjustments,
 	coalesce(sum(total), 0)::bigint AS total`
 
-func registerTax(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
+func registerTax(api huma.API, pool *pgxpool.Pool) {
 	type input struct {
 		Choice
 		By        string `query:"by" enum:"month,day" default:"month"`
 		ChannelID int64  `query:"channelId" minimum:"0"`
 	}
 	handleReport(api, pool, "/v1/reports/tax", "Report the revenue and VAT", func(ctx context.Context, in *input) (TaxReport, error) {
-		p, err := in.period(time.Now().In(zone))
+		p, err := in.now(ctx, pool)
 		if err != nil {
 			return TaxReport{}, err
 		}
@@ -116,12 +116,12 @@ func registerTax(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 		ChannelID int64 `query:"channelId" minimum:"0"`
 	}
 	handleReport(api, pool, "/v1/reports/tax/entries", "List the parcels and returns behind the revenue", func(ctx context.Context, in *listInput) (DocumentList, error) {
-		p, err := in.period(time.Now().In(zone))
+		p, err := in.now(ctx, pool)
 		if err != nil {
 			return DocumentList{}, err
 		}
 		out := DocumentList{Days: p.days()}
-		args := pgx.NamedArgs{"first": p.first, "until": nextDay(p.last), "channel": in.ChannelID, "timezone": zone.String()}
+		args := pgx.NamedArgs{"first": p.first, "until": nextDay(p.last), "channel": in.ChannelID, "timezone": p.zone()}
 		if out.Total, err = rest.Row[TaxNumbers](ctx, pool, `SELECT `+taxNumbers+` FROM (`+documents+`) d`, args); err != nil {
 			return out, err
 		}
@@ -140,7 +140,7 @@ func readTax(ctx context.Context, db rest.DB, p period, by string, channel int64
 		TaxNumbers
 	}
 	sums, err := rest.Rows[sum](ctx, db, `SELECT `+startOf("at", "@unit", "@timezone")+` AS starts, count(*) AS documents, `+taxNumbers+` FROM (`+documents+`) d GROUP BY 1`,
-		pgx.NamedArgs{"first": p.first, "until": nextDay(p.last), "channel": channel, "unit": by, "timezone": p.first.Location().String()})
+		pgx.NamedArgs{"first": p.first, "until": nextDay(p.last), "channel": channel, "unit": by, "timezone": p.zone()})
 	if err != nil {
 		return r, err
 	}

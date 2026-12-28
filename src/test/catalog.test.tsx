@@ -326,7 +326,7 @@ describe('a new product', () => {
     await screen.findByText('Đã tạo Bag.')
     expect(sent('POST', '/v1/products')[0].body).toMatchObject({
       categoryId: 6,
-      channels: [{ channelId: 1, publishAt: new Date('2030-01-01T09:00').toISOString() }],
+      channels: [{ channelId: 1, publishAt: '2030-01-01T02:00:00.000Z' }],
       variants: [{ price: 100_000, initialStock: 12 }],
     })
   })

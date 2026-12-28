@@ -2,7 +2,6 @@ package dashboard
 
 import (
 	"context"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -39,7 +38,7 @@ type BuyerReport struct {
 	rest.Page[BuyerRow]
 }
 
-func registerBuyers(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
+func registerBuyers(api huma.API, pool *pgxpool.Pool) {
 	type input struct {
 		Choice
 		By        string `query:"by" enum:"day,week,month" default:"month"`
@@ -54,7 +53,7 @@ func registerBuyers(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 			FROM orders o JOIN order_profit s ON s.order_id = o.id
 			WHERE o.created_at >= $1 AND o.created_at < $2 AND o.cancelled_at IS NULL AND ($3::bigint = 0 OR o.channel_id = $3)) t`
 	handleReport(api, pool, "/v1/reports/customers", "Report the sales to new and returning customers", func(ctx context.Context, in *input) (BuyerReport, error) {
-		p, err := in.period(time.Now().In(zone))
+		p, err := in.now(ctx, pool)
 		if err != nil {
 			return BuyerReport{}, err
 		}
@@ -64,7 +63,7 @@ func registerBuyers(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 			return r, err
 		}
 		found, err := rest.Rows[BuyerRow](ctx, pool, `SELECT `+startOf("created_at", "$4", "$5")+` AS id, `+numbers+` GROUP BY 1`,
-			p.first, nextDay(p.last), in.ChannelID, p.unit, zone.String())
+			p.first, nextDay(p.last), in.ChannelID, p.unit, p.zone())
 		if err != nil {
 			return r, err
 		}

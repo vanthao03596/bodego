@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
-import { formatCount, toLocalInput } from '../../lib/format'
+import { formatCount, fromLocalInput, toLocalInput } from '../../lib/format'
 import {
   formatMoney,
   moneyText,
@@ -123,6 +123,10 @@ export const discountSchema = z.object({
 })
 export type Discount = z.infer<typeof discountSchema>
 
+/** The calendar's "23:59" means until the end of that day, its last minute included. */
+const endOf = (text: string) =>
+  new Date(fromLocalInput(text).getTime() + (text.endsWith('T23:59') ? 59_999 : 0))
+
 export const discountFormSchema = z
   .object({
     title: z.string().trim().min(1, 'Nhập tên.').max(200, 'Nhập tối đa 200 ký tự.'),
@@ -209,8 +213,8 @@ export const discountFormSchema = z
       getsAll: onProducts ? form.getsAll : true,
       buys: isBuy && !form.buysAll ? form.buys : [],
       gets: onProducts && !form.getsAll ? form.gets : [],
-      startsAt: form.startsAt && new Date(form.startsAt).toISOString(),
-      endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null,
+      startsAt: form.startsAt && fromLocalInput(form.startsAt).toISOString(),
+      endsAt: form.endsAt ? endOf(form.endsAt).toISOString() : null,
     }
   })
 export type DiscountForm = z.input<typeof discountFormSchema>

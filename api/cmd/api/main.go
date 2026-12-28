@@ -31,6 +31,7 @@ import (
 	"github.com/vanthao03596/tanstack-admin/api/internal/payment"
 	"github.com/vanthao03596/tanstack-admin/api/internal/postgres"
 	"github.com/vanthao03596/tanstack-admin/api/internal/purchasing"
+	"github.com/vanthao03596/tanstack-admin/api/internal/regional"
 	"github.com/vanthao03596/tanstack-admin/api/internal/shipping"
 	"github.com/vanthao03596/tanstack-admin/api/internal/staff"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
@@ -147,10 +148,8 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	sessions.Register(mux, api)
 
 	shop := &store.Store{DB: pool}
-	if err := dashboard.Register(api, pool, cfg.Shop.Timezone); err != nil {
-		return nil, nil, err
-	}
-	order.Register(api, pool, shop, cfg.Shop.Currency, cfg.Shop.Timezone)
+	dashboard.Register(api, pool)
+	order.Register(api, pool, shop, cfg.Shop.Currency)
 	catalog.Register(mux, api, pool, jobs, cfg.Shop.Currency)
 	payment.Register(mux, api, pool, shop, gateway, cfg.BaseURL)
 	inventory.Register(api, pool, shop)
@@ -160,8 +159,9 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	discount.Register(api, pool)
 	shipping.Register(api, pool)
 	tax.Register(api, pool)
+	regional.Register(api, pool)
 	staff.Register(api, pool)
-	activity.Register(api, pool, cfg.Shop.Timezone)
+	activity.Register(api, pool)
 	listing.Register(api, pool)
 	if err := auth.CheckAccess(api); err != nil {
 		return nil, nil, err

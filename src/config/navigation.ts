@@ -3,6 +3,7 @@ import { linkOptions } from '@tanstack/react-router'
 import {
   ActivityIcon,
   ChannelsIcon,
+  ClockIcon,
   CategoriesIcon,
   CollectionsIcon,
   ColorsIcon,
@@ -111,6 +112,7 @@ const settingsNavigation = linkOptions([
   { to: '/shipping', label: 'Vận chuyển', icon: ShippingIcon },
   { to: '/locations', label: 'Địa điểm', icon: LocationsIcon },
   { to: '/taxes', label: 'Thuế', icon: TaxesIcon },
+  { to: '/regional', label: 'Ngày giờ', icon: ClockIcon },
 ])
 
 /** Only admins see these. */

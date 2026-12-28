@@ -2,7 +2,6 @@ package dashboard
 
 import (
 	"context"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -39,7 +38,7 @@ type DiscountReport struct {
 	rest.Page[DiscountRow]
 }
 
-func registerDiscounts(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
+func registerDiscounts(api huma.API, pool *pgxpool.Pool) {
 	type input struct {
 		Choice
 		rest.ListQuery
@@ -56,7 +55,7 @@ func registerDiscounts(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 		                    FROM discount_allocation WHERE order_id = o.id AND index = a.index) g
 		WHERE o.created_at >= @first AND o.created_at < @until AND o.cancelled_at IS NULL AND (@channel = 0 OR o.channel_id = @channel)) u`
 	handleReport(api, pool, "/v1/reports/discounts", "Report what each discount gave and brought in", func(ctx context.Context, in *input) (DiscountReport, error) {
-		p, err := in.period(time.Now().In(zone))
+		p, err := in.now(ctx, pool)
 		if err != nil {
 			return DiscountReport{}, err
 		}

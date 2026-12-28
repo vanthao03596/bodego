@@ -1,4 +1,4 @@
-import { noop } from '@tanstack/react-query'
+import { noop, useQuery } from '@tanstack/react-query'
 import { Outlet, createFileRoute, redirect } from '@tanstack/react-router'
 import {
   Drawer,
@@ -22,9 +22,11 @@ import {
   rememberSidebarCollapsed,
   sidebarCollapsed,
 } from './_app/-components/sidebar'
+import { regionQuery } from '../features/regional/api'
 import { useSessionUser } from '../lib/auth/auth'
 import type { SessionUser } from '../lib/auth/session'
 import { listSettingsQuery } from '../lib/list-settings'
+import { startWithRegion } from '../lib/region'
 import { loadQuery } from '../lib/route-loading'
 import { useIsPhone } from '../lib/use-is-phone'
 import { cn } from '../lib/utils'
@@ -37,9 +39,15 @@ export const Route = createFileRoute('/_app')({
       throw redirect({ to: '/login', search: { redirect: location.href } })
     }
   },
-  // Before any list shows, so that its tabs and columns don't change right after. A list
-  // without them still works.
-  loader: ({ context }) => loadQuery(context.queryClient, listSettingsQuery).then(noop, noop),
+  loader: async ({ context: { queryClient } }) => {
+    await Promise.all([
+      // No page may show or read a time without it.
+      loadQuery(queryClient, regionQuery).then(startWithRegion),
+      // Before any list shows, so that its tabs and columns don't change right after. A list
+      // without them still works.
+      loadQuery(queryClient, listSettingsQuery).then(noop, noop),
+    ])
+  },
   component: AppLayout,
 })
 
@@ -54,6 +62,8 @@ function AppLayout() {
 }
 
 function AppShell({ user }: { user: SessionUser }) {
+  // Keeps up with changes that someone else makes, for the next page: see `src/router.tsx`.
+  useQuery(regionQuery)
   const phone = useIsPhone()
   const [collapsed, setCollapsed] = useState(sidebarCollapsed)
   const toggle = () => {

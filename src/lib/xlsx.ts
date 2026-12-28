@@ -1,5 +1,7 @@
 import { strToU8, zipSync } from 'fflate'
 
+import { shopRegion } from './region'
+
 /*
  * Writes a plain Excel file: one sheet with a heading. Excel opens a CSV with Vietnamese text or
  * phone numbers wrongly on many computers; in this format text, numbers and days stay what they are.
@@ -26,27 +28,27 @@ const escape = (text: string) =>
 
 /** The places in `cellXfs` below. */
 const style = { heading: 1, number: 2, day: 3, time: 4 }
-const styles = xml(
-  `<styleSheet xmlns="${main}">` +
-    '<numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy\\ hh:mm"/></numFmts>' +
-    '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
-    '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
-    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
-    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
-    [3, 164, 165]
-      .map(
-        (format) =>
-          `<xf numFmtId="${format}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`,
-      )
-      .join('') +
-    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
-)
+const styles = (day: string, time: string) =>
+  xml(
+    `<styleSheet xmlns="${main}">` +
+      `<numFmts count="2"><numFmt numFmtId="164" formatCode="${day}"/><numFmt numFmtId="165" formatCode="${day}\\ ${time}"/></numFmts>` +
+      '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+      '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      [3, 164, 165]
+        .map(
+          (format) =>
+            `<xf numFmtId="${format}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`,
+        )
+        .join('') +
+      '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+  )
 
-/** Days since the end of 1899, by the clock on the wall here: Excel knows no time zones. */
-const serial = (date: Date) =>
-  (date.getTime() - date.getTimezoneOffset() * 60_000) / 86_400_000 + 25_569
+/** Days since the end of 1899, by the clock on the shop's wall: Excel knows no time zones. */
+const serial = (date: Date) => shopRegion().clock.at(date).getTime() / 86_400_000 + 25_569
 
 function cell(value: Cell, heading: boolean, plain: boolean) {
   if (value === null || value === undefined || value === '') return '<c/>'
@@ -120,6 +122,7 @@ export function writeXlsx(
   ]
   const second = offered.length > 0
 
+  const { region } = shopRegion()
   const files = {
     '[Content_Types].xml':
       `<Types xmlns="${packages}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
@@ -147,7 +150,12 @@ export function writeXlsx(
   }
   const zip = zipSync({
     ...Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(xml(text))])),
-    'xl/styles.xml': strToU8(styles),
+    'xl/styles.xml': strToU8(
+      styles(
+        region.dateFormat.toLowerCase(),
+        region.timeFormat === '24h' ? 'hh:mm' : 'h:mm\\ AM/PM',
+      ),
+    ),
   })
   return new Blob([zip], { type: `${types}.sheet` })
 }
