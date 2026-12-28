@@ -144,6 +144,16 @@ export function fakeApi() {
         purchaseIncluded: false,
         purchaseInCost: false,
       }),
+      'GET /v1/payment-settings': () => ({
+        cod: true,
+        bankTransfer: false,
+        online: false,
+        bankBin: '',
+        bankName: '',
+        bankAccount: '',
+        bankHolder: '',
+        transferGuide: '',
+      }),
       'GET /v1/return-settings': () => ({ days: 0, online: true }),
       'GET /v1/regional-settings': () => ({
         country: 'VN',

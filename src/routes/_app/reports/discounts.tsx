@@ -181,8 +181,8 @@ function DiscountsReportPage() {
       />
       <p className="max-w-prose text-sm text-muted-foreground">
         Tính theo ngày đặt đơn, không tính đơn đã hủy. Số đã giảm là số khách thấy trên đơn. Doanh
-        thu thuần là của các đơn có khuyến mãi đó, sau giảm giá và hàng trả, chưa gồm {taxName()} và phí
-        giao. Đơn dùng hai khuyến mãi nằm ở cả hai dòng, nhưng chỉ tính một lần trong tổng cộng.
+        thu thuần là của các đơn có khuyến mãi đó, sau giảm giá và hàng trả, chưa gồm {taxName()} và
+        phí giao. Đơn dùng hai khuyến mãi nằm ở cả hai dòng, nhưng chỉ tính một lần trong tổng cộng.
       </p>
     </div>
   )

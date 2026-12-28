@@ -120,9 +120,10 @@ function usualTaxIn({ code, taxName, taxRateBps, taxIncluded }: Country): UsualT
 /** The same, unless the form says so already. */
 export function usualTax(country: Country, form: Pick<TaxForm, 'mode' | 'taxName' | 'rate'>) {
   const usual = usualTaxIn(country)
-  return usual && Object.entries({ ...form, ...usual.values }).some(
-    ([field, value]) => form[field as keyof typeof form] !== value,
-  )
+  return usual &&
+    Object.entries({ ...form, ...usual.values }).some(
+      ([field, value]) => form[field as keyof typeof form] !== value,
+    )
     ? usual
     : undefined
 }

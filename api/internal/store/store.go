@@ -24,6 +24,9 @@ type Store struct {
 	// Tell báo cho khách việc vừa làm với đơn. Được gọi trong chính giao dịch của việc đó: việc không thành thì
 	// không báo gì. nil = không báo ai.
 	Tell func(ctx context.Context, tx pgx.Tx, orderID int64) error
+	// PayBack trả tiền qua cổng thanh toán cho những khoản hoàn vừa ghi trong giao dịch này, nếu tiền đã thu qua đó.
+	// Cổng không trả được thì cũng không ghi. outside = nhân viên đã trả bằng cách khác. nil = không có cổng nào.
+	PayBack func(ctx context.Context, tx pgx.Tx, orderID int64, outside bool) error
 }
 
 var (
@@ -179,6 +182,13 @@ func (s *Store) tell(ctx context.Context, tx pgx.Tx, orderID int64) error {
 		return nil
 	}
 	return s.Tell(ctx, tx, orderID)
+}
+
+func (s *Store) payBack(ctx context.Context, tx pgx.Tx, orderID int64, outside bool) error {
+	if s.PayBack == nil {
+		return nil
+	}
+	return s.PayBack(ctx, tx, orderID, outside)
 }
 
 // businessError đổi lỗi RAISE EXCEPTION của các hàm SQL thành *OrderError.

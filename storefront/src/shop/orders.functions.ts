@@ -3,11 +3,10 @@ import { createServerFn } from '@tanstack/react-start'
 import { setResponseHeader } from '@tanstack/react-start/server'
 import { z } from 'zod'
 
-import { orderSchema, returnRequestSchema, shopSchema } from '../lib/shop'
-import { transferCode, transferNote } from '../lib/vietqr'
+import { orderSchema, returnRequestSchema } from '../lib/shop'
+import { transferCode } from '../lib/vietqr'
+import { m } from '../messages'
 import { api, attempt, orNotFound } from '../server/api.server'
-import { readBank } from '../server/env.server'
-import { shared } from '../server/shared.server'
 
 /** The order that a cart became, and how to pay for it by bank transfer. */
 export const getOrder = createServerFn()
@@ -16,24 +15,24 @@ export const getOrder = createServerFn()
     // A link that lost a letter on the way.
     if (!z.uuid().safeParse(data.id).success) throw notFound()
     setResponseHeader('cache-control', 'private, no-store')
-    const [order, { currency }] = await Promise.all([
-      orNotFound(api(`/carts/${data.id}/order`, orderSchema)),
-      shared('/shop', shopSchema),
-    ])
-    const bank = readBank(currency)
-    const transfer =
-      bank && order.paymentMethod === 'bank_transfer' && order.due > 0 && !order.cancelledAt
-        ? {
-            bank: bank.name,
-            account: bank.account,
-            holder: bank.holder,
-            amount: order.due,
-            note: transferNote(order.number),
-            code: transferCode({ ...bank, amount: order.due, note: transferNote(order.number) }),
-          }
-        : undefined
-    return { order, transfer }
+    const order = await orNotFound(api(`/carts/${data.id}/order`, orderSchema))
+    const { transfer: to, due: amount } = order
+    if (!to) return { order }
+    // Banks drop signs like #.
+    const note = m.transfer.reference(order.number.replaceAll(/\W/g, ''))
+    const code = to.bankBin && transferCode({ ...to, bin: to.bankBin, amount, note })
+    return { order, transfer: { ...to, amount, note, code } }
   })
+
+/** The address of the page where someone pays online for the order that a cart became. */
+export const openPayment = createServerFn({ method: 'POST' })
+  .validator(z.object({ id: z.uuid() }))
+  .handler(({ data: { id } }) =>
+    attempt(async () => {
+      const page = z.object({ url: z.url({ protocol: /^https?$/ }) })
+      return (await api(`/carts/${id}/order/payment`, page, { method: 'POST' })).url
+    }),
+  )
 
 /** What someone knows about an order that isn't in their browser. */
 const lookupSchema = z.object({

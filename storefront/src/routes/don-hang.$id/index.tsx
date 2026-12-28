@@ -11,10 +11,13 @@ import {
   orderState,
   useOrderArrival,
 } from '../../components/order-view'
+import { beforeStop } from '../../lib/dates'
 import { pageHead } from '../../lib/head'
+import { isPrepaid } from '../../lib/payment'
 import { useDates, useMoney } from '../../lib/use-shop'
 import { m } from '../../messages'
 import { askReturn, getOrder } from '../../shop/orders.functions'
+import { PayOnline } from './-components/pay-online'
 import { TransferBox } from './-components/transfer-box'
 
 /** The page after ordering. Its address is the order's key, so only the customer has it. */
@@ -40,7 +43,8 @@ function OrderPage() {
   const { formatMoment } = useDates()
   const { formatMoney } = useMoney()
   const router = useRouter()
-  const waiting = transfer !== undefined
+  const toPay = transfer !== undefined || order.payOnline
+  const waiting = toPay || order.processing
   useEffect(() => {
     if (!waiting) return
     const start = Date.now()
@@ -72,10 +76,12 @@ function OrderPage() {
               <h1 className="text-3xl leading-tight font-extrabold">
                 {m.transfer.title(formatMoney(transfer.amount), order.number)}
               </h1>
-              <p className="mt-2">{m.transfer.hint}</p>
+              <p className="mt-2">{transfer.code ? m.transfer.hint : m.transfer.guideHint}</p>
             </div>
             <TransferBox transfer={transfer} payBy={order.payBy} />
           </>
+        ) : order.payOnline ? (
+          <PayOnline id={id} order={order} />
         ) : (
           <div className="flex flex-col items-start gap-3">
             {fresh && (
@@ -86,11 +92,19 @@ function OrderPage() {
             <h1 className="text-3xl leading-tight font-extrabold">
               {fresh ? m.order.received(order.number) : m.order.is[orderState(order)](order.number)}
             </h1>
-            {fresh && (
+            {fresh && order.processing && (
               <p>
+                {m.payment.processing(
+                  <strong className="font-semibold">{formatMoney(order.due)}</strong>,
+                )}
+              </p>
+            )}
+            {fresh && !order.processing && (
+              <p>
+                {order.paymentMethod === 'online' && order.paid && m.payment.received}
                 {m.order.next(
-                  when && <strong className="font-semibold">{when}</strong>,
-                  order.due > 0 && order.paymentMethod !== 'bank_transfer' && (
+                  when && <strong className="font-semibold">{beforeStop(when)}</strong>,
+                  order.due > 0 && !isPrepaid(order) && (
                     <strong className="font-semibold">{formatMoney(order.due)}</strong>
                   ),
                 )}
@@ -124,7 +138,7 @@ function OrderPage() {
         <div className="flex flex-col gap-2.5 sm:flex-row">
           {fresh && (
             <ButtonLink
-              look={transfer ? 'outline' : 'solid'}
+              look={toPay ? 'outline' : 'solid'}
               to="/tra-cuu-don"
               search={{ ma: order.number.replace('#', '') }}
             >

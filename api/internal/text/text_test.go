@@ -20,6 +20,16 @@ var readers = []string{"address", "email", "payment", "phone", "storefront"}
 var staffOnly = []string{
 	"Thanh toán trực tuyến đang tắt.",
 	"Đơn hàng này không còn khoản nào phải thu.",
+	"Cổng thanh toán không biết khoản tiền này. Hãy trả lại bằng cách khác.",
+	"Cổng thanh toán không hoàn được tiền: “",
+	"” Chưa có gì được ghi lại.",
+	"Chưa hoàn được tiền vì cổng thanh toán không trả lời. Hãy thử lại với đúng số tiền này sau ít phút.",
+	"Bật ít nhất một cách thanh toán, nếu không khách không đặt hàng được.",
+	"Chưa nối cổng thanh toán nên chưa bật được.",
+	"Viết cho khách biết chuyển tiền vào đâu.",
+	"Chọn ngân hàng nhận tiền.",
+	"Nhập số tài khoản nhận tiền.",
+	"Số tài khoản chỉ có chữ số hoặc chữ không dấu, tối đa 19 ký tự.",
 }
 
 var (

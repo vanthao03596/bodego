@@ -9,6 +9,7 @@ import (
 
 	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/country"
+	"github.com/vanthao03596/bodego/api/internal/payment"
 	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
@@ -27,6 +28,8 @@ type news struct {
 	Currency      string
 	Country       string // The shop's.
 	PaymentMethod string
+	Online        bool // They wanted to pay on the website.
+	Welcomed      bool // They had the email about placing it.
 	Due           int64
 	UnpaidSince   *time.Time // When it was placed, if it still has to be paid in advance.
 	PageID        *uuid.UUID // Of the order's page on the website. Orders that staff enter have none.
@@ -42,7 +45,8 @@ type news struct {
 func (w *Worker) read(ctx context.Context, event int64) (news, error) {
 	return rest.Row[news](ctx, w.pool, `
 		SELECT e.id, e.type, coalesce(e.payload->>'fulfillment', '') AS parcel, coalesce(e.payload->>'return', '') AS return,
-		       o.id AS order_id, o.number, o.email, o.currency, coalesce(c.payment_method, '') AS payment_method, greatest(0, -b.balance)::bigint AS due,
+		       o.id AS order_id, o.number, o.email, o.currency, coalesce(c.payment_method, '') AS payment_method, `+payment.ChoseOnline+` AS online,
+		       EXISTS (SELECT 1 FROM order_event s WHERE s.order_id = o.id AND s.type = 'order_email_sent' AND s.payload->>'about' IN ('order_placed', 'order_sale_success')) AS welcomed, greatest(0, -b.balance)::bigint AS due,
 		       CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS unpaid_since, CASE WHEN NOT c.draft THEN c.id END AS page_id,
 		       coalesce(o.phone, nullif(o.shipping_address->>'phone', '')) IS NOT NULL AS has_phone, z.country, z.language, z.timezone, z.date_format, z.time_format
 		FROM order_event e JOIN orders o ON o.id = e.order_id JOIN order_balance b ON b.order_id = o.id LEFT JOIN cart c ON c.id = o.cart_id
@@ -55,6 +59,14 @@ func (w *Worker) read(ctx context.Context, event int64) (news, error) {
 func (w *Worker) write(ctx context.Context, n news) (l *letter, err error) {
 	switch n.Type {
 	case placed:
+		if n.Online && n.Due > 0 { // They're paying now. Without that there won't be an order.
+			return nil, nil
+		}
+		l, err = w.writePlaced(ctx, n)
+	case paid:
+		if !n.Online || n.Welcomed {
+			return nil, nil
+		}
 		l, err = w.writePlaced(ctx, n)
 	case shipped:
 		l, err = w.writeShipped(ctx, n)
@@ -145,12 +157,18 @@ func (w *Worker) writePlaced(ctx context.Context, n news) (*letter, error) {
 	var deadline string
 	arrival := when.arrival(o.CreatedAt, o.MinDays, o.MaxDays)
 	switch {
+	case n.Due == 0 && n.Online:
+		thanks = append(thanks, say("Shop đã nhận được tiền."))
 	case n.Due == 0:
 	case n.PaymentMethod == "bank_transfer":
 		l.Subject = say("Đơn %s đang chờ chuyển khoản", n.Number)
 		thanks = append(thanks, say("Bạn chuyển khoản %s để shop gửi hàng.", n.money(n.Due)))
-		if n.PageID != nil {
+		switch {
+		case n.PageID == nil:
+		case n.Currency == "VND":
 			thanks = append(thanks, say("Mã QR có sẵn số tiền và nội dung ở trang đơn hàng."))
+		default: // VietQR is for đồng.
+			thanks = append(thanks, say("Trang đơn hàng có cách chuyển và nội dung cần ghi."))
 		}
 		if n.UnpaidSince != nil && w.config.PayWithin > 0 {
 			deadline = say("Hãy chuyển trước %s. Sau lúc đó, đơn chưa trả tiền sẽ tự huỷ.", when.moment(n.UnpaidSince.Add(w.config.PayWithin)))

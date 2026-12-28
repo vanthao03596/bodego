@@ -26,6 +26,7 @@ import { Route as AppDraftsRouteRouteImport } from './routes/_app/drafts/route'
 import { Route as AppInventoryRouteRouteImport } from './routes/_app/inventory/route'
 import { Route as AppLocationsRouteImport } from './routes/_app/locations'
 import { Route as AppOrdersRouteRouteImport } from './routes/_app/orders/route'
+import { Route as AppPaymentsRouteImport } from './routes/_app/payments'
 import { Route as AppPriceListsRouteRouteImport } from './routes/_app/price-lists/route'
 import { Route as AppProductsRouteRouteImport } from './routes/_app/products/route'
 import { Route as AppPurchaseOrdersRouteRouteImport } from './routes/_app/purchase-orders/route'
@@ -173,6 +174,11 @@ const AppLocationsRoute = AppLocationsRouteImport.update({
 const AppOrdersRouteRoute = AppOrdersRouteRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPaymentsRoute = AppPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPriceListsRouteRoute = AppPriceListsRouteRouteImport.update({
@@ -522,6 +528,7 @@ export interface FileRoutesByFullPath {
   '/colors': typeof AppColorsRoute
   '/customer-groups': typeof AppCustomerGroupsRoute
   '/locations': typeof AppLocationsRoute
+  '/payments': typeof AppPaymentsRoute
   '/regional': typeof AppRegionalRoute
   '/return-policy': typeof AppReturnPolicyRoute
   '/roles': typeof AppRolesRoute
@@ -591,6 +598,7 @@ export interface FileRoutesByTo {
   '/colors': typeof AppColorsRoute
   '/customer-groups': typeof AppCustomerGroupsRoute
   '/locations': typeof AppLocationsRoute
+  '/payments': typeof AppPaymentsRoute
   '/regional': typeof AppRegionalRoute
   '/return-policy': typeof AppReturnPolicyRoute
   '/roles': typeof AppRolesRoute
@@ -674,6 +682,7 @@ export interface FileRoutesById {
   '/_app/colors': typeof AppColorsRoute
   '/_app/customer-groups': typeof AppCustomerGroupsRoute
   '/_app/locations': typeof AppLocationsRoute
+  '/_app/payments': typeof AppPaymentsRoute
   '/_app/regional': typeof AppRegionalRoute
   '/_app/return-policy': typeof AppReturnPolicyRoute
   '/_app/roles': typeof AppRolesRoute
@@ -758,6 +767,7 @@ export interface FileRouteTypes {
     | '/colors'
     | '/customer-groups'
     | '/locations'
+    | '/payments'
     | '/regional'
     | '/return-policy'
     | '/roles'
@@ -827,6 +837,7 @@ export interface FileRouteTypes {
     | '/colors'
     | '/customer-groups'
     | '/locations'
+    | '/payments'
     | '/regional'
     | '/return-policy'
     | '/roles'
@@ -909,6 +920,7 @@ export interface FileRouteTypes {
     | '/_app/colors'
     | '/_app/customer-groups'
     | '/_app/locations'
+    | '/_app/payments'
     | '/_app/regional'
     | '/_app/return-policy'
     | '/_app/roles'
@@ -1095,6 +1107,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/orders'
       preLoaderRoute: typeof AppOrdersRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/payments': {
+      id: '/_app/payments'
+      path: '/payments'
+      fullPath: '/payments'
+      preLoaderRoute: typeof AppPaymentsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/price-lists': {
@@ -1730,6 +1749,7 @@ interface AppRouteChildren {
   AppColorsRoute: typeof AppColorsRoute
   AppCustomerGroupsRoute: typeof AppCustomerGroupsRoute
   AppLocationsRoute: typeof AppLocationsRoute
+  AppPaymentsRoute: typeof AppPaymentsRoute
   AppRegionalRoute: typeof AppRegionalRoute
   AppReturnPolicyRoute: typeof AppReturnPolicyRoute
   AppRolesRoute: typeof AppRolesRoute
@@ -1795,6 +1815,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppColorsRoute: AppColorsRoute,
   AppCustomerGroupsRoute: AppCustomerGroupsRoute,
   AppLocationsRoute: AppLocationsRoute,
+  AppPaymentsRoute: AppPaymentsRoute,
   AppRegionalRoute: AppRegionalRoute,
   AppReturnPolicyRoute: AppReturnPolicyRoute,
   AppRolesRoute: AppRolesRoute,

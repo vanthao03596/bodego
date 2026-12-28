@@ -51,3 +51,12 @@ test('an English shop in Vietnam', () => {
     'This email address has no @. Correct it or leave it empty.',
   )
 })
+
+test('says how to pay in one line', () => {
+  expect(m.payBy(['cod', 'bank_transfer'])).toBe('Trả tiền khi nhận hàng hoặc chuyển khoản')
+  expect(m.payBy(['online'])).toBe('Trả bằng thẻ')
+  speak('en')
+  expect(m.payBy(['cod', 'bank_transfer', 'online'])).toBe(
+    'Cash on delivery, bank transfer, or card',
+  )
+})

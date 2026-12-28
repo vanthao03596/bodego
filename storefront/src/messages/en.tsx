@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 
+import { hasVietQR } from '../lib/payment'
 import type { Messages } from '.'
 
 const count = (number: number, one: string, many: string) =>
@@ -58,8 +59,22 @@ export const en: Messages = {
   otherSpecs: 'Other details',
   chatOnZalo: 'Message us on Zalo',
   trackOrder: 'Track your order',
-  cash: 'Cash on delivery',
-  cashHint: 'Pay the courier in cash',
+  ways: {
+    cod: { title: 'Cash on delivery', hint: 'Pay the courier in cash' },
+    code: { title: 'Bank transfer with a QR code', hint: 'You see the code after you order' },
+    bank_transfer: { title: 'Bank transfer', hint: 'You see where to send it after you order' },
+    online: {
+      title: 'Card or digital wallet',
+      hint: 'You pay on a secure page right after you order',
+    },
+  },
+  payBy: (ways) => {
+    const names = { cod: 'cash on delivery', bank_transfer: 'bank transfer', online: 'card' }
+    const list = new Intl.ListFormat('en', { type: 'disjunction' }).format(
+      ways.map((way) => names[way]),
+    )
+    return list.charAt(0).toUpperCase() + list.slice(1)
+  },
   subtotal: 'Subtotal',
   discount: 'Discount',
   delivery: 'Delivery',
@@ -103,7 +118,10 @@ export const en: Messages = {
     freeFrom: (amount) => `, free on orders from ${amount}`,
     returns: (days) => `Returns within ${count(days, 'day', 'days')}`,
     returnsHint: 'Counted from the day it arrives',
-    transferHint: 'Or a bank transfer with a QR code',
+    orCode: 'Or a bank transfer with a QR code',
+    orTransfer: 'Or by bank transfer',
+    orCard: 'Or by card',
+    orTransferOrCard: 'Or by bank transfer or card',
   },
   listing: {
     sortNames: {
@@ -140,7 +158,6 @@ export const en: Messages = {
     arrival: (when) => <>Order today, and it arrives around {when}. </>,
     delivers: 'We deliver nationwide. ',
     fee: (fee) => `Delivery: ${fee}`,
-    cashOrTransfer: 'Cash on delivery or bank transfer',
     description: 'Description',
     allSpecs: (number) => `Show all ${number} specifications`,
     fewerSpecs: 'Show fewer',
@@ -213,8 +230,7 @@ export const en: Messages = {
     noDelivery: "We don't deliver to this address yet.",
     askShop: (link) => <> {link} for help.</>,
     payment: 'Payment method',
-    transfer: 'Bank transfer with a QR code',
-    transferHint: 'You see the code after you order',
+    noPayment: "We aren't taking orders on this website at the moment.",
     totalChanged: (total) => `The total is now ${total}. Check it, then press Place order.`,
     quantityChanged: 'A quantity in your cart has just changed. Check it, then press Place order.',
     offline: "Couldn't connect. Check your connection and press again. You won't order twice.",
@@ -289,7 +305,9 @@ export const en: Messages = {
       refused: (number) => `Order ${number} couldn't be delivered`,
       delivered: (number) => `Order ${number} was delivered`,
       inTransit: (number) => `Order ${number} is on its way`,
-      unpaid: (number) => `Order ${number} is waiting for your bank transfer`,
+      transfer: (number) => `Order ${number} is waiting for your bank transfer`,
+      online: (number) => `Order ${number} is waiting for your payment`,
+      processing: (number) => `Order ${number} is waiting for your bank to confirm`,
       preparing: (number) => `Order ${number} is being prepared`,
     },
     received: (number) => `We've received your order ${number}`,
@@ -314,7 +332,11 @@ export const en: Messages = {
     deliverTo: 'Deliver to',
     placed: 'Order placed',
     cancelled: 'Cancelled',
-    unpaid: 'Waiting for your bank transfer',
+    awaits: {
+      transfer: 'Waiting for your bank transfer',
+      online: 'Waiting for your payment',
+      processing: 'Waiting for your bank to confirm',
+    },
     paid: "We've received your payment",
     payBy: (amount, by) => `${amount}, before ${by}`,
     onItsWay: 'On its way',
@@ -330,6 +352,9 @@ export const en: Messages = {
   transfer: {
     title: (amount, number) => `Transfer ${amount} to complete order ${number}`,
     hint: 'Open your banking app and scan the code. It has the amount and the reference.',
+    guideHint:
+      'Send it as described below, with this reference so that we know it is for your order.',
+    reference: (number) => `Order ${number}`,
     code: (amount, note) => `QR code to transfer ${amount} with the reference ${note}`,
     fileName: (note) => `qr-code-${note}.png`,
     save: 'Save the QR code',
@@ -343,6 +368,19 @@ export const en: Messages = {
     deadline: (by) => <>Please pay before {by}. An order that isn't paid by then is cancelled.</>,
     copy: (what) => `Copy the ${lower(what)}`,
     copied: (what) => `Copied the ${lower(what)}`,
+  },
+  payment: {
+    title: (amount, number) => `Pay ${amount} to complete order ${number}`,
+    hint: 'You pay by card or digital wallet on a secure page.',
+    pay: (amount) => `Pay ${amount}`,
+    deadline: (by) => <>Please pay before {by}. An order that isn't paid by then is cancelled.</>,
+    received: "We've received your payment. ",
+    processing: (amount) => (
+      <>
+        Your bank is confirming the payment of {amount}, which can take a few days. We'll prepare
+        your order as soon as we have it.
+      </>
+    ),
   },
   lookup: {
     number: 'Order number',
@@ -443,19 +481,35 @@ export const en: Messages = {
     },
     'thanh-toan': {
       title: 'Payment',
-      body: ({ shop, site, formatMinutes }) => (
-        <ul>
-          <li>Cash on delivery: you pay the courier in cash.</li>
-          {site.transfer && (
-            <li>
-              Bank transfer with a QR code: you see the code after you order, with the amount and
-              the reference in it. We send your order once we have your payment.
-              {shop.payWithin > 0 &&
-                ` An order that isn't paid within ${formatMinutes(shop.payWithin)} is cancelled.`}
-            </li>
-          )}
-        </ul>
-      ),
+      body: ({ shop, formatMinutes }) => {
+        const cancelled =
+          shop.payWithin > 0 &&
+          ` An order that isn't paid within ${formatMinutes(shop.payWithin)} is cancelled.`
+        const about = {
+          cod: 'Cash on delivery: you pay the courier in cash.',
+          bank_transfer: (
+            <>
+              {hasVietQR(shop)
+                ? 'Bank transfer with a QR code: you see the code after you order, with the amount and the reference in it.'
+                : 'Bank transfer: you see where to send it after you order.'}{' '}
+              We send your order once we have your payment.{cancelled}
+            </>
+          ),
+          online: (
+            <>
+              Card or digital wallet: you pay right after you order, on the page of our payment
+              provider. We never see your card number.{cancelled}
+            </>
+          ),
+        }
+        return (
+          <ul>
+            {shop.paymentMethods.map((way) => (
+              <li key={way}>{about[way]}</li>
+            ))}
+          </ul>
+        )
+      },
     },
     'bao-mat': {
       title: 'Privacy',
@@ -466,6 +520,8 @@ export const en: Messages = {
             {shop.emails && 'email address if you enter one, '}
             address and what you ordered. We use them to deliver your order, to contact you about it
             and to handle returns, and only give the carrier what it needs to deliver.
+            {shop.paymentMethods.includes('online') &&
+              ' If you pay by card or digital wallet, our payment provider gets the order number, the amount and your email address.'}
           </p>
           <p>
             This website keeps one cookie, to remember your cart. It doesn't use cookies for

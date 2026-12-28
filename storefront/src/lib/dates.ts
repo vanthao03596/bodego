@@ -66,3 +66,6 @@ export function createDates({
 
   return { formatDay, formatMoment, arrival }
 }
+
+/** For the end of a sentence: in Germany a day has a full stop of its own. */
+export const beforeStop = (day: string) => day.replace(/\.$/, '')

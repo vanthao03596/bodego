@@ -77,7 +77,7 @@ function Home() {
           </ul>
         </Section>
       )}
-      <Promises shop={shop} site={site} />
+      <Promises shop={shop} />
     </main>
   )
 }

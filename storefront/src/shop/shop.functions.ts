@@ -6,8 +6,7 @@ import { shared } from '../server/shared.server'
 
 /** What every page needs: the shop's details, its menu and what delivery costs. */
 export const getShop = createServerFn().handler(async () => {
-  const shop = await shared('/shop', shopSchema)
-  return { site: readSite(shop.currency), shop }
+  return { site: readSite(), shop: await shared('/shop', shopSchema) }
 })
 
 /** What the checkout asks for in the shop's country. */

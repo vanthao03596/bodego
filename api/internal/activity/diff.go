@@ -31,7 +31,7 @@ var derived = map[string]bool{
 	"orderCount": true, "spent": true, "memberCount": true, "productCount": true, "usedCount": true, "lastLoginAt": true,
 	"rebuiltAt": true, "products": true, "total": true, "roleId": true, "admin": true,
 	"supplierId": true, "toLocationId": true, "transferId": true, "productId": true, "orderedAt": true, "goods": true, "tax": true,
-	"currencyFixed": true, "currencyDigits": true, "locale": true,
+	"bankBin": true, "currencyFixed": true, "currencyDigits": true, "locale": true,
 	"subtotal": true, "landedUnitCost": true, "received": true, "rejected": true, "cancelled": true,
 }
 

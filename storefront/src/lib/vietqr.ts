@@ -16,9 +16,6 @@ export function transferCode(to: { bin: string; account: string; amount: number;
   return code + checksum(code)
 }
 
-/** What to write with the transfer. Banks drop signs like #. */
-export const transferNote = (orderNumber: string) => `DH${orderNumber.replaceAll(/\W/g, '')}`
-
 const field = (tag: string, value: string) => tag + String(value.length).padStart(2, '0') + value
 
 /** CRC-16/CCITT-FALSE, over everything before it. */

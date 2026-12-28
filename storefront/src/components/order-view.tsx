@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { formatCountry } from '../lib/format'
+import { isPrepaid } from '../lib/payment'
 import type { Order } from '../lib/shop'
 import { useDates, useMoney, useShop } from '../lib/use-shop'
 import { m } from '../messages'
@@ -89,6 +90,13 @@ const inTransit = (order: Order) => order.parcels.some((parcel) => parcel.status
 const delivered = (order: Order) =>
   order.shipped && order.parcels.every((parcel) => parcel.status === 'delivered')
 
+/** Which of `m.order.awaits` the shop waits for, if any. */
+function awaitedPayment(order: Order) {
+  if (!isPrepaid(order) || order.due === 0) return undefined
+  if (order.paymentMethod === 'bank_transfer') return 'transfer'
+  return order.processing ? 'processing' : 'online'
+}
+
 /** Which of `m.order.is` it is. */
 export function orderState(order: Order) {
   if (order.cancelledAt) return 'cancelled'
@@ -97,8 +105,7 @@ export function orderState(order: Order) {
   }
   if (delivered(order)) return 'delivered'
   if (inTransit(order)) return 'inTransit'
-  if (order.paymentMethod === 'bank_transfer' && order.due > 0) return 'unpaid'
-  return 'preparing'
+  return awaitedPayment(order) ?? 'preparing'
 }
 
 /** What has happened to the order so far and what comes next. */
@@ -106,7 +113,8 @@ export function OrderTimeline({ order }: { order: Order }) {
   const { formatMoney } = useMoney()
   const { formatMoment } = useDates()
   const { parcels } = order
-  const prepaid = order.paymentMethod === 'bank_transfer'
+  const prepaid = isPrepaid(order)
+  const awaited = awaitedPayment(order)
   const lastParcel = parcels.at(-1)
   return (
     <ol>
@@ -120,7 +128,7 @@ export function OrderTimeline({ order }: { order: Order }) {
       ) : (
         <>
           {prepaid && (
-            <Event title={order.due > 0 ? m.order.unpaid : m.order.paid} done={order.due === 0}>
+            <Event title={awaited ? m.order.awaits[awaited] : m.order.paid} done={!awaited}>
               {order.due > 0 &&
                 (order.payBy
                   ? m.order.payBy(formatMoney(order.due), formatMoment(order.payBy))

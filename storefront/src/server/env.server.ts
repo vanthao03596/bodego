@@ -18,11 +18,9 @@ export interface Site {
   business: string
   taxCode: string
   address: string
-  /** Whether customers can pay by bank transfer. */
-  transfer: boolean
 }
 
-export function readSite(currency?: string): Site {
+export function readSite(): Site {
   const zalo = read('SHOP_ZALO').replaceAll(/\D/g, '')
   return {
     name: read('SHOP_NAME') || m.unnamedShop,
@@ -35,18 +33,5 @@ export function readSite(currency?: string): Site {
     business: read('SHOP_BUSINESS_NAME'),
     taxCode: read('SHOP_TAX_CODE'),
     address: read('SHOP_ADDRESS'),
-    transfer: readBank(currency) !== undefined,
   }
-}
-
-/** The account behind the VietQR codes, which only know đồng. */
-export function readBank(currency?: string) {
-  if (currency !== 'VND') return undefined
-  const bank = {
-    bin: read('SHOP_BANK_BIN'),
-    name: read('SHOP_BANK_NAME'),
-    account: read('SHOP_BANK_ACCOUNT').replaceAll(/\s/g, ''),
-    holder: read('SHOP_BANK_HOLDER'),
-  }
-  return /^\d{6}$/.test(bank.bin) && bank.account ? bank : undefined
 }

@@ -15,6 +15,7 @@ import { CompareNext, CompareToggle } from '../../components/compare'
 import { useCart } from '../../components/cart-provider'
 import { CashIcon, SwapIcon, TruckIcon } from '../../components/icons'
 import { ProductCard, cardGrid } from '../../components/product-card'
+import { beforeStop } from '../../lib/dates'
 import { howLong, percentOff } from '../../lib/format'
 import { moneyOf } from '../../lib/money'
 import { publicPath } from '../../lib/addresses'
@@ -113,6 +114,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
     </Button>
   )
   const way = shop.deliveries.at(0)
+  const when = way && arrival(way)
 
   return (
     <>
@@ -160,7 +162,9 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                 )}
               </p>
               {shop.taxAdded && (
-                <p className="mt-1 text-sm text-muted-foreground">{m.product.taxAdded(shop.taxName)}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {m.product.taxAdded(shop.taxName)}
+                </p>
               )}
             </div>
             {product.options.length > 0 && (
@@ -200,8 +204,8 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
             <ul className="flex flex-col gap-2.5 rounded-md bg-tile p-4 text-sm">
               {way && (
                 <Fact icon={<TruckIcon width={20} height={20} />}>
-                  {arrival(way)
-                    ? m.product.arrival(<strong>{arrival(way)}</strong>)
+                  {when
+                    ? m.product.arrival(<strong>{beforeStop(when)}</strong>)
                     : m.product.delivers}
                   {m.product.fee(formatFee(way.price))}
                   {way.freeFrom !== null && m.promises.freeFrom(formatMoney(way.freeFrom))}.
@@ -212,9 +216,11 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                   {m.promises.returns(shop.returnDays)}
                 </Fact>
               )}
-              <Fact icon={<CashIcon width={20} height={20} />}>
-                {site.transfer ? m.product.cashOrTransfer : m.cash}
-              </Fact>
+              {shop.paymentMethods.length > 0 && (
+                <Fact icon={<CashIcon width={20} height={20} />}>
+                  {m.payBy(shop.paymentMethods)}
+                </Fact>
+              )}
             </ul>
             <Accordion multiple defaultValue={['mo-ta', 'thong-so']}>
               {product.description && (

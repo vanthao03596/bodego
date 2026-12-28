@@ -36,6 +36,8 @@ export const shopSchema = z.object({
   timezone: z.string(),
   dateFormat: z.enum(['dd/MM/yyyy', 'MM/dd/yyyy', 'dd.MM.yyyy', 'dd-MM-yyyy', 'yyyy-MM-dd']),
   timeFormat: z.enum(['24h', '12h']),
+  /** How customers can pay. None if they can't order now. */
+  paymentMethods: z.array(z.enum(['cod', 'bank_transfer', 'online'])),
   /** Minutes to pay in advance before the order is cancelled. 0 if it never is. */
   payWithin: z.number(),
   /** Whole days to return something after getting it. 0 if the shop promises nothing. */
@@ -213,6 +215,21 @@ export const orderSchema = z.object({
   paymentMethod: z.string(),
   paid: z.boolean(),
   due: money,
+  /** Where to send that by bank transfer. */
+  transfer: z
+    .object({
+      /** For the code to scan. Empty where there are none: then `guide` says it all. */
+      bankBin: z.string(),
+      bankName: z.string(),
+      account: z.string(),
+      holder: z.string(),
+      guide: z.string(),
+    })
+    .nullable(),
+  /** Whether it can be paid online now. */
+  payOnline: z.boolean(),
+  /** It was, and the customer's bank still has to confirm. */
+  processing: z.boolean(),
   /** The order is cancelled if it isn't paid by then. Null if it won't be. */
   payBy: z.string().nullable(),
   /** Where the customer hears about the order. Empty if nowhere. */

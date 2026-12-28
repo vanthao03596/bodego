@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible'
 import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
@@ -18,10 +18,13 @@ import { emailProblem, phoneProblem } from '../../lib/format'
 import { pageHead } from '../../lib/head'
 import { sameQuantities, withAsked } from '../../lib/line-changes'
 import type { Asked } from '../../lib/line-changes'
+import { hasVietQR } from '../../lib/payment'
+import type { PaymentMethod } from '../../lib/payment'
 import type { Cart, Details } from '../../lib/shop'
 import { useDates, useMoney, useShop } from '../../lib/use-shop'
 import { m } from '../../messages'
 import { placeOrder, takeUnseenOrder } from '../../shop/cart.functions'
+import { openPayment } from '../../shop/orders.functions'
 import { getAddressForm } from '../../shop/shop.functions'
 import { AddressFields } from './-components/address-fields'
 import { CodeForm } from './-components/code-form'
@@ -106,6 +109,7 @@ function Checkout({ cart }: { cart: Cart }) {
   const { formatMoney, formatFee } = useMoney()
   const { asked, save, settle, refresh, clear, busy, notice } = useCart()
   const navigate = useNavigate()
+  const router = useRouter()
   const form = useRef<HTMLFormElement>(null)
   const alert = useRef<HTMLDivElement>(null)
   const address = Route.useLoaderData()
@@ -118,12 +122,15 @@ function Checkout({ cart }: { cart: Cart }) {
   }))
   /** What was tapped, which shows and is sent before the shop has answered. */
   const [way, setWay] = useState(cart.shippingId)
-  const [payment, setPayment] = useState<'cod' | 'bank_transfer'>('cod')
+  const [chosen, choose] = useState<PaymentMethod>()
   /** Fields that the customer has left, so that nobody is corrected while typing. */
   const [left, setLeft] = useState<ReadonlySet<Name>>(new Set())
   /** What the shop says about a value, for as long as the field has it. */
   const [refused, setRefused] = useState<Partial<Record<string, Refused>>>({})
   const [problem, setProblem] = useState<string>()
+
+  const methods = shop.paymentMethods
+  const payment = methods.find((method) => method === chosen) ?? methods.at(0)
 
   const lines = withAsked(cart.lines, asked)
   const shippingId = cart.shipping.some((one) => one.id === way) ? way : cart.shippingId
@@ -189,6 +196,7 @@ function Checkout({ cart }: { cart: Cart }) {
     setProblem(undefined)
     const wrong = order.find((name) => found[name])
     if (wrong) return focus(wrong)
+    if (!payment) return
     try {
       const now = await settle()
       // Something was still being worked out. Nobody orders for a total they haven't seen.
@@ -205,8 +213,13 @@ function Checkout({ cart }: { cart: Cart }) {
         data: { details: toSend({}), paymentMethod: payment, total: cart.total },
       })
       if (result.ok) {
+        // Going back from the payment page leads to the order, which can be paid from there too.
         await navigate({ to: '/don-hang/$id', params: { id: result.value }, replace: true })
         clear()
+        if (payment === 'online') {
+          const page = await openPayment({ data: { id: result.value } })
+          if (page.ok) window.location.assign(page.value)
+        }
         return
       }
       const field = order.find((name) => name === result.field)
@@ -216,14 +229,14 @@ function Checkout({ cart }: { cart: Cart }) {
         return
       }
       setProblem(result.message)
-      // The price or the stock changed: show what it is now.
-      if (result.status < 500) await refresh()
+      // The price, the stock or the ways to pay changed: show what they are now.
+      if (result.status < 500) await Promise.all([refresh(), router.invalidate()])
     } catch {
       setProblem(m.checkout.offline)
     }
   }
 
-  const ready = cart.inStock && (cart.shippingId !== 0 || !cart.needsShipping)
+  const ready = cart.inStock && (cart.shippingId !== 0 || !cart.needsShipping) && payment
   const changing = asked.size > 0 || undefined
   const items = <Items cart={cart} asked={asked} />
   return (
@@ -365,21 +378,22 @@ function Checkout({ cart }: { cart: Cart }) {
             </Step>
           )}
           <Step title={m.checkout.payment} id="cach-tra">
-            <RadioGroup
-              aria-labelledby="cach-tra"
-              value={payment}
-              onValueChange={(value) => setPayment(value as typeof payment)}
-              className="gap-2.5"
-            >
-              <ChoiceCard value="cod" title={m.cash} detail={m.cashHint} />
-              {site.transfer && (
-                <ChoiceCard
-                  value="bank_transfer"
-                  title={m.checkout.transfer}
-                  detail={m.checkout.transferHint}
-                />
-              )}
-            </RadioGroup>
+            {payment ? (
+              <RadioGroup
+                aria-labelledby="cach-tra"
+                value={payment}
+                onValueChange={(value) => choose(value as PaymentMethod)}
+                className="gap-2.5"
+              >
+                {methods.map((method) => {
+                  const { title, hint } =
+                    m.ways[method === 'bank_transfer' && hasVietQR(shop) ? 'code' : method]
+                  return <ChoiceCard key={method} value={method} title={title} detail={hint} />
+                })}
+              </RadioGroup>
+            ) : (
+              <p className="rounded-md bg-tile p-4">{m.checkout.noPayment}</p>
+            )}
           </Step>
           <div className="flex flex-col gap-4 md:hidden">
             <CodeForm cart={cart} />

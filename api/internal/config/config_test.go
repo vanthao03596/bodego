@@ -90,3 +90,29 @@ func TestEmailSettings(t *testing.T) {
 		t.Errorf("without: %+v, %v", cfg.Email, err)
 	}
 }
+
+func TestPaymentSettings(t *testing.T) {
+	const web = "https://shop.example.com"
+	for name, c := range map[string]struct {
+		change map[string]string
+		want   string // What the error says, or empty if there is none.
+	}{
+		"off":                         {map[string]string{}, ""},
+		"without a website":           {map[string]string{"PAYMENT_GATEWAY": "fake"}, "SHOP_WEB_URL"},
+		"to try it out":               {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web, "STRIPE_SECRET_KEY": "sk_test_1"}, ""},
+		"without a key":               {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web}, "STRIPE_SECRET_KEY"},
+		"the public key":              {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web, "STRIPE_SECRET_KEY": "pk_test_1"}, "STRIPE_SECRET_KEY"},
+		"live without reports":        {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web, "STRIPE_SECRET_KEY": "rk_live_1"}, "STRIPE_WEBHOOK_SECRET"},
+		"something else as secret":    {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web, "STRIPE_SECRET_KEY": "sk_live_1", "STRIPE_WEBHOOK_SECRET": "we_1"}, "STRIPE_WEBHOOK_SECRET"},
+		"live with all that's needed": {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web, "STRIPE_SECRET_KEY": "sk_live_1", "STRIPE_WEBHOOK_SECRET": "whsec_1"}, ""},
+	} {
+		kv := valid()
+		for key, value := range c.change {
+			kv[key] = value
+		}
+		_, err := Load(env(kv))
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

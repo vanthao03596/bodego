@@ -1,6 +1,6 @@
-// Package payment lets customers pay for an order online. Staff send a payment
-// link; the page behind it hands the customer to a Gateway and records what the
-// gateway reports back.
+// Package payment is about how customers pay on the website, and lets them pay online: on the website, or behind
+// a link that staff send. It hands the customer to a Gateway, records what the gateway says about the payment,
+// and gives money back the same way.
 package payment
 
 import (
@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -27,37 +28,79 @@ import (
 // Gateway is a payment provider. To add one, implement this and return it from
 // NewGateway; nothing else has to change.
 type Gateway interface {
-	// Name is stored with every payment, for example "vnpay".
+	// Name is stored with every payment, for example "stripe".
 	Name() string
-	// Start returns the address where the customer pays for the attempt.
-	Start(ctx context.Context, a Attempt) (string, error)
+	// Open makes a page where the customer pays for the attempt.
+	Open(ctx context.Context, a Attempt) (Page, error)
+	// Close makes sure that nobody pays on the page from now on. The result says whether somebody has.
+	Close(ctx context.Context, pageID string) (Result, error)
+	// Look asks how it went on the page.
+	Look(ctx context.Context, pageID string) (Result, error)
+	// Refund gives money back and returns what the gateway calls the refund.
+	// Doing it again with the same key gives nothing more.
+	Refund(ctx context.Context, r Refund) (reference string, err error)
 	// Routes adds the provider's own routes, such as the one it reports results
-	// to. That route must check the provider's signature before it calls settle.
-	Routes(mux *http.ServeMux, settle Settle)
+	// to. That route must check that the report is the provider's before it calls desk.
+	Routes(mux *http.ServeMux, desk Desk)
+}
+
+// Desk is where a gateway reports.
+type Desk interface {
+	// Settle records a result and returns where to send the customer next.
+	// Gateways repeat their reports; recording the same one again changes nothing.
+	Settle(ctx context.Context, r Result) (returnURL string, err error)
+	// RefundFailed is for a refund that worked at first, but didn't arrive.
+	RefundFailed(ctx context.Context, reference string) error
 }
 
 // Attempt is one try to pay for an order.
 type Attempt struct {
-	Reference   string // Ours, unique. The gateway's report has to include it.
+	Reference   string // Ours, unique. Results have to include it.
 	OrderNumber string
+	Email       string // Empty if the customer gave none.
 	Amount      int64
 	Currency    string
 	Country     string // The shop's.
 	Language    text.Language
-	ReturnURL   string // Where the customer goes afterwards.
-	CustomerIP  string
+	ReturnURL   string // Where the customer goes if they'd rather not pay.
 }
 
-// Result is what a gateway reports about an attempt.
+// Page is where the customer pays.
+type Page struct {
+	ID      string // The gateway's.
+	URL     string
+	Expires time.Time
+}
+
+// Outcome is how it went on a page.
+type Outcome string
+
+// The outcomes. Every page ends with one of the last three.
+const (
+	Open       Outcome = "open"       // Nobody has paid, but they still can.
+	Processing Outcome = "processing" // They did, and their bank has to confirm. That can take days.
+	Paid       Outcome = "paid"
+	Failed     Outcome = "failed" // They tried, and it didn't work.
+	Closed     Outcome = "closed" // Nobody paid.
+)
+
+// Result is what a gateway says about an attempt.
 type Result struct {
 	Reference string
+	Outcome   Outcome
 	Amount    int64
-	Success   bool
+	Currency  string
+	PaymentID string // What the gateway calls the payment, for refunds.
 }
 
-// Settle records a result and returns where to send the customer next.
-// Gateways repeat their reports; recording the same one again changes nothing.
-type Settle func(ctx context.Context, r Result) (returnURL string, err error)
+// Refund is money to give back.
+type Refund struct {
+	Key         string // The same when it's tried again.
+	PaymentID   string
+	OrderNumber string
+	Amount      int64
+	Currency    string
+}
 
 // Errors that a gateway may have to answer in its own way.
 var (
@@ -65,52 +108,72 @@ var (
 	ErrWrongAmount    = errors.New("payment: the amount differs from the attempt")
 )
 
+// Refused is what a gateway says when it won't do something.
+type Refused struct{ Reason string }
+
+func (r *Refused) Error() string { return "the payment gateway refused: " + r.Reason }
+
 // NewGateway returns the gateway with this name, or nil for "", which turns
-// online payments off.
-func NewGateway(name string) (Gateway, error) {
+// online payments off. baseURL is where customers reach this API.
+func NewGateway(name, baseURL string, stripe StripeConfig) (Gateway, error) {
 	switch name {
 	case "":
 		return nil, nil
 	case "fake":
-		return fake{}, nil
+		return fake{baseURL}, nil
+	case "stripe":
+		return newStripe(stripe, baseURL), nil
 	}
 	return nil, errors.New("unknown payment gateway " + strconv.Quote(name))
 }
+
+// A page that's about to close is of no use to a customer who only just opens it.
+const almostClosed = 5 * time.Minute
 
 //go:embed pages.html
 var pages embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{"money": country.Money}).ParseFS(pages, "pages.html"))
 
-type service struct {
+// Service takes payments. Make one with New.
+type Service struct {
 	pool    *pgxpool.Pool
 	shop    *store.Store
 	gateway Gateway
 	baseURL string
 }
 
-// Register adds the payment routes. gateway may be nil.
-func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, shop *store.Store, gateway Gateway, baseURL string) {
-	s := &service{pool, shop, gateway, baseURL}
+// New returns the service, and has shop give money back through the gateway. gateway may be nil.
+func New(pool *pgxpool.Pool, shop *store.Store, gateway Gateway, baseURL string) *Service {
+	s := &Service{pool, shop, gateway, baseURL}
+	if gateway != nil {
+		shop.PayBack = s.payBack
+	}
+	return s
+}
+
+// Register adds the routes for the settings, for staff who send a payment link and for the customers who open it.
+func (s *Service) Register(mux *http.ServeMux, api huma.API) {
+	s.registerSettings(api)
 
 	type info struct {
 		Name string `json:"name" doc:"Empty when online payments are off."`
 	}
 	rest.Handle(api, http.MethodGet, "/v1/payment-gateway", "Get the payment gateway", func(context.Context, *struct{}) (*rest.Output[info], error) {
-		if gateway == nil {
+		if s.gateway == nil {
 			return rest.Reply(info{}, nil)
 		}
-		return rest.Reply(info{gateway.Name()}, nil)
+		return rest.Reply(info{s.gateway.Name()}, nil)
 	}, auth.Everyone)
 	type link struct {
 		URL string `json:"url"`
 	}
 	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/payment-link", "Get the address where the customer can pay", func(ctx context.Context, in *rest.ID) (*rest.Output[link], error) {
-		if gateway == nil {
+		if s.gateway == nil {
 			return nil, rest.Conflict("Thanh toán trực tuyến đang tắt.")
 		}
 		var due int64
-		if err := pool.QueryRow(ctx, `SELECT -balance FROM order_balance WHERE order_id = $1`, in.ID).Scan(&due); err != nil {
+		if err := s.pool.QueryRow(ctx, `SELECT -balance FROM order_balance WHERE order_id = $1`, in.ID).Scan(&due); err != nil {
 			return nil, err
 		}
 		if due <= 0 {
@@ -118,20 +181,198 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, shop *store.
 		}
 		// An order keeps its link, so an older message to the customer stays valid.
 		var token string
-		err := pool.QueryRow(ctx, `INSERT INTO payment_link (order_id) VALUES ($1)
+		err := s.pool.QueryRow(ctx, `INSERT INTO payment_link (order_id) VALUES ($1)
 			ON CONFLICT (order_id) DO UPDATE SET order_id = EXCLUDED.order_id RETURNING token::text`, in.ID).Scan(&token)
 		return rest.Reply(link{s.linkURL(token)}, err)
 	}, auth.Needs(auth.OrdersPay))
 
-	if gateway == nil {
+	if s.gateway == nil {
 		return
 	}
 	mux.HandleFunc("GET /pay/{token}", s.show)
 	mux.HandleFunc("POST /pay/{token}", s.start)
-	gateway.Routes(mux, s.settle)
+	s.gateway.Routes(mux, s)
 }
 
-func (s *service) linkURL(token string) string { return s.baseURL + "/pay/" + token }
+// IsOnline says whether customers can pay through a gateway.
+func (s *Service) IsOnline() bool { return s.gateway != nil }
+
+// Name is what orders keep as the way to pay when it's Online.
+func (s *Service) Name() string { return s.gateway.Name() }
+
+// attempt is a row of payment_attempt.
+type attempt struct {
+	Reference string
+	OrderID   int64
+	Gateway   string
+	Amount    int64
+	State     string
+	PageID    *string
+	PageURL   *string
+	ReturnURL string
+	CheckAt   time.Time
+}
+
+const attempts = `SELECT reference, order_id, gateway, amount, state, page_id, page_url, return_url, check_at FROM payment_attempt `
+
+// Start returns the address where the customer pays what is left of an order. Afterwards they get to returnURL,
+// which is also the answer when there is nothing to pay.
+func (s *Service) Start(ctx context.Context, order int64, returnURL string) (next string, err error) {
+	next = returnURL
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// Two taps must not open two pages: both could be paid.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('payment', $1))`, order); err != nil {
+			return err
+		}
+		before, err := rest.Rows[attempt](ctx, tx, attempts+`WHERE order_id = $1 AND state IN ('open', 'processing') ORDER BY created_at DESC`, order)
+		if err != nil {
+			return err
+		}
+		pay, err := due(ctx, tx, order)
+		if err != nil || pay.Amount <= 0 {
+			return err
+		}
+		for _, a := range before {
+			if a.State == string(Processing) {
+				return nil
+			}
+			if a.Gateway == s.gateway.Name() && a.Amount == pay.Amount && a.ReturnURL == returnURL && a.PageURL != nil && time.Until(a.CheckAt) > almostClosed {
+				next = *a.PageURL
+				return nil
+			}
+			if err := s.close(ctx, a); err != nil {
+				return err
+			}
+		}
+		if len(before) > 0 { // Someone may have paid on a page just before it closed.
+			if pay, err = due(ctx, tx, order); err != nil || pay.Amount <= 0 {
+				return err
+			}
+		}
+		pay.Reference, pay.ReturnURL = strings.ReplaceAll(uuid.New().String(), "-", ""), returnURL
+		page, err := s.gateway.Open(ctx, pay)
+		if err != nil {
+			return err
+		}
+		next = page.URL
+		_, err = tx.Exec(ctx, `INSERT INTO payment_attempt (reference, order_id, gateway, amount, return_url, page_id, page_url, check_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			pay.Reference, order, s.gateway.Name(), pay.Amount, returnURL, page.ID, page.URL, page.Expires)
+		return err
+	})
+	return next, err
+}
+
+// due is an attempt to pay everything that's left. Nothing is, if the order was cancelled.
+func due(ctx context.Context, db rest.DB, order int64) (a Attempt, err error) {
+	err = db.QueryRow(ctx, `SELECT o.number, coalesce(o.email, ''), o.currency, z.country, z.language, CASE WHEN o.cancelled_at IS NULL THEN greatest(0, -b.balance)::bigint ELSE 0 END
+		FROM orders o JOIN order_balance b ON b.order_id = o.id CROSS JOIN regional_setting z WHERE o.id = $1`, order).
+		Scan(&a.OrderNumber, &a.Email, &a.Currency, &a.Country, &a.Language, &a.Amount)
+	return a, err
+}
+
+func (s *Service) close(ctx context.Context, a attempt) error {
+	if a.Gateway != s.gateway.Name() || a.PageID == nil {
+		return s.finish(ctx, a.Reference, Closed, "")
+	}
+	res, err := s.gateway.Close(ctx, *a.PageID)
+	if err != nil {
+		return err
+	}
+	_, err = s.Settle(ctx, res)
+	return err
+}
+
+func (s *Service) finish(ctx context.Context, reference string, outcome Outcome, paymentID string) error {
+	if outcome == Failed {
+		outcome = Closed
+	}
+	_, err := s.pool.Exec(ctx, `UPDATE payment_attempt SET state = $2, payment_id = coalesce(nullif($3, ''), payment_id), check_at = now() + interval '1 hour'
+		WHERE reference = $1 AND state <> 'paid'`, reference, outcome, paymentID)
+	return err
+}
+
+// Settle implements Desk.
+func (s *Service) Settle(ctx context.Context, r Result) (string, error) {
+	var order, amount int64
+	var currency, next string
+	err := s.pool.QueryRow(ctx, `SELECT a.order_id, a.amount, o.currency, a.return_url FROM payment_attempt a JOIN orders o ON o.id = a.order_id
+		WHERE a.reference = $1 AND a.gateway = $2`, r.Reference, s.gateway.Name()).Scan(&order, &amount, &currency, &next)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrUnknownAttempt
+	}
+	if err != nil || r.Outcome == Open {
+		return next, err
+	}
+	if r.Outcome == Paid || r.Outcome == Failed {
+		if amount != r.Amount || currency != r.Currency {
+			return "", ErrWrongAmount
+		}
+		if _, err := s.shop.RecordGatewayPayment(ctx, order, s.gateway.Name(), r.Reference, amount, r.Outcome == Paid); err != nil {
+			return "", err
+		}
+	}
+	if r.Outcome == Failed {
+		next += "?failed"
+	}
+	return next, s.finish(ctx, r.Reference, r.Outcome, r.PaymentID)
+}
+
+// RefundFailed implements Desk.
+func (s *Service) RefundFailed(ctx context.Context, reference string) error {
+	var order *int64
+	err := s.pool.QueryRow(ctx, `SELECT fail_refund($1, $2)`, s.gateway.Name(), reference).Scan(&order)
+	if order != nil {
+		slog.WarnContext(ctx, "a refund didn't arrive, so the shop owes it again", "order", *order, "refund", reference)
+	}
+	return err
+}
+
+// payBack is store.Store's PayBack. The gateway is asked before the refund is saved here: if saving fails, trying
+// again finds the refund that was made, because the key is the same.
+func (s *Service) payBack(ctx context.Context, tx pgx.Tx, order int64, outside bool) error {
+	// now() is when the transaction started, and so the time of every refund it recorded.
+	const fresh = `t.order_id = $1 AND t.gateway = $2 AND t.kind = 'refund' AND t.created_at = now()`
+	if outside {
+		_, err := tx.Exec(ctx, `UPDATE payment_transaction t SET gateway = 'other' WHERE `+fresh, order, s.gateway.Name())
+		return err
+	}
+	type refund struct {
+		ID          int64
+		Key         string
+		PaymentID   *string
+		OrderNumber string
+		Amount      int64
+		Currency    string
+	}
+	refunds, err := rest.Rows[refund](ctx, tx, `
+		SELECT t.id, format('refund-%s-%s-%s', t.parent_id, (SELECT count(*) FROM payment_transaction WHERE parent_id = t.parent_id AND kind = 'refund'), t.amount) AS key,
+		       a.payment_id, o.number AS order_number, t.amount, o.currency
+		FROM payment_transaction t JOIN orders o ON o.id = t.order_id JOIN payment_transaction p ON p.id = t.parent_id LEFT JOIN payment_attempt a ON a.reference = p.gateway_reference
+		WHERE `+fresh+` ORDER BY t.id`, order, s.gateway.Name())
+	if err != nil {
+		return err
+	}
+	for _, r := range refunds {
+		if r.PaymentID == nil {
+			return rest.Conflict("Cổng thanh toán không biết khoản tiền này. Hãy trả lại bằng cách khác.")
+		}
+		reference, err := s.gateway.Refund(ctx, Refund{Key: r.Key, PaymentID: *r.PaymentID, OrderNumber: r.OrderNumber, Amount: r.Amount, Currency: r.Currency})
+		var refused *Refused
+		switch {
+		case errors.As(err, &refused):
+			return rest.Conflict("Cổng thanh toán không hoàn được tiền: “" + refused.Reason + "” Chưa có gì được ghi lại.")
+		case err != nil:
+			slog.ErrorContext(ctx, "refund through the gateway", "order", order, "err", err)
+			return rest.Conflict("Chưa hoàn được tiền vì cổng thanh toán không trả lời. Hãy thử lại với đúng số tiền này sau ít phút.")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE payment_transaction SET gateway_reference = $2 WHERE id = $1`, r.ID, reference); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) linkURL(token string) string { return s.baseURL + "/pay/" + token }
 
 type bill struct {
 	OrderID  int64 `db:"id"`
@@ -139,22 +380,29 @@ type bill struct {
 	Currency string
 	Country  string
 	text.Language
-	Cancelled bool
-	Due       int64
-	Token     string
+	Cancelled  bool
+	Processing bool
+	Due        int64
+	Token      string
 }
 
-func (s *service) bill(r *http.Request) (bill, error) {
+func (s *Service) bill(r *http.Request) (bill, error) {
 	token, err := uuid.Parse(r.PathValue("token"))
 	if err != nil {
 		return bill{}, pgx.ErrNoRows
 	}
 	return rest.Row[bill](r.Context(), s.pool, `
-		SELECT o.id, o.number, o.currency, z.country, z.language, o.cancelled_at IS NOT NULL AS cancelled, (-b.balance)::bigint AS due, l.token::text
+		SELECT o.id, o.number, o.currency, z.country, z.language, o.cancelled_at IS NOT NULL AS cancelled, `+IsProcessing+` AS processing, (-b.balance)::bigint AS due, l.token::text
 		FROM payment_link l JOIN orders o ON o.id = l.order_id JOIN order_balance b ON b.order_id = o.id CROSS JOIN regional_setting z WHERE l.token = $1`, token.String())
 }
 
-func (s *service) show(w http.ResponseWriter, r *http.Request) {
+// ChoseOnline is the SQL condition for an order o that its customer wanted to pay online: it keeps the gateway's name.
+const ChoseOnline = `EXISTS (SELECT 1 FROM cart WHERE id = o.cart_id AND payment_method NOT IN ('cod', 'bank_transfer', 'cash', 'card', 'manual', 'other'))`
+
+// IsProcessing is the SQL condition for an order o whose customer has paid online, while their bank still has to confirm.
+const IsProcessing = `EXISTS (SELECT 1 FROM payment_attempt a WHERE a.order_id = o.id AND a.state = 'processing')`
+
+func (s *Service) show(w http.ResponseWriter, r *http.Request) {
 	b, err := s.bill(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -167,57 +415,21 @@ func (s *service) show(w http.ResponseWriter, r *http.Request) {
 	}{b, b.Say("Thanh toán đơn hàng %s", b.Number), r.URL.Query().Has("failed"), s.gateway.Name() == "fake"})
 }
 
-func (s *service) start(w http.ResponseWriter, r *http.Request) {
+func (s *Service) start(w http.ResponseWriter, r *http.Request) {
 	b, err := s.bill(r)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	if b.Due <= 0 {
-		http.Redirect(w, r, s.linkURL(b.Token), http.StatusSeeOther)
-		return
-	}
-	a := Attempt{
-		Reference: strings.ReplaceAll(uuid.New().String(), "-", ""), OrderNumber: b.Number, Amount: b.Due, Currency: b.Currency, Country: b.Country, Language: b.Language,
-		ReturnURL: s.linkURL(b.Token), CustomerIP: r.RemoteAddr,
-	}
-	if _, err := s.pool.Exec(r.Context(), `INSERT INTO payment_attempt (reference, order_id, gateway, amount) VALUES ($1, $2, $3, $4)`,
-		a.Reference, b.OrderID, s.gateway.Name(), a.Amount); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	url, err := s.gateway.Start(r.Context(), a)
+	next, err := s.Start(r.Context(), b.OrderID, s.linkURL(b.Token))
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, url, http.StatusSeeOther)
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
-func (s *service) settle(ctx context.Context, res Result) (string, error) {
-	var order, amount int64
-	var token string
-	err := s.pool.QueryRow(ctx, `SELECT a.order_id, a.amount, l.token::text FROM payment_attempt a JOIN payment_link l USING (order_id)
-		WHERE a.reference = $1 AND a.gateway = $2`, res.Reference, s.gateway.Name()).Scan(&order, &amount, &token)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrUnknownAttempt
-	}
-	if err != nil {
-		return "", err
-	}
-	if amount != res.Amount {
-		return "", ErrWrongAmount
-	}
-	if _, err := s.shop.RecordGatewayPayment(ctx, order, s.gateway.Name(), res.Reference, amount, res.Success); err != nil {
-		return "", err
-	}
-	if res.Success {
-		return s.linkURL(token), nil
-	}
-	return s.linkURL(token) + "?failed", nil
-}
-
-func (s *service) fail(w http.ResponseWriter, r *http.Request, err error) {
+func (s *Service) fail(w http.ResponseWriter, r *http.Request, err error) {
 	language := text.Vietnamese
 	if err := s.pool.QueryRow(r.Context(), `SELECT language FROM regional_setting`).Scan(&language); err != nil {
 		slog.ErrorContext(r.Context(), "language of the payment page", "err", err)

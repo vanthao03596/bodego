@@ -175,8 +175,18 @@ type Receipt struct {
 }
 
 // ProcessReturn ghi nhận hàng khách gửi về, trả về refund.id.
-func (s *Store) ProcessReturn(ctx context.Context, key string, r Receipt, actorID int64) (int64, error) {
-	return s.call(ctx, receiveReturn, r.args(key, actorID)...)
+func (s *Store) ProcessReturn(ctx context.Context, key string, r Receipt, actorID int64) (id int64, err error) {
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, receiveReturn, r.args(key, actorID)...).Scan(&id); err != nil || r.Refund == 0 {
+			return err
+		}
+		var orderID int64
+		if err := tx.QueryRow(ctx, `SELECT order_id FROM refund WHERE id = $1`, id).Scan(&orderID); err != nil {
+			return err
+		}
+		return s.payBack(ctx, tx, orderID, false)
+	})
+	return id, businessError(err)
 }
 
 const receiveReturn = `SELECT receive_return($1, nullif($2, '')::uuid, nullif($3::bigint, 0), $4::jsonb, nullif($5::bigint, 0), $6, $7)`
@@ -255,22 +265,36 @@ type Refund struct {
 	Amount  int64 // 0 = đúng số shop đang nợ
 	// KeepOwing: trả ít hơn số nợ thì vẫn nợ phần còn lại. Mặc định (false) coi như xong, như Shopify.
 	KeepOwing bool
-	Reason    string
+	// Outside: tiền thu qua cổng nhưng nhân viên đã trả bằng cách khác, như tiền mặt, nên cổng không trả nữa.
+	Outside bool
+	Reason  string
 }
 
-// RefundPayment ghi nhận tiền đã trả cho khách, trả về refund.id.
-func (s *Store) RefundPayment(ctx context.Context, key string, p Refund, actorID int64) (int64, error) {
+// RefundPayment trả tiền cho khách: qua cổng thanh toán nếu tiền đã thu qua đó, còn lại chỉ ghi nhận. Trả về refund.id.
+func (s *Store) RefundPayment(ctx context.Context, key string, p Refund, actorID int64) (id int64, err error) {
 	if p.Amount < 0 {
 		return 0, &OrderError{Code: "AMOUNT_INVALID"}
 	}
-	return s.call(ctx, `SELECT refund_payment($1, nullif($2, '')::uuid, nullif($3::bigint, 0), $4, nullif($5, ''), nullif($6::bigint, 0))`,
-		p.OrderID, key, p.Amount, !p.KeepOwing, p.Reason, actorID)
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT refund_payment($1, nullif($2, '')::uuid, nullif($3::bigint, 0), $4, nullif($5, ''), nullif($6::bigint, 0))`,
+			p.OrderID, key, p.Amount, !p.KeepOwing, p.Reason, actorID).Scan(&id); err != nil {
+			return err
+		}
+		return s.payBack(ctx, tx, p.OrderID, p.Outside)
+	})
+	return id, businessError(err)
 }
 
 // RecordGatewayPayment ghi kết quả cổng thanh toán báo về, trả về payment_transaction.id.
 // Chỉ gọi SAU KHI đã kiểm tra chữ ký của cổng. reference là mã giao dịch bên cổng; cổng gọi lại nhiều lần vẫn chỉ ghi một lần.
-func (s *Store) RecordGatewayPayment(ctx context.Context, orderID int64, gateway, reference string, amount int64, success bool) (int64, error) {
-	return s.call(ctx, `SELECT record_gateway_payment($1, $2, nullif($3, ''), $4, $5)`, orderID, gateway, reference, amount, success)
+func (s *Store) RecordGatewayPayment(ctx context.Context, orderID int64, gateway, reference string, amount int64, success bool) (id int64, err error) {
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT record_gateway_payment($1, $2, nullif($3, ''), $4, $5)`, orderID, gateway, reference, amount, success).Scan(&id); err != nil {
+			return err
+		}
+		return s.tell(ctx, tx, orderID)
+	})
+	return id, businessError(err)
 }
 
 // AdjustStock chỉnh tồn kho bằng tay, trả về số available mới.

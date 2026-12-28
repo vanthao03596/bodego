@@ -98,8 +98,8 @@ function RegionalPage() {
   const price = (style: Style, value = 150_000) => moneyWriter(style).format(value)
   const here = countries.find(({ code }) => code === country)
   const { locale } = here ?? settings
-  // It stays after saving, when the tax is the next thing to look at.
-  const usual = here && country !== oldCountry ? usualTax(here, toTaxForm(taxes)) : undefined
+  // It stays after saving, when these are the next things to look at.
+  const usual = here && usualTax(here, toTaxForm(taxes))
   const { currencyDigits } = countries.find((one) => one.currency === currency) ?? settings
   const next = { locale, currency, currencyDigits }
   // Both prices have the same digits: nothing is converted.
@@ -150,9 +150,17 @@ function RegionalPage() {
                 ? `Giá sẽ hiện như ${price(next)}.`
                 : `${kept}${rounded} Hãy xem lại giá sau khi lưu.`}
             </p>
-            {usual && (
+            {country !== oldCountry && (
               <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
-                {usual.text} Sau khi lưu, hãy xem lại ở trang <AreaLink needs="settings.edit" to="/taxes">Thuế</AreaLink>.
+                {usual && `${usual.text} `}Sau khi lưu, hãy xem lại trang{' '}
+                <AreaLink needs="settings.edit" to="/taxes">
+                  Thuế
+                </AreaLink>{' '}
+                và{' '}
+                <AreaLink needs="payments.edit" to="/payments">
+                  Thanh toán
+                </AreaLink>
+                .
               </p>
             )}
           </FormSection>

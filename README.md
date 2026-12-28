@@ -58,7 +58,7 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 
 - Search, filters by size, color and specs, and up to three products compared side by side
 - Checkout on one page, without an account, with discount codes
-- Cash on delivery, or a bank transfer with a VietQR code
+- Cash on delivery, bank transfer, or cards and digital wallets through Stripe
 - A page to follow the order, and to ask for a return or an exchange
 - Emails when the order is placed, on its way, or its return is approved or declined
 
@@ -71,7 +71,7 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 - **Prices**: discount codes and automatic discounts, buy X get Y, free shipping, price lists per
   sales channel or customer group
 - **Stock**: several locations, counts, transfers, suppliers and purchase orders, average cost
-- **Reports**: sales and gross profit, payments, VAT, stock, returns, customers; all of them can be
+- **Reports**: sales and gross profit, payments, tax, stock, returns, customers; all of them can be
   saved as Excel files
 - **People**: roles with their own permissions, hidden contact details and costs, and a log of who
   changed what
@@ -79,13 +79,14 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 **Made for Vietnam**
 
 - The 34 provinces and their wards of today, amounts in đồng, family name first
-- VAT included in prices, added on top, or none
+- Bank transfers with a VietQR code that has the amount and the order in it
 - Search that finds "áo khoác" when someone types "ao khoac"
 
 A shop in another country can choose it in the settings: prices, the time zone and dates follow, and
 so do the parts of an address, phone numbers and the order of names. Delivery is priced by state, or
-by city where addresses have no states. Customers read the website and the emails in the language that
-the shop chooses. See [what's missing](#not-there-yet) for that.
+by city where addresses have no states. Tax has the name and the rate it has there, with other rates
+for some categories, and is in the prices, on top of them, or not charged. Customers read the website
+and the emails in the language that the shop chooses. See [what's missing](#not-there-yet) for that.
 
 ## How it's built
 
@@ -129,14 +130,16 @@ docker build -f storefront/Dockerfile -t shop-web .
 
 [Deploy](api/README.md#deploy) in the API's README has the steps and settings, and
 [Before it opens](storefront/README.md#before-it-opens) in the website's has what to fill in first.
-Leave `PAYMENT_GATEWAY` empty in a live shop: the only one so far is a fake one, for trying it out.
+To take cards, set `PAYMENT_GATEWAY` to `stripe`. Never use `fake`, which only pretends, in a live shop.
 
 ## Not there yet
 
-- Online payment through a real provider, and bank transfers that confirm themselves
+- Bank transfers that confirm themselves, and Vietnamese ways to pay online such as MoMo and VNPay
+  (Stripe doesn't open accounts for companies in Vietnam)
 - Delivery companies such as GHN and GHTK: staff enter the tracking numbers
 - Electronic invoices
-- Shops outside Vietnam: the panel is in Vietnamese only, and there is one tax rate, called VAT
+- Shops outside Vietnam: the panel is in Vietnamese only, and there is one tax rate for each category,
+  wherever the customer is, which isn't enough for sales tax across the US
 - Size charts and reviews on the website
 
 ## Contributing

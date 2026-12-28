@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
@@ -15,14 +15,16 @@ import { variantSearch } from '../../../../features/products/api'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { variantName } from '../../../../features/products/model'
 import type { VariantRow } from '../../../../features/products/model'
-import { orderActions, updateTracking } from '../../../../features/orders/api'
+import { gatewayQuery, orderActions, updateTracking } from '../../../../features/orders/api'
 import { lastCarrier, rememberCarrier } from '../../../../features/orders/carrier'
 import {
   cancelReasonLabels,
   cancelReasons,
   expectedGateway,
   gatewayLabels,
+  gatewayName,
   gateways,
+  paidThrough,
 } from '../../../../features/orders/model'
 import { lineName } from '../../../../features/orders/draft'
 import type { CancelReason, Gateway, Order } from '../../../../features/orders/model'
@@ -423,6 +425,7 @@ function RestockField({
 }
 
 export function CancelDialog({ order, onClose }: DialogProps) {
+  const online = useOnlineMoney(order)
   const [restock, setRestock] = useState(true)
   const [reason, setReason] = useState<CancelReason>('customer')
   const cancel = useMutation(orderActions.cancel(order.id))
@@ -439,9 +442,11 @@ export function CancelDialog({ order, onClose }: DialogProps) {
       onClose={onClose}
     >
       <p className="text-sm text-muted-foreground">
-        {order.paid > order.refunded
-          ? 'Khách đã trả tiền. Hãy trả lại tiền riêng rồi bấm Hoàn tiền để ghi nhận. Không thể hoàn tác thao tác này.'
-          : 'Không thể hoàn tác thao tác này.'}
+        {online
+          ? `Khách đã trả tiền qua ${online.gateway}. Hủy xong, hãy bấm Hoàn tiền để trả lại. `
+          : order.paid > order.refunded &&
+            'Khách đã trả tiền. Hãy trả lại tiền riêng rồi bấm Hoàn tiền để ghi nhận. '}
+        Không thể hoàn tác thao tác này.
       </p>
       <ChoiceField
         label="Lý do"
@@ -455,6 +460,15 @@ export function CancelDialog({ order, onClose }: DialogProps) {
   )
 }
 
+/** Money that the shop's gateway can give back. Undefined if there is none. */
+export function useOnlineMoney(order: Order) {
+  const { data } = useQuery(gatewayQuery)
+  const amount = data?.name ? paidThrough(order, data.name) : 0
+  if (!data || amount <= 0) return undefined
+  const gateway = data.name === 'fake' ? 'Cổng thử' : gatewayName(data.name)
+  return { gateway, amount, mixed: amount < order.paid - order.refunded }
+}
+
 export function RefundDialog({ order, onClose }: DialogProps) {
   const key = useOnceKey()
   const owed = Math.max(0, order.balance)
@@ -462,25 +476,44 @@ export function RefundDialog({ order, onClose }: DialogProps) {
   const [settle, setSettle] = useState(false)
   const [reason, setReason] = useState('')
   const refund = useMutation(orderActions.refund(order.id))
+  const online = useOnlineMoney(order)
+  const [outside, setOutside] = useState(false)
+  const through = online && !outside
   const less = amount > 0 && amount < owed
   return (
     <FormDialog
-      title="Ghi nhận hoàn tiền"
-      submitLabel="Ghi nhận hoàn tiền"
+      title={online ? 'Hoàn tiền' : 'Ghi nhận hoàn tiền'}
+      submitLabel={through ? `Hoàn tiền qua ${online.gateway}` : 'Ghi nhận hoàn tiền'}
       needsPerson
       pending={refund.isPending}
       error={refund.error}
       disabled={!(amount > 0)}
       onSubmit={() =>
         refund.mutate(
-          { key, amount, keepOwing: less && !settle, reason: reason.trim() },
-          closeWith(onClose, `Đã ghi nhận hoàn ${formatMoney(amount)}.`),
+          {
+            key,
+            amount,
+            keepOwing: less && !settle,
+            reason: reason.trim(),
+            refundOutside: outside,
+          },
+          closeWith(
+            onClose,
+            through
+              ? `Đã hoàn ${formatMoney(amount)} cho khách.`
+              : `Đã ghi nhận hoàn ${formatMoney(amount)}.`,
+          ),
         )
       }
       onClose={onClose}
     >
       <p className="text-sm text-muted-foreground">
-        Dành cho tiền bạn đã trả lại bên ngoài hệ thống. Hệ thống không chuyển tiền.
+        {through
+          ? `${online.gateway} chuyển trả khách ngay khi bạn bấm. Tiền về thẻ của khách sau khoảng 5 đến 10 ngày làm việc.`
+          : 'Dành cho tiền bạn đã trả lại bên ngoài hệ thống. Hệ thống không chuyển tiền.'}
+        {through &&
+          online.mixed &&
+          ` Khách trả ${formatMoney(online.amount)} qua ${online.gateway}, phần còn lại bạn tự trả.`}
       </p>
       <TextField
         label="Số tiền"
@@ -491,6 +524,14 @@ export function RefundDialog({ order, onClose }: DialogProps) {
         }
         {...field}
       />
+      {online && (
+        <CheckboxField
+          label="Tôi đã trả lại bằng cách khác"
+          hint={`Ví dụ bằng tiền mặt. ${online.gateway} sẽ không chuyển tiền nữa.`}
+          checked={outside}
+          onCheckedChange={setOutside}
+        />
+      )}
       {less && (
         <CheckboxField
           label={`Không hoàn ${formatMoney(owed - amount)} còn lại nữa`}

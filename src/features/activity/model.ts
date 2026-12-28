@@ -53,6 +53,7 @@ export const activitySubjectLabels = {
   'shipping-zones': 'khu vực giao hàng',
   locations: 'địa điểm',
   'tax-settings': 'cài đặt thuế',
+  'payment-settings': 'cài đặt thanh toán',
   'regional-settings': 'quốc gia và ngày giờ',
   'return-settings': 'cài đặt đổi trả',
   suppliers: 'nhà cung cấp',
@@ -107,6 +108,14 @@ export const subjectLabel = (subject: string) =>
   activitySubjectLabels[subject as ActivitySubject] ?? subject
 
 const fieldLabels: Record<string, string> = {
+  cod: 'Trả tiền khi nhận hàng',
+  bankTransfer: 'Chuyển khoản ngân hàng',
+  bankName: 'Ngân hàng nhận tiền',
+  bankAccount: 'Số tài khoản nhận tiền',
+  bankHolder: 'Tên chủ tài khoản',
+  transferGuide: 'Hướng dẫn chuyển khoản',
+  // Returns have one of this name too.
+  'payment-settings.online': 'Thanh toán online',
   title: 'Tên',
   name: 'Tên',
   handle: 'Đường dẫn',
@@ -279,7 +288,7 @@ function valueText(entry: Entry, field: string, value: ActivityChange['from']) {
 
 /** One line for a change: "Giá (Đỏ / M): 100.000 ₫ → 120.000 ₫". */
 export function changeText(entry: Entry, { field, item, kind, from, to }: ActivityChange) {
-  const label = fieldLabels[field] ?? field
+  const label = fieldLabels[`${entry.subject}.${field}`] ?? fieldLabels[field] ?? field
   if (kind === 'added' || kind === 'removed') {
     const name = field === 'permissions' ? (permissionLabels[item ?? ''] ?? item) : item
     return `${label}: ${kind === 'added' ? 'thêm' : 'bỏ'} ${name}`

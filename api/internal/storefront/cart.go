@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"uuid"
@@ -15,6 +16,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/customer"
+	"github.com/vanthao03596/bodego/api/internal/payment"
 	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/pricing"
 	"github.com/vanthao03596/bodego/api/internal/rest"
@@ -116,7 +118,7 @@ type codeBody struct {
 
 type orderBody struct {
 	Details       CartDetails `json:"details"`
-	PaymentMethod string      `json:"paymentMethod" enum:"cod,bank_transfer"`
+	PaymentMethod string      `json:"paymentMethod" enum:"cod,bank_transfer,online" doc:"One of the shop's paymentMethods."`
 	Total         int64       `json:"total" doc:"The total on screen. The order is refused if the real one differs."`
 }
 
@@ -564,6 +566,16 @@ func (s *service) placeOrder(ctx context.Context, id string, in orderBody) (Orde
 	if !completed {
 		if _, err := s.saveDetails(ctx, id, in.Details, true); err != nil {
 			return Order{}, err
+		}
+		methods, err := s.payments.Methods(ctx)
+		if err != nil {
+			return Order{}, err
+		}
+		if !slices.Contains(methods, in.PaymentMethod) {
+			return Order{}, conflict("Shop vừa ngừng nhận cách thanh toán này. Hãy chọn cách khác.")
+		}
+		if in.PaymentMethod == payment.Online {
+			in.PaymentMethod = s.payments.Name()
 		}
 		if _, err := s.pool.Exec(ctx, `UPDATE cart SET payment_method = $2 WHERE id = $1 AND status = 'active'`, id, in.PaymentMethod); err != nil {
 			return Order{}, err

@@ -10,7 +10,7 @@ With the API running (see the README at the root of the repository):
 ```bash
 cd storefront
 pnpm install
-cp .env.example .env # the shop's name, bank account and so on; all optional
+cp .env.example .env # the shop's name, phone number and so on; all optional
 pnpm dev             # http://localhost:3001
 ```
 
@@ -57,8 +57,12 @@ the shipping zones.
 - On both pages customers can ask to return or exchange what they got, as long as the shop's days for
   it last (`components/order-returns.tsx`). Nothing happens until staff approve it, and the answer
   shows up in the same place.
+- The ways to pay are those that the shop turned on in the panel (`paymentMethods` of `/v1/store/shop`).
 - Bank transfers use a VietQR code made here (`src/lib/vietqr.ts`), with `DH` and the order's number
-  as the note. Nothing checks the bank account: the page changes when staff record the payment.
+  as the note. A shop whose prices aren't in đồng has its own instructions instead. Nothing checks the
+  bank account: the page changes when staff record the payment.
+- For cards and wallets the customer goes to the payment provider's page, right after ordering or later
+  from the page of the order (`-components/pay-online.tsx`), and comes back to that.
 - Customers can compare up to three products at `/so-sanh?sp=ao-thun~ao-polo`. What they chose is kept in
   their browser (`src/lib/use-compared.ts`), and the address has it too, so it can be shared.
 - What only one page uses is in that route's `-components` folder.
@@ -71,13 +75,14 @@ Change it there and nowhere else. The logo is the shop's name, in `components/he
 ## Before it opens
 
 - Fill in `.env`: the address of the site (search engines are kept out without it), who runs the
-  shop, the bank account.
+  shop.
+- Choose under Thanh toán in the admin panel how customers can pay, and enter the bank account.
 - Set under Đổi trả in the admin panel how many days customers have to return something, and whether
   they can ask for it on the page of their order.
-- Choose under Thuế in the admin panel whether prices include VAT, and its rate. The pages say which
-  of the two it is, or nothing if there's no VAT.
+- Choose under Thuế in the admin panel what the tax is called, its rates, and whether prices include
+  it. The pages say so, or nothing if there's no tax.
 - Give the API a mail server, so that customers hear about their order: see Deploy in `api/README.md`.
 - Read and complete the `policies` at the end of `src/messages/vi.tsx` or `en.tsx`.
 - Put a proxy in front that limits how many requests one visitor can make.
 
-Not there yet: size charts, reviews, smaller versions of photos, online payment.
+Not there yet: size charts, reviews, smaller versions of photos.

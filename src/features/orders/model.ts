@@ -385,6 +385,12 @@ export function gatewayName(gateway: string) {
   return known ? gatewayLabels[known] : readable(gateway)
 }
 
+/** What the customer paid through a gateway and didn't get back yet. The gateway can return it. */
+export const paidThrough = ({ transactions }: Pick<Order, 'transactions'>, gateway: string) =>
+  transactions
+    .filter((one) => one.gateway === gateway && one.status === 'success' && one.kind !== 'void')
+    .reduce((sum, { kind, amount }) => sum + (kind === 'refund' ? -amount : amount), 0)
+
 export const cancelReasons = [
   'customer',
   'inventory',
@@ -464,6 +470,7 @@ const eventTexts: Record<string, string> = {
   order_exchange_changed: 'Đã đổi món khách lấy',
   order_exchange_sent: 'Hàng đổi chuyển sang chờ giao',
   order_refund_success: 'Đã hoàn tiền',
+  order_refund_failure: 'Khách không nhận được tiền hoàn, cần hoàn lại',
   order_email_sent: 'Đã gửi email',
   order_email_failed: 'Không gửi được email',
 }
@@ -471,6 +478,7 @@ const eventTexts: Record<string, string> = {
 /** What an email to the customer is about. */
 const emailTexts: Record<string, string> = {
   order_placed: 'xác nhận đơn',
+  order_sale_success: 'xác nhận đơn',
   order_fulfillment_success: 'báo đã gửi hàng',
   order_return_approved: 'báo duyệt trả hàng',
   order_return_declined: 'báo từ chối trả hàng',

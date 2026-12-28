@@ -43,6 +43,7 @@ type Shop struct {
 	Timezone       string        `json:"timezone" doc:"An IANA name: the website shows times in it, wherever the customer is."`
 	DateFormat     string        `json:"dateFormat" enum:"dd/MM/yyyy,MM/dd/yyyy,dd.MM.yyyy,dd-MM-yyyy,yyyy-MM-dd"`
 	TimeFormat     string        `json:"timeFormat" enum:"24h,12h"`
+	PaymentMethods []string      `json:"paymentMethods" nullable:"false" enum:"cod,bank_transfer,online" doc:"How customers can pay. Empty if they can't order now."`
 	PayWithin      int64         `json:"payWithin" doc:"Minutes to pay in advance before the order is cancelled. 0 if it never is."`
 	ReturnDays     int64         `json:"returnDays" doc:"Whole days to return something after getting it. 0 if the shop promises nothing."`
 	ReturnsOnline  bool          `json:"returnsOnline" doc:"Whether customers can ask for that on the page of their order."`
@@ -230,13 +231,16 @@ func (s *service) registerProducts(api huma.API) {
 }
 
 func (s *service) menu(ctx context.Context) (Shop, error) {
-	out := Shop{PayWithin: int64(s.payWithin / time.Minute), Emails: s.emails}
+	out := Shop{PayWithin: int64(s.PayWithin / time.Minute), Emails: s.Emails}
 	m, err := s.market(ctx)
 	if err != nil {
 		return out, err
 	}
 	if err := s.pool.QueryRow(ctx, `SELECT name, rate_bps > 0 AND sales_included, rate_bps > 0 AND NOT sales_included, country, timezone, date_format, time_format, r.days, r.online AND r.days > 0
 		FROM tax_setting, regional_setting, return_setting r`).Scan(&out.TaxName, &out.TaxIncluded, &out.TaxAdded, &out.Country, &out.Timezone, &out.DateFormat, &out.TimeFormat, &out.ReturnDays, &out.ReturnsOnline); err != nil {
+		return out, err
+	}
+	if out.PaymentMethods, err = s.payments.Methods(ctx); err != nil {
 		return out, err
 	}
 	here, _ := country.Get(out.Country)

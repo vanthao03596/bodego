@@ -30,6 +30,7 @@
 <h1>{{.Say "Đơn hàng %s" .Number}}</h1>
 {{if .Cancelled}}<p>{{.Say "Đơn hàng này đã bị hủy."}}</p>
 {{else if le .Due 0}}<p role="status">{{.Say "Đơn hàng đã được thanh toán đủ. Cảm ơn bạn!"}}</p>
+{{else if .Processing}}<p role="status">{{.Say "Ngân hàng của bạn đang xác nhận khoản tiền này. Bạn không cần trả lại lần nữa."}}</p>
 {{else}}<p>{{.Say "Số tiền cần thanh toán"}}</p>
 <p class="amount">{{money .Due .Currency .Country}}</p>
 {{if .Failed}}<p class="error" role="alert">{{.Say "Thanh toán chưa thành công. Bạn có thể thử lại."}}</p>{{end}}
@@ -43,6 +44,7 @@
 <form method="post" action="/payments/fake">
 <input type="hidden" name="reference" value="{{.Reference}}">
 <input type="hidden" name="amount" value="{{.Amount}}">
+<input type="hidden" name="currency" value="{{.Currency}}">
 <input type="hidden" name="language" value="{{.Language}}">
 <button name="outcome" value="success">{{.Say "Giả lập thanh toán thành công"}}</button>
 <button name="outcome" value="failure" class="other">{{.Say "Giả lập thanh toán thất bại"}}</button>

@@ -390,7 +390,7 @@ func TestPayingOnline(t *testing.T) {
 	const form = "application/x-www-form-urlencoded"
 	pay := func(reference, outcome string, amount int64) response {
 		return customer.do("POST", "/payments/fake", url.Values{
-			"reference": {reference}, "amount": {fmt.Sprint(amount)}, "outcome": {outcome},
+			"reference": {reference}, "amount": {fmt.Sprint(amount)}, "currency": {"VND"}, "outcome": {outcome},
 		}.Encode(), "Content-Type", form)
 	}
 	start := func() string {
