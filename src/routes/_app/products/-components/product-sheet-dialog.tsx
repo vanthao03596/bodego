@@ -299,7 +299,7 @@ const Products = ({ result: { items, products } }: { result: ImportResult }) => 
       { text: t('Danh mục // one') },
       { text: t('Giá'), className: 'text-right' },
       { text: t('Biến thể'), className: 'w-24 text-right' },
-      { text: t('Tồn kho'), className: 'w-24 text-right' },
+      { text: t('Tồn kho // how many'), className: 'w-24 text-right' },
     ]}
     shown={items.length}
     total={products}

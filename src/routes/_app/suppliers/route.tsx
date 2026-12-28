@@ -46,7 +46,7 @@ function SuppliersLayout() {
       <ListToolbar
         list="suppliers"
         columns={columns}
-        file={{ name: 'nha-cung-cap', rows: suppliersResource.api.export }}
+        file={{ name: t('nha-cung-cap'), rows: suppliersResource.api.export }}
         placeholder={t('Tên, người liên hệ, số điện thoại hoặc email')}
         filters={[active]}
       >

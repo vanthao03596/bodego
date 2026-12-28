@@ -126,7 +126,12 @@ function SalesReportPage() {
           // A phone has no room for it, and little use.
           can('export') &&
           !phone && (
-            <ExportButton list={LIST} columns={columns} name="ban-hang" rows={salesReport.export} />
+            <ExportButton
+              list={LIST}
+              columns={columns}
+              name={t('ban-hang')}
+              rows={salesReport.export}
+            />
           )
         }
       />

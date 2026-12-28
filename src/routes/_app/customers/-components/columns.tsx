@@ -60,7 +60,7 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
   },
   {
     id: 'createdAt',
-    header: t('Từ ngày'),
+    header: t('Từ ngày // a customer'),
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-muted-foreground',

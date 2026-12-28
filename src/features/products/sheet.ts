@@ -101,7 +101,7 @@ const examples = (): Array<Partial<Record<SheetColumn, Cell>>> => [
     value1: t('Đen'),
     option2: 'Size',
     value2: 'M',
-    sku: 'AT01-DEN-M',
+    sku: t('AT01-DEN-M'),
     price: amountCell(about(199_000)),
     compareAtPrice: amountCell(about(250_000)),
     unitCost: amountCell(about(90_000)),
@@ -110,9 +110,9 @@ const examples = (): Array<Partial<Record<SheetColumn, Cell>>> => [
     description: t('Vải cotton, mềm và thoáng.'),
   },
   ...[
-    [t('Đen'), 'L', 'AT01-DEN-L', 15],
-    [t('Trắng'), 'M', 'AT01-TRANG-M', 12],
-    [t('Trắng'), 'L', 'AT01-TRANG-L', 0],
+    [t('Đen'), 'L', t('AT01-DEN-L'), 15],
+    [t('Trắng'), 'M', t('AT01-TRANG-M'), 12],
+    [t('Trắng'), 'L', t('AT01-TRANG-L'), 0],
   ].map(([value1, value2, sku, stock]) => ({
     value1,
     value2,
@@ -126,7 +126,7 @@ const examples = (): Array<Partial<Record<SheetColumn, Cell>>> => [
   {
     title: t('Túi vải bố'),
     category: t('Túi'),
-    sku: 'TV01',
+    sku: t('TV01'),
     price: amountCell(about(150_000)),
     unitCost: amountCell(about(60_000)),
     stock: 30,
@@ -142,7 +142,7 @@ export function makeProductSheet(
   const shown = keys.filter((key) => !hidden.includes(key))
   const headings = shown.map(columnHeading)
   return writeXlsx(headings, [], {
-    name: t('Sản phẩm // one'),
+    name: t('Sản phẩm'),
     empty: shown.map((key) => {
       const { kind, width = 0 } = columns[key]
       return { kind: kind === 'text' || kind === 'money' ? kind : 'number', width }

@@ -125,7 +125,7 @@ function DiscountsReportPage() {
             <ExportButton
               list={LIST}
               columns={columns}
-              name="hieu-qua-khuyen-mai"
+              name={t('hieu-qua-khuyen-mai')}
               rows={discountReport.export}
             />
           )

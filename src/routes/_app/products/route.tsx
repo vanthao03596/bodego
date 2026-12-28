@@ -90,7 +90,7 @@ function ProductsLayout() {
       <ListToolbar
         list="products"
         columns={columns}
-        file={{ name: 'san-pham', rows: productsResource.api.export }}
+        file={{ name: t('san-pham'), rows: productsResource.api.export }}
         placeholder={t('Tên hoặc SKU')}
         filters={[status, channelId, categoryId]}
       >

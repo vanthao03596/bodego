@@ -232,14 +232,16 @@ export function VariantTable({
                 />
               </th>
               <th scope="col">
-                <span className="sr-only">{t('Ảnh')}</span>
+                <span className="sr-only">{t('Ảnh // one')}</span>
               </th>
               <Heading>{t('Biến thể // one')}</Heading>
               <Heading>{t('Giá')}</Heading>
               <Heading>{t('Giá so sánh')}</Heading>
               {canSeeCosts && <Heading>{t('Giá vốn')}</Heading>}
               <Heading>SKU</Heading>
-              <Heading className="text-right">{product ? t('Có thể bán') : t('Tồn kho')}</Heading>
+              <Heading className="text-right">
+                {product ? t('Có thể bán') : t('Tồn kho // how many')}
+              </Heading>
               <th scope="col">
                 <span className="sr-only">{t('Thao tác')}</span>
               </th>
@@ -549,7 +551,7 @@ const VariantRow = memo(function VariantRow({
           onSelect={(checked) => on.select(index, checked)}
         />
       </td>
-      <td data-heading={t('Ảnh')} className={cn('py-1.5', nested ? 'pl-6' : 'pl-2')}>
+      <td data-heading={t('Ảnh // one')} className={cn('py-1.5', nested ? 'pl-6' : 'pl-2')}>
         <VariantImageButton
           control={control}
           images={images}
@@ -600,14 +602,14 @@ const VariantRow = memo(function VariantRow({
           <Available variant={saved} />
         </td>
       ) : !canStock ? (
-        <td data-heading={t('Tồn kho')} className="px-2 py-3 text-right tabular-nums">
+        <td data-heading={t('Tồn kho // how many')} className="px-2 py-3 text-right tabular-nums">
           0
         </td>
       ) : (
         <NumberCell
-          heading={t('Tồn kho')}
+          heading={t('Tồn kho // how many')}
           label={t('Tồn kho, {name}', { name })}
-          placeholder={isNew ? undefined : t('Tồn kho')}
+          placeholder={isNew ? undefined : t('Tồn kho // how many')}
           error={initialStockError}
           control={control}
           name={`variants.${index}.initialStock`}

@@ -138,7 +138,7 @@ const fieldLabels: Record<string, string> = {
   status: t('Trạng thái'),
   description: t('Mô tả'),
   images: t('Ảnh'),
-  imageId: t('Ảnh'),
+  imageId: t('Ảnh // one'),
   categoryId: t('Danh mục // one'),
   attributes: t('Thông số riêng'),
   specs: t('Thông số'),

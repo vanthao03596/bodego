@@ -168,7 +168,11 @@ function StockHealthPage() {
             <ExportButton
               list={LIST}
               columns={columns}
-              name={{ low: 'hang-sap-het', idle: 'hang-ton-lau', all: 'suc-ban-ton-kho' }[group]}
+              name={
+                { low: t('hang-sap-het'), idle: t('hang-ton-lau'), all: t('suc-ban-ton-kho') }[
+                  group
+                ]
+              }
               rows={stockHealth.export}
             />
           )

@@ -42,7 +42,7 @@ export const columns: Array<ListColumn<Supplier, SupplierSortKey>> = [
   },
   {
     id: 'orderCount',
-    header: t('Đơn nhập'),
+    header: t('Đơn nhập // how many'),
     sortKey: 'orderCount',
     sortFirst: 'desc',
     align: 'right',

@@ -227,3 +227,14 @@ func TestReturnDiscountAndCustomerReports(t *testing.T) {
 		reporter.want(403, "GET", "/v1/reports/"+path+"/export", "")
 	}
 }
+
+// The panel refuses a page without a size, so a shop where nothing has happened yet would only see an error.
+func TestReportsOfANewShop(t *testing.T) {
+	alice := newTestApp(t).login(t, "alice")
+	for _, path := range []string{"sales", "sales?by=product", "tax", "payments", "returns", "returns?by=product", "returns/reasons", "discounts", "customers", "stock", "unpaid"} {
+		var page struct{ PageSize int }
+		if alice.want(200, "GET", "/v1/reports/"+path, "").decode(t, &page); page.PageSize < 1 {
+			t.Errorf("%s: %+v", path, page)
+		}
+	}
+}

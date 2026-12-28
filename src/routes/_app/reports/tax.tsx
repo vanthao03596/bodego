@@ -200,7 +200,12 @@ function Sums({ by }: { by: 'month' | 'day' }) {
     <Layout
       shown={report}
       exportButton={
-        <ExportButton list={list} columns={columns} name="doanh-thu-vat" rows={taxReport.export} />
+        <ExportButton
+          list={list}
+          columns={columns}
+          name={t('doanh-thu-vat')}
+          rows={taxReport.export}
+        />
       }
       columnPicker={<ColumnPicker list={list} columns={columns} />}
     >
@@ -278,7 +283,7 @@ function Documents() {
         <ExportButton
           list={list}
           columns={columns}
-          name="so-doanh-thu"
+          name={t('so-doanh-thu')}
           rows={taxDocuments.export}
         />
       }

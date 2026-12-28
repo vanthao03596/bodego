@@ -16,7 +16,7 @@ import { t } from '../lib/text'
 export function CalendarMonths({ count = 1 }: { count?: 1 | 2 }) {
   return (
     <>
-      <CalendarPrevious aria-label={t('Tháng trước')}>
+      <CalendarPrevious aria-label={t('Tháng trước // in the calendar')}>
         <ChevronLeftIcon />
       </CalendarPrevious>
       <CalendarHeading className="first-letter:uppercase" />

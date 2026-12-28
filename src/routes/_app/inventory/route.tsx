@@ -54,7 +54,7 @@ function InventoryLayout() {
       <ListToolbar
         list="inventory"
         columns={columns}
-        file={{ name: 'ton-kho', rows: inventoryResource.api.export }}
+        file={{ name: t('ton-kho'), rows: inventoryResource.api.export }}
         placeholder={t('Sản phẩm hoặc SKU')}
         filters={[low, idle, locationId]}
       >
@@ -71,7 +71,7 @@ function InventoryLayout() {
           }
         />
         <FilterChips
-          label={t('Tồn kho')}
+          label={t('Tồn kho // how many')}
           param="low"
           options={['true']}
           labels={{ true: t('Hết trong 14 ngày') }}

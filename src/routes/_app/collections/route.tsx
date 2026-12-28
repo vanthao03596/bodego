@@ -43,7 +43,7 @@ function CollectionsLayout() {
       <ListToolbar
         list="collections"
         columns={columns}
-        file={{ name: 'bo-suu-tap', rows: collectionsResource.api.export }}
+        file={{ name: t('bo-suu-tap'), rows: collectionsResource.api.export }}
         placeholder={t('Tên')}
       />
       <Outlet />

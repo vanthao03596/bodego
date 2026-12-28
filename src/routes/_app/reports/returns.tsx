@@ -256,7 +256,12 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
     <Layout
       shown={report}
       exportButton={
-        <ExportButton list={list} columns={columns} name="hoan-huy" rows={returnReport.export} />
+        <ExportButton
+          list={list}
+          columns={columns}
+          name={t('hoan-huy')}
+          rows={returnReport.export}
+        />
       }
       columnPicker={<ColumnPicker list={list} columns={columns} />}
     >
@@ -325,7 +330,7 @@ function Reasons() {
         <ExportButton
           list={list}
           columns={reasonColumns}
-          name="ly-do-hoan-huy"
+          name={t('ly-do-hoan-huy')}
           rows={returnReasonReport.export}
         />
       }

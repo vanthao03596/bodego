@@ -88,7 +88,7 @@ function CustomersReportPage() {
     },
     count('buyers', t('Khách mua')),
     count('new', t('Khách mới')),
-    count('returning', t('Quay lại')),
+    count('returning', t('Quay lại // of customers')),
     countColumn('share', t('Tỷ lệ quay lại'), () => null, {
       value: share,
       cell: (row) => share(row) ?? '–',
@@ -115,7 +115,7 @@ function CustomersReportPage() {
             <ExportButton
               list={LIST}
               columns={columns}
-              name="khach-moi-quay-lai"
+              name={t('khach-moi-quay-lai')}
               rows={buyerReport.export}
             />
           )

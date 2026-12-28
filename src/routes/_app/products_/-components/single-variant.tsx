@@ -71,7 +71,7 @@ export function SingleVariant({
         ) : (
           canStock && (
             <FormNumberField
-              label={t('Tồn kho')}
+              label={t('Tồn kho // how many')}
               error={wrong?.initialStock?.message}
               control={control}
               name="variants.0.initialStock"

@@ -69,7 +69,7 @@ export function SetAsideDialog({ item, onClose }: { item: InventoryItem; onClose
         onValueChange={(id) => id !== null && setLocationId(id)}
       />
       <ChoiceField
-        label={t('Việc cần làm')}
+        label={t('Việc cần làm // a choice')}
         options={directions}
         labels={directionLabels}
         value={direction}

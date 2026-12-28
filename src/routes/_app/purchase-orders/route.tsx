@@ -65,7 +65,7 @@ function PurchaseOrdersLayout() {
       <ListToolbar
         list="purchase-orders"
         columns={columns}
-        file={{ name: 'don-nhap-hang', rows: purchaseOrdersResource.api.export }}
+        file={{ name: t('don-nhap-hang'), rows: purchaseOrdersResource.api.export }}
         placeholder={t('Số đơn, mã tham chiếu hoặc nhà cung cấp')}
         filters={[status, supplierId]}
       >

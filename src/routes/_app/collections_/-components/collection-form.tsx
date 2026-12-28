@@ -170,7 +170,7 @@ export function CollectionForm({
                     name={`conditions.${index}.relation`}
                     render={({ field: { onChange, ...props } }) => (
                       <ChoiceField
-                        label={t('So sánh')}
+                        label={t('So sánh // a condition')}
                         options={relationsOf[field]}
                         labels={relationLabels}
                         onValueChange={onChange}

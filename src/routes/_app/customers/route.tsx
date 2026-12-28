@@ -59,7 +59,7 @@ function CustomersLayout() {
       <ListToolbar
         list="customers"
         columns={columns}
-        file={{ name: 'khach-hang', rows: customersResource.api.export }}
+        file={{ name: t('khach-hang'), rows: customersResource.api.export }}
         placeholder={t('Tên, email hoặc số điện thoại')}
         filters={[state, groupId]}
       >

@@ -37,7 +37,7 @@ func (p period) previousDays() PreviousDays {
 
 // whole is a list that fits on one page, whatever its length.
 func whole[T any](items []T) rest.Page[T] {
-	return rest.Page[T]{Items: items, Total: len(items), Page: 1, PageSize: len(items), PageCount: 1}
+	return rest.Page[T]{Items: items, Total: len(items), Page: 1, PageSize: max(len(items), 1), PageCount: 1}
 }
 
 // startOf is the step of time that a column falls in, as step.starts has it.

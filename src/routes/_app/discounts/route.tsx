@@ -57,7 +57,7 @@ function DiscountsLayout() {
       <ListToolbar
         list="discounts"
         columns={columns}
-        file={{ name: 'khuyen-mai', rows: discountsResource.api.export }}
+        file={{ name: t('khuyen-mai'), rows: discountsResource.api.export }}
         placeholder={t('Tên hoặc mã')}
         filters={[status, method]}
       >

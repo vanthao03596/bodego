@@ -144,7 +144,7 @@ function StockReportPage() {
             <ExportButton
               list={LIST}
               columns={columns}
-              name="xuat-nhap-ton"
+              name={t('xuat-nhap-ton')}
               rows={stockReport.export}
             />
           )

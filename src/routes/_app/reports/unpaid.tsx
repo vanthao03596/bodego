@@ -156,7 +156,7 @@ function UnpaidPage() {
             <ExportButton
               list={LIST}
               columns={columns}
-              name="don-chua-thu"
+              name={t('don-chua-thu')}
               rows={unpaidReport.export}
             />
           )

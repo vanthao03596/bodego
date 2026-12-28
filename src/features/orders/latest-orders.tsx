@@ -44,7 +44,7 @@ export function LatestOrders({ customerId, channelId, count }: LatestOrdersProps
             columns={[
               {
                 id: 'number',
-                header: t('Đơn hàng'),
+                header: t('Đơn hàng // one'),
                 cell: (order) => (
                   <RowLink to="/orders/$orderId" params={{ orderId: order.id }}>
                     {order.number}
@@ -56,7 +56,7 @@ export function LatestOrders({ customerId, channelId, count }: LatestOrdersProps
                     {
                       id: 'customer',
                       phone: 'plain' as const,
-                      header: t('Khách hàng'),
+                      header: t('Khách hàng // one'),
                       cell: (order: OrderRow) => order.customer,
                     },
                   ]

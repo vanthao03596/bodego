@@ -231,7 +231,7 @@ function Sums({ by }: { by: SalesUnit | 'gateway' }) {
         <ExportButton
           list={list}
           columns={columns}
-          name="tien-da-thu"
+          name={t('tien-da-thu')}
           rows={paymentReport.export}
         />
       }
@@ -371,7 +371,12 @@ function Entries() {
     <Layout
       shown={payments}
       exportButton={
-        <ExportButton list={list} columns={columns} name="thu-hoan" rows={paymentList.export} />
+        <ExportButton
+          list={list}
+          columns={columns}
+          name={t('thu-hoan')}
+          rows={paymentList.export}
+        />
       }
       columnPicker={<ColumnPicker list={list} columns={columns} />}
     >

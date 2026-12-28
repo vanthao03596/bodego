@@ -64,7 +64,7 @@ function DraftsLayout() {
       <ListToolbar
         list="drafts"
         columns={columns}
-        file={{ name: 'don-nhap', rows: draftsResource.api.export }}
+        file={{ name: t('don-nhap'), rows: draftsResource.api.export }}
         placeholder={t('Tên, email hoặc số điện thoại')}
       />
       <Outlet />
