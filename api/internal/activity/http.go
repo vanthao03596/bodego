@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
+	"github.com/vanthao03596/tanstack-admin/api/internal/clock"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -24,8 +25,8 @@ type Row struct {
 	Details   Details   `json:"details"`
 }
 
-// Register adds the route. The log shows costs and staff, so it's for admins.
-func Register(api huma.API, pool *pgxpool.Pool, timezone string) {
+// Register adds the route. Days start at midnight in the shop's time zone. The log shows costs and staff, so it's for admins.
+func Register(api huma.API, pool *pgxpool.Pool) {
 	type listInput struct {
 		rest.ListQuery
 		ActorID int64  `query:"actorId" minimum:"0"`
@@ -35,13 +36,17 @@ func Register(api huma.API, pool *pgxpool.Pool, timezone string) {
 		To      string `query:"to" format:"date"`
 	}
 	rest.Handle(api, http.MethodGet, "/v1/activity", "List who did what", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
+		zone, err := clock.Zone(ctx, pool)
+		if err != nil {
+			return nil, err
+		}
 		return rest.Reply(rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT id, created_at, actor, action, subject, subject_id, title, details FROM activity
 				WHERE ` + rest.Found(`title`) + `
 				AND (@actor = 0 OR actor_id = @actor) AND (@action = '' OR action = @action) AND (@subject = '' OR subject = @subject)
 				AND created_at >= coalesce(nullif(@from, '')::date::timestamp AT TIME ZONE @timezone, '-infinity')
 				AND created_at < coalesce((nullif(@to, '')::date + 1)::timestamp AT TIME ZONE @timezone, 'infinity')`,
-			Args:  pgx.NamedArgs{"actor": in.ActorID, "action": in.Action, "subject": in.Subject, "from": in.From, "to": in.To, "timezone": timezone},
+			Args:  pgx.NamedArgs{"actor": in.ActorID, "action": in.Action, "subject": in.Subject, "from": in.From, "to": in.To, "timezone": zone.String()},
 			Sorts: map[string]string{"": "created_at", "createdAt": "created_at"},
 		}))
 	}, auth.AdminOnly)

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 
-import { arrival, formatFee, formatMoment, formatMoney, formatPhone } from '../lib/format'
+import { formatFee, formatMoney, formatPhone } from '../lib/format'
 import type { Order } from '../lib/shop'
+import { useDates } from '../lib/use-shop'
 import { Row, TaxIncluded } from './cart-drawer'
 import { CheckIcon } from './icons'
 import { Photo } from './photo'
@@ -79,6 +80,7 @@ export function orderState(order: Order) {
 
 /** What has happened to the order so far and what comes next. */
 export function OrderTimeline({ order }: { order: Order }) {
+  const { formatMoment } = useDates()
   const { parcels } = order
   const prepaid = order.paymentMethod === 'bank_transfer'
   const lastParcel = parcels.at(-1)
@@ -170,4 +172,4 @@ function Event({
 }
 
 /** When it should arrive, counted from the day it was ordered. */
-export const orderArrival = (order: Order) => arrival(order, new Date(order.placedAt))
+export const useOrderArrival = (order: Order) => useDates().arrival(order, new Date(order.placedAt))

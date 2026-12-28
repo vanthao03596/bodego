@@ -2,7 +2,6 @@ package dashboard
 
 import (
 	"context"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -95,7 +94,7 @@ var returnSorts = map[string]string{
 	"cancelledGoods": "cancelled_goods", "returnedGoods": "returned_goods",
 }
 
-func registerReturns(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
+func registerReturns(api huma.API, pool *pgxpool.Pool) {
 	type input struct {
 		Choice
 		rest.ListQuery
@@ -104,7 +103,7 @@ func registerReturns(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 		CategoryID int64  `query:"categoryId" minimum:"0" doc:"Only products that are in it now."`
 	}
 	handleReport(api, pool, "/v1/reports/returns", "Report the orders that were cancelled, refused or returned", func(ctx context.Context, in *input) (ReturnReport, error) {
-		p, err := in.period(time.Now().In(zone))
+		p, err := in.now(ctx, pool)
 		if err != nil {
 			return ReturnReport{}, err
 		}
@@ -113,7 +112,7 @@ func registerReturns(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 		by, known := groups[in.By]
 		if !known {
 			by = group{id: startOf("o.created_at", "$5", "$6")}
-			args = append(args, in.By, zone.String())
+			args = append(args, in.By, p.zone())
 			p.unit = in.By
 		}
 		if r.Total, err = rest.Row[ReturnNumbers](ctx, pool, `SELECT `+returnNumbers+returnLines, args[:4]...); err != nil {
@@ -165,7 +164,7 @@ func registerReturns(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 		CategoryID int64 `query:"categoryId" minimum:"0"`
 	}
 	handleReport(api, pool, "/v1/reports/returns/reasons", "Report why orders were cancelled, refused or returned", func(ctx context.Context, in *reasonInput) (ReasonReport, error) {
-		p, err := in.period(time.Now().In(zone))
+		p, err := in.now(ctx, pool)
 		if err != nil {
 			return ReasonReport{}, err
 		}

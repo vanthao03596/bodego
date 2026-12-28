@@ -77,7 +77,7 @@ type PaymentList struct {
 
 const moved = `t.status = 'success' AND t.kind IN ('sale', 'capture', 'refund')`
 
-func registerPayments(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
+func registerPayments(api huma.API, pool *pgxpool.Pool) {
 	type input struct {
 		Choice
 		By        string `query:"by" enum:"day,week,month,gateway" default:"day" doc:"What a row is. By time there is one for every step."`
@@ -85,7 +85,7 @@ func registerPayments(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 		Gateway   string `query:"gateway" maxLength:"40"`
 	}
 	handleReport(api, pool, "/v1/reports/payments", "Report the money that came in", func(ctx context.Context, in *input) (PaymentReport, error) {
-		p, err := in.period(time.Now().In(zone))
+		p, err := in.now(ctx, pool)
 		if err != nil {
 			return PaymentReport{}, err
 		}
@@ -99,7 +99,7 @@ func registerPayments(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 		Gateway   string `query:"gateway" maxLength:"40"`
 	}
 	handleReport(api, pool, "/v1/reports/payments/entries", "List the payments and refunds", func(ctx context.Context, in *listInput) (PaymentList, error) {
-		p, err := in.period(time.Now().In(zone))
+		p, err := in.now(ctx, pool)
 		if err != nil {
 			return PaymentList{}, err
 		}
@@ -136,7 +136,7 @@ func readPayments(ctx context.Context, db rest.DB, p period, by string, channel 
 		UNION ALL
 		SELECT true, `+startOf("(t.created_at + make_interval(days => $9::int))", "$7", "$8")+`, `+numbers+` t.created_at >= $3 AND t.created_at < $4 GROUP BY 2, 3`,
 		p.first, nextDay(p.last), p.previousFirst, p.previousUntil, channel, gateway,
-		p.unit, p.first.Location().String(), p.daysBetween())
+		p.unit, p.zone(), p.daysBetween())
 	if err != nil {
 		return r, err
 	}

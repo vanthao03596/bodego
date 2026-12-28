@@ -7,11 +7,12 @@ import {
   OrderAddress,
   OrderItems,
   OrderTimeline,
-  orderArrival,
   orderState,
+  useOrderArrival,
 } from '../../components/order-view'
-import { formatMoment, formatMoney } from '../../lib/format'
+import { formatMoney } from '../../lib/format'
 import { pageHead } from '../../lib/head'
+import { useDates } from '../../lib/use-shop'
 import { getOrder } from '../../shop/orders.functions'
 import { TransferBox } from './-components/transfer-box'
 
@@ -34,6 +35,7 @@ const giveUp = 30 * 60_000
 
 function OrderPage() {
   const { order, transfer } = Route.useLoaderData()
+  const { formatMoment } = useDates()
   const router = useRouter()
   const waiting = transfer !== undefined
   useEffect(() => {
@@ -56,7 +58,7 @@ function OrderPage() {
     }
   }, [waiting, router])
 
-  const when = orderArrival(order)
+  const when = useOrderArrival(order)
   const fresh = !order.cancelledAt && order.parcels.length === 0
   return (
     <main className="shell grid grid-cols-1 gap-7 pt-7 pb-12 md:grid-cols-2 md:items-start md:gap-12 md:pt-12">

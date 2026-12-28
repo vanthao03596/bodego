@@ -6,7 +6,7 @@ import {
   purchaseStatusTones,
 } from '../../../../features/purchase-orders/model'
 import type { PurchaseRow, PurchaseSortKey } from '../../../../features/purchase-orders/model'
-import { formatCount, formatDate, formatDayLong, fromDateKey } from '../../../../lib/format'
+import { formatCount, formatDate, formatDayLong, fromLocalInput } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 
 export const columns: Array<ListColumn<PurchaseRow, PurchaseSortKey>> = [
@@ -62,7 +62,7 @@ export const columns: Array<ListColumn<PurchaseRow, PurchaseSortKey>> = [
     header: 'Dự kiến',
     sortKey: 'expectedOn',
     className: 'whitespace-nowrap',
-    value: ({ expectedOn }) => expectedOn && fromDateKey(expectedOn),
+    value: ({ expectedOn }) => expectedOn && fromLocalInput(expectedOn),
     cell: ({ expectedOn }) => expectedOn && formatDayLong(expectedOn),
   },
   {

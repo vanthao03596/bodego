@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
+	"github.com/vanthao03596/tanstack-admin/api/internal/clock"
 	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
@@ -181,8 +182,8 @@ type handlers struct {
 	shop *store.Store
 }
 
-// Register adds the order routes. Days start at midnight in timezone.
-func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, timezone string) {
+// Register adds the order routes. Days start at midnight in the shop's time zone.
+func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency string) {
 	h := handlers{pool, shop}
 	registerDrafts(api, h, currency)
 	registerBatches(api, h)
@@ -209,9 +210,13 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, tim
 		if err != nil {
 			return nil, err
 		}
+		zone, err := clock.Zone(ctx, pool)
+		if err != nil {
+			return nil, err
+		}
 		maps.Copy(args, pgx.NamedArgs{
 			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "channel": in.ChannelID, "staff": in.StaffID,
-			"product": in.ProductID, "variant": in.VariantID, "category": in.CategoryID, "city": in.City, "from": in.From, "to": in.To, "timezone": timezone, "costs": auth.Can(ctx, auth.CostsView),
+			"product": in.ProductID, "variant": in.VariantID, "category": in.CategoryID, "city": in.City, "from": in.From, "to": in.To, "timezone": zone.String(), "costs": auth.Can(ctx, auth.CostsView),
 			"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...),
 		})
 		// Every way the city is written, so that city_key runs once for each and not

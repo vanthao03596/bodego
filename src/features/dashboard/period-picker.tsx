@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { addDays, todayDate } from '@ui-sdk/core/date'
+import { addDays } from '@ui-sdk/core/date'
 import type { ReactNode } from 'react'
 
 import { DateRangeField } from '../../components/date-range-field'
 import { ChoiceField, RecordField } from '../../components/form-fields'
 import type { DateRange } from '../../lib/date-ranges'
+import { today } from '../../lib/format'
 import { allChannelsQuery } from '../channels/api'
 import { dashboardComparisons, dashboardRanges, periodDefaults } from './model'
 import type { DashboardComparison, DashboardPeriod, DashboardRange } from './model'
@@ -105,7 +106,7 @@ export function PeriodPicker({
           from={from}
           to={to}
           onChange={(chosen) => {
-            const [first, last] = chosen ? withinAYear(chosen, todayDate()) : []
+            const [first, last] = chosen ? withinAYear(chosen, today()) : []
             choose({ from: first, to: last })
           }}
         />

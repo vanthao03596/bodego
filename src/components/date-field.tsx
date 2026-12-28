@@ -6,12 +6,13 @@ import { useController } from 'react-hook-form'
 import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form'
 
 import { appConfig } from '../config/app'
+import { today } from '../lib/format'
 import { CalendarMonths } from './calendar-months'
 import { LabelledField } from './form-fields'
 import type { FieldProps } from './form-fields'
 
 interface DateFieldProps extends FieldProps {
-  /** `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` in local time with `pickedTime`. Empty: ''. */
+  /** `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` in the shop's time with `pickedTime`. Empty: ''. */
   value: string
   onValueChange: (value: string) => void
   /** Asks for a time too. A day picked on the calendar gets this one until another is typed. */
@@ -52,6 +53,7 @@ export function DateField({
           locale={appConfig.locale}
           weekdayFormat="narrow"
           presentation="auto"
+          today={today()}
           value={day || null}
           onValueChange={(picked) => {
             if (typeof picked === 'string') onValueChange(time ? `${picked}T${time}` : picked)

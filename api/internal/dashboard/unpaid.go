@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
+	"github.com/vanthao03596/tanstack-admin/api/internal/clock"
 	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
 	"github.com/vanthao03596/tanstack-admin/api/internal/order"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
@@ -49,7 +50,7 @@ type UnpaidReport struct {
 	rest.Page[Unpaid]
 }
 
-func registerUnpaid(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
+func registerUnpaid(api huma.API, pool *pgxpool.Pool) {
 	type input struct {
 		rest.ListQuery
 		Group     string `query:"group" enum:"delivered,week,month"`
@@ -67,6 +68,10 @@ func registerUnpaid(api huma.API, pool *pgxpool.Pool, zone *time.Location) {
 			CROSS JOIN LATERAL (SELECT max(delivery_changed_at) AS delivered_at, count(*) > 0 AS delivered FROM fulfillment
 			                    WHERE order_id = o.id AND delivery_status = 'delivered') f
 			WHERE b.balance < 0 AND (@channel = 0 OR o.channel_id = @channel)`
+		zone, err := clock.Zone(ctx, pool)
+		if err != nil {
+			return r, err
+		}
 		args := pgx.NamedArgs{"timezone": zone.String(), "channel": in.ChannelID, "group": in.Group, "orders": auth.Can(ctx, auth.OrdersView)}
 		g, err := rest.Row[struct{ AllOrders, AllAmount, DeliveredOrders, DeliveredAmount, WeekOrders, WeekAmount, MonthOrders, MonthAmount int64 }](ctx, pool, `
 			SELECT count(*) AS all_orders, coalesce(sum(owed), 0)::bigint AS all_amount,

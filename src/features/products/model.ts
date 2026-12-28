@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
-import { toLocalInput } from '../../lib/format'
+import { fromLocalInput, toLocalInput } from '../../lib/format'
 import { variantColorSchema } from '../colors/api'
 import { numberOf, numberText } from '../../lib/numbers'
 import { moneyText, optionalMoney, requiredMoney } from '../../lib/money'
@@ -233,8 +233,8 @@ export const productFormSchema = z.object({
   channels: z.array(
     z.object({
       channelId: z.number(),
-      /** Local time; empty means now, or since whenever it was. */
-      publishAt: z.string().transform((text) => (text ? new Date(text).toISOString() : null)),
+      /** In the shop's time; empty means now, or since whenever it was. */
+      publishAt: z.string().transform((text) => (text ? fromLocalInput(text).toISOString() : null)),
     }),
   ),
   options: z.array(

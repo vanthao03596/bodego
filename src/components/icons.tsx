@@ -253,6 +253,12 @@ export const TaxesIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const ClockIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" />
+  </Icon>
+)
+
 export const LocationsIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z" />

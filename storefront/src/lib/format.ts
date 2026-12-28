@@ -9,36 +9,9 @@ export const formatFee = (amount: number) => (amount === 0 ? 'Miễn phí' : for
 export const percentOff = (price: number, before: number) =>
   Math.floor(((before - price) / before) * 100)
 
-const zone = 'Asia/Ho_Chi_Minh'
-const parts = new Intl.DateTimeFormat('en-GB', {
-  timeZone: zone,
-  day: 'numeric',
-  month: 'numeric',
-})
-const time = new Intl.DateTimeFormat('en-GB', {
-  timeZone: zone,
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
-/** "27/12", the way dates are written in Vietnam, whatever the time zone of the server. */
-export const formatDay = (date: Date) => parts.format(date).replace(/^0/, '').replace('/0', '/')
-
-export const formatMoment = (iso: string) =>
-  `${formatDay(new Date(iso))}, ${time.format(new Date(iso))}`
-
 interface Days {
   minDays: number | null
   maxDays: number | null
-}
-
-/** When a parcel sent today arrives: "30/12 – 1/1". */
-export function arrival({ minDays, maxDays }: Days, from = new Date()) {
-  const after = (days: number) => formatDay(new Date(from.getTime() + days * 86_400_000))
-  const first = minDays ?? maxDays
-  const last = maxDays ?? minDays
-  if (first === null || last === null) return undefined
-  return first === last ? after(last) : `${after(first)} – ${after(last)}`
 }
 
 /** "3–5 ngày". */

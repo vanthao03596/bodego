@@ -1,8 +1,10 @@
 package dashboard
 
 import (
+	"context"
 	"time"
 
+	"github.com/vanthao03596/tanstack-admin/api/internal/clock"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 )
 
@@ -36,6 +38,15 @@ func nextDay(t time.Time) time.Time { return t.AddDate(0, 0, 1) }
 func daysFrom(a, b time.Time) int {
 	utc := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
 	return int(utc(b).Sub(utc(a)).Hours() / 24)
+}
+
+// now is the period as of this moment, in the shop's time zone.
+func (c Choice) now(ctx context.Context, db rest.DB) (period, error) {
+	zone, err := clock.Zone(ctx, db)
+	if err != nil {
+		return period{}, err
+	}
+	return c.period(time.Now().In(zone))
 }
 
 func (c Choice) period(now time.Time) (period, error) {
@@ -110,6 +121,9 @@ func (c Choice) period(now time.Time) (period, error) {
 	}
 	return p, nil
 }
+
+// zone is the name of the shop's time zone, for the database.
+func (p period) zone() string { return p.first.Location().String() }
 
 func (p period) daysBetween() int { return daysFrom(p.previousFirst, p.first) }
 

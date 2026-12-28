@@ -46,6 +46,7 @@ export const activitySubjectLabels = {
   'shipping-zones': 'khu vực giao hàng',
   locations: 'địa điểm',
   'tax-settings': 'cài đặt thuế',
+  'regional-settings': 'múi giờ và ngày giờ',
   suppliers: 'nhà cung cấp',
   'purchase-orders': 'đơn nhập hàng',
   // Only exported: they have a history of their own.
@@ -198,6 +199,9 @@ const fieldLabels: Record<string, string> = {
   salesIncluded: 'Giá bán đã gồm thuế',
   purchaseIncluded: 'Giá nhập đã gồm thuế',
   purchaseInCost: 'Tính thuế vào giá vốn',
+  timezone: 'Múi giờ',
+  dateFormat: 'Kiểu ngày',
+  timeFormat: 'Kiểu giờ',
   quantity: 'Số lượng',
   lines: 'Sản phẩm',
   charges: 'Chi phí và giảm giá',

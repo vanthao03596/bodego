@@ -30,7 +30,6 @@ type Config struct {
 // Shop holds the settings of the shop itself.
 type Shop struct {
 	Currency string // ISO 4217 code. Amounts are in its smallest unit.
-	Timezone string // Decides when a day starts in reports.
 	// Orders to be paid in advance are cancelled when they aren't by then. 0 = never.
 	CancelUnpaidAfter time.Duration
 	// The sales channel of the shop's website: what is on sale there, at which prices.
@@ -70,7 +69,6 @@ func Load(getenv func(string) string) (Config, error) {
 		PaymentGateway:   optional("PAYMENT_GATEWAY", ""),
 		Shop: Shop{
 			Currency: optional("SHOP_CURRENCY", "VND"),
-			Timezone: optional("SHOP_TIMEZONE", "Asia/Ho_Chi_Minh"),
 
 			WebChannel: optional("SHOP_WEB_CHANNEL", "Website"),
 		},
@@ -88,9 +86,6 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if len(cfg.Shop.Currency) != 3 {
 		errs = append(errs, errors.New("SHOP_CURRENCY must be a three-letter code such as VND"))
-	}
-	if _, err := time.LoadLocation(cfg.Shop.Timezone); err != nil {
-		errs = append(errs, errors.New("SHOP_TIMEZONE must be a name such as Asia/Ho_Chi_Minh"))
 	}
 	minutes, err := strconv.ParseInt(optional("SHOP_CANCEL_UNPAID_MINUTES", "1440"), 10, 64)
 	if err != nil || minutes < 0 || minutes > maxUnpaidMinutes {

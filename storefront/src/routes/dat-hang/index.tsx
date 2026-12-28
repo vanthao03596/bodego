@@ -13,12 +13,12 @@ import { useCart } from '../../components/cart-provider'
 import { BackIcon } from '../../components/icons'
 import { Photo } from '../../components/photo'
 import { Message } from '../../components/problem-page'
-import { arrival, formatFee, formatMoney, phoneProblem } from '../../lib/format'
+import { formatFee, formatMoney, phoneProblem } from '../../lib/format'
 import { pageHead } from '../../lib/head'
 import { sameQuantities, withAsked } from '../../lib/line-changes'
 import type { Asked } from '../../lib/line-changes'
 import type { Cart, Details } from '../../lib/shop'
-import { useShop } from '../../lib/use-shop'
+import { useDates, useShop } from '../../lib/use-shop'
 import { placeOrder, takeUnseenOrder } from '../../shop/cart.functions'
 import { CodeForm } from './-components/code-form'
 import { PlaceFields } from './-components/place-fields'
@@ -83,6 +83,7 @@ function check(details: Details): Problems {
 
 function Checkout({ cart }: { cart: Cart }) {
   const { site } = useShop()
+  const { arrival } = useDates()
   const { asked, save, settle, refresh, clear, busy, notice } = useCart()
   const navigate = useNavigate()
   const form = useRef<HTMLFormElement>(null)

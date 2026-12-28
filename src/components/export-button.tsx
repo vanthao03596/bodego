@@ -3,7 +3,7 @@ import { useSearch } from '@tanstack/react-router'
 
 import type { Page, QueryParams } from '../lib/api/types'
 import { download } from '../lib/download'
-import { formatCount } from '../lib/format'
+import { formatCount, today } from '../lib/format'
 import { useColumns, viewSearch } from '../lib/list-settings'
 import { errorMessage } from '../lib/utils'
 import { Button } from './button'
@@ -39,7 +39,7 @@ export function ExportButton<TRow>({ list, columns, name, rows }: ExportButtonPr
         fields.map(([header]) => header),
         found.items.map((row) => fields.map(([, value]) => value(row))),
       )
-      download(file, `${name}-${new Date().toLocaleDateString('sv')}.xlsx`)
+      download(file, `${name}-${today()}.xlsx`)
       return found
     },
     onSuccess: ({ items: saved, total }) => {

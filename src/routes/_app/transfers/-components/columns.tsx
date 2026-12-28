@@ -5,7 +5,7 @@ import {
   transferStatusLabels,
   transferStatusTones,
 } from '../../../../features/transfers/model'
-import { formatCount, formatDate, formatDayLong, fromDateKey } from '../../../../lib/format'
+import { formatCount, formatDate, formatDayLong, fromLocalInput } from '../../../../lib/format'
 import type { TransferRow, TransferSortKey } from '../../../../features/transfers/model'
 import type { ListColumn } from '../../../../components/list'
 
@@ -54,7 +54,7 @@ export const columns: Array<ListColumn<TransferRow, TransferSortKey>> = [
     header: 'Dự kiến',
     sortKey: 'expectedOn',
     className: 'whitespace-nowrap',
-    value: ({ expectedOn }) => expectedOn && fromDateKey(expectedOn),
+    value: ({ expectedOn }) => expectedOn && fromLocalInput(expectedOn),
     cell: ({ expectedOn }) => expectedOn && formatDayLong(expectedOn),
   },
   {

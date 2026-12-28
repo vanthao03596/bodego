@@ -22,6 +22,10 @@ export const shopSchema = z.object({
   taxIncluded: z.boolean(),
   /** Whether it's added to them at checkout. Neither: there is none. */
   taxAdded: z.boolean(),
+  /** An IANA name. Every time is shown in it, wherever the customer is: see `useDates`. */
+  timezone: z.string(),
+  dateFormat: z.enum(['dd/MM/yyyy', 'dd-MM-yyyy', 'yyyy-MM-dd']),
+  timeFormat: z.enum(['24h', '12h']),
   /** Minutes to pay in advance before the order is cancelled. 0 if it never is. */
   payWithin: z.number(),
   categories: z.array(place),

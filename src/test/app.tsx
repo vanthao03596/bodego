@@ -142,6 +142,11 @@ export function fakeApi() {
         purchaseIncluded: false,
         purchaseInCost: false,
       }),
+      'GET /v1/regional-settings': () => ({
+        timezone: 'Asia/Ho_Chi_Minh',
+        dateFormat: 'dd/MM/yyyy',
+        timeFormat: '24h',
+      }),
       'GET /v1/list-settings': () => ({ views: [], columns: [] }),
       'GET /v1/orders': () => ({ items: [], total: 0, page: 1, pageSize: 1, pageCount: 0 }),
     } as Record<string, Handler>,

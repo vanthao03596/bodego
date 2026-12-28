@@ -1,10 +1,8 @@
 import { expect, test } from 'vitest'
 
 import {
-  arrival,
   formatFee,
   formatMinutes,
-  formatMoment,
   formatMoney,
   formatPhone,
   howLong,
@@ -19,13 +17,8 @@ test('money and percentages', () => {
   expect(percentOff(459_000, 549_000)).toBe(16)
 })
 
-test('days are those in Vietnam', () => {
-  const late = new Date('2026-12-27T18:30:00Z') // 28/12, 01:30 there.
-  expect(arrival({ minDays: 3, maxDays: 5 }, late)).toBe('31/12 – 2/1')
-  expect(arrival({ minDays: 1, maxDays: null }, late)).toBe('29/12')
-  expect(arrival({ minDays: null, maxDays: null }, late)).toBeUndefined()
+test('how long a delivery takes', () => {
   expect(howLong({ minDays: 3, maxDays: 5 })).toBe('3–5 ngày')
-  expect(formatMoment('2026-12-27T18:30:00Z')).toBe('28/12, 01:30')
 })
 
 test('how long there is to pay', () => {

@@ -1,4 +1,5 @@
 import { appConfig } from '../config/app'
+import { shopRegion } from './region'
 
 const { locale } = appConfig
 
@@ -14,26 +15,7 @@ const percent = new Intl.NumberFormat(locale, {
 })
 const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
 const share = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
-const date = new Intl.DateTimeFormat(locale, {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-})
-const month = new Intl.DateTimeFormat(locale, { month: 'numeric', year: 'numeric' })
-const shortDate = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'numeric' })
-const weekdayDate = new Intl.DateTimeFormat(locale, {
-  weekday: 'long',
-  day: '2-digit',
-  month: '2-digit',
-})
-const dateTime = new Intl.DateTimeFormat(locale, {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
+const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' })
 const list = new Intl.ListFormat(locale)
 const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
 
@@ -44,20 +26,27 @@ export const formatShare = (value: number) => share.format(value)
 export const formatList = (items: ReadonlyArray<string>) => list.format(items)
 /** The way people in Vietnam write their numbers. Others keep the country code. */
 export const formatPhone = (phone: string) => phone.replace(/^\+84(?=\d{9,10}$)/, '0')
-export const formatDate = (iso: string) => date.format(new Date(iso))
-export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
-
-/** A `YYYY-MM-DD` key as a local date (parsing it directly would read it as UTC). */
-export function fromDateKey(key: string) {
-  const [year, month, day] = key.split('-').map(Number)
-  return new Date(year, month - 1, day)
+export function formatDate(iso: string) {
+  const { clock, write } = shopRegion()
+  return write.date(clock.at(new Date(iso)))
 }
-export const formatDayShort = (key: string) => shortDate.format(fromDateKey(key))
+export function formatDateTime(iso: string) {
+  const { clock, write } = shopRegion()
+  return write.dateTime(clock.at(new Date(iso)))
+}
+
+/** A day of the calendar, `YYYY-MM-DD`. It has no zone, so it's the same day everywhere. */
+const calendarDay = (key: string) => new Date(`${key}T00:00Z`)
+export const formatDayShort = (key: string) => shopRegion().write.short(calendarDay(key))
 /** "27/12/2026" */
-export const formatDay = (key: string) => date.format(fromDateKey(key))
+export const formatDay = (key: string) => shopRegion().write.date(calendarDay(key))
 /** "12/2026" */
-export const formatMonth = (key: string) => month.format(fromDateKey(key))
-export const formatDayLong = (key: string) => weekdayDate.format(fromDateKey(key))
+export const formatMonth = (key: string) => shopRegion().write.month(calendarDay(key))
+/** "Chủ Nhật, 27/12" */
+export function formatDayLong(key: string) {
+  const day = calendarDay(key)
+  return `${weekday.format(day)}, ${shopRegion().write.dayMonth(day)}`
+}
 
 const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ['year', 365 * 86_400],
@@ -87,13 +76,16 @@ export function formatPoints(current: number, previous: number) {
   return points === 0 ? 'Không đổi' : `${points > 0 ? '+' : ''}${decimal.format(points)} điểm`
 }
 
-/** What a `DateField` with a time works with: local time, without a zone. */
-export function toLocalInput(iso: string | null) {
-  if (!iso) return ''
-  const date = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
+/** What a `DateField` with a time works with: the time in the shop, without a zone. */
+export const toLocalInput = (iso: string | null) =>
+  iso ? shopRegion().clock.at(new Date(iso)).toISOString().slice(0, 16) : ''
+
+/** The moment that such a text means. A day alone is its midnight. */
+export const fromLocalInput = (text: string) =>
+  shopRegion().clock.when(text.includes('T') ? text : `${text}T00:00`)
+
+/** Today in the shop, `YYYY-MM-DD`. The computer's own day may be another one. */
+export const today = () => toLocalInput(new Date().toISOString()).slice(0, 10)
 
 /**
  * The digits of a whole number, or null if it's none. Separators have to be where

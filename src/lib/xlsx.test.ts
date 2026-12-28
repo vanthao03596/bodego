@@ -17,8 +17,13 @@ it('keeps text as text, also a phone number or what looks like a formula', async
   expect(text).not.toContain('<f>')
 })
 
-it('writes numbers and local times the way Excel counts them', async () => {
-  const text = await sheet(330_000, new Date(2026, 0, 2), new Date(2026, 0, 2, 12), null)
+it("writes numbers and the shop's times the way Excel counts them", async () => {
+  const text = await sheet(
+    330_000,
+    new Date('2026-01-01T17:00Z'),
+    new Date('2026-01-02T05:00Z'),
+    null,
+  )
   expect(text).toContain('<v>330000</v>')
   expect(text).toContain('<c s="3"><v>46024</v></c><c s="4"><v>46024.5</v></c><c/>')
 })

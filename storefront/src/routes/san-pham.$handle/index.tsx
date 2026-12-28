@@ -15,10 +15,10 @@ import { CompareNext, CompareToggle } from '../../components/compare'
 import { useCart } from '../../components/cart-provider'
 import { CashIcon, SwapIcon, TruckIcon } from '../../components/icons'
 import { ProductCard, cardGrid } from '../../components/product-card'
-import { arrival, formatFee, formatMoney, howLong, percentOff } from '../../lib/format'
+import { formatFee, formatMoney, howLong, percentOff } from '../../lib/format'
 import { pageHead } from '../../lib/head'
 import type { Product } from '../../lib/shop'
-import { useShop } from '../../lib/use-shop'
+import { useDates, useShop } from '../../lib/use-shop'
 import { choose, findVariant, firstChoices, photoOf } from '../../lib/variants'
 import { getProduct } from '../../shop/products.functions'
 import { Gallery } from './-components/gallery'
@@ -57,6 +57,7 @@ function ProductPage() {
 
 function Details({ product, asked }: { product: Product; asked?: number }) {
   const { shop, site } = useShop()
+  const { arrival } = useDates()
   const { add, setOpen } = useCart()
   const router = useRouter()
   const [choices, setChoices] = useState(() => firstChoices(product, asked))

@@ -3,8 +3,10 @@ import { createRouter, isNotFound } from '@tanstack/react-router'
 
 import { NotFoundPanel, PendingPanel, RouteErrorPanel } from './components/boundaries'
 import { toast } from './components/toaster'
+import { regionQuery } from './features/regional/api'
 import { onForbidden, onUnauthorized } from './lib/api/http'
 import { auth } from './lib/auth/auth'
+import { applyRegion } from './lib/region'
 import { errorMessage } from './lib/utils'
 import { routeTree } from './routeTree.gen'
 
@@ -80,6 +82,13 @@ declare module '@tanstack/react-router' {
     router: typeof router
   }
 }
+
+// Someone may have changed the shop's time zone since the last page. The one that is open keeps
+// what it was shown with, or a time that is being typed there would mean another moment.
+router.subscribe('onBeforeLoad', ({ pathChanged }) => {
+  const region = queryClient.getQueryData(regionQuery.queryKey)
+  if (pathChanged && region) applyRegion(region)
+})
 
 // Whenever the signed-in user changes, in this tab or another one: drop
 // everything cached for the previous user and re-run the route guards. The
