@@ -41,4 +41,4 @@ generate: ## Regenerate internal/dbgen after changing db/
 	$(SQLC) generate
 
 image: ## Build the production image
-	docker build -t shop-admin -f Dockerfile ..
+	docker build $(BUILD_FLAGS) -t shop-admin -f Dockerfile ..
