@@ -90,7 +90,7 @@ internal/postgres/   connection pool, migrations and test databases
 - **Every operation has 10 seconds** (`requestTimeout`). Move longer work to a job.
 - **The frontend has to be on the same origin.** The dev server proxies `/v1`, `/auth`, `/images` and `/pay`, and the Docker image contains the built panel. Writes from other origins are blocked.
 
-`make test` starts a Postgres of its own for the tests, which keeps nothing. Each test gets a database in it.
+`make test` starts a Postgres of its own for the tests, which keeps nothing. Each test gets a database in it. `make race` also looks for memory that is used from two places at once, as GitHub does for every pull request.
 
 ## Deploy
 
