@@ -3,9 +3,9 @@
 **Everything a shop in Vietnam needs to sell online: a website for its customers, a panel for its
 staff, and the Go API behind both.**
 
-[![CI](https://github.com/vanthao03596/tanstack-admin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vanthao03596/tanstack-admin/actions/workflows/ci.yml)
-[![API](https://github.com/vanthao03596/tanstack-admin/actions/workflows/api.yml/badge.svg?branch=main)](https://github.com/vanthao03596/tanstack-admin/actions/workflows/api.yml)
-[![Storefront](https://github.com/vanthao03596/tanstack-admin/actions/workflows/storefront.yml/badge.svg?branch=main)](https://github.com/vanthao03596/tanstack-admin/actions/workflows/storefront.yml)
+[![CI](https://github.com/vanthao03596/bodego/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vanthao03596/bodego/actions/workflows/ci.yml)
+[![API](https://github.com/vanthao03596/bodego/actions/workflows/api.yml/badge.svg?branch=main)](https://github.com/vanthao03596/bodego/actions/workflows/api.yml)
+[![Storefront](https://github.com/vanthao03596/bodego/actions/workflows/storefront.yml/badge.svg?branch=main)](https://github.com/vanthao03596/bodego/actions/workflows/storefront.yml)
 
 [Quick start](#quick-start) · [Features](#features) · [How it's built](#how-its-built) ·
 [Deploy](#deploy) · [Contributing](CONTRIBUTING.md)
@@ -27,7 +27,7 @@ Vietnamese; the code and its documentation are in English.
 You need Node 24, pnpm, Go 1.27, make, and Docker running.
 
 ```sh
-git clone https://github.com/vanthao03596/tanstack-admin.git bodego
+git clone https://github.com/vanthao03596/bodego.git
 cd bodego/api
 make demo       # once: a database with example products, customers and orders
 make run        # the API, on http://localhost:8080
@@ -140,4 +140,5 @@ the checks that every pull request has to pass. The [API](api/README.md) and the
 
 ## License
 
-There is no license yet, so all rights are reserved.
+[MIT](LICENSE). The agent skills in `.agents/skills` come from other projects and belong to their
+authors.
