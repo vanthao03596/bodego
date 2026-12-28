@@ -7,8 +7,8 @@ import (
 )
 
 type returnNumbers struct {
-	Orders, Cancelled, Reached, Refused, Delivered, Returned, CancelledGoods, ReturnedGoods int64
-	Reason                                                                                  *string
+	Orders, Cancelled, Reached, Refused, Delivered, Returned, Exchanged, CancelledGoods, ReturnedGoods int64
+	Reason                                                                                             *string
 }
 
 type returnReport struct {
@@ -61,8 +61,8 @@ func checkOrderReports(t *testing.T, b *browser) {
 	for _, period := range []string{"range=30d", "range=90d", "range=90d&channelId=1", "from=" + shopDay(t, -300)} {
 		type rate struct{ Count, Of struct{ Current int64 } }
 		var overview struct {
-			Sales, Orders                struct{ Current int64 }
-			Returning, Refused, Returned rate
+			Sales, Orders                           struct{ Current int64 }
+			Returning, Refused, Returned, Exchanged rate
 		}
 		b.want(200, "GET", "/v1/dashboard/summary?"+period, "").decode(t, &overview)
 		var sales salesReport
@@ -73,6 +73,7 @@ func checkOrderReports(t *testing.T, b *browser) {
 			b.want(200, "GET", "/v1/reports/returns/export?by="+by+"&"+period, "").decode(t, &r)
 			n := r.Totals
 			if n.Refused != overview.Refused.Count.Current || n.Reached != overview.Refused.Of.Current || n.Returned != overview.Returned.Count.Current || n.Delivered != overview.Returned.Of.Current ||
+				n.Exchanged != overview.Exchanged.Count.Current || n.Returned != overview.Exchanged.Of.Current || n.Exchanged == 0 && period == "range=90d" ||
 				n.Orders-n.Cancelled != overview.Orders.Current || n.ReturnedGoods != sales.Totals.Returns {
 				t.Errorf("returns by %s %s: %+v, the overview says %+v", by, period, n, overview)
 			}
@@ -82,7 +83,7 @@ func checkOrderReports(t *testing.T, b *browser) {
 				sum.Cancelled += row.Cancelled
 				sum.CancelledGoods += row.CancelledGoods
 				sum.ReturnedGoods += row.ReturnedGoods
-				if row.Returned > row.Delivered || row.Refused > row.Reached || (row.Returned > 0) && row.Reason == nil {
+				if row.Returned > row.Delivered || row.Exchanged > row.Returned || row.Refused > row.Reached || (row.Returned > 0) && row.Reason == nil {
 					t.Errorf("returns by %s %s: %+v", by, period, row)
 				}
 			}
@@ -110,7 +111,7 @@ func checkOrderReports(t *testing.T, b *browser) {
 				t.Errorf("reasons %s: %+v of %d", period, row, units[row.Kind])
 			}
 		}
-		if len(units) != 3 && period == "range=90d" {
+		if len(units) != 4 && period == "range=90d" {
 			t.Errorf("reasons: %+v", reasons)
 		}
 
@@ -151,7 +152,7 @@ func checkOrderReports(t *testing.T, b *browser) {
 		}
 	}
 	for path, sorts := range map[string][]string{
-		"returns":   {"name", "orders", "cancelled", "refused", "returned", "cancelledGoods", "returnedGoods"},
+		"returns":   {"name", "orders", "cancelled", "refused", "returned", "exchanged", "cancelledGoods", "returnedGoods"},
 		"discounts": {"title", "code", "orders", "products", "shipping", "amount", "sales"},
 	} {
 		for _, sort := range sorts {
@@ -172,7 +173,7 @@ func channelOf(period string) string {
 
 func TestReturnDiscountAndCustomerReports(t *testing.T) {
 	app := newTestApp(t)
-	b, p, _ := openShopIn(t, app)
+	b, p, location := openShopIn(t, app)
 	b.want(201, "POST", "/v1/discounts", `{"title":"Ten","method":"code","kind":"amount_off_order","valueType":"fixed","value":10000,"startsAt":"2020-01-01T00:00:00Z","codes":["TEN","OTHER"]}`)
 	cancelled := place(t, b, draft(p.Variants[0].ID, 1, 1, ""))
 	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/cancel", cancelled.ID), `{"reason":"inventory","restock":true}`)
@@ -195,6 +196,15 @@ func TestReturnDiscountAndCustomerReports(t *testing.T) {
 	b.want(200, "GET", "/v1/reports/returns/reasons", "").decode(t, &reasons)
 	if fmt.Sprint(reasons.Items) != "[{cancelled inventory 1 1 1} {returned too_small 1 1 1}]" {
 		t.Errorf("reasons: %+v", reasons.Items)
+	}
+	// They get an L for the other one.
+	b.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/adjustments", p.Variants[1].InventoryItemID), fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":1,"reason":"received"}`, uuid.New(), location.ID))
+	b.want(200, "POST", path+"/returns", fmt.Sprintf(`{"key":"%s","shippingFee":0,"items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"too_small"}],"exchange":[{"variantId":%d,"quantity":1}]}`,
+		uuid.New(), sent.Fulfillments[0].ID, line, p.Variants[1].ID))
+	b.want(200, "GET", "/v1/reports/returns?by=product", "").decode(t, &r)
+	b.want(200, "GET", "/v1/reports/returns/reasons", "").decode(t, &reasons)
+	if n := r.Totals; n.Returned != 1 || n.Exchanged != 1 || fmt.Sprint(reasons.Items) != "[{cancelled inventory 1 1 1} {exchanged too_small 1 1 1} {returned too_small 1 1 1}]" {
+		t.Errorf("one returned and one exchanged: %+v, %+v", n, reasons.Items)
 	}
 	var d discountReport
 	b.want(200, "GET", "/v1/reports/discounts?sort=code", "").decode(t, &d)

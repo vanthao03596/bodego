@@ -2,10 +2,12 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { useState } from 'react'
+import type { ComponentProps } from 'react'
 import { z } from 'zod'
 
 import { Button, buttonLook } from '../components/button'
 import { ChatIcon } from '../components/icons'
+import { OrderReturns } from '../components/order-returns'
 import {
   OrderAddress,
   OrderItems,
@@ -15,9 +17,9 @@ import {
 } from '../components/order-view'
 import { phoneProblem } from '../lib/format'
 import { pageHead } from '../lib/head'
-import type { Order } from '../lib/shop'
+import type { Order, ReturnRequest } from '../lib/shop'
 import { useShop } from '../lib/use-shop'
-import { findOrder } from '../shop/orders.functions'
+import { askReturnOfFound, findOrder } from '../shop/orders.functions'
 
 export const Route = createFileRoute('/tra-cuu-don')({
   // The order's number, for links. A phone number has no place in an address.
@@ -33,7 +35,8 @@ function LookupPage() {
   const [phone, setPhone] = useState('')
   const [tried, setTried] = useState(false)
   const [problem, setProblem] = useState<string>()
-  const [order, setOrder] = useState<Order>()
+  /** With what it was found by: the fields can say something else by now. */
+  const [found, setFound] = useState<{ order: Order; by: { number: string; phone: string } }>()
 
   const numberError = tried && !number.trim() ? 'Nhập mã đơn, ví dụ 1142.' : undefined
   const phoneError = tried
@@ -47,12 +50,23 @@ function LookupPage() {
     setProblem(undefined)
     if (!number.trim() || phoneProblem(phone)) return
     try {
-      const result = await findOrder({ data: { number, phone } })
-      setOrder(result.ok ? result.value : undefined)
+      const by = { number, phone }
+      const result = await findOrder({ data: by })
+      setFound(result.ok ? { order: result.value, by } : undefined)
       if (!result.ok) setProblem(result.message)
     } catch {
       setProblem('Chưa kết nối được. Kiểm tra mạng rồi thử lại.')
     }
+  }
+
+  const ask = async (request: ReturnRequest) => {
+    if (!found) return undefined
+    const { by } = found
+    const result = await askReturnOfFound({ data: { ...by, request } })
+    // After a refusal, something about the order changed.
+    const now = result.ok ? result : await findOrder({ data: by })
+    if (now.ok) setFound({ order: now.value, by })
+    return result.ok ? undefined : result
   }
 
   return (
@@ -97,12 +111,12 @@ function LookupPage() {
           {problem}
         </p>
       </form>
-      {order && <Found order={order} />}
+      {found && <Found order={found.order} ask={ask} />}
     </main>
   )
 }
 
-function Found({ order }: { order: Order }) {
+function Found({ order, ask }: ComponentProps<typeof OrderReturns>) {
   const { site } = useShop()
   const state = orderState(order)
   const when = useOrderArrival(order)
@@ -117,6 +131,7 @@ function Found({ order }: { order: Order }) {
         )}
       </div>
       <OrderTimeline order={order} />
+      <OrderReturns order={order} ask={ask} />
       <OrderItems order={order} />
       <OrderAddress address={order.address} />
       {site.zalo && (

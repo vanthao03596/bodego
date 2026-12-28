@@ -82,6 +82,7 @@ const openReturn: Order['returns'][number] = {
   id: 41,
   name: '#1001-R1',
   status: 'open',
+  online: false,
   declineReason: null,
   shippingFee: 0,
   createdAt: '2026-01-04T00:00:00Z',
@@ -333,6 +334,7 @@ describe('a parcel on its way', () => {
         createdAt: '2026-01-03T00:00:00Z',
         deliveryStatus,
         deliveryChangedAt: null,
+        returnUntil: null,
         lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2 }],
       },
     ],
@@ -420,18 +422,30 @@ describe('changes to a placed order', () => {
     })
   })
 
-  it('approves a return that a customer asked for', async () => {
+  it('approves a return that a customer asked for on the website', async () => {
     const user = userEvent.setup()
     api.on['GET /v1/orders/1'] = () => ({
       ...order,
-      returns: [{ ...openReturn, status: 'requested' }],
+      returns: [{ ...openReturn, status: 'requested', online: true }],
     })
     api.on['POST /v1/orders/1/returns/41/approve'] = () => ({ ...order, returns: [openReturn] })
     await openApp('/orders/1')
-    await button('Từ chối')
+    await screen.findByText('Khách gửi từ trang bán hàng lúc 07:00 04/01/2026')
     expect(screen.queryByRole('button', { name: 'Nhận hàng' })).toBeNull()
+    // Whoever declines it is told who reads the reason.
+    await user.click(await button('Từ chối'))
+    await screen.findByText('Khách đọc được lý do này ở trang đơn hàng.')
+    await user.click(await button('Hủy'))
     await user.click(await button('Duyệt'))
+    const dialog = await screen.findByRole('dialog', { name: 'Duyệt #1001-R1?' })
+    const fee = within(dialog).getByRole('textbox', { name: 'Phí gửi trả khách chịu' })
+    await user.clear(fee)
+    await user.type(fee, '30000')
+    await user.click(within(dialog).getByRole('button', { name: 'Duyệt' }))
     await button('Nhận hàng')
+    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+      shippingFee: 30_000,
+    })
   })
 
   it('says so after everything is handed over', async () => {
@@ -467,6 +481,7 @@ describe('returns and exchanges', () => {
     createdAt: '2026-01-03T00:00:00Z',
     deliveryStatus: 'delivered',
     deliveryChangedAt: null,
+    returnUntil: '2026-01-10T17:00:00Z',
     lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2 }],
   }
   const lines = [{ ...order.lines[0], productId: 4, properties: { Note: 'For An' } }]
@@ -525,6 +540,8 @@ describe('returns and exchanges', () => {
     const user = userEvent.setup()
     api.on['POST /v1/orders/1/returns/preview'] = () => settlement
     const dialog = await startReturn(user)
+    // The last day is over, which stops only the customer.
+    within(dialog).getByText(/đã hết hạn đổi trả ngày 10\/01\/2026/)
     const fee = within(dialog).getByLabelText('Phí nhập lại kho')
     await user.type(fee, 'ten')
     expect(fee).toHaveProperty('value', '')

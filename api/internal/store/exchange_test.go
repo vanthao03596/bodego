@@ -106,7 +106,7 @@ func TestExchangePrices(t *testing.T) {
 			FROM exchange_line WHERE return_id = $1`, id); got != c.exchange {
 			t.Errorf("%s: %s, muốn %s", c.name, got, c.exchange)
 		}
-		if err := s.AnswerReturn(ctx, id, false, "", 0); err != nil {
+		if err := s.DeclineReturn(ctx, id, "", 0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -156,7 +156,7 @@ func TestExchangeHoldsStock(t *testing.T) {
 	back.Requested = true
 	asked := must[int64](t)(s.CreateReturn(ctx, s.key(t), back, 0))
 	check("khách mới xin", "1/0")
-	if err := s.AnswerReturn(ctx, asked, true, "", 0); err != nil {
+	if err := s.ApproveReturn(ctx, asked, nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	check("đã duyệt", "0/1")

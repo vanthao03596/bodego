@@ -19,10 +19,10 @@ export function Promises({ shop, site }: { shop: Shop; site: Site }) {
           {way.freeFrom !== null && `, miễn phí cho đơn từ ${formatMoney(way.freeFrom)}`}
         </Point>
       )}
-      {site.returnDays > 0 && (
+      {shop.returnDays > 0 && (
         <Point
           icon={<SwapIcon width={24} height={24} />}
-          title={`Đổi trả trong ${site.returnDays} ngày`}
+          title={`Đổi trả trong ${shop.returnDays} ngày`}
         >
           Tính từ lúc nhận hàng
         </Point>

@@ -717,8 +717,8 @@ func TestDemoShop(t *testing.T) {
 	// Each number on the to-do list opens a list with exactly that many rows.
 	var todo struct {
 		Orders struct {
-			ToShip, LateToShip, Unpaid, DeliveredUnpaid, Owed, OpenReturns, RefusedReturns, AbandonedCarts int
-			LateUntil                                                                                      string
+			ToShip, LateToShip, Unpaid, DeliveredUnpaid, Owed, OpenReturns, RefusedReturns, AskedReturns, AbandonedCarts int
+			LateUntil                                                                                                    string
 		}
 		Stock struct {
 			Low, Idle int
@@ -742,7 +742,7 @@ func TestDemoShop(t *testing.T) {
 	for path, want := range map[string]int{
 		"orders?needs=shipping": todo.Orders.ToShip, "orders?needs=shipping&to=" + todo.Orders.LateUntil: todo.Orders.LateToShip,
 		"orders?needs=payment": todo.Orders.Unpaid, "orders?needs=payment&delivery=delivered": todo.Orders.DeliveredUnpaid,
-		"orders?needs=refund": todo.Orders.Owed, "orders?needs=return": todo.Orders.OpenReturns, "orders?needs=return&delivery=refused": todo.Orders.RefusedReturns,
+		"orders?needs=refund": todo.Orders.Owed, "orders?needs=return": todo.Orders.OpenReturns, "orders?needs=return&delivery=refused": todo.Orders.RefusedReturns, "orders?needs=answer": todo.Orders.AskedReturns,
 		"draft-orders?kind=abandoned": todo.Orders.AbandonedCarts, "inventory?low=true": todo.Stock.Low, "inventory?idle=true": todo.Stock.Idle,
 	} {
 		var list struct{ Total int }

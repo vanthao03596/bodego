@@ -142,6 +142,7 @@ export function fakeApi() {
         purchaseIncluded: false,
         purchaseInCost: false,
       }),
+      'GET /v1/return-settings': () => ({ days: 0, online: true }),
       'GET /v1/regional-settings': () => ({
         timezone: 'Asia/Ho_Chi_Minh',
         dateFormat: 'dd/MM/yyyy',

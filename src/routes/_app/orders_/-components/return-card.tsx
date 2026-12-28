@@ -11,7 +11,7 @@ import { returnReasonName, returnStatusBadge } from '../../../../features/orders
 import type { Order } from '../../../../features/orders/model'
 import { variantName } from '../../../../features/products/model'
 import { useCan } from '../../../../lib/auth/auth'
-import { formatCount } from '../../../../lib/format'
+import { formatCount, formatDateTime } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { errorMessage } from '../../../../lib/utils'
 import { Row, Rows } from './rows'
@@ -21,14 +21,21 @@ interface ReturnCardProps {
   record: Order['returns'][number]
   onReceive: () => void
   onExchange: () => void
+  onApprove: () => void
   onDecline: () => void
 }
 
-export function ReturnCard({ order, record, onReceive, onExchange, onDecline }: ReturnCardProps) {
+export function ReturnCard({
+  order,
+  record,
+  onReceive,
+  onExchange,
+  onApprove,
+  onDecline,
+}: ReturnCardProps) {
   const canReturn = useCan('orders.return')
   const [closing, setClosing] = useState(false)
   const closeReturn = useMutation(orderActions.closeReturn(order.id, record.id))
-  const approve = useMutation(orderActions.approveReturn(order.id, record.id))
   const isOpen = record.status === 'open'
   const [statusLabel, statusTone] = returnStatusBadge(record.status)
   const exchanged = record.exchange.length > 0
@@ -64,22 +71,8 @@ export function ReturnCard({ order, record, onReceive, onExchange, onDecline }: 
               <Badge tone={statusTone}>{statusLabel}</Badge>
               {canReturn && record.status === 'requested' && (
                 <>
-                  <Button disabled={approve.isPending} onClick={onDecline}>
-                    Từ chối
-                  </Button>
-                  <Button
-                    variant="primary"
-                    disabled={approve.isPending}
-                    onClick={() =>
-                      approve.mutate(
-                        {},
-                        {
-                          onSuccess: () => toast.success(`Đã duyệt ${record.name}.`),
-                          onError: (error) => toast.error(errorMessage(error)),
-                        },
-                      )
-                    }
-                  >
+                  <Button onClick={onDecline}>Từ chối</Button>
+                  <Button variant="primary" onClick={onApprove}>
                     Duyệt
                   </Button>
                 </>
@@ -89,6 +82,11 @@ export function ReturnCard({ order, record, onReceive, onExchange, onDecline }: 
         }
       />
       <Rows>
+        {record.online && (
+          <p className="text-muted-foreground">
+            Khách gửi từ trang bán hàng lúc {formatDateTime(record.createdAt)}
+          </p>
+        )}
         {record.lines.map((line) => (
           <Row
             key={line.id}

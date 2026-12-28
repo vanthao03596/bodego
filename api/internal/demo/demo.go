@@ -127,7 +127,8 @@ func (d *shop) settings(ctx context.Context) error {
 		    ('Quốc tế', 'Giao quốc tế', 'weight', NULL, 7, 14)) AS m(zone, name, basis, free_from, min_days, max_days) ON m.zone = z.name;
 		INSERT INTO shipping_rate (method_id, from_value, price) SELECT m.id, r.from_value, r.price FROM shipping_method m JOIN (VALUES
 		    ('Giao tiêu chuẩn', 0, 30000), ('Giao nhanh', 0, 50000), ('Giao quốc tế', 0, 350000), ('Giao quốc tế', 1001, 600000)) AS r(name, from_value, price) USING (name);
-		INSERT INTO customer_group (name, min_orders) VALUES ('Khách quen', 3), ('VIP', NULL)`)
+		INSERT INTO customer_group (name, min_orders) VALUES ('Khách quen', 3), ('VIP', NULL);
+		UPDATE return_setting SET days = 7`)
 }
 
 func (d *shop) products(ctx context.Context) error {
@@ -403,7 +404,22 @@ func (d *shop) unfinished(ctx context.Context) error {
 	if err := d.purchases(ctx, items); err != nil {
 		return err
 	}
-	_, err := d.SetAside(ctx, uuid.New().String(), d.location, items[4], 3, "quality_check", 0)
+	if _, err := d.SetAside(ctx, uuid.New().String(), d.location, items[4], 3, "quality_check", 0); err != nil {
+		return err
+	}
+	return d.ask(ctx)
+}
+
+// ask has the customer whose parcel arrived last ask on the website for their money back, which nobody has answered.
+func (d *shop) ask(ctx context.Context) error {
+	var id int64
+	item := store.ReturnItem{Quantity: 1, Reason: "not_as_described", Note: "Màu ngoài đời đậm hơn trong ảnh"}
+	if err := d.DB.QueryRow(ctx, `SELECT l.order_id, r.fulfillment_id, r.fulfillment_order_line_id FROM returnable_line r JOIN order_line l ON l.id = r.order_line_id JOIN fulfillment f ON f.id = r.fulfillment_id
+		WHERE f.delivery_status = 'delivered' AND r.returnable > 0 AND NOT EXISTS (SELECT 1 FROM order_return WHERE order_id = l.order_id)
+		ORDER BY f.delivery_changed_at DESC, 2, 3 LIMIT 1`).Scan(&id, &item.FulfillmentID, &item.FulfillmentOrderLineID); err != nil {
+		return err
+	}
+	_, err := d.CreateReturn(ctx, uuid.New().String(), store.NewReturn{OrderID: id, Requested: true, Online: true, Items: []store.ReturnItem{item}}, 0)
 	return err
 }
 

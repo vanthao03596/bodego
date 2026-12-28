@@ -105,7 +105,7 @@ function OrdersLayout() {
   // The open tab already says what its own filter does. Under one of the person's own, all show.
   const open = saved ? tabs[0] : tab
   const applied: Array<AppliedFilter> = []
-  if (saved && needs) {
+  if (needs && needs !== open.search.needs) {
     applied.push({ label: 'Việc cần làm', value: orderNeedLabels[needs], params: ['needs'] })
   }
   if (state) {

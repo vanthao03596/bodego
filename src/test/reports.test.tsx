@@ -441,6 +441,7 @@ describe('the report on returns', () => {
     refused: 1,
     delivered: 19,
     returned: 3,
+    exchanged: 1,
     cancelledGoods: 200_000,
     returnedGoods: 300_000,
     reason: 'too_small',
@@ -462,7 +463,7 @@ describe('the report on returns', () => {
     // Of the orders placed, those that arrived and those that were taken.
     expect(text).toContain('2 (8%)')
     expect(text).toContain('1 (5%)')
-    expect(text).toMatch(/3 \(15,8%\)/)
+    expect(text).toMatch(/3 \(15,8%\)1 \(33,3%\)/) // Exchanges are a part of what came back.
     expect(text).toContain('Quá nhỏ')
     await user.click(link)
     await waitFor(() => expect(router.state.location.pathname).toBe('/orders'))
@@ -477,6 +478,7 @@ describe('the report on returns', () => {
       ...whole([
         { kind: 'cancelled', reason: 'unpaid', orders: 1, quantity: 1, of: 4 },
         { kind: 'returned', reason: 'too_small', orders: 2, quantity: 3, of: 3 },
+        { kind: 'exchanged', reason: 'too_small', orders: 1, quantity: 1, of: 1 },
       ]),
       ...period,
     })
@@ -484,6 +486,8 @@ describe('the report on returns', () => {
     await user.click(await screen.findByRole('link', { name: 'Lý do' }))
     const reason = await screen.findByText('Quá hạn thanh toán')
     expect(reason.closest('tr')?.textContent).toContain('25%')
+    screen.getByText('Trả lấy tiền')
+    screen.getByText('Đổi hàng')
   })
 })
 

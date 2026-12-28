@@ -17,22 +17,26 @@ export function Todo({ todo: { orders, stock } }: { todo: DashboardTodo }) {
         label: 'Đơn chờ giao',
         count: orders.toShip,
         link: needing('shipping'),
-        urgent: {
-          count: orders.lateToShip,
-          text: `${formatCount(orders.lateToShip)} đơn từ ${formatDayShort(orders.lateUntil)} về trước`,
-          link: { to: '/orders', search: { needs: 'shipping', to: orders.lateUntil } },
-        },
+        urgent: [
+          {
+            count: orders.lateToShip,
+            text: `${formatCount(orders.lateToShip)} đơn từ ${formatDayShort(orders.lateUntil)} về trước`,
+            link: { to: '/orders', search: { needs: 'shipping', to: orders.lateUntil } },
+          },
+        ],
       },
       {
         label: 'Đơn chờ thu tiền',
         count: orders.unpaid,
         amount: orders.unpaidAmount,
         link: needing('payment'),
-        urgent: {
-          count: orders.deliveredUnpaid,
-          text: `${formatCount(orders.deliveredUnpaid)} đơn đã giao: ${formatMoney(orders.deliveredUnpaidAmount)}`,
-          link: { to: '/orders', search: { needs: 'payment', delivery: 'delivered' } },
-        },
+        urgent: [
+          {
+            count: orders.deliveredUnpaid,
+            text: `${formatCount(orders.deliveredUnpaid)} đơn đã giao: ${formatMoney(orders.deliveredUnpaidAmount)}`,
+            link: { to: '/orders', search: { needs: 'payment', delivery: 'delivered' } },
+          },
+        ],
       },
       {
         label: 'Khách chờ hoàn tiền',
@@ -44,11 +48,18 @@ export function Todo({ todo: { orders, stock } }: { todo: DashboardTodo }) {
         label: 'Đơn đang trả hàng',
         count: orders.openReturns,
         link: needing('return'),
-        urgent: {
-          count: orders.refusedReturns,
-          text: `${formatCount(orders.refusedReturns)} đơn khách không nhận`,
-          link: { to: '/orders', search: { needs: 'return', delivery: 'refused' } },
-        },
+        urgent: [
+          {
+            count: orders.askedReturns,
+            text: `${formatCount(orders.askedReturns)} đơn chờ duyệt`,
+            link: needing('answer'),
+          },
+          {
+            count: orders.refusedReturns,
+            text: `${formatCount(orders.refusedReturns)} đơn khách không nhận`,
+            link: { to: '/orders', search: { needs: 'return', delivery: 'refused' } },
+          },
+        ],
       },
       {
         label: 'Giỏ hàng bỏ dở',
@@ -85,11 +96,11 @@ interface TodoItemProps {
   count: number
   amount?: number
   link: TodoLink
-  /** The part of them that can't wait. */
-  urgent?: { count: number; text: string; link: TodoLink }
+  /** The parts of them that can't wait. */
+  urgent?: Array<{ count: number; text: string; link: TodoLink }>
 }
 
-function TodoItem({ label, count, amount, link, urgent }: TodoItemProps) {
+function TodoItem({ label, count, amount, link, urgent = [] }: TodoItemProps) {
   return (
     <li
       className={cn(
@@ -106,14 +117,17 @@ function TodoItem({ label, count, amount, link, urgent }: TodoItemProps) {
         {amount !== undefined && count > 0 && (
           <span className="block text-muted-foreground">{formatMoney(amount)}</span>
         )}
-        {urgent && urgent.count > 0 && (
-          <Link
-            {...urgent.link}
-            className="relative block font-medium text-warning hover:underline pointer-coarse:py-2"
-          >
-            {urgent.text}
-          </Link>
-        )}
+        {urgent
+          .filter((part) => part.count > 0)
+          .map((part) => (
+            <Link
+              key={part.text}
+              {...part.link}
+              className="relative block font-medium text-warning hover:underline pointer-coarse:py-2"
+            >
+              {part.text}
+            </Link>
+          ))}
       </div>
       <span className={cn('text-lg tabular-nums lg:text-2xl', count > 0 && 'font-semibold')}>
         {formatCount(count)}

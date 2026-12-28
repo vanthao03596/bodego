@@ -32,6 +32,7 @@ import (
 	"github.com/vanthao03596/tanstack-admin/api/internal/postgres"
 	"github.com/vanthao03596/tanstack-admin/api/internal/purchasing"
 	"github.com/vanthao03596/tanstack-admin/api/internal/regional"
+	"github.com/vanthao03596/tanstack-admin/api/internal/returns"
 	"github.com/vanthao03596/tanstack-admin/api/internal/shipping"
 	"github.com/vanthao03596/tanstack-admin/api/internal/staff"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
@@ -160,6 +161,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	shipping.Register(api, pool)
 	tax.Register(api, pool)
 	regional.Register(api, pool)
+	returns.Register(api, pool)
 	staff.Register(api, pool)
 	activity.Register(api, pool)
 	listing.Register(api, pool)

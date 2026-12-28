@@ -47,6 +47,7 @@ export const activitySubjectLabels = {
   locations: 'địa điểm',
   'tax-settings': 'cài đặt thuế',
   'regional-settings': 'múi giờ và ngày giờ',
+  'return-settings': 'cài đặt đổi trả',
   suppliers: 'nhà cung cấp',
   'purchase-orders': 'đơn nhập hàng',
   // Only exported: they have a history of their own.
@@ -202,6 +203,8 @@ const fieldLabels: Record<string, string> = {
   timezone: 'Múi giờ',
   dateFormat: 'Kiểu ngày',
   timeFormat: 'Kiểu giờ',
+  days: 'Số ngày đổi trả',
+  online: 'Khách gửi yêu cầu trên trang bán hàng',
   quantity: 'Số lượng',
   lines: 'Sản phẩm',
   charges: 'Chi phí và giảm giá',

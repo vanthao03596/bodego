@@ -205,9 +205,9 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                   {way.freeFrom !== null && `, miễn phí cho đơn từ ${formatMoney(way.freeFrom)}`}.
                 </Fact>
               )}
-              {site.returnDays > 0 && (
+              {shop.returnDays > 0 && (
                 <Fact icon={<SwapIcon width={20} height={20} />}>
-                  Đổi trả trong {site.returnDays} ngày
+                  Đổi trả trong {shop.returnDays} ngày
                 </Fact>
               )}
               <Fact icon={<CashIcon width={20} height={20} />}>
@@ -238,8 +238,8 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                         {howLong(one) && `, ${howLong(one)}`}
                       </li>
                     ))}
-                    {site.returnDays > 0 && (
-                      <li>Đổi trả trong {site.returnDays} ngày từ lúc nhận hàng</li>
+                    {shop.returnDays > 0 && (
+                      <li>Đổi trả trong {shop.returnDays} ngày từ lúc nhận hàng</li>
                     )}
                   </ul>
                   <p>

@@ -19,6 +19,7 @@ import {
   ProductsIcon,
   PurchaseOrdersIcon,
   ReportsIcon,
+  ReturnsIcon,
   RolesIcon,
   ShippingIcon,
   SpecsIcon,
@@ -112,6 +113,7 @@ const settingsNavigation = linkOptions([
   { to: '/shipping', label: 'Vận chuyển', icon: ShippingIcon },
   { to: '/locations', label: 'Địa điểm', icon: LocationsIcon },
   { to: '/taxes', label: 'Thuế', icon: TaxesIcon },
+  { to: '/return-policy', label: 'Đổi trả', icon: ReturnsIcon },
   { to: '/regional', label: 'Ngày giờ', icon: ClockIcon },
 ])
 

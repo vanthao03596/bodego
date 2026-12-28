@@ -283,6 +283,36 @@ export function TrackingDialog({
   )
 }
 
+export function ApproveDialog({
+  order,
+  record,
+  onClose,
+}: DialogProps & { record: Order['returns'][number] }) {
+  const { amount, field } = useAmount(record.shippingFee)
+  const approve = useMutation(orderActions.approveReturn(order.id, record.id))
+  return (
+    <FormDialog
+      title={`Duyệt ${record.name}?`}
+      submitLabel="Duyệt"
+      pending={approve.isPending}
+      error={approve.error}
+      disabled={Number.isNaN(amount)}
+      onSubmit={() =>
+        approve.mutate({ shippingFee: amount }, closeWith(onClose, `Đã duyệt ${record.name}.`))
+      }
+      onClose={onClose}
+    >
+      <p className="text-sm text-muted-foreground">
+        {record.exchange.length > 0
+          ? 'Hàng đổi được giữ ngay cho khách. Khi hàng cũ về, bấm Nhận hàng để gửi hàng đổi.'
+          : 'Khi hàng về, bấm Nhận hàng để hoàn tiền cho khách.'}
+        {record.online && ' Khách xem được phiếu và phí gửi trả ở trang đơn hàng.'}
+      </p>
+      <NumberField label="Phí gửi trả khách chịu" hint="Trừ vào tiền hàng trả." {...field} />
+    </FormDialog>
+  )
+}
+
 export function DeclineDialog({
   order,
   record,
@@ -305,7 +335,11 @@ export function DeclineDialog({
       <TextField
         label="Lý do"
         maxLength={500}
-        hint="Chỉ để lưu nội bộ, không gửi cho khách."
+        hint={
+          record.online
+            ? 'Khách đọc được lý do này ở trang đơn hàng.'
+            : 'Chỉ để lưu nội bộ, không gửi cho khách.'
+        }
         value={reason}
         onChange={(event) => setReason(event.target.value)}
       />

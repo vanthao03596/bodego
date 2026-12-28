@@ -18,6 +18,7 @@ import (
 
 // Order is an order as its customer sees it.
 type Order struct {
+	ID            int64            `json:"-"`
 	Number        string           `json:"number"`
 	PlacedAt      time.Time        `json:"placedAt"`
 	CancelledAt   *time.Time       `json:"cancelledAt"`
@@ -28,7 +29,7 @@ type Order struct {
 	Address       customer.Address `json:"address" doc:"Only the ward and the city for someone who looked the order up."`
 	Lines         []OrderLine      `json:"lines" nullable:"false"`
 	Parcels       []Parcel         `json:"parcels" nullable:"false"`
-	Shipped       bool             `json:"shipped" doc:"Whether everything is on its way."`
+	Shipped       bool             `json:"shipped" doc:"Whether everything is on its way, apart from what they get in exchange."`
 	ShippingName  string           `json:"shippingName"`
 	MinDays       *int64           `json:"minDays"`
 	MaxDays       *int64           `json:"maxDays"`
@@ -38,6 +39,10 @@ type Order struct {
 	TaxTotal      int64            `json:"taxTotal"`
 	TaxIncluded   bool             `json:"taxIncluded"`
 	Total         int64            `json:"total"`
+	CurrentTotal  int64            `json:"currentTotal" doc:"Without what came back or was taken off."`
+	ReturnUntil   *time.Time       `json:"returnUntil" db:"-" doc:"When the time to ask for what is in returnable is over."`
+	Returnable    []Returnable     `json:"returnable" nullable:"false" db:"-" doc:"What the customer can ask to return now."`
+	Returns       []Return         `json:"returns" nullable:"false" db:"-"`
 }
 
 // OrderLine is one product in an order.
@@ -45,6 +50,8 @@ type OrderLine struct {
 	Title        string     `json:"title"`
 	VariantTitle string     `json:"variantTitle"`
 	Quantity     int64      `json:"quantity"`
+	Returned     int64      `json:"returned" doc:"Units that came back."`
+	Removed      int64      `json:"removed" doc:"Units that were taken off before they were sent."`
 	UnitPrice    int64      `json:"unitPrice"`
 	ImageID      *uuid.UUID `json:"imageId"`
 }
@@ -58,7 +65,8 @@ type Parcel struct {
 	ChangedAt      *time.Time `json:"changedAt"`
 }
 
-type lookupBody struct {
+// Lookup is what a customer knows about their order.
+type Lookup struct {
 	Number string `json:"number" minLength:"1" maxLength:"20"`
 	Phone  string `json:"phone" minLength:"1" maxLength:"30"`
 }
@@ -67,8 +75,14 @@ func (s *service) registerOrders(api huma.API) {
 	handle(api, http.MethodGet, "/carts/{id}/order", "Get the order a cart became", func(ctx context.Context, in *cartID) (*rest.Output[Order], error) {
 		return rest.Reply(s.orderOf(ctx, in.ID))
 	})
-	handle(api, http.MethodPost, "/orders/lookup", "Find an order by its number and phone number", func(ctx context.Context, in *rest.Input[lookupBody]) (*rest.Output[Order], error) {
+	handle(api, http.MethodPost, "/orders/lookup", "Find an order by its number and phone number", func(ctx context.Context, in *rest.Input[Lookup]) (*rest.Output[Order], error) {
 		return rest.Reply(s.lookup(ctx, in.Body))
+	})
+	handle(api, http.MethodPost, "/carts/{id}/order/returns", "Ask to return or exchange a part of the order a cart became", func(ctx context.Context, in *cartInput[ReturnRequest]) (*rest.Output[Order], error) {
+		return rest.Reply(s.askReturn(ctx, in.Body, func() (Order, error) { return s.orderOf(ctx, in.ID) }))
+	})
+	handle(api, http.MethodPost, "/orders/lookup/returns", "Ask to return or exchange a part of an order found by its number and phone number", func(ctx context.Context, in *rest.Input[lookupReturn]) (*rest.Output[Order], error) {
+		return rest.Reply(s.askReturn(ctx, in.Body.ReturnRequest, func() (Order, error) { return s.lookup(ctx, in.Body.Lookup) }))
 	})
 }
 
@@ -76,7 +90,7 @@ func (s *service) orderOf(ctx context.Context, cart string) (Order, error) {
 	return s.order(ctx, `o.cart_id = $1 AND NOT EXISTS (SELECT 1 FROM cart WHERE id = $1 AND draft)`, cart)
 }
 
-func (s *service) lookup(ctx context.Context, in lookupBody) (Order, error) {
+func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
 	number := "#" + strings.TrimLeft(strings.TrimSpace(in.Number), "#")
 	phone, err := customer.NormalizePhone(in.Phone)
 	if err != nil {
@@ -100,19 +114,24 @@ func (s *service) lookup(ctx context.Context, in lookupBody) (Order, error) {
 
 func (s *service) order(ctx context.Context, where string, args ...any) (Order, error) {
 	out, err := rest.Row[Order](ctx, s.pool, `
-		SELECT o.number, o.created_at AS placed_at, o.cancelled_at,
+		SELECT o.id, o.number, o.created_at AS placed_at, o.cancelled_at,
 		  coalesce((SELECT payment_method FROM cart WHERE id = o.cart_id), '') AS payment_method,
 		  b.balance >= 0 AND b.paid > 0 AS paid, greatest(0, -b.balance) AS due,
 		  CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS pay_by, coalesce(o.shipping_address, '{}') AS address,
 		  (SELECT coalesce(json_agg(json_build_object('title', l.title, 'variantTitle', CASE WHEN l.variant_title = 'Default Title' THEN '' ELSE coalesce(l.variant_title, '') END,
-		     'quantity', l.quantity, 'unitPrice', l.unit_price,
+		     'quantity', l.quantity, 'returned', x.returned, 'removed', x.removed, 'unitPrice', l.unit_price,
 		     'imageId', coalesce(v.image_id, (SELECT image_id FROM product_image WHERE product_id = l.product_id ORDER BY position LIMIT 1))) ORDER BY l.id), '[]')
-		   FROM order_line l LEFT JOIN product_variant v ON v.id = l.variant_id WHERE l.order_id = o.id) AS lines,
+		   FROM order_line l LEFT JOIN product_variant v ON v.id = l.variant_id
+		   CROSS JOIN LATERAL (SELECT coalesce(sum(quantity) FILTER (WHERE return_line_id IS NOT NULL), 0) AS returned, coalesce(sum(quantity) FILTER (WHERE return_line_id IS NULL), 0) AS removed
+		     FROM refund_line WHERE order_line_id = l.id) x
+		   WHERE l.order_id = o.id) AS lines,
 		  (SELECT coalesce(json_agg(json_build_object('carrier', coalesce(f.carrier, ''), 'trackingNumber', coalesce(f.tracking_number, ''),
 		     'status', f.delivery_status, 'sentAt', f.created_at, 'changedAt', f.delivery_changed_at) ORDER BY f.id), '[]')
 		   FROM fulfillment f WHERE f.order_id = o.id) AS parcels,
-		  o.fulfillment_status = 'fulfilled' AS shipped, coalesce(x.title, '') AS shipping_name, m.min_days, m.max_days,
-		  o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.tax_included, o.total
+		  o.fulfillment_status = 'fulfilled' OR (o.fulfillment_status = 'partially_fulfilled' AND NOT EXISTS (
+		    SELECT 1 FROM fulfillment_order f JOIN fulfillment_order_line w ON w.fulfillment_order_id = f.id
+		    WHERE f.order_id = o.id AND w.remaining_quantity > 0 AND NOT EXISTS (SELECT 1 FROM exchange_line WHERE order_line_id = w.order_line_id))) AS shipped, coalesce(x.title, '') AS shipping_name, m.min_days, m.max_days,
+		  o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint
 		FROM orders o JOIN order_balance b ON b.order_id = o.id
 		LEFT JOIN LATERAL (SELECT title, shipping_method_id FROM order_shipping_line WHERE order_id = o.id ORDER BY id LIMIT 1) x ON true
 		LEFT JOIN shipping_method m ON m.id = x.shipping_method_id
@@ -122,7 +141,10 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 	} else if out.PayBy != nil {
 		*out.PayBy = out.PayBy.Add(s.payWithin)
 	}
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	return out, s.addReturns(ctx, &out)
 }
 
 const (

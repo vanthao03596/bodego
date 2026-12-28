@@ -30,16 +30,18 @@ type Delivery struct {
 
 // Shop is what every page shows, such as the menu.
 type Shop struct {
-	Currency    string     `json:"currency"`
-	TaxIncluded bool       `json:"taxIncluded" doc:"Whether the prices include VAT."`
-	TaxAdded    bool       `json:"taxAdded" doc:"Whether VAT is added to the prices at checkout. Neither: there is none."`
-	Timezone    string     `json:"timezone" doc:"An IANA name: the website shows times in it, wherever the customer is."`
-	DateFormat  string     `json:"dateFormat" enum:"dd/MM/yyyy,dd-MM-yyyy,yyyy-MM-dd"`
-	TimeFormat  string     `json:"timeFormat" enum:"24h,12h"`
-	PayWithin   int64      `json:"payWithin" doc:"Minutes to pay in advance before the order is cancelled. 0 if it never is."`
-	Categories  []Place    `json:"categories" nullable:"false"`
-	Collections []Place    `json:"collections" nullable:"false"`
-	Deliveries  []Delivery `json:"deliveries" nullable:"false" doc:"Within Vietnam, the cheapest first."`
+	Currency      string     `json:"currency"`
+	TaxIncluded   bool       `json:"taxIncluded" doc:"Whether the prices include VAT."`
+	TaxAdded      bool       `json:"taxAdded" doc:"Whether VAT is added to the prices at checkout. Neither: there is none."`
+	Timezone      string     `json:"timezone" doc:"An IANA name: the website shows times in it, wherever the customer is."`
+	DateFormat    string     `json:"dateFormat" enum:"dd/MM/yyyy,dd-MM-yyyy,yyyy-MM-dd"`
+	TimeFormat    string     `json:"timeFormat" enum:"24h,12h"`
+	PayWithin     int64      `json:"payWithin" doc:"Minutes to pay in advance before the order is cancelled. 0 if it never is."`
+	ReturnDays    int64      `json:"returnDays" doc:"Whole days to return something after getting it. 0 if the shop promises nothing."`
+	ReturnsOnline bool       `json:"returnsOnline" doc:"Whether customers can ask for that on the page of their order."`
+	Categories    []Place    `json:"categories" nullable:"false"`
+	Collections   []Place    `json:"collections" nullable:"false"`
+	Deliveries    []Delivery `json:"deliveries" nullable:"false" doc:"Within Vietnam, the cheapest first."`
 }
 
 // Swatch is a value of an option, with what it looks like if it's a color.
@@ -224,8 +226,8 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 	if err != nil {
 		return out, err
 	}
-	if err := s.pool.QueryRow(ctx, `SELECT rate_bps > 0 AND sales_included, rate_bps > 0 AND NOT sales_included, timezone, date_format, time_format
-		FROM tax_setting, regional_setting`).Scan(&out.TaxIncluded, &out.TaxAdded, &out.Timezone, &out.DateFormat, &out.TimeFormat); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT rate_bps > 0 AND sales_included, rate_bps > 0 AND NOT sales_included, timezone, date_format, time_format, r.days, r.online AND r.days > 0
+		FROM tax_setting, regional_setting, return_setting r`).Scan(&out.TaxIncluded, &out.TaxAdded, &out.Timezone, &out.DateFormat, &out.TimeFormat, &out.ReturnDays, &out.ReturnsOnline); err != nil {
 		return out, err
 	}
 	args := pgx.NamedArgs{"channel": channel, "currency": s.currency}

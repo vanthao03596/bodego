@@ -24,7 +24,14 @@ export function OrderItems({ order }: { order: Order }) {
             <div className="min-w-0 text-sm">
               <p className="font-semibold break-words">{line.title}</p>
               <p className="text-muted-foreground">
-                {[line.variantTitle, `Số lượng ${line.quantity}`].filter(Boolean).join('. ')}
+                {[
+                  line.variantTitle,
+                  `Số lượng ${line.quantity}`,
+                  line.returned > 0 && `Đã trả lại ${line.returned}`,
+                  line.removed > 0 && `Đã bỏ ${line.removed}`,
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
               </p>
             </div>
             <p className="text-sm font-semibold whitespace-nowrap">
@@ -42,8 +49,18 @@ export function OrderItems({ order }: { order: Order }) {
         {order.taxTotal > 0 && !order.taxIncluded && (
           <Row name="Thuế VAT" value={formatMoney(order.taxTotal)} />
         )}
-        <Row name="Tổng cộng" value={formatMoney(order.total)} strong />
+        <Row
+          name="Tổng cộng"
+          value={formatMoney(order.total)}
+          strong={order.currentTotal === order.total}
+        />
         <TaxIncluded of={order} />
+        {order.currentTotal !== order.total && (
+          <>
+            <Row name="Sau khi thay đổi" value={formatMoney(order.currentTotal)} strong />
+            {order.due > 0 && <Row name="Còn phải trả" value={formatMoney(order.due)} />}
+          </>
+        )}
       </dl>
     </section>
   )

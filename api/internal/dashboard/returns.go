@@ -18,6 +18,7 @@ type ReturnNumbers struct {
 	Refused        int64   `json:"refused" doc:"Of reached: the customer didn't take it."`
 	Delivered      int64   `json:"delivered"`
 	Returned       int64   `json:"returned" doc:"Of delivered: the customer sent something back."`
+	Exchanged      int64   `json:"exchanged" doc:"Of returned: they got other products for it."`
 	CancelledGoods int64   `json:"cancelledGoods" doc:"The products of the cancelled orders, after discounts and without tax."`
 	ReturnedGoods  int64   `json:"returnedGoods" doc:"The products that came back or were taken off the other orders, as in the sales report."`
 	Reason         *string `json:"reason" doc:"Why customers send it back, most of the time."`
@@ -47,9 +48,9 @@ type ReturnReport struct {
 	rest.Page[ReturnRow]
 }
 
-// Reason is why orders were cancelled, refused or returned.
+// Reason is why orders were cancelled, refused, returned for money or exchanged.
 type Reason struct {
-	Kind     string `json:"kind" enum:"cancelled,refused,returned"`
+	Kind     string `json:"kind" enum:"cancelled,refused,returned,exchanged"`
 	Reason   string `json:"reason"`
 	Orders   int64  `json:"orders"`
 	Quantity int64  `json:"quantity" doc:"Units."`
@@ -76,7 +77,12 @@ const returnLines = placedLines + ` JOIN order_line_sales s ON s.order_line_id =
 		SELECT EXISTS (SELECT 1 FROM fulfillment_order_line fo JOIN fulfillment_line fl ON fl.fulfillment_order_line_id = fo.id JOIN fulfillment f ON f.id = fl.fulfillment_id
 		               WHERE fo.order_line_id = l.id AND f.delivery_status = 'refused') AS refused,
 		       (SELECT r.reason FROM fulfillment_order_line fo JOIN return_line r ON r.fulfillment_order_line_id = fo.id JOIN order_return t ON t.id = r.return_id
-		        WHERE fo.order_line_id = l.id AND t.status NOT IN ('declined', 'cancelled') AND r.reason <> 'refused' ORDER BY r.quantity DESC, r.id LIMIT 1) AS reason) x` + placedFilter
+		        WHERE fo.order_line_id = l.id AND t.status NOT IN ('declined', 'cancelled') AND r.reason <> 'refused' ORDER BY r.quantity DESC, r.id LIMIT 1) AS reason,
+		       EXISTS (SELECT 1 FROM fulfillment_order_line fo JOIN return_line r ON r.fulfillment_order_line_id = fo.id JOIN order_return t ON t.id = r.return_id
+		               WHERE fo.order_line_id = l.id AND t.status NOT IN ('declined', 'cancelled') AND ` + exchanges + `) AS exchanged) x` + placedFilter
+
+// exchanges is whether a return "t" has something for the customer to get instead of their money.
+const exchanges = `EXISTS (SELECT 1 FROM exchange_line WHERE return_id = t.id)`
 
 const returnNumbers = `
 	count(DISTINCT o.id) AS orders,
@@ -85,12 +91,13 @@ const returnNumbers = `
 	count(DISTINCT o.id) FILTER (WHERE o.cancelled_at IS NULL AND x.refused) AS refused,
 	count(DISTINCT o.id) FILTER (WHERE o.cancelled_at IS NULL AND f.delivered) AS delivered,
 	count(DISTINCT o.id) FILTER (WHERE o.cancelled_at IS NULL AND f.delivered AND x.reason IS NOT NULL) AS returned,
+	count(DISTINCT o.id) FILTER (WHERE o.cancelled_at IS NULL AND f.delivered AND x.reason IS NOT NULL AND x.exchanged) AS exchanged,
 	coalesce(sum(s.goods - s.discounts) FILTER (WHERE o.cancelled_at IS NOT NULL), 0)::bigint AS cancelled_goods,
 	coalesce(sum(s.returns) FILTER (WHERE o.cancelled_at IS NULL), 0)::bigint AS returned_goods,
 	mode() WITHIN GROUP (ORDER BY x.reason) FILTER (WHERE o.cancelled_at IS NULL) AS reason`
 
 var returnSorts = map[string]string{
-	"name": rest.ByText("coalesce(name, '')"), "orders": "orders", "cancelled": "cancelled", "refused": "refused", "returned": "returned",
+	"name": rest.ByText("coalesce(name, '')"), "orders": "orders", "cancelled": "cancelled", "refused": "refused", "returned": "returned", "exchanged": "exchanged",
 	"cancelledGoods": "cancelled_goods", "returnedGoods": "returned_goods",
 }
 
@@ -163,7 +170,7 @@ func registerReturns(api huma.API, pool *pgxpool.Pool) {
 		ChannelID  int64 `query:"channelId" minimum:"0"`
 		CategoryID int64 `query:"categoryId" minimum:"0"`
 	}
-	handleReport(api, pool, "/v1/reports/returns/reasons", "Report why orders were cancelled, refused or returned", func(ctx context.Context, in *reasonInput) (ReasonReport, error) {
+	handleReport(api, pool, "/v1/reports/returns/reasons", "Report why orders were cancelled, refused, returned or exchanged", func(ctx context.Context, in *reasonInput) (ReasonReport, error) {
 		p, err := in.now(ctx, pool)
 		if err != nil {
 			return ReasonReport{}, err
@@ -172,7 +179,7 @@ func registerReturns(api huma.API, pool *pgxpool.Pool) {
 			SELECT kind, reason, count(DISTINCT order_id) AS orders, sum(quantity)::bigint AS quantity, (sum(sum(quantity)) OVER (PARTITION BY kind))::bigint AS of FROM (
 				SELECT 'cancelled' AS kind, coalesce(o.cancel_reason, 'other') AS reason, o.id AS order_id, l.quantity`+placedLines+placedFilter+` AND o.cancelled_at IS NOT NULL
 				UNION ALL
-				SELECT CASE r.reason WHEN 'refused' THEN 'refused' ELSE 'returned' END, r.reason, o.id, r.quantity`+placedLines+`
+				SELECT CASE WHEN r.reason = 'refused' THEN 'refused' WHEN `+exchanges+` THEN 'exchanged' ELSE 'returned' END, r.reason, o.id, r.quantity`+placedLines+`
 				JOIN fulfillment_order_line fo ON fo.order_line_id = l.id JOIN return_line r ON r.fulfillment_order_line_id = fo.id
 				JOIN order_return t ON t.id = r.return_id AND t.status NOT IN ('declined', 'cancelled')`+placedFilter+` AND o.cancelled_at IS NULL) t
 			GROUP BY 1, 2 ORDER BY kind, quantity DESC, reason`, p.first, nextDay(p.last), in.ChannelID, in.CategoryID)

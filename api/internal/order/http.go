@@ -124,9 +124,14 @@ type Delivery struct {
 	Status string `json:"status" enum:"in_transit,delivered,refused"`
 }
 
+// Approval lets a customer send back what they asked to.
+type Approval struct {
+	ShippingFee *int64 `json:"shippingFee,omitempty" minimum:"0" maximum:"1000000000000" doc:"Return postage the customer pays. Left out, it stays as it was asked."`
+}
+
 // Refusal declines a return.
 type Refusal struct {
-	Reason string `json:"reason" maxLength:"500" required:"false"`
+	Reason string `json:"reason" maxLength:"500" required:"false" doc:"Someone who asked on the website can read it there."`
 }
 
 // NewReturnItem is one product in a parcel that comes back.
@@ -205,6 +210,7 @@ const (
 	needsPayment  = `((SELECT balance FROM order_balance b WHERE b.order_id = o.id) < 0)`
 	needsRefund   = `((SELECT balance FROM order_balance b WHERE b.order_id = o.id) > 0)`
 	needsReturn   = `EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status IN ('open', 'requested'))`
+	needsAnswer   = `EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status = 'requested')`
 )
 
 // hasParcel is whether an order "o" has a parcel with this delivery status, itself SQL.
@@ -229,7 +235,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 		Financial   []string `query:"financial,explode" enum:"pending,partially_paid,paid,partially_refunded,refunded,voided"`
 		Fulfillment []string `query:"fulfillment,explode" enum:"unfulfilled,partially_fulfilled,fulfilled,not_required"`
 		Delivery    string   `query:"delivery" enum:"in_transit,delivered,refused" doc:"Orders with a parcel that is on its way, arrived or was refused."`
-		Needs       string   `query:"needs" enum:"shipping,payment,refund,return" doc:"The orders behind the counts on the dashboard."`
+		Needs       string   `query:"needs" enum:"shipping,payment,refund,return,answer" doc:"The orders behind the counts on the dashboard."`
 		CustomerID  int64    `query:"customerId" minimum:"0"`
 		ChannelID   int64    `query:"channelId" minimum:"0"`
 		StaffID     int64    `query:"staffId" minimum:"0" doc:"Orders that this staff member made in the panel."`
@@ -296,6 +302,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 					WHEN 'payment' THEN ` + needsPayment + `
 					WHEN 'refund' THEN ` + needsRefund + `
 					WHEN 'return' THEN ` + needsReturn + `
+					WHEN 'answer' THEN ` + needsAnswer + `
 					ELSE true END
 				AND (@customer = 0 OR o.customer_id = @customer) AND (@channel = 0 OR o.channel_id = @channel) AND (@staff = 0 OR o.staff_id = @staff)
 				AND (@product = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.product_id = @product))
@@ -433,11 +440,11 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 			}
 			return rest.Reply(read(ctx, pool, in.ID))
 		}, auth.Needs(auth.OrdersShip))
-	onReturn(h, api, "/approve", "Approve a return the customer asked for", func(ctx context.Context, id, actor int64, _ Refusal) error {
-		return shop.AnswerReturn(ctx, id, true, "", actor)
+	onReturn(h, api, "/approve", "Approve a return the customer asked for", func(ctx context.Context, id, actor int64, in Approval) error {
+		return shop.ApproveReturn(ctx, id, in.ShippingFee, actor)
 	})
 	onReturn(h, api, "/decline", "Decline a return the customer asked for", func(ctx context.Context, id, actor int64, in Refusal) error {
-		return shop.AnswerReturn(ctx, id, false, strings.TrimSpace(in.Reason), actor)
+		return shop.DeclineReturn(ctx, id, strings.TrimSpace(in.Reason), actor)
 	})
 	onReturn(h, api, "/receipts", "Receive returned products", func(ctx context.Context, id, actor int64, in Receipt) error {
 		if in.Refund > 0 && !auth.Can(ctx, auth.OrdersRefund) {

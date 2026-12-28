@@ -21,6 +21,7 @@ type Todo struct {
 	OwedAmount          int64  `json:"owedAmount"`
 	OpenReturns         int64  `json:"openReturns" doc:"Orders with a return that isn't finished."`
 	RefusedReturns      int64  `json:"refusedReturns" doc:"Those of them with a parcel that the customer refused."`
+	AskedReturns        int64  `json:"askedReturns" doc:"Those with a return that staff still have to approve or decline."`
 	AbandonedCarts      int64  `json:"abandonedCarts"`
 	AbandonedAmount     int64  `json:"abandonedAmount"`
 }
@@ -55,8 +56,8 @@ func CountTodo(ctx context.Context, db rest.DB) (Todo, error) {
 		         count(*) FILTER (WHERE balance < 0 AND delivered) AS delivered_unpaid,
 		         coalesce(-sum(balance) FILTER (WHERE balance < 0 AND delivered), 0)::bigint AS delivered_unpaid_owed,
 		         count(*) FILTER (WHERE balance > 0) AS owed, coalesce(sum(balance) FILTER (WHERE balance > 0), 0)::bigint AS owed_amount,
-		         count(*) FILTER (WHERE in_return) AS open_returns, count(*) FILTER (WHERE in_return AND refused) AS refused_returns
-		  FROM (SELECT o.created_at, b.balance, `+needsShipping+` AS ship, `+needsReturn+` AS in_return,
+		         count(*) FILTER (WHERE in_return) AS open_returns, count(*) FILTER (WHERE in_return AND refused) AS refused_returns, count(*) FILTER (WHERE asked) AS asked_returns
+		  FROM (SELECT o.created_at, b.balance, `+needsShipping+` AS ship, `+needsReturn+` AS in_return, `+needsAnswer+` AS asked,
 		               `+hasParcel("'delivered'")+` AS delivered, `+hasParcel("'refused'")+` AS refused
 		        FROM orders o JOIN `+balances+` b ON b.order_id = o.id) o) o
 		CROSS JOIN (

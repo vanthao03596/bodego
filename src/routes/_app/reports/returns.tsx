@@ -155,7 +155,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
 
 /** "3 (12%)", and both numbers on their own in a file. */
 function rateColumn(
-  id: 'cancelled' | 'refused' | 'returned',
+  id: 'cancelled' | 'refused' | 'returned' | 'exchanged',
   header: string,
   of: (row: ReturnRow) => number,
   more?: Partial<ListColumn<ReturnRow, ReturnSortKey>>,
@@ -232,7 +232,8 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
     }),
     rateColumn('cancelled', 'Đã hủy', ({ orders }) => orders),
     rateColumn('refused', 'Không nhận', ({ reached }) => reached),
-    rateColumn('returned', 'Trả hàng', ({ delivered }) => delivered, { phone: 'aside' }),
+    rateColumn('returned', 'Trả hoặc đổi', ({ delivered }) => delivered, { phone: 'aside' }),
+    rateColumn('exchanged', 'Đổi hàng', ({ returned }) => returned),
     {
       id: 'reason',
       header: 'Lý do trả nhiều nhất',
@@ -271,9 +272,10 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
       />
       <p className="max-w-prose text-sm text-muted-foreground">
         Tính theo ngày đặt đơn, như trang Tổng quan. Tỷ lệ hủy tính trên đơn đã đặt, tỷ lệ không
-        nhận tính trên đơn đã giao tới khách, tỷ lệ trả tính trên đơn khách đã nhận. Một đơn có
-        nhiều sản phẩm được tính ở từng sản phẩm. Tiền hàng chưa gồm VAT. Tiền hàng trả tính khi
-        hàng đã về, gồm cả món bỏ khỏi đơn trước khi giao.
+        nhận tính trên đơn đã giao tới khách, tỷ lệ trả hoặc đổi tính trên đơn khách đã nhận, và tỷ
+        lệ đổi hàng tính trên đơn trả hoặc đổi. Một đơn có nhiều sản phẩm được tính ở từng sản phẩm.
+        Tiền hàng chưa gồm VAT. Tiền hàng trả tính khi hàng đã về, gồm cả món bỏ khỏi đơn trước khi
+        giao; hàng khách nhận khi đổi nằm trong doanh thu.
       </p>
     </Layout>
   )
@@ -282,7 +284,8 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
 const kinds: Record<ReturnReasonRow['kind'], string> = {
   cancelled: 'Hủy đơn',
   refused: 'Không nhận hàng',
-  returned: 'Trả hàng',
+  returned: 'Trả lấy tiền',
+  exchanged: 'Đổi hàng',
 }
 const reasonName = ({ kind, reason }: ReturnReasonRow) =>
   kind === 'cancelled' ? cancelReasonName(reason) : returnReasonName(reason)
@@ -348,8 +351,8 @@ function Reasons() {
         }
       />
       <p className="max-w-prose text-sm text-muted-foreground">
-        Tính theo ngày đặt đơn. Yêu cầu trả hàng tính ngay khi được ghi nhận, không đợi hàng về kho,
-        trừ những yêu cầu đã từ chối hoặc hủy.
+        Tính theo ngày đặt đơn. Yêu cầu trả hoặc đổi hàng tính ngay khi được ghi nhận, không đợi
+        hàng về kho, trừ những yêu cầu đã từ chối hoặc hủy.
       </p>
     </Layout>
   )
