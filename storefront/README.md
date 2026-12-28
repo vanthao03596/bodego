@@ -39,6 +39,9 @@ the shipping zones.
   always worked out by the API; the order is refused if the total on the screen is out of date.
 - `/don-hang/{cart ID}` shows an order to whoever has the address, which can't be guessed.
   `/tra-cuu-don` needs the order's number and the phone number, and leaves out the name and the street.
+- On both pages customers can ask to return or exchange what they got, as long as the shop's days for
+  it last (`components/order-returns.tsx`). Nothing happens until staff approve it, and the answer
+  shows up in the same place.
 - Bank transfers use a VietQR code made here (`src/lib/vietqr.ts`), with `DH` and the order's number
   as the note. Nothing checks the bank account: the page changes when staff record the payment.
 - Customers can compare up to three products at `/so-sanh?sp=ao-thun~ao-polo`. What they chose is kept in
@@ -53,7 +56,9 @@ Change it there and nowhere else. The logo is the shop's name, in `components/he
 ## Before it opens
 
 - Fill in `.env`: the address of the site (search engines are kept out without it), who runs the
-  shop, the bank account, days to return things.
+  shop, the bank account.
+- Set under Đổi trả in the admin panel how many days customers have to return something, and whether
+  they can ask for it on the page of their order.
 - Choose under Thuế in the admin panel whether prices include VAT, and its rate. The pages say which
   of the two it is, or nothing if there's no VAT.
 - Read and complete `src/content/policies.tsx`.

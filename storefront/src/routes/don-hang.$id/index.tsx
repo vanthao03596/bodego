@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 
 import { ButtonLink } from '../../components/button'
 import { CheckIcon } from '../../components/icons'
+import { OrderReturns } from '../../components/order-returns'
 import {
   OrderAddress,
   OrderItems,
@@ -13,7 +14,7 @@ import {
 import { formatMoney } from '../../lib/format'
 import { pageHead } from '../../lib/head'
 import { useDates } from '../../lib/use-shop'
-import { getOrder } from '../../shop/orders.functions'
+import { askReturn, getOrder } from '../../shop/orders.functions'
 import { TransferBox } from './-components/transfer-box'
 
 /** The page after ordering. Its address is the order's key, so only the customer has it. */
@@ -34,6 +35,7 @@ const every = 10_000
 const giveUp = 30 * 60_000
 
 function OrderPage() {
+  const { id } = Route.useParams()
   const { order, transfer } = Route.useLoaderData()
   const { formatMoment } = useDates()
   const router = useRouter()
@@ -112,6 +114,18 @@ function OrderPage() {
           </div>
         )}
         {!fresh && <OrderTimeline order={order} />}
+        <OrderReturns
+          order={order}
+          ask={async (request) => {
+            const result = await askReturn({ data: { id, request } })
+            // Also after a refusal: something about the order changed.
+            await router.invalidate({
+              filter: (match) => match.routeId === '/don-hang/$id/',
+              sync: true,
+            })
+            return result.ok ? undefined : result
+          }}
+        />
         <p className="text-sm text-muted-foreground">
           Lưu mã đơn {order.number} để tra cứu bằng số điện thoại đặt hàng.
         </p>

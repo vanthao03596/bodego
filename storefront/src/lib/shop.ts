@@ -28,6 +28,10 @@ export const shopSchema = z.object({
   timeFormat: z.enum(['24h', '12h']),
   /** Minutes to pay in advance before the order is cancelled. 0 if it never is. */
   payWithin: z.number(),
+  /** Whole days to return something after getting it. 0 if the shop promises nothing. */
+  returnDays: z.number(),
+  /** Whether customers can ask for that on the page of their order. */
+  returnsOnline: z.boolean(),
   categories: z.array(place),
   collections: z.array(place),
   deliveries: z.array(
@@ -176,6 +180,12 @@ export const cartSchema = z.object({
 export type Cart = z.infer<typeof cartSchema>
 export type CartLine = Cart['lines'][number]
 
+const returnedItem = z.object({
+  title: z.string(),
+  variantTitle: z.string(),
+  quantity: z.number(),
+})
+
 export const orderSchema = z.object({
   number: z.string(),
   placedAt: z.string(),
@@ -198,6 +208,9 @@ export const orderSchema = z.object({
       title: z.string(),
       variantTitle: z.string(),
       quantity: z.number(),
+      /** How many of them came back, and how many were taken off before they were sent. */
+      returned: z.number(),
+      removed: z.number(),
       unitPrice: money,
       imageId,
     }),
@@ -222,8 +235,83 @@ export const orderSchema = z.object({
   /** The tax is part of the prices, and not added to them. */
   taxIncluded: z.boolean(),
   total: money,
+  /** What's left of the total after returns, exchanges and what was taken off. */
+  currentTotal: money,
+  /** The first moment too late to ask for a return. Null if there's nothing to ask for. */
+  returnUntil: z.string().nullable(),
+  /** What the customer can still ask to return. */
+  returnable: z.array(
+    z.object({
+      parcelId: id,
+      lineId: id,
+      title: z.string(),
+      variantTitle: z.string(),
+      imageId,
+      quantity: z.number(),
+      /** What they can have instead of their money. */
+      swaps: z.array(
+        z.object({
+          variantId: id,
+          /** Empty for a product without options. */
+          title: z.string(),
+          /** The one they have, for when something is wrong with it. */
+          same: z.boolean(),
+          soldOut: z.boolean(),
+          /** What it costs more. Below zero it costs less. */
+          difference: money,
+        }),
+      ),
+    }),
+  ),
+  returns: z.array(
+    z.object({
+      name: z.string(),
+      status: z.enum(['requested', 'open', 'closed', 'declined']),
+      at: z.string(),
+      declineReason: z.string(),
+      shippingFee: money,
+      items: z.array(returnedItem),
+      exchange: z.array(returnedItem),
+      /** What they get instead is part of the order now. */
+      exchangeSent: z.boolean(),
+    }),
+  ),
 })
 export type Order = z.infer<typeof orderSchema>
+export type Returnable = Order['returnable'][number]
+export type OrderReturn = Order['returns'][number]
+
+export const returnReasons = {
+  too_small: 'Quá nhỏ',
+  too_large: 'Quá lớn',
+  changed_mind: 'Mình đổi ý',
+  not_as_described: 'Không giống mô tả',
+  wrong_item: 'Shop giao sai món',
+  defective: 'Bị lỗi hoặc hư hỏng',
+  other: 'Lý do khác',
+}
+export type ReturnReason = keyof typeof returnReasons
+
+/** What a customer asks to send back. The API checks it again. */
+export const returnRequestSchema = z.object({
+  /** The same one when it's sent again after the answer got lost. */
+  key: z.uuid(),
+  items: z
+    .array(
+      z.object({
+        parcelId: id,
+        lineId: id,
+        quantity: z.number().int().min(1),
+        reason: z.enum(Object.keys(returnReasons) as Array<ReturnReason>),
+        note: z.string().max(500),
+        /** What they want instead. 0: their money. */
+        variantId: z.number().int().min(0),
+      }),
+    )
+    .min(1)
+    .max(100),
+})
+export type ReturnRequest = z.infer<typeof returnRequestSchema>
 
 /** What a form sends when the customer orders. The API checks it again. */
 export const detailsSchema = z.object({

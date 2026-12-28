@@ -16,7 +16,6 @@ export function readSite() {
     business: read('SHOP_BUSINESS_NAME'),
     taxCode: read('SHOP_TAX_CODE'),
     address: read('SHOP_ADDRESS'),
-    returnDays: Number(read('SHOP_RETURN_DAYS')) || 0,
     /** Whether customers can pay by bank transfer. */
     transfer: readBank() !== undefined,
   }

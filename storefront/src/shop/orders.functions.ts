@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { setResponseHeader } from '@tanstack/react-start/server'
 import { z } from 'zod'
 
-import { orderSchema } from '../lib/shop'
+import { orderSchema, returnRequestSchema } from '../lib/shop'
 import { transferCode, transferNote } from '../lib/vietqr'
 import { api, attempt, orNotFound } from '../server/api.server'
 import { readBank } from '../server/env.server'
@@ -31,8 +31,35 @@ export const getOrder = createServerFn()
     return { order, transfer }
   })
 
+/** What someone knows about an order that isn't in their browser. */
+const lookupSchema = z.object({
+  number: z.string().min(1).max(20),
+  phone: z.string().min(1).max(30),
+})
+
 export const findOrder = createServerFn({ method: 'POST' })
-  .validator(z.object({ number: z.string().min(1).max(20), phone: z.string().min(1).max(30) }))
+  .validator(lookupSchema)
   .handler(({ data }) =>
     attempt(() => api('/orders/lookup', orderSchema, { method: 'POST', body: data })),
+  )
+
+/** Asks to return or exchange something of the order that a cart became. */
+export const askReturn = createServerFn({ method: 'POST' })
+  .validator(z.object({ id: z.uuid(), request: returnRequestSchema }))
+  .handler(({ data: { id, request } }) =>
+    attempt(() =>
+      api(`/carts/${id}/order/returns`, orderSchema, { method: 'POST', body: request }),
+    ),
+  )
+
+/** The same for an order that was looked up. */
+export const askReturnOfFound = createServerFn({ method: 'POST' })
+  .validator(lookupSchema.extend({ request: returnRequestSchema }))
+  .handler(({ data: { request, ...lookup } }) =>
+    attempt(() =>
+      api('/orders/lookup/returns', orderSchema, {
+        method: 'POST',
+        body: { ...lookup, ...request },
+      }),
+    ),
   )

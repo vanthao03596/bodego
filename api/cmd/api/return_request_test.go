@@ -11,6 +11,7 @@ type storeReturns struct {
 	Shipped             bool
 	Total, CurrentTotal int64
 	ReturnUntil         *time.Time
+	Lines               []struct{ Quantity, Returned, Removed int64 }
 	Returnable          []struct {
 		ParcelID, LineID, Quantity int64
 		Swaps                      []struct {
@@ -130,6 +131,9 @@ func TestCustomersAskToReturn(t *testing.T) {
 	b := fmt.Sprintf(`{"key":"%s","locationId":%d,"items":[{"returnLineId":%d,"quantity":1,"restock":true}]}`, uuid.New(), home, o.Returns[0].Lines[0].ID)
 	answer(0, "receipts", b)
 	offers(2)
+	if l := seen.Lines; len(l) != 2 || l[0].Returned != 1 || l[0].Removed != 0 || l[1].Returned != 0 {
+		t.Errorf("lines after the exchange: %+v", l)
+	}
 	if r := seen.Returns[0]; r.Status != "closed" || !r.ExchangeSent || !seen.Shipped || seen.CurrentTotal != placed.Total+37_000 {
 		t.Errorf("after the exchange: %+v", seen)
 	}

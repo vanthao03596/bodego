@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import { formatFee, formatMinutes, formatMoney, howLong } from '../lib/format'
@@ -36,12 +37,19 @@ export const policies: Record<string, Policy> = {
   },
   'doi-tra': {
     title: 'Đổi trả và hoàn tiền',
-    body: ({ site }) =>
-      site.returnDays > 0 ? (
+    body: ({ shop }) =>
+      shop.returnDays > 0 ? (
         <>
           <p>
-            Bạn đổi hoặc trả hàng được trong {site.returnDays} ngày từ lúc nhận. Hãy liên hệ shop
-            kèm mã đơn trước khi gửi hàng về.
+            Bạn đổi hoặc trả hàng được trong {shop.returnDays} ngày từ ngày nhận.{' '}
+            {shop.returnsOnline ? (
+              <>
+                Mở trang đơn hàng hoặc <Link to="/tra-cuu-don">tra cứu đơn</Link>, chọn món muốn đổi
+                hay trả, rồi đợi shop duyệt trước khi gửi hàng về.
+              </>
+            ) : (
+              'Hãy liên hệ shop kèm mã đơn trước khi gửi hàng về.'
+            )}
           </p>
           <p>Shop hoàn tiền sau khi nhận lại và kiểm tra hàng.</p>
         </>

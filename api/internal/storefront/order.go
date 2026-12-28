@@ -50,7 +50,8 @@ type OrderLine struct {
 	Title        string     `json:"title"`
 	VariantTitle string     `json:"variantTitle"`
 	Quantity     int64      `json:"quantity"`
-	Returned     int64      `json:"returned" doc:"Units that came back or were taken off the order."`
+	Returned     int64      `json:"returned" doc:"Units that came back."`
+	Removed      int64      `json:"removed" doc:"Units that were taken off before they were sent."`
 	UnitPrice    int64      `json:"unitPrice"`
 	ImageID      *uuid.UUID `json:"imageId"`
 }
@@ -118,9 +119,12 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 		  b.balance >= 0 AND b.paid > 0 AS paid, greatest(0, -b.balance) AS due,
 		  CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS pay_by, coalesce(o.shipping_address, '{}') AS address,
 		  (SELECT coalesce(json_agg(json_build_object('title', l.title, 'variantTitle', CASE WHEN l.variant_title = 'Default Title' THEN '' ELSE coalesce(l.variant_title, '') END,
-		     'quantity', l.quantity, 'returned', (SELECT coalesce(sum(quantity), 0) FROM refund_line WHERE order_line_id = l.id), 'unitPrice', l.unit_price,
+		     'quantity', l.quantity, 'returned', x.returned, 'removed', x.removed, 'unitPrice', l.unit_price,
 		     'imageId', coalesce(v.image_id, (SELECT image_id FROM product_image WHERE product_id = l.product_id ORDER BY position LIMIT 1))) ORDER BY l.id), '[]')
-		   FROM order_line l LEFT JOIN product_variant v ON v.id = l.variant_id WHERE l.order_id = o.id) AS lines,
+		   FROM order_line l LEFT JOIN product_variant v ON v.id = l.variant_id
+		   CROSS JOIN LATERAL (SELECT coalesce(sum(quantity) FILTER (WHERE return_line_id IS NOT NULL), 0) AS returned, coalesce(sum(quantity) FILTER (WHERE return_line_id IS NULL), 0) AS removed
+		     FROM refund_line WHERE order_line_id = l.id) x
+		   WHERE l.order_id = o.id) AS lines,
 		  (SELECT coalesce(json_agg(json_build_object('carrier', coalesce(f.carrier, ''), 'trackingNumber', coalesce(f.tracking_number, ''),
 		     'status', f.delivery_status, 'sentAt', f.created_at, 'changedAt', f.delivery_changed_at) ORDER BY f.id), '[]')
 		   FROM fulfillment f WHERE f.order_id = o.id) AS parcels,
