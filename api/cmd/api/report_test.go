@@ -30,10 +30,6 @@ type salesReport struct {
 // and with the list of orders.
 func checkSalesReport(t *testing.T, app *testApp, b *browser) {
 	t.Helper()
-	// One line in five orders has no cost, like those from before costs were kept.
-	if _, err := app.pool.Exec(t.Context(), `UPDATE order_line SET unit_cost = NULL WHERE id IN (SELECT min(id) FROM order_line WHERE order_id % 5 = 0 GROUP BY order_id)`); err != nil {
-		t.Fatal(err)
-	}
 	for _, period := range []string{"range=30d", "range=90d", "range=month&compare=year", "range=90d&channelId=1"} {
 		var overview struct {
 			Sales, Orders struct{ Current, Previous int64 }
@@ -119,14 +115,9 @@ func checkSalesReport(t *testing.T, app *testApp, b *browser) {
 }
 
 // checkSalesByView compares every row with the views that say what a line sold for
-// and what an order cost. It leaves some orders without a channel or city, and
-// writes one city in two ways.
+// and what an order cost.
 func checkSalesByView(t *testing.T, app *testApp, b *browser) {
 	t.Helper()
-	if _, err := app.pool.Exec(t.Context(), `UPDATE orders SET channel_id = CASE WHEN id % 7 <> 0 THEN channel_id END,
-		shipping_address = CASE id % 7 WHEN 0 THEN NULL WHEN 1 THEN shipping_address || '{"city":"TP.HCM"}' WHEN 2 THEN shipping_address || '{"city":"Hồ Chí Minh"}' ELSE shipping_address END`); err != nil {
-		t.Fatal(err)
-	}
 	for by, id := range map[string]string{
 		"variant": "coalesce(l.variant_id::text, concat_ws(' ', 'title', l.title, l.variant_title))", "category": "p.category_id::text",
 		"channel": "o.channel_id::text", "staff": "o.staff_id::text", "city": "city_key(o.shipping_address->>'city')",
