@@ -29,12 +29,14 @@ type Todo struct {
 // looks up the money of each order by itself, which is right for a few orders and slow for all.
 // TestBalancesFollowTheView checks that they agree.
 const balances = `(
-	SELECT o.id AS order_id, coalesce(p.net, 0) - (o.total - coalesce(l.amount, 0) - coalesce(f.adjustment, 0)) AS balance
+	SELECT o.id AS order_id, m.balance + least(coalesce(e.value, 0), greatest(-m.balance, 0)) AS balance
 	FROM orders o
 	LEFT JOIN (SELECT order_id, sum(CASE WHEN kind = 'refund' THEN -amount ELSE amount END) AS net FROM payment_transaction
 	           WHERE status = 'success' AND kind IN ('sale', 'capture', 'refund') GROUP BY order_id) p ON p.order_id = o.id
 	LEFT JOIN (SELECT f.order_id, sum(l.amount) AS amount FROM refund_line l JOIN refund f ON f.id = l.refund_id GROUP BY f.order_id) l ON l.order_id = o.id
-	LEFT JOIN (SELECT order_id, sum(adjustment) AS adjustment FROM refund GROUP BY order_id) f ON f.order_id = o.id)`
+	LEFT JOIN (SELECT order_id, sum(adjustment) AS adjustment FROM refund GROUP BY order_id) f ON f.order_id = o.id
+	LEFT JOIN (SELECT order_id, sum(return_value(id)) AS value FROM order_return WHERE status = 'open' AND exchange_sent_at IS NOT NULL GROUP BY order_id) e ON e.order_id = o.id
+	CROSS JOIN LATERAL (SELECT coalesce(p.net, 0) - (o.total - coalesce(l.amount, 0) - coalesce(f.adjustment, 0)) AS balance) m)`
 
 // CountTodo counts what waits right now. Days start at midnight in the shop's
 // time zone.

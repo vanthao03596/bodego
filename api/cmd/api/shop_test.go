@@ -23,6 +23,7 @@ type orderDetail struct {
 	Number                                           string
 	FinancialStatus, FulfillmentStatus, ReturnStatus string
 	Total, CurrentTotal, Paid, Refunded, Balance     int64
+	Expected                                         int64
 	CustomerID                                       *int64
 	Channel                                          *string
 	CancelledAt                                      *string
@@ -43,9 +44,14 @@ type orderDetail struct {
 		Lines          []struct{ FulfillmentOrderLineID, Returnable int64 }
 	}
 	Returns []struct {
-		ID     int64
-		Status string
-		Lines  []struct{ ID, Quantity, Received int64 }
+		ID, Value      int64
+		Status         string
+		ExchangeSentAt *time.Time
+		Lines          []struct{ ID, Quantity, Received int64 }
+		Exchange       []struct {
+			VariantID, Quantity, UnitPrice, Discount, Total int64
+			Location                                        *string
+		}
 	}
 	Transactions []struct {
 		Kind, Status string

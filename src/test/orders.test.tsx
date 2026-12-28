@@ -4,8 +4,8 @@ import type { UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Customer } from '../features/customers/model'
-import type { Order, OrderRow, Quote, SavedDraft } from '../features/orders/model'
-import type { Draft } from '../features/orders/api'
+import type { Order, OrderRow, Quote, SavedDraft, Settlement } from '../features/orders/model'
+import type { Arrival, Draft, ReturnTerms } from '../features/orders/api'
 import type { VariantRow } from '../features/products/model'
 import { choose, fakeApi, openApp, problem, staff } from './app'
 
@@ -39,6 +39,7 @@ const order: Order = {
   currentTotal: 330_000,
   paid: 0,
   refunded: 0,
+  expected: 0,
   balance: -330_000,
   profit: null,
   lines: [
@@ -64,6 +65,7 @@ const order: Order = {
   fulfillmentOrders: [
     {
       id: 21,
+      locationId: 2,
       location: 'Warehouse',
       deliveryMethod: 'shipping',
       status: 'open',
@@ -74,6 +76,20 @@ const order: Order = {
   returns: [],
   transactions: [],
   events: [],
+}
+
+const openReturn: Order['returns'][number] = {
+  id: 41,
+  name: '#1001-R1',
+  status: 'open',
+  declineReason: null,
+  shippingFee: 0,
+  createdAt: '2026-01-04T00:00:00Z',
+  closedAt: null,
+  value: 0,
+  exchangeSentAt: null,
+  lines: [],
+  exchange: [],
 }
 
 const noCounts = { shipping: 0, payment: 0, inTransit: 0, refund: 0, return: 0 }
@@ -357,20 +373,10 @@ describe('a parcel on its way', () => {
   })
 
   it('that was refused is taken back before any money', async () => {
-    const record = {
-      id: 41,
-      name: '#1001-R1',
-      status: 'open',
-      declineReason: null,
-      shippingFee: 0,
-      createdAt: '2026-01-04T00:00:00Z',
-      closedAt: null,
-      lines: [],
-    }
     api.on['GET /v1/orders/1'] = () => ({
       ...shipped('refused'),
       balance: -330_000,
-      returns: [record],
+      returns: [openReturn],
     })
     await openApp('/orders/1')
     expect(await button('Nhận hàng trả #1001-R1')).toBeTruthy()
@@ -416,61 +422,16 @@ describe('changes to a placed order', () => {
 
   it('approves a return that a customer asked for', async () => {
     const user = userEvent.setup()
-    const asked = {
-      id: 41,
-      name: '#1001-R1',
-      status: 'requested',
-      declineReason: null,
-      shippingFee: 0,
-      createdAt: '2026-01-03T00:00:00Z',
-      closedAt: null,
-      lines: [],
-    }
-    api.on['GET /v1/orders/1'] = () => ({ ...order, returns: [asked] })
-    api.on['POST /v1/orders/1/returns/41/approve'] = () => ({
+    api.on['GET /v1/orders/1'] = () => ({
       ...order,
-      returns: [{ ...asked, status: 'open' }],
+      returns: [{ ...openReturn, status: 'requested' }],
     })
+    api.on['POST /v1/orders/1/returns/41/approve'] = () => ({ ...order, returns: [openReturn] })
     await openApp('/orders/1')
     await button('Từ chối')
     expect(screen.queryByRole('button', { name: 'Nhận hàng' })).toBeNull()
     await user.click(await button('Duyệt'))
     await button('Nhận hàng')
-  })
-
-  it('takes a restocking fee off a return', async () => {
-    const user = userEvent.setup()
-    const parcel = {
-      id: 51,
-      name: '#1001-F1',
-      carrier: null,
-      trackingNumber: null,
-      createdAt: '2026-01-03T00:00:00Z',
-      deliveryStatus: 'delivered',
-      deliveryChangedAt: null,
-      lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2 }],
-    }
-    const lines = [{ ...order.lines[0], properties: { Note: 'For An' } }]
-    api.on['GET /v1/orders/1'] = () => ({ ...order, lines, fulfillments: [parcel] })
-    api.on['POST /v1/orders/1/returns'] = () => order
-    await openApp('/orders/1')
-    await more(user, 'Trả hàng')
-    const dialog = await screen.findByRole('dialog', { name: 'Tạo phiếu trả hàng' })
-    const start = within(dialog).getByRole('button', { name: 'Tạo phiếu trả' })
-    const quantity = within(dialog).getByRole('textbox', {
-      name: 'Shirt, M, Ghi chú: For An (#1001-F1)',
-    })
-    await user.clear(quantity)
-    await user.type(quantity, '1')
-    const fee = within(dialog).getByLabelText('Phí nhập lại kho')
-    await user.type(fee, 'ten')
-    expect(fee).toHaveProperty('value', '')
-    await user.type(fee, '15.000')
-    await user.click(start)
-    await screen.findByText('Đã tạo phiếu trả hàng.')
-    expect(api.requests.find(({ method }) => method === 'POST')?.body).toMatchObject({
-      items: [{ fulfillmentId: 51, quantity: 1, restockingFee: 15_000 }],
-    })
   })
 
   it('says so after everything is handed over', async () => {
@@ -487,6 +448,162 @@ describe('changes to a placed order', () => {
     await user.click(await button('Xác nhận hoàn tất'))
     await screen.findByText('Đã xác nhận hoàn tất.')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('returns and exchanges', () => {
+  const settlement: Settlement = {
+    returned: 150_000,
+    fees: 0,
+    exchanged: 0,
+    expected: 0,
+    balance: 150_000,
+  }
+  const parcel = {
+    id: 51,
+    name: '#1001-F1',
+    carrier: null,
+    trackingNumber: null,
+    createdAt: '2026-01-03T00:00:00Z',
+    deliveryStatus: 'delivered',
+    deliveryChangedAt: null,
+    lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2 }],
+  }
+  const lines = [{ ...order.lines[0], productId: 4, properties: { Note: 'For An' } }]
+  const record: Order['returns'][number] = {
+    ...openReturn,
+    value: 300_000,
+    lines: [
+      {
+        id: 61,
+        lineId: 11,
+        quantity: 2,
+        received: 0,
+        reason: 'too_small',
+        note: null,
+        restockingFee: 0,
+      },
+    ],
+  }
+  const exchanged: Order['returns'][number]['exchange'] = [
+    {
+      id: 71,
+      variantId: 6,
+      imageId: null,
+      title: 'Shirt',
+      variantTitle: 'L',
+      sku: null,
+      quantity: 2,
+      unitPrice: 160_000,
+      discount: 0,
+      extraDiscount: 0,
+      total: 320_000,
+      keepsPrice: true,
+      location: 'Warehouse',
+    },
+  ]
+  const posted = (to: string) =>
+    api.requests.find(({ method, path }) => method === 'POST' && path === to)?.body
+
+  /** Opens the dialog on an order whose two shirts were delivered, and takes one back. */
+  async function startReturn(user: UserEvent) {
+    api.on['GET /v1/orders/1'] = () => ({ ...order, lines, fulfillments: [parcel] })
+    api.on['GET /v1/variants'] = () => page([shirt, { ...shirt, id: 6, title: 'L', available: 3 }])
+    api.on['POST /v1/orders/1/returns'] = () => order
+    await openApp('/orders/1')
+    await more(user, 'Trả hoặc đổi hàng')
+    const dialog = await screen.findByRole('dialog', { name: 'Trả hoặc đổi hàng' })
+    const quantity = within(dialog).getByRole('textbox', {
+      name: 'Shirt, M, Ghi chú: For An (#1001-F1)',
+    })
+    await user.clear(quantity)
+    await user.type(quantity, '1')
+    return dialog
+  }
+
+  it('take a restocking fee off', async () => {
+    const user = userEvent.setup()
+    api.on['POST /v1/orders/1/returns/preview'] = () => settlement
+    const dialog = await startReturn(user)
+    const fee = within(dialog).getByLabelText('Phí nhập lại kho')
+    await user.type(fee, 'ten')
+    expect(fee).toHaveProperty('value', '')
+    await user.type(fee, '15.000')
+    await user.click(within(dialog).getByRole('button', { name: 'Tạo phiếu trả' }))
+    await screen.findByText('Đã tạo phiếu trả hàng.')
+    expect(posted('/v1/orders/1/returns')).toMatchObject({
+      items: [{ fulfillmentId: 51, quantity: 1, restockingFee: 15_000 }],
+      exchange: [],
+    })
+  })
+
+  it('swap a product for another size, and say what it costs the customer', async () => {
+    const user = userEvent.setup()
+    api.on['POST /v1/orders/1/returns/preview'] = (body) =>
+      (body as ReturnTerms).exchange.length > 0
+        ? { ...settlement, exchanged: 160_000, balance: -10_000 }
+        : settlement
+    const dialog = await startReturn(user)
+    await within(dialog).findByText('Cần hoàn cho khách')
+    await choose(user, within(dialog).getByLabelText('Đổi sang'), 'L, còn 3')
+    await within(dialog).findByText('Khách trả thêm')
+    await user.type(within(dialog).getByLabelText('Giảm thêm cho hàng đổi'), '10.000')
+    await user.click(within(dialog).getByRole('button', { name: 'Tạo phiếu đổi' }))
+    await screen.findByText('Đã tạo phiếu đổi hàng.')
+    expect(posted('/v1/orders/1/returns')).toMatchObject({
+      items: [{ quantity: 1 }],
+      exchange: [{ variantId: 6, quantity: 1, discount: 10_000 }],
+    })
+  })
+
+  it('give money back in the same step, but only the amount that staff confirmed', async () => {
+    const user = userEvent.setup()
+    const shown = { ...order, lines, fulfillments: [parcel], returns: [record] }
+    api.on['GET /v1/orders/1'] = () => shown
+    api.on['GET /v1/locations'] = () =>
+      page([
+        { id: 1, name: 'Shop', priority: 0, pickup: true },
+        { id: 2, name: 'Warehouse', priority: 1, pickup: false },
+      ])
+    api.on['POST /v1/orders/1/returns/41/receipts/preview'] = (body) => ({
+      ...settlement,
+      balance: (body as Arrival).items[0].quantity * 150_000,
+    })
+    api.on['POST /v1/orders/1/returns/41/receipts'] = () => shown
+    await openApp('/orders/1')
+    await user.click(await button('Nhận hàng'))
+    const dialog = await screen.findByRole('dialog', { name: 'Nhận hàng #1001-R1' })
+    await user.click(await within(dialog).findByLabelText(/^Đã trả 300.000/))
+
+    const quantity = within(dialog).getByRole('textbox', { name: /^Shirt, M/ })
+    await user.clear(quantity)
+    await user.type(quantity, '1')
+    const less = await within(dialog).findByLabelText(/^Đã trả 150.000/)
+    expect(less.getAttribute('aria-checked')).toBe('false')
+    await user.click(less)
+    const submit = within(dialog).getByRole('button', { name: /ghi nhận hoàn tiền/ })
+    await waitFor(() => expect(submit).toHaveProperty('disabled', false))
+    await user.click(submit)
+    await screen.findByText('Đã nhận hàng.')
+    expect(posted('/v1/orders/1/returns/41/receipts')).toMatchObject({
+      locationId: 2,
+      items: [{ returnLineId: 61, quantity: 1, restock: true }],
+      refund: 150_000,
+    })
+  })
+
+  it('ask before letting go of what is held for the customer', async () => {
+    const user = userEvent.setup()
+    const held = { ...order, lines, returns: [{ ...record, exchange: exchanged }] }
+    api.on['GET /v1/orders/1'] = () => held
+    api.on['POST /v1/orders/1/returns/41/close'] = () => order
+    await openApp('/orders/1')
+    await screen.findByText('Khách trả thêm khi đổi xong')
+    await user.click(await button('Không nhận thêm nữa'))
+    const ask = await screen.findByRole('alertdialog')
+    expect(posted('/v1/orders/1/returns/41/close')).toBeUndefined()
+    await user.click(within(ask).getByRole('button', { name: 'Không nhận thêm nữa' }))
+    await screen.findByText('Đã đóng #1001-R1.')
   })
 })
 

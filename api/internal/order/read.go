@@ -77,6 +77,7 @@ type ShipmentLine struct {
 // FulfillmentOrder is what one location still has to ship.
 type FulfillmentOrder struct {
 	ID             int64          `json:"id"`
+	LocationID     int64          `json:"locationId"`
 	Location       string         `json:"location"`
 	DeliveryMethod string         `json:"deliveryMethod"`
 	Status         string         `json:"status"`
@@ -114,16 +115,36 @@ type ReturnLine struct {
 	RestockingFee int64   `json:"restockingFee"`
 }
 
+// ExchangeLine is one product the customer gets for what they send back.
+type ExchangeLine struct {
+	ID            int64   `json:"id"`
+	VariantID     *int64  `json:"variantId"`
+	ImageID       *string `json:"imageId"`
+	Title         string  `json:"title"`
+	VariantTitle  *string `json:"variantTitle"`
+	SKU           *string `json:"sku"`
+	Quantity      int64   `json:"quantity"`
+	UnitPrice     int64   `json:"unitPrice"`
+	Discount      int64   `json:"discount" doc:"Everything that is off, for all of them together."`
+	ExtraDiscount int64   `json:"extraDiscount" doc:"The part of discount that staff took off for this exchange."`
+	Total         int64   `json:"total" doc:"What they pay for it, with the tax."`
+	KeepsPrice    bool    `json:"keepsPrice" doc:"It has the price of the product it replaces, and not today's."`
+	Location      *string `json:"location" doc:"Where it is held for them, or ships from. Null while it isn't."`
+}
+
 // Return is a request to send products back.
 type Return struct {
-	ID            int64        `json:"id"`
-	Name          string       `json:"name"`
-	Status        string       `json:"status" doc:"requested, open, closed, declined or cancelled"`
-	DeclineReason *string      `json:"declineReason"`
-	ShippingFee   int64        `json:"shippingFee"`
-	CreatedAt     time.Time    `json:"createdAt"`
-	ClosedAt      *time.Time   `json:"closedAt"`
-	Lines         []ReturnLine `json:"lines" nullable:"false"`
+	ID             int64          `json:"id"`
+	Name           string         `json:"name"`
+	Status         string         `json:"status" doc:"requested, open, closed, declined or cancelled"`
+	DeclineReason  *string        `json:"declineReason"`
+	ShippingFee    int64          `json:"shippingFee"`
+	CreatedAt      time.Time      `json:"createdAt"`
+	ClosedAt       *time.Time     `json:"closedAt"`
+	Value          int64          `json:"value" doc:"What still has to come back is worth, after the fees. Zero once the return is over."`
+	ExchangeSentAt *time.Time     `json:"exchangeSentAt" doc:"When the new products became part of the order."`
+	Lines          []ReturnLine   `json:"lines" nullable:"false"`
+	Exchange       []ExchangeLine `json:"exchange" nullable:"false" doc:"What the customer gets instead."`
 }
 
 // Transaction is money that moved, or was supposed to.
@@ -184,7 +205,8 @@ type Order struct {
 	CurrentTotal      int64             `json:"currentTotal" doc:"After removals, returns and adjustments."`
 	Paid              int64             `json:"paid"`
 	Refunded          int64             `json:"refunded"`
-	Balance           int64             `json:"balance" doc:"Above zero the shop owes the customer; below zero the customer still has to pay."`
+	Expected          int64             `json:"expected" doc:"What the customer won't have to pay because products are on their way back, for which they got others already."`
+	Balance           int64             `json:"balance" doc:"Above zero the shop owes the customer; below zero the customer still has to pay. After expected."`
 
 	Profit            *Profit            `json:"profit" db:"-" doc:"Null for people who may not see costs."`
 	Lines             []Line             `json:"lines" nullable:"false" db:"-"`
@@ -211,7 +233,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `
 		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status, `+deliveryStatus+` AS delivery_status,
 		       ch.name AS channel, `+staffName+` AS staff, o.channel_id, o.currency, o.note, o.customer_id, `+CustomerName+` AS customer_name, o.email, o.phone, o.shipping_address, o.billing_address,
-		       o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.balance::bigint
+		       o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.expected::bigint, b.balance::bigint
 		FROM orders o JOIN order_balance b ON b.order_id = o.id
 		LEFT JOIN customer c ON c.id = o.customer_id LEFT JOIN channel ch ON ch.id = o.channel_id
 		WHERE o.id = $1`, id)
@@ -260,7 +282,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		return o, err
 	}
 	if o.FulfillmentOrders, err = rest.Rows[FulfillmentOrder](ctx, db, `
-		SELECT f.id, l.name AS location, f.delivery_method, f.status,
+		SELECT f.id, f.location_id, l.name AS location, f.delivery_method, f.status,
 		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', x.order_line_id, 'quantity', x.quantity, 'remaining', x.remaining_quantity) ORDER BY x.id)
 		        FROM fulfillment_order_line x WHERE x.fulfillment_order_id = f.id) AS lines
 		FROM fulfillment_order f JOIN location l ON l.id = f.location_id WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
@@ -276,12 +298,21 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		return o, err
 	}
 	if o.Returns, err = rest.Rows[Return](ctx, db, `
-		SELECT r.id, r.name, r.status, r.decline_reason, r.shipping_fee, r.created_at, r.closed_at,
+		SELECT r.id, r.name, r.status, r.decline_reason, r.shipping_fee, r.created_at, r.closed_at, r.exchange_sent_at,
+		       CASE WHEN r.status IN ('requested', 'open') THEN return_value(r.id) ELSE 0 END AS value,
+		       (SELECT coalesce(json_agg(json_build_object('id', e.id, 'variantId', e.variant_id,
+		          'imageId', coalesce((SELECT v.image_id FROM product_variant v WHERE v.id = e.variant_id),
+		            (SELECT m.image_id FROM product_image m WHERE m.product_id = e.product_id ORDER BY m.position LIMIT 1)),
+		          'title', e.title, 'variantTitle', e.variant_title, 'sku', e.sku, 'quantity', e.quantity, 'unitPrice', e.unit_price,
+		          'discount', e.kept_discount + e.extra_discount, 'extraDiscount', e.extra_discount,
+		          'total', e.unit_price * e.quantity - e.kept_discount - e.extra_discount + CASE WHEN o.tax_included THEN 0 ELSE e.tax END,
+		          'keepsPrice', e.replaces_line_id IS NOT NULL, 'location', (SELECT name FROM location WHERE id = e.location_id)) ORDER BY e.id), '[]')
+		        FROM exchange_line e WHERE e.return_id = r.id) AS exchange,
 		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', l.order_line_id, 'quantity', x.quantity, 'reason', x.reason, 'note', x.note,
 		          'restockingFee', x.restocking_fee,
 		          'received', (SELECT coalesce(sum(quantity), 0) FROM refund_line WHERE return_line_id = x.id)) ORDER BY x.id)
 		        FROM return_line x JOIN fulfillment_order_line l ON l.id = x.fulfillment_order_line_id WHERE x.return_id = r.id) AS lines
-		FROM order_return r WHERE r.order_id = $1 ORDER BY r.id`, id); err != nil {
+		FROM order_return r JOIN orders o ON o.id = r.order_id WHERE r.order_id = $1 ORDER BY r.id`, id); err != nil {
 		return o, err
 	}
 	for _, r := range o.Returns {

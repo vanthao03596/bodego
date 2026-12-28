@@ -48,4 +48,12 @@ export const variantSearch = (q: string, channelId?: number | null) =>
       http.get('/variants', variantPageSchema, { query: { q, channelId, pageSize: 25 }, signal }),
   })
 
+/** Every variant of these products, on sale or not. */
+export const variantsOf = (productIds: ReadonlyArray<number>) =>
+  queryOptions({
+    queryKey: ['variants', { productIds }],
+    queryFn: ({ signal }) =>
+      http.get('/variants', variantPageSchema, { query: { productIds, pageSize: 100 }, signal }),
+  })
+
 export const productSearch = (q: string) => productsResource.queries.list({ q, pageSize: 25 })

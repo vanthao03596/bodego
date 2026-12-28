@@ -68,6 +68,7 @@ var inUse = map[string]string{
 	"product_spec_spec_fkey":                "Có sản phẩm đang dùng thông số này nên không xóa được.",
 	"product_spec_value_fkey":               "Có sản phẩm đang dùng giá trị này nên không bỏ được. Hãy đổi tên thay vì bỏ.",
 	"category_spec_spec_id_fkey":            "Một thông số không còn nữa. Tải lại trang rồi thử lại.",
+	"exchange_line_location_id_fkey":        "Có hàng đổi giao từ địa điểm này nên không xóa được.",
 	"product_category_id_fkey":              "Danh mục này không còn nữa.",
 	"users_role_id_fkey":                    "Vai trò này không còn nữa, hoặc vẫn có nhân viên giữ nó.",
 }
@@ -97,6 +98,9 @@ var business = map[string]explanation{
 	"PURCHASE_ORDER_NOT_FOUND":    {404, "Đơn nhập này không tồn tại."},
 	"CUSTOMER_BLOCKED":            {409, "Khách hàng này đã bị chặn nên không đặt hàng được."},
 	"RETURN_NOT_OPEN":             {409, "Phiếu trả hàng này đã đóng."},
+	"EXCHANGE_SENT":               {409, "Hàng đổi của phiếu này đã chuyển sang chờ giao. Hãy sửa ở phần sản phẩm của đơn."},
+	"REFUND_CHANGED":              {409, "Số tiền cần hoàn vừa thay đổi. Kiểm tra số mới rồi thử lại."},
+	"EXCHANGE_DISCOUNT_TOO_BIG":   {422, "Tiền giảm lớn hơn giá của món đổi."},
 	"IDEMPOTENCY_CONFLICT":        {409, "Yêu cầu này đã được gửi với giá trị khác. Đóng hộp thoại rồi thử lại."},
 	"QUANTITY_INVALID":            {409, "Một trong các số lượng không còn hợp lệ. Có thể người khác vừa sửa đơn này; hãy tải lại và kiểm tra."},
 	"AMOUNT_INVALID":              {422, "Nhập số tiền lớn hơn 0."},
@@ -167,6 +171,10 @@ func translateOrder(err *store.OrderError) error {
 			message += " " + detail.Item
 		}
 		return Conflict(message + ".")
+	case "OUT_OF_STOCK":
+		if detail.Item != "" {
+			return Conflict("Không có địa điểm nào đủ hàng: " + detail.Item + ".")
+		}
 	case "NOT_ENOUGH_SET_ASIDE":
 		return Conflict("Ở đó chỉ đang giữ lại " + grouped(detail.Available) + ".")
 	}

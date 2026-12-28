@@ -1,13 +1,8 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
-import {
-  CheckboxField,
-  ChoiceField,
-  RecordField,
-  TextField,
-} from '../../../../components/form-fields'
+import { CheckboxField, ChoiceField, TextField } from '../../../../components/form-fields'
 import { NumberField } from '../../../../components/number-input'
 import { PickedList, SearchPicker } from '../../../../components/search-picker'
 import { toast } from '../../../../components/toaster'
@@ -15,7 +10,6 @@ import { Quantities, ScanField, useQuantities } from '../../../../components/qua
 import { formatCount } from '../../../../lib/format'
 import { formatMoney, moneyText, parseMoney } from '../../../../lib/money'
 import { useOnceKey } from '../../../../lib/use-once-key'
-import { allLocationsQuery } from '../../../../features/inventory/api'
 import { Swatch } from '../../../../features/colors/swatch'
 import { variantSearch } from '../../../../features/products/api'
 import { Thumbnail } from '../../../../features/products/thumbnail'
@@ -29,18 +23,16 @@ import {
   expectedGateway,
   gatewayLabels,
   gateways,
-  returnReasonLabels,
-  returnReasons,
 } from '../../../../features/orders/model'
 import { lineName } from '../../../../features/orders/draft'
-import type { CancelReason, Gateway, Order, ReturnReason } from '../../../../features/orders/model'
+import type { CancelReason, Gateway, Order } from '../../../../features/orders/model'
 
 /*
  * One dialog per thing that can be done to an order. They only collect the
  * input: what's allowed is decided by the API, whose message shows in the dialog.
  */
 
-interface DialogProps {
+export interface DialogProps {
   order: Order
   onClose: () => void
 }
@@ -477,166 +469,6 @@ export function RefundDialog({ order, onClose }: DialogProps) {
         maxLength={500}
         value={reason}
         onChange={(event) => setReason(event.target.value)}
-      />
-    </FormDialog>
-  )
-}
-
-export function ReturnDialog({ order, onClose }: DialogProps) {
-  const key = useOnceKey()
-  // The same product can be in several parcels, so every parcel has its own rows.
-  const parcels = order.fulfillments.flatMap((parcel) =>
-    parcel.lines.filter(({ returnable }) => returnable > 0).map((line) => ({ parcel, line })),
-  )
-  const quantities = useQuantities(
-    parcels.map(({ parcel, line }, index) => ({
-      key: index,
-      label: `${lineName(order, line.lineId)} (${parcel.name})`,
-      max: line.returnable,
-    })),
-    'none',
-  )
-  const [reasons, setReasons] = useState<Record<number, ReturnReason>>({})
-  const [notes, setNotes] = useState<Record<number, string>>({})
-  const [fees, setFees] = useState<Record<number, string>>({})
-  const reasonOf = (row: number) => reasons[row] ?? 'too_small'
-  const restockingFee = (row: number) => parseMoney(fees[row]?.trim() || '0')
-  const fee = useAmount(0)
-  const [requested, setRequested] = useState(false)
-  const start = useMutation(orderActions.startReturn(order.id))
-  return (
-    <FormDialog
-      title="Tạo phiếu trả hàng"
-      submitLabel={requested ? 'Lưu yêu cầu' : 'Tạo phiếu trả'}
-      wide
-      pending={start.isPending}
-      error={start.error}
-      disabled={
-        quantities.picked.length === 0 ||
-        quantities.picked.some(({ row }) => Number.isNaN(restockingFee(row.key))) ||
-        Number.isNaN(fee.amount)
-      }
-      onSubmit={() =>
-        start.mutate(
-          {
-            key,
-            items: quantities.picked.map(({ row, quantity }) => ({
-              fulfillmentId: parcels[row.key].parcel.id,
-              fulfillmentOrderLineId: parcels[row.key].line.fulfillmentOrderLineId,
-              quantity,
-              reason: reasonOf(row.key),
-              note: notes[row.key]?.trim() ?? '',
-              restockingFee: restockingFee(row.key),
-            })),
-            shippingFee: fee.amount,
-            requested,
-          },
-          closeWith(onClose, requested ? 'Đã ghi nhận yêu cầu.' : 'Đã tạo phiếu trả hàng.'),
-        )
-      }
-      onClose={onClose}
-    >
-      <p className="text-sm text-muted-foreground">
-        Tồn kho và tiền chỉ thay đổi khi bạn nhận lại hàng.
-      </p>
-      <Quantities quantities={quantities}>
-        {(row) => (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ChoiceField
-              label="Lý do"
-              options={returnReasons}
-              labels={returnReasonLabels}
-              value={reasonOf(row.key)}
-              onValueChange={(next) => next && setReasons((prev) => ({ ...prev, [row.key]: next }))}
-            />
-            <TextField
-              label="Ghi chú"
-              maxLength={500}
-              value={notes[row.key] ?? ''}
-              onChange={(event) => setNotes((prev) => ({ ...prev, [row.key]: event.target.value }))}
-            />
-            <NumberField
-              label="Phí nhập lại kho"
-              placeholder="0"
-              kind="money"
-              hint="Tổng phí cho các sản phẩm này, trừ vào số tiền hoàn."
-              value={fees[row.key] ?? ''}
-              onValueChange={(next) => setFees((prev) => ({ ...prev, [row.key]: next }))}
-            />
-          </div>
-        )}
-      </Quantities>
-      <NumberField label="Phí gửi trả khách chịu" hint="Trừ vào số tiền hoàn." {...fee.field} />
-      <CheckboxField
-        label="Mới chỉ là yêu cầu"
-        hint="Nhân viên sẽ duyệt hoặc từ chối trước khi khách gửi hàng về."
-        checked={requested}
-        onCheckedChange={setRequested}
-      />
-    </FormDialog>
-  )
-}
-
-export function ReceiveDialog({
-  order,
-  record,
-  onClose,
-}: DialogProps & { record: Order['returns'][number] }) {
-  const key = useOnceKey()
-  const { data: locations, error: locationsError } = useQuery(allLocationsQuery)
-  const [chosen, setChosen] = useState<number>()
-  const locationId = chosen ?? locations?.items[0]?.id
-  const quantities = useQuantities(
-    record.lines
-      .filter(({ quantity, received }) => quantity > received)
-      .map((line) => ({
-        key: line.id,
-        label: lineName(order, line.lineId),
-        max: line.quantity - line.received,
-      })),
-    'all',
-  )
-  const [damaged, setDamaged] = useState<Record<number, boolean>>({})
-  const receive = useMutation(orderActions.receive(order.id, record.id))
-  return (
-    <FormDialog
-      title={`Nhận hàng ${record.name}`}
-      submitLabel="Nhận hàng"
-      wide
-      pending={receive.isPending}
-      error={receive.error ?? locationsError}
-      disabled={quantities.picked.length === 0 || locationId === undefined}
-      onSubmit={() =>
-        locationId !== undefined &&
-        receive.mutate(
-          {
-            key,
-            locationId,
-            items: quantities.picked.map(({ row, quantity }) => ({
-              returnLineId: row.key,
-              quantity,
-              restock: !damaged[row.key],
-            })),
-          },
-          closeWith(onClose, 'Đã nhận hàng.'),
-        )
-      }
-      onClose={onClose}
-    >
-      <Quantities quantities={quantities}>
-        {(row) => (
-          <CheckboxField
-            label="Nhập lại kho"
-            checked={!damaged[row.key]}
-            onCheckedChange={(good) => setDamaged((prev) => ({ ...prev, [row.key]: !good }))}
-          />
-        )}
-      </Quantities>
-      <RecordField
-        label="Nhận tại"
-        options={locations?.items ?? []}
-        value={locationId}
-        onValueChange={(id) => id !== null && setChosen(id)}
       />
     </FormDialog>
   )

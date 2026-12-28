@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { choose, fakeApi, openApp, staff, typeDate } from './app'
 
@@ -10,6 +10,9 @@ beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace', 'editor')
 })
+
+// The next file would get this app's modules, and with them its time zone.
+afterAll(() => vi.resetModules())
 
 describe('The time zone and the date format', () => {
   it('are saved, with a warning about what changes', async () => {

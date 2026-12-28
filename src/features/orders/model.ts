@@ -110,6 +110,9 @@ export const orderSchema = z.object({
   currentTotal: z.number().int(),
   paid: z.number().int(),
   refunded: z.number().int(),
+  /** What products on their way back will settle, for which the customer got others already. */
+  expected: z.number().int(),
+  /** With `expected` taken off already. */
   balance: z.number().int(),
   /** What the products bring in and cost, after returns. Null for people who may not see costs. */
   profit: z
@@ -147,6 +150,7 @@ export const orderSchema = z.object({
   fulfillmentOrders: z.array(
     z.object({
       id: z.number().int(),
+      locationId: z.number().int(),
       location: z.string(),
       deliveryMethod: z.string(),
       status: z.string(),
@@ -188,6 +192,10 @@ export const orderSchema = z.object({
       shippingFee: z.number().int(),
       createdAt: z.string(),
       closedAt: z.string().nullable(),
+      /** What still has to come back is worth, after the fees. */
+      value: z.number().int(),
+      /** When what the customer gets instead became part of the order. */
+      exchangeSentAt: z.string().nullable(),
       lines: z.array(
         z.object({
           id: z.number().int(),
@@ -197,6 +205,28 @@ export const orderSchema = z.object({
           reason: z.string(),
           note: z.string().nullable(),
           restockingFee: z.number().int(),
+        }),
+      ),
+      /** What the customer gets instead. Empty when they only want their money. */
+      exchange: z.array(
+        z.object({
+          id: z.number().int(),
+          /** Null once the variant is deleted. */
+          variantId: z.number().int().nullable(),
+          imageId: z.string().nullable(),
+          title: z.string(),
+          variantTitle: z.string().nullable(),
+          sku: z.string().nullable(),
+          quantity: z.number().int(),
+          unitPrice: z.number().int(),
+          discount: z.number().int(),
+          /** The part of the discount that staff gave for this exchange. */
+          extraDiscount: z.number().int(),
+          total: z.number().int(),
+          /** The price of the product it replaces, and not today's. */
+          keepsPrice: z.boolean(),
+          /** Where it's held for them, or ships from. */
+          location: z.string().nullable(),
         }),
       ),
     }),
@@ -222,6 +252,20 @@ export const orderSchema = z.object({
   ),
 })
 export type Order = z.infer<typeof orderSchema>
+
+/** What a return does to the money. */
+export const settlementSchema = z.object({
+  /** What comes back is worth. */
+  returned: z.number().int(),
+  fees: z.number().int(),
+  /** What the customer gets instead is worth. */
+  exchanged: z.number().int(),
+  /** What still has to come back will settle. */
+  expected: z.number().int(),
+  /** In the end. Above zero the shop owes the customer; below zero they still have to pay. */
+  balance: z.number().int(),
+})
+export type Settlement = z.infer<typeof settlementSchema>
 
 /** What happened to each order of a batch. `error` is null when it worked. */
 export const batchSchema = z.object({
@@ -412,6 +456,8 @@ const eventTexts: Record<string, string> = {
   order_return_declined: 'Đã từ chối trả hàng',
   order_return_processed: 'Đã nhận hàng trả',
   order_return_closed: 'Đã đóng phiếu trả hàng',
+  order_exchange_changed: 'Đã đổi món khách lấy',
+  order_exchange_sent: 'Hàng đổi chuyển sang chờ giao',
   order_refund_success: 'Đã hoàn tiền',
 }
 

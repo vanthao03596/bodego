@@ -1,7 +1,6 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import type { ReactNode } from 'react'
 
 import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
@@ -22,22 +21,20 @@ import {
   CancelDialog,
   DeclineDialog,
   PayDialog,
-  ReceiveDialog,
   RefundDialog,
   RemoveDialog,
-  ReturnDialog,
   ShipDialog,
   TrackingDialog,
 } from './-components/dialogs'
-import { lineName } from '../../../features/orders/draft'
+import { ReturnCard } from './-components/return-card'
+import { ExchangeDialog, ReceiveDialog, ReturnDialog } from './-components/return-dialogs'
+import { Row, Rows } from './-components/rows'
 import {
   cancelReasonName,
   describeEvent,
   expectedGateway,
   gatewayName,
   orderOrigin,
-  returnReasonName,
-  returnStatusBadge,
   transactionStatusName,
 } from '../../../features/orders/model'
 import type { Order } from '../../../features/orders/model'
@@ -45,13 +42,13 @@ import { OrderItems, unshipped } from './-components/order-items'
 import { PackingSlips } from '../../../features/orders/packing-slips'
 import { PaymentLinkButton } from './-components/payment-link'
 import { neighbours } from '../../../features/orders/queue'
-import { useCan, usePermissions } from '../../../lib/auth/auth'
+import { usePermissions } from '../../../lib/auth/auth'
 import type { Permission } from '../../../lib/auth/permissions'
-import { formatCount, formatDate, formatDateTime, formatPhone } from '../../../lib/format'
+import { formatDate, formatDateTime, formatPhone } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
-import { cn, errorMessage } from '../../../lib/utils'
+import { errorMessage } from '../../../lib/utils'
 
 export const Route = createFileRoute('/_app/orders_/$orderId')({
   params: {
@@ -77,7 +74,7 @@ export const Route = createFileRoute('/_app/orders_/$orderId')({
 /** Which dialog is open. */
 type Open =
   | { name: 'pay' | 'refund' | 'add' | 'remove' | 'cancel' | 'return' | 'details' }
-  | { name: 'ship' | 'tracking' | 'receive' | 'decline'; id: number }
+  | { name: 'ship' | 'tracking' | 'receive' | 'exchange' | 'decline'; id: number }
 
 type Step = { label: string; open: Open; needs: Permission }
 
@@ -127,7 +124,13 @@ function orderSteps(order: Order) {
     ...others,
     ...(order.balance > 0 ? [] : refund),
     ...(canReturn
-      ? [{ label: 'Trả hàng', open: { name: 'return' }, needs: 'orders.return' } satisfies Step]
+      ? [
+          {
+            label: 'Trả hoặc đổi hàng',
+            open: { name: 'return' },
+            needs: 'orders.return',
+          } satisfies Step,
+        ]
       : []),
     ...(cancelled
       ? []
@@ -254,6 +257,7 @@ function OrderPage() {
   // Also once nothing is left to ship: the dialog closes itself when it's done.
   const shipping = open?.name === 'ship' && order.fulfillmentOrders.find(({ id }) => id === open.id)
   const receiving = open?.name === 'receive' && order.returns.find(({ id }) => id === open.id)
+  const exchanging = open?.name === 'exchange' && order.returns.find(({ id }) => id === open.id)
   const declining = open?.name === 'decline' && order.returns.find(({ id }) => id === open.id)
   const tracking = open?.name === 'tracking' && order.fulfillments.find(({ id }) => id === open.id)
 
@@ -297,6 +301,7 @@ function OrderPage() {
               order={order}
               record={record}
               onReceive={() => setOpen({ name: 'receive', id: record.id })}
+              onExchange={() => setOpen({ name: 'exchange', id: record.id })}
               onDecline={() => setOpen({ name: 'decline', id: record.id })}
             />
           ))}
@@ -327,29 +332,9 @@ function OrderPage() {
       {open?.name === 'return' && <ReturnDialog order={order} onClose={close} />}
       {shipping && <ShipDialog order={order} shipment={shipping} onClose={close} />}
       {receiving && <ReceiveDialog order={order} record={receiving} onClose={close} />}
+      {exchanging && <ExchangeDialog order={order} record={exchanging} onClose={close} />}
       {declining && <DeclineDialog order={order} record={declining} onClose={close} />}
       {tracking && <TrackingDialog order={order} parcel={tracking} onClose={close} />}
-    </div>
-  )
-}
-
-function Rows({ children }: { children: ReactNode }) {
-  return <dl className="grid gap-2 px-card pt-3 pb-card text-sm">{children}</dl>
-}
-
-function Row({
-  label,
-  value,
-  strong = false,
-}: {
-  label: ReactNode
-  value: ReactNode
-  strong?: boolean
-}) {
-  return (
-    <div className={cn('flex items-baseline justify-between gap-4', strong && 'font-semibold')}>
-      <dt className="min-w-0">{label}</dt>
-      <dd className="shrink-0 tabular-nums">{value}</dd>
     </div>
   )
 }
@@ -408,6 +393,19 @@ function PaymentCard({ order }: { order: Order }) {
             )}
           />
         ))}
+        {order.expected > 0 && (
+          <Row
+            label={
+              <>
+                Chờ hàng cũ về
+                <span className="block text-muted-foreground">
+                  Hàng đổi được gửi trước. Chỉ thu phần này nếu khách không gửi hàng cũ về.
+                </span>
+              </>
+            }
+            value={formatMoney(order.expected)}
+          />
+        )}
         {order.balance < 0 && (
           <Row label="Còn phải thu" value={formatMoney(-order.balance)} strong />
         )}
@@ -415,101 +413,6 @@ function PaymentCard({ order }: { order: Order }) {
           <Row label="Cần hoàn cho khách" value={formatMoney(order.balance)} strong />
         )}
         {can('orders.pay') && order.balance < 0 && <PaymentLinkButton order={order} />}
-      </Rows>
-    </Card>
-  )
-}
-
-function ReturnCard({
-  order,
-  record,
-  onReceive,
-  onDecline,
-}: {
-  order: Order
-  record: Order['returns'][number]
-  onReceive: () => void
-  onDecline: () => void
-}) {
-  const canReturn = useCan('orders.return')
-  const closeReturn = useMutation(orderActions.closeReturn(order.id, record.id))
-  const approve = useMutation(orderActions.approveReturn(order.id, record.id))
-  const isOpen = record.status === 'open'
-  const [statusLabel, statusTone] = returnStatusBadge(record.status)
-  return (
-    <Card>
-      <CardHeader
-        title={`Phiếu trả ${record.name}`}
-        actions={
-          canReturn && isOpen ? (
-            <span className="flex gap-2">
-              <Button
-                disabled={closeReturn.isPending}
-                onClick={() =>
-                  closeReturn.mutate(undefined, {
-                    onSuccess: () => toast.success(`Đã đóng ${record.name}.`),
-                    onError: (error) => toast.error(errorMessage(error)),
-                  })
-                }
-              >
-                Không nhận thêm nữa
-              </Button>
-              <Button onClick={onReceive}>Nhận hàng</Button>
-            </span>
-          ) : (
-            <span className="flex items-center gap-2">
-              <Badge tone={statusTone}>{statusLabel}</Badge>
-              {canReturn && record.status === 'requested' && (
-                <>
-                  <Button disabled={approve.isPending} onClick={onDecline}>
-                    Từ chối
-                  </Button>
-                  <Button
-                    variant="primary"
-                    disabled={approve.isPending}
-                    onClick={() =>
-                      approve.mutate(
-                        {},
-                        {
-                          onSuccess: () => toast.success(`Đã duyệt ${record.name}.`),
-                          onError: (error) => toast.error(errorMessage(error)),
-                        },
-                      )
-                    }
-                  >
-                    Duyệt
-                  </Button>
-                </>
-              )}
-            </span>
-          )
-        }
-      />
-      <Rows>
-        {record.lines.map((line) => (
-          <Row
-            key={line.id}
-            label={
-              <>
-                {lineName(order, line.lineId)}
-                <span className="block text-muted-foreground">
-                  {returnReasonName(line.reason)}
-                  {line.note && `: ${line.note}`}
-                </span>
-                {line.restockingFee > 0 && (
-                  <span className="block text-muted-foreground">
-                    Phí nhập lại kho {formatMoney(line.restockingFee)}
-                  </span>
-                )}
-              </>
-            }
-            value={`Đã nhận ${formatCount(line.received)}/${formatCount(line.quantity)}`}
-          />
-        ))}
-        {record.shippingFee > 0 && (
-          <Row label="Phí gửi trả khách chịu" value={formatMoney(record.shippingFee)} />
-        )}
-        {record.declineReason && <p>Từ chối: {record.declineReason}</p>}
       </Rows>
     </Card>
   )
