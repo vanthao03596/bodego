@@ -1,7 +1,15 @@
 name: CI
 
 on:
+  # Skipped when a pull request only changes what these checks don't look at.
+  # Main always runs them, in case something is missing here.
   pull_request:
+    paths:
+      - '**'
+      - '!api/**'
+      - api/internal/address/countries.json # src/ uses it.
+      - '!storefront/**'
+      - '!.agents/**'
   push:
     branches: [main]
 

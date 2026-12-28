@@ -1,7 +1,15 @@
 name: API
 
 on:
+  # Skipped when a pull request only changes what these checks don't look at. The image
+  # needs src/ too. Main always runs them, in case something is missing here.
   pull_request:
+    paths:
+      - '**'
+      - '!storefront/**'
+      - '!**/*.md'
+      - '!.agents/**'
+      - '!.github/images/**'
   push:
     branches: [main]
 
