@@ -1,5 +1,5 @@
-SQLC     := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0
-LINT     := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+SQLC     := dev/tool.sh sqlc
+LINT     := dev/tool.sh golangci-lint
 VULN     := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
 WITH_ENV := set -a; . ./.env; set +a;
 
