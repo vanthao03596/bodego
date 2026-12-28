@@ -148,6 +148,8 @@ export const dashboardTodoSchema = z.object({
       owedAmount: z.number(),
       openReturns: z.number(),
       refusedReturns: z.number(),
+      /** Staff still have to approve or decline a return. */
+      askedReturns: z.number(),
       abandonedCarts: z.number(),
       abandonedAmount: z.number(),
     })

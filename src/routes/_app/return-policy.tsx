@@ -69,7 +69,7 @@ function ReturnPolicyPage() {
             <FormNumberField
               label="Số ngày khách được đổi trả"
               hint="Tính từ ngày khách nhận hàng. Để trống nếu shop không nhận đổi trả."
-              className="max-w-40"
+              className="max-w-sm"
               placeholder="0"
               control={control}
               name="days"

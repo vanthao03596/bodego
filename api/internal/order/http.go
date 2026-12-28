@@ -210,6 +210,7 @@ const (
 	needsPayment  = `((SELECT balance FROM order_balance b WHERE b.order_id = o.id) < 0)`
 	needsRefund   = `((SELECT balance FROM order_balance b WHERE b.order_id = o.id) > 0)`
 	needsReturn   = `EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status IN ('open', 'requested'))`
+	needsAnswer   = `EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status = 'requested')`
 )
 
 // hasParcel is whether an order "o" has a parcel with this delivery status, itself SQL.
@@ -234,7 +235,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 		Financial   []string `query:"financial,explode" enum:"pending,partially_paid,paid,partially_refunded,refunded,voided"`
 		Fulfillment []string `query:"fulfillment,explode" enum:"unfulfilled,partially_fulfilled,fulfilled,not_required"`
 		Delivery    string   `query:"delivery" enum:"in_transit,delivered,refused" doc:"Orders with a parcel that is on its way, arrived or was refused."`
-		Needs       string   `query:"needs" enum:"shipping,payment,refund,return" doc:"The orders behind the counts on the dashboard."`
+		Needs       string   `query:"needs" enum:"shipping,payment,refund,return,answer" doc:"The orders behind the counts on the dashboard."`
 		CustomerID  int64    `query:"customerId" minimum:"0"`
 		ChannelID   int64    `query:"channelId" minimum:"0"`
 		StaffID     int64    `query:"staffId" minimum:"0" doc:"Orders that this staff member made in the panel."`
@@ -301,6 +302,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 					WHEN 'payment' THEN ` + needsPayment + `
 					WHEN 'refund' THEN ` + needsRefund + `
 					WHEN 'return' THEN ` + needsReturn + `
+					WHEN 'answer' THEN ` + needsAnswer + `
 					ELSE true END
 				AND (@customer = 0 OR o.customer_id = @customer) AND (@channel = 0 OR o.channel_id = @channel) AND (@staff = 0 OR o.staff_id = @staff)
 				AND (@product = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.product_id = @product))

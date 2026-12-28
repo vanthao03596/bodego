@@ -75,6 +75,7 @@ const todo: DashboardTodo = {
     owedAmount: 0,
     openReturns: 0,
     refusedReturns: 0,
+    askedReturns: 0,
     abandonedCarts: 4,
     abandonedAmount: 700_000,
   },

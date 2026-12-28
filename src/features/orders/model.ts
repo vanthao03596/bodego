@@ -23,13 +23,14 @@ export const orderStateLabels: Record<OrderState, string> = {
   cancelled: 'Đã hủy',
 }
 
-export const orderNeeds = ['shipping', 'payment', 'refund', 'return'] as const
+export const orderNeeds = ['shipping', 'payment', 'refund', 'return', 'answer'] as const
 export type OrderNeed = (typeof orderNeeds)[number]
 export const orderNeedLabels: Record<OrderNeed, string> = {
   shipping: 'Chờ giao',
   payment: 'Chờ thu tiền',
   refund: 'Chờ hoàn tiền',
   return: 'Đang trả hàng',
+  answer: 'Yêu cầu đổi trả chờ duyệt',
 }
 
 /** How many orders wait for something: the totals of the lists behind the tabs. */
