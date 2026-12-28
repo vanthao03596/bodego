@@ -1,366 +1,144 @@
-# Shop admin
+# Bodego
 
-An admin panel for an online shop: orders, products, stock, purchasing, customers,
-discounts, shipping and staff. The frontend is TanStack Router, TanStack Query, React Hook Form,
-React 19, Zod 4 and Tailwind CSS 4. The backend, in [`api/`](api/README.md), is Go
-and Postgres.
+**Everything a shop in Vietnam needs to sell online: a website for its customers, a panel for its
+staff, and the Go API behind both.**
 
-## Start
+[![CI](https://github.com/vanthao03596/bodego/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vanthao03596/bodego/actions/workflows/ci.yml)
+[![API](https://github.com/vanthao03596/bodego/actions/workflows/api.yml/badge.svg?branch=main)](https://github.com/vanthao03596/bodego/actions/workflows/api.yml)
+[![Storefront](https://github.com/vanthao03596/bodego/actions/workflows/storefront.yml/badge.svg?branch=main)](https://github.com/vanthao03596/bodego/actions/workflows/storefront.yml)
 
-You need Node 24, pnpm, Go 1.27, Docker and make. In one terminal:
+[Quick start](#quick-start) · [Features](#features) · [How it's built](#how-its-built) ·
+[Deploy](#deploy) · [Contributing](CONTRIBUTING.md)
+
+![The panel's overview page: what is waiting to be done, sales and gross profit of the last 30 days](.github/images/dashboard.webp)
+
+| An order in the panel                                                                         | A product on the website                                                                          |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| ![An order with its parcel, payment, customer, profit and history](.github/images/order.webp) | ![A product with its colors, sizes, delivery date and return period](.github/images/website.webp) |
+
+A bodega is the small shop on the corner, and this one runs on Go. The panel and the website are in
+Vietnamese; the code and its documentation are in English.
+
+> [!NOTE]
+> This is still being developed and hasn't run a live shop yet. See [what's missing](#not-there-yet).
+
+## Quick start
+
+You need Node 24, pnpm, Go 1.27, make, and Docker running.
 
 ```sh
-cd api
-make demo       # once, for an example shop with products and orders
-make run
+git clone https://github.com/vanthao03596/bodego.git
+cd bodego/api
+make demo       # once: a database with example products, customers and orders
+make run        # the API, on http://localhost:8080
 ```
 
-In another:
+In a second terminal, from the root of the repository, start the panel:
 
 ```sh
 pnpm install
 pnpm dev        # http://localhost:3000
 ```
 
-Sign in as `dev@example.com` with the password `password`. The first person to sign
-in becomes admin and adds the others on the Staff page. What someone may do comes from
-their role. Admins make and change roles on the Roles page; the shop starts with these:
-
-| Role          | Can                                                                 |
-| ------------- | ------------------------------------------------------------------- |
-| Quản trị viên | do everything, and is the only one to manage staff and roles; fixed |
-| Biên tập viên | change the shop: orders, products, stock, discounts, settings       |
-| Người xem     | see everything except staff                                         |
-| Bán hàng      | take orders, record payments, ship, look after customers            |
-| Kho           | ship, receive returns, count and move stock                         |
-| Kế toán       | record payments, refund, see costs and sales figures, export lists  |
-
-Other commands:
+Sign in as `dev@example.com` with the password `password`. In a third terminal, start the website:
 
 ```sh
-pnpm build      # production build, then a full type-check
-pnpm typecheck
-pnpm test       # Vitest, once; pnpm test:watch re-runs on change
-pnpm lint       # oxlint; pnpm lint:fix applies the safe fixes
-pnpm format     # oxfmt; pnpm format:check only reports
+cd storefront
+pnpm install
+pnpm dev        # http://localhost:3001
 ```
 
-To deploy, build one Docker image with the panel and the API in it: see
-[Deploy](api/README.md#deploy).
+Now order something on the website, and it shows up in the panel. The email that the customer would
+get is at <http://localhost:8025>, and the API's documentation at <http://localhost:8080/docs>.
 
-## Project layout
+## Features
 
+**For customers**
+
+- Search, filters by size, color and specs, and up to three products compared side by side
+- Checkout on one page, without an account, with discount codes
+- Cash on delivery, or a bank transfer with a VietQR code
+- A page to follow the order, and to ask for a return or an exchange
+- Emails when the order is placed, on its way, or its return is approved or declined
+
+**For staff**
+
+- **Orders**: enter and change them, ship in parts, print packing slips, take payments, refund,
+  return and exchange
+- **Products**: variants, color swatches, collections that fill themselves, specs per category,
+  scheduled publishing, import from Excel
+- **Prices**: discount codes and automatic discounts, buy X get Y, free shipping, price lists per
+  sales channel or customer group
+- **Stock**: several locations, counts, transfers, suppliers and purchase orders, average cost
+- **Reports**: sales and gross profit, payments, VAT, stock, returns, customers; all of them can be
+  saved as Excel files
+- **People**: roles with their own permissions, hidden contact details and costs, and a log of who
+  changed what
+
+**Made for Vietnam**
+
+- The 34 provinces and their wards of today, amounts in đồng, family name first
+- VAT included in prices, added on top, or none
+- Search that finds "áo khoác" when someone types "ao khoac"
+
+## How it's built
+
+```mermaid
+flowchart LR
+  customers([Customers]) --> storefront["Website<br/>storefront/"]
+  staff([Staff]) --> panel["Panel<br/>src/"]
+  storefront -- "/v1/store" --> api["API<br/>api/"]
+  panel -- "/v1" --> api
+  api --> db[(Postgres)]
 ```
-api/                    the Go backend
-src/
-  config/
-    app.ts              app name, locale, currency, localStorage prefix
-    navigation.ts       sidebar groups and the home page
-  lib/
-    api/http.ts         the HTTP client: errors, Zod-validated responses
-    api/errors.ts       ApiError (status + per-field messages)
-    api/types.ts        Page<T>, QueryParams, SortDirection
-    auth/               who is signed in, useCan(), the list of permissions
-    crud/resource.ts    createResource(): endpoints, query keys, query and mutation options
-    crud/list-search.ts createListSearch(): q/sort/dir/page/pageSize + filters, in the URL
-    money.ts            amounts: format, read from a text box, Zod fields
-    use-zod-form.ts     React Hook Form + Zod, with the options every form here needs
-  components/           generic UI: lists, record pages, form fields, pickers, dialogs...
-  features/<name>/      model (schemas, labels), api (resource), components several routes share
-  routes/               file-based routes, each folder with its own -components/
-  test/                 test setup, and tests that drive the whole app
+
+| Folder                      | What it is                      | Made with                                                             |
+| --------------------------- | ------------------------------- | --------------------------------------------------------------------- |
+| [`src/`](CONTRIBUTING.md)   | The panel for staff             | React 19, TanStack Router and Query, React Hook Form, Zod, Tailwind 4 |
+| [`storefront/`](storefront) | The website for customers       | TanStack Start, rendered on the server, Tailwind 4                    |
+| [`api/`](api)               | The API, and all the shop rules | Go, Huma (REST and OpenAPI), Postgres 19, River for background jobs   |
+
+- **Postgres holds everything**: images, background jobs and sessions too. There is no Redis, queue or
+  file storage to run, and one backup has it all.
+- **Money and stock move in one place**: SQL functions that do all of it or nothing. A request that is
+  sent twice counts once.
+- **Sign-in is any OpenID Connect provider**, such as Google, Microsoft Entra or Keycloak. No passwords
+  are stored here.
+
+### Is it for you?
+
+This is one shop's own software: one currency, one language, and changes are made in the code. If
+you need plugins, several countries or a large community, look at [Medusa](https://github.com/medusajs/medusa),
+[Saleor](https://github.com/saleor/saleor) or [Vendure](https://github.com/vendurehq/vendure).
+
+## Deploy
+
+There are two Docker images, both built from the root of the repository: one with the API and the
+panel, one with the website.
+
+```sh
+docker build -f api/Dockerfile -t shop-admin .
+docker build -f storefront/Dockerfile -t shop-web .
 ```
 
-Most sections have the same routes, here for products:
+[Deploy](api/README.md#deploy) in the API's README has the steps and settings, and
+[Before it opens](storefront/README.md#before-it-opens) in the website's has what to fill in first.
+Leave `PAYMENT_GATEWAY` empty in a live shop: the only one so far is a fake one, for trying it out.
 
-```
-_app/products/route.tsx          /products        search schema + toolbar
-_app/products/index.tsx          /products        results table (loaderDeps -> context -> loader)
-_app/products/-components/       (no route)       the columns of the table
-_app/products_/new.tsx           /products/new    create form
-_app/products_/$productId.tsx    /products/:id    the record: edit form, delete
-_app/products_/-components/      (no route)       the form and dialogs of the two pages above
-```
+## Not there yet
 
-A component that only the routes of one folder use lives in that folder's `-components/`.
-The router skips files and folders whose name starts with `-`, so they don't become
-routes. When a route in another folder needs the component too, move it to
-`features/<name>/`, or to `components/` if it knows nothing about the shop. Models and API
-calls always stay in `features/`.
+- Online payment through a real provider, and bank transfers that confirm themselves
+- Delivery companies such as GHN and GHTK: staff enter the tracking numbers
+- Electronic invoices
+- Size charts and reviews on the website
 
-Short lists (locations, customer groups) are one page with a dialog. The `_app.tsx`
-layout has the auth guard and the app shell. The Vite plugin generates
-`src/routeTree.gen.ts` (don't edit it) and splits each route into its own chunk.
+## Contributing
 
-## The shop's website
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how the panel's code is organized, how to add a section, and
+the checks that every pull request has to pass. The [API](api/README.md) and the
+[website](storefront/README.md) have their own.
 
-`storefront/` is the website where customers order: a TanStack Start app with its own packages. Its
-[README](storefront/README.md) explains how to run it. It uses the API's public routes under
-`/v1/store`, in `api/internal/storefront`, which need no login: whatever they return, anyone can read.
+## License
 
-## API conventions
-
-| Request                                                        | Response                                                          |
-| -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `GET /things?q=&sort=&dir=asc\|desc&page=&pageSize=&<filter>=` | `{ items, total, page, pageSize, pageCount }`                     |
-| `GET /things/:id`                                              | the item, or 404                                                  |
-| `POST /things`                                                 | the created item, complete (as `GET /things/:id` would return it) |
-| `PATCH /things/:id` with only the changed fields               | the updated item, complete                                        |
-| `POST /things/:id/<action>`                                    | the changed item, complete                                        |
-| `DELETE /things/:id`                                           | nothing                                                           |
-| any error                                                      | status code + `{ detail, errors?: [{ location, message }] }`      |
-
-- The item a write returns is cached as that item's detail and shown without
-  fetching it again.
-- The session is an httpOnly cookie, so the API has to be on the same origin: the
-  dev server proxies `/v1`, `/auth`, `/images` and `/pay` to `localhost:8080`. A 401 sends the user to
-  the login page, which returns them afterwards.
-- Filters with several values repeat the key: `?status=active&status=draft`.
-- Errors with a `location` such as `body.title` show next to that form field.
-- Amounts are whole numbers of the currency's smallest unit.
-
-Every response is validated with a Zod schema. When the backend sends something
-else, the request fails with a readable message and the details are logged to
-the console, instead of breaking somewhere deep in a component.
-
-## Adding a section
-
-1. **Model**, `src/features/<name>/model.ts`: the schema of the item, the schema of
-   the form (with user-facing messages), the sort keys, and labels for any enums.
-2. **API**, `src/features/<name>/api.ts`: a `createResource({ key, path, schema })`. Add
-   `row` when the rows of the list have other fields than the item. Endpoints that
-   aren't CRUD get a `queryOptions` written by hand, or `resource.action(id, name)`.
-3. **Pages**: copy `routes/_app/customers*`, the simplest complete example. The form goes in
-   `routes/_app/<name>_/-components/`.
-4. **Navigation**: add it to a group in `src/config/navigation.ts`. The first page of a group is
-   always in the sidebar; the others show under it while one of them is open.
-
-Hide what someone's role doesn't allow with `useCan('products.edit')`, give the page `needs` in
-`navigation.ts`, and link to other parts of the shop with `AreaLink`. The API refuses it either
-way. A new permission goes in `src/lib/auth/permissions.ts` and in
-`api/internal/auth/permission.go`. Run
-`pnpm typecheck` as you go. Links, params and search params are all checked against
-the route tree, so a wrong path or a missing param is a compile error.
-
-## How it fits together
-
-**Type-safe links and navigation.** `src/router.tsx` registers the router type,
-so every `<Link>`, `navigate()`, `redirect()` and `useSearch()` is checked
-against the route tree. Styled links are made with `createLink`
-(`src/components/links.tsx`) and keep the same checking; the sidebar and the
-home link use `linkOptions`. A list's main column is a `RowLink`: `DataTable` follows it
-from anywhere in the row. Generic components that render links (`DataTable`
-sort headers, `Pagination`, `ListFooter`) take a `render...Link` callback, so
-the page writes the link with its own route and the checking still applies. The
-one untyped navigation is the post-login `?redirect=`, which is checked to be a
-same-origin path first (`src/lib/routing.ts`).
-
-**URL state.** Search, filters, sort, page, page size, the dashboard range and
-the active tab all live in the URL, so any screen can be bookmarked, shared, or
-restored with Back. `createListSearch` gives every field a `.default()` and a
-`.catch()`, so links only pass what they change and a hand-edited URL falls back
-to defaults. `stripSearchParams` keeps default values out of the URL.
-
-**Filters of a list.** `ListToolbar` keeps them in one row. Few filters are its children and
-stay in view, without labels, so their empty option says of what ("Tất cả danh mục").
-Many go in `more`: behind a button, with the ones that are on next to it. `tabs` puts
-tabs above the list for what people work from, as on the orders page. Their numbers come
-from `GET /orders/counts`.
-
-**Saved tabs and columns.** Give `ListToolbar` and `ListResults` the same `list` name and
-`columns` (in the route's `-components/columns.tsx`), and people can save the filters that are
-on as a tab of their own, and choose which columns they see. Both are kept per person by the
-API (`src/lib/list-settings.ts`), under the name of the list and the `id` of the columns, so
-don't change those. A column with `startsHidden` waits until someone asks for it.
-
-**Exporting.** Give `ListToolbar` a `file` and it gets an "Xuất file" button. The Excel file has every
-page of the list (up to 10,000 rows), with the filters, order and columns on screen. What a cell
-gets is the column's `value`: a number or a `Date` where it is one, so that people can sum and sort.
-
-**Importing.** "Nhập từ Excel" on the products page adds new products (`features/products/sheet.ts`)
-or fills in specs (`features/specs/sheet.ts`). Each makes its own file to fill in, and reads it back
-into text. The API decides what the text means: it answers the same with `preview`, and the dialog
-shows that before anything is saved.
-
-**Selecting rows.** `useListSelection` (`src/lib/use-list-selection.ts`) holds what is selected
-in a list, with Shift for a range and "Chọn tất cả" for every row that matches the filters, up
-to 500. Ask first (`ConfirmManyDialog`) when a press changes rows of other pages at once.
-
-**A quick look at a row.** Pass `peek` to `ListResults` and render a panel beside the list, as
-`routes/_app/orders/-components/peek.tsx` does. Space opens it for the row under the mouse or with
-the focus, and an eye button shows in the row.
-
-**Data loading.** The router coordinates and TanStack Query caches, following
-[the router's TanStack Query guide](https://tanstack.com/router/latest/docs/integrations/query)
-and [Reliable Query Prefetching with TanStack Router](https://tkdodo.eu/blog/reliable-query-prefetching-with-tanstack-router):
-
-- Each route builds the query options it needs in its `context` function from
-  `params` and `loaderDeps`; child routes inherit them.
-- Loaders call `loadQuery(queryClient, options)` (`src/lib/route-loading.ts`):
-  cached data returns at once however old it is, and the component refreshes
-  it in the background; data that is missing, or that a write invalidated, is
-  fetched before the route renders. (`staleTime: 'static'` on its own, as in the
-  router guide, would also serve invalidated data, so a page could open with
-  values a save had just changed.) The router's `defaultStaleReloadMode:
-  'blocking'` makes revisits wait for the loader too, instead of rendering the
-  previous result while it reloads in the background. If fetching invalidated
-  data fails, the loader returns the cached data rather than failing the page,
-  except for a record that no longer exists, which shows the not-found panel.
-- Components read the same options with `Route.useRouteContext()` and
-  `useSuspenseQuery`, so they can't ask for different data than was prefetched.
-- `defaultPreload: 'intent'` loads a route's code and data on hover or focus.
-
-**After a write.** Pages pass `resource.mutations.create()`, `.update(id)` or
-`.remove(id)` to `useMutation`. Each one keeps the cache correct in its own
-`onSuccess`:
-
-- Create and update put the item from the response into the cache as that
-  item's detail, so the page that shows it next opens without another request.
-  A fetch of that item still in flight is cancelled first, so an older response
-  can't overwrite the saved values.
-- Every other query is invalidated (other resources, like the dashboard, may
-  include the changed data), and the ones on screen refetch. Every other page
-  then loads fresh data before it shows, so nothing opens with outdated values.
-- A delete doesn't refetch the deleted record, which is still on screen until
-  the page navigates away. After navigating, the page removes it from the cache
-  (`queryClient.removeQueries`), so Back shows the not-found panel.
-
-Navigation after a save happens in the `mutate` call's own callback, and so does
-the confirmation: `toast.success(...)` from `src/components/toaster.tsx`. A delete
-shows it after navigating, because screen readers can't announce anything behind
-an open dialog. A save that
-changes loader data (the edit page's document title) also calls
-`router.invalidate()` there, with a `filter` for that one route: an invalidated
-route shows its pending skeleton at once on its next visit, so invalidating
-every route would flash the list's skeleton. A write that isn't create, update
-or delete calls `resource.invalidate(queryClient)` in its own `onSuccess`.
-
-**Pending and error boundaries.** A list's toolbar lives in a parent route and
-its results in a child route, so changing a filter reloads only the results:
-short reloads dim the old results, loads over a second show the route's
-skeleton, and the search box keeps focus. Error, not-found and pending UI are per
-route. Retry re-runs the loaders, which refetch the failed queries. Loaders don't
-retry, so a route's error panel shows at once. That's also why the `QueryClient`
-has no `retry` default: one would apply to loaders too. When a fetch fails but
-the page still shows cached data (a background refresh, or a loader falling back
-to the cache), a toast says it may be out of date (`QueryCache` `onError` in
-`src/router.tsx`, after the query's retries), as described in
-[React Query Error Handling](https://tkdodo.eu/blog/react-query-error-handling).
-
-**Forms.** Forms use [React Hook Form](https://react-hook-form.com) through
-`useZodForm` (`src/lib/use-zod-form.ts`), which returns everything `useForm` does
-plus `submit` for the `<form>`:
-
-- It validates with the same Zod schema the API layer sends. Messages appear on
-  submit and update as the user corrects a field; focus moves to the first one.
-- Server `fieldErrors` show next to their fields the same way.
-- Fields the user hasn't edited follow the record, also when a background refresh
-  changes it. `onSubmit(values, changes)` gets every field and only the edited
-  ones. Creates send `values`; updates send `changes`, so saving a form that was
-  open for a while doesn't undo what someone else saved to another field. `changes` works per top-level field: editing one line of an
-  array sends the whole array.
-
-Spread `register('name')` onto `TextField` and `TextareaField`. Selects, checkboxes,
-dates and numbers take the form's `control` and a `name`: `FormSelectField`,
-`FormCheckboxField`, `FormDateField` and `FormNumberField` (`kind="money"` for amounts).
-Never use a browser's own date or number input. Wrap components with their own value and change props, like
-`ChoiceField` and `RecordField`, in `Controller`
-(`routes/_app/users_/-components/user-form.tsx` shows how). Rows that can be added
-and removed use `useFieldArray` with the form's `control`.
-
-A `RecordPicker` (one of a short list) and a `SearchPicker` (searched on the server) can
-offer to create what wasn't found: pass `create`, such as `createCategory` from
-`features/categories/category-dialog.tsx`. It opens the record's dialog with the text
-filled in, and the saved record is chosen right away.
-
-`UnsavedChangesGuard` asks before leaving an edited form, both for in-app
-navigation and for closing the tab.
-
-**Components.** Buttons, fields, selects, pickers, dialogs, toasts and pagination
-are [ui-sdk](https://ui-sdk.dev) parts, wrapped once in `src/components`: use the
-wrapper, and add to it before using a part directly. Every control needs a name, for
-screen readers and for AI agents, and `needsPerson` or `danger` on a `FormDialog`
-keeps an agent from submitting it alone (`src/test/agent.test.tsx`).
-
-**Theme.** Colors and corners are set in one block, at the top of `src/styles.css`:
-
-- For another brand color, change `--ui-primary`. Links, focus rings, selections and
-  the chart are mixed from it. White text on it needs a contrast of 4.5:1; for a
-  light brand color, change `--ui-primary-foreground` too.
-- For rounder or squarer corners, change `--ui-radius`.
-- Every color has its light and dark value side by side, in `light-dark()`.
-
-Components name what a color is for, such as `bg-surface`, `text-muted-foreground`,
-`text-link` or `text-danger`, never a palette color (`bg-gray-100`) or a `dark:`
-variant: `src/styles.test.ts` fails on those.
-
-**Spacing.** Every page uses the same few steps, so that things on one line, and pages one after
-the other, match. The ones below are variables at the top of `src/styles.css`, each with a name to
-use in classes. Change a step there, and it changes everywhere.
-
-| Variable              | In classes                  | For                                                     |
-| --------------------- | --------------------------- | ------------------------------------------------------- |
-| `--control-height`    | `h-control`, `size-control` | everything with a border: buttons, inputs, chips (32px) |
-| `--control-height-sm` | `h-control-sm`              | `sm` buttons, which are always `ghost` (28px)           |
-| `--touch-height`      | `h-touch`, `size-touch`     | all controls on a touchscreen (44px)                    |
-| `--page-gap`          | `space-y-page`, `gap-page`  | between the parts of a page, and between cards (24px)   |
-| `--card-inset`        | `px-card`, `p-card`         | the edge of a card, and of a table's outer cells (20px) |
-| `--label-height`      | `mt-label`                  | a button beside a field with a label (26px)             |
-| `--page-width`        | none: every page has it     | the most a list or the overview grows to (1600px)       |
-| `--record-width`      | `max-w-record`              | a page about one record (1200px)                        |
-| `--short-width`       | `max-w-short`               | the short tables and forms of the settings (1000px)     |
-| `--aside-width`       | `grid-cols-aside`           | the column beside a record (320px)                      |
-
-- `h-control` is the touch height on a touchscreen by itself, so it needs no `pointer-coarse:`.
-- Pages stop growing at a width and are centered beyond it. One that needs less than a list does
-  sets its `max-w-*` on the whole page, heading included.
-- Beside a record goes what is about it (customer, status, history). What people work on, such as
-  the products and payment of an order, goes in the main column.
-- Inside a card, `gap-4` between fields, `gap-2` between checkboxes and between buttons.
-- A `ghost` button at the edge of a page or card gets `flush-l` or `flush-r`, so that its text, not
-  its invisible box, lines up.
-
-**Session.** `src/router.tsx` reacts to the signed-in user changing, whichever
-way it happens (signing in or out, a 401, another tab): it clears the query and
-router caches and re-runs the route guards. Sign out by navigating to `/logout`,
-not by calling `auth.logout()`, so a form with unsaved changes can ask first.
-
-**App shell.** `src/routes/_app.tsx` puts `Sidebar` beside every page: the menu, the search box and
-the account. People can collapse it to icons, which the browser remembers. A phone has a header
-with a drawer instead, which lists every page. Only one of the two is rendered, because the search
-box also listens for its shortcut.
-
-## Language
-
-The panel and the API's messages are in Vietnamese, written directly in the code:
-there's one language, so there's no translation layer. Code, comments and logs are
-in English. Dates, numbers and amounts always go through `src/lib/format.ts` and
-`src/lib/money.ts`, never through a format of their own. Names show the family name
-first. An API message can reach the screen as it is, so write it for the shop's
-staff and say what to do next.
-
-## Tests
-
-Vitest runs the `*.test.ts(x)` files in jsdom. Unit tests sit next to the code
-they cover. The tests in `src/test/` start the real router with a stubbed `fetch`
-(`src/test/app.tsx`), for behaviour that spans routes, session, cache and forms.
-Inside `src/routes/`, keep tests in a `-components/` folder: any other file there becomes a
-route. The CI
-workflow (`.github/workflows/ci.yml`; `api.yml` is for the backend) runs lint, the format check, the tests, the
-build and the type-check on every pull request and on `main`.
-
-## Linting and formatting
-
-[oxlint](https://oxc.rs/docs/guide/usage/linter) and
-[oxfmt](https://oxc.rs/docs/guide/usage/formatter), configured in `.oxlintrc.json`
-and `.oxfmtrc.json`. ESLint isn't an option for now: typescript-eslint doesn't
-support TypeScript 7. The lint rules cover correctness, React hooks, accessibility,
-unhandled promises, and TanStack's own rules for Query and Router; oxfmt also sorts
-Tailwind classes. When a rule is wrong for one line, disable it there and say why:
-`// oxlint-disable-next-line rule -- reason`. In VS Code, the recommended Oxc
-extension shows problems and formats on save.
-
-## Not included yet
-
-A real payment provider (there is a fake one to try the flow with, see
-`api/README.md`) and refunds through a provider.
+[MIT](LICENSE). The agent skills in `.agents/skills` come from other projects and belong to their
+authors.
