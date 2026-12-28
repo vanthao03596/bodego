@@ -59,6 +59,7 @@ func rebuild(ctx context.Context, pool *pgxpool.Pool, products ...int64) error {
 }
 
 // changeProducts gives products another title, attributes, category, price and spec, and returns which ones.
+// It locks them as a bulk change does (batch.go).
 func changeProducts(ctx context.Context, pool *pgxpool.Pool, random *rand.Rand) ([]int64, error) {
 	ids := make([]int64, 1+random.IntN(3))
 	for i := range ids {
@@ -66,7 +67,7 @@ func changeProducts(ctx context.Context, pool *pgxpool.Pool, random *rand.Rand) 
 	}
 	attributes := []string{`{}`, `{"material": null}`, `{"material": "LINEN"}`, `{"material": "Cotton"}`, `{"size": "Linen"}`}
 	_, err := pool.Exec(ctx, `WITH p AS (
-		  UPDATE product SET title = $2, attributes = $3, category_id = nullif($4, 0) WHERE id IN (SELECT id FROM product WHERE id = ANY ($1) ORDER BY id FOR UPDATE) RETURNING id)
+		  UPDATE product SET title = $2, attributes = $3, category_id = nullif($4, 0) WHERE id IN (SELECT id FROM product WHERE id = ANY ($1) ORDER BY id FOR NO KEY UPDATE) RETURNING id)
 		UPDATE product_variant SET price = $5 WHERE product_id IN (SELECT id FROM p) AND id % 2 = $6`,
 		ids, []string{"Áo x", "áo", "Quần", "xx", "100%_"}[random.IntN(5)], attributes[random.IntN(len(attributes))], random.IntN(3),
 		[]int64{0, 100, 400, 401, 499, 500}[random.IntN(6)], random.IntN(2))
