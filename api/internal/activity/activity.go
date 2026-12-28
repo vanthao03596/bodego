@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
@@ -106,7 +107,7 @@ func Delete[T any](ctx context.Context, pool *pgxpool.Pool, subject string, id i
 		if err != nil {
 			return err
 		}
-		title := titleOf(fields)
+		title := titleOf(fields, "") // Customers get none below.
 		if subject == "customers" {
 			title = ""
 			if _, err := tx.Exec(ctx, `UPDATE activity SET title = '' WHERE subject = $1 AND subject_id = $2`, subject, id); err != nil {
@@ -120,7 +121,11 @@ func Delete[T any](ctx context.Context, pool *pgxpool.Pool, subject string, id i
 // Changed logs how a record differs from before, which is nil for a new one.
 // Saving without changing anything leaves no entry.
 func Changed(ctx context.Context, tx pgx.Tx, subject string, id int64, before, after any) error {
-	e, err := entryFor(subject, id, before, after)
+	shop, err := country.OfShop(ctx, tx)
+	if err != nil {
+		return err
+	}
+	e, err := entryFor(shop, subject, id, before, after)
 	if err != nil || e == nil {
 		return err
 	}
@@ -130,9 +135,13 @@ func Changed(ctx context.Context, tx pgx.Tx, subject string, id int64, before, a
 // ChangedAll is Changed for several records that were there before, in the
 // order of ids.
 func ChangedAll[T any](ctx context.Context, tx pgx.Tx, subject string, ids []int64, before, after []T) error {
+	shop, err := country.OfShop(ctx, tx)
+	if err != nil {
+		return err
+	}
 	batch := &pgx.Batch{}
 	for i, id := range ids {
-		e, err := entryFor(subject, id, before[i], after[i])
+		e, err := entryFor(shop, subject, id, before[i], after[i])
 		if err != nil {
 			return err
 		}
@@ -153,7 +162,7 @@ func CreatedAll(ctx context.Context, tx pgx.Tx, subject string, ids []int64, tit
 }
 
 // entryFor is nil when nothing changed.
-func entryFor(subject string, id int64, before, after any) (*Entry, error) {
+func entryFor(shop, subject string, id int64, before, after any) (*Entry, error) {
 	was, err := fieldsOf(before)
 	if err != nil {
 		return nil, err
@@ -162,7 +171,7 @@ func entryFor(subject string, id int64, before, after any) (*Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	e := Entry{Action: "update", Subject: subject, SubjectID: id, Title: titleOf(is)}
+	e := Entry{Action: "update", Subject: subject, SubjectID: id, Title: titleOf(is, shop)}
 	if before == nil {
 		e.Action = "create"
 		// What someone new may do matters. Other new records speak for themselves.

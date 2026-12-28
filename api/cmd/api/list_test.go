@@ -16,6 +16,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/inventory"
 	"github.com/vanthao03596/bodego/api/internal/order"
+	"github.com/vanthao03596/bodego/api/internal/phone"
 )
 
 // checkLists reads the long lists of the demo shop page by page: every row comes
@@ -324,7 +325,7 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 				sort, dir := pick(sorts), pick([]string{"asc", "desc"})
 				params := url.Values{"sort": {sort}, "dir": {dir}, "pageSize": {fmt.Sprint(size)}}
 				where := []string{"true"}
-				args := pgx.NamedArgs{"costs": who.costs, "contacts": who.contacts, "location": 0, "size": size, "q": "", "phone": "", "full_phone": "", "full_email": ""}
+				args := pgx.NamedArgs{"costs": who.costs, "contacts": who.contacts, "location": 0, "size": size, "q": "", "phone": "", "full_phones": []string{}, "full_email": ""}
 				if list.path == "inventory" {
 					where = []string{"i.tracked AND p.status <> 'archived'"}
 				}
@@ -344,9 +345,9 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 				if random.IntN(3) == 0 {
 					q := pick(searches)
 					params.Set("q", q)
-					args["q"], args["phone"] = q, customer.PhoneSearch(q)
+					args["q"], args["phone"] = q, phone.Find(q, "VN").Part
 					if strings.HasPrefix(q, "0") && len(q) == 10 {
-						args["full_phone"] = q[1:]
+						args["full_phones"] = []string{"+84" + q[1:]}
 					}
 					if customer.ValidEmail(q) {
 						args["full_email"] = strings.ToLower(q)

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { formatCountry, lowerFirst } from '../../lib/format'
 import {
   formatMoney,
   moneyText,
@@ -8,6 +9,8 @@ import {
   parseMoney,
   wholeText,
 } from '../../lib/money'
+import { shopRegion } from '../../lib/region'
+import { findState, partLabel, placeName, statesOf } from '../customers/address'
 
 export const rateBases = ['flat', 'weight', 'subtotal'] as const
 export type RateBasis = (typeof rateBases)[number]
@@ -39,12 +42,16 @@ export const zoneSchema = z.object({
 })
 export type Zone = z.infer<typeof zoneSchema>
 
+/** "California", or "Seoul (Hàn Quốc)" outside the shop's country. */
+function describeRegion({ country, city }: Zone['regions'][number]) {
+  if (country === '*') return 'Mọi nơi khác'
+  if (city === '*') return formatCountry(country)
+  const place = placeName(city, country)
+  return country === shopRegion().region.country ? place : `${place} (${formatCountry(country)})`
+}
+
 export const describeRegions = (zone: Zone) =>
-  zone.regions
-    .map(({ country, city }) =>
-      country === '*' ? 'Mọi nơi khác' : city === '*' ? country : `${city} (${country})`,
-    )
-    .join(', ') || 'Chưa có nơi nào'
+  zone.regions.map(describeRegion).join(', ') || 'Chưa có nơi nào'
 
 export function describeMethod(method: Zone['methods'][number]) {
   const prices = method.rates.flatMap(({ price }) => (price === null ? [] : [price]))
@@ -111,14 +118,23 @@ export const zoneFormSchema = z.object({
   regions: z.array(
     z
       .object({
-        country: z
-          .string()
-          .trim()
-          .toUpperCase()
-          .regex(/^([A-Z]{2}|\*)$/, 'Dùng mã như VN, hoặc * cho mọi nơi khác.'),
+        country: z.string(),
+        /** A state by any of its names: the box has "California (CA)". */
         city: z.string().trim().max(100, 'Nhập tối đa 100 ký tự.'),
       })
-      .transform(({ country, city }) => ({ country, city: country === '*' ? '*' : city || '*' })),
+      .transform(({ country, city }, context) => {
+        if (country === '*' || !city) return { country, city: '*' }
+        const state = findState(country, city)
+        if (!state && statesOf(country).length > 0) {
+          const name = lowerFirst(partLabel(country, 'state'))
+          context.addIssue({
+            code: 'custom',
+            path: ['city'],
+            message: `Chọn ${name} có trong danh sách.`,
+          })
+        }
+        return { country, city: state?.value ?? city }
+      }),
   ),
   methods: z.array(methodFormSchema),
 })
@@ -138,7 +154,10 @@ export const blankMethod: ZoneForm['methods'][number] = {
 
 export const toZoneForm = (zone: Zone): ZoneForm => ({
   name: zone.name,
-  regions: zone.regions.map(({ country, city }) => ({ country, city: city === '*' ? '' : city })),
+  regions: zone.regions.map(({ country, city }) => ({
+    country,
+    city: city === '*' ? '' : (findState(country, city)?.label ?? city),
+  })),
   methods: zone.methods.map((method) => ({
     id: method.id,
     name: method.name,

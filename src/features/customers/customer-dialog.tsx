@@ -5,9 +5,11 @@ import { TextField } from '../../components/form-fields'
 import type { QuickCreate } from '../../components/quick-create'
 import { toast } from '../../components/toaster'
 import { useZodForm } from '../../lib/use-zod-form'
+import { splitName } from './address'
 import { customersResource } from './api'
 import { customerFormSchema, customerName } from './model'
 import type { Customer, CustomerForm } from './model'
+import { nameFields } from './name-fields'
 
 /** Puts what was searched for in the field it looks like. */
 export function guessCustomer(text: string): CustomerForm {
@@ -23,9 +25,9 @@ export function guessCustomer(text: string): CustomerForm {
   }
   if (text.includes('@')) return { ...blank, email: text }
   if (/^[+\d][\d\s.()-]*$/.test(text)) return { ...blank, phone: text }
-  // The given name is the last word: "Nguyễn Văn" "An".
-  const words = text.split(/\s+/)
-  return { ...blank, firstName: words.at(-1) ?? '', lastName: words.slice(0, -1).join(' ') }
+  // "Nguyễn Văn" "An" in Vietnam, "Mary Ann" "Smith" in the United States.
+  const { first, last } = splitName(text)
+  return { ...blank, firstName: first, lastName: last }
 }
 
 /** A new customer, with only what an order needs. The rest is on the customer's page. */
@@ -67,18 +69,15 @@ function CustomerDialog({
       onClose={onClose}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label="Họ"
-          autoComplete="off"
-          error={errors.lastName?.message}
-          {...register('lastName')}
-        />
-        <TextField
-          label="Tên"
-          autoComplete="off"
-          error={errors.firstName?.message}
-          {...register('firstName')}
-        />
+        {nameFields().map(({ part, label }) => (
+          <TextField
+            key={part}
+            label={label}
+            autoComplete="off"
+            error={errors[`${part}Name`]?.message}
+            {...register(`${part}Name`)}
+          />
+        ))}
       </div>
       <TextField
         label="Số điện thoại"

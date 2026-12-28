@@ -5,6 +5,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/rest"
@@ -85,10 +86,10 @@ var groups = map[string]group{
 	// Who made the order in the panel. The row without one is what customers ordered themselves.
 	"staff": {id: `o.staff_id::text`, name: `coalesce((SELECT name FROM users WHERE id = max(o.staff_id)), max(o.staff_name))`, staffID: `max(o.staff_id)`},
 	// People write the same place in several ways; the most common one is shown.
-	"city": {id: `nullif(city_key(o.shipping_address->>'city'), '')`, name: `nullif(mode() WITHIN GROUP (ORDER BY o.shipping_address->>'city'), '')`},
+	"city": {id: `nullif(city_key(address_place(o.shipping_address)), '')`, name: `nullif(mode() WITHIN GROUP (ORDER BY address_place(o.shipping_address)), '')`},
 	"customer": {
 		id: `o.customer_id::text`, customerID: `max(o.customer_id)`,
-		name: `(SELECT coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''), c.email, c.phone) FROM customer c WHERE c.id = max(o.customer_id))`,
+		name: `(SELECT coalesce(nullif(` + address.FullNameSQL("c.last_name", "c.first_name") + `, ''), c.email, c.phone) FROM customer c WHERE c.id = max(o.customer_id))`,
 	},
 }
 
@@ -138,7 +139,7 @@ const sold = `sold AS MATERIALIZED (
 
 // places has the city_key of each way to write a city. It's slow, so not for every line.
 const places = `, place AS MATERIALIZED (
-	SELECT city, city_key(city) AS key FROM (SELECT DISTINCT o.shipping_address->>'city' AS city FROM ` + orders + `) c)`
+	SELECT city, city_key(city) AS key FROM (SELECT DISTINCT address_place(o.shipping_address) AS city FROM ` + orders + `) c)`
 
 // salesRow is a row of the report, or all of them together.
 type salesRow struct {
@@ -152,7 +153,7 @@ func salesBy(by group) string {
 	if by == groups["city"] {
 		by.id = `nullif(c.key, '')`
 		with += places
-		place = ` LEFT JOIN place c ON c.city = o.shipping_address->>'city'`
+		place = ` LEFT JOIN place c ON c.city = address_place(o.shipping_address)`
 	}
 	return `WITH ` + with + ` SELECT GROUPING(` + by.id + `) = 1 AS together, ` + by.columns() + salesNumbers + `
 		FROM ` + orders + ` JOIN order_line l ON l.order_id = o.id JOIN sold s ON s.id = l.id AND s.previous = o.before LEFT JOIN product p ON p.id = l.product_id` + place + `

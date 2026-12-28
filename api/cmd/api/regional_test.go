@@ -158,7 +158,7 @@ func TestCountry(t *testing.T) {
 		b.want(200, "PATCH", "/v1/regional-settings", fmt.Sprintf(`{"country":%q,"currency":%q,"timezone":%q,"dateFormat":%q}`, c.Code, c.Currency, c.Timezone, c.DateFormat))
 	}
 
-	_, placed := buy(t, visitor, p.Variants[0].ID, 1, "buyer@example.com", "bank_transfer")
+	_, placed := buyFor(t, visitor, p.Variants[0].ID, 1, `{"name":"Tan Ah Kow","phone":"8123 4567","address1":"1 Raffles Place","postcode":"048616","note":""}`, "bank_transfer")
 	var order struct {
 		ID, Total       int64
 		Currency        string

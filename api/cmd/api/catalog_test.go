@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"image"
 	"image/png"
@@ -190,14 +189,7 @@ func TestImageThumbs(t *testing.T) {
 	visitor.want(404, "GET", "/images/nope?size=thumb", "")
 
 	// The real queue does it too, shortly after the upload.
-	if err := b.app.jobs.Start(context.WithoutCancel(t.Context())); err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := b.app.jobs.Stop(context.WithoutCancel(t.Context())); err != nil {
-			t.Error(err)
-		}
-	}()
+	b.app.startJobs(t)
 	upload(photo.Bytes())
 	for start := time.Now(); count(`SELECT count(*) FROM image WHERE length(thumb) > 0`) != 2; time.Sleep(50 * time.Millisecond) {
 		if time.Since(start) > 20*time.Second {

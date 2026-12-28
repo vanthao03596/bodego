@@ -6,6 +6,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/rest"
@@ -177,38 +178,38 @@ type Profit struct {
 
 // Order has everything the detail page needs.
 type Order struct {
-	ID                int64             `json:"id"`
-	Number            string            `json:"number"`
-	CreatedAt         time.Time         `json:"createdAt"`
-	CancelledAt       *time.Time        `json:"cancelledAt"`
-	CancelReason      *string           `json:"cancelReason"`
-	ClosedAt          *time.Time        `json:"closedAt"`
-	FinancialStatus   string            `json:"financialStatus"`
-	FulfillmentStatus string            `json:"fulfillmentStatus"`
-	ReturnStatus      string            `json:"returnStatus"`
-	DeliveryStatus    *string           `json:"deliveryStatus"`
-	Channel           *string           `json:"channel"`
-	Staff             *string           `json:"staff" doc:"Who made the order in the panel. Null when the customer ordered."`
-	Currency          string            `json:"currency"`
-	Note              *string           `json:"note"`
-	CustomerID        *int64            `json:"customerId"`
-	CustomerName      string            `json:"customerName"`
-	Email             *string           `json:"email"`
-	Phone             *string           `json:"phone"`
-	ShippingAddress   *customer.Address `json:"shippingAddress"`
-	BillingAddress    *customer.Address `json:"billingAddress"`
-	ChannelID         *int64            `json:"channelId"`
-	Subtotal          int64             `json:"subtotal"`
-	DiscountTotal     int64             `json:"discountTotal"`
-	ShippingTotal     int64             `json:"shippingTotal"`
-	TaxTotal          int64             `json:"taxTotal"`
-	TaxIncluded       bool              `json:"taxIncluded" doc:"Whether the tax is part of the prices, and not added to them."`
-	Total             int64             `json:"total" doc:"When the order was placed."`
-	CurrentTotal      int64             `json:"currentTotal" doc:"After removals, returns and adjustments."`
-	Paid              int64             `json:"paid"`
-	Refunded          int64             `json:"refunded"`
-	Expected          int64             `json:"expected" doc:"What the customer won't have to pay because products are on their way back, for which they got others already."`
-	Balance           int64             `json:"balance" doc:"Above zero the shop owes the customer; below zero the customer still has to pay. After expected."`
+	ID                int64            `json:"id"`
+	Number            string           `json:"number"`
+	CreatedAt         time.Time        `json:"createdAt"`
+	CancelledAt       *time.Time       `json:"cancelledAt"`
+	CancelReason      *string          `json:"cancelReason"`
+	ClosedAt          *time.Time       `json:"closedAt"`
+	FinancialStatus   string           `json:"financialStatus"`
+	FulfillmentStatus string           `json:"fulfillmentStatus"`
+	ReturnStatus      string           `json:"returnStatus"`
+	DeliveryStatus    *string          `json:"deliveryStatus"`
+	Channel           *string          `json:"channel"`
+	Staff             *string          `json:"staff" doc:"Who made the order in the panel. Null when the customer ordered."`
+	Currency          string           `json:"currency"`
+	Note              *string          `json:"note"`
+	CustomerID        *int64           `json:"customerId"`
+	CustomerName      string           `json:"customerName"`
+	Email             *string          `json:"email"`
+	Phone             *string          `json:"phone"`
+	ShippingAddress   *address.Address `json:"shippingAddress"`
+	BillingAddress    *address.Address `json:"billingAddress"`
+	ChannelID         *int64           `json:"channelId"`
+	Subtotal          int64            `json:"subtotal"`
+	DiscountTotal     int64            `json:"discountTotal"`
+	ShippingTotal     int64            `json:"shippingTotal"`
+	TaxTotal          int64            `json:"taxTotal"`
+	TaxIncluded       bool             `json:"taxIncluded" doc:"Whether the tax is part of the prices, and not added to them."`
+	Total             int64            `json:"total" doc:"When the order was placed."`
+	CurrentTotal      int64            `json:"currentTotal" doc:"After removals, returns and adjustments."`
+	Paid              int64            `json:"paid"`
+	Refunded          int64            `json:"refunded"`
+	Expected          int64            `json:"expected" doc:"What the customer won't have to pay because products are on their way back, for which they got others already."`
+	Balance           int64            `json:"balance" doc:"Above zero the shop owes the customer; below zero the customer still has to pay. After expected."`
 
 	Profit            *Profit            `json:"profit" db:"-" doc:"Null for people who may not see costs."`
 	Lines             []Line             `json:"lines" nullable:"false" db:"-"`
@@ -222,8 +223,8 @@ type Order struct {
 }
 
 // CustomerName is the SQL for who an order is for, from the order "o" and its customer "c".
-const CustomerName = `coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''),
-	nullif(concat_ws(' ', o.shipping_address->>'last_name', o.shipping_address->>'first_name'), ''), o.email, o.phone, '')`
+var CustomerName = `coalesce(nullif(` + address.FullNameSQL("c.last_name", "c.first_name") + `, ''),
+	nullif(` + address.FullNameSQL("o.shipping_address->>'last_name'", "o.shipping_address->>'first_name'") + `, ''), o.email, o.phone, '')`
 
 // staffName is who made the order "o", as they are called now.
 const staffName = `coalesce((SELECT name FROM users WHERE id = o.staff_id), o.staff_name)`

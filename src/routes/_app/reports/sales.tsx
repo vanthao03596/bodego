@@ -24,7 +24,7 @@ import {
   salesSubjects,
   salesUnits,
 } from '../../../features/reports/model'
-import { everything, ordersBehind, stepName } from '../../../features/reports/subjects'
+import { everything, isUseful, ordersBehind, stepName } from '../../../features/reports/subjects'
 import { ReportTabs } from '../../../features/reports/report-tabs'
 import type { SalesReport, SalesRow, SalesUnit } from '../../../features/reports/model'
 import { usePermissions } from '../../../lib/auth/auth'
@@ -134,6 +134,7 @@ function SalesReportPage() {
           </ViewLink>
           {salesSubjects.map(
             (subject) =>
+              isUseful(subject) &&
               (subject !== 'customer' || can('customers.view')) && (
                 <ViewLink
                   key={subject}

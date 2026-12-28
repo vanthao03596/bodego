@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { http } from '../../lib/api/http'
 import { isOutdated } from '../../lib/crud/seen'
 import { formatCountry, formatCurrency } from '../../lib/format'
+import { loadPhoneNumbers } from '../../lib/phone'
 import { applyRegion, dateFormats, timeFormats } from '../../lib/region'
 import type { DateFormat, Region, TimeFormat } from '../../lib/region'
 
@@ -22,6 +23,12 @@ const regionSchema = regionFormSchema.extend({
   /** There are orders, so another currency would change what customers paid. */
   currencyFixed: z.boolean(),
 }) satisfies z.ZodType<Region>
+
+/** What a page needs before it can write phone numbers the way people in the country do. */
+async function withPhoneNumbers(region: z.output<typeof regionSchema>) {
+  if (region.country !== 'VN') await loadPhoneNumbers()
+  return region
+}
 
 /** What a shop in each country starts with. */
 const countrySchema = z.object({
@@ -130,14 +137,15 @@ export const zoneOptions = (...inUse: Array<string>) =>
 
 export const regionQuery = queryOptions({
   queryKey: ['regional-settings'],
-  queryFn: ({ signal }) => http.get('/regional-settings', regionSchema, { signal }),
+  queryFn: async ({ signal }) =>
+    withPhoneNumbers(await http.get('/regional-settings', regionSchema, { signal })),
 })
 
 /** `seen` is what the settings were when the form was opened. */
 export const saveRegion = mutationOptions({
-  mutationFn: (
+  mutationFn: async (
     body: Partial<z.infer<typeof regionFormSchema>> & { seen?: Record<string, unknown> },
-  ) => http.patch('/regional-settings', regionSchema, { body }),
+  ) => withPhoneNumbers(await http.patch('/regional-settings', regionSchema, { body })),
   onSuccess: async (saved, _body, _onMutateResult, { client }) => {
     await client.cancelQueries({ queryKey: regionQuery.queryKey })
     // Its own page shows no other times or amounts, so it needn't wait for the next one.

@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/pricing"
@@ -18,18 +19,18 @@ import (
 // in by phone. It is stored as a cart, so prices, discounts, shipping and stock
 // follow the same rules as orders from the website.
 type Draft struct {
-	CustomerID       *int64            `json:"customerId" required:"false"`
-	Email            string            `json:"email" maxLength:"200" required:"false"`
-	Phone            string            `json:"phone" maxLength:"30" required:"false"`
-	Address          *customer.Address `json:"address" required:"false"`
-	BillingAddress   *customer.Address `json:"billingAddress" required:"false" doc:"Leave out when it's the delivery address."`
-	ChannelID        *int64            `json:"channelId" required:"false" doc:"Where the order came from. Its prices apply, and only what is on sale there can be ordered."`
-	PickupLocationID *int64            `json:"pickupLocationId" required:"false" doc:"The customer collects the order here instead of having it delivered."`
-	Lines            []DraftLine       `json:"lines" minItems:"1" maxItems:"200" nullable:"false"`
-	Codes            []string          `json:"codes" maxItems:"10" required:"false" nullable:"false"`
-	ShippingMethodID *int64            `json:"shippingMethodId" required:"false"`
-	PaymentMethod    string            `json:"paymentMethod" enum:"cash,bank_transfer,cod,card,other"`
-	Note             string            `json:"note" maxLength:"1000" required:"false"`
+	CustomerID       *int64           `json:"customerId" required:"false"`
+	Email            string           `json:"email" maxLength:"200" required:"false"`
+	Phone            string           `json:"phone" maxLength:"30" required:"false"`
+	Address          *address.Address `json:"address" required:"false"`
+	BillingAddress   *address.Address `json:"billingAddress" required:"false" doc:"Leave out when it's the delivery address."`
+	ChannelID        *int64           `json:"channelId" required:"false" doc:"Where the order came from. Its prices apply, and only what is on sale there can be ordered."`
+	PickupLocationID *int64           `json:"pickupLocationId" required:"false" doc:"The customer collects the order here instead of having it delivered."`
+	Lines            []DraftLine      `json:"lines" minItems:"1" maxItems:"200" nullable:"false"`
+	Codes            []string         `json:"codes" maxItems:"10" required:"false" nullable:"false"`
+	ShippingMethodID *int64           `json:"shippingMethodId" required:"false"`
+	PaymentMethod    string           `json:"paymentMethod" enum:"cash,bank_transfer,cod,card,other"`
+	Note             string           `json:"note" maxLength:"1000" required:"false"`
 }
 
 // DraftLine is one product in a draft.
@@ -114,10 +115,10 @@ const maxTotal = 1_000_000_000_000_000
 
 // saveDraft replaces the cart's contents and returns the codes that don't exist.
 func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown []string, err error) {
-	if err := customer.CheckAddresses(in.Address, in.BillingAddress); err != nil {
+	if err := customer.TidyAddresses(ctx, h.pool, in.Address, in.BillingAddress); err != nil {
 		return nil, err
 	}
-	phone, err := customer.NormalizePhone(in.Phone)
+	phone, err := customer.NormalizePhone(ctx, h.pool, in.Phone)
 	if err != nil {
 		return nil, err
 	}

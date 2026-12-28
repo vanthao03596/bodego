@@ -30,6 +30,7 @@ export const Route = createFileRoute('/tra-cuu-don')({
 })
 
 function LookupPage() {
+  const { shop } = useShop()
   const { ma } = Route.useSearch()
   const [number, setNumber] = useState(ma ?? '')
   const [phone, setPhone] = useState('')
@@ -41,14 +42,14 @@ function LookupPage() {
   const numberError = tried && !number.trim() ? 'Nhập mã đơn, ví dụ 1142.' : undefined
   const phoneError = tried
     ? phone.trim()
-      ? phoneProblem(phone)
+      ? phoneProblem(phone, shop.country)
       : 'Nhập số điện thoại lúc đặt hàng.'
     : undefined
 
   const find = async () => {
     setTried(true)
     setProblem(undefined)
-    if (!number.trim() || phoneProblem(phone)) return
+    if (!number.trim() || phoneProblem(phone, shop.country)) return
     try {
       const by = { number, phone }
       const result = await findOrder({ data: by })

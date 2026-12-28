@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/activity"
+	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 )
@@ -18,7 +19,7 @@ import (
 // Region is a place in a zone. "*" means everywhere else.
 type Region struct {
 	Country string `json:"country" pattern:"^([A-Z]{2}|\\*)$" doc:"VN, or * for every country that no zone names."`
-	City    string `json:"city" minLength:"1" maxLength:"100" doc:"Name of the city or province, or * for the whole country. Accents, case, \"TP.\" and common short names make no difference."`
+	City    string `json:"city" minLength:"1" maxLength:"100" doc:"The state where addresses in the country have one, such as CA, and else the city, in Vietnam the province. Or * for the whole country. Accents, case, \"TP.\" and common short names make no difference."`
 }
 
 // Rate is the price from a weight or subtotal upwards.
@@ -80,6 +81,13 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in ZoneFields) error {
 			return err
 		}
 		for _, r := range *in.Regions {
+			if r.City != "*" {
+				state, ok := address.State(r.Country, r.City)
+				if !ok {
+					return rest.Invalid("regions", r.City+" không có trong danh sách bang, tỉnh của nước này.")
+				}
+				r.City = state
+			}
 			if err := checkFree(ctx, tx, id, r); err != nil {
 				return err
 			}

@@ -1,9 +1,13 @@
+import { useMemo } from 'react'
+
 import { RowLink } from '../../../../components/links'
 import { OrderStatus } from '../../../../features/orders/badges'
 import { QuickView } from './quick-view'
 import { useCan } from '../../../../lib/auth/auth'
-import { formatDateTime, formatPhone } from '../../../../lib/format'
+import { formatDateTime } from '../../../../lib/format'
 import { amountCell, formatMoney } from '../../../../lib/money'
+import { formatPhone } from '../../../../lib/phone'
+import { placeName, shopPlaceLabel } from '../../../../features/customers/address'
 import { orderStatusNames } from '../../../../features/orders/model'
 import type { OrderRow, OrderSortKey } from '../../../../features/orders/model'
 import type { ListColumn } from '../../../../components/list'
@@ -101,8 +105,8 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
     id: 'city',
     header: 'Tỉnh thành',
     startsHidden: true,
-    value: ({ city }) => city,
-    cell: ({ city }) => city,
+    value: ({ city }) => city && placeName(city),
+    cell: ({ city }) => city && placeName(city),
   },
   {
     id: 'note',
@@ -118,7 +122,16 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
       ),
   },
 ]
-const withoutProfit = columns.filter(({ id }) => id !== 'profit')
 
-/** The columns that this person may see. */
-export const useOrderColumns = () => (useCan('costs.view') ? columns : withoutProfit)
+/** The columns that this person may see, and that make sense in the shop's country. */
+export function useOrderColumns() {
+  const costs = useCan('costs.view')
+  const place = shopPlaceLabel()
+  return useMemo(
+    () =>
+      columns
+        .filter(({ id }) => (id !== 'profit' || costs) && (id !== 'city' || place))
+        .map((column) => (column.id === 'city' && place ? { ...column, header: place } : column)),
+    [costs, place],
+  )
+}

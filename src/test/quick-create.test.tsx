@@ -154,7 +154,7 @@ it('makes a customer for an order, and keeps the address typed before', async ()
     lastName: 'Nguyễn Văn',
     phone: '0900000000',
   })
-  expect(screen.getByLabelText('Số điện thoại')).toHaveProperty('value', '+84900000000')
+  expect(screen.getByLabelText('Số điện thoại')).toHaveProperty('value', '0900000000')
   expect(screen.getByLabelText('Địa chỉ')).toHaveProperty('value', '1 Lê Lợi')
   expect(screen.getByLabelText('Tên')).toHaveProperty('value', 'An')
 })

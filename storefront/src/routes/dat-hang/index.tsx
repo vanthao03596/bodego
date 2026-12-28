@@ -1,11 +1,10 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/react/field'
-import { Input } from '@ui-sdk/react/input'
+import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
 import { Textarea } from '@ui-sdk/react/textarea'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ComponentProps, ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 
 import { Button, ButtonLink, Link, iconLook } from '../../components/button'
 import { Totals, worksOut } from '../../components/cart-drawer'
@@ -13,6 +12,8 @@ import { useCart } from '../../components/cart-provider'
 import { BackIcon } from '../../components/icons'
 import { Photo } from '../../components/photo'
 import { Message } from '../../components/problem-page'
+import { addressFields, addressProblem, findState } from '../../lib/address'
+import type { AddressField, Part } from '../../lib/address'
 import { emailProblem, phoneProblem } from '../../lib/format'
 import { pageHead } from '../../lib/head'
 import { sameQuantities, withAsked } from '../../lib/line-changes'
@@ -20,8 +21,11 @@ import type { Asked } from '../../lib/line-changes'
 import type { Cart, Details } from '../../lib/shop'
 import { useDates, useMoney, useShop } from '../../lib/use-shop'
 import { placeOrder, takeUnseenOrder } from '../../shop/cart.functions'
+import { getAddressForm } from '../../shop/shop.functions'
+import { AddressFields } from './-components/address-fields'
 import { CodeForm } from './-components/code-form'
 import { PlaceFields } from './-components/place-fields'
+import { Optional, TextField } from './-components/text-field'
 
 export const Route = createFileRoute('/dat-hang/')({
   // Only for a page load: inside the app the cart is known.
@@ -29,6 +33,7 @@ export const Route = createFileRoute('/dat-hang/')({
     const id = import.meta.env.SSR ? await takeUnseenOrder() : null
     if (id) throw redirect({ to: '/don-hang/$id', params: { id } })
   },
+  loader: () => getAddressForm(),
   head: ({ matches }) => pageHead(matches, { title: 'Đặt hàng', path: '/dat-hang', hidden: true }),
   component: CheckoutPage,
 })
@@ -66,18 +71,29 @@ function CheckoutPage() {
   )
 }
 
-type Name = 'name' | 'phone' | 'email' | 'city' | 'ward' | 'address1'
-type Problems = Partial<Record<Name, string>>
-const order: Array<Name> = ['name', 'phone', 'email', 'city', 'ward', 'address1']
+type Name = 'name' | 'phone' | 'email' | Part
 
-function check(details: Details): Problems {
-  const found: Problems = {
+interface Refused {
+  message: string
+  about: string
+}
+
+/** What people type, and don't choose from a list. */
+const typedNames = ['name', 'phone', 'email', 'address1', 'address2', 'postcode', 'note'] as const
+
+/** In Vietnam the province and the ward come first: they are chosen, and the street is in them. */
+const vietnam: ReadonlyArray<Part> = ['city', 'ward', 'address1']
+
+function check(details: Details, country: string, fields: ReadonlyArray<AddressField>) {
+  const found: Partial<Record<Name, string>> = {
     name: details.name.trim() ? undefined : 'Nhập họ tên người nhận.',
-    phone: phoneProblem(details.phone),
+    phone: phoneProblem(details.phone, country),
     email: emailProblem(details.email),
-    city: details.city ? undefined : 'Chọn tỉnh, thành phố.',
-    ward: details.ward ? undefined : 'Chọn phường, xã.',
-    address1: details.address1.trim() ? undefined : 'Nhập số nhà và tên đường.',
+  }
+  for (const field of fields) found[field.name] = addressProblem(field, details)
+  if (country === 'VN') {
+    found.city = details.city ? undefined : 'Chọn tỉnh, thành phố.'
+    found.ward = details.ward ? undefined : 'Chọn phường, xã.'
   }
   return found
 }
@@ -90,40 +106,73 @@ function Checkout({ cart }: { cart: Cart }) {
   const navigate = useNavigate()
   const form = useRef<HTMLFormElement>(null)
   const alert = useRef<HTMLDivElement>(null)
-  const [details, setDetails] = useState(cart.details)
+  const address = Route.useLoaderData()
+  const fields = useMemo(() => addressFields(address), [address])
+  const states = fields.find((field) => field.name === 'state')?.options ?? []
+  /** As typed: the state is California (CA) here and CA in the cart. */
+  const [details, setDetails] = useState(() => ({
+    ...cart.details,
+    state: findState(states, cart.details.state)?.label ?? cart.details.state,
+  }))
   /** What was tapped, which shows and is sent before the shop has answered. */
   const [way, setWay] = useState(cart.shippingId)
   const [payment, setPayment] = useState<'cod' | 'bank_transfer'>('cod')
   /** Fields that the customer has left, so that nobody is corrected while typing. */
   const [left, setLeft] = useState<ReadonlySet<Name>>(new Set())
-  const [refused, setRefused] = useState<Problems>({})
+  /** What the shop says about a value, for as long as the field has it. */
+  const [refused, setRefused] = useState<Partial<Record<string, Refused>>>({})
   const [problem, setProblem] = useState<string>()
 
   const lines = withAsked(cart.lines, asked)
   const shippingId = cart.shipping.some((one) => one.id === way) ? way : cart.shippingId
-  const all = { ...details, shippingId }
-  const found = check(all)
-  const errorOf = (name: Name) => (left.has(name) ? (found[name] ?? refused[name]) : undefined)
-  const leave = (name: Name) => setLeft((names) => new Set(names).add(name))
-  const set = (change: Partial<typeof details>) => {
-    setDetails((now) => ({ ...now, ...change }))
-    setRefused({})
+  const toSend = (change: Partial<Details>): Details => {
+    const all = { ...details, shippingId, ...change }
+    return { ...all, state: findState(states, all.state)?.value ?? all.state }
   }
-  const keep = (change: Partial<Details>) => void save({ ...all, ...change })
+  const order: ReadonlyArray<Name> = [
+    'name',
+    'phone',
+    'email',
+    ...(address.country === 'VN' ? vietnam : fields.map((field) => field.name)),
+  ]
+  const found = check(toSend({}), address.country, fields)
+  const errorOf = (name: Name) => {
+    if (!left.has(name)) return undefined
+    const said = refused[name]
+    return found[name] ?? (said?.about === details[name] ? said.message : undefined)
+  }
+  const leave = (name: Name) => setLeft((names) => new Set(names).add(name))
+  const set = (change: Partial<typeof details>) => setDetails((now) => ({ ...now, ...change }))
+  const refuse = (problems: Cart['problems'], typed: typeof details) =>
+    setRefused(
+      Object.fromEntries(
+        problems.map(({ field, message }) => [field, { message, about: typed[field as Name] }]),
+      ),
+    )
+  const keep = async (change: Partial<Details>) =>
+    refuse(await save(toSend(change)), { ...details, ...change })
+  /** For a field that the customer types in. */
+  const typedIn = (name: Name) => ({
+    name,
+    error: errorOf(name),
+    value: details[name],
+    onChange: (event: { target: { value: string } }) => set({ [name]: event.target.value }),
+    onBlur: () => {
+      if (details[name]) leave(name)
+      void keep({})
+    },
+  })
 
   // On a slow connection people type, and browsers fill in, before the page listens.
   useLayoutEffect(() => {
     const typed = (name: string) =>
       form.current?.querySelector<HTMLInputElement>(`[data-name="${name}"] :is(input, textarea)`)
         ?.value
-    setDetails((now) => ({
-      ...now,
-      name: typed('name') || now.name,
-      phone: typed('phone') || now.phone,
-      email: typed('email') || now.email,
-      address1: typed('address1') || now.address1,
-      note: typed('note') || now.note,
-    }))
+    setDetails((now) => {
+      const next = { ...now }
+      for (const name of typedNames) next[name] = typed(name) || now[name]
+      return next
+    })
   }, [])
 
   useEffect(() => {
@@ -151,7 +200,7 @@ function Checkout({ cart }: { cart: Cart }) {
         return
       }
       const result = await placeOrder({
-        data: { details: all, paymentMethod: payment, total: cart.total },
+        data: { details: toSend({}), paymentMethod: payment, total: cart.total },
       })
       if (result.ok) {
         await navigate({ to: '/don-hang/$id', params: { id: result.value }, replace: true })
@@ -160,7 +209,7 @@ function Checkout({ cart }: { cart: Cart }) {
       }
       const field = order.find((name) => name === result.field)
       if (field) {
-        setRefused({ [field]: result.message })
+        refuse([{ field, message: result.message }], details)
         focus(field)
         return
       }
@@ -206,76 +255,57 @@ function Checkout({ cart }: { cart: Cart }) {
             </p>
           )}
           <Step title="Người nhận">
+            <TextField {...typedIn('name')} label="Họ tên" autoComplete="name" maxLength={150} />
             <TextField
-              name="name"
-              label="Họ tên"
-              error={errorOf('name')}
-              autoComplete="name"
-              maxLength={150}
-              value={details.name}
-              onChange={(event) => set({ name: event.target.value })}
-              onBlur={() => {
-                if (details.name) leave('name')
-                keep({})
-              }}
-            />
-            <TextField
-              name="phone"
+              {...typedIn('phone')}
               label="Số điện thoại"
-              error={errorOf('phone')}
               type="tel"
               autoComplete="tel"
               maxLength={30}
-              value={details.phone}
-              onChange={(event) => set({ phone: event.target.value })}
-              onBlur={() => {
-                if (details.phone) leave('phone')
-                keep({})
-              }}
             />
             {shop.emails && (
               <TextField
-                name="email"
+                {...typedIn('email')}
                 label="Email"
                 optional
                 hint="Shop báo vào đây khi nhận đơn và khi gửi hàng."
-                error={errorOf('email')}
                 type="email"
                 autoComplete="email"
                 maxLength={200}
-                value={details.email}
-                onChange={(event) => set({ email: event.target.value })}
-                onBlur={() => {
-                  if (details.email) leave('email')
-                  keep({})
-                }}
               />
             )}
           </Step>
           <Step title="Địa chỉ nhận hàng">
-            <PlaceFields
-              city={details.city}
-              ward={details.ward}
-              cityError={errorOf('city')}
-              wardError={errorOf('ward')}
-              onChange={(change) => {
-                set(change)
-                keep(change)
-              }}
-            />
-            <TextField
-              name="address1"
-              label="Số nhà, tên đường"
-              error={errorOf('address1')}
-              autoComplete="address-line1"
-              maxLength={300}
-              value={details.address1}
-              onChange={(event) => set({ address1: event.target.value })}
-              onBlur={() => {
-                if (details.address1) leave('address1')
-                keep({})
-              }}
-            />
+            {address.country === 'VN' ? (
+              <>
+                <PlaceFields
+                  city={details.city}
+                  ward={details.ward}
+                  cityError={errorOf('city')}
+                  wardError={errorOf('ward')}
+                  onChange={(change) => {
+                    set(change)
+                    void keep(change)
+                  }}
+                />
+                <TextField
+                  {...typedIn('address1')}
+                  label="Số nhà, tên đường"
+                  autoComplete="address-line1"
+                  maxLength={300}
+                />
+              </>
+            ) : (
+              <AddressFields
+                fields={fields}
+                typedIn={typedIn}
+                onState={(state) => {
+                  set({ state })
+                  // The price of delivery can depend on it.
+                  if (findState(states, state)) void keep({ state })
+                }}
+              />
+            )}
             <Field data-name="note">
               <FieldLabel>
                 Ghi chú cho người giao <Optional />
@@ -285,7 +315,7 @@ function Checkout({ cart }: { cart: Cart }) {
                 maxLength={1000}
                 value={details.note}
                 onChange={(event) => set({ note: event.target.value })}
-                onBlur={() => keep({})}
+                onBlur={() => void keep({})}
               />
             </Field>
           </Step>
@@ -297,7 +327,7 @@ function Checkout({ cart }: { cart: Cart }) {
                   value={String(shippingId)}
                   onValueChange={(id) => {
                     setWay(Number(id))
-                    keep({ shippingId: Number(id) })
+                    void keep({ shippingId: Number(id) })
                   }}
                   className="gap-2.5"
                 >
@@ -422,29 +452,6 @@ function Step({ title, id, children }: { title: string; id?: string; children: R
     </section>
   )
 }
-
-interface TextFieldProps extends ComponentProps<typeof Input> {
-  name: Name
-  label: string
-  optional?: boolean
-  hint?: string
-  error?: string
-}
-
-function TextField({ name, label, optional, hint, error, ...input }: TextFieldProps) {
-  return (
-    <Field invalid={error !== undefined} data-name={name}>
-      <FieldLabel>
-        {label} {optional && <Optional />}
-      </FieldLabel>
-      <Input {...input} />
-      {hint && !error && <FieldDescription>{hint}</FieldDescription>}
-      <FieldError match>{error}</FieldError>
-    </Field>
-  )
-}
-
-const Optional = () => <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
 
 function ChoiceCard({
   value,

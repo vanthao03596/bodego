@@ -1,9 +1,21 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
-import { formatPhone } from '../../lib/format'
+import { formatCountry, lowerFirst } from '../../lib/format'
 import { optionalWhole } from '../../lib/money'
+import { formatPhone, isPhone, phoneExample } from '../../lib/phone'
 import { shopRegion } from '../../lib/region'
+import {
+  findState,
+  fullName,
+  isPostcode,
+  partLabel,
+  postalLines,
+  postcodeExample,
+  requiredParts,
+  statesOf,
+} from './address'
+import type { Part } from './address'
 
 export const customerStates = ['guest', 'active', 'disabled'] as const
 export type CustomerState = (typeof customerStates)[number]
@@ -39,20 +51,27 @@ export const addressSchema = z.object({
   last_name: z.string().optional(),
   phone: z.string().optional(),
   address1: z.string().optional(),
+  address2: z.string().optional(),
   ward: z.string().optional(),
   city: z.string().optional(),
+  state: z.string().optional(),
+  postcode: z.string().optional(),
   country: z.string().optional(),
 })
 export type Address = z.infer<typeof addressSchema>
 
-export const addressLines = (address: Address) =>
-  [
-    [address.last_name, address.first_name].filter(Boolean).join(' '),
-    address.address1,
-    [address.ward, address.city].filter(Boolean).join(', '),
-    address.country,
+const shopCountry = () => shopRegion().region.country
+
+/** The way people in its country write it. The country itself only if it isn't the shop's. */
+export function addressLines(address: Address) {
+  const country = address.country || shopCountry()
+  return [
+    fullName({ first: address.first_name, last: address.last_name }, country),
+    ...postalLines(country, address),
+    country === shopCountry() ? '' : formatCountry(country),
     address.phone && formatPhone(address.phone),
   ].filter(Boolean)
+}
 
 export const customerSchema = z.object({
   id: z.number().int(),
@@ -72,57 +91,99 @@ export const customerSchema = z.object({
 export type Customer = z.infer<typeof customerSchema>
 
 export const customerName = (customer: Customer) =>
-  [customer.lastName, customer.firstName].filter(Boolean).join(' ') ||
+  fullName({ first: customer.firstName, last: customer.lastName }) ||
   customer.email ||
-  customer.phone ||
+  toPhoneForm(customer.phone) ||
   'Khách hàng'
 
-/** The numbers that the API takes. */
-const phonePattern = /^((\+|00)[1-9]\d{7,14}|0(?!0)\d{6,13})$/
+/** A customer's own number. Without a country code it's one of the shop's country. */
+export const phoneFormSchema = z
+  .string()
+  .trim()
+  .max(30, 'Nhập tối đa 30 ký tự.')
+  .refine((phone) => !phone || isPhone(phone, shopCountry()), {
+    error: () => `Nhập số điện thoại, ví dụ ${phoneExample(shopCountry())}.`,
+  })
+export const toPhoneForm = (phone: string | null) => (phone ? formatPhone(phone) : '')
 
 const addressFields = z.object({
   first_name: z.string().trim(),
   last_name: z.string().trim(),
-  phone: z
-    .string()
-    .trim()
-    .refine((text) => text === '' || phonePattern.test(text.replaceAll(/[ .()-]/g, '')), {
-      message: 'Nhập số điện thoại, ví dụ 0901 234 567.',
-    }),
+  phone: z.string().trim(),
   address1: z.string().trim(),
+  address2: z.string().trim(),
   ward: z.string().trim(),
   city: z.string().trim(),
-  country: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^([A-Z]{2})?$/, 'Dùng mã hai chữ cái, ví dụ VN.'),
+  /** By any of its names: the box has "California (CA)". */
+  state: z.string().trim(),
+  postcode: z.string().trim(),
+  country: z.string(),
 })
-/** An address with nothing but the prefilled country is no address. */
-export const addressFormSchema = addressFields.transform((address) => {
-  const onlyCountry = Object.entries(address).every(([field, text]) => field === 'country' || !text)
-  return onlyCountry ? { ...address, country: '' } : address
-})
+
+/** What the API would refuse, by the country of the address. */
+export const addressFormSchema = addressFields
+  .superRefine(({ country, phone, state, postcode }, context) => {
+    const refuse = (field: string, message: string) =>
+      context.addIssue({ code: 'custom', path: [field], message })
+    if (phone && !isPhone(phone, country)) {
+      refuse('phone', `Nhập số điện thoại, ví dụ ${phoneExample(country)}.`)
+    }
+    if (state && statesOf(country).length > 0 && !findState(country, state)) {
+      refuse('state', `Chọn ${lowerFirst(partLabel(country, 'state'))} có trong danh sách.`)
+    }
+    if (postcode && !isPostcode(country, postcode)) {
+      refuse('postcode', `Nhập đúng dạng, ví dụ ${postcodeExample(country)}.`)
+    }
+  })
+  .transform((address) => {
+    // An address with nothing but the prefilled country is no address.
+    const only = Object.entries(address).every(([field, text]) => field === 'country' || !text)
+    return {
+      ...address,
+      state: findState(address.country, address.state)?.value ?? address.state,
+      country: only ? '' : address.country,
+    }
+  })
 export type AddressForm = z.input<typeof addressFormSchema>
 
 /** What a parcel needs to arrive, that this address doesn't have. */
-export const missingFromAddress = ({ address1, city }: Address) => [
-  ...(address1?.trim() ? [] : (['address1'] as const)),
-  ...(city?.trim() ? [] : (['city'] as const)),
-]
+export const missingFromAddress = (address: Address) => {
+  const country = address.country || shopCountry()
+  return requiredParts(country).filter((part) => !address[part]?.trim())
+}
 
-export const toAddressForm = (address: Address | null): AddressForm => ({
-  first_name: address?.first_name ?? '',
-  last_name: address?.last_name ?? '',
-  phone: address?.phone ?? '',
-  address1: address?.address1 ?? '',
-  ward: address?.ward ?? '',
-  city: address?.city ?? '',
-  country: address?.country ?? shopRegion().region.country,
-})
+/** What to do about a part that's missing. */
+export function askForPart(country: string, part: Part) {
+  if (part === 'address1') return 'Nhập số nhà và tên đường.'
+  const choose = part === 'state' && statesOf(country).length > 0
+  return `${choose ? 'Chọn' : 'Nhập'} ${lowerFirst(partLabel(country, part))}.`
+}
 
-export const isSameAddress = (one: AddressForm, other: AddressForm) =>
-  addressKeys.every((field) => one[field] === other[field])
+export function toAddressForm(address: Address | null): AddressForm {
+  const country = address?.country || shopCountry()
+  const state = address?.state ?? ''
+  return {
+    first_name: address?.first_name ?? '',
+    last_name: address?.last_name ?? '',
+    phone: address?.phone ? formatPhone(address.phone, country) : '',
+    address1: address?.address1 ?? '',
+    address2: address?.address2 ?? '',
+    ward: address?.ward ?? '',
+    city: address?.city ?? '',
+    state: findState(country, state)?.label ?? state,
+    postcode: address?.postcode ?? '',
+    country,
+  }
+}
+
+/** Whether they say the same, also when one has "California (CA)" and the other CA. */
+export function isSameAddress(one: AddressForm, other: AddressForm) {
+  const state = (address: AddressForm) =>
+    findState(address.country, address.state)?.value ?? address.state
+  return addressKeys.every((field) =>
+    field === 'state' ? state(one) === state(other) : one[field] === other[field],
+  )
+}
 const addressKeys = addressFields.keyof().options
 
 const nullIfEmpty = (text: string) => text || null
@@ -131,7 +192,7 @@ export const customerFormSchema = z.object({
   firstName: z.string().trim().max(100, 'Nhập tối đa 100 ký tự.').transform(nullIfEmpty),
   lastName: z.string().trim().max(100, 'Nhập tối đa 100 ký tự.').transform(nullIfEmpty),
   email: z.union([z.literal(''), z.email('Nhập địa chỉ email hợp lệ.')]).transform(nullIfEmpty),
-  phone: z.string().trim().max(30, 'Nhập tối đa 30 ký tự.').transform(nullIfEmpty),
+  phone: phoneFormSchema.transform(nullIfEmpty),
   state: z.enum(customerStates),
   acceptsMarketing: z.boolean(),
   groupIds: z.array(z.number()),
@@ -146,7 +207,7 @@ export const toCustomerForm = (customer: Customer): CustomerForm => ({
   firstName: customer.firstName ?? '',
   lastName: customer.lastName ?? '',
   email: customer.email ?? '',
-  phone: customer.phone ?? '',
+  phone: toPhoneForm(customer.phone),
   state: customer.state,
   acceptsMarketing: customer.acceptsMarketing,
   groupIds: customer.groupIds,

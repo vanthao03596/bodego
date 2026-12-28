@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -47,9 +46,13 @@ func says(t *testing.T, m smtptest.Email, to, subject string, lines ...string) {
 // buy orders on the website the way its page does, and returns the address of the order.
 func buy(t *testing.T, visitor *browser, variant, quantity int64, to, payment string) (order string, placed storeOrder) {
 	t.Helper()
+	return buyFor(t, visitor, variant, quantity, strings.Replace(receiver, "{", fmt.Sprintf(`{"email":%q,`, to), 1), payment)
+}
+
+func buyFor(t *testing.T, visitor *browser, variant, quantity int64, details, payment string) (order string, placed storeOrder) {
+	t.Helper()
 	var c storeCart
 	visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":%d}`, variant, quantity)).decode(t, &c)
-	details := strings.Replace(receiver, "{", fmt.Sprintf(`{"email":%q,`, to), 1)
 	order = "/v1/store/carts/" + c.ID + "/order"
 	visitor.want(200, "POST", order, fmt.Sprintf(`{"details":%s,"paymentMethod":%q,"total":%d}`, details, payment, c.Total)).decode(t, &placed)
 	return order, placed
@@ -59,14 +62,7 @@ func TestCustomersHearAboutTheirOrder(t *testing.T) {
 	server := smtptest.New(t)
 	staff, visitor, p := openWebsite(t, withEmails(server))
 	app := staff.app
-	if err := app.jobs.Start(context.WithoutCancel(t.Context())); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := app.jobs.Stop(context.WithoutCancel(t.Context())); err != nil {
-			t.Error(err)
-		}
-	})
+	app.startJobs(t)
 	const to = "an@example.com"
 	order, placed := buy(t, visitor, p.Variants[0].ID, 3, "AN@Example.com", "cod")
 	page := website + "/don-hang/" + strings.Split(order, "/")[4]

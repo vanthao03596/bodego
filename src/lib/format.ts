@@ -14,12 +14,12 @@ export const formatCountCompact = (value: number) => shopRegion().numbers.countC
 /** 0.4 is "40%". */
 export const formatShare = (value: number) => shopRegion().numbers.share.format(value)
 export const formatList = (items: ReadonlyArray<string>) => list.format(items)
+/** A label inside a sentence. */
+export const lowerFirst = (text: string) => text[0].toLowerCase() + text.slice(1)
 /** "Mỹ" for US. */
 export const formatCountry = (code: string) => countryNames.of(code) ?? code
 /** "Đô la Singapore (SGD)" */
 export const formatCurrency = (code: string) => `${currencyNames.of(code)} (${code})`
-/** The way people in Vietnam write their numbers. Others keep the country code. */
-export const formatPhone = (phone: string) => phone.replace(/^\+84(?=\d{9,10}$)/, '0')
 export function formatDate(iso: string) {
   const { clock, write } = shopRegion()
   return write.date(clock.at(new Date(iso)))

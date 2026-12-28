@@ -15,8 +15,9 @@ import { lineName } from '../../../../features/orders/draft'
 import { orderOrigin } from '../../../../features/orders/model'
 import type { Order, OrderRow } from '../../../../features/orders/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
-import { formatCount, formatDateTime, formatPhone } from '../../../../lib/format'
+import { formatCount, formatDateTime } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
+import { formatPhone } from '../../../../lib/phone'
 import { errorMessage } from '../../../../lib/utils'
 
 interface OrderPeekProps {

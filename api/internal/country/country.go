@@ -2,7 +2,12 @@
 // write amounts and days.
 package country
 
-import "slices"
+import (
+	"context"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+)
 
 // Country is what a shop in it starts with. Staff can choose another currency, time zone or date format.
 type Country struct {
@@ -84,6 +89,14 @@ func Get(code string) (c Country, known bool) {
 		return All[i], true
 	}
 	return All[0], false
+}
+
+// OfShop reads the country the shop is in. Staff can change it at any time, so ask for it on every request.
+func OfShop(ctx context.Context, db interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}) (code string, err error) {
+	err = db.QueryRow(ctx, `SELECT country FROM regional_setting`).Scan(&code)
+	return code, err
 }
 
 // Uses says whether any of the countries uses the currency. No others can be chosen.

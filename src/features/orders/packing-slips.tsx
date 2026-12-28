@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent } from 'react'
 import { createPortal } from 'react-dom'
 
-import { formatCount, formatDate, formatPhone } from '../../lib/format'
+import { formatCount, formatDate } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
+import { formatPhone } from '../../lib/phone'
 import { variantName } from '../products/model'
 import { addressLines } from '../customers/model'
 import { propertyLabel } from './draft'

@@ -66,7 +66,7 @@ var problems = map[string]string{
 	"PRICE_CHANGED":        "Giá vừa thay đổi. Hãy xem lại tổng tiền rồi đặt lại.",
 	"SHIPPING_CHANGED":     "Phí ship vừa thay đổi. Hãy xem lại tổng tiền rồi đặt lại.",
 	"SHIPPING_REQUIRED":    "Shop chưa giao được tới địa chỉ này. Hãy nhắn shop để được giúp.",
-	"ADDRESS_REQUIRED":     "Nhập đủ số nhà, tên đường và tỉnh, thành phố.",
+	"ADDRESS_REQUIRED":     "Nhập đủ địa chỉ nhận hàng.",
 	"DISCOUNT_UNAVAILABLE": "Mã giảm giá không còn dùng được. Hãy xem lại tổng tiền rồi đặt lại.",
 	"OUT_OF_STOCK":         "Có sản phẩm trong giỏ vừa hết hàng. Hãy xem lại giỏ hàng.",
 }

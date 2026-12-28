@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/activity"
+	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/clock"
 	"github.com/vanthao03596/bodego/api/internal/country"
@@ -111,8 +112,8 @@ type Details struct {
 	Email           rest.Field[string] `json:"email,omitzero" maxLength:"200"`
 	Phone           rest.Field[string] `json:"phone,omitzero" maxLength:"30"`
 	Note            rest.Field[string] `json:"note,omitzero" maxLength:"1000"`
-	ShippingAddress *customer.Address  `json:"shippingAddress,omitempty"`
-	BillingAddress  *customer.Address  `json:"billingAddress,omitempty"`
+	ShippingAddress *address.Address   `json:"shippingAddress,omitempty"`
+	BillingAddress  *address.Address   `json:"billingAddress,omitempty"`
 }
 
 // Tracking corrects the shipping details of a parcel.
@@ -244,7 +245,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		ProductID   int64    `query:"productId" minimum:"0" doc:"Orders with this product."`
 		VariantID   int64    `query:"variantId" minimum:"0" doc:"Orders with this variant."`
 		CategoryID  int64    `query:"categoryId" minimum:"0" doc:"Orders with a product that is in this category now."`
-		City        string   `query:"city" maxLength:"100" doc:"Orders delivered to this province or city, however it's written."`
+		City        string   `query:"city" maxLength:"100" doc:"Orders delivered to this state, or to this city where addresses have no state, however it's written."`
 		From        string   `query:"from" format:"date" doc:"Placed on this day or later."`
 		To          string   `query:"to" format:"date" doc:"Placed on this day or earlier."`
 	}
@@ -274,7 +275,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 				return nil, err
 			}
 			defer func() { _ = tx.Rollback(ctx) }()
-			if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(city), '{}') FROM (SELECT DISTINCT shipping_address->>'city' AS city FROM orders OFFSET 0) c
+			if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(city), '{}') FROM (SELECT DISTINCT address_place(shipping_address) AS city FROM orders OFFSET 0) c
 				WHERE city_key(city) = city_key($1)`, in.City).Scan(&cities); err != nil {
 				return nil, err
 			}
@@ -284,7 +285,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		page, err := rest.Find[Row](ctx, db, in.ListQuery, rest.List{
 			SQL: `SELECT o.id, o.number, o.created_at, ` + CustomerName + ` AS customer,
 				coalesce(o.phone, nullif(o.shipping_address->>'phone', ''), c.phone) AS phone, o.financial_status, o.fulfillment_status, o.return_status, ` + deliveryStatus + ` AS delivery_status,
-				o.cancelled_at, o.closed_at, (SELECT name FROM channel WHERE id = o.channel_id) AS channel, ` + staffName + ` AS staff, nullif(o.shipping_address->>'city', '') AS city, nullif(o.note, '') AS note,
+				o.cancelled_at, o.closed_at, (SELECT name FROM channel WHERE id = o.channel_id) AS channel, ` + staffName + ` AS staff, nullif(address_place(o.shipping_address), '') AS city, nullif(o.note, '') AS note,
 				(SELECT current_total::bigint FROM order_balance b WHERE b.order_id = o.id) AS total,
 				(SELECT balance::bigint FROM order_balance b WHERE b.order_id = o.id) AS balance,
 				CASE WHEN @costs THEN (SELECT goods - cost FROM order_profit p WHERE p.order_id = o.id) END AS profit,
@@ -310,7 +311,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 				AND (@product = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.product_id = @product))
 				AND (@variant = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.variant_id = @variant))
 				AND (@category = 0 OR EXISTS (SELECT 1 FROM order_line l JOIN product p ON p.id = l.product_id WHERE l.order_id = o.id AND p.category_id = @category))
-				AND (@city = '' OR o.shipping_address->>'city' = ANY (@cities::text[]))
+				AND (@city = '' OR address_place(o.shipping_address) = ANY (@cities::text[]))
 				AND o.created_at >= coalesce(nullif(@from, '')::date::timestamp AT TIME ZONE @timezone, '-infinity')
 				AND o.created_at < coalesce((nullif(@to, '')::date + 1)::timestamp AT TIME ZONE @timezone, 'infinity')`,
 			Args:      args,
@@ -583,7 +584,7 @@ func exchanged(in []ExchangeItem) []store.ExchangeItem {
 }
 
 func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
-	if err := customer.CheckAddresses(in.ShippingAddress, in.BillingAddress); err != nil {
+	if err := customer.TidyAddresses(ctx, tx, in.ShippingAddress, in.BillingAddress); err != nil {
 		return err
 	}
 	for _, f := range []*rest.Field[string]{&in.Email, &in.Phone, &in.Note} {
@@ -595,7 +596,7 @@ func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
 		return rest.Invalid("email", "Nhập địa chỉ email hợp lệ.")
 	}
 	var err error
-	if in.Phone.Value, err = customer.NormalizePhone(in.Phone.Value); err != nil {
+	if in.Phone.Value, err = customer.NormalizePhone(ctx, tx, in.Phone.Value); err != nil {
 		return err
 	}
 	var c rest.Columns
@@ -611,10 +612,10 @@ func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
 	if err := c.Update(ctx, tx, "orders", id); err != nil {
 		return err
 	}
-	var cancelled, reachable, addressed bool
+	var cancelled, reachable, delivered bool
 	if err := tx.QueryRow(ctx, `SELECT cancelled_at IS NOT NULL, num_nonnulls(email, phone) > 0,
-		coalesce(trim(shipping_address->>'address1'), '') <> '' AND coalesce(trim(shipping_address->>'city'), '') <> '' OR NOT EXISTS (SELECT 1 FROM fulfillment_order WHERE order_id = o.id AND delivery_method = 'shipping')
-		FROM orders o WHERE id = $1`, id).Scan(&cancelled, &reachable, &addressed); err != nil {
+		EXISTS (SELECT 1 FROM fulfillment_order WHERE order_id = o.id AND delivery_method = 'shipping')
+		FROM orders o WHERE id = $1`, id).Scan(&cancelled, &reachable, &delivered); err != nil {
 		return err
 	}
 	switch {
@@ -622,7 +623,7 @@ func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
 		return &store.OrderError{Code: "ORDER_CANCELLED"}
 	case !reachable:
 		return &store.OrderError{Code: "CONTACT_REQUIRED"}
-	case in.ShippingAddress != nil && !addressed:
+	case in.ShippingAddress != nil && delivered && !in.ShippingAddress.Complete():
 		return &store.OrderError{Code: "ADDRESS_REQUIRED"}
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO order_event (order_id, type, actor_id) VALUES ($1, 'order_details_changed', $2)`, id, auth.User(ctx).ID)

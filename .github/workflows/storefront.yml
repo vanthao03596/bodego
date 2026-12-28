@@ -3,11 +3,17 @@ name: Storefront
 on:
   pull_request:
     paths:
-      [storefront/**, src/features/customers/vietnam-units.json, .github/workflows/storefront.yml]
+      - storefront/**
+      - src/features/customers/vietnam-units.json
+      - api/internal/address/countries.json
+      - .github/workflows/storefront.yml
   push:
     branches: [main]
     paths:
-      [storefront/**, src/features/customers/vietnam-units.json, .github/workflows/storefront.yml]
+      - storefront/**
+      - src/features/customers/vietnam-units.json
+      - api/internal/address/countries.json
+      - .github/workflows/storefront.yml
 
 permissions:
   contents: read

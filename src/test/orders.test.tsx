@@ -1446,7 +1446,8 @@ describe('an order that a customer has to get', () => {
     await user.type(dialog.getByLabelText('Địa chỉ'), '2 Lê Lợi')
     await user.click(dialog.getByRole('button', { name: 'Lưu' }))
     await screen.findByText('Đã lưu thay đổi.')
-    const corrected = { ...home, address1: '2 Lê Lợi', phone: '0901 234 568' }
+    const unused = { address2: '', state: '', postcode: '' }
+    const corrected = { ...home, ...unused, address1: '2 Lê Lợi', phone: '0901 234 568' }
     expect(patched()).toEqual({ shippingAddress: corrected, billingAddress: corrected })
   })
 

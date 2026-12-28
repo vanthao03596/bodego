@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -77,6 +78,19 @@ func (a *testApp) taxes(t *testing.T, rateBps int, included bool) {
 	if _, err := a.pool.Exec(t.Context(), `UPDATE tax_setting SET rate_bps = $1, sales_included = $2`, rateBps, included); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// startJobs runs the background jobs, such as sending emails, until the test ends.
+func (a *testApp) startJobs(t *testing.T) {
+	t.Helper()
+	if err := a.jobs.Start(context.WithoutCancel(t.Context())); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := a.jobs.Stop(context.WithoutCancel(t.Context())); err != nil {
+			t.Error(err)
+		}
+	})
 }
 
 // browser is an HTTP client with its own cookies.

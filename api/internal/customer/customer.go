@@ -12,7 +12,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/activity"
+	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/country"
+	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
@@ -28,17 +31,6 @@ type Row struct {
 	CreatedAt  time.Time `json:"createdAt"`
 }
 
-// Address is a postal address. Orders keep their own copy.
-type Address struct {
-	FirstName string `json:"first_name,omitempty" maxLength:"100"`
-	LastName  string `json:"last_name,omitempty" maxLength:"100"`
-	Phone     string `json:"phone,omitempty" maxLength:"30"`
-	Address1  string `json:"address1,omitempty" maxLength:"300"`
-	Ward      string `json:"ward,omitempty" maxLength:"100"`
-	City      string `json:"city,omitempty" maxLength:"100"`
-	Country   string `json:"country,omitempty" maxLength:"2"`
-}
-
 // Group is a set of customers for prices and discounts.
 type Group struct {
 	ID          int64  `json:"id"`
@@ -49,19 +41,19 @@ type Group struct {
 
 // Customer has everything the detail page needs.
 type Customer struct {
-	ID               int64     `json:"id"`
-	FirstName        *string   `json:"firstName"`
-	LastName         *string   `json:"lastName"`
-	Email            *string   `json:"email"`
-	Phone            *string   `json:"phone"`
-	State            string    `json:"state" enum:"guest,active,disabled"`
-	AcceptsMarketing bool      `json:"acceptsMarketing"`
-	CreatedAt        time.Time `json:"createdAt"`
-	OrderCount       int64     `json:"orderCount"`
-	Spent            int64     `json:"spent"`
-	GroupIDs         []int64   `json:"groupIds" nullable:"false" doc:"Groups this customer was added to by hand."`
-	Address          *Address  `json:"address" doc:"The default address."`
-	Addresses        []Address `json:"addresses" nullable:"false" doc:"All of them, the default one first."`
+	ID               int64             `json:"id"`
+	FirstName        *string           `json:"firstName"`
+	LastName         *string           `json:"lastName"`
+	Email            *string           `json:"email"`
+	Phone            *string           `json:"phone"`
+	State            string            `json:"state" enum:"guest,active,disabled"`
+	AcceptsMarketing bool              `json:"acceptsMarketing"`
+	CreatedAt        time.Time         `json:"createdAt"`
+	OrderCount       int64             `json:"orderCount"`
+	Spent            int64             `json:"spent"`
+	GroupIDs         []int64           `json:"groupIds" nullable:"false" doc:"Groups this customer was added to by hand."`
+	Address          *address.Address  `json:"address" doc:"The default address."`
+	Addresses        []address.Address `json:"addresses" nullable:"false" doc:"All of them, the default one first."`
 }
 
 // Fields are the parts of a customer that can be edited.
@@ -73,7 +65,7 @@ type Fields struct {
 	State            rest.Field[string] `json:"state,omitzero" enum:"guest,active,disabled"`
 	AcceptsMarketing rest.Field[bool]   `json:"acceptsMarketing,omitzero"`
 	GroupIDs         *[]int64           `json:"groupIds,omitempty"`
-	Addresses        *[]Address         `json:"addresses,omitempty" maxItems:"50" doc:"Replaces the address book. The first one is the default."`
+	Addresses        *[]address.Address `json:"addresses,omitempty" maxItems:"50" doc:"Replaces the address book. The first one is the default."`
 	Seen             rest.Seen          `json:"seen,omitempty"`
 }
 
@@ -112,37 +104,26 @@ func read(ctx context.Context, db rest.DB, id int64) (Customer, error) {
 	return c, err
 }
 
-// PhoneSearch makes the part of a stored number that a search for 0901 234 567
-// has to find: 901234567, without the zero that stands for +84. Compare it only
-// when it isn't empty.
-func PhoneSearch(q string) string {
-	return strings.TrimLeft(strings.NewReplacer(" ", "", ".", "", "-", "").Replace(q), "0")
+// NormalizePhone turns 0901 234 567 into +84901234567, the form the database stores. Without a country
+// code it's a number of the shop's country.
+func NormalizePhone(ctx context.Context, db rest.DB, text string) (string, error) {
+	shop, err := country.OfShop(ctx, db)
+	if err != nil {
+		return "", err
+	}
+	number, err := phone.Normalize(text, shop)
+	if err != nil {
+		return "", rest.Invalid("phone", err.Error())
+	}
+	return number, nil
 }
 
-// NormalizePhone turns 0901 234 567 into +84901234567, the form the database
-// stores, so that one person doesn't become two customers.
-func NormalizePhone(phone string) (string, error) {
-	digits := strings.NewReplacer(" ", "", ".", "", "-", "", "(", "", ")", "").Replace(phone)
-	if strings.HasPrefix(digits, "00") {
-		digits = "+" + digits[2:]
-	} else if strings.HasPrefix(digits, "0") {
-		digits = "+84" + digits[1:]
-	}
-	if digits != "" && !phonePattern.MatchString(digits) {
-		return "", rest.Invalid("phone", "Nhập số điện thoại, ví dụ 0901 234 567.")
-	}
-	return digits, nil
-}
-
-var (
-	phonePattern = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
-	emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
-)
+var emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
 // ValidEmail says whether text looks like an email address.
 func ValidEmail(text string) bool { return emailPattern.MatchString(text) }
 
-func columns(in Fields) (*rest.Columns, error) {
+func columns(ctx context.Context, db rest.DB, in Fields) (*rest.Columns, error) {
 	// Emptying a box means "no value", not an empty text.
 	for _, f := range []*rest.Field[string]{&in.FirstName, &in.LastName, &in.Email, &in.Phone} {
 		f.Value = strings.TrimSpace(f.Value)
@@ -153,7 +134,7 @@ func columns(in Fields) (*rest.Columns, error) {
 		return nil, rest.Invalid("email", "Nhập địa chỉ email hợp lệ.")
 	}
 	var err error
-	if in.Phone.Value, err = NormalizePhone(in.Phone.Value); err != nil {
+	if in.Phone.Value, err = NormalizePhone(ctx, db, in.Phone.Value); err != nil {
 		return nil, err
 	}
 	var c rest.Columns
@@ -183,14 +164,14 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in Fields) error {
 		return err
 	}
 	first := true
-	for _, address := range *in.Addresses {
-		if (address == Address{}) {
-			continue
-		}
-		if err := CheckAddresses(&address); err != nil {
+	for _, a := range *in.Addresses {
+		if err := TidyAddresses(ctx, tx, &a); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO customer_address (customer_id, is_default, address) VALUES ($1, $2, $3)`, id, first, address); err != nil {
+		if (a == address.Address{}) {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO customer_address (customer_id, is_default, address) VALUES ($1, $2, $3)`, id, first, a); err != nil {
 			return err
 		}
 		first = false
@@ -225,7 +206,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}
 		args["state"], args["group"] = append([]string{}, in.State...), in.GroupID
 		page, err := rest.Find[Row](ctx, pool, q, rest.List{
-			SQL: `SELECT c.id, coalesce(nullif(concat_ws(' ', c.last_name, c.first_name), ''), c.email, c.phone, '') AS name,
+			SQL: `SELECT c.id, coalesce(nullif(` + address.FullNameSQL("c.last_name", "c.first_name") + `, ''), c.email, c.phone, '') AS name,
 				c.email, c.phone, c.state, c.created_at, ` + totals + `
 				FROM customer c
 				WHERE (@q = '' OR strpos(search_text(concat_ws(' ', c.last_name, c.first_name, c.last_name)), search_text(@q)) > 0 OR ` + ContactMatches([]string{"c.email"}, []string{"c.phone"}) + `)
@@ -248,7 +229,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	}, auth.Needs(auth.CustomersView))
 	rest.Handle(api, http.MethodPost, "/v1/customers", "Add a customer", func(ctx context.Context, in *rest.Input[Fields]) (*rest.Output[Customer], error) {
 		return activity.Save(ctx, pool, "customers", 0, func(tx pgx.Tx) (int64, error) {
-			c, err := columns(in.Body)
+			c, err := columns(ctx, tx, in.Body)
 			if err != nil {
 				return 0, err
 			}
@@ -264,7 +245,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	}, rest.Created, auth.Needs(auth.CustomersEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/customers/{id}", "Change a customer", func(ctx context.Context, in *rest.Change[Fields]) (*rest.Output[Customer], error) {
 		return activity.Update(ctx, pool, "customers", "customer", in.ID, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
-			c, err := columns(in.Body)
+			c, err := columns(ctx, tx, in.Body)
 			if err != nil {
 				return 0, err
 			}

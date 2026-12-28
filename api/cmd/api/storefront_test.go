@@ -20,7 +20,8 @@ type storeCart struct {
 		ID, Quantity, UnitPrice, Discount int64
 		Available                         *int64
 	}
-	Details                struct{ Name, Phone, City string }
+	Details                struct{ Name, Phone, City, State, Postcode string }
+	Problems               []struct{ Field, Message string }
 	Notice                 string
 	InStock, NeedsShipping bool
 }
@@ -31,9 +32,12 @@ type storeOrder struct {
 	PlacedAt              time.Time
 	PayBy                 *time.Time
 	Due, Total            int64
-	Address               map[string]string
-	Lines                 []struct{ Quantity int64 }
-	Parcels               []struct{ Carrier, Status string }
+	Address               struct {
+		Name, Phone, Country string
+		Lines                []string
+	}
+	Lines   []struct{ Quantity int64 }
+	Parcels []struct{ Carrier, Status string }
 }
 
 // openWebsite puts the product of openShop on sale on the website, and returns
@@ -282,7 +286,7 @@ func TestStorefrontOrder(t *testing.T) {
 	visitor.want(200, "POST", path+"/order", order(receiver, c.Total)).decode(t, &o)
 	visitor.want(200, "POST", path+"/order", order(receiver, c.Total)).decode(t, &again)
 	if o.Number == "" || o.Number != again.Number || o.Paid || o.Due != c.Total || o.PaymentMethod != "bank_transfer" || o.Lines[0].Quantity != 3 ||
-		o.Address["last_name"] != "Nguyễn Thị" || o.Address["first_name"] != "An" || o.Address["phone"] != "+84901234567" {
+		o.Address.Name != "Nguyễn Thị An" || o.Address.Phone != "0901 234 567" || strings.Join(o.Address.Lines, "|") != "12 Trần Phú|Phường Ba Đình, Hà Nội" || o.Address.Country != "" {
 		t.Errorf("order: %+v, again: %+v", o, again)
 	}
 	visitor.want(200, "GET", path+"/order", "")
@@ -293,7 +297,7 @@ func TestStorefrontOrder(t *testing.T) {
 	number := strings.TrimPrefix(o.Number, "#")
 	again = storeOrder{}
 	visitor.want(200, "POST", "/v1/store/orders/lookup", fmt.Sprintf(`{"number":%q,"phone":"0901.234.567"}`, number)).decode(t, &again)
-	if again.Number != o.Number || again.Address["city"] != "Hà Nội" || again.Address["address1"] != "" || again.Address["phone"] != "" {
+	if again.Number != o.Number || strings.Join(again.Address.Lines, "|") != "Phường Ba Đình, Hà Nội" || again.Address.Phone != "" {
 		t.Errorf("lookup: %+v", again)
 	}
 	for range 10 {

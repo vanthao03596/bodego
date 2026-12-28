@@ -13,7 +13,10 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/bodego/api/internal/address"
+	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/customer"
+	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/pricing"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
@@ -28,23 +31,24 @@ const (
 
 // Cart is what a customer is about to order, at today's prices.
 type Cart struct {
-	ID            string      `json:"id"`
-	Lines         []CartLine  `json:"lines" nullable:"false"`
-	Codes         []string    `json:"codes" nullable:"false" doc:"The discount codes that apply."`
-	Shipping      []CartShip  `json:"shipping" nullable:"false" doc:"The ways to deliver to the address."`
-	ShippingID    int64       `json:"shippingId" doc:"The chosen one, 0 if there is none."`
-	NeedsShipping bool        `json:"needsShipping" doc:"False when nothing in it has to be delivered."`
-	Details       CartDetails `json:"details"`
-	Count         int64       `json:"count"`
-	Subtotal      int64       `json:"subtotal"`
-	DiscountTotal int64       `json:"discountTotal"`
-	ShippingTotal int64       `json:"shippingTotal"`
-	TaxTotal      int64       `json:"taxTotal"`
-	TaxIncluded   bool        `json:"taxIncluded" doc:"Whether the tax is part of the prices, and not added to them."`
-	Total         int64       `json:"total"`
-	FreeFrom      *int64      `json:"freeFrom" doc:"Delivery is free for this much, after discounts."`
-	InStock       bool        `json:"inStock" doc:"False when no single location has everything."`
-	Notice        string      `json:"notice" doc:"What the shop changed in the cart, if anything."`
+	ID            string            `json:"id"`
+	Lines         []CartLine        `json:"lines" nullable:"false"`
+	Codes         []string          `json:"codes" nullable:"false" doc:"The discount codes that apply."`
+	Shipping      []CartShip        `json:"shipping" nullable:"false" doc:"The ways to deliver to the address."`
+	ShippingID    int64             `json:"shippingId" doc:"The chosen one, 0 if there is none."`
+	NeedsShipping bool              `json:"needsShipping" doc:"False when nothing in it has to be delivered."`
+	Details       CartDetails       `json:"details"`
+	Count         int64             `json:"count"`
+	Subtotal      int64             `json:"subtotal"`
+	DiscountTotal int64             `json:"discountTotal"`
+	ShippingTotal int64             `json:"shippingTotal"`
+	TaxTotal      int64             `json:"taxTotal"`
+	TaxIncluded   bool              `json:"taxIncluded" doc:"Whether the tax is part of the prices, and not added to them."`
+	Total         int64             `json:"total"`
+	FreeFrom      *int64            `json:"freeFrom" doc:"Delivery is free for this much, after discounts."`
+	InStock       bool              `json:"inStock" doc:"False when no single location has everything."`
+	Notice        string            `json:"notice" doc:"What the shop changed in the cart, if anything."`
+	Problems      []address.Problem `json:"problems" nullable:"false" doc:"What can't be right in details that were just saved. Those parts aren't in the cart."`
 }
 
 // CartLine is one variant in the cart.
@@ -71,14 +75,17 @@ type CartShip struct {
 	MaxDays *int16 `json:"maxDays"`
 }
 
-// CartDetails is who gets the order, and where.
+// CartDetails is who gets the order, and where: in the shop's country. See address.Address for its parts.
 type CartDetails struct {
 	Name       string `json:"name" maxLength:"150"`
 	Phone      string `json:"phone" maxLength:"30"`
 	Email      string `json:"email" maxLength:"200" required:"false" doc:"Where they want to hear about the order. Empty if nowhere."`
 	Address1   string `json:"address1" maxLength:"300"`
-	Ward       string `json:"ward" maxLength:"100"`
-	City       string `json:"city" maxLength:"100"`
+	Address2   string `json:"address2" maxLength:"100" required:"false"`
+	Ward       string `json:"ward" maxLength:"100" required:"false"`
+	City       string `json:"city" maxLength:"100" required:"false"`
+	State      string `json:"state" maxLength:"100" required:"false"`
+	Postcode   string `json:"postcode" maxLength:"20" required:"false"`
 	Note       string `json:"note" maxLength:"1000"`
 	ShippingID int64  `json:"shippingId" minimum:"0" required:"false"`
 }
@@ -107,7 +114,17 @@ type orderBody struct {
 	Total         int64       `json:"total" doc:"The total on screen. The order is refused if the real one differs."`
 }
 
+// AddressForm is what the checkout asks for.
+type AddressForm struct {
+	Country string        `json:"country" doc:"The shop's: it delivers within one country."`
+	Rules   address.Rules `json:"rules"`
+}
+
 func (s *service) registerCart(api huma.API) {
+	handle(api, http.MethodGet, "/address-form", "Get the parts of an address", func(ctx context.Context, _ *struct{}) (*rest.Output[AddressForm], error) {
+		shop, err := country.OfShop(ctx, s.pool)
+		return rest.Reply(AddressForm{Country: shop, Rules: address.RulesFor(shop)}, err)
+	})
 	handle(api, http.MethodPost, "/carts", "Start a cart with a product", func(ctx context.Context, in *rest.Input[addBody]) (*rest.Output[Cart], error) {
 		channel, currency, err := s.market(ctx)
 		if err != nil {
@@ -137,7 +154,12 @@ func (s *service) registerCart(api huma.API) {
 		return s.changed(ctx, in.ID, s.setQuantity(ctx, in.ID, in.Line, in.Body.Quantity))
 	})
 	handle(api, http.MethodPut, "/carts/{id}/details", "Save who gets it and where", func(ctx context.Context, in *cartInput[CartDetails]) (*rest.Output[Cart], error) {
-		return s.changed(ctx, in.ID, s.saveDetails(ctx, in.ID, in.Body, false))
+		problems, err := s.saveDetails(ctx, in.ID, in.Body, false)
+		out, err := s.changed(ctx, in.ID, err)
+		if err == nil {
+			out.Body.Problems = append(out.Body.Problems, problems...)
+		}
+		return out, err
 	})
 	handle(api, http.MethodPost, "/carts/{id}/codes", "Use a discount code", func(ctx context.Context, in *cartInput[codeBody]) (*rest.Output[Cart], error) {
 		return s.changed(ctx, in.ID, s.useCode(ctx, in.ID, strings.TrimSpace(in.Body.Code)))
@@ -251,9 +273,10 @@ func (s *service) setQuantity(ctx context.Context, id string, line, quantity int
 // call one with a digit too many.
 var vietnamese = regexp.MustCompile(`^\+84([35789]\d{8}|2\d{9})$`)
 
-// saveDetails keeps what the customer has typed so far, or, to order, checks that it is complete.
-func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, complete bool) error {
-	for _, field := range []*string{&in.Name, &in.Phone, &in.Email, &in.Address1, &in.Ward, &in.City, &in.Note} {
+// saveDetails keeps what the customer has typed so far, and says what can't be right. To order, that and
+// anything that's missing is an error.
+func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, complete bool) ([]address.Problem, error) {
+	for _, field := range []*string{&in.Name, &in.Phone, &in.Email, &in.Address1, &in.Address2, &in.Ward, &in.City, &in.State, &in.Postcode, &in.Note} {
 		*field = strings.TrimSpace(strings.Map(func(r rune) rune {
 			if unicode.IsControl(r) && r != '\n' { // Postgres refuses some of these.
 				return -1
@@ -261,47 +284,62 @@ func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, co
 			return r
 		}, *field))
 	}
-	if complete {
-		for _, need := range []struct{ field, value, message string }{
-			{"name", in.Name, "Nhập họ tên người nhận."},
-			{"phone", in.Phone, "Nhập số điện thoại để shop gọi khi giao."},
-			{"city", in.City, "Chọn tỉnh, thành phố."},
-			{"ward", in.Ward, "Chọn phường, xã."},
-			{"address1", in.Address1, "Nhập số nhà và tên đường."},
-		} {
-			if need.value == "" {
-				return rest.Invalid(need.field, need.message)
-			}
-		}
-	}
-	phone, err := customer.NormalizePhone(in.Phone)
-	if err == nil && strings.HasPrefix(phone, "+84") && !vietnamese.MatchString(phone) {
-		err = rest.Invalid("phone", "Số điện thoại thiếu hoặc thừa số. Hãy kiểm tra lại.")
-	}
+	shop, err := country.OfShop(ctx, s.pool)
 	if err != nil {
-		if complete {
-			return err
-		}
-		phone = "" // Still being typed.
+		return nil, err
+	}
+	to := address.Address{Phone: in.Phone, Address1: in.Address1, Address2: in.Address2, Ward: in.Ward, City: in.City, State: in.State, Postcode: in.Postcode, Country: shop}
+	to.SetFullName(in.Name)
+	problems := to.Tidy(shop)
+	if strings.HasPrefix(to.Phone, "+84") && !vietnamese.MatchString(to.Phone) {
+		problems = append(problems, address.Problem{Field: "phone", Message: "Số điện thoại thiếu hoặc thừa số. Hãy kiểm tra lại."})
 	}
 	if in.Email != "" && !customer.ValidEmail(in.Email) {
-		if complete {
-			return rest.Invalid("email", "Email này chưa đúng. Sửa lại hoặc để trống.")
+		problems = append(problems, address.Problem{Field: "email", Message: "Email này chưa đúng. Sửa lại hoặc để trống."})
+	}
+	if complete {
+		if problems = append(missing(in.Name, to), problems...); len(problems) > 0 {
+			return nil, rest.Invalid(problems[0].Field, problems[0].Message)
 		}
-		in.Email = ""
 	}
-	// Vietnamese names end with the given name.
-	last, first := "", in.Name
-	if i := strings.LastIndex(in.Name, " "); i >= 0 {
-		last, first = strings.TrimSpace(in.Name[:i]), in.Name[i+1:]
+	for _, problem := range problems { // Still being typed.
+		switch problem.Field {
+		case "phone":
+			to.Phone = ""
+		case "state":
+			to.State = ""
+		case "postcode":
+			to.Postcode = ""
+		case "email":
+			in.Email = ""
+		}
 	}
-	address := customer.Address{FirstName: first, LastName: last, Phone: phone, Address1: in.Address1, Ward: in.Ward, City: in.City}
 	if err := s.open(ctx, s.pool, id); err != nil {
-		return err
+		return nil, err
 	}
-	_, err = s.pool.Exec(ctx, `UPDATE cart SET phone = nullif($2, ''), shipping_address = $3::jsonb || jsonb_build_object('country', (SELECT country FROM regional_setting)), note = nullif($4, ''), email = nullif(lower($6), ''),
-		shipping_method_id = coalesce((SELECT id FROM shipping_method WHERE id = $5), shipping_method_id) WHERE id = $1 AND status = 'active'`, id, phone, address, in.Note, in.ShippingID, in.Email)
-	return err
+	_, err = s.pool.Exec(ctx, `UPDATE cart SET phone = nullif($2, ''), shipping_address = $3, note = nullif($4, ''), email = nullif(lower($6), ''),
+		shipping_method_id = coalesce((SELECT id FROM shipping_method WHERE id = $5), shipping_method_id) WHERE id = $1 AND status = 'active'`, id, to.Phone, to, in.Note, in.ShippingID, in.Email)
+	return problems, err
+}
+
+// missing says what an order can't do without.
+func missing(name string, to address.Address) (problems []address.Problem) {
+	if name == "" {
+		problems = append(problems, address.Problem{Field: "name", Message: "Nhập họ tên người nhận."})
+	}
+	if to.Phone == "" {
+		problems = append(problems, address.Problem{Field: "phone", Message: "Nhập số điện thoại để shop gọi khi giao."})
+	}
+	messages := map[string]string{
+		"address1": "Nhập số nhà và tên đường.", "ward": "Nhập khu vực trong thành phố.", "city": "Nhập thành phố.", "state": "Chọn bang, tỉnh.", "postcode": "Nhập mã bưu chính.",
+	}
+	if to.Country == "VN" {
+		messages["city"], messages["ward"] = "Chọn tỉnh, thành phố.", "Chọn phường, xã."
+	}
+	for _, field := range to.Missing() {
+		problems = append(problems, address.Problem{Field: field, Message: messages[field]})
+	}
+	return problems
 }
 
 // refusals say why a code can't be used.
@@ -380,19 +418,20 @@ func (s *service) quote(ctx context.Context, id string) (*pricing.Result, error)
 
 // read works out what the cart costs now. Products that went off sale leave it.
 func (s *service) read(ctx context.Context, id string) (Cart, error) {
-	out := Cart{ID: id, Lines: []CartLine{}, Codes: []string{}, Shipping: []CartShip{}, InStock: true}
-	var address customer.Address
+	out := Cart{ID: id, Lines: []CartLine{}, Codes: []string{}, Shipping: []CartShip{}, Problems: []address.Problem{}, InStock: true}
+	var to address.Address
 	var active bool
 	err := s.pool.QueryRow(ctx, `SELECT status = 'active', coalesce(shipping_address, '{}'), coalesce(note, ''), coalesce(email, '') FROM cart WHERE id = $1 AND NOT draft`, id).
-		Scan(&active, &address, &out.Details.Note, &out.Details.Email)
+		Scan(&active, &to, &out.Details.Note, &out.Details.Email)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && !active {
 		return out, store.ErrCartNotFound
 	}
 	if err != nil {
 		return out, err
 	}
-	out.Details.Name = strings.TrimSpace(address.LastName + " " + address.FirstName)
-	out.Details.Phone, out.Details.Address1, out.Details.Ward, out.Details.City = local(address.Phone), address.Address1, address.Ward, address.City
+	d := &out.Details
+	d.Name, d.Phone, d.Address1, d.Address2 = to.FullName(), phone.Format(to.Phone, to.Country), to.Address1, to.Address2
+	d.Ward, d.City, d.State, d.Postcode = to.Ward, to.City, to.State, to.Postcode
 
 	res, err := s.quote(ctx, id)
 	var business *store.OrderError
@@ -483,14 +522,6 @@ func (s *service) removeGone(ctx context.Context, id, detail string) (notice str
 	return strings.Join(titles, ", ") + " đã ngừng bán nên được bỏ khỏi giỏ.", err
 }
 
-// local writes a Vietnamese number the way people do: 0901234567.
-func local(phone string) string {
-	if rest, ok := strings.CutPrefix(phone, "+84"); ok {
-		return "0" + rest
-	}
-	return phone
-}
-
 func (s *service) placeOrder(ctx context.Context, id string, in orderBody) (Order, error) {
 	var completed bool
 	err := s.pool.QueryRow(ctx, `SELECT status = 'completed' FROM cart WHERE id = $1 AND NOT draft`, id).Scan(&completed)
@@ -501,7 +532,7 @@ func (s *service) placeOrder(ctx context.Context, id string, in orderBody) (Orde
 		return Order{}, err
 	}
 	if !completed {
-		if err := s.saveDetails(ctx, id, in.Details, true); err != nil {
+		if _, err := s.saveDetails(ctx, id, in.Details, true); err != nil {
 			return Order{}, err
 		}
 		if _, err := s.pool.Exec(ctx, `UPDATE cart SET payment_method = $2 WHERE id = $1 AND status = 'active'`, id, in.PaymentMethod); err != nil {
