@@ -110,6 +110,7 @@ func slowPhoto() []byte {
 }
 
 func TestThumbOfHostileFile(t *testing.T) {
+	t.Parallel() // It waits until makeThumb gives up.
 	start := time.Now()
 	if thumb, err := makeThumb(t.Context(), slowPhoto()); !errors.Is(err, context.DeadlineExceeded) || thumb != nil {
 		t.Errorf("slow photo: %d bytes, %v", len(thumb), err)
