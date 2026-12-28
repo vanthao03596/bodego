@@ -40,5 +40,28 @@ services:
       test: ["CMD", "/mailpit", "readyz"]
       <<: *checks
 
+  # For `make test`, which gives every test a database of its own. It keeps
+  # everything in memory and loses it when it stops, so it skips what makes a
+  # database safe. Debian's image, because Postgres uses a third less CPU time
+  # there than on Alpine. `db` can't change: its data depends on the system.
+  testdb:
+    profiles: [test]
+    image: postgres:19-trixie
+    command: >-
+      postgres -c fsync=off -c full_page_writes=off -c synchronous_commit=off
+      -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=128MB -c min_wal_size=32MB
+      -c autovacuum=off -c max_connections=300
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    shm_size: 256mb
+    tmpfs: /var/lib/postgresql
+    ports: ["127.0.0.1:5433:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app", "-h", "127.0.0.1"]
+      start_period: 2m
+      start_interval: 1s
+      interval: 5m
+
 volumes:
   db:

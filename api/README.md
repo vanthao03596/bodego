@@ -92,7 +92,7 @@ internal/postgres/   connection pool, migrations and test databases
 - **Every operation has 10 seconds** (`requestTimeout`). Move longer work to a job.
 - **The frontend has to be on the same origin.** The dev server proxies `/v1`, `/auth`, `/images` and `/pay`, and the Docker image contains the built panel. Writes from other origins are blocked.
 
-Tests need Postgres (`make up`). Each test gets its own database.
+`make test` starts a Postgres of its own for the tests, which keeps nothing. Each test gets a database in it.
 
 ## Deploy
 
