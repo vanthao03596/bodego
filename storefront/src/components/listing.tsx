@@ -1,5 +1,12 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
+  Accordion,
+  AccordionHeader,
+  AccordionItem,
+  AccordionPanel,
+  AccordionTrigger,
+} from '@ui-sdk/react/accordion'
+import {
   Drawer,
   DrawerBackdrop,
   DrawerClose,
@@ -13,6 +20,7 @@ import type { ReactNode } from 'react'
 
 import { PAGE_SIZE, askedSearch, readChoices, sortNames, writeChoices } from '../lib/listing-search'
 import type { Choice, ListingSearch, Sort } from '../lib/listing-search'
+import { choiceText, usefulFacets } from '../lib/facets'
 import type { Facet, Listing as Products, Place } from '../lib/shop'
 import { Button, ButtonLink, buttonLook, iconLook } from './button'
 import { CloseIcon, FilterIcon } from './icons'
@@ -51,8 +59,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
     const others = choices.filter((one) => !same(one, choice))
     return choose(others.length < choices.length ? others : [...choices, choice])
   }
-  // An option with one value narrows nothing down.
-  const facets = products.facets.filter((facet) => facet.values.length > 1)
+  const facets = usefulFacets(products.facets)
   const filters = <Filters facets={facets} choices={choices} onToggle={toggle} />
   const left = products.total - products.items.length
 
@@ -141,7 +148,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
                     onClick={() => toggle(choice)}
                     className="inline-flex h-11 items-center gap-2 rounded-md bg-primary-subtle px-3 text-sm font-semibold"
                   >
-                    {choice.name} {choice.value}
+                    {choiceText(products.facets, choice)}
                     <CloseIcon width={16} height={16} />
                   </button>
                 </li>
@@ -209,30 +216,72 @@ interface FiltersProps {
   onToggle: (choice: Choice) => void
 }
 
+/** How many of the specs are open at first. Their names say enough about the others. */
+const OPEN = 2
+
 function Filters({ facets, choices, onToggle }: FiltersProps) {
-  return facets.map((facet) => (
-    <fieldset key={facet.name}>
-      <legend className="mb-2.5 font-semibold">{facet.name}</legend>
-      <div className="flex flex-wrap gap-2">
-        {facet.values.map((value) => {
-          const choice = { name: facet.name, value: value.name }
-          return (
-            <Toggle
-              key={value.name}
-              pressed={choices.some((one) => same(one, choice))}
-              onPressedChange={() => onToggle(choice)}
-              className={`${pill} data-pressed:border-ink data-pressed:bg-ink data-pressed:text-white`}
-            >
-              {facet.display === 'color' && (
-                <Dot color={value} className="size-4 border-black/30" />
-              )}
-              {value.name}
-            </Toggle>
-          )
-        })}
-      </div>
-    </fieldset>
-  ))
+  const options = facets.filter(({ spec }) => !spec)
+  const specs = facets.filter(({ spec }) => spec)
+  const isChosen = (name: string) => choices.some((choice) => choice.name === name)
+  const names = specs.map(({ name }) => name)
+  return (
+    <>
+      {options.map((facet) => (
+        <fieldset key={facet.name}>
+          <legend className="mb-2.5 font-semibold">{facet.name}</legend>
+          <FacetValues facet={facet} choices={choices} onToggle={onToggle} />
+        </fieldset>
+      ))}
+      {specs.length > 0 && (
+        <Accordion
+          // Another category has other specs.
+          key={names.join()}
+          multiple
+          defaultValue={names.filter((name, index) => index < OPEN || isChosen(name))}
+        >
+          {specs.map((facet) => (
+            <AccordionItem key={facet.name} value={facet.name}>
+              <AccordionHeader aria-level={3}>
+                <AccordionTrigger className="min-h-13 text-base font-semibold">
+                  {facet.name}
+                </AccordionTrigger>
+              </AccordionHeader>
+              <AccordionPanel className="pb-4">
+                <div role="group" aria-label={facet.name}>
+                  <FacetValues facet={facet} choices={choices} onToggle={onToggle} />
+                </div>
+              </AccordionPanel>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      )}
+    </>
+  )
+}
+
+function FacetValues({
+  facet,
+  choices,
+  onToggle,
+}: Omit<FiltersProps, 'facets'> & { facet: Facet }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {facet.values.map((value) => {
+        const choice = { name: facet.name, value: value.name }
+        return (
+          <Toggle
+            key={value.name}
+            pressed={choices.some((one) => same(one, choice))}
+            onPressedChange={() => onToggle(choice)}
+            className={`${pill} data-pressed:border-ink data-pressed:bg-ink data-pressed:text-white`}
+          >
+            {facet.display === 'color' && <Dot color={value} className="size-4 border-black/30" />}
+            {value.name}
+          </Toggle>
+        )
+      })}
+    </div>
+  )
 }
 
 function FilterDrawer({

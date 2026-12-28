@@ -58,7 +58,15 @@ export const listingSchema = z.object({
   items: z.array(card),
   total: z.number(),
   pageCount: z.number(),
-  facets: z.array(z.object({ name: z.string(), display: z.string(), values: z.array(swatch) })),
+  facets: z.array(
+    z.object({
+      name: z.string(),
+      /** It describes the products, and isn't chosen when buying. */
+      spec: z.boolean(),
+      display: z.string(),
+      values: z.array(swatch),
+    }),
+  ),
 })
 export type Listing = z.infer<typeof listingSchema>
 export type Facet = Listing['facets'][number]

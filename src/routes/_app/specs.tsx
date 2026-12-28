@@ -48,6 +48,11 @@ function SpecsPage() {
           ),
         },
         {
+          id: 'filter',
+          header: 'Khách lọc',
+          cell: ({ filter }) => (filter ? 'Có' : 'Không'),
+        },
+        {
           id: 'productCount',
           header: 'Sản phẩm',
           cell: ({ productCount }) => formatCount(productCount),

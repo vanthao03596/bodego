@@ -22,6 +22,7 @@ type Spec struct {
 	Name         string      `json:"name"`
 	Type         string      `json:"type" enum:"text,number,choice,choices,boolean" doc:"choices: any number of the values; choice: one."`
 	Unit         *string     `json:"unit" doc:"Of a number, such as GB."`
+	Filter       bool        `json:"filter" doc:"Whether customers can filter products by it. Not for texts and numbers."`
 	Values       []SpecValue `json:"values" nullable:"false" doc:"What there is to choose from, in order."`
 	ProductCount int64       `json:"productCount"`
 }
@@ -43,6 +44,7 @@ type SpecFields struct {
 	Name   rest.Field[string] `json:"name,omitzero" minLength:"1" maxLength:"100"`
 	Type   rest.Field[string] `json:"type,omitzero" enum:"text,number,choice,choices,boolean" doc:"Can't change to one that what products have doesn't fit."`
 	Unit   rest.Field[string] `json:"unit,omitzero" maxLength:"20"`
+	Filter rest.Field[bool]   `json:"filter,omitzero"`
 	Values *[]SpecValueFields `json:"values,omitempty" maxItems:"500" doc:"All of them, in order. One that a product has can't be left out."`
 	Seen   rest.Seen          `json:"seen,omitempty"`
 }
@@ -93,7 +95,7 @@ const categoryGroups = `(SELECT coalesce(json_agg(json_build_object('name', g.na
 	FROM category_spec x WHERE x.category_id = c.id GROUP BY x.group_name) g)`
 
 func registerSpecs(api huma.API, pool *pgxpool.Pool, refresh func(context.Context, pgx.Tx, ...int64) error) {
-	const selectSpec = `SELECT s.id, s.name, s.type, s.unit,
+	const selectSpec = `SELECT s.id, s.name, s.type, s.unit, s.filter,
 		(SELECT coalesce(json_agg(json_build_object('id', v.id, 'name', v.name) ORDER BY v.position, v.id), '[]') FROM spec_value v WHERE v.spec_id = s.id) AS values,
 		(SELECT count(DISTINCT x.product_id) FROM product_spec x WHERE x.spec_id = s.id) AS product_count FROM spec s`
 	read := func(ctx context.Context, db rest.DB, id int64) (Spec, error) {
@@ -104,6 +106,7 @@ func registerSpecs(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 		c.Add("name", in.Name)
 		c.Add("type", in.Type)
 		c.Add("unit", in.Unit)
+		c.Add("filter", in.Filter)
 		return &c
 	}
 	rest.Handle(api, http.MethodGet, "/v1/specs", "List all specs", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Spec]], error) {

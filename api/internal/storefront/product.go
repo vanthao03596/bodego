@@ -62,9 +62,10 @@ type Card struct {
 	Since          time.Time  `json:"-"`
 }
 
-// Facet is an option to filter by.
+// Facet is an option or a spec to filter by.
 type Facet struct {
 	Name    string   `json:"name"`
+	Spec    bool     `json:"spec" doc:"It describes the products, and isn't chosen when buying."`
 	Display string   `json:"display"`
 	Values  []Swatch `json:"values" nullable:"false"`
 }
@@ -75,7 +76,7 @@ type Listing struct {
 	Items     []Card  `json:"items" nullable:"false"`
 	Total     int     `json:"total"`
 	PageCount int     `json:"pageCount"`
-	Facets    []Facet `json:"facets" nullable:"false" doc:"The options of everything listed here, whatever is chosen already."`
+	Facets    []Facet `json:"facets" nullable:"false" doc:"The options and then the specs of everything listed here, whatever is chosen already."`
 }
 
 // Image is a picture of a product, at /images/{id}.
@@ -149,6 +150,10 @@ const specGroups = `(SELECT coalesce(json_agg(json_build_object('name', g.name, 
 	  SELECT '', 1000001, key, false, NULL, NULL, NULL, json_build_array(value) FROM jsonb_each_text(p.attributes) WHERE value <> '') l
 	GROUP BY l.group_name) g)`
 
+// specValues are the values of the specs that customers can filter by, of all products.
+const specValues = `SELECT x.product_id, s.id AS spec_id, s.name, coalesce(v.name, CASE WHEN x.yes THEN 'Có' ELSE 'Không' END) AS value, coalesce(v.position, CASE WHEN x.yes THEN 0 ELSE 1 END) AS rank
+	FROM product_spec x JOIN spec s ON s.id = x.spec_id LEFT JOIN spec_value v ON v.id = x.value_id WHERE s.filter AND s.type IN ('choice', 'choices', 'boolean')`
+
 // available is the most of a variant "v" with item "i" that one location can send.
 const available = `CASE WHEN i.tracked AND NOT v.oversell THEN
 	greatest(0, (SELECT coalesce(max(s.available), 0) FROM stock_level s WHERE s.inventory_item_id = i.id)) END`
@@ -190,7 +195,7 @@ type listInput struct {
 	Q          string   `query:"q" maxLength:"100"`
 	Category   string   `query:"category" maxLength:"200"`
 	Collection string   `query:"collection" maxLength:"200"`
-	Values     []string `query:"values,explode" maxItems:"50" doc:"Chosen option values, such as \"Size:M\". One of each option is enough."`
+	Values     []string `query:"values,explode" maxItems:"50" doc:"Chosen values of options and specs, such as \"Size:M\". One of each option or spec is enough."`
 	Sort       string   `query:"sort" enum:"popular,newest,price,price-desc" default:"popular"`
 	Page       int      `query:"page" minimum:"1" maximum:"1000" default:"1"`
 	PageSize   int      `query:"pageSize" minimum:"1" maximum:"960" default:"24"`
@@ -270,29 +275,37 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	}
 	all := `WITH card AS (SELECT * FROM (` + cards + `) t` + where + `)`
 	if out.Facets, err = rest.Rows[Facet](ctx, s.pool, all+`
-		SELECT name, CASE WHEN bool_or(display = 'color') THEN 'color' ELSE 'buttons' END AS display,
+		SELECT name, bool_and(spec) AS spec, CASE WHEN bool_or(display = 'color') THEN 'color' ELSE 'buttons' END AS display,
 		       json_agg(json_build_object('name', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values
-		FROM (SELECT o.name, x.name AS value, avg(x.position) AS rank,
+		FROM (SELECT name, value, avg(rank) AS rank,
 		             -- 29, 30, 31 come from fewer products than S, M, L and would end up between them.
-		             CASE WHEN x.name ~ '^[0-9]{1,6}$' THEN x.name::int ELSE 0 END AS size, min(o.position) AS position, max(o.display) FILTER (WHERE o.display = 'color') AS display, min(k.hex) AS hex, min(k.hex2) AS hex2
-		      FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id
-		      LEFT JOIN color k ON o.display = 'color' AND color_key(k.name) = color_key(x.name) GROUP BY o.name, x.name) f
+		             CASE WHEN value ~ '^[0-9]{1,6}$' THEN value::int ELSE 0 END AS size, min(position) AS position, max(display) FILTER (WHERE display = 'color') AS display, min(hex) AS hex, min(hex2) AS hex2, bool_and(spec) AS spec
+		      FROM (SELECT o.name, x.name AS value, x.position AS rank, o.position, o.display, k.hex, k.hex2, false AS spec
+		            FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id
+		            LEFT JOIN color k ON o.display = 'color' AND color_key(k.name) = color_key(x.name)
+		            UNION ALL
+		            SELECT s.name, s.value, s.rank, 1000 + coalesce(t.position, 1000), NULL, NULL, NULL, true
+		            FROM card JOIN (`+specValues+`) s ON s.product_id = card.id LEFT JOIN category_spec t ON t.category_id = card.category_id AND t.spec_id = s.spec_id) l
+		      GROUP BY name, value) f
 		GROUP BY name ORDER BY min(position), name`, args); err != nil {
 		return out, err
 	}
-	// One variant that can be bought has to have a chosen value of every option chosen from.
-	match := `(cardinality(@names::text[]) = 0 OR EXISTS (
+	// The product has a chosen value of every spec chosen from, and one variant that can be bought has
+	// one of every option. Without options, it can be sold out as in the whole list.
+	all += `, hit AS (SELECT s.product_id, array_agg(DISTINCT s.name) AS names FROM (` + specValues + `) s
+		JOIN unnest(@names::text[], @values::text[]) AS c (name, value) USING (name, value) GROUP BY s.product_id)`
+	from := ` FROM card LEFT JOIN hit ON hit.product_id = card.id WHERE (@names::text[] <@ coalesce(hit.names, '{}') OR EXISTS (
 		SELECT 1 FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id
 		WHERE v.product_id = card.id AND coalesce(` + available + `, 1) > 0 AND NOT EXISTS (
-		  SELECT 1 FROM unnest(@names::text[]) AS w (name) WHERE NOT EXISTS (
+		  SELECT 1 FROM unnest(@names::text[]) AS w (name) WHERE w.name <> ALL (coalesce(hit.names, '{}')) AND NOT EXISTS (
 		    SELECT 1 FROM variant_option_value y JOIN product_option o ON o.id = y.option_id JOIN product_option_value x ON x.id = y.option_value_id
 		    JOIN unnest(@names::text[], @values::text[]) AS c (name, value) ON c.name = o.name AND c.value = x.name
 		    WHERE y.variant_id = v.id AND o.name = w.name))))`
-	if err := s.pool.QueryRow(ctx, all+` SELECT count(*) FROM card WHERE `+match, args).Scan(&out.Total); err != nil {
+	if err := s.pool.QueryRow(ctx, all+` SELECT count(*)`+from, args).Scan(&out.Total); err != nil {
 		return out, err
 	}
 	out.PageCount = (out.Total + in.PageSize - 1) / in.PageSize
-	out.Items, err = rest.Rows[Card](ctx, s.pool, all+` SELECT `+cardColumns+` FROM card WHERE `+match+` ORDER BY `+sorts[in.Sort]+` LIMIT @limit OFFSET @offset`, args)
+	out.Items, err = rest.Rows[Card](ctx, s.pool, all+` SELECT `+cardColumns+from+` ORDER BY `+sorts[in.Sort]+` LIMIT @limit OFFSET @offset`, args)
 	return out, err
 }
 

@@ -109,6 +109,7 @@ const fieldLabels: Record<string, string> = {
   values: 'Giá trị',
   type: 'Cách nhập',
   unit: 'Đơn vị',
+  filter: 'Khách lọc được',
   text: 'Nội dung',
   number: 'Số',
   yes: 'Có hoặc không',

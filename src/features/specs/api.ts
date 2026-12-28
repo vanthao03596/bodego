@@ -13,12 +13,17 @@ export const specTypeLabels: Record<SpecType, string> = {
 }
 export const hasValues = (type: SpecType) => type === 'choice' || type === 'choices'
 
+/** Whether customers can filter by such a spec: by a text there would be too many ways to write it. */
+export const canFilter = (type: SpecType) => hasValues(type) || type === 'boolean'
+
 const specSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   type: z.enum(specTypes),
   /** Of a number, such as GB. */
   unit: z.string().nullable(),
+  /** Whether customers can filter products by it. */
+  filter: z.boolean(),
   /** What there is to choose from, in order. */
   values: z.array(z.object({ id: z.number().int(), name: z.string() })),
   productCount: z.number().int(),
@@ -53,14 +58,16 @@ export const specFormSchema = z
     name: z.string().trim().min(1, 'Nhập tên.').max(100, 'Nhập tối đa 100 ký tự.'),
     type: z.enum(specTypes),
     unit: z.string().trim().max(20, 'Nhập tối đa 20 ký tự.'),
+    filter: z.boolean(),
     values: z.array(z.object({ id: z.number(), name: z.string() })),
     /** What's in the box for new values. It counts even if nobody pressed Enter. */
     more: z.string(),
   })
-  .transform(({ name, type, unit, values, more }) => ({
+  .transform(({ name, type, unit, filter, values, more }) => ({
     name,
     type,
     unit: type === 'number' && unit ? unit : null,
+    filter: canFilter(type) && filter,
     values: hasValues(type) ? addValues(values, more) : [],
   }))
 type SpecInput = z.output<typeof specFormSchema>

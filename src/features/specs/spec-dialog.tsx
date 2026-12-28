@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import { Controller, useWatch } from 'react-hook-form'
 
 import { FormDialog } from '../../components/form-dialog'
-import { ChoiceField, TextField } from '../../components/form-fields'
+import { ChoiceField, FormCheckboxField, TextField } from '../../components/form-fields'
 import { Input } from '../../components/input'
 import type { QuickCreate } from '../../components/quick-create'
 import { Sortable } from '../../components/sortable'
@@ -14,6 +14,7 @@ import { formatCount } from '../../lib/format'
 import { useZodForm } from '../../lib/use-zod-form'
 import {
   addValues,
+  canFilter,
   hasValues,
   specFormSchema,
   specTypeLabels,
@@ -53,6 +54,8 @@ export function SpecDialog({ spec, text = '', onClose, onSaved }: SpecDialogProp
       name: spec?.name ?? text,
       type: spec?.type ?? 'choice',
       unit: spec?.unit ?? '',
+      // A text can't filter, but may become a choice.
+      filter: !spec || spec.filter || !canFilter(spec.type),
       values: spec?.values ?? [],
       more: '',
     },
@@ -130,6 +133,14 @@ export function SpecDialog({ spec, text = '', onClose, onSaved }: SpecDialogProp
               )}
             />
           )}
+        />
+      )}
+      {canFilter(type) && (
+        <FormCheckboxField
+          control={control}
+          name="filter"
+          label="Khách lọc được theo thông số này"
+          hint="Hiện trong bộ lọc của trang bán hàng khi có sản phẩm đã điền."
         />
       )}
       {errors.values?.message && (
