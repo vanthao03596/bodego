@@ -124,9 +124,14 @@ type Delivery struct {
 	Status string `json:"status" enum:"in_transit,delivered,refused"`
 }
 
+// Approval lets a customer send back what they asked to.
+type Approval struct {
+	ShippingFee *int64 `json:"shippingFee,omitempty" minimum:"0" maximum:"1000000000000" doc:"Return postage the customer pays. Left out, it stays as it was asked."`
+}
+
 // Refusal declines a return.
 type Refusal struct {
-	Reason string `json:"reason" maxLength:"500" required:"false"`
+	Reason string `json:"reason" maxLength:"500" required:"false" doc:"Someone who asked on the website can read it there."`
 }
 
 // NewReturnItem is one product in a parcel that comes back.
@@ -433,11 +438,11 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 			}
 			return rest.Reply(read(ctx, pool, in.ID))
 		}, auth.Needs(auth.OrdersShip))
-	onReturn(h, api, "/approve", "Approve a return the customer asked for", func(ctx context.Context, id, actor int64, _ Refusal) error {
-		return shop.AnswerReturn(ctx, id, true, "", actor)
+	onReturn(h, api, "/approve", "Approve a return the customer asked for", func(ctx context.Context, id, actor int64, in Approval) error {
+		return shop.ApproveReturn(ctx, id, in.ShippingFee, actor)
 	})
 	onReturn(h, api, "/decline", "Decline a return the customer asked for", func(ctx context.Context, id, actor int64, in Refusal) error {
-		return shop.AnswerReturn(ctx, id, false, strings.TrimSpace(in.Reason), actor)
+		return shop.DeclineReturn(ctx, id, strings.TrimSpace(in.Reason), actor)
 	})
 	onReturn(h, api, "/receipts", "Receive returned products", func(ctx context.Context, id, actor int64, in Receipt) error {
 		if in.Refund > 0 && !auth.Can(ctx, auth.OrdersRefund) {

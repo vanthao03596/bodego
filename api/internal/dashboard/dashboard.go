@@ -100,6 +100,7 @@ type Summary struct {
 	Returning    Rate           `json:"returning" doc:"Of the customers who ordered, those who had before."`
 	Refused      Rate           `json:"refused" doc:"Of the orders whose parcels reached the customer, those with one that was refused."`
 	Returned     Rate           `json:"returned" doc:"Of the orders that were delivered, those with something sent back."`
+	Exchanged    Rate           `json:"exchanged" doc:"Of those with something sent back, the ones that got other products for it."`
 	Breakdown    Breakdown      `json:"breakdown"`
 	Points       []Point        `json:"points" nullable:"false"`
 	BestSellers  []BestSeller   `json:"bestSellers" nullable:"false" doc:"The top five by sales, by quantity and by profit, together."`
@@ -221,20 +222,22 @@ func read(ctx context.Context, db rest.DB, p period, channel int64) (Summary, er
 	}
 
 	type rates struct {
-		Before                                                   bool
-		Buyers, Returning, Reached, Refused, Delivered, Returned int64
+		Before                                                              bool
+		Buyers, Returning, Reached, Refused, Delivered, Returned, Exchanged int64
 	}
 	both, err := rest.Rows[rates](ctx, db, `
 		SELECT before, count(DISTINCT customer_id) AS buyers, count(DISTINCT customer_id) FILTER (WHERE again) AS returning,
 		       count(*) FILTER (WHERE delivered OR refused) AS reached, count(*) FILTER (WHERE refused) AS refused,
-		       count(*) FILTER (WHERE delivered) AS delivered, count(*) FILTER (WHERE delivered AND returned) AS returned
+		       count(*) FILTER (WHERE delivered) AS delivered, count(*) FILTER (WHERE delivered AND returned) AS returned,
+		       count(*) FILTER (WHERE delivered AND returned AND exchanged) AS exchanged
 		FROM `+orders+`
 		CROSS JOIN LATERAL (
 		  SELECT EXISTS (SELECT 1 FROM orders e WHERE e.customer_id = o.customer_id AND e.created_at < o.created_at AND e.cancelled_at IS NULL) AS again,
 		         EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id AND f.delivery_status = 'delivered') AS delivered,
 		         EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id AND f.delivery_status = 'refused') AS refused,
 		         EXISTS (SELECT 1 FROM order_return r JOIN return_line l ON l.return_id = r.id
-		                 WHERE r.order_id = o.id AND r.status NOT IN ('declined', 'cancelled') AND l.reason <> 'refused') AS returned) x
+		                 WHERE r.order_id = o.id AND r.status NOT IN ('declined', 'cancelled') AND l.reason <> 'refused') AS returned,
+		         EXISTS (SELECT 1 FROM order_return t WHERE t.order_id = o.id AND t.status NOT IN ('declined', 'cancelled') AND `+exchanges+`) AS exchanged) x
 		WHERE counted GROUP BY before`, args...)
 	if err != nil {
 		return s, err
@@ -243,7 +246,7 @@ func read(ctx context.Context, db rest.DB, p period, channel int64) (Summary, er
 		for _, rate := range []struct {
 			to        *Rate
 			count, of int64
-		}{{&s.Returning, r.Returning, r.Buyers}, {&s.Refused, r.Refused, r.Reached}, {&s.Returned, r.Returned, r.Delivered}} {
+		}{{&s.Returning, r.Returning, r.Buyers}, {&s.Refused, r.Refused, r.Reached}, {&s.Returned, r.Returned, r.Delivered}, {&s.Exchanged, r.Exchanged, r.Returned}} {
 			if r.Before {
 				rate.to.Count.Previous, rate.to.Of.Previous = rate.count, rate.of
 			} else {

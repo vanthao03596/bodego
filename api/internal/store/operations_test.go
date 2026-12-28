@@ -529,7 +529,12 @@ func (s *Store) randomOperation(ctx context.Context, r *rand.Rand, order int64) 
 	case 21, 22:
 		return "đổi món khác", s.ChangeExchange(ctx, pick(ids(`SELECT id FROM order_return WHERE status IN ('open', 'requested') AND $1 > 0`)), exchange(), 0)
 	case 23:
-		return "trả lời yêu cầu", s.AnswerReturn(ctx, pick(ids(`SELECT id FROM order_return WHERE status = 'requested' AND $1 > 0`)), r.IntN(3) > 0, "", 0)
+		asked := pick(ids(`SELECT id FROM order_return WHERE status = 'requested' AND $1 > 0`))
+		if r.IntN(3) == 0 {
+			return "trả lời yêu cầu", s.DeclineReturn(ctx, asked, "", 0)
+		}
+		fee := int64(r.IntN(3)) * 10_000
+		return "trả lời yêu cầu", s.ApproveReturn(ctx, asked, &fee, 0)
 	case 0, 1, 2, 3:
 		_, err := s.Fulfill(ctx, uuid.New().String(), Shipment{FulfillmentOrderID: pick(ids(`SELECT id FROM fulfillment_order WHERE order_id = $1`)), Items: lines()}, 0)
 		return "giao", err

@@ -101,6 +101,7 @@ type Fulfillment struct {
 	CreatedAt         time.Time     `json:"createdAt"`
 	DeliveryStatus    string        `json:"deliveryStatus" doc:"in_transit, delivered or refused"`
 	DeliveryChangedAt *time.Time    `json:"deliveryChangedAt"`
+	ReturnUntil       *time.Time    `json:"returnUntil" doc:"When the customer's time to return it is over. Null when the shop promises nothing, or they don't have it."`
 	Lines             []ShippedLine `json:"lines" nullable:"false"`
 }
 
@@ -137,6 +138,7 @@ type Return struct {
 	ID             int64          `json:"id"`
 	Name           string         `json:"name"`
 	Status         string         `json:"status" doc:"requested, open, closed, declined or cancelled"`
+	Online         bool           `json:"online" doc:"The customer asked for it on the website, where they can follow it."`
 	DeclineReason  *string        `json:"declineReason"`
 	ShippingFee    int64          `json:"shippingFee"`
 	CreatedAt      time.Time      `json:"createdAt"`
@@ -290,6 +292,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	}
 	if o.Fulfillments, err = rest.Rows[Fulfillment](ctx, db, `
 		SELECT f.id, f.name, f.carrier, f.tracking_number, f.created_at, f.delivery_status, f.delivery_changed_at,
+		       CASE WHEN f.delivery_status = 'delivered' THEN return_until(coalesce(f.delivery_changed_at, f.created_at)) END AS return_until,
 		       (SELECT json_agg(json_build_object('fulfillmentOrderLineId', x.fulfillment_order_line_id, 'lineId', r.order_line_id,
 		          'quantity', x.quantity, 'returnable', r.returnable) ORDER BY x.fulfillment_order_line_id)
 		        FROM fulfillment_line x JOIN returnable_line r ON r.fulfillment_id = x.fulfillment_id AND r.fulfillment_order_line_id = x.fulfillment_order_line_id
@@ -298,7 +301,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		return o, err
 	}
 	if o.Returns, err = rest.Rows[Return](ctx, db, `
-		SELECT r.id, r.name, r.status, r.decline_reason, r.shipping_fee, r.created_at, r.closed_at, r.exchange_sent_at,
+		SELECT r.id, r.name, r.status, r.online, r.decline_reason, r.shipping_fee, r.created_at, r.closed_at, r.exchange_sent_at,
 		       CASE WHEN r.status IN ('requested', 'open') THEN return_value(r.id) ELSE 0 END AS value,
 		       (SELECT coalesce(json_agg(json_build_object('id', e.id, 'variantId', e.variant_id,
 		          'imageId', coalesce((SELECT v.image_id FROM product_variant v WHERE v.id = e.variant_id),

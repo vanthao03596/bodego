@@ -39,6 +39,7 @@ internal/customer/   customers and groups
 internal/discount/   discounts and codes
 internal/shipping/   shipping zones and prices
 internal/regional/   the shop's time zone and date format
+internal/returns/    how long customers may return something, and whether they can ask on the website
 internal/clock/      reads the time zone, for whatever counts days
 internal/dashboard/  the numbers on the first page, and the reports
 internal/staff/      who may sign in, and their roles
@@ -63,6 +64,7 @@ internal/postgres/   connection pool, migrations and test databases
 - **Running out** means that the stock lasts less than 14 days at the speed of the last 30, **idle** that nobody bought it for 60 days (`internal/inventory/health.go`).
 - **Actions that move money or stock take a `key`.** Sending the same one again changes nothing, so a client can safely retry.
 - **An exchange is part of a return** (`exchange_line`). What the customer gets instead is held for them (`hold_exchange`) and becomes lines of the order once the old products are back, or earlier when staff say so (`send_exchange`). As many of the same product as come back keep the price and discount they were bought at, plus or minus what the two variants differ in price today; anything else has today's price. Until the old products are back, `order_balance.expected` is what they will settle, so nobody asks the customer for it. The previews of a return do it for real and roll back, so they never show another amount than what happens.
+- **What a customer asks for is a requested return** (`order_return.online`). It holds no stock and changes no amount until staff approve it, so the website offers only what still can be returned (`return_until`), and swaps only for another variant of the same product. The deadline binds the website alone: staff can make a return at any time.
 - **Every route says who may use it**: `auth.Needs(auth.OrdersRefund)`, `auth.AdminOnly`, or `auth.Everyone` for what is only theirs and for lists that forms choose from. The API doesn't start when one doesn't. Roles are rows in `staff_role` with a list of permissions; a change counts from the next request on. `internal/store` itself doesn't check anything.
 - **Sensitive data is left out by the API**, not just hidden in the panel. Without `contacts.view`, `customer.HidePhone` and its siblings mask contact details, and the search only finds complete numbers and addresses; without `costs.view` products come without `unitCost` and orders without their cost and profit. A new response with a customer's contact details has to call them too.
 - **Changes leave an entry in the `activity` table**: write with `activity.Save` and `activity.Delete` instead of `rest.Save`, and what differs before and after is found by itself. Orders and stock have their own history. The names of new fields go in `src/features/activity/model.ts`, for the panel's Nhật ký page. A customer's contact details are never copied into the log.

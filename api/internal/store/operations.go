@@ -71,6 +71,7 @@ type NewReturn struct {
 	Exchange    []ExchangeItem // khách lấy món khác thay vì tiền
 	ShippingFee int64
 	Requested   bool // khách mới xin: phải được duyệt (AnswerReturn) rồi mới nhận hàng được
+	Online      bool // khách tự gửi trên website, nên xem được kết quả ở đó
 }
 
 // ExchangeItem là một món khách lấy khi đổi hàng. Cùng sản phẩm với món trả lại thì giữ giá khách đã trả
@@ -82,8 +83,15 @@ type ExchangeItem struct {
 }
 
 // CreateReturn tạo phiếu trả, trả về order_return.id. Chưa đổi tiền; hàng đổi được giữ ngay, trừ khi khách mới xin.
-func (s *Store) CreateReturn(ctx context.Context, key string, r NewReturn, actorID int64) (int64, error) {
-	return s.call(ctx, createReturn, r.args(key, actorID)...)
+func (s *Store) CreateReturn(ctx context.Context, key string, r NewReturn, actorID int64) (id int64, err error) {
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, createReturn, r.args(key, actorID)...).Scan(&id); err != nil || !r.Online {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE order_return SET online = true WHERE id = $1`, id)
+		return err
+	})
+	return id, businessError(err)
 }
 
 const createReturn = `SELECT create_return($1, nullif($2, '')::uuid, $3::jsonb, $4, nullif($5::bigint, 0), $6, $7::jsonb)`
@@ -102,9 +110,25 @@ func (s *Store) SendExchange(ctx context.Context, returnID, actorID int64) error
 	return s.do(ctx, `SELECT send_exchange($1, nullif($2::bigint, 0))`, returnID, actorID)
 }
 
-// AnswerReturn duyệt hoặc từ chối phiếu trả mà khách xin. reason chỉ dùng khi từ chối.
-func (s *Store) AnswerReturn(ctx context.Context, returnID int64, approve bool, reason string, actorID int64) error {
-	return s.do(ctx, `SELECT answer_return($1, $2, nullif($3, ''), nullif($4::bigint, 0))`, returnID, approve, reason, actorID)
+// ApproveReturn duyệt phiếu trả mà khách xin: khách gửi hàng về được, và hàng đổi được giữ.
+// shippingFee thay phí gửi trả mà khách chịu; nil = giữ nguyên.
+func (s *Store) ApproveReturn(ctx context.Context, returnID int64, shippingFee *int64, actorID int64) error {
+	return businessError(pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		// Khóa đơn trước, như mọi thao tác khác.
+		_, err := tx.Exec(ctx, `SELECT lock_order(order_id) FROM order_return WHERE id = $1`, returnID)
+		if err == nil && shippingFee != nil {
+			_, err = tx.Exec(ctx, `UPDATE order_return SET shipping_fee = $2 WHERE id = $1 AND status = 'requested'`, returnID, *shippingFee)
+		}
+		if err == nil {
+			_, err = tx.Exec(ctx, `SELECT answer_return($1, true, NULL, nullif($2::bigint, 0))`, returnID, actorID)
+		}
+		return err
+	}))
+}
+
+// DeclineReturn từ chối phiếu trả mà khách xin.
+func (s *Store) DeclineReturn(ctx context.Context, returnID int64, reason string, actorID int64) error {
+	return s.do(ctx, `SELECT answer_return($1, false, nullif($2, ''), nullif($3::bigint, 0))`, returnID, reason, actorID)
 }
 
 // AddItem thêm món vào đơn đã đặt, theo giá hiện tại và không giảm giá. Trả về order_line.id.

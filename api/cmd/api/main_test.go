@@ -713,7 +713,7 @@ func TestRoleWithoutPermissions(t *testing.T) {
 	want := []string{
 		"DELETE /v1/list-columns/{list}", "DELETE /v1/saved-views/{id}",
 		"GET /v1/categories", "GET /v1/categories/{id}", "GET /v1/channels", "GET /v1/customer-groups", "GET /v1/dashboard/todo", "GET /v1/list-settings", "GET /v1/locations",
-		"GET /v1/me", "GET /v1/payment-gateway", "GET /v1/regional-settings", "GET /v1/shipping-zones", "GET /v1/shipping-zones/{id}", "GET /v1/tax-settings",
+		"GET /v1/me", "GET /v1/payment-gateway", "GET /v1/regional-settings", "GET /v1/return-settings", "GET /v1/shipping-zones", "GET /v1/shipping-zones/{id}", "GET /v1/tax-settings",
 		"PATCH /v1/saved-views/{id}", "POST /v1/saved-views", "PUT /v1/list-columns/{list}",
 	}
 	if !slices.Equal(open, want) {

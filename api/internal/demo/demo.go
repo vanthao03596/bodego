@@ -127,7 +127,8 @@ func (d *shop) settings(ctx context.Context) error {
 		    ('Quốc tế', 'Giao quốc tế', 'weight', NULL, 7, 14)) AS m(zone, name, basis, free_from, min_days, max_days) ON m.zone = z.name;
 		INSERT INTO shipping_rate (method_id, from_value, price) SELECT m.id, r.from_value, r.price FROM shipping_method m JOIN (VALUES
 		    ('Giao tiêu chuẩn', 0, 30000), ('Giao nhanh', 0, 50000), ('Giao quốc tế', 0, 350000), ('Giao quốc tế', 1001, 600000)) AS r(name, from_value, price) USING (name);
-		INSERT INTO customer_group (name, min_orders) VALUES ('Khách quen', 3), ('VIP', NULL)`)
+		INSERT INTO customer_group (name, min_orders) VALUES ('Khách quen', 3), ('VIP', NULL);
+		UPDATE return_setting SET days = 7`)
 }
 
 func (d *shop) products(ctx context.Context) error {
