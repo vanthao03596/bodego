@@ -37,7 +37,8 @@ jobs:
       - uses: ./.github/actions/go
         with:
           job: test
-      - run: go test -race ./...
+      # The cache keeps results too. -count=1 runs the tests anyway: some depend on the date.
+      - run: go test -race -count=1 ./...
 
   lint:
     runs-on: ubuntu-latest
