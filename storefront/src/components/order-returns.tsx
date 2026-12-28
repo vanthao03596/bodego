@@ -77,7 +77,8 @@ const list = (items: OrderReturn['items']) =>
     .join('; ')
 
 function stateOf({ name, status, declineReason, exchange, exchangeSent }: OrderReturn) {
-  const added = exchange.length > 0 && exchangeSent ? ' Hàng đổi đã được thêm vào đơn.' : ''
+  const added =
+    exchange.length > 0 && exchangeSent ? ' Hàng đổi được gửi cho bạn trong đơn này.' : ''
   switch (status) {
     case 'requested':
       return 'Đang chờ shop duyệt. Bạn chưa cần gửi hàng về.'
@@ -166,12 +167,13 @@ function RequestForm({
             choice={choice}
             only={only}
             problems={tried && choice.chosen ? problemsOf(choice, item) : {}}
-            onChange={(change) =>
+            onChange={(change) => {
+              setProblem(undefined)
               setChoices((now) => ({
                 ...now,
                 [keyOf(item)]: { ...choiceOf(now, item, only), ...change },
               }))
-            }
+            }}
           />
         )
       })}

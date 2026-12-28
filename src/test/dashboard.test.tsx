@@ -73,9 +73,9 @@ const todo: DashboardTodo = {
     deliveredUnpaidAmount: 400_000,
     owed: 0,
     owedAmount: 0,
-    openReturns: 0,
+    openReturns: 2,
     refusedReturns: 0,
-    askedReturns: 0,
+    askedReturns: 1,
     abandonedCarts: 4,
     abandonedAmount: 700_000,
   },
@@ -158,6 +158,12 @@ describe('what is waiting', () => {
     await screen.findByRole('heading', { name: 'Đơn hàng' })
     expect(router.state.location.search).toMatchObject({ needs: 'payment' })
     expect(router.state.location.search).not.toHaveProperty('delivery')
+
+    // No tab is about these, so the list says what it shows.
+    await router.navigate({ to: '/dashboard' })
+    await user.click(await screen.findByRole('link', { name: '1 đơn chờ duyệt' }))
+    await screen.findByText(/Yêu cầu đổi trả chờ duyệt/)
+    expect(ordersAsked?.get('needs')).toBe('answer')
   })
 
   it('is all that staff without reports see, and the sales are never asked for', async () => {

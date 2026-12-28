@@ -54,10 +54,13 @@ export function OrderItems({ order }: { order: Order }) {
           value={formatMoney(order.total)}
           strong={order.currentTotal === order.total}
         />
-        {order.currentTotal !== order.total && (
-          <Row name="Sau khi thay đổi" value={formatMoney(order.currentTotal)} strong />
-        )}
         <TaxIncluded of={order} />
+        {order.currentTotal !== order.total && (
+          <>
+            <Row name="Sau khi thay đổi" value={formatMoney(order.currentTotal)} strong />
+            {order.due > 0 && <Row name="Còn phải trả" value={formatMoney(order.due)} />}
+          </>
+        )}
       </dl>
     </section>
   )
