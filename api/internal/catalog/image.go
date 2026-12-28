@@ -14,9 +14,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/riverqueue/river"
-	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
-	"github.com/vanthao03596/tanstack-admin/api/internal/httpapi"
-	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/httpapi"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
 // maxImageBytes is far above what the panel sends: it makes photos smaller first.

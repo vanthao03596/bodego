@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/clock"
-	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/clock"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
 // maxDays keeps a period from overlapping with the year before it by more than a day.

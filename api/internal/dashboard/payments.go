@@ -9,7 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
 // PaymentNumbers are money that came in and went out, on the day it did.

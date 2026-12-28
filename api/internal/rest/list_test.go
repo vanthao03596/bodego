@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/vanthao03596/tanstack-admin/api/internal/postgres/pgtest"
-	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
 type thing struct {

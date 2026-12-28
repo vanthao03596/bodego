@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
 // Zone reads the shop's time zone. Staff can change it at any time, so ask for

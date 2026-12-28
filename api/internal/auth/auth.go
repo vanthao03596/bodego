@@ -15,7 +15,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/vanthao03596/tanstack-admin/api/internal/dbgen"
+	"github.com/vanthao03596/bodego/api/internal/dbgen"
 	"golang.org/x/oauth2"
 )
 

@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
-	"github.com/vanthao03596/tanstack-admin/api/internal/postgres/pgtest"
+	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
 )
 
 // collectionShop has 40 products and a collection for each kind of condition.

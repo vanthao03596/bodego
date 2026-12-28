@@ -8,10 +8,10 @@ import (
 	"uuid"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/vanthao03596/tanstack-admin/api/internal/activity"
-	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
-	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
-	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/activity"
+	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/customer"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
 // CartRow is a draft or a customer's cart that hasn't become an order.

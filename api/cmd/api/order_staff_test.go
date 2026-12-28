@@ -5,7 +5,7 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/store"
 )
 
 // An order counts for whoever placed it in the panel, also after they leave.

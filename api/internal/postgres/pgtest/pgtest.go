@@ -16,8 +16,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivermigrate"
-	"github.com/vanthao03596/tanstack-admin/api/db"
-	"github.com/vanthao03596/tanstack-admin/api/internal/postgres"
+	"github.com/vanthao03596/bodego/api/db"
+	"github.com/vanthao03596/bodego/api/internal/postgres"
 )
 
 // New creates a database on the server at TEST_DATABASE_URL and drops it when

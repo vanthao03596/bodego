@@ -8,10 +8,10 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
-	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
-	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
-	"github.com/vanthao03596/tanstack-admin/api/internal/pricing"
-	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/customer"
+	"github.com/vanthao03596/bodego/api/internal/pricing"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
 // Draft is an order that staff enter for a customer, for example one that came

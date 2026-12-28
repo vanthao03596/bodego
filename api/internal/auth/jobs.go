@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
-	"github.com/vanthao03596/tanstack-admin/api/internal/dbgen"
+	"github.com/vanthao03596/bodego/api/internal/dbgen"
 )
 
 // CleanupArgs is the job that deletes expired sessions.

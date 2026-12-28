@@ -8,10 +8,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
-	"github.com/vanthao03596/tanstack-admin/api/internal/money"
-	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
-	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/customer"
+	"github.com/vanthao03596/bodego/api/internal/money"
+	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/store"
 )
 
 // news is something that happened to an order, and what every email says about the order.

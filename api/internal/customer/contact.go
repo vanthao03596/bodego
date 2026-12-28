@@ -11,7 +11,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/auth"
 )
 
 // Without auth.ContactsView people see 09••••4567 in place of a phone number.

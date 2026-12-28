@@ -3,8 +3,8 @@ package order
 import (
 	"context"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/clock"
-	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/clock"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
 // Todo counts the orders and carts that need someone's attention. Each number is
