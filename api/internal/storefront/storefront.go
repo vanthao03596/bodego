@@ -21,11 +21,10 @@ import (
 )
 
 type service struct {
-	pool     *pgxpool.Pool
-	shop     *store.Store
-	currency string
-	channel  string
-	lookups  *limiter
+	pool    *pgxpool.Pool
+	shop    *store.Store
+	channel string
+	lookups *limiter
 	// How long customers have to pay in advance before the order is cancelled. 0 = as long as they like.
 	payWithin time.Duration
 	emails    bool // Whether customers with an email address hear about their order.
@@ -34,8 +33,8 @@ type service struct {
 // Register adds the storefront's routes. channel is the name of the sales
 // channel that the website is. Orders to be paid in advance are cancelled after
 // payWithin; 0 is never. emails says whether customers with an email address hear about their order.
-func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, channel string, payWithin time.Duration, emails bool) {
-	s := &service{pool: pool, shop: shop, currency: currency, channel: channel, lookups: newLimiter(), payWithin: payWithin, emails: emails}
+func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, channel string, payWithin time.Duration, emails bool) {
+	s := &service{pool: pool, shop: shop, channel: channel, lookups: newLimiter(), payWithin: payWithin, emails: emails}
 	s.registerProducts(api)
 	s.registerCart(api)
 	s.registerOrders(api)
@@ -49,13 +48,13 @@ func handle[I, O any](api huma.API, method, path, summary string, handler func(c
 	}, func(op *huma.Operation) { op.Security = auth.Public })
 }
 
-// channelID finds the website's channel. Without it nothing is on sale.
-func (s *service) channelID(ctx context.Context) (id int64, err error) {
-	err = s.pool.QueryRow(ctx, `SELECT id FROM channel WHERE name = $1`, s.channel).Scan(&id)
+// market finds the website's channel and the currency of its prices. Without a channel nothing is on sale.
+func (s *service) market(ctx context.Context) (channel int64, currency string, err error) {
+	err = s.pool.QueryRow(ctx, `SELECT c.id, r.currency FROM channel c, regional_setting r WHERE c.name = $1`, s.channel).Scan(&channel, &currency)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, huma.Error503ServiceUnavailable("Cửa hàng chưa mở bán trên website.")
+		return 0, "", huma.Error503ServiceUnavailable("Cửa hàng chưa mở bán trên website.")
 	}
-	return id, err
+	return channel, currency, err
 }
 
 // problems are the business errors a customer can run into, in words meant for

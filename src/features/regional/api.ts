@@ -3,17 +3,64 @@ import { z } from 'zod'
 
 import { http } from '../../lib/api/http'
 import { isOutdated } from '../../lib/crud/seen'
+import { formatCountry, formatCurrency } from '../../lib/format'
 import { applyRegion, dateFormats, timeFormats } from '../../lib/region'
 import type { DateFormat, Region, TimeFormat } from '../../lib/region'
 
-export const regionSchema = z.object({
+/** What the form asks for. */
+export const regionFormSchema = z.object({
+  country: z.string(),
+  currency: z.string(),
   timezone: z.string(),
   dateFormat: z.enum(dateFormats),
   timeFormat: z.enum(timeFormats),
+})
+
+const regionSchema = regionFormSchema.extend({
+  currencyDigits: z.number(),
+  locale: z.string(),
+  /** There are orders, so another currency would change what customers paid. */
+  currencyFixed: z.boolean(),
 }) satisfies z.ZodType<Region>
+
+/** What a shop in each country starts with. */
+const countrySchema = z.object({
+  code: z.string(),
+  currency: z.string(),
+  currencyDigits: z.number(),
+  locale: z.string(),
+  timezone: z.string(),
+  dateFormat: z.enum(dateFormats),
+})
+export type Country = z.infer<typeof countrySchema>
+
+export const countriesQuery = queryOptions({
+  queryKey: ['countries'],
+  queryFn: ({ signal }) => http.get('/countries', z.array(countrySchema), { signal }),
+  staleTime: Infinity,
+})
+
+const byLabel = (one: { label: string }, other: { label: string }) =>
+  one.label.localeCompare(other.label, 'vi')
+
+/** Vietnam first, as the API sends it, and the others by name. */
+export const countryOptions = (countries: ReadonlyArray<Country>) => {
+  const [first, ...others] = countries.map(({ code }) => ({
+    value: code,
+    label: formatCountry(code),
+  }))
+  return [first, ...others.sort(byLabel)]
+}
+
+export const currencyOptions = (countries: ReadonlyArray<Country>) =>
+  [...new Set(countries.map(({ currency }) => currency))]
+    .map((value) => ({ value, label: formatCurrency(value) }))
+    .sort(byLabel)
 
 export const dateFormatLabels: Record<DateFormat, string> = {
   'dd/MM/yyyy': '28/12/2026',
+  'MM/dd/yyyy': '12/28/2026',
+  'dd.MM.yyyy': '28.12.2026',
   'dd-MM-yyyy': '28-12-2026',
   'yyyy-MM-dd': '2026-12-28',
 }
@@ -30,6 +77,7 @@ const zones: Record<string, string> = {
   'America/Phoenix': 'Arizona',
   'America/Denver': 'Denver',
   'America/Chicago': 'Chicago, Houston, Dallas',
+  'America/Mexico_City': 'Thành phố Mexico',
   'America/New_York': 'New York, Washington, Toronto',
   'America/Halifax': 'Halifax',
   'America/St_Johns': 'Newfoundland',
@@ -73,9 +121,9 @@ const offset = (timeZone: string) =>
     .formatToParts(new Date())
     .find(({ type }) => type === 'timeZoneName')?.value ?? ''
 
-/** The choices, and the one in use if it came from elsewhere. */
-export const zoneOptions = (inUse: string) =>
-  [...new Set([...Object.keys(zones), inUse])].map((value) => ({
+/** The choices, and those in use if they came from elsewhere. */
+export const zoneOptions = (...inUse: Array<string>) =>
+  [...new Set([...Object.keys(zones), ...inUse])].map((value) => ({
     value,
     label: `(${offset(value)}) ${zones[value] ?? value}`,
   }))
@@ -87,11 +135,12 @@ export const regionQuery = queryOptions({
 
 /** `seen` is what the settings were when the form was opened. */
 export const saveRegion = mutationOptions({
-  mutationFn: (body: Partial<Region> & { seen?: Record<string, unknown> }) =>
-    http.patch('/regional-settings', regionSchema, { body }),
+  mutationFn: (
+    body: Partial<z.infer<typeof regionFormSchema>> & { seen?: Record<string, unknown> },
+  ) => http.patch('/regional-settings', regionSchema, { body }),
   onSuccess: async (saved, _body, _onMutateResult, { client }) => {
     await client.cancelQueries({ queryKey: regionQuery.queryKey })
-    // Its own page shows no other times, so it needn't wait for the next one.
+    // Its own page shows no other times or amounts, so it needn't wait for the next one.
     applyRegion(saved)
     // Reports count other days with it.
     await client.invalidateQueries()

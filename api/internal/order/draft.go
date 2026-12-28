@@ -81,11 +81,11 @@ type draftChange[T any] struct {
 	Body T
 }
 
-func registerDrafts(api huma.API, h handlers, currency string) {
+func registerDrafts(api huma.API, h handlers) {
 	registerSavedDrafts(api, h)
 	rest.Handle(api, http.MethodPut, "/v1/draft-orders/{id}", "Save a draft order and work out its price",
 		func(ctx context.Context, in *draftChange[Draft]) (*rest.Output[Quote], error) {
-			unknown, err := h.saveDraft(ctx, in.ID, in.Body, currency)
+			unknown, err := h.saveDraft(ctx, in.ID, in.Body)
 			if err != nil {
 				return nil, err
 			}
@@ -113,7 +113,7 @@ func registerDrafts(api huma.API, h handlers, currency string) {
 const maxTotal = 1_000_000_000_000_000
 
 // saveDraft replaces the cart's contents and returns the codes that don't exist.
-func (h handlers) saveDraft(ctx context.Context, id string, in Draft, currency string) (unknown []string, err error) {
+func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown []string, err error) {
 	if err := customer.CheckAddresses(in.Address, in.BillingAddress); err != nil {
 		return nil, err
 	}
@@ -135,13 +135,13 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft, currency s
 		tag, err := tx.Exec(ctx, `
 			INSERT INTO cart (id, customer_id, currency, email, phone, shipping_address, shipping_method_id, payment_method, note,
 			  billing_address, channel_id, pickup_location_id, draft)
-			VALUES ($1, $2, $3, nullif(lower($4), ''), nullif($5, ''), $6, $7, $8, nullif($9, ''), $10, $11, $12, true)
+			VALUES ($1, $2, (SELECT currency FROM regional_setting), nullif(lower($3), ''), nullif($4, ''), $5, $6, $7, nullif($8, ''), $9, $10, $11, true)
 			ON CONFLICT (id) DO UPDATE SET customer_id = EXCLUDED.customer_id, email = EXCLUDED.email, phone = EXCLUDED.phone,
 			  shipping_address = EXCLUDED.shipping_address, shipping_method_id = EXCLUDED.shipping_method_id,
 			  payment_method = EXCLUDED.payment_method, note = EXCLUDED.note,
 			  billing_address = EXCLUDED.billing_address, channel_id = EXCLUDED.channel_id, pickup_location_id = EXCLUDED.pickup_location_id, updated_at = now()
 			WHERE cart.status = 'active' AND cart.draft`, // Never a customer's own cart.
-			id, in.CustomerID, currency, strings.TrimSpace(in.Email), phone, in.Address, in.ShippingMethodID, in.PaymentMethod, in.Note,
+			id, in.CustomerID, strings.TrimSpace(in.Email), phone, in.Address, in.ShippingMethodID, in.PaymentMethod, in.Note,
 			in.BillingAddress, in.ChannelID, in.PickupLocationID)
 		if err != nil {
 			return err

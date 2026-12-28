@@ -5,14 +5,20 @@ import { afterEach, expect, test } from 'vitest'
 
 import { NumberField } from './number-input'
 import type { NumberInputProps } from './number-input'
+import { numberOf } from '../lib/numbers'
+import { applyRegion, shopRegion } from '../lib/region'
 
-afterEach(cleanup)
+const vietnam = shopRegion().region
+afterEach(() => {
+  cleanup()
+  applyRegion(vietnam)
+})
 
 type Options = Pick<NumberInputProps, 'kind' | 'negative' | 'enterSubmits'>
 
 /** The box, and the text its form gets. */
 function setup(props: Options = {}, initial = '') {
-  const seen = { text: initial, submits: 0 }
+  const seen = { text: initial, submits: 0, commits: [] as Array<string> }
   function Form() {
     const [value, setValue] = useState(initial)
     seen.text = value
@@ -23,7 +29,13 @@ function setup(props: Options = {}, initial = '') {
           seen.submits++
         }}
       >
-        <NumberField label="Box" value={value} onValueChange={setValue} {...props} />
+        <NumberField
+          label="Box"
+          value={value}
+          onValueChange={setValue}
+          onValueCommit={(text) => seen.commits.push(text)}
+          {...props}
+        />
       </form>
     )
   }
@@ -146,4 +158,122 @@ test('Enter submits the form, unless it only commits', async () => {
   const second = setup({ enterSubmits: false })
   await second.user.type(second.box, '5{Enter}')
   expect(second.seen.submits).toBe(0)
+})
+
+const singapore = { ...vietnam, currency: 'SGD', currencyDigits: 2, locale: 'en-SG' }
+const germany = { ...vietnam, currency: 'EUR', currencyDigits: 2, locale: 'de-DE' }
+const sweden = { ...vietnam, currency: 'SEK', currencyDigits: 2, locale: 'sv-SE' }
+const switzerland = { ...vietnam, currency: 'CHF', currencyDigits: 2, locale: 'de-CH' }
+test.each([
+  [singapore, { kind: 'money' }, '1234.5', '1,234.50', 1234.5],
+  [singapore, { kind: 'money' }, '1,234', '1,234.00', 1234],
+  // Which separator someone is used to doesn't matter: this is no 1250.
+  [singapore, { kind: 'money' }, '12,50', '12.50', 12.5],
+  [singapore, { kind: 'money' }, '1.234,50', '1,234.50', 1234.5],
+  [singapore, { kind: 'money' }, ',5', '0.50', 0.5],
+  [singapore, { kind: 'percent' }, '12,5', '12.5', 12.5],
+  [singapore, {}, '1200', '1,200', 1200],
+  [germany, { kind: 'money' }, '1234,5', '1.234,50', 1234.5],
+  [germany, { kind: 'money' }, '12.50', '12,50', 12.5],
+  [germany, { kind: 'money' }, '1.234', '1.234,00', 1234],
+  [germany, { kind: 'money' }, '1,234.50', '1.234,50', 1234.5],
+  [germany, { kind: 'percent' }, '12.5', '12,5', 12.5],
+  [sweden, { kind: 'money' }, '1234.5', '1 234,50', 1234.5],
+  [sweden, { kind: 'percent' }, '12.5', '12,5', 12.5],
+  [sweden, { kind: 'money' }, '19.95', '19,95', 19.95],
+  [sweden, {}, '1,200', '1 200', 1200],
+  [sweden, {}, '1.200', '1 200', 1200],
+  [switzerland, { kind: 'money' }, ',5', '0.50', 0.5],
+  [switzerland, { kind: 'money' }, '19,95', '19.95', 19.95],
+  [switzerland, { kind: 'money' }, '1 234,50', "1'234.50", 1234.5],
+  [switzerland, { kind: 'percent' }, '12,5', '12.5', 12.5],
+] as Array<[typeof vietnam, Options, string, string, number]>)(
+  '$locale %o: typing %s shows %s',
+  async (region, props, keys, shown, number) => {
+    applyRegion(region)
+    const { user, box, seen } = setup(props)
+    await user.type(box, keys)
+    expect(numberOf(props.kind ?? 'whole', seen.text)).toBe(number)
+    await user.tab()
+    expect(box.value.replaceAll(/\s/g, ' ').replaceAll('’', "'")).toBe(shown)
+    expect(numberOf(props.kind ?? 'whole', seen.text)).toBe(number)
+    expect(box.getAttribute('aria-invalid')).toBeNull()
+  },
+)
+
+test.each([
+  [singapore, { kind: 'money' }, '1.500'],
+  [germany, { kind: 'money' }, '1,500'],
+  [switzerland, {}, '2,5'],
+  [sweden, {}, '2.5'],
+] as Array<[typeof vietnam, Options, string]>)(
+  '$locale %o: %s is left for the form to refuse',
+  async (region, props, keys) => {
+    applyRegion(region)
+    const { user, box, seen } = setup(props)
+    await user.type(box, keys)
+    await user.tab()
+    expect(numberOf(props.kind ?? 'whole', seen.text)).toBeNull()
+    expect(box.value).toBe(keys)
+    expect(box.getAttribute('aria-invalid')).toBe('true')
+  },
+)
+
+test('says how to write an amount, but not while it is typed', async () => {
+  applyRegion(germany)
+  const { user, box } = setup({ kind: 'money' })
+  await user.type(box, '1,500')
+  // Another test's message may still be in the live region.
+  const problem = () => screen.queryByText(/^Nhập số tiền/, { ignore: '[role=status]' })
+  expect(problem()).toBeNull()
+  await user.tab()
+  expect(problem()?.textContent).toBe('Nhập số tiền, ví dụ 1.234,50.')
+  await user.type(box, '.5')
+  await user.tab()
+  expect(problem()).toBeNull()
+  expect(box.value).toBe('1.500,50')
+})
+
+test('commits what was meant once, with Enter or when the box is left', async () => {
+  applyRegion(switzerland)
+  const { user, box, seen } = setup({ kind: 'money' })
+  await user.type(box, '19,95')
+  await user.tab()
+  await user.clear(box)
+  await user.type(box, '42,5{Enter}')
+  await user.tab()
+  await user.clear(box)
+  await user.type(box, '7,5')
+  await user.tab()
+  expect(seen.commits).toEqual(['19.95', '42.50', '7.50'])
+  expect(seen.submits).toBe(1)
+  await user.clear(box)
+  await user.type(box, '1.500{Enter}')
+  await user.tab()
+  expect(seen.commits).toHaveLength(3)
+})
+
+test('has no more digits than the API can count', async () => {
+  applyRegion(singapore)
+  const { user, box } = setup({ kind: 'money' })
+  await user.type(box, '99999999999999')
+  await user.tab()
+  expect(box.value).toBe('9,999,999,999,999.00')
+})
+
+test('pastes amounts with cents, whoever wrote them', async () => {
+  applyRegion(germany)
+  const { user, box } = setup({ kind: 'money' })
+  for (const [copied, shown] of [
+    ['1234.5', '1.234,50'],
+    ['99', '99,00'],
+    ['1,234.50', '1.234,50'],
+    ['5,00 €', '5,00'],
+    // Another currency isn't the same amount.
+    ['$1,234.50', '5,00'],
+  ]) {
+    await user.tripleClick(box)
+    await user.paste(copied)
+    expect(box.value).toBe(shown)
+  }
 })

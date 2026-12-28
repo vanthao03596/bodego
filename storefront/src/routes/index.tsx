@@ -5,9 +5,8 @@ import { ButtonLink } from '../components/button'
 import { Photo } from '../components/photo'
 import { ProductCard, cardGrid } from '../components/product-card'
 import { Promises } from '../components/promises'
-import { formatMoney } from '../lib/format'
 import type { Listing } from '../lib/shop'
-import { useShop } from '../lib/use-shop'
+import { useMoney, useShop } from '../lib/use-shop'
 import { getShop } from '../shop/shop.functions'
 import { getProducts } from '../shop/products.functions'
 
@@ -113,6 +112,7 @@ function Section({
 }
 
 function Hero({ title, handle, products }: { title: string; handle: string; products: Listing }) {
+  const { formatMoney } = useMoney()
   const from = Math.min(...products.items.map((product) => product.price))
   return (
     <section className="bg-hero">

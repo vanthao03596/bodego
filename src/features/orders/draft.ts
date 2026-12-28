@@ -97,7 +97,7 @@ export function missingFromDraft(draft: Draft, quote: Quote) {
   ]
 }
 
-export const blankDraft: DraftForm = {
+export const blankDraft = (): DraftForm => ({
   lines: [],
   customer: null,
   email: '',
@@ -111,7 +111,7 @@ export const blankDraft: DraftForm = {
   shippingMethodId: null,
   paymentMethod: 'cod',
   note: '',
-}
+})
 
 /** What was saved, back in the form. */
 export const toDraftForm = (saved: SavedDraft): DraftForm => ({

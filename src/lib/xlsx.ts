@@ -1,5 +1,7 @@
 import { strToU8, zipSync } from 'fflate'
 
+import { moneyDigits, moneyValue } from './money'
+import type { Amount } from './money'
 import { shopRegion } from './region'
 
 /*
@@ -7,7 +9,7 @@ import { shopRegion } from './region'
  * phone numbers wrongly on many computers; in this format text, numbers and days stay what they are.
  */
 
-export type Cell = string | number | Date | null | undefined
+export type Cell = string | number | Date | Amount | null | undefined
 
 const xml = (text: string) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${text}`
 const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
@@ -27,7 +29,8 @@ const escape = (text: string) =>
     .replaceAll('"', '&quot;')
 
 /** The places in `cellXfs` below. */
-const style = { heading: 1, number: 2, day: 3, time: 4, text: 5 }
+const style = { heading: 1, number: 2, day: 3, time: 4, text: 5, cents: 6 }
+const moneyStyle = () => (moneyDigits() === 0 ? style.number : style.cents)
 const styles = (day: string, time: string) =>
   xml(
     `<styleSheet xmlns="${main}">` +
@@ -36,9 +39,9 @@ const styles = (day: string, time: string) =>
       '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
       '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
       '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-      '<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
       '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
-      [3, 164, 165, 49]
+      [3, 164, 165, 49, 4]
         .map(
           (format) =>
             `<xf numFmtId="${format}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`,
@@ -54,6 +57,8 @@ function cell(value: Cell, heading: boolean, plain: boolean) {
   if (value === null || value === undefined || value === '') return '<c/>'
   if (typeof value === 'number')
     return plain ? `<c><v>${value}</v></c>` : `<c s="${style.number}"><v>${value}</v></c>`
+  if (typeof value === 'object' && 'amount' in value)
+    return `<c s="${moneyStyle()}"><v>${moneyValue(value.amount)}</v></c>`
   if (value instanceof Date) {
     const days = serial(value)
     return `<c s="${Number.isInteger(days) ? style.day : style.time}"><v>${days}</v></c>`
@@ -63,7 +68,11 @@ function cell(value: Cell, heading: boolean, plain: boolean) {
 }
 
 const width = (value: Cell) =>
-  value instanceof Date ? 18 : typeof value === 'number' ? 14 : (value?.length ?? 0) + 2
+  value instanceof Date
+    ? 18
+    : typeof value === 'number' || (typeof value === 'object' && value !== null)
+      ? 14
+      : (value?.length ?? 0) + 2
 
 interface SheetOptions {
   /** What the sheet is called. */
@@ -79,7 +88,7 @@ interface SheetOptions {
    * What goes in each column of a file that starts empty. Excel leaves alone what is typed in a
    * text column: elsewhere 0123 becomes 123, and the size 3-4 a day in April.
    */
-  empty?: ReadonlyArray<{ kind: 'text' | 'number'; width: number }>
+  empty?: ReadonlyArray<{ kind: 'text' | 'number' | 'money'; width: number }>
   /** More sheets, to read. */
   more?: ReadonlyArray<{
     name: string
@@ -113,7 +122,8 @@ function sheetXml(
         Math.max(width(heading) + 2, empty?.[index].width ?? 0),
       ),
     )
-    const look = empty ? ` style="${style[empty[index].kind]}"` : ''
+    const kind = empty?.[index].kind
+    const look = kind ? ` style="${kind === 'money' ? moneyStyle() : style[kind]}"` : ''
     return `<col min="${index + 1}" max="${index + 1}" width="${size}" customWidth="1"${look}/>`
   })
   const rowXml = (row: ReadonlyArray<Cell>, index: number) =>

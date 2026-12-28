@@ -127,7 +127,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
     formState: { errors, isDirty },
   } = useZodForm({
     schema: draftFormSchema,
-    values: saved ? toDraftForm(saved) : blankDraft,
+    values: saved ? toDraftForm(saved) : blankDraft(),
     onSubmit: (draft) => {
       if (!quote || !priced) return
       place.mutate(

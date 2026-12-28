@@ -17,7 +17,7 @@ import { daysText, periodDefaults, periodSearch } from '../../../features/dashbo
 import { PeriodPicker } from '../../../features/dashboard/period-picker'
 import { cancelReasonName, returnReasonName } from '../../../features/orders/model'
 import { returnReasonReport, returnReport } from '../../../features/reports/api'
-import { minus, moneyColumn } from '../../../features/reports/columns'
+import { countColumn, minus, moneyColumn } from '../../../features/reports/columns'
 import {
   isUnit,
   returnGroups,
@@ -161,7 +161,7 @@ function rateColumn(
   more?: Partial<ListColumn<ReturnRow, ReturnSortKey>>,
 ) {
   const rate = (row: ReturnRow) => (of(row) === 0 ? null : formatShare(row[id] / of(row)))
-  return moneyColumn<ReturnRow, ReturnSortKey>(id, header, (row) => row[id], {
+  return countColumn<ReturnRow, ReturnSortKey>(id, header, (row) => row[id], {
     sortKey: id,
     value: { [header]: (row) => row[id], [`Tỷ lệ ${header.toLowerCase()}`]: rate },
     cell: (row) => (
@@ -226,10 +226,7 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
         )
       },
     },
-    moneyColumn('orders', 'Đơn đặt', ({ orders }) => orders, {
-      sortKey: 'orders',
-      cell: ({ orders }) => formatCount(orders),
-    }),
+    countColumn('orders', 'Đơn đặt', ({ orders }) => orders, { sortKey: 'orders' }),
     rateColumn('cancelled', 'Đã hủy', ({ orders }) => orders),
     rateColumn('refused', 'Không nhận', ({ reached }) => reached),
     rateColumn('returned', 'Trả hoặc đổi', ({ delivered }) => delivered, { phone: 'aside' }),
@@ -304,13 +301,9 @@ const reasonColumns: Array<ListColumn<ReturnReasonRow, never>> = [
     value: ({ kind }) => kinds[kind],
     cell: ({ kind }) => kinds[kind],
   },
-  moneyColumn('orders', 'Đơn', ({ orders }) => orders, {
-    cell: ({ orders }) => formatCount(orders),
-  }),
-  moneyColumn('quantity', 'Số món', ({ quantity }) => quantity, {
-    cell: ({ quantity }) => formatCount(quantity),
-  }),
-  moneyColumn('share', 'Tỷ trọng trong loại', ({ quantity, of }) => quantity / of, {
+  countColumn('orders', 'Đơn', ({ orders }) => orders),
+  countColumn('quantity', 'Số món', ({ quantity }) => quantity),
+  countColumn('share', 'Tỷ trọng trong loại', ({ quantity, of }) => quantity / of, {
     phone: 'aside',
     value: ({ quantity, of }) => formatShare(quantity / of),
     cell: ({ quantity, of }) => formatShare(quantity / of),

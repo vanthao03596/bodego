@@ -5,14 +5,92 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { choose, fakeApi, openApp, staff, typeDate } from './app'
 
 let api: ReturnType<typeof fakeApi>
-const vietnam = { timezone: 'Asia/Ho_Chi_Minh', dateFormat: 'dd/MM/yyyy', timeFormat: '24h' }
+const vietnam = {
+  country: 'VN',
+  currency: 'VND',
+  currencyDigits: 0,
+  currencyFixed: false,
+  locale: 'vi-VN',
+  timezone: 'Asia/Ho_Chi_Minh',
+  dateFormat: 'dd/MM/yyyy',
+  timeFormat: '24h',
+}
+const singapore = {
+  country: 'SG',
+  currency: 'SGD',
+  currencyDigits: 2,
+  locale: 'en-SG',
+  timezone: 'Asia/Singapore',
+  dateFormat: 'dd/MM/yyyy',
+}
+const start = ({ country, ...usual }: typeof singapore) => ({ code: country, ...usual })
 beforeEach(() => {
   api = fakeApi()
+  api.on['GET /v1/countries'] = () => [
+    start(vietnam),
+    start(singapore),
+    start({
+      ...singapore,
+      country: 'US',
+      currency: 'USD',
+      locale: 'en-US',
+      dateFormat: 'MM/dd/yyyy',
+    }),
+  ]
   api.signedIn = staff(7, 'Grace', 'editor')
 })
 
 // The next file would get this app's modules, and with them its time zone.
 afterAll(() => vi.resetModules())
+
+const field = (name: string) => screen.getByRole('combobox', { name })
+
+describe('The country', () => {
+  it('fills in the currency, the time zone and the date format', async () => {
+    const user = userEvent.setup()
+    api.on['PATCH /v1/regional-settings'] = () => ({ ...vietnam, ...singapore })
+    await openApp('/regional')
+    await screen.findByText('Giá sẽ hiện như 150.000 ₫.')
+    await choose(user, field('Cửa hàng ở'), 'Mỹ')
+    expect(field('Kiểu ngày').textContent).toBe('12/28/2026')
+    screen.getByText(/theo thứ tự tháng, ngày, năm/)
+    await choose(user, field('Cửa hàng ở'), 'Singapore')
+    expect(field('Tiền tệ').textContent).toBe('Đô la Singapore (SGD)')
+    expect(field('Múi giờ của cửa hàng').textContent).toMatch(/Singapore/)
+    screen.getByText(/không quy đổi: 150.000 ₫ thành \$150,000.00/)
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+    await screen.findByText('Đã lưu cài đặt.')
+    const { body } = api.requests.find(({ method }) => method === 'PATCH') ?? {}
+    expect(body).toEqual({
+      country: 'SG',
+      currency: 'SGD',
+      timezone: 'Asia/Singapore',
+      seen: { country: 'VN', currency: 'VND', timezone: 'Asia/Ho_Chi_Minh' },
+    })
+  })
+
+  it('says that cents are rounded away', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/regional-settings'] = () => ({ ...vietnam, ...singapore })
+    await openApp('/regional')
+    await screen.findByText('Giá sẽ hiện như $150,000.00.')
+    await choose(user, field('Cửa hàng ở'), 'Việt Nam')
+    expect(screen.getByText(/không quy đổi/).textContent.replaceAll('\u00a0', ' ')).toMatch(
+      /: \$150,000.00 thành 150.000 ₫\. .* làm tròn: \$19.95 thành 20 ₫\./,
+    )
+  })
+
+  it('can still change after the first order, but not the currency', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/regional-settings'] = () => ({ ...vietnam, currencyFixed: true })
+    await openApp('/regional')
+    await screen.findByText(/Đã có đơn hàng hoặc đơn nhập hàng/)
+    expect(field('Tiền tệ')).toHaveProperty('disabled', true)
+    await choose(user, field('Cửa hàng ở'), 'Singapore')
+    expect(field('Tiền tệ').textContent).toBe('Đồng Việt Nam (VND)')
+    screen.getByText('Giá sẽ hiện như ₫150,000.')
+  })
+})
 
 describe('The time zone and the date format', () => {
   it('are saved, with a warning about what changes', async () => {
@@ -36,13 +114,13 @@ describe('The time zone and the date format', () => {
     )
     screen.getByText(/báo cáo cũ cũng được chia lại/)
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
-    await screen.findByText('Đã lưu cài đặt ngày giờ.')
+    await screen.findByText('Đã lưu cài đặt.')
     const { body } = api.requests.find(({ method }) => method === 'PATCH') ?? {}
     expect(body).toEqual({
       timezone: 'Asia/Tokyo',
       dateFormat: 'yyyy-MM-dd',
       timeFormat: '12h',
-      seen: vietnam,
+      seen: { timezone: 'Asia/Ho_Chi_Minh', dateFormat: 'dd/MM/yyyy', timeFormat: '24h' },
     })
   })
 

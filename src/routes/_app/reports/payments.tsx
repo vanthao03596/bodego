@@ -24,7 +24,7 @@ import { ReportTabs } from '../../../features/reports/report-tabs'
 import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, formatDateTime, formatDayShort } from '../../../lib/format'
-import { formatMoney, formatMoneyCompact } from '../../../lib/money'
+import { amountCell, formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
 
@@ -198,7 +198,7 @@ function Sums({ by }: { by: SalesUnit | 'gateway' }) {
     moneyColumn('refunded', 'Đã hoàn', ({ refunded }) => minus(refunded)),
     moneyColumn('net', 'Thực thu', ({ net }) => net, { phone: 'aside' }),
     moneyColumn('previousNet', 'So kỳ trước', ({ previousNet }) => previousNet, {
-      value: { 'Thực thu kỳ trước': ({ previousNet }) => previousNet },
+      value: { 'Thực thu kỳ trước': ({ previousNet }) => amountCell(previousNet) },
       cell: ({ net, previousNet }) => <Change current={net} previous={previousNet} />,
     }),
     // Which ways there are depends on the period.

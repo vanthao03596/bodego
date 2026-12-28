@@ -13,7 +13,7 @@ import { allCategoriesQuery } from '../../../features/categories/api'
 import { allLocationsQuery } from '../../../features/inventory/api'
 import { variantName } from '../../../features/products/model'
 import { stockHealth } from '../../../features/reports/api'
-import { moneyColumn, ownVariant } from '../../../features/reports/columns'
+import { countColumn, moneyColumn, ownVariant } from '../../../features/reports/columns'
 import { stockHealthGroups, stockHealthSortKeys } from '../../../features/reports/model'
 import type { StockHealthRow, StockHealthSortKey } from '../../../features/reports/model'
 import { ReportTabs } from '../../../features/reports/report-tabs'
@@ -67,9 +67,8 @@ const count = (
   value: (row: StockHealthRow) => number,
   more?: Partial<ListColumn<StockHealthRow, StockHealthSortKey>>,
 ) =>
-  moneyColumn<StockHealthRow, StockHealthSortKey>(id, header, value, {
+  countColumn<StockHealthRow, StockHealthSortKey>(id, header, value, {
     sortKey: id,
-    cell: (row) => formatCount(value(row)),
     ...more,
   })
 
@@ -121,7 +120,7 @@ function StockHealthPage() {
       ),
     }),
     count('sold', 'Bán 30 ngày qua', ({ sold }) => sold),
-    moneyColumn('daysLeft', 'Đủ bán', ({ daysLeft }) => daysLeft, {
+    countColumn('daysLeft', 'Đủ bán', ({ daysLeft }) => daysLeft, {
       sortKey: 'daysLeft',
       sortFirst: 'asc',
       phone: 'aside',

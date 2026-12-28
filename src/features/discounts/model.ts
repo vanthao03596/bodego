@@ -4,6 +4,7 @@ import type { BadgeTone } from '../../components/ui'
 import { formatCount, fromLocalInput, toLocalInput } from '../../lib/format'
 import {
   formatMoney,
+  amountProblem,
   moneyText,
   optionalMoney,
   optionalWhole,
@@ -173,7 +174,7 @@ export const discountFormSchema = z
         if (!(value > 0 && value <= 10_000)) issue('value', 'Nhập phần trăm, tối đa 100.')
       } else {
         value = parseMoney(form.value)
-        if (!(value > 0)) issue('value', 'Nhập số tiền.')
+        if (!(value > 0)) issue('value', amountProblem())
       }
     }
     const codes =

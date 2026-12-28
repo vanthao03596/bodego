@@ -20,7 +20,7 @@ export const Route = createFileRoute('/_app/customers_/new')({
   component: NewCustomerPage,
 })
 
-const blank: Values = {
+const blank = (): Values => ({
   firstName: '',
   lastName: '',
   email: '',
@@ -29,7 +29,7 @@ const blank: Values = {
   acceptsMarketing: false,
   groupIds: [],
   addresses: [toAddressForm(null)],
-}
+})
 
 function NewCustomerPage() {
   const navigate = Route.useNavigate()
@@ -48,7 +48,7 @@ function NewCustomerPage() {
         title="Thêm khách hàng"
       />
       <CustomerForm
-        values={blank}
+        values={blank()}
         submitLabel="Tạo khách hàng"
         saving={saving}
         error={create.error}

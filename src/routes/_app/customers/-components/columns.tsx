@@ -2,7 +2,7 @@ import { RowLink } from '../../../../components/links'
 import { Badge } from '../../../../components/ui'
 import { customerStateLabels, customerStateTones } from '../../../../features/customers/model'
 import { formatCount, formatDate, formatPhone } from '../../../../lib/format'
-import { formatMoney } from '../../../../lib/money'
+import { amountCell, formatMoney } from '../../../../lib/money'
 import type { CustomerRow, CustomerSortKey } from '../../../../features/customers/model'
 import type { ListColumn } from '../../../../components/list'
 
@@ -53,7 +53,7 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
     sortKey: 'spent',
     sortFirst: 'desc',
     align: 'right',
-    value: ({ spent }) => spent,
+    value: ({ spent }) => amountCell(spent),
     cell: (customer) => formatMoney(customer.spent),
   },
   {

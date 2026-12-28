@@ -1,4 +1,3 @@
-import { formatMoney } from './format'
 import type { ReturnReason, ReturnRequest, Returnable } from './shop'
 
 /** What the customer filled in for one product that they got. */
@@ -46,7 +45,10 @@ export function problemsOf({ reason, variantId }: Choice, { swaps }: Returnable)
 }
 
 /** "Đổi sang L (+20.000đ)" */
-function swapLabel({ title, same, soldOut, difference }: Returnable['swaps'][number]) {
+function swapLabel(
+  { title, same, soldOut, difference }: Returnable['swaps'][number],
+  formatMoney: (amount: number) => string,
+) {
   const name = same
     ? ['Đổi cái khác cùng loại', title].filter(Boolean).join(' ')
     : `Đổi sang ${title}`
@@ -55,11 +57,11 @@ function swapLabel({ title, same, soldOut, difference }: Returnable['swaps'][num
 }
 
 /** What they can have for it. The value is the variant's ID. */
-export const wishes = ({ swaps }: Returnable) => [
+export const wishes = ({ swaps }: Returnable, formatMoney: (amount: number) => string) => [
   { value: '0', label: 'Nhận lại tiền', disabled: false },
   ...swaps.map((swap) => ({
     value: String(swap.variantId),
-    label: swapLabel(swap),
+    label: swapLabel(swap, formatMoney),
     disabled: swap.soldOut,
   })),
 ]

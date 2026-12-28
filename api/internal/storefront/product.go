@@ -9,6 +9,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
@@ -30,19 +31,22 @@ type Delivery struct {
 
 // Shop is what every page shows, such as the menu.
 type Shop struct {
-	Currency      string     `json:"currency"`
-	TaxIncluded   bool       `json:"taxIncluded" doc:"Whether the prices include VAT."`
-	TaxAdded      bool       `json:"taxAdded" doc:"Whether VAT is added to the prices at checkout. Neither: there is none."`
-	Timezone      string     `json:"timezone" doc:"An IANA name: the website shows times in it, wherever the customer is."`
-	DateFormat    string     `json:"dateFormat" enum:"dd/MM/yyyy,dd-MM-yyyy,yyyy-MM-dd"`
-	TimeFormat    string     `json:"timeFormat" enum:"24h,12h"`
-	PayWithin     int64      `json:"payWithin" doc:"Minutes to pay in advance before the order is cancelled. 0 if it never is."`
-	ReturnDays    int64      `json:"returnDays" doc:"Whole days to return something after getting it. 0 if the shop promises nothing."`
-	ReturnsOnline bool       `json:"returnsOnline" doc:"Whether customers can ask for that on the page of their order."`
-	Emails        bool       `json:"emails" doc:"Whether customers who leave an email address hear about their order there."`
-	Categories    []Place    `json:"categories" nullable:"false"`
-	Collections   []Place    `json:"collections" nullable:"false"`
-	Deliveries    []Delivery `json:"deliveries" nullable:"false" doc:"Within Vietnam, the cheapest first."`
+	Country        string     `json:"country" doc:"ISO 3166-1, where the shop is."`
+	Locale         string     `json:"locale" doc:"How that country writes numbers, as a language tag."`
+	Currency       string     `json:"currency"`
+	CurrencyDigits int        `json:"currencyDigits" doc:"How many decimals an amount has. The API counts in the smallest unit."`
+	TaxIncluded    bool       `json:"taxIncluded" doc:"Whether the prices include VAT."`
+	TaxAdded       bool       `json:"taxAdded" doc:"Whether VAT is added to the prices at checkout. Neither: there is none."`
+	Timezone       string     `json:"timezone" doc:"An IANA name: the website shows times in it, wherever the customer is."`
+	DateFormat     string     `json:"dateFormat" enum:"dd/MM/yyyy,MM/dd/yyyy,dd.MM.yyyy,dd-MM-yyyy,yyyy-MM-dd"`
+	TimeFormat     string     `json:"timeFormat" enum:"24h,12h"`
+	PayWithin      int64      `json:"payWithin" doc:"Minutes to pay in advance before the order is cancelled. 0 if it never is."`
+	ReturnDays     int64      `json:"returnDays" doc:"Whole days to return something after getting it. 0 if the shop promises nothing."`
+	ReturnsOnline  bool       `json:"returnsOnline" doc:"Whether customers can ask for that on the page of their order."`
+	Emails         bool       `json:"emails" doc:"Whether customers who leave an email address hear about their order there."`
+	Categories     []Place    `json:"categories" nullable:"false"`
+	Collections    []Place    `json:"collections" nullable:"false"`
+	Deliveries     []Delivery `json:"deliveries" nullable:"false" doc:"Within its country, the cheapest first."`
 }
 
 // Swatch is a value of an option, with what it looks like if it's a color.
@@ -222,16 +226,18 @@ func (s *service) registerProducts(api huma.API) {
 }
 
 func (s *service) menu(ctx context.Context) (Shop, error) {
-	out := Shop{Currency: s.currency, PayWithin: int64(s.payWithin / time.Minute), Emails: s.emails}
-	channel, err := s.channelID(ctx)
+	out := Shop{PayWithin: int64(s.payWithin / time.Minute), Emails: s.emails}
+	channel, currency, err := s.market(ctx)
 	if err != nil {
 		return out, err
 	}
-	if err := s.pool.QueryRow(ctx, `SELECT rate_bps > 0 AND sales_included, rate_bps > 0 AND NOT sales_included, timezone, date_format, time_format, r.days, r.online AND r.days > 0
-		FROM tax_setting, regional_setting, return_setting r`).Scan(&out.TaxIncluded, &out.TaxAdded, &out.Timezone, &out.DateFormat, &out.TimeFormat, &out.ReturnDays, &out.ReturnsOnline); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT rate_bps > 0 AND sales_included, rate_bps > 0 AND NOT sales_included, country, timezone, date_format, time_format, r.days, r.online AND r.days > 0
+		FROM tax_setting, regional_setting, return_setting r`).Scan(&out.TaxIncluded, &out.TaxAdded, &out.Country, &out.Timezone, &out.DateFormat, &out.TimeFormat, &out.ReturnDays, &out.ReturnsOnline); err != nil {
 		return out, err
 	}
-	args := pgx.NamedArgs{"channel": channel, "currency": s.currency}
+	here, _ := country.Get(out.Country)
+	out.Locale, out.Currency, out.CurrencyDigits = here.Locale, currency, country.Digits(currency)
+	args := pgx.NamedArgs{"channel": channel, "currency": currency}
 	if out.Categories, err = rest.Rows[Place](ctx, s.pool, `WITH card AS (`+cards+`)
 		SELECT `+slug+` AS slug, c.name AS title, (SELECT image_id FROM card WHERE category_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
 		FROM category c WHERE EXISTS (SELECT 1 FROM card WHERE category_id = c.id) ORDER BY c.id`, args); err != nil {
@@ -242,18 +248,18 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 		FROM collection c WHERE EXISTS (SELECT 1 FROM card JOIN collection_product x ON x.product_id = card.id WHERE x.collection_id = c.id) ORDER BY c.id`, args); err != nil {
 		return out, err
 	}
-	// The zone that covers all of Vietnam. One with only some cities says little about the rest.
+	// The zone that covers all of the shop's country. One with only some cities says little about the rest.
 	out.Deliveries, err = rest.Rows[Delivery](ctx, s.pool, `
 		SELECT m.name, r.price, m.free_from, m.min_days, m.max_days
-		FROM (SELECT zone_id FROM shipping_zone_region WHERE country IN ('VN', '*') AND city = '*' ORDER BY country = '*' LIMIT 1) z
+		FROM (SELECT zone_id FROM shipping_zone_region WHERE country IN ($1, '*') AND city = '*' ORDER BY country = '*' LIMIT 1) z
 		JOIN shipping_method m ON m.zone_id = z.zone_id AND m.active
-		JOIN shipping_rate r ON r.method_id = m.id AND r.from_value = 0 AND r.price IS NOT NULL ORDER BY r.price, m.id`)
+		JOIN shipping_rate r ON r.method_id = m.id AND r.from_value = 0 AND r.price IS NOT NULL ORDER BY r.price, m.id`, out.Country)
 	return out, err
 }
 
 func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	out := Listing{}
-	channel, err := s.channelID(ctx)
+	channel, currency, err := s.market(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -277,7 +283,7 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 		}
 	}
 	args := pgx.NamedArgs{
-		"channel": channel, "currency": s.currency, "q": strings.TrimSpace(in.Q), "place": place, "names": names, "values": values,
+		"channel": channel, "currency": currency, "q": strings.TrimSpace(in.Q), "place": place, "names": names, "values": values,
 		"limit": in.PageSize, "offset": (in.Page - 1) * in.PageSize,
 	}
 	all := `WITH card AS (SELECT * FROM (` + cards + `) t` + where + `)`
@@ -317,11 +323,11 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 }
 
 func (s *service) product(ctx context.Context, handle string) (Product, error) {
-	channel, err := s.channelID(ctx)
+	channel, currency, err := s.market(ctx)
 	if err != nil {
 		return Product{}, err
 	}
-	args := pgx.NamedArgs{"channel": channel, "currency": s.currency, "handle": handle, "most": maxQuantity}
+	args := pgx.NamedArgs{"channel": channel, "currency": currency, "handle": handle, "most": maxQuantity}
 	out, err := rest.Row[Product](ctx, s.pool, `
 		SELECT p.id, p.handle, p.title, p.description, c.name AS category, `+slug+` AS category_slug,
 		  (SELECT coalesce(json_agg(json_build_object('id', image_id, 'alt', alt) ORDER BY position), '[]') FROM product_image WHERE product_id = p.id) AS images,

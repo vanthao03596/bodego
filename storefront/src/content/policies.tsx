@@ -1,7 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
-import { formatFee, formatMinutes, formatMoney, howLong } from '../lib/format'
+import { formatMinutes, howLong } from '../lib/format'
+import { moneyOf } from '../lib/money'
 import type { Shop } from '../lib/shop'
 import type { Site } from '../server/env.server'
 
@@ -23,9 +24,11 @@ export const policies: Record<string, Policy> = {
         <ul>
           {shop.deliveries.map((way) => (
             <li key={way.name}>
-              {way.name}: {formatFee(way.price)}
+              {way.name}: {moneyOf(shop).formatFee(way.price)}
               {howLong(way) && `, nhận hàng sau ${howLong(way)}`}
-              {way.freeFrom !== null && `, miễn phí cho đơn từ ${formatMoney(way.freeFrom)}`}.
+              {way.freeFrom !== null &&
+                `, miễn phí cho đơn từ ${moneyOf(shop).formatMoney(way.freeFrom)}`}
+              .
             </li>
           ))}
         </ul>

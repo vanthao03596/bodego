@@ -77,7 +77,6 @@ const (
 type shop struct {
 	*store.Store
 	random   *rand.Rand
-	currency string
 	channel  int64
 	location int64
 	staff    []int64
@@ -85,8 +84,8 @@ type shop struct {
 	methods  []int64
 }
 
-// Fill adds the demo shop. The same seed always gives the same shop.
-func Fill(ctx context.Context, pool *pgxpool.Pool, s *store.Store, currency string) error {
+// Fill adds the demo shop, in Vietnam. The same seed always gives the same shop.
+func Fill(ctx context.Context, pool *pgxpool.Pool, s *store.Store) error {
 	var used bool
 	if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM product) OR EXISTS (SELECT 1 FROM orders) OR EXISTS (SELECT 1 FROM location)`).Scan(&used); err != nil {
 		return err
@@ -94,7 +93,7 @@ func Fill(ctx context.Context, pool *pgxpool.Pool, s *store.Store, currency stri
 	if used {
 		return ErrNotEmpty
 	}
-	d := &shop{Store: s, currency: currency, random: rand.New(rand.NewPCG(1, 2))} //nolint:gosec // Repeatable on purpose.
+	d := &shop{Store: s, random: rand.New(rand.NewPCG(1, 2))} //nolint:gosec // Repeatable on purpose.
 	for _, step := range []func(context.Context) error{d.settings, d.templates, d.products, d.collections, d.customers, d.priceLists, d.discounts, d.orders, d.unfinished} {
 		if err := step(ctx); err != nil {
 			return err
@@ -312,7 +311,7 @@ func (d *shop) customers(ctx context.Context) error {
 }
 
 func (d *shop) priceLists(ctx context.Context) error {
-	if err := d.exec(ctx, `INSERT INTO price_list (name, currency, adjustment_bps) VALUES ('Giá VIP', $1, -1000), ('Giá Shopee', $1, 500)`, d.currency); err != nil {
+	if err := d.exec(ctx, `INSERT INTO price_list (name, currency, adjustment_bps) VALUES ('Giá VIP', 'VND', -1000), ('Giá Shopee', 'VND', 500)`); err != nil {
 		return err
 	}
 	return d.exec(ctx, `
@@ -377,9 +376,9 @@ func (d *shop) orders(ctx context.Context) error {
 func (d *shop) unfinished(ctx context.Context) error {
 	if err := d.exec(ctx, `
 		INSERT INTO cart (customer_id, channel_id, currency, email, phone, shipping_address, payment_method, draft, note, updated_at)
-		  SELECT c.id, CASE WHEN c.id % 4 <> 0 THEN $1::bigint END, $2, c.email, c.phone, a.address, 'bank_transfer', c.id % 4 = 0,
+		  SELECT c.id, CASE WHEN c.id % 4 <> 0 THEN $1::bigint END, 'VND', c.email, c.phone, a.address, 'bank_transfer', c.id % 4 = 0,
 		         CASE WHEN c.id % 4 = 0 THEN 'Gọi lại sau 17h' END, now() - make_interval(hours => 3 + c.id::int * 5)
-		  FROM customer c JOIN customer_address a ON a.customer_id = c.id AND a.is_default WHERE c.id <= 8`, d.channel, d.currency); err != nil {
+		  FROM customer c JOIN customer_address a ON a.customer_id = c.id AND a.is_default WHERE c.id <= 8`, d.channel); err != nil {
 		return err
 	}
 	if err := d.exec(ctx, `INSERT INTO cart_line (cart_id, variant_id, quantity) SELECT c.id, ($1::bigint[])[1 + c.customer_id * 7 % cardinality($1::bigint[])], 1 + c.customer_id % 2
@@ -495,8 +494,8 @@ func (d *shop) order(ctx context.Context, customer int64, age time.Duration) err
 	}
 	gateway := []string{"cod", "cod", "bank_transfer"}[d.random.IntN(3)]
 	if err := d.exec(ctx, `INSERT INTO cart (id, customer_id, channel_id, currency, email, phone, shipping_address, shipping_method_id, payment_method, draft)
-		SELECT $1, c.id, CASE WHEN c.id % 4 = 0 THEN (SELECT id FROM channel WHERE name = 'Cửa hàng') ELSE $3 END, $4, c.email, c.phone, a.address, $5, $6, $7 FROM customer c JOIN customer_address a ON a.customer_id = c.id WHERE c.id = $2`,
-		cart, customer, d.channel, d.currency, d.methods[d.random.IntN(len(d.methods))], gateway, seller != 0); err != nil {
+		SELECT $1, c.id, CASE WHEN c.id % 4 = 0 THEN (SELECT id FROM channel WHERE name = 'Cửa hàng') ELSE $3 END, 'VND', c.email, c.phone, a.address, $4, $5, $6 FROM customer c JOIN customer_address a ON a.customer_id = c.id WHERE c.id = $2`,
+		cart, customer, d.channel, d.methods[d.random.IntN(len(d.methods))], gateway, seller != 0); err != nil {
 		return err
 	}
 	for range 1 + d.random.IntN(3) {

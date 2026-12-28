@@ -2,6 +2,7 @@ package order
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/clock"
+	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
@@ -224,9 +226,9 @@ type handlers struct {
 }
 
 // Register adds the order routes. Days start at midnight in the shop's time zone.
-func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency string) {
+func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 	h := handlers{pool, shop}
-	registerDrafts(api, h, currency)
+	registerDrafts(api, h)
 	registerBatches(api, h)
 
 	type listInput struct {
@@ -364,7 +366,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 
 	operation(h, api, "/payments", "Record a payment", auth.OrdersPay, func(ctx context.Context, id, actor int64, in Payment) error {
 		_, err := shop.MarkAsPaid(ctx, store.ManualPayment{OrderID: id, Key: in.Key, Amount: in.Amount, Gateway: in.Gateway, ActorID: actor})
-		return err
+		return h.sayMost(ctx, id, err)
 	})
 	operation(h, api, "/fulfillments", "Ship products", auth.OrdersShip, func(ctx context.Context, id, actor int64, in Shipment) error {
 		if err := h.belongs(ctx, `SELECT 1 FROM fulfillment_order WHERE id = $1 AND order_id = $2`, in.FulfillmentOrderID, id); err != nil {
@@ -397,7 +399,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 	})
 	operation(h, api, "/refunds", "Record a refund", auth.OrdersRefund, func(ctx context.Context, id, actor int64, in Refund) error {
 		_, err := shop.RefundPayment(ctx, in.Key, store.Refund{OrderID: id, Amount: in.Amount, KeepOwing: in.KeepOwing, Reason: in.Reason}, actor)
-		return err
+		return h.sayMost(ctx, id, err)
 	})
 	operation(h, api, "/archive", "Archive an order, or take it back", auth.OrdersEdit, func(ctx context.Context, id, _ int64, in Archive) error {
 		return h.archive(ctx, id, in.Archived)
@@ -498,6 +500,31 @@ func operation[T any](h handlers, api huma.API, path, summary string, needed aut
 		}
 		return rest.Reply(read(ctx, h.pool, in.ID))
 	}, auth.Needs(needed))
+}
+
+// sayMost tells how much is possible when someone took or gave back too much.
+func (h handlers) sayMost(ctx context.Context, order int64, err error) error {
+	var business *store.OrderError
+	if !errors.As(err, &business) {
+		return err
+	}
+	var most struct{ Due, Refundable int64 }
+	_ = json.Unmarshal([]byte(business.Detail), &most)
+	var message string
+	var amount int64
+	switch business.Code {
+	case "AMOUNT_EXCEEDS_BALANCE":
+		message, amount = "Khách chỉ còn nợ ", most.Due
+	case "AMOUNT_EXCEEDS_PAID":
+		message, amount = "Chỉ hoàn được tối đa ", most.Refundable
+	default:
+		return err
+	}
+	var currency, here string
+	if err := h.pool.QueryRow(ctx, `SELECT o.currency, r.country FROM orders o, regional_setting r WHERE o.id = $1`, order).Scan(&currency, &here); err != nil {
+		return err
+	}
+	return rest.Invalid("amount", message+country.Money(amount, currency, here)+".")
 }
 
 // belongs returns pgx.ErrNoRows unless the part of an order named in a request

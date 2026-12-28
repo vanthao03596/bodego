@@ -2,12 +2,12 @@ import type { LinkProps } from '@tanstack/react-router'
 
 import type { ListColumn } from '../../../../components/list'
 import { RowLink } from '../../../../components/links'
-import { Change, minus, moneyColumn } from '../../../../features/reports/columns'
+import { Change, countColumn, minus, moneyColumn } from '../../../../features/reports/columns'
 import { subjectHeaders, subjectName } from '../../../../features/reports/subjects'
 import { margin } from '../../../../features/reports/model'
 import type { SalesGroup, SalesRow, SalesSortKey } from '../../../../features/reports/model'
 import { formatCount, formatShare } from '../../../../lib/format'
-import { formatMoney } from '../../../../lib/money'
+import { amountCell, formatMoney } from '../../../../lib/money'
 
 interface ColumnOptions {
   by: SalesGroup
@@ -25,7 +25,7 @@ export function salesColumns({ by, ordersOf, costs }: ColumnOptions) {
     more?: Partial<SalesColumn>,
   ): SalesColumn => moneyColumn(id, header, value, { sortKey: id, ...more })
   const count = (id: 'orders' | 'quantity' | 'returned', header: string) =>
-    amount(id, header, (row) => row[id], { cell: (row) => formatCount(row[id]) })
+    countColumn<SalesRow, SalesSortKey>(id, header, (row) => row[id], { sortKey: id })
 
   // Two start hidden, so that the profit fits on a laptop without scrolling.
   const columns: Array<SalesColumn> = [
@@ -62,7 +62,7 @@ export function salesColumns({ by, ordersOf, costs }: ColumnOptions) {
     amount('returns', 'Tiền hàng trả', ({ returns }) => minus(returns)),
     amount('sales', 'Doanh thu thuần', ({ sales }) => sales, { phone: 'aside' }),
     amount('previousSales', 'So kỳ trước', ({ previousSales }) => previousSales, {
-      value: { 'Doanh thu kỳ trước': ({ previousSales }) => previousSales },
+      value: { 'Doanh thu kỳ trước': ({ previousSales }) => amountCell(previousSales) },
       cell: ({ sales, previousSales }) => <Change current={sales} previous={previousSales} />,
     }),
   ]

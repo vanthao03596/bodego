@@ -7,7 +7,7 @@ import {
 } from '../../../../features/purchase-orders/model'
 import type { PurchaseRow, PurchaseSortKey } from '../../../../features/purchase-orders/model'
 import { formatCount, formatDate, formatDayLong, fromLocalInput } from '../../../../lib/format'
-import { formatMoney } from '../../../../lib/money'
+import { amountCell, formatMoney } from '../../../../lib/money'
 
 export const columns: Array<ListColumn<PurchaseRow, PurchaseSortKey>> = [
   {
@@ -54,7 +54,7 @@ export const columns: Array<ListColumn<PurchaseRow, PurchaseSortKey>> = [
     sortKey: 'total',
     sortFirst: 'desc',
     align: 'right',
-    value: ({ total }) => total,
+    value: ({ total }) => amountCell(total),
     cell: ({ total }) => formatMoney(total),
   },
   {

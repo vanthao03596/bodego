@@ -1,11 +1,13 @@
 import { Link } from '@tanstack/react-router'
 
-import { formatMoney, percentOff } from '../lib/format'
+import { percentOff } from '../lib/format'
 import type { Card, Swatch } from '../lib/shop'
+import { useMoney } from '../lib/use-shop'
 import { CardCompare } from './compare'
 import { Photo } from './photo'
 
 export function ProductCard({ product, first }: { product: Card; first?: boolean }) {
+  const { formatMoney } = useMoney()
   const { price, compareAtPrice: before } = product
   return (
     <div className="flex min-w-0 flex-col gap-2">

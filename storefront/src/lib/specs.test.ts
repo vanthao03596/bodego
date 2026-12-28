@@ -14,10 +14,13 @@ const spec = (name: string, fields: Partial<Spec> = {}): Spec => ({
 })
 
 test('what a spec says', () => {
-  expect(specText(spec('Chất liệu', { values: ['Cotton', 'Linen'] }))).toBe('Cotton, Linen')
-  expect(specText(spec('Trọng lượng', { number: 1200.5, unit: 'g' }))).toBe('1.200,5 g')
-  expect(specText(spec('Số túi', { number: 0 }))).toBe('0')
-  expect(specText(spec('Có lót', { yes: false }))).toBe('Không')
+  expect(specText(spec('Chất liệu', { values: ['Cotton', 'Linen'] }), 'vi-VN')).toBe(
+    'Cotton, Linen',
+  )
+  expect(specText(spec('Trọng lượng', { number: 1200.5, unit: 'g' }), 'vi-VN')).toBe('1.200,5 g')
+  expect(specText(spec('Trọng lượng', { number: 1200.5, unit: 'g' }), 'en-SG')).toBe('1,200.5 g')
+  expect(specText(spec('Số túi', { number: 0 }), 'vi-VN')).toBe('0')
+  expect(specText(spec('Có lót', { yes: false }), 'vi-VN')).toBe('Không')
 })
 
 test('a long table starts with what matters most', () => {

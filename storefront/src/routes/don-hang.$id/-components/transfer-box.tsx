@@ -3,8 +3,7 @@ import { encode } from 'uqr'
 
 import { Button, iconLook } from '../../../components/button'
 import { CheckIcon, CopyIcon } from '../../../components/icons'
-import { formatMoney } from '../../../lib/format'
-import { useDates } from '../../../lib/use-shop'
+import { useDates, useMoney } from '../../../lib/use-shop'
 
 interface Transfer {
   bank: string
@@ -18,6 +17,7 @@ interface Transfer {
 /** How to pay by bank transfer: the code to scan, and the same by hand. */
 export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: string | null }) {
   const { formatMoment } = useDates()
+  const { formatMoney, plainMoney } = useMoney()
   const { data } = encode(transfer.code, { ecc: 'M', border: 2 })
   const path = data
     .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')))
@@ -43,7 +43,11 @@ export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: st
         {transfer.bank && <Line name="Ngân hàng" value={transfer.bank} />}
         <Line name="Số tài khoản" value={transfer.account} copy={transfer.account} />
         {transfer.holder && <Line name="Chủ tài khoản" value={transfer.holder} />}
-        <Line name="Số tiền" value={formatMoney(transfer.amount)} copy={String(transfer.amount)} />
+        <Line
+          name="Số tiền"
+          value={formatMoney(transfer.amount)}
+          copy={plainMoney(transfer.amount)}
+        />
         <Line name="Nội dung" value={transfer.note} copy={transfer.note} />
       </dl>
       <p role="status" className="flex gap-3 rounded-md bg-tile p-3.5">

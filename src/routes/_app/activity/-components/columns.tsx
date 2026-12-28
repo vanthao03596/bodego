@@ -8,11 +8,14 @@ import { formatCount, formatDateTime } from '../../../../lib/format'
 /** As many as fit without making the row a page of its own. */
 const SHOWN = 5
 
-const details = ({ subject, details: { changes = [], more = 0, rows } }: Activity) => [
-  ...(rows === undefined ? [] : [`${formatCount(rows)} dòng`]),
-  ...changes.map((change) => changeText(subject, change)),
-  ...(more > 0 ? [`và ${formatCount(more)} thay đổi khác`] : []),
-]
+function details(entry: Activity) {
+  const { changes = [], more = 0, rows } = entry.details
+  return [
+    ...(rows === undefined ? [] : [`${formatCount(rows)} dòng`]),
+    ...changes.map((change) => changeText(entry, change)),
+    ...(more > 0 ? [`và ${formatCount(more)} thay đổi khác`] : []),
+  ]
+}
 
 export const columns: Array<ListColumn<Activity, 'createdAt'>> = [
   {

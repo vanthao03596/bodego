@@ -3,9 +3,11 @@ import { useId, useState } from 'react'
 import { Button } from '../../../components/button'
 import type { SpecGroup } from '../../../lib/shop'
 import { firstSpecs, specText } from '../../../lib/specs'
+import { useShop } from '../../../lib/use-shop'
 
 /** What the product is like, in groups. A long table starts with what matters most. */
 export function SpecTable({ groups }: { groups: ReadonlyArray<SpecGroup> }) {
+  const { locale } = useShop().shop
   const [open, setOpen] = useState(false)
   const id = useId()
   const first = firstSpecs(groups)
@@ -30,7 +32,7 @@ export function SpecTable({ groups }: { groups: ReadonlyArray<SpecGroup> }) {
                 >
                   <dt className="break-words text-muted-foreground">{spec.name}</dt>
                   <dd className="break-words whitespace-pre-line text-foreground">
-                    {specText(spec)}
+                    {specText(spec, locale)}
                   </dd>
                 </div>
               ))}

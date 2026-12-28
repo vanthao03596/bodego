@@ -4,7 +4,6 @@ import { Select, SelectContent, SelectTrigger, SelectValue } from '@ui-sdk/react
 import { Textarea } from '@ui-sdk/react/textarea'
 import { useId, useRef, useState } from 'react'
 
-import { formatMoney } from '../lib/format'
 import { choiceOf, keyOf, problemsOf, toItems, wishes } from '../lib/return-request'
 import type { Choice, ChoiceProblems, Choices } from '../lib/return-request'
 import { returnReasons } from '../lib/shop'
@@ -16,7 +15,7 @@ import type {
   ReturnRequest,
   Returnable,
 } from '../lib/shop'
-import { useDates } from '../lib/use-shop'
+import { useDates, useMoney } from '../lib/use-shop'
 import { Button } from './button'
 import { Photo } from './photo'
 
@@ -93,6 +92,7 @@ function stateOf({ name, status, declineReason, exchange, exchangeSent }: OrderR
 
 function Asked({ record }: { record: OrderReturn }) {
   const { formatMoment } = useDates()
+  const { formatMoney } = useMoney()
   const { name, at, items, exchange, shippingFee, status } = record
   return (
     <li className="rounded-md border border-border p-4 text-sm">
@@ -209,6 +209,7 @@ interface ItemProps {
 }
 
 function Item({ item, choice, only, problems, onChange }: ItemProps) {
+  const { formatMoney } = useMoney()
   const id = useId()
   const { title, variantTitle, imageId, quantity } = item
   const about = (
@@ -262,7 +263,7 @@ function Item({ item, choice, only, problems, onChange }: ItemProps) {
           />
           <Choose
             label="Bạn muốn"
-            options={wishes(item)}
+            options={wishes(item, formatMoney)}
             value={String(choice.variantId)}
             error={problems.variantId}
             onChange={(value) => onChange({ variantId: Number(value) })}

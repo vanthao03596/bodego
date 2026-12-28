@@ -13,12 +13,12 @@ import { useCart } from '../../components/cart-provider'
 import { BackIcon } from '../../components/icons'
 import { Photo } from '../../components/photo'
 import { Message } from '../../components/problem-page'
-import { emailProblem, formatFee, formatMoney, phoneProblem } from '../../lib/format'
+import { emailProblem, phoneProblem } from '../../lib/format'
 import { pageHead } from '../../lib/head'
 import { sameQuantities, withAsked } from '../../lib/line-changes'
 import type { Asked } from '../../lib/line-changes'
 import type { Cart, Details } from '../../lib/shop'
-import { useDates, useShop } from '../../lib/use-shop'
+import { useDates, useMoney, useShop } from '../../lib/use-shop'
 import { placeOrder, takeUnseenOrder } from '../../shop/cart.functions'
 import { CodeForm } from './-components/code-form'
 import { PlaceFields } from './-components/place-fields'
@@ -85,6 +85,7 @@ function check(details: Details): Problems {
 function Checkout({ cart }: { cart: Cart }) {
   const { site, shop } = useShop()
   const { arrival } = useDates()
+  const { formatMoney, formatFee } = useMoney()
   const { asked, save, settle, refresh, clear, busy, notice } = useCart()
   const navigate = useNavigate()
   const form = useRef<HTMLFormElement>(null)
@@ -471,6 +472,7 @@ function ChoiceCard({
 }
 
 function Items({ cart, asked }: { cart: Cart; asked: Asked }) {
+  const { formatMoney } = useMoney()
   return (
     <ul className="flex flex-col gap-3.5">
       {cart.lines.map((line) => (

@@ -3,7 +3,7 @@ const read = (name: string) => process.env[name]?.trim() ?? ''
 export const apiUrl = () => read('SHOP_API_URL') || 'http://localhost:8080'
 
 /** The shop's own details, from the environment: see `.env.example`. */
-export function readSite() {
+export function readSite(currency?: string) {
   const zalo = read('SHOP_ZALO').replaceAll(/\D/g, '')
   return {
     name: read('SHOP_NAME') || '[Tên shop]',
@@ -17,12 +17,14 @@ export function readSite() {
     taxCode: read('SHOP_TAX_CODE'),
     address: read('SHOP_ADDRESS'),
     /** Whether customers can pay by bank transfer. */
-    transfer: readBank() !== undefined,
+    transfer: readBank(currency) !== undefined,
   }
 }
 export type Site = ReturnType<typeof readSite>
 
-export function readBank() {
+/** The account behind the VietQR codes, which only know đồng. */
+export function readBank(currency?: string) {
+  if (currency !== 'VND') return undefined
   const bank = {
     bin: read('SHOP_BANK_BIN'),
     name: read('SHOP_BANK_NAME'),

@@ -9,7 +9,7 @@ import {
 } from '@ui-sdk/react/drawer'
 import { useState } from 'react'
 
-import { formatMoney } from '../lib/format'
+import { moneyOf } from '../lib/money'
 import type { Shop } from '../lib/shop'
 import type { Site } from '../server/env.server'
 import { iconLook } from './button'
@@ -24,7 +24,7 @@ export function Header({ shop, site }: { shop: Shop; site: Site }) {
     <>
       {Number.isFinite(freeFrom) && (
         <aside aria-label="Ưu đãi" className="bg-ink px-4 py-2 text-center text-sm text-white">
-          Miễn phí ship cho đơn từ {formatMoney(freeFrom)}
+          Miễn phí ship cho đơn từ {moneyOf(shop).formatMoney(freeFrom)}
         </aside>
       )}
       <header className="sticky top-0 z-20 border-b border-border bg-background pt-[env(safe-area-inset-top,0px)]">

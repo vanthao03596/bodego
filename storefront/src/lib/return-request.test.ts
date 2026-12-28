@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { moneyOf } from './money'
 import { choiceOf, keyOf, problemsOf, toItems, wishes } from './return-request'
 import type { Choice } from './return-request'
 import type { Returnable } from './shop'
@@ -27,9 +28,11 @@ const choice: Choice = {
   note: ' Chật vai ',
 }
 
+const { formatMoney } = moneyOf({ locale: 'vi-VN', currency: 'VND', currencyDigits: 0 })
+
 describe('a request to return something', () => {
   it('says what each swap costs', () => {
-    expect(wishes(shirt).map(({ label }) => label)).toEqual([
+    expect(wishes(shirt, formatMoney).map(({ label }) => label)).toEqual([
       'Nhận lại tiền',
       'Đổi cái khác cùng loại M',
       'Đổi sang L (+20.000đ)',
@@ -37,7 +40,7 @@ describe('a request to return something', () => {
       'Đổi sang XL (hết hàng)',
     ])
     const plain = { ...belt, swaps: [{ ...shirt.swaps[0], title: '' }] }
-    expect(wishes(plain).at(-1)?.label).toBe('Đổi cái khác cùng loại')
+    expect(wishes(plain, formatMoney).at(-1)?.label).toBe('Đổi cái khác cùng loại')
   })
 
   it('has only what was chosen', () => {

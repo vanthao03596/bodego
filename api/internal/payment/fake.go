@@ -16,7 +16,7 @@ func (fake) Name() string { return "fake" }
 
 func (fake) Start(_ context.Context, a Attempt) (string, error) {
 	return "/payments/fake?" + url.Values{
-		"reference": {a.Reference}, "order": {a.OrderNumber}, "amount": {strconv.FormatInt(a.Amount, 10)}, "currency": {a.Currency},
+		"reference": {a.Reference}, "order": {a.OrderNumber}, "amount": {strconv.FormatInt(a.Amount, 10)}, "currency": {a.Currency}, "country": {a.Country},
 	}.Encode(), nil
 }
 
@@ -29,9 +29,9 @@ func (fake) Routes(mux *http.ServeMux, settle Settle) {
 			return
 		}
 		render(w, r, http.StatusOK, "fake", struct {
-			Reference, Number, Currency string
-			Amount                      int64
-		}{q.Get("reference"), q.Get("order"), q.Get("currency"), amount})
+			Reference, Number, Currency, Country string
+			Amount                               int64
+		}{q.Get("reference"), q.Get("order"), q.Get("currency"), q.Get("country"), amount})
 	})
 	// A real provider reports from its own servers, with a signature to check here.
 	mux.HandleFunc("POST /payments/fake", func(w http.ResponseWriter, r *http.Request) {

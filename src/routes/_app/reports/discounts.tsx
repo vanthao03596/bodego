@@ -13,7 +13,7 @@ import { allChannelsQuery } from '../../../features/channels/api'
 import { daysText, periodDefaults, periodSearch } from '../../../features/dashboard/model'
 import { PeriodPicker } from '../../../features/dashboard/period-picker'
 import { discountReport } from '../../../features/reports/api'
-import { TOTAL, moneyColumn } from '../../../features/reports/columns'
+import { TOTAL, countColumn, moneyColumn } from '../../../features/reports/columns'
 import { discountSortKeys } from '../../../features/reports/model'
 import type { DiscountRow, DiscountSortKey } from '../../../features/reports/model'
 import { ReportTabs } from '../../../features/reports/report-tabs'
@@ -94,10 +94,7 @@ function DiscountsReportPage() {
         )
       },
     },
-    moneyColumn('orders', 'Đơn', ({ orders }) => orders, {
-      sortKey: 'orders',
-      cell: ({ orders }) => formatCount(orders),
-    }),
+    countColumn('orders', 'Đơn', ({ orders }) => orders, { sortKey: 'orders' }),
     moneyColumn('products', 'Giảm tiền hàng', ({ products }) => products, {
       sortKey: 'products',
       startsHidden: true,

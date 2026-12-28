@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react'
 
-import { formatFee, formatMoney, formatPhone } from '../lib/format'
+import { formatPhone } from '../lib/format'
 import type { Order } from '../lib/shop'
-import { useDates } from '../lib/use-shop'
+import { useDates, useMoney } from '../lib/use-shop'
 import { Row, TaxIncluded } from './cart-drawer'
 import { CheckIcon } from './icons'
 import { Photo } from './photo'
 
 /** What was ordered and what it costs. */
 export function OrderItems({ order }: { order: Order }) {
+  const { formatMoney, formatFee } = useMoney()
   return (
     <section aria-label="Đơn hàng" className="flex flex-col gap-4 rounded-md bg-tile p-4 md:p-6">
       <ul className="flex flex-col gap-3.5">
@@ -97,6 +98,7 @@ export function orderState(order: Order) {
 
 /** What has happened to the order so far and what comes next. */
 export function OrderTimeline({ order }: { order: Order }) {
+  const { formatMoney } = useMoney()
   const { formatMoment } = useDates()
   const { parcels } = order
   const prepaid = order.paymentMethod === 'bank_transfer'

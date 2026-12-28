@@ -10,6 +10,7 @@ import {
   toLocalInput,
 } from './format'
 import { applyRegion, shopRegion, wallClock } from './region'
+import type { DateFormat } from './region'
 
 const vietnam = shopRegion().region
 afterEach(() => applyRegion(vietnam))
@@ -22,7 +23,7 @@ it('shows and reads times in the zone of the shop, not of the computer', () => {
   expect(toLocalInput(late)).toBe('2026-12-28T01:30')
   expect(fromLocalInput('2026-12-28T01:30').toISOString()).toBe(late)
 
-  applyRegion({ timezone: 'Europe/Paris', dateFormat: 'yyyy-MM-dd', timeFormat: '12h' })
+  applyRegion({ ...vietnam, timezone: 'Europe/Paris', dateFormat: 'yyyy-MM-dd', timeFormat: '12h' })
   expect(formatDateTime(late)).toBe('7:30 CH 2026-12-27')
   expect(fromLocalInput('2026-12-27T19:30').toISOString()).toBe(late)
   // Noon and midnight are 12 on such a clock.
@@ -32,11 +33,22 @@ it('shows and reads times in the zone of the shop, not of the computer', () => {
 
 it('leaves a day without a time on that day in every zone', () => {
   expect(formatDayLong('2026-12-28')).toBe('Thứ Hai, 28/12')
-  applyRegion({ timezone: 'America/Los_Angeles', dateFormat: 'dd-MM-yyyy', timeFormat: '24h' })
+  applyRegion({ ...vietnam, timezone: 'America/Los_Angeles', dateFormat: 'dd-MM-yyyy' })
   expect(formatDay('2026-12-28')).toBe('28-12-2026')
   expect(formatDayLong('2026-12-28')).toBe('Thứ Hai, 28-12')
   expect(formatDayShort('2026-12-05')).toBe('5-12')
   expect(formatMonth('2026-12-01')).toBe('12-2026')
+})
+
+it('writes the parts of a date in the order that was chosen', () => {
+  const days = (dateFormat: DateFormat) => {
+    applyRegion({ ...vietnam, dateFormat })
+    return [formatDay, formatDayShort, formatMonth].map((write) => write('2026-12-05'))
+  }
+  expect(days('dd/MM/yyyy')).toEqual(['05/12/2026', '5/12', '12/2026'])
+  expect(days('MM/dd/yyyy')).toEqual(['12/05/2026', '12/5', '12/2026'])
+  expect(days('dd.MM.yyyy')).toEqual(['05.12.2026', '5.12', '12.2026'])
+  expect(days('yyyy-MM-dd')).toEqual(['2026-12-05', '12-05', '2026-12'])
 })
 
 it('finds the moment also where clocks change', () => {

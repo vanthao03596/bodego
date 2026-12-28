@@ -80,7 +80,7 @@ func readPriceList(ctx context.Context, db rest.DB, id int64) (PriceList, error)
 		FROM price_list l WHERE l.id = $1`, id)
 }
 
-func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
+func registerPriceLists(api huma.API, pool *pgxpool.Pool) {
 	columns := func(in PriceListFields) *rest.Columns {
 		var c rest.Columns
 		c.Add("name", in.Name)
@@ -103,6 +103,10 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool, currency string) {
 	}, auth.Needs(auth.DiscountsView))
 	rest.Handle(api, http.MethodPost, "/v1/price-lists", "Add a price list", func(ctx context.Context, in *rest.Input[PriceListFields]) (*rest.Output[PriceList], error) {
 		return activity.Save(ctx, pool, "price-lists", 0, func(tx pgx.Tx) (int64, error) {
+			var currency string
+			if err := tx.QueryRow(ctx, `SELECT currency FROM regional_setting`).Scan(&currency); err != nil {
+				return 0, err
+			}
 			c := columns(in.Body)
 			c.Put("currency", currency)
 			id, err := c.Insert(ctx, tx, "price_list")

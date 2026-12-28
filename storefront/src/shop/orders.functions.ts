@@ -3,10 +3,11 @@ import { createServerFn } from '@tanstack/react-start'
 import { setResponseHeader } from '@tanstack/react-start/server'
 import { z } from 'zod'
 
-import { orderSchema, returnRequestSchema } from '../lib/shop'
+import { orderSchema, returnRequestSchema, shopSchema } from '../lib/shop'
 import { transferCode, transferNote } from '../lib/vietqr'
 import { api, attempt, orNotFound } from '../server/api.server'
 import { readBank } from '../server/env.server'
+import { shared } from '../server/shared.server'
 
 /** The order that a cart became, and how to pay for it by bank transfer. */
 export const getOrder = createServerFn()
@@ -15,8 +16,11 @@ export const getOrder = createServerFn()
     // A link that lost a letter on the way.
     if (!z.uuid().safeParse(data.id).success) throw notFound()
     setResponseHeader('cache-control', 'private, no-store')
-    const order = await orNotFound(api(`/carts/${data.id}/order`, orderSchema))
-    const bank = readBank()
+    const [order, { currency }] = await Promise.all([
+      orNotFound(api(`/carts/${data.id}/order`, orderSchema)),
+      shared('/shop', shopSchema),
+    ])
+    const bank = readBank(currency)
     const transfer =
       bank && order.paymentMethod === 'bank_transfer' && order.due > 0 && !order.cancelledAt
         ? {

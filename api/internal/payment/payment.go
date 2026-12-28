@@ -18,7 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/auth"
-	"github.com/vanthao03596/bodego/api/internal/money"
+	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 )
@@ -41,6 +41,7 @@ type Attempt struct {
 	OrderNumber string
 	Amount      int64
 	Currency    string
+	Country     string // The shop's.
 	ReturnURL   string // Where the customer goes afterwards.
 	CustomerIP  string
 }
@@ -77,7 +78,7 @@ func NewGateway(name string) (Gateway, error) {
 //go:embed pages.html
 var pages embed.FS
 
-var templates = template.Must(template.New("").Funcs(template.FuncMap{"money": money.Format}).ParseFS(pages, "pages.html"))
+var templates = template.Must(template.New("").Funcs(template.FuncMap{"money": country.Money}).ParseFS(pages, "pages.html"))
 
 type service struct {
 	pool    *pgxpool.Pool
@@ -134,6 +135,7 @@ type bill struct {
 	OrderID   int64 `db:"id"`
 	Number    string
 	Currency  string
+	Country   string
 	Cancelled bool
 	Due       int64
 	Token     string
@@ -145,8 +147,8 @@ func (s *service) bill(r *http.Request) (bill, error) {
 		return bill{}, pgx.ErrNoRows
 	}
 	return rest.Row[bill](r.Context(), s.pool, `
-		SELECT o.id, o.number, o.currency, o.cancelled_at IS NOT NULL AS cancelled, (-b.balance)::bigint AS due, l.token::text
-		FROM payment_link l JOIN orders o ON o.id = l.order_id JOIN order_balance b ON b.order_id = o.id WHERE l.token = $1`, token.String())
+		SELECT o.id, o.number, o.currency, z.country, o.cancelled_at IS NOT NULL AS cancelled, (-b.balance)::bigint AS due, l.token::text
+		FROM payment_link l JOIN orders o ON o.id = l.order_id JOIN order_balance b ON b.order_id = o.id CROSS JOIN regional_setting z WHERE l.token = $1`, token.String())
 }
 
 func (s *service) show(w http.ResponseWriter, r *http.Request) {
@@ -172,7 +174,7 @@ func (s *service) start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := Attempt{
-		Reference: strings.ReplaceAll(uuid.New().String(), "-", ""), OrderNumber: b.Number, Amount: b.Due, Currency: b.Currency,
+		Reference: strings.ReplaceAll(uuid.New().String(), "-", ""), OrderNumber: b.Number, Amount: b.Due, Currency: b.Currency, Country: b.Country,
 		ReturnURL: s.linkURL(b.Token), CustomerIP: r.RemoteAddr,
 	}
 	if _, err := s.pool.Exec(r.Context(), `INSERT INTO payment_attempt (reference, order_id, gateway, amount) VALUES ($1, $2, $3, $4)`,

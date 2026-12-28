@@ -1,14 +1,31 @@
+import { appConfig } from '../config/app'
+
 /*
- * The shop's time zone and the way it writes dates and times. Every time in the panel is shown,
- * typed and exported in them, whatever the zone of the computer: see the settings page `/regional`.
+ * The shop's country, currency and time zone, and the way it writes dates and times. Every amount
+ * and time in the panel is shown, typed and exported in them, whatever the computer is set to: see
+ * the settings page `/regional`.
  */
 
-export const dateFormats = ['dd/MM/yyyy', 'dd-MM-yyyy', 'yyyy-MM-dd'] as const
+export const dateFormats = [
+  'dd/MM/yyyy',
+  'MM/dd/yyyy',
+  'dd.MM.yyyy',
+  'dd-MM-yyyy',
+  'yyyy-MM-dd',
+] as const
 export type DateFormat = (typeof dateFormats)[number]
 export const timeFormats = ['24h', '12h'] as const
 export type TimeFormat = (typeof timeFormats)[number]
 
 export interface Region {
+  /** ISO 3166-1, such as VN. */
+  country: string
+  /** ISO 4217, such as VND. */
+  currency: string
+  /** How many decimals an amount has. The API counts in the smallest unit. */
+  currencyDigits: number
+  /** How the country writes numbers. */
+  locale: string
   /** An IANA name. */
   timezone: string
   dateFormat: DateFormat
@@ -60,24 +77,30 @@ export function wallClock(timeZone: string) {
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** Writes dates and times. Each takes a date whose UTC fields say what to write. */
-export function dateWriter({ dateFormat, timeFormat }: Omit<Region, 'timezone'>) {
-  const separator = dateFormat === 'dd/MM/yyyy' ? '/' : '-'
-  const yearFirst = dateFormat === 'yyyy-MM-dd'
-  const join = (...parts: Array<string | number>) =>
-    (yearFirst ? parts.toReversed() : parts).join(separator)
+export function dateWriter({ dateFormat, timeFormat }: Pick<Region, 'dateFormat' | 'timeFormat'>) {
+  const separator = /[^a-z]/i.exec(dateFormat)![0]
+  const order = dateFormat.split(separator)
+  const yearFirst = order[0] === 'yyyy'
+  const join = (parts: { yyyy?: number; MM: string | number; dd?: string | number }) =>
+    order
+      .map((part) => parts[part as keyof typeof parts])
+      .filter((part) => part !== undefined)
+      .join(separator)
 
   const month = (date: Date) => pad(date.getUTCMonth() + 1)
   const day = (date: Date) => pad(date.getUTCDate())
   const write = {
     /** "05/12/2026" */
-    date: (date: Date) => join(day(date), month(date), date.getUTCFullYear()),
+    date: (date: Date) => join({ dd: day(date), MM: month(date), yyyy: date.getUTCFullYear() }),
     /** "05/12" */
-    dayMonth: (date: Date) => join(day(date), month(date)),
+    dayMonth: (date: Date) => join({ dd: day(date), MM: month(date) }),
     /** "5/12", where there is little room. */
     short: (date: Date) =>
-      yearFirst ? write.dayMonth(date) : join(date.getUTCDate(), date.getUTCMonth() + 1),
+      yearFirst
+        ? write.dayMonth(date)
+        : join({ dd: date.getUTCDate(), MM: date.getUTCMonth() + 1 }),
     /** "12/2026" */
-    month: (date: Date) => join(month(date), date.getUTCFullYear()),
+    month: (date: Date) => join({ MM: month(date), yyyy: date.getUTCFullYear() }),
     /** "21:07" or "9:07 CH" */
     time(date: Date) {
       const [hours, minutes] = [date.getUTCHours(), pad(date.getUTCMinutes())]
@@ -90,14 +113,64 @@ export function dateWriter({ dateFormat, timeFormat }: Omit<Region, 'timezone'>)
   return write
 }
 
+type NumberStyle = Pick<Region, 'locale' | 'currency' | 'currencyDigits'>
+
+const withCurrency = ({ currency }: NumberStyle) =>
+  ({ style: 'currency', currency, currencyDisplay: 'narrowSymbol' }) as const
+// Browsers don't all agree on them.
+const withCents = ({ currencyDigits: digits }: NumberStyle) => ({
+  minimumFractionDigits: digits,
+  maximumFractionDigits: digits,
+})
+// Some languages leave four digits alone, which looks like a mistake above "12.345".
+const inLocale = (locale: string, options: Intl.NumberFormatOptions = {}) =>
+  new Intl.NumberFormat(locale, { useGrouping: 'always', ...options })
+
+/** Writes amounts in whole units of a currency: 12.5 dollars, not 1250 cents. */
+export const moneyWriter = (style: NumberStyle) =>
+  inLocale(style.locale, { ...withCurrency(style), ...withCents(style) })
+
+/** Writes numbers, and amounts in whole units of the currency: 12.5 dollars, not 1250 cents. */
+export function numberWriter(style: NumberStyle) {
+  const number = (options?: Intl.NumberFormatOptions) => inLocale(style.locale, options)
+  const money = withCurrency(style)
+  const compact = { notation: 'compact', maximumFractionDigits: 1 } as const
+  const separators = number().formatToParts(1234.5)
+  const separator = (type: 'group' | 'decimal') =>
+    separators.find((part) => part.type === type)!.value
+  return {
+    count: number(),
+    countCompact: number(compact),
+    decimal: number({ maximumFractionDigits: 1 }),
+    change: number({ style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }),
+    share: number({ style: 'percent', maximumFractionDigits: 1 }),
+    /** Hundredths of a percent, for a box: "12,5". */
+    percent: number({ maximumFractionDigits: 2, useGrouping: false }),
+    money: moneyWriter(style),
+    moneyCompact: number({ ...money, ...compact, minimumFractionDigits: 0 }),
+    /** Without the currency, for a box. */
+    amount: number(withCents(style)),
+    symbol: number(money)
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')!.value,
+    group: separator('group'),
+    decimalPoint: separator('decimal'),
+  }
+}
+
 const prepare = (region: Region) => ({
   region,
   clock: wallClock(region.timezone),
   write: dateWriter(region),
+  numbers: numberWriter(region),
 })
 
 /** What a new shop starts with. */
 let current = prepare({
+  country: 'VN',
+  currency: 'VND',
+  currencyDigits: 0,
+  locale: 'vi-VN',
   timezone: 'Asia/Ho_Chi_Minh',
   dateFormat: 'dd/MM/yyyy',
   timeFormat: '24h',
@@ -108,8 +181,15 @@ let known = false
 export const shopRegion = () => current
 
 /**
- * Uses other settings from now on. Not while a page is open: a time typed there would be read in
- * another zone than it was shown in. `src/router.tsx` does it on the way to the next page.
+ * The language that puts the day, month and year of a date box in the shop's order. Where the month
+ * comes first, 05/04 would otherwise be another day in the box than in the list behind it.
+ */
+export const dateBoxLocale = () =>
+  current.region.dateFormat === 'MM/dd/yyyy' ? 'en-US' : appConfig.locale
+
+/**
+ * Uses other settings from now on. Not while a page is open: a time or an
+ * amount typed there would be read as another one than was shown. `src/router.tsx` does it on the way to the next page.
  */
 export function applyRegion(region: Region) {
   known = true

@@ -2,9 +2,7 @@ import { expect, test } from 'vitest'
 
 import {
   emailProblem,
-  formatFee,
   formatMinutes,
-  formatMoney,
   formatPhone,
   howLong,
   percentOff,
@@ -12,9 +10,7 @@ import {
 } from './format'
 import { listInput, listingSearch, readChoices, writeChoices } from './listing-search'
 
-test('money and percentages', () => {
-  expect(formatMoney(1_067_000)).toBe('1.067.000đ')
-  expect(formatFee(0)).toBe('Miễn phí')
+test('how much less something costs', () => {
   expect(percentOff(459_000, 549_000)).toBe(16)
 })
 
