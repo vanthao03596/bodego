@@ -12,8 +12,8 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/vanthao03596/tanstack-admin/api/internal/demo"
-	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/demo"
+	"github.com/vanthao03596/bodego/api/internal/store"
 )
 
 type ref struct{ ID int64 }

@@ -9,10 +9,10 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/riverqueue/river"
-	"github.com/vanthao03596/tanstack-admin/api/internal/auth/fakeidp"
-	"github.com/vanthao03596/tanstack-admin/api/internal/dbgen"
-	"github.com/vanthao03596/tanstack-admin/api/internal/httpapi"
-	"github.com/vanthao03596/tanstack-admin/api/internal/postgres/pgtest"
+	"github.com/vanthao03596/bodego/api/internal/auth/fakeidp"
+	"github.com/vanthao03596/bodego/api/internal/dbgen"
+	"github.com/vanthao03596/bodego/api/internal/httpapi"
+	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
 )
 
 func TestOnlyPublicOperationsSkipLogin(t *testing.T) {

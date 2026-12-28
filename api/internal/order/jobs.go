@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
-	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/store"
 )
 
 // cartLifetime is how long a cart or a draft may stay untouched.

@@ -13,9 +13,9 @@ import (
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
-	"github.com/vanthao03596/tanstack-admin/api/internal/config"
-	"github.com/vanthao03596/tanstack-admin/api/internal/email"
-	"github.com/vanthao03596/tanstack-admin/api/internal/email/smtptest"
+	"github.com/vanthao03596/bodego/api/internal/config"
+	"github.com/vanthao03596/bodego/api/internal/email"
+	"github.com/vanthao03596/bodego/api/internal/email/smtptest"
 )
 
 const website = "https://shop.example.com"

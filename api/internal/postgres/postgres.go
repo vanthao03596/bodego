@@ -13,7 +13,7 @@ import (
 	"github.com/pressly/goose/v3"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivermigrate"
-	"github.com/vanthao03596/tanstack-admin/api/db"
+	"github.com/vanthao03596/bodego/api/db"
 )
 
 // Open connects to Postgres. Pool size and timeouts can be set in the URL, for

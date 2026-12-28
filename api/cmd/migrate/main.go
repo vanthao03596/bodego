@@ -9,8 +9,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/postgres"
-	"github.com/vanthao03596/tanstack-admin/api/internal/telemetry"
+	"github.com/vanthao03596/bodego/api/internal/postgres"
+	"github.com/vanthao03596/bodego/api/internal/telemetry"
 )
 
 func main() {

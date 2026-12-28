@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/pricing"
+	"github.com/vanthao03596/bodego/api/internal/pricing"
 )
 
 type Store struct {

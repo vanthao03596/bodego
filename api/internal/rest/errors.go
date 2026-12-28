@@ -10,7 +10,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/store"
 )
 
 // Invalid is a 422 that points at one field of the request body.

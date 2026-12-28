@@ -3,7 +3,7 @@ package order
 import (
 	"testing"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/postgres/pgtest"
+	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
 )
 
 // balances says in its own way what the view order_balance says. Whoever changes one has to change

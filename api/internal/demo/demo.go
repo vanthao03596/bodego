@@ -14,7 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/vanthao03596/tanstack-admin/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/store"
 )
 
 // ErrNotEmpty protects a real shop from demo data.

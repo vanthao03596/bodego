@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/postgres/pgtest"
-	"github.com/vanthao03596/tanstack-admin/api/internal/pricing"
+	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
+	"github.com/vanthao03596/bodego/api/internal/pricing"
 )
 
 const openCart = "c0000000-0000-4000-8000-000000000001" // giỏ đang mở trong demo_data.sql: 3 áo M

@@ -14,7 +14,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/vanthao03596/tanstack-admin/api/internal/httpapi"
+	"github.com/vanthao03596/bodego/api/internal/httpapi"
 	"golang.org/x/oauth2"
 )
 

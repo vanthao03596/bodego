@@ -3,8 +3,8 @@ package postgres_test
 import (
 	"testing"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/postgres"
-	"github.com/vanthao03596/tanstack-admin/api/internal/postgres/pgtest"
+	"github.com/vanthao03596/bodego/api/internal/postgres"
+	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
 )
 
 // The other tests copy a database that an earlier run may have migrated, so only

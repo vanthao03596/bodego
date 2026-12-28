@@ -7,7 +7,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/config"
+	"github.com/vanthao03596/bodego/api/internal/config"
 )
 
 type storeCart struct {

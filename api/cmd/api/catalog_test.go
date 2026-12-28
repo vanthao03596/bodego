@@ -16,7 +16,7 @@ import (
 	"uuid"
 
 	"github.com/riverqueue/river"
-	"github.com/vanthao03596/tanstack-admin/api/internal/catalog"
+	"github.com/vanthao03596/bodego/api/internal/catalog"
 )
 
 func TestSearchIgnoresAccents(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"uuid"
 
 	"github.com/riverqueue/river"
-	"github.com/vanthao03596/tanstack-admin/api/internal/order"
+	"github.com/vanthao03596/bodego/api/internal/order"
 )
 
 type stockDetail struct {

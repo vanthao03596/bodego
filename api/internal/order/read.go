@@ -6,9 +6,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
-	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
-	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/customer"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
 // Row is an order in the list.

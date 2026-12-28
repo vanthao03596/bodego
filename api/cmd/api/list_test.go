@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/vanthao03596/tanstack-admin/api/internal/customer"
-	"github.com/vanthao03596/tanstack-admin/api/internal/inventory"
-	"github.com/vanthao03596/tanstack-admin/api/internal/order"
+	"github.com/vanthao03596/bodego/api/internal/customer"
+	"github.com/vanthao03596/bodego/api/internal/inventory"
+	"github.com/vanthao03596/bodego/api/internal/order"
 )
 
 // checkLists reads the long lists of the demo shop page by page: every row comes

@@ -1,4 +1,4 @@
-module github.com/vanthao03596/tanstack-admin/api
+module github.com/vanthao03596/bodego/api
 
 go 1.27.0
 

@@ -17,10 +17,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
-	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
-	"github.com/vanthao03596/tanstack-admin/api/internal/auth/fakeidp"
-	"github.com/vanthao03596/tanstack-admin/api/internal/config"
-	"github.com/vanthao03596/tanstack-admin/api/internal/postgres/pgtest"
+	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/auth/fakeidp"
+	"github.com/vanthao03596/bodego/api/internal/config"
+	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
 )
 
 // testApp is the whole API, wired as in production, with a real database and a
