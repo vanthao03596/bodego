@@ -14,8 +14,9 @@ pnpm lint       # oxlint; pnpm lint:fix applies the safe fixes
 pnpm format     # oxfmt; pnpm format:check only reports
 ```
 
-GitHub runs the lint, the format check, the tests and the build on every pull request. For a change in
-`api/`, run `make test` and `make lint` there; for one in `storefront/`, the same `pnpm` commands there.
+GitHub runs the lint, the format check, the tests and the build on every pull request, for the panel, for
+`api/` and for `storefront/`. `pnpm check` here runs the same for the parts that your branch changes, one
+at a time, and skips files that passed in the last day.
 
 The website uses the API's public routes under `/v1/store`, in `api/internal/storefront`, which need no
 login: whatever they return, anyone can read.
