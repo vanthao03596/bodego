@@ -3,11 +3,11 @@ import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-rout
 import { Suspense, useState } from 'react'
 import { z } from 'zod'
 
-import { Button } from '../../../components/button'
 import { PlusIcon } from '../../../components/icons'
 import { ButtonLink } from '../../../components/links'
 import { RecordField } from '../../../components/form-fields'
 import { FilterChips, ListToolbar } from '../../../components/list'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../../components/menu'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { allCategoriesQuery } from '../../../features/categories/api'
@@ -22,6 +22,7 @@ import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { productsResource } from '../../../features/products/api'
 import { columns } from './-components/columns'
+import { ProductSheetDialog } from './-components/product-sheet-dialog'
 import { SpecSheetDialog } from './-components/spec-sheet-dialog'
 
 /*
@@ -57,7 +58,8 @@ function ProductsLayout() {
   const { data: channels } = useQuery(allChannelsQuery)
   const { data: categories } = useQuery(allCategoriesQuery)
   const canEdit = useCan('products.edit')
-  const [filling, setFilling] = useState(false)
+  const [importing, setImporting] = useState<'products' | 'specs' | null>(null)
+  const close = () => setImporting(null)
   return (
     <div className="space-y-page">
       <PageHeader
@@ -65,7 +67,17 @@ function ProductsLayout() {
         actions={
           canEdit && (
             <>
-              <Button onClick={() => setFilling(true)}>Nhập thông số</Button>
+              <Menu>
+                <MenuTrigger>Nhập từ Excel</MenuTrigger>
+                <MenuContent>
+                  <MenuItem value="products" onSelect={() => setImporting('products')}>
+                    Sản phẩm mới
+                  </MenuItem>
+                  <MenuItem value="specs" onSelect={() => setImporting('specs')}>
+                    Thông số của sản phẩm
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
               <ButtonLink to="/products/new" variant="primary">
                 <PlusIcon />
                 Thêm sản phẩm
@@ -114,9 +126,17 @@ function ProductsLayout() {
         />
       </ListToolbar>
       <Outlet />
-      {filling && (
+      {importing && (
         <Suspense>
-          <SpecSheetDialog categoryId={categoryId} onClose={() => setFilling(false)} />
+          {importing === 'specs' ? (
+            <SpecSheetDialog categoryId={categoryId} onClose={close} />
+          ) : (
+            <ProductSheetDialog
+              // The new ones first, whatever the list was filtered by.
+              onAdded={() => void navigate({ search: { sort: 'id', dir: 'desc' } })}
+              onClose={close}
+            />
+          )}
         </Suspense>
       )}
     </div>

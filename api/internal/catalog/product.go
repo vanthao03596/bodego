@@ -229,6 +229,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 
 	registerBatch(api, pool, refresh)
 	registerSpecSheets(api, pool, refresh)
+	registerProductSheets(api, pool, refresh)
 
 	rest.Handle(api, http.MethodPost, "/v1/products", "Add a product", func(ctx context.Context, in *rest.Input[ProductFields]) (*rest.Output[Product], error) {
 		if in.Body.Variants == nil {
@@ -369,8 +370,6 @@ func deleteVariants(ctx context.Context, tx pgx.Tx, productID int64, keep []int6
 
 // saveVariants makes the product's options and variants equal to the given ones.
 // Variants keep their ID, and with it their stock, sales and price-list prices.
-// Statements go in batches, so that many variants don't each wait for the
-// database a few times. The first one that fails, in order, is the error.
 func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Option, variants []Variant) error {
 	keep := []int64{}
 	for _, v := range variants {
@@ -412,55 +411,82 @@ func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Opt
 	if _, err := tx.Exec(ctx, `DELETE FROM product_option WHERE product_id = $1 AND name <> ALL ($2)`, productID, names); err != nil {
 		return err
 	}
-	optionIDs := make([]int64, len(options))
+	// Free every SKU first, so two variants can swap theirs.
+	if _, err := tx.Exec(ctx, `UPDATE inventory_item SET sku = NULL
+		WHERE id IN (SELECT inventory_item_id FROM product_variant WHERE product_id = $1)`, productID); err != nil {
+		return err
+	}
+	return writeVariants(ctx, tx, 0, productParts{productID, options, variants})
+}
+
+// productParts are the options and variants of one product.
+type productParts struct {
+	id       int64
+	options  []Option
+	variants []Variant
+}
+
+// writeVariants saves the options and variants of products, after what they no longer
+// have is gone. First stock goes to the location, or for 0 to the one that orders ship
+// from first. Statements go in batches, so that many variants don't each wait for the
+// database a few times. The first one that fails, in order, is the error.
+func writeVariants(ctx context.Context, tx pgx.Tx, location int64, products ...productParts) error {
+	optionIDs := make([][]int64, len(products))
 	batch := &pgx.Batch{}
-	for i, o := range options {
-		batch.Queue(`INSERT INTO product_option AS o (product_id, name, position, display) VALUES ($1, $2, $3, coalesce(nullif($4, ''), 'buttons'))
-			ON CONFLICT (product_id, name) DO UPDATE SET position = EXCLUDED.position, display = coalesce(nullif($4, ''), o.display) RETURNING id`,
-			productID, o.Name, i+1, o.Display).QueryRow(scan(&optionIDs[i]))
+	for n, p := range products {
+		optionIDs[n] = make([]int64, len(p.options))
+		for i, o := range p.options {
+			batch.Queue(`INSERT INTO product_option AS o (product_id, name, position, display) VALUES ($1, $2, $3, coalesce(nullif($4, ''), 'buttons'))
+				ON CONFLICT (product_id, name) DO UPDATE SET position = EXCLUDED.position, display = coalesce(nullif($4, ''), o.display) RETURNING id`,
+				p.id, o.Name, i+1, o.Display).QueryRow(scan(&optionIDs[n][i]))
+		}
 	}
 	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 		return err
 	}
-	valueIDs := make([][]int64, len(options))
+	valueIDs := make([][][]int64, len(products))
 	batch = &pgx.Batch{}
-	for i, o := range options {
-		batch.Queue(`DELETE FROM product_option_value WHERE option_id = $1 AND name <> ALL ($2)`, optionIDs[i], o.Values)
-		valueIDs[i] = make([]int64, len(o.Values))
-		for j, value := range o.Values {
-			batch.Queue(`INSERT INTO product_option_value (option_id, name, position) VALUES ($1, $2, $3)
-				ON CONFLICT (option_id, name) DO UPDATE SET position = EXCLUDED.position RETURNING id`, optionIDs[i], value, j+1).QueryRow(scan(&valueIDs[i][j]))
+	for n, p := range products {
+		valueIDs[n] = make([][]int64, len(p.options))
+		for i, o := range p.options {
+			batch.Queue(`DELETE FROM product_option_value WHERE option_id = $1 AND name <> ALL ($2)`, optionIDs[n][i], o.Values)
+			valueIDs[n][i] = make([]int64, len(o.Values))
+			for j, value := range o.Values {
+				batch.Queue(`INSERT INTO product_option_value (option_id, name, position) VALUES ($1, $2, $3)
+					ON CONFLICT (option_id, name) DO UPDATE SET position = EXCLUDED.position RETURNING id`, optionIDs[n][i], value, j+1).QueryRow(scan(&valueIDs[n][i][j]))
+			}
 		}
 	}
 	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 		return err
 	}
 
-	// Free every SKU first, so two variants can swap theirs.
-	if _, err := tx.Exec(ctx, `UPDATE inventory_item SET sku = NULL
-		WHERE id IN (SELECT inventory_item_id FROM product_variant WHERE product_id = $1)`, productID); err != nil {
-		return err
-	}
-	saved := make([]savedVariant, len(variants))
+	saved := make([][]savedVariant, len(products))
 	batch = &pgx.Batch{}
-	for i, v := range variants {
-		queueVariant(ctx, batch, productID, i+1, v, &saved[i])
+	for n, p := range products {
+		saved[n] = make([]savedVariant, len(p.variants))
+		for i, v := range p.variants {
+			queueVariant(ctx, batch, p.id, i+1, v, location, &saved[n][i])
+		}
 	}
 	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 		return err
 	}
 	actor := auth.User(ctx).ID
 	batch = &pgx.Batch{}
-	for i, v := range variants {
-		if saved[i].resumed { // Orders didn't touch its stock in the meantime.
-			batch.Queue(`SELECT resume_tracking($1, $2)`, saved[i].item, actor)
-		}
-		if saved[i].location != 0 {
-			batch.Queue(`SELECT move_stock(gen_random_uuid(), $1, $2, $3::integer, 0, 'initial', NULL, NULL, $4)`, saved[i].location, saved[i].item, v.InitialStock, actor)
-		}
-		for j, value := range v.OptionValues {
-			batch.Queue(`INSERT INTO variant_option_value (product_id, variant_id, option_id, option_value_id) VALUES ($1, $2, $3, $4)`,
-				productID, saved[i].id, optionIDs[j], valueIDs[j][slices.Index(options[j].Values, value)])
+	for n, p := range products {
+		for i, v := range p.variants {
+			now := saved[n][i]
+			if now.resumed { // Orders didn't touch its stock in the meantime.
+				batch.Queue(`SELECT resume_tracking($1, $2)`, now.item, actor)
+			}
+			if now.location != 0 {
+				batch.Queue(`SELECT move_stock(gen_random_uuid(), $1, $2, $3::integer, 0, 'initial', NULL, NULL, $4)`, now.location, now.item, v.InitialStock, actor)
+			}
+			for j, value := range v.OptionValues {
+				batch.Queue(`INSERT INTO variant_option_value (product_id, variant_id, option_id, option_value_id) VALUES ($1, $2, $3, $4)`,
+					p.id, now.id, optionIDs[n][j], valueIDs[n][j][slices.Index(p.options[j].Values, value)])
+			}
 		}
 	}
 	return tx.SendBatch(ctx, batch).Close()
@@ -478,7 +504,7 @@ type savedVariant struct {
 	location int64 // Where its first stock goes, if it has any.
 }
 
-func queueVariant(ctx context.Context, batch *pgx.Batch, productID int64, position int, v Variant, saved *savedVariant) {
+func queueVariant(ctx context.Context, batch *pgx.Batch, productID int64, position int, v Variant, location int64, saved *savedVariant) {
 	title := "Default Title"
 	if len(v.OptionValues) > 0 {
 		title = strings.Join(v.OptionValues, " / ")
@@ -506,8 +532,7 @@ func queueVariant(ctx context.Context, batch *pgx.Batch, productID int64, positi
 	if !v.Tracked || v.InitialStock == 0 {
 		return
 	}
-	// First stock goes to the location that orders ship from first.
-	batch.Queue(`SELECT id FROM location ORDER BY priority, id LIMIT 1`).QueryRow(func(row pgx.Row) error {
+	batch.Queue(`SELECT id FROM location WHERE $1::bigint = 0 OR id = $1 ORDER BY priority, id LIMIT 1`, location).QueryRow(func(row pgx.Row) error {
 		if !auth.Can(ctx, auth.InventoryAdjust) {
 			return huma.Error403Forbidden("Vai trò của bạn không được nhập tồn kho. Hãy để trống số lượng ban đầu.")
 		}
