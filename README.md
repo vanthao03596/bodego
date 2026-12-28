@@ -1,4 +1,4 @@
-# Online shop
+# Bodego
 
 **Everything a shop in Vietnam needs to sell online: a website for its customers, a panel for its
 staff, and the Go API behind both.**
@@ -16,7 +16,8 @@ staff, and the Go API behind both.**
 | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | ![An order with its parcel, payment, customer, profit and history](.github/images/order.webp) | ![A product with its colors, sizes, delivery date and return period](.github/images/website.webp) |
 
-The panel and the website are in Vietnamese. The code and its documentation are in English.
+A bodega is the small shop on the corner, and this one runs on Go. The panel and the website are in
+Vietnamese; the code and its documentation are in English.
 
 > [!NOTE]
 > This is still being developed and hasn't run a live shop yet. See [what's missing](#not-there-yet).
@@ -26,8 +27,8 @@ The panel and the website are in Vietnamese. The code and its documentation are 
 You need Node 24, pnpm, Go 1.27, make, and Docker running.
 
 ```sh
-git clone https://github.com/vanthao03596/tanstack-admin.git
-cd tanstack-admin/api
+git clone https://github.com/vanthao03596/tanstack-admin.git bodego
+cd bodego/api
 make demo       # once: a database with example products, customers and orders
 make run        # the API, on http://localhost:8080
 ```
