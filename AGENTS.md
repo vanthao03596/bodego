@@ -1,5 +1,8 @@
 # Agent notes
 
+Before changing the panel (`src/`), read [CONTRIBUTING.md](CONTRIBUTING.md): where things go, and how
+data, forms, colors and spacing work. For the API, read [api/README.md](api/README.md).
+
 ## ui-sdk
 
 - Before using ui-sdk, follow the `ui-sdk` skill if it's installed, and read
