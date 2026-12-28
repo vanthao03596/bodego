@@ -886,6 +886,7 @@
   "Mở rộng menu": "Expand the menu",
   "Thu gọn menu": "Collapse the menu",
   "Đăng xuất": "Sign out",
+  "Tài khoản của {name}": "Account of {name}",
   "Chính": "Main",
   "{count} đơn chờ giao": "{count} {count:order|orders} to ship",
 
@@ -1860,7 +1861,7 @@
   "Sau khi lưu, hãy xem lại trang": "After saving, check the pages",
   "và": "and",
   "Ngôn ngữ": "Language",
-  "Dùng trên trang bán hàng, trong email và phiếu giao hàng. Tên sản phẩm, danh mục và cách giao vẫn hiện như bạn đã nhập.": "Used on the website, in emails and on packing slips. Names of products, categories and shipping methods stay as you typed them.",
+  "Dùng trên trang bán hàng, trong email và phiếu giao hàng. Tên sản phẩm, danh mục và cách giao vẫn hiện như bạn đã nhập. Trang quản trị cũng dùng ngôn ngữ này cho nhân viên chưa chọn ngôn ngữ của mình.": "Used on the website, in emails and on packing slips. Names of products, categories and shipping methods stay as you typed them. The panel is in it too for staff who haven't chosen their own.",
   "Múi giờ của cửa hàng": "The shop's time zone",
   "Quyết định một ngày bắt đầu lúc nào trong báo cáo và bộ lọc, và giờ bạn nhập cho khuyến mãi.": "Decides when a day starts in reports and filters, and what the times you enter for discounts mean.",
   "Sau khi lưu, báo cáo cũ cũng được chia lại theo ngày của múi giờ mới. Khuyến mãi và lịch đăng bán đã hẹn vẫn chạy đúng thời điểm cũ, nên giờ hiển thị của chúng sẽ khác.": "After saving, old reports are split by the days of the new time zone too. Discounts and sale dates still start at the same moment as before, so they will show another time.",

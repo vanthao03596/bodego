@@ -36,6 +36,7 @@ func init() {
 func NewAPI(mux *http.ServeMux, title, version string, components *huma.Components, middleware ...Middleware) huma.API {
 	cfg := huma.DefaultConfig(title, version)
 	cfg.CreateHooks = nil // Don't add a "$schema" field to every response.
+	cfg.Transformers = []huma.Transformer{translate}
 	cfg.Components.Schemas = huma.NewMapRegistry("#/components/schemas/", schemaName)
 	cfg.Components.SecuritySchemes = components.SecuritySchemes
 	api := humago.New(mux, cfg)

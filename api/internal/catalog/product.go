@@ -4,6 +4,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -336,7 +337,7 @@ func checkVariants(options []Option, variants []Variant) error {
 		}
 		names[o.Name] = true
 		if len(slices.Compact(slices.Sorted(slices.Values(o.Values)))) != len(o.Values) {
-			return rest.Invalid("options", "Phân loại "+o.Name+" có hai giá trị trùng nhau.")
+			return rest.Invalid("options", fmt.Sprintf("Phân loại %s có hai giá trị trùng nhau.", o.Name))
 		}
 	}
 	seen := map[string]bool{}
@@ -346,7 +347,7 @@ func checkVariants(options []Option, variants []Variant) error {
 		}
 		for i, value := range v.OptionValues {
 			if !slices.Contains(options[i].Values, value) {
-				return rest.Invalid("variants", value+" không phải là giá trị của "+options[i].Name+".")
+				return rest.Invalid("variants", fmt.Sprintf("%s không phải là giá trị của %s.", value, options[i].Name))
 			}
 		}
 		key := strings.Join(v.OptionValues, "\x00")

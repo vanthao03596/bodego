@@ -95,6 +95,7 @@ type Person struct {
 	Role        string
 	IsAdmin     bool
 	Permissions []string
+	Language    string // The one they chose, or the shop's.
 }
 
 // Can tells whether someone's role lets them do this.

@@ -1,5 +1,6 @@
-// Package text has what customers read, in the language of the shop. The code says it in Vietnamese. Every
-// other language has a file, which finds its words by the Vietnamese ones.
+// Package text has what people read: customers in the language of the shop, and staff in the one that they
+// chose. The code says it in Vietnamese. Every other language has a file, which finds its words by the
+// Vietnamese ones.
 package text
 
 import (
@@ -11,8 +12,7 @@ import (
 // Language is an ISO 639-1 code.
 type Language string
 
-// The languages a shop can talk to its customers in. The website has a file for each of them too:
-// storefront/src/messages.
+// The website and the panel have a file for each of them too: storefront/src/messages and src/lib/text.
 const (
 	Vietnamese Language = "vi"
 	English    Language = "en"

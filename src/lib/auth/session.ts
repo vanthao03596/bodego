@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { appConfig } from '../../config/app'
+import { languages } from '../text'
 import type { Permission } from './permissions'
 
 /*
@@ -19,6 +20,8 @@ export const sessionUserSchema = z.object({
   /** May manage staff and roles. */
   admin: z.boolean(),
   permissions: z.array(z.string()),
+  /** What they read the panel in: the shop's language until they choose. */
+  language: z.enum(languages),
 })
 export type SessionUser = z.infer<typeof sessionUserSchema>
 

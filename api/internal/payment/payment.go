@@ -7,6 +7,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"html/template"
 	"log/slog"
 	"net/http"
@@ -360,7 +361,7 @@ func (s *Service) payBack(ctx context.Context, tx pgx.Tx, order int64, outside b
 		var refused *Refused
 		switch {
 		case errors.As(err, &refused):
-			return rest.Conflict("Cổng thanh toán không hoàn được tiền: “" + refused.Reason + "” Chưa có gì được ghi lại.")
+			return rest.Conflict(fmt.Sprintf("Cổng thanh toán không hoàn được tiền: “%s” Chưa có gì được ghi lại.", refused.Reason))
 		case err != nil:
 			slog.ErrorContext(ctx, "refund through the gateway", "order", order, "err", err)
 			return rest.Conflict("Chưa hoàn được tiền vì cổng thanh toán không trả lời. Hãy thử lại với đúng số tiền này sau ít phút.")

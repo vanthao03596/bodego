@@ -6,9 +6,11 @@ import { ButtonAnchor } from '../components/links'
 import { Spinner } from '../components/ui'
 import { appConfig, pageTitle } from '../config/app'
 import { homeLink } from '../config/navigation'
+import { http } from '../lib/api/http'
 import { auth, useSessionUser } from '../lib/auth/auth'
 import { safeRedirectPath } from '../lib/routing'
-import { t } from '../lib/text'
+import { languages, t } from '../lib/text'
+import { rememberedLanguage, startIn } from '../lib/text/remembered'
 
 const loginErrors = {
   failed: t('Đăng nhập không thành công. Hãy thử lại.'),
@@ -24,11 +26,21 @@ const loginSearchSchema = z.object({
   error: z.enum(['failed', 'no_access']).optional().catch(undefined),
 })
 
+/** On a device that nobody has read the panel on yet. */
+async function startInShopLanguage() {
+  if (rememberedLanguage()) return
+  const shop = z.object({ language: z.enum(languages) })
+  await http.get('/language', shop, { public: true }).then(
+    ({ language }) => startIn(language),
+    () => {}, // Then it's in Vietnamese.
+  )
+}
+
 export const Route = createFileRoute('/login')({
   validateSearch: loginSearchSchema,
   beforeLoad: async ({ context, search }) => {
     await context.auth.load()
-    if (!context.auth.isAuthenticated()) return
+    if (!context.auth.isAuthenticated()) return startInShopLanguage()
     const destination = safeRedirectPath(search.redirect)
     throw destination
       ? redirect({ href: destination, replace: true })

@@ -84,7 +84,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in ZoneFields) error {
 			if r.City != "*" {
 				state, ok := address.State(r.Country, r.City)
 				if !ok {
-					return rest.Invalid("regions", r.City+" không có trong danh sách bang, tỉnh của nước này.")
+					return rest.Invalid("regions", fmt.Sprintf("%s không có trong danh sách bang, tỉnh của nước này.", r.City))
 				}
 				r.City = state
 			}
@@ -114,7 +114,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in ZoneFields) error {
 	}
 	for _, m := range *in.Methods {
 		if m.MinDays != nil && m.MaxDays != nil && *m.MaxDays < *m.MinDays {
-			return rest.Invalid("methods", m.Name+": thời gian giao chậm nhất ngắn hơn thời gian nhanh nhất.")
+			return rest.Invalid("methods", fmt.Sprintf("%s: thời gian giao chậm nhất ngắn hơn thời gian nhanh nhất.", m.Name))
 		}
 		if err := saveMethod(ctx, tx, id, m); err != nil {
 			return err
@@ -161,7 +161,7 @@ func saveMethod(ctx context.Context, tx pgx.Tx, zone int64, m Method) error {
 			r.FromValue = 0
 		}
 		if seen[r.FromValue] {
-			return rest.Invalid("methods", m.Name+": hai mức giá bắt đầu từ cùng một giá trị.")
+			return rest.Invalid("methods", fmt.Sprintf("%s: hai mức giá bắt đầu từ cùng một giá trị.", m.Name))
 		}
 		seen[r.FromValue] = true
 		if _, err := tx.Exec(ctx, `INSERT INTO shipping_rate (method_id, from_value, price) VALUES ($1, $2, $3)`, m.ID, r.FromValue, r.Price); err != nil {

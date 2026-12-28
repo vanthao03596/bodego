@@ -18,6 +18,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
 // Staff add many products at once from an Excel file. The panel makes the file and
@@ -149,6 +150,10 @@ func importProducts(ctx context.Context, tx pgx.Tx, in ProductSheet, refresh fun
 	slices.SortStableFunc(s.result.Problems, func(a, b ProductSheetProblem) int { return cmp.Compare(a.Line, b.Line) })
 	s.result.ProblemCount = len(s.result.Problems)
 	s.result.Problems = s.result.Problems[:min(maxListed, len(s.result.Problems))]
+	for i := range s.result.Problems {
+		p := &s.result.Problems[i]
+		p.Message = text.Of(ctx).Translate(p.Message)
+	}
 
 	categories, err := s.readCategories(ctx, tx, products)
 	if err != nil {
@@ -464,7 +469,11 @@ func (s *productSheet) checkSKUs(ctx context.Context, tx pgx.Tx, products []*new
 	for _, p := range products {
 		for _, r := range p.rows {
 			if title, ok := used[r.SKU]; ok && lines[r.SKU] == r.Line {
-				s.problem(p, r.Line, "sku", fmt.Sprintf("“%s” đã dùng cho %s.", shorten(r.SKU), cmp.Or(title, "sản phẩm khác")))
+				message := fmt.Sprintf("“%s” đã dùng cho %s.", shorten(r.SKU), title)
+				if title == "" {
+					message = fmt.Sprintf("“%s” đã dùng cho sản phẩm khác.", shorten(r.SKU))
+				}
+				s.problem(p, r.Line, "sku", message)
 			}
 		}
 	}

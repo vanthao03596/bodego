@@ -6,7 +6,6 @@ import type { ComponentProps, ReactNode } from 'react'
 import { Button } from '../../../components/button'
 import { SettingsIcon, SidebarIcon, SignOutIcon } from '../../../components/icons'
 import { buttonLook } from '../../../components/styles'
-import { Avatar } from '../../../components/ui'
 import { appConfig } from '../../../config/app'
 import { homeLink, navigationFor } from '../../../config/navigation'
 import { orderCountsQuery } from '../../../features/orders/api'
@@ -14,6 +13,7 @@ import { allows } from '../../../lib/auth/session'
 import type { SessionUser } from '../../../lib/auth/session'
 import { formatCount } from '../../../lib/format'
 import { cn } from '../../../lib/utils'
+import { AccountMenu } from './account-menu'
 import { GlobalSearch } from './global-search'
 import { t } from '../../../lib/text'
 
@@ -64,13 +64,10 @@ export function Sidebar({ user, collapsed, onToggle }: SidebarProps) {
       <div
         className={cn(
           'flex items-center gap-2 border-t border-border pt-3',
-          collapsed ? 'flex-col' : 'pl-1',
+          collapsed && 'flex-col',
         )}
       >
-        <Avatar name={user.name} />
-        {!collapsed && (
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">{user.name}</span>
-        )}
+        <AccountMenu user={user} collapsed={collapsed} />
         <SignOutButton>
           <span className="sr-only">{t('Đăng xuất')}</span>
         </SignOutButton>

@@ -63,7 +63,7 @@ func Find[T any](ctx context.Context, db DB, q ListQuery, list List) (Page[T], e
 	page := Page[T]{Page: q.Page, PageSize: q.PageSize}
 	column, ok := list.Sorts[q.Sort]
 	if !ok {
-		return page, huma.Error422UnprocessableEntity("Không sắp xếp được danh sách theo " + q.Sort)
+		return page, huma.Error422UnprocessableEntity(fmt.Sprintf("Không sắp xếp được danh sách theo %s", q.Sort))
 	}
 	dir := "ASC"
 	if q.Dir == "desc" {

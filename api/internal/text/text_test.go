@@ -13,24 +13,12 @@ import (
 	"testing"
 )
 
-// readers are the packages whose words customers read.
-var readers = []string{"address", "email", "payment", "phone", "storefront"}
+// unread are the packages with Vietnamese that nobody reads in another language: the example shop, which is
+// one in Vietnam, and errors that others find words for.
+var unread = []string{"demo", "pricing", "store"}
 
-// staffOnly are in them too, but only the panel shows them.
-var staffOnly = []string{
-	"Thanh toán trực tuyến đang tắt.",
-	"Đơn hàng này không còn khoản nào phải thu.",
-	"Cổng thanh toán không biết khoản tiền này. Hãy trả lại bằng cách khác.",
-	"Cổng thanh toán không hoàn được tiền: “",
-	"” Chưa có gì được ghi lại.",
-	"Chưa hoàn được tiền vì cổng thanh toán không trả lời. Hãy thử lại với đúng số tiền này sau ít phút.",
-	"Bật ít nhất một cách thanh toán, nếu không khách không đặt hàng được.",
-	"Chưa nối cổng thanh toán nên chưa bật được.",
-	"Viết cho khách biết chuyển tiền vào đâu.",
-	"Chọn ngân hàng nhận tiền.",
-	"Nhập số tài khoản nhận tiền.",
-	"Số tài khoản chỉ có chữ số hoặc chữ không dấu, tối đa 19 ký tự.",
-}
+// understood are what staff may write in a file, not something that the code says.
+var understood = []string{"có", "không", "màu", "màu sắc"}
 
 var (
 	accents = regexp.MustCompile(`[À-ỹ]`)
@@ -42,14 +30,21 @@ var (
 func words(t *testing.T, known map[string]string) map[string]string {
 	t.Helper()
 	found := map[string]string{}
-	for _, name := range readers {
-		files, err := filepath.Glob("../" + name + "/*")
-		if err != nil || len(files) == 0 {
-			t.Fatal(name, err)
+	packages, err := os.ReadDir("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range packages {
+		if slices.Contains(unread, p.Name()) {
+			continue
+		}
+		files, err := filepath.Glob("../" + p.Name() + "/*")
+		if err != nil {
+			t.Fatal(err)
 		}
 		for _, file := range files {
 			add := func(text string) {
-				if _, ok := known[text]; (ok || accents.MatchString(text)) && !slices.Contains(staffOnly, text) {
+				if _, ok := known[text]; (ok || accents.MatchString(text)) && !slices.Contains(understood, text) {
 					found[text] = file
 				}
 			}
@@ -86,7 +81,7 @@ func words(t *testing.T, known map[string]string) map[string]string {
 	return found
 }
 
-// Nothing that customers read may stay in Vietnamese in a shop that speaks another language.
+// Nothing may stay in Vietnamese for customers or staff who read another language.
 func TestEverythingIsTranslated(t *testing.T) {
 	for language, translated := range others {
 		found := words(t, translated)
@@ -113,6 +108,35 @@ func TestSay(t *testing.T) {
 		t.Error(m, m.In(English))
 	}
 	if got := English.Say("Chưa ai dịch %s", "100%"); got != "Chưa ai dịch 100%" {
+		t.Error(got)
+	}
+}
+
+// Every sentence with verbs is found again once it's finished, whatever other sentences look like it.
+func TestTranslate(t *testing.T) {
+	for language, words := range others {
+		for vietnamese := range words {
+			var args []any
+			for i, v := range verbs.FindAllString(vietnamese, -1) {
+				switch {
+				case strings.HasSuffix(v, "d"):
+					args = append(args, 7*(i+1))
+				case i == 0:
+					args = append(args, "1.200")
+				default:
+					args = append(args, "Áo thun, đỏ")
+				}
+			}
+			said, want := Vietnamese.Say(vietnamese, args...), language.Say(vietnamese, args...)
+			if got := language.Translate(said); got != want {
+				t.Errorf("%q is %q instead of %q", said, got, want)
+			}
+			if got := Vietnamese.Translate(said); got != said {
+				t.Error(got)
+			}
+		}
+	}
+	if got := English.Translate("Chưa ai dịch 100%"); got != "Chưa ai dịch 100%" {
 		t.Error(got)
 	}
 }

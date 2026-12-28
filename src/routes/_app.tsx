@@ -12,8 +12,8 @@ import { useState } from 'react'
 
 import { CloseIcon, MenuIcon } from '../components/icons'
 import { buttonLook } from '../components/styles'
-import { Avatar } from '../components/ui'
 import { appConfig } from '../config/app'
+import { AccountMenu } from './_app/-components/account-menu'
 import { GlobalSearch } from './_app/-components/global-search'
 import {
   Navigation,
@@ -148,7 +148,7 @@ function MobileMenu({ user }: { user: SessionUser }) {
 function UserMenu({ user }: { user: SessionUser }) {
   return (
     <div className="ml-auto flex items-center gap-2">
-      <Avatar name={user.name} />
+      <AccountMenu user={user} collapsed />
       <SignOutButton className="flush-r">
         <span className="sr-only sm:not-sr-only">{t('Đăng xuất')}</span>
       </SignOutButton>

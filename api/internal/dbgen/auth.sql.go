@@ -106,9 +106,11 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT users.id, users.email, users.name, staff_role.name AS role, staff_role.is_admin, staff_role.permissions FROM sessions
+SELECT users.id, users.email, users.name, staff_role.name AS role, staff_role.is_admin, staff_role.permissions,
+    COALESCE(users.language, regional_setting.language) AS language FROM sessions
 JOIN users ON users.id = sessions.user_id
 JOIN staff_role ON staff_role.id = users.role_id
+CROSS JOIN regional_setting
 WHERE sessions.token_hash = $1 AND sessions.expires_at > now() AND users.status = 'active'
 `
 
@@ -119,6 +121,7 @@ type GetSessionUserRow struct {
 	Role        string
 	IsAdmin     bool
 	Permissions []string
+	Language    string
 }
 
 func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSessionUserRow, error) {
@@ -131,8 +134,23 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 		&i.Role,
 		&i.IsAdmin,
 		&i.Permissions,
+		&i.Language,
 	)
 	return i, err
+}
+
+const setUserLanguage = `-- name: SetUserLanguage :exec
+UPDATE users SET language = $1::text WHERE id = $2
+`
+
+type SetUserLanguageParams struct {
+	Language string
+	ID       int64
+}
+
+func (q *Queries) SetUserLanguage(ctx context.Context, arg SetUserLanguageParams) error {
+	_, err := q.db.Exec(ctx, setUserLanguage, arg.Language, arg.ID)
+	return err
 }
 
 const signInKnownUser = `-- name: SignInKnownUser :one

@@ -5,8 +5,17 @@ import { http } from '../api/http'
 import type { Permission } from './permissions'
 import { SESSION_KEY, allows, session, sessionUserSchema } from './session'
 import { t } from '../text'
+import type { Language } from '../text'
+import { readIn, startIn } from '../text/remembered'
 
 let loading: Promise<void> | undefined
+
+/** At the start of a page, which may still be in the language of someone else. */
+async function loadUser() {
+  await fetchUser()
+  const user = session.get()
+  if (user) await startIn(user.language)
+}
 
 async function fetchUser() {
   try {
@@ -23,7 +32,7 @@ export const auth = {
   isAuthenticated: () => session.get() !== null,
   /** Finds out who is signed in. Asks the API once; after that, `session` keeps up by itself. */
   load() {
-    loading ??= fetchUser().catch((error: unknown) => {
+    loading ??= loadUser().catch((error: unknown) => {
       loading = undefined // Try again next time.
       throw error
     })
@@ -40,6 +49,11 @@ export const auth = {
     }
     if (!response.ok) throw new ApiError(t('Chưa đăng xuất được. Hãy thử lại.'), response.status)
     session.set(null)
+  },
+  /** Their own language, on every device. The page loads again in it. */
+  async speak(language: Language) {
+    await http.patch('/me', sessionUserSchema, { body: { language } })
+    await readIn(language)
   },
   /** The API said the session is over. */
   expire: () => session.set(null),

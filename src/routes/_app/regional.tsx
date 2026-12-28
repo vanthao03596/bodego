@@ -168,7 +168,7 @@ function RegionalPage() {
             <FormSelectField
               label={t('Ngôn ngữ cho khách')}
               hint={t(
-                'Dùng trên trang bán hàng, trong email và phiếu giao hàng. Tên sản phẩm, danh mục và cách giao vẫn hiện như bạn đã nhập.',
+                'Dùng trên trang bán hàng, trong email và phiếu giao hàng. Tên sản phẩm, danh mục và cách giao vẫn hiện như bạn đã nhập. Trang quản trị cũng dùng ngôn ngữ này cho nhân viên chưa chọn ngôn ngữ của mình.',
               )}
               options={languageOptions}
               control={control}
