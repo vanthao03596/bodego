@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 
 import {
+  emailProblem,
   formatFee,
   formatMinutes,
   formatMoney,
@@ -37,6 +38,21 @@ test('phone numbers', () => {
   expect(phoneProblem('0123456789')).toBe('Không có đầu số này. Kiểm tra lại số điện thoại.')
   expect(phoneProblem('090a234567')).toBe('Số điện thoại chỉ có chữ số.')
   expect(formatPhone('+84901234567')).toBe('0901 234 567')
+})
+
+test('email addresses', () => {
+  expect(emailProblem(' ')).toBeUndefined()
+  expect(emailProblem(' an.nguyen+shop@mail.example.vn ')).toBeUndefined()
+  expect(emailProblem('an.gmail.com')).toBe('Email còn thiếu @. Sửa lại hoặc để trống.')
+  for (const wrong of [
+    'an@gmail',
+    'an@gmail.',
+    'an@@gmail.com',
+    'an nguyen@gmail.com',
+    '@gmail.com',
+  ]) {
+    expect(emailProblem(wrong)).toBe('Email này chưa đúng. Sửa lại hoặc để trống.')
+  }
 })
 
 test('filters survive the trip through the address', () => {

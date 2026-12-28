@@ -464,6 +464,16 @@ const eventTexts: Record<string, string> = {
   order_exchange_changed: 'Đã đổi món khách lấy',
   order_exchange_sent: 'Hàng đổi chuyển sang chờ giao',
   order_refund_success: 'Đã hoàn tiền',
+  order_email_sent: 'Đã gửi email',
+  order_email_failed: 'Không gửi được email',
+}
+
+/** What an email to the customer is about. */
+const emailTexts: Record<string, string> = {
+  order_placed: 'xác nhận đơn',
+  order_fulfillment_success: 'báo đã gửi hàng',
+  order_return_approved: 'báo duyệt trả hàng',
+  order_return_declined: 'báo từ chối trả hàng',
 }
 
 /** One line of the timeline, e.g. "Payment received: ₫150,000". */
@@ -471,6 +481,10 @@ export function describeEvent({ type, payload }: Order['events'][number]) {
   const text = eventTexts[type] ?? readable(type)
   if (type === 'order_item_added' && payload) {
     return `${text}: ${String(payload.title)} × ${String(payload.quantity)}`
+  }
+  if (type.startsWith('order_email_') && payload) {
+    const about = emailTexts[String(payload.about)]
+    return `${text}${about ? ` ${about}` : ''} tới ${String(payload.to)}`
   }
   const detail =
     typeof payload?.amount === 'number'

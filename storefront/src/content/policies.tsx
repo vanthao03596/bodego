@@ -75,12 +75,12 @@ export const policies: Record<string, Policy> = {
   },
   'bao-mat': {
     title: 'Bảo mật thông tin',
-    body: ({ site }) => (
+    body: ({ site, shop }) => (
       <>
         <p>
-          Khi bạn đặt hàng, shop lưu họ tên, số điện thoại, địa chỉ và các món đã đặt. Shop dùng
-          những thông tin này để giao hàng, liên hệ về đơn hàng và xử lý đổi trả, và chỉ đưa cho bên
-          vận chuyển phần cần để giao hàng.
+          Khi bạn đặt hàng, shop lưu họ tên, số điện thoại, {shop.emails && 'email nếu bạn điền, '}
+          địa chỉ và các món đã đặt. Shop dùng những thông tin này để giao hàng, liên hệ về đơn hàng
+          và xử lý đổi trả, và chỉ đưa cho bên vận chuyển phần cần để giao hàng.
         </p>
         <p>
           Trang web lưu một cookie để nhớ giỏ hàng của bạn. Trang không dùng cookie quảng cáo hay
