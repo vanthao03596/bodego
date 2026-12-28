@@ -16,9 +16,8 @@ staff, and the Go API behind both.**
 | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | ![An order with its parcel, payment, customer, profit and history](.github/images/order.webp) | ![A product with its colors, sizes, delivery date and return period](.github/images/website.webp) |
 
-A bodega is the small shop on the corner, and this one runs on Go. The panel is in
-Vietnamese, the website and its emails in Vietnamese or English, and the code and its documentation
-in English.
+A bodega is the small shop on the corner, and this one runs on Go. The panel, the website and its
+emails are in Vietnamese or English, and the code and its documentation in English.
 
 > [!NOTE]
 > This is still being developed and hasn't run a live shop yet. See [what's missing](#not-there-yet).
@@ -86,7 +85,8 @@ A shop in another country can choose it in the settings: prices, the time zone a
 so do the parts of an address, phone numbers and the order of names. Delivery is priced by state, or
 by city where addresses have no states. Tax has the name and the rate it has there, with other rates
 for some categories, and is in the prices, on top of them, or not charged. Customers read the website
-and the emails in the language that the shop chooses. See [what's missing](#not-there-yet) for that.
+and the emails in the language that the shop chooses, and each staff member chooses the panel's. See
+[what's missing](#not-there-yet) for that.
 
 ## How it's built
 
@@ -138,8 +138,8 @@ To take cards, set `PAYMENT_GATEWAY` to `stripe`. Never use `fake`, which only p
   (Stripe doesn't open accounts for companies in Vietnam)
 - Delivery companies such as GHN and GHTK: staff enter the tracking numbers
 - Electronic invoices
-- Shops outside Vietnam: the panel is in Vietnamese only, and there is one tax rate for each category,
-  wherever the customer is, which isn't enough for sales tax across the US
+- Shops outside Vietnam: there is one tax rate for each category, wherever the customer is, which
+  isn't enough for sales tax across the US. The words are in Vietnamese and English only
 - Size charts and reviews on the website
 
 ## Contributing

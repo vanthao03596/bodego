@@ -2059,7 +2059,7 @@
   "Mỗi vai trò là một danh sách việc được làm. Mỗi nhân viên có một vai trò.": "Each role is a list of what it may do. Each staff member has one role.",
   "Thêm vai trò": "Add role",
   "{count} quyền": "{count} {count:permission|permissions}",
-  "{count} nhân viên là {name}": "{count} {count:staff member is|staff members are} {name}",
+  "{count} nhân viên là {name}": "{count} {count:staff member|staff members} with the role {name}",
 
   "Không tìm thấy vai trò": "Role not found",
   "Không có vai trò nào với mã này. Có thể đã bị xóa.": "There's no role with this ID. It may have been deleted.",
