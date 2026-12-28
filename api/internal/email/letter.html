@@ -35,7 +35,7 @@ website: the block at the top of storefront/src/styles.css. */ -}}
 <tr><td colspan="2" style="height:8px;line-height:8px;font-size:0">&nbsp;</td></tr>
 {{range .Sums}}<tr><td style="padding:3px 0">{{.Name}}</td><td align="right" style="padding:3px 0;white-space:nowrap">{{.Value}}</td></tr>
 {{end}}<tr><td style="padding:6px 0 0;font-size:18px;font-weight:600">{{$.Say "Tổng cộng"}}</td><td align="right" style="padding:6px 0 0;font-size:18px;font-weight:600;white-space:nowrap">{{.Total}}</td></tr>
-{{with .TaxIncluded}}<tr><td colspan="2" align="right" style="font-size:14px;color:#4a5565">{{$.Say "Đã gồm VAT %s" .}}</td></tr>
+{{with .TaxIncluded}}<tr><td colspan="2" align="right" style="font-size:14px;color:#4a5565">{{$.Say "Đã gồm %s %s" $.TaxName .}}</td></tr>
 {{end}}</table>
 </td></tr>
 {{end}}

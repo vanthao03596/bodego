@@ -3,46 +3,33 @@ import { encode } from 'uqr'
 
 import { Button, iconLook } from '../../../components/button'
 import { CheckIcon, CopyIcon } from '../../../components/icons'
+import type { Order } from '../../../lib/shop'
 import { useDates, useMoney } from '../../../lib/use-shop'
 import { m } from '../../../messages'
 
-interface Transfer {
-  bank: string
-  account: string
-  holder: string
+interface Transfer extends NonNullable<Order['transfer']> {
   amount: number
+  /** What to write with it. */
   note: string
+  /** The text of the code to scan, or empty if the shop has none. */
   code: string
 }
 
-/** How to pay by bank transfer: the code to scan, and the same by hand. */
+/** How to pay by bank transfer: the code to scan and the same by hand, or what the shop says. */
 export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: string | null }) {
   const { formatMoment } = useDates()
   const { formatMoney, plainMoney } = useMoney()
-  const { data } = encode(transfer.code, { ecc: 'M', border: 2 })
-  const path = data
-    .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')))
-    .join('')
   return (
     <>
-      <div className="flex flex-col items-center gap-4 rounded-lg bg-hero p-6">
-        <svg
-          role="img"
-          aria-label={m.transfer.code(formatMoney(transfer.amount), transfer.note)}
-          viewBox={`0 0 ${data.length} ${data.length}`}
-          shapeRendering="crispEdges"
-          className="w-full max-w-64 rounded-md bg-white"
-        >
-          <path d={path} />
-        </svg>
-        {/* On one phone the code can't be scanned. Bank apps read it from a picture instead. */}
-        <Button look="outline" onClick={() => saveImage(data, m.transfer.fileName(transfer.note))}>
-          {m.transfer.save}
-        </Button>
-      </div>
+      {transfer.code && <Code transfer={transfer} />}
+      {transfer.guide && (
+        <p className="rounded-lg bg-hero p-5 break-words whitespace-pre-line">{transfer.guide}</p>
+      )}
       <dl className="-mt-2 divide-y divide-border">
-        {transfer.bank && <Line name={m.transfer.bank} value={transfer.bank} />}
-        <Line name={m.transfer.account} value={transfer.account} copy={transfer.account} />
+        {transfer.bankName && <Line name={m.transfer.bank} value={transfer.bankName} />}
+        {transfer.account && (
+          <Line name={m.transfer.account} value={transfer.account} copy={transfer.account} />
+        )}
         {transfer.holder && <Line name={m.transfer.holder} value={transfer.holder} />}
         <Line
           name={m.transfer.amount}
@@ -69,6 +56,31 @@ export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: st
         </span>
       </p>
     </>
+  )
+}
+
+function Code({ transfer }: { transfer: Transfer }) {
+  const { formatMoney } = useMoney()
+  const { data } = encode(transfer.code, { ecc: 'M', border: 2 })
+  const path = data
+    .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')))
+    .join('')
+  return (
+    <div className="flex flex-col items-center gap-4 rounded-lg bg-hero p-6">
+      <svg
+        role="img"
+        aria-label={m.transfer.code(formatMoney(transfer.amount), transfer.note)}
+        viewBox={`0 0 ${data.length} ${data.length}`}
+        shapeRendering="crispEdges"
+        className="w-full max-w-64 rounded-md bg-white"
+      >
+        <path d={path} />
+      </svg>
+      {/* On one phone the code can't be scanned. Bank apps read it from a picture instead. */}
+      <Button look="outline" onClick={() => saveImage(data, m.transfer.fileName(transfer.note))}>
+        {m.transfer.save}
+      </Button>
+    </div>
   )
 }
 

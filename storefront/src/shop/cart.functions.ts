@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 
-import { cartSchema, detailsSchema, orderSchema } from '../lib/shop'
+import { cartSchema, detailsSchema, orderSchema, shopSchema } from '../lib/shop'
 import type { Cart, Result } from '../lib/shop'
 import { m } from '../messages'
 import { api, attempt, isMissing } from '../server/api.server'
@@ -94,7 +94,7 @@ export const placeOrder = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       details: detailsSchema,
-      paymentMethod: z.enum(['cod', 'bank_transfer']),
+      paymentMethod: shopSchema.shape.paymentMethods.element,
       total: z.number().int(),
     }),
   )

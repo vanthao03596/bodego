@@ -83,7 +83,7 @@ function Details({ lines }: { lines: ReadonlyArray<string> }) {
 /** The record's name then, with a link to it as it is now. It may have been deleted since. */
 function Subject({ row: { action, subject, subjectId: id, title } }: { row: Activity }) {
   // There is only one of the settings, so its number says nothing.
-  if (id === null || subject === 'tax-settings') return null
+  if (id === null || subject.endsWith('-settings')) return null
   const name = title || `#${id}`
   const look = 'font-medium hover:underline'
   if (action !== 'delete') {

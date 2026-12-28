@@ -253,6 +253,12 @@ export const TaxesIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const PaymentsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M7 15h3" />
+  </Icon>
+)
+
 export const ReturnsIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M9 14l-5-5 5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H9" />

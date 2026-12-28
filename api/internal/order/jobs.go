@@ -63,8 +63,8 @@ func cancelUnpaid(ctx context.Context, pool *pgxpool.Pool, after time.Duration) 
 	rows, err := pool.Query(ctx, `
 		SELECT o.id FROM orders o
 		WHERE o.created_at < now() - $1::interval AND `+store.AwaitsPayment+`
-		-- Someone may be paying right now.
-		AND NOT EXISTS (SELECT 1 FROM payment_attempt a WHERE a.order_id = o.id AND a.created_at > now() - interval '1 hour')
+		-- Someone may be paying right now, or have paid without the shop knowing. The job payment_check finds out within an hour or so.
+		AND NOT EXISTS (SELECT 1 FROM payment_attempt a WHERE a.order_id = o.id AND a.state IN ('open', 'processing'))
 		ORDER BY o.id LIMIT 500`, after)
 	if err != nil {
 		return 0, err

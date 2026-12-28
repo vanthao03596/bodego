@@ -30,7 +30,7 @@ import type { SalesReport, SalesRow, SalesUnit } from '../../../features/reports
 import { usePermissions } from '../../../lib/auth/auth'
 import { allows } from '../../../lib/auth/session'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { formatCount, formatDayShort } from '../../../lib/format'
+import { formatCount, formatDayShort, taxName } from '../../../lib/format'
 import { formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
@@ -189,7 +189,7 @@ function SalesReportPage() {
       />
       <p className="max-w-prose text-sm text-muted-foreground">
         Tính theo ngày đặt đơn, như trang Tổng quan: hàng trả được trừ vào ngày khách đặt. Doanh thu
-        thuần chưa gồm VAT và phí giao, và không tính đơn đã hủy.
+        thuần chưa gồm {taxName()} và phí giao, và không tính đơn đã hủy.
         {by === 'staff' && ' Đơn được tính cho nhân viên bấm đặt đơn.'}
         {Boolean(totals.unknownCost) &&
           ` ${formatCount(totals.unknownCost ?? 0)} đơn có sản phẩm thiếu giá vốn nên không nằm trong giá vốn và lãi gộp.`}

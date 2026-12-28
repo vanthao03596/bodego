@@ -135,6 +135,12 @@ func TestCustomersHearAboutTheirOrder(t *testing.T) {
 	says(t, server.Next(t), "buyer@example.com", "Đã nhận đơn "+entered.Number, website+"/tra-cuu-don?ma="+entered.Number[1:], "!/don-hang/")
 	_, unpaid := buy(t, visitor, p.Variants[0].ID, 1, to, "bank_transfer")
 	says(t, server.Next(t), to, "Đơn "+unpaid.Number+" đang chờ chuyển khoản", "Bạn chuyển khoản 140.000 ₫", "Mã QR", "Hãy chuyển trước", "!nhận khoảng")
+	if _, err := app.pool.Exec(t.Context(), `UPDATE regional_setting SET currency = 'SGD'`); err != nil { // No QR codes there.
+		t.Fatal(err)
+	}
+	staff.want(200, "PATCH", "/v1/payment-settings", `{"transferGuide":"PayNow"}`)
+	_, unpaid = buy(t, visitor, p.Variants[0].ID, 1, to, "bank_transfer")
+	says(t, server.Next(t), to, "Đơn "+unpaid.Number+" đang chờ chuyển khoản", "Trang đơn hàng có cách chuyển", "!Mã QR")
 	server.None(t)
 }
 

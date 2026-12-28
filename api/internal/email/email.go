@@ -1,4 +1,4 @@
-// Package email tells customers about their order: that it was placed, that a parcel is on its way, and
+// Package email tells customers about their order: that it was placed or paid, that a parcel is on its way, and
 // what the shop decided about a return or an exchange they asked for.
 //
 // The SQL functions that change orders record what happened in order_event. Tell queues a job for each event
@@ -34,6 +34,7 @@ const (
 // The types of order_event that customers hear about.
 const (
 	placed   = "order_placed"
+	paid     = "order_sale_success" // Online. Then it's certain that the order goes on.
 	shipped  = "order_fulfillment_success"
 	approved = "order_return_approved"
 	declined = "order_return_declined"
@@ -59,7 +60,7 @@ func Tell(jobs *river.Client[pgx.Tx]) func(ctx context.Context, tx pgx.Tx, order
 		// now() is when the transaction started, and so the time of every event it made.
 		rows, err := tx.Query(ctx, `SELECT e.id FROM order_event e JOIN orders o ON o.id = e.order_id
 			WHERE e.order_id = $1 AND e.created_at = now() AND e.type = ANY ($2) AND o.email IS NOT NULL ORDER BY e.id`,
-			orderID, []string{placed, shipped, approved, declined})
+			orderID, []string{placed, paid, shipped, approved, declined})
 		if err != nil {
 			return err
 		}

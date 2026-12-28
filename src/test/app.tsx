@@ -137,10 +137,22 @@ export function fakeApi() {
       // The orders and the dashboard can be of one of them.
       'GET /v1/channels': () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 }),
       'GET /v1/tax-settings': () => ({
+        taxName: 'VAT',
         rateBps: 1000,
+        categoryRates: [],
         salesIncluded: true,
         purchaseIncluded: false,
         purchaseInCost: false,
+      }),
+      'GET /v1/payment-settings': () => ({
+        cod: true,
+        bankTransfer: false,
+        online: false,
+        bankBin: '',
+        bankName: '',
+        bankAccount: '',
+        bankHolder: '',
+        transferGuide: '',
       }),
       'GET /v1/return-settings': () => ({ days: 0, online: true }),
       'GET /v1/regional-settings': () => ({
@@ -153,6 +165,7 @@ export function fakeApi() {
         timezone: 'Asia/Ho_Chi_Minh',
         dateFormat: 'dd/MM/yyyy',
         timeFormat: '24h',
+        taxName: 'VAT',
       }),
       'GET /v1/list-settings': () => ({ views: [], columns: [] }),
       'GET /v1/orders': () => ({ items: [], total: 0, page: 1, pageSize: 1, pageCount: 0 }),

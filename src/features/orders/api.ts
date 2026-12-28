@@ -180,7 +180,15 @@ export const orderActions = {
   sendExchange: (id: number, returnId: number) => action(id, `returns/${returnId}/exchange/send`),
   closeReturn: (id: number, returnId: number) => action(id, `returns/${returnId}/close`),
   refund: (id: number) =>
-    action<Once & { amount: number; keepOwing: boolean; reason: string }>(id, 'refunds'),
+    action<
+      Once & {
+        amount: number
+        keepOwing: boolean
+        reason: string
+        /** Staff gave it back in another way than through the gateway. */
+        refundOutside: boolean
+      }
+    >(id, 'refunds'),
   deliver: (id: number, fulfillmentId: number) =>
     action<{ status: DeliveryStatus }>(id, `fulfillments/${fulfillmentId}/delivery`),
   archive: (id: number) => action<{ archived: boolean }>(id, 'archive'),

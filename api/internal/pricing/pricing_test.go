@@ -15,7 +15,7 @@ const (
 )
 
 func line(id, product, qty, price int64) Line {
-	l := Line{ID: id, VariantID: product, ProductID: product, Quantity: qty, UnitPrice: price, Taxable: true, RequiresShipping: product != hihi}
+	l := Line{ID: id, VariantID: product, ProductID: product, Quantity: qty, UnitPrice: price, Taxable: true, TaxRateBps: 1000, RequiresShipping: product != hihi}
 	if price > 100000 || product == hihi {
 		l.CollectionIDs = []int64{testCollection}
 	}
@@ -45,9 +45,6 @@ func ship(merchandise int64) ([]ShippingOption, error) {
 
 func calculate(t *testing.T, in Input) *Result {
 	t.Helper()
-	if in.TaxRateBps == 0 {
-		in.TaxRateBps = 1000
-	}
 	r, err := Calculate(in, ship)
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +226,7 @@ func TestTaxIncluded(t *testing.T) {
 			t.Errorf("thuế trong %d với %d: %d, đúng ra %d", c.amount, c.bps, got, c.want)
 		}
 	}
-	in := Input{Lines: []Line{line(1, 1, 1, 459_000)}, ShippingMethodID: express, TaxRateBps: 1000, TaxIncluded: true}
+	in := Input{Lines: []Line{line(1, 1, 1, 459_000)}, ShippingMethodID: express, TaxIncluded: true}
 	q := calculate(t, in).Quote
 	if q.Total != 459_000+q.ShippingTotal || q.TaxTotal != 41_727+included(q.ShippingTotal, 1000) || q.ShippingTotal == 0 {
 		t.Errorf("%+v", q)
@@ -238,6 +235,28 @@ func TestTaxIncluded(t *testing.T) {
 	if q := calculate(t, in).Quote; q.TaxTotal != 0 || q.Total != 459_000+q.ShippingTotal {
 		t.Errorf("hàng không chịu thuế: %+v", q)
 	}
+}
+
+// Sách 7%, phần còn lại 19% như ở Đức. Phí ship 30.000 chia theo tiền hàng của từng thuế suất.
+func TestTaxPerLine(t *testing.T) {
+	in := Input{Lines: []Line{line(1, tee, 1, 100_000), line(2, polo, 1, 300_000)}, ShippingMethodID: express, TaxIncluded: true}
+	in.Lines[0].TaxRateBps, in.Lines[1].TaxRateBps = 700, 1900
+	check := func(name string, tax, shipping int64) {
+		t.Helper()
+		q := calculate(t, in).Quote
+		if q.TaxTotal != tax+shipping || q.Shipping.Tax != shipping || q.Lines[1].TaxRateBps != in.Lines[1].TaxRateBps {
+			t.Errorf("%s: %+v, thuế phí ship %d", name, q, q.Shipping.Tax)
+		}
+	}
+	check("hai thuế suất", 6_542+47_899, 491+3_592) // 7% trong 7.500 và 19% trong 22.500
+	in.Lines[0].TaxRateBps = 0
+	check("hàng 0%", 47_899, 3_592)
+	in.Lines[0].Taxable = false // khác với 0%: không kéo phí ship theo
+	check("hàng không chịu thuế", 47_899, included(30_000, 1900))
+	in.Lines[1].UnitPrice = 0
+	check("hàng tặng", 0, included(30_000, 1900))
+	in.TaxIncluded, in.Lines[0].Taxable, in.Lines[0].TaxRateBps, in.Lines[1].UnitPrice = false, true, 700, 300_000
+	check("thuế cộng thêm", 7_000+57_000, 0)
 }
 
 func TestSpreadIsExact(t *testing.T) {
@@ -263,6 +282,7 @@ func TestRejectsBadInput(t *testing.T) {
 		"giỏ trống":        {},
 		"số lượng 0":       {Lines: []Line{line(1, tee, 0, 1)}},
 		"giá âm":           {Lines: []Line{line(1, tee, 1, -1)}},
+		"thuế âm":          {Lines: []Line{{ID: 1, Quantity: 1, TaxRateBps: -1}}},
 		"tràn số":          {Lines: []Line{line(1, tee, 1<<40, 1<<40)}},
 		"giảm hơn 100%":    {Lines: []Line{line(1, hihi, 1, 1)}, Discounts: []Discount{{ValueType: Percentage, Value: 10001}}},
 		"thiếu loại giảm":  {Lines: []Line{line(1, hihi, 1, 1)}, Discounts: []Discount{{Value: 5}}},
@@ -339,10 +359,11 @@ func checkInvariants(t *testing.T, in Input, r *Result) {
 
 func randomInput(r *rand.Rand, discounts int) Input {
 	coin := func() bool { return r.IntN(2) == 0 }
-	in := Input{TaxRateBps: []int64{0, 800, 1000}[r.IntN(3)], TaxIncluded: coin(), ShippingMethodID: int64(r.IntN(3)), LowestTotal: coin()}
+	in := Input{TaxIncluded: coin(), ShippingMethodID: int64(r.IntN(3)), LowestTotal: coin()}
 	for i := range 1 + r.IntN(5) {
 		in.Lines = append(in.Lines, Line{ID: int64(i + 1), VariantID: int64(r.IntN(6)), ProductID: int64(r.IntN(4)), CollectionIDs: []int64{int64(r.IntN(3))},
-			Quantity: 1 + r.Int64N(7), UnitPrice: r.Int64N(200000), Taxable: r.IntN(5) > 0, RequiresShipping: r.IntN(5) > 0})
+			Quantity: 1 + r.Int64N(7), UnitPrice: r.Int64N(200000), Taxable: r.IntN(5) > 0,
+			TaxRateBps: []int64{0, 700, 1000, 1900}[r.IntN(4)], RequiresShipping: r.IntN(5) > 0})
 	}
 	targets := func() Targets {
 		switch r.IntN(4) {
@@ -444,7 +465,7 @@ func TestSearch(t *testing.T) {
 }
 
 func BenchmarkTypicalCart(b *testing.B) {
-	in := Input{Lines: []Line{line(1, tee, 2, 150000), line(2, polo, 1, 219000), line(3, hihi, 1, 5)}, Discounts: []Discount{buy2get1, vip15, freeship, auto10}, ShippingMethodID: express, TaxRateBps: 1000}
+	in := Input{Lines: []Line{line(1, tee, 2, 150000), line(2, polo, 1, 219000), line(3, hihi, 1, 5)}, Discounts: []Discount{buy2get1, vip15, freeship, auto10}, ShippingMethodID: express}
 	for b.Loop() {
 		if _, err := Calculate(in, ship); err != nil {
 			b.Fatal(err)

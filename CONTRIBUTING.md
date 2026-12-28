@@ -29,7 +29,7 @@ on the Staff page. Admins make and change roles on the Roles page; the shop star
 | Role          | Can                                                                 |
 | ------------- | ------------------------------------------------------------------- |
 | Quản trị viên | do everything, and is the only one to manage staff and roles; fixed |
-| Biên tập viên | change the shop: orders, products, stock, discounts, settings       |
+| Biên tập viên | change the shop: orders, products, stock, discounts, most settings  |
 | Người xem     | see everything except staff                                         |
 | Bán hàng      | take orders, record payments, ship, look after customers            |
 | Kho           | ship, receive returns, count and move stock                         |

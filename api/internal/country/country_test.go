@@ -45,5 +45,9 @@ func TestCountries(t *testing.T) {
 		if symbol(c.Currency) == "" || len([]rune(c.amount)) < 7 {
 			t.Errorf("%s: %q", c.Code, Money(123456, c.Currency, c.Code))
 		}
+		// The panel offers it to a shop there, or says nothing.
+		if known := c.TaxName != "" || c.TaxRateBps != nil; known != (c.Code != "BR") || c.TaxRateBps != nil && (*c.TaxRateBps > 0) != (c.TaxName != "") {
+			t.Errorf("%s: %q", c.Code, c.TaxName)
+		}
 	}
 }

@@ -25,6 +25,7 @@ type Config struct {
 	FirstAdminEmail  string
 	WebDir           string
 	PaymentGateway   string // Empty turns online payments off.
+	Stripe           Stripe
 	Shop             Shop
 	Email            Email
 }
@@ -37,6 +38,13 @@ type Shop struct {
 	WebChannel string
 	// The address of the shop's website, without a slash at the end.
 	WebURL string
+}
+
+// Stripe is the shop's account there, for the gateway of that name.
+type Stripe struct {
+	SecretKey     string
+	WebhookSecret string // Empty when Stripe doesn't report payments.
+	APIURL        string // Empty for the real one.
 }
 
 // Email is the server that sends emails to customers.
@@ -80,6 +88,7 @@ func Load(getenv func(string) string) (Config, error) {
 		FirstAdminEmail:  optional("FIRST_ADMIN_EMAIL", ""),
 		WebDir:           optional("WEB_DIR", ""),
 		PaymentGateway:   optional("PAYMENT_GATEWAY", ""),
+		Stripe:           Stripe{SecretKey: optional("STRIPE_SECRET_KEY", ""), WebhookSecret: optional("STRIPE_WEBHOOK_SECRET", ""), APIURL: optional("STRIPE_API_URL", "")},
 		Shop: Shop{
 			WebChannel: optional("SHOP_WEB_CHANNEL", "Website"),
 			WebURL:     strings.TrimRight(optional("SHOP_WEB_URL", ""), "/"),
@@ -91,6 +100,12 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if cfg.Shop.WebURL != "" && !isWebAddress(cfg.Shop.WebURL) {
 		errs = append(errs, errors.New("SHOP_WEB_URL must look like https://shop.example.com"))
+	}
+	if cfg.PaymentGateway != "" && cfg.Shop.WebURL == "" {
+		errs = append(errs, errors.New("SHOP_WEB_URL is required with PAYMENT_GATEWAY: customers get back to the website after paying"))
+	}
+	if cfg.PaymentGateway == "stripe" {
+		errs = append(errs, cfg.Stripe.check()...)
 	}
 	if cfg.Email.Host != "" {
 		errs = append(errs, cfg.loadEmail(optional)...)
@@ -108,6 +123,23 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	cfg.Shop.CancelUnpaidAfter = time.Duration(minutes) * time.Minute
 	return cfg, errors.Join(errs...)
+}
+
+// check wants all that a live shop needs. To try it out, a test key is enough.
+func (s Stripe) check() (errs []error) {
+	if !strings.HasPrefix(s.SecretKey, "sk_") && !strings.HasPrefix(s.SecretKey, "rk_") {
+		errs = append(errs, errors.New("STRIPE_SECRET_KEY must be a secret or restricted key, which starts with sk_ or rk_"))
+	}
+	switch {
+	case s.WebhookSecret == "" && strings.Contains(s.SecretKey, "_live_"):
+		errs = append(errs, errors.New("STRIPE_WEBHOOK_SECRET is required with a live key: Stripe reports payments and failed refunds with it"))
+	case s.WebhookSecret != "" && !strings.HasPrefix(s.WebhookSecret, "whsec_"):
+		errs = append(errs, errors.New("STRIPE_WEBHOOK_SECRET must be a signing secret, which starts with whsec_"))
+	}
+	if s.APIURL != "" && !isWebAddress(s.APIURL) {
+		errs = append(errs, errors.New("STRIPE_API_URL must look like http://localhost:12111"))
+	}
+	return errs
 }
 
 func isWebAddress(address string) bool {

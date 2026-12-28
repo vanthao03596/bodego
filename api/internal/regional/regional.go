@@ -26,6 +26,7 @@ type Settings struct {
 	Timezone       string `json:"timezone" doc:"An IANA name. It decides when a day starts, and what a time that staff type means."`
 	DateFormat     string `json:"dateFormat" enum:"dd/MM/yyyy,MM/dd/yyyy,dd.MM.yyyy,dd-MM-yyyy,yyyy-MM-dd"`
 	TimeFormat     string `json:"timeFormat" enum:"24h,12h"`
+	TaxName        string `json:"taxName" doc:"What the shop calls its tax, such as VAT. /v1/tax-settings changes it."`
 }
 
 // Fields are the parts of Settings that can be edited.
@@ -43,7 +44,7 @@ type Fields struct {
 const only = 1
 
 func read(ctx context.Context, db rest.DB, id int64) (Settings, error) {
-	s, err := rest.Row[Settings](ctx, db, `SELECT country, currency, `+inUse+` AS currency_fixed, language, timezone, date_format, time_format
+	s, err := rest.Row[Settings](ctx, db, `SELECT country, currency, `+inUse+` AS currency_fixed, language, timezone, date_format, time_format, (SELECT name FROM tax_setting) AS tax_name
 		FROM regional_setting WHERE id = $1`, id)
 	here, _ := country.Get(s.Country)
 	s.Locale, s.CurrencyDigits = here.Locale, country.Digits(s.Currency)

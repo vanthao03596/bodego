@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { checksum, transferCode, transferNote } from './vietqr'
+import { checksum, transferCode } from './vietqr'
 
 test('the checksum matches the example in the VietQR specification', () => {
   const example =
@@ -13,7 +13,7 @@ test('a code has the account, the amount and the order in it', () => {
     bin: '970403',
     account: '0011012345678',
     amount: 180_000,
-    note: transferNote('#1142'),
+    note: 'DH1142',
   })
   expect(code).toMatch(
     /^00020101021238570010A00000072701270006970403011300110123456780208QRIBFTTA530370454061800005802VN62100806DH11426304[0-9A-F]{4}$/,

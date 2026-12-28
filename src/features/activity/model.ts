@@ -53,6 +53,7 @@ export const activitySubjectLabels = {
   'shipping-zones': 'khu vực giao hàng',
   locations: 'địa điểm',
   'tax-settings': 'cài đặt thuế',
+  'payment-settings': 'cài đặt thanh toán',
   'regional-settings': 'quốc gia và ngày giờ',
   'return-settings': 'cài đặt đổi trả',
   suppliers: 'nhà cung cấp',
@@ -107,6 +108,14 @@ export const subjectLabel = (subject: string) =>
   activitySubjectLabels[subject as ActivitySubject] ?? subject
 
 const fieldLabels: Record<string, string> = {
+  cod: 'Trả tiền khi nhận hàng',
+  bankTransfer: 'Chuyển khoản ngân hàng',
+  bankName: 'Ngân hàng nhận tiền',
+  bankAccount: 'Số tài khoản nhận tiền',
+  bankHolder: 'Tên chủ tài khoản',
+  transferGuide: 'Hướng dẫn chuyển khoản',
+  // Returns have one of this name too.
+  'payment-settings.online': 'Thanh toán online',
   title: 'Tên',
   name: 'Tên',
   handle: 'Đường dẫn',
@@ -203,10 +212,12 @@ const fieldLabels: Record<string, string> = {
   to: 'Nhập về',
   reference: 'Mã tham chiếu',
   expectedOn: 'Ngày dự kiến',
-  taxInCost: 'Tính VAT vào giá vốn',
-  taxRateBps: 'VAT',
-  taxIncluded: 'Giá nhập đã gồm VAT',
+  taxInCost: 'Tính thuế vào giá vốn',
+  taxRateBps: 'Thuế suất',
+  taxIncluded: 'Giá nhập đã gồm thuế',
+  taxName: 'Tên thuế',
   rateBps: 'Thuế suất',
+  categoryRates: 'Mức riêng của danh mục',
   salesIncluded: 'Giá bán đã gồm thuế',
   purchaseIncluded: 'Giá nhập đã gồm thuế',
   purchaseInCost: 'Tính thuế vào giá vốn',
@@ -277,7 +288,7 @@ function valueText(entry: Entry, field: string, value: ActivityChange['from']) {
 
 /** One line for a change: "Giá (Đỏ / M): 100.000 ₫ → 120.000 ₫". */
 export function changeText(entry: Entry, { field, item, kind, from, to }: ActivityChange) {
-  const label = fieldLabels[field] ?? field
+  const label = fieldLabels[`${entry.subject}.${field}`] ?? fieldLabels[field] ?? field
   if (kind === 'added' || kind === 'removed') {
     const name = field === 'permissions' ? (permissionLabels[item ?? ''] ?? item) : item
     return `${label}: ${kind === 'added' ? 'thêm' : 'bỏ'} ${name}`

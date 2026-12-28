@@ -15,6 +15,7 @@ const vietnam = {
   timezone: 'Asia/Ho_Chi_Minh',
   dateFormat: 'dd/MM/yyyy',
   timeFormat: '24h',
+  taxName: 'VAT',
 }
 const singapore = {
   country: 'SG',
@@ -24,20 +25,30 @@ const singapore = {
   language: 'en',
   timezone: 'Asia/Singapore',
   dateFormat: 'dd/MM/yyyy',
+  taxName: 'GST',
 }
-const start = ({ country, ...usual }: typeof singapore) => ({ code: country, ...usual })
+const start = ({ country, ...usual }: typeof singapore, taxRateBps: number | null) => ({
+  code: country,
+  taxRateBps,
+  taxIncluded: taxRateBps !== null,
+  ...usual,
+})
 beforeEach(() => {
   api = fakeApi()
   api.on['GET /v1/countries'] = () => [
-    start(vietnam),
-    start(singapore),
-    start({
-      ...singapore,
-      country: 'US',
-      currency: 'USD',
-      locale: 'en-US',
-      dateFormat: 'MM/dd/yyyy',
-    }),
+    start(vietnam, 1000),
+    start(singapore, 900),
+    start(
+      {
+        ...singapore,
+        country: 'US',
+        currency: 'USD',
+        locale: 'en-US',
+        dateFormat: 'MM/dd/yyyy',
+        taxName: 'Sales tax',
+      },
+      null,
+    ),
   ]
   api.signedIn = staff(7, 'Grace', 'editor')
 })
@@ -56,6 +67,7 @@ describe('The country', () => {
     await choose(user, field('Cửa hàng ở'), 'Mỹ')
     expect(field('Kiểu ngày').textContent).toBe('12/28/2026')
     screen.getByText(/theo thứ tự tháng, ngày, năm/)
+    screen.getByText(/Ở Mỹ là Sales tax, cộng thêm khi đặt đơn\./)
     await choose(user, field('Cửa hàng ở'), 'Singapore')
     expect(field('Tiền tệ').textContent).toBe('Đô la Singapore (SGD)')
     expect(field('Ngôn ngữ cho khách').textContent).toBe('Tiếng Anh')
@@ -63,6 +75,8 @@ describe('The country', () => {
     screen.getByText(/không quy đổi: 150.000 ₫ thành \$150,000.00/)
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
     await screen.findByText('Đã lưu cài đặt.')
+    // The tax is still the one of a shop in Vietnam.
+    screen.getByText(/Ở Singapore thường là GST 9%, tính sẵn trong giá\./)
     const { body } = api.requests.find(({ method }) => method === 'PATCH') ?? {}
     expect(body).toEqual({
       country: 'SG',

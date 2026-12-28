@@ -45,7 +45,7 @@ import { PaymentLinkButton } from './-components/payment-link'
 import { neighbours } from '../../../features/orders/queue'
 import { usePermissions } from '../../../lib/auth/auth'
 import type { Permission } from '../../../lib/auth/permissions'
-import { formatDate, formatDateTime } from '../../../lib/format'
+import { formatDate, formatDateTime, taxName } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { formatPhone } from '../../../lib/phone'
 import { loadQuery } from '../../../lib/route-loading'
@@ -374,7 +374,7 @@ function PaymentCard({ order }: { order: Order }) {
         )}
         <Row label="Tổng cộng" value={formatMoney(order.total)} strong />
         {order.taxTotal > 0 && order.taxIncluded && (
-          <Row label="Trong đó thuế VAT" value={formatMoney(order.taxTotal)} />
+          <Row label={`Trong đó thuế ${taxName()}`} value={formatMoney(order.taxTotal)} />
         )}
         {order.currentTotal !== order.total && (
           <Row label="Sau thay đổi" value={formatMoney(order.currentTotal)} strong />
@@ -447,7 +447,7 @@ function ProfitCard({
           {cost === null
             ? 'Có sản phẩm chưa có giá vốn. Nhập giá vốn ở trang sản phẩm thì đơn này sẽ tính được lãi.'
             : taxIncluded
-              ? 'Tiền hàng đã trừ giảm giá, hàng trả và VAT. Chưa tính phí giao.'
+              ? `Tiền hàng đã trừ giảm giá, hàng trả và ${taxName()}. Chưa tính phí giao.`
               : 'Tiền hàng đã trừ giảm giá và hàng trả. Chưa tính phí giao và thuế.'}
         </p>
       </Rows>

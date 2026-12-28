@@ -16,26 +16,31 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/payment"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
-type service struct {
-	pool    *pgxpool.Pool
-	shop    *store.Store
-	channel string
-	lookups *limiter
-	// How long customers have to pay in advance before the order is cancelled. 0 = as long as they like.
-	payWithin time.Duration
-	emails    bool // Whether customers with an email address hear about their order.
+// Config says how the website works.
+type Config struct {
+	Channel   string        // The name of the sales channel that it is.
+	WebURL    string        // Its address, where customers get back to after paying online.
+	PayWithin time.Duration // Orders to be paid in advance are cancelled after this. 0 = never.
+	Emails    bool          // Whether customers with an email address hear about their order.
 }
 
-// Register adds the storefront's routes. channel is the name of the sales
-// channel that the website is. Orders to be paid in advance are cancelled after
-// payWithin; 0 is never. emails says whether customers with an email address hear about their order.
-func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, channel string, payWithin time.Duration, emails bool) {
-	s := &service{pool: pool, shop: shop, channel: channel, lookups: newLimiter(), payWithin: payWithin, emails: emails}
+type service struct {
+	Config
+	pool     *pgxpool.Pool
+	shop     *store.Store
+	payments *payment.Service
+	lookups  *limiter
+}
+
+// Register adds the storefront's routes.
+func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, payments *payment.Service, config Config) {
+	s := &service{Config: config, pool: pool, shop: shop, payments: payments, lookups: newLimiter()}
 	s.registerProducts(api)
 	s.registerCart(api)
 	s.registerOrders(api)
@@ -58,7 +63,7 @@ type market struct {
 
 // market reads it. Without a channel nothing is on sale.
 func (s *service) market(ctx context.Context) (m market, err error) {
-	err = s.pool.QueryRow(ctx, `SELECT c.id, r.currency, r.language FROM channel c, regional_setting r WHERE c.name = $1`, s.channel).Scan(&m.channel, &m.currency, &m.language)
+	err = s.pool.QueryRow(ctx, `SELECT c.id, r.currency, r.language FROM channel c, regional_setting r WHERE c.name = $1`, s.Channel).Scan(&m.channel, &m.currency, &m.language)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return m, refuse(http.StatusServiceUnavailable, "Cửa hàng chưa mở bán trên website.")
 	}

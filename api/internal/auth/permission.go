@@ -51,6 +51,9 @@ const (
 	ReportsView  Permission = "reports.view"
 	Export       Permission = "export"        // Any list they can see. Each export is logged.
 	SettingsEdit Permission = "settings.edit" // Channels, shipping, locations, taxes and customer groups. Everyone sees them.
+
+	// How customers pay. Apart from the other settings, since it decides whose account the money goes to.
+	PaymentsEdit Permission = "payments.edit"
 )
 
 // needs says which other permissions one is useless without. An order can't be
@@ -81,6 +84,7 @@ var needs = map[Permission][]Permission{
 	ReportsView:       nil,
 	Export:            nil,
 	SettingsEdit:      nil,
+	PaymentsEdit:      nil,
 }
 
 // Person is the logged-in user.

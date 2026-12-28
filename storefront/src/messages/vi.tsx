@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
+import { hasVietQR } from '../lib/payment'
+import type { PaymentMethod } from '../lib/payment'
 import type { About } from '.'
 
 /** Within a sentence. "Mã ZIP" becomes "mã ZIP". */
@@ -67,14 +69,37 @@ export const vi = {
   otherSpecs: 'Thông tin khác',
   chatOnZalo: 'Nhắn Zalo cho shop',
   trackOrder: 'Tra cứu đơn hàng',
-  cash: 'Trả tiền khi nhận hàng',
-  cashHint: 'Đưa tiền mặt cho người giao',
+  /** The ways to pay, and what each means. */
+  ways: {
+    cod: { title: 'Trả tiền khi nhận hàng', hint: 'Đưa tiền mặt cho người giao' },
+    code: { title: 'Chuyển khoản bằng mã QR', hint: 'Mã hiện ra sau khi đặt hàng' },
+    bank_transfer: {
+      title: 'Chuyển khoản ngân hàng',
+      hint: 'Cách chuyển hiện ra sau khi đặt hàng',
+    },
+    online: {
+      title: 'Thẻ hoặc ví điện tử',
+      hint: 'Trả ngay sau khi đặt hàng, trên trang thanh toán bảo mật',
+    },
+  },
+  /** In one line, all that the shop takes. */
+  payBy: (ways: Array<PaymentMethod>) => {
+    const names = {
+      cod: 'trả tiền khi nhận hàng',
+      bank_transfer: 'chuyển khoản',
+      online: 'trả bằng thẻ',
+    }
+    const list = new Intl.ListFormat('vi', { type: 'disjunction' }).format(
+      ways.map((way) => names[way]),
+    )
+    return list.charAt(0).toUpperCase() + list.slice(1)
+  },
   /** The parts of what an order costs. */
   subtotal: 'Tiền hàng',
   discount: 'Giảm giá',
   delivery: 'Phí ship',
-  tax: 'Thuế VAT',
-  taxIncluded: 'Đã gồm VAT',
+  tax: (name: string) => `Thuế ${name}`,
+  taxIncluded: (name: string) => `Đã gồm ${name}`,
   total: 'Tổng cộng',
 
   layout: {
@@ -113,7 +138,11 @@ export const vi = {
     freeFrom: (amount: string) => `, miễn phí cho đơn từ ${amount}`,
     returns: (days: number) => `Đổi trả trong ${days} ngày`,
     returnsHint: 'Tính từ lúc nhận hàng',
-    transferHint: 'Hoặc chuyển khoản bằng mã QR',
+    /** After paying in cash. A code is for a bank transfer. */
+    orCode: 'Hoặc chuyển khoản bằng mã QR',
+    orTransfer: 'Hoặc chuyển khoản',
+    orCard: 'Hoặc trả bằng thẻ',
+    orTransferOrCard: 'Hoặc chuyển khoản, trả bằng thẻ',
   },
   listing: {
     sortNames: {
@@ -141,7 +170,7 @@ export const vi = {
   },
   product: {
     breadcrumb: 'Đường dẫn',
-    taxAdded: 'Giá chưa gồm VAT',
+    taxAdded: (name: string) => `Giá chưa gồm ${name}`,
     choose: (option: string) => `Chọn ${option.toLowerCase()}`,
     chooseFirst: (option: string) => `Chọn ${option.toLowerCase()} trước khi thêm vào giỏ.`,
     add: 'Thêm vào giỏ',
@@ -151,7 +180,6 @@ export const vi = {
     arrival: (when: ReactNode) => <>Đặt hôm nay, nhận khoảng {when}. </>,
     delivers: 'Giao toàn quốc. ',
     fee: (fee: string) => `Ship ${fee}`,
-    cashOrTransfer: 'Trả tiền khi nhận hàng hoặc chuyển khoản',
     description: 'Mô tả',
     allSpecs: (count: number) => `Xem tất cả ${count} thông số`,
     fewerSpecs: 'Thu gọn',
@@ -226,8 +254,7 @@ export const vi = {
     /** The link is to a chat with the shop. */
     askShop: (link: ReactNode) => <> {link} để được giúp.</>,
     payment: 'Cách trả tiền',
-    transfer: 'Chuyển khoản bằng mã QR',
-    transferHint: 'Mã hiện ra sau khi đặt hàng',
+    noPayment: 'Shop đang tạm ngừng nhận đơn trên trang web.',
     totalChanged: (total: string) => `Tổng tiền vừa đổi thành ${total}. Xem lại rồi bấm Đặt hàng.`,
     quantityChanged: 'Số lượng trong giỏ vừa đổi. Xem lại rồi bấm Đặt hàng.',
     offline: 'Chưa kết nối được. Kiểm tra mạng rồi bấm lại, đơn sẽ không bị đặt hai lần.',
@@ -304,7 +331,9 @@ export const vi = {
       refused: (number: string) => `Đơn ${number} giao không thành công`,
       delivered: (number: string) => `Đơn ${number} đã giao`,
       inTransit: (number: string) => `Đơn ${number} đang giao`,
-      unpaid: (number: string) => `Đơn ${number} đang chờ chuyển khoản`,
+      transfer: (number: string) => `Đơn ${number} đang chờ chuyển khoản`,
+      online: (number: string) => `Đơn ${number} đang chờ thanh toán`,
+      processing: (number: string) => `Đơn ${number} đang chờ ngân hàng xác nhận`,
       preparing: (number: string) => `Đơn ${number} đang được chuẩn bị`,
     },
     received: (number: string) => `Đã nhận đơn ${number}`,
@@ -329,7 +358,12 @@ export const vi = {
     deliverTo: 'Giao đến',
     placed: 'Đã đặt hàng',
     cancelled: 'Đã huỷ',
-    unpaid: 'Chờ chuyển khoản',
+    /** What the shop waits for. */
+    awaits: {
+      transfer: 'Chờ chuyển khoản',
+      online: 'Chờ thanh toán',
+      processing: 'Chờ ngân hàng xác nhận',
+    },
     paid: 'Shop đã nhận tiền',
     payBy: (amount: string, by: string) => `${amount}, trước ${by}`,
     onItsWay: 'Đang giao',
@@ -346,6 +380,10 @@ export const vi = {
   transfer: {
     title: (amount: string, number: string) => `Chuyển ${amount} để xong đơn ${number}`,
     hint: 'Mở app ngân hàng và quét mã. Số tiền và nội dung đã điền sẵn.',
+    /** For a shop that says itself where to send the money. */
+    guideHint: 'Chuyển theo hướng dẫn dưới đây, ghi đúng nội dung để shop nhận ra đơn của bạn.',
+    /** What to write with the transfer, in letters that any bank takes. */
+    reference: (number: string) => `DH${number}`,
     code: (amount: string, note: string) => `Mã QR chuyển ${amount}, nội dung ${note}`,
     fileName: (note: string) => `ma-qr-${note}.png`,
     save: 'Lưu ảnh mã QR',
@@ -361,6 +399,19 @@ export const vi = {
     ),
     copy: (what: string) => `Chép ${what.toLowerCase()}`,
     copied: (what: string) => `Đã chép ${what.toLowerCase()}`,
+  },
+  payment: {
+    title: (amount: string, number: string) => `Trả ${amount} để xong đơn ${number}`,
+    hint: 'Bạn trả bằng thẻ hoặc ví điện tử trên trang thanh toán bảo mật.',
+    pay: (amount: string) => `Trả ${amount}`,
+    deadline: (by: ReactNode) => <>Hãy trả trước {by}. Sau lúc đó, đơn chưa trả tiền sẽ tự huỷ.</>,
+    received: 'Shop đã nhận được tiền. ',
+    processing: (amount: ReactNode) => (
+      <>
+        Ngân hàng của bạn đang xác nhận khoản {amount}, có thể mất vài ngày. Shop chuẩn bị hàng ngay
+        khi nhận được tiền.
+      </>
+    ),
   },
   lookup: {
     number: 'Mã đơn',
@@ -463,19 +514,34 @@ export const vi = {
     },
     'thanh-toan': {
       title: 'Thanh toán',
-      body: ({ shop, site, formatMinutes }: About): ReactNode => (
-        <ul>
-          <li>Trả tiền khi nhận hàng: bạn đưa tiền mặt cho người giao.</li>
-          {site.transfer && (
-            <li>
-              Chuyển khoản bằng mã QR: mã hiện ra sau khi bạn đặt hàng, đã có sẵn số tiền và nội
-              dung. Shop gửi hàng sau khi nhận được tiền.
-              {shop.payWithin > 0 &&
-                ` Đơn chưa trả tiền sau ${formatMinutes(shop.payWithin)} sẽ tự huỷ.`}
-            </li>
-          )}
-        </ul>
-      ),
+      body: ({ shop, formatMinutes }: About): ReactNode => {
+        const cancelled =
+          shop.payWithin > 0 && ` Đơn chưa trả tiền sau ${formatMinutes(shop.payWithin)} sẽ tự huỷ.`
+        const about = {
+          cod: 'Trả tiền khi nhận hàng: bạn đưa tiền mặt cho người giao.',
+          bank_transfer: (
+            <>
+              {hasVietQR(shop)
+                ? 'Chuyển khoản bằng mã QR: mã hiện ra sau khi bạn đặt hàng, đã có sẵn số tiền và nội dung.'
+                : 'Chuyển khoản ngân hàng: cách chuyển hiện ra sau khi bạn đặt hàng.'}{' '}
+              Shop gửi hàng sau khi nhận được tiền.{cancelled}
+            </>
+          ),
+          online: (
+            <>
+              Thẻ hoặc ví điện tử: bạn trả ngay sau khi đặt hàng, trên trang của bên xử lý thanh
+              toán. Shop không thấy số thẻ của bạn.{cancelled}
+            </>
+          ),
+        }
+        return (
+          <ul>
+            {shop.paymentMethods.map((way) => (
+              <li key={way}>{about[way]}</li>
+            ))}
+          </ul>
+        )
+      },
     },
     'bao-mat': {
       title: 'Bảo mật thông tin',
@@ -486,6 +552,8 @@ export const vi = {
             {shop.emails && 'email nếu bạn điền, '}
             địa chỉ và các món đã đặt. Shop dùng những thông tin này để giao hàng, liên hệ về đơn
             hàng và xử lý đổi trả, và chỉ đưa cho bên vận chuyển phần cần để giao hàng.
+            {shop.paymentMethods.includes('online') &&
+              ' Nếu bạn trả bằng thẻ hoặc ví điện tử, bên xử lý thanh toán nhận mã đơn, số tiền và email của bạn.'}
           </p>
           <p>
             Trang web lưu một cookie để nhớ giỏ hàng của bạn. Trang không dùng cookie quảng cáo hay
@@ -507,9 +575,9 @@ export const vi = {
         <>
           <p>
             Bạn không cần tài khoản để mua hàng. Đơn được ghi nhận khi trang hiện mã đơn.
-            {shop.taxIncluded && ' Giá trên trang đã gồm VAT.'}
+            {shop.taxIncluded && ` Giá trên trang đã gồm ${shop.taxName}.`}
             {shop.taxAdded &&
-              ' Giá trên trang chưa gồm VAT, phần này được cộng thêm trong giỏ hàng.'}{' '}
+              ` Giá trên trang chưa gồm ${shop.taxName}, phần này được cộng thêm trong giỏ hàng.`}{' '}
             Tổng tiền của đơn là số hiện ra lúc bạn bấm Đặt hàng.
           </p>
           <p>Nếu có món vừa hết hoặc giá vừa đổi, trang sẽ báo để bạn xem lại trước khi đặt.</p>

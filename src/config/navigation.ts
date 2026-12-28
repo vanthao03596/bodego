@@ -1,3 +1,4 @@
+import { taxName } from '../lib/format'
 import { linkOptions } from '@tanstack/react-router'
 
 import {
@@ -15,6 +16,7 @@ import {
   InventoryIcon,
   LocationsIcon,
   OrdersIcon,
+  PaymentsIcon,
   PriceListsIcon,
   ProductsIcon,
   PurchaseOrdersIcon,
@@ -98,7 +100,14 @@ const reportsNavigation = linkOptions([
   { to: '/reports/customers', label: 'Khách mới và quay lại', icon: ReportsIcon },
   { to: '/reports/payments', label: 'Tiền đã thu', icon: ReportsIcon },
   { to: '/reports/unpaid', label: 'Đơn chưa thu tiền', icon: ReportsIcon },
-  { to: '/reports/tax', label: 'VAT và sổ doanh thu', icon: ReportsIcon },
+  {
+    to: '/reports/tax',
+    // The shop can call it something else.
+    get label() {
+      return `${taxName()} và sổ doanh thu`
+    },
+    icon: ReportsIcon,
+  },
   { to: '/reports/stock', label: 'Xuất nhập tồn', icon: ReportsIcon, needs: 'inventory.view' },
   {
     to: '/reports/stock-health',
@@ -112,6 +121,7 @@ const settingsNavigation = linkOptions([
   { to: '/channels', label: 'Kênh bán hàng', icon: ChannelsIcon },
   { to: '/shipping', label: 'Vận chuyển', icon: ShippingIcon },
   { to: '/locations', label: 'Địa điểm', icon: LocationsIcon },
+  { to: '/payments', label: 'Thanh toán', icon: PaymentsIcon },
   { to: '/taxes', label: 'Thuế', icon: TaxesIcon },
   { to: '/return-policy', label: 'Đổi trả', icon: ReturnsIcon },
   { to: '/regional', label: 'Quốc gia và ngày giờ', icon: GlobeIcon },

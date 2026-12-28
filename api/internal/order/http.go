@@ -158,7 +158,7 @@ type Arrival struct {
 type Receipt struct {
 	Once
 	Arrival
-	Refund int64 `json:"refund" minimum:"0" maximum:"1000000000000000" required:"false" doc:"Money given back right away. It has to be all that the shop owes after this. Needs the permission to refund."`
+	Refund int64 `json:"refund" minimum:"0" maximum:"1000000000000000" required:"false" doc:"Money given back right away. It has to be all that the shop owes after this. Needs the permission to refund. What was paid online goes back through the gateway."`
 }
 
 // ReceiptItem is one product that arrived.
@@ -168,12 +168,13 @@ type ReceiptItem struct {
 	Restock      bool  `json:"restock"`
 }
 
-// Refund records money given back to the customer.
+// Refund gives money back to the customer: through the gateway if it came that way, or else staff did it themselves.
 type Refund struct {
 	Once
-	Amount    int64  `json:"amount" minimum:"1" maximum:"1000000000000000"`
-	KeepOwing bool   `json:"keepOwing" doc:"When refunding less than the shop owes: true keeps the rest as a debt, false settles it."`
-	Reason    string `json:"reason" maxLength:"500" required:"false"`
+	Amount        int64  `json:"amount" minimum:"1" maximum:"1000000000000000"`
+	KeepOwing     bool   `json:"keepOwing" doc:"When refunding less than the shop owes: true keeps the rest as a debt, false settles it."`
+	Reason        string `json:"reason" maxLength:"500" required:"false"`
+	RefundOutside bool   `json:"refundOutside" required:"false" doc:"The money came through the payment gateway, but staff gave it back in another way. Without this, the gateway sends it back."`
 }
 
 // Archive moves an order out of the way, or back.
@@ -399,7 +400,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		return err
 	})
 	operation(h, api, "/refunds", "Record a refund", auth.OrdersRefund, func(ctx context.Context, id, actor int64, in Refund) error {
-		_, err := shop.RefundPayment(ctx, in.Key, store.Refund{OrderID: id, Amount: in.Amount, KeepOwing: in.KeepOwing, Reason: in.Reason}, actor)
+		_, err := shop.RefundPayment(ctx, in.Key, store.Refund{OrderID: id, Amount: in.Amount, KeepOwing: in.KeepOwing, Outside: in.RefundOutside, Reason: in.Reason}, actor)
 		return h.sayMost(ctx, id, err)
 	})
 	operation(h, api, "/archive", "Archive an order, or take it back", auth.OrdersEdit, func(ctx context.Context, id, _ int64, in Archive) error {

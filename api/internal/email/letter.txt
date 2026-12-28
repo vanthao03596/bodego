@@ -13,7 +13,7 @@
 {{- end}}
 {{- if .Total}}
 {{range .Sums}}{{.Name}}: {{.Value}}
-{{end}}{{.Say "Tổng cộng"}}: {{.Total}}{{with .TaxIncluded}} ({{$.Say "đã gồm VAT %s" .}}){{end}}
+{{end}}{{.Say "Tổng cộng"}}: {{.Total}}{{with .TaxIncluded}} ({{$.Say "đã gồm %s %s" $.TaxName .}}){{end}}
 {{end}}
 {{- if .Facts}}
 {{range .Facts}}{{.Name}}: {{.Value}}

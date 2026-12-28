@@ -22,6 +22,8 @@ export const lowerFirst = (text: string) => text[0].toLowerCase() + text.slice(1
 /** "Mỹ" for US. */
 export const formatCountry = (code: string, language: Language = 'vi') =>
   countries[language].of(code) ?? code
+/** What the shop calls the tax on its sales: "VAT". */
+export const taxName = () => shopRegion().region.taxName
 /** "Đô la Singapore (SGD)" */
 export const formatCurrency = (code: string) => `${currencyNames.of(code)} (${code})`
 export function formatDate(iso: string) {

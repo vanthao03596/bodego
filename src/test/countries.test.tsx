@@ -31,6 +31,7 @@ const shopIn = (country: 'US' | 'SG') => {
     timezone: 'Asia/Singapore',
     dateFormat: 'dd/MM/yyyy',
     timeFormat: '24h',
+    taxName: 'VAT',
   }
   api.on['GET /v1/regional-settings'] = () => region
 }

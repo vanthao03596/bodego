@@ -3,6 +3,7 @@ package storefront
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/country"
+	"github.com/vanthao03596/bodego/api/internal/payment"
 	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
@@ -20,33 +22,36 @@ import (
 
 // Order is an order as its customer sees it.
 type Order struct {
-	ID            int64           `json:"-"`
-	Number        string          `json:"number"`
-	PlacedAt      time.Time       `json:"placedAt"`
-	CancelledAt   *time.Time      `json:"cancelledAt"`
-	PaymentMethod string          `json:"paymentMethod"`
-	Paid          bool            `json:"paid"`
-	Due           int64           `json:"due" doc:"What is left to pay."`
-	PayBy         *time.Time      `json:"payBy" doc:"When the order is cancelled if it isn't paid. Null if that won't happen."`
-	Email         string          `json:"email" doc:"Where the customer hears about the order. Empty if nowhere, and for someone who looked the order up."`
-	ShipTo        address.Address `json:"-"`
-	Address       OrderAddress    `json:"address" db:"-" doc:"Only the ward, the city and the state for someone who looked the order up."`
-	Lines         []OrderLine     `json:"lines" nullable:"false"`
-	Parcels       []Parcel        `json:"parcels" nullable:"false"`
-	Shipped       bool            `json:"shipped" doc:"Whether everything is on its way, apart from what they get in exchange."`
-	ShippingName  string          `json:"shippingName"`
-	MinDays       *int64          `json:"minDays"`
-	MaxDays       *int64          `json:"maxDays"`
-	Subtotal      int64           `json:"subtotal"`
-	DiscountTotal int64           `json:"discountTotal"`
-	ShippingTotal int64           `json:"shippingTotal"`
-	TaxTotal      int64           `json:"taxTotal"`
-	TaxIncluded   bool            `json:"taxIncluded"`
-	Total         int64           `json:"total"`
-	CurrentTotal  int64           `json:"currentTotal" doc:"Without what came back or was taken off."`
-	ReturnUntil   *time.Time      `json:"returnUntil" db:"-" doc:"When the time to ask for what is in returnable is over."`
-	Returnable    []Returnable    `json:"returnable" nullable:"false" db:"-" doc:"What the customer can ask to return now."`
-	Returns       []Return        `json:"returns" nullable:"false" db:"-"`
+	ID            int64             `json:"-"`
+	Number        string            `json:"number"`
+	PlacedAt      time.Time         `json:"placedAt"`
+	CancelledAt   *time.Time        `json:"cancelledAt"`
+	PaymentMethod string            `json:"paymentMethod" doc:"cod, bank_transfer or online. Something else for an order that staff entered."`
+	Paid          bool              `json:"paid"`
+	Due           int64             `json:"due" doc:"What is left to pay."`
+	Transfer      *payment.Transfer `json:"transfer" db:"-" doc:"Where to send that by bank transfer. Null if they pay in another way, and for someone who looked the order up."`
+	PayOnline     bool              `json:"payOnline" db:"-" doc:"Whether /carts/{id}/order/payment lets them pay that now."`
+	Processing    bool              `json:"processing" doc:"They paid online, and their bank still has to confirm."`
+	PayBy         *time.Time        `json:"payBy" doc:"When the order is cancelled if it isn't paid. Null if that won't happen."`
+	Email         string            `json:"email" doc:"Where the customer hears about the order. Empty if nowhere, and for someone who looked the order up."`
+	ShipTo        address.Address   `json:"-"`
+	Address       OrderAddress      `json:"address" db:"-" doc:"Only the ward, the city and the state for someone who looked the order up."`
+	Lines         []OrderLine       `json:"lines" nullable:"false"`
+	Parcels       []Parcel          `json:"parcels" nullable:"false"`
+	Shipped       bool              `json:"shipped" doc:"Whether everything is on its way, apart from what they get in exchange."`
+	ShippingName  string            `json:"shippingName"`
+	MinDays       *int64            `json:"minDays"`
+	MaxDays       *int64            `json:"maxDays"`
+	Subtotal      int64             `json:"subtotal"`
+	DiscountTotal int64             `json:"discountTotal"`
+	ShippingTotal int64             `json:"shippingTotal"`
+	TaxTotal      int64             `json:"taxTotal"`
+	TaxIncluded   bool              `json:"taxIncluded"`
+	Total         int64             `json:"total"`
+	CurrentTotal  int64             `json:"currentTotal" doc:"Without what came back or was taken off."`
+	ReturnUntil   *time.Time        `json:"returnUntil" db:"-" doc:"When the time to ask for what is in returnable is over."`
+	Returnable    []Returnable      `json:"returnable" nullable:"false" db:"-" doc:"What the customer can ask to return now."`
+	Returns       []Return          `json:"returns" nullable:"false" db:"-"`
 }
 
 // OrderAddress is where the order goes, written the way people there do.
@@ -87,6 +92,13 @@ func (s *service) registerOrders(api huma.API) {
 	handle(s, api, http.MethodGet, "/carts/{id}/order", "Get the order a cart became", func(ctx context.Context, in *cartID) (*rest.Output[Order], error) {
 		return rest.Reply(s.orderOf(ctx, in.ID))
 	})
+	type page struct {
+		URL string `json:"url" doc:"The order's own page if there's nothing left to pay."`
+	}
+	handle(s, api, http.MethodPost, "/carts/{id}/order/payment", "Get the address where the customer pays online for the order a cart became", func(ctx context.Context, in *cartID) (*rest.Output[page], error) {
+		url, err := s.payOnline(ctx, in.ID)
+		return rest.Reply(page{url}, err)
+	})
 	handle(s, api, http.MethodPost, "/orders/lookup", "Find an order by its number and phone number", func(ctx context.Context, in *rest.Input[Lookup]) (*rest.Output[Order], error) {
 		return rest.Reply(s.lookup(ctx, in.Body))
 	})
@@ -100,6 +112,27 @@ func (s *service) registerOrders(api huma.API) {
 
 func (s *service) orderOf(ctx context.Context, cart string) (Order, error) {
 	return s.order(ctx, `o.cart_id = $1 AND NOT EXISTS (SELECT 1 FROM cart WHERE id = $1 AND draft)`, cart)
+}
+
+func (s *service) payOnline(ctx context.Context, cart string) (string, error) {
+	order, err := s.orderOf(ctx, cart)
+	if err != nil {
+		return "", err
+	}
+	language, err := s.language(ctx)
+	if err != nil {
+		return "", err
+	}
+	own := s.WebURL + language.Say("/don-hang/") + cart
+	if !order.PayOnline {
+		return own, nil
+	}
+	url, err := s.payments.Start(ctx, order.ID, own)
+	if err != nil {
+		slog.ErrorContext(ctx, "page to pay online", "order", order.ID, "err", err)
+		return "", conflict("Chưa mở được trang thanh toán. Hãy thử lại sau ít phút, hoặc nhắn shop để được giúp.")
+	}
+	return url, nil
 }
 
 func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
@@ -124,7 +157,7 @@ func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
 		return Order{}, err
 	}
 	s.lookups.forget(number)
-	order.Email = ""
+	order.Email, order.Transfer, order.PayOnline = "", nil, false
 	order.Address.Name, order.Address.Phone = "", ""
 	order.Address.Lines = address.Address{Ward: order.ShipTo.Ward, City: order.ShipTo.City, State: order.ShipTo.State, Country: order.ShipTo.Country}.Lines()
 	return order, nil
@@ -133,7 +166,7 @@ func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
 func (s *service) order(ctx context.Context, where string, args ...any) (Order, error) {
 	out, err := rest.Row[Order](ctx, s.pool, `
 		SELECT o.id, o.number, o.created_at AS placed_at, o.cancelled_at,
-		  coalesce((SELECT payment_method FROM cart WHERE id = o.cart_id), '') AS payment_method,
+		  CASE WHEN `+payment.ChoseOnline+` THEN 'online' ELSE coalesce((SELECT payment_method FROM cart WHERE id = o.cart_id), '') END AS payment_method, `+payment.IsProcessing+` AS processing,
 		  b.balance >= 0 AND b.paid > 0 AS paid, greatest(0, -b.balance) AS due,
 		  CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS pay_by, coalesce(o.email, '') AS email, coalesce(o.shipping_address, '{}') AS ship_to,
 		  (SELECT coalesce(json_agg(json_build_object('title', l.title, 'variantTitle', CASE WHEN l.variant_title = 'Default Title' THEN '' ELSE coalesce(l.variant_title, '') END,
@@ -154,13 +187,13 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 		LEFT JOIN LATERAL (SELECT title, shipping_method_id FROM order_shipping_line WHERE order_id = o.id ORDER BY id LIMIT 1) x ON true
 		LEFT JOIN shipping_method m ON m.id = x.shipping_method_id
 		WHERE `+where, args...)
-	if !s.emails {
+	if !s.Emails {
 		out.Email = ""
 	}
-	if s.payWithin <= 0 {
+	if s.PayWithin <= 0 {
 		out.PayBy = nil
 	} else if out.PayBy != nil {
-		*out.PayBy = out.PayBy.Add(s.payWithin)
+		*out.PayBy = out.PayBy.Add(s.PayWithin)
 	}
 	if err != nil {
 		return out, err
@@ -168,6 +201,16 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 	shop, err := country.OfShop(ctx, s.pool)
 	if err != nil {
 		return out, err
+	}
+	if out.Due > 0 && out.CancelledAt == nil {
+		switch out.PaymentMethod {
+		case payment.BankTransfer:
+			if out.Transfer, err = s.payments.Transfer(ctx); err != nil {
+				return out, err
+			}
+		case payment.Online:
+			out.PayOnline = s.payments.IsOnline() && !out.Processing
+		}
 	}
 	out.Address = OrderAddress{Name: out.ShipTo.FullName(), Phone: phone.Format(out.ShipTo.Phone, shop), Lines: out.ShipTo.Lines()}
 	if out.ShipTo.Country != shop {

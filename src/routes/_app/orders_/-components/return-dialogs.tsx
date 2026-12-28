@@ -32,6 +32,7 @@ import { formatMoney, moneyText, parseMoney } from '../../../../lib/money'
 import { useDebounced } from '../../../../lib/use-debounced'
 import { useOnceKey } from '../../../../lib/use-once-key'
 import { errorMessage } from '../../../../lib/utils'
+import { useOnlineMoney } from './dialogs'
 import type { DialogProps } from './dialogs'
 import { Row } from './rows'
 
@@ -472,12 +473,19 @@ export function ReceiveDialog({ order, record, onClose }: DialogProps & { record
   /** What staff said they gave back. It has to be said again for another amount. */
   const [given, setGiven] = useState(0)
   const owed = settlement?.balance ?? 0
+  const online = useOnlineMoney(order)
   const refund = canRefund && owed > 0 && given === owed ? owed : 0
 
   return (
     <FormDialog
       title={`Nhận hàng ${record.name}`}
-      submitLabel={refund > 0 ? 'Nhận hàng và ghi nhận hoàn tiền' : 'Nhận hàng'}
+      submitLabel={
+        refund === 0
+          ? 'Nhận hàng'
+          : online
+            ? 'Nhận hàng và hoàn tiền'
+            : 'Nhận hàng và ghi nhận hoàn tiền'
+      }
       wide
       needsPerson={refund > 0}
       pending={receive.isPending}
@@ -530,8 +538,16 @@ export function ReceiveDialog({ order, record, onClose }: DialogProps & { record
       )}
       {canRefund && arrival && owed > 0 && (
         <CheckboxField
-          label={`Đã trả ${formatMoney(owed)} cho khách`}
-          hint="Ghi nhận luôn tiền bạn đã trả lại bên ngoài hệ thống. Hệ thống không chuyển tiền."
+          label={
+            online
+              ? `Hoàn ${formatMoney(owed)} qua ${online.gateway}`
+              : `Đã trả ${formatMoney(owed)} cho khách`
+          }
+          hint={
+            online
+              ? `${online.gateway} chuyển trả khách ngay khi bạn bấm. Nếu trả bằng cách khác, đừng chọn ô này mà bấm Hoàn tiền ở trang đơn hàng sau khi nhận hàng.`
+              : 'Ghi nhận luôn tiền bạn đã trả lại bên ngoài hệ thống. Hệ thống không chuyển tiền.'
+          }
           checked={refund > 0}
           onCheckedChange={(checked) => setGiven(checked ? owed : 0)}
         />

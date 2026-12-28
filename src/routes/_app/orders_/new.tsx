@@ -59,7 +59,7 @@ import { Thumbnail } from '../../../features/products/thumbnail'
 import { variantName } from '../../../features/products/model'
 import type { VariantRow } from '../../../features/products/model'
 import { useCan } from '../../../lib/auth/auth'
-import { formatCount, formatList } from '../../../lib/format'
+import { formatCount, formatList, taxName } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
 import { useDebounced } from '../../../lib/use-debounced'
@@ -691,7 +691,7 @@ function Totals({ quote, className }: { quote: Quote; className?: string }) {
       </div>
       {quote.taxTotal > 0 && quote.taxIncluded && (
         <div className="flex justify-between gap-4">
-          <dt>Trong đó thuế VAT</dt>
+          <dt>Trong đó thuế {taxName()}</dt>
           <dd className="tabular-nums">{formatMoney(quote.taxTotal)}</dd>
         </div>
       )}

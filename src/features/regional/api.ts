@@ -23,6 +23,8 @@ const regionSchema = regionFormSchema.extend({
   locale: z.string(),
   /** There are orders, so another currency would change what customers paid. */
   currencyFixed: z.boolean(),
+  /** Changed on the page of the taxes. */
+  taxName: z.string(),
 }) satisfies z.ZodType<Region>
 
 /** What a page needs before it can write phone numbers the way people in the country do. */
@@ -40,6 +42,12 @@ const countrySchema = z.object({
   language: z.enum(languages),
   timezone: z.string(),
   dateFormat: z.enum(dateFormats),
+  /** Empty where shops charge no tax, or it isn't that simple. */
+  taxName: z.string(),
+  /** Of most goods. Null where it differs from place to place. */
+  taxRateBps: z.number().nullable(),
+  /** Shops there show prices with the tax in them. */
+  taxIncluded: z.boolean(),
 })
 export type Country = z.infer<typeof countrySchema>
 

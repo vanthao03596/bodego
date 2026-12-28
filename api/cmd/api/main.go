@@ -102,12 +102,23 @@ func run() (err error) {
 
 // build connects the features. Add yours here.
 func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handler, *river.Client[pgx.Tx], error) {
+	gateway, err := payment.NewGateway(cfg.PaymentGateway, cfg.BaseURL, payment.StripeConfig(cfg.Stripe))
+	if err != nil {
+		return nil, nil, fmt.Errorf("PAYMENT_GATEWAY: %w", err)
+	}
+	if cfg.PaymentGateway == "fake" {
+		slog.WarnContext(ctx, "the fake payment gateway is on: anyone with a payment link can mark that order as paid")
+	}
+	shop := &store.Store{DB: pool}
+	payments := payment.New(pool, shop, gateway, cfg.BaseURL)
+
 	workers := river.NewWorkers()
 	river.AddWorker(workers, auth.NewCleanupWorker(pool))
 	river.AddWorker(workers, catalog.NewRebuildWorker(pool))
 	river.AddWorker(workers, catalog.NewImageCleanupWorker(pool))
 	river.AddWorker(workers, catalog.NewThumbsWorker(pool))
 	river.AddWorker(workers, order.NewCleanupWorker(pool, cfg.Shop.CancelUnpaidAfter))
+	river.AddWorker(workers, payment.NewCheckWorker(payments))
 	queues := map[string]river.QueueConfig{
 		river.QueueDefault:  {MaxWorkers: 10},
 		catalog.ThumbsQueue: {MaxWorkers: 1}, // Unpacking a photo takes much memory.
@@ -128,7 +139,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 		Logger:       slog.Default(),
 		Queues:       queues,
 		Workers:      workers,
-		PeriodicJobs: []*river.PeriodicJob{auth.CleanupSchedule(), catalog.ImageCleanupSchedule(), catalog.ThumbsSchedule(), order.CleanupSchedule()},
+		PeriodicJobs: []*river.PeriodicJob{auth.CleanupSchedule(), catalog.ImageCleanupSchedule(), catalog.ThumbsSchedule(), order.CleanupSchedule(), payment.CheckSchedule()},
 	})
 	if err != nil {
 		return nil, nil, err
@@ -140,14 +151,6 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	})
 	if err != nil {
 		return nil, nil, err
-	}
-
-	gateway, err := payment.NewGateway(cfg.PaymentGateway)
-	if err != nil {
-		return nil, nil, fmt.Errorf("PAYMENT_GATEWAY: %w", err)
-	}
-	if cfg.PaymentGateway == "fake" {
-		slog.WarnContext(ctx, "the fake payment gateway is on: anyone with a payment link can mark that order as paid")
 	}
 
 	mux := http.NewServeMux()
@@ -162,17 +165,18 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	api := httpapi.NewAPI(mux, "Shop admin API", "1.0.0", sessions.Components(), sessions.Middleware)
 	sessions.Register(mux, api)
 
-	shop := &store.Store{DB: pool}
 	if emails {
 		shop.Tell = email.Tell(jobs)
 	}
 	dashboard.Register(api, pool)
 	order.Register(api, pool, shop)
 	catalog.Register(mux, api, pool, jobs)
-	payment.Register(mux, api, pool, shop, gateway, cfg.BaseURL)
+	payments.Register(mux, api)
 	inventory.Register(api, pool, shop)
 	purchasing.Register(api, pool, shop)
-	storefront.Register(api, pool, shop, cfg.Shop.WebChannel, cfg.Shop.CancelUnpaidAfter, emails)
+	storefront.Register(api, pool, shop, payments, storefront.Config{
+		Channel: cfg.Shop.WebChannel, WebURL: cfg.Shop.WebURL, PayWithin: cfg.Shop.CancelUnpaidAfter, Emails: emails,
+	})
 	customer.Register(api, pool)
 	discount.Register(api, pool)
 	shipping.Register(api, pool)
