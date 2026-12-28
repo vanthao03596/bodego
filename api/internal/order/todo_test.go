@@ -17,11 +17,11 @@ func TestBalancesFollowTheView(t *testing.T) {
 		FROM information_schema.view_column_usage WHERE view_name = 'order_balance'`).Scan(&reads); err != nil {
 		t.Fatal(err)
 	}
-	if want := "orders.id orders.number orders.total payment_transaction.amount payment_transaction.kind payment_transaction.order_id payment_transaction.status " +
+	if want := "order_return.exchange_sent_at order_return.id order_return.order_id order_return.status orders.id orders.number orders.total payment_transaction.amount payment_transaction.kind payment_transaction.order_id payment_transaction.status " +
 		"refund.adjustment refund.id refund.order_id refund_line.amount refund_line.refund_id"; reads != want {
 		t.Errorf("order_balance reads other columns now. Change balances in todo.go, and then this test.\ngot  %s\nwant %s", reads, want)
 	}
-	// Random orders, refunds and their lines, and payments of every kind and status there is.
+	// Random orders, refunds and their lines, returns with an exchange, and payments of every kind and status there is.
 	if _, err := db.Exec(t.Context(), `
 		INSERT INTO orders (number, currency, subtotal, discount_total, shipping_total, tax_total, tax_included, cancelled_at)
 		SELECT i, 'VND', random(0, 900000), random(0, 90000), random(0, 50000), random(0, 90000), random() < 0.5, CASE WHEN random() < 0.2 THEN now() END FROM generate_series(1, 500) i;
@@ -31,6 +31,16 @@ func TestBalancesFollowTheView(t *testing.T) {
 		INSERT INTO refund_line (refund_id, order_line_id, quantity, restock_type, subtotal, discount, tax, tax_included)
 		SELECT f.id, l.id, 1, 'no_restock', random(0, 90000), random(0, 9000), random(0, 9000), random() < 0.5
 		FROM refund f JOIN order_line l USING (order_id), generate_series(1, 3) WHERE random() < 0.4;
+		INSERT INTO location (name) VALUES ('Main');
+		INSERT INTO fulfillment_order (order_id, location_id, delivery_method) SELECT id, 1, 'shipping' FROM orders;
+		INSERT INTO fulfillment_order_line (fulfillment_order_id, order_line_id, quantity, remaining_quantity) SELECT f.id, l.id, 9, 0 FROM fulfillment_order f JOIN order_line l USING (order_id);
+		INSERT INTO fulfillment (order_id, name, idempotency_key) SELECT id, 'F' || id, gen_random_uuid() FROM orders;
+		INSERT INTO fulfillment_line SELECT f.id, l.id, 9 FROM fulfillment f JOIN fulfillment_order o USING (order_id) JOIN fulfillment_order_line l ON l.fulfillment_order_id = o.id;
+		INSERT INTO order_return (order_id, name, status, shipping_fee, idempotency_key, exchange_sent_at)
+		SELECT id, 'R' || id || '-' || i, CASE WHEN random() < 0.7 THEN 'open' ELSE 'closed' END, random(0, 2000), gen_random_uuid(), CASE WHEN random() < 0.7 THEN now() END
+		FROM orders, generate_series(1, 2) i WHERE random() < 0.4;
+		INSERT INTO return_line (return_id, fulfillment_id, fulfillment_order_line_id, quantity, reason)
+		SELECT r.id, f.id, l.fulfillment_order_line_id, random(1, 9), 'other' FROM order_return r JOIN fulfillment f USING (order_id) JOIN fulfillment_line l ON l.fulfillment_id = f.id;
 		INSERT INTO payment_transaction (order_id, kind, status, gateway, amount, idempotency_key) VALUES (1, 'sale', 'success', 'cash', 1, gen_random_uuid());
 		INSERT INTO payment_transaction (order_id, parent_id, refund_id, kind, status, gateway, amount, idempotency_key)
 		SELECT o.id, (SELECT min(id) FROM payment_transaction), (SELECT min(id) FROM refund), k.kind[1], s.status[1], 'cash', random(1, 900000), gen_random_uuid()
@@ -39,12 +49,12 @@ func TestBalancesFollowTheView(t *testing.T) {
 		WHERE random() < 0.1`); err != nil {
 		t.Fatal(err)
 	}
-	var orders, wrong int
-	if err := db.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE a.balance IS DISTINCT FROM b.balance)
-		FROM order_balance a FULL JOIN `+balances+` b USING (order_id)`).Scan(&orders, &wrong); err != nil {
+	var orders, expecting, wrong int
+	if err := db.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE a.expected > 0), count(*) FILTER (WHERE a.balance IS DISTINCT FROM b.balance)
+		FROM order_balance a FULL JOIN `+balances+` b USING (order_id)`).Scan(&orders, &expecting, &wrong); err != nil {
 		t.Fatal(err)
 	}
-	if orders != 500 || wrong > 0 {
-		t.Errorf("%d of %d orders have another balance in balances than in order_balance", wrong, orders)
+	if orders != 500 || expecting == 0 || wrong > 0 {
+		t.Errorf("%d of %d orders have another balance in balances than in order_balance; %d expect something back", wrong, orders, expecting)
 	}
 }

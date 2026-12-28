@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"strconv"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -63,14 +64,42 @@ type ReturnItem struct {
 	RestockingFee          int64  `json:"restocking_fee,omitempty"`
 }
 
-// CreateReturn tạo phiếu trả, trả về order_return.id. Chưa đổi tiền, chưa đổi kho.
-func (s *Store) CreateReturn(ctx context.Context, key string, orderID int64, items []ReturnItem, shippingFee, actorID int64) (int64, error) {
-	return s.call(ctx, `SELECT create_return($1, nullif($2, '')::uuid, $3::jsonb, $4, nullif($5::bigint, 0))`, orderID, key, list(items), shippingFee, actorID)
+// NewReturn là một phiếu trả sắp tạo.
+type NewReturn struct {
+	OrderID     int64
+	Items       []ReturnItem
+	Exchange    []ExchangeItem // khách lấy món khác thay vì tiền
+	ShippingFee int64
+	Requested   bool // khách mới xin: phải được duyệt (AnswerReturn) rồi mới nhận hàng được
 }
 
-// RequestReturn giống CreateReturn, nhưng phiếu phải được duyệt (AnswerReturn) rồi mới nhận hàng được.
-func (s *Store) RequestReturn(ctx context.Context, key string, orderID int64, items []ReturnItem, shippingFee, actorID int64) (int64, error) {
-	return s.call(ctx, `SELECT create_return($1, nullif($2, '')::uuid, $3::jsonb, $4, nullif($5::bigint, 0), true)`, orderID, key, list(items), shippingFee, actorID)
+// ExchangeItem là một món khách lấy khi đổi hàng. Cùng sản phẩm với món trả lại thì giữ giá khách đã trả
+// (cộng trừ chênh lệch giá hôm nay giữa hai loại), còn lại theo giá hôm nay.
+type ExchangeItem struct {
+	VariantID int64 `json:"variant_id"`
+	Quantity  int64 `json:"quantity"`
+	Discount  int64 `json:"discount"` // nhân viên giảm thêm, cho cả dòng
+}
+
+// CreateReturn tạo phiếu trả, trả về order_return.id. Chưa đổi tiền; hàng đổi được giữ ngay, trừ khi khách mới xin.
+func (s *Store) CreateReturn(ctx context.Context, key string, r NewReturn, actorID int64) (int64, error) {
+	return s.call(ctx, createReturn, r.args(key, actorID)...)
+}
+
+const createReturn = `SELECT create_return($1, nullif($2, '')::uuid, $3::jsonb, $4, nullif($5::bigint, 0), $6, $7::jsonb)`
+
+func (r NewReturn) args(key string, actorID int64) []any {
+	return []any{r.OrderID, key, list(r.Items), r.ShippingFee, actorID, r.Requested, list(r.Exchange)}
+}
+
+// ChangeExchange thay toàn bộ hàng đổi của phiếu chưa xong. Rỗng = khách chỉ lấy lại tiền.
+func (s *Store) ChangeExchange(ctx context.Context, returnID int64, items []ExchangeItem, actorID int64) error {
+	return s.do(ctx, `SELECT change_exchange($1, $2::jsonb, nullif($3::bigint, 0))`, returnID, list(items), actorID)
+}
+
+// SendExchange đưa hàng đổi vào đơn để giao, khi hàng trả chưa về. Về đủ thì ProcessReturn tự làm việc này.
+func (s *Store) SendExchange(ctx context.Context, returnID, actorID int64) error {
+	return s.do(ctx, `SELECT send_exchange($1, nullif($2::bigint, 0))`, returnID, actorID)
 }
 
 // AnswerReturn duyệt hoặc từ chối phiếu trả mà khách xin. reason chỉ dùng khi từ chối.
@@ -91,9 +120,85 @@ type ReceivedItem struct {
 	LocationID   int64 `json:"location_id,omitempty"` // 0 = dùng kho chung của lần nhận
 }
 
-// ProcessReturn ghi nhận hàng khách gửi về, trả về refund.id. items rỗng = nhận hết và nhập vào locationID.
-func (s *Store) ProcessReturn(ctx context.Context, key string, returnID, locationID int64, items []ReceivedItem, actorID int64) (int64, error) {
-	return s.call(ctx, `SELECT receive_return($1, nullif($2, '')::uuid, nullif($3::bigint, 0), $4::jsonb, nullif($5::bigint, 0))`, returnID, key, locationID, list(items), actorID)
+// Receipt là một lần nhận hàng khách gửi về.
+type Receipt struct {
+	ReturnID   int64
+	LocationID int64
+	Items      []ReceivedItem // rỗng = nhận hết và nhập vào LocationID
+	// SendExchange đưa hàng đổi vào đơn ngay cả khi hàng trả chưa về đủ.
+	SendExchange bool
+	// Refund là tiền trả cho khách luôn trong lần này, phải đúng bằng số shop nợ khách sau khi nhận. 0 = chưa trả.
+	Refund int64
+}
+
+// ProcessReturn ghi nhận hàng khách gửi về, trả về refund.id.
+func (s *Store) ProcessReturn(ctx context.Context, key string, r Receipt, actorID int64) (int64, error) {
+	return s.call(ctx, receiveReturn, r.args(key, actorID)...)
+}
+
+const receiveReturn = `SELECT receive_return($1, nullif($2, '')::uuid, nullif($3::bigint, 0), $4::jsonb, nullif($5::bigint, 0), $6, $7)`
+
+func (r Receipt) args(key string, actorID int64) []any {
+	return []any{r.ReturnID, key, r.LocationID, list(r.Items), actorID, r.SendExchange, r.Refund}
+}
+
+// Settlement là tiền nong của một lần nhận hàng trả.
+type Settlement struct {
+	Returned  int64 // hàng khách trả đáng giá bao nhiêu
+	Fees      int64 // phí trừ lại
+	Exchanged int64 // hàng đổi đáng giá bao nhiêu
+	Expected  int64 // phần còn chờ về, đã trừ vào nợ của khách
+	Balance   int64 // sau cùng: > 0 shop nợ khách, < 0 khách còn phải trả
+}
+
+// PreviewReturn cho biết tiền nong nếu tạo phiếu này và nhận về đủ hàng.
+func (s *Store) PreviewReturn(ctx context.Context, r NewReturn) (Settlement, error) {
+	return s.rehearse(ctx, func(tx pgx.Tx) (refund int64, err error) {
+		var id int64
+		r.Requested = false
+		if err := tx.QueryRow(ctx, createReturn, r.args(uuid.New().String(), 0)...).Scan(&id); err != nil {
+			return 0, err
+		}
+		// Kho nào thì tiền cũng như nhau.
+		err = tx.QueryRow(ctx, `SELECT receive_return($1, gen_random_uuid(), (SELECT min(id) FROM location), NULL)`, id).Scan(&refund)
+		return refund, err
+	})
+}
+
+// PreviewReceipt cho biết tiền nong nếu nhận hàng như thế này.
+func (s *Store) PreviewReceipt(ctx context.Context, r Receipt) (Settlement, error) {
+	return s.rehearse(ctx, func(tx pgx.Tx) (refund int64, err error) {
+		r.Refund = 0
+		err = tx.QueryRow(ctx, receiveReturn, r.args(uuid.New().String(), 0)...).Scan(&refund)
+		return refund, err
+	})
+}
+
+// rehearse làm thật rồi bỏ đi, nên số tiền báo trước không bao giờ khác số tiền sau đó. run trả về refund.id.
+func (s *Store) rehearse(ctx context.Context, run func(tx pgx.Tx) (int64, error)) (Settlement, error) {
+	tx, err := s.DB.Begin(ctx)
+	if err != nil {
+		return Settlement{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	refund, err := run(tx)
+	if err != nil {
+		return Settlement{}, businessError(err)
+	}
+	rows, _ := tx.Query(ctx, `
+		SELECT x.returned::bigint, least(x.fees, x.returned)::bigint AS fees, x.exchanged::bigint, b.expected::bigint, b.balance::bigint
+		FROM refund f JOIN order_return t ON t.id = f.return_id JOIN order_balance b ON b.order_id = f.order_id
+		CROSS JOIN LATERAL (SELECT NOT EXISTS (SELECT 1 FROM refund WHERE return_id = t.id AND id < f.id) AS first) n
+		CROSS JOIN LATERAL (
+		  SELECT (SELECT sum(amount) FROM refund_line WHERE refund_id = f.id) AS returned,
+		         (SELECT coalesce(sum(l.restocking_fee), 0) FROM return_line l WHERE l.return_id = t.id
+		            AND (SELECT min(refund_id) FROM refund_line WHERE return_line_id = l.id) = f.id) + CASE WHEN n.first THEN t.shipping_fee ELSE 0 END AS fees,
+		         -- Hàng đổi vào đơn trong lần này, hoặc trước khi có món nào về.
+		         (SELECT coalesce(sum(e.unit_price * e.quantity - e.kept_discount - e.extra_discount + CASE WHEN o.tax_included THEN 0 ELSE e.tax END), 0)
+		            FROM exchange_line e JOIN orders o ON o.id = t.order_id
+		            WHERE e.return_id = t.id AND e.order_line_id IS NOT NULL AND (n.first OR t.exchange_sent_at = now())) AS exchanged) x
+		WHERE f.id = $1`, refund)
+	return pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Settlement])
 }
 
 // CloseReturn đóng phiếu khi khách không gửi (hết) hàng về.

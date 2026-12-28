@@ -14,6 +14,7 @@ import {
   quoteSchema,
   savedDraftRowSchema,
   savedDraftSchema,
+  settlementSchema,
 } from './model'
 import type {
   CancelReason,
@@ -97,6 +98,33 @@ interface Unshipped {
   quantity: number
 }
 
+/** What comes back, and what the customer gets instead of their money. */
+export interface ReturnTerms {
+  items: Array<
+    Unshipped & {
+      fulfillmentId: number
+      reason: ReturnReason
+      note: string
+      restockingFee: number
+    }
+  >
+  exchange: Array<ExchangeItem>
+  shippingFee: number
+}
+export interface ExchangeItem {
+  variantId: number
+  quantity: number
+  /** On top of the price it gets, for all of them together. */
+  discount: number
+}
+/** What arrived of a return. */
+export interface Arrival {
+  locationId: number
+  items: Array<{ returnLineId: number; quantity: number; restock: boolean }>
+  /** The new products can ship already, although more has to come back. */
+  sendExchange: boolean
+}
+
 const { action } = ordersResource
 /** What lets people do something to an order that is there. */
 export const orderActionPermissions = [
@@ -128,19 +156,11 @@ export const orderActions = {
   cancel: (id: number) => action<{ reason: CancelReason; restock: boolean }>(id, 'cancel'),
   startReturn: (id: number) =>
     action<
-      Once & {
-        items: Array<
-          Unshipped & {
-            fulfillmentId: number
-            reason: ReturnReason
-            note: string
-            restockingFee: number
-          }
-        >
-        shippingFee: number
-        /** The customer asked for it; staff approve or decline it later. */
-        requested: boolean
-      }
+      Once &
+        ReturnTerms & {
+          /** The customer asked for it; staff approve or decline it later. */
+          requested: boolean
+        }
     >(id, 'returns'),
   approveReturn: (id: number, returnId: number) =>
     action<Record<string, never>>(id, `returns/${returnId}/approve`),
@@ -148,11 +168,16 @@ export const orderActions = {
     action<{ reason: string }>(id, `returns/${returnId}/decline`),
   receive: (id: number, returnId: number) =>
     action<
-      Once & {
-        locationId: number
-        items: Array<{ returnLineId: number; quantity: number; restock: boolean }>
-      }
+      Once &
+        Arrival & {
+          /** Money given back right away: all that the shop owes after this, or nothing. */
+          refund: number
+        }
     >(id, `returns/${returnId}/receipts`),
+  changeExchange: (id: number, returnId: number) =>
+    action<{ items: Array<ExchangeItem> }>(id, `returns/${returnId}/exchange`),
+  /** Before the old products are back. */
+  sendExchange: (id: number, returnId: number) => action(id, `returns/${returnId}/exchange/send`),
   closeReturn: (id: number, returnId: number) => action(id, `returns/${returnId}/close`),
   refund: (id: number) =>
     action<Once & { amount: number; keepOwing: boolean; reason: string }>(id, 'refunds'),
@@ -160,6 +185,22 @@ export const orderActions = {
     action<{ status: DeliveryStatus }>(id, `fulfillments/${fulfillmentId}/delivery`),
   archive: (id: number) => action<{ archived: boolean }>(id, 'archive'),
 }
+
+const settlement = (path: string, body: object) =>
+  queryOptions({
+    queryKey: ['settlement', path, body],
+    queryFn: ({ signal }) =>
+      http.post(`/orders/${path}/preview`, settlementSchema, { body, signal }),
+    staleTime: 0,
+    gcTime: 60_000,
+    retry: (failures, error) => failures < 3 && !(error instanceof ApiError && error.status < 500),
+  })
+/** The money once everything of a return is back. */
+export const returnSettlement = (id: number, terms: ReturnTerms) =>
+  settlement(`${id}/returns`, terms)
+/** The money after receiving this. */
+export const receiptSettlement = (id: number, returnId: number, arrival: Arrival) =>
+  settlement(`${id}/returns/${returnId}/receipts`, arrival)
 
 /** The most orders that the API takes in one request. */
 const BATCH_SIZE = 100

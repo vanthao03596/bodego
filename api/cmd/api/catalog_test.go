@@ -304,6 +304,16 @@ func TestChannels(t *testing.T) {
 	}
 	all := len(p.Variants)
 	picker(map[int64]int{0: all, website.ID: all, market.ID: 0, 1 << 40: 0})
+	// An exchange offers the other variants of what comes back, on sale or not.
+	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"status":"archived"}`)
+	for query, want := range map[string]int{"": 0, fmt.Sprintf("?productIds=%d&productIds=99999", p.ID): all, "?productIds=99999": 0} {
+		var list struct{ Total int }
+		b.want(200, "GET", "/v1/variants"+query, "").decode(t, &list)
+		if list.Total != want {
+			t.Errorf("/v1/variants%s has %d variants, want %d", query, list.Total, want)
+		}
+	}
+	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"status":"active"}`)
 	if _, err := b.app.pool.Exec(t.Context(), `INSERT INTO product_publication (channel_id, product_id, publish_at) VALUES ($1, $2, now() + interval '1 hour')`, market.ID, p.ID); err != nil {
 		t.Fatal(err)
 	}

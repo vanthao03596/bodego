@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"sync"
 	"testing"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -36,7 +37,7 @@ func TestTransfersConcurrently(t *testing.T) {
 	s.exec(t, `INSERT INTO supplier (name) VALUES ('Xưởng may')`)
 	s.exec(t, `UPDATE inventory_item SET unit_cost = 50000`)
 	for _, l := range [][2]int64{{1, 1}, {1, 2}, {2, 1}, {2, 2}} {
-		must[int64](t)(s.AdjustStock(ctx, uuid(), l[0], l[1], 1000, "", 0))
+		must[int64](t)(s.AdjustStock(ctx, uuid.New().String(), l[0], l[1], 1000, "", 0))
 	}
 	const units = `SELECT sum(on_hand) FROM stock_level WHERE inventory_item_id = 1`
 	before := get[int64](t, s, units)
@@ -60,7 +61,7 @@ func TestTransfersConcurrently(t *testing.T) {
 		}
 		l := lines[r.IntN(len(lines))]
 		n, action := 1+r.Int64N(l.Remaining), []string{"accept", "accept", "accept", "reject", "cancel"}[r.IntN(5)]
-		return s.ReceiveTransfer(ctx, uuid(), id, []ArrivedItem{{LineID: l.ID, Quantity: n, Action: action}}, false, 0)
+		return s.ReceiveTransfer(ctx, uuid.New().String(), id, []ArrivedItem{{LineID: l.ID, Quantity: n, Action: action}}, false, 0)
 	}
 	var wg sync.WaitGroup
 	for w := range 8 {
@@ -73,7 +74,7 @@ func TestTransfersConcurrently(t *testing.T) {
 				var err error
 				switch n := r.IntN(10); {
 				case n < 4:
-					id, err = s.CreateTransfer(ctx, uuid(), Transfer{FromLocationID: from, ToLocationID: 3 - from, Items: items}, 0)
+					id, err = s.CreateTransfer(ctx, uuid.New().String(), Transfer{FromLocationID: from, ToLocationID: 3 - from, Items: items}, 0)
 				case n < 5:
 					id, err = s.purchase(ctx, from, items, 40_000+r.Int64N(30_000))
 				default:

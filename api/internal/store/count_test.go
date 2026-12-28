@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 )
 
 // countItems thêm n món có 10 cái ở kho 1, để có cái mà đếm.
@@ -16,7 +17,7 @@ func (s *Store) countItems(t *testing.T, n int) []int64 {
 	ids := get[[]int64](t, s, `WITH i AS (INSERT INTO inventory_item (sku, requires_shipping) SELECT 'COUNT-' || n, true FROM generate_series(1, $1::int) n RETURNING id)
 		SELECT array_agg(id ORDER BY id) FROM i`, n)
 	for _, id := range ids {
-		must[int64](t)(s.AdjustStock(context.Background(), uuid(), 1, id, 10, "", 0))
+		must[int64](t)(s.AdjustStock(context.Background(), uuid.New().String(), 1, id, 10, "", 0))
 	}
 	return ids
 }
@@ -120,7 +121,7 @@ func TestCountLosesConnection(t *testing.T) {
 func TestCountWhileSelling(t *testing.T) {
 	s, ctx := newStore(t), context.Background()
 	for _, item := range []int64{1, 2} {
-		must[int64](t)(s.AdjustStock(ctx, uuid(), 1, item, 1000, "", 0))
+		must[int64](t)(s.AdjustStock(ctx, uuid.New().String(), 1, item, 1000, "", 0))
 	}
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -135,7 +136,7 @@ func TestCountWhileSelling(t *testing.T) {
 					if err := s.DB.QueryRow(ctx, `SELECT on_hand FROM stock_level WHERE location_id = 1 AND inventory_item_id = $1`, item).Scan(&was); err != nil {
 						t.Error(err)
 					}
-					counts = append(counts, Count{uuid(), item, was, max(500, was+r.Int64N(9)-4)})
+					counts = append(counts, Count{uuid.New().String(), item, was, max(500, was+r.Int64N(9)-4)})
 				}
 				if w%2 == 1 {
 					slices.Reverse(counts)
@@ -164,7 +165,7 @@ func TestCountWhileSelling(t *testing.T) {
 				if _, _, err := s.Checkout(ctx, cart, s.quote(t, cart).Quote.Total); err != nil {
 					t.Error(err)
 				}
-				if _, err := s.CreateTransfer(ctx, uuid(), Transfer{FromLocationID: 1, ToLocationID: 2,
+				if _, err := s.CreateTransfer(ctx, uuid.New().String(), Transfer{FromLocationID: 1, ToLocationID: 2,
 					Items: []TransferItem{{InventoryItemID: 2, Quantity: 1}, {InventoryItemID: 1, Quantity: 1}}}, 0); err != nil {
 					t.Error(err)
 				}

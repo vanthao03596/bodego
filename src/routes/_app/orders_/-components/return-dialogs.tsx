@@ -1,0 +1,619 @@
+import { keepPreviousData, skipToken, useMutation, useQuery } from '@tanstack/react-query'
+import type { MutationStatus } from '@tanstack/react-query'
+import { useState } from 'react'
+
+import { Button } from '../../../../components/button'
+import { FormDialog, closeWith } from '../../../../components/form-dialog'
+import {
+  CheckboxField,
+  ChoiceField,
+  RecordField,
+  SelectField,
+  TextField,
+} from '../../../../components/form-fields'
+import { CloseIcon } from '../../../../components/icons'
+import { NumberField } from '../../../../components/number-input'
+import { Quantities, useQuantities } from '../../../../components/quantities'
+import { SearchPicker } from '../../../../components/search-picker'
+import { Swatch } from '../../../../features/colors/swatch'
+import { allLocationsQuery } from '../../../../features/inventory/api'
+import { orderActions, receiptSettlement, returnSettlement } from '../../../../features/orders/api'
+import type { Arrival, ExchangeItem, ReturnTerms } from '../../../../features/orders/api'
+import { lineName } from '../../../../features/orders/draft'
+import { returnReasonLabels, returnReasons } from '../../../../features/orders/model'
+import type { Order, ReturnReason, Settlement } from '../../../../features/orders/model'
+import { variantSearch, variantsOf } from '../../../../features/products/api'
+import { variantName } from '../../../../features/products/model'
+import type { VariantRow } from '../../../../features/products/model'
+import { Thumbnail } from '../../../../features/products/thumbnail'
+import { useCan } from '../../../../lib/auth/auth'
+import { formatCount } from '../../../../lib/format'
+import { formatMoney, moneyText, parseMoney } from '../../../../lib/money'
+import { useDebounced } from '../../../../lib/use-debounced'
+import { useOnceKey } from '../../../../lib/use-once-key'
+import { errorMessage } from '../../../../lib/utils'
+import type { DialogProps } from './dialogs'
+import { Row } from './rows'
+
+type Return = Order['returns'][number]
+
+const stockText = ({ tracked, available }: VariantRow) =>
+  !tracked ? '' : available > 0 ? `, còn ${formatCount(available)}` : ', hết hàng'
+
+export function ReturnDialog({ order, onClose }: DialogProps) {
+  const key = useOnceKey()
+  // The same product can be in several parcels, so every parcel has its own rows.
+  const parcels = order.fulfillments.flatMap((parcel) =>
+    parcel.lines.filter(({ returnable }) => returnable > 0).map((line) => ({ parcel, line })),
+  )
+  const quantities = useQuantities(
+    parcels.map(({ parcel, line }, index) => ({
+      key: index,
+      label: `${lineName(order, line.lineId)} (${parcel.name})`,
+      max: line.returnable,
+    })),
+    'none',
+  )
+  const [reasons, setReasons] = useState<Record<number, ReturnReason>>({})
+  const [notes, setNotes] = useState<Record<number, string>>({})
+  const [fees, setFees] = useState<Record<number, string>>({})
+  const reasonOf = (row: number) => reasons[row] ?? 'too_small'
+  const [fee, setFee] = useState(moneyText(0))
+  const [requested, setRequested] = useState(false)
+
+  const canExchange = useCan('products.view')
+  const lineOf = (row: number) => order.lines.find(({ id }) => id === parcels[row].line.lineId)
+  const productIds = [...new Set(parcels.map((_, row) => lineOf(row)?.productId ?? 0))].filter(
+    Boolean,
+  )
+  const variants = useQuery({
+    ...variantsOf(productIds),
+    enabled: canExchange && productIds.length > 0,
+  })
+  /** The variant that each row is swapped for. None: the customer gets their money. */
+  const [swaps, setSwaps] = useState<Record<number, string>>({})
+  const [swapDiscounts, setSwapDiscounts] = useState<Record<number, string>>({})
+  const others = useExchange([])
+
+  const start = useMutation(orderActions.startReturn(order.id))
+  const terms = returnTerms()
+  const { settlement, error, settled } = useSettlement(terms, start.status, (body) =>
+    returnSettlement(order.id, body),
+  )
+  const exchanging = terms !== null && terms.exchange.length > 0
+
+  /** Null while something is missing or wrong. */
+  function returnTerms(): ReturnTerms | null {
+    const { picked } = quantities
+    const items = picked.map(({ row, quantity }) => ({
+      fulfillmentId: parcels[row.key].parcel.id,
+      fulfillmentOrderLineId: parcels[row.key].line.fulfillmentOrderLineId,
+      quantity,
+      reason: reasonOf(row.key),
+      note: notes[row.key]?.trim() ?? '',
+      restockingFee: parseMoney(fees[row.key]?.trim() || '0'),
+    }))
+    const swapped = picked
+      .filter(({ row }) => swaps[row.key])
+      .map(({ row, quantity }) => ({
+        variantId: Number(swaps[row.key]),
+        quantity,
+        discount: parseMoney(swapDiscounts[row.key]?.trim() || '0'),
+      }))
+    const shippingFee = parseMoney(fee.trim() || '0')
+    const amounts = [
+      shippingFee,
+      ...items.map(({ restockingFee }) => restockingFee),
+      ...swapped.map(({ discount }) => discount),
+    ]
+    if (items.length === 0 || others.value === null || amounts.some(Number.isNaN)) return null
+    return { items, exchange: together([...swapped, ...others.value]), shippingFee }
+  }
+
+  return (
+    <FormDialog
+      title="Trả hoặc đổi hàng"
+      submitLabel={requested ? 'Lưu yêu cầu' : exchanging ? 'Tạo phiếu đổi' : 'Tạo phiếu trả'}
+      wide
+      pending={start.isPending}
+      error={start.error}
+      disabled={terms === null}
+      onSubmit={() =>
+        terms &&
+        start.mutate(
+          { key, ...terms, requested },
+          closeWith(
+            onClose,
+            requested
+              ? 'Đã ghi nhận yêu cầu.'
+              : exchanging
+                ? 'Đã tạo phiếu đổi hàng.'
+                : 'Đã tạo phiếu trả hàng.',
+          ),
+        )
+      }
+      onClose={onClose}
+    >
+      <p className="text-sm text-muted-foreground">
+        Hàng đổi được giữ ngay cho khách. Tiền và tồn kho của hàng trả chỉ thay đổi khi bạn nhận lại
+        hàng.
+      </p>
+      <Quantities quantities={quantities}>
+        {(row) => {
+          const line = lineOf(row.key)
+          const choices = (variants.data?.items ?? []).filter(
+            ({ productId }) => productId === line?.productId,
+          )
+          return (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ChoiceField
+                label="Lý do"
+                options={returnReasons}
+                labels={returnReasonLabels}
+                value={reasonOf(row.key)}
+                onValueChange={(next) =>
+                  next && setReasons((prev) => ({ ...prev, [row.key]: next }))
+                }
+              />
+              <TextField
+                label="Ghi chú"
+                maxLength={500}
+                value={notes[row.key] ?? ''}
+                onChange={(event) =>
+                  setNotes((prev) => ({ ...prev, [row.key]: event.target.value }))
+                }
+              />
+              {canExchange && (
+                <SelectField
+                  label="Đổi sang"
+                  hint={variants.error ? errorMessage(variants.error) : undefined}
+                  options={[
+                    { value: '', label: 'Không đổi, hoàn tiền' },
+                    ...choices.map((choice) => ({
+                      value: String(choice.id),
+                      label: `${swapName(choice, line)}${stockText(choice)}`,
+                    })),
+                  ]}
+                  value={swaps[row.key] ?? ''}
+                  onValueChange={(next) => setSwaps((prev) => ({ ...prev, [row.key]: next }))}
+                />
+              )}
+              {canExchange && swaps[row.key] && (
+                <NumberField
+                  label="Giảm thêm cho hàng đổi"
+                  placeholder="0"
+                  kind="money"
+                  hint="Ví dụ khi shop chịu phần chênh lệch."
+                  value={swapDiscounts[row.key] ?? ''}
+                  onValueChange={(next) =>
+                    setSwapDiscounts((prev) => ({ ...prev, [row.key]: next }))
+                  }
+                />
+              )}
+              <NumberField
+                label="Phí nhập lại kho"
+                placeholder="0"
+                kind="money"
+                hint="Tổng phí cho các sản phẩm này, trừ vào tiền hàng trả."
+                value={fees[row.key] ?? ''}
+                onValueChange={(next) => setFees((prev) => ({ ...prev, [row.key]: next }))}
+              />
+            </div>
+          )
+        }}
+      </Quantities>
+      {canExchange && quantities.picked.length > 0 && (
+        <ExchangeList label="Đổi lấy sản phẩm khác" channelId={order.channelId} exchange={others} />
+      )}
+      <NumberField
+        label="Phí gửi trả khách chịu"
+        hint="Trừ vào tiền hàng trả."
+        kind="money"
+        value={fee}
+        onValueChange={setFee}
+      />
+      <CheckboxField
+        label="Mới chỉ là yêu cầu"
+        hint="Nhân viên sẽ duyệt hoặc từ chối trước khi khách gửi hàng về. Hàng đổi chưa được giữ."
+        checked={requested}
+        onCheckedChange={setRequested}
+      />
+      {terms && (
+        <SettlementRows
+          title="Khi nhận đủ hàng"
+          settlement={settlement}
+          error={error}
+          settled={settled}
+        />
+      )}
+    </FormDialog>
+  )
+}
+
+/** A variant, to someone who is sending back `line`. */
+function swapName({ title }: VariantRow, line: Order['lines'][number] | undefined) {
+  if (title === 'Default Title') return 'Cái khác cùng loại'
+  return title === line?.variantTitle ? `${title} (cùng loại)` : title
+}
+
+/** The API prices each variant once. */
+function together(items: ReadonlyArray<ExchangeItem>) {
+  const byVariant = new Map<number, ExchangeItem>()
+  for (const item of items) {
+    const known = byVariant.get(item.variantId)
+    byVariant.set(item.variantId, {
+      variantId: item.variantId,
+      quantity: item.quantity + (known?.quantity ?? 0),
+      discount: item.discount + (known?.discount ?? 0),
+    })
+  }
+  return [...byVariant.values()]
+}
+
+/** Products that the customer gets, as text while typing. */
+interface Wanted {
+  variantId: number
+  label: string
+  detail: string
+  imageId: string | null
+  quantity: string
+  discount: string
+}
+
+function useExchange(initial: Array<Wanted>) {
+  const [items, setItems] = useState(initial)
+  const parsed = items.map(({ variantId, quantity, discount }) => ({
+    variantId,
+    quantity: Number(quantity || NaN),
+    discount: parseMoney(discount.trim() || '0'),
+  }))
+  const fits = ({ quantity, discount }: ExchangeItem) =>
+    Number.isInteger(quantity) && quantity > 0 && quantity <= 100_000 && !Number.isNaN(discount)
+  return {
+    items,
+    add: (item: Wanted) => setItems((prev) => [...prev, item]),
+    remove: (variantId: number) =>
+      setItems((prev) => prev.filter((item) => item.variantId !== variantId)),
+    change: (variantId: number, change: Partial<Wanted>) =>
+      setItems((prev) =>
+        prev.map((item) => (item.variantId === variantId ? { ...item, ...change } : item)),
+      ),
+    /** Null while something is wrong. */
+    value: parsed.every(fits) ? parsed : null,
+  }
+}
+
+function ExchangeList({
+  label,
+  channelId,
+  exchange,
+}: {
+  label: string
+  channelId: number | null
+  exchange: ReturnType<typeof useExchange>
+}) {
+  return (
+    <div className="grid gap-3">
+      {exchange.items.length > 0 && (
+        <ul className="grid gap-3">
+          {exchange.items.map(({ variantId, label: name, detail, imageId, quantity, discount }) => (
+            <li key={variantId} className="grid gap-3 rounded-md bg-muted p-3">
+              <div className="flex items-center gap-3">
+                <Thumbnail imageId={imageId} />
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="font-medium">{name}</p>
+                  {detail && <p className="text-muted-foreground">{detail}</p>}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Bỏ ${name}`}
+                  onClick={() => exchange.remove(variantId)}
+                >
+                  <CloseIcon />
+                </Button>
+              </div>
+              <div role="group" aria-label={name} className="grid gap-3 sm:grid-cols-2">
+                <NumberField
+                  label="Số lượng"
+                  error={Number(quantity) > 0 ? undefined : 'Nhập số lượng.'}
+                  value={quantity}
+                  onValueChange={(next) => exchange.change(variantId, { quantity: next })}
+                />
+                <NumberField
+                  label="Giảm thêm"
+                  placeholder="0"
+                  kind="money"
+                  value={discount}
+                  onValueChange={(next) => exchange.change(variantId, { discount: next })}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <SearchPicker
+        label={label}
+        placeholder="Tên hoặc SKU"
+        query={(q) => variantSearch(q, channelId)}
+        items={({ items }) => items}
+        exclude={exchange.items.map(({ variantId }) => String(variantId))}
+        option={(found) => ({
+          key: String(found.id),
+          label: variantName(found.productTitle, found.title),
+          picture: (
+            <>
+              <Thumbnail imageId={found.imageId} />
+              {found.color && <Swatch color={found.color} />}
+            </>
+          ),
+          detail: `${formatMoney(found.price)}${stockText(found)}`,
+        })}
+        onPick={(found) =>
+          exchange.add({
+            variantId: found.id,
+            label: variantName(found.productTitle, found.title),
+            detail: `${formatMoney(found.price)}${stockText(found)}`,
+            imageId: found.imageId,
+            quantity: '1',
+            discount: '',
+          })
+        }
+      />
+    </div>
+  )
+}
+
+/** Changes what the customer gets for a return that's there already. */
+export function ExchangeDialog({
+  order,
+  record,
+  onClose,
+}: DialogProps & {
+  record: Return
+}) {
+  const exchange = useExchange(currentExchange(record))
+  const save = useMutation(orderActions.changeExchange(order.id, record.id))
+  const { value } = exchange
+  return (
+    <FormDialog
+      title={`Hàng đổi của ${record.name}`}
+      submitLabel="Lưu"
+      wide
+      pending={save.isPending}
+      error={save.error}
+      disabled={value === null}
+      onSubmit={() =>
+        value && save.mutate({ items: value }, closeWith(onClose, 'Đã lưu hàng đổi.'))
+      }
+      onClose={onClose}
+    >
+      <p className="text-sm text-muted-foreground">
+        Cùng sản phẩm với hàng trả thì giữ giá khách đã mua, chỉ tính phần chênh giữa hai loại. Sản
+        phẩm khác tính theo giá hôm nay. Bỏ hết nếu khách chỉ muốn nhận lại tiền.
+      </p>
+      <ExchangeList label="Thêm sản phẩm" channelId={order.channelId} exchange={exchange} />
+    </FormDialog>
+  )
+}
+
+/** A variant can be on two lines: as many as come back at the price they paid, and the rest. */
+function currentExchange({ exchange }: Return) {
+  const byVariant = new Map<number, Wanted>()
+  for (const line of exchange) {
+    if (line.variantId === null) continue
+    const known = byVariant.get(line.variantId)
+    byVariant.set(line.variantId, {
+      variantId: line.variantId,
+      label: variantName(line.title, line.variantTitle),
+      detail: '',
+      imageId: line.imageId,
+      quantity: String(line.quantity + Number(known?.quantity ?? 0)),
+      discount: moneyText(line.extraDiscount + parseMoney(known?.discount || '0')),
+    })
+  }
+  return [...byVariant.values()]
+}
+
+export function ReceiveDialog({ order, record, onClose }: DialogProps & { record: Return }) {
+  const key = useOnceKey()
+  const { data: locations, error: locationsError } = useQuery(allLocationsQuery)
+  const [chosen, setChosen] = useState<number>()
+  const waiting = record.lines.filter(({ quantity, received }) => quantity > received)
+  // Most products go back to where they came from.
+  const sentFrom = order.fulfillmentOrders.find(({ lines }) =>
+    lines.some(({ lineId }) => lineId === waiting[0]?.lineId),
+  )?.locationId
+  const known = locations?.items ?? []
+  const locationId = chosen ?? (known.find(({ id }) => id === sentFrom) ?? known[0])?.id
+  const quantities = useQuantities(
+    waiting.map((line) => ({
+      key: line.id,
+      label: lineName(order, line.lineId),
+      max: line.quantity - line.received,
+    })),
+    'all',
+  )
+  const [damaged, setDamaged] = useState<Record<number, boolean>>({})
+  const [sendFirst, setSendFirst] = useState(false)
+  const held = record.exchange.length > 0 && record.exchangeSentAt === null
+  const partly = quantities.picked.length > 0 && quantities.count < quantities.total
+
+  const arrival: Arrival | null =
+    locationId === undefined || quantities.picked.length === 0
+      ? null
+      : {
+          locationId,
+          items: quantities.picked.map(({ row, quantity }) => ({
+            returnLineId: row.key,
+            quantity,
+            restock: !damaged[row.key],
+          })),
+          sendExchange: held && partly && sendFirst,
+        }
+  const receive = useMutation(orderActions.receive(order.id, record.id))
+  const { settlement, error, settled } = useSettlement(arrival, receive.status, (body) =>
+    receiptSettlement(order.id, record.id, body),
+  )
+  const canRefund = useCan('orders.refund')
+  /** What staff said they gave back. It has to be said again for another amount. */
+  const [given, setGiven] = useState(0)
+  const owed = settlement?.balance ?? 0
+  const refund = canRefund && owed > 0 && given === owed ? owed : 0
+
+  return (
+    <FormDialog
+      title={`Nhận hàng ${record.name}`}
+      submitLabel={refund > 0 ? 'Nhận hàng và ghi nhận hoàn tiền' : 'Nhận hàng'}
+      wide
+      needsPerson={refund > 0}
+      pending={receive.isPending}
+      error={receive.error ?? locationsError}
+      disabled={arrival === null || (refund > 0 && !settled)}
+      onSubmit={() =>
+        arrival &&
+        receive.mutate(
+          { key, ...arrival, refund },
+          closeWith(
+            onClose,
+            held && (!partly || sendFirst)
+              ? 'Đã nhận hàng. Hàng đổi đang chờ giao.'
+              : 'Đã nhận hàng.',
+          ),
+        )
+      }
+      onClose={onClose}
+    >
+      <Quantities quantities={quantities}>
+        {(row) => (
+          <CheckboxField
+            label="Nhập lại kho"
+            checked={!damaged[row.key]}
+            onCheckedChange={(good) => setDamaged((prev) => ({ ...prev, [row.key]: !good }))}
+          />
+        )}
+      </Quantities>
+      <RecordField
+        label="Nhận tại"
+        options={known}
+        value={locationId}
+        onValueChange={(id) => id !== null && setChosen(id)}
+      />
+      {held && partly && (
+        <CheckboxField
+          label="Gửi hàng đổi luôn"
+          hint="Không chọn thì hàng đổi chờ đến khi khách gửi đủ hàng."
+          checked={sendFirst}
+          onCheckedChange={setSendFirst}
+        />
+      )}
+      {arrival && (
+        <SettlementRows
+          title="Sau khi nhận hàng"
+          settlement={settlement}
+          error={error}
+          settled={settled}
+        />
+      )}
+      {canRefund && arrival && owed > 0 && (
+        <CheckboxField
+          label={`Đã trả ${formatMoney(owed)} cho khách`}
+          hint="Ghi nhận luôn tiền bạn đã trả lại bên ngoài hệ thống. Hệ thống không chuyển tiền."
+          checked={refund > 0}
+          onCheckedChange={(checked) => setGiven(checked ? owed : 0)}
+        />
+      )}
+    </FormDialog>
+  )
+}
+
+/** Asks the API what `body` does to the money, once the typing stops. */
+function useSettlement<T extends object>(
+  body: T | null,
+  /** Of the mutation that does it. */
+  status: MutationStatus,
+  query: (body: T) => ReturnType<typeof returnSettlement>,
+) {
+  const text = body && JSON.stringify(body)
+  const settledText = useDebounced(text)
+  const { data, error, isFetching, isPlaceholderData } = useQuery({
+    ...(settledText === null
+      ? { queryKey: ['settlement'], queryFn: skipToken }
+      : query(JSON.parse(settledText) as T)),
+    // Once it's done to the order, it can't be worked out again.
+    enabled: status === 'idle' || status === 'error',
+    placeholderData: keepPreviousData,
+  })
+  return {
+    settlement: data,
+    error,
+    /** Whether it's about what's on screen now. */
+    settled: text === settledText && !isFetching && !isPlaceholderData,
+  }
+}
+
+function SettlementRows({
+  title,
+  settlement,
+  error,
+  settled,
+}: {
+  title: string
+  settlement: Settlement | undefined
+  error: Error | null
+  settled: boolean
+}) {
+  return (
+    <section className="grid gap-2 rounded-md bg-muted p-3 text-sm">
+      <h3 className="font-medium">{title}</h3>
+      {error && settled ? (
+        <p role="alert" className="text-danger">
+          {errorMessage(error)}
+        </p>
+      ) : settlement ? (
+        <Amounts {...settlement} busy={!settled} />
+      ) : (
+        <p className="text-muted-foreground">Đang tính tiền</p>
+      )}
+    </section>
+  )
+}
+
+/** From the customer's side: what they get is above zero. */
+function Amounts({
+  returned,
+  fees,
+  exchanged,
+  expected,
+  balance,
+  busy,
+}: Settlement & { busy: boolean }) {
+  // What was open on the order before all this.
+  const before = balance - expected - returned + fees + exchanged
+  return (
+    <dl aria-busy={busy} className="grid gap-2">
+      <Row label="Hàng trả" value={formatMoney(returned)} />
+      {fees > 0 && <Row label="Phí" value={formatMoney(-fees)} />}
+      {exchanged > 0 && <Row label="Hàng đổi" value={formatMoney(-exchanged)} />}
+      {expected > 0 && <Row label="Hàng còn phải gửi về" value={formatMoney(expected)} />}
+      {before !== 0 && (
+        <Row
+          label={before > 0 ? 'Shop nợ khách từ trước' : 'Khách còn nợ từ trước'}
+          value={formatMoney(before)}
+        />
+      )}
+      <div className="border-t border-divider" />
+      <Row
+        strong
+        label={
+          balance > 0
+            ? 'Cần hoàn cho khách'
+            : balance < 0
+              ? 'Khách trả thêm'
+              : 'Không ai phải trả thêm'
+        }
+        value={balance === 0 ? '' : formatMoney(Math.abs(balance))}
+      />
+    </dl>
+  )
+}

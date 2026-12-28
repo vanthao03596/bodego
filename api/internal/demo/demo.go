@@ -568,7 +568,7 @@ func (d *shop) pay(ctx context.Context, id int64, gateway string) error {
 
 func (d *shop) ship(ctx context.Context, id int64) error {
 	var shipments []int64
-	if err := d.ids(ctx, &shipments, `SELECT id FROM fulfillment_order WHERE order_id = $1 ORDER BY id`, id); err != nil {
+	if err := d.ids(ctx, &shipments, `SELECT id FROM fulfillment_order WHERE order_id = $1 AND status = 'open' ORDER BY id`, id); err != nil {
 		return err
 	}
 	for _, shipment := range shipments {
@@ -594,6 +594,7 @@ func (d *shop) deliver(ctx context.Context, id int64, status string) error {
 	return nil
 }
 
+// sendBack returns one product of an order. When the size was wrong the customer gets another one, if there is one in stock.
 func (d *shop) sendBack(ctx context.Context, id int64, luck int) error {
 	var item store.ReturnItem
 	err := d.DB.QueryRow(ctx, `SELECT fulfillment_id, fulfillment_order_line_id FROM returnable_line r JOIN order_line l ON l.id = r.order_line_id
@@ -602,12 +603,29 @@ func (d *shop) sendBack(ctx context.Context, id int64, luck int) error {
 		return err
 	}
 	item.Quantity, item.Reason = 1, []string{"too_small", "changed_mind", "defective"}[luck%3]
-	back, err := d.CreateReturn(ctx, uuid.New().String(), id, []store.ReturnItem{item}, 0, 0)
+	back := store.NewReturn{OrderID: id, Items: []store.ReturnItem{item}}
+	if item.Reason == "too_small" {
+		var other []int64
+		if err := d.ids(ctx, &other, `SELECT v.id FROM fulfillment_order_line f JOIN order_line l ON l.id = f.order_line_id JOIN product_variant v ON v.product_id = l.product_id AND v.id <> l.variant_id
+			WHERE f.id = $1 AND EXISTS (SELECT 1 FROM stock_level WHERE inventory_item_id = v.inventory_item_id AND available > 5) ORDER BY v.position DESC LIMIT 1`, item.FulfillmentOrderLineID); err != nil {
+			return err
+		}
+		if len(other) > 0 {
+			back.Exchange = []store.ExchangeItem{{VariantID: other[0], Quantity: 1}}
+		}
+	}
+	returned, err := d.CreateReturn(ctx, uuid.New().String(), back, 0)
 	if err != nil || luck > 97 {
 		return err // Some are still on their way back.
 	}
-	if _, err := d.ProcessReturn(ctx, uuid.New().String(), back, d.location, nil, 0); err != nil || luck > 95 {
+	if _, err := d.ProcessReturn(ctx, uuid.New().String(), store.Receipt{ReturnID: returned, LocationID: d.location}, 0); err != nil || luck > 95 {
 		return err // Some haven't been refunded yet.
+	}
+	if len(back.Exchange) > 0 {
+		if err := d.ship(ctx, id); err != nil {
+			return err
+		}
+		return d.deliver(ctx, id, "delivered") // The two cost the same, so there's nothing to pay back.
 	}
 	_, err = d.RefundPayment(ctx, uuid.New().String(), store.Refund{OrderID: id}, 0)
 	return err
@@ -626,7 +644,8 @@ func (d *shop) backdate(ctx context.Context, id int64, age time.Duration) error 
 			`UPDATE fulfillment SET created_at = now() - make_interval(secs => $2::float8 - $3::float8),
 			   delivery_changed_at = now() - make_interval(secs => $2::float8 - $3::float8) WHERE order_id = $1`,
 			`UPDATE refund SET created_at = now() - make_interval(secs => $2::float8 - $3::float8) WHERE order_id = $1`,
-			`UPDATE order_return SET created_at = now() - make_interval(secs => $2::float8 - $3::float8) WHERE order_id = $1`,
+			`UPDATE order_return SET created_at = now() - make_interval(secs => $2::float8 - $3::float8),
+			   exchange_sent_at = CASE WHEN exchange_sent_at IS NOT NULL THEN now() - make_interval(secs => $2::float8 - $3::float8) END WHERE order_id = $1`,
 			`UPDATE stock_movement SET created_at = now() - make_interval(secs => $2::float8 - CASE reason WHEN 'order_created' THEN 0 ELSE $3::float8 END) WHERE reference_type = 'order' AND reference_id = $1`,
 		} {
 			if _, err := tx.Exec(ctx, sql, id, past, later); err != nil {

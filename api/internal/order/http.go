@@ -61,12 +61,40 @@ type Cancellation struct {
 	Restock bool   `json:"restock"`
 }
 
+// ReturnTerms are what comes back, and what the customer gets instead.
+type ReturnTerms struct {
+	Items       []NewReturnItem `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
+	Exchange    []ExchangeItem  `json:"exchange" maxItems:"100" required:"false" doc:"What the customer gets instead of their money."`
+	ShippingFee int64           `json:"shippingFee" minimum:"0" maximum:"1000000000000" doc:"Return postage the customer pays."`
+}
+
 // NewReturn is a request to send products back.
 type NewReturn struct {
 	Once
-	Items       []NewReturnItem `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
-	ShippingFee int64           `json:"shippingFee" minimum:"0" maximum:"1000000000000" doc:"Return postage the customer pays."`
-	Requested   bool            `json:"requested" required:"false" doc:"The customer asked for it and nobody has decided yet."`
+	ReturnTerms
+	Requested bool `json:"requested" required:"false" doc:"The customer asked for it and nobody has decided yet."`
+}
+
+// ExchangeItem is a product that a customer gets for what they send back. As much of the same product as comes back
+// keeps the price they paid, plus or minus what the two variants differ in price today. The rest has today's price.
+type ExchangeItem struct {
+	VariantID int64 `json:"variantId" minimum:"1"`
+	Quantity  int64 `json:"quantity" minimum:"1" maximum:"100000"`
+	Discount  int64 `json:"discount" minimum:"0" maximum:"1000000000000" required:"false" doc:"What to take off on top, for all of them together."`
+}
+
+// Exchange replaces what the customer gets.
+type Exchange struct {
+	Items []ExchangeItem `json:"items" maxItems:"100" nullable:"false" doc:"Empty when they only want their money."`
+}
+
+// Settlement is what receiving returned products does to the money.
+type Settlement struct {
+	Returned  int64 `json:"returned" doc:"What the products that come back are worth."`
+	Fees      int64 `json:"fees" doc:"What the shop keeps of that."`
+	Exchanged int64 `json:"exchanged" doc:"What the customer gets instead is worth."`
+	Expected  int64 `json:"expected" doc:"What still has to come back is worth, as far as the customer would owe it."`
+	Balance   int64 `json:"balance" doc:"In the end: above zero the shop owes the customer; below zero the customer still has to pay."`
 }
 
 // NewItem adds a product to an order that was placed already.
@@ -111,11 +139,18 @@ type NewReturnItem struct {
 	RestockingFee          int64  `json:"restockingFee" minimum:"0" maximum:"1000000000000" required:"false"`
 }
 
+// Arrival is what arrived of a return.
+type Arrival struct {
+	LocationID   int64         `json:"locationId" minimum:"1" doc:"Where restocked products go."`
+	Items        []ReceiptItem `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
+	SendExchange bool          `json:"sendExchange" required:"false" doc:"The new products can ship now, also when more has to come back. Once everything is back they always can."`
+}
+
 // Receipt records returned products that arrived.
 type Receipt struct {
 	Once
-	LocationID int64         `json:"locationId" minimum:"1" doc:"Where restocked products go."`
-	Items      []ReceiptItem `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
+	Arrival
+	Refund int64 `json:"refund" minimum:"0" maximum:"1000000000000000" required:"false" doc:"Money given back right away. It has to be all that the shop owes after this. Needs the permission to refund."`
 }
 
 // ReceiptItem is one product that arrived.
@@ -341,17 +376,14 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 		return shop.Cancel(ctx, id, in.Reason, in.Restock, actor)
 	})
 	operation(h, api, "/returns", "Start a return", auth.OrdersReturn, func(ctx context.Context, id, actor int64, in NewReturn) error {
-		lines := make([]store.ReturnItem, len(in.Items))
-		for i, item := range in.Items {
-			lines[i] = store.ReturnItem(item)
-		}
-		start := shop.CreateReturn
-		if in.Requested {
-			start = shop.RequestReturn
-		}
-		_, err := start(ctx, in.Key, id, lines, in.ShippingFee, actor)
+		_, err := shop.CreateReturn(ctx, in.Key, in.forStore(id, in.Requested), actor)
 		return err
 	})
+	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/preview", "Work out what a return would do to the money, once everything is back",
+		func(ctx context.Context, in *rest.Change[ReturnTerms]) (*rest.Output[Settlement], error) {
+			result, err := shop.PreviewReturn(ctx, in.Body.forStore(in.ID, false))
+			return rest.Reply(Settlement(result), err)
+		}, auth.Needs(auth.OrdersReturn))
 	operation(h, api, "/items", "Add a product at today's price", auth.OrdersEdit, func(ctx context.Context, id, actor int64, in NewItem) error {
 		_, err := shop.AddItem(ctx, in.Key, id, in.VariantID, in.Quantity, actor)
 		return err
@@ -401,48 +433,53 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency stri
 			}
 			return rest.Reply(read(ctx, pool, in.ID))
 		}, auth.Needs(auth.OrdersShip))
-	answer := func(path, summary string, approve bool) {
-		rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}/"+path, summary,
-			func(ctx context.Context, in *returnChange[Refusal]) (*rest.Output[Order], error) {
-				if err := h.belongs(ctx, `SELECT 1 FROM order_return WHERE id = $1 AND order_id = $2`, in.ReturnID, in.ID); err != nil {
-					return nil, err
-				}
-				if err := shop.AnswerReturn(ctx, in.ReturnID, approve, strings.TrimSpace(in.Body.Reason), auth.User(ctx).ID); err != nil {
-					return nil, err
-				}
-				return rest.Reply(read(ctx, pool, in.ID))
-			}, auth.Needs(auth.OrdersReturn))
-	}
-	answer("approve", "Approve a return the customer asked for", true)
-	answer("decline", "Decline a return the customer asked for", false)
+	onReturn(h, api, "/approve", "Approve a return the customer asked for", func(ctx context.Context, id, actor int64, _ Refusal) error {
+		return shop.AnswerReturn(ctx, id, true, "", actor)
+	})
+	onReturn(h, api, "/decline", "Decline a return the customer asked for", func(ctx context.Context, id, actor int64, in Refusal) error {
+		return shop.AnswerReturn(ctx, id, false, strings.TrimSpace(in.Reason), actor)
+	})
+	onReturn(h, api, "/receipts", "Receive returned products", func(ctx context.Context, id, actor int64, in Receipt) error {
+		if in.Refund > 0 && !auth.Can(ctx, auth.OrdersRefund) {
+			return huma.Error403Forbidden("Vai trò của bạn không được hoàn tiền. Hãy nhận hàng trước rồi nhờ người có quyền hoàn tiền.")
+		}
+		receipt := in.forStore(id)
+		receipt.Refund = in.Refund
+		_, err := shop.ProcessReturn(ctx, in.Key, receipt, actor)
+		return err
+	})
+	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}/receipts/preview", "Work out what receiving these would do to the money",
+		func(ctx context.Context, in *returnChange[Arrival]) (*rest.Output[Settlement], error) {
+			if err := h.hasReturn(ctx, in.ID, in.ReturnID); err != nil {
+				return nil, err
+			}
+			result, err := shop.PreviewReceipt(ctx, in.Body.forStore(in.ReturnID))
+			return rest.Reply(Settlement(result), err)
+		}, auth.Needs(auth.OrdersReturn))
+	onReturn(h, api, "/exchange", "Change what the customer gets instead", func(ctx context.Context, id, actor int64, in Exchange) error {
+		return shop.ChangeExchange(ctx, id, exchanged(in.Items), actor)
+	})
+	onReturn(h, api, "/exchange/send", "Let the new products ship before the old ones are back", func(ctx context.Context, id, actor int64, _ *struct{}) error {
+		return shop.SendExchange(ctx, id, actor)
+	})
+	onReturn(h, api, "/close", "Close a return when the rest won't arrive", func(ctx context.Context, id, actor int64, _ *struct{}) error {
+		return shop.CloseReturn(ctx, id, actor)
+	})
+}
 
-	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}/receipts", "Receive returned products",
-		func(ctx context.Context, in *returnChange[Receipt]) (*rest.Output[Order], error) {
-			if err := h.belongs(ctx, `SELECT 1 FROM order_return WHERE id = $1 AND order_id = $2`, in.ReturnID, in.ID); err != nil {
-				return nil, err
-			}
-			received := make([]store.ReceivedItem, len(in.Body.Items))
-			for i, item := range in.Body.Items {
-				received[i] = store.ReceivedItem{ReturnLineID: item.ReturnLineID, Quantity: item.Quantity, Restock: item.Restock}
-			}
-			if _, err := shop.ProcessReturn(ctx, in.Body.Key, in.ReturnID, in.Body.LocationID, received, auth.User(ctx).ID); err != nil {
-				return nil, err
-			}
-			return rest.Reply(read(ctx, pool, in.ID))
-		}, auth.Needs(auth.OrdersReturn))
-	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}/close", "Close a return when the rest won't arrive",
-		func(ctx context.Context, in *struct {
-			ID       int64 `path:"id" minimum:"1"`
-			ReturnID int64 `path:"returnId" minimum:"1"`
-		}) (*rest.Output[Order], error) {
-			if err := h.belongs(ctx, `SELECT 1 FROM order_return WHERE id = $1 AND order_id = $2`, in.ReturnID, in.ID); err != nil {
-				return nil, err
-			}
-			if err := shop.CloseReturn(ctx, in.ReturnID, auth.User(ctx).ID); err != nil {
-				return nil, err
-			}
-			return rest.Reply(read(ctx, pool, in.ID))
-		}, auth.Needs(auth.OrdersReturn))
+// onReturn registers POST /v1/orders/{id}/returns/{returnId}<path>, which changes a
+// return and answers with its order. run gets the id of the return. A T that is a
+// pointer makes the body optional.
+func onReturn[T any](h handlers, api huma.API, path, summary string, run func(ctx context.Context, id, actor int64, in T) error) {
+	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/returns/{returnId}"+path, summary, func(ctx context.Context, in *returnChange[T]) (*rest.Output[Order], error) {
+		if err := h.hasReturn(ctx, in.ID, in.ReturnID); err != nil {
+			return nil, err
+		}
+		if err := run(ctx, in.ReturnID, auth.User(ctx).ID, in.Body); err != nil {
+			return nil, err
+		}
+		return rest.Reply(read(ctx, h.pool, in.ID))
+	}, auth.Needs(auth.OrdersReturn))
 }
 
 // operation registers POST /v1/orders/{id}<path>, which changes an order and
@@ -462,6 +499,10 @@ func (h handlers) belongs(ctx context.Context, sql string, part, order int64) er
 	return h.pool.QueryRow(ctx, sql, part, order).Scan(new(int))
 }
 
+func (h handlers) hasReturn(ctx context.Context, order, id int64) error {
+	return h.belongs(ctx, `SELECT 1 FROM order_return WHERE id = $1 AND order_id = $2`, id, order)
+}
+
 func (h handlers) archive(ctx context.Context, id int64, archived bool) error {
 	// An archived order is in none of the lists of things to do, so nobody would ship it anymore.
 	err := rest.Changed(h.pool.Exec(ctx, `UPDATE orders o SET closed_at = CASE WHEN $2 THEN coalesce(closed_at, now()) END
@@ -479,6 +520,30 @@ func items(in []UnshippedItem) []store.Item {
 	out := make([]store.Item, len(in))
 	for i, item := range in {
 		out[i] = store.Item(item)
+	}
+	return out
+}
+
+func (in ReturnTerms) forStore(order int64, requested bool) store.NewReturn {
+	lines := make([]store.ReturnItem, len(in.Items))
+	for i, item := range in.Items {
+		lines[i] = store.ReturnItem(item)
+	}
+	return store.NewReturn{OrderID: order, Items: lines, Exchange: exchanged(in.Exchange), ShippingFee: in.ShippingFee, Requested: requested}
+}
+
+func (in Arrival) forStore(id int64) store.Receipt {
+	received := make([]store.ReceivedItem, len(in.Items))
+	for i, item := range in.Items {
+		received[i] = store.ReceivedItem{ReturnLineID: item.ReturnLineID, Quantity: item.Quantity, Restock: item.Restock}
+	}
+	return store.Receipt{ReturnID: id, LocationID: in.LocationID, Items: received, SendExchange: in.SendExchange}
+}
+
+func exchanged(in []ExchangeItem) []store.ExchangeItem {
+	out := make([]store.ExchangeItem, len(in))
+	for i, item := range in {
+		out[i] = store.ExchangeItem(item)
 	}
 	return out
 }

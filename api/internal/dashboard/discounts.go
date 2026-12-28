@@ -47,12 +47,14 @@ func registerDiscounts(api huma.API, pool *pgxpool.Pool) {
 	}
 	const from = ` FROM orders o JOIN order_profit s ON s.order_id = o.id
 		WHERE o.created_at >= @first AND o.created_at < @until AND o.cancelled_at IS NULL AND (@channel = 0 OR o.channel_id = @channel)`
-	// One discount of one order.
+	// One discount of one order. A product that keeps its price in an exchange has the discount of the one it replaces, which
+	// was given only once.
 	const used = `(SELECT o.id AS order_id, s.goods, a.discount_id, a.title, a.code, g.products, g.shipping
 		FROM orders o JOIN order_profit s ON s.order_id = o.id JOIN discount_application a ON a.order_id = o.id
 		CROSS JOIN LATERAL (SELECT coalesce(sum(amount) FILTER (WHERE order_line_id IS NOT NULL), 0) AS products,
 		                           coalesce(sum(amount) FILTER (WHERE shipping_line_id IS NOT NULL), 0) AS shipping
-		                    FROM discount_allocation WHERE order_id = o.id AND index = a.index) g
+		                    FROM discount_allocation d WHERE order_id = o.id AND index = a.index
+		                      AND (a.discount_id IS NULL OR NOT EXISTS (SELECT 1 FROM exchange_line WHERE order_line_id = d.order_line_id))) g
 		WHERE o.created_at >= @first AND o.created_at < @until AND o.cancelled_at IS NULL AND (@channel = 0 OR o.channel_id = @channel)) u`
 	handleReport(api, pool, "/v1/reports/discounts", "Report what each discount gave and brought in", func(ctx context.Context, in *input) (DiscountReport, error) {
 		p, err := in.now(ctx, pool)
