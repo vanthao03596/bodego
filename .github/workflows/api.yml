@@ -20,25 +20,27 @@ jobs:
   test:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
-    services:
-      db:
-        image: postgres:19-alpine
-        env:
-          POSTGRES_USER: app
-          POSTGRES_PASSWORD: app
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U app -h 127.0.0.1"
-          --health-interval 2s --health-retries 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
     env:
       TEST_DATABASE_URL: postgres://app:app@localhost:5432/app?sslmode=disable
     steps:
+      # It starts while the tests compile. Its data stays in memory: nobody misses it later.
+      # Trixie, because Postgres is slower on Alpine.
+      - name: Start the database
+        working-directory: .
+        run: >
+          docker run --detach --name db --publish 5432:5432 --tmpfs /var/lib/postgresql --shm-size 256m
+          --env POSTGRES_USER=app --env POSTGRES_PASSWORD=app
+          --env POSTGRES_INITDB_ARGS='-c fsync=off -c full_page_writes=off'
+          postgres:19-trixie > "$RUNNER_TEMP/db.log" 2>&1 &
       - uses: actions/checkout@v7
       - uses: ./.github/actions/go
         with:
-          job: test
-      # The cache keeps results too. -count=1 runs the tests anyway: some depend on the date.
-      - run: go test -race -count=1 ./...
+          job: ${{ matrix.part < 3 && 'test' || 'test-api' }}
+      - run: ../.github/scripts/go-test-part.sh ${{ matrix.part }} ${{ strategy.job-total }}
 
   lint:
     runs-on: ubuntu-24.04-arm
@@ -52,6 +54,7 @@ jobs:
         with:
           version: v2.16.0
           working-directory: api
+          skip-cache: true # The one above has it too, and is newer: this one is saved once a week.
 
   generated:
     runs-on: ubuntu-24.04-arm
@@ -79,4 +82,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: make image
+      - uses: ./.github/actions/go
+        with:
+          job: image
+      # The build can read the cache but not write to it, so this fills it.
+      - if: github.ref == 'refs/heads/main'
+        run: CGO_ENABLED=0 go build -trimpath ./cmd/...
+      - run: mkdir -p ~/.cache/go-build
+      - run: make image BUILD_FLAGS="--build-context go-cache=$HOME/.cache/go-build"
