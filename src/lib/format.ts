@@ -3,27 +3,21 @@ import { shopRegion } from './region'
 
 const { locale } = appConfig
 
-const count = new Intl.NumberFormat(locale)
-const countCompact = new Intl.NumberFormat(locale, {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-})
-const percent = new Intl.NumberFormat(locale, {
-  style: 'percent',
-  maximumFractionDigits: 1,
-  signDisplay: 'exceptZero',
-})
-const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
-const share = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
 const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' })
 const list = new Intl.ListFormat(locale)
 const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+const countryNames = new Intl.DisplayNames(locale, { type: 'region', style: 'short' })
+const currencyNames = new Intl.DisplayNames(locale, { type: 'currency' })
 
-export const formatCount = (value: number) => count.format(value)
-export const formatCountCompact = (value: number) => countCompact.format(value)
+export const formatCount = (value: number) => shopRegion().numbers.count.format(value)
+export const formatCountCompact = (value: number) => shopRegion().numbers.countCompact.format(value)
 /** 0.4 is "40%". */
-export const formatShare = (value: number) => share.format(value)
+export const formatShare = (value: number) => shopRegion().numbers.share.format(value)
 export const formatList = (items: ReadonlyArray<string>) => list.format(items)
+/** "Mỹ" for US. */
+export const formatCountry = (code: string) => countryNames.of(code) ?? code
+/** "Đô la Singapore (SGD)" */
+export const formatCurrency = (code: string) => `${currencyNames.of(code)} (${code})`
 /** The way people in Vietnam write their numbers. Others keep the country code. */
 export const formatPhone = (phone: string) => phone.replace(/^\+84(?=\d{9,10}$)/, '0')
 export function formatDate(iso: string) {
@@ -67,13 +61,15 @@ export function formatRelative(iso: string) {
 
 export function formatChange(current: number, previous: number) {
   if (previous === 0) return current === 0 ? 'Không đổi' : 'Mới'
-  return percent.format((current - previous) / previous)
+  return shopRegion().numbers.change.format((current - previous) / previous)
 }
 
 /** The change between two shares, in percentage points: from 0.4 to 0.37 is "-3 điểm". */
 export function formatPoints(current: number, previous: number) {
   const points = Math.round((current - previous) * 1000) / 10
-  return points === 0 ? 'Không đổi' : `${points > 0 ? '+' : ''}${decimal.format(points)} điểm`
+  return points === 0
+    ? 'Không đổi'
+    : `${points > 0 ? '+' : ''}${shopRegion().numbers.decimal.format(points)} điểm`
 }
 
 /** What a `DateField` with a time works with: the time in the shop, without a zone. */
@@ -93,7 +89,7 @@ export const today = () => toLocalInput(new Date().toISOString()).slice(0, 10)
  */
 export function wholeDigits(text: string) {
   const clean = text.trim()
-  return /^(\d+|[1-9]\d{0,2}([.,\s]\d{3})+)$/.test(clean) ? clean.replaceAll(/\D/g, '') : null
+  return /^(\d+|[1-9]\d{0,2}([.,'’\s]\d{3})+)$/.test(clean) ? clean.replaceAll(/\D/g, '') : null
 }
 
 /** Tidies up a whole number as people type it and as Excel copies it: "1,200", "12.00". */

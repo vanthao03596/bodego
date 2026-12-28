@@ -34,6 +34,7 @@ func says(t *testing.T, m smtptest.Email, to, subject string, lines ...string) {
 		t.Errorf("to %s: %q, want %s: %q", m.To, m.Subject, to, subject)
 	}
 	for _, line := range lines {
+		line = strings.ReplaceAll(line, " ₫", "\u00a0₫") // Never on the next line.
 		line, unwanted := strings.CutPrefix(line, "!")
 		for form, body := range map[string]string{"text": m.Text, "HTML": m.HTML} {
 			if strings.Contains(body, line) == unwanted {

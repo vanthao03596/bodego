@@ -1,7 +1,11 @@
 import { strFromU8, unzipSync } from 'fflate'
-import { expect, it } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
+import { applyRegion, shopRegion } from './region'
 import { writeXlsx } from './xlsx'
+
+const vietnam = shopRegion().region
+afterEach(() => applyRegion(vietnam))
 
 async function sheet(...row: Parameters<typeof writeXlsx>[1][number]) {
   const file = writeXlsx(['Cột'], [row])
@@ -26,4 +30,10 @@ it("writes numbers and the shop's times the way Excel counts them", async () => 
   )
   expect(text).toContain('<v>330000</v>')
   expect(text).toContain('<c s="3"><v>46024</v></c><c s="4"><v>46024.5</v></c><c/>')
+})
+
+it('writes amounts in whole units of the currency, with its cents', async () => {
+  expect(await sheet({ amount: 330_000 })).toContain('<c s="2"><v>330000</v></c>')
+  applyRegion({ ...vietnam, currency: 'SGD', currencyDigits: 2, locale: 'en-SG' })
+  expect(await sheet({ amount: 123_450 })).toContain('<c s="6"><v>1234.5</v></c>')
 })

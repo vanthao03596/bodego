@@ -1,10 +1,3 @@
-const digits = new Intl.NumberFormat('vi-VN')
-
-export const formatMoney = (amount: number) => `${digits.format(amount)}đ`
-
-/** For what may cost nothing. */
-export const formatFee = (amount: number) => (amount === 0 ? 'Miễn phí' : formatMoney(amount))
-
 /** How much less than before, in percent, rounded down so that it never promises too much. */
 export const percentOff = (price: number, before: number) =>
   Math.floor(((before - price) / before) * 100)
@@ -22,10 +15,7 @@ export function howLong({ minDays, maxDays }: Days) {
 
 /** "24 giờ", "1 giờ 30 phút". */
 export const formatMinutes = (minutes: number) =>
-  [
-    minutes >= 60 && `${digits.format(Math.floor(minutes / 60))} giờ`,
-    minutes % 60 > 0 && `${minutes % 60} phút`,
-  ]
+  [minutes >= 60 && `${Math.floor(minutes / 60)} giờ`, minutes % 60 > 0 && `${minutes % 60} phút`]
     .filter(Boolean)
     .join(' ')
 

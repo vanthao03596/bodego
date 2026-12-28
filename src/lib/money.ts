@@ -1,51 +1,79 @@
 import { z } from 'zod'
 
-import { appConfig } from '../config/app'
 import { wholeDigits } from './format'
+import { shopRegion } from './region'
 
 /*
- * The API sends every amount as a whole number of the currency's smallest unit:
- * 150000 is 150.000 ₫, but would be 1.500,00 $.
+ * The API sends every amount as a whole number of the currency's smallest unit: 150000 is 150.000 ₫
+ * in a shop that sells in Vietnamese dong, and $1,500.00 in one that sells in Singapore dollars.
  */
 
-const formatter = new Intl.NumberFormat(appConfig.locale, {
-  style: 'currency',
-  currency: appConfig.currency,
-})
-export const moneyDigits = formatter.resolvedOptions().maximumFractionDigits ?? 0
-// With cents, `parseMoney` reads the dot as the decimal separator.
-const plain = new Intl.NumberFormat(moneyDigits === 0 ? appConfig.locale : 'en-US', {
-  minimumFractionDigits: moneyDigits,
-  maximumFractionDigits: moneyDigits,
-})
-const compact = new Intl.NumberFormat(appConfig.locale, {
-  style: 'currency',
-  currency: appConfig.currency,
-  notation: 'compact',
-  maximumFractionDigits: 1,
-})
+/** How many decimals amounts have. */
+export const moneyDigits = () => shopRegion().region.currencyDigits
+/** From the smallest unit to what people say: 1250 cents are 12.5 dollars. */
+export const moneyValue = (amount: number) => amount / 10 ** moneyDigits()
+/** And back. */
+export const moneyAmount = (value: number) => Math.round(value * 10 ** moneyDigits())
 
-export const formatMoney = (amount: number) => formatter.format(amount / 10 ** moneyDigits)
-export const formatMoneyCompact = (amount: number) => compact.format(amount / 10 ** moneyDigits)
+export const formatMoney = (amount: number) => shopRegion().numbers.money.format(moneyValue(amount))
+export const formatMoneyCompact = (amount: number) =>
+  shopRegion().numbers.moneyCompact.format(moneyValue(amount))
+
+/** An amount in an Excel file, where it's a number with cents that can be added up. */
+export interface Amount {
+  amount: number
+}
+export const amountCell = (amount: number | null): Amount | null =>
+  amount === null ? null : { amount }
 
 /** What a text box shows for an amount. */
 export const moneyText = (amount: number | null | undefined) =>
-  amount === null || amount === undefined ? '' : plain.format(amount / 10 ** moneyDigits)
+  amount === null || amount === undefined
+    ? ''
+    : shopRegion().numbers.amount.format(moneyValue(amount))
+
+/** Without the currency before or after it, by its symbol or its code. */
+function bareAmount(text: string) {
+  const { region, numbers } = shopRegion()
+  const names = [
+    numbers.symbol,
+    region.currency,
+    ...(region.currency === 'VND' ? ['vnđ', 'đ'] : []),
+  ]
+  const bare = text.trim()
+  const small = bare.toLowerCase()
+  for (const name of names.map((one) => one.toLowerCase())) {
+    if (small.endsWith(name)) return bare.slice(0, -name.length).trim()
+    if (small.startsWith(name)) return bare.slice(name.length).trim()
+  }
+  return bare
+}
+
+/** Splits "1.234,50" before the cents. */
+function splitCents(text: string) {
+  const [, whole, separator, cents] = /^(.*)([.,])(\d+)$/s.exec(text) ?? []
+  // Two of the same separate thousands: 1,234,567.
+  if (separator === undefined || whole.includes(separator)) return [text]
+  // "12.50" and "12,50" are the same everywhere. Which one goes before three digits depends.
+  return cents.length <= moneyDigits() || separator === shopRegion().numbers.decimalPoint
+    ? [whole, cents]
+    : [text]
+}
 
 /**
- * Reads "150000", "150,000" and, for currencies without cents, "150.000". NaN if
- * it's no amount, such as "1.5" or "199.99" in a currency without cents.
+ * Reads "150000", "150,000", "150.000" and "$1,234.50", the way the shop's country writes them or
+ * another one. NaN if it's no amount, such as "1.5" in a currency without cents.
  */
 export function parseMoney(text: string) {
-  const [whole, cents = '0'] =
-    moneyDigits === 0 ? [text.replace(/\s*[₫đ]\s*$/, '')] : text.split(/\.(?=\d+\s*$)/)
-  const amount = Math.round(Number(`${wholeDigits(whole) ?? NaN}.${cents}`) * 10 ** moneyDigits)
+  const bare = bareAmount(text)
+  const [whole, cents = '0'] = moneyDigits() === 0 ? [bare] : splitCents(bare)
+  const amount = moneyAmount(Number(`${wholeDigits(whole) ?? NaN}.${cents}`))
   return amount <= 1e15 ? amount : NaN
 }
 
 /** Tidies up an amount as Excel copies it: "150000.00" becomes "150.000". */
 export function tidyMoney(text: string) {
-  const amount = parseMoney(moneyDigits === 0 ? text.replace(/[.,]00?$/, '') : text)
+  const amount = parseMoney(moneyDigits() === 0 ? bareAmount(text).replace(/[.,]00?$/, '') : text)
   return Number.isNaN(amount) ? text : moneyText(amount)
 }
 

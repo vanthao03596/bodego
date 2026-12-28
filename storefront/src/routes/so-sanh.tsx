@@ -9,9 +9,9 @@ import { CheckIcon, CloseIcon, PlusIcon } from '../components/icons'
 import { Photo } from '../components/photo'
 import { MOST, compare, readHandles, writeHandles } from '../lib/compare'
 import type { Compared } from '../lib/compare'
-import { formatMoney } from '../lib/format'
 import { pageHead } from '../lib/head'
 import { useCompared } from '../lib/use-compared'
+import { useMoney, useShop } from '../lib/use-shop'
 import { getCompared } from '../shop/products.functions'
 
 export const Route = createFileRoute('/so-sanh')({
@@ -27,12 +27,13 @@ export const Route = createFileRoute('/so-sanh')({
 })
 
 function ComparePage() {
+  const { locale } = useShop().shop
   const products = Route.useLoaderData()
   const navigate = useNavigate()
   const { setChosen } = useCompared()
   const [onlyDifferent, setOnlyDifferent] = useState(false)
 
-  const groups = compare(products)
+  const groups = compare(products, locale)
   const same = groups.some(({ rows }) => rows.some((row) => row.same))
   const shown = groups
     .map(({ name, rows }) => ({ name, rows: rows.filter((row) => !onlyDifferent || !row.same) }))
@@ -215,6 +216,7 @@ const row =
   'grid grid-cols-[repeat(var(--products),minmax(0,1fr))] gap-x-3 md:grid-cols-[11rem_repeat(var(--products),minmax(0,18rem))] md:gap-x-6'
 
 function Price({ product: { variants } }: { product: Compared }) {
+  const { formatMoney } = useMoney()
   const prices = variants.map(({ price }) => price)
   const price = Math.min(...prices)
   if (variants.every(({ available }) => available === 0)) {

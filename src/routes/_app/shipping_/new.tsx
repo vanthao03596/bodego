@@ -8,6 +8,7 @@ import { pageTitle } from '../../../config/app'
 import { zonesResource } from '../../../features/shipping/api'
 import { blankMethod } from '../../../features/shipping/model'
 import type { ZoneForm as Values } from '../../../features/shipping/model'
+import { shopRegion } from '../../../lib/region'
 import { ZoneForm } from './-components/zone-form'
 
 export const Route = createFileRoute('/_app/shipping_/new')({
@@ -16,11 +17,11 @@ export const Route = createFileRoute('/_app/shipping_/new')({
   component: NewZonePage,
 })
 
-const blank: Values = {
+const blank = (): Values => ({
   name: '',
-  regions: [{ country: 'VN', city: '' }],
+  regions: [{ country: shopRegion().region.country, city: '' }],
   methods: [blankMethod],
-}
+})
 
 function NewZonePage() {
   const navigate = Route.useNavigate()
@@ -39,7 +40,7 @@ function NewZonePage() {
         title="Thêm khu vực"
       />
       <ZoneForm
-        values={blank}
+        values={blank()}
         submitLabel="Tạo khu vực"
         saving={saving}
         error={create.error}

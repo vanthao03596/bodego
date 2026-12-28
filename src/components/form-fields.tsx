@@ -151,7 +151,10 @@ export function FormSelectField<
   name,
   ...props
 }: FormFieldProps<TValues, TName, TOutput> &
-  Pick<SelectFieldProps<string>, 'label' | 'error' | 'hint' | 'className' | 'options'>) {
+  Pick<
+    SelectFieldProps<string>,
+    'label' | 'error' | 'hint' | 'className' | 'options' | 'disabled'
+  >) {
   const { field } = useController({ control, name })
   const { onChange, value, ...rest } = field
   return <SelectField value={value} onValueChange={onChange} {...rest} {...props} />

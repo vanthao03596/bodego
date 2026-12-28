@@ -15,10 +15,11 @@ import { CompareNext, CompareToggle } from '../../components/compare'
 import { useCart } from '../../components/cart-provider'
 import { CashIcon, SwapIcon, TruckIcon } from '../../components/icons'
 import { ProductCard, cardGrid } from '../../components/product-card'
-import { formatFee, formatMoney, howLong, percentOff } from '../../lib/format'
+import { howLong, percentOff } from '../../lib/format'
+import { moneyOf } from '../../lib/money'
 import { pageHead } from '../../lib/head'
-import type { Product } from '../../lib/shop'
-import { useDates, useShop } from '../../lib/use-shop'
+import type { Product, Shop } from '../../lib/shop'
+import { useDates, useMoney, useShop } from '../../lib/use-shop'
 import { choose, findVariant, firstChoices, photoOf } from '../../lib/variants'
 import { getProduct } from '../../shop/products.functions'
 import { Gallery } from './-components/gallery'
@@ -58,6 +59,7 @@ function ProductPage() {
 function Details({ product, asked }: { product: Product; asked?: number }) {
   const { shop, site } = useShop()
   const { arrival } = useDates()
+  const { formatMoney, formatFee } = useMoney()
   const { add, setOpen } = useCart()
   const router = useRouter()
   const [choices, setChoices] = useState(() => firstChoices(product, asked))
@@ -116,7 +118,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
         <script
           type="application/ld+json"
           // Everything in it is JSON, and "<" can't end the script.
-          dangerouslySetInnerHTML={{ __html: structuredData(product, site.url, shop.currency) }}
+          dangerouslySetInnerHTML={{ __html: structuredData(product, site.url, shop) }}
         />
         {product.category && product.categorySlug && (
           <nav aria-label="Đường dẫn" className="shell mb-3 hidden text-sm md:block">
@@ -301,7 +303,7 @@ function Fold({ value, title, children }: { value: string; title: string; childr
 }
 
 /** What Google needs to show the price and stock in its results. */
-function structuredData(product: Product, url: string, currency: string) {
+function structuredData(product: Product, url: string, shop: Shop) {
   const data = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -311,8 +313,8 @@ function structuredData(product: Product, url: string, currency: string) {
     offers: product.variants.map((variant) => ({
       '@type': 'Offer',
       name: variant.optionValues.join(' / ') || undefined,
-      price: variant.price,
-      priceCurrency: currency,
+      price: moneyOf(shop).plainMoney(variant.price),
+      priceCurrency: shop.currency,
       availability: `https://schema.org/${variant.available === 0 ? 'OutOfStock' : 'InStock'}`,
       url: url ? `${url}/san-pham/${product.handle}?v=${variant.id}` : undefined,
     })),

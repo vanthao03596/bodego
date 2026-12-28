@@ -6,10 +6,8 @@ export const appConfig = {
   name: 'Quản trị cửa hàng',
   /** Prefix for every localStorage key the app writes, so two apps on one origin don't collide. */
   storagePrefix: 'shop-admin',
-  /** Used by every formatter in `src/lib/format.ts`. */
+  /** The language of the panel. How numbers look depends on the shop's country: `src/lib/region.ts`. */
   locale: 'vi-VN',
-  /** Must be the same as SHOP_CURRENCY in the API's settings. */
-  currency: 'VND',
 } as const
 
 /** Builds a document title: `pageTitle('Sửa', 'Nhân viên')` is "Sửa · Nhân viên · Quản trị cửa hàng". */

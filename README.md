@@ -81,6 +81,9 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 - VAT included in prices, added on top, or none
 - Search that finds "áo khoác" when someone types "ao khoac"
 
+A shop in another country can choose it in the settings: prices, the time zone and dates follow. See
+[what's missing](#not-there-yet) for that.
+
 ## How it's built
 
 ```mermaid
@@ -107,7 +110,7 @@ flowchart LR
 
 ### Is it for you?
 
-This is one shop's own software: one currency, one language, and changes are made in the code. If
+This is one shop's own software: one country, one currency, one language, and changes are made in the code. If
 you need plugins, several countries or a large community, look at [Medusa](https://github.com/medusajs/medusa),
 [Saleor](https://github.com/saleor/saleor) or [Vendure](https://github.com/vendurehq/vendure).
 
@@ -130,6 +133,8 @@ Leave `PAYMENT_GATEWAY` empty in a live shop: the only one so far is a fake one,
 - Online payment through a real provider, and bank transfers that confirm themselves
 - Delivery companies such as GHN and GHTK: staff enter the tracking numbers
 - Electronic invoices
+- Shops outside Vietnam: the checkout still asks for a Vietnamese address and phone number, and all
+  texts are Vietnamese
 - Size charts and reviews on the website
 
 ## Contributing

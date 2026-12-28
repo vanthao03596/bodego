@@ -73,7 +73,7 @@ func registerBatches(api huma.API, h handlers) {
 			_, err := h.shop.MarkAsPaid(ctx, store.ManualPayment{
 				OrderID: item.OrderID, Key: rest.PartKey(in.Key, item.OrderID), Amount: item.Amount, Gateway: in.Gateway, ActorID: actor,
 			})
-			return err
+			return h.sayMost(ctx, item.OrderID, err)
 		}
 	})
 	batch(api, "/deliveries", "Mark every parcel of several orders that is on its way as delivered", auth.OrdersShip, func(in BatchOrders) (ids []int64, run each) {

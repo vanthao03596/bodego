@@ -8,8 +8,8 @@ import {
 } from '@ui-sdk/react/drawer'
 import { useEffect, useState } from 'react'
 
-import { formatFee, formatMoney } from '../lib/format'
 import type { Cart, CartLine } from '../lib/shop'
+import { useMoney } from '../lib/use-shop'
 import { ButtonLink, iconLook } from './button'
 import { useCart } from './cart-provider'
 import { CloseIcon, MinusIcon, PlusIcon } from './icons'
@@ -83,6 +83,7 @@ function usePreparedCheckout(likely: boolean) {
 
 /** How much more makes delivery free. */
 function FreeShipping({ cart }: { cart: Cart }) {
+  const { formatMoney } = useMoney()
   if (cart.freeFrom === null || cart.freeFrom === 0) return null
   const spent = cart.subtotal - cart.discountTotal
   const left = Math.max(0, cart.freeFrom - spent)
@@ -104,6 +105,7 @@ function FreeShipping({ cart }: { cart: Cart }) {
 }
 
 function Line({ line }: { line: CartLine }) {
+  const { formatMoney } = useMoney()
   const { setLine, setOpen, busy, asked } = useCart()
   const [problem, setProblem] = useState<string>()
   const change = async (quantity: number) => {
@@ -215,6 +217,7 @@ const stepLook =
   'inline-flex size-11 items-center justify-center rounded-md transition-colors hover:bg-muted active:bg-border disabled:text-gray-400 disabled:hover:bg-transparent'
 
 export function Totals({ cart, label }: { cart: Cart; label: string }) {
+  const { formatMoney, formatFee } = useMoney()
   const chosen = cart.shipping.find((way) => way.id === cart.shippingId)
   return (
     <dl className="flex flex-col gap-1.5">
@@ -237,6 +240,7 @@ export function Totals({ cart, label }: { cart: Cart; label: string }) {
 
 /** The VAT that is part of the total. */
 export function TaxIncluded({ of }: { of: Pick<Cart, 'taxTotal' | 'taxIncluded'> }) {
+  const { formatMoney } = useMoney()
   if (!of.taxIncluded || of.taxTotal === 0) return null
   return (
     <div className="flex justify-end gap-1 text-sm text-muted-foreground">

@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
 
-import { formatFee, formatMoney, howLong } from '../lib/format'
+import { howLong } from '../lib/format'
+import { moneyOf } from '../lib/money'
 import type { Shop } from '../lib/shop'
 import type { Site } from '../server/env.server'
 import { CashIcon, SwapIcon, TruckIcon } from './icons'
 
 /** What people want to know before they buy, only as far as the shop has set it up. */
 export function Promises({ shop, site }: { shop: Shop; site: Site }) {
+  const { formatMoney, formatFee } = moneyOf(shop)
   const way = shop.deliveries.at(0)
   return (
     <ul className="shell grid gap-x-8 gap-y-5 md:grid-cols-3">

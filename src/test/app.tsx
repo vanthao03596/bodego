@@ -144,6 +144,11 @@ export function fakeApi() {
       }),
       'GET /v1/return-settings': () => ({ days: 0, online: true }),
       'GET /v1/regional-settings': () => ({
+        country: 'VN',
+        currency: 'VND',
+        currencyDigits: 0,
+        currencyFixed: false,
+        locale: 'vi-VN',
         timezone: 'Asia/Ho_Chi_Minh',
         dateFormat: 'dd/MM/yyyy',
         timeFormat: '24h',

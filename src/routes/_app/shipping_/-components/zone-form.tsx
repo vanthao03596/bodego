@@ -7,6 +7,7 @@ import { CloseIcon, PlusIcon } from '../../../../components/icons'
 import { FormNumberField } from '../../../../components/number-input'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { useCan } from '../../../../lib/auth/auth'
+import { shopRegion } from '../../../../lib/region'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { CityField } from '../../../../features/customers/city-field'
 import {
@@ -100,7 +101,7 @@ export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit 
           )}
           <Button
             className="justify-self-start"
-            onClick={() => regions.append({ country: 'VN', city: '' })}
+            onClick={() => regions.append({ country: shopRegion().region.country, city: '' })}
           >
             <PlusIcon />
             Thêm nơi

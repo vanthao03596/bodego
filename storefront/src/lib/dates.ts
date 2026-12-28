@@ -25,11 +25,21 @@ export function createDates({
   const read = (date: Date) =>
     Object.fromEntries(reader.formatToParts(date).map(({ type, value }) => [type, value]))
 
-  /** "27/12". The year goes without saying. */
+  /** "27/12". The year goes without saying. The emails write it the same: see `email/news.go`. */
   function formatDay(date: Date) {
     const { day, month } = read(date)
-    if (dateFormat === 'yyyy-MM-dd') return `${month.padStart(2, '0')}-${day.padStart(2, '0')}`
-    return `${day}${dateFormat === 'dd/MM/yyyy' ? '/' : '-'}${month}`
+    switch (dateFormat) {
+      case 'dd/MM/yyyy':
+        return `${day}/${month}`
+      case 'MM/dd/yyyy':
+        return `${month}/${day}`
+      case 'dd.MM.yyyy':
+        return `${day}.${month}.`
+      case 'dd-MM-yyyy':
+        return `${day}-${month}`
+      case 'yyyy-MM-dd':
+        return `${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+    }
   }
 
   /** "27/12, 14:30" or "27/12, 2:30 CH" */

@@ -1,6 +1,6 @@
 import type { ListColumn } from '../../components/list'
-import { formatChange, formatMonth } from '../../lib/format'
-import { formatMoney } from '../../lib/money'
+import { formatChange, formatCount, formatMonth } from '../../lib/format'
+import { amountCell, formatMoney } from '../../lib/money'
 import { cn } from '../../lib/utils'
 import { daysText } from '../dashboard/model'
 
@@ -18,7 +18,7 @@ export function monthText(from: string, to: string) {
   return whole ? formatMonth(from) : daysText(from, to)
 }
 
-export function moneyColumn<TRow, TSortKey extends string>(
+export function countColumn<TRow, TSortKey extends string>(
   id: string,
   header: string,
   value: (row: TRow) => number | null,
@@ -33,11 +33,26 @@ export function moneyColumn<TRow, TSortKey extends string>(
     value,
     cell: (row) => {
       const number = value(row)
-      return number === null ? null : formatMoney(number)
+      return number === null ? null : formatCount(number)
     },
     ...more,
   }
 }
+
+export const moneyColumn = <TRow, TSortKey extends string>(
+  id: string,
+  header: string,
+  value: (row: TRow) => number | null,
+  more?: Partial<ListColumn<TRow, TSortKey>>,
+) =>
+  countColumn<TRow, TSortKey>(id, header, value, {
+    value: (row) => amountCell(value(row)),
+    cell: (row) => {
+      const amount = value(row)
+      return amount === null ? null : formatMoney(amount)
+    },
+    ...more,
+  })
 
 /** How much more or less than in the period before. */
 export function Change({ current, previous }: { current: number; previous: number }) {

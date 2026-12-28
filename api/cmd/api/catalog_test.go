@@ -392,7 +392,7 @@ func TestPayingOnline(t *testing.T) {
 	customer := b.app.browser(t)
 	customer.want(404, "GET", "/pay/6f1a0f9e-6b3f-4b7e-9d53-0d3b1f0f3c11", "")
 	customer.want(404, "GET", "/pay/nope", "")
-	if got := customer.want(200, "GET", page, ""); !strings.Contains(got.body, "250.000 ₫") || !strings.Contains(got.body, o.Number) {
+	if got := customer.want(200, "GET", page, ""); !strings.Contains(got.body, "250.000\u00a0₫") || !strings.Contains(got.body, o.Number) {
 		t.Errorf("page: %s", got.body)
 	}
 	const form = "application/x-www-form-urlencoded"

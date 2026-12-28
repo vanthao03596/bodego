@@ -1,6 +1,6 @@
 import { RowLink } from '../../../../components/links'
 import { formatCount, formatDateTime } from '../../../../lib/format'
-import { formatMoney } from '../../../../lib/money'
+import { amountCell, formatMoney } from '../../../../lib/money'
 import type { DraftSortKey, SavedDraftRow } from '../../../../features/orders/model'
 import type { ListColumn } from '../../../../components/list'
 
@@ -54,7 +54,7 @@ export const columns: Array<ListColumn<SavedDraftRow, DraftSortKey>> = [
     sortKey: 'subtotal',
     sortFirst: 'desc',
     align: 'right',
-    value: ({ subtotal }) => subtotal,
+    value: ({ subtotal }) => amountCell(subtotal),
     cell: ({ subtotal }) => formatMoney(subtotal),
   },
 ]

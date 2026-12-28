@@ -14,7 +14,7 @@ import { allChannelsQuery } from '../../../features/channels/api'
 import { daysText, periodSearch } from '../../../features/dashboard/model'
 import { PeriodPicker } from '../../../features/dashboard/period-picker'
 import { buyerReport } from '../../../features/reports/api'
-import { TOTAL, moneyColumn } from '../../../features/reports/columns'
+import { TOTAL, countColumn, moneyColumn } from '../../../features/reports/columns'
 import { salesUnits } from '../../../features/reports/model'
 import type { BuyerRow } from '../../../features/reports/model'
 import { stepName, subjectHeaders } from '../../../features/reports/subjects'
@@ -72,11 +72,7 @@ function CustomersReportPage() {
     id: 'buyers' | 'new' | 'returning' | 'firstOrders' | 'repeatOrders',
     header: string,
     more?: Partial<ListColumn<BuyerRow, never>>,
-  ) =>
-    moneyColumn<BuyerRow, never>(id, header, (row) => row[id], {
-      cell: (row) => formatCount(row[id]),
-      ...more,
-    })
+  ) => countColumn<BuyerRow, never>(id, header, (row) => row[id], more)
   const columns: Array<ListColumn<BuyerRow, never>> = [
     {
       id: 'name',
@@ -91,7 +87,7 @@ function CustomersReportPage() {
     count('buyers', 'Khách mua'),
     count('new', 'Khách mới'),
     count('returning', 'Quay lại'),
-    moneyColumn('share', 'Tỷ lệ quay lại', () => null, {
+    countColumn('share', 'Tỷ lệ quay lại', () => null, {
       value: share,
       cell: (row) => share(row) ?? '–',
     }),

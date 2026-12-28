@@ -147,14 +147,14 @@ const key = (text: string) =>
 /** "199.000 đ" as 199000. What's no number stays, and the API says so. */
 function numberText(value: CellValue | undefined, kind: Exclude<Column['kind'], 'text'>) {
   if (typeof value === 'number') {
-    const amount = kind === 'money' ? value * 10 ** moneyDigits : value
+    const amount = kind === 'money' ? value * 10 ** moneyDigits() : value
     const whole = Math.round(amount)
     // A formula such as =A2*1,1 is off by very little.
     return Math.abs(amount - whole) < 1e-6 ? String(whole) : plain(value)
   }
   const text = plain(value)
   if (kind === 'money') {
-    const amount = parseMoney(text.replace(/\s*(vnđ|vnd|đ|₫)$/i, ''))
+    const amount = parseMoney(text)
     return Number.isNaN(amount) ? text : String(amount)
   }
   return wholeDigits(kind === 'grams' ? text.replace(/\s*g$/i, '') : text) ?? text

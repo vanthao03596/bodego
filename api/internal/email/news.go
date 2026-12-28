@@ -8,8 +8,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/customer"
-	"github.com/vanthao03596/bodego/api/internal/money"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 )
@@ -24,6 +24,7 @@ type news struct {
 	Number        string
 	Email         string
 	Currency      string
+	Country       string // The shop's.
 	PaymentMethod string
 	Due           int64
 	UnpaidSince   *time.Time // When it was placed, if it still has to be paid in advance.
@@ -41,7 +42,7 @@ func (w *Worker) read(ctx context.Context, event int64) (news, error) {
 		SELECT e.id, e.type, coalesce(e.payload->>'fulfillment', '') AS parcel, coalesce(e.payload->>'return', '') AS return,
 		       o.id AS order_id, o.number, o.email, o.currency, coalesce(c.payment_method, '') AS payment_method, greatest(0, -b.balance)::bigint AS due,
 		       CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS unpaid_since, CASE WHEN NOT c.draft THEN c.id END AS page_id,
-		       coalesce(o.phone, nullif(o.shipping_address->>'phone', '')) IS NOT NULL AS has_phone, z.timezone, z.date_format, z.time_format
+		       coalesce(o.phone, nullif(o.shipping_address->>'phone', '')) IS NOT NULL AS has_phone, z.country, z.timezone, z.date_format, z.time_format
 		FROM order_event e JOIN orders o ON o.id = e.order_id JOIN order_balance b ON b.order_id = o.id LEFT JOIN cart c ON c.id = o.cart_id
 		CROSS JOIN regional_setting z
 		WHERE e.id = $1 AND o.email IS NOT NULL AND o.cancelled_at IS NULL AND e.created_at > now() - interval '2 days'
@@ -71,7 +72,7 @@ func (w *Worker) write(ctx context.Context, n news) (l *letter, err error) {
 	return l, nil
 }
 
-func (n news) money(amount int64) string { return money.Format(amount, n.Currency) }
+func (n news) money(amount int64) string { return country.Money(amount, n.Currency, n.Country) }
 
 // image is the SQL for the photo of an order_line "l".
 const image = `coalesce((SELECT image_id FROM product_variant WHERE id = l.variant_id),
@@ -330,6 +331,10 @@ func (n news) dates() (dates, error) {
 	zone, err := time.LoadLocation(n.Timezone)
 	d := dates{zone: zone, day: "2/1", minute: "15:04"}
 	switch n.DateFormat {
+	case "MM/dd/yyyy":
+		d.day = "1/2"
+	case "dd.MM.yyyy":
+		d.day = "2.1."
 	case "dd-MM-yyyy":
 		d.day = "2-1"
 	case "yyyy-MM-dd":

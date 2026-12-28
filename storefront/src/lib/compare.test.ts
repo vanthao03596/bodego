@@ -37,7 +37,7 @@ test('puts the same specs beside each other, whatever group they are in', () => 
     { Dáng: { 'Chất liệu': 'Cotton', 'Kiểu cổ': 'Tròn' }, '': { 'Số túi': '1' } },
   )
   const trousers = product({}, { Vải: { 'chất liệu': 'Cotton', 'Kiểu cạp': 'Cao' } })
-  expect(compare([shirt, trousers])).toEqual([
+  expect(compare([shirt, trousers], 'vi-VN')).toEqual([
     { name: 'Có thể chọn', rows: [{ name: 'Size', texts: ['S, M', ''], same: false }] },
     {
       name: 'Dáng',

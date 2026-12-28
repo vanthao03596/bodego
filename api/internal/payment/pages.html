@@ -31,7 +31,7 @@
 {{if .Cancelled}}<p>Đơn hàng này đã bị hủy.</p>
 {{else if le .Due 0}}<p role="status">Đơn hàng đã được thanh toán đủ. Cảm ơn bạn!</p>
 {{else}}<p>Số tiền cần thanh toán</p>
-<p class="amount">{{money .Due .Currency}}</p>
+<p class="amount">{{money .Due .Currency .Country}}</p>
 {{if .Failed}}<p class="error" role="alert">Thanh toán chưa thành công. Bạn có thể thử lại.</p>{{end}}
 <form method="post"><button>Thanh toán</button></form>
 {{end}}{{template "bottom"}}{{end}}
@@ -39,7 +39,7 @@
 {{define "fake"}}{{template "top" "Cổng thanh toán thử"}}
 <p class="test">Đây là cổng thanh toán giả lập. Không có tiền thật nào được chuyển.</p>
 <h1>Đơn hàng {{.Number}}</h1>
-<p class="amount">{{money .Amount .Currency}}</p>
+<p class="amount">{{money .Amount .Currency .Country}}</p>
 <form method="post" action="/payments/fake">
 <input type="hidden" name="reference" value="{{.Reference}}">
 <input type="hidden" name="amount" value="{{.Amount}}">

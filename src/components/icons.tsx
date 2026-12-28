@@ -259,9 +259,9 @@ export const ReturnsIcon = (props: IconProps) => (
   </Icon>
 )
 
-export const ClockIcon = (props: IconProps) => (
+export const GlobeIcon = (props: IconProps) => (
   <Icon {...props}>
-    <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" />
+    <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c-5 5.500-5 12.500 0 18 5-5.500 5-12.500 0-18z" />
   </Icon>
 )
 

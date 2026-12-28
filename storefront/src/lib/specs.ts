@@ -1,10 +1,11 @@
 import type { Spec, SpecGroup } from './shop'
 
-const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
-
-/** "Cotton, Linen", "1,5 kg" or "Có". */
-export function specText({ values, number: amount, unit, yes }: Spec) {
-  if (amount !== null) return [number.format(amount), unit].filter(Boolean).join(' ')
+/** "Cotton, Linen", "1,5 kg" or "Có". `locale` is the shop's, for the numbers. */
+export function specText({ values, number, unit, yes }: Spec, locale: string) {
+  if (number !== null) {
+    const text = number.toLocaleString(locale, { maximumFractionDigits: 2 })
+    return [text, unit].filter(Boolean).join(' ')
+  }
   if (yes !== null) return yes ? 'Có' : 'Không'
   return values.join(', ')
 }

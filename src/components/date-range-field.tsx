@@ -8,10 +8,10 @@ import {
 } from '@ui-sdk/react/date-picker'
 import { useId } from 'react'
 
-import { appConfig } from '../config/app'
 import { rangePresets } from '../lib/date-ranges'
 import type { DateRange } from '../lib/date-ranges'
 import { today } from '../lib/format'
+import { dateBoxLocale } from '../lib/region'
 import { useIsPhone } from '../lib/use-is-phone'
 import { CalendarMonths } from './calendar-months'
 
@@ -43,7 +43,7 @@ export function DateRangeField({ label, from, to, onChange }: DateRangeFieldProp
       </span>
       <DatePicker
         mode="range"
-        locale={appConfig.locale}
+        locale={dateBoxLocale()}
         // "T2" to "CN": the short names are "Thứ 2", which wraps.
         weekdayFormat="narrow"
         months={phone ? 1 : 2}

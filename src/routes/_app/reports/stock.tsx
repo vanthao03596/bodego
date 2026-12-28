@@ -15,7 +15,7 @@ import { PeriodPicker } from '../../../features/dashboard/period-picker'
 import { allLocationsQuery } from '../../../features/inventory/api'
 import { variantName } from '../../../features/products/model'
 import { stockReport } from '../../../features/reports/api'
-import { moneyColumn, ownVariant } from '../../../features/reports/columns'
+import { countColumn, moneyColumn, ownVariant } from '../../../features/reports/columns'
 import { stockSortKeys } from '../../../features/reports/model'
 import type { StockRow, StockSortKey } from '../../../features/reports/model'
 import { ReportTabs } from '../../../features/reports/report-tabs'
@@ -76,9 +76,8 @@ function units(
   value: (row: StockRow) => number,
   more?: Partial<ListColumn<StockRow, StockSortKey>>,
 ) {
-  return moneyColumn<StockRow, StockSortKey>(id, header, value, {
+  return countColumn<StockRow, StockSortKey>(id, header, value, {
     sortKey: id,
-    cell: (row) => formatCount(value(row)),
     ...more,
   })
 }

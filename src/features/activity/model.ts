@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-import { formatCount, formatDateTime, formatDay } from '../../lib/format'
+import {
+  formatCount,
+  formatCountry,
+  formatCurrency,
+  formatDateTime,
+  formatDay,
+} from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { percentText } from '../../lib/numbers'
 import { permissionGroups } from '../../lib/auth/permissions'
@@ -46,7 +52,7 @@ export const activitySubjectLabels = {
   'shipping-zones': 'khu vực giao hàng',
   locations: 'địa điểm',
   'tax-settings': 'cài đặt thuế',
-  'regional-settings': 'múi giờ và ngày giờ',
+  'regional-settings': 'quốc gia và ngày giờ',
   'return-settings': 'cài đặt đổi trả',
   suppliers: 'nhà cung cấp',
   'purchase-orders': 'đơn nhập hàng',
@@ -200,6 +206,8 @@ const fieldLabels: Record<string, string> = {
   salesIncluded: 'Giá bán đã gồm thuế',
   purchaseIncluded: 'Giá nhập đã gồm thuế',
   purchaseInCost: 'Tính thuế vào giá vốn',
+  country: 'Nước',
+  currency: 'Tiền tệ',
   timezone: 'Múi giờ',
   dateFormat: 'Kiểu ngày',
   timeFormat: 'Kiểu giờ',
@@ -253,6 +261,8 @@ function valueText(subject: string, field: string, value: ActivityChange['from']
   }
   if (field.endsWith('At')) return formatDateTime(value)
   if (field === 'expectedOn') return formatDay(value)
+  if (field === 'country') return formatCountry(value)
+  if (field === 'currency') return formatCurrency(value)
   const labels = (field === 'status' && statusLabels[subject]) || valueLabels[field]
   return labels?.[value] ?? value
 }

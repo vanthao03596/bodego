@@ -11,9 +11,8 @@ import {
   orderState,
   useOrderArrival,
 } from '../../components/order-view'
-import { formatMoney } from '../../lib/format'
 import { pageHead } from '../../lib/head'
-import { useDates } from '../../lib/use-shop'
+import { useDates, useMoney } from '../../lib/use-shop'
 import { askReturn, getOrder } from '../../shop/orders.functions'
 import { TransferBox } from './-components/transfer-box'
 
@@ -38,6 +37,7 @@ function OrderPage() {
   const { id } = Route.useParams()
   const { order, transfer } = Route.useLoaderData()
   const { formatMoment } = useDates()
+  const { formatMoney } = useMoney()
   const router = useRouter()
   const waiting = transfer !== undefined
   useEffect(() => {

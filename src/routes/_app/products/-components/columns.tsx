@@ -3,7 +3,7 @@ import { Badge } from '../../../../components/ui'
 import { productStatusLabels, productStatusTones } from '../../../../features/products/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { formatCount } from '../../../../lib/format'
-import { formatMoney } from '../../../../lib/money'
+import { amountCell, formatMoney } from '../../../../lib/money'
 import type { ProductRow, ProductSortKey } from '../../../../features/products/model'
 import type { ListColumn } from '../../../../components/list'
 
@@ -72,8 +72,8 @@ export const columns: Array<ListColumn<ProductRow, ProductSortKey>> = [
     sortKey: 'price',
     align: 'right',
     value: {
-      'Giá thấp nhất': ({ minPrice }) => minPrice,
-      'Giá cao nhất': ({ maxPrice }) => maxPrice,
+      'Giá thấp nhất': ({ minPrice }) => amountCell(minPrice),
+      'Giá cao nhất': ({ maxPrice }) => amountCell(maxPrice),
     },
     cell: priceRange,
   },

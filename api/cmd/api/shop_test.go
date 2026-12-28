@@ -691,10 +691,10 @@ func TestDemoShop(t *testing.T) {
 	app := newTestApp(t)
 	app.taxes(t, 1000, true)
 	shop := &store.Store{DB: app.pool}
-	if err := demo.Fill(t.Context(), app.pool, shop, "VND"); err != nil {
+	if err := demo.Fill(t.Context(), app.pool, shop); err != nil {
 		t.Fatal(err)
 	}
-	if err := demo.Fill(t.Context(), app.pool, shop, "VND"); err != demo.ErrNotEmpty { //nolint:errorlint // Returned as is.
+	if err := demo.Fill(t.Context(), app.pool, shop); err != demo.ErrNotEmpty { //nolint:errorlint // Returned as is.
 		t.Errorf("second time: %v", err)
 	}
 	b := app.login(t, "alice")

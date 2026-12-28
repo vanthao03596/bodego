@@ -3,7 +3,7 @@ import { OrderStatus } from '../../../../features/orders/badges'
 import { QuickView } from './quick-view'
 import { useCan } from '../../../../lib/auth/auth'
 import { formatDateTime, formatPhone } from '../../../../lib/format'
-import { formatMoney } from '../../../../lib/money'
+import { amountCell, formatMoney } from '../../../../lib/money'
 import { orderStatusNames } from '../../../../features/orders/model'
 import type { OrderRow, OrderSortKey } from '../../../../features/orders/model'
 import type { ListColumn } from '../../../../components/list'
@@ -72,7 +72,7 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
     sortKey: 'total',
     sortFirst: 'desc',
     align: 'right',
-    value: ({ total }) => total,
+    value: ({ total }) => amountCell(total),
     cell: (order) => formatMoney(order.total),
   },
   {
@@ -80,7 +80,7 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
     header: 'Lãi gộp',
     startsHidden: true,
     align: 'right',
-    value: ({ profit }) => profit,
+    value: ({ profit }) => amountCell(profit),
     cell: ({ profit }) => profit !== null && formatMoney(profit),
   },
   {

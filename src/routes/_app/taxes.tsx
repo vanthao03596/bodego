@@ -19,7 +19,7 @@ import {
 } from '../../features/taxes/api'
 import type { TaxMode } from '../../features/taxes/api'
 import { useCan } from '../../lib/auth/auth'
-import { formatMoney, moneyDigits } from '../../lib/money'
+import { formatMoney, moneyAmount, moneyDigits } from '../../lib/money'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
 
@@ -43,7 +43,8 @@ const modes: Record<TaxMode, { label: string; hint: string }> = {
   },
   none: { label: 'Không tính thuế', hint: 'Đơn hàng không có dòng thuế.' },
 }
-const EXAMPLE = 100_000 * 10 ** moneyDigits
+/** 100.000 ₫ or $100.00. */
+const exampleAmount = () => moneyAmount(moneyDigits() === 0 ? 100_000 : 100)
 
 function TaxesPage() {
   const { data: settings } = useSuspenseQuery(taxSettingsQuery)
@@ -71,7 +72,8 @@ function TaxesPage() {
       ),
   })
   const [mode, rate] = useWatch({ control, name: ['mode', 'rate'] })
-  const { total, tax } = taxOf(EXAMPLE, mode, rate)
+  const example = exampleAmount()
+  const { total, tax } = taxOf(example, mode, rate)
 
   return (
     <div className="max-w-short space-y-page">
@@ -128,7 +130,7 @@ function TaxesPage() {
               />
             )}
             <p aria-live="polite" className="rounded-md bg-muted px-3 py-2 text-sm tabular-nums">
-              Ví dụ sản phẩm giá {formatMoney(EXAMPLE)}: khách trả {formatMoney(total)}
+              Ví dụ sản phẩm giá {formatMoney(example)}: khách trả {formatMoney(total)}
               {tax > 0 && `, trong đó thuế ${formatMoney(tax)}`}.
             </p>
           </FormSection>

@@ -5,8 +5,14 @@ import { afterEach, expect, test } from 'vitest'
 
 import { NumberField } from './number-input'
 import type { NumberInputProps } from './number-input'
+import { numberOf } from '../lib/numbers'
+import { applyRegion, shopRegion } from '../lib/region'
 
-afterEach(cleanup)
+const vietnam = shopRegion().region
+afterEach(() => {
+  cleanup()
+  applyRegion(vietnam)
+})
 
 type Options = Pick<NumberInputProps, 'kind' | 'negative' | 'enterSubmits'>
 
@@ -146,4 +152,52 @@ test('Enter submits the form, unless it only commits', async () => {
   const second = setup({ enterSubmits: false })
   await second.user.type(second.box, '5{Enter}')
   expect(second.seen.submits).toBe(0)
+})
+
+const singapore = { ...vietnam, currency: 'SGD', currencyDigits: 2, locale: 'en-SG' }
+const germany = { ...vietnam, currency: 'EUR', currencyDigits: 2, locale: 'de-DE' }
+const sweden = { ...vietnam, currency: 'SEK', currencyDigits: 2, locale: 'sv-SE' }
+test.each([
+  [singapore, { kind: 'money' }, '1234.5', '1,234.50', 1234.5],
+  [singapore, { kind: 'money' }, '1,234', '1,234.00', 1234],
+  // Which separator someone is used to doesn't matter: this is no 1250.
+  [singapore, { kind: 'money' }, '12,50', '12.50', 12.5],
+  [singapore, { kind: 'percent' }, '12,5', '12.5', 12.5],
+  [singapore, {}, '1200', '1,200', 1200],
+  [germany, { kind: 'money' }, '1234,5', '1.234,50', 1234.5],
+  [germany, { kind: 'money' }, '12.50', '12,50', 12.5],
+  [germany, { kind: 'money' }, '1.234', '1.234,00', 1234],
+  [germany, { kind: 'percent' }, '12.5', '12,5', 12.5],
+  [sweden, { kind: 'money' }, '1234.5', '1 234,50', 1234.5],
+  [sweden, { kind: 'percent' }, '12.5', '12,5', 12.5],
+  [sweden, {}, '1,200', '1 200', 1200],
+] as Array<[typeof vietnam, Options, string, string, number]>)(
+  '$locale %o: typing %s shows %s',
+  async (region, props, keys, shown, number) => {
+    applyRegion(region)
+    const { user, box, seen } = setup(props)
+    await user.type(box, keys)
+    expect(numberOf(props.kind ?? 'whole', seen.text)).toBe(number)
+    await user.tab()
+    expect(box.value.replaceAll(/\s/g, ' ')).toBe(shown)
+    expect(numberOf(props.kind ?? 'whole', seen.text)).toBe(number)
+    expect(box.getAttribute('aria-invalid')).toBeNull()
+  },
+)
+
+test('pastes amounts with cents, whoever wrote them', async () => {
+  applyRegion(germany)
+  const { user, box } = setup({ kind: 'money' })
+  for (const [copied, shown] of [
+    ['1234.5', '1.234,50'],
+    ['99', '99,00'],
+    ['1,234.50', '1.234,50'],
+    ['5,00 €', '5,00'],
+    // Another currency isn't the same amount.
+    ['$1,234.50', '5,00'],
+  ]) {
+    await user.tripleClick(box)
+    await user.paste(copied)
+    expect(box.value).toBe(shown)
+  }
 })

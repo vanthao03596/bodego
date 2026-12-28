@@ -5,8 +5,8 @@ import type { Ref } from 'react'
 import { useController } from 'react-hook-form'
 import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form'
 
-import { appConfig } from '../config/app'
 import { today } from '../lib/format'
+import { dateBoxLocale } from '../lib/region'
 import { CalendarMonths } from './calendar-months'
 import { LabelledField } from './form-fields'
 import type { FieldProps } from './form-fields'
@@ -23,7 +23,7 @@ interface DateFieldProps extends FieldProps {
   ref?: Ref<{ focus: () => void }>
 }
 
-/** A day, typed or picked. Reads day/month/year, whatever language the browser is in. */
+/** A day, typed or picked. Its parts are in the shop's order, whatever language the browser is in. */
 export function DateField({
   value,
   onValueChange,
@@ -42,7 +42,8 @@ export function DateField({
         <DateInput
           controller={input}
           onBlur={onBlur}
-          locale={appConfig.locale}
+          locale={dateBoxLocale()}
+          hourCycle={24}
           granularity={pickedTime === undefined ? 'day' : 'minute'}
           value={value || null}
           onValueChange={(next) => onValueChange(next ?? '')}
@@ -50,7 +51,7 @@ export function DateField({
           className="min-w-0 flex-1"
         />
         <DatePicker
-          locale={appConfig.locale}
+          locale={dateBoxLocale()}
           weekdayFormat="narrow"
           presentation="auto"
           today={today()}

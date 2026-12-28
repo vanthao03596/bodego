@@ -40,10 +40,10 @@ internal/customer/   customers and groups
 internal/email/      emails that tell customers about their order
 internal/discount/   discounts and codes
 internal/shipping/   shipping zones and prices
-internal/regional/   the shop's time zone and date format
+internal/regional/   the shop's country, currency, time zone and date format
 internal/returns/    how long customers may return something, and whether they can ask on the website
 internal/clock/      reads the time zone, for whatever counts days
-internal/money/      writes amounts for customers
+internal/country/    the countries a shop can be in, and how amounts are written there
 internal/dashboard/  the numbers on the first page, and the reports
 internal/staff/      who may sign in, and their roles
 internal/listing/    each person's saved tabs and columns
@@ -56,7 +56,7 @@ internal/postgres/   connection pool, migrations and test databases
 
 ## Good to know
 
-- **Amounts are whole numbers** of the currency's smallest unit. `SHOP_CURRENCY` is VND by default, which has no smaller one. Percentages are in hundredths of a percent.
+- **Amounts are whole numbers** of the currency's smallest unit. VND has no smaller one; $12.50 is 1250. The shop has one currency, chosen in the panel under Cài đặt until the first order or purchase order (`internal/regional/currency.go`). A new column with an amount has to be listed there, and a test says so if it isn't. Percentages are in hundredths of a percent.
 - **Money and stock move in SQL functions** (`db/migrations/00003_shop_functions.sql`, some replaced by later migrations), each in one transaction. `internal/store` calls them, and nothing else should write those tables.
 - **Orders keep the cost of their products** (`order_line.unit_cost`), copied by a trigger when a product is added. The view `order_profit` says what an order earns; use it for reports too. Sales on the dashboard are its `goods`: after discounts and returns, without shipping and tax.
 - **Orders made in the panel keep who made them** (`orders.staff_id` and `staff_name`), for the sales by staff: `store.CheckoutDraft` fills them in, once. They are empty when the customer ordered, and stay when the account is deleted.

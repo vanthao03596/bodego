@@ -109,14 +109,14 @@ type orderBody struct {
 
 func (s *service) registerCart(api huma.API) {
 	handle(api, http.MethodPost, "/carts", "Start a cart with a product", func(ctx context.Context, in *rest.Input[addBody]) (*rest.Output[Cart], error) {
-		channel, err := s.channelID(ctx)
+		channel, currency, err := s.market(ctx)
 		if err != nil {
 			return nil, err
 		}
 		var id string
 		// The country alone is enough to show what delivery costs before there is an address.
-		if err := s.pool.QueryRow(ctx, `INSERT INTO cart (currency, channel_id, shipping_address) VALUES ($1, $2, '{"country": "VN"}') RETURNING id::text`,
-			s.currency, channel).Scan(&id); err != nil {
+		if err := s.pool.QueryRow(ctx, `INSERT INTO cart (currency, channel_id, shipping_address) SELECT $1, $2, jsonb_build_object('country', country) FROM regional_setting RETURNING id::text`,
+			currency, channel).Scan(&id); err != nil {
 			return nil, err
 		}
 		return s.changed(ctx, id, s.add(ctx, id, in.Body))
@@ -295,11 +295,11 @@ func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, co
 	if i := strings.LastIndex(in.Name, " "); i >= 0 {
 		last, first = strings.TrimSpace(in.Name[:i]), in.Name[i+1:]
 	}
-	address := customer.Address{FirstName: first, LastName: last, Phone: phone, Address1: in.Address1, Ward: in.Ward, City: in.City, Country: "VN"}
+	address := customer.Address{FirstName: first, LastName: last, Phone: phone, Address1: in.Address1, Ward: in.Ward, City: in.City}
 	if err := s.open(ctx, s.pool, id); err != nil {
 		return err
 	}
-	_, err = s.pool.Exec(ctx, `UPDATE cart SET phone = nullif($2, ''), shipping_address = $3, note = nullif($4, ''), email = nullif(lower($6), ''),
+	_, err = s.pool.Exec(ctx, `UPDATE cart SET phone = nullif($2, ''), shipping_address = $3::jsonb || jsonb_build_object('country', (SELECT country FROM regional_setting)), note = nullif($4, ''), email = nullif(lower($6), ''),
 		shipping_method_id = coalesce((SELECT id FROM shipping_method WHERE id = $5), shipping_method_id) WHERE id = $1 AND status = 'active'`, id, phone, address, in.Note, in.ShippingID, in.Email)
 	return err
 }

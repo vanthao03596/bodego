@@ -40,7 +40,7 @@ on the Staff page. Admins make and change roles on the Roles page; the shop star
 api/                    the Go backend
 src/
   config/
-    app.ts              app name, locale, currency, localStorage prefix
+    app.ts              app name, language, localStorage prefix
     navigation.ts       sidebar groups and the home page
   lib/
     api/http.ts         the HTTP client: errors, Zod-validated responses
@@ -97,7 +97,7 @@ layout has the auth guard and the app shell. The Vite plugin generates
   the login page, which returns them afterwards.
 - Filters with several values repeat the key: `?status=active&status=draft`.
 - Errors with a `location` such as `body.title` show next to that form field.
-- Amounts are whole numbers of the currency's smallest unit.
+- Amounts are whole numbers of the currency's smallest unit: 1250 is $12.50, or 1.250 ₫.
 
 Every response is validated with a Zod schema. When the backend sends something
 else, the request fails with a readable message and the details are logged to

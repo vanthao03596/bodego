@@ -17,14 +17,18 @@ const place = z.object({ slug: z.string(), title: z.string(), imageId })
 export type Place = z.infer<typeof place>
 
 export const shopSchema = z.object({
+  /** Writes numbers as the shop's country does. The texts are Vietnamese everywhere. */
+  locale: z.string(),
   currency: z.string(),
+  /** How many decimals its amounts have. The API counts in the smallest unit: see `useMoney`. */
+  currencyDigits: z.number(),
   /** Whether the prices include VAT. */
   taxIncluded: z.boolean(),
   /** Whether it's added to them at checkout. Neither: there is none. */
   taxAdded: z.boolean(),
   /** An IANA name. Every time is shown in it, wherever the customer is: see `useDates`. */
   timezone: z.string(),
-  dateFormat: z.enum(['dd/MM/yyyy', 'dd-MM-yyyy', 'yyyy-MM-dd']),
+  dateFormat: z.enum(['dd/MM/yyyy', 'MM/dd/yyyy', 'dd.MM.yyyy', 'dd-MM-yyyy', 'yyyy-MM-dd']),
   timeFormat: z.enum(['24h', '12h']),
   /** Minutes to pay in advance before the order is cancelled. 0 if it never is. */
   payWithin: z.number(),

@@ -149,18 +149,12 @@ func Translate(err error) error {
 func translateOrder(err *store.OrderError) error {
 	// Some codes say how much is possible.
 	var detail struct {
-		Due        int64  `json:"due"`
-		Refundable int64  `json:"refundable"`
-		OnHand     int64  `json:"on_hand"`
-		Available  int64  `json:"available"`
-		Item       string `json:"item"`
+		OnHand    int64  `json:"on_hand"`
+		Available int64  `json:"available"`
+		Item      string `json:"item"`
 	}
 	_ = json.Unmarshal([]byte(err.Detail), &detail)
 	switch err.Code {
-	case "AMOUNT_EXCEEDS_BALANCE":
-		return Invalid("amount", "Khách chỉ còn nợ "+grouped(detail.Due)+".")
-	case "AMOUNT_EXCEEDS_PAID":
-		return Invalid("amount", "Chỉ hoàn được tối đa "+grouped(detail.Refundable)+".")
 	case "STOCK_BELOW_ZERO":
 		return Invalid("delta", "Tồn thực tế chỉ có "+grouped(detail.OnHand)+" nên không bớt nhiều hơn được.")
 	case "STOCK_CHANGED":

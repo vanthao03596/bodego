@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { BadgeTone } from '../../components/ui'
 import { formatPhone } from '../../lib/format'
 import { optionalWhole } from '../../lib/money'
+import { shopRegion } from '../../lib/region'
 
 export const customerStates = ['guest', 'active', 'disabled'] as const
 export type CustomerState = (typeof customerStates)[number]
@@ -117,7 +118,7 @@ export const toAddressForm = (address: Address | null): AddressForm => ({
   address1: address?.address1 ?? '',
   ward: address?.ward ?? '',
   city: address?.city ?? '',
-  country: address?.country ?? 'VN',
+  country: address?.country ?? shopRegion().region.country,
 })
 
 export const isSameAddress = (one: AddressForm, other: AddressForm) =>
