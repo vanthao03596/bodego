@@ -78,6 +78,8 @@ export const dashboardSummarySchema = z.object({
   refused: rateSchema,
   /** Of the delivered orders, those with something sent back. */
   returned: rateSchema,
+  /** Of the returned ones. */
+  exchanged: rateSchema,
   /** Null without `costs.view`. Orders with an unknown cost aren't in it: `sales` is of those that are. */
   profit: kpiSchema.extend({ sales: z.number(), unknownCost: z.number() }).nullable(),
   /** goods - discounts - returns = net sales; + shipping + tax - adjustments = total. */

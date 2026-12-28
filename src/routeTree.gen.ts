@@ -30,6 +30,7 @@ import { Route as AppPriceListsRouteRouteImport } from './routes/_app/price-list
 import { Route as AppProductsRouteRouteImport } from './routes/_app/products/route'
 import { Route as AppPurchaseOrdersRouteRouteImport } from './routes/_app/purchase-orders/route'
 import { Route as AppRegionalRouteImport } from './routes/_app/regional'
+import { Route as AppReturnPolicyRouteImport } from './routes/_app/return-policy'
 import { Route as AppRolesRouteImport } from './routes/_app/roles'
 import { Route as AppShippingRouteImport } from './routes/_app/shipping'
 import { Route as AppSpecsRouteImport } from './routes/_app/specs'
@@ -192,6 +193,11 @@ const AppPurchaseOrdersRouteRoute = AppPurchaseOrdersRouteRouteImport.update({
 const AppRegionalRoute = AppRegionalRouteImport.update({
   id: '/regional',
   path: '/regional',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReturnPolicyRoute = AppReturnPolicyRouteImport.update({
+  id: '/return-policy',
+  path: '/return-policy',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRolesRoute = AppRolesRouteImport.update({
@@ -517,6 +523,7 @@ export interface FileRoutesByFullPath {
   '/customer-groups': typeof AppCustomerGroupsRoute
   '/locations': typeof AppLocationsRoute
   '/regional': typeof AppRegionalRoute
+  '/return-policy': typeof AppReturnPolicyRoute
   '/roles': typeof AppRolesRoute
   '/shipping': typeof AppShippingRoute
   '/specs': typeof AppSpecsRoute
@@ -585,6 +592,7 @@ export interface FileRoutesByTo {
   '/customer-groups': typeof AppCustomerGroupsRoute
   '/locations': typeof AppLocationsRoute
   '/regional': typeof AppRegionalRoute
+  '/return-policy': typeof AppReturnPolicyRoute
   '/roles': typeof AppRolesRoute
   '/shipping': typeof AppShippingRoute
   '/specs': typeof AppSpecsRoute
@@ -667,6 +675,7 @@ export interface FileRoutesById {
   '/_app/customer-groups': typeof AppCustomerGroupsRoute
   '/_app/locations': typeof AppLocationsRoute
   '/_app/regional': typeof AppRegionalRoute
+  '/_app/return-policy': typeof AppReturnPolicyRoute
   '/_app/roles': typeof AppRolesRoute
   '/_app/shipping': typeof AppShippingRoute
   '/_app/specs': typeof AppSpecsRoute
@@ -750,6 +759,7 @@ export interface FileRouteTypes {
     | '/customer-groups'
     | '/locations'
     | '/regional'
+    | '/return-policy'
     | '/roles'
     | '/shipping'
     | '/specs'
@@ -818,6 +828,7 @@ export interface FileRouteTypes {
     | '/customer-groups'
     | '/locations'
     | '/regional'
+    | '/return-policy'
     | '/roles'
     | '/shipping'
     | '/specs'
@@ -899,6 +910,7 @@ export interface FileRouteTypes {
     | '/_app/customer-groups'
     | '/_app/locations'
     | '/_app/regional'
+    | '/_app/return-policy'
     | '/_app/roles'
     | '/_app/shipping'
     | '/_app/specs'
@@ -1111,6 +1123,13 @@ declare module '@tanstack/react-router' {
       path: '/regional'
       fullPath: '/regional'
       preLoaderRoute: typeof AppRegionalRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/return-policy': {
+      id: '/_app/return-policy'
+      path: '/return-policy'
+      fullPath: '/return-policy'
+      preLoaderRoute: typeof AppReturnPolicyRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/roles': {
@@ -1712,6 +1731,7 @@ interface AppRouteChildren {
   AppCustomerGroupsRoute: typeof AppCustomerGroupsRoute
   AppLocationsRoute: typeof AppLocationsRoute
   AppRegionalRoute: typeof AppRegionalRoute
+  AppReturnPolicyRoute: typeof AppReturnPolicyRoute
   AppRolesRoute: typeof AppRolesRoute
   AppShippingRoute: typeof AppShippingRoute
   AppSpecsRoute: typeof AppSpecsRoute
@@ -1776,6 +1796,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCustomerGroupsRoute: AppCustomerGroupsRoute,
   AppLocationsRoute: AppLocationsRoute,
   AppRegionalRoute: AppRegionalRoute,
+  AppReturnPolicyRoute: AppReturnPolicyRoute,
   AppRolesRoute: AppRolesRoute,
   AppShippingRoute: AppShippingRoute,
   AppSpecsRoute: AppSpecsRoute,

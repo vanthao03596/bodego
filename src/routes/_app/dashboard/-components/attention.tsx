@@ -16,7 +16,8 @@ interface AttentionProps {
 }
 
 /** What costs money without showing in the sales. */
-export function Attention({ summary: { refused, returned }, stock, refusedLink }: AttentionProps) {
+export function Attention({ summary, stock, refusedLink }: AttentionProps) {
+  const { refused, returned, exchanged } = summary
   return (
     <ul className="divide-y divide-divider px-card pt-1 pb-2 text-sm">
       <RateRow
@@ -25,7 +26,14 @@ export function Attention({ summary: { refused, returned }, stock, refusedLink }
         of="đơn đã giao tới"
         link={refusedLink}
       />
-      <RateRow label="Khách trả hàng" rate={returned} of="đơn đã nhận" />
+      <RateRow
+        label="Khách trả hoặc đổi hàng"
+        rate={returned}
+        of="đơn đã nhận"
+        more={
+          exchanged.count.current > 0 && `, ${formatCount(exchanged.count.current)} đơn là đổi hàng`
+        }
+      />
       {stock && (
         <Row
           label="60 ngày không ai mua"
@@ -46,8 +54,9 @@ function RateRow({
   label,
   rate,
   of,
+  more,
   link,
-}: Pick<RowProps, 'label' | 'link'> & { rate: Rate; of: string }) {
+}: Pick<RowProps, 'label' | 'link'> & { rate: Rate; of: string; more?: string | false }) {
   const now = share(rate, 'current')
   const before = share(rate, 'previous')
   return (
@@ -56,7 +65,7 @@ function RateRow({
       hint={
         now === null
           ? `Chưa có ${of}`
-          : `${formatCount(rate.count.current)} trong ${formatCount(rate.of.current)} ${of}`
+          : `${formatCount(rate.count.current)} trong ${formatCount(rate.of.current)} ${of}${more || ''}`
       }
       value={now === null ? '–' : formatShare(now)}
       before={before === null ? undefined : `trước đó ${formatShare(before)}`}

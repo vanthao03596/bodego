@@ -27,7 +27,7 @@ import { variantName } from '../../../../features/products/model'
 import type { VariantRow } from '../../../../features/products/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { useCan } from '../../../../lib/auth/auth'
-import { formatCount } from '../../../../lib/format'
+import { formatCount, formatDate } from '../../../../lib/format'
 import { formatMoney, moneyText, parseMoney } from '../../../../lib/money'
 import { useDebounced } from '../../../../lib/use-debounced'
 import { useOnceKey } from '../../../../lib/use-once-key'
@@ -39,6 +39,9 @@ type Return = Order['returns'][number]
 
 const stockText = ({ tracked, available }: VariantRow) =>
   !tracked ? '' : available > 0 ? `, còn ${formatCount(available)}` : ', hết hàng'
+
+/** The time to return something ends as the next day starts, so this is on the last day. */
+const lastMoment = (until: string) => new Date(Date.parse(until) - 1).toISOString()
 
 export function ReturnDialog({ order, onClose }: DialogProps) {
   const key = useOnceKey()
@@ -81,6 +84,10 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
     returnSettlement(order.id, body),
   )
   const exchanging = terms !== null && terms.exchange.length > 0
+  const [opened] = useState(() => Date.now())
+  const overdue = quantities.picked
+    .map(({ row }) => parcels[row.key].parcel.returnUntil)
+    .find((until) => until !== null && Date.parse(until) <= opened)
 
   /** Null while something is missing or wrong. */
   function returnTerms(): ReturnTerms | null {
@@ -134,6 +141,12 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
       }
       onClose={onClose}
     >
+      {overdue && (
+        <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
+          Kiện này đã hết hạn đổi trả ngày {formatDate(lastMoment(overdue))}. Bạn vẫn tạo được
+          phiếu.
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">
         Hàng đổi được giữ ngay cho khách. Tiền và tồn kho của hàng trả chỉ thay đổi khi bạn nhận lại
         hàng.

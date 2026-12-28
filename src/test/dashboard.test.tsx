@@ -16,7 +16,8 @@ const summary: DashboardSummary = {
   orders: { current: 2, previous: 2 },
   returning: { count: { current: 1, previous: 1 }, of: { current: 2, previous: 4 } },
   refused: { count: { current: 1, previous: 0 }, of: { current: 4, previous: 0 } },
-  returned: { count: { current: 0, previous: 0 }, of: { current: 0, previous: 0 } },
+  returned: { count: { current: 2, previous: 0 }, of: { current: 3, previous: 0 } },
+  exchanged: { count: { current: 1, previous: 0 }, of: { current: 2, previous: 0 } },
   points: [
     {
       date: '2026-12-25',

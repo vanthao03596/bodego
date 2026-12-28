@@ -302,6 +302,7 @@ export const returnSubjects = ['product', 'variant', 'category', 'city', 'channe
 export const returnGroups = [...returnSubjects, ...salesUnits, 'reason'] as const
 export const returnSortKeys = [
   'returned',
+  'exchanged',
   'name',
   'orders',
   'cancelled',
@@ -319,8 +320,10 @@ const returnNumbers = {
   reached: z.number(),
   refused: z.number(),
   delivered: z.number(),
-  /** Of the delivered ones. */
+  /** Of the delivered ones: something was sent back, for money or for other products. */
   returned: z.number(),
+  /** Of the returned ones. */
+  exchanged: z.number(),
   cancelledGoods: z.number(),
   returnedGoods: z.number(),
   /** Why customers send it back, most of the time. */
@@ -333,7 +336,7 @@ export const returnReportSchema = pageSchema(returnRowSchema).and(
 )
 
 const returnReasonSchema = z.object({
-  kind: z.enum(['cancelled', 'refused', 'returned']),
+  kind: z.enum(['cancelled', 'refused', 'returned', 'exchanged']),
   reason: z.string(),
   orders: z.number(),
   /** Units. */

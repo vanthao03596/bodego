@@ -163,7 +163,7 @@ export const orderActions = {
         }
     >(id, 'returns'),
   approveReturn: (id: number, returnId: number) =>
-    action<Record<string, never>>(id, `returns/${returnId}/approve`),
+    action<{ shippingFee: number }>(id, `returns/${returnId}/approve`),
   declineReturn: (id: number, returnId: number) =>
     action<{ reason: string }>(id, `returns/${returnId}/decline`),
   receive: (id: number, returnId: number) =>

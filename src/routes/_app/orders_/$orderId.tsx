@@ -18,6 +18,7 @@ import { FinancialBadge, FulfillmentBadge, ReturnBadge } from '../../../features
 import { DetailsDialog } from './-components/details-dialog'
 import {
   AddDialog,
+  ApproveDialog,
   CancelDialog,
   DeclineDialog,
   PayDialog,
@@ -74,7 +75,7 @@ export const Route = createFileRoute('/_app/orders_/$orderId')({
 /** Which dialog is open. */
 type Open =
   | { name: 'pay' | 'refund' | 'add' | 'remove' | 'cancel' | 'return' | 'details' }
-  | { name: 'ship' | 'tracking' | 'receive' | 'exchange' | 'decline'; id: number }
+  | { name: 'ship' | 'tracking' | 'receive' | 'exchange' | 'approve' | 'decline'; id: number }
 
 type Step = { label: string; open: Open; needs: Permission }
 
@@ -258,6 +259,7 @@ function OrderPage() {
   const shipping = open?.name === 'ship' && order.fulfillmentOrders.find(({ id }) => id === open.id)
   const receiving = open?.name === 'receive' && order.returns.find(({ id }) => id === open.id)
   const exchanging = open?.name === 'exchange' && order.returns.find(({ id }) => id === open.id)
+  const approving = open?.name === 'approve' && order.returns.find(({ id }) => id === open.id)
   const declining = open?.name === 'decline' && order.returns.find(({ id }) => id === open.id)
   const tracking = open?.name === 'tracking' && order.fulfillments.find(({ id }) => id === open.id)
 
@@ -302,6 +304,7 @@ function OrderPage() {
               record={record}
               onReceive={() => setOpen({ name: 'receive', id: record.id })}
               onExchange={() => setOpen({ name: 'exchange', id: record.id })}
+              onApprove={() => setOpen({ name: 'approve', id: record.id })}
               onDecline={() => setOpen({ name: 'decline', id: record.id })}
             />
           ))}
@@ -333,6 +336,7 @@ function OrderPage() {
       {shipping && <ShipDialog order={order} shipment={shipping} onClose={close} />}
       {receiving && <ReceiveDialog order={order} record={receiving} onClose={close} />}
       {exchanging && <ExchangeDialog order={order} record={exchanging} onClose={close} />}
+      {approving && <ApproveDialog order={order} record={approving} onClose={close} />}
       {declining && <DeclineDialog order={order} record={declining} onClose={close} />}
       {tracking && <TrackingDialog order={order} parcel={tracking} onClose={close} />}
     </div>

@@ -173,6 +173,8 @@ export const orderSchema = z.object({
       createdAt: z.string(),
       deliveryStatus: z.string(),
       deliveryChangedAt: z.string().nullable(),
+      /** The first moment too late for a return. Null without such a promise, or before it arrives. */
+      returnUntil: z.string().nullable(),
       lines: z.array(
         z.object({
           fulfillmentOrderLineId: z.number().int(),
@@ -188,6 +190,8 @@ export const orderSchema = z.object({
       id: z.number().int(),
       name: z.string(),
       status: z.string(),
+      /** The customer asked for it on the website, where they can follow it. */
+      online: z.boolean(),
       declineReason: z.string().nullable(),
       shippingFee: z.number().int(),
       createdAt: z.string(),
