@@ -36,10 +36,14 @@ type Provider struct {
 	codes  map[string]url.Values
 }
 
+// signingKey is made once for all tests of a package: making one takes more CPU
+// time than the rest of a short test.
+var signingKey = sync.OnceValues(func() (*rsa.PrivateKey, error) { return rsa.GenerateKey(rand.Reader, 2048) })
+
 // New starts a provider that stops when the test ends.
 func New(t testing.TB) *Provider {
 	t.Helper()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	key, err := signingKey()
 	if err != nil {
 		t.Fatal(err)
 	}
