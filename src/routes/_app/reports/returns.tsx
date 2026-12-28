@@ -36,7 +36,7 @@ import {
 } from '../../../features/reports/subjects'
 import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { formatCount, formatShare } from '../../../lib/format'
+import { formatCount, formatShare, taxName } from '../../../lib/format'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
 
@@ -272,7 +272,7 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
         Tính theo ngày đặt đơn, như trang Tổng quan. Tỷ lệ hủy tính trên đơn đã đặt, tỷ lệ không
         nhận tính trên đơn đã giao tới khách, tỷ lệ trả hoặc đổi tính trên đơn khách đã nhận, và tỷ
         lệ đổi hàng tính trên đơn trả hoặc đổi. Một đơn có nhiều sản phẩm được tính ở từng sản phẩm.
-        Tiền hàng chưa gồm VAT. Tiền hàng trả tính khi hàng đã về, gồm cả món bỏ khỏi đơn trước khi
+        Tiền hàng chưa gồm {taxName()}. Tiền hàng trả tính khi hàng đã về, gồm cả món bỏ khỏi đơn trước khi
         giao; hàng khách nhận khi đổi nằm trong doanh thu.
       </p>
     </Layout>

@@ -44,7 +44,7 @@ import { activeSuppliersQuery, suppliersWith } from '../../../../features/suppli
 import { paymentTermsOptions } from '../../../../features/suppliers/model'
 import { createSupplier } from '../../../../features/suppliers/supplier-dialog'
 import { useCan } from '../../../../lib/auth/auth'
-import { formatCount, plainCount } from '../../../../lib/format'
+import { formatCount, plainCount, taxName } from '../../../../lib/format'
 import { formatMoney, moneyText, tidyMoney } from '../../../../lib/money'
 import { percentText } from '../../../../lib/numbers'
 import { useZodForm } from '../../../../lib/use-zod-form'
@@ -83,7 +83,9 @@ const sheetColumns: Array<SheetColumn<LineRow>> = [
   },
   {
     id: 'taxRate',
-    header: 'VAT (%)',
+    get header() {
+      return `${taxName()} (%)`
+    },
     align: 'right',
     text: (row) => row.taxRate,
     error: errorOf(taxField),
@@ -133,7 +135,7 @@ const PurchaseLine = memo(function PurchaseLine({
         [
           ['quantity', 'Số lượng', 'whole', 'md:w-20', quantityError],
           ['unitCost', 'Giá nhập', 'money', 'md:w-28', costError],
-          ['taxRate', 'VAT (%)', 'percent', 'md:w-16', taxError],
+          ['taxRate', `${taxName()} (%)`, 'percent', 'md:w-16', taxError],
         ] as const
       ).map(([field, heading, kind, width, error]) => (
         <td key={field} data-heading={heading} className="py-1.5 pr-3">
@@ -189,7 +191,7 @@ function Totals({ control }: { control: FormControl }) {
       </div>
       {!taxIncluded && (
         <div className="flex justify-between gap-4">
-          <dt>VAT</dt>
+          <dt>{taxName()}</dt>
           <dd>{formatMoney(tax)}</dd>
         </div>
       )}
@@ -199,7 +201,7 @@ function Totals({ control }: { control: FormControl }) {
       </div>
       {taxIncluded && (
         <div className="flex justify-between gap-4">
-          <dt>Trong đó VAT</dt>
+          <dt>Trong đó {taxName()}</dt>
           <dd>{formatMoney(tax)}</dd>
         </div>
       )}
@@ -357,7 +359,7 @@ export function PurchaseOrderForm({
                 <table className="stacked-table w-full text-left text-sm md:min-w-[42rem]">
                   <thead className="text-xs text-muted-foreground">
                     <tr>
-                      {['Sản phẩm', 'Mã của NCC', 'Số lượng', 'Giá nhập', 'VAT (%)'].map(
+                      {['Sản phẩm', 'Mã của NCC', 'Số lượng', 'Giá nhập', `${taxName()} (%)`].map(
                         (heading) => (
                           <th key={heading} scope="col" className="pr-3 pb-1.5 font-medium">
                             {heading}
@@ -448,14 +450,14 @@ export function PurchaseOrderForm({
               </Button>
             )}
             <FormCheckboxField
-              label="Giá nhập đã gồm VAT"
-              hint="Nếu không chọn, VAT được cộng thêm vào tiền hàng."
+              label={`Giá nhập đã gồm ${taxName()}`}
+              hint={`Nếu không chọn, ${taxName()} được cộng thêm vào tiền hàng.`}
               control={control}
               name="taxIncluded"
             />
             <FormCheckboxField
-              label="Tính VAT vào giá vốn"
-              hint="Chọn khi cửa hàng không được khấu trừ hay hoàn VAT đã trả."
+              label={`Tính ${taxName()} vào giá vốn`}
+              hint={`Chọn khi cửa hàng không được khấu trừ hay hoàn ${taxName()} đã trả.`}
               control={control}
               name="taxInCost"
             />

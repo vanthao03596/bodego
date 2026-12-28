@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import { formatCountry } from '../lib/format'
 import type { Order } from '../lib/shop'
-import { useDates, useMoney } from '../lib/use-shop'
+import { useDates, useMoney, useShop } from '../lib/use-shop'
 import { m } from '../messages'
 import { Row, TaxIncluded } from './cart-drawer'
 import { CheckIcon } from './icons'
@@ -11,6 +11,7 @@ import { Photo } from './photo'
 /** What was ordered and what it costs. */
 export function OrderItems({ order }: { order: Order }) {
   const { formatMoney, formatFee } = useMoney()
+  const { taxName } = useShop().shop
   return (
     <section
       aria-label={m.order.items}
@@ -52,7 +53,7 @@ export function OrderItems({ order }: { order: Order }) {
         )}
         {order.shippingName && <Row name={m.delivery} value={formatFee(order.shippingTotal)} />}
         {order.taxTotal > 0 && !order.taxIncluded && (
-          <Row name={m.tax} value={formatMoney(order.taxTotal)} />
+          <Row name={m.tax(taxName)} value={formatMoney(order.taxTotal)} />
         )}
         <Row
           name={m.total}

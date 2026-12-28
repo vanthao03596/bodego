@@ -1,3 +1,4 @@
+import { taxName } from '../../../lib/format'
 import { Link, createFileRoute, linkOptions } from '@tanstack/react-router'
 
 import { Card, CardHeader, PageHeader } from '../../../components/ui'
@@ -51,8 +52,12 @@ const groups = [
       },
       {
         to: '/reports/tax',
-        label: 'VAT và sổ doanh thu',
-        about: 'Doanh thu và VAT từng tháng, kèm từng chứng từ để đưa kế toán.',
+        get label() {
+          return `${taxName()} và sổ doanh thu`
+        },
+        get about() {
+          return `Doanh thu và ${taxName()} từng tháng, kèm từng chứng từ để đưa kế toán.`
+        },
       },
     ]),
   },

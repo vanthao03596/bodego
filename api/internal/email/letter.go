@@ -20,7 +20,8 @@ type letter struct {
 	Lists       []list
 	Sums        []row
 	Total       string // Empty for an email without prices.
-	TaxIncluded string // The VAT in Total. Empty if there's none or it's in Sums.
+	TaxName     string
+	TaxIncluded string // The tax in Total. Empty if there's none or it's in Sums.
 	Facts       []row
 
 	Shop     string

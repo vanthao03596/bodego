@@ -35,6 +35,8 @@ export interface Region {
   timezone: string
   dateFormat: DateFormat
   timeFormat: TimeFormat
+  /** What the shop calls its tax, such as VAT. */
+  taxName: string
 }
 
 /** Reads and writes the clock on the wall of a time zone. */
@@ -180,6 +182,7 @@ let current = prepare({
   timezone: 'Asia/Ho_Chi_Minh',
   dateFormat: 'dd/MM/yyyy',
   timeFormat: '24h',
+  taxName: 'VAT',
 })
 let known = false
 

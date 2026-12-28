@@ -191,3 +191,51 @@ func TestTaxSettings(t *testing.T) {
 		}
 	}
 }
+
+// Food is taxed less than the rest in many countries, which also have another name for the tax.
+func TestTaxOfCategories(t *testing.T) {
+	app := newTestApp(t)
+	b, p, _ := openShopIn(t, app)
+	var food ref
+	b.want(201, "POST", "/v1/categories", `{"name":"Food"}`).decode(t, &food)
+	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), fmt.Sprintf(`{"categoryId":%d}`, food.ID))
+
+	type settings struct {
+		TaxName       string
+		CategoryRates []struct {
+			ID      int64
+			Name    string
+			RateBps int
+		}
+	}
+	var s settings
+	b.want(200, "PATCH", "/v1/tax-settings", fmt.Sprintf(`{"taxName":"GST","rateBps":900,"salesIncluded":true,"categoryRates":[{"id":%d,"rateBps":700}],"seen":{"taxName":"VAT","categoryRates":[]}}`, food.ID)).decode(t, &s)
+	if len(s.CategoryRates) != 1 || s.TaxName != "GST" || s.CategoryRates[0].Name != "Food" || s.CategoryRates[0].RateBps != 700 {
+		t.Errorf("saved: %+v", s)
+	}
+	b.want(422, "PATCH", "/v1/tax-settings", `{"taxName":""}`)
+	b.want(422, "PATCH", "/v1/tax-settings", `{"categoryRates":[{"id":999,"rateBps":700}]}`)
+	b.want(422, "PATCH", "/v1/tax-settings", fmt.Sprintf(`{"categoryRates":[{"id":%d,"rateBps":700},{"id":%[1]d,"rateBps":0}]}`, food.ID))
+	b.want(409, "PATCH", "/v1/tax-settings", `{"categoryRates":[],"seen":{"categoryRates":[]}}`)
+
+	b.want(201, "POST", "/v1/channels", `{"name":"Website"}`)
+	for _, path := range []string{"/v1/regional-settings", "/v1/store/shop"} {
+		s = settings{}
+		b.want(200, "GET", path, "").decode(t, &s)
+		if s.TaxName != "GST" {
+			t.Errorf("%s: %+v", path, s)
+		}
+	}
+
+	// 100,000 of food with 7% in it, and 30,000 of delivery that comes with it.
+	var o taxedOrder
+	b.want(200, "GET", fmt.Sprintf("/v1/orders/%d", place(t, b, draft(p.Variants[0].ID, 1, 1, "")).ID), "").decode(t, &o)
+	if o.Total != 130_000 || o.TaxTotal != 6_542+1_963 {
+		t.Errorf("order: %+v", o)
+	}
+	b.want(204, "DELETE", fmt.Sprintf("/v1/categories/%d", food.ID), "")
+	b.want(200, "GET", fmt.Sprintf("/v1/orders/%d", place(t, b, draft(p.Variants[0].ID, 1, 1, "")).ID), "").decode(t, &o)
+	if o.TaxTotal != 8_257+2_477 {
+		t.Errorf("without the category: %+v", o)
+	}
+}

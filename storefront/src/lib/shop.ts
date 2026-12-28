@@ -26,7 +26,9 @@ export const shopSchema = z.object({
   currency: z.string(),
   /** How many decimals its amounts have. The API counts in the smallest unit: see `useMoney`. */
   currencyDigits: z.number(),
-  /** Whether the prices include VAT. */
+  /** What the shop calls its tax, such as VAT. */
+  taxName: z.string(),
+  /** Whether the prices include it. */
   taxIncluded: z.boolean(),
   /** Whether it's added to them at checkout. Neither: there is none. */
   taxAdded: z.boolean(),

@@ -63,8 +63,8 @@ export const en: Messages = {
   subtotal: 'Subtotal',
   discount: 'Discount',
   delivery: 'Delivery',
-  tax: 'VAT',
-  taxIncluded: 'Includes VAT',
+  tax: (name) => name,
+  taxIncluded: (name) => `Includes ${name}`,
   total: 'Total',
 
   layout: {
@@ -131,7 +131,7 @@ export const en: Messages = {
   },
   product: {
     breadcrumb: 'Breadcrumb',
-    taxAdded: 'Price without VAT',
+    taxAdded: (name) => `Price without ${name}`,
     choose: (option) => `Choose ${lower(option)}`,
     chooseFirst: (option) => `Choose the ${lower(option)} before you add it to your cart.`,
     add: 'Add to cart',
@@ -488,9 +488,9 @@ export const en: Messages = {
           <p>
             You don't need an account to buy something. We have your order once the page shows its
             number.
-            {shop.taxIncluded && ' The prices on this website include VAT.'}
+            {shop.taxIncluded && ` The prices on this website include ${shop.taxName}.`}
             {shop.taxAdded &&
-              " The prices on this website don't include VAT, which is added in the cart."}{' '}
+              ` The prices on this website don't include ${shop.taxName}, which is added in the cart.`}{' '}
             The total of your order is the one you see when you press Place order.
           </p>
           <p>

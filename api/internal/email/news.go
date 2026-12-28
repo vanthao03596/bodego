@@ -117,11 +117,12 @@ func (w *Worker) writePlaced(ctx context.Context, n news) (*letter, error) {
 		CreatedAt                                               time.Time
 		Subtotal, DiscountTotal, ShippingTotal, TaxTotal, Total int64
 		TaxIncluded                                             bool
+		TaxName                                                 string
 		Address                                                 address.Address
 		Pickup, Shipping                                        string
 		MinDays, MaxDays                                        *int
 	}](ctx, w.pool, `
-		SELECT o.created_at, o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.total, o.tax_included, coalesce(o.shipping_address, '{}') AS address,
+		SELECT o.created_at, o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.total, o.tax_included, (SELECT name FROM tax_setting) AS tax_name, coalesce(o.shipping_address, '{}') AS address,
 		       coalesce((SELECT p.name FROM fulfillment_order f JOIN location p ON p.id = f.location_id WHERE f.order_id = o.id AND f.delivery_method = 'pickup' LIMIT 1), '') AS pickup,
 		       coalesce(s.title, '') AS shipping, m.min_days, m.max_days
 		FROM orders o LEFT JOIN LATERAL (SELECT title, shipping_method_id FROM order_shipping_line WHERE order_id = o.id ORDER BY id LIMIT 1) s ON true
@@ -178,11 +179,11 @@ func (w *Worker) writePlaced(ctx context.Context, n news) (*letter, error) {
 		l.Sums = append(l.Sums, row{Name: say("Phí ship"), Value: fee})
 	}
 	if o.TaxTotal > 0 && !o.TaxIncluded {
-		l.Sums = append(l.Sums, row{Name: say("Thuế VAT"), Value: n.money(o.TaxTotal)})
+		l.Sums = append(l.Sums, row{Name: say("Thuế %s", o.TaxName), Value: n.money(o.TaxTotal)})
 	}
 	l.Total = n.money(o.Total)
 	if o.TaxTotal > 0 && o.TaxIncluded {
-		l.TaxIncluded = n.money(o.TaxTotal)
+		l.TaxName, l.TaxIncluded = o.TaxName, n.money(o.TaxTotal)
 	}
 
 	if o.Pickup != "" {

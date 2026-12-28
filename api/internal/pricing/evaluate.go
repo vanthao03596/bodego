@@ -44,11 +44,13 @@ func (c *calc) evaluate(set uint64) (*evaluation, error) {
 		switch {
 		case !l.Taxable:
 		case c.in.TaxIncluded:
-			e.tax[i] = included(left[i], c.in.TaxRateBps)
-			e.shipTax = included(e.shipping-sum(e.shipOff), c.in.TaxRateBps)
+			e.tax[i] = included(left[i], l.TaxRateBps)
 		default:
-			e.tax[i] = percent(left[i], c.in.TaxRateBps)
+			e.tax[i] = percent(left[i], l.TaxRateBps)
 		}
+	}
+	if c.in.TaxIncluded {
+		e.shipTax = c.shippingTax(e.shipping-sum(e.shipOff), left)
 	}
 	for i := range c.in.Discounts {
 		if sum(e.alloc[i])+e.shipOff[i] > 0 {
@@ -309,6 +311,32 @@ func (c *calc) applyShipping(set uint64, e *evaluation) error {
 	return nil
 }
 
+// shippingTax là thuế nằm trong phí ship: mỗi thuế suất chịu một phần phí, theo giá trị hàng có thuế suất đó.
+// Hàng không chịu thuế thì không kéo phí ship theo.
+func (c *calc) shippingTax(fee int64, goods []int64) (tax int64) {
+	var rates, values []int64
+	for i, l := range c.in.Lines {
+		if !l.Taxable {
+			continue
+		}
+		at := slices.Index(rates, l.TaxRateBps)
+		if at < 0 {
+			at, rates, values = len(rates), append(rates, l.TaxRateBps), append(values, 0)
+		}
+		values[at] += goods[i]
+	}
+	if len(rates) == 0 {
+		return 0
+	}
+	if sum(values) == 0 { // toàn hàng 0đ: không có gì để chia theo
+		return included(fee, slices.Max(rates))
+	}
+	for i, share := range shares(fee, values) {
+		tax += included(share, rates[i])
+	}
+	return tax
+}
+
 // minimum kiểm tra mức mua tối thiểu trên các dòng liên quan.
 func (c *calc) minimum(d *Discount, lines []bool, amount []int64) Reason {
 	var money int64
@@ -348,11 +376,16 @@ func (c *calc) matching(t Targets) []bool {
 // spread chia amount theo tỷ lệ base sao cho tổng khớp tuyệt đối và không dòng nào bị trừ quá số của nó.
 // Phần lẻ dồn cho các dòng có số dư lớn nhất.
 func spread(amount int64, base []int64) []int64 {
+	if amount = min(amount, sum(base)); amount <= 0 {
+		return make([]int64, len(base))
+	}
+	return shares(amount, base)
+}
+
+// shares như spread, nhưng amount có thể lớn hơn tổng của base. Tổng này phải lớn hơn 0.
+func shares(amount int64, base []int64) []int64 {
 	out := make([]int64, len(base))
 	total := sum(base)
-	if amount = min(amount, total); amount <= 0 {
-		return out
-	}
 	rem := make([]uint64, len(base))
 	order := make([]int, len(base))
 	rest := amount

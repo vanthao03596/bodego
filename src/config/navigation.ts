@@ -1,3 +1,4 @@
+import { taxName } from '../lib/format'
 import { linkOptions } from '@tanstack/react-router'
 
 import {
@@ -98,7 +99,14 @@ const reportsNavigation = linkOptions([
   { to: '/reports/customers', label: 'Khách mới và quay lại', icon: ReportsIcon },
   { to: '/reports/payments', label: 'Tiền đã thu', icon: ReportsIcon },
   { to: '/reports/unpaid', label: 'Đơn chưa thu tiền', icon: ReportsIcon },
-  { to: '/reports/tax', label: 'VAT và sổ doanh thu', icon: ReportsIcon },
+  {
+    to: '/reports/tax',
+    // The shop can call it something else.
+    get label() {
+      return `${taxName()} và sổ doanh thu`
+    },
+    icon: ReportsIcon,
+  },
   { to: '/reports/stock', label: 'Xuất nhập tồn', icon: ReportsIcon, needs: 'inventory.view' },
   {
     to: '/reports/stock-health',

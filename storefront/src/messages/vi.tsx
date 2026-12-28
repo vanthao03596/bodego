@@ -73,8 +73,8 @@ export const vi = {
   subtotal: 'Tiền hàng',
   discount: 'Giảm giá',
   delivery: 'Phí ship',
-  tax: 'Thuế VAT',
-  taxIncluded: 'Đã gồm VAT',
+  tax: (name: string) => `Thuế ${name}`,
+  taxIncluded: (name: string) => `Đã gồm ${name}`,
   total: 'Tổng cộng',
 
   layout: {
@@ -141,7 +141,7 @@ export const vi = {
   },
   product: {
     breadcrumb: 'Đường dẫn',
-    taxAdded: 'Giá chưa gồm VAT',
+    taxAdded: (name: string) => `Giá chưa gồm ${name}`,
     choose: (option: string) => `Chọn ${option.toLowerCase()}`,
     chooseFirst: (option: string) => `Chọn ${option.toLowerCase()} trước khi thêm vào giỏ.`,
     add: 'Thêm vào giỏ',
@@ -507,9 +507,9 @@ export const vi = {
         <>
           <p>
             Bạn không cần tài khoản để mua hàng. Đơn được ghi nhận khi trang hiện mã đơn.
-            {shop.taxIncluded && ' Giá trên trang đã gồm VAT.'}
+            {shop.taxIncluded && ` Giá trên trang đã gồm ${shop.taxName}.`}
             {shop.taxAdded &&
-              ' Giá trên trang chưa gồm VAT, phần này được cộng thêm trong giỏ hàng.'}{' '}
+              ` Giá trên trang chưa gồm ${shop.taxName}, phần này được cộng thêm trong giỏ hàng.`}{' '}
             Tổng tiền của đơn là số hiện ra lúc bạn bấm Đặt hàng.
           </p>
           <p>Nếu có món vừa hết hoặc giá vừa đổi, trang sẽ báo để bạn xem lại trước khi đặt.</p>

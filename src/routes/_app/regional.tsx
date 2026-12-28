@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useWatch } from 'react-hook-form'
 
 import { FormSelectField, SelectField } from '../../components/form-fields'
+import { AreaLink } from '../../components/links'
 import { FormFooter, FormSection } from '../../components/record'
 import { toast } from '../../components/toaster'
 import { ListSkeleton, PageHeader } from '../../components/ui'
@@ -20,6 +21,7 @@ import {
   timeFormatLabels,
   zoneOptions,
 } from '../../features/regional/api'
+import { taxSettingsQuery, toTaxForm, usualTax } from '../../features/taxes/api'
 import { useCan } from '../../lib/auth/auth'
 import { withSeen } from '../../lib/crud/seen'
 import {
@@ -35,7 +37,11 @@ import { useZodForm } from '../../lib/use-zod-form'
 
 export const Route = createFileRoute('/_app/regional')({
   loader: async ({ context: { queryClient } }) => {
-    await Promise.all([loadQuery(queryClient, regionQuery), loadQuery(queryClient, countriesQuery)])
+    await Promise.all([
+      loadQuery(queryClient, regionQuery),
+      loadQuery(queryClient, countriesQuery),
+      loadQuery(queryClient, taxSettingsQuery),
+    ])
   },
   head: () => ({ meta: [{ title: pageTitle('Quốc gia và ngày giờ') }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
@@ -49,6 +55,7 @@ const timeOptions = timeFormats.map((value) => ({ value, label: timeFormatLabels
 function RegionalPage() {
   const { data: settings } = useSuspenseQuery(regionQuery)
   const { data: countries } = useSuspenseQuery(countriesQuery)
+  const { data: taxes } = useSuspenseQuery(taxSettingsQuery)
   const canEdit = useCan('settings.edit')
   const save = useMutation(saveRegion)
   const {
@@ -75,6 +82,7 @@ function RegionalPage() {
     name: ['country', 'currency', 'timezone', 'dateFormat', 'timeFormat'],
   })
   const [opened] = useState(() => Date.now())
+  const [oldCountry] = useState(settings.country)
   const now = dateWriter({ dateFormat, timeFormat }).dateTime(wallClock(timezone).at(opened))
 
   const pickCountry = (code: string) => {
@@ -88,7 +96,10 @@ function RegionalPage() {
   }
   type Style = Pick<typeof settings, 'locale' | 'currency' | 'currencyDigits'>
   const price = (style: Style, value = 150_000) => moneyWriter(style).format(value)
-  const { locale } = countries.find(({ code }) => code === country) ?? settings
+  const here = countries.find(({ code }) => code === country)
+  const { locale } = here ?? settings
+  // It stays after saving, when the tax is the next thing to look at.
+  const usual = here && country !== oldCountry ? usualTax(here, toTaxForm(taxes)) : undefined
   const { currencyDigits } = countries.find((one) => one.currency === currency) ?? settings
   const next = { locale, currency, currencyDigits }
   // Both prices have the same digits: nothing is converted.
@@ -139,6 +150,11 @@ function RegionalPage() {
                 ? `Giá sẽ hiện như ${price(next)}.`
                 : `${kept}${rounded} Hãy xem lại giá sau khi lưu.`}
             </p>
+            {usual && (
+              <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
+                {usual.text} Sau khi lưu, hãy xem lại ở trang <AreaLink needs="settings.edit" to="/taxes">Thuế</AreaLink>.
+              </p>
+            )}
           </FormSection>
           <FormSection title="Ngôn ngữ">
             <FormSelectField

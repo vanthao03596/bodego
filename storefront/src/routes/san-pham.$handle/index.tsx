@@ -160,7 +160,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                 )}
               </p>
               {shop.taxAdded && (
-                <p className="mt-1 text-sm text-muted-foreground">{m.product.taxAdded}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{m.product.taxAdded(shop.taxName)}</p>
               )}
             </div>
             {product.options.length > 0 && (

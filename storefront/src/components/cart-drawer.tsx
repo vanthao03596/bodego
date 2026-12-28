@@ -9,7 +9,7 @@ import {
 import { useEffect, useState } from 'react'
 
 import type { Cart, CartLine } from '../lib/shop'
-import { useMoney } from '../lib/use-shop'
+import { useMoney, useShop } from '../lib/use-shop'
 import { m } from '../messages'
 import { ButtonLink, iconLook } from './button'
 import { useCart } from './cart-provider'
@@ -215,6 +215,7 @@ const stepLook =
 
 export function Totals({ cart, label }: { cart: Cart; label: string }) {
   const { formatMoney, formatFee } = useMoney()
+  const { taxName } = useShop().shop
   const chosen = cart.shipping.find((way) => way.id === cart.shippingId)
   return (
     <dl className="flex flex-col gap-1.5">
@@ -227,7 +228,7 @@ export function Totals({ cart, label }: { cart: Cart; label: string }) {
       )}
       {chosen && <Row name={m.delivery} value={formatFee(cart.shippingTotal)} />}
       {cart.taxTotal > 0 && !cart.taxIncluded && (
-        <Row name={m.tax} value={formatMoney(cart.taxTotal)} />
+        <Row name={m.tax(taxName)} value={formatMoney(cart.taxTotal)} />
       )}
       <Row name={label} value={formatMoney(cart.total)} strong />
       <TaxIncluded of={cart} />
@@ -235,13 +236,14 @@ export function Totals({ cart, label }: { cart: Cart; label: string }) {
   )
 }
 
-/** The VAT that is part of the total. */
+/** The tax that is part of the total. */
 export function TaxIncluded({ of }: { of: Pick<Cart, 'taxTotal' | 'taxIncluded'> }) {
   const { formatMoney } = useMoney()
+  const { taxName } = useShop().shop
   if (!of.taxIncluded || of.taxTotal === 0) return null
   return (
     <div className="flex justify-end gap-1 text-sm text-muted-foreground">
-      <dt>{m.taxIncluded}</dt>
+      <dt>{m.taxIncluded(taxName)}</dt>
       <dd>{formatMoney(of.taxTotal)}</dd>
     </div>
   )

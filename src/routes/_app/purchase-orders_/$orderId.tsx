@@ -25,7 +25,7 @@ import { activeSuppliersQuery } from '../../../features/suppliers/api'
 import { paymentTermsLabels } from '../../../features/suppliers/model'
 import { useCan } from '../../../lib/auth/auth'
 import { withSeen } from '../../../lib/crud/seen'
-import { formatCount, formatDateTime, formatDayLong } from '../../../lib/format'
+import { formatCount, formatDateTime, formatDayLong, taxName } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { percentText } from '../../../lib/numbers'
 import { loadQuery } from '../../../lib/route-loading'
@@ -176,7 +176,7 @@ const columns: Array<Column<PurchaseLine>> = [
         {formatMoney(unitCost)}
         {taxRateBps > 0 && (
           <span className="block text-xs text-muted-foreground">
-            VAT {percentText(taxRateBps)}%
+            {taxName()} {percentText(taxRateBps)}%
           </span>
         )}
       </>
@@ -282,7 +282,7 @@ function Details({ order }: { order: PurchaseOrder }) {
     ['Mã tham chiếu', order.reference],
     ['Ghi chú', order.note],
     [
-      'VAT',
+      taxName(),
       [order.taxIncluded && 'Đã gồm trong giá nhập', order.taxInCost && 'Tính vào giá vốn']
         .filter(Boolean)
         .join('. '),
@@ -307,7 +307,7 @@ function Details({ order }: { order: PurchaseOrder }) {
 function TotalsCard({ order }: { order: PurchaseOrder }) {
   const rows = [
     [`Tiền hàng (${formatCount(order.quantity)} món)`, order.goods],
-    ...(order.taxIncluded ? [] : ([['VAT', order.tax]] as const)),
+    ...(order.taxIncluded ? [] : ([[taxName(), order.tax]] as const)),
     ...order.charges.map(
       ({ kind, amount }) =>
         [chargeKindLabels[kind], kind === 'discount' ? -amount : amount] as const,
@@ -329,7 +329,7 @@ function TotalsCard({ order }: { order: PurchaseOrder }) {
         </div>
         {order.taxIncluded && order.tax > 0 && (
           <div className="flex justify-between gap-4">
-            <dt>Trong đó VAT</dt>
+            <dt>Trong đó {taxName()}</dt>
             <dd>{formatMoney(order.tax)}</dd>
           </div>
         )}

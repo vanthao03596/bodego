@@ -172,7 +172,9 @@ describe('A purchase order', () => {
   it('starts with what the settings say about tax', async () => {
     const user = userEvent.setup()
     api.on['GET /v1/tax-settings'] = () => ({
+      taxName: 'VAT',
       rateBps: 0,
+      categoryRates: [],
       salesIncluded: true,
       purchaseIncluded: true,
       purchaseInCost: true,

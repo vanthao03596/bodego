@@ -2,11 +2,14 @@ import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { fakeApi, openApp, staff } from './app'
+import { choose, fakeApi, openApp, staff } from './app'
+import { page } from './catalog'
 
 let api: ReturnType<typeof fakeApi>
 const settings = {
+  taxName: 'VAT',
   rateBps: 1000,
+  categoryRates: [] as Array<{ id: number; name?: string; rateBps: number }>,
   salesIncluded: true,
   purchaseIncluded: false,
   purchaseInCost: false,
@@ -16,16 +19,36 @@ const button = () => screen.findByRole<HTMLButtonElement>('button', { name: 'Lư
 beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace', 'editor')
+  api.on['GET /v1/categories'] = () =>
+    page([
+      { id: 6, name: 'Sách', groups: [], productCount: 1 },
+      { id: 7, name: 'Trà', groups: [], productCount: 1 },
+    ])
+  api.on['GET /v1/countries'] = () =>
+    [
+      { code: 'VN', taxName: 'VAT', taxRateBps: 1000 },
+      { code: 'DE', taxName: 'VAT', taxRateBps: 1900 },
+    ].map((one) => ({
+      currency: 'VND',
+      currencyDigits: 0,
+      locale: 'vi-VN',
+      language: 'vi',
+      timezone: 'Asia/Ho_Chi_Minh',
+      dateFormat: 'dd/MM/yyyy',
+      taxIncluded: true,
+      ...one,
+    }))
+  api.on['PATCH /v1/tax-settings'] = (body) => {
+    const { seen: _seen, ...saved } = body as typeof settings & { seen: unknown }
+    const categoryRates = saved.categoryRates.map((one) => ({ name: 'Sách', ...one }))
+    api.on['GET /v1/tax-settings'] = () => ({ ...saved, categoryRates })
+    return { ...saved, categoryRates }
+  }
 })
 
 describe('The tax settings', () => {
   it('show what a customer pays, and are saved', async () => {
     const user = userEvent.setup()
-    api.on['PATCH /v1/tax-settings'] = (body) => {
-      const { seen: _seen, ...saved } = body as typeof settings & { seen: unknown }
-      api.on['GET /v1/tax-settings'] = () => saved
-      return saved
-    }
     await openApp('/taxes')
     const save = await button()
     expect(save.disabled).toBe(true)
@@ -50,6 +73,53 @@ describe('The tax settings', () => {
     await user.click(save)
     await screen.findAllByText('Đã lưu cài đặt thuế.')
     expect(saves().at(-1)).toEqual({ ...added, rateBps: 0, salesIncluded: true, seen: added })
+  })
+
+  it('can have another name, and rates of their own for categories', async () => {
+    const user = userEvent.setup()
+    await openApp('/taxes')
+    const name = await screen.findByRole('textbox', { name: 'Tên thuế' })
+    // The shop charges what is usual in its country.
+    expect(screen.queryByRole('button', { name: 'Điền giúp' })).toBeNull()
+    await user.clear(name)
+    await user.type(name, 'GST')
+    screen.getByText(/Ở Việt Nam thường là VAT 10%/)
+
+    const add = screen.getByRole('button', { name: 'Thêm danh mục' })
+    await user.click(add)
+    await user.click(add)
+    const boxes = () => screen.getAllByRole('combobox', { name: 'Danh mục' })
+    await choose(user, boxes()[0], 'Sách')
+    await choose(user, boxes()[1], 'Sách')
+    const [, first, second] = screen.getAllByRole('textbox', { name: 'Thuế suất (%)' })
+    await user.type(first, '5')
+    await user.click(await button())
+    await screen.findByText('Danh mục này đã có ở trên.')
+    screen.getByText('Nhập từ 0 đến 100.')
+    expect(saves()).toEqual([])
+    await user.type(second, '0')
+    await user.click(screen.getAllByRole('button', { name: 'Bỏ danh mục này' })[1])
+    await user.click(await button())
+    await screen.findByText('Đã lưu cài đặt thuế.')
+    const renamed = { ...settings, taxName: 'GST', categoryRates: [{ id: 6, rateBps: 500 }] }
+    expect(saves()).toEqual([{ ...renamed, seen: settings }])
+    // Everywhere else in the panel it has that name too.
+    const nav = within(screen.getByRole('navigation', { name: 'Chính' }))
+    await user.click(nav.getByRole('link', { name: 'Báo cáo' }))
+    await nav.findByRole('link', { name: 'GST và sổ doanh thu' })
+  })
+
+  it('offer what is usual in the country', async () => {
+    const user = userEvent.setup()
+    const regional = api.on['GET /v1/regional-settings'] as () => object
+    api.on['GET /v1/regional-settings'] = () => ({ ...regional(), country: 'DE' })
+    await openApp('/taxes')
+    await screen.findByText(/Ở Đức thường là VAT 19%/)
+    await user.click(screen.getByRole('button', { name: 'Điền giúp' }))
+    expect(screen.queryByText(/Ở Đức thường là/)).toBeNull()
+    await user.click(await button())
+    await screen.findByText('Đã lưu cài đặt thuế.')
+    expect(saves()).toEqual([{ ...settings, rateBps: 1900, seen: settings }])
   })
 
   it('can be read by people who may not change them', async () => {

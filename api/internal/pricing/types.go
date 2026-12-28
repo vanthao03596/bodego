@@ -39,6 +39,7 @@ type Line struct {
 	Quantity         int64
 	UnitPrice        int64
 	Taxable          bool
+	TaxRateBps       int64 // của danh mục, hoặc của cả shop; chỉ dùng khi Taxable
 	RequiresShipping bool
 }
 
@@ -101,8 +102,8 @@ type Input struct {
 	Lines            []Line
 	Discounts        []Discount // mã khách nhập đứng trước, rồi tới chương trình tự động
 	ShippingMethodID int64      // 0 = khách chưa chọn
-	TaxRateBps       int64
 	// TaxIncluded = true: giá và phí ship đã gồm thuế, thuế chỉ được tách ra chứ không cộng thêm.
+	// Phí ship chịu thuế như hàng đi cùng: hàng có nhiều thuế suất thì chia theo giá trị.
 	// false: thuế cộng thêm vào tiền hàng; phí ship không tính thuế.
 	TaxIncluded bool
 	// LowestTotal = true thì chọn cách cho tổng tiền thấp nhất.

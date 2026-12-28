@@ -152,7 +152,7 @@ func (s *Store) answer(ctx context.Context, tx pgx.Tx, returnID int64, approve b
 
 // AddItem thêm món vào đơn đã đặt, theo giá hiện tại và không giảm giá. Trả về order_line.id.
 func (s *Store) AddItem(ctx context.Context, key string, orderID, variantID, quantity, actorID int64) (int64, error) {
-	return s.call(ctx, `SELECT add_order_item($1, nullif($2, '')::uuid, $3, $4::integer, (SELECT rate_bps FROM tax_setting), nullif($5::bigint, 0))`,
+	return s.call(ctx, `SELECT add_order_item($1, nullif($2, '')::uuid, $3, $4::integer, (SELECT tax_rate(product_id) FROM product_variant WHERE id = $3), nullif($5::bigint, 0))`,
 		orderID, key, variantID, quantity, actorID)
 }
 

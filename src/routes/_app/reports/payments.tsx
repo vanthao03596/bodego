@@ -23,7 +23,7 @@ import type { Payment, PaymentReport, PaymentRow, SalesUnit } from '../../../fea
 import { ReportTabs } from '../../../features/reports/report-tabs'
 import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { formatCount, formatDateTime, formatDayShort } from '../../../lib/format'
+import { formatCount, formatDateTime, formatDayShort, taxName } from '../../../lib/format'
 import { amountCell, formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
@@ -142,7 +142,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
       {children}
       <p className="max-w-prose text-sm text-muted-foreground">
         Tính theo ngày tiền được ghi nhận trên đơn, không phải ngày đặt. Số này là tiền khách trả,
-        đã gồm VAT và phí giao, nên không bằng doanh thu thuần.
+        đã gồm {taxName()} và phí giao, nên không bằng doanh thu thuần.
       </p>
     </div>
   )

@@ -3,11 +3,21 @@ import { z } from 'zod'
 
 import { http } from '../../lib/api/http'
 import { isOutdated } from '../../lib/crud/seen'
+import { formatCountry } from '../../lib/format'
 import { numberOf, percentText } from '../../lib/numbers'
+import { applyRegion } from '../../lib/region'
+import { regionQuery } from '../regional/api'
+import type { Country } from '../regional/api'
 
-export const taxSettingsSchema = z.object({
+const taxSettingsSchema = z.object({
+  /** What customers and staff read, such as VAT. */
+  taxName: z.string(),
   /** Of sales, in hundredths of a percent. 0 is no tax. */
   rateBps: z.number().int(),
+  /** Categories that are taxed at another rate than the rest. */
+  categoryRates: z.array(
+    z.object({ id: z.number().int(), name: z.string(), rateBps: z.number().int() }),
+  ),
   /** The prices of products and delivery include it. If not, it's added to the products. */
   salesIncluded: z.boolean(),
   /** What a new purchase order starts with. */
@@ -21,35 +31,101 @@ export type TaxMode = (typeof taxModes)[number]
 
 const rateOf = (text: string) => Math.round((numberOf('percent', text) ?? 0) * 100)
 
+type TaxInput = Omit<TaxSettings, 'categoryRates'> & {
+  categoryRates: Array<{ id: number; rateBps: number }>
+}
+
 export const taxFormSchema = z
   .object({
     mode: z.enum(taxModes),
+    taxName: z.string().trim(),
     rate: z.string(),
+    categoryRates: z.array(z.object({ category: z.number().nullable(), rate: z.string() })),
     purchaseIncluded: z.boolean(),
     purchaseInCost: z.boolean(),
   })
-  .superRefine(({ mode, rate }, context) => {
+  .superRefine(({ mode, taxName, rate, categoryRates }, context) => {
+    if (mode === 'none') return
+    const wrong = (path: Array<string | number>, message: string) =>
+      context.addIssue({ code: 'custom', path, message })
+    if (taxName === '') wrong(['taxName'], 'Nhập tên thuế.')
+    if (taxName.length > 30) wrong(['taxName'], 'Nhập tối đa 30 ký tự.')
     const bps = rateOf(rate)
-    if (mode !== 'none' && (bps < 1 || bps > 10_000)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['rate'],
-        message: 'Nhập thuế suất lớn hơn 0 và không quá 100.',
-      })
-    }
+    if (bps < 1 || bps > 10_000) wrong(['rate'], 'Nhập thuế suất lớn hơn 0 và không quá 100.')
+    categoryRates.forEach((one, index) => {
+      const at = (field: string) => ['categoryRates', index, field]
+      if (one.category === null) wrong(at('category'), 'Chọn danh mục.')
+      else if (categoryRates.findIndex(({ category }) => category === one.category) < index) {
+        wrong(at('category'), 'Danh mục này đã có ở trên.')
+      }
+      if (one.rate === '' || rateOf(one.rate) > 10_000) {
+        wrong(at('rate'), 'Nhập từ 0 đến 100.')
+      }
+    })
   })
-  .transform(({ mode, rate, ...purchases }): TaxSettings => ({
+  .transform(({ mode, taxName, rate, categoryRates, ...purchases }): TaxInput => ({
+    // The boxes are gone without tax. The name stays for when there is some again.
+    taxName: taxName || 'VAT',
     rateBps: mode === 'none' ? 0 : rateOf(rate),
+    categoryRates:
+      mode === 'none'
+        ? []
+        : categoryRates.flatMap(({ category, rate: own }) =>
+            category === null ? [] : [{ id: category, rateBps: rateOf(own) }],
+          ),
     salesIncluded: mode !== 'added',
     ...purchases,
   }))
 export type TaxForm = z.input<typeof taxFormSchema>
 
-export const toTaxForm = ({ rateBps, salesIncluded, ...purchases }: TaxSettings): TaxForm => ({
+export const toTaxForm = ({
+  rateBps,
+  salesIncluded,
+  categoryRates,
+  ...rest
+}: TaxSettings): TaxForm => ({
   mode: rateBps === 0 ? 'none' : salesIncluded ? 'included' : 'added',
   rate: rateBps === 0 ? '' : percentText(rateBps),
-  ...purchases,
+  categoryRates: categoryRates.map((one) => ({ category: one.id, rate: percentText(one.rateBps) })),
+  ...rest,
 })
+
+interface UsualTax {
+  text: string
+  /** For the form. */
+  values: Pick<TaxForm, 'mode'> & Partial<Pick<TaxForm, 'taxName' | 'rate'>>
+}
+
+/** What shops in a country mostly charge. Undefined where it isn't that simple. */
+function usualTaxIn({ code, taxName, taxRateBps, taxIncluded }: Country): UsualTax | undefined {
+  const place = formatCountry(code)
+  const mode = taxIncluded ? 'included' : 'added'
+  if (taxName !== '' && taxRateBps !== null) {
+    const rate = percentText(taxRateBps)
+    return {
+      text: `Ở ${place} thường là ${taxName} ${rate}%, tính sẵn trong giá.`,
+      values: { mode, taxName, rate },
+    }
+  }
+  if (taxName !== '') {
+    return {
+      text: `Ở ${place} là ${taxName}, cộng thêm khi đặt đơn. Mỗi nơi một mức, nên hãy nhập mức ở chỗ bạn.`,
+      values: { mode, taxName },
+    }
+  }
+  if (taxRateBps === null) return undefined
+  return { text: `Cửa hàng ở ${place} không thu thuế khi bán.`, values: { mode: 'none' } }
+}
+
+/** The same, unless the form says so already. */
+export function usualTax(country: Country, form: Pick<TaxForm, 'mode' | 'taxName' | 'rate'>) {
+  const usual = usualTaxIn(country)
+  return usual && Object.entries({ ...form, ...usual.values }).some(
+    ([field, value]) => form[field as keyof typeof form] !== value,
+  )
+    ? usual
+    : undefined
+}
 
 /** What a customer pays for something of this price, and how much of that is tax. */
 export function taxOf(price: number, mode: TaxMode, rate: string) {
@@ -68,13 +144,18 @@ export const taxSettingsQuery = queryOptions({
 
 /** `seen` is what the settings were when the form was opened. */
 export const saveTaxSettings = mutationOptions({
-  mutationFn: (body: TaxSettings & { seen?: TaxSettings }) =>
+  mutationFn: (body: TaxInput & { seen?: TaxSettings }) =>
     http.patch('/tax-settings', taxSettingsSchema, { body }),
   onSuccess: async (saved, _body, _onMutateResult, { client }) => {
     await client.cancelQueries({ queryKey: taxSettingsQuery.queryKey })
     // Drafts are worked out again with it.
     await client.invalidateQueries()
     client.setQueryData(taxSettingsQuery.queryKey, saved)
+    client.setQueryData(regionQuery.queryKey, (region) => {
+      const renamed = region && { ...region, taxName: saved.taxName }
+      if (renamed) applyRegion(renamed)
+      return renamed
+    })
   },
   onError: (error, _body, _onMutateResult, { client }) =>
     isOutdated(error) ? client.invalidateQueries(taxSettingsQuery) : undefined,

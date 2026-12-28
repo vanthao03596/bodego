@@ -41,13 +41,13 @@ func (c *calc) prepare() error {
 	if len(c.in.Discounts) > maxDiscounts {
 		return fmt.Errorf("%w: tối đa %d khuyến mãi cùng lúc", ErrInvalidInput, maxDiscounts)
 	}
-	if c.in.TaxRateBps < 0 || c.in.TaxRateBps > 10000 {
-		return fmt.Errorf("%w: thuế %d bps", ErrInvalidInput, c.in.TaxRateBps)
-	}
 	var total int64
 	for _, l := range c.in.Lines {
 		if l.Quantity <= 0 || l.UnitPrice < 0 || (l.UnitPrice > 0 && l.Quantity > maxMoney/l.UnitPrice) {
 			return fmt.Errorf("%w: dòng %d có số lượng %d, đơn giá %d", ErrInvalidInput, l.ID, l.Quantity, l.UnitPrice)
+		}
+		if l.TaxRateBps < 0 || l.TaxRateBps > 10000 {
+			return fmt.Errorf("%w: dòng %d có thuế %d bps", ErrInvalidInput, l.ID, l.TaxRateBps)
 		}
 		c.gross = append(c.gross, l.Quantity*l.UnitPrice)
 		c.all = append(c.all, true)
@@ -195,7 +195,7 @@ func (c *calc) result(e *evaluation) (*Result, error) {
 	q := Quote{Subtotal: sum(c.gross), TaxTotal: sum(e.tax) + e.shipTax, TaxIncluded: c.in.TaxIncluded, Total: e.total, Discounts: []QuoteDiscount{}}
 	for l, line := range c.in.Lines {
 		q.Lines = append(q.Lines, QuoteLine{CartLineID: line.ID, Quantity: line.Quantity, UnitPrice: line.UnitPrice,
-			Allocations: []int64{}, TaxRateBps: c.in.TaxRateBps, Tax: e.tax[l]})
+			Allocations: []int64{}, TaxRateBps: line.TaxRateBps, Tax: e.tax[l]})
 	}
 	if c.needsShipping {
 		q.Shipping = &QuoteShipping{Price: e.shipping, Allocations: []int64{}, Tax: e.shipTax}

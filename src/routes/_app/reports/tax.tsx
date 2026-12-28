@@ -20,7 +20,7 @@ import type { TaxDocument, TaxRow, TaxTotals } from '../../../features/reports/m
 import { ReportTabs } from '../../../features/reports/report-tabs'
 import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { formatCount, formatDay, fromLocalInput } from '../../../lib/format'
+import { formatCount, formatDay, fromLocalInput, taxName } from '../../../lib/format'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
 
@@ -52,7 +52,7 @@ export const Route = createFileRoute('/_app/reports/tax')({
     if (query.by === 'entry') await loadQuery(queryClient, taxDocuments.query(query))
     else await loadQuery(queryClient, taxReport.query(query))
   },
-  head: () => ({ meta: [{ title: pageTitle('VAT và sổ doanh thu') }] }),
+  head: () => ({ meta: [{ title: pageTitle(`${taxName()} và sổ doanh thu`) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: TaxPage,
 })
@@ -82,7 +82,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="VAT và sổ doanh thu"
+        title={`${taxName()} và sổ doanh thu`}
         description={daysText(shown.from, shown.to)}
         // A phone has no room for it, and little use.
         actions={can('export') && !phone && exportButton}
@@ -115,7 +115,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
         </p>
         <p>
           Cột Hoàn thêm là tiền hoàn ngoài tiền hàng, như đền bù hay phí giao; số âm là phí shop giữ
-          lại. Phần này chưa tách VAT, hãy hỏi kế toán trước khi kê khai.
+          lại. Phần này chưa tách {taxName()}, hãy hỏi kế toán trước khi kê khai.
         </p>
       </div>
     </div>
@@ -131,13 +131,13 @@ const amounts = <TRow extends TaxTotals>(
     moneyColumn('goods', 'Tiền hàng', ({ goods }) => goods),
     moneyColumn('shipping', 'Phí giao', ({ shipping }) => shipping),
     moneyColumn('returns', 'Hàng trả', ({ returns }) => minus(returns)),
-    moneyColumn('revenue', 'Doanh thu chưa VAT', ({ revenue }) => revenue, {
+    moneyColumn('revenue', `Doanh thu chưa ${taxName()}`, ({ revenue }) => revenue, {
       ...sorts('revenue'),
       phone: 'aside',
     }),
-    moneyColumn('tax', 'VAT', ({ tax }) => tax, sorts('tax')),
+    moneyColumn('tax', taxName(), ({ tax }) => tax, sorts('tax')),
     moneyColumn('adjustments', 'Hoàn thêm', ({ adjustments }) => minus(adjustments)),
-    moneyColumn('total', 'Tổng có VAT', ({ total }) => total, sorts('total')),
+    moneyColumn('total', `Tổng có ${taxName()}`, ({ total }) => total, sorts('total')),
   ]
 }
 
@@ -194,7 +194,7 @@ function Sums({ by }: { by: 'month' | 'day' }) {
       <ListResults
         list={list}
         data={report}
-        caption="VAT và sổ doanh thu"
+        caption={`${taxName()} và sổ doanh thu`}
         noun=""
         columns={columns}
         rowKey={({ id }) => id}

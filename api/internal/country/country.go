@@ -18,6 +18,9 @@ type Country struct {
 	Language       string `json:"language" doc:"What a shop there talks to its customers in, of the ones it can choose."`
 	Timezone       string `json:"timezone" doc:"Where most people live, if there are several."`
 	DateFormat     string `json:"dateFormat"`
+	TaxName        string `json:"taxName" doc:"What people there call the tax on what they buy. Empty where shops charge none, or it isn't that simple."`
+	TaxRateBps     *int32 `json:"taxRateBps" doc:"What most goods are taxed at. Null where it differs from place to place."`
+	TaxIncluded    bool   `json:"taxIncluded" doc:"Whether shops there show prices with the tax in them."`
 	amount         string // An example: ¤ is the currency, _ a space that doesn't break.
 }
 
@@ -78,11 +81,41 @@ var All = []Country{
 	{Code: "LT", Currency: "EUR", Locale: "lt-LT", Timezone: "Europe/Athens", DateFormat: "yyyy-MM-dd", amount: "1_234,5_¤"},
 }
 
+// The rate of most goods from January 2027 on. Brazil is missing: it's replacing its taxes until 2033.
+var vat = map[string]int32{
+	"VN": 1000, "TH": 700, "ID": 1100, "PH": 1200, "KH": 1000, "LA": 1000, "JP": 1000, "KR": 1000, "CN": 1300, "TW": 500, "AE": 500,
+	"MX": 1600, "GB": 2000, "CH": 810, "NO": 2500,
+	"AT": 2000, "BE": 2100, "BG": 2000, "HR": 2500, "CY": 1900, "CZ": 2100, "DK": 2500, "EE": 2400, "FI": 2550, "FR": 2000, "DE": 1900, "GR": 2400,
+	"HU": 2700, "IE": 2300, "IT": 2200, "LV": 2100, "LT": 2100, "LU": 1700, "MT": 1800, "NL": 2100, "PL": 2300, "PT": 2300, "RO": 2100, "SK": 2300,
+	"SI": 2200, "ES": 2100, "SE": 2500,
+}
+
 func init() {
 	for i := range All {
-		All[i].CurrencyDigits, All[i].Language = Digits(All[i].Currency), "en"
+		c := &All[i]
+		c.CurrencyDigits, c.Language, c.TaxIncluded = Digits(c.Currency), "en", true
+		if rate, ok := vat[c.Code]; ok {
+			c.TaxName, c.TaxRateBps = "VAT", &rate
+		}
+		switch c.Code {
+		case "VN":
+			c.Language = "vi"
+		case "SG":
+			c.TaxName, c.TaxRateBps = "GST", new(int32(900))
+		case "AU":
+			c.TaxName, c.TaxRateBps = "GST", new(int32(1000))
+		case "NZ":
+			c.TaxName, c.TaxRateBps = "GST", new(int32(1500))
+		case "JP":
+			c.TaxName = "Consumption tax"
+		case "HK", "MY": // Malaysia taxes makers and importers, not shops.
+			c.TaxRateBps = new(int32(0))
+		case "US":
+			c.TaxName, c.TaxIncluded = "Sales tax", false
+		case "CA":
+			c.TaxName, c.TaxIncluded = "GST/HST", false
+		}
 	}
-	All[0].Language = "vi"
 }
 
 // Get finds a country, or Vietnam and false for a code that isn't in All.

@@ -53,7 +53,7 @@ func (s *Store) Quote(ctx context.Context, cartID string) (*pricing.Result, erro
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	in := pricing.Input{LowestTotal: s.LowestTotal}
-	if err := tx.QueryRow(ctx, `SELECT rate_bps, sales_included FROM tax_setting`).Scan(&in.TaxRateBps, &in.TaxIncluded); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT sales_included FROM tax_setting`).Scan(&in.TaxIncluded); err != nil {
 		return nil, err
 	}
 	c, err := loadCart(ctx, tx, cartID)
@@ -224,7 +224,7 @@ func loadLines(ctx context.Context, tx pgx.Tx, cartID string) ([]pricing.Line, e
 	rows, err := tx.Query(ctx, `
 		SELECT l.id, l.variant_id, v.product_id, l.quantity,
 		       variant_price(l.variant_id, sum(l.quantity) OVER (PARTITION BY l.variant_id), c.currency, c.channel_id, c.customer_id),
-		       v.taxable, i.requires_shipping AND c.pickup_location_id IS NULL, p.status = 'active' AND on_channel(p.id, c.channel_id),
+		       v.taxable, tax_rate(p.id), i.requires_shipping AND c.pickup_location_id IS NULL, p.status = 'active' AND on_channel(p.id, c.channel_id),
 		       ARRAY(SELECT collection_id FROM collection_product WHERE product_id = p.id)
 		FROM cart_line l
 		JOIN cart c ON c.id = l.cart_id
@@ -241,7 +241,7 @@ func loadLines(ctx context.Context, tx pgx.Tx, cartID string) ([]pricing.Line, e
 	for rows.Next() {
 		var l pricing.Line
 		var onSale bool
-		if err := rows.Scan(&l.ID, &l.VariantID, &l.ProductID, &l.Quantity, &l.UnitPrice, &l.Taxable, &l.RequiresShipping, &onSale, &l.CollectionIDs); err != nil {
+		if err := rows.Scan(&l.ID, &l.VariantID, &l.ProductID, &l.Quantity, &l.UnitPrice, &l.Taxable, &l.TaxRateBps, &l.RequiresShipping, &onSale, &l.CollectionIDs); err != nil {
 			return nil, err
 		}
 		if !onSale {
