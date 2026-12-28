@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"uuid"
+
+	"github.com/vanthao03596/bodego/api/internal/country"
 )
 
 // The time zone in the settings decides which day an order belongs to, from the
@@ -105,6 +107,24 @@ func TestCountry(t *testing.T) {
 			t.Errorf("%s: %s, want %s", sql, got, what)
 		}
 	}
+	// The log still says what people typed then.
+	var log struct {
+		Items []struct {
+			Currency       string
+			CurrencyDigits int
+		}
+	}
+	b.want(200, "PATCH", "/v1/return-settings", `{"days":14}`)
+	b.want(200, "GET", "/v1/activity?dir=desc", "").decode(t, &log)
+	if len(log.Items) < 5 {
+		t.Errorf("only %d entries", len(log.Items))
+	}
+	for i, e := range log.Items {
+		// The last two are the new currency and what came after it.
+		if code := map[bool]string{true: "SGD", false: "VND"}[i < 2]; e.Currency != code || e.CurrencyDigits != country.Digits(code) {
+			t.Errorf("entry %d from the last is in %+v, want %s", i, e, code)
+		}
+	}
 	var noted int
 	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM inventory_cost_change`).Scan(&noted); err != nil || noted != 0 {
 		t.Errorf("%d changes of cost, %v", noted, err)
@@ -122,6 +142,16 @@ func TestCountry(t *testing.T) {
 	visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, p.Variants[0].ID)).decode(t, &cart)
 	if len(cart.Shipping) != 1 || cart.Shipping[0].Name != "Local" || cart.Shipping[0].Price != 400 {
 		t.Errorf("delivery in Singapore: %+v", cart.Shipping)
+	}
+	// Without cents two steps for the price of delivery would become one.
+	if _, err := pool.Exec(t.Context(), `INSERT INTO shipping_rate SELECT id, v, 0 FROM shipping_method, unnest(ARRAY[60000020, 60000040]) v WHERE name = 'By amount'`); err != nil {
+		t.Fatal(err)
+	}
+	if refused := b.want(422, "PATCH", "/v1/regional-settings", `{"currency":"JPY"}`); !strings.Contains(refused.body, "hai mức chỉ khác nhau phần lẻ") {
+		t.Errorf("two steps: %s", refused.body)
+	}
+	if _, err := pool.Exec(t.Context(), `DELETE FROM shipping_rate WHERE from_value = 60000040`); err != nil {
+		t.Fatal(err)
 	}
 	// Nothing is sold yet, so the shop can still think better of it, and end up in Singapore again. The cart goes along.
 	for _, c := range append(countries, countries[1]) {

@@ -30,6 +30,7 @@ const escape = (text: string) =>
 
 /** The places in `cellXfs` below. */
 const style = { heading: 1, number: 2, day: 3, time: 4, text: 5, cents: 6 }
+const moneyStyle = () => (moneyDigits() === 0 ? style.number : style.cents)
 const styles = (day: string, time: string) =>
   xml(
     `<styleSheet xmlns="${main}">` +
@@ -56,10 +57,8 @@ function cell(value: Cell, heading: boolean, plain: boolean) {
   if (value === null || value === undefined || value === '') return '<c/>'
   if (typeof value === 'number')
     return plain ? `<c><v>${value}</v></c>` : `<c s="${style.number}"><v>${value}</v></c>`
-  if (typeof value === 'object' && 'amount' in value) {
-    const look = moneyDigits() === 0 ? style.number : style.cents
-    return `<c s="${look}"><v>${moneyValue(value.amount)}</v></c>`
-  }
+  if (typeof value === 'object' && 'amount' in value)
+    return `<c s="${moneyStyle()}"><v>${moneyValue(value.amount)}</v></c>`
   if (value instanceof Date) {
     const days = serial(value)
     return `<c s="${Number.isInteger(days) ? style.day : style.time}"><v>${days}</v></c>`
@@ -89,7 +88,7 @@ interface SheetOptions {
    * What goes in each column of a file that starts empty. Excel leaves alone what is typed in a
    * text column: elsewhere 0123 becomes 123, and the size 3-4 a day in April.
    */
-  empty?: ReadonlyArray<{ kind: 'text' | 'number'; width: number }>
+  empty?: ReadonlyArray<{ kind: 'text' | 'number' | 'money'; width: number }>
   /** More sheets, to read. */
   more?: ReadonlyArray<{
     name: string
@@ -123,7 +122,8 @@ function sheetXml(
         Math.max(width(heading) + 2, empty?.[index].width ?? 0),
       ),
     )
-    const look = empty ? ` style="${style[empty[index].kind]}"` : ''
+    const kind = empty?.[index].kind
+    const look = kind ? ` style="${kind === 'money' ? moneyStyle() : style[kind]}"` : ''
     return `<col min="${index + 1}" max="${index + 1}" width="${size}" customWidth="1"${look}/>`
   })
   const rowXml = (row: ReadonlyArray<Cell>, index: number) =>

@@ -1,3 +1,5 @@
+import { parseNumber } from '@ui-sdk/core/number'
+
 import { parseCount, tidyCount, wholeDigits } from './format'
 import { moneyAmount, moneyDigits, moneyText, moneyValue, parseMoney, tidyMoney } from './money'
 import { shopRegion } from './region'
@@ -54,13 +56,8 @@ export function straySeparator(kind: NumberKind) {
 }
 
 /** What a box makes of a text by the rules of its locale alone: "12.50" is 1250 in Germany. */
-export const boxValue = (text: string) =>
-  Number(
-    text
-      .replaceAll(shopRegion().numbers.group, '')
-      .replaceAll(/[\s'’]/g, '')
-      .replace(shopRegion().numbers.decimalPoint, '.'),
-  )
+export const boxValue = (kind: NumberKind, text: string) =>
+  parseNumber(text, shopRegion().region.locale, numberFormat(kind))
 
 /**
  * Whether the box would make another number of a text than was meant: "1.5" in a box for whole
@@ -68,11 +65,11 @@ export const boxValue = (text: string) =>
  * does no harm.
  */
 export function isMisplaced(kind: NumberKind, text: string) {
-  if (kind === 'percent' || !/\d[.,'’\s]\d/.test(text)) return false
-  const number = text.replace(/^\s*[-−]/, '').replace(/[.,]\s*$/, '')
-  return digitsOf(kind) === 0
-    ? wholeDigits(number) === null
-    : parseMoney(number) !== moneyAmount(boxValue(number))
+  const between = digitsOf(kind) === 0 ? /\d[.,'’\s]\d/ : /(^|\d)[.,'’\s]\d/ // ".5" are cents.
+  if (kind === 'percent' || !between.test(text)) return false
+  const number = text.replace(/[.,]\s*$/, '')
+  const meant = numberOf(kind, number)
+  return meant === null || meant !== boxValue(kind, number)
 }
 
 /**

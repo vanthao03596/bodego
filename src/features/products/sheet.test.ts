@@ -1,8 +1,12 @@
 import { strFromU8, unzipSync, zipSync } from 'fflate'
-import { expect, it } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { readXlsx } from '../../lib/read-xlsx'
+import { applyRegion, shopRegion } from '../../lib/region'
 import { makeProductSheet, readProductSheet } from './sheet'
+
+const vietnam = shopRegion().region
+afterEach(() => applyRegion(vietnam))
 
 const sheet = (number: number) => `xl/worksheets/sheet${number}.xml`
 
@@ -33,6 +37,39 @@ it('makes an empty file, whose example can be read back', async () => {
     stock: '15',
     weightG: '180',
   })
+})
+
+it('has amounts with cents where the shop does', async () => {
+  applyRegion({ ...vietnam, currency: 'EUR', currencyDigits: 2, locale: 'de-DE' })
+  const files = unzipSync(new Uint8Array(await makeProductSheet([], []).arrayBuffer()))
+  // Excel would show 19,95 as 20 in a column for whole numbers.
+  expect(strFromU8(files[sheet(1)])).toMatch(/<col min="10" max="10" [^>]*style="6"/)
+  expect(strFromU8(files[sheet(3)])).toContain('như 19,90.')
+  const { rows } = readProductSheet(
+    readXlsx(zipSync({ ...files, [sheet(1)]: files[sheet(2)] })),
+    [],
+  )
+  expect(rows[4]).toMatchObject({ title: 'Túi vải bố', price: '1500', unitCost: '600' })
+  const read = (price: string | number) =>
+    readProductSheet(
+      [
+        ['Tên sản phẩm', 'Giá'],
+        ['Tee', price],
+      ],
+      [],
+    ).rows[0].price
+  expect([19.95, 1234.5, '19.95', '19,95', '1.234,50 €', '1,234.50'].map(read)).toEqual([
+    '1995',
+    '123450',
+    '1995',
+    '1995',
+    '123450',
+    '123450',
+  ])
+  // =A2*1,1
+  expect(read(19.95 * 1.1)).toBe('2195')
+  // The API refuses these.
+  expect(['1,500', '19,95 USD'].map(read)).toEqual(['1,500', '19,95 USD'])
 })
 
 it('takes amounts as people write them, and says which columns it leaves out', () => {

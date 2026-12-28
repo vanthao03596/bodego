@@ -21,7 +21,7 @@ import {
 } from '../../features/regional/api'
 import { useCan } from '../../lib/auth/auth'
 import { withSeen } from '../../lib/crud/seen'
-import { dateFormats, dateWriter, numberWriter, timeFormats, wallClock } from '../../lib/region'
+import { dateFormats, dateWriter, moneyWriter, timeFormats, wallClock } from '../../lib/region'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
 
@@ -76,12 +76,17 @@ function RegionalPage() {
     setValue('timezone', usual.timezone, { shouldDirty: true })
     setValue('dateFormat', usual.dateFormat, { shouldDirty: true })
   }
-  // Both prices have the same digits: nothing is converted.
-  const price = (of: Pick<typeof settings, 'locale' | 'currency' | 'currencyDigits'>) =>
-    numberWriter(of).money.format(150_000)
+  type Style = Pick<typeof settings, 'locale' | 'currency' | 'currencyDigits'>
+  const price = (style: Style, value = 150_000) => moneyWriter(style).format(value)
   const { locale } = countries.find(({ code }) => code === country) ?? settings
   const { currencyDigits } = countries.find((one) => one.currency === currency) ?? settings
-  const newPrice = price({ locale, currency, currencyDigits })
+  const next = { locale, currency, currencyDigits }
+  // Both prices have the same digits: nothing is converted.
+  const kept = `Các giá bạn đã nhập giữ nguyên con số, không quy đổi: ${price(settings)} thành ${price(next)}.`
+  const rounded =
+    currencyDigits < settings.currencyDigits
+      ? ` Tiền tệ mới không có phần lẻ nên các giá được làm tròn: ${price(settings, 19.95)} thành ${price(next, 19.95)}.`
+      : ''
 
   return (
     <div className="max-w-short space-y-page">
@@ -121,8 +126,8 @@ function RegionalPage() {
             </div>
             <p aria-live="polite" className="rounded-md bg-muted px-3 py-2 text-sm tabular-nums">
               {currency === settings.currency
-                ? `Giá sẽ hiện như ${newPrice}.`
-                : `Các giá bạn đã nhập giữ nguyên con số, không quy đổi: ${price(settings)} thành ${newPrice}. Hãy xem lại giá sau khi lưu.`}
+                ? `Giá sẽ hiện như ${price(next)}.`
+                : `${kept}${rounded} Hãy xem lại giá sau khi lưu.`}
             </p>
           </FormSection>
           <FormSection title="Múi giờ">

@@ -2,9 +2,11 @@ package regional
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 )
@@ -53,6 +55,11 @@ func changeCurrency(ctx context.Context, tx pgx.Tx, to string) error {
 	if more := country.Digits(to) - country.Digits(from); more != 0 {
 		for _, a := range amounts {
 			if _, err := tx.Exec(ctx, fmt.Sprintf(`UPDATE %s SET %s = round(%[2]s::numeric * 10::numeric ^ $1) WHERE %[3]s`, a.table, a.column, a.where), more); err != nil {
+				// Steps from $10.20 and from $10.40 would both be from ¥10.
+				var pg *pgconn.PgError
+				if errors.As(err, &pg) && pg.ConstraintName == "shipping_rate_pkey" {
+					return rest.Invalid("currency", "Có phí giao hàng theo giá trị đơn mà hai mức chỉ khác nhau phần lẻ. Sửa hai mức đó trước rồi đổi tiền tệ.")
+				}
 				return err
 			}
 		}
@@ -60,6 +67,9 @@ func changeCurrency(ctx context.Context, tx pgx.Tx, to string) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM inventory_cost_change WHERE created_at = now()`); err != nil {
 			return err
 		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE activity SET currency = $1 WHERE currency IS NULL`, from); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE price_list SET currency = $1`, to); err != nil {
 		return err

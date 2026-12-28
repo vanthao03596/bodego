@@ -126,6 +126,8 @@ describe('The activity log', () => {
           subject: 'products',
           subjectId: 5,
           title: 'Áo thun',
+          currency: 'VND',
+          currencyDigits: 0,
           details: {
             changes: [
               { field: 'price', item: 'Đỏ / M', kind: 'changed', from: 100000, to: 120000 },
@@ -143,10 +145,24 @@ describe('The activity log', () => {
           subject: 'orders',
           subjectId: null,
           title: '',
+          currency: 'VND',
+          currencyDigits: 0,
           details: { rows: 1200 },
         },
+        {
+          id: 3,
+          createdAt: '2026-12-26T01:00:00Z',
+          actor: 'Kim',
+          action: 'update',
+          subject: 'suppliers',
+          subjectId: 1,
+          title: 'Xưởng may',
+          currency: 'SGD',
+          currencyDigits: 2,
+          details: { changes: [{ field: 'unitCost', kind: 'changed', from: 1050, to: 1125 }] },
+        },
       ],
-      total: 2,
+      total: 3,
       page: 1,
       pageSize: 25,
       pageCount: 1,
@@ -163,6 +179,8 @@ describe('The activity log', () => {
       'Mô tả: đã sửa',
       'Xuất file đơn hàng',
       '1.200 dòng',
+      // From before the shop changed its currency.
+      'Giá vốn: 10,50 $ → 11,25 $',
     ])
       expect(text).toContain(part)
   })

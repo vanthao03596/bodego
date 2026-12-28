@@ -72,11 +72,15 @@ describe('money with cents', () => {
     for (const text of ['', 'free', '1.2.3', '1,23,456']) expect(parseMoney(text)).toBeNaN()
   })
 
-  it('reads three digits after a separator as its country does', () => {
+  it('reads three digits after a separator as thousands, unless its country does not', () => {
     sellsIn('SG', 'SGD', 'en-SG')
-    expect([parseMoney('1,234'), parseMoney('1.234')]).toEqual([123_400, 123])
+    expect([parseMoney('1,234'), parseMoney('1.234')]).toEqual([123_400, NaN])
     sellsIn('DE', 'EUR', 'de-DE')
-    expect([parseMoney('1.234'), parseMoney('1,234')]).toEqual([123_400, 123])
+    expect([parseMoney('1.234'), parseMoney('1,234')]).toEqual([123_400, NaN])
+    // These are no thousands anywhere.
+    expect([parseMoney('0,125'), parseMoney('1234,567'), parseMoney('1,2345')]).toEqual([
+      13, 123_457, 123,
+    ])
   })
 
   it('has as many decimals as the API says', () => {

@@ -7,7 +7,7 @@ import {
   formatDateTime,
   formatDay,
 } from '../../lib/format'
-import { formatMoney } from '../../lib/money'
+import { formatMoneyIn } from '../../lib/money'
 import { percentText } from '../../lib/numbers'
 import { permissionGroups } from '../../lib/auth/permissions'
 import { matchTypeLabels } from '../collections/model'
@@ -91,6 +91,9 @@ export const activitySchema = z.object({
   subject: z.string(),
   subjectId: z.number().int().nullable(),
   title: z.string(),
+  /** Of the amounts below. The shop may have changed its own since. */
+  currency: z.string(),
+  currencyDigits: z.number().int(),
   details: z.object({
     changes: z.array(changeSchema).optional(),
     more: z.number().int().optional(),
@@ -251,24 +254,26 @@ const money = new Set([
   'freeFrom',
 ])
 
-function valueText(subject: string, field: string, value: ActivityChange['from']) {
+type Entry = Pick<Activity, 'subject' | 'currency' | 'currencyDigits'>
+
+function valueText(entry: Entry, field: string, value: ActivityChange['from']) {
   if (value === null || value === undefined || value === '') return 'trống'
   if (typeof value === 'boolean') return value ? 'có' : 'không'
   if (typeof value === 'number') {
     if (['percentage', 'adjustmentBps', 'taxRateBps', 'rateBps'].includes(field))
       return `${percentText(value)}%`
-    return money.has(field) ? formatMoney(value) : formatCount(value)
+    return money.has(field) ? formatMoneyIn(entry, value) : formatCount(value)
   }
   if (field.endsWith('At')) return formatDateTime(value)
   if (field === 'expectedOn') return formatDay(value)
   if (field === 'country') return formatCountry(value)
   if (field === 'currency') return formatCurrency(value)
-  const labels = (field === 'status' && statusLabels[subject]) || valueLabels[field]
+  const labels = (field === 'status' && statusLabels[entry.subject]) || valueLabels[field]
   return labels?.[value] ?? value
 }
 
 /** One line for a change: "Giá (Đỏ / M): 100.000 ₫ → 120.000 ₫". */
-export function changeText(subject: string, { field, item, kind, from, to }: ActivityChange) {
+export function changeText(entry: Entry, { field, item, kind, from, to }: ActivityChange) {
   const label = fieldLabels[field] ?? field
   if (kind === 'added' || kind === 'removed') {
     const name = field === 'permissions' ? (permissionLabels[item ?? ''] ?? item) : item
@@ -277,6 +282,6 @@ export function changeText(subject: string, { field, item, kind, from, to }: Act
   // The only variant of a product without options.
   const about = item && item !== 'Default Title' ? ` (${item.replace(' / Default Title', '')})` : ''
   if (kind === 'edited') return `${label}${about}: đã sửa`
-  if (from === undefined) return `${label}${about}: ${valueText(subject, field, to)}`
-  return `${label}${about}: ${valueText(subject, field, from)} → ${valueText(subject, field, to)}`
+  if (from === undefined) return `${label}${about}: ${valueText(entry, field, to)}`
+  return `${label}${about}: ${valueText(entry, field, from)} → ${valueText(entry, field, to)}`
 }

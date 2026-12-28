@@ -1,5 +1,5 @@
 import { wholeDigits } from '../../lib/format'
-import { moneyDigits, parseMoney } from '../../lib/money'
+import { amountCell, moneyAmount, moneyDigits, moneyText, parseMoney } from '../../lib/money'
 import type { CellValue } from '../../lib/read-xlsx'
 import { writeXlsx } from '../../lib/xlsx'
 import type { Cell } from '../../lib/xlsx'
@@ -10,8 +10,11 @@ interface Column {
   kind: 'text' | 'money' | 'count' | 'grams'
   /** In letters, for what is wider than its heading. */
   width?: number
-  guide: string
+  guide: string | (() => string)
 }
+
+/** An amount for the examples, given in đồng: a T-shirt for 199.000 ₫ or for $19.90. */
+const about = (dong: number) => (moneyDigits() === 0 ? dong : (dong / 10_000) * 10 ** moneyDigits())
 
 const optionGuide =
   'Thứ khách chọn, như Màu hoặc Size. Chỉ cần điền ở dòng đầu của sản phẩm. Để trống nếu sản phẩm không có phân loại.'
@@ -44,7 +47,12 @@ const columns: Record<SheetColumn, Column> = {
     width: 18,
     guide: 'Mã riêng của từng biến thể, không trùng với mã khác. Có thể để trống.',
   },
-  price: { heading: 'Giá', kind: 'money', guide: 'Bắt buộc. Giá bán, như 199000.' },
+  price: {
+    heading: 'Giá',
+    kind: 'money',
+    guide: () =>
+      `Bắt buộc. Giá bán, như ${moneyDigits() === 0 ? about(199_000) : moneyText(about(199_000))}.`,
+  },
   compareAtPrice: {
     heading: 'Giá so sánh',
     kind: 'money',
@@ -69,7 +77,7 @@ export const columnHeading = (column: SheetColumn) => columns[column].heading
 /** The most rows in one file. The API has the same limit. */
 const MAX_ROWS = 5000
 
-const example: Array<Partial<Record<SheetColumn, Cell>>> = [
+const examples = (): Array<Partial<Record<SheetColumn, Cell>>> => [
   {
     title: 'Áo thun cổ tròn',
     category: 'Áo',
@@ -78,9 +86,9 @@ const example: Array<Partial<Record<SheetColumn, Cell>>> = [
     option2: 'Size',
     value2: 'M',
     sku: 'AT01-DEN-M',
-    price: 199_000,
-    compareAtPrice: 250_000,
-    unitCost: 90_000,
+    price: amountCell(about(199_000)),
+    compareAtPrice: amountCell(about(250_000)),
+    unitCost: amountCell(about(90_000)),
     stock: 20,
     weightG: 180,
     description: 'Vải cotton, mềm và thoáng.',
@@ -93,9 +101,9 @@ const example: Array<Partial<Record<SheetColumn, Cell>>> = [
     value1,
     value2,
     sku: `AT01-${value1 === 'Đen' ? 'DEN' : 'TRANG'}-${value2}`,
-    price: 199_000,
-    compareAtPrice: 250_000,
-    unitCost: 90_000,
+    price: amountCell(about(199_000)),
+    compareAtPrice: amountCell(about(250_000)),
+    unitCost: amountCell(about(90_000)),
     stock,
     weightG: 180,
   })),
@@ -103,8 +111,8 @@ const example: Array<Partial<Record<SheetColumn, Cell>>> = [
     title: 'Túi vải bố',
     category: 'Túi',
     sku: 'TV01',
-    price: 150_000,
-    unitCost: 60_000,
+    price: amountCell(about(150_000)),
+    unitCost: amountCell(about(60_000)),
     stock: 30,
     weightG: 250,
   },
@@ -121,15 +129,18 @@ export function makeProductSheet(
     name: 'Sản phẩm',
     empty: shown.map((key) => {
       const { kind, width = 0 } = columns[key]
-      return { kind: kind === 'text' ? 'text' : 'number', width }
+      return { kind: kind === 'text' || kind === 'money' ? kind : 'number', width }
     }),
     choices: shown.map((key) => (key === 'category' ? categories : undefined)),
     more: [
-      { name: 'Ví dụ', headings, rows: example.map((row) => shown.map((key) => row[key])) },
+      { name: 'Ví dụ', headings, rows: examples().map((row) => shown.map((key) => row[key])) },
       {
         name: 'Cách điền',
         headings: ['Cột', 'Cách điền'],
-        rows: shown.map((key) => [columns[key].heading, columns[key].guide]),
+        rows: shown.map((key) => {
+          const { heading, guide } = columns[key]
+          return [heading, typeof guide === 'string' ? guide : guide()]
+        }),
       },
     ],
   })
@@ -147,10 +158,11 @@ const key = (text: string) =>
 /** "199.000 đ" as 199000. What's no number stays, and the API says so. */
 function numberText(value: CellValue | undefined, kind: Exclude<Column['kind'], 'text'>) {
   if (typeof value === 'number') {
-    const amount = kind === 'money' ? value * 10 ** moneyDigits() : value
-    const whole = Math.round(amount)
+    // Excel shows 21,945 as 21,95 in the file's own columns.
+    if (kind === 'money' && moneyDigits() > 0) return String(moneyAmount(value))
+    const whole = Math.round(value)
     // A formula such as =A2*1,1 is off by very little.
-    return Math.abs(amount - whole) < 1e-6 ? String(whole) : plain(value)
+    return Math.abs(value - whole) < 1e-6 ? String(whole) : plain(value)
   }
   const text = plain(value)
   if (kind === 'money') {

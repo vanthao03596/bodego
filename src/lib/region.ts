@@ -113,18 +113,27 @@ export function dateWriter({ dateFormat, timeFormat }: Pick<Region, 'dateFormat'
   return write
 }
 
+type NumberStyle = Pick<Region, 'locale' | 'currency' | 'currencyDigits'>
+
+const withCurrency = ({ currency }: NumberStyle) =>
+  ({ style: 'currency', currency, currencyDisplay: 'narrowSymbol' }) as const
+// Browsers don't all agree on them.
+const withCents = ({ currencyDigits: digits }: NumberStyle) => ({
+  minimumFractionDigits: digits,
+  maximumFractionDigits: digits,
+})
+// Some languages leave four digits alone, which looks like a mistake above "12.345".
+const inLocale = (locale: string, options: Intl.NumberFormatOptions = {}) =>
+  new Intl.NumberFormat(locale, { useGrouping: 'always', ...options })
+
+/** Writes amounts in whole units of a currency: 12.5 dollars, not 1250 cents. */
+export const moneyWriter = (style: NumberStyle) =>
+  inLocale(style.locale, { ...withCurrency(style), ...withCents(style) })
+
 /** Writes numbers, and amounts in whole units of the currency: 12.5 dollars, not 1250 cents. */
-export function numberWriter({
-  locale,
-  currency,
-  currencyDigits,
-}: Pick<Region, 'locale' | 'currency' | 'currencyDigits'>) {
-  // Some languages leave four digits alone, which looks like a mistake above "12.345".
-  const number = (options: Intl.NumberFormatOptions = {}) =>
-    new Intl.NumberFormat(locale, { useGrouping: 'always', ...options })
-  // Browsers don't all agree on them.
-  const cents = { minimumFractionDigits: currencyDigits, maximumFractionDigits: currencyDigits }
-  const money = { style: 'currency', currency, currencyDisplay: 'narrowSymbol' } as const
+export function numberWriter(style: NumberStyle) {
+  const number = (options?: Intl.NumberFormatOptions) => inLocale(style.locale, options)
+  const money = withCurrency(style)
   const compact = { notation: 'compact', maximumFractionDigits: 1 } as const
   const separators = number().formatToParts(1234.5)
   const separator = (type: 'group' | 'decimal') =>
@@ -137,10 +146,10 @@ export function numberWriter({
     share: number({ style: 'percent', maximumFractionDigits: 1 }),
     /** Hundredths of a percent, for a box: "12,5". */
     percent: number({ maximumFractionDigits: 2, useGrouping: false }),
-    money: number({ ...money, ...cents }),
+    money: moneyWriter(style),
     moneyCompact: number({ ...money, ...compact, minimumFractionDigits: 0 }),
     /** Without the currency, for a box. */
-    amount: number(cents),
+    amount: number(withCents(style)),
     symbol: number(money)
       .formatToParts(0)
       .find((part) => part.type === 'currency')!.value,

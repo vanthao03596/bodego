@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { moneyText, parseMoney } from '../../lib/money'
+import { amountProblem, moneyText, parseMoney } from '../../lib/money'
 import { handleField, productStatuses } from '../products/model'
 
 export const collectionSortKeys = ['title', 'productCount'] as const
@@ -84,7 +84,7 @@ const conditionFormSchema = conditionSchema
     if (condition.field === 'price') {
       const amount = parseMoney(value)
       if (Number.isNaN(amount)) {
-        context.addIssue({ code: 'custom', path: ['value'], message: 'Nhập số tiền.' })
+        context.addIssue({ code: 'custom', path: ['value'], message: amountProblem() })
       }
       value = String(amount)
     }

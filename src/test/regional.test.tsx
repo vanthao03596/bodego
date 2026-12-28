@@ -69,6 +69,17 @@ describe('The country', () => {
     })
   })
 
+  it('says that cents are rounded away', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/regional-settings'] = () => ({ ...vietnam, ...singapore })
+    await openApp('/regional')
+    await screen.findByText('Giá sẽ hiện như $150,000.00.')
+    await choose(user, field('Cửa hàng ở'), 'Việt Nam')
+    expect(screen.getByText(/không quy đổi/).textContent.replaceAll('\u00a0', ' ')).toMatch(
+      /: \$150,000.00 thành 150.000 ₫\. .* làm tròn: \$19.95 thành 20 ₫\./,
+    )
+  })
+
   it('can still change after the first order, but not the currency', async () => {
     const user = userEvent.setup()
     api.on['GET /v1/regional-settings'] = () => ({ ...vietnam, currencyFixed: true })

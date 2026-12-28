@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
 import { wholeDigits } from './format'
-import { shopRegion } from './region'
+import { moneyWriter, shopRegion } from './region'
+import type { Region } from './region'
 
 /*
  * The API sends every amount as a whole number of the currency's smallest unit: 150000 is 150.000 ₫
@@ -16,6 +17,11 @@ export const moneyValue = (amount: number) => amount / 10 ** moneyDigits()
 export const moneyAmount = (value: number) => Math.round(value * 10 ** moneyDigits())
 
 export const formatMoney = (amount: number) => shopRegion().numbers.money.format(moneyValue(amount))
+/** An amount from before the shop changed its currency, written as the shop's country does. */
+export const formatMoneyIn = (style: Pick<Region, 'currency' | 'currencyDigits'>, amount: number) =>
+  moneyWriter({ ...style, locale: shopRegion().region.locale }).format(
+    amount / 10 ** style.currencyDigits,
+  )
 export const formatMoneyCompact = (amount: number) =>
   shopRegion().numbers.moneyCompact.format(moneyValue(amount))
 
@@ -54,19 +60,20 @@ function splitCents(text: string) {
   const [, whole, separator, cents] = /^(.*)([.,])(\d+)$/s.exec(text) ?? []
   // Two of the same separate thousands: 1,234,567.
   if (separator === undefined || whole.includes(separator)) return [text]
-  // "12.50" and "12,50" are the same everywhere. Which one goes before three digits depends.
-  return cents.length <= moneyDigits() || separator === shopRegion().numbers.decimalPoint
-    ? [whole, cents]
-    : [text]
+  // "12.50" and "12,50" are the same everywhere.
+  if (cents.length <= moneyDigits()) return [whole || '0', cents]
+  if (separator !== shopRegion().numbers.decimalPoint) return [text]
+  // In Singapore "1.500" would be 1.50, but someone from Vietnam means 1500. Better to ask.
+  return cents.length === 3 && /^[1-9]\d{0,2}$/.test(whole) ? [] : [whole, cents]
 }
 
 /**
  * Reads "150000", "150,000", "150.000" and "$1,234.50", the way the shop's country writes them or
- * another one. NaN if it's no amount, such as "1.5" in a currency without cents.
+ * another one. NaN if it's no amount, such as "1.5" in a currency without cents, or isn't clear.
  */
 export function parseMoney(text: string) {
   const bare = bareAmount(text)
-  const [whole, cents = '0'] = moneyDigits() === 0 ? [bare] : splitCents(bare)
+  const [whole = '', cents = '0'] = moneyDigits() === 0 ? [bare] : splitCents(bare)
   const amount = moneyAmount(Number(`${wholeDigits(whole) ?? NaN}.${cents}`))
   return amount <= 1e15 ? amount : NaN
 }
@@ -77,17 +84,21 @@ export function tidyMoney(text: string) {
   return Number.isNaN(amount) ? text : moneyText(amount)
 }
 
+/** What to say about a text that is no amount. */
+export const amountProblem = () =>
+  moneyDigits() === 0 ? 'Nhập số tiền.' : `Nhập số tiền, ví dụ ${moneyText(123_450)}.`
+
 /** Form text to a number: null when empty, NaN never gets through. */
 export const optionalMoney = z.string().transform((text, context) => {
   if (text.trim() === '') return null
   const amount = parseMoney(text)
-  if (Number.isNaN(amount)) context.addIssue({ code: 'custom', message: 'Nhập số tiền.' })
+  if (Number.isNaN(amount)) context.addIssue({ code: 'custom', message: amountProblem() })
   return amount
 })
 
 export const requiredMoney = z.string().transform((text, context) => {
   const amount = parseMoney(text)
-  if (Number.isNaN(amount)) context.addIssue({ code: 'custom', message: 'Nhập số tiền.' })
+  if (Number.isNaN(amount)) context.addIssue({ code: 'custom', message: amountProblem() })
   return amount
 })
 
