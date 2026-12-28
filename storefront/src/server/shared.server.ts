@@ -12,7 +12,7 @@ const keepMost = 500
 const keepLength = 50_000
 
 /** What is the same for every visitor. A cart or an order doesn't fit here. */
-type PublicPath = '/shop' | `/products/${string}` | `/products?${string}`
+type PublicPath = '/shop' | '/address-form' | `/products/${string}` | `/products?${string}`
 
 /** As text, so that every visitor gets a copy of their own. The oldest comes first. */
 const kept = new Map<string, { text: string; until: number }>()

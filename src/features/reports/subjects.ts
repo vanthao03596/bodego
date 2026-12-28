@@ -1,3 +1,4 @@
+import { placeName, shopPlaceLabel } from '../customers/address'
 import { daysText } from '../dashboard/model'
 import { TOTAL, monthText } from './columns'
 import type { SalesGroup, Subject } from './model'
@@ -30,8 +31,12 @@ export const stepName = (by: SalesGroup, from: string, to: string) =>
 export function subjectName(by: SalesGroup, { id, name, from, to }: Subject) {
   if (id === TOTAL) return 'Tổng cộng'
   if (from && to) return stepName(by, from, to)
+  if (by === 'city' && name) return placeName(name)
   return name ?? nameless[by] ?? ''
 }
+
+/** A shop in a country that is one city, like Singapore, has no places to compare. */
+export const isUseful = (by: SalesGroup) => by !== 'city' || shopPlaceLabel() !== undefined
 
 /** The row that adds up the others is about nothing in particular. */
 export const everything: Subject = {

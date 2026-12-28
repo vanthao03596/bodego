@@ -1,6 +1,14 @@
 import { z } from 'zod'
 
-import { addressFormSchema, missingFromAddress, toAddressForm } from '../customers/model'
+import { lowerFirst } from '../../lib/format'
+import { partLabel } from '../customers/address'
+import {
+  addressFormSchema,
+  missingFromAddress,
+  phoneFormSchema,
+  toAddressForm,
+  toPhoneForm,
+} from '../customers/model'
 import type { Draft } from './api'
 import { variantName } from '../products/model'
 import { gateways } from './model'
@@ -52,7 +60,7 @@ export const draftFormSchema = z
       .min(1, 'Thêm ít nhất một sản phẩm.'),
     customer: z.object({ id: z.number(), name: z.string() }).nullable(),
     email: z.union([z.literal(''), z.email('Nhập địa chỉ email hợp lệ.')]),
-    phone: z.string().trim().max(30, 'Nhập tối đa 30 ký tự.'),
+    phone: phoneFormSchema,
     channelId: z.number().nullable(),
     pickupLocationId: z.number().nullable(),
     address: addressFormSchema,
@@ -80,11 +88,10 @@ export const draftFormSchema = z
   }))
 export type DraftForm = z.input<typeof draftFormSchema>
 
-const addressNames = { address1: 'địa chỉ', city: 'tỉnh, thành phố' }
 const missingAddress = (address: Draft['address']) =>
   address === null
     ? ['địa chỉ giao hàng']
-    : missingFromAddress(address).map((field) => addressNames[field])
+    : missingFromAddress(address).map((part) => lowerFirst(partLabel(address.country, part)))
 
 /** What the API would refuse to place the order without. */
 export function missingFromDraft(draft: Draft, quote: Quote) {
@@ -128,7 +135,7 @@ export const toDraftForm = (saved: SavedDraft): DraftForm => ({
   }),
   customer: saved.customerId === null ? null : { id: saved.customerId, name: saved.customerName },
   email: saved.email,
-  phone: saved.phone,
+  phone: toPhoneForm(saved.phone),
   channelId: saved.channelId,
   pickupLocationId: saved.pickupLocationId,
   address: toAddressForm(saved.address),

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/pricing"
 )
 
@@ -111,17 +112,18 @@ func (s *Store) checkout(ctx context.Context, cartID string, seenTotal, staffID 
 	case res.Quote.Total != seenTotal:
 		return 0, res, ErrTotalChanged
 	}
-	// place_order chỉ xem có địa chỉ hay không, còn kiện hàng cần số nhà và thành phố mới tới nơi.
-	var addressed bool
+	// place_order chỉ xem có địa chỉ hay không, còn kiện hàng cần đủ các phần của địa chỉ ở nước đó mới tới nơi.
+	var delivered bool
+	var to address.Address
 	if err := s.DB.QueryRow(ctx, `
-		SELECT c.pickup_location_id IS NOT NULL
-		    OR coalesce(trim(c.shipping_address->>'address1'), '') <> '' AND coalesce(trim(c.shipping_address->>'city'), '') <> ''
-		    OR NOT EXISTS (SELECT 1 FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id
-		                   WHERE l.cart_id = c.id AND i.requires_shipping)
-		FROM cart c WHERE c.id = $1`, cartID).Scan(&addressed); err != nil {
+		SELECT c.pickup_location_id IS NULL
+		    AND EXISTS (SELECT 1 FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id
+		                WHERE l.cart_id = c.id AND i.requires_shipping),
+		    coalesce(c.shipping_address, '{}')
+		FROM cart c WHERE c.id = $1`, cartID).Scan(&delivered, &to); err != nil {
 		return 0, res, err
 	}
-	if !addressed {
+	if delivered && !to.Complete() {
 		return 0, res, &OrderError{Code: "ADDRESS_REQUIRED"}
 	}
 	orderID, err = s.place(ctx, cartID, res.Quote, staffID)

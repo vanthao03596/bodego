@@ -19,6 +19,7 @@ import type {
   CustomerForm as Values,
   CustomerInput,
 } from '../../../../features/customers/model'
+import { nameFields } from '../../../../features/customers/name-fields'
 
 interface CustomerFormProps {
   values: Values
@@ -65,18 +66,15 @@ export function CustomerForm({
         <div className="min-w-0 space-y-page">
           <FormSection title="Liên hệ">
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                label="Họ"
-                autoComplete="off"
-                error={errors.lastName?.message}
-                {...register('lastName')}
-              />
-              <TextField
-                label="Tên"
-                autoComplete="off"
-                error={errors.firstName?.message}
-                {...register('firstName')}
-              />
+              {nameFields().map(({ part, label }) => (
+                <TextField
+                  key={part}
+                  label={label}
+                  autoComplete="off"
+                  error={errors[`${part}Name`]?.message}
+                  {...register(`${part}Name`)}
+                />
+              ))}
               <TextField
                 label="Email"
                 type="email"

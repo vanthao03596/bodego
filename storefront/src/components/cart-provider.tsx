@@ -27,7 +27,8 @@ interface CartState {
   setLine: (line: number, quantity: number) => Promise<Refusal | undefined>
   apply: (code: string) => Promise<Refusal | undefined>
   drop: (code: string) => Promise<Refusal | undefined>
-  save: (details: Details) => Promise<Refusal | undefined>
+  /** Keeps what was typed at the checkout, and says what can't be right. */
+  save: (details: Details) => Promise<Cart['problems']>
   /** Reads it again, for example when a price changed in the meantime. */
   refresh: () => Promise<void>
   /** The cart became an order. */
@@ -135,7 +136,15 @@ export function CartProvider({ initial, children }: { initial: Cart | null; chil
       },
       apply: (code: string) => run(() => applyCode({ data: { code } })),
       drop: (code: string) => run(() => dropCode({ data: { code } })),
-      save: (details: Details) => run(() => saveDetails({ data: details }), true),
+      save: async (details: Details) => {
+        let problems: Cart['problems'] = []
+        await run(async () => {
+          const result = await saveDetails({ data: details })
+          if (result.ok) problems = result.value.problems
+          return result
+        }, true)
+        return problems
+      },
       refresh: async () => {
         await queue.current
         setCart(await getCart())

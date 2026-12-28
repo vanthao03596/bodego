@@ -19,14 +19,18 @@ export const formatMinutes = (minutes: number) =>
     .filter(Boolean)
     .join(' ')
 
-/** 0901 234 567 */
-export const formatPhone = (phone: string) =>
-  phone.replace(/^\+84/, '0').replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3')
+/** "Singapore", from SG. */
+export const formatCountry = (code: string) =>
+  new Intl.DisplayNames('vi', { type: 'region' }).of(code) ?? code
 
-/** What's wrong with a phone number, or undefined if it could be one. */
-export function phoneProblem(text: string) {
+/**
+ * What's wrong with a phone number, or undefined if it could be one. Without a country code it's from
+ * the shop's country. Only Vietnamese numbers are checked here: the API knows the others.
+ */
+export function phoneProblem(text: string, country: string) {
   const number = text.replaceAll(/[\s.()-]/g, '').replace(/^(\+|00)84/, '0')
   if (!number) return 'Nhập số điện thoại để shop gọi khi giao.'
+  if (country !== 'VN') return undefined
   if (/^\+[1-9]\d{7,14}$/.test(number)) return undefined // From abroad.
   if (!/^\d+$/.test(number)) return 'Số điện thoại chỉ có chữ số.'
   if (!number.startsWith('0')) return 'Số điện thoại bắt đầu bằng số 0.'

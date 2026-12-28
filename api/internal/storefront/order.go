@@ -11,39 +11,51 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/bodego/api/internal/address"
+	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/customer"
+	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 )
 
 // Order is an order as its customer sees it.
 type Order struct {
-	ID            int64            `json:"-"`
-	Number        string           `json:"number"`
-	PlacedAt      time.Time        `json:"placedAt"`
-	CancelledAt   *time.Time       `json:"cancelledAt"`
-	PaymentMethod string           `json:"paymentMethod"`
-	Paid          bool             `json:"paid"`
-	Due           int64            `json:"due" doc:"What is left to pay."`
-	PayBy         *time.Time       `json:"payBy" doc:"When the order is cancelled if it isn't paid. Null if that won't happen."`
-	Email         string           `json:"email" doc:"Where the customer hears about the order. Empty if nowhere, and for someone who looked the order up."`
-	Address       customer.Address `json:"address" doc:"Only the ward and the city for someone who looked the order up."`
-	Lines         []OrderLine      `json:"lines" nullable:"false"`
-	Parcels       []Parcel         `json:"parcels" nullable:"false"`
-	Shipped       bool             `json:"shipped" doc:"Whether everything is on its way, apart from what they get in exchange."`
-	ShippingName  string           `json:"shippingName"`
-	MinDays       *int64           `json:"minDays"`
-	MaxDays       *int64           `json:"maxDays"`
-	Subtotal      int64            `json:"subtotal"`
-	DiscountTotal int64            `json:"discountTotal"`
-	ShippingTotal int64            `json:"shippingTotal"`
-	TaxTotal      int64            `json:"taxTotal"`
-	TaxIncluded   bool             `json:"taxIncluded"`
-	Total         int64            `json:"total"`
-	CurrentTotal  int64            `json:"currentTotal" doc:"Without what came back or was taken off."`
-	ReturnUntil   *time.Time       `json:"returnUntil" db:"-" doc:"When the time to ask for what is in returnable is over."`
-	Returnable    []Returnable     `json:"returnable" nullable:"false" db:"-" doc:"What the customer can ask to return now."`
-	Returns       []Return         `json:"returns" nullable:"false" db:"-"`
+	ID            int64           `json:"-"`
+	Number        string          `json:"number"`
+	PlacedAt      time.Time       `json:"placedAt"`
+	CancelledAt   *time.Time      `json:"cancelledAt"`
+	PaymentMethod string          `json:"paymentMethod"`
+	Paid          bool            `json:"paid"`
+	Due           int64           `json:"due" doc:"What is left to pay."`
+	PayBy         *time.Time      `json:"payBy" doc:"When the order is cancelled if it isn't paid. Null if that won't happen."`
+	Email         string          `json:"email" doc:"Where the customer hears about the order. Empty if nowhere, and for someone who looked the order up."`
+	ShipTo        address.Address `json:"-"`
+	Address       OrderAddress    `json:"address" db:"-" doc:"Only the ward, the city and the state for someone who looked the order up."`
+	Lines         []OrderLine     `json:"lines" nullable:"false"`
+	Parcels       []Parcel        `json:"parcels" nullable:"false"`
+	Shipped       bool            `json:"shipped" doc:"Whether everything is on its way, apart from what they get in exchange."`
+	ShippingName  string          `json:"shippingName"`
+	MinDays       *int64          `json:"minDays"`
+	MaxDays       *int64          `json:"maxDays"`
+	Subtotal      int64           `json:"subtotal"`
+	DiscountTotal int64           `json:"discountTotal"`
+	ShippingTotal int64           `json:"shippingTotal"`
+	TaxTotal      int64           `json:"taxTotal"`
+	TaxIncluded   bool            `json:"taxIncluded"`
+	Total         int64           `json:"total"`
+	CurrentTotal  int64           `json:"currentTotal" doc:"Without what came back or was taken off."`
+	ReturnUntil   *time.Time      `json:"returnUntil" db:"-" doc:"When the time to ask for what is in returnable is over."`
+	Returnable    []Returnable    `json:"returnable" nullable:"false" db:"-" doc:"What the customer can ask to return now."`
+	Returns       []Return        `json:"returns" nullable:"false" db:"-"`
+}
+
+// OrderAddress is where the order goes, written the way people there do.
+type OrderAddress struct {
+	Name    string   `json:"name"`
+	Phone   string   `json:"phone"`
+	Lines   []string `json:"lines" nullable:"false"`
+	Country string   `json:"country" doc:"ISO 3166-1. Empty when it is the shop's, which nobody writes."`
 }
 
 // OrderLine is one product in an order.
@@ -93,7 +105,7 @@ func (s *service) orderOf(ctx context.Context, cart string) (Order, error) {
 
 func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
 	number := "#" + strings.TrimLeft(strings.TrimSpace(in.Number), "#")
-	phone, err := customer.NormalizePhone(in.Phone)
+	phone, err := customer.NormalizePhone(ctx, s.pool, in.Phone)
 	if err != nil {
 		return Order{}, err
 	}
@@ -109,7 +121,9 @@ func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
 		return Order{}, err
 	}
 	s.lookups.forget(number)
-	order.Email, order.Address = "", customer.Address{Ward: order.Address.Ward, City: order.Address.City}
+	order.Email = ""
+	order.Address.Name, order.Address.Phone = "", ""
+	order.Address.Lines = address.Address{Ward: order.ShipTo.Ward, City: order.ShipTo.City, State: order.ShipTo.State, Country: order.ShipTo.Country}.Lines()
 	return order, nil
 }
 
@@ -118,7 +132,7 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 		SELECT o.id, o.number, o.created_at AS placed_at, o.cancelled_at,
 		  coalesce((SELECT payment_method FROM cart WHERE id = o.cart_id), '') AS payment_method,
 		  b.balance >= 0 AND b.paid > 0 AS paid, greatest(0, -b.balance) AS due,
-		  CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS pay_by, coalesce(o.email, '') AS email, coalesce(o.shipping_address, '{}') AS address,
+		  CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS pay_by, coalesce(o.email, '') AS email, coalesce(o.shipping_address, '{}') AS ship_to,
 		  (SELECT coalesce(json_agg(json_build_object('title', l.title, 'variantTitle', CASE WHEN l.variant_title = 'Default Title' THEN '' ELSE coalesce(l.variant_title, '') END,
 		     'quantity', l.quantity, 'returned', x.returned, 'removed', x.removed, 'unitPrice', l.unit_price,
 		     'imageId', coalesce(v.image_id, (SELECT image_id FROM product_image WHERE product_id = l.product_id ORDER BY position LIMIT 1))) ORDER BY l.id), '[]')
@@ -147,6 +161,14 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 	}
 	if err != nil {
 		return out, err
+	}
+	shop, err := country.OfShop(ctx, s.pool)
+	if err != nil {
+		return out, err
+	}
+	out.Address = OrderAddress{Name: out.ShipTo.FullName(), Phone: phone.Format(out.ShipTo.Phone, shop), Lines: out.ShipTo.Lines()}
+	if out.ShipTo.Country != shop {
+		out.Address.Country = out.ShipTo.Country
 	}
 	return out, s.addReturns(ctx, &out)
 }

@@ -16,7 +16,7 @@ func TestDeliveryNeedsAFullAddress(t *testing.T) {
 	for _, missing := range []string{`"address1":"1 X",`, `"city":"HN",`} {
 		b.want(200, "PUT", path, strings.Replace(full, missing, "", 1)).decode(t, &q)
 		res := b.want(422, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total))
-		if !strings.Contains(res.body, "số nhà") {
+		if !strings.Contains(res.body, "Nhập đủ địa chỉ") {
 			t.Error(res.body)
 		}
 	}

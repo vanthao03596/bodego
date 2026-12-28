@@ -1,8 +1,9 @@
 import { RowLink } from '../../../../components/links'
 import { Badge } from '../../../../components/ui'
 import { customerStateLabels, customerStateTones } from '../../../../features/customers/model'
-import { formatCount, formatDate, formatPhone } from '../../../../lib/format'
+import { formatCount, formatDate } from '../../../../lib/format'
 import { amountCell, formatMoney } from '../../../../lib/money'
+import { formatPhone } from '../../../../lib/phone'
 import type { CustomerRow, CustomerSortKey } from '../../../../features/customers/model'
 import type { ListColumn } from '../../../../components/list'
 

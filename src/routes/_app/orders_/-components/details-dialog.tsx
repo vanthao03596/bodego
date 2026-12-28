@@ -5,13 +5,17 @@ import { z } from 'zod'
 
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
 import { FormCheckboxField, TextField, TextareaField } from '../../../../components/form-fields'
+import { shopRegion } from '../../../../lib/region'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { AddressFields } from '../../../../features/customers/address-fields'
 import {
   addressFormSchema,
+  askForPart,
   isSameAddress,
   missingFromAddress,
+  phoneFormSchema,
   toAddressForm,
+  toPhoneForm,
 } from '../../../../features/customers/model'
 import type { AddressForm } from '../../../../features/customers/model'
 import { ordersResource } from '../../../../features/orders/api'
@@ -19,7 +23,7 @@ import type { Order } from '../../../../features/orders/model'
 
 const formSchema = z.object({
   email: z.union([z.literal(''), z.email('Nhập địa chỉ email hợp lệ.')]),
-  phone: z.string().trim().max(30, 'Nhập tối đa 30 ký tự.'),
+  phone: phoneFormSchema,
   note: z.string().trim().max(1000, 'Nhập tối đa 1.000 ký tự.'),
   shippingAddress: addressFormSchema,
   separateBilling: z.boolean(),
@@ -44,7 +48,7 @@ const schemaFor = (order: Order) =>
       context.addIssue({
         code: 'custom',
         path: ['shippingAddress', field],
-        message: field === 'city' ? 'Nhập tỉnh, thành phố.' : 'Nhập số nhà và tên đường.',
+        message: askForPart(shippingAddress.country || shopRegion().region.country, field),
       })
     }
   })
@@ -64,7 +68,7 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
     schema,
     values: {
       email: order.email ?? '',
-      phone: order.phone ?? '',
+      phone: toPhoneForm(order.phone),
       note: order.note ?? '',
       shippingAddress: toAddressForm(order.shippingAddress),
       separateBilling: hasOwnBilling(order),

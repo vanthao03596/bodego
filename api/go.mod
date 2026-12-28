@@ -10,6 +10,7 @@ require (
 	github.com/exaring/otelpgx v0.14.0
 	github.com/jackc/pgx/v5 v5.14.0
 	github.com/microcosm-cc/bluemonday v1.0.27
+	github.com/nyaruka/phonenumbers v1.8.1
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/riverqueue/river v0.51.3
 	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.51.3

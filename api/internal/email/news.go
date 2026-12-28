@@ -8,8 +8,9 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/country"
-	"github.com/vanthao03596/bodego/api/internal/customer"
+	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 )
@@ -115,7 +116,7 @@ func (w *Worker) writePlaced(ctx context.Context, n news) (*letter, error) {
 		CreatedAt                                               time.Time
 		Subtotal, DiscountTotal, ShippingTotal, TaxTotal, Total int64
 		TaxIncluded                                             bool
-		Address                                                 customer.Address
+		Address                                                 address.Address
 		Pickup, Shipping                                        string
 		MinDays, MaxDays                                        *int
 	}](ctx, w.pool, `
@@ -179,8 +180,8 @@ func (w *Worker) writePlaced(ctx context.Context, n news) (*letter, error) {
 
 	if o.Pickup != "" {
 		l.Facts = append(l.Facts, row{Name: "Nhận hàng tại", Value: o.Pickup})
-	} else if where := join(", ", o.Address.Address1, o.Address.Ward, o.Address.City); where != "" {
-		l.Facts = append(l.Facts, row{Name: "Giao đến", Value: join(", ", join(" ", o.Address.LastName, o.Address.FirstName), readable(o.Address.Phone), where)})
+	} else if where := join(", ", o.Address.Lines()...); where != "" {
+		l.Facts = append(l.Facts, row{Name: "Giao đến", Value: join(", ", o.Address.FullName(), phone.Format(o.Address.Phone, n.Country), where)})
 	}
 	if o.Shipping != "" {
 		l.Facts = append(l.Facts, row{Name: "Cách giao", Value: join(", ", o.Shipping, arrival)})
@@ -299,15 +300,6 @@ func (w *Worker) writeReturn(ctx context.Context, n news) (*letter, error) {
 		l.Lists = append(l.Lists, list{Title: "Đổi lấy", Items: w.list(n, instead, false)})
 	}
 	return l, nil
-}
-
-// readable writes +84901234567 the way people do: 0901 234 567.
-func readable(phone string) string {
-	number, ok := strings.CutPrefix(phone, "+84")
-	if !ok || len(number) != 9 {
-		return phone
-	}
-	return "0" + number[:3] + " " + number[3:6] + " " + number[6:]
 }
 
 // join puts sep between the parts that aren't empty.

@@ -17,6 +17,8 @@ const place = z.object({ slug: z.string(), title: z.string(), imageId })
 export type Place = z.infer<typeof place>
 
 export const shopSchema = z.object({
+  /** ISO 3166-1. It delivers there, and phone numbers without a country code are from there. */
+  country: z.string(),
   /** Writes numbers as the shop's country does. The texts are Vietnamese everywhere. */
   locale: z.string(),
   currency: z.string(),
@@ -168,10 +170,15 @@ export const cartSchema = z.object({
     phone: z.string(),
     email: z.string(),
     address1: z.string(),
+    address2: z.string(),
     ward: z.string(),
     city: z.string(),
+    state: z.string(),
+    postcode: z.string(),
     note: z.string(),
   }),
+  /** What can't be right in details that were just sent. Those parts aren't in the cart. */
+  problems: z.array(z.object({ field: z.string(), message: z.string() })),
   count: z.number(),
   subtotal: money,
   discountTotal: money,
@@ -205,12 +212,12 @@ export const orderSchema = z.object({
   /** Where the customer hears about the order. Empty if nowhere. */
   email: z.string(),
   address: z.object({
-    first_name: z.string().default(''),
-    last_name: z.string().default(''),
-    phone: z.string().default(''),
-    address1: z.string().default(''),
-    ward: z.string().default(''),
-    city: z.string().default(''),
+    name: z.string(),
+    phone: z.string(),
+    /** The way they're written in its country. */
+    lines: z.array(z.string()),
+    /** Only if it isn't the shop's. */
+    country: z.string(),
   }),
   lines: z.array(
     z.object({
@@ -329,12 +336,32 @@ export const detailsSchema = z.object({
   /** Empty if they don't want to hear about the order. */
   email: z.string().max(200),
   address1: z.string().max(300),
+  address2: z.string().max(100),
   ward: z.string().max(100),
   city: z.string().max(100),
+  state: z.string().max(100),
+  postcode: z.string().max(20),
   note: z.string().max(1000),
   shippingId: z.number().int().min(0),
 })
 export type Details = z.infer<typeof detailsSchema>
+
+/** What an address has in the shop's country. */
+export const addressFormSchema = z.object({
+  country: z.string(),
+  rules: z.object({
+    /** Its parts in the order people write them: `{address1}\n{city}, {state} {postcode}`. */
+    format: z.string(),
+    /** The parts that every address has, besides the street. */
+    required: z.array(z.string()),
+    /** What a part is called there, such as `province` for the state. */
+    labels: z.record(z.string(), z.string()).default({}),
+    postcode: z.object({ pattern: z.string(), example: z.string() }).optional(),
+    /** What is stored, and another name if there is one: `['CA', 'California']`. */
+    states: z.array(z.array(z.string())).default([]),
+  }),
+})
+export type AddressForm = z.infer<typeof addressFormSchema>
 
 /** An answer that a customer can run into: it says what to do, next to the field it is about. */
 export interface Refusal {

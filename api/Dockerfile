@@ -6,6 +6,7 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY index.html tsconfig.json vite.config.js ./
 COPY src ./src
+COPY api/internal/address/countries.json ./api/internal/address/
 RUN pnpm exec vite build
 
 FROM golang:1.27-alpine AS api

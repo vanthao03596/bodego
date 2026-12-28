@@ -39,6 +39,7 @@ import {
   customerName,
   isSameAddress,
   toAddressForm,
+  toPhoneForm,
 } from '../../../features/customers/model'
 import type { AddressForm, Customer } from '../../../features/customers/model'
 import { allLocationsQuery } from '../../../features/inventory/api'
@@ -222,7 +223,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
       // Someone else may have been picked meanwhile.
       if (getValues('customer')?.id !== id) return
       setValue('email', customer.email ?? '')
-      setValue('phone', customer.phone ?? '')
+      setValue('phone', toPhoneForm(customer.phone))
       setValue('address', toAddressForm(customer.addresses[0] ?? null))
     } catch (error) {
       toast.error(`Không tải được địa chỉ: ${errorMessage(error)}`)
@@ -235,7 +236,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
     if (!customer) return
     const { email, phone, address } = getValues()
     if (email === (customer.email ?? '')) setValue('email', '')
-    if (phone === (customer.phone ?? '')) setValue('phone', '')
+    if (phone === toPhoneForm(customer.phone)) setValue('phone', '')
     if (addresses.some((saved) => isSameAddress(toAddressForm(saved), address))) {
       setValue('address', toAddressForm(null))
     } else if (
@@ -250,7 +251,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
   const pickNewCustomer = (customer: Customer) => {
     setValue('customer', { id: customer.id, name: customerName(customer) }, { shouldDirty: true })
     setValue('email', customer.email ?? '')
-    setValue('phone', customer.phone ?? '')
+    setValue('phone', toPhoneForm(customer.phone))
     if (!getValues('address.last_name') && !getValues('address.first_name')) {
       setValue('address.last_name', customer.lastName ?? '')
       setValue('address.first_name', customer.firstName ?? '')
@@ -420,8 +421,12 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   items={({ items }) => items}
                   option={(customer) => ({
                     key: String(customer.id),
-                    label: customer.name || customer.email || customer.phone || 'Khách hàng',
-                    detail: customer.phone ?? customer.email ?? undefined,
+                    label:
+                      customer.name ||
+                      customer.email ||
+                      toPhoneForm(customer.phone) ||
+                      'Khách hàng',
+                    detail: toPhoneForm(customer.phone) || customer.email || undefined,
                   })}
                   onPick={(customer) => void pickCustomer(customer.id, customer.name)}
                   create={
@@ -639,7 +644,7 @@ function ShippingOptions({
     return (
       <p className="text-sm text-muted-foreground">
         {addressed
-          ? 'Không có phương thức nào giao đến địa chỉ này. Kiểm tra tỉnh, thành phố hoặc cài đặt vận chuyển.'
+          ? 'Không có phương thức nào giao đến địa chỉ này. Kiểm tra địa chỉ hoặc cài đặt vận chuyển.'
           : 'Nhập địa chỉ giao hàng để xem phương thức vận chuyển.'}
       </p>
     )

@@ -44,6 +44,8 @@ internal/regional/   the shop's country, currency, time zone and date format
 internal/returns/    how long customers may return something, and whether they can ask on the website
 internal/clock/      reads the time zone, for whatever counts days
 internal/country/    the countries a shop can be in, and how amounts are written there
+internal/address/    what an address has in each country, and how it's written on a parcel
+internal/phone/      phone numbers of every country
 internal/dashboard/  the numbers on the first page, and the reports
 internal/staff/      who may sign in, and their roles
 internal/listing/    each person's saved tabs and columns
@@ -62,6 +64,8 @@ internal/postgres/   connection pool, migrations and test databases
 - **Orders made in the panel keep who made them** (`orders.staff_id` and `staff_name`), for the sales by staff: `store.CheckoutDraft` fills them in, once. They are empty when the customer ordered, and stay when the account is deleted.
 - **Whether prices include VAT, and its rate, is up to the shop** (`tax_setting`, one row). An order keeps which of the two it was placed with (`orders.tax_included`): `tax_total` is then the part of `total` that is VAT, on delivery too. For sales without VAT, use the view `order_line_sales`, and `refund_line.amount` for what a customer gets back.
 - **Times are moments, stored in UTC** (`timestamptz`). Which day one belongs to depends on the shop's time zone (`regional_setting`, one row, Vietnam by default), so read it with `clock.Zone` on every request instead of using the server's or the database's own day. The panel and the website show times in it too, wherever they are opened. A day without a time, such as `expected_on`, is a `date` and never shifts.
+- **An address goes by its own country**, not by the shop's: which parts it has and needs, what they are called, the states to choose from, the postal code and the order of the names. All of that is in `internal/address/countries.json`, which the panel reads too and the website gets from `/v1/store/address-form`; other countries have a plain form. `address.Address.Tidy` writes an address the way it's stored: a state as it's printed on a parcel (`CA`), a phone number with its country code. Anything that takes an address has to call it.
+- **Shipping zones and reports go by `address_place`**, an SQL function: the state or, where addresses have none, the city, which in Vietnam is the province. `shipping_zone_region.city` has the same.
 - **A purchase order moves no stock.** Placing it (`place_purchase_order`) makes one transfer from the supplier, and `receive_transfer` takes in what arrives, in as many parts as it takes. Units that are refused go into no stock, and only a supplier can send more than the transfer says.
 - **Receiving from a purchase order changes what a product costs** (`inventory_item.unit_cost`): the average of what was in stock and what arrived, by quantity. What arrived counts without VAT, whether the unit costs were entered with it (`purchase_order.tax_included`) or not, unless the order has `tax_in_cost`, and with its share of the order's charges, by value. `transfer_receipt_line` keeps the cost before and after.
 - **Running out** means that the stock lasts less than 14 days at the speed of the last 30, **idle** that nobody bought it for 60 days (`internal/inventory/health.go`).

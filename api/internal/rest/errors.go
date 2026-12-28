@@ -110,7 +110,7 @@ var business = map[string]explanation{
 	"CART_EXPIRED":                {409, "Đơn nháp này đã hết hạn."},
 	"CART_CHANGED":                {409, "Sản phẩm trong đơn đã thay đổi. Kiểm tra lại đơn rồi thử lại."},
 	"CONTACT_REQUIRED":            {422, "Nhập email hoặc số điện thoại."},
-	"ADDRESS_REQUIRED":            {422, "Nhập địa chỉ giao hàng, có số nhà, tên đường và tỉnh, thành phố."},
+	"ADDRESS_REQUIRED":            {422, "Nhập đủ địa chỉ giao hàng."},
 	"SHIPPING_REQUIRED":           {422, "Chọn phương thức vận chuyển."},
 	"ITEM_UNAVAILABLE":            {409, "Một sản phẩm chưa mở bán, hoặc chưa bán trên kênh này."},
 	"PRICE_CHANGED":               {409, "Giá đã thay đổi. Kiểm tra tổng tiền mới rồi thử lại."},

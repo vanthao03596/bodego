@@ -3,7 +3,6 @@ package customer
 import (
 	"context"
 	"crypto/sha256"
-	"fmt"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -11,19 +10,23 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/country"
+	"github.com/vanthao03596/bodego/api/internal/phone"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
-// Without auth.ContactsView people see 09••••4567 in place of a phone number.
+// Without auth.ContactsView people see phone.Mask in place of a phone number.
 // Whoever may edit contact details has that permission, so what they save is
 // never a masked value.
 
-const dots = "••••"
+const dots = phone.Dots
 
 // HidePhone masks the number in place when the logged-in user may not see it.
-func HidePhone(ctx context.Context, phone *string) {
-	if phone != nil && *phone != "" && !auth.Can(ctx, auth.ContactsView) {
-		*phone = maskPhone(*phone)
+func HidePhone(ctx context.Context, number *string) {
+	if number != nil && *number != "" && !auth.Can(ctx, auth.ContactsView) {
+		*number = phone.Mask(*number)
 	}
 }
 
@@ -44,27 +47,18 @@ func HideName(ctx context.Context, name *string) {
 	}
 }
 
-// HideAddress leaves the names, the ward and the city.
-func HideAddress(ctx context.Context, address *Address) {
-	if address == nil || auth.Can(ctx, auth.ContactsView) {
+// HideAddress leaves the names and the parts that many people share: the ward, the city and the state.
+func HideAddress(ctx context.Context, a *address.Address) {
+	if a == nil || auth.Can(ctx, auth.ContactsView) {
 		return
 	}
-	HidePhone(ctx, &address.Phone)
-	if address.Address1 != "" {
-		address.Address1 = dots
+	HidePhone(ctx, &a.Phone)
+	// A postal code can be of a single building.
+	for _, part := range []*string{&a.Address1, &a.Address2, &a.Postcode} {
+		if *part != "" {
+			*part = dots
+		}
 	}
-}
-
-func maskPhone(phone string) string {
-	digits := PhoneSearch(strings.Replace(phone, "+84", "0", 1))
-	if !strings.HasPrefix(digits, "+") {
-		digits = "0" + digits
-	}
-	r := []rune(digits)
-	if len(r) < 9 {
-		return dots
-	}
-	return string(r[:2]) + dots + string(r[len(r)-4:])
 }
 
 func maskEmail(email string) string {
@@ -81,7 +75,9 @@ func HideNote(ctx context.Context, note *string) {
 	}
 }
 
-var contactPattern = regexp.MustCompile(`(?:\+?84|0)(?:[ .()-]*[0-9]){8,10}|[^\s@]+@[^\s@]+\.[^\s@]+`)
+// Numbers of other countries than Vietnam have a plus or at least eight digits. A point or a comma in one
+// makes it an amount.
+var contactPattern = regexp.MustCompile(`(?:\+?84|0)(?:[ .()-]*[0-9]){8,10}|(?:\+|\b)[0-9](?:[ ()-]*[0-9]){7,14}|[^\s@]+@[^\s@]+\.[^\s@]+`)
 
 // HideContacts takes the phone numbers and email addresses out of a text about
 // a product, such as why it came back. The rest is needed to handle it.
@@ -91,18 +87,22 @@ func HideContacts(ctx context.Context, text *string) {
 	}
 }
 
-// CheckAddresses refuses a phone number that can't be one, and masked values that
-// were loaded by a page that was open while the person's role changed.
-func CheckAddresses(addresses ...*Address) error {
+// TidyAddresses writes addresses the way they're stored. It refuses what can't be right in their country, and
+// masked values that were loaded by a page that was open while the person's role changed.
+func TidyAddresses(ctx context.Context, db rest.DB, addresses ...*address.Address) error {
+	shop, err := country.OfShop(ctx, db)
+	if err != nil {
+		return err
+	}
 	for _, a := range addresses {
 		if a == nil {
 			continue
 		}
-		if strings.Contains(a.Phone, dots) || strings.Contains(a.Address1, dots) {
+		if strings.Contains(a.Phone+a.Address1+a.Address2+a.Postcode, dots) {
 			return huma.Error422UnprocessableEntity("Địa chỉ này đang bị che bớt nên không lưu được. Tải lại trang rồi thử lại.")
 		}
-		if _, err := NormalizePhone(a.Phone); err != nil {
-			return huma.Error422UnprocessableEntity("Số điện thoại trong địa chỉ không đúng. Nhập ví dụ 0901 234 567.")
+		if problems := a.Tidy(shop); len(problems) > 0 {
+			return huma.Error422UnprocessableEntity("Địa chỉ chưa đúng. " + problems[0].Message)
 		}
 	}
 	return nil
@@ -141,15 +141,23 @@ func countLookup(ctx context.Context, pool *pgxpool.Pool, contact string) error 
 // ContactSearch makes the arguments that ContactMatches uses.
 func ContactSearch(ctx context.Context, pool *pgxpool.Pool, q string) (pgx.NamedArgs, error) {
 	q = strings.TrimSpace(q)
-	args := pgx.NamedArgs{"contacts": auth.Can(ctx, auth.ContactsView), "phone": PhoneSearch(q), "full_phone": "", "full_email": ""}
-	if phone, err := NormalizePhone(q); err == nil && phone != "" {
-		args["full_phone"] = strings.TrimPrefix(phone, "+84")
+	shop, err := country.OfShop(ctx, pool)
+	if err != nil {
+		return nil, err
 	}
+	number, email := phone.Find(q, shop), ""
 	if ValidEmail(q) {
-		args["full_email"] = strings.ToLower(q)
+		email = strings.ToLower(q)
 	}
-	if contact := fmt.Sprint(args["full_phone"], args["full_email"]); contact != "" && !auth.Can(ctx, auth.ContactsView) {
-		return args, countLookup(ctx, pool, contact)
+	args := pgx.NamedArgs{"contacts": auth.Can(ctx, auth.ContactsView), "phone": number.Part, "full_phones": number.Whole, "full_email": email}
+	if auth.Can(ctx, auth.ContactsView) {
+		return args, nil
+	}
+	if len(number.Whole) > 0 {
+		return args, countLookup(ctx, pool, number.Whole[0])
+	}
+	if email != "" {
+		return args, countLookup(ctx, pool, email)
 	}
 	return args, nil
 }
@@ -164,7 +172,7 @@ func ContactMatches(emails, phones []string) string {
 	}
 	for _, phone := range phones {
 		digits := `translate(` + phone + `, ' .-', '')`
-		or = append(or, `(@contacts AND @phone <> '' AND strpos(`+digits+`, @phone) > 0) OR (@full_phone <> '' AND regexp_replace(`+digits+`, '^(\+84|0)', '') = @full_phone)`)
+		or = append(or, `(@contacts AND @phone <> '' AND strpos(`+digits+`, @phone) > 0) OR `+digits+` = ANY (@full_phones::text[])`)
 	}
 	return `coalesce(` + strings.Join(or, " OR ") + `, false)`
 }

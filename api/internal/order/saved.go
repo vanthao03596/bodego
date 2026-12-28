@@ -9,6 +9,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/vanthao03596/bodego/api/internal/activity"
+	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/rest"
@@ -28,21 +29,21 @@ type CartRow struct {
 
 // SavedDraft is everything that was entered in a draft or a cart.
 type SavedDraft struct {
-	ID               string            `json:"id"`
-	Draft            bool              `json:"draft" doc:"False for a customer's own cart: copy it to a new draft, it can't be changed."`
-	CustomerID       *int64            `json:"customerId"`
-	CustomerName     string            `json:"customerName"`
-	Email            string            `json:"email"`
-	Phone            string            `json:"phone"`
-	Address          *customer.Address `json:"address"`
-	BillingAddress   *customer.Address `json:"billingAddress"`
-	ChannelID        *int64            `json:"channelId"`
-	PickupLocationID *int64            `json:"pickupLocationId"`
-	ShippingMethodID *int64            `json:"shippingMethodId"`
-	PaymentMethod    string            `json:"paymentMethod"`
-	Note             string            `json:"note"`
-	Codes            []string          `json:"codes" nullable:"false"`
-	Lines            []SavedLine       `json:"lines" nullable:"false"`
+	ID               string           `json:"id"`
+	Draft            bool             `json:"draft" doc:"False for a customer's own cart: copy it to a new draft, it can't be changed."`
+	CustomerID       *int64           `json:"customerId"`
+	CustomerName     string           `json:"customerName"`
+	Email            string           `json:"email"`
+	Phone            string           `json:"phone"`
+	Address          *address.Address `json:"address"`
+	BillingAddress   *address.Address `json:"billingAddress"`
+	ChannelID        *int64           `json:"channelId"`
+	PickupLocationID *int64           `json:"pickupLocationId"`
+	ShippingMethodID *int64           `json:"shippingMethodId"`
+	PaymentMethod    string           `json:"paymentMethod"`
+	Note             string           `json:"note"`
+	Codes            []string         `json:"codes" nullable:"false"`
+	Lines            []SavedLine      `json:"lines" nullable:"false"`
 }
 
 // SavedLine is one product in a SavedDraft.
@@ -59,7 +60,7 @@ type draftID struct {
 	ID string `path:"id" format:"uuid"`
 }
 
-const cartCustomer = `nullif(concat_ws(' ', k.last_name, k.first_name), '')`
+var cartCustomer = `nullif(` + address.FullNameSQL("k.last_name", "k.first_name") + `, '')`
 
 // cartLines adds up the products of a cart "c", as "l".
 var cartLines = `CROSS JOIN LATERAL (SELECT coalesce(sum(x.quantity), 0) AS item_count,
@@ -87,7 +88,7 @@ func registerSavedDrafts(api huma.API, h handlers) {
 		}
 		args["kind"] = in.Kind
 		page, err := rest.Find[CartRow](ctx, h.pool, in.ListQuery, rest.List{
-			SQL: `SELECT c.id::text AS id, c.draft, coalesce(` + cartCustomer + `, nullif(concat_ws(' ', c.shipping_address->>'last_name', c.shipping_address->>'first_name'), ''), c.email, c.phone, '') AS customer,
+			SQL: `SELECT c.id::text AS id, c.draft, coalesce(` + cartCustomer + `, nullif(` + address.FullNameSQL("c.shipping_address->>'last_name'", "c.shipping_address->>'first_name'") + `, ''), c.email, c.phone, '') AS customer,
 				coalesce(c.phone, c.email, k.phone, k.email, '') AS contact, h.name AS channel, l.item_count, l.subtotal, c.updated_at
 				FROM cart c LEFT JOIN customer k ON k.id = c.customer_id LEFT JOIN channel h ON h.id = c.channel_id
 				` + cartLines + `

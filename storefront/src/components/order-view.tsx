@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { formatPhone } from '../lib/format'
+import { formatCountry } from '../lib/format'
 import type { Order } from '../lib/shop'
 import { useDates, useMoney } from '../lib/use-shop'
 import { Row, TaxIncluded } from './cart-drawer'
@@ -67,16 +67,15 @@ export function OrderItems({ order }: { order: Order }) {
   )
 }
 
-/** Where it goes. Someone who looked the order up only sees the ward and the city. */
+/** Where it goes. Someone who looked the order up doesn't see the name, the phone and the street. */
 export function OrderAddress({ address }: { address: Order['address'] }) {
-  const who = [`${address.last_name} ${address.first_name}`.trim(), formatPhone(address.phone)]
-  const where = [address.address1, address.ward, address.city].filter(Boolean)
-  if (where.length === 0) return null
+  const { name, phone, lines, country } = address
+  if (lines.length === 0) return null
   return (
     <section>
       <h2 className="font-semibold">Giao đến</h2>
-      {who.some(Boolean) && <p>{who.filter(Boolean).join(', ')}</p>}
-      <p>{where.join(', ')}</p>
+      {(name || phone) && <p>{[name, phone].filter(Boolean).join(', ')}</p>}
+      <p>{[...lines, country && formatCountry(country)].filter(Boolean).join(', ')}</p>
     </section>
   )
 }

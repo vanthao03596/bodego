@@ -29,6 +29,7 @@ import type { ReturnReasonRow, ReturnRow, ReturnSortKey } from '../../../feature
 import { ReportTabs } from '../../../features/reports/report-tabs'
 import {
   everything,
+  isUseful,
   ordersBehind,
   subjectHeaders,
   subjectName,
@@ -107,7 +108,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
       />
       <div className="space-y-3">
         <ReportTabs>
-          {returnSubjects.map((subject) => tab(subjectHeaders[subject], subject))}
+          {returnSubjects.filter(isUseful).map((subject) => tab(subjectHeaders[subject], subject))}
           {tab('Thời gian', 'week', byTime)}
           {tab('Lý do', 'reason')}
         </ReportTabs>

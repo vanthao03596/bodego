@@ -101,6 +101,9 @@ layout has the auth guard and the app shell. The Vite plugin generates
   `parseMoney` reads what people type and paste, whichever country writes it that way: "1,234.50"
   and "1.234,50" are the same. "1.500" isn't clear where the currency has cents and the country
   writes 1.50, so forms refuse it and show an example.
+- Phone numbers and addresses come the way they're stored: `+6581234567`, the state `CA`. Show them
+  with `formatPhone` and `addressLines`, and take them with `phoneFormSchema`, `addressFormSchema` and
+  `AddressFields`, which know what each country has.
 
 Every response is validated with a Zod schema. When the backend sends something
 else, the request fails with a readable message and the details are logged to

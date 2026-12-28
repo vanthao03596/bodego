@@ -39,6 +39,10 @@ the shipping zones.
   always worked out by the API; the order is refused if the total on the screen is out of date.
 - `/don-hang/{cart ID}` shows an order to whoever has the address, which can't be guessed.
   `/tra-cuu-don` needs the order's number and the phone number, and leaves out the name and the street.
+- The checkout has the parts of an address that the shop's country has, in the order people there write
+  them (`src/lib/address.ts`). In Vietnam customers choose the province and the ward from a list. The
+  API checks the phone number and the postal code when a field is left, and says so in the cart's
+  `problems`.
 - The checkout asks for an email address, which nobody has to fill in, once the API has a mail server
   (`SMTP_HOST`). The API then sends the emails about the order; their links and photos point here.
 - On both pages customers can ask to return or exchange what they got, as long as the shop's days for

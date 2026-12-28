@@ -81,8 +81,9 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 - VAT included in prices, added on top, or none
 - Search that finds "áo khoác" when someone types "ao khoac"
 
-A shop in another country can choose it in the settings: prices, the time zone and dates follow. See
-[what's missing](#not-there-yet) for that.
+A shop in another country can choose it in the settings: prices, the time zone and dates follow, and
+so do the parts of an address, phone numbers and the order of names. Delivery is priced by state, or
+by city where addresses have no states. See [what's missing](#not-there-yet) for that.
 
 ## How it's built
 
@@ -133,8 +134,7 @@ Leave `PAYMENT_GATEWAY` empty in a live shop: the only one so far is a fake one,
 - Online payment through a real provider, and bank transfers that confirm themselves
 - Delivery companies such as GHN and GHTK: staff enter the tracking numbers
 - Electronic invoices
-- Shops outside Vietnam: the checkout still asks for a Vietnamese address and phone number, and all
-  texts are Vietnamese
+- Shops outside Vietnam: all texts are Vietnamese, and there is one tax rate, called VAT
 - Size charts and reviews on the website
 
 ## Contributing
@@ -146,4 +146,6 @@ the checks that every pull request has to pass. The [API](api/README.md) and the
 ## License
 
 [MIT](LICENSE). The agent skills in `.agents/skills` come from other projects and belong to their
-authors.
+authors. How addresses are written (`api/internal/address/countries.json`) was made from
+[Google's address data](https://github.com/google/libaddressinput), which is under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and changed since.

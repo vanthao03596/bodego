@@ -1,13 +1,6 @@
 import { expect, test } from 'vitest'
 
-import {
-  emailProblem,
-  formatMinutes,
-  formatPhone,
-  howLong,
-  percentOff,
-  phoneProblem,
-} from './format'
+import { emailProblem, formatMinutes, howLong, percentOff, phoneProblem } from './format'
 import { listInput, listingSearch, readChoices, writeChoices } from './listing-search'
 
 test('how much less something costs', () => {
@@ -25,15 +18,16 @@ test('how long there is to pay', () => {
 })
 
 test('phone numbers', () => {
-  expect(phoneProblem('0901 234 567')).toBeUndefined()
-  expect(phoneProblem('+84 901.234.567')).toBeUndefined()
-  expect(phoneProblem('0901 23')).toBe('Số điện thoại còn thiếu 4 số.')
-  expect(phoneProblem('09012345678')).toBe('Số điện thoại thừa 1 số.')
-  expect(phoneProblem('024 3825 1234')).toBeUndefined()
-  expect(phoneProblem('024 3825 123')).toBe('Số điện thoại còn thiếu 1 số.')
-  expect(phoneProblem('0123456789')).toBe('Không có đầu số này. Kiểm tra lại số điện thoại.')
-  expect(phoneProblem('090a234567')).toBe('Số điện thoại chỉ có chữ số.')
-  expect(formatPhone('+84901234567')).toBe('0901 234 567')
+  expect(phoneProblem('0901 234 567', 'VN')).toBeUndefined()
+  expect(phoneProblem('+84 901.234.567', 'VN')).toBeUndefined()
+  expect(phoneProblem('0901 23', 'VN')).toBe('Số điện thoại còn thiếu 4 số.')
+  expect(phoneProblem('09012345678', 'VN')).toBe('Số điện thoại thừa 1 số.')
+  expect(phoneProblem('024 3825 1234', 'VN')).toBeUndefined()
+  expect(phoneProblem('024 3825 123', 'VN')).toBe('Số điện thoại còn thiếu 1 số.')
+  expect(phoneProblem('0123456789', 'VN')).toBe('Không có đầu số này. Kiểm tra lại số điện thoại.')
+  expect(phoneProblem('090a234567', 'VN')).toBe('Số điện thoại chỉ có chữ số.')
+  expect(phoneProblem('8123 4567', 'SG')).toBeUndefined()
+  expect(phoneProblem(' ', 'SG')).toBe('Nhập số điện thoại để shop gọi khi giao.')
 })
 
 test('email addresses', () => {

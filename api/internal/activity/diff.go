@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/vanthao03596/bodego/api/internal/address"
 )
 
 // Change is one difference between a record before and after.
@@ -142,7 +144,7 @@ func partsOf(value any) ([]part, bool) {
 		case string:
 			parts[i] = part{key: e, name: e}
 		case map[string]any:
-			name := titleOf(e)
+			name := titleOf(e, "")
 			if variant, ok := e["variantTitle"].(string); ok {
 				name = variant
 			}
@@ -192,8 +194,8 @@ func isEmpty(value any) bool {
 	return false
 }
 
-// titleOf is what people call the record. A customer may have none.
-func titleOf(fields map[string]any) string {
+// titleOf is what people call the record, in the shop's country. A customer may have none.
+func titleOf(fields map[string]any, shop string) string {
 	for _, field := range []string{"title", "name", "label"} {
 		if text, _ := fields[field].(string); text != "" {
 			return text
@@ -201,5 +203,5 @@ func titleOf(fields map[string]any) string {
 	}
 	last, _ := fields["lastName"].(string)
 	first, _ := fields["firstName"].(string)
-	return strings.TrimSpace(last + " " + first)
+	return address.Address{FirstName: first, LastName: last, Country: shop}.FullName()
 }
