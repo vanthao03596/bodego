@@ -28,13 +28,14 @@ type service struct {
 	lookups  *limiter
 	// How long customers have to pay in advance before the order is cancelled. 0 = as long as they like.
 	payWithin time.Duration
+	emails    bool // Whether customers with an email address hear about their order.
 }
 
 // Register adds the storefront's routes. channel is the name of the sales
 // channel that the website is. Orders to be paid in advance are cancelled after
-// payWithin; 0 is never.
-func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, channel string, payWithin time.Duration) {
-	s := &service{pool: pool, shop: shop, currency: currency, channel: channel, lookups: newLimiter(), payWithin: payWithin}
+// payWithin; 0 is never. emails says whether customers with an email address hear about their order.
+func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, currency, channel string, payWithin time.Duration, emails bool) {
+	s := &service{pool: pool, shop: shop, currency: currency, channel: channel, lookups: newLimiter(), payWithin: payWithin, emails: emails}
 	s.registerProducts(api)
 	s.registerCart(api)
 	s.registerOrders(api)

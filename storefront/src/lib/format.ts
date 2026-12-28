@@ -47,3 +47,12 @@ export function phoneProblem(text: string) {
   if (!/^0[235789]/.test(number)) return 'Không có đầu số này. Kiểm tra lại số điện thoại.'
   return undefined
 }
+
+/** What's wrong with an email address, or undefined if it could be one. Nobody has to leave one. */
+export function emailProblem(text: string) {
+  const address = text.trim()
+  if (!address || /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(address)) return undefined
+  return address.includes('@')
+    ? 'Email này chưa đúng. Sửa lại hoặc để trống.'
+    : 'Email còn thiếu @. Sửa lại hoặc để trống.'
+}

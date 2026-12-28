@@ -33,9 +33,17 @@ type Shipment struct {
 }
 
 // Fulfill ghi nhận một kiện đã giao cho bên vận chuyển, trả về fulfillment.id.
-func (s *Store) Fulfill(ctx context.Context, key string, p Shipment, actorID int64) (int64, error) {
-	return s.call(ctx, `SELECT fulfill_order($1, nullif($2, '')::uuid, $3::jsonb, nullif($4, ''), nullif($5, ''), nullif($6::bigint, 0))`,
-		p.FulfillmentOrderID, key, list(p.Items), p.Carrier, p.TrackingNumber, actorID)
+func (s *Store) Fulfill(ctx context.Context, key string, p Shipment, actorID int64) (id int64, err error) {
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		var orderID int64
+		if err := tx.QueryRow(ctx, `SELECT fulfill_order($1, nullif($2, '')::uuid, $3::jsonb, nullif($4, ''), nullif($5, ''), nullif($6::bigint, 0)),
+			(SELECT order_id FROM fulfillment_order WHERE id = $1)`,
+			p.FulfillmentOrderID, key, list(p.Items), p.Carrier, p.TrackingNumber, actorID).Scan(&id, &orderID); err != nil {
+			return err
+		}
+		return s.tell(ctx, tx, orderID)
+	})
+	return id, businessError(err)
 }
 
 // SetDelivery ghi kiện hàng ra sao sau khi gửi: in_transit, delivered hoặc refused. Khách không nhận thì tự mở phiếu trả cho cả kiện.
@@ -120,7 +128,7 @@ func (s *Store) ApproveReturn(ctx context.Context, returnID int64, shippingFee *
 			_, err = tx.Exec(ctx, `UPDATE order_return SET shipping_fee = $2 WHERE id = $1 AND status = 'requested'`, returnID, *shippingFee)
 		}
 		if err == nil {
-			_, err = tx.Exec(ctx, `SELECT answer_return($1, true, NULL, nullif($2::bigint, 0))`, returnID, actorID)
+			err = s.answer(ctx, tx, returnID, true, "", actorID)
 		}
 		return err
 	}))
@@ -128,7 +136,18 @@ func (s *Store) ApproveReturn(ctx context.Context, returnID int64, shippingFee *
 
 // DeclineReturn từ chối phiếu trả mà khách xin.
 func (s *Store) DeclineReturn(ctx context.Context, returnID int64, reason string, actorID int64) error {
-	return s.do(ctx, `SELECT answer_return($1, false, nullif($2, ''), nullif($3::bigint, 0))`, returnID, reason, actorID)
+	return businessError(pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		return s.answer(ctx, tx, returnID, false, reason, actorID)
+	}))
+}
+
+func (s *Store) answer(ctx context.Context, tx pgx.Tx, returnID int64, approve bool, reason string, actorID int64) error {
+	var orderID int64
+	if err := tx.QueryRow(ctx, `SELECT answer_return($1, $2, nullif($3, ''), nullif($4::bigint, 0)), (SELECT order_id FROM order_return WHERE id = $1)`,
+		returnID, approve, reason, actorID).Scan(nil, &orderID); err != nil {
+		return err
+	}
+	return s.tell(ctx, tx, orderID)
 }
 
 // AddItem thêm món vào đơn đã đặt, theo giá hiện tại và không giảm giá. Trả về order_line.id.

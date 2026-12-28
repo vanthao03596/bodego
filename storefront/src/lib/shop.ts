@@ -32,6 +32,8 @@ export const shopSchema = z.object({
   returnDays: z.number(),
   /** Whether customers can ask for that on the page of their order. */
   returnsOnline: z.boolean(),
+  /** Whether customers who leave an email address hear about their order there. */
+  emails: z.boolean(),
   categories: z.array(place),
   collections: z.array(place),
   deliveries: z.array(
@@ -160,6 +162,7 @@ export const cartSchema = z.object({
   details: z.object({
     name: z.string(),
     phone: z.string(),
+    email: z.string(),
     address1: z.string(),
     ward: z.string(),
     city: z.string(),
@@ -195,6 +198,8 @@ export const orderSchema = z.object({
   due: money,
   /** The order is cancelled if it isn't paid by then. Null if it won't be. */
   payBy: z.string().nullable(),
+  /** Where the customer hears about the order. Empty if nowhere. */
+  email: z.string(),
   address: z.object({
     first_name: z.string().default(''),
     last_name: z.string().default(''),
@@ -317,6 +322,8 @@ export type ReturnRequest = z.infer<typeof returnRequestSchema>
 export const detailsSchema = z.object({
   name: z.string().max(150),
   phone: z.string().max(30),
+  /** Empty if they don't want to hear about the order. */
+  email: z.string().max(200),
   address1: z.string().max(300),
   ward: z.string().max(100),
   city: z.string().max(100),

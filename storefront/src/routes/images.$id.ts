@@ -9,7 +9,11 @@ export const Route = createFileRoute('/images/$id')({
     handlers: {
       GET: async ({ params, request }) => {
         if (!z.uuid().safeParse(params.id).success) return new Response(null, { status: 404 })
-        const image = await fetch(`${apiUrl()}/images/${params.id}`, { signal: request.signal })
+        // Emails ask for the small one.
+        const thumb = new URL(request.url).searchParams.get('size') === 'thumb'
+        const image = await fetch(`${apiUrl()}/images/${params.id}${thumb ? '?size=thumb' : ''}`, {
+          signal: request.signal,
+        })
         if (!image.ok) {
           return new Response(null, { status: image.status === 404 ? 404 : 502 })
         }

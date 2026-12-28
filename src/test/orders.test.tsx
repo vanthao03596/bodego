@@ -228,6 +228,28 @@ describe('an order', () => {
     })
   })
 
+  it('says which emails the customer got, and which not', async () => {
+    const email = (id: number, type: string, about: string) => ({
+      id,
+      type,
+      actor: null,
+      payload: { event: 1, about, to: 'mai@example.com' },
+      createdAt: '2026-01-02T00:00:00Z',
+    })
+    api.on['GET /v1/orders/1'] = () => ({
+      ...order,
+      events: [
+        email(3, 'order_email_failed', 'order_fulfillment_success'),
+        email(2, 'order_email_sent', 'order_placed'),
+      ],
+    })
+    await openApp('/orders/1')
+    await screen.findByText('Đã gửi email xác nhận đơn tới mai@example.com')
+    expect(screen.getByText(/^Không gửi/).textContent).toBe(
+      'Không gửi được email báo đã gửi hàng tới mai@example.com',
+    )
+  })
+
   it('shows a viewer the order without the buttons', async () => {
     api.signedIn = staff(9, 'Vera', 'viewer')
     await openApp('/orders/1')

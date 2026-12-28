@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible'
-import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
 import { Textarea } from '@ui-sdk/react/textarea'
@@ -13,7 +13,7 @@ import { useCart } from '../../components/cart-provider'
 import { BackIcon } from '../../components/icons'
 import { Photo } from '../../components/photo'
 import { Message } from '../../components/problem-page'
-import { formatFee, formatMoney, phoneProblem } from '../../lib/format'
+import { emailProblem, formatFee, formatMoney, phoneProblem } from '../../lib/format'
 import { pageHead } from '../../lib/head'
 import { sameQuantities, withAsked } from '../../lib/line-changes'
 import type { Asked } from '../../lib/line-changes'
@@ -66,14 +66,15 @@ function CheckoutPage() {
   )
 }
 
-type Name = 'name' | 'phone' | 'city' | 'ward' | 'address1'
+type Name = 'name' | 'phone' | 'email' | 'city' | 'ward' | 'address1'
 type Problems = Partial<Record<Name, string>>
-const order: Array<Name> = ['name', 'phone', 'city', 'ward', 'address1']
+const order: Array<Name> = ['name', 'phone', 'email', 'city', 'ward', 'address1']
 
 function check(details: Details): Problems {
   const found: Problems = {
     name: details.name.trim() ? undefined : 'Nhập họ tên người nhận.',
     phone: phoneProblem(details.phone),
+    email: emailProblem(details.email),
     city: details.city ? undefined : 'Chọn tỉnh, thành phố.',
     ward: details.ward ? undefined : 'Chọn phường, xã.',
     address1: details.address1.trim() ? undefined : 'Nhập số nhà và tên đường.',
@@ -82,7 +83,7 @@ function check(details: Details): Problems {
 }
 
 function Checkout({ cart }: { cart: Cart }) {
-  const { site } = useShop()
+  const { site, shop } = useShop()
   const { arrival } = useDates()
   const { asked, save, settle, refresh, clear, busy, notice } = useCart()
   const navigate = useNavigate()
@@ -118,6 +119,7 @@ function Checkout({ cart }: { cart: Cart }) {
       ...now,
       name: typed('name') || now.name,
       phone: typed('phone') || now.phone,
+      email: typed('email') || now.email,
       address1: typed('address1') || now.address1,
       note: typed('note') || now.note,
     }))
@@ -230,6 +232,24 @@ function Checkout({ cart }: { cart: Cart }) {
                 keep({})
               }}
             />
+            {shop.emails && (
+              <TextField
+                name="email"
+                label="Email"
+                optional
+                hint="Shop báo vào đây khi nhận đơn và khi gửi hàng."
+                error={errorOf('email')}
+                type="email"
+                autoComplete="email"
+                maxLength={200}
+                value={details.email}
+                onChange={(event) => set({ email: event.target.value })}
+                onBlur={() => {
+                  if (details.email) leave('email')
+                  keep({})
+                }}
+              />
+            )}
           </Step>
           <Step title="Địa chỉ nhận hàng">
             <PlaceFields
@@ -257,8 +277,7 @@ function Checkout({ cart }: { cart: Cart }) {
             />
             <Field data-name="note">
               <FieldLabel>
-                Ghi chú cho người giao{' '}
-                <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
+                Ghi chú cho người giao <Optional />
               </FieldLabel>
               <Textarea
                 rows={2}
@@ -406,18 +425,25 @@ function Step({ title, id, children }: { title: string; id?: string; children: R
 interface TextFieldProps extends ComponentProps<typeof Input> {
   name: Name
   label: string
+  optional?: boolean
+  hint?: string
   error?: string
 }
 
-function TextField({ name, label, error, ...input }: TextFieldProps) {
+function TextField({ name, label, optional, hint, error, ...input }: TextFieldProps) {
   return (
     <Field invalid={error !== undefined} data-name={name}>
-      <FieldLabel>{label}</FieldLabel>
+      <FieldLabel>
+        {label} {optional && <Optional />}
+      </FieldLabel>
       <Input {...input} />
+      {hint && !error && <FieldDescription>{hint}</FieldDescription>}
       <FieldError match>{error}</FieldError>
     </Field>
   )
 }
+
+const Optional = () => <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
 
 function ChoiceCard({
   value,

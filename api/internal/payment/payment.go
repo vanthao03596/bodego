@@ -18,9 +18,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/tanstack-admin/api/internal/auth"
+	"github.com/vanthao03596/tanstack-admin/api/internal/money"
 	"github.com/vanthao03596/tanstack-admin/api/internal/rest"
 	"github.com/vanthao03596/tanstack-admin/api/internal/store"
-	"golang.org/x/text/currency"
 )
 
 // Gateway is a payment provider. To add one, implement this and return it from
@@ -77,7 +77,7 @@ func NewGateway(name string) (Gateway, error) {
 //go:embed pages.html
 var pages embed.FS
 
-var templates = template.Must(template.New("").Funcs(template.FuncMap{"money": money}).ParseFS(pages, "pages.html"))
+var templates = template.Must(template.New("").Funcs(template.FuncMap{"money": money.Format}).ParseFS(pages, "pages.html"))
 
 type service struct {
 	pool    *pgxpool.Pool
@@ -230,27 +230,4 @@ func render(w http.ResponseWriter, r *http.Request, status int, page string, dat
 	if err := templates.ExecuteTemplate(w, page, data); err != nil {
 		slog.ErrorContext(r.Context(), "render payment page", "err", err)
 	}
-}
-
-// money writes 250000 VND as "250.000 ₫", the way the customer is used to.
-func money(amount int64, code string) string {
-	digits := 0
-	if unit, err := currency.ParseISO(code); err == nil {
-		digits, _ = currency.Standard.Rounding(unit)
-	}
-	text := strconv.FormatInt(amount, 10)
-	for len(text) <= digits {
-		text = "0" + text
-	}
-	whole, rest := text[:len(text)-digits], text[len(text)-digits:]
-	for i := len(whole) - 3; i > 0; i -= 3 {
-		whole = whole[:i] + "." + whole[i:]
-	}
-	if rest != "" {
-		whole += "," + rest
-	}
-	if code == "VND" {
-		return whole + " ₫"
-	}
-	return whole + " " + code
 }

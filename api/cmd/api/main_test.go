@@ -45,22 +45,22 @@ func shopDay(t *testing.T, daysFromNow int) string {
 	return time.Now().In(zone).AddDate(0, 0, daysFromNow).Format(time.DateOnly)
 }
 
-func newTestApp(t *testing.T, change ...func(*config.Shop)) *testApp {
+func newTestApp(t *testing.T, change ...func(*config.Config)) *testApp {
 	t.Helper()
 	t.Parallel()
 	a := &testApp{pool: pgtest.New(t), idp: fakeidp.New(t)}
 	a.taxes(t, 1000, false) // Easier to add up than what a new shop starts with.
 	srv := httptest.NewUnstartedServer(nil)
 	a.url = "http://" + srv.Listener.Addr().String()
-	shop := config.Shop{Currency: "VND", WebChannel: "Website"}
-	for _, f := range change {
-		f(&shop)
-	}
-	handler, jobs, err := build(t.Context(), config.Config{
+	cfg := config.Config{
 		BaseURL: a.url, OIDCIssuer: a.idp.URL, OIDCClientID: fakeidp.ClientID, OIDCClientSecret: fakeidp.ClientSecret,
 		FirstAdminEmail: "alice@example.com", SessionTTL: time.Hour, PaymentGateway: "fake",
-		Shop: shop,
-	}, a.pool)
+		Shop: config.Shop{Currency: "VND", WebChannel: "Website"},
+	}
+	for _, f := range change {
+		f(&cfg)
+	}
+	handler, jobs, err := build(t.Context(), cfg, a.pool)
 	if err != nil {
 		t.Fatal(err)
 	}

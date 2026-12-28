@@ -75,6 +75,7 @@ type CartShip struct {
 type CartDetails struct {
 	Name       string `json:"name" maxLength:"150"`
 	Phone      string `json:"phone" maxLength:"30"`
+	Email      string `json:"email" maxLength:"200" required:"false" doc:"Where they want to hear about the order. Empty if nowhere."`
 	Address1   string `json:"address1" maxLength:"300"`
 	Ward       string `json:"ward" maxLength:"100"`
 	City       string `json:"city" maxLength:"100"`
@@ -252,7 +253,7 @@ var vietnamese = regexp.MustCompile(`^\+84([35789]\d{8}|2\d{9})$`)
 
 // saveDetails keeps what the customer has typed so far, or, to order, checks that it is complete.
 func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, complete bool) error {
-	for _, field := range []*string{&in.Name, &in.Phone, &in.Address1, &in.Ward, &in.City, &in.Note} {
+	for _, field := range []*string{&in.Name, &in.Phone, &in.Email, &in.Address1, &in.Ward, &in.City, &in.Note} {
 		*field = strings.TrimSpace(strings.Map(func(r rune) rune {
 			if unicode.IsControl(r) && r != '\n' { // Postgres refuses some of these.
 				return -1
@@ -283,6 +284,12 @@ func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, co
 		}
 		phone = "" // Still being typed.
 	}
+	if in.Email != "" && !customer.ValidEmail(in.Email) {
+		if complete {
+			return rest.Invalid("email", "Email này chưa đúng. Sửa lại hoặc để trống.")
+		}
+		in.Email = ""
+	}
 	// Vietnamese names end with the given name.
 	last, first := "", in.Name
 	if i := strings.LastIndex(in.Name, " "); i >= 0 {
@@ -292,8 +299,8 @@ func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, co
 	if err := s.open(ctx, s.pool, id); err != nil {
 		return err
 	}
-	_, err = s.pool.Exec(ctx, `UPDATE cart SET phone = nullif($2, ''), shipping_address = $3, note = nullif($4, ''),
-		shipping_method_id = coalesce((SELECT id FROM shipping_method WHERE id = $5), shipping_method_id) WHERE id = $1 AND status = 'active'`, id, phone, address, in.Note, in.ShippingID)
+	_, err = s.pool.Exec(ctx, `UPDATE cart SET phone = nullif($2, ''), shipping_address = $3, note = nullif($4, ''), email = nullif(lower($6), ''),
+		shipping_method_id = coalesce((SELECT id FROM shipping_method WHERE id = $5), shipping_method_id) WHERE id = $1 AND status = 'active'`, id, phone, address, in.Note, in.ShippingID, in.Email)
 	return err
 }
 
@@ -376,7 +383,8 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 	out := Cart{ID: id, Lines: []CartLine{}, Codes: []string{}, Shipping: []CartShip{}, InStock: true}
 	var address customer.Address
 	var active bool
-	err := s.pool.QueryRow(ctx, `SELECT status = 'active', coalesce(shipping_address, '{}'), coalesce(note, '') FROM cart WHERE id = $1 AND NOT draft`, id).Scan(&active, &address, &out.Details.Note)
+	err := s.pool.QueryRow(ctx, `SELECT status = 'active', coalesce(shipping_address, '{}'), coalesce(note, ''), coalesce(email, '') FROM cart WHERE id = $1 AND NOT draft`, id).
+		Scan(&active, &address, &out.Details.Note, &out.Details.Email)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && !active {
 		return out, store.ErrCartNotFound
 	}

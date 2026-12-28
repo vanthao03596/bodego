@@ -127,6 +127,7 @@ function OrderPage() {
           }}
         />
         <p className="text-sm text-muted-foreground">
+          {fresh && order.email && `Shop gửi email xác nhận và tin giao hàng tới ${order.email}. `}
           Lưu mã đơn {order.number} để tra cứu bằng số điện thoại đặt hàng.
         </p>
         <div className="flex flex-col gap-2.5 sm:flex-row">

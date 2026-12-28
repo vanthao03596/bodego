@@ -39,6 +39,8 @@ the shipping zones.
   always worked out by the API; the order is refused if the total on the screen is out of date.
 - `/don-hang/{cart ID}` shows an order to whoever has the address, which can't be guessed.
   `/tra-cuu-don` needs the order's number and the phone number, and leaves out the name and the street.
+- The checkout asks for an email address, which nobody has to fill in, once the API has a mail server
+  (`SMTP_HOST`). The API then sends the emails about the order; their links and photos point here.
 - On both pages customers can ask to return or exchange what they got, as long as the shop's days for
   it last (`components/order-returns.tsx`). Nothing happens until staff approve it, and the answer
   shows up in the same place.
@@ -61,8 +63,8 @@ Change it there and nowhere else. The logo is the shop's name, in `components/he
   they can ask for it on the page of their order.
 - Choose under Thuế in the admin panel whether prices include VAT, and its rate. The pages say which
   of the two it is, or nothing if there's no VAT.
+- Give the API a mail server, so that customers hear about their order: see Deploy in `api/README.md`.
 - Read and complete `src/content/policies.tsx`.
 - Put a proxy in front that limits how many requests one visitor can make.
 
-Not there yet: size charts, reviews, emails about the order, smaller versions of photos, online
-payment.
+Not there yet: size charts, reviews, smaller versions of photos, online payment.

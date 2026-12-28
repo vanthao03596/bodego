@@ -62,3 +62,31 @@ func TestCancelUnpaidMinutes(t *testing.T) {
 		}
 	}
 }
+
+func TestEmailSettings(t *testing.T) {
+	with := func(change map[string]string) (Config, error) {
+		kv := valid()
+		for key, value := range map[string]string{"SMTP_HOST": "smtp.example.com", "EMAIL_FROM": "Tiệm Áo <don@example.com>", "SHOP_WEB_URL": "https://shop.example.com/"} {
+			kv[key] = value
+		}
+		for key, value := range change {
+			kv[key] = value
+		}
+		return Load(env(kv))
+	}
+	cfg, err := with(map[string]string{"EMAIL_REPLY_TO": "hoi@example.com"})
+	if err != nil || cfg.Email.Port != 587 || cfg.Email.From.Name != "Tiệm Áo" || cfg.Email.ReplyTo.Address != "hoi@example.com" || cfg.Shop.WebURL != "https://shop.example.com" {
+		t.Errorf("%+v, %v", cfg, err)
+	}
+	for name, value := range map[string]string{
+		"EMAIL_FROM": "don@example.com", "SHOP_WEB_URL": "", "SMTP_PORT": "smtp", "EMAIL_REPLY_TO": "hoi",
+	} {
+		if _, err := with(map[string]string{name: value}); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s=%q: %v", name, value, err)
+		}
+	}
+	// A shop without a mail server has none of this to fill in.
+	if cfg, err := with(map[string]string{"SMTP_HOST": "", "EMAIL_FROM": "", "SHOP_WEB_URL": ""}); err != nil || cfg.Email.Host != "" {
+		t.Errorf("without: %+v, %v", cfg.Email, err)
+	}
+}
