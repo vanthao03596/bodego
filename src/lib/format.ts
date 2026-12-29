@@ -24,6 +24,11 @@ export const upperFirst = (text: string) => text[0].toUpperCase() + text.slice(1
 /** "Mỹ" for US. */
 export const formatCountry = (code: string, inLanguage: Language = language) =>
   countries[inLanguage].of(code) ?? code
+/** Inside a sentence, where English says "the US". */
+export const countryInText = (code: string) =>
+  language === 'en' && ['AE', 'GB', 'NL', 'PH', 'US'].includes(code)
+    ? `the ${formatCountry(code)}`
+    : formatCountry(code)
 /** What the shop calls the tax on its sales: "VAT". */
 export const taxName = () => shopRegion().region.taxName
 /** "Đô la Singapore (SGD)" */

@@ -45,6 +45,7 @@ const countrySchema = z.object({
   language: z.enum(languages),
   timezone: z.string(),
   dateFormat: z.enum(dateFormats),
+  timeFormat: z.enum(timeFormats),
   /** Empty where shops charge no tax, or it isn't that simple. */
   taxName: z.string(),
   /** Of most goods. Null where it differs from place to place. */

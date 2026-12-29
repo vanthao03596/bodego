@@ -150,8 +150,9 @@ export function numberWriter(style: NumberStyle) {
     decimal: number({ maximumFractionDigits: 1 }),
     change: number({ style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }),
     share: number({ style: 'percent', maximumFractionDigits: 1 }),
-    /** Hundredths of a percent, for a box: "12,5". */
+    /** For a box, as `rate` is: "12,5". */
     percent: number({ maximumFractionDigits: 2, useGrouping: false }),
+    rate: number({ maximumFractionDigits: 4, useGrouping: false }),
     money: moneyWriter(style),
     moneyCompact: number({ ...money, ...compact, minimumFractionDigits: 0 }),
     /** Without the currency, for a box. */

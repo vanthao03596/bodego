@@ -124,7 +124,7 @@ function UnpaidPage() {
       className: 'whitespace-nowrap',
       value: delivery,
       cell: (row) =>
-        delivery(row) ?? <span className="text-muted-foreground">{t('Chưa giao')}</span>,
+        delivery(row) ?? <span className="text-muted-foreground">{t('Chưa giao // yet')}</span>,
     },
     {
       id: 'gateway',

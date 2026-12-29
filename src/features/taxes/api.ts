@@ -3,8 +3,8 @@ import { z } from 'zod'
 
 import { http } from '../../lib/api/http'
 import { isOutdated } from '../../lib/crud/seen'
-import { formatCountry } from '../../lib/format'
-import { numberOf, percentText } from '../../lib/numbers'
+import { countryInText } from '../../lib/format'
+import { percentText, rateOf } from '../../lib/numbers'
 import { applyRegion } from '../../lib/region'
 import { regionQuery } from '../regional/api'
 import type { Country } from '../regional/api'
@@ -13,12 +13,10 @@ import { t } from '../../lib/text'
 const taxSettingsSchema = z.object({
   /** What customers and staff read, such as VAT. */
   taxName: z.string(),
-  /** Of sales, in hundredths of a percent. 0 is no tax. */
-  rateBps: z.number().int(),
+  /** Of sales, in hundredths of a percent: 8.875% is 887.5. 0 is no tax. */
+  rateBps: z.number(),
   /** Categories that are taxed at another rate than the rest. */
-  categoryRates: z.array(
-    z.object({ id: z.number().int(), name: z.string(), rateBps: z.number().int() }),
-  ),
+  categoryRates: z.array(z.object({ id: z.number().int(), name: z.string(), rateBps: z.number() })),
   /** The prices of products and delivery include it. If not, it's added to the products. */
   salesIncluded: z.boolean(),
   /** What a new purchase order starts with. */
@@ -29,8 +27,6 @@ export type TaxSettings = z.infer<typeof taxSettingsSchema>
 
 export const taxModes = ['included', 'added', 'none'] as const
 export type TaxMode = (typeof taxModes)[number]
-
-const rateOf = (text: string) => Math.round((numberOf('percent', text) ?? 0) * 100)
 
 type TaxInput = Omit<TaxSettings, 'categoryRates'> & {
   categoryRates: Array<{ id: number; rateBps: number }>
@@ -52,7 +48,7 @@ export const taxFormSchema = z
     if (taxName === '') wrong(['taxName'], t('Nhập tên thuế.'))
     if (taxName.length > 30) wrong(['taxName'], t('Nhập tối đa 30 ký tự.'))
     const bps = rateOf(rate)
-    if (bps < 1 || bps > 10_000) wrong(['rate'], t('Nhập thuế suất lớn hơn 0 và không quá 100.'))
+    if (bps <= 0 || bps > 10_000) wrong(['rate'], t('Nhập thuế suất lớn hơn 0 và không quá 100.'))
     categoryRates.forEach((one, index) => {
       const at = (field: string) => ['categoryRates', index, field]
       if (one.category === null) wrong(at('category'), t('Chọn danh mục.'))
@@ -99,7 +95,7 @@ interface UsualTax {
 
 /** What shops in a country mostly charge. Undefined where it isn't that simple. */
 function usualTaxIn({ code, taxName, taxRateBps, taxIncluded }: Country): UsualTax | undefined {
-  const place = formatCountry(code)
+  const place = countryInText(code)
   const mode = taxIncluded ? 'included' : 'added'
   if (taxName !== '' && taxRateBps !== null) {
     const rate = percentText(taxRateBps)
@@ -131,12 +127,17 @@ function usualTaxIn({ code, taxName, taxRateBps, taxIncluded }: Country): UsualT
 /** The same, unless the form says so already. */
 export function usualTax(country: Country, form: Pick<TaxForm, 'mode' | 'taxName' | 'rate'>) {
   const usual = usualTaxIn(country)
-  return usual &&
-    Object.entries({ ...form, ...usual.values }).some(
-      ([field, value]) => form[field as keyof typeof form] !== value,
+  if (
+    !usual ||
+    Object.entries({ ...form, ...usual.values }).every(
+      ([field, value]) => form[field as keyof typeof form] === value,
     )
-    ? usual
-    : undefined
+  ) {
+    return undefined
+  }
+  // The rate of another tax says nothing about this one.
+  const rate = usual.values.taxName === form.taxName ? form.rate : ''
+  return { ...usual, values: { rate, ...usual.values } }
 }
 
 /** What a customer pays for something of this price, and how much of that is tax. */

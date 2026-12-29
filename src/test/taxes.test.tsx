@@ -28,6 +28,7 @@ beforeEach(() => {
     [
       { code: 'VN', taxName: 'VAT', taxRateBps: 1000 },
       { code: 'DE', taxName: 'VAT', taxRateBps: 1900 },
+      { code: 'US', taxName: 'Sales tax', taxRateBps: null, taxIncluded: false },
     ].map((one) => ({
       currency: 'VND',
       currencyDigits: 0,
@@ -35,6 +36,7 @@ beforeEach(() => {
       language: 'vi',
       timezone: 'Asia/Ho_Chi_Minh',
       dateFormat: 'dd/MM/yyyy',
+      timeFormat: '24h',
       taxIncluded: true,
       ...one,
     }))
@@ -120,6 +122,29 @@ describe('The tax settings', () => {
     await user.click(await button())
     await screen.findByText('Đã lưu cài đặt thuế.')
     expect(saves()).toEqual([{ ...settings, rateBps: 1900, seen: settings }])
+  })
+
+  it('leave the rate to the shop where every city has its own', async () => {
+    const user = userEvent.setup()
+    const regional = api.on['GET /v1/regional-settings'] as () => object
+    api.on['GET /v1/regional-settings'] = () => ({ ...regional(), country: 'US' })
+    await openApp('/taxes')
+    await screen.findByText(/Ở Mỹ là Sales tax/)
+    await user.click(screen.getByRole('button', { name: 'Điền giúp' }))
+    // Not the 10% of Vietnam.
+    await user.click(await button())
+    await screen.findByText('Nhập thuế suất lớn hơn 0 và không quá 100.')
+    // New York City: 100.000 × 8,875%.
+    await user.type(screen.getByRole('textbox', { name: 'Thuế suất (%)' }), '8,875')
+    expect(screen.queryByText(/Ở Mỹ là/)).toBeNull()
+    screen.getByText(/khách trả 108\.875\s₫, trong đó thuế 8\.875\s₫/)
+    await user.click(await button())
+    await screen.findByText('Đã lưu cài đặt thuế.')
+    const sales = { taxName: 'Sales tax', rateBps: 887.5, salesIncluded: false }
+    expect(saves()).toEqual([{ ...settings, ...sales, seen: settings }])
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Thuế suất (%)' }).value).toBe(
+      '8,875',
+    )
   })
 
   it('can be read by people who may not change them', async () => {

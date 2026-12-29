@@ -64,9 +64,9 @@ func TestCountry(t *testing.T) {
 	b.want(201, "POST", "/v1/discounts", `{"title":"Less","method":"code","codes":["LESS"],"kind":"amount_off_order","valueType":"fixed","value":10000,"startsAt":"2026-01-01T00:00:00Z","minSubtotal":50000}`)
 	b.want(201, "POST", "/v1/discounts", `{"title":"Tenth","method":"code","codes":["TENTH"],"kind":"amount_off_order","valueType":"percentage","value":1000,"startsAt":"2026-01-01T00:00:00Z"}`)
 
-	var countries []struct{ Code, Currency, Timezone, DateFormat string }
+	var countries []struct{ Code, Currency, Timezone, DateFormat, TimeFormat string }
 	b.want(200, "GET", "/v1/countries", "").decode(t, &countries)
-	if countries[0].Code != "VN" || countries[1].Code != "SG" || countries[1].Currency != "SGD" {
+	if countries[0].Code != "VN" || countries[1].Code != "SG" || countries[1].Currency != "SGD" || countries[0].TimeFormat != "24h" || countries[1].TimeFormat != "12h" {
 		t.Errorf("countries: %+v", countries[:2])
 	}
 	for _, body := range []string{`{"country":"XX"}`, `{"country":null}`, `{"currency":"XXX"}`, `{"currency":"SGD","country":"XX"}`} {

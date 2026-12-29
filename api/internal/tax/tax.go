@@ -17,7 +17,7 @@ import (
 // the tax it had.
 type Settings struct {
 	TaxName          string         `json:"taxName" doc:"What customers and staff read, such as VAT or GST."`
-	RateBps          int32          `json:"rateBps" doc:"Of sales. 1000 is 10%, and 0 is no tax."`
+	RateBps          float64        `json:"rateBps" doc:"Of sales. 1000 is 10%, 887.5 is 8.875%, and 0 is no tax. It has up to two decimals."`
 	CategoryRates    []CategoryRate `json:"categoryRates" nullable:"false" doc:"The categories with a rate of their own. It only counts if rateBps isn't 0."`
 	SalesIncluded    bool           `json:"salesIncluded" doc:"Whether the prices of products and delivery include it. If not, it's added to the products when they are sold."`
 	PurchaseIncluded bool           `json:"purchaseIncluded" doc:"Whether a new purchase order starts with unit costs that include tax."`
@@ -26,22 +26,22 @@ type Settings struct {
 
 // CategoryRate is for what is taxed at another rate than the rest, such as food or books.
 type CategoryRate struct {
-	ID      int64  `json:"id" doc:"Of the category."`
-	Name    string `json:"name"`
-	RateBps int32  `json:"rateBps"`
+	ID      int64   `json:"id" doc:"Of the category."`
+	Name    string  `json:"name"`
+	RateBps float64 `json:"rateBps"`
 }
 
 // CategoryRateFields set the rate of a category.
 type CategoryRateFields struct {
-	ID      int64 `json:"id" minimum:"1"`
-	RateBps int64 `json:"rateBps" minimum:"0" maximum:"10000"`
+	ID      int64   `json:"id" minimum:"1"`
+	RateBps float64 `json:"rateBps" minimum:"0" maximum:"10000"`
 }
 
 // Fields are the parts of Settings that can be edited: all of them.
 type Fields struct {
 	TaxName          rest.Field[string]    `json:"taxName,omitzero" minLength:"1" maxLength:"30"`
 	CategoryRates    *[]CategoryRateFields `json:"categoryRates,omitempty" maxItems:"100" doc:"All of them."`
-	RateBps          rest.Field[int64]     `json:"rateBps,omitzero" minimum:"0" maximum:"10000"`
+	RateBps          rest.Field[float64]   `json:"rateBps,omitzero" minimum:"0" maximum:"10000"`
 	SalesIncluded    rest.Field[bool]      `json:"salesIncluded,omitzero"`
 	PurchaseIncluded rest.Field[bool]      `json:"purchaseIncluded,omitzero"`
 	PurchaseInCost   rest.Field[bool]      `json:"purchaseInCost,omitzero"`

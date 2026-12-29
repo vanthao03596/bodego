@@ -66,7 +66,7 @@ func TestPurchaseOrder(t *testing.T) {
 	b.want(422, "POST", "/v1/suppliers", `{"name":"X","email":"nobody"}`)
 
 	lines := func(m1, l1, cost int64) string {
-		return fmt.Sprintf(`"lines":[{"inventoryItemId":%d,"supplierSku":"TB-1","quantity":%d,"unitCost":%d,"taxRateBps":800},{"inventoryItemId":%d,"quantity":%d,"unitCost":70000,"taxRateBps":800}]`, m, m1, cost, l, l1)
+		return fmt.Sprintf(`"lines":[{"inventoryItemId":%d,"supplierSku":"TB-1","quantity":%d,"unitCost":%d,"taxRateBps":887.5},{"inventoryItemId":%d,"quantity":%d,"unitCost":70000,"taxRateBps":800}]`, m, m1, cost, l, l1)
 	}
 	header := fmt.Sprintf(`"supplierId":%d,"toLocationId":%d,"reference":"HD-1","expectedOn":"2030-01-02",`, supplier.ID, main.ID)
 	b.want(422, "POST", "/v1/purchase-orders", keyed(strings.TrimSuffix(header, ",")))
@@ -97,7 +97,7 @@ func TestPurchaseOrder(t *testing.T) {
 	change := "{" + lines(10, 5, 80000) + `,"charges":[{"kind":"shipping","amount":50000}]`
 	b.want(200, "PATCH", path, change+`,"seen":`+seen+"}").decode(t, &o)
 	b.want(409, "PATCH", path, change+`,"seen":`+seen+"}")
-	if o.Lines[0].ID != first || o.Goods != 1_150_000 || o.Tax != 92_000 || o.Total != 1_292_000 || o.Lines[0].LandedUnitCost != 83_478 || o.Lines[1].LandedUnitCost != 73_043 {
+	if o.Lines[0].ID != first || o.Goods != 1_150_000 || o.Tax != 71_000+28_000 || o.Total != 1_299_000 || o.Lines[0].LandedUnitCost != 83_478 || o.Lines[1].LandedUnitCost != 73_043 {
 		t.Errorf("after the change: %+v", o)
 	}
 
@@ -163,11 +163,11 @@ func TestPurchaseOrder(t *testing.T) {
 			ID, OnHand  int64
 			SupplierSKU string
 			UnitCost    *int64
-			TaxRateBps  *int
+			TaxRateBps  *float64
 		}
 	}
 	b.want(200, "GET", fmt.Sprintf("/v1/purchase-items?supplierId=%d&q=tb-1", supplier.ID), "").decode(t, &items)
-	if len(items.Items) != 1 || items.Items[0].ID != m || *items.Items[0].UnitCost != 80_000 || *items.Items[0].TaxRateBps != 800 || items.Items[0].OnHand != 16 {
+	if len(items.Items) != 1 || items.Items[0].ID != m || *items.Items[0].UnitCost != 80_000 || *items.Items[0].TaxRateBps != 887.5 || items.Items[0].OnHand != 16 {
 		t.Errorf("to order: %+v", items)
 	}
 	b.want(200, "GET", "/v1/purchase-items?q=tee", "").decode(t, &items)

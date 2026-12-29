@@ -104,7 +104,7 @@ func TestTaxSettings(t *testing.T) {
 	app := newTestApp(t)
 	b, p, location := openShopIn(t, app)
 	type settings struct {
-		RateBps                                         int
+		RateBps                                         float64
 		SalesIncluded, PurchaseIncluded, PurchaseInCost bool
 	}
 	var s settings
@@ -205,12 +205,12 @@ func TestTaxOfCategories(t *testing.T) {
 		CategoryRates []struct {
 			ID      int64
 			Name    string
-			RateBps int
+			RateBps float64
 		}
 	}
 	var s settings
-	b.want(200, "PATCH", "/v1/tax-settings", fmt.Sprintf(`{"taxName":"GST","rateBps":900,"salesIncluded":true,"categoryRates":[{"id":%d,"rateBps":700}],"seen":{"taxName":"VAT","categoryRates":[]}}`, food.ID)).decode(t, &s)
-	if len(s.CategoryRates) != 1 || s.TaxName != "GST" || s.CategoryRates[0].Name != "Food" || s.CategoryRates[0].RateBps != 700 {
+	b.want(200, "PATCH", "/v1/tax-settings", fmt.Sprintf(`{"taxName":"GST","rateBps":900,"salesIncluded":true,"categoryRates":[{"id":%d,"rateBps":887.5}],"seen":{"taxName":"VAT","categoryRates":[]}}`, food.ID)).decode(t, &s)
+	if len(s.CategoryRates) != 1 || s.TaxName != "GST" || s.CategoryRates[0].Name != "Food" || s.CategoryRates[0].RateBps != 887.5 {
 		t.Errorf("saved: %+v", s)
 	}
 	b.want(422, "PATCH", "/v1/tax-settings", `{"taxName":""}`)
@@ -227,10 +227,10 @@ func TestTaxOfCategories(t *testing.T) {
 		}
 	}
 
-	// 100,000 of food with 7% in it, and 30,000 of delivery that comes with it.
+	// 100,000 of food with 8.875% in it, and 30,000 of delivery that comes with it.
 	var o taxedOrder
 	b.want(200, "GET", fmt.Sprintf("/v1/orders/%d", place(t, b, draft(p.Variants[0].ID, 1, 1, "")).ID), "").decode(t, &o)
-	if o.Total != 130_000 || o.TaxTotal != 6_542+1_963 {
+	if o.Total != 130_000 || o.TaxTotal != 8_152+2_445 {
 		t.Errorf("order: %+v", o)
 	}
 	b.want(204, "DELETE", fmt.Sprintf("/v1/categories/%d", food.ID), "")

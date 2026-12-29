@@ -47,7 +47,7 @@ func (c *calc) prepare() error {
 			return fmt.Errorf("%w: dòng %d có số lượng %d, đơn giá %d", ErrInvalidInput, l.ID, l.Quantity, l.UnitPrice)
 		}
 		if l.TaxRateBps < 0 || l.TaxRateBps > 10000 {
-			return fmt.Errorf("%w: dòng %d có thuế %d bps", ErrInvalidInput, l.ID, l.TaxRateBps)
+			return fmt.Errorf("%w: dòng %d có thuế %g bps", ErrInvalidInput, l.ID, l.TaxRateBps)
 		}
 		c.gross = append(c.gross, l.Quantity*l.UnitPrice)
 		c.all = append(c.all, true)

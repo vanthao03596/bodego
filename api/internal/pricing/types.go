@@ -39,7 +39,7 @@ type Line struct {
 	Quantity         int64
 	UnitPrice        int64
 	Taxable          bool
-	TaxRateBps       int64 // của danh mục, hoặc của cả shop; chỉ dùng khi Taxable
+	TaxRateBps       float64 // của danh mục, hoặc của cả shop; chỉ dùng khi Taxable. 887.5 là 8,875%
 	RequiresShipping bool
 }
 
@@ -166,7 +166,7 @@ type QuoteLine struct {
 	Quantity    int64   `json:"quantity"`
 	UnitPrice   int64   `json:"unit_price"`
 	Allocations []int64 `json:"allocations"` // theo thứ tự của Quote.Discounts
-	TaxRateBps  int64   `json:"tax_rate_bps"`
+	TaxRateBps  float64 `json:"tax_rate_bps"`
 	Tax         int64   `json:"tax"`
 }
 

@@ -1,6 +1,7 @@
 import { RowLink } from '../../../../components/links'
 import { formatCount, formatDateTime } from '../../../../lib/format'
 import { amountCell, formatMoney } from '../../../../lib/money'
+import { formatPhone } from '../../../../lib/phone'
 import type { DraftSortKey, SavedDraftRow } from '../../../../features/orders/model'
 import type { ListColumn } from '../../../../components/list'
 import { t } from '../../../../lib/text'
@@ -11,16 +12,16 @@ export const columns: Array<ListColumn<SavedDraftRow, DraftSortKey>> = [
     header: t('Khách hàng // one'),
     sortKey: 'customer',
     value: {
-      [t('Khách hàng // one')]: ({ customer }) => customer,
-      [t('Liên hệ')]: ({ contact }) => contact,
+      [t('Khách hàng // one')]: ({ customer }) => formatPhone(customer),
+      [t('Liên hệ')]: ({ contact }) => contact && formatPhone(contact),
     },
     cell: ({ id, customer, contact }) => (
       <>
         <RowLink to="/orders/new" search={{ draft: id }}>
-          {customer || t('Chưa có tên')}
+          {formatPhone(customer) || t('Chưa có tên')}
         </RowLink>
         {contact && contact !== customer && (
-          <span className="block text-muted-foreground">{contact}</span>
+          <span className="block text-muted-foreground">{formatPhone(contact)}</span>
         )}
       </>
     ),

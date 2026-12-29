@@ -9,25 +9,29 @@ import { shopRegion } from './region'
  * number, so these go from one to the other.
  */
 
-export type NumberKind = 'whole' | 'money' | 'percent'
+/** `rate` is a percentage too, of tax: some have more decimals, such as 8.875% in New York City. */
+export type NumberKind = 'whole' | 'money' | 'percent' | 'rate'
 
-const digitsOf = (kind: NumberKind) =>
-  kind === 'money' ? moneyDigits() : kind === 'percent' ? 2 : 0
+/** The most decimals it can have. */
+export const digitsOf = (kind: NumberKind) =>
+  kind === 'money' ? moneyDigits() : { whole: 0, percent: 2, rate: 4 }[kind]
+
+const isPercent = (kind: NumberKind): kind is 'percent' | 'rate' =>
+  kind === 'percent' || kind === 'rate'
 
 export const numberFormat = (kind: NumberKind): Intl.NumberFormatOptions => ({
   minimumFractionDigits: kind === 'money' ? moneyDigits() : 0,
   maximumFractionDigits: digitsOf(kind),
-  useGrouping: kind === 'percent' ? false : 'always',
+  useGrouping: isPercent(kind) ? false : 'always',
 })
 
-/** What a box shows for hundredths of a percent: 1250 is "12,5". */
-export const percentText = (hundredths: number) =>
-  shopRegion().numbers.percent.format(hundredths / 100)
+/** What a box shows for hundredths of a percent: 1250 is "12,5", and 887.5 is "8,875". */
+export const percentText = (hundredths: number) => numberText('rate', hundredths / 100)
 
 export function numberText(kind: NumberKind, value: number | null) {
   if (value === null) return ''
   if (kind === 'money') return moneyText(moneyAmount(value))
-  return kind === 'percent' ? shopRegion().numbers.percent.format(value) : String(value)
+  return isPercent(kind) ? shopRegion().numbers[kind].format(value) : String(value)
 }
 
 /** Null when it's empty or no number. */
@@ -38,12 +42,15 @@ export function numberOf(kind: NumberKind, text: string) {
     kind === 'money'
       ? moneyValue(parseMoney(clean))
       : Number(
-          kind === 'percent'
+          isPercent(kind)
             ? clean.replace(/\s*%$/, '').replace(',', '.')
             : clean.replace(/^(-?)(.*)$/, (_, sign, digits) => sign + (wholeDigits(digits) ?? NaN)),
         )
   return Number.isFinite(value) ? value : null
 }
+
+/** The tax rate in a box, in hundredths of a percent as the API has it: "8.875" is 887.5. */
+export const rateOf = (text: string) => Math.round((numberOf('rate', text) ?? 0) * 10_000) / 100
 
 /**
  * The separator that means nothing in such a box, and the one that was meant: "150,000" is an
@@ -51,7 +58,7 @@ export function numberOf(kind: NumberKind, text: string) {
  */
 export function straySeparator(kind: NumberKind) {
   const { group, decimalPoint } = shopRegion().numbers
-  if (kind === 'percent') return { stray: decimalPoint === ',' ? '.' : ',', meant: decimalPoint }
+  if (isPercent(kind)) return { stray: decimalPoint === ',' ? '.' : ',', meant: decimalPoint }
   return digitsOf(kind) === 0 ? { stray: decimalPoint, meant: group } : null
 }
 
@@ -66,7 +73,7 @@ export const boxValue = (kind: NumberKind, text: string) =>
  */
 export function isMisplaced(kind: NumberKind, text: string) {
   const between = digitsOf(kind) === 0 ? /\d[.,'’\s]\d/ : /(^|\d)[.,'’\s]\d/ // ".5" are cents.
-  if (kind === 'percent' || !between.test(text)) return false
+  if (isPercent(kind) || !between.test(text)) return false
   const number = text.replace(/[.,]\s*$/, '')
   const meant = numberOf(kind, number)
   return meant === null || meant !== boxValue(kind, number)
@@ -78,9 +85,9 @@ export function isMisplaced(kind: NumberKind, text: string) {
  */
 export function pastedNumber(kind: NumberKind, copied: string, before = '', after = '') {
   const { group } = shopRegion().numbers
-  const ungrouped = (part: string) => (kind === 'percent' ? part : part.replaceAll(group, ''))
+  const ungrouped = (part: string) => (isPercent(kind) ? part : part.replaceAll(group, ''))
   const text = ungrouped(before) + copied + ungrouped(after)
-  if (kind === 'percent') return numberOf(kind, text)
+  if (isPercent(kind)) return numberOf(kind, text)
   const [sign, amount] = /^\s*([-−]?)(.*?)\s*$/s.exec(text)!.slice(1)
   const value =
     kind === 'money' ? moneyValue(parseMoney(tidyMoney(amount))) : parseCount(tidyCount(amount))
