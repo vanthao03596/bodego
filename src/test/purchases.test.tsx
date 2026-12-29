@@ -212,15 +212,8 @@ describe('A purchase order', () => {
     let saved: PurchaseOrder = { ...order, status: 'draft', orderedAt: null, transferId: null }
     api.on['GET /v1/purchase-orders/12'] = () => saved
     api.on['PATCH /v1/purchase-orders/12'] = (body) => {
-      const {
-        place,
-        seen: _seen,
-        ...changes
-      } = body as Partial<PurchaseOrder> & {
-        place?: true
-        seen?: unknown
-      }
-      saved = { ...saved, ...changes, ...(place && { status: 'ordered', transferId: 3 }) }
+      const { reference, place } = body as { reference: string; place?: true }
+      saved = { ...saved, reference, ...(place && { status: 'ordered', transferId: 3 }) }
       return saved
     }
     await openApp('/purchase-orders/12')
@@ -235,10 +228,15 @@ describe('A purchase order', () => {
     // Now there's something to receive.
     const receive = await screen.findByRole('link', { name: 'Nhận hàng' })
     expect(receive.getAttribute('href')).toBe('/transfers/3?receive=true')
-    expect(sent('PATCH')).toEqual([
-      { reference: 'HD-12', seen: { reference: 'HD-1' } },
-      { place: true, seen: {} },
-    ])
+    const [edited, placed] = sent('PATCH')
+    expect(edited).toEqual({ reference: 'HD-12', seen: { reference: 'HD-1' } })
+    // What was on screen is what is ordered.
+    expect(placed).toMatchObject({
+      place: true,
+      supplierId: 4,
+      lines: [{ quantity: 10 }],
+      seen: { supplierId: 4, lines: [{ quantity: 10 }], charges: [{ amount: 50_000 }] },
+    })
   })
 
   it('keeps its papers open once it is placed, and can be ordered again', async () => {
@@ -265,6 +263,16 @@ describe('A purchase order', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Mã tham chiếu').value).toBe('')
     expect(screen.getByLabelText<HTMLInputElement>('Số lượng, Bag').value).toBe('10')
     expect((await button('Đặt hàng')).disabled).toBe(false)
+  })
+
+  it('asks for another supplier when the last one is no longer active', async () => {
+    api.on['GET /v1/suppliers'] = () => page([])
+    await openApp('/purchase-orders/new?from=12')
+    await screen.findByText('Chép từ #PO12.')
+    expect(screen.getByLabelText<HTMLInputElement>('Số lượng, Bag').value).toBe('10')
+    await userEvent.click(await button('Đặt hàng'))
+    await screen.findByText('Chọn nhà cung cấp.')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
   it('is hidden from people who may not see what things cost', async () => {
@@ -296,6 +304,20 @@ describe('A supplier', () => {
       'Hòa Bình',
     )
     expect(sent('POST')).toMatchObject([{ name: 'Hòa Bình' }])
+  })
+
+  it('can be chosen when there are more than fit on one page', async () => {
+    api.on['GET /v1/suppliers'] = (_body, query) =>
+      query.get('page') === '2'
+        ? { ...page([{ ...supplier, id: 101, name: 'Zeta' }]), total: 101, page: 2, pageCount: 2 }
+        : {
+            ...page(Array.from({ length: 100 }, (_, id) => ({ ...supplier, id: id + 1 }))),
+            total: 101,
+            pageCount: 2,
+          }
+    await openApp('/purchase-orders/new?supplierId=101')
+    const picked = await screen.findByRole('combobox', { name: 'Nhà cung cấp' })
+    expect(picked).toHaveProperty('value', 'Zeta')
   })
 
   it('has its own page with its latest orders', async () => {

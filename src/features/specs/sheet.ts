@@ -1,4 +1,5 @@
 import type { CellValue } from '../../lib/read-xlsx'
+import { shopRegion } from '../../lib/region'
 import { writeXlsx } from '../../lib/xlsx'
 import type { Cell } from '../../lib/xlsx'
 import { hasValues, specLabel } from './api'
@@ -41,12 +42,16 @@ const plain = (value: CellValue | undefined) =>
   value === null || value === undefined ? '' : String(value).normalize('NFC').trim()
 const key = (text: string) => text.normalize('NFC').trim().replaceAll(/\s+/g, ' ').toLowerCase()
 
-/** "1.200,5 g" as 1200.5. What's no number stays, and the API says so. */
+/** "1.200,5 g" as 1200.5, or "1,200.5 g" where numbers are written so. What's no number stays, and the API says so. */
 function numberText(text: string, unit: string | null) {
   const amount = (unit && key(text).endsWith(key(unit)) ? text.slice(0, -unit.length) : text).trim()
   if (!/^\d[\d.,]*$/.test(amount)) return text
-  const whole = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(amount) ? amount.replaceAll('.', '') : amount
-  return whole.replace(',', '.')
+  const { group, decimalPoint } = shopRegion().numbers
+  const [whole, ...decimals] = amount.split(decimalPoint)
+  // Three digits after a separator are thousands, but "0.500" is half, whatever the country.
+  const thousands = whole.split(group)
+  const grouped = /^[1-9]\d{0,2}( \d{3})+$/.test(thousands.join(' '))
+  return [grouped ? thousands.join('') : whole, ...decimals].join('.').replace(',', '.')
 }
 
 function cellText(value: CellValue | undefined, { type, unit }: Spec) {

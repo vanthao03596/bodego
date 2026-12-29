@@ -8,7 +8,7 @@ import {
   ComboboxList,
 } from '@ui-sdk/react/combobox'
 import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { loadUnits, plain } from '../../../lib/places'
 import type { Units } from '../../../lib/places'
@@ -24,24 +24,33 @@ interface PlaceFieldsProps {
 
 /** The province and the ward, from the list since July 2025. Typing without accents finds them too. */
 export function PlaceFields({ city, ward, cityError, wardError, onChange }: PlaceFieldsProps) {
-  const [units, setUnits] = useState<Units>({})
-  useEffect(() => {
-    let gone = false
-    void loadUnits().then((all) => {
-      if (!gone) setUnits(all)
-    })
-    return () => {
-      gone = true
-    }
+  const [units, setUnits] = useState<Units | 'loading' | 'failed'>('loading')
+  const load = useCallback(() => {
+    loadUnits().then(setUnits, () => setUnits('failed'))
   }, [])
+  useEffect(load, [load])
+  const retry = () => {
+    if (units !== 'failed') return
+    setUnits('loading')
+    load()
+  }
+  const known = typeof units === 'string' ? {} : units
+  const waiting =
+    units === 'loading'
+      ? m.address_loading()
+      : units === 'failed'
+        ? m.address_not_loaded()
+        : undefined
   return (
-    <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-3">
+    // Whoever goes on typing may have a connection again.
+    <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-3" onFocus={retry} onInput={retry}>
       <PlaceField
         name="city"
         label={m.address_province()}
         value={city}
-        options={Object.keys(units)}
+        options={Object.keys(known)}
         error={cityError}
+        waiting={waiting}
         // The ward belongs to the old province.
         onChange={(value) => {
           if (value !== city) onChange({ city: value, ward: '' })
@@ -52,9 +61,9 @@ export function PlaceFields({ city, ward, cityError, wardError, onChange }: Plac
         name="ward"
         label={m.address_ward()}
         value={ward}
-        options={units[city] ?? []}
+        options={known[city] ?? []}
         error={wardError}
-        waiting={city === '' ? m.address_province_first() : undefined}
+        waiting={city === '' ? m.address_province_first() : waiting}
         onChange={(value) => onChange({ ward: value })}
       />
     </div>

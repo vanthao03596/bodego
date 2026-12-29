@@ -74,7 +74,8 @@ export function formatRelative(iso: string) {
 
 export function formatChange(current: number, previous: number) {
   if (previous === 0) return current === 0 ? t('Không đổi') : t('Mới')
-  return shopRegion().numbers.change.format((current - previous) / previous)
+  // From a loss to a profit goes up.
+  return shopRegion().numbers.change.format((current - previous) / Math.abs(previous))
 }
 
 /** The change between two shares, in percentage points: from 0.4 to 0.37 is "-3 điểm". */

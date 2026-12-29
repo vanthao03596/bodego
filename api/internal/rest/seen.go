@@ -1,7 +1,9 @@
 package rest
 
 import (
+	"cmp"
 	"reflect"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 )
@@ -22,10 +24,45 @@ func (Seen) Schema(huma.Registry) *huma.Schema {
 // that belong to other records.
 var moving = map[string]bool{"available": true, "basePrice": true, "productTitle": true, "label": true}
 
+// linked lists other records, sorted by what they're called: the products that were picked for a collection, and the
+// specs of a product. Someone may rename one meanwhile, or put a product on sale, without editing this record.
+var linked = map[string]bool{"included": true, "excluded": true, "specs": true}
+
+// link leaves out what belongs to the linked records, and sorts them by ID.
+func link(value any) any {
+	switch value := value.(type) {
+	case map[string]any:
+		rest := map[string]any{}
+		for field, part := range value {
+			if field != "title" && field != "name" && field != "status" {
+				rest[field] = link(part)
+			}
+		}
+		return rest
+	case []any:
+		rest := make([]any, len(value))
+		for i := range value {
+			rest[i] = link(value[i])
+		}
+		id := func(record any) float64 {
+			fields, _ := record.(map[string]any)
+			id, _ := fields["id"].(float64)
+			return id
+		}
+		slices.SortStableFunc(rest, func(a, b any) int { return cmp.Compare(id(a), id(b)) })
+		return rest
+	}
+	return value
+}
+
 // Check compares it with the record as it is now.
 func (s Seen) Check(now map[string]any) error {
-	for field, value := range s {
-		if !same(value, now[field]) {
+	for field, before := range s {
+		after := now[field]
+		if linked[field] {
+			before, after = link(before), link(after)
+		}
+		if !same(before, after) {
 			const message = "Người khác vừa sửa phần này sau khi bạn mở trang. Xem bản mới rồi sửa lại."
 			return huma.Error409Conflict(message, &huma.ErrorDetail{Location: "body.seen", Message: message})
 		}

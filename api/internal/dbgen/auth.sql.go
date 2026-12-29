@@ -154,13 +154,12 @@ func (q *Queries) SetUserLanguage(ctx context.Context, arg SetUserLanguageParams
 }
 
 const signInKnownUser = `-- name: SignInKnownUser :one
-UPDATE users SET name = CASE WHEN $1::text <> '' THEN $1 ELSE name END
-WHERE issuer = $2::text AND subject = $3::text
+UPDATE users SET status = CASE status WHEN 'invited' THEN 'active' ELSE status END
+WHERE issuer = $1::text AND subject = $2::text
 RETURNING id, status
 `
 
 type SignInKnownUserParams struct {
-	Name    string
 	Issuer  string
 	Subject string
 }
@@ -170,9 +169,10 @@ type SignInKnownUserRow struct {
 	Status string
 }
 
-// Someone who has logged in before, matched by the identity provider's stable ID.
+// Someone who has logged in before, matched by the identity provider's stable ID. Their name stays the one that the
+// shop gave them. An admin who lets someone back in may have invited them again.
 func (q *Queries) SignInKnownUser(ctx context.Context, arg SignInKnownUserParams) (SignInKnownUserRow, error) {
-	row := q.db.QueryRow(ctx, signInKnownUser, arg.Name, arg.Issuer, arg.Subject)
+	row := q.db.QueryRow(ctx, signInKnownUser, arg.Issuer, arg.Subject)
 	var i SignInKnownUserRow
 	err := row.Scan(&i.ID, &i.Status)
 	return i, err

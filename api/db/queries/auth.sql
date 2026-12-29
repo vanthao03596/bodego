@@ -1,6 +1,7 @@
 -- name: SignInKnownUser :one
--- Someone who has logged in before, matched by the identity provider's stable ID.
-UPDATE users SET name = CASE WHEN @name::text <> '' THEN @name ELSE name END
+-- Someone who has logged in before, matched by the identity provider's stable ID. Their name stays the one that the
+-- shop gave them. An admin who lets someone back in may have invited them again.
+UPDATE users SET status = CASE status WHEN 'invited' THEN 'active' ELSE status END
 WHERE issuer = @issuer::text AND subject = @subject::text
 RETURNING id, status;
 

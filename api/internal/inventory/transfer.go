@@ -88,6 +88,7 @@ type TransferFields struct {
 		InventoryItemID int64 `json:"inventoryItemId" minimum:"1"`
 		Quantity        int64 `json:"quantity" minimum:"1" maximum:"1000000"`
 	} `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
+	Seen rest.Seen `json:"seen,omitempty"`
 }
 
 // NewTransfer sends stock off, or prepares that.
@@ -202,7 +203,12 @@ func registerTransfers(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		if err != nil {
 			return nil, err
 		}
-		if err := shop.ChangeTransfer(ctx, in.ID, t, auth.User(ctx).ID); err != nil {
+		if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+			if err := activity.Unchanged(ctx, tx, "stock_transfer", in.ID, in.Body.Seen, readTransfer); err != nil {
+				return err
+			}
+			return shop.ChangeTransfer(ctx, tx, in.ID, t, auth.User(ctx).ID)
+		}); err != nil {
 			return nil, err
 		}
 		return rest.Reply(readTransfer(ctx, pool, in.ID))

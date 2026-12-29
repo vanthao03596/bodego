@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -69,11 +69,17 @@ describe('returns and exchanges', () => {
     api.requests.find(({ method, path }) => method === 'POST' && path === to)?.body
 
   /** Opens the dialog on an order whose two shirts were delivered, and takes one back. */
-  async function startReturn(user: UserEvent) {
-    api.on['GET /v1/orders/1'] = () => ({ ...order, lines, fulfillments: [parcel] })
-    api.on['GET /v1/variants'] = () => page([shirt, { ...shirt, id: 6, title: 'L', available: 3 }])
+  async function startReturn(user: UserEvent, shown = { ...order, lines, fulfillments: [parcel] }) {
+    api.on['GET /v1/orders/1'] = () => shown
+    // A product can have more variants than fit on one page.
+    const large = { ...shirt, id: 6, title: 'L', available: 3 }
+    api.on['GET /v1/variants'] = (_body, query) => ({
+      ...page([query.get('page') === '2' ? large : shirt]),
+      total: 101,
+      pageCount: 2,
+    })
     api.on['POST /v1/orders/1/returns'] = () => order
-    await openApp('/orders/1')
+    const { queryClient } = await openApp('/orders/1')
     await more(user, 'Trả hoặc đổi hàng')
     const dialog = await screen.findByRole('dialog', { name: 'Trả hoặc đổi hàng' })
     const quantity = within(dialog).getByRole('textbox', {
@@ -81,13 +87,13 @@ describe('returns and exchanges', () => {
     })
     await user.clear(quantity)
     await user.type(quantity, '1')
-    return dialog
+    return { dialog, queryClient }
   }
 
   it('take a restocking fee off', async () => {
     const user = userEvent.setup()
     api.on['POST /v1/orders/1/returns/preview'] = () => settlement
-    const dialog = await startReturn(user)
+    const { dialog } = await startReturn(user)
     // The last day is over, which stops only the customer.
     within(dialog).getByText(/đã hết hạn đổi trả ngày 10\/01\/2026/)
     const fee = within(dialog).getByLabelText('Phí nhập lại kho')
@@ -108,7 +114,7 @@ describe('returns and exchanges', () => {
       (body as ReturnTerms).exchange.length > 0
         ? { ...settlement, exchanged: 160_000, balance: -10_000 }
         : settlement
-    const dialog = await startReturn(user)
+    const { dialog } = await startReturn(user)
     await within(dialog).findByText('Cần hoàn cho khách')
     await choose(user, within(dialog).getByLabelText('Đổi sang'), 'L, còn 3')
     await within(dialog).findByText('Khách trả thêm')
@@ -118,6 +124,30 @@ describe('returns and exchanges', () => {
     expect(posted('/v1/orders/1/returns')).toMatchObject({
       items: [{ quantity: 1 }],
       exchange: [{ variantId: 6, quantity: 1, discount: 10_000 }],
+    })
+  })
+
+  it('keep what is filled in with its product when the order changes meanwhile', async () => {
+    const user = userEvent.setup()
+    api.on['POST /v1/orders/1/returns/preview'] = () => settlement
+    const [mine] = parcel.lines
+    const trousers = { ...mine, fulfillmentOrderLineId: 32, lineId: 12 }
+    const shown = {
+      ...order,
+      lines: [...lines, { ...lines[0], id: 12, title: 'Trousers' }],
+      fulfillments: [{ ...parcel, lines: [mine, trousers] }],
+    }
+    const { dialog, queryClient } = await startReturn(user, shown)
+    // Someone else takes the shirts back.
+    api.on['GET /v1/orders/1'] = () => ({
+      ...shown,
+      fulfillments: [{ ...parcel, lines: [{ ...mine, returnable: 0 }, trousers] }],
+    })
+    await act(() => queryClient.invalidateQueries())
+    await user.click(within(dialog).getByRole('button', { name: 'Tạo phiếu trả' }))
+    await screen.findByText('Đã tạo phiếu trả hàng.')
+    expect(posted('/v1/orders/1/returns')).toMatchObject({
+      items: [{ fulfillmentOrderLineId: 31, quantity: 1 }],
     })
   })
 

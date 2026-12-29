@@ -36,8 +36,8 @@ export function useListSelection<TRow extends { id: number }>({
 
   const load = useMutation({
     mutationFn: async () => {
-      const { rows } = await fetchAll(list, search, MAX_SELECTED)
-      return { filters: scope, rows }
+      const { items } = await fetchAll(list, search, MAX_SELECTED)
+      return { filters: scope, rows: items }
     },
     onSuccess: (loaded) => {
       setAll(loaded)

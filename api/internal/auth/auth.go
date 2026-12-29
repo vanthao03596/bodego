@@ -86,12 +86,16 @@ func (s *Service) signIn(ctx context.Context, code string, f flow) (token string
 	var claims struct {
 		Email         string `json:"email"`
 		EmailVerified bool   `json:"email_verified"`
-		Name          string `json:"name"`
+		// Microsoft Entra has no email_verified. This says that the address is on a domain that its tenant has verified.
+		DomainVerified any    `json:"xms_edov"`
+		Name           string `json:"name"`
 	}
 	if err := id.Claims(&claims); err != nil {
 		return "", time.Time{}, fmt.Errorf("read claims: %w", err)
 	}
-	user, err := s.findUser(ctx, id, claims.Email, claims.EmailVerified, claims.Name)
+	domainVerified := fmt.Sprint(claims.DomainVerified) // a boolean, but some tokens have it as 1 or "1"
+	verified := claims.EmailVerified || domainVerified == "true" || domainVerified == "1"
+	user, err := s.findUser(ctx, id, claims.Email, verified, claims.Name)
 	if err != nil {
 		return "", time.Time{}, err
 	}
@@ -119,7 +123,7 @@ type account struct {
 // findUser returns the account of the person who just proved who they are. An
 // identity alone is not enough: an admin must have added their email address.
 func (s *Service) findUser(ctx context.Context, id *oidc.IDToken, email string, verified bool, name string) (account, error) {
-	known, err := s.q.SignInKnownUser(ctx, dbgen.SignInKnownUserParams{Issuer: id.Issuer, Subject: id.Subject, Name: name})
+	known, err := s.q.SignInKnownUser(ctx, dbgen.SignInKnownUserParams{Issuer: id.Issuer, Subject: id.Subject})
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return account(known), err
 	}

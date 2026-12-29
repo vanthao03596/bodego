@@ -4,6 +4,7 @@ import { lowerFirst } from '../../lib/format'
 import { partLabel } from '../customers/address'
 import {
   addressFormSchema,
+  hiddenAddress,
   missingFromAddress,
   phoneFormSchema,
   toAddressForm,
@@ -36,8 +37,7 @@ export function lineName(order: Order, lineId: number) {
 const filled = <T extends object>(address: T) =>
   Object.values(address).some(Boolean) ? address : null
 
-/** The form for an order that staff enter, e.g. for a customer on the phone. */
-export const draftFormSchema = z
+const draftFields = z
   .object({
     lines: z
       .array(
@@ -87,7 +87,17 @@ export const draftFormSchema = z
       }),
     })),
   }))
-export type DraftForm = z.input<typeof draftFormSchema>
+export type DraftForm = z.input<typeof draftFields>
+
+/** The form for an order that staff enter, e.g. for a customer on the phone. */
+export const draftFormSchema = z
+  .custom<DraftForm>()
+  .transform((form) => ({
+    ...form,
+    ...(form.pickupLocationId !== null && { address: hiddenAddress(form.address) }),
+    ...(form.sameBilling && { billing: hiddenAddress(form.billing) }),
+  }))
+  .pipe(draftFields)
 
 const missingAddress = (address: Draft['address']) =>
   address === null

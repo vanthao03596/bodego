@@ -73,23 +73,28 @@ func Save[T any](ctx context.Context, pool *pgxpool.Pool, subject string, id int
 // what someone else changed since. table is where the record is.
 func Update[T any](ctx context.Context, pool *pgxpool.Pool, subject, table string, id int64, seen rest.Seen, write func(pgx.Tx) (int64, error), read reader[T]) (*rest.Output[T], error) {
 	return Save(ctx, pool, subject, id, func(tx pgx.Tx) (int64, error) {
-		// Read again behind the lock: of two people saving at once, the second sees the first one's work.
-		if err := tx.QueryRow(ctx, "SELECT id FROM "+table+" WHERE id = $1 FOR UPDATE", id).Scan(new(int64)); err != nil {
-			return 0, err
-		}
-		now, err := read(ctx, tx, id)
-		if err != nil {
-			return 0, err
-		}
-		fields, err := fieldsOf(now)
-		if err != nil {
-			return 0, err
-		}
-		if err := seen.Check(fields); err != nil {
+		if err := Unchanged(ctx, tx, table, id, seen, read); err != nil {
 			return 0, err
 		}
 		return write(tx)
 	}, read)
+}
+
+// Unchanged locks a record, and refuses when it isn't as someone saw it anymore.
+func Unchanged[T any](ctx context.Context, tx pgx.Tx, table string, id int64, seen rest.Seen, read reader[T]) error {
+	// Read behind the lock: of two people saving at once, the second sees the first one's work.
+	if err := tx.QueryRow(ctx, "SELECT id FROM "+table+" WHERE id = $1 FOR UPDATE", id).Scan(new(int64)); err != nil {
+		return err
+	}
+	now, err := read(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	fields, err := fieldsOf(now)
+	if err != nil {
+		return err
+	}
+	return seen.Check(fields)
 }
 
 // Delete deletes a record and logs what it was called, except for a customer:

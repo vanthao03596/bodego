@@ -14,6 +14,8 @@ it('writes dates, times and changes as Vietnamese does', () => {
   expect(formatDateTime('2026-12-05T14:07:00Z')).toBe('21:07 05/12/2026')
   expect(formatDayShort('2026-12-05')).toBe('5/12')
   expect(formatChange(1125, 1000)).toBe('+12,5%')
+  expect(formatChange(500, -1000)).toBe('+150%')
+  expect(formatChange(-1500, -1000)).toBe('-50%')
   expect(formatChange(0, 0)).toBe('Không đổi')
 })
 

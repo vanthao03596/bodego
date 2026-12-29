@@ -204,6 +204,7 @@ export const cartSchema = z.object({
   /** The tax is part of the prices, and not added to them. */
   taxIncluded: z.boolean(),
   total: money,
+  /** The chosen way to deliver is free from this much. Null if it never is. */
   freeFrom: money.nullable(),
   inStock: z.boolean(),
   notice: z.string(),

@@ -92,6 +92,16 @@ describe('drafts', () => {
     expect(stored).toBe(false)
   })
 
+  it('stay on the abandoned carts when the search is cleared', async () => {
+    api.on['GET /v1/draft-orders'] = () => page([])
+    await openApp('/drafts?kind=abandoned&q=Mai')
+    await screen.findByText('Không có giỏ hàng bỏ dở nào')
+    const links = screen.getAllByRole('link', { name: 'Xóa bộ lọc' })
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      links.map(() => '/drafts?kind=abandoned'),
+    )
+  })
+
   it("leave a customer's own cart alone and start from a copy", async () => {
     const user = userEvent.setup()
     api.on[`GET ${path}`] = () => ({ ...saved, draft: false })

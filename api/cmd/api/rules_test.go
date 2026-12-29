@@ -135,6 +135,57 @@ func TestTrackingTurnedOffAndOnAgain(t *testing.T) {
 	stock(t, b, item, location.ID, [4]int64{5, 0, 0, 0})
 }
 
+// Transfers and exchanges that are under way while tracking is off still count once it's on again.
+func TestUnderWayWhileTrackingIsOff(t *testing.T) {
+	b, p, main := openShop(t)
+	m, l := p.Variants[0], p.Variants[1]
+	track := func(on bool) {
+		t.Helper()
+		b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), fmt.Sprintf(`{"options":[{"name":"Size","values":["M","L"]}],"variants":[
+			{"id":%d,"optionValues":["M"],"price":100000,"sku":"TEE-M","tracked":%t,"requiresShipping":true,"taxable":true,"oversell":false,"weightG":200},
+			{"id":%d,"optionValues":["L"],"price":120000,"sku":"TEE-L","tracked":%[2]t,"requiresShipping":true,"taxable":true,"oversell":false,"weightG":220}]}`, m.ID, on, l.ID))
+	}
+	var second ref
+	b.want(201, "POST", "/v1/locations", `{"name":"Second","priority":2}`).decode(t, &second)
+	send := func(from string, to int64, quantity int) (tr arrival) {
+		t.Helper()
+		b.want(201, "POST", "/v1/transfers", fmt.Sprintf(`{"key":"%s","fromLocationId":%s,"toLocationId":%d,"items":[{"inventoryItemId":%d,"quantity":%d}]}`,
+			uuid.New(), from, to, m.InventoryItemID, quantity)).decode(t, &tr)
+		return tr
+	}
+	received, cancelled := send("null", main.ID, 20), send(fmt.Sprint(main.ID), second.ID, 3)
+
+	b.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/adjustments", l.InventoryItemID), fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":5,"reason":"received"}`, uuid.New(), main.ID))
+	order := func() (o orderDetail) {
+		t.Helper()
+		o = place(t, b, draft(m.ID, 1, 1, ""))
+		b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/fulfillments", o.ID), fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":1}]}`,
+			uuid.New(), o.FulfillmentOrders[0].ID, o.FulfillmentOrders[0].Lines[0].ID)).decode(t, &o)
+		return o
+	}
+	exchange := func(o orderDetail) (back string) {
+		t.Helper()
+		b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/returns", o.ID), fmt.Sprintf(`{"key":"%s","items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"too_small"}],"exchange":[{"variantId":%d,"quantity":1}],"shippingFee":0}`,
+			uuid.New(), o.Fulfillments[0].ID, o.FulfillmentOrders[0].Lines[0].ID, l.ID)).decode(t, &o)
+		return fmt.Sprintf("/v1/orders/%d/returns/%d", o.ID, o.Returns[0].ID)
+	}
+	first, other := order(), order()
+	before := exchange(first)
+	stock(t, b, m.InventoryItemID, main.ID, [4]int64{5, 0, 0, 20})
+
+	track(false)
+	b.want(200, "POST", fmt.Sprintf("/v1/transfers/%d/receive", received.ID), fmt.Sprintf(`{"key":"%s","items":[{"lineId":%d,"quantity":20}]}`, uuid.New(), received.Lines[0].ID))
+	b.want(200, "POST", fmt.Sprintf("/v1/transfers/%d/cancel", cancelled.ID), "")
+	meanwhile := exchange(other)
+	track(true)
+	stock(t, b, m.InventoryItemID, main.ID, [4]int64{28, 0, 0, 0})
+	stock(t, b, m.InventoryItemID, second.ID, [4]int64{0, 0, 0, 0})
+	stock(t, b, l.InventoryItemID, main.ID, [4]int64{3, 2, 0, 0})
+	b.want(200, "POST", before+"/close", "")
+	b.want(200, "POST", meanwhile+"/exchange", `{"items":[]}`)
+	stock(t, b, l.InventoryItemID, main.ID, [4]int64{5, 0, 0, 0})
+}
+
 func TestSoldBeforeItWasEverInStock(t *testing.T) {
 	b, p, main := openShop(t)
 	var second ref

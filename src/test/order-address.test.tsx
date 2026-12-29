@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { Customer } from '../features/customers/model'
 import type { Order } from '../features/orders/model'
-import { openApp } from './app'
+import { choose, openApp } from './app'
 import { button, order, ordersApi, page, quote, shirt } from './orders'
 
 let api: ReturnType<typeof ordersApi>
@@ -69,6 +69,23 @@ describe('the address of a new order', () => {
     await user.type(city, 'tp.hcm')
     await user.tab()
     expect(city).toHaveProperty('value', 'Hồ Chí Minh')
+  })
+
+  it('holds nothing back once it is out of sight', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/locations'] = () => page([{ id: 2, name: 'Shop', priority: 1, pickup: true }])
+    await start(user)
+    const same = screen.getByRole('checkbox', { name: 'Giống địa chỉ giao hàng' })
+    await user.click(same)
+    await user.type(screen.getAllByLabelText('Số điện thoại nhận hàng')[1], '09')
+    await user.click(same)
+    await user.type(screen.getByLabelText('Email'), 'a@example.com')
+    await waitFor(() =>
+      expect(lastDraft()).toMatchObject({ email: 'a@example.com', billingAddress: null }),
+    )
+    await user.type(screen.getByLabelText('Số điện thoại nhận hàng'), '09')
+    await choose(user, screen.getByLabelText('Cách nhận hàng'), 'Khách đến nhận tại Shop')
+    await waitFor(() => expect(lastDraft()).toMatchObject({ pickupLocationId: 2, address: null }))
   })
 })
 
@@ -152,6 +169,49 @@ describe('an order that a customer has to get', () => {
       '2 Lê Lợi',
       '',
     ])
+  })
+
+  it('keeps what was typed before a customer is picked', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/customers'] = () => page([{ ...mai, name: 'Lê Mai' }])
+    api.on['GET /v1/customers/3'] = () => mai
+    await openApp('/orders/new')
+    const value = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value
+    await user.type(await screen.findByLabelText('Email'), 'other@example.com')
+    // Someone else gets the parcel, at the usual address.
+    await user.type(screen.getByLabelText('Tên'), 'An')
+    const pick = async () => {
+      await user.click(await screen.findByRole('combobox', { name: /Khách hàng có sẵn/ }))
+      await user.click(await screen.findByRole('option', { name: /Lê Mai/ }))
+      const phone = screen.getByLabelText('Số điện thoại', { selector: '[name=phone]' })
+      await waitFor(() => expect(phone).toHaveProperty('value', '0901234567'))
+    }
+    await pick()
+    expect(value('Email')).toBe('other@example.com')
+    expect([value('Họ'), value('Tên'), value('Địa chỉ')]).toEqual(['', 'An', '1 Lê Lợi'])
+
+    await user.click(await button('Bỏ Lê Mai'))
+    await user.clear(screen.getByLabelText('Địa chỉ'))
+    await user.type(screen.getByLabelText('Địa chỉ'), '9 Hai Bà Trưng')
+    await pick()
+    expect(value('Địa chỉ')).toBe('9 Hai Bà Trưng')
+  })
+
+  it('can have its note changed while a wrong billing address is out of sight', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/orders/1'] = () => ({ ...order, shippingAddress: home, billingAddress: home })
+    api.on['PATCH /v1/orders/1'] = (body) => ({ ...order, ...(body as Partial<Order>) })
+    await openApp('/orders/1')
+    await user.click(await button('Sửa liên hệ, địa chỉ và ghi chú'))
+    const dialog = within(await screen.findByRole('dialog'))
+    const other = dialog.getByRole('checkbox', { name: 'Địa chỉ thanh toán khác' })
+    await user.click(other)
+    await user.type(dialog.getAllByLabelText('Số điện thoại nhận hàng')[1], 'x')
+    await user.click(other)
+    await user.type(dialog.getByLabelText('Ghi chú'), 'Ring twice')
+    await user.click(dialog.getByRole('button', { name: 'Lưu' }))
+    await screen.findByText('Đã lưu thay đổi.')
+    expect(patched()).toEqual({ note: 'Ring twice' })
   })
 
   it('gets a corrected address checked, and the same one for the bill', async () => {

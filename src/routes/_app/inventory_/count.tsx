@@ -21,8 +21,9 @@ import {
   adjustmentReasons,
   inventorySortKeys,
 } from '../../../features/inventory/model'
-import type { AdjustmentReason, StockRow } from '../../../features/inventory/model'
+import type { AdjustmentReason, Location, StockRow } from '../../../features/inventory/model'
 import { variantName } from '../../../features/products/model'
+import type { Page } from '../../../lib/api/types'
 import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, parseCount, tidyCount } from '../../../lib/format'
@@ -51,13 +52,17 @@ export const Route = createFileRoute('/_app/inventory_/count')({
   component: CountPage,
 })
 
+/** The first one until another is chosen. */
+const locationOf = ({ items }: Page<Location>, chosen: unknown) =>
+  items.find(({ id }) => id === chosen) ?? items.at(0)
+
 const name = (row: StockRow) => variantName(row.productTitle, row.variantTitle)
 
 function CountPage() {
   const { data: locations } = useSuspenseQuery(allLocationsQuery)
   const { locationId: chosen } = Route.useSearch()
   const navigate = Route.useNavigate()
-  const location = locations.items.find(({ id }) => id === chosen) ?? locations.items.at(0)
+  const location = locationOf(locations, chosen)
 
   return (
     <div className="space-y-page">
@@ -109,6 +114,7 @@ const countError = (text: string) =>
 
 function Counts({ locationId }: { locationId: number }) {
   const params = Route.useSearch()
+  const { data: locations } = useSuspenseQuery(allLocationsQuery)
   const canEdit = useCan('inventory.adjust')
   const { data, isPlaceholderData, error } = useQuery({
     ...inventoryResource.queries.list({ ...params, locationId }),
@@ -223,7 +229,7 @@ function Counts({ locationId }: { locationId: number }) {
       <UnsavedChangesGuard
         dirty={changed.length > 0}
         saving={false}
-        keeps={(next) => (next.locationId ?? locationId) === locationId}
+        keeps={(next) => locationOf(locations, next.locationId)?.id === locationId}
       />
     </div>
   )

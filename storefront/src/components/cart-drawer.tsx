@@ -8,6 +8,7 @@ import {
 } from '@ui-sdk/react/drawer'
 import { useEffect, useState } from 'react'
 
+import { untilFree } from '../lib/free-delivery'
 import type { Cart, CartLine } from '../lib/shop'
 import { useMoney, useShop } from '../lib/use-shop'
 import { m } from '../paraglide/messages'
@@ -83,12 +84,11 @@ function usePreparedCheckout(likely: boolean) {
   }, [likely, router])
 }
 
-/** How much more makes delivery free. */
+/** How much more makes the chosen delivery free. */
 function FreeShipping({ cart }: { cart: Cart }) {
   const { formatMoney } = useMoney()
   if (cart.freeFrom === null || cart.freeFrom === 0) return null
-  const spent = cart.subtotal - cart.discountTotal
-  const left = Math.max(0, cart.freeFrom - spent)
+  const left = untilFree(cart, cart.freeFrom)
   return (
     <div className="rounded-md bg-primary-subtle p-3 text-sm">
       <p className="font-semibold">
@@ -97,7 +97,7 @@ function FreeShipping({ cart }: { cart: Cart }) {
       <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/10">
         <div
           className="h-full origin-left rounded-full bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none"
-          style={{ transform: `scaleX(${Math.min(1, spent / cart.freeFrom)})` }}
+          style={{ transform: `scaleX(${1 - left / cart.freeFrom})` }}
         />
       </div>
     </div>

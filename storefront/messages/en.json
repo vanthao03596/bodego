@@ -333,6 +333,8 @@
   "address_ward_missing": "Choose the ward.",
   "address_type_to_find": "Type to search",
   "address_not_found": "Nothing found.",
+  "address_loading": "Loading…",
+  "address_not_loaded": "The list didn't load. Check your connection and type again.",
   "order_title": "Order {number}",
   "order_untitled": "Order",
   "order_is_cancelled": "Order {number} was cancelled",

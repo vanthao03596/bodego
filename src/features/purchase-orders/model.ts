@@ -7,6 +7,7 @@ import { moneyText, optionalMoney, parseMoney, requiredMoney } from '../../lib/m
 import { numberOf, percentText, rateOf } from '../../lib/numbers'
 import { variantName } from '../products/model'
 import { paymentTerms, paymentTermsField } from '../suppliers/model'
+import type { Supplier } from '../suppliers/model'
 import { t } from '../../lib/text'
 
 /** What happened to the goods. */
@@ -234,10 +235,19 @@ export const toPurchaseForm = (order: PurchaseOrder): PurchaseForm => ({
   charges: order.charges.map(({ kind, amount }) => ({ kind, amount: moneyText(amount) })),
 })
 
-/** The same order again: with its products, as far as they still exist, but not its papers. */
-export function repeatPurchase(order: PurchaseOrder): PurchaseForm {
+/** The same order again: with its products and supplier, as far as they're still there, but not its papers. */
+export function repeatPurchase(order: PurchaseOrder, suppliers: Array<Supplier>): PurchaseForm {
   const lines = order.lines.filter(({ productId }) => productId !== null)
-  return { ...toPurchaseForm({ ...order, lines }), reference: '', expectedOn: '', note: '' }
+  return {
+    ...toPurchaseForm({ ...order, lines }),
+    ...(!suppliers.some(({ id }) => id === order.supplierId) && {
+      supplierId: '',
+      paymentTerms: '',
+    }),
+    reference: '',
+    expectedOn: '',
+    note: '',
+  }
 }
 
 type LineTexts = Pick<PurchaseForm['lines'][number], 'quantity' | 'unitCost' | 'taxRate'>

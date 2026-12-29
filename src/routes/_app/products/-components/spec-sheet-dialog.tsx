@@ -16,6 +16,7 @@ import {
   saveSheet,
 } from '../../../../features/specs/api'
 import type { FilledSheet, SheetResult } from '../../../../features/specs/api'
+import { useCan } from '../../../../lib/auth/auth'
 import { download } from '../../../../lib/download'
 import { formatCount, today } from '../../../../lib/format'
 import { IgnoredColumns, SheetError, SheetInput, SheetProblems, SheetTable } from './sheet-parts'
@@ -37,6 +38,7 @@ export function SpecSheetDialog({
   categoryId: number | undefined
   onClose: () => void
 }) {
+  const canExport = useCan('export')
   const { data: specs } = useSuspenseQuery(allSpecsQuery)
   const { data: categories } = useSuspenseQuery(allCategoriesQuery)
   const [category, setCategory] = useState(categoryId ?? null)
@@ -153,20 +155,26 @@ export function SpecSheetDialog({
             )}
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <RecordField
-            label={t('Sản phẩm trong danh mục')}
-            emptyLabel={t('Tất cả danh mục')}
-            options={categories.items}
-            value={category}
-            onValueChange={setCategory}
-            className="min-w-56"
-          />
-          <Button disabled={make.isPending} onClick={() => make.mutate()}>
-            <DownloadIcon />
-            <BusyLabel busy={make.isPending}>{t('Tải file mẫu')}</BusyLabel>
-          </Button>
-        </div>
+        {canExport ? (
+          <div className="flex flex-wrap items-end gap-3">
+            <RecordField
+              label={t('Sản phẩm trong danh mục')}
+              emptyLabel={t('Tất cả danh mục')}
+              options={categories.items}
+              value={category}
+              onValueChange={setCategory}
+              className="min-w-56"
+            />
+            <Button disabled={make.isPending} onClick={() => make.mutate()}>
+              <DownloadIcon />
+              <BusyLabel busy={make.isPending}>{t('Tải file mẫu')}</BusyLabel>
+            </Button>
+          </div>
+        ) : (
+          <p className="text-sm">
+            {t('Vai trò của bạn không được xuất file. Hãy nhờ người có quyền này tải file mẫu.')}
+          </p>
+        )}
         <SheetError error={make.error} />
       </section>
 

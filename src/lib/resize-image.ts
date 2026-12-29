@@ -3,6 +3,13 @@ import { t } from './text'
 /** Long enough for a full-width photo on a sharp screen. */
 const MAX_SIDE = 2000
 
+function isOpaque(context: CanvasRenderingContext2D) {
+  const { width, height } = context.canvas
+  const { data } = context.getImageData(0, 0, width, height)
+  for (let alpha = 3; alpha < data.length; alpha += 4) if (data[alpha] < 255) return false
+  return true
+}
+
 /**
  * Makes a photo from a phone small enough for a web page, in the browser, before
  * it's uploaded. Drawing it again also leaves out what the camera wrote into the
@@ -24,10 +31,11 @@ export async function resizeImage(file: Blob): Promise<Blob> {
   context.imageSmoothingQuality = 'high'
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
-  // A browser that can't write WebP makes a PNG instead, which keeps transparency too.
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, 'image/webp', 0.85),
-  )
+  const write = (type: string) =>
+    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85))
+  let blob = await write('image/webp')
+  // Safari can't write WebP and makes a PNG instead: many times larger for a photo, so only for what's transparent.
+  if (blob?.type === 'image/png' && isOpaque(context)) blob = await write('image/jpeg')
   if (!blob) throw new Error(t('Ảnh quá lớn. Hãy thu nhỏ ảnh trước.'))
   return blob
 }

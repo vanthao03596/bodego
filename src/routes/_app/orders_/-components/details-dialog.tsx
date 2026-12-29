@@ -11,6 +11,7 @@ import { AddressFields } from '../../../../features/customers/address-fields'
 import {
   addressFormSchema,
   askForPart,
+  hiddenAddress,
   isSameAddress,
   missingFromAddress,
   phoneFormSchema,
@@ -22,7 +23,7 @@ import { ordersResource } from '../../../../features/orders/api'
 import type { Order } from '../../../../features/orders/model'
 import { t } from '../../../../lib/text'
 
-const formSchema = z.object({
+const fields = z.object({
   email: z.union([z.literal(''), z.email(t('Nhập địa chỉ email hợp lệ.'))]),
   phone: phoneFormSchema,
   note: z.string().trim().max(1000, t('Nhập tối đa 1.000 ký tự.')),
@@ -30,6 +31,12 @@ const formSchema = z.object({
   separateBilling: z.boolean(),
   billingAddress: addressFormSchema,
 })
+const formSchema = z
+  .custom<z.input<typeof fields>>()
+  .transform((form) =>
+    form.separateBilling ? form : { ...form, billingAddress: hiddenAddress(form.billingAddress) },
+  )
+  .pipe(fields)
 
 /** Every order has its own copy, also when the customer gave one address for both. */
 const hasOwnBilling = ({ shippingAddress, billingAddress }: Order) =>

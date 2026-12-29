@@ -187,6 +187,14 @@ export function toAddressForm(address: Address | null): AddressForm {
 }
 
 /** Whether they say the same, also when one has "California (CA)" and the other CA. */
+/** Whether it says where, and not only who is there. */
+export const hasPlace = ({ address1, address2, ward, city, state, postcode }: AddressForm) =>
+  [address1, address2, ward, city, state, postcode].some(Boolean)
+
+/** For an address that isn't on screen: a mistake in it must not hold back the rest of the form. */
+export const hiddenAddress = (address: AddressForm) =>
+  addressFormSchema.safeParse(address).success ? address : toAddressForm(null)
+
 export function isSameAddress(one: AddressForm, other: AddressForm) {
   const state = (address: AddressForm) =>
     findState(address.country, address.state)?.value ?? address.state

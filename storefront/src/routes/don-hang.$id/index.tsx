@@ -48,13 +48,21 @@ function OrderPage() {
   const router = useRouter()
   const toPay = transfer !== undefined || order.payOnline
   const waiting = toPay || order.processing
+  const shown = JSON.stringify(order)
   useEffect(() => {
     if (!waiting) return
     const start = Date.now()
+    // Loading the page again without a connection would replace it, and the code to pay with it, by an error. So this
+    // asks first, and tries again later when there's no answer.
     const check = () => {
-      if (!document.hidden) {
-        void router.invalidate({ filter: (match) => match.routeId === '/don-hang/$id/' })
-      }
+      if (document.hidden) return
+      getOrder({ data: { id } }).then(
+        (now) => {
+          if (JSON.stringify(now.order) === shown) return
+          void router.invalidate({ filter: (match) => match.routeId === '/don-hang/$id/' })
+        },
+        () => {},
+      )
     }
     const timer = setInterval(() => {
       if (Date.now() - start > giveUp) clearInterval(timer)
@@ -66,7 +74,7 @@ function OrderPage() {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', check)
     }
-  }, [waiting, router])
+  }, [waiting, shown, id, router])
 
   const when = useOrderArrival(order)
   const fresh = !order.cancelledAt && order.parcels.length === 0

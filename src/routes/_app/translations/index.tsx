@@ -37,7 +37,7 @@ function Translations() {
 
 function Products({ query }: { query: ReturnType<typeof translatedProductsQuery> }) {
   const { data } = useSuspenseQuery(query)
-  const { sort, dir } = Route.useSearch()
+  const { sort, dir, kind, language } = Route.useSearch()
   return (
     <ListResults
       list="translations"
@@ -47,6 +47,7 @@ function Products({ query }: { query: ReturnType<typeof translatedProductsQuery>
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}
+      view={{ kind, language }}
     />
   )
 }

@@ -63,7 +63,7 @@ function NewPurchaseOrderPage() {
         key={copied?.id}
         values={
           copied
-            ? repeatPurchase(copied)
+            ? repeatPurchase(copied, suppliers.items)
             : {
                 ...blankPurchase,
                 taxIncluded: taxes.purchaseIncluded,
