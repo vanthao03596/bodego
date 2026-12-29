@@ -30,7 +30,8 @@ type Config struct {
 	Stripe           Stripe
 	// Encrypts the keys that admins enter in the panel. Empty: they can't.
 	SecretsKey []byte
-	GHNURL     string // Empty for the real one.
+	GHNURL     string // Empty for the real one, as the next.
+	ApipayURL  string
 	Shop       Shop
 	Email      Email
 }
@@ -89,6 +90,7 @@ func Load(getenv func(string) string) (Config, error) {
 		PaymentGateway:   getenv("PAYMENT_GATEWAY"),
 		Stripe:           Stripe{SecretKey: getenv("STRIPE_SECRET_KEY"), WebhookSecret: getenv("STRIPE_WEBHOOK_SECRET"), APIURL: getenv("STRIPE_API_URL")},
 		GHNURL:           getenv("GHN_API_URL"),
+		ApipayURL:        getenv("APIPAY_API_URL"),
 		Shop: Shop{
 			WebChannel: cmp.Or(getenv("SHOP_WEB_CHANNEL"), "Website"),
 			WebURL:     strings.TrimRight(getenv("SHOP_WEB_URL"), "/"),
@@ -109,6 +111,9 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if cfg.GHNURL != "" && !isWebAddress(cfg.GHNURL) {
 		errs = append(errs, errors.New("GHN_API_URL must look like http://localhost:12113"))
+	}
+	if cfg.ApipayURL != "" && !isWebAddress(cfg.ApipayURL) {
+		errs = append(errs, errors.New("APIPAY_API_URL must look like http://localhost:12112"))
 	}
 	if cfg.Email.Host != "" {
 		errs = append(errs, cfg.loadEmail(getenv)...)

@@ -75,6 +75,15 @@ export function Todo({ todo: { orders, stock } }: { todo: DashboardTodo }) {
         link: { to: '/drafts', search: { kind: 'abandoned' } },
       },
     )
+    // Most shops never have any.
+    if (orders.unmatchedTransfers > 0) {
+      items.push({
+        label: m.dashboard_transfers_without_order(),
+        count: orders.unmatchedTransfers,
+        amount: orders.unmatchedAmount,
+        link: { to: '/bank-transfers', search: { state: 'waiting' } },
+      })
+    }
   }
   if (stock) {
     items.push({

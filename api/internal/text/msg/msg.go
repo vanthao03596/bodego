@@ -54,8 +54,23 @@ func AmountExceedsPaid(amount any) *text.Message {
 	return text.New("amount_exceeds_paid", "amount", amount)
 }
 
+// ApipayAccountIsOff: Tài khoản ngân hàng này chưa hoạt động trên Apipay. Bật nó ở my.apipay.vn hoặc chọn tài khoản khác.
+func ApipayAccountIsOff() *text.Message { return text.New("apipay_account_is_off") }
+
+// ApipayDidntAnswer: Apipay chưa trả lời. Hãy thử lại sau ít phút.
+func ApipayDidntAnswer() *text.Message { return text.New("apipay_didnt_answer") }
+
+// ApipayKeyIsWrong: Apipay không nhận khóa này. Kiểm tra lại Access Key và Secret Key.
+func ApipayKeyIsWrong() *text.Message { return text.New("apipay_key_is_wrong") }
+
+// ApipayNeedsAPlan: Tài khoản Apipay chưa có gói đang chạy. Vào my.apipay.vn, mục Bảng giá để bật gói.
+func ApipayNeedsAPlan() *text.Message { return text.New("apipay_needs_a_plan") }
+
 // AutomaticDiscountHasCode: Khuyến mãi tự động không có mã.
 func AutomaticDiscountHasCode() *text.Message { return text.New("automatic_discount_has_code") }
+
+// BankTransferHasOrder: Khoản chuyển khoản này đã được ghi cho một đơn hàng rồi.
+func BankTransferHasOrder() *text.Message { return text.New("bank_transfer_has_order") }
 
 // CantBeEmpty: Không được để trống.
 func CantBeEmpty() *text.Message { return text.New("cant_be_empty") }
@@ -216,7 +231,7 @@ func CountryNotSupported() *text.Message { return text.New("country_not_supporte
 // CurrencyBreaksShippingRates: Có phí giao hàng theo giá trị đơn mà hai mức chỉ khác nhau phần lẻ. Sửa hai mức đó trước rồi đổi tiền tệ.
 func CurrencyBreaksShippingRates() *text.Message { return text.New("currency_breaks_shipping_rates") }
 
-// CurrencyIsFixed: Đã có đơn hàng hoặc đơn nhập hàng nên không đổi tiền tệ được nữa.
+// CurrencyIsFixed: Đã có đơn hàng, đơn nhập hàng hoặc tiền chuyển khoản nên không đổi tiền tệ được nữa.
 func CurrencyIsFixed() *text.Message { return text.New("currency_is_fixed") }
 
 // CurrencyNotSupported: Chưa dùng được tiền tệ này.

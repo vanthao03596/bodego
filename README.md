@@ -78,7 +78,8 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 **Made for Vietnam**
 
 - The 34 provinces and their wards of today, amounts in đồng, family name first
-- Bank transfers with a VietQR code that has the amount and the order in it
+- Bank transfers with a VietQR code that has the amount and the order in it, which confirm themselves
+  once the shop connects [ApiPay](https://apipay.vn)
 - Waybills of [GHN](https://ghn.vn) right from the order page, with labels to print and a delivery status that
   follows by itself
 - Search that finds "áo khoác" when someone types "ao khoac"
@@ -137,7 +138,7 @@ To take cards, set `PAYMENT_GATEWAY` to `stripe`. Never use `fake`, which only p
 
 ## Not there yet
 
-- Bank transfers that confirm themselves, and Vietnamese ways to pay online such as MoMo and VNPay
+- Vietnamese ways to pay online such as MoMo and VNPay
   (Stripe doesn't open accounts for companies in Vietnam)
 - Delivery companies besides GHN, such as GHTK: staff enter the tracking numbers
 - Electronic invoices

@@ -77,6 +77,8 @@ const todo: DashboardTodo = {
     openReturns: 2,
     refusedReturns: 0,
     askedReturns: 1,
+    unmatchedTransfers: 0,
+    unmatchedAmount: 0,
     abandonedCarts: 4,
     abandonedAmount: 700_000,
   },
@@ -169,10 +171,14 @@ describe('what is waiting', () => {
 
   it('is all that staff without reports see, and the sales are never asked for', async () => {
     api.signedIn = staff(8, 'Kim', ['orders.view'])
-    api.on['GET /v1/dashboard/todo'] = () => ({ ...todo, stock: null })
+    api.on['GET /v1/dashboard/todo'] = () => ({
+      orders: { ...todo.orders, unmatchedTransfers: 2, unmatchedAmount: 500_000 },
+      stock: null,
+    })
     const { router } = await openApp('/')
     await screen.findByRole('link', { name: 'Đơn chờ giao' })
     expect(router.state.location.pathname).toBe('/dashboard')
+    screen.getByRole('link', { name: 'Chuyển khoản chưa rõ đơn' })
     expect(screen.queryByText('Sắp hết hoặc hết hàng')).toBeNull()
     expect(screen.queryByText('Tình hình bán hàng')).toBeNull()
     expect(api.requests.map(({ path }) => path)).not.toContain('/v1/dashboard/summary')

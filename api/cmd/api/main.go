@@ -116,7 +116,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	if err != nil {
 		return nil, nil, fmt.Errorf("SECRETS_KEY: %w", err)
 	}
-	payments := payment.New(pool, shop, gateway, cfg.BaseURL)
+	payments := payment.New(pool, shop, gateway, cfg.BaseURL, secrets, cfg.ApipayURL)
 	deliveries := ghn.New(pool, shop, cfg.BaseURL, secrets, cfg.GHNURL)
 
 	workers := river.NewWorkers()
@@ -124,10 +124,11 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	river.AddWorker(workers, catalog.NewRebuildWorker(pool))
 	river.AddWorker(workers, catalog.NewImageCleanupWorker(pool))
 	river.AddWorker(workers, catalog.NewThumbsWorker(pool))
-	river.AddWorker(workers, order.NewCleanupWorker(pool, cfg.Shop.CancelUnpaidAfter))
+	river.AddWorker(workers, order.NewCleanupWorker(pool, cfg.Shop.CancelUnpaidAfter, payments.CatchUp))
 	river.AddWorker(workers, payment.NewCheckWorker(payments))
 	river.AddWorker(workers, ghn.NewFollowWorker(deliveries))
 	river.AddWorker(workers, ghn.NewCheckWorker(deliveries))
+	river.AddWorker(workers, payment.NewTransferWorker(payments))
 	queues := map[string]river.QueueConfig{
 		river.QueueDefault:  {MaxWorkers: 10},
 		catalog.ThumbsQueue: {MaxWorkers: 1}, // Unpacking a photo takes much memory.
@@ -156,6 +157,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 			every(time.Minute, payment.CheckArgs{}),
 			every(time.Minute, ghn.FollowArgs{}),
 			every(24*time.Hour, ghn.CheckArgs{}),
+			every(time.Minute, payment.TransferArgs{}),
 		},
 	})
 	if err != nil {

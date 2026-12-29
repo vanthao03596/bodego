@@ -249,6 +249,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		Fulfillment []string `query:"fulfillment,explode" enum:"unfulfilled,partially_fulfilled,fulfilled,not_required"`
 		Delivery    string   `query:"delivery" enum:"in_transit,delivered,refused" doc:"Orders with a parcel that is on its way, arrived or was refused."`
 		Needs       string   `query:"needs" enum:"shipping,payment,refund,return,answer" doc:"The orders behind the counts on the dashboard."`
+		Due         int64    `query:"due" minimum:"0" doc:"Orders with exactly this left to pay."`
 		CustomerID  int64    `query:"customerId" minimum:"0"`
 		ChannelID   int64    `query:"channelId" minimum:"0"`
 		StaffID     int64    `query:"staffId" minimum:"0" doc:"Orders that this staff member made in the panel."`
@@ -269,7 +270,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			return nil, err
 		}
 		maps.Copy(args, pgx.NamedArgs{
-			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "customer": in.CustomerID, "channel": in.ChannelID, "staff": in.StaffID,
+			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "due": in.Due, "customer": in.CustomerID, "channel": in.ChannelID, "staff": in.StaffID,
 			"product": in.ProductID, "variant": in.VariantID, "category": in.CategoryID, "city": in.City, "from": in.From, "to": in.To, "timezone": zone.String(), "costs": auth.Can(ctx, auth.CostsView),
 			"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...),
 		})
@@ -317,6 +318,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 					WHEN 'return' THEN ` + needsReturn + `
 					WHEN 'answer' THEN ` + needsAnswer + `
 					ELSE true END
+				AND (@due = 0 OR (SELECT balance FROM order_balance b WHERE b.order_id = o.id) = -@due::bigint)
 				AND (@customer = 0 OR o.customer_id = @customer) AND (@channel = 0 OR o.channel_id = @channel) AND (@staff = 0 OR o.staff_id = @staff)
 				AND (@product = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.product_id = @product))
 				AND (@variant = 0 OR EXISTS (SELECT 1 FROM order_line l WHERE l.order_id = o.id AND l.variant_id = @variant))
