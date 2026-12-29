@@ -4,7 +4,7 @@ import type { UserEvent } from '@testing-library/user-event'
 
 import type { Draft } from '../features/orders/api'
 import type { Customer } from '../features/customers/model'
-import type { GhnOptions } from '../features/ghn/api'
+import type { DeliveryOptions } from '../features/carriers/api'
 import type { Order, OrderRow, Quote } from '../features/orders/model'
 import type { VariantRow } from '../features/products/model'
 import { button, fakeApi, openApp, page, staff } from './app'
@@ -124,17 +124,8 @@ export const openReturn: Order['returns'][number] = {
   exchange: [],
 }
 
-/** The shop hasn't connected GHN. */
-export const noGhn: GhnOptions = {
-  usable: false,
-  test: false,
-  ward: null,
-  byName: false,
-  wards: [],
-  locations: [],
-  weights: [],
-  defaults: { inspection: '', length: 0, width: 0, height: 0 },
-}
+/** The shop hasn't connected a carrier. */
+export const noOffers: DeliveryOptions = { offers: [], weights: [] }
 
 export const noCounts = { shipping: 0, payment: 0, inTransit: 0, refund: 0, return: 0 }
 
@@ -186,7 +177,7 @@ export async function more(user: UserEvent, name: string) {
 /** An API with one order, #1001, for someone who may edit orders. */
 export function ordersApi() {
   const api = fakeApi()
-  api.on['GET /v1/orders/1/ghn'] = () => noGhn
+  api.on['GET /v1/orders/1/carriers'] = () => noOffers
   api.signedIn = staff(7, 'Grace', 'editor')
   api.on['GET /v1/orders/1'] = () => order
   api.on['GET /v1/payment-gateway'] = () => ({ name: '' })

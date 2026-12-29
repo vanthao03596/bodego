@@ -12,8 +12,8 @@ import (
 // A new column with an amount has to be in amounts, or in a table that is empty until the currency is inUse.
 func TestAmountsAreComplete(t *testing.T) {
 	later := []string{
-		"bank_transfer", "discount_allocation", "discount_application", "exchange_line", "ghn_waybill", "order_line", "order_return", "order_shipping_line", "orders",
-		"payment_attempt", "payment_transaction", "purchase_order_charge", "purchase_order_line", "refund", "refund_line", "return_line", "supplier_item", "tax_line",
+		"bank_transfer", "discount_allocation", "discount_application", "exchange_line", "order_line", "order_return", "order_shipping_line", "orders",
+		"payment_attempt", "payment_transaction", "purchase_order_charge", "purchase_order_line", "refund", "refund_line", "return_line", "supplier_item", "tax_line", "waybill",
 	}
 	columns, err := rest.Rows[struct{ Name string }](t.Context(), pgtest.New(t), `
 		SELECT c.table_name || '.' || c.column_name AS name FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)

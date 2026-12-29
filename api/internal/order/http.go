@@ -429,11 +429,11 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 				var name string
 				var booked bool
-				if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ghn_waybill WHERE fulfillment_id = $1 AND cancelled_at IS NULL)`, in.FulfillmentID).Scan(&booked); err != nil {
+				if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM waybill WHERE fulfillment_id = $1 AND cancelled_at IS NULL)`, in.FulfillmentID).Scan(&booked); err != nil {
 					return 0, err
 				}
 				if booked {
-					return 0, rest.Conflict(msg.TrackingIsFromGhn())
+					return 0, rest.Conflict(msg.TrackingIsFromCarrier())
 				}
 				if err := tx.QueryRow(ctx, `UPDATE fulfillment SET carrier = nullif($3, ''), tracking_number = nullif($4, '') WHERE id = $1 AND order_id = $2 RETURNING name`,
 					in.FulfillmentID, in.ID, strings.TrimSpace(in.Body.Carrier), strings.TrimSpace(in.Body.TrackingNumber)).Scan(&name); err != nil {

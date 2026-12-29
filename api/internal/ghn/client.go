@@ -1,3 +1,4 @@
+// Package ghn talks to Giao Hàng Nhanh (GHN), which picks parcels up and delivers them.
 package ghn
 
 import (
@@ -13,37 +14,37 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"github.com/vanthao03596/bodego/api/internal/carrier"
 )
 
-// The addresses of GHN's API: https://developer.ghn.vn/en/docs/getting-started/overview. An account of staging is
-// another one, with a token of its own, and nobody comes to pick up its parcels.
-const (
-	liveURL = "https://online-gateway.ghn.vn"
-	testURL = "https://dev-online-gateway.ghn.vn"
-)
+// Company returns GHN as the shop uses it. apiURL is empty for the real one: any other address takes the place of its
+// staging, see https://developer.ghn.vn/en/docs/getting-started/overview.
+func Company(apiURL string) carrier.Company {
+	c := carrier.Company{
+		ID: "ghn", Name: "GHN", Live: "https://online-gateway.ghn.vn", Test: "https://dev-online-gateway.ghn.vn",
+		Open: func(in carrier.Login) carrier.Account { return &client{in.URL, in.Token, in.Requests} },
+		Wards: func(ctx context.Context, a carrier.Account, place int64) ([]carrier.Ward, error) {
+			return a.(*client).loadWards(ctx, place)
+		},
+		Reported: func(r *http.Request) (string, error) {
+			var body struct{ OrderCode string }
+			err := json.NewDecoder(r.Body).Decode(&body)
+			return body.OrderCode, err
+		},
+	}
+	if apiURL != "" {
+		c.Live, c.Test = "", apiURL
+	}
+	return c
+}
 
 // client talks to GHN with one token.
 type client struct {
 	url   string
 	token string
 	http  *http.Client
-}
-
-// refused is what GHN answers when it won't do something.
-type refused struct {
-	Status int
-	Code   string // Such as PHONE_INVALID. Often empty.
-	Reason string // In words, mostly Vietnamese.
-}
-
-func (r *refused) Error() string {
-	return fmt.Sprintf("GHN refused (%d %s): %s", r.Status, r.Code, r.Reason)
-}
-
-// wrongToken says whether the answer was that GHN doesn't know the token.
-func wrongToken(err error) bool {
-	var r *refused
-	return errors.As(err, &r) && r.Status == http.StatusUnauthorized
 }
 
 // maxAnswer is far more than any answer has.
@@ -93,7 +94,10 @@ func (c *client) call(ctx context.Context, path string, shop int64, body, data a
 		if status == http.StatusOK {
 			status = answer.Code
 		}
-		return &refused{status, answer.CodeMessage, cmp.Or(answer.Display, answer.Message)}
+		if status == http.StatusUnauthorized {
+			return carrier.ErrWrongToken
+		}
+		return &carrier.Refused{Status: status, Code: answer.CodeMessage, Reason: cmp.Or(answer.Display, answer.Message)}
 	}
 	if data == nil {
 		return nil
@@ -101,26 +105,24 @@ func (c *client) call(ctx context.Context, path string, shop int64, body, data a
 	return json.Unmarshal(answer.Data, data)
 }
 
-// shop is a place where GHN picks parcels up.
-type shop struct {
-	ID      int64  `json:"_id"`
-	Name    string `json:"name"`
-	Phone   string `json:"phone"`
-	Address string `json:"address"`
-	Status  int    `json:"status"`
-}
-
-func (c *client) shops(ctx context.Context) ([]shop, error) {
+// Places are what GHN calls shops.
+func (c *client) Places(ctx context.Context) ([]carrier.Place, error) {
 	var list struct {
-		Shops []shop `json:"shops"`
+		Shops []struct {
+			ID      int64  `json:"_id"`
+			Name    string `json:"name"`
+			Phone   string `json:"phone"`
+			Address string `json:"address"`
+			Status  int    `json:"status"`
+		} `json:"shops"`
 	}
 	if err := c.call(ctx, "v2/shop/all?offset=0&limit=200", 0, nil, &list); err != nil {
 		return nil, err
 	}
-	open := []shop{}
+	var open []carrier.Place
 	for _, s := range list.Shops {
 		if s.Status == inUse {
-			open = append(open, s)
+			open = append(open, carrier.Place{ID: s.ID, Name: s.Name, Phone: s.Phone, Address: s.Address})
 		}
 	}
 	return open, nil
@@ -188,6 +190,28 @@ const (
 	heavyFrom = 20_000 // Grams.
 )
 
+// describe writes a parcel down as GHN wants it.
+func describe(s carrier.Shipment) orderRequest {
+	out := orderRequest{
+		ToName: s.To.Name, ToPhone: s.To.Phone, ToAddress: strings.Join([]string{s.To.Street, s.To.Ward, s.To.Province}, ", "),
+		ToWardName: s.To.Ward, ToProvinceName: s.To.Province, IsNewToAddress: true,
+		ClientCode: s.Ref, Content: cut(s.Content, 1000), Weight: s.Weight, Length: s.Length, Width: s.Width, Height: s.Height,
+		ServiceType: light, PaymentType: shopPay, Inspection: s.Inspection, Note: s.Note, COD: s.COD, Insurance: s.Insurance,
+	}
+	if s.Weight >= heavyFrom {
+		out.ServiceType = heavy
+		out.Items = []requestItem{{cut(out.Content, 200), 1, s.Weight, s.Length, s.Width, s.Height}}
+	}
+	return out
+}
+
+func cut(text string, most int) string {
+	if utf8.RuneCountInString(text) <= most {
+		return text
+	}
+	return string([]rune(text)[:most-1]) + "…"
+}
+
 type orderAnswer struct {
 	Code     string `json:"order_code"`
 	Fee      amount `json:"total_fee"`
@@ -213,24 +237,26 @@ func (m *moment) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// preview says what create would do, and does nothing.
-func (c *client) preview(ctx context.Context, shop int64, in orderRequest) (out orderAnswer, err error) {
-	return out, c.call(ctx, "v2/shipping-order/preview", shop, in, &out)
+func (c *client) Quote(ctx context.Context, s carrier.Shipment) (carrier.Quote, error) {
+	var out orderAnswer
+	err := c.call(ctx, "v2/shipping-order/preview", s.From.ID, describe(s), &out)
+	return carrier.Quote{Fee: int64(out.Fee), ExpectedAt: out.Expected.Time}, err
 }
 
-// create makes a waybill. With the ClientCode of an earlier one it returns that instead of making another.
-func (c *client) create(ctx context.Context, shop int64, in orderRequest) (out orderAnswer, err error) {
-	if err := c.call(ctx, "v2/shipping-order/create", shop, in, &out); err != nil {
-		return out, err
+// Create gets the same waybill again with the ClientCode of an earlier one.
+func (c *client) Create(ctx context.Context, s carrier.Shipment) (carrier.Made, error) {
+	var out orderAnswer
+	if err := c.call(ctx, "v2/shipping-order/create", s.From.ID, describe(s), &out); err != nil {
+		return carrier.Made{}, err
 	}
 	if out.Code == "" {
-		return out, errors.New("GHN made a waybill without a code")
+		return carrier.Made{}, errors.New("GHN made a waybill without a code")
 	}
-	return out, nil
+	return carrier.Made{Code: out.Code, Quote: carrier.Quote{Fee: int64(out.Fee), ExpectedAt: out.Expected.Time}}, nil
 }
 
-// cancel stops a waybill, which GHN allows until it has picked the parcel up.
-func (c *client) cancel(ctx context.Context, shop int64, code string) error {
+// Cancel works until GHN has picked the parcel up.
+func (c *client) Cancel(ctx context.Context, shop int64, code string) error {
 	var results []struct {
 		Code    string `json:"order_code"`
 		Result  bool   `json:"result"`
@@ -244,36 +270,36 @@ func (c *client) cancel(ctx context.Context, shop int64, code string) error {
 		if len(results) == 1 {
 			reason = results[0].Message
 		}
-		return &refused{Status: http.StatusConflict, Reason: reason}
+		return &carrier.Refused{Status: http.StatusConflict, Reason: reason}
 	}
 	return nil
 }
 
-type detail struct {
-	Status   string `json:"status"`
-	Expected moment `json:"leadtime"`
-}
-
-func (c *client) detail(ctx context.Context, shop int64, code string) (out detail, err error) {
+func (c *client) Follow(ctx context.Context, shop int64, code string) (carrier.State, error) {
+	var out struct {
+		Status   string `json:"status"`
+		Expected moment `json:"leadtime"`
+	}
 	if err := c.call(ctx, "v2/shipping-order/detail?order_code="+url.QueryEscape(code), shop, nil, &out); err != nil {
-		return out, err
+		return carrier.State{}, err
 	}
 	if out.Status == "" {
-		return out, errors.New("GHN answered without a status")
+		return carrier.State{}, errors.New("GHN answered without a status")
 	}
-	return out, nil
+	return carrier.State{Status: out.Status, ExpectedAt: out.Expected.Time}, nil
 }
 
 // The pages with a label to print, by its size.
 var labels = map[string]string{"a5": "printA5", "80x80": "print80x80", "52x70": "print52x70"}
 
-// label returns the address of a page to print from. It works for half an hour.
-func (c *client) label(ctx context.Context, shop int64, code, size string) (string, error) {
+// Label returns a page of GHN, which works for half an hour.
+func (c *client) Label(ctx context.Context, shop int64, code, size string) (carrier.Label, error) {
 	var out struct {
 		Token string `json:"token"`
 	}
 	if err := c.call(ctx, "v2/a5/gen-token", shop, map[string][]string{"order_codes": {code}}, &out); err != nil {
-		return "", err
+		return carrier.Label{}, err
 	}
-	return c.url + "/a5/public-api/" + labels[size] + "?token=" + url.QueryEscape(out.Token), nil
+	page := cmp.Or(labels[size], labels["a5"])
+	return carrier.Label{URL: c.url + "/a5/public-api/" + page + "?token=" + url.QueryEscape(out.Token)}, nil
 }

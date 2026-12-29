@@ -9,7 +9,7 @@ import { Thumbnail } from '../../../../features/products/thumbnail'
 import { DeliveryBadge } from '../../../../features/orders/badges'
 import { propertyLabel } from '../../../../features/orders/draft'
 import type { Order } from '../../../../features/orders/model'
-import { ghnStatus, isStuck, trackingUrl } from '../../../../features/ghn/model'
+import { companies, isStuck, trackingUrl, waybillStatus } from '../../../../features/carriers/model'
 import { ParcelActions } from './parcel-actions'
 import { m } from '../../../../lib/text'
 
@@ -115,7 +115,7 @@ function ParcelDetail({
       {sent}, {carrier}{' '}
       <a
         className="text-foreground underline underline-offset-2"
-        href={trackingUrl(waybill.code)}
+        href={trackingUrl(waybill.carrier, waybill.code)}
         target="_blank"
         rel="noreferrer"
       >
@@ -125,20 +125,27 @@ function ParcelDetail({
   )
 }
 
-/** Where GHN says that a parcel is, and the money that goes with it. */
-function WaybillLine({ status, test, cod, fee, expectedAt }: NonNullable<Parcel['waybill']>) {
+/** Where its carrier says that a parcel is, and the money that goes with it. */
+function WaybillLine({
+  carrier,
+  status,
+  test,
+  cod,
+  fee,
+  expectedAt,
+}: NonNullable<Parcel['waybill']>) {
   const arrived = ['delivered', 'returned'].includes(status)
   return (
     <p className="pt-2 text-muted-foreground">
       <span className={isStuck(status) ? 'font-medium text-danger' : 'text-foreground'}>
-        GHN: {ghnStatus(status)}
+        {companies[carrier].name}: {waybillStatus(status)}
       </span>
       {[
         '',
-        test && m.ghn_test_waybill(),
-        !arrived && expectedAt && m.ghn_arrives_on({ date: formatDate(expectedAt) }),
-        cod > 0 && m.ghn_collects({ amount: formatMoney(cod) }),
-        m.ghn_costs({ amount: formatMoney(fee) }),
+        test && m.carrier_test_waybill(),
+        !arrived && expectedAt && m.carrier_arrives_on({ date: formatDate(expectedAt) }),
+        cod > 0 && m.carrier_collects({ amount: formatMoney(cod) }),
+        m.carrier_costs({ amount: formatMoney(fee) }),
       ]
         .filter((part) => part !== false && part !== null)
         .join(', ')}

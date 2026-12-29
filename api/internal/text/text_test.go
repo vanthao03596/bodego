@@ -19,8 +19,9 @@ import (
 // one in Vietnam, and errors that others find words for.
 var unread = []string{"demo", "pricing", "store"}
 
-// understood are what staff may write in a file and customers in an address, not something that the code says.
-var understood = []string{"có", "không", "màu", "màu sắc", "phường", "xã", "đặc khu"}
+// understood are what staff may write in a file and customers in an address, and a word that GHTK wants to read. The
+// code doesn't say them to anyone.
+var understood = []string{"có", "không", "màu", "màu sắc", "phường", "xã", "đặc khu", "Khác"}
 
 var accents = regexp.MustCompile(`[À-ỹ]`)
 
