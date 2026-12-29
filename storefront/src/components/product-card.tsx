@@ -56,7 +56,7 @@ function Dots({ colors }: { colors: Array<Swatch> }) {
     <div className="flex h-4 items-center gap-1.5">
       {shown.length > 0 && (
         <span className="sr-only">
-          {m.card_colors({ names: colors.map((color) => color.name).join(', ') })}
+          {m.card_colors({ names: colors.map((color) => color.label).join(', ') })}
         </span>
       )}
       {shown.map((color) => (

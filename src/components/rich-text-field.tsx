@@ -5,10 +5,10 @@ import { Toggle } from '@ui-sdk/react/toggle'
 import { Toolbar as UiToolbar } from '@ui-sdk/react/toolbar'
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { cn } from '../../../../lib/utils'
-import { Button } from '../../../../components/button'
-import { TextField } from '../../../../components/form-fields'
-import { t } from '../../../../lib/text'
+import { cn } from '../lib/utils'
+import { Button } from './button'
+import { TextField } from './form-fields'
+import { t } from '../lib/text'
 
 interface RichTextFieldProps {
   label: string

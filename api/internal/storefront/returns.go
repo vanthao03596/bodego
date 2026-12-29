@@ -18,6 +18,7 @@ import (
 type Returnable struct {
 	ParcelID     int64      `json:"parcelId"`
 	LineID       int64      `json:"lineId" doc:"Of the parcel. The same product can be in several."`
+	ProductID    int64      `json:"-"`
 	Title        string     `json:"title"`
 	VariantTitle string     `json:"variantTitle"`
 	ImageID      *uuid.UUID `json:"imageId"`
@@ -49,6 +50,7 @@ type Return struct {
 
 // ReturnedItem is one product of a return.
 type ReturnedItem struct {
+	ProductID    int64  `json:"productId" doc:"0 when it's no longer there."`
 	Title        string `json:"title"`
 	VariantTitle string `json:"variantTitle"`
 	Quantity     int64  `json:"quantity"`
@@ -87,16 +89,16 @@ func (s *service) addReturns(ctx context.Context, o *Order) (err error) {
 		       i.items, coalesce(e.exchange, '[]') AS exchange, r.exchange_sent_at IS NOT NULL AS exchange_sent
 		FROM order_return r
 		CROSS JOIN LATERAL (
-		  SELECT json_agg(json_build_object('title', x.title, 'variantTitle', `+variantTitle+`, 'quantity', l.quantity) ORDER BY l.id) AS items, bool_and(l.reason = 'refused') AS refused
+		  SELECT json_agg(json_build_object('productId', coalesce(x.product_id, 0), 'title', x.title, 'variantTitle', `+variantTitle+`, 'quantity', l.quantity) ORDER BY l.id) AS items, bool_and(l.reason = 'refused') AS refused
 		  FROM return_line l JOIN fulfillment_order_line f ON f.id = l.fulfillment_order_line_id JOIN order_line x ON x.id = f.order_line_id WHERE l.return_id = r.id) i
 		CROSS JOIN LATERAL (
-		  SELECT json_agg(json_build_object('title', x.title, 'variantTitle', `+variantTitle+`, 'quantity', x.quantity) ORDER BY x.id) AS exchange
+		  SELECT json_agg(json_build_object('productId', coalesce(x.product_id, 0), 'title', x.title, 'variantTitle', `+variantTitle+`, 'quantity', x.quantity) ORDER BY x.id) AS exchange
 		  FROM exchange_line x WHERE x.return_id = r.id) e
 		WHERE r.order_id = $1 AND r.status <> 'cancelled' AND NOT i.refused ORDER BY r.id`, o.ID); err != nil {
 		return err
 	}
 	if o.Returnable, err = rest.Rows[Returnable](ctx, s.pool, `
-		SELECT f.id AS parcel_id, r.fulfillment_order_line_id AS line_id, x.title, `+variantTitle+` AS variant_title, r.returnable AS quantity, u.until,
+		SELECT f.id AS parcel_id, r.fulfillment_order_line_id AS line_id, coalesce(x.product_id, 0) AS product_id, x.title, `+variantTitle+` AS variant_title, r.returnable AS quantity, u.until,
 		       coalesce((SELECT image_id FROM product_variant WHERE id = x.variant_id), (SELECT image_id FROM product_image WHERE product_id = x.product_id ORDER BY position LIMIT 1)) AS image_id,
 		       (SELECT coalesce(json_agg(json_build_object('variantId', v.id, 'title', CASE WHEN v.title = 'Default Title' THEN '' ELSE v.title END, 'same', v.id = x.variant_id,
 		          'soldOut', coalesce(v.available, 1) = 0, 'difference', v.price - p.price) ORDER BY v.position, v.id), '[]')

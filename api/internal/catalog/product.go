@@ -161,6 +161,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 	registerChannels(api, pool)
 	registerColors(api, pool)
 	registerSpecs(api, pool, refresh)
+	registerTranslations(api, pool)
 	registerPriceLists(api, pool)
 	registerImages(mux, api, pool, jobs)
 

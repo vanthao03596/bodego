@@ -28,6 +28,7 @@ import {
   SuppliersIcon,
   TaxesIcon,
   TransfersIcon,
+  TranslationsIcon,
   UsersIcon,
 } from '../components/icons'
 import { allows } from '../lib/auth/session'
@@ -65,6 +66,7 @@ const productsNavigation = linkOptions([
   { to: '/categories', label: t('Danh mục'), icon: CategoriesIcon, needs: 'products.view' },
   { to: '/specs', label: t('Thông số'), icon: SpecsIcon, needs: 'products.view' },
   { to: '/colors', label: t('Bảng màu'), icon: ColorsIcon, needs: 'products.view' },
+  { to: '/translations', label: t('Bản dịch'), icon: TranslationsIcon, needs: 'products.view' },
 ])
 
 const inventoryNavigation = linkOptions([

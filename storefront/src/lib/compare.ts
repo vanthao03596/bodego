@@ -48,8 +48,8 @@ export function compare(products: ReadonlyArray<Compared>, locale: string): Arra
     texts[product] = text
   }
   for (const [index, product] of products.entries()) {
-    for (const { name, values } of product.options)
-      add(options, name, index, values.map((value) => value.name).join(', '))
+    for (const { label, values } of product.options)
+      add(options, label, index, values.map((value) => value.label).join(', '))
     for (const group of product.specs)
       for (const spec of group.specs)
         add(group.name || m.other_specs(), spec.name, index, specText(spec, locale))

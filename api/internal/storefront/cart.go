@@ -63,6 +63,7 @@ type CartProblem struct {
 type CartLine struct {
 	ID             int64      `json:"id"`
 	VariantID      int64      `json:"variantId"`
+	ProductID      int64      `json:"-"`
 	Handle         string     `json:"handle"`
 	Title          string     `json:"title"`
 	VariantTitle   string     `json:"variantTitle" doc:"Empty when there is nothing to choose."`
@@ -494,7 +495,7 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 		prices[line.CartLineID] = price{line.UnitPrice, off}
 	}
 	if out.Lines, err = rest.Rows[CartLine](ctx, s.pool, `
-		SELECT l.id, v.id AS variant_id, p.handle, p.title, CASE WHEN v.title = 'Default Title' THEN '' ELSE v.title END AS variant_title,
+		SELECT l.id, v.id AS variant_id, p.id AS product_id, p.handle, p.title, CASE WHEN v.title = 'Default Title' THEN '' ELSE v.title END AS variant_title,
 		       coalesce(v.image_id, (SELECT image_id FROM product_image WHERE product_id = p.id ORDER BY position LIMIT 1)) AS image_id,
 		       l.quantity, least(`+available+`, $2) AS available, 0::bigint AS unit_price, v.compare_at_price, 0::bigint AS discount
 		FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
@@ -516,8 +517,21 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 	if res.NeedsShipping {
 		out.ShippingID = 0
 	}
-	out.InStock, err = s.shop.InStock(ctx, id)
-	return out, err
+	if out.InStock, err = s.shop.InStock(ctx, id); err != nil {
+		return out, err
+	}
+	names, err := s.translation(ctx)
+	if err != nil {
+		return out, err
+	}
+	for i := range out.Lines {
+		names.product(out.Lines[i].ProductID, &out.Lines[i].Title)
+		names.variant(&out.Lines[i].VariantTitle)
+	}
+	for i := range out.Shipping {
+		names.word("delivery", &out.Shipping[i].Name)
+	}
+	return out, names.apply(ctx)
 }
 
 func methods(res *pricing.Result) []int64 {
@@ -548,10 +562,27 @@ func (s *service) removeGone(ctx context.Context, id, detail string) (notice *te
 	if err := json.Unmarshal([]byte(detail), &gone); err != nil {
 		return nil, err
 	}
-	var titles []string
-	err = s.pool.QueryRow(ctx, `WITH gone AS (DELETE FROM cart_line WHERE cart_id = $1 AND id = ANY ($2) RETURNING variant_id)
-		SELECT coalesce(array_agg(DISTINCT p.title), '{}') FROM gone JOIN product_variant v ON v.id = gone.variant_id JOIN product p ON p.id = v.product_id`, id, gone.Lines).Scan(&titles)
-	return text.New("%s đã ngừng bán nên được bỏ khỏi giỏ.", strings.Join(titles, ", ")), err
+	products, err := rest.Rows[struct {
+		ID    int64
+		Title string
+	}](ctx, s.pool, `WITH gone AS (DELETE FROM cart_line WHERE cart_id = $1 AND id = ANY ($2) RETURNING variant_id)
+		SELECT DISTINCT p.id, p.title FROM gone JOIN product_variant v ON v.id = gone.variant_id JOIN product p ON p.id = v.product_id ORDER BY p.title`, id, gone.Lines)
+	if err != nil {
+		return nil, err
+	}
+	names, err := s.translation(ctx)
+	if err != nil {
+		return nil, err
+	}
+	titles := make([]string, len(products))
+	for i, p := range products {
+		titles[i] = p.Title
+		names.product(p.ID, &titles[i])
+	}
+	if err := names.apply(ctx); err != nil {
+		return nil, err
+	}
+	return text.New("%s đã ngừng bán nên được bỏ khỏi giỏ.", strings.Join(titles, ", ")), nil
 }
 
 func (s *service) placeOrder(ctx context.Context, id string, in orderBody) (Order, error) {

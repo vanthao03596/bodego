@@ -146,6 +146,7 @@
   "Vai trò của bạn không được nhập tồn kho. Hãy bỏ cột này.": "Your role can't enter stock. Leave this column out.",
   "Vai trò của bạn không được nhập tồn kho. Hãy để trống số lượng ban đầu.": "Your role can't enter stock. Leave the opening quantities empty.",
   "Vai trò của bạn không được xóa biến thể còn hàng trong kho. Hãy thêm lại biến thể đó, hoặc nhờ người có quyền xóa sản phẩm.": "Your role can't delete variants that are still in stock. Add the variant back, or ask someone who can delete products.",
+  "Vai trò của bạn không được sửa cách giao hàng.": "Your role can't change ways to ship.",
   "Vai trò của bạn không được hoàn tiền. Hãy nhận hàng trước rồi nhờ người có quyền hoàn tiền.": "Your role can't refund money. Receive the goods first, then ask someone who can refund.",
 
   "Không tìm thấy.": "Not found.",
@@ -197,6 +198,7 @@
   "Đã có danh mục khác dùng tên này.": "Another category already has this name.",
   "Đã có thông số khác dùng tên này.": "Another spec already has this name.",
   "Đã có màu khác dùng tên này.": "Another color already has this name.",
+  "Đây là ngôn ngữ của cửa hàng. Chọn một ngôn ngữ khác để dịch.": "This is the shop's own language. Choose another one to translate into.",
   "Đã có vai trò khác dùng tên này.": "Another role already has this name.",
   "Đã có nhà cung cấp khác dùng tên này.": "Another supplier already has this name.",
   "Bạn đã có tab khác dùng tên này.": "You already have a tab with this name.",

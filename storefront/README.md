@@ -86,8 +86,13 @@ English for now. [Paraglide](https://paraglidejs.com) turns `messages/*.json` in
   `api/internal/text/en.json` too.
 
 For another language, add its code to `project.inlang/settings.json`, translate `messages/en.json`,
-and give it words in `src/lib/addresses.ts`. The names of products and categories are what staff
-typed, in every language.
+and give it words in `src/lib/addresses.ts`. Then teach it to the API and the panel, as Language in
+the root's `CONTRIBUTING.md` says: until then, nobody can translate products into it.
+
+What staff typed, such as the names of products, is translated in the panel, under "Bản dịch", and
+the API sends it in the language of the page. Where a translation is missing, customers read the
+original. Options, specs and filters have two names: `name` is the shop's, is the same in every
+language and goes into addresses and requests, and `label` is the one to show.
 
 ## Theme
 

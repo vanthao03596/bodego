@@ -86,7 +86,8 @@ so do the parts of an address, phone numbers and the order of names. Delivery is
 by city where addresses have no states. Tax has the name and the rate it has there, with other rates
 for some categories, and is in the prices, on top of them, or not charged. The website and the emails
 are in the language that the shop chooses, customers can switch the website to another one, and each
-staff member chooses the panel's. See [what's missing](#not-there-yet) for that.
+staff member chooses the panel's. Staff translate their products, categories and options in the
+panel. See [what's missing](#not-there-yet) for that.
 
 ## How it's built
 

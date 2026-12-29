@@ -9,7 +9,9 @@ const money = z.number().int()
 const imageId = z.string().nullable()
 
 const swatch = z.object({
+  /** The same in every language, for addresses and to find variants. Customers read the label. */
   name: z.string(),
+  label: z.string(),
   hex: z.string().nullable(),
   hex2: z.string().nullable(),
 })
@@ -84,7 +86,9 @@ export const listingSchema = z.object({
   pageCount: z.number(),
   facets: z.array(
     z.object({
+      /** As of a swatch. */
       name: z.string(),
+      label: z.string(),
       /** It describes the products, and isn't chosen when buying. */
       spec: z.boolean(),
       /** Choosing one of its values can leave products out. */
@@ -107,7 +111,9 @@ export const productSchema = z.object({
   images: z.array(z.object({ id: z.string(), alt: z.string() })),
   options: z.array(
     z.object({
+      /** As of a swatch. */
       name: z.string(),
+      label: z.string(),
       display: z.enum(['buttons', 'dropdown', 'color', 'image']),
       values: z.array(swatch),
     }),
@@ -115,6 +121,7 @@ export const productSchema = z.object({
   variants: z.array(
     z.object({
       id,
+      /** Their names, in the order of the options. */
       optionValues: z.array(z.string()),
       price: money,
       compareAtPrice: money.nullable(),

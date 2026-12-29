@@ -28,14 +28,14 @@ interface OptionPickerProps {
 export function OptionPicker({ product, choices, index, onPick }: OptionPickerProps) {
   const id = useId()
   const option = product.options[index]
-  const chosen = choices[index]
+  const chosen = option.values.find(({ name }) => name === choices[index])
   const available = (value: string) => canChoose(product, choices, index, value)
   const label = (
     <p id={id}>
-      {option.name}
-      {chosen !== undefined && option.display !== 'dropdown' && (
+      {option.label}
+      {chosen && option.display !== 'dropdown' && (
         <>
-          : <strong className="font-semibold">{chosen}</strong>
+          : <strong className="font-semibold">{chosen.label}</strong>
         </>
       )}
     </p>
@@ -46,18 +46,19 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
       <div className="flex flex-col gap-2">
         {label}
         <Select
-          value={chosen ?? null}
+          items={option.values.map(({ name, label: text }) => ({ value: name, label: text }))}
+          value={chosen?.name ?? null}
           onValueChange={(value) => {
             if (value !== null) onPick(value)
           }}
         >
           <SelectTrigger aria-labelledby={id}>
-            <SelectValue placeholder={m.product_choose({ option: withinSentence(option.name) })} />
+            <SelectValue placeholder={m.product_choose({ option: withinSentence(option.label) })} />
           </SelectTrigger>
           <SelectContent>
-            {option.values.map(({ name }) => (
+            {option.values.map(({ name, label: text }) => (
               <SelectItem key={name} value={name} disabled={!available(name)}>
-                {name}
+                {text}
                 {!available(name) && ` (${m.product_sold_out()})`}
                 <SelectItemIndicator />
               </SelectItem>
@@ -75,7 +76,7 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
       {label}
       <RadioGroup
         aria-labelledby={id}
-        value={chosen ?? null}
+        value={chosen?.name ?? null}
         onValueChange={(value) => {
           if (value !== null) onPick(value)
         }}
@@ -83,7 +84,7 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
       >
         {option.values.map((value) => {
           const sold = !available(value.name)
-          const name = sold ? `${value.name}, ${m.product_sold_out()}` : value.name
+          const name = sold ? `${value.label}, ${m.product_sold_out()}` : value.label
           // Sold-out colors can still be looked at. A size has nothing to show.
           const disabled = sold && !isColor && !isImage
           if (isColor) {
@@ -92,7 +93,7 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
                 key={value.name}
                 value={value.name}
                 aria-label={name}
-                title={value.name}
+                title={value.label}
                 className="relative size-11 rounded-full border-0 bg-transparent"
               >
                 <Dot
@@ -101,7 +102,7 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
                 />
                 {value.hex === null && (
                   <span aria-hidden="true" className="absolute text-xs text-foreground">
-                    {value.name.slice(0, 2)}
+                    {value.label.slice(0, 2)}
                   </span>
                 )}
                 {sold && <Strike className="inset-1.5 rounded-full" />}
@@ -129,7 +130,7 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
                   alt=""
                 />
               ) : (
-                value.name
+                value.label
               )}
               {sold && <Strike className="inset-0" />}
             </Radio>
