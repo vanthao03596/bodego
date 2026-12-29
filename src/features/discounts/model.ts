@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
+import { dateText } from '../../lib/date-text'
 import { formatCount, fromLocalInput, toLocalInput } from '../../lib/format'
 import {
   formatMoney,
@@ -152,8 +153,8 @@ export const discountFormSchema = z
     combinesProduct: z.boolean(),
     combinesOrder: z.boolean(),
     combinesShipping: z.boolean(),
-    startsAt: z.string().min(1, t('Chọn thời điểm bắt đầu.')),
-    endsAt: z.string(),
+    startsAt: dateText().min(1, t('Chọn thời điểm bắt đầu.')),
+    endsAt: dateText(),
     /** One per line. */
     codes: z.string(),
     buys: z.array(targetSchema),

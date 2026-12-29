@@ -1,10 +1,13 @@
 import { useState } from 'react'
+import type { Ref } from 'react'
+import type { FieldErrors } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
 import { DateField } from '../../../../components/date-field'
 import { CheckboxField } from '../../../../components/form-fields'
 import type { Channel } from '../../../../features/channels/api'
 import type { ProductForm } from '../../../../features/products/model'
+import { halfDate } from '../../../../lib/date-text'
 import { t } from '../../../../lib/text'
 
 type Channels = ProductForm['channels']
@@ -14,10 +17,15 @@ export function ChannelField({
   channels,
   value,
   onValueChange,
+  errors,
+  ref,
 }: {
   channels: ReadonlyArray<Channel>
   value: Channels
   onValueChange: (value: Channels) => void
+  errors?: FieldErrors<ProductForm>['channels']
+  /** The form focuses a date that it refuses. */
+  ref?: Ref<{ focus: () => void }>
 }) {
   // Most products go on sale at once, so the date has to be asked for.
   const [scheduling, setScheduling] = useState<Array<number>>([])
@@ -64,6 +72,8 @@ export function ChannelField({
                 pickedTime="00:00"
                 className="mt-1.5 mb-2 ml-6"
                 hint={chosen.publishAt ? undefined : t('Để trống: bán ngay.')}
+                error={errors?.[value.indexOf(chosen)]?.publishAt?.message}
+                ref={chosen.publishAt === halfDate ? ref : undefined}
                 value={chosen.publishAt}
                 onValueChange={(publishAt) =>
                   onValueChange(

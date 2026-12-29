@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
+import { dateText } from '../../lib/date-text'
 import { variantName } from '../products/model'
 import { t } from '../../lib/text'
 
@@ -107,7 +108,7 @@ export const transferFormSchema = z
     supplierId: z.number().int().nullable(),
     toLocationId: z.coerce.number<string>().int().positive(t('Chọn một địa điểm.')),
     reference: z.string().trim().max(200, t('Nhập tối đa 200 ký tự.')),
-    expectedOn: z.string(),
+    expectedOn: dateText(),
     items: z
       .array(
         z.object({

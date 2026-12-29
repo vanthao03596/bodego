@@ -225,6 +225,8 @@ export function ProductForm({
                   channels={channels.items}
                   value={field.value}
                   onValueChange={field.onChange}
+                  errors={errors.channels}
+                  ref={field.ref}
                 />
               )}
             />

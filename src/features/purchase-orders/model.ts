@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
+import { dateText } from '../../lib/date-text'
 import { formatCount } from '../../lib/format'
 import { moneyText, optionalMoney, parseMoney, requiredMoney } from '../../lib/money'
 import { numberOf, percentText, rateOf } from '../../lib/numbers'
@@ -149,7 +150,7 @@ const idField = (message: string) => z.coerce.number<string>().int().positive(me
 /** What can still change once it's ordered. */
 export const purchaseDetailsSchema = z.object({
   reference: text(200),
-  expectedOn: z.string().transform((date) => date || null),
+  expectedOn: dateText().transform((date) => date || null),
   paymentTerms: paymentTermsField,
   note: text(2000),
 })

@@ -1,10 +1,11 @@
 import { DateInput, createDateInputController } from '@ui-sdk/react/date-input'
 import { DatePicker, DatePickerContent, DatePickerTrigger } from '@ui-sdk/react/date-picker'
-import { useImperativeHandle, useState } from 'react'
+import { useEffect, useImperativeHandle, useState } from 'react'
 import type { Ref } from 'react'
 import { useController } from 'react-hook-form'
 import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form'
 
+import { halfDate } from '../lib/date-text'
 import { today } from '../lib/format'
 import { dateBoxLocale } from '../lib/region'
 import { CalendarMonths } from './calendar-months'
@@ -13,10 +14,13 @@ import type { FieldProps } from './form-fields'
 import { t } from '../lib/text'
 
 interface DateFieldProps extends FieldProps {
-  /** `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` in the shop's time with `pickedTime`. Empty: ''. */
+  /**
+   * `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` in the shop's time with `pickedTime`. Empty: ''. Partly
+   * typed: `halfDate`, which `dateText` refuses.
+   */
   value: string
   onValueChange: (value: string) => void
-  /** Asks for a time too. A day picked on the calendar gets this one until another is typed. */
+  /** Asks for a time too. A day picked or typed without one gets this one. */
   pickedTime?: string
   disabled?: boolean
   onBlur?: () => void
@@ -36,18 +40,48 @@ export function DateField({
 }: DateFieldProps) {
   const [input] = useState(createDateInputController)
   useImperativeHandle(ref, () => ({ focus: () => input.focus() }), [input])
-  const [day = '', time = pickedTime] = value.split('T')
+  const [day = '', time = pickedTime] = value === halfDate ? [] : value.split('T')
+
+  // The box only tells about whole dates. What else is in it counts once typing stops.
+  const finish = (box: HTMLElement) => {
+    if (input.getValue() !== null) return
+    const typed = (part: string) =>
+      box.querySelector<HTMLInputElement>(`[data-type="${part}"]`)?.value ?? ''
+    const date = ['year', 'month', 'day'].map(typed)
+    const clock = ['hour', 'minute'].map(typed)
+    if (pickedTime !== undefined && date.every(Boolean) && !clock.some(Boolean)) {
+      input.setValue(`${date.join('-')}T${pickedTime}`)
+    } else {
+      const left = [...date, ...clock].some(Boolean) ? halfDate : ''
+      if (left !== value) onValueChange(left)
+    }
+  }
+
+  // The form went back to an empty date. The box keeps what's half typed until it's told.
+  useEffect(() => {
+    if (value === '') input.clear()
+  }, [value, input])
+
   return (
     <LabelledField {...field}>
       <div className="flex items-center gap-1.5">
         <DateInput
           controller={input}
-          onBlur={onBlur}
+          onBlur={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget)) return
+            finish(event.currentTarget)
+            onBlur?.()
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') finish(event.currentTarget)
+          }}
           locale={dateBoxLocale()}
           hourCycle={24}
           granularity={pickedTime === undefined ? 'day' : 'minute'}
-          value={value || null}
-          onValueChange={(next) => onValueChange(next ?? '')}
+          value={day ? value : null}
+          onValueChange={(next, { reason }) =>
+            onValueChange(next ?? (reason === 'input-change' ? halfDate : ''))
+          }
           disabled={disabled}
           className="min-w-0 flex-1"
         />
