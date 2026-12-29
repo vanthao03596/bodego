@@ -10,12 +10,13 @@ import { customerName, toAddressForm } from '../../../features/customers/model'
 import type { CustomerForm as Values } from '../../../features/customers/model'
 import { CustomerForm } from './-components/customer-form'
 import { loadQuery } from '../../../lib/route-loading'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/customers_/new')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allGroupsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Thêm khách hàng', 'Khách hàng') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Thêm khách hàng'), t('Khách hàng')) }] }),
   pendingComponent: RecordPending,
   component: NewCustomerPage,
 })
@@ -42,20 +43,20 @@ function NewCustomerPage() {
       <RecordHeader
         back={
           <ButtonLink to="/customers" variant="ghost" size="sm" className="flush-l">
-            Tất cả khách hàng
+            {t('Tất cả khách hàng')}
           </ButtonLink>
         }
-        title="Thêm khách hàng"
+        title={t('Thêm khách hàng')}
       />
       <CustomerForm
         values={blank()}
-        submitLabel="Tạo khách hàng"
+        submitLabel={t('Tạo khách hàng')}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (saved) => {
-              toast.success(`Đã tạo ${customerName(saved)}.`)
+              toast.success(t('Đã tạo {name}.', { name: customerName(saved) }))
               await navigate({
                 to: '/customers/$customerId',
                 params: { customerId: saved.id },

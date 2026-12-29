@@ -3,11 +3,12 @@ import { describeAdjustment, describeAudience } from '../../../../features/price
 import { formatCount } from '../../../../lib/format'
 import type { PriceListRow, PriceListSortKey } from '../../../../features/price-lists/model'
 import type { ListColumn } from '../../../../components/list'
+import { t } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<PriceListRow, PriceListSortKey>> = [
   {
     id: 'name',
-    header: 'Tên',
+    header: t('Tên'),
     sortKey: 'name',
     value: ({ name }) => name,
     cell: (list) => (
@@ -18,25 +19,25 @@ export const columns: Array<ListColumn<PriceListRow, PriceListSortKey>> = [
   },
   {
     id: 'audiences',
-    header: 'Áp dụng cho',
+    header: t('Áp dụng cho'),
     value: ({ audiences }) => audiences.map(describeAudience).join(', '),
     cell: ({ audiences }) =>
       audiences.length === 0 ? (
-        <span className="text-muted-foreground">Chưa có ai</span>
+        <span className="text-muted-foreground">{t('Chưa có ai')}</span>
       ) : (
         audiences.map(describeAudience).join(', ')
       ),
   },
   {
     id: 'adjustmentBps',
-    header: 'Mức giá',
+    header: t('Mức giá'),
     sortKey: 'adjustmentBps',
     value: ({ adjustmentBps }) => describeAdjustment(adjustmentBps),
     cell: ({ adjustmentBps }) => describeAdjustment(adjustmentBps),
   },
   {
     id: 'priceCount',
-    header: 'Giá riêng',
+    header: t('Giá riêng'),
     align: 'right',
     value: ({ priceCount }) => priceCount,
     cell: ({ priceCount }) => formatCount(priceCount),

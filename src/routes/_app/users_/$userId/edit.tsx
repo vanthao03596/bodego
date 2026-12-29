@@ -7,6 +7,7 @@ import { allRolesQuery } from '../../../../features/roles/api'
 import { usersResource } from '../../../../features/users/api'
 import { loadQuery } from '../../../../lib/route-loading'
 import { UserForm } from '../-components/user-form'
+import { t } from '../../../../lib/text'
 
 export const Route = createFileRoute('/_app/users_/$userId/edit')({
   loader: ({ context }) => loadQuery(context.queryClient, allRolesQuery),
@@ -27,20 +28,22 @@ function EditUser() {
   return (
     <UserForm
       values={{ name: user.name, email: user.email, roleId: user.roleId, status: user.status }}
-      submitLabel="Lưu thay đổi"
+      submitLabel={t('Lưu thay đổi')}
       saving={saving}
       error={save.error}
-      emailHint="Đổi email là giao tài khoản cho người có email mới. Người đang dùng bị đăng xuất."
+      emailHint={t(
+        'Đổi email là giao tài khoản cho người có email mới. Người đang dùng bị đăng xuất.',
+      )}
       cancel={
         <ButtonLink to="/users/$userId" params={{ userId: user.id }}>
-          Hủy
+          {t('Hủy')}
         </ButtonLink>
       }
       // Only the edited fields, so saving never undoes someone else's change to another one.
       onSubmit={(_values, changes) =>
         save.mutate(changes, {
           onSuccess: async (saved) => {
-            toast.success(`Đã lưu thay đổi cho ${saved.name}.`)
+            toast.success(t('Đã lưu thay đổi cho {name}.', { name: saved.name }))
             // The document title comes from this user's loader data, so that
             // loader runs again (it answers from the cache). Only that one: an
             // invalidated route shows its pending skeleton at once on the next

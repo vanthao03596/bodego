@@ -1,6 +1,8 @@
 import countries from '../../../api/internal/address/countries.json'
+import { appConfig } from '../../config/app'
 import { formatCountry } from '../../lib/format'
 import { shopRegion } from '../../lib/region'
+import { t } from '../../lib/text'
 
 /*
  * What an address has in each country, by the file that the API checks addresses with. The API's
@@ -34,31 +36,31 @@ const shopCountry = () => shopRegion().region.country
 
 /** By `labels` in the file. */
 const labels: Partial<Record<string, string>> = {
-  address1: 'Địa chỉ',
-  address2: 'Căn hộ, tầng',
-  ward: 'Phường, xã',
-  city: 'Thành phố',
-  state: 'Bang',
-  postcode: 'Mã bưu chính',
-  region: 'Bang, tỉnh',
-  province: 'Tỉnh',
-  prefecture: 'Tỉnh',
-  county: 'Hạt',
-  municipality: 'Thành phố, huyện',
-  emirate: 'Tiểu vương quốc',
-  area: 'Khu vực',
-  district: 'Quận, huyện',
-  subdistrict: 'Phường, xã',
+  address1: t('Địa chỉ'),
+  address2: t('Căn hộ, tầng'),
+  ward: t('Phường, xã'),
+  city: t('Thành phố'),
+  state: t('Bang'),
+  postcode: t('Mã bưu chính'),
+  region: t('Bang, tỉnh'),
+  province: t('Tỉnh'),
+  prefecture: t('Tỉnh // a prefecture'),
+  county: t('Hạt'),
+  municipality: t('Thành phố, huyện'),
+  emirate: t('Tiểu vương quốc'),
+  area: t('Khu vực // of a city'),
+  district: t('Quận, huyện'),
+  subdistrict: t('Phường, xã'),
   barangay: 'Barangay',
-  suburb: 'Khu vực',
-  colonia: 'Khu dân cư (colonia)',
-  bairro: 'Khu phố (bairro)',
-  zip: 'Mã ZIP',
+  suburb: t('Khu vực // a suburb'),
+  colonia: t('Khu dân cư (colonia)'),
+  bairro: t('Khu phố (bairro)'),
+  zip: t('Mã ZIP'),
   eircode: 'Eircode',
 }
 
 export function partLabel(country: string, part: Part) {
-  if (country === 'VN' && part === 'city') return 'Tỉnh, thành phố'
+  if (country === 'VN' && part === 'city') return t('Tỉnh, thành phố')
   return labels[rulesOf(country).labels?.[part] ?? part] ?? labels[part] ?? part
 }
 
@@ -180,7 +182,7 @@ export function splitName(name: string, country = shopCountry()) {
  */
 export function shopPlaceLabel() {
   const country = shopCountry()
-  if (country === 'VN') return 'Tỉnh thành'
+  if (country === 'VN') return t('Tỉnh thành')
   const part = (['state', 'city'] as const).find((name) => placeParts(country).includes(name))
   return part && partLabel(country, part)
 }
@@ -199,6 +201,6 @@ export function countryOptions() {
   return options.sort(
     (one, other) =>
       Number(other.value === shop) - Number(one.value === shop) ||
-      one.label.localeCompare(other.label, 'vi'),
+      one.label.localeCompare(other.label, appConfig.locale),
   )
 }

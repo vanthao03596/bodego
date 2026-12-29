@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { amountProblem, moneyText, parseMoney } from '../../lib/money'
 import { handleField, productStatuses } from '../products/model'
+import { t } from '../../lib/text'
 
 export const collectionSortKeys = ['title', 'productCount'] as const
 export type CollectionSortKey = (typeof collectionSortKeys)[number]
@@ -17,8 +18,8 @@ export type CollectionRow = z.infer<typeof collectionRowSchema>
 
 export const matchTypes = ['all', 'any'] as const
 export const matchTypeLabels = {
-  all: 'Thỏa tất cả điều kiện',
-  any: 'Thỏa ít nhất một điều kiện',
+  all: t('Thỏa tất cả điều kiện'),
+  any: t('Thỏa ít nhất một điều kiện'),
 }
 
 const productRefSchema = z.object({
@@ -53,10 +54,10 @@ export type Collection = z.infer<typeof collectionSchema>
 export const conditionFields = ['title', 'price', 'attribute', 'category'] as const
 export type ConditionField = (typeof conditionFields)[number]
 export const conditionFieldLabels: Record<ConditionField, string> = {
-  title: 'Tên sản phẩm',
-  price: 'Giá',
-  attribute: 'Thông số',
-  category: 'Danh mục',
+  title: t('Tên sản phẩm'),
+  price: t('Giá'),
+  attribute: t('Thông số // one'),
+  category: t('Danh mục // one'),
 }
 
 /** Which comparisons make sense for each field. */
@@ -68,18 +69,18 @@ export const relationsOf = {
 } as const satisfies Record<ConditionField, ReadonlyArray<string>>
 
 export const relationLabels = {
-  contains: 'có chứa',
-  eq: 'là',
-  gt: 'lớn hơn',
-  lt: 'nhỏ hơn',
+  contains: t('có chứa'),
+  eq: t('là'),
+  gt: t('lớn hơn'),
+  lt: t('nhỏ hơn'),
 }
 
 const conditionFormSchema = conditionSchema
-  .extend({ attributeKey: z.string().trim(), value: z.string().trim().min(1, 'Nhập giá trị.') })
+  .extend({ attributeKey: z.string().trim(), value: z.string().trim().min(1, t('Nhập giá trị.')) })
   .transform((condition, context) => {
     let { value } = condition
     if (condition.field === 'attribute' && condition.attributeKey === '') {
-      context.addIssue({ code: 'custom', path: ['attributeKey'], message: 'Nhập tên.' })
+      context.addIssue({ code: 'custom', path: ['attributeKey'], message: t('Nhập tên.') })
     }
     if (condition.field === 'price') {
       const amount = parseMoney(value)
@@ -96,7 +97,7 @@ const conditionFormSchema = conditionSchema
   })
 
 export const collectionFormSchema = z.object({
-  title: z.string().trim().min(1, 'Nhập tên.').max(200, 'Nhập tối đa 200 ký tự.'),
+  title: z.string().trim().min(1, t('Nhập tên.')).max(200, t('Nhập tối đa 200 ký tự.')),
   handle: handleField,
   matchType: z.enum(matchTypes),
   conditions: z.array(conditionFormSchema),

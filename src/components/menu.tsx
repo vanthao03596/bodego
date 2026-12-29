@@ -4,7 +4,17 @@ import type { ComponentProps } from 'react'
 import { buttonLook } from './styles'
 import type { ButtonStyleProps } from './styles'
 
-export { Menu, MenuContent, MenuItem, MenuSeparator } from '@ui-sdk/react/menu'
+export {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuItemIndicator,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+} from '@ui-sdk/react/menu'
 
 /** The button that opens a menu, with the looks of `Button`. */
 export function MenuTrigger({

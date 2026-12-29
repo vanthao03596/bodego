@@ -14,6 +14,7 @@ import { today } from '../lib/format'
 import { dateBoxLocale } from '../lib/region'
 import { useIsPhone } from '../lib/use-is-phone'
 import { CalendarMonths } from './calendar-months'
+import { t } from '../lib/text'
 
 /** A link can hold only one of the two days: then the range is open on that side. */
 function toRange(from: string | undefined, to: string | undefined, now: string): DateRange | null {
@@ -55,17 +56,24 @@ export function DateRangeField({ label, from, to, onChange }: DateRangeFieldProp
       >
         <div role="group" aria-labelledby={labelId} className="flex items-center gap-1.5">
           <div className="flex min-w-0 flex-1">
-            <DatePickerInput aria-label={`${label}: từ ngày`} placeholder="Từ ngày" />
+            <DatePickerInput
+              aria-label={t('{label}: từ ngày', { label })}
+              placeholder={t('Từ ngày')}
+            />
           </div>
           <span aria-hidden="true">–</span>
           <div className="flex min-w-0 flex-[1.45] items-center">
-            <DatePickerInput end aria-label={`${label}: đến ngày`} placeholder="Đến ngày" />
-            <DatePickerClear aria-label={`Xóa ${label.toLowerCase()}`} />
-            <DatePickerTrigger aria-label="Mở lịch" />
+            <DatePickerInput
+              end
+              aria-label={t('{label}: đến ngày', { label })}
+              placeholder={t('Đến ngày')}
+            />
+            <DatePickerClear aria-label={t('Xóa {label}', { label: label.toLowerCase() })} />
+            <DatePickerTrigger aria-label={t('Mở lịch')} />
           </div>
         </div>
         <DatePickerContent aria-label={label}>
-          <div role="group" aria-label="Chọn nhanh" className="flex flex-wrap gap-1.5">
+          <div role="group" aria-label={t('Chọn nhanh')} className="flex flex-wrap gap-1.5">
             {rangePresets(now).map((preset) => (
               <DatePickerPreset key={preset.label} value={preset.range}>
                 {preset.label}

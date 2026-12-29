@@ -9,12 +9,13 @@ import { allCategoriesQuery, categoriesResource } from '../../features/categorie
 import { CategoryDialog } from '../../features/categories/category-dialog'
 import { formatCount } from '../../lib/format'
 import { loadQuery } from '../../lib/route-loading'
+import { t } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/categories')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allCategoriesQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Danh mục') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Danh mục')) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: CategoriesPage,
 })
@@ -24,28 +25,34 @@ function CategoriesPage() {
   return (
     <SimpleList
       needs={{ edit: 'products.edit', remove: 'products.delete' }}
-      title="Danh mục"
-      description="Cho biết sản phẩm thuộc loại nào và có những thông số gì. Bộ sưu tập có thể chọn sản phẩm theo danh mục."
-      noun="danh mục"
+      title={t('Danh mục')}
+      description={t(
+        'Cho biết sản phẩm thuộc loại nào và có những thông số gì. Bộ sưu tập có thể chọn sản phẩm theo danh mục.',
+      )}
+      noun={t('danh mục // noun')}
       rows={data.items}
       columns={[
         {
           id: 'name',
-          header: 'Tên',
+          header: t('Tên'),
           cell: ({ name }) => <span className="font-medium">{name}</span>,
         },
         {
           id: 'groups',
-          header: 'Mẫu thông số',
+          header: t('Mẫu thông số'),
           cell: ({ id, name, groups }) => {
             const count = groups.reduce((sum, { specs }) => sum + specs.length, 0)
-            const text = count > 0 ? `${formatCount(count)} thông số` : 'Chưa có'
+            const text =
+              count > 0 ? t('{count} thông số', { count: formatCount(count) }) : t('Chưa có')
             return (
               <AreaLink
                 needs="products.view"
                 to="/categories/$categoryId"
                 params={{ categoryId: id }}
-                aria-label={`Mẫu thông số của ${name}: ${text.toLowerCase()}`}
+                aria-label={t('Mẫu thông số của {name}: {count}', {
+                  name,
+                  count: text.toLowerCase(),
+                })}
               >
                 {text}
               </AreaLink>
@@ -54,13 +61,16 @@ function CategoriesPage() {
         },
         {
           id: 'productCount',
-          header: 'Sản phẩm',
+          header: t('Sản phẩm'),
           cell: ({ id, name, productCount }) => (
             <AreaLink
               needs="products.view"
               to="/products"
               search={{ categoryId: id }}
-              aria-label={`${formatCount(productCount)} sản phẩm trong ${name}`}
+              aria-label={t('{count} sản phẩm trong {name}', {
+                count: formatCount(productCount),
+                name,
+              })}
             >
               {formatCount(productCount)}
             </AreaLink>
@@ -68,7 +78,7 @@ function CategoriesPage() {
         },
       ]}
       remove={categoriesResource.mutations.remove}
-      deleteDescription="Sản phẩm vẫn còn nhưng không có danh mục."
+      deleteDescription={t('Sản phẩm vẫn còn nhưng không có danh mục.')}
       form={(category, onClose) => <CategoryDialog category={category} onClose={onClose} />}
     />
   )

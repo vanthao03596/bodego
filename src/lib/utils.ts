@@ -1,10 +1,12 @@
+import { t } from './text'
+
 export function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(' ')
 }
 
 export function errorMessage(error: unknown) {
   if (error instanceof Error && error.message) return error.message
-  return 'Đã xảy ra lỗi.'
+  return t('Đã xảy ra lỗi.')
 }
 
 export function initials(name: string) {

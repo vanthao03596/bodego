@@ -10,6 +10,7 @@ import { customersResource } from './api'
 import { customerFormSchema, customerName } from './model'
 import type { Customer, CustomerForm } from './model'
 import { nameFields } from './name-fields'
+import { t } from '../../lib/text'
 
 /** Puts what was searched for in the field it looks like. */
 export function guessCustomer(text: string): CustomerForm {
@@ -54,15 +55,15 @@ function CustomerDialog({
         onSuccess: (saved) => {
           onClose()
           onSaved(saved)
-          toast.success(`Đã tạo ${customerName(saved)}.`)
+          toast.success(t('Đã tạo {name}.', { name: customerName(saved) }))
         },
       }),
   })
 
   return (
     <FormDialog
-      title="Thêm khách hàng"
-      submitLabel="Tạo và chọn"
+      title={t('Thêm khách hàng')}
+      submitLabel={t('Tạo và chọn')}
       pending={create.isPending}
       error={create.error}
       onSubmit={submit}
@@ -80,7 +81,7 @@ function CustomerDialog({
         ))}
       </div>
       <TextField
-        label="Số điện thoại"
+        label={t('Số điện thoại')}
         type="tel"
         autoComplete="off"
         error={errors.phone?.message}
@@ -99,6 +100,6 @@ function CustomerDialog({
 
 /** For a picker of customers. */
 export const createCustomer: QuickCreate<Customer> = {
-  noun: 'khách hàng',
+  noun: t('khách hàng // noun'),
   dialog: (props) => <CustomerDialog {...props} />,
 }

@@ -17,6 +17,7 @@ import { cn, errorMessage } from '../lib/utils'
 import { CloseIcon } from './icons'
 import { CreateDialog, CreateOption } from './quick-create'
 import type { QuickCreate } from './quick-create'
+import { t } from '../lib/text'
 
 export interface PickerOption {
   key: string
@@ -109,8 +110,8 @@ export function SearchPicker<TData, T, TKey extends QueryKey, TNew = never>({
             {search.error
               ? errorMessage(search.error)
               : search.isPending
-                ? 'Đang tìm'
-                : 'Không tìm thấy'}
+                ? t('Đang tìm')
+                : t('Không tìm thấy')}
           </ComboboxEmpty>
           <ComboboxList>
             {found.map(({ key, name, detail, picture, text: itemText }) => (
@@ -174,7 +175,7 @@ export function PickedList<T>({
             <span className="truncate">{label}</span>
             <Button
               data-variant="ghost"
-              aria-label={`Bỏ ${label}`}
+              aria-label={t('Bỏ {name}', { name: label })}
               onClick={() => onRemove(item)}
               className="size-6 pointer-coarse:size-touch"
             >

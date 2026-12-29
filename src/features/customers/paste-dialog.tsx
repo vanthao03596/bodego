@@ -5,13 +5,14 @@ import { TextareaField } from '../../components/form-fields'
 import type { AddressForm } from './model'
 import { parseAddress } from './vietnam'
 import type { ParsedAddress, Units } from './vietnam'
+import { t } from '../../lib/text'
 
 const labels: Record<ParsedAddress['missing'][number], string> = {
-  name: 'tên',
-  phone: 'số điện thoại',
-  address1: 'số nhà, đường',
-  ward: 'phường, xã',
-  city: 'tỉnh, thành phố',
+  name: t('tên'),
+  phone: t('số điện thoại'),
+  address1: t('số nhà, đường'),
+  ward: t('phường, xã'),
+  city: t('tỉnh, thành phố'),
 }
 
 /** Fills in an address from the message a customer sent. */
@@ -28,17 +29,17 @@ export function PasteDialog({
   const { address, missing } = parseAddress(units, text)
   const empty = !text.trim()
   const rows = [
-    ['Người nhận', [address.last_name, address.first_name].filter(Boolean).join(' ')],
-    ['Số điện thoại', address.phone],
-    ['Địa chỉ', address.address1],
-    ['Phường, xã', address.ward],
-    ['Tỉnh, thành phố', address.city],
+    [t('Người nhận'), [address.last_name, address.first_name].filter(Boolean).join(' ')],
+    [t('Số điện thoại'), address.phone],
+    [t('Địa chỉ'), address.address1],
+    [t('Phường, xã'), address.ward],
+    [t('Tỉnh, thành phố'), address.city],
   ]
 
   return (
     <FormDialog
-      title="Dán từ tin nhắn"
-      submitLabel="Điền địa chỉ"
+      title={t('Dán từ tin nhắn')}
+      submitLabel={t('Điền địa chỉ')}
       wide
       pending={false}
       error={null}
@@ -51,8 +52,8 @@ export function PasteDialog({
       onClose={onClose}
     >
       <TextareaField
-        label="Tin nhắn của khách"
-        placeholder="Nguyễn Thị Lan 0901234567, 12 Lê Lợi, phường Sài Gòn, TP.HCM"
+        label={t('Tin nhắn của khách')}
+        placeholder={t('Nguyễn Thị Lan 0901234567, 12 Lê Lợi, phường Sài Gòn, TP.HCM')}
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
@@ -68,7 +69,9 @@ export function PasteDialog({
           </dl>
           {missing.length > 0 && (
             <p className="text-warning">
-              Chưa nhận ra {missing.map((key) => labels[key]).join('; ')}. Bạn có thể điền tay sau.
+              {t('Chưa nhận ra {parts}. Bạn có thể điền tay sau.', {
+                parts: missing.map((key) => labels[key]).join('; '),
+              })}
             </p>
           )}
         </div>

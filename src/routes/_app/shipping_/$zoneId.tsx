@@ -12,6 +12,7 @@ import { ZoneForm } from './-components/zone-form'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/shipping_/$zoneId')({
   params: {
@@ -21,14 +22,14 @@ export const Route = createFileRoute('/_app/shipping_/$zoneId')({
   context: ({ params }) => ({ recordQuery: zonesResource.queries.detail(params.zoneId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData ? loaderData.name : 'Khu vực', 'Vận chuyển') }],
+    meta: [{ title: pageTitle(loaderData ? loaderData.name : t('Khu vực'), t('Vận chuyển')) }],
   }),
   pendingComponent: () => <RecordPending className="max-w-short" />,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Không tìm thấy khu vực"
-      description="Không có khu vực nào với mã này. Có thể nó đã bị xóa."
-      action={<ButtonLink to="/shipping">Tất cả khu vực</ButtonLink>}
+      title={t('Không tìm thấy khu vực')}
+      description={t('Không có khu vực nào với mã này. Có thể nó đã bị xóa.')}
+      action={<ButtonLink to="/shipping">{t('Tất cả khu vực')}</ButtonLink>}
     />
   ),
   component: ZonePage,
@@ -47,7 +48,7 @@ function ZonePage() {
       <RecordHeader
         back={
           <ButtonLink to="/shipping" variant="ghost" size="sm" className="flush-l">
-            Tất cả khu vực
+            {t('Tất cả khu vực')}
           </ButtonLink>
         }
         title={name}
@@ -56,7 +57,9 @@ function ZonePage() {
             <DeleteButton
               needs="settings.edit"
               name={name}
-              description="Khách ở đó sẽ không đặt giao hàng được nữa, trừ khi có khu vực khác bao gồm."
+              description={t(
+                'Khách ở đó sẽ không đặt giao hàng được nữa, trừ khi có khu vực khác bao gồm.',
+              )}
               mutation={zonesResource.mutations.remove(record.id)}
               queryKey={recordQuery.queryKey}
               leave={() => navigate({ to: '/shipping', ignoreBlocker: true })}
@@ -67,14 +70,14 @@ function ZonePage() {
       <ZoneForm
         values={toZoneForm(record)}
         record={record}
-        submitLabel="Lưu thay đổi"
+        submitLabel={t('Lưu thay đổi')}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset, opened) =>
           save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toZoneForm(saved))
-              toast.success(`Đã lưu ${saved.name}.`)
+              toast.success(t('Đã lưu {name}.', { name: saved.name }))
             },
           })
         }

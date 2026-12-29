@@ -4,11 +4,12 @@ import { Badge } from '../../../../components/ui'
 import { paymentTermsLabels } from '../../../../features/suppliers/model'
 import type { Supplier, SupplierSortKey } from '../../../../features/suppliers/model'
 import { formatCount, formatDate } from '../../../../lib/format'
+import { t } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<Supplier, SupplierSortKey>> = [
   {
     id: 'name',
-    header: 'Tên',
+    header: t('Tên'),
     sortKey: 'name',
     value: ({ name }) => name,
     cell: ({ id, name, active }) => (
@@ -16,18 +17,18 @@ export const columns: Array<ListColumn<Supplier, SupplierSortKey>> = [
         <RowLink to="/suppliers/$supplierId" params={{ supplierId: id }}>
           {name}
         </RowLink>
-        {!active && <Badge>Ngừng dùng</Badge>}
+        {!active && <Badge>{t('Ngừng dùng')}</Badge>}
       </span>
     ),
   },
   {
     id: 'contact',
     phone: 'plain',
-    header: 'Liên hệ',
+    header: t('Liên hệ'),
     className: 'text-muted-foreground',
     value: {
-      'Người liên hệ': ({ contactName }) => contactName,
-      'Số điện thoại': ({ phone }) => phone,
+      [t('Người liên hệ')]: ({ contactName }) => contactName,
+      [t('Số điện thoại')]: ({ phone }) => phone,
       Email: ({ email }) => email,
     },
     cell: ({ contactName, phone, email }) =>
@@ -35,13 +36,13 @@ export const columns: Array<ListColumn<Supplier, SupplierSortKey>> = [
   },
   {
     id: 'paymentTerms',
-    header: 'Hạn thanh toán',
+    header: t('Hạn thanh toán'),
     value: ({ paymentTerms }) => paymentTerms && paymentTermsLabels[paymentTerms],
     cell: ({ paymentTerms }) => paymentTerms && paymentTermsLabels[paymentTerms],
   },
   {
     id: 'orderCount',
-    header: 'Đơn nhập',
+    header: t('Đơn nhập // how many'),
     sortKey: 'orderCount',
     sortFirst: 'desc',
     align: 'right',
@@ -50,7 +51,7 @@ export const columns: Array<ListColumn<Supplier, SupplierSortKey>> = [
   },
   {
     id: 'createdAt',
-    header: 'Ngày thêm',
+    header: t('Ngày thêm'),
     sortKey: 'createdAt',
     sortFirst: 'desc',
     startsHidden: true,

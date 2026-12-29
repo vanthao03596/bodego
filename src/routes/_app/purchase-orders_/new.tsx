@@ -14,6 +14,7 @@ import { taxSettingsQuery } from '../../../features/taxes/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { useOnceKey } from '../../../lib/use-once-key'
 import { PurchaseOrderForm } from './-components/purchase-order-form'
+import { t } from '../../../lib/text'
 
 const id = z.number().int().positive().optional().catch(undefined)
 
@@ -30,7 +31,7 @@ export const Route = createFileRoute('/_app/purchase-orders_/new')({
     ])
     return copied
   },
-  head: () => ({ meta: [{ title: pageTitle('Tạo đơn nhập', 'Đơn nhập hàng') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Tạo đơn nhập'), t('Đơn nhập hàng')) }] }),
   pendingComponent: RecordPending,
   component: NewPurchaseOrderPage,
 })
@@ -51,11 +52,11 @@ function NewPurchaseOrderPage() {
       <RecordHeader
         back={
           <ButtonLink to="/purchase-orders" variant="ghost" size="sm" className="flush-l">
-            Tất cả đơn nhập
+            {t('Tất cả đơn nhập')}
           </ButtonLink>
         }
-        title="Tạo đơn nhập"
-        description={copied && `Chép từ ${copied.name}.`}
+        title={t('Tạo đơn nhập')}
+        description={copied && t('Chép từ {name}.', { name: copied.name })}
       />
       <PurchaseOrderForm
         // Another start is another form.
@@ -81,7 +82,11 @@ function NewPurchaseOrderPage() {
             { key, ...values },
             {
               onSuccess: async (saved) => {
-                toast.success(values.place ? `Đã đặt ${saved.name}.` : `Đã lưu nháp ${saved.name}.`)
+                toast.success(
+                  values.place
+                    ? t('Đã đặt {name}.', { name: saved.name })
+                    : t('Đã lưu nháp {name}.', { name: saved.name }),
+                )
                 await navigate({
                   to: '/purchase-orders/$orderId',
                   params: { orderId: saved.id },

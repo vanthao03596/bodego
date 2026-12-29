@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 
-import { formatCount } from '../lib/format'
+import { formatCount, upperFirst } from '../lib/format'
 import type { SelectMore } from '../lib/use-list-selection'
 import { errorMessage } from '../lib/utils'
 import { Button } from './button'
 import { ConfirmDialog } from './confirm-dialog'
 import { BusyLabel } from './ui'
+import { t } from '../lib/text'
 
 /** What can be done to the selected rows of a list. It stays in view while the list scrolls. */
 export function SelectionBar({
@@ -25,18 +26,18 @@ export function SelectionBar({
   return (
     <div
       role="group"
-      aria-label={`${noun.charAt(0).toUpperCase()}${noun.slice(1)} đã chọn`}
+      aria-label={upperFirst(t('{noun} đã chọn', { noun }))}
       className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-2 rounded-lg border border-border-strong bg-surface px-card py-3 shadow-lg"
     >
       <p className="mr-2 text-sm font-medium" role="status">
-        Đã chọn {formatCount(count)} {noun}
+        {t('Đã chọn {count} {noun}', { count: formatCount(count), noun })}
       </p>
       {more && (
         <Button variant="ghost" disabled={more.pending} onClick={more.select}>
           <BusyLabel busy={more.pending}>
             {more.count < more.total
-              ? `Chọn ${formatCount(more.count)} ${noun} đầu tiên`
-              : `Chọn tất cả ${formatCount(more.total)} ${noun}`}
+              ? t('Chọn {count} {noun} đầu tiên', { count: formatCount(more.count), noun })
+              : t('Chọn tất cả {total} {noun}', { total: formatCount(more.total), noun })}
           </BusyLabel>
         </Button>
       )}
@@ -47,7 +48,7 @@ export function SelectionBar({
       )}
       {children}
       <Button variant="ghost" className="ml-auto" onClick={onClear}>
-        Bỏ chọn
+        {t('Bỏ chọn')}
       </Button>
     </div>
   )
@@ -66,8 +67,8 @@ export function ConfirmManyDialog({
   return (
     <ConfirmDialog
       title={title}
-      description="Gồm cả những dòng ở các trang khác, theo bộ lọc đang bật."
-      confirmLabel="Tiếp tục"
+      description={t('Gồm cả những dòng ở các trang khác, theo bộ lọc đang bật.')}
+      confirmLabel={t('Tiếp tục')}
       tone="primary"
       onCancel={onClose}
       onConfirm={() => {

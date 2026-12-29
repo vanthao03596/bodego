@@ -20,11 +20,12 @@ import {
 import type { AddressForm } from '../../../../features/customers/model'
 import { ordersResource } from '../../../../features/orders/api'
 import type { Order } from '../../../../features/orders/model'
+import { t } from '../../../../lib/text'
 
 const formSchema = z.object({
-  email: z.union([z.literal(''), z.email('Nhập địa chỉ email hợp lệ.')]),
+  email: z.union([z.literal(''), z.email(t('Nhập địa chỉ email hợp lệ.'))]),
   phone: phoneFormSchema,
-  note: z.string().trim().max(1000, 'Nhập tối đa 1.000 ký tự.'),
+  note: z.string().trim().max(1000, t('Nhập tối đa 1.000 ký tự.')),
   shippingAddress: addressFormSchema,
   separateBilling: z.boolean(),
   billingAddress: addressFormSchema,
@@ -83,7 +84,7 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           changes.shippingAddress ?? (separateBilling === false && values.shippingAddress)
         if (address && order.billingAddress) changes.billingAddress = address
       }
-      update.mutate(changes, closeWith(onClose, 'Đã lưu thay đổi.'))
+      update.mutate(changes, closeWith(onClose, t('Đã lưu thay đổi.')))
     },
   })
   const [separateBilling, shippingAddress, billingAddress] = useWatch({
@@ -95,8 +96,8 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
 
   return (
     <FormDialog
-      title="Sửa liên hệ, địa chỉ và ghi chú"
-      submitLabel="Lưu"
+      title={t('Sửa liên hệ, địa chỉ và ghi chú')}
+      submitLabel={t('Lưu')}
       wide
       pending={update.isPending}
       error={update.error}
@@ -104,7 +105,9 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
       onSubmit={submit}
       onClose={onClose}
     >
-      <p className="text-sm text-muted-foreground">Chỉ áp dụng cho đơn này. Giá không đổi.</p>
+      <p className="text-sm text-muted-foreground">
+        {t('Chỉ áp dụng cho đơn này. Giá không đổi.')}
+      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           label="Email"
@@ -114,7 +117,7 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           {...register('email')}
         />
         <TextField
-          label="Số điện thoại"
+          label={t('Số điện thoại')}
           type="tel"
           autoComplete="off"
           error={errors.phone?.message}
@@ -123,7 +126,7 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
       </div>
       {order.shippingAddress && (
         <fieldset className="grid min-w-0 gap-3">
-          <legend className="mb-2 text-sm font-medium">Địa chỉ giao hàng</legend>
+          <legend className="mb-2 text-sm font-medium">{t('Địa chỉ giao hàng')}</legend>
           <AddressFields
             register={(field) => register(`shippingAddress.${field}`)}
             errors={errors.shippingAddress}
@@ -132,10 +135,14 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           />
         </fieldset>
       )}
-      <FormCheckboxField label="Địa chỉ thanh toán khác" control={control} name="separateBilling" />
+      <FormCheckboxField
+        label={t('Địa chỉ thanh toán khác')}
+        control={control}
+        name="separateBilling"
+      />
       {separateBilling && (
         <fieldset className="grid min-w-0 gap-3">
-          <legend className="mb-2 text-sm font-medium">Địa chỉ thanh toán</legend>
+          <legend className="mb-2 text-sm font-medium">{t('Địa chỉ thanh toán')}</legend>
           <AddressFields
             register={(field) => register(`billingAddress.${field}`)}
             errors={errors.billingAddress}
@@ -144,7 +151,12 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           />
         </fieldset>
       )}
-      <TextareaField label="Ghi chú" rows={3} error={errors.note?.message} {...register('note')} />
+      <TextareaField
+        label={t('Ghi chú')}
+        rows={3}
+        error={errors.note?.message}
+        {...register('note')}
+      />
     </FormDialog>
   )
 }

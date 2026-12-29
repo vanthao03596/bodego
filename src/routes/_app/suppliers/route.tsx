@@ -11,6 +11,7 @@ import { supplierSortKeys } from '../../../features/suppliers/model'
 import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 const activeOptions = ['true', 'false'] as const
 const search = createListSearch({
@@ -22,7 +23,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/suppliers')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
-  head: () => ({ meta: [{ title: pageTitle('Nhà cung cấp') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Nhà cung cấp')) }] }),
   component: SuppliersLayout,
 })
 
@@ -32,12 +33,12 @@ function SuppliersLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Nhà cung cấp"
+        title={t('Nhà cung cấp')}
         actions={
           canEdit && (
             <ButtonLink to="/suppliers/new" variant="primary">
               <PlusIcon />
-              Thêm nhà cung cấp
+              {t('Thêm nhà cung cấp')}
             </ButtonLink>
           )
         }
@@ -45,15 +46,15 @@ function SuppliersLayout() {
       <ListToolbar
         list="suppliers"
         columns={columns}
-        file={{ name: 'nha-cung-cap', rows: suppliersResource.api.export }}
-        placeholder="Tên, người liên hệ, số điện thoại hoặc email"
+        file={{ name: t('nha-cung-cap'), rows: suppliersResource.api.export }}
+        placeholder={t('Tên, người liên hệ, số điện thoại hoặc email')}
         filters={[active]}
       >
         <FilterChips
-          label="Trạng thái"
+          label={t('Trạng thái')}
           param="active"
           options={activeOptions}
-          labels={{ true: 'Đang dùng', false: 'Ngừng dùng' }}
+          labels={{ true: t('Đang dùng'), false: t('Ngừng dùng') }}
           value={active}
         />
       </ListToolbar>

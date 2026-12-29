@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { formatCount } from '../../lib/format'
 import { moneyText, requiredMoney } from '../../lib/money'
 import { percentText } from '../../lib/numbers'
+import { t } from '../../lib/text'
 
 export const priceListSortKeys = ['name', 'adjustmentBps'] as const
 export type PriceListSortKey = (typeof priceListSortKeys)[number]
@@ -18,15 +19,15 @@ export const priceListRowSchema = z.object({
 export type PriceListRow = z.infer<typeof priceListRowSchema>
 
 export function describeAdjustment(bps: number) {
-  if (bps === 0) return 'Giá gốc'
-  return `${bps < 0 ? 'Rẻ hơn' : 'Đắt hơn'} ${formatCount(Math.abs(bps) / 100)}%`
+  if (bps === 0) return t('Giá gốc')
+  return `${bps < 0 ? t('Rẻ hơn') : t('Đắt hơn')} ${formatCount(Math.abs(bps) / 100)}%`
 }
 
 /** "VIP on Website". */
 export function describeAudience({ channel, group }: PriceListRow['audiences'][number]) {
-  if (group && channel) return `${group} trên ${channel}`
-  if (channel) return `Mọi khách trên ${channel}`
-  return group ?? 'Mọi khách'
+  if (group && channel) return t('{group} trên {channel}', { group, channel })
+  if (channel) return t('Mọi khách trên {channel}', { channel })
+  return group ?? t('Mọi khách')
 }
 
 export const priceListSchema = z.object({
@@ -58,9 +59,9 @@ const percentField = z.string().transform((text, context) => {
   const clean = text.trim().replace(/%$/, '').replace(',', '.').replace('−', '-')
   const bps = Math.round(Number(clean) * 100)
   if (clean === '' || !/^[+-]?\d+(\.\d{1,2})?$/.test(clean)) {
-    context.addIssue({ code: 'custom', message: 'Nhập phần trăm, ví dụ -10.' })
+    context.addIssue({ code: 'custom', message: t('Nhập phần trăm, ví dụ -10.') })
   } else if (bps < -10_000 || bps > 100_000) {
-    context.addIssue({ code: 'custom', message: 'Nhập từ -100 đến 1.000.' })
+    context.addIssue({ code: 'custom', message: t('Nhập từ -100 đến 1.000.') })
   }
   return bps
 })
@@ -69,7 +70,10 @@ const wholeField = (max: number) =>
   z.string().transform((text, context) => {
     const value = Number(text)
     if (text.trim() === '' || !Number.isInteger(value) || value < 1 || value > max) {
-      context.addIssue({ code: 'custom', message: `Nhập từ 1 đến ${formatCount(max)}.` })
+      context.addIssue({
+        code: 'custom',
+        message: t('Nhập từ 1 đến {max}.', { max: formatCount(max) }),
+      })
     }
     return value
   })
@@ -81,7 +85,7 @@ const idField = z.string().transform((text) => Number(text) || null)
 export const minQtyField = wholeField(1_000_000)
 
 export const priceListFormSchema = z.object({
-  name: z.string().trim().min(1, 'Nhập tên.').max(200, 'Nhập tối đa 200 ký tự.'),
+  name: z.string().trim().min(1, t('Nhập tên.')).max(200, t('Nhập tối đa 200 ký tự.')),
   adjustmentBps: percentField,
   assignments: z.array(
     z.object({ channelId: idField, groupId: idField, priority: wholeField(1000) }),
@@ -108,7 +112,7 @@ export const priceListFormSchema = z.object({
           context.addIssue({
             code: 'custom',
             path: [index, 'minQty'],
-            message: 'Số lượng này đã có giá.',
+            message: t('Số lượng này đã có giá.'),
           })
         }
         seen.add(key)

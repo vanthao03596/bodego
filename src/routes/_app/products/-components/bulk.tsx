@@ -15,8 +15,9 @@ import type { ProductStatus } from '../../../../features/products/model'
 import { formatCount } from '../../../../lib/format'
 import type { BulkSelection } from '../../../../lib/use-list-selection'
 import { errorMessage } from '../../../../lib/utils'
+import { t } from '../../../../lib/text'
 
-const changed = (count: number) => `Đã cập nhật ${formatCount(count)} sản phẩm.`
+const changed = (count: number) => t('Đã cập nhật {count} sản phẩm.', { count: formatCount(count) })
 
 /** What can be done to the selected products. */
 export function BulkBar({
@@ -54,9 +55,9 @@ export function BulkBar({
   return (
     <>
       {ids.length > 0 && (
-        <SelectionBar noun="sản phẩm" count={ids.length} more={more} onClear={onClear}>
+        <SelectionBar noun={t('sản phẩm // noun')} count={ids.length} more={more} onClear={onClear}>
           <Menu>
-            <MenuTrigger disabled={change.isPending}>Đổi trạng thái</MenuTrigger>
+            <MenuTrigger disabled={change.isPending}>{t('Đổi trạng thái')}</MenuTrigger>
             <MenuContent>
               {productStatuses.map((status) => (
                 <MenuItem
@@ -69,13 +70,16 @@ export function BulkBar({
               ))}
             </MenuContent>
           </Menu>
-          <Button onClick={() => setOpen({ name: 'category', ids })}>Đổi danh mục</Button>
-          <Button onClick={() => setOpen({ name: 'channel', ids })}>Kênh bán hàng</Button>
+          <Button onClick={() => setOpen({ name: 'category', ids })}>{t('Đổi danh mục')}</Button>
+          <Button onClick={() => setOpen({ name: 'channel', ids })}>{t('Kênh bán hàng')}</Button>
         </SelectionBar>
       )}
       {confirming && (
         <ConfirmManyDialog
-          title={`Đổi ${formatCount(ids.length)} sản phẩm thành ${productStatusLabels[confirming]}?`}
+          title={t('Đổi {count} sản phẩm thành {status}?', {
+            count: formatCount(ids.length),
+            status: productStatusLabels[confirming],
+          })}
           onConfirm={() => changeStatus(confirming)}
           onClose={() => setConfirming(null)}
         />
@@ -98,8 +102,8 @@ function CategoryDialog({ ids, onDone, onClose }: BulkDialogProps) {
   const change = useMutation(changeProducts())
   return (
     <FormDialog
-      title={`Đổi danh mục của ${formatCount(ids.length)} sản phẩm`}
-      submitLabel="Lưu"
+      title={t('Đổi danh mục của {count} sản phẩm', { count: formatCount(ids.length) })}
+      submitLabel={t('Lưu')}
       pending={change.isPending}
       error={change.error}
       disabled={category === ''}
@@ -117,10 +121,10 @@ function CategoryDialog({ ids, onDone, onClose }: BulkDialogProps) {
       onClose={onClose}
     >
       <SelectField
-        label="Danh mục"
+        label={t('Danh mục // one')}
         options={[
-          { value: '', label: 'Chọn danh mục', disabled: true },
-          { value: 'none', label: 'Không có danh mục' },
+          { value: '', label: t('Chọn danh mục'), disabled: true },
+          { value: 'none', label: t('Không có danh mục') },
           ...recordOptions(categories?.items ?? []),
         ]}
         value={category}
@@ -131,7 +135,7 @@ function CategoryDialog({ ids, onDone, onClose }: BulkDialogProps) {
 }
 
 const channelChanges = ['add', 'remove'] as const
-const channelChangeLabels = { add: 'Bán trên kênh này', remove: 'Ngừng bán trên kênh này' }
+const channelChangeLabels = { add: t('Bán trên kênh này'), remove: t('Ngừng bán trên kênh này') }
 
 function ChannelDialog({ ids, onDone, onClose }: BulkDialogProps) {
   const { data: channels } = useQuery(allChannelsQuery)
@@ -140,8 +144,8 @@ function ChannelDialog({ ids, onDone, onClose }: BulkDialogProps) {
   const change = useMutation(changeProducts())
   return (
     <FormDialog
-      title={`Kênh bán hàng của ${formatCount(ids.length)} sản phẩm`}
-      submitLabel="Lưu"
+      title={t('Kênh bán hàng của {count} sản phẩm', { count: formatCount(ids.length) })}
+      submitLabel={t('Lưu')}
       pending={change.isPending}
       error={change.error}
       disabled={channel === ''}
@@ -162,20 +166,20 @@ function ChannelDialog({ ids, onDone, onClose }: BulkDialogProps) {
       onClose={onClose}
     >
       <SelectField
-        label="Kênh"
+        label={t('Kênh')}
         options={[
-          { value: '', label: 'Chọn kênh', disabled: true },
+          { value: '', label: t('Chọn kênh'), disabled: true },
           ...recordOptions(channels?.items ?? []),
         ]}
         value={channel}
         onValueChange={setChannel}
       />
       <ChoiceField
-        label="Thay đổi"
+        label={t('Thay đổi')}
         hint={
           what === 'add'
-            ? 'Bán ngay từ bây giờ, kể cả sản phẩm đang hẹn ngày. Các kênh khác giữ nguyên.'
-            : 'Các kênh khác giữ nguyên.'
+            ? t('Bán ngay từ bây giờ, kể cả sản phẩm đang hẹn ngày. Các kênh khác giữ nguyên.')
+            : t('Các kênh khác giữ nguyên.')
         }
         options={channelChanges}
         labels={channelChangeLabels}

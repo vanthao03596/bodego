@@ -6,8 +6,10 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
 // newError replaces Huma's default, which copies the text of unexpected errors
@@ -44,6 +46,24 @@ func newError(hctx huma.Context, status int, msg string, errs ...error) huma.Sta
 		}
 	}
 	return p
+}
+
+// translate says an error in the language of the person who gets it.
+func translate(ctx huma.Context, _ string, body any) (any, error) {
+	p, ok := body.(*huma.ErrorModel)
+	if !ok {
+		return body, nil
+	}
+	language := text.Of(ctx.Context())
+	own := *p // An error can be a variable that the next person gets too.
+	own.Detail = language.Translate(p.Detail)
+	own.Errors = slices.Clone(p.Errors)
+	for i, e := range p.Errors {
+		detail := *e
+		detail.Message = language.Translate(e.Message)
+		own.Errors[i] = &detail
+	}
+	return &own, nil
 }
 
 func problem(status int, detail string) *huma.ErrorModel {

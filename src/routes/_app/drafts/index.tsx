@@ -5,6 +5,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { draftsResource } from '../../../features/orders/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/drafts/')({
   loaderDeps: ({ search }) => search,
@@ -24,8 +25,8 @@ function DraftsResults() {
     <ListResults
       list="drafts"
       data={data}
-      caption="Đơn nháp và giỏ hàng"
-      noun={kind === 'draft' ? 'đơn nháp' : 'giỏ hàng bỏ dở'}
+      caption={t('Đơn nháp và giỏ hàng')}
+      noun={kind === 'draft' ? t('đơn nháp // noun') : t('giỏ hàng bỏ dở // noun')}
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}

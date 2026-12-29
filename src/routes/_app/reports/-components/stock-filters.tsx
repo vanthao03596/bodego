@@ -5,6 +5,7 @@ import { RecordField } from '../../../../components/form-fields'
 import { SearchInput } from '../../../../components/search-input'
 import { allCategoriesQuery } from '../../../../features/categories/api'
 import { allLocationsQuery } from '../../../../features/inventory/api'
+import { t } from '../../../../lib/text'
 
 interface StockSearch {
   q?: string
@@ -28,8 +29,8 @@ export function StockFilters() {
   return (
     <>
       <SearchInput
-        label="Tìm kiếm"
-        placeholder="Sản phẩm hoặc SKU"
+        label={t('Tìm kiếm')}
+        placeholder={t('Sản phẩm hoặc SKU')}
         value={q}
         className="w-56 [&>*>[data-slot=field-label]]:sr-only"
         // Typing replaces the history entry instead of adding one per keystroke.
@@ -37,8 +38,8 @@ export function StockFilters() {
       />
       {locations && (locations.items.length > 1 || locationId !== undefined) && (
         <RecordField
-          label="Địa điểm"
-          emptyLabel="Mọi địa điểm"
+          label={t('Địa điểm // one')}
+          emptyLabel={t('Mọi địa điểm')}
           options={locations.items}
           value={locationId}
           onValueChange={(id) => choose({ locationId: id ?? undefined })}
@@ -46,8 +47,8 @@ export function StockFilters() {
       )}
       {categories && (categories.items.length > 0 || categoryId !== undefined) && (
         <RecordField
-          label="Danh mục"
-          emptyLabel="Mọi danh mục"
+          label={t('Danh mục // one')}
+          emptyLabel={t('Mọi danh mục')}
           options={categories.items}
           value={categoryId}
           onValueChange={(id) => choose({ categoryId: id ?? undefined })}

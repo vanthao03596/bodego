@@ -14,7 +14,9 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/vanthao03596/bodego/api/internal/dbgen"
 	"github.com/vanthao03596/bodego/api/internal/httpapi"
+	"github.com/vanthao03596/bodego/api/internal/text"
 	"golang.org/x/oauth2"
 )
 
@@ -82,6 +84,7 @@ func (s *Service) Middleware(api huma.API) func(huma.Context, func(huma.Context)
 			_ = huma.WriteErr(api, ctx, http.StatusInternalServerError, "check session", err)
 			return
 		}
+		ctx = huma.WithContext(ctx, text.With(ctx.Context(), text.Language(user.Language)))
 		if !allowed(user, ctx.Operation()) {
 			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Vai trò của bạn không được làm việc này. Hãy nhờ quản trị viên.")
 			return
@@ -106,9 +109,14 @@ type Profile struct {
 	Admin bool   `json:"admin" doc:"Whether they may manage staff and roles."`
 	// Admins get all of them.
 	Permissions []string `json:"permissions" nullable:"false" doc:"What they may do."`
+	Language    string   `json:"language" enum:"vi,en" doc:"What the panel and the messages of the API are in. It's the shop's until they choose."`
 }
 
-// Register adds the browser login routes and GET /v1/me.
+func (p Person) profile() Profile {
+	return Profile{ID: p.ID, Email: p.Email, Name: p.Name, Role: p.Role, Admin: p.IsAdmin, Permissions: p.all(), Language: p.Language}
+}
+
+// Register adds the browser login routes and the ones for one's own account.
 func (s *Service) Register(mux *http.ServeMux, api huma.API) {
 	mux.HandleFunc("GET /auth/login", s.login)
 	mux.HandleFunc("GET /auth/callback", s.callback)
@@ -119,8 +127,19 @@ func (s *Service) Register(mux *http.ServeMux, api huma.API) {
 		OperationID: "get-me", Method: http.MethodGet, Path: "/v1/me", Summary: "Get the logged-in user",
 		Errors: []int{http.StatusUnauthorized}, Metadata: map[string]any{accessKey: everyone},
 	}, func(ctx context.Context, _ *struct{}) (*output, error) {
+		return &output{User(ctx).profile()}, nil
+	})
+	huma.Register(api, huma.Operation{
+		OperationID: "patch-me", Method: http.MethodPatch, Path: "/v1/me", Summary: "Choose the language of the panel",
+		Errors: []int{http.StatusUnauthorized}, Metadata: map[string]any{accessKey: everyone},
+	}, func(ctx context.Context, in *struct {
+		Body struct {
+			Language string `json:"language" enum:"vi,en"`
+		}
+	}) (*output, error) {
 		u := User(ctx)
-		return &output{Profile{ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role, Admin: u.IsAdmin, Permissions: u.all()}}, nil
+		u.Language = in.Body.Language
+		return &output{u.profile()}, s.q.SetUserLanguage(ctx, dbgen.SetUserLanguageParams{ID: u.ID, Language: u.Language})
 	})
 }
 

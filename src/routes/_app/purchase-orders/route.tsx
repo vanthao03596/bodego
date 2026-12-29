@@ -19,6 +19,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: purchaseSortKeys,
@@ -36,7 +37,7 @@ export const Route = createFileRoute('/_app/purchase-orders')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, status: [] })] },
   loader: ({ context }) => deferQuery(context.queryClient, allSuppliersQuery),
-  head: () => ({ meta: [{ title: pageTitle('Đơn nhập hàng') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Đơn nhập hàng')) }] }),
   component: PurchaseOrdersLayout,
 })
 
@@ -48,13 +49,15 @@ function PurchaseOrdersLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Đơn nhập hàng"
-        description="Hàng đặt mua từ nhà cung cấp. Đặt xong, hàng được tính là đang về cho đến khi kho nhận."
+        title={t('Đơn nhập hàng')}
+        description={t(
+          'Hàng đặt mua từ nhà cung cấp. Đặt xong, hàng được tính là đang về cho đến khi kho nhận.',
+        )}
         actions={
           canEdit && (
             <ButtonLink to="/purchase-orders/new" variant="primary">
               <PlusIcon />
-              Tạo đơn nhập
+              {t('Tạo đơn nhập')}
             </ButtonLink>
           )
         }
@@ -62,20 +65,20 @@ function PurchaseOrdersLayout() {
       <ListToolbar
         list="purchase-orders"
         columns={columns}
-        file={{ name: 'don-nhap-hang', rows: purchaseOrdersResource.api.export }}
-        placeholder="Số đơn, mã tham chiếu hoặc nhà cung cấp"
+        file={{ name: t('don-nhap-hang'), rows: purchaseOrdersResource.api.export }}
+        placeholder={t('Số đơn, mã tham chiếu hoặc nhà cung cấp')}
         filters={[status, supplierId]}
       >
         <FilterChips
-          label="Trạng thái"
+          label={t('Trạng thái')}
           param="status"
           options={purchaseStatuses}
           labels={purchaseStatusLabels}
           value={status}
         />
         <RecordField
-          label="Nhà cung cấp"
-          emptyLabel="Mọi nhà cung cấp"
+          label={t('Nhà cung cấp // one')}
+          emptyLabel={t('Mọi nhà cung cấp')}
           options={suppliers?.items ?? []}
           value={supplierId}
           onValueChange={(id) =>

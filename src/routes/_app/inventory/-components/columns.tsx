@@ -4,11 +4,12 @@ import { formatCount } from '../../../../lib/format'
 import { daysLeft } from '../../../../features/inventory/model'
 import type { InventorySortKey, StockRow } from '../../../../features/inventory/model'
 import type { ListColumn } from '../../../../components/list'
+import { t } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
   {
     id: 'product',
-    header: 'Sản phẩm',
+    header: t('Sản phẩm // one'),
     sortKey: 'product',
     value: (item) => variantName(item.productTitle, item.variantTitle),
     cell: (item) => (
@@ -27,7 +28,7 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
   },
   {
     id: 'available',
-    header: 'Có thể bán',
+    header: t('Có thể bán'),
     sortKey: 'available',
     align: 'right',
     value: ({ available }) => available,
@@ -39,24 +40,24 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
   },
   {
     id: 'daysLeft',
-    header: 'Đủ bán',
+    header: t('Đủ bán'),
     align: 'right',
     value: daysLeft,
     cell: (item) => {
       const days = daysLeft(item)
-      return days === null ? '–' : `${formatCount(days)} ngày`
+      return days === null ? '–' : t('{count} ngày', { count: formatCount(days) })
     },
   },
   {
     id: 'committed',
-    header: 'Chờ giao',
+    header: t('Chờ giao'),
     align: 'right',
     value: ({ committed }) => committed,
     cell: (item) => formatCount(item.committed),
   },
   {
     id: 'onHand',
-    header: 'Tồn thực tế',
+    header: t('Tồn thực tế'),
     sortKey: 'onHand',
     sortFirst: 'desc',
     align: 'right',
@@ -65,7 +66,7 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
   },
   {
     id: 'incoming',
-    header: 'Sắp về',
+    header: t('Sắp về'),
     align: 'right',
     value: ({ incoming }) => incoming,
     cell: (item) => formatCount(item.incoming),

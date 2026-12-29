@@ -515,6 +515,7 @@
 
     :is(
       [data-slot='menu-item'],
+      [data-slot='menu-radio-item'],
       [data-slot='select-item'],
       [data-slot='combobox-item'],
       [data-slot='autocomplete-item'],

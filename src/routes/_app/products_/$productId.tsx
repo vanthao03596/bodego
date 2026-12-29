@@ -21,6 +21,7 @@ import { ProductForm } from './-components/product-form'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/products_/$productId')({
   params: {
@@ -39,14 +40,14 @@ export const Route = createFileRoute('/_app/products_/$productId')({
     return product
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.title ?? 'Sản phẩm', 'Sản phẩm') }],
+    meta: [{ title: pageTitle(loaderData?.title ?? t('Sản phẩm // one'), t('Sản phẩm')) }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Không tìm thấy sản phẩm"
-      description="Không có sản phẩm nào với mã này. Có thể nó đã bị xóa."
-      action={<ButtonLink to="/products">Tất cả sản phẩm</ButtonLink>}
+      title={t('Không tìm thấy sản phẩm')}
+      description={t('Không có sản phẩm nào với mã này. Có thể nó đã bị xóa.')}
+      action={<ButtonLink to="/products">{t('Tất cả sản phẩm')}</ButtonLink>}
     />
   ),
   component: ProductPage,
@@ -64,7 +65,7 @@ function ProductPage() {
       <RecordHeader
         back={
           <ButtonLink to="/products" variant="ghost" size="sm" className="flush-l">
-            Tất cả sản phẩm
+            {t('Tất cả sản phẩm')}
           </ButtonLink>
         }
         title={product.title}
@@ -77,7 +78,9 @@ function ProductPage() {
           <DeleteButton
             needs="products.delete"
             name={product.title}
-            description="Đơn hàng vẫn giữ thông tin đã mua. Không thể hoàn tác thao tác này; nếu chỉ muốn ẩn, hãy lưu trữ sản phẩm."
+            description={t(
+              'Đơn hàng vẫn giữ thông tin đã mua. Không thể hoàn tác thao tác này; nếu chỉ muốn ẩn, hãy lưu trữ sản phẩm.',
+            )}
             mutation={productsResource.mutations.remove(product.id)}
             queryKey={productQuery.queryKey}
             leave={() => navigate({ to: '/products', ignoreBlocker: true })}
@@ -87,14 +90,14 @@ function ProductPage() {
       <ProductForm
         values={toProductForm(product)}
         product={product}
-        submitLabel="Lưu thay đổi"
+        submitLabel={t('Lưu thay đổi')}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset, opened) =>
           save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toProductForm(saved))
-              toast.success(`Đã lưu ${saved.title}.`)
+              toast.success(t('Đã lưu {name}.', { name: saved.title }))
             },
           })
         }

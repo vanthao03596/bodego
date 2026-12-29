@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import type { Spec } from '../specs/api'
 import type { SpecGroup } from './api'
+import { t } from '../../lib/text'
 
 export const templateFormSchema = z.object({
   groups: z
@@ -9,7 +10,7 @@ export const templateFormSchema = z.object({
       z.object({
         /** The name changes while it's typed, and the place when it's dragged. */
         key: z.string(),
-        name: z.string().trim().min(1, 'Nhập tên nhóm.').max(100, 'Nhập tối đa 100 ký tự.'),
+        name: z.string().trim().min(1, t('Nhập tên nhóm.')).max(100, t('Nhập tối đa 100 ký tự.')),
         specs: z.array(z.object({ id: z.number(), needed: z.boolean(), highlight: z.boolean() })),
       }),
     )
@@ -19,7 +20,7 @@ export const templateFormSchema = z.object({
           context.addIssue({
             code: 'custom',
             path: [index, 'name'],
-            message: 'Đã có nhóm tên này.',
+            message: t('Đã có nhóm tên này.'),
           })
         }
       }
@@ -59,34 +60,52 @@ export function mergeTemplate(
 }
 
 /*
- * Templates to start from, with the specs that the shop has at first. The second group is what the
- * label of clothes has to say, which a shop's own website has to show too.
+ * Templates to start from, with the specs that a shop has at first. The second group is what the
+ * label of clothes has to say, which a shop's own website has to show too. The names are the shop's
+ * data, so they are in its language and not in the one that the staff member reads.
  */
 
-type StarterSpec = readonly [name: string, ...marks: ReadonlyArray<'needed' | 'highlight'>]
+type Marks = Omit<SpecGroup['specs'][number], 'id'>
+type Starter = Record<string, Record<string, Marks>>
 
-const label: ReadonlyArray<StarterSpec> = [
-  ['Thành phần', 'needed'],
-  ['Hướng dẫn sử dụng và bảo quản', 'needed'],
-  ['Cảnh báo'],
-  ['Xuất xứ', 'needed'],
-  ['Đơn vị chịu trách nhiệm', 'needed'],
-  ['Năm sản xuất'],
-]
+const plain = { needed: false, highlight: false }
+const needed = { needed: true, highlight: false }
+const highlight = { needed: false, highlight: true }
+const both = { needed: true, highlight: true }
 
-const clothes = (...shape: ReadonlyArray<string>) => ({
-  'Chất liệu & Kiểu dáng': [
-    ['Chất liệu', 'needed', 'highlight'],
-    ['Kiểu dáng', 'highlight'],
-    ...shape.map((name) => [name] as const),
-  ] satisfies ReadonlyArray<StarterSpec>,
+const label = {
+  'Thành phần': needed,
+  'Hướng dẫn sử dụng và bảo quản': needed,
+  'Cảnh báo': plain,
+  'Xuất xứ': needed,
+  'Đơn vị chịu trách nhiệm': needed,
+  'Năm sản xuất': plain,
+}
+const clothes = (shape: Record<string, Marks>): Starter => ({
+  'Chất liệu & Kiểu dáng': { 'Chất liệu': both, 'Kiểu dáng': highlight, ...shape },
   'Bảo quản & Nhãn hàng': label,
 })
 
-const starters: Record<string, Record<string, ReadonlyArray<StarterSpec>>> = {
-  Áo: clothes('Kiểu cổ', 'Kiểu tay'),
-  Quần: clothes('Kiểu cạp', 'Độ dài'),
-  'Váy, đầm': clothes('Kiểu cổ', 'Kiểu tay', 'Độ dài'),
+const englishLabel = {
+  Composition: needed,
+  'Care instructions': needed,
+  Warnings: plain,
+  'Country of origin': needed,
+  'Responsible company': needed,
+  'Year of manufacture': plain,
+}
+const englishClothes = (shape: Record<string, Marks>): Starter => ({
+  'Material & fit': { Material: both, Fit: highlight, ...shape },
+  'Care & label': englishLabel,
+})
+
+const starters: Record<string, Starter> = {
+  Áo: clothes({ 'Kiểu cổ': plain, 'Kiểu tay': plain }),
+  Quần: clothes({ 'Kiểu cạp': plain, 'Độ dài': plain }),
+  'Váy, đầm': clothes({ 'Kiểu cổ': plain, 'Kiểu tay': plain, 'Độ dài': plain }),
+  Tops: englishClothes({ Neckline: plain, Sleeves: plain }),
+  Trousers: englishClothes({ Waistband: plain, Length: plain }),
+  Dresses: englishClothes({ Neckline: plain, Sleeves: plain, Length: plain }),
 }
 
 /** The starting templates, without the specs that the shop has deleted or renamed. */
@@ -96,14 +115,11 @@ export function startersOf(specs: ReadonlyArray<Spec>) {
     .map(([name, groups]) => ({
       name,
       groups: Object.entries(groups)
-        .map(([group, rows]) => ({
+        .map(([group, marks]) => ({
           name: group,
-          specs: rows.flatMap(([spec, ...marks]) => {
+          specs: Object.entries(marks).flatMap(([spec, marked]) => {
             const id = ids.get(spec)
-            if (id === undefined) return []
-            return [
-              { id, needed: marks.includes('needed'), highlight: marks.includes('highlight') },
-            ]
+            return id === undefined ? [] : [{ id, ...marked }]
           }),
         }))
         .filter((group) => group.specs.length > 0),

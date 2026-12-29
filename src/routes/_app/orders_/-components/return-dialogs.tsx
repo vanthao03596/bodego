@@ -35,11 +35,16 @@ import { errorMessage } from '../../../../lib/utils'
 import { useOnlineMoney } from './dialogs'
 import type { DialogProps } from './dialogs'
 import { Row } from './rows'
+import { t } from '../../../../lib/text'
 
 type Return = Order['returns'][number]
 
 const stockText = ({ tracked, available }: VariantRow) =>
-  !tracked ? '' : available > 0 ? `, còn ${formatCount(available)}` : ', hết hàng'
+  !tracked
+    ? ''
+    : available > 0
+      ? t(', còn {count}', { count: formatCount(available) })
+      : t(', hết hàng')
 
 /** The time to return something ends as the next day starts, so this is on the last day. */
 const lastMoment = (until: string) => new Date(Date.parse(until) - 1).toISOString()
@@ -120,8 +125,10 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
 
   return (
     <FormDialog
-      title="Trả hoặc đổi hàng"
-      submitLabel={requested ? 'Lưu yêu cầu' : exchanging ? 'Tạo phiếu đổi' : 'Tạo phiếu trả'}
+      title={t('Trả hoặc đổi hàng')}
+      submitLabel={
+        requested ? t('Lưu yêu cầu') : exchanging ? t('Tạo phiếu đổi') : t('Tạo phiếu trả')
+      }
       wide
       pending={start.isPending}
       error={start.error}
@@ -133,10 +140,10 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
           closeWith(
             onClose,
             requested
-              ? 'Đã ghi nhận yêu cầu.'
+              ? t('Đã ghi nhận yêu cầu.')
               : exchanging
-                ? 'Đã tạo phiếu đổi hàng.'
-                : 'Đã tạo phiếu trả hàng.',
+                ? t('Đã tạo phiếu đổi hàng.')
+                : t('Đã tạo phiếu trả hàng.'),
           ),
         )
       }
@@ -144,13 +151,15 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
     >
       {overdue && (
         <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
-          Kiện này đã hết hạn đổi trả ngày {formatDate(lastMoment(overdue))}. Bạn vẫn tạo được
-          phiếu.
+          {t('Kiện này đã hết hạn đổi trả ngày {date}. Bạn vẫn tạo được phiếu.', {
+            date: formatDate(lastMoment(overdue)),
+          })}
         </p>
       )}
       <p className="text-sm text-muted-foreground">
-        Hàng đổi được giữ ngay cho khách. Tiền và tồn kho của hàng trả chỉ thay đổi khi bạn nhận lại
-        hàng.
+        {t(
+          'Hàng đổi được giữ ngay cho khách. Tiền và tồn kho của hàng trả chỉ thay đổi khi bạn nhận lại hàng.',
+        )}
       </p>
       <Quantities quantities={quantities}>
         {(row) => {
@@ -161,7 +170,7 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
           return (
             <div className="grid gap-3 sm:grid-cols-2">
               <ChoiceField
-                label="Lý do"
+                label={t('Lý do')}
                 options={returnReasons}
                 labels={returnReasonLabels}
                 value={reasonOf(row.key)}
@@ -170,7 +179,7 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
                 }
               />
               <TextField
-                label="Ghi chú"
+                label={t('Ghi chú')}
                 maxLength={500}
                 value={notes[row.key] ?? ''}
                 onChange={(event) =>
@@ -179,10 +188,10 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
               />
               {canExchange && (
                 <SelectField
-                  label="Đổi sang"
+                  label={t('Đổi sang')}
                   hint={variants.error ? errorMessage(variants.error) : undefined}
                   options={[
-                    { value: '', label: 'Không đổi, hoàn tiền' },
+                    { value: '', label: t('Không đổi, hoàn tiền') },
                     ...choices.map((choice) => ({
                       value: String(choice.id),
                       label: `${swapName(choice, line)}${stockText(choice)}`,
@@ -194,10 +203,10 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
               )}
               {canExchange && swaps[row.key] && (
                 <NumberField
-                  label="Giảm thêm cho hàng đổi"
+                  label={t('Giảm thêm cho hàng đổi')}
                   placeholder="0"
                   kind="money"
-                  hint="Ví dụ khi shop chịu phần chênh lệch."
+                  hint={t('Ví dụ khi shop chịu phần chênh lệch.')}
                   value={swapDiscounts[row.key] ?? ''}
                   onValueChange={(next) =>
                     setSwapDiscounts((prev) => ({ ...prev, [row.key]: next }))
@@ -205,10 +214,10 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
                 />
               )}
               <NumberField
-                label="Phí nhập lại kho"
+                label={t('Phí nhập lại kho')}
                 placeholder="0"
                 kind="money"
-                hint="Tổng phí cho các sản phẩm này, trừ vào tiền hàng trả."
+                hint={t('Tổng phí cho các sản phẩm này, trừ vào tiền hàng trả.')}
                 value={fees[row.key] ?? ''}
                 onValueChange={(next) => setFees((prev) => ({ ...prev, [row.key]: next }))}
               />
@@ -217,24 +226,30 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
         }}
       </Quantities>
       {canExchange && quantities.picked.length > 0 && (
-        <ExchangeList label="Đổi lấy sản phẩm khác" channelId={order.channelId} exchange={others} />
+        <ExchangeList
+          label={t('Đổi lấy sản phẩm khác')}
+          channelId={order.channelId}
+          exchange={others}
+        />
       )}
       <NumberField
-        label="Phí gửi trả khách chịu"
-        hint="Trừ vào tiền hàng trả."
+        label={t('Phí gửi trả khách chịu')}
+        hint={t('Trừ vào tiền hàng trả.')}
         kind="money"
         value={fee}
         onValueChange={setFee}
       />
       <CheckboxField
-        label="Mới chỉ là yêu cầu"
-        hint="Nhân viên sẽ duyệt hoặc từ chối trước khi khách gửi hàng về. Hàng đổi chưa được giữ."
+        label={t('Mới chỉ là yêu cầu')}
+        hint={t(
+          'Nhân viên sẽ duyệt hoặc từ chối trước khi khách gửi hàng về. Hàng đổi chưa được giữ.',
+        )}
         checked={requested}
         onCheckedChange={setRequested}
       />
       {terms && (
         <SettlementRows
-          title="Khi nhận đủ hàng"
+          title={t('Khi nhận đủ hàng')}
           settlement={settlement}
           error={error}
           settled={settled}
@@ -246,8 +261,8 @@ export function ReturnDialog({ order, onClose }: DialogProps) {
 
 /** A variant, to someone who is sending back `line`. */
 function swapName({ title }: VariantRow, line: Order['lines'][number] | undefined) {
-  if (title === 'Default Title') return 'Cái khác cùng loại'
-  return title === line?.variantTitle ? `${title} (cùng loại)` : title
+  if (title === 'Default Title') return t('Cái khác cùng loại')
+  return title === line?.variantTitle ? t('{title} (cùng loại)', { title }) : title
 }
 
 /** The API prices each variant once. */
@@ -321,7 +336,7 @@ function ExchangeList({
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`Bỏ ${name}`}
+                  aria-label={t('Bỏ {name}', { name })}
                   onClick={() => exchange.remove(variantId)}
                 >
                   <CloseIcon />
@@ -329,13 +344,13 @@ function ExchangeList({
               </div>
               <div role="group" aria-label={name} className="grid gap-3 sm:grid-cols-2">
                 <NumberField
-                  label="Số lượng"
-                  error={Number(quantity) > 0 ? undefined : 'Nhập số lượng.'}
+                  label={t('Số lượng')}
+                  error={Number(quantity) > 0 ? undefined : t('Nhập số lượng.')}
                   value={quantity}
                   onValueChange={(next) => exchange.change(variantId, { quantity: next })}
                 />
                 <NumberField
-                  label="Giảm thêm"
+                  label={t('Giảm thêm')}
                   placeholder="0"
                   kind="money"
                   value={discount}
@@ -348,7 +363,7 @@ function ExchangeList({
       )}
       <SearchPicker
         label={label}
-        placeholder="Tên hoặc SKU"
+        placeholder={t('Tên hoặc SKU')}
         query={(q) => variantSearch(q, channelId)}
         items={({ items }) => items}
         exclude={exchange.items.map(({ variantId }) => String(variantId))}
@@ -391,22 +406,23 @@ export function ExchangeDialog({
   const { value } = exchange
   return (
     <FormDialog
-      title={`Hàng đổi của ${record.name}`}
-      submitLabel="Lưu"
+      title={t('Hàng đổi của {name}', { name: record.name })}
+      submitLabel={t('Lưu')}
       wide
       pending={save.isPending}
       error={save.error}
       disabled={value === null}
       onSubmit={() =>
-        value && save.mutate({ items: value }, closeWith(onClose, 'Đã lưu hàng đổi.'))
+        value && save.mutate({ items: value }, closeWith(onClose, t('Đã lưu hàng đổi.')))
       }
       onClose={onClose}
     >
       <p className="text-sm text-muted-foreground">
-        Cùng sản phẩm với hàng trả thì giữ giá khách đã mua, chỉ tính phần chênh giữa hai loại. Sản
-        phẩm khác tính theo giá hôm nay. Bỏ hết nếu khách chỉ muốn nhận lại tiền.
+        {t(
+          'Cùng sản phẩm với hàng trả thì giữ giá khách đã mua, chỉ tính phần chênh giữa hai loại. Sản phẩm khác tính theo giá hôm nay. Bỏ hết nếu khách chỉ muốn nhận lại tiền.',
+        )}
       </p>
-      <ExchangeList label="Thêm sản phẩm" channelId={order.channelId} exchange={exchange} />
+      <ExchangeList label={t('Thêm sản phẩm')} channelId={order.channelId} exchange={exchange} />
     </FormDialog>
   )
 }
@@ -478,13 +494,13 @@ export function ReceiveDialog({ order, record, onClose }: DialogProps & { record
 
   return (
     <FormDialog
-      title={`Nhận hàng ${record.name}`}
+      title={t('Nhận hàng {name}', { name: record.name })}
       submitLabel={
         refund === 0
-          ? 'Nhận hàng'
+          ? t('Nhận hàng')
           : online
-            ? 'Nhận hàng và hoàn tiền'
-            : 'Nhận hàng và ghi nhận hoàn tiền'
+            ? t('Nhận hàng và hoàn tiền')
+            : t('Nhận hàng và ghi nhận hoàn tiền')
       }
       wide
       needsPerson={refund > 0}
@@ -498,8 +514,8 @@ export function ReceiveDialog({ order, record, onClose }: DialogProps & { record
           closeWith(
             onClose,
             held && (!partly || sendFirst)
-              ? 'Đã nhận hàng. Hàng đổi đang chờ giao.'
-              : 'Đã nhận hàng.',
+              ? t('Đã nhận hàng. Hàng đổi đang chờ giao.')
+              : t('Đã nhận hàng.'),
           ),
         )
       }
@@ -508,29 +524,29 @@ export function ReceiveDialog({ order, record, onClose }: DialogProps & { record
       <Quantities quantities={quantities}>
         {(row) => (
           <CheckboxField
-            label="Nhập lại kho"
+            label={t('Nhập lại kho')}
             checked={!damaged[row.key]}
             onCheckedChange={(good) => setDamaged((prev) => ({ ...prev, [row.key]: !good }))}
           />
         )}
       </Quantities>
       <RecordField
-        label="Nhận tại"
+        label={t('Nhận tại')}
         options={known}
         value={locationId}
         onValueChange={(id) => id !== null && setChosen(id)}
       />
       {held && partly && (
         <CheckboxField
-          label="Gửi hàng đổi luôn"
-          hint="Không chọn thì hàng đổi chờ đến khi khách gửi đủ hàng."
+          label={t('Gửi hàng đổi luôn')}
+          hint={t('Không chọn thì hàng đổi chờ đến khi khách gửi đủ hàng.')}
           checked={sendFirst}
           onCheckedChange={setSendFirst}
         />
       )}
       {arrival && (
         <SettlementRows
-          title="Sau khi nhận hàng"
+          title={t('Sau khi nhận hàng')}
           settlement={settlement}
           error={error}
           settled={settled}
@@ -540,13 +556,21 @@ export function ReceiveDialog({ order, record, onClose }: DialogProps & { record
         <CheckboxField
           label={
             online
-              ? `Hoàn ${formatMoney(owed)} qua ${online.gateway}`
-              : `Đã trả ${formatMoney(owed)} cho khách`
+              ? t('Hoàn {amount} qua {gateway}', {
+                  amount: formatMoney(owed),
+                  gateway: online.gateway,
+                })
+              : t('Đã trả {amount} cho khách', { amount: formatMoney(owed) })
           }
           hint={
             online
-              ? `${online.gateway} chuyển trả khách ngay khi bạn bấm. Nếu trả bằng cách khác, đừng chọn ô này mà bấm Hoàn tiền ở trang đơn hàng sau khi nhận hàng.`
-              : 'Ghi nhận luôn tiền bạn đã trả lại bên ngoài hệ thống. Hệ thống không chuyển tiền.'
+              ? t(
+                  '{gateway} chuyển trả khách ngay khi bạn bấm. Nếu trả bằng cách khác, đừng chọn ô này mà bấm Hoàn tiền ở trang đơn hàng sau khi nhận hàng.',
+                  { gateway: online.gateway },
+                )
+              : t(
+                  'Ghi nhận luôn tiền bạn đã trả lại bên ngoài hệ thống. Hệ thống không chuyển tiền.',
+                )
           }
           checked={refund > 0}
           onCheckedChange={(checked) => setGiven(checked ? owed : 0)}
@@ -602,7 +626,7 @@ function SettlementRows({
       ) : settlement ? (
         <Amounts {...settlement} busy={!settled} />
       ) : (
-        <p className="text-muted-foreground">Đang tính tiền</p>
+        <p className="text-muted-foreground">{t('Đang tính tiền')}</p>
       )}
     </section>
   )
@@ -621,13 +645,13 @@ function Amounts({
   const before = balance - expected - returned + fees + exchanged
   return (
     <dl aria-busy={busy} className="grid gap-2">
-      <Row label="Hàng trả" value={formatMoney(returned)} />
-      {fees > 0 && <Row label="Phí" value={formatMoney(-fees)} />}
-      {exchanged > 0 && <Row label="Hàng đổi" value={formatMoney(-exchanged)} />}
-      {expected > 0 && <Row label="Hàng còn phải gửi về" value={formatMoney(expected)} />}
+      <Row label={t('Hàng trả')} value={formatMoney(returned)} />
+      {fees > 0 && <Row label={t('Phí')} value={formatMoney(-fees)} />}
+      {exchanged > 0 && <Row label={t('Hàng đổi')} value={formatMoney(-exchanged)} />}
+      {expected > 0 && <Row label={t('Hàng còn phải gửi về')} value={formatMoney(expected)} />}
       {before !== 0 && (
         <Row
-          label={before > 0 ? 'Shop nợ khách từ trước' : 'Khách còn nợ từ trước'}
+          label={before > 0 ? t('Shop nợ khách từ trước') : t('Khách còn nợ từ trước')}
           value={formatMoney(before)}
         />
       )}
@@ -636,10 +660,10 @@ function Amounts({
         strong
         label={
           balance > 0
-            ? 'Cần hoàn cho khách'
+            ? t('Cần hoàn cho khách')
             : balance < 0
-              ? 'Khách trả thêm'
-              : 'Không ai phải trả thêm'
+              ? t('Khách trả thêm')
+              : t('Không ai phải trả thêm')
         }
         value={balance === 0 ? '' : formatMoney(Math.abs(balance))}
       />

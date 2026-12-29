@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 
 import { readXlsx } from '../../lib/read-xlsx'
 import type { SheetRow, Spec } from './api'
+import { everyLanguage } from '../../lib/text'
 import { makeSheet, readSheet } from './sheet'
 
 const spec = (id: number, name: string, type: Spec['type'], values: Array<string> = []): Spec => ({
@@ -34,9 +35,11 @@ const tee: SheetRow = {
 }
 const bytes = async (file: Blob) => new Uint8Array(await file.arrayBuffer())
 
+const written = await everyLanguage()
+
 it('reads back the file that it makes', async () => {
   const file = await bytes(makeSheet([tee, { ...tee, id: 7, specs: [] }], specs))
-  expect(readSheet(readXlsx(file), specs)).toEqual({
+  expect(readSheet(readXlsx(file), specs, written)).toEqual({
     specIds: [1, 2, 3, 4],
     unknown: [],
     rows: [
@@ -83,7 +86,7 @@ it('reads what Excel saves: shared texts, gaps, days and formulas', () => {
 })
 
 it('takes numbers as people write them, and says which columns it knows', () => {
-  const read = (...rows: Parameters<typeof readSheet>[0]) => readSheet(rows, specs)
+  const read = (...rows: Parameters<typeof readSheet>[0]) => readSheet(rows, specs, written)
   const amounts = ['1.200,5', '1.200', '180,5 g/m²', '180.5', 'nặng', 12]
   const sheet = read(
     [' mã sản PHẨM ', 'Định lượng', 'Ghi chú', null],

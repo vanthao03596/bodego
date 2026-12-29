@@ -10,6 +10,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { priceListsResource } from '../../../features/price-lists/api'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: priceListSortKeys,
@@ -20,7 +21,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/price-lists')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
-  head: () => ({ meta: [{ title: pageTitle('Bảng giá') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Bảng giá')) }] }),
   component: PriceListsLayout,
 })
 
@@ -29,13 +30,13 @@ function PriceListsLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Bảng giá"
-        description="Giá khác cho một số khách hoặc kênh bán hàng, ví dụ giá sỉ."
+        title={t('Bảng giá')}
+        description={t('Giá khác cho một số khách hoặc kênh bán hàng, ví dụ giá sỉ.')}
         actions={
           canEdit && (
             <ButtonLink to="/price-lists/new" variant="primary">
               <PlusIcon />
-              Thêm bảng giá
+              {t('Thêm bảng giá')}
             </ButtonLink>
           )
         }
@@ -43,8 +44,8 @@ function PriceListsLayout() {
       <ListToolbar
         list="price-lists"
         columns={columns}
-        file={{ name: 'bang-gia', rows: priceListsResource.api.export }}
-        placeholder="Tên"
+        file={{ name: t('bang-gia'), rows: priceListsResource.api.export }}
+        placeholder={t('Tên')}
       />
       <Outlet />
     </div>

@@ -33,6 +33,7 @@ import { SaveView, ViewMenu } from './saved-views'
 import { SearchInput } from './search-input'
 import { buttonLook } from './styles'
 import { EmptyState } from './ui'
+import { t } from '../lib/text'
 
 /*
  * The parts every list page has in common: search box, filters, table, pages.
@@ -167,7 +168,10 @@ interface ListToolbarProps<TRow> {
   view?: object
 }
 
-const allRows = { label: 'Bộ lọc đã lưu', views: [{ label: 'Tất cả', search: {}, selected: true }] }
+const allRows = {
+  label: t('Bộ lọc đã lưu'),
+  views: [{ label: t('Tất cả'), search: {}, selected: true }],
+}
 
 export function ListToolbar<TRow extends { id: PropertyKey }>({
   list,
@@ -195,7 +199,7 @@ export function ListToolbar<TRow extends { id: PropertyKey }>({
     // One row: the placeholders and options say what the labels would. Screen readers still get them.
     <div className="flex flex-wrap items-end gap-x-3 gap-y-2 [&>*>[data-slot=field-label]]:sr-only [&>form>*>[data-slot=field-label]]:sr-only">
       <SearchInput
-        label="Tìm kiếm"
+        label={t('Tìm kiếm')}
         placeholder={placeholder}
         value={q}
         className="min-w-0 flex-1 md:max-w-64 md:basis-44"
@@ -221,10 +225,10 @@ export function ListToolbar<TRow extends { id: PropertyKey }>({
             <Popover>
               <PopoverTrigger>
                 <PlusIcon />
-                Thêm bộ lọc
+                {t('Thêm bộ lọc')}
               </PopoverTrigger>
               <PopoverContent className="w-88 max-w-[calc(100vw-2rem)]">
-                <PopoverTitle>Bộ lọc</PopoverTitle>
+                <PopoverTitle>{t('Bộ lọc')}</PopoverTitle>
                 <div className="grid gap-4">{more.fields}</div>
               </PopoverContent>
             </Popover>
@@ -264,7 +268,7 @@ function AppliedFilterLink({ label, value, params }: AppliedFilter) {
         page: 1,
       })}
       selected={false}
-      aria-label={`Bỏ lọc ${label}: ${value}`}
+      aria-label={t('Bỏ lọc {label}: {value}', { label, value })}
       className="gap-1.5"
       resetScroll={false}
     >
@@ -284,14 +288,16 @@ interface FilterDrawerProps {
 function FilterDrawer({ active, view, children }: FilterDrawerProps) {
   return (
     <Drawer>
-      <DrawerTrigger>{active > 0 ? `Bộ lọc (${active})` : 'Bộ lọc'}</DrawerTrigger>
+      <DrawerTrigger>
+        {active > 0 ? t('Bộ lọc ({count})', { count: active }) : t('Bộ lọc')}
+      </DrawerTrigger>
       <DrawerBackdrop />
       <DrawerContent className="overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-        <DrawerTitle>Bộ lọc</DrawerTitle>
+        <DrawerTitle>{t('Bộ lọc')}</DrawerTitle>
         <div className="grid gap-4">{children}</div>
         <div className="flex justify-end gap-2">
           {active > 0 && <ClearFilters variant="ghost" view={view} />}
-          <DrawerClose {...buttonLook({ variant: 'primary' })}>Xem kết quả</DrawerClose>
+          <DrawerClose {...buttonLook({ variant: 'primary' })}>{t('Xem kết quả')}</DrawerClose>
         </div>
       </DrawerContent>
     </Drawer>
@@ -308,7 +314,7 @@ function ClearFilters({ variant, view }: { variant?: 'ghost'; view?: object }) {
       variant={variant}
       resetScroll={false}
     >
-      Xóa bộ lọc
+      {t('Xóa bộ lọc')}
     </ButtonLink>
   )
 }
@@ -377,7 +383,7 @@ interface SelectFilterProps<T extends string> {
 /** One choice out of several, where a row of chips would take too much room. */
 export function SelectFilter<T extends string>({
   param,
-  emptyLabel = 'Tất cả',
+  emptyLabel = t('Tất cả'),
   ...props
 }: SelectFilterProps<T>) {
   const navigate = useNavigate()
@@ -475,8 +481,8 @@ export function ListResults<TRow, TSortKey extends string>({
     if (empty) return empty
     return (
       <EmptyState
-        title={`Không có ${noun} nào`}
-        description="Không có kết quả nào khớp với từ khóa và bộ lọc."
+        title={t('Không có {noun} nào', { noun })}
+        description={t('Không có kết quả nào khớp với từ khóa và bộ lọc.')}
         action={<ClearFilters />}
       />
     )
@@ -528,12 +534,12 @@ function SortField<TRow, TSortKey extends string>({
       ? []
       : (['desc', 'asc'] as const).map((dir) => ({
           value: `${sortKey} ${dir}`,
-          label: `${header}, ${dir === 'asc' ? 'tăng dần' : 'giảm dần'}`,
+          label: `${header}, ${dir === 'asc' ? t('tăng dần') : t('giảm dần')}`,
         })),
   )
   return (
     <SelectField
-      label="Sắp xếp"
+      label={t('Sắp xếp')}
       className="flex-row items-center gap-2 whitespace-nowrap"
       options={options}
       value={`${sort.sort} ${sort.dir}`}

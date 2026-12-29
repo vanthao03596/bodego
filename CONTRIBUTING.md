@@ -41,7 +41,7 @@ on the Staff page. Admins make and change roles on the Roles page; the shop star
 api/                    the Go backend
 src/
   config/
-    app.ts              app name, language, localStorage prefix
+    app.ts              app name, localStorage prefix
     navigation.ts       sidebar groups and the home page
   lib/
     api/http.ts         the HTTP client: errors, Zod-validated responses
@@ -319,26 +319,44 @@ box also listens for its shortcut.
 
 ## Language
 
-The panel, and what the API answers it, are in Vietnamese, written directly in the code:
-there's one language, so there's no translation layer. Code, comments and logs are
-in English. Dates, numbers and amounts always go through `src/lib/format.ts` and
-`src/lib/money.ts`, never through a format of their own. Names show the family name
-first. An API message can reach the screen as it is, so write it for the shop's
-staff and say what to do next.
+Everything that people read is in Vietnamese and in English. The code says it in Vietnamese, and an
+`en.json` has the English by the Vietnamese. Comments and logs are in English only. Dates, numbers
+and amounts always go through `src/lib/format.ts` and `src/lib/money.ts`, never through a format of
+their own: they follow the shop, whatever language they're read in.
 
-What customers read is in the language that the shop chose (`regional_setting.language`):
+**Staff** choose their own language in the menu of their account (`users.language`), and get the
+shop's until they do.
+
+- In the panel, every text goes through `t` of `src/lib/text`: `t('Đã lưu {name}.', { name })`. One
+  without English doesn't compile, and a test finds texts that forgot `t` and English that nothing
+  uses any more.
+- Write whole sentences. One made of parts can't be translated, because the order of the words differs.
+- Two texts can be the same in Vietnamese and not in English. A note tells them apart, which isn't
+  shown: `t('Hủy // a quantity')`.
+- The English says which value makes a noun plural: `{count} {count:order|orders}`. A noun that other
+  sentences take in ends with ` // noun` and has both forms: `"đơn hàng // noun": "order|orders"`.
+- Changing the language loads the page again, so a text can be a constant of a module.
+- The API's messages are Vietnamese in the Go code too, and are translated on their way out, so
+  `huma.Error422UnprocessableEntity("Chưa nhập thông tin nào.")` needs no more than a line in
+  `api/internal/text/en.json`. One can reach the screen as it is: write it for the shop's staff and
+  say what to do next. For one that carries a value, the key is the text with its `%s`.
+- What a new shop starts with, such as its roles and colors, is renamed when the shop's language
+  changes, unless staff changed it (`api/internal/regional/start.go`).
+
+**Customers** read the language that the shop chose (`regional_setting.language`):
 
 - The website's texts are in `storefront/src/messages`, one file for each language. Pages read them
   as `m.cart.title`. A text that one of the files lacks doesn't compile.
-- The emails, the payment pages and the answers to the website are Vietnamese in the Go code, as
-  `language.Say("Giỏ hàng đang trống.")`. `api/internal/text/en.json` has the English, by the
-  Vietnamese. A test says which one is missing, or isn't used any more.
+- The emails, the payment pages and the answers to the website go through
+  `language.Say("Giỏ hàng đang trống.")`, with the English in `api/internal/text/en.json`. A test
+  says which one is missing, or isn't used any more.
 - The packing slip goes into the parcel, so `packing-slips.tsx` has its few words in both.
 
-For another language, translate `storefront/src/messages/en.tsx`, `api/internal/text/en.json` and the
-packing slip, and add its code where `'en'` is: `languages` in the website and the panel
-(`src/lib/region.ts`), `text.go`, and the `enum` in `regional.go`. The compiler and the tests find
-the rest. The names of products, categories and ways to deliver are what staff typed, in any language.
+For another language, translate `src/lib/text/en.json`, `api/internal/text/en.json`,
+`storefront/src/messages/en.tsx` and the packing slip, and add its code where `'en'` is: `languages`
+in the website and in `src/lib/text/index.ts`, `text.go`, and each `enum:"vi,en"` in the API. The
+compiler and the tests find the rest. The names of products, categories and ways to deliver are what
+staff typed, in any language.
 
 ## Tests
 

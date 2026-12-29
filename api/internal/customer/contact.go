@@ -15,6 +15,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
 // Without auth.ContactsView people see phone.Mask in place of a phone number.
@@ -94,6 +95,7 @@ func TidyAddresses(ctx context.Context, db rest.DB, addresses ...*address.Addres
 	if err != nil {
 		return err
 	}
+	language := text.Of(ctx)
 	for _, a := range addresses {
 		if a == nil {
 			continue
@@ -102,7 +104,7 @@ func TidyAddresses(ctx context.Context, db rest.DB, addresses ...*address.Addres
 			return huma.Error422UnprocessableEntity("Địa chỉ này đang bị che bớt nên không lưu được. Tải lại trang rồi thử lại.")
 		}
 		if problems := a.Tidy(shop); len(problems) > 0 {
-			return huma.Error422UnprocessableEntity("Địa chỉ chưa đúng. " + problems[0].Error())
+			return huma.Error422UnprocessableEntity(language.Say("Địa chỉ chưa đúng.") + " " + problems[0].In(language))
 		}
 	}
 	return nil

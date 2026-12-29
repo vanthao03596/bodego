@@ -1,6 +1,7 @@
 import { Toast, ToastClose, ToastRegion, ToastTitle, toast as uiToast } from '@ui-sdk/react/toast'
 
 import { AlertIcon, CheckIcon } from './icons'
+import { t } from '../lib/text'
 
 /*
  * Messages that don't belong to one part of a page: a save that also left its
@@ -26,7 +27,7 @@ export function Toaster() {
     <ToastRegion
       side="top"
       align="end"
-      aria-label="Thông báo"
+      aria-label={t('Thông báo')}
       className="mt-[calc(4rem+env(safe-area-inset-top))]"
     >
       {() => (
@@ -34,7 +35,7 @@ export function Toaster() {
           <CheckIcon className="mt-0.5 size-4 shrink-0 not-in-data-[type=success]:hidden" />
           <AlertIcon className="mt-0.5 size-4 shrink-0 not-in-data-[type=error]:hidden" />
           <ToastTitle className="min-w-0 flex-1 font-normal break-words" />
-          <ToastClose aria-label="Đóng" className="-my-1 -mr-1" />
+          <ToastClose aria-label={t('Đóng')} className="-my-1 -mr-1" />
         </Toast>
       )}
     </ToastRegion>

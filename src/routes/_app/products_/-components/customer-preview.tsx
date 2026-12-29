@@ -11,6 +11,7 @@ import type { Options } from '../../../../features/products/variants'
 import { formatMoney, parseMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
 import type { FormControl } from './variant-table'
+import { t } from '../../../../lib/text'
 
 /** What a customer would choose from, to try out. Nothing chosen here is saved. */
 export function CustomerPreview({
@@ -44,7 +45,7 @@ export function CustomerPreview({
       className="grid content-start gap-3 rounded-md border border-border bg-canvas p-3"
     >
       <h3 id={id} className="text-xs font-medium text-muted-foreground">
-        Khách sẽ thấy
+        {t('Khách sẽ thấy')}
       </h3>
       <div className="flex items-center gap-3">
         {image ? (
@@ -57,12 +58,12 @@ export function CustomerPreview({
           <span className="size-16 shrink-0 rounded-md bg-muted" />
         )}
         <div className="min-w-0 text-sm">
-          <p className="truncate font-medium">{title || 'Sản phẩm'}</p>
+          <p className="truncate font-medium">{title || t('Sản phẩm // one')}</p>
           <p role="status" className="text-muted-foreground">
             {!variant
-              ? 'Không bán loại này'
+              ? t('Không bán loại này')
               : Number.isNaN(price)
-                ? 'Chưa có giá'
+                ? t('Chưa có giá')
                 : formatMoney(price)}
           </p>
         </div>
@@ -118,7 +119,7 @@ function Choice({
         label={name}
         options={values.map((one) => ({
           value: one,
-          label: sold(one) ? one : `${one} (không bán)`,
+          label: sold(one) ? one : t('{name} (không bán)', { name: one }),
         }))}
         value={value}
         onValueChange={onValueChange}
@@ -147,7 +148,7 @@ function Choice({
             <Radio
               key={one}
               value={one}
-              aria-label={missing ? `${one}, không bán` : one}
+              aria-label={missing ? t('{name}, không bán', { name: one }) : one}
               title={one}
               className={cn(
                 radio,

@@ -9,6 +9,7 @@ import { buttonLook } from '../styles'
 import { toast } from '../toaster'
 import { cellKey, sheet } from './sheet'
 import type { Cells } from './sheet'
+import { t } from '../../lib/text'
 
 const parts = createParts(sheet, {
   table: 'table',
@@ -73,7 +74,10 @@ export function Sheet<TRow>({
       onPaste={({ rows: pasted, left }) => {
         if (left > 0) {
           toast.error(
-            `Đã dán ${formatCount(pasted)} dòng. ${formatCount(left)} dòng cuối không vừa bảng nên bị bỏ qua.`,
+            t('Đã dán {count} dòng. {left} dòng cuối không vừa bảng nên bị bỏ qua.', {
+              count: formatCount(pasted),
+              left: formatCount(left),
+            }),
           )
         }
       }}
@@ -82,17 +86,17 @@ export function Sheet<TRow>({
         <div className="flex flex-wrap items-center gap-2">
           <p id={help} className="mr-auto text-sm text-muted-foreground">
             <span className="pointer-coarse:hidden">
-              Gõ số rồi nhấn Enter để xuống dòng. Dán được cả cột chép từ Excel.
+              {t('Gõ số rồi nhấn Enter để xuống dòng. Dán được cả cột chép từ Excel.')}
             </span>
-            <span className="hidden pointer-coarse:inline">Chạm vào ô để nhập.</span>
+            <span className="hidden pointer-coarse:inline">{t('Chạm vào ô để nhập.')}</span>
           </p>
           {!readOnly && (
             <>
               <parts.Undo {...undoLook} render={<UiButton />}>
-                Hoàn tác
+                {t('Hoàn tác')}
               </parts.Undo>
               <parts.Redo {...undoLook} render={<UiButton />}>
-                Làm lại
+                {t('Làm lại')}
               </parts.Redo>
             </>
           )}

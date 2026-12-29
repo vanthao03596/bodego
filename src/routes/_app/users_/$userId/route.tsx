@@ -17,6 +17,7 @@ import type { User } from '../../../../features/users/model'
 import { loadQuery } from '../../../../lib/route-loading'
 import { parseIdParam } from '../../../../lib/routing'
 import { errorMessage } from '../../../../lib/utils'
+import { t } from '../../../../lib/text'
 
 /*
  * `users_` (trailing underscore) un-nests this route from the list layout: the
@@ -43,9 +44,9 @@ export const Route = createFileRoute('/_app/users_/$userId')({
       {
         title: pageTitle(
           match.status === 'notFound'
-            ? 'Không tìm thấy nhân viên'
-            : (match.status === 'success' && loaderData?.name) || 'Nhân viên',
-          'Nhân viên',
+            ? t('Không tìm thấy nhân viên')
+            : (match.status === 'success' && loaderData?.name) || t('Nhân viên // one'),
+          t('Nhân viên'),
         ),
       },
     ],
@@ -53,9 +54,9 @@ export const Route = createFileRoute('/_app/users_/$userId')({
   pendingComponent: UserPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Không tìm thấy nhân viên"
-      description="Không có nhân viên nào với mã này. Có thể đã bị xóa."
-      action={<ButtonLink to="/users">Tất cả nhân viên</ButtonLink>}
+      title={t('Không tìm thấy nhân viên')}
+      description={t('Không có nhân viên nào với mã này. Có thể đã bị xóa.')}
+      action={<ButtonLink to="/users">{t('Tất cả nhân viên')}</ButtonLink>}
     />
   ),
   component: UserLayout,
@@ -71,7 +72,7 @@ function UserLayout() {
         <BackButton
           fallback={
             <ButtonLink to="/users" variant="ghost" size="sm" className="flush-l">
-              Tất cả nhân viên
+              {t('Tất cả nhân viên')}
             </ButtonLink>
           }
         />
@@ -91,12 +92,12 @@ function UserLayout() {
       </div>
 
       {/* Each tab is a nested route, so the active tab is part of the URL too. */}
-      <Tabs label="Các mục">
+      <Tabs label={t('Các mục')}>
         <TabLink to="/users/$userId" params={{ userId: user.id }} activeOptions={{ exact: true }}>
-          Tổng quan
+          {t('Tổng quan')}
         </TabLink>
         <TabLink to="/users/$userId/edit" params={{ userId: user.id }}>
-          Sửa
+          {t('Sửa')}
         </TabLink>
       </Tabs>
 
@@ -118,13 +119,13 @@ function DeleteUserButton({ user }: { user: User }) {
     <>
       <Button className="text-danger" onClick={() => setConfirming(true)}>
         <TrashIcon />
-        Xóa
+        {t('Xóa')}
       </Button>
       {confirming && (
         <ConfirmDialog
-          title={`Xóa ${user.name}?`}
-          description="Người này mất quyền truy cập ngay. Không thể hoàn tác thao tác này."
-          confirmLabel="Xóa nhân viên"
+          title={t('Xóa {name}?', { name: user.name })}
+          description={t('Người này mất quyền truy cập ngay. Không thể hoàn tác thao tác này.')}
+          confirmLabel={t('Xóa nhân viên')}
           pending={busy}
           error={remove.error ? errorMessage(remove.error) : undefined}
           onCancel={() => {
@@ -137,7 +138,7 @@ function DeleteUserButton({ user }: { user: User }) {
                 // Skips the unsaved-changes prompt if the edit tab is open.
                 await navigate({ to: '/users', ignoreBlocker: true })
                 // After leaving, so this dialog no longer hides it from screen readers.
-                toast.success(`Đã xóa ${user.name}.`)
+                toast.success(t('Đã xóa {name}.', { name: user.name }))
                 // Off screen now, so dropping the cached user can't refetch
                 // into a 404. Going Back to their page then shows the
                 // not-found panel, never the deleted user.
@@ -156,7 +157,7 @@ function DeleteUserButton({ user }: { user: User }) {
 
 function UserPending() {
   return (
-    <div className="max-w-2xl space-y-page" role="status" aria-label="Đang tải">
+    <div className="max-w-2xl space-y-page" role="status" aria-label={t('Đang tải')}>
       <Skeleton className="h-control-sm w-20" />
       <div className="flex items-center gap-4">
         <Skeleton className="size-14 rounded-full" />

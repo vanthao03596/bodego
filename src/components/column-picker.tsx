@@ -7,6 +7,7 @@ import { CheckboxField } from './form-fields'
 import { ColumnsIcon } from './icons'
 import { Grip, Sortable } from './sortable'
 import { toast } from './toaster'
+import { t } from '../lib/text'
 
 interface ColumnPickerProps {
   list: string
@@ -35,10 +36,10 @@ export function ColumnPicker({ list, columns }: ColumnPickerProps) {
     <Popover>
       <PopoverTrigger>
         <ColumnsIcon />
-        <span className="max-md:sr-only">Cột</span>
+        <span className="max-md:sr-only">{t('Cột')}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
-        <PopoverTitle>Cột</PopoverTitle>
+        <PopoverTitle>{t('Cột')}</PopoverTitle>
         <div className="grid gap-1">
           <CheckboxField
             className="py-1 pointer-coarse:py-3"
@@ -48,7 +49,7 @@ export function ColumnPicker({ list, columns }: ColumnPickerProps) {
             onCheckedChange={() => undefined}
           />
           <Sortable
-            label="Thứ tự cột"
+            label={t('Thứ tự cột')}
             items={rest}
             itemKey={({ id }) => id}
             itemLabel={({ header }) => header}
@@ -63,7 +64,7 @@ export function ColumnPicker({ list, columns }: ColumnPickerProps) {
                   checked={!hidden.has(id)}
                   onCheckedChange={(shown) => show(id, shown)}
                 />
-                <Grip label={`Kéo cột ${header}`} />
+                <Grip label={t('Kéo cột {name}', { name: header })} />
               </>
             )}
           </Sortable>
@@ -73,7 +74,7 @@ export function ColumnPicker({ list, columns }: ColumnPickerProps) {
             className="shrink-0"
             onClick={() => mutate(null, { onError: (error) => toast.error(errorMessage(error)) })}
           >
-            Về mặc định
+            {t('Về mặc định')}
           </Button>
         )}
       </PopoverContent>

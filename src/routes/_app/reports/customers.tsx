@@ -23,6 +23,7 @@ import { formatCount, formatDayShort, formatShare } from '../../../lib/format'
 import { formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
+import { t } from '../../../lib/text'
 
 const LIST = 'report-customers'
 const { range, from, to, channelId } = periodSearch
@@ -44,7 +45,7 @@ export const Route = createFileRoute('/_app/reports/customers')({
     deferQuery(queryClient, allChannelsQuery)
     await loadQuery(queryClient, buyerReport.query(query))
   },
-  head: () => ({ meta: [{ title: pageTitle('Khách mới và quay lại') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Khách mới và quay lại')) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: CustomersReportPage,
 })
@@ -60,7 +61,8 @@ function CustomersReportPage() {
   const can = usePermissions()
   const phone = useIsPhone()
 
-  const name = (row: BuyerRow) => (row.id === TOTAL ? 'Tổng cộng' : stepName(by, row.from, row.to))
+  const name = (row: BuyerRow) =>
+    row.id === TOTAL ? t('Tổng cộng') : stepName(by, row.from, row.to)
   const ordersOf = (row: BuyerRow) =>
     row.buyers + row.otherOrders > 0 && can('orders.view')
       ? ({
@@ -84,25 +86,27 @@ function CustomersReportPage() {
         return link ? <RowLink {...link}>{name(row)}</RowLink> : name(row)
       },
     },
-    count('buyers', 'Khách mua'),
-    count('new', 'Khách mới'),
-    count('returning', 'Quay lại'),
-    countColumn('share', 'Tỷ lệ quay lại', () => null, {
+    count('buyers', t('Khách mua')),
+    count('new', t('Khách mới')),
+    count('returning', t('Quay lại // of customers')),
+    countColumn('share', t('Tỷ lệ quay lại'), () => null, {
       value: share,
       cell: (row) => share(row) ?? '–',
     }),
-    count('firstOrders', 'Đơn đầu tiên', { startsHidden: true }),
-    count('repeatOrders', 'Đơn mua lại', { startsHidden: true }),
-    moneyColumn('firstSales', 'Doanh thu khách mới', ({ firstSales }) => firstSales),
-    moneyColumn('repeatSales', 'Doanh thu quay lại', ({ repeatSales }) => repeatSales),
-    moneyColumn('sales', 'Doanh thu thuần', ({ sales }) => sales, { phone: 'aside' }),
+    count('firstOrders', t('Đơn đầu tiên'), { startsHidden: true }),
+    count('repeatOrders', t('Đơn mua lại'), { startsHidden: true }),
+    moneyColumn('firstSales', t('Doanh thu khách mới'), ({ firstSales }) => firstSales),
+    moneyColumn('repeatSales', t('Doanh thu quay lại'), ({ repeatSales }) => repeatSales),
+    moneyColumn('sales', t('Doanh thu thuần'), ({ sales }) => sales, { phone: 'aside' }),
   ]
-  const title = `Doanh thu thuần theo ${subjectHeaders[by].toLowerCase()}`
+  const title = t('Doanh thu thuần theo {unit}', {
+    unit: subjectHeaders[by].toLowerCase(),
+  })
 
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Khách mới và quay lại"
+        title={t('Khách mới và quay lại')}
         description={daysText(report.from, report.to)}
         actions={
           // A phone has no room for it, and little use.
@@ -111,7 +115,7 @@ function CustomersReportPage() {
             <ExportButton
               list={LIST}
               columns={columns}
-              name="khach-moi-quay-lai"
+              name={t('khach-moi-quay-lai')}
               rows={buyerReport.export}
             />
           )
@@ -125,7 +129,7 @@ function CustomersReportPage() {
         <CardHeader
           title={title}
           actions={
-            <SegmentedControl label="Chia theo">
+            <SegmentedControl label={t('Chia theo')}>
               {salesUnits.map((unit) => (
                 <SegmentLink
                   key={unit}
@@ -142,7 +146,7 @@ function CustomersReportPage() {
         />
         <ColumnChart
           title={title}
-          series={{ value: 'Khách quay lại', previous: 'Khách mới' }}
+          series={{ value: t('Khách quay lại'), previous: t('Khách mới') }}
           pointLabel={subjectHeaders[by]}
           data={report.items.map((row) => ({
             key: row.id,
@@ -160,7 +164,7 @@ function CustomersReportPage() {
       <ListResults
         list={LIST}
         data={report}
-        caption="Khách mới và quay lại"
+        caption={t('Khách mới và quay lại')}
         noun=""
         columns={columns}
         rowKey={({ id }) => id}
@@ -169,12 +173,11 @@ function CustomersReportPage() {
         paged={false}
       />
       <p className="max-w-prose text-sm text-muted-foreground">
-        Khách mới là khách có đơn đầu tiên trong thời gian đó, khách quay lại là khách đã từng mua
-        trước đơn này. Ai mua lần đầu rồi mua lại trong cùng một kỳ được tính ở cả hai cột, nên hai
-        cột cộng lại có thể nhiều hơn số khách mua. Doanh thu chia theo từng đơn nên không bị trùng.
-        Không tính đơn đã hủy.
+        {t(
+          'Khách mới là khách có đơn đầu tiên trong thời gian đó, khách quay lại là khách đã từng mua trước đơn này. Ai mua lần đầu rồi mua lại trong cùng một kỳ được tính ở cả hai cột, nên hai cột cộng lại có thể nhiều hơn số khách mua. Doanh thu chia theo từng đơn nên không bị trùng. Không tính đơn đã hủy.',
+        )}
         {totals.otherOrders > 0 &&
-          ` ${formatCount(totals.otherOrders)} đơn của khách đã xóa chỉ nằm trong doanh thu thuần.`}
+          ` ${t('{count} đơn của khách đã xóa chỉ nằm trong doanh thu thuần.', { count: formatCount(totals.otherOrders) })}`}
       </p>
     </div>
   )

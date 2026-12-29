@@ -13,6 +13,7 @@ import type {
 } from '../../../../features/suppliers/model'
 import { useCan } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import { t } from '../../../../lib/text'
 
 interface SupplierFormProps {
   values: Values
@@ -52,22 +53,22 @@ export function SupplierForm({
         disabled={saving || !canEdit}
         className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
       >
-        <FormSection title="Liên hệ">
+        <FormSection title={t('Liên hệ')}>
           <TextField
-            label="Tên"
+            label={t('Tên')}
             autoComplete="off"
             error={errors.name?.message}
             {...register('name')}
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
-              label="Người liên hệ"
+              label={t('Người liên hệ')}
               autoComplete="off"
               error={errors.contactName?.message}
               {...register('contactName')}
             />
             <TextField
-              label="Số điện thoại"
+              label={t('Số điện thoại')}
               type="tel"
               autoComplete="off"
               error={errors.phone?.message}
@@ -82,24 +83,24 @@ export function SupplierForm({
             {...register('email')}
           />
           <TextField
-            label="Địa chỉ"
+            label={t('Địa chỉ')}
             autoComplete="off"
             error={errors.address?.message}
             {...register('address')}
           />
         </FormSection>
-        <FormSection title="Mua hàng">
+        <FormSection title={t('Mua hàng')}>
           <FormSelectField
-            label="Hạn thanh toán"
-            hint="Điền sẵn vào đơn nhập mới."
+            label={t('Hạn thanh toán')}
+            hint={t('Điền sẵn vào đơn nhập mới.')}
             control={control}
             name="paymentTerms"
             options={paymentTermsOptions}
           />
-          <TextareaField label="Ghi chú" error={errors.note?.message} {...register('note')} />
+          <TextareaField label={t('Ghi chú')} error={errors.note?.message} {...register('note')} />
           <FormCheckboxField
-            label="Đang dùng"
-            hint="Bỏ chọn để không còn hiện khi tạo đơn nhập mới."
+            label={t('Đang dùng')}
+            hint={t('Bỏ chọn để không còn hiện khi tạo đơn nhập mới.')}
             control={control}
             name="active"
           />

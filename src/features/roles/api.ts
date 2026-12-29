@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { createResource } from '../../lib/crud/resource'
+import { t } from '../../lib/text'
 
 export const roleSchema = z.object({
   id: z.number().int(),
@@ -15,8 +16,8 @@ export const roleSchema = z.object({
 export type Role = z.infer<typeof roleSchema>
 
 export const roleInputSchema = z.object({
-  name: z.string().trim().min(1, 'Nhập tên.').max(80, 'Nhập tối đa 80 ký tự.'),
-  description: z.string().trim().max(300, 'Nhập tối đa 300 ký tự.'),
+  name: z.string().trim().min(1, t('Nhập tên.')).max(80, t('Nhập tối đa 80 ký tự.')),
+  description: z.string().trim().max(300, t('Nhập tối đa 300 ký tự.')),
   permissions: z.array(z.string()),
 })
 export type RoleInput = z.output<typeof roleInputSchema>

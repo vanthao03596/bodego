@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { session } from '../auth/session'
 import { ApiError } from './errors'
 import type { QueryParams } from './types'
+import { t } from '../text'
 
 /*
  * The one place that talks to the backend. Every response is validated with a
@@ -50,13 +51,13 @@ const problemSchema = z.object({
 
 /** For answers without a message of their own, such as a 500. */
 function statusMessage(status: number) {
-  if (status === 401) return 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.'
-  if (status === 403) return 'Bạn không có quyền làm việc này.'
-  if (status === 404) return 'Không tìm thấy.'
-  if (status === 429) return 'Có quá nhiều yêu cầu. Chờ một chút rồi thử lại.'
-  if (status === 504) return 'Máy chủ phản hồi quá lâu. Hãy thử lại.'
-  if (status >= 500) return 'Máy chủ gặp lỗi. Hãy thử lại sau ít phút.'
-  return `Yêu cầu thất bại (mã ${status}).`
+  if (status === 401) return t('Phiên đăng nhập đã hết. Hãy đăng nhập lại.')
+  if (status === 403) return t('Bạn không có quyền làm việc này.')
+  if (status === 404) return t('Không tìm thấy.')
+  if (status === 429) return t('Có quá nhiều yêu cầu. Chờ một chút rồi thử lại.')
+  if (status === 504) return t('Máy chủ phản hồi quá lâu. Hãy thử lại.')
+  if (status >= 500) return t('Máy chủ gặp lỗi. Hãy thử lại sau ít phút.')
+  return t('Yêu cầu thất bại (mã {status}).', { status })
 }
 
 function toApiError(data: unknown, status: number) {
@@ -128,7 +129,7 @@ async function send(method: HttpMethod, path: string, options: RequestOptions = 
     data = await readBody(response)
   } catch (cause) {
     if (signal?.aborted) throw cause
-    throw new ApiError('Không kết nối được với máy chủ. Kiểm tra mạng rồi thử lại.', 0)
+    throw new ApiError(t('Không kết nối được với máy chủ. Kiểm tra mạng rồi thử lại.'), 0)
   }
 
   if (response.ok) return data
@@ -154,7 +155,7 @@ export async function request<T>(
   // The backend and the schema disagree. Fail here, with the details in the
   // console, rather than somewhere deep in a component.
   console.error(`Unexpected response from ${method} ${path}:\n${z.prettifyError(result.error)}`)
-  throw new ApiError(`Máy chủ trả về dữ liệu không đúng (${method} ${path}).`, 0)
+  throw new ApiError(t('Máy chủ trả về dữ liệu không đúng ({method} {path}).', { method, path }), 0)
 }
 
 export const http = {

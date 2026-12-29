@@ -17,6 +17,7 @@ import type { ProductImage } from '../../../../features/products/model'
 import { ImageDialog } from './image-dialog'
 import { AddImage, aroundImages, ImageDropzone, MAX_IMAGES, UploadTile } from './image-dropzone'
 import { useImageUploads } from './use-image-uploads'
+import { t } from '../../../../lib/text'
 
 /** An image that was taken out since the last save, and where it was. */
 export interface RemovedImage {
@@ -39,7 +40,9 @@ interface ImageFieldProps {
 
 /** Always with its number: descriptions can be the same. */
 const nameOf = (image: ProductImage, index: number) =>
-  image.alt ? `ảnh ${index + 1}, ${image.alt}` : `ảnh ${index + 1}`
+  image.alt
+    ? t('ảnh {number}, {alt}', { number: index + 1, alt: image.alt })
+    : t('ảnh {number}', { number: index + 1 })
 
 /** On top of a photo it needs a background of its own. For fingers it's larger, and below the photo. */
 const onPhoto =
@@ -89,14 +92,16 @@ export function ImageField({
       >
         {value.length + uploads.length === 0 ? (
           <>
-            <AddImage>Thêm ảnh</AddImage>
-            <span className="pointer-coarse:hidden">hoặc thả nhiều ảnh cùng lúc vào đây</span>
+            <AddImage>{t('Thêm ảnh')}</AddImage>
+            <span className="pointer-coarse:hidden">
+              {t('hoặc thả nhiều ảnh cùng lúc vào đây')}
+            </span>
           </>
         ) : (
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-5 xl:grid-cols-6">
             {value.length > 0 && (
               <Sortable
-                label="Thứ tự ảnh"
+                label={t('Thứ tự ảnh')}
                 grid
                 items={value}
                 itemKey={({ id }) => id}
@@ -118,7 +123,7 @@ export function ImageField({
                     <>
                       <GripArea className="relative">
                         <Button
-                          aria-label={`Xem ${name}`}
+                          aria-label={t('Xem {name}', { name })}
                           onClick={() => setShown(image.id)}
                           className={cn(
                             'aspect-square h-auto w-full overflow-hidden border-border bg-canvas p-0',
@@ -134,43 +139,43 @@ export function ImageField({
                         </Button>
                         {index === 0 && (
                           <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-sm bg-caption px-1.5 py-0.5 text-xs font-medium text-caption-foreground">
-                            Chính
+                            {t('Chính')}
                           </span>
                         )}
                       </GripArea>
                       <div className="pointer-events-none absolute inset-x-1 top-1 flex justify-between pointer-coarse:static">
-                        {movable && <Grip label={`Kéo ${name}`} className={onPhoto} />}
+                        {movable && <Grip label={t('Kéo {name}', { name })} className={onPhoto} />}
                         <Menu>
                           <MenuTrigger
                             variant="ghost"
                             size="sm"
-                            aria-label={`Thao tác với ${name}`}
+                            aria-label={t('Thao tác với {name}', { name })}
                             className={cn(onPhoto, 'ml-auto')}
                           >
                             <MoreIcon />
                           </MenuTrigger>
                           <MenuContent className="pointer-events-auto">
                             <MenuItem value="show" onSelect={() => setShown(image.id)}>
-                              Xem và mô tả
+                              {t('Xem và mô tả')}
                             </MenuItem>
                             {index > 0 && (
                               <>
                                 <MenuItem value="main" onSelect={() => moveTo(image.id, 0)}>
-                                  Đặt làm ảnh chính
+                                  {t('Đặt làm ảnh chính')}
                                 </MenuItem>
                                 <MenuItem value="back" onSelect={() => moveTo(image.id, index - 1)}>
-                                  Đưa lên trước
+                                  {t('Đưa lên trước')}
                                 </MenuItem>
                               </>
                             )}
                             {index < value.length - 1 && (
                               <MenuItem value="on" onSelect={() => moveTo(image.id, index + 1)}>
-                                Đưa ra sau
+                                {t('Đưa ra sau')}
                               </MenuItem>
                             )}
                             <MenuSeparator />
                             <MenuItem value="remove" onSelect={() => remove(index)}>
-                              Bỏ ảnh
+                              {t('Bỏ ảnh')}
                             </MenuItem>
                           </MenuContent>
                         </Menu>
@@ -179,7 +184,7 @@ export function ImageField({
                         className="truncate text-xs text-muted-foreground pointer-coarse:hidden"
                         title={image.alt || undefined}
                       >
-                        {image.alt || 'Chưa có mô tả'}
+                        {image.alt || t('Chưa có mô tả')}
                       </span>
                     </>
                   )
@@ -195,7 +200,9 @@ export function ImageField({
               />
             ))}
             <div>
-              <AddImage tile>{room > 0 ? 'Thêm ảnh' : `Đủ ${MAX_IMAGES} ảnh`}</AddImage>
+              <AddImage tile>
+                {room > 0 ? t('Thêm ảnh') : t('Đủ {max} ảnh', { max: MAX_IMAGES })}
+              </AddImage>
             </div>
           </div>
         )}
@@ -210,8 +217,14 @@ export function ImageField({
         {last && (
           <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface px-3 py-2 text-sm">
             <p className="min-w-0 break-words">
-              Đã bỏ {removed.length > 1 ? `${removed.length} ảnh` : nameOf(last.image, last.index)}.
-              {uses > 0 && ` ${formatCount(uses)} biến thể đang dùng ảnh vừa bỏ sẽ theo ảnh chính.`}
+              {t('Đã bỏ {name}.', {
+                name:
+                  removed.length > 1
+                    ? t('{count} ảnh', { count: removed.length })
+                    : nameOf(last.image, last.index),
+              })}
+              {uses > 0 &&
+                ` ${t('{count} biến thể đang dùng ảnh vừa bỏ sẽ theo ảnh chính.', { count: formatCount(uses) })}`}
             </p>
             <Button
               className="shrink-0"
@@ -221,7 +234,7 @@ export function ImageField({
                 onValueChange((images) => images.toSpliced(last.index, 0, last.image))
               }}
             >
-              Hoàn tác
+              {t('Hoàn tác')}
             </Button>
           </div>
         )}

@@ -5,20 +5,21 @@ import { plainCount } from '../../../../lib/format'
 import { tidyMoney } from '../../../../lib/money'
 import { variantFormSchema } from '../../../../features/products/model'
 import type { VariantForm } from '../../../../features/products/model'
+import { t } from '../../../../lib/text'
 
 const fields = [
-  ['price', 'Giá', tidyMoney],
-  ['compareAtPrice', 'Giá so sánh', tidyMoney],
-  ['unitCost', 'Giá vốn', tidyMoney],
+  ['price', t('Giá'), tidyMoney],
+  ['compareAtPrice', t('Giá so sánh'), tidyMoney],
+  ['unitCost', t('Giá vốn'), tidyMoney],
   ['sku', 'SKU', undefined],
   // The form reads grams without separators.
-  ['weightG', 'Cân nặng (g)', plainCount],
+  ['weightG', t('Cân nặng (g)'), plainCount],
 ] as const
 export type VariantTexts = Partial<Pick<VariantForm, (typeof fields)[number][0]>>
 
 const nameOf = ({ optionValues }: VariantForm) => optionValues.join(' / ')
 const columns: Array<SheetColumn<VariantForm>> = [
-  { id: 'name', header: 'Biến thể', text: nameOf },
+  { id: 'name', header: t('Biến thể // one'), text: nameOf },
   ...fields.map(([id, header, format]): SheetColumn<VariantForm> => ({
     id,
     header,
@@ -47,7 +48,7 @@ export function VariantSheetDialog({
   const canSeeCosts = useCan('costs.view')
   return (
     <SheetDialog
-      title="Nhập nhanh biến thể"
+      title={t('Nhập nhanh biến thể')}
       columns={canSeeCosts ? columns : columns.filter(({ id }) => id !== 'unitCost')}
       rows={variants}
       rowLabel={nameOf}

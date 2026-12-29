@@ -12,6 +12,7 @@ import type { PurchaseOrder } from '../../../../features/purchase-orders/model'
 import { paymentTermsOptions } from '../../../../features/suppliers/model'
 import { withSeen } from '../../../../lib/crud/seen'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import { t } from '../../../../lib/text'
 
 /** The papers of an order: what can still change once it's ordered. */
 export function DetailsDialog({ order, onClose }: { order: PurchaseOrder; onClose: () => void }) {
@@ -27,12 +28,15 @@ export function DetailsDialog({ order, onClose }: { order: PurchaseOrder; onClos
     record: order,
     serverError: save.error,
     onSubmit: (_values, changes, _reset, opened) =>
-      save.mutate(withSeen(changes, opened), closeWith(onClose, `Đã lưu ${order.name}.`)),
+      save.mutate(
+        withSeen(changes, opened),
+        closeWith(onClose, t('Đã lưu {name}.', { name: order.name })),
+      ),
   })
   return (
     <FormDialog
-      title={`Sửa ${order.name}`}
-      submitLabel="Lưu"
+      title={t('Sửa {name}', { name: order.name })}
+      submitLabel={t('Lưu')}
       pending={save.isPending}
       error={save.error}
       disabled={!isDirty}
@@ -40,24 +44,24 @@ export function DetailsDialog({ order, onClose }: { order: PurchaseOrder; onClos
       onClose={onClose}
     >
       <TextField
-        label="Mã tham chiếu"
+        label={t('Mã tham chiếu')}
         autoComplete="off"
         error={errors.reference?.message}
         {...register('reference')}
       />
       <FormDateField
-        label="Ngày dự kiến"
+        label={t('Ngày dự kiến')}
         control={control}
         name="expectedOn"
         error={errors.expectedOn?.message}
       />
       <FormSelectField
-        label="Hạn thanh toán"
+        label={t('Hạn thanh toán')}
         control={control}
         name="paymentTerms"
         options={paymentTermsOptions}
       />
-      <TextareaField label="Ghi chú" error={errors.note?.message} {...register('note')} />
+      <TextareaField label={t('Ghi chú')} error={errors.note?.message} {...register('note')} />
     </FormDialog>
   )
 }

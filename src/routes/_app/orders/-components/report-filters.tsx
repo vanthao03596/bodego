@@ -8,6 +8,7 @@ import { customersResource } from '../../../../features/customers/api'
 import { toPhoneForm } from '../../../../features/customers/model'
 import { productsResource } from '../../../../features/products/api'
 import { usePermissions } from '../../../../lib/auth/auth'
+import { t } from '../../../../lib/text'
 
 const route = getRouteApi('/_app/orders')
 
@@ -28,18 +29,18 @@ export function useReportFilters() {
     enabled: categoryId !== undefined,
   })
 
-  const number = (id: number) => `số ${id}`
+  const number = (id: number) => t('số {id}', { id })
   const applied: Array<AppliedFilter> = []
   if (productId) {
     applied.push({
-      label: 'Sản phẩm',
+      label: t('Sản phẩm // one'),
       value: product?.title ?? number(productId),
       params: ['productId', 'variantId'],
     })
   }
   if (variantId) {
     applied.push({
-      label: 'Phân loại',
+      label: t('Phân loại'),
       value:
         product?.variants.find(({ id }) => id === variantId)?.optionValues.join(' / ') ||
         number(variantId),
@@ -48,7 +49,7 @@ export function useReportFilters() {
   }
   if (categoryId) {
     applied.push({
-      label: 'Danh mục',
+      label: t('Danh mục // one'),
       value: categories?.items.find(({ id }) => id === categoryId)?.name ?? number(categoryId),
       params: ['categoryId'],
     })
@@ -56,11 +57,12 @@ export function useReportFilters() {
   if (customerId) {
     const name = fullName({ first: customer?.firstName, last: customer?.lastName })
     applied.push({
-      label: 'Khách hàng',
+      label: t('Khách hàng // one'),
       value: name || toPhoneForm(customer?.phone ?? null) || customer?.email || number(customerId),
       params: ['customerId'],
     })
   }
-  if (city) applied.push({ label: 'Khu vực', value: placeName(city), params: ['city'] })
+  if (city)
+    applied.push({ label: t('Khu vực // in reports'), value: placeName(city), params: ['city'] })
   return applied
 }

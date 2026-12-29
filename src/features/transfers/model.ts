@@ -2,14 +2,15 @@ import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
 import { variantName } from '../products/model'
+import { t } from '../../lib/text'
 
 export const transferStatuses = ['draft', 'in_transit', 'received', 'cancelled'] as const
 export type TransferStatus = (typeof transferStatuses)[number]
 export const transferStatusLabels: Record<TransferStatus, string> = {
-  draft: 'Nháp',
-  in_transit: 'Đang chuyển',
-  received: 'Đã nhận',
-  cancelled: 'Đã hủy',
+  draft: t('Nháp'),
+  in_transit: t('Đang chuyển'),
+  received: t('Đã nhận'),
+  cancelled: t('Đã hủy'),
 }
 export const transferStatusTones: Record<TransferStatus, BadgeTone> = {
   draft: 'gray',
@@ -91,21 +92,21 @@ export const transferSchema = transferRowSchema.extend({
 export type Transfer = z.infer<typeof transferSchema>
 export type TransferLine = Transfer['lines'][number]
 
-export const supplierLabel = 'Nhà cung cấp'
+export const supplierLabel = t('Nhà cung cấp // one')
 /** Where the goods come from. */
 export const originOf = ({ from, supplier }: Pick<TransferRow, 'from' | 'supplier'>) =>
   from ?? supplier ?? supplierLabel
 
 export const transferLineName = ({ productTitle, variantTitle }: TransferLine) =>
-  productTitle === null ? 'Sản phẩm đã xóa' : variantName(productTitle, variantTitle)
+  productTitle === null ? t('Sản phẩm đã xóa') : variantName(productTitle, variantTitle)
 
 export const transferFormSchema = z
   .object({
     /** Empty for a supplier. */
     fromLocationId: z.string().transform((text) => Number(text) || null),
     supplierId: z.number().int().nullable(),
-    toLocationId: z.coerce.number<string>().int().positive('Chọn một địa điểm.'),
-    reference: z.string().trim().max(200, 'Nhập tối đa 200 ký tự.'),
+    toLocationId: z.coerce.number<string>().int().positive(t('Chọn một địa điểm.')),
+    reference: z.string().trim().max(200, t('Nhập tối đa 200 ký tự.')),
     expectedOn: z.string(),
     items: z
       .array(
@@ -115,20 +116,20 @@ export const transferFormSchema = z
           quantity: z.string().transform((text, context) => {
             const quantity = Number(text || NaN)
             if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) {
-              context.addIssue({ code: 'custom', message: 'Nhập số lượng.' })
+              context.addIssue({ code: 'custom', message: t('Nhập số lượng.') })
             }
             return quantity
           }),
         }),
       )
-      .min(1, 'Thêm ít nhất một sản phẩm.'),
+      .min(1, t('Thêm ít nhất một sản phẩm.')),
   })
   .superRefine((form, context) => {
     if (form.fromLocationId === form.toLocationId) {
       context.addIssue({
         code: 'custom',
         path: ['toLocationId'],
-        message: 'Chọn địa điểm khác với nơi gửi.',
+        message: t('Chọn địa điểm khác với nơi gửi.'),
       })
     }
   })

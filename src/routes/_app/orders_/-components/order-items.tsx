@@ -10,6 +10,7 @@ import { DeliveryBadge } from '../../../../features/orders/badges'
 import { propertyLabel } from '../../../../features/orders/draft'
 import type { Order } from '../../../../features/orders/model'
 import { ParcelActions } from './parcel-actions'
+import { t } from '../../../../lib/text'
 
 type Part = { lineId: number; quantity: number }
 
@@ -17,9 +18,9 @@ export const unshipped = (order: Order) =>
   order.fulfillmentOrders.filter(({ lines }) => lines.some(({ remaining }) => remaining > 0))
 
 function shipmentTitle({ deliveryMethod, location }: Order['fulfillmentOrders'][number]) {
-  if (deliveryMethod === 'shipping') return `Chờ giao từ ${location}`
-  if (deliveryMethod === 'pickup') return `Chờ khách nhận tại ${location}`
-  return 'Chờ giao cho khách'
+  if (deliveryMethod === 'shipping') return t('Chờ giao từ {location}', { location })
+  if (deliveryMethod === 'pickup') return t('Chờ khách nhận tại {location}', { location })
+  return t('Chờ giao cho khách')
 }
 
 /** Every product once for each place it's in: waiting, in a parcel, or taken off the order. */
@@ -55,7 +56,7 @@ export function OrderItems({
 
   return (
     <Card>
-      <CardHeader title="Sản phẩm" />
+      <CardHeader title={t('Sản phẩm')} />
       <div className="space-y-4 px-card pt-3 pb-3 text-sm">
         {waiting.map((shipment) => (
           <Group key={shipment.id} title={shipmentTitle(shipment)}>
@@ -65,7 +66,7 @@ export function OrderItems({
         {order.fulfillments.map((parcel) => (
           <Group
             key={parcel.id}
-            title={`Kiện hàng ${parcel.name}`}
+            title={t('Kiện hàng {name}', { name: parcel.name })}
             detail={[
               formatDate(parcel.createdAt),
               [parcel.carrier, parcel.trackingNumber].filter(Boolean).join(' '),
@@ -87,12 +88,12 @@ export function OrderItems({
           </Group>
         ))}
         {rest.length > 0 && (
-          <Group title={order.cancelledAt ? 'Đã hủy' : 'Không cần giao'}>
+          <Group title={order.cancelledAt ? t('Đã hủy') : t('Không cần giao')}>
             <Parts order={order} parts={rest} />
           </Group>
         )}
         {removed.length > 0 && (
-          <Group title="Đã bớt khỏi đơn">
+          <Group title={t('Đã bớt khỏi đơn')}>
             <Parts order={order} parts={removed} />
           </Group>
         )}
@@ -177,7 +178,9 @@ function Item({
         {line.sku && <p className="text-muted-foreground">SKU {line.sku}</p>}
         {costs && (
           <p className="text-muted-foreground">
-            {line.unitCost === null ? 'Chưa có giá vốn' : `Giá vốn ${formatMoney(line.unitCost)}`}
+            {line.unitCost === null
+              ? t('Chưa có giá vốn')
+              : t('Giá vốn {amount}', { amount: formatMoney(line.unitCost) })}
           </p>
         )}
         {Object.entries(line.properties ?? {}).map(([key, value]) => (
@@ -186,7 +189,9 @@ function Item({
           </p>
         ))}
         {line.returned > 0 && (
-          <p className="text-warning">Khách đã trả {formatCount(line.returned)}</p>
+          <p className="text-warning">
+            {t('Khách đã trả {count}', { count: formatCount(line.returned) })}
+          </p>
         )}
       </div>
       <div className="shrink-0 text-right tabular-nums">

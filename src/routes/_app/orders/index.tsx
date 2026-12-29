@@ -12,6 +12,7 @@ import { usePermissions } from '../../../lib/auth/auth'
 import { loadQuery } from '../../../lib/route-loading'
 import { useListSelection } from '../../../lib/use-list-selection'
 import { useOrderColumns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/orders/')({
   loaderDeps: ({ search }) => search,
@@ -38,8 +39,8 @@ function OrdersResults() {
       <ListResults
         list="orders"
         data={data}
-        caption="Đơn hàng"
-        noun="đơn hàng"
+        caption={t('Đơn hàng')}
+        noun={t('đơn hàng // noun')}
         columns={columns}
         rowKey={(row) => row.id}
         sort={search}

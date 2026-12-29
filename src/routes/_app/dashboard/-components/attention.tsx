@@ -4,6 +4,7 @@ import type { LinkProps } from '@tanstack/react-router'
 import type { DashboardSummary, DashboardTodo, Rate } from '../../../../features/dashboard/model'
 import { formatCount, formatShare } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
+import { t } from '../../../../lib/text'
 
 const share = ({ count, of }: Rate, period: 'current' | 'previous') =>
   of[period] === 0 ? null : count[period] / of[period]
@@ -21,28 +22,29 @@ export function Attention({ summary, stock, refusedLink }: AttentionProps) {
   return (
     <ul className="divide-y divide-divider px-card pt-1 pb-2 text-sm">
       <RateRow
-        label="Khách không nhận hàng"
+        label={t('Khách không nhận hàng')}
         rate={refused}
-        of="đơn đã giao tới"
+        noun={t('đơn đã giao tới // noun')}
         link={refusedLink}
       />
       <RateRow
-        label="Khách trả hoặc đổi hàng"
+        label={t('Khách trả hoặc đổi hàng')}
         rate={returned}
-        of="đơn đã nhận"
+        noun={t('đơn đã nhận // noun')}
         more={
-          exchanged.count.current > 0 && `, ${formatCount(exchanged.count.current)} đơn là đổi hàng`
+          exchanged.count.current > 0 &&
+          t(', {count} đơn là đổi hàng', { count: formatCount(exchanged.count.current) })
         }
       />
       {stock && (
         <Row
-          label="60 ngày không ai mua"
+          label={t('60 ngày không ai mua')}
           hint={
             stock.idleValue === null || stock.idle === 0
-              ? 'Hàng còn trong kho'
-              : `Vốn còn trong kho: ${formatMoney(stock.idleValue)}`
+              ? t('Hàng còn trong kho')
+              : t('Vốn còn trong kho: {amount}', { amount: formatMoney(stock.idleValue) })
           }
-          value={`${formatCount(stock.idle)} biến thể`}
+          value={t('{count} biến thể', { count: formatCount(stock.idle) })}
           link={{ to: '/inventory', search: { idle: 'true' } }}
         />
       )}
@@ -53,10 +55,10 @@ export function Attention({ summary, stock, refusedLink }: AttentionProps) {
 function RateRow({
   label,
   rate,
-  of,
+  noun,
   more,
   link,
-}: Pick<RowProps, 'label' | 'link'> & { rate: Rate; of: string; more?: string | false }) {
+}: Pick<RowProps, 'label' | 'link'> & { rate: Rate; noun: string; more?: string | false }) {
   const now = share(rate, 'current')
   const before = share(rate, 'previous')
   return (
@@ -64,11 +66,15 @@ function RateRow({
       label={label}
       hint={
         now === null
-          ? `Chưa có ${of}`
-          : `${formatCount(rate.count.current)} trong ${formatCount(rate.of.current)} ${of}${more || ''}`
+          ? t('Chưa có {noun}', { noun })
+          : t('{count} trong {total} {noun}', {
+              count: formatCount(rate.count.current),
+              total: formatCount(rate.of.current),
+              noun,
+            }) + (more || '')
       }
       value={now === null ? '–' : formatShare(now)}
-      before={before === null ? undefined : `trước đó ${formatShare(before)}`}
+      before={before === null ? undefined : t('trước đó {share}', { share: formatShare(before) })}
       link={link}
     />
   )

@@ -1,6 +1,7 @@
 import { useBlocker } from '@tanstack/react-router'
 
 import { ConfirmDialog } from './confirm-dialog'
+import { t } from '../lib/text'
 
 /**
  * Asks before leaving a form with unsaved edits: in-app navigation (links, the
@@ -27,10 +28,10 @@ export function UnsavedChangesGuard({
   if (blocker.status !== 'blocked') return null
   return (
     <ConfirmDialog
-      title="Bỏ các thay đổi chưa lưu?"
-      description="Bạn có thay đổi chưa lưu. Rời đi bây giờ sẽ mất các thay đổi đó."
-      cancelLabel="Sửa tiếp"
-      confirmLabel="Bỏ thay đổi"
+      title={t('Bỏ các thay đổi chưa lưu?')}
+      description={t('Bạn có thay đổi chưa lưu. Rời đi bây giờ sẽ mất các thay đổi đó.')}
+      cancelLabel={t('Sửa tiếp')}
+      confirmLabel={t('Bỏ thay đổi')}
       onCancel={blocker.reset}
       onConfirm={blocker.proceed}
     />

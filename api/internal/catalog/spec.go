@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -250,7 +251,7 @@ func saveSpecs(ctx context.Context, tx pgx.Tx, productID int64, specs []ProductS
 			continue
 		}
 		if !filled[kind] || others > 1 || kind == "choice" && len(s.ValueIDs) > 1 {
-			return rest.Invalid("specs", "Kiểu của thông số "+name+" vừa thay đổi. Tải lại trang rồi thử lại.")
+			return rest.Invalid("specs", fmt.Sprintf("Kiểu của thông số %s vừa thay đổi. Tải lại trang rồi thử lại.", name))
 		}
 		if kind != "choice" && kind != "choices" {
 			if _, err := tx.Exec(ctx, `INSERT INTO product_spec (product_id, spec_id, type, text, number, yes) VALUES ($1, $2, $3, nullif($4, ''), $5, $6)`,
@@ -265,7 +266,7 @@ func saveSpecs(ctx context.Context, tx pgx.Tx, productID int64, specs []ProductS
 			return err
 		}
 		if added.RowsAffected() != int64(len(s.ValueIDs)) {
-			return rest.Invalid("specs", "Một giá trị của thông số "+name+" không còn nữa. Tải lại trang rồi thử lại.")
+			return rest.Invalid("specs", fmt.Sprintf("Một giá trị của thông số %s không còn nữa. Tải lại trang rồi thử lại.", name))
 		}
 	}
 	return nil

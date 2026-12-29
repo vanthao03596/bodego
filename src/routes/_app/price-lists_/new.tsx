@@ -11,6 +11,7 @@ import { priceListsResource } from '../../../features/price-lists/api'
 import { blankPriceList } from '../../../features/price-lists/model'
 import { PriceListForm } from './-components/price-list-form'
 import { loadQuery } from '../../../lib/route-loading'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/price-lists_/new')({
   loader: async ({ context }) => {
@@ -19,7 +20,7 @@ export const Route = createFileRoute('/_app/price-lists_/new')({
       loadQuery(context.queryClient, allGroupsQuery),
     ])
   },
-  head: () => ({ meta: [{ title: pageTitle('Thêm bảng giá', 'Bảng giá') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Thêm bảng giá'), t('Bảng giá')) }] }),
   pendingComponent: RecordPending,
   component: NewPriceListPage,
 })
@@ -35,20 +36,20 @@ function NewPriceListPage() {
       <RecordHeader
         back={
           <ButtonLink to="/price-lists" variant="ghost" size="sm" className="flush-l">
-            Tất cả bảng giá
+            {t('Tất cả bảng giá')}
           </ButtonLink>
         }
-        title="Thêm bảng giá"
+        title={t('Thêm bảng giá')}
       />
       <PriceListForm
         values={blankPriceList}
-        submitLabel="Tạo bảng giá"
+        submitLabel={t('Tạo bảng giá')}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (saved) => {
-              toast.success(`Đã tạo ${saved.name}.`)
+              toast.success(t('Đã tạo {name}.', { name: saved.name }))
               await navigate({
                 to: '/price-lists/$priceListId',
                 params: { priceListId: saved.id },

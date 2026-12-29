@@ -21,12 +21,13 @@ import { withSeen } from '../../lib/crud/seen'
 import { formatDay, today } from '../../lib/format'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
+import { t } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/return-policy')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, returnSettingsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Đổi trả') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Đổi trả')) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: ReturnPolicyPage,
 })
@@ -49,7 +50,7 @@ function ReturnPolicyPage() {
       save.mutate(withSeen(changes, opened), {
         onSuccess: (saved) => {
           reset(toReturnForm(saved))
-          toast.success('Đã lưu cài đặt đổi trả.')
+          toast.success(t('Đã lưu cài đặt đổi trả.'))
         },
       }),
   })
@@ -60,15 +61,17 @@ function ReturnPolicyPage() {
   return (
     <div className="max-w-short space-y-page">
       <PageHeader
-        title="Đổi trả"
-        description="Điều shop hứa với khách. Nhân viên vẫn tạo được phiếu trả hoặc đổi khi đã quá hạn."
+        title={t('Đổi trả')}
+        description={t(
+          'Điều shop hứa với khách. Nhân viên vẫn tạo được phiếu trả hoặc đổi khi đã quá hạn.',
+        )}
       />
       <form onSubmit={submit} noValidate>
         <fieldset disabled={save.isPending || !canEdit} className="min-w-0 space-y-page">
-          <FormSection title="Thời hạn">
+          <FormSection title={t('Thời hạn')}>
             <FormNumberField
-              label="Số ngày khách được đổi trả"
-              hint="Tính từ ngày khách nhận hàng. Để trống nếu shop không nhận đổi trả."
+              label={t('Số ngày khách được đổi trả')}
+              hint={t('Tính từ ngày khách nhận hàng. Để trống nếu shop không nhận đổi trả.')}
               className="max-w-sm"
               placeholder="0"
               control={control}
@@ -77,20 +80,24 @@ function ReturnPolicyPage() {
             />
             <p aria-live="polite" className="rounded-md bg-muted px-3 py-2 text-sm tabular-nums">
               {days === null || days === 0
-                ? 'Trang bán hàng không nhắc đến đổi trả.'
-                : `Khách nhận hàng hôm nay được đổi trả đến hết ngày ${formatDay(daysAfter(day, days))}.`}
+                ? t('Trang bán hàng không nhắc đến đổi trả.')
+                : t('Khách nhận hàng hôm nay được đổi trả đến hết ngày {date}.', {
+                    date: formatDay(daysAfter(day, days)),
+                  })}
             </p>
           </FormSection>
-          <FormSection title="Trang bán hàng">
+          <FormSection title={t('Trang bán hàng')}>
             <FormCheckboxField
               control={control}
               name="online"
-              label="Khách gửi yêu cầu đổi trả trong trang đơn hàng"
-              hint="Trong thời hạn trên, khách chọn món muốn trả, lý do, và lấy lại tiền hoặc đổi sang phân loại khác. Bạn duyệt hoặc từ chối từng yêu cầu ở trang đơn hàng."
+              label={t('Khách gửi yêu cầu đổi trả trong trang đơn hàng')}
+              hint={t(
+                'Trong thời hạn trên, khách chọn món muốn trả, lý do, và lấy lại tiền hoặc đổi sang phân loại khác. Bạn duyệt hoặc từ chối từng yêu cầu ở trang đơn hàng.',
+              )}
             />
             {online && days === 0 && (
               <p className="text-sm text-muted-foreground">
-                Khách chỉ gửi được khi có số ngày đổi trả.
+                {t('Khách chỉ gửi được khi có số ngày đổi trả.')}
               </p>
             )}
           </FormSection>
@@ -100,7 +107,7 @@ function ReturnPolicyPage() {
           dirty={isDirty}
           saving={save.isPending}
           error={save.error}
-          submitLabel="Lưu thay đổi"
+          submitLabel={t('Lưu thay đổi')}
           onDiscard={discard}
         />
       </form>

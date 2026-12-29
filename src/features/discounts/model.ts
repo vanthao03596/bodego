@@ -12,6 +12,7 @@ import {
   wholeText,
 } from '../../lib/money'
 import { percentText } from '../../lib/numbers'
+import { t } from '../../lib/text'
 
 export const discountKinds = [
   'amount_off_order',
@@ -21,28 +22,28 @@ export const discountKinds = [
 ] as const
 export type DiscountKind = (typeof discountKinds)[number]
 export const discountKindLabels: Record<DiscountKind, string> = {
-  amount_off_order: 'Giảm giá đơn hàng',
-  amount_off_products: 'Giảm giá sản phẩm',
-  buy_x_get_y: 'Mua X tặng Y',
-  free_shipping: 'Miễn phí vận chuyển',
+  amount_off_order: t('Giảm giá đơn hàng'),
+  amount_off_products: t('Giảm giá sản phẩm'),
+  buy_x_get_y: t('Mua X tặng Y'),
+  free_shipping: t('Miễn phí vận chuyển'),
 }
 
 export const discountMethods = ['code', 'automatic'] as const
 export type DiscountMethod = (typeof discountMethods)[number]
 export const discountMethodLabels: Record<DiscountMethod, string> = {
-  code: 'Nhập mã',
-  automatic: 'Tự động',
+  code: t('Nhập mã'),
+  automatic: t('Tự động'),
 }
 
 export const valueTypes = ['percentage', 'fixed'] as const
-export const valueTypeLabels = { percentage: 'Phần trăm', fixed: 'Số tiền' }
+export const valueTypeLabels = { percentage: t('Phần trăm'), fixed: t('Số tiền') }
 
 export const discountStatuses = ['active', 'scheduled', 'expired'] as const
 export type DiscountStatus = (typeof discountStatuses)[number]
 export const discountStatusLabels: Record<DiscountStatus, string> = {
-  active: 'Đang chạy',
-  scheduled: 'Sắp chạy',
-  expired: 'Đã kết thúc',
+  active: t('Đang chạy'),
+  scheduled: t('Sắp chạy'),
+  expired: t('Đã kết thúc'),
 }
 export const discountStatusTones: Record<DiscountStatus, BadgeTone> = {
   active: 'green',
@@ -74,14 +75,16 @@ export function describeDiscount({
   valueType,
   value,
 }: Pick<DiscountRow, 'kind' | 'valueType' | 'value'>) {
-  if (kind === 'free_shipping') return 'Miễn phí vận chuyển'
+  if (kind === 'free_shipping') return t('Miễn phí vận chuyển')
   const amount = valueType === 'percentage' ? `${formatCount(value / 100)}%` : formatMoney(value)
   if (kind === 'buy_x_get_y') {
     return valueType === 'percentage' && value === 10_000
-      ? 'Mua X tặng Y miễn phí'
-      : `Mua X, giảm ${amount} cho Y`
+      ? t('Mua X tặng Y miễn phí')
+      : t('Mua X, giảm {amount} cho Y', { amount })
   }
-  return `Giảm ${amount} cho ${kind === 'amount_off_order' ? 'đơn hàng' : 'sản phẩm'}`
+  return kind === 'amount_off_order'
+    ? t('Giảm {amount} cho đơn hàng', { amount })
+    : t('Giảm {amount} cho sản phẩm', { amount })
 }
 
 export const targetSchema = z.object({
@@ -130,7 +133,7 @@ const endOf = (text: string) =>
 
 export const discountFormSchema = z
   .object({
-    title: z.string().trim().min(1, 'Nhập tên.').max(200, 'Nhập tối đa 200 ký tự.'),
+    title: z.string().trim().min(1, t('Nhập tên.')).max(200, t('Nhập tối đa 200 ký tự.')),
     method: z.enum(discountMethods),
     kind: z.enum(discountKinds),
     valueType: z.enum(valueTypes),
@@ -149,7 +152,7 @@ export const discountFormSchema = z
     combinesProduct: z.boolean(),
     combinesOrder: z.boolean(),
     combinesShipping: z.boolean(),
-    startsAt: z.string().min(1, 'Chọn thời điểm bắt đầu.'),
+    startsAt: z.string().min(1, t('Chọn thời điểm bắt đầu.')),
     endsAt: z.string(),
     /** One per line. */
     codes: z.string(),
@@ -171,7 +174,7 @@ export const discountFormSchema = z
       if (valueType === 'percentage') {
         value =
           form.value.trim() === '' ? NaN : Math.round(Number(form.value.replace(',', '.')) * 100)
-        if (!(value > 0 && value <= 10_000)) issue('value', 'Nhập phần trăm, tối đa 100.')
+        if (!(value > 0 && value <= 10_000)) issue('value', t('Nhập phần trăm, tối đa 100.'))
       } else {
         value = parseMoney(form.value)
         if (!(value > 0)) issue('value', amountProblem())
@@ -185,16 +188,19 @@ export const discountFormSchema = z
             .filter(Boolean)
         : []
     const spaced = codes.find((code) => /\s/.test(code))
-    if (form.method === 'code' && codes.length === 0) issue('codes', 'Thêm ít nhất một mã.')
+    if (form.method === 'code' && codes.length === 0) issue('codes', t('Thêm ít nhất một mã.'))
     if (spaced !== undefined) {
-      issue('codes', `Mã không được có khoảng trắng: "${spaced}". Viết mỗi mã trên một dòng.`)
+      issue(
+        'codes',
+        t('Mã không được có khoảng trắng: "{code}". Viết mỗi mã trên một dòng.', { code: spaced }),
+      )
     }
-    if (isBuy && form.buysQuantity === null) issue('buysQuantity', 'Nhập số lượng.')
-    if (isBuy && form.getsQuantity === null) issue('getsQuantity', 'Nhập số lượng.')
-    if (isBuy && !form.buysAll && form.buys.length === 0) issue('buys', 'Chọn sản phẩm.')
-    if (onProducts && !form.getsAll && form.gets.length === 0) issue('gets', 'Chọn sản phẩm.')
+    if (isBuy && form.buysQuantity === null) issue('buysQuantity', t('Nhập số lượng.'))
+    if (isBuy && form.getsQuantity === null) issue('getsQuantity', t('Nhập số lượng.'))
+    if (isBuy && !form.buysAll && form.buys.length === 0) issue('buys', t('Chọn sản phẩm.'))
+    if (onProducts && !form.getsAll && form.gets.length === 0) issue('gets', t('Chọn sản phẩm.'))
     if (form.endsAt && form.endsAt <= form.startsAt) {
-      issue('endsAt', 'Thời điểm kết thúc phải sau thời điểm bắt đầu.')
+      issue('endsAt', t('Thời điểm kết thúc phải sau thời điểm bắt đầu.'))
     }
 
     // What belongs to another kind of discount is cleared, not sent along.

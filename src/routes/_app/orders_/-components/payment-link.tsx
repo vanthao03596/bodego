@@ -9,6 +9,7 @@ import { formatMoney } from '../../../../lib/money'
 import { errorMessage } from '../../../../lib/utils'
 import { gatewayQuery, makePaymentLink } from '../../../../features/orders/api'
 import type { Order } from '../../../../features/orders/model'
+import { t } from '../../../../lib/text'
 
 /** Gets the address where the customer can pay online. Not there when the shop has no gateway. */
 export function PaymentLinkButton({ order }: { order: Order }) {
@@ -29,38 +30,40 @@ export function PaymentLinkButton({ order }: { order: Order }) {
           })
         }
       >
-        Link thanh toán
+        {t('Link thanh toán')}
       </Button>
       {url && (
         <FormDialog
-          title="Link thanh toán"
-          submitLabel="Sao chép link"
-          cancelLabel="Đóng"
+          title={t('Link thanh toán')}
+          submitLabel={t('Sao chép link')}
+          cancelLabel={t('Đóng')}
           pending={false}
           error={null}
           onSubmit={() => {
             navigator.clipboard.writeText(url).then(
               () => {
                 setUrl(null)
-                toast.success('Đã sao chép link thanh toán.')
+                toast.success(t('Đã sao chép link thanh toán.'))
               },
-              () => toast.error('Không sao chép được. Hãy chọn địa chỉ rồi tự sao chép.'),
+              () => toast.error(t('Không sao chép được. Hãy chọn địa chỉ rồi tự sao chép.')),
             )
           }}
           onClose={() => setUrl(null)}
         >
           <p className="text-sm text-muted-foreground">
-            Gửi link này cho khách để thu {formatMoney(-order.balance)}. Khi khách trả tiền, đơn
-            hàng tự cập nhật.
+            {t(
+              'Gửi link này cho khách để thu {amount}. Khi khách trả tiền, đơn hàng tự cập nhật.',
+              { amount: formatMoney(-order.balance) },
+            )}
           </p>
           <TextField
-            label="Địa chỉ"
+            label={t('Địa chỉ')}
             readOnly
             value={url}
             onFocus={(event) => event.target.select()}
             hint={
               gateway.name === 'fake'
-                ? 'Đây là cổng thanh toán thử, không có tiền thật được chuyển.'
+                ? t('Đây là cổng thanh toán thử, không có tiền thật được chuyển.')
                 : undefined
             }
           />

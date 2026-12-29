@@ -9,6 +9,7 @@ import { orderActions } from '../../../../features/orders/api'
 import { deliveryLabels } from '../../../../features/orders/model'
 import type { DeliveryStatus, Order } from '../../../../features/orders/model'
 import { errorMessage } from '../../../../lib/utils'
+import { t } from '../../../../lib/text'
 
 /** Says what became of a parcel after it was handed to the carrier. */
 export function ParcelActions({
@@ -41,51 +42,58 @@ export function ParcelActions({
     <span className="flush-r flex items-center gap-1">
       {parcel.deliveryStatus === 'in_transit' && (
         <Button disabled={deliver.isPending} onClick={() => say('delivered')}>
-          Khách đã nhận
+          {t('Khách đã nhận // a button')}
         </Button>
       )}
       <Menu>
-        <MenuTrigger variant="ghost" size="sm" aria-label={`Thao tác với ${parcel.name}`}>
-          Thao tác
+        <MenuTrigger
+          variant="ghost"
+          size="sm"
+          aria-label={t('Thao tác với {name}', { name: parcel.name })}
+        >
+          {t('Thao tác')}
         </MenuTrigger>
         <MenuContent>
           {parcel.deliveryStatus === 'refused' && (
             <MenuItem value="delivered" onSelect={() => say('delivered')}>
-              Khách đã nhận
+              {t('Khách đã nhận // a button')}
             </MenuItem>
           )}
           {parcel.deliveryStatus !== 'refused' && (
             <MenuItem value="refused" onSelect={() => setRefusing(true)}>
-              Khách không nhận
+              {t('Khách không nhận // a button')}
             </MenuItem>
           )}
           {parcel.deliveryStatus !== 'in_transit' && (
             <MenuItem value="in_transit" onSelect={() => say('in_transit')}>
-              Chuyển lại thành đang giao
+              {t('Chuyển lại thành đang giao')}
             </MenuItem>
           )}
           <MenuItem value="tracking" onSelect={onEdit}>
-            Sửa vận đơn
+            {t('Sửa vận đơn')}
           </MenuItem>
         </MenuContent>
       </Menu>
       {refusing && (
         <ConfirmDialog
-          title={`Khách không nhận ${parcel.name}?`}
+          title={t('Khách không nhận {name}?', { name: parcel.name })}
           description={
             <>
               <p>
-                Một phiếu trả hàng được mở cho cả kiện. Khi hàng về, bấm Nhận hàng trả để nhập lại
-                kho.
+                {t(
+                  'Một phiếu trả hàng được mở cho cả kiện. Khi hàng về, bấm Nhận hàng trả để nhập lại kho.',
+                )}
               </p>
               {order.balance < 0 && (
                 <p>
-                  Khi mọi sản phẩm của đơn đã về đủ, khách không còn nợ gì, kể cả phí vận chuyển.
+                  {t(
+                    'Khi mọi sản phẩm của đơn đã về đủ, khách không còn nợ gì, kể cả phí vận chuyển.',
+                  )}
                 </p>
               )}
             </>
           }
-          confirmLabel="Khách không nhận"
+          confirmLabel={t('Khách không nhận // a button')}
           pending={deliver.isPending}
           error={deliver.error ? errorMessage(deliver.error) : undefined}
           onConfirm={() => say('refused')}

@@ -8,6 +8,7 @@ import { useZodForm } from '../../lib/use-zod-form'
 import { suppliersResource } from './api'
 import { blankSupplier, paymentTermsOptions, supplierFormSchema } from './model'
 import type { Supplier } from './model'
+import { t } from '../../lib/text'
 
 /** The few things to know about a new supplier. The rest is on its page. */
 function SupplierDialog({
@@ -34,14 +35,14 @@ function SupplierDialog({
         onSuccess: (saved) => {
           onClose()
           onSaved(saved)
-          toast.success(`Đã lưu ${saved.name}.`)
+          toast.success(t('Đã lưu {name}.', { name: saved.name }))
         },
       }),
   })
   return (
     <FormDialog
-      title="Thêm nhà cung cấp"
-      submitLabel="Lưu"
+      title={t('Thêm nhà cung cấp')}
+      submitLabel={t('Lưu')}
       pending={create.isPending}
       error={create.error}
       disabled={!isDirty && !text}
@@ -49,20 +50,20 @@ function SupplierDialog({
       onClose={onClose}
     >
       <TextField
-        label="Tên"
+        label={t('Tên')}
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
       />
       <TextField
-        label="Số điện thoại"
+        label={t('Số điện thoại')}
         type="tel"
         autoComplete="off"
         error={errors.phone?.message}
         {...register('phone')}
       />
       <FormSelectField
-        label="Hạn thanh toán"
+        label={t('Hạn thanh toán')}
         control={control}
         name="paymentTerms"
         options={paymentTermsOptions}
@@ -73,6 +74,6 @@ function SupplierDialog({
 
 /** For a picker of suppliers. */
 export const createSupplier: QuickCreate<Supplier> = {
-  noun: 'nhà cung cấp',
+  noun: t('nhà cung cấp // noun'),
   dialog: (props) => <SupplierDialog {...props} />,
 }

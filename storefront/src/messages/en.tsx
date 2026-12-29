@@ -100,7 +100,7 @@ export const en: Messages = {
   },
   problems: {
     notFound: "We can't find this page",
-    notFoundHint: 'The product may no longer be on sale, or a part of the link is missing.',
+    notFoundHint: 'The product may no longer be available, or a part of the link is missing.',
     notLoaded: "This page didn't load",
     notLoadedHint: 'Check your connection and try again.',
     retry: 'Try again',

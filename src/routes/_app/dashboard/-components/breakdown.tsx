@@ -2,6 +2,7 @@ import type { DashboardSummary } from '../../../../features/dashboard/model'
 import { formatCount, formatShare } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
+import { t } from '../../../../lib/text'
 
 /** How the net sales come about, and what customers paid on top of them. */
 export function Breakdown({
@@ -13,33 +14,35 @@ export function Breakdown({
   const margin = profit && profit.sales > 0 ? formatShare(profit.current / profit.sales) : undefined
   return (
     <dl className="px-card pt-2 pb-4 text-sm">
-      <Amount label="Tiền hàng" value={goods} />
-      <Amount label="Giảm giá" value={-discounts} />
-      <Amount label="Hàng trả hoặc bỏ khỏi đơn" value={-returns} />
-      <Amount label="Doanh thu thuần" value={sales.current} sum />
+      <Amount label={t('Tiền hàng // in reports')} value={goods} />
+      <Amount label={t('Giảm giá')} value={-discounts} />
+      <Amount label={t('Hàng trả hoặc bỏ khỏi đơn')} value={-returns} />
+      <Amount label={t('Doanh thu thuần')} value={sales.current} sum />
       {profit && (
         <>
-          <Amount label="Giá vốn" value={profit.current - profit.sales} />
+          <Amount label={t('Giá vốn')} value={profit.current - profit.sales} />
           {profit.unknownCost > 0 && (
             <Amount
-              label={`${formatCount(profit.unknownCost)} đơn thiếu giá vốn, chưa tính`}
+              label={t('{count} đơn thiếu giá vốn, chưa tính', {
+                count: formatCount(profit.unknownCost),
+              })}
               value={profit.sales - sales.current}
             />
           )}
           <Amount
-            label="Lãi gộp"
-            hint={margin && `${margin} doanh thu thuần`}
+            label={t('Lãi gộp')}
+            hint={margin && t('{share} doanh thu thuần', { share: margin })}
             value={profit.current}
             sum
           />
         </>
       )}
-      <Amount label="Phí giao hàng" value={shipping} />
-      <Amount label="Thuế" value={tax} />
-      {adjustments !== 0 && <Amount label="Hoàn thêm cho khách" value={-adjustments} />}
+      <Amount label={t('Phí giao hàng')} value={shipping} />
+      <Amount label={t('Thuế')} value={tax} />
+      {adjustments !== 0 && <Amount label={t('Hoàn thêm cho khách')} value={-adjustments} />}
       <Amount
-        label="Tổng khách phải trả"
-        hint="Doanh thu thuần, phí giao và thuế"
+        label={t('Tổng khách phải trả')}
+        hint={t('Doanh thu thuần, phí giao và thuế')}
         value={total}
         sum
       />

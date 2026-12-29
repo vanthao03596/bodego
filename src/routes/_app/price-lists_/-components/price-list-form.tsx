@@ -28,21 +28,26 @@ import type {
   PriceListForm as Values,
   PriceListInput,
 } from '../../../../features/price-lists/model'
+import { t } from '../../../../lib/text'
 
 type PriceRow = Values['prices'][number]
 const errorOf = (field: typeof requiredMoney) => (text: string) =>
   text === '' ? undefined : field.safeParse(text).error?.issues[0].message
 const priceColumns: Array<SheetColumn<PriceRow>> = [
-  { id: 'name', header: 'Sản phẩm', text: (row) => variantName(row.productTitle, row.title) },
+  {
+    id: 'name',
+    header: t('Sản phẩm // one'),
+    text: (row) => variantName(row.productTitle, row.title),
+  },
   {
     id: 'basePrice',
-    header: 'Giá gốc',
+    header: t('Giá gốc'),
     align: 'right',
     text: (row) => moneyText(row.basePrice),
   },
   {
     id: 'minQty',
-    header: 'Từ số lượng',
+    header: t('Từ số lượng'),
     align: 'right',
     text: (row) => row.minQty,
     format: plainCount,
@@ -50,7 +55,7 @@ const priceColumns: Array<SheetColumn<PriceRow>> = [
   },
   {
     id: 'price',
-    header: 'Giá',
+    header: t('Giá'),
     align: 'right',
     className: 'min-w-28',
     text: (row) => row.price,
@@ -84,13 +89,13 @@ const PriceTableRow = memo(function PriceTableRow({
       <th scope="row" className="py-3 pr-3 font-medium">
         {name}
       </th>
-      <td data-heading="Giá gốc" className="py-3 pr-3 tabular-nums">
+      <td data-heading={t('Giá gốc')} className="py-3 pr-3 tabular-nums">
         {formatMoney(basePrice)}
       </td>
       {(
         [
-          ['minQty', 'Từ số lượng', 'w-24', minQtyError],
-          ['price', 'Giá', 'w-32', priceError],
+          ['minQty', t('Từ số lượng'), 'w-24', minQtyError],
+          ['price', t('Giá'), 'w-32', priceError],
         ] as const
       ).map(([column, label, width, error]) => (
         <td key={column} data-heading={label} className="py-1.5 pr-3">
@@ -106,7 +111,12 @@ const PriceTableRow = memo(function PriceTableRow({
         </td>
       ))}
       <td data-corner className="py-2 text-right">
-        <Button variant="ghost" size="sm" aria-label={`Bỏ ${name}`} onClick={() => onRemove(index)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t('Bỏ {name}', { name })}
+          onClick={() => onRemove(index)}
+        >
           <CloseIcon />
         </Button>
       </td>
@@ -157,17 +167,17 @@ export function PriceListForm({
   return (
     <form onSubmit={submit} noValidate>
       <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-page">
-        <FormSection title="Bảng giá">
+        <FormSection title={t('Bảng giá // one')}>
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
-              label="Tên"
+              label={t('Tên')}
               autoComplete="off"
               error={errors.name?.message}
               {...register('name')}
             />
             <FormNumberField
-              label="Thay đổi mọi giá (%)"
-              hint="-10 là giảm mọi giá 10%. 0 là giữ giá gốc."
+              label={t('Thay đổi mọi giá (%)')}
+              hint={t('-10 là giảm mọi giá 10%. 0 là giữ giá gốc.')}
               error={errors.adjustmentBps?.message}
               control={control}
               name="adjustmentBps"
@@ -178,11 +188,13 @@ export function PriceListForm({
         </FormSection>
 
         <FormSection
-          title="Đối tượng áp dụng"
-          description="Khi một khách thuộc nhiều bảng giá, bảng có số ưu tiên nhỏ nhất được dùng. Đơn do nhân viên tạo không có kênh."
+          title={t('Đối tượng áp dụng')}
+          description={t(
+            'Khi một khách thuộc nhiều bảng giá, bảng có số ưu tiên nhỏ nhất được dùng. Đơn do nhân viên tạo không có kênh.',
+          )}
         >
           {assignments.fields.length === 0 && (
-            <p className="text-sm text-muted-foreground">Chưa có ai.</p>
+            <p className="text-sm text-muted-foreground">{t('Chưa có ai.')}</p>
           )}
           {assignments.fields.map((field, index) => (
             <div
@@ -190,21 +202,21 @@ export function PriceListForm({
               className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-sm:*:data-[slot=field]:not-nth-3:col-span-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_auto]"
             >
               <FormRecordPicker
-                label="Khách hàng"
+                label={t('Khách hàng // one')}
                 control={control}
                 name={`assignments.${index}.groupId`}
-                emptyLabel="Mọi khách"
+                emptyLabel={t('Mọi khách')}
                 options={groups.items}
                 create={canAddGroup ? createGroup : undefined}
               />
               <FormSelectField
-                label="Kênh bán hàng"
+                label={t('Kênh bán hàng // one')}
                 control={control}
                 name={`assignments.${index}.channelId`}
-                options={[{ value: '', label: 'Tất cả' }, ...recordOptions(channels.items)]}
+                options={[{ value: '', label: t('Tất cả') }, ...recordOptions(channels.items)]}
               />
               <FormNumberField
-                label="Ưu tiên"
+                label={t('Ưu tiên')}
                 error={errors.assignments?.[index]?.priority?.message}
                 control={control}
                 name={`assignments.${index}.priority`}
@@ -212,7 +224,7 @@ export function PriceListForm({
               <Button
                 variant="ghost"
                 className="mt-label"
-                aria-label="Bỏ nhóm khách này"
+                aria-label={t('Bỏ nhóm khách này')}
                 onClick={() => assignments.remove(index)}
               >
                 <CloseIcon />
@@ -224,17 +236,19 @@ export function PriceListForm({
             onClick={() => assignments.append({ channelId: '', groupId: '', priority: '100' })}
           >
             <PlusIcon />
-            Thêm đối tượng
+            {t('Thêm đối tượng')}
           </Button>
         </FormSection>
 
         <FormSection
-          title="Giá riêng cho từng sản phẩm"
-          description="Giá này thay cho phần trăm. Thêm lại cùng biến thể để đặt giá khác khi mua nhiều."
+          title={t('Giá riêng cho từng sản phẩm')}
+          description={t(
+            'Giá này thay cho phần trăm. Thêm lại cùng biến thể để đặt giá khác khi mua nhiều.',
+          )}
         >
           <SearchPicker
-            label="Thêm sản phẩm"
-            placeholder="Tên hoặc SKU"
+            label={t('Thêm sản phẩm')}
+            placeholder={t('Tên hoặc SKU')}
             query={variantSearch}
             items={(page) => page.items}
             option={(variant) => ({
@@ -261,12 +275,12 @@ export function PriceListForm({
           />
           {prices.fields.length > 1 && (
             <Button className="justify-self-start max-md:hidden" onClick={() => setQuick(true)}>
-              Nhập nhanh
+              {t('Nhập nhanh')}
             </Button>
           )}
           {quick && (
             <SheetDialog
-              title="Nhập nhanh giá riêng"
+              title={t('Nhập nhanh giá riêng')}
               columns={priceColumns}
               rows={getValues('prices')}
               rowLabel={(row) => variantName(row.productTitle, row.title)}
@@ -286,13 +300,15 @@ export function PriceListForm({
               <table className="stacked-table w-full text-left text-sm md:min-w-[34rem]">
                 <thead className="text-xs text-muted-foreground">
                   <tr>
-                    {['Sản phẩm', 'Giá gốc', 'Từ số lượng', 'Giá'].map((heading) => (
-                      <th key={heading} scope="col" className="pr-3 pb-1.5 font-medium">
-                        {heading}
-                      </th>
-                    ))}
+                    {[t('Sản phẩm // one'), t('Giá gốc'), t('Từ số lượng'), t('Giá')].map(
+                      (heading) => (
+                        <th key={heading} scope="col" className="pr-3 pb-1.5 font-medium">
+                          {heading}
+                        </th>
+                      ),
+                    )}
                     <th scope="col">
-                      <span className="sr-only">Bỏ</span>
+                      <span className="sr-only">{t('Bỏ')}</span>
                     </th>
                   </tr>
                 </thead>

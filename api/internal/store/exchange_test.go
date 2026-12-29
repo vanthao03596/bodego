@@ -263,6 +263,16 @@ func TestReceiveExchangeAndRefundAtOnce(t *testing.T) {
 		t.Errorf("khuyến mãi: %s", got)
 	}
 	s.checkBooks(t)
+
+	s.exec(t, `UPDATE regional_setting SET language = 'en'`)
+	o = s.sell(t, 1, 1)
+	ret = must[int64](t)(s.CreateReturn(ctx, s.key(t), o.back(1, ExchangeItem{VariantID: 3, Quantity: 1, Discount: 10000}), 0))
+	if err := s.SendExchange(ctx, ret, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.row(t, `SELECT title FROM discount_application WHERE order_id = $1 ORDER BY index DESC LIMIT 1`, o.order); got != "Exchange discount" {
+		t.Errorf("khuyến mãi ở cửa hàng nói tiếng Anh: %s", got)
+	}
 }
 
 // Đã đền bù cho đơn thì đổi hàng không làm khách mất khoản đó.

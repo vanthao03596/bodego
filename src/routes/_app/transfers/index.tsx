@@ -5,6 +5,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { transfersResource } from '../../../features/transfers/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/transfers/')({
   loaderDeps: ({ search }) => search,
@@ -24,8 +25,8 @@ function TransfersResults() {
     <ListResults
       list="transfers"
       data={data}
-      caption="Chuyển kho"
-      noun="phiếu chuyển"
+      caption={t('Chuyển kho')}
+      noun={t('phiếu chuyển // noun')}
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}

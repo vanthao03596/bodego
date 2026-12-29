@@ -8,6 +8,7 @@ import type { Role } from '../features/roles/api'
 import { permissionGroups } from '../lib/auth/permissions'
 import type { Permission } from '../lib/auth/permissions'
 import type { SessionUser } from '../lib/auth/session'
+import type { Language } from '../lib/text'
 
 /*
  * Runs the real app (router, guards, cache, forms) against a small fake API.
@@ -15,6 +16,7 @@ import type { SessionUser } from '../lib/auth/session'
  */
 
 export const SESSION_KEY = 'shop-admin.user'
+export const LANGUAGE_KEY = 'shop-admin.language'
 
 export const ann: User = {
   id: 1,
@@ -49,6 +51,7 @@ export const staff = (
               permission.endsWith('.view') && !/^(costs|contacts|purchases)/.test(permission),
           )
         : every,
+  language: 'vi',
 })
 
 export const roles: Array<Role> = [
@@ -107,6 +110,8 @@ export function fakeApi() {
     requests: [] as Array<RecordedRequest>,
     /** Whose cookie the browser has. */
     signedIn: null as SessionUser | null,
+    /** What the login page is in for someone new. */
+    shopLanguage: 'vi' as Language,
     /** Emails another user already has: saving one gets a 409. */
     takenEmails: new Set<string>(),
     /** Paths that the person's role doesn't allow. */
@@ -184,8 +189,12 @@ export function fakeApi() {
       api.signedIn = null
       return new Response(null, { status: 204 })
     }
+    if (pathname === '/v1/language') return json({ language: api.shopLanguage })
     if (!api.signedIn) return problem(401, 'sign in first')
-    if (pathname === '/v1/me') return json(api.signedIn)
+    if (pathname === '/v1/me') {
+      if (method === 'PATCH') api.signedIn = { ...api.signedIn, ...(body as Partial<SessionUser>) }
+      return json(api.signedIn)
+    }
     if (api.forbidden.has(pathname)) return problem(403, 'Bạn không có quyền làm việc này.')
     const handler = api.on[`${method} ${pathname}`]
     if (handler) {
@@ -223,9 +232,10 @@ export function fakeApi() {
   return api
 }
 
-/** Loads the app at `path`, like opening it in a new tab. */
-export async function openApp(path: string) {
+/** Loads the app at `path`, like opening it in a new tab, where it was last read in `language`. */
+export async function openApp(path: string, language?: Language) {
   localStorage.clear()
+  if (language) localStorage.setItem(LANGUAGE_KEY, language)
   window.history.replaceState(null, '', path)
 
   // The session, router and query client are created when their modules load.
@@ -234,6 +244,7 @@ export async function openApp(path: string) {
   // and put its components, with their old session, into the new one.
   Reflect.deleteProperty(window, '__TSR_ROUTER__')
   const listen = vi.spyOn(window, 'addEventListener')
+  if (language) await (await import('../lib/text')).speak(language)
   const { router, queryClient } = await import('../router')
 
   // All tests in a file share one `window`. Close this "tab" completely, or it
@@ -246,6 +257,7 @@ export async function openApp(path: string) {
       window.removeEventListener(type, listener, options)
     }
     listen.mockRestore()
+    if (language) vi.resetModules() // The next file would get them, with the words of this language.
   })
 
   render(<RouterProvider router={router} />)

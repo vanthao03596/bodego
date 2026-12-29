@@ -12,6 +12,7 @@ import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 import { TemplateForm } from './-components/template-form'
+import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/categories_/$categoryId')({
   params: {
@@ -28,14 +29,14 @@ export const Route = createFileRoute('/_app/categories_/$categoryId')({
     return category
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.name ?? 'Danh mục', 'Danh mục') }],
+    meta: [{ title: pageTitle(loaderData?.name ?? t('Danh mục // one'), t('Danh mục')) }],
   }),
   pendingComponent: () => <RecordPending className="max-w-short" />,
   notFoundComponent: () => (
     <NotFoundPanel
-      title="Không tìm thấy danh mục"
-      description="Không có danh mục nào với mã này. Có thể nó đã bị xóa."
-      action={<ButtonLink to="/categories">Tất cả danh mục</ButtonLink>}
+      title={t('Không tìm thấy danh mục')}
+      description={t('Không có danh mục nào với mã này. Có thể nó đã bị xóa.')}
+      action={<ButtonLink to="/categories">{t('Tất cả danh mục')}</ButtonLink>}
     />
   ),
   component: CategoryPage,
@@ -52,11 +53,13 @@ function CategoryPage() {
       <RecordHeader
         back={
           <ButtonLink to="/categories" variant="ghost" size="sm" className="flush-l">
-            Tất cả danh mục
+            {t('Tất cả danh mục')}
           </ButtonLink>
         }
-        title={`Mẫu thông số: ${category.name}`}
-        description="Khi thêm sản phẩm vào danh mục này, form hiện sẵn các ô dưới đây. Khách thấy đúng thứ tự này trên trang bán hàng."
+        title={t('Mẫu thông số: {name}', { name: category.name })}
+        description={t(
+          'Khi thêm sản phẩm vào danh mục này, form hiện sẵn các ô dưới đây. Khách thấy đúng thứ tự này trên trang bán hàng.',
+        )}
       />
       <TemplateForm
         category={category}
@@ -66,7 +69,7 @@ function CategoryPage() {
           save.mutate(withSeen({ groups }, opened), {
             onSuccess: (saved) => {
               reset(saved)
-              toast.success(`Đã lưu mẫu thông số của ${saved.name}.`)
+              toast.success(t('Đã lưu mẫu thông số của {name}.', { name: saved.name }))
             },
           })
         }

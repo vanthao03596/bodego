@@ -16,6 +16,7 @@ import { usersResource } from '../../../features/users/api'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: ['createdAt'],
@@ -31,17 +32,12 @@ const search = createListSearch({
 })
 
 const staffQuery = usersResource.queries.list({ pageSize: 100, sort: 'name' })
-const capital = (text: string) => text[0].toUpperCase() + text.slice(1)
-const subjectLabels = Object.fromEntries(
-  Object.entries(activitySubjectLabels).map(([subject, label]) => [subject, capital(label)]),
-) as typeof activitySubjectLabels
-const actionLabels = { ...activityActionLabels, publish: 'Đăng bán tất cả' }
 
 export const Route = createFileRoute('/_app/activity')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
   loader: ({ context }) => deferQuery(context.queryClient, staffQuery),
-  head: () => ({ meta: [{ title: pageTitle('Nhật ký') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Nhật ký')) }] }),
   component: ActivityLayout,
 })
 
@@ -52,18 +48,20 @@ function ActivityLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Nhật ký"
-        description="Ai đã thêm, sửa, xóa hay xuất file. Lịch sử của đơn hàng và tồn kho nằm ở trang của từng đơn, từng sản phẩm trong kho."
+        title={t('Nhật ký')}
+        description={t(
+          'Ai đã thêm, sửa, xóa hay xuất file. Lịch sử của đơn hàng và tồn kho nằm ở trang của từng đơn, từng sản phẩm trong kho.',
+        )}
       />
       <ListToolbar
         list="activity"
         columns={columns}
-        placeholder="Tên sản phẩm, khách, vai trò..."
+        placeholder={t('Tên sản phẩm, khách, vai trò...')}
         filters={[actorId, action, subject, from ?? to]}
       >
         <RecordField
-          label="Nhân viên"
-          emptyLabel="Mọi nhân viên"
+          label={t('Nhân viên // one')}
+          emptyLabel={t('Mọi nhân viên')}
           options={staff?.items ?? []}
           value={actorId}
           onValueChange={(id) =>
@@ -74,22 +72,27 @@ function ActivityLayout() {
           }
         />
         <SelectFilter
-          label="Việc"
-          emptyLabel="Mọi việc"
+          label={t('Việc')}
+          emptyLabel={t('Mọi việc')}
           param="action"
           options={activityActions}
-          labels={actionLabels}
+          labels={activityActionLabels}
           value={action}
         />
         <SelectFilter
-          label="Ở đâu"
-          emptyLabel="Mọi mục"
+          label={t('Ở đâu')}
+          emptyLabel={t('Mọi mục')}
           param="subject"
           options={activitySubjects}
-          labels={subjectLabels}
+          labels={activitySubjectLabels}
           value={subject}
         />
-        <DateRangeFilter label="Ngày" params={{ from: 'from', to: 'to' }} from={from} to={to} />
+        <DateRangeFilter
+          label={t('Ngày')}
+          params={{ from: 'from', to: 'to' }}
+          from={from}
+          to={to}
+        />
       </ListToolbar>
       <Outlet />
     </div>

@@ -1,4 +1,5 @@
 import { strFromU8, unzipSync } from 'fflate'
+import { t } from './text'
 
 /** What's in a cell. A day is text as it's written here: 28/12/2026. */
 export type CellValue = string | number | boolean | null
@@ -58,7 +59,9 @@ export function readXlsx(data: Uint8Array): Array<Array<CellValue>> {
       filter: ({ name }) => name.endsWith('.xml') || name.endsWith('.rels'),
     })
   } catch {
-    throw new Error('Không đọc được file này. Hãy lưu lại từ Excel hoặc Google Sheets dạng .xlsx.')
+    throw new Error(
+      t('Không đọc được file này. Hãy lưu lại từ Excel hoặc Google Sheets dạng .xlsx.'),
+    )
   }
   const open = (path: string) => (path in files ? parse(strFromU8(files[path])) : null)
   const book = open('xl/workbook.xml')
@@ -73,7 +76,7 @@ export function readXlsx(data: Uint8Array): Array<Array<CellValue>> {
       .find((one) => one.getAttribute('Id') === link)
       ?.getAttribute('Target')
   const sheet = target ? open(pathOf(target)) : null
-  if (!sheet) throw new Error('Không đọc được file này. Hãy lưu lại dạng .xlsx rồi thử lại.')
+  if (!sheet) throw new Error(t('Không đọc được file này. Hãy lưu lại dạng .xlsx rồi thử lại.'))
 
   const shared = open('xl/sharedStrings.xml')
   const texts = shared ? all(shared, 'si').map(textOf) : []

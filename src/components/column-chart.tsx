@@ -5,6 +5,7 @@ import { useId, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 
 import { cn } from '../lib/utils'
+import { t } from '../lib/text'
 
 export interface ColumnDatum {
   key: string
@@ -165,7 +166,9 @@ export function ColumnChart({
           role="group"
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
-          aria-label={`${title}. Dùng phím mũi tên để đọc từng giá trị, Enter để xem đơn hàng.`}
+          aria-label={t('{title}. Dùng phím mũi tên để đọc từng giá trị, Enter để xem đơn hàng.', {
+            title,
+          })}
           aria-describedby={readoutId}
           onKeyDown={onKeyDown}
           onFocus={() => setActive((current) => current ?? data.length - 1)}
@@ -278,7 +281,7 @@ export function ColumnChart({
 
       {table && (
         <Collapsible className="mt-3">
-          <CollapsibleTrigger>Xem dạng bảng</CollapsibleTrigger>
+          <CollapsibleTrigger>{t('Xem dạng bảng')}</CollapsibleTrigger>
           <CollapsiblePanel className="mt-1 max-h-64 overflow-auto rounded-md border border-border">
             <table className="w-full text-left">
               <caption className="sr-only">{title}</caption>

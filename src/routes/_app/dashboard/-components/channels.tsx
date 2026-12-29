@@ -4,6 +4,7 @@ import type { DashboardSummary } from '../../../../features/dashboard/model'
 import { formatCount, formatShare } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
+import { t } from '../../../../lib/text'
 
 const route = getRouteApi('/_app/dashboard')
 
@@ -14,7 +15,7 @@ export function Channels({ channels }: { channels: DashboardSummary['channels'] 
   if (channels.length === 0) {
     return (
       <p className="px-card pt-3 pb-card text-sm text-muted-foreground">
-        Chưa bán được gì trong thời gian này.
+        {t('Chưa bán được gì trong thời gian này.')}
       </p>
     )
   }
@@ -27,7 +28,7 @@ export function Channels({ channels }: { channels: DashboardSummary['channels'] 
           <li key={id ?? 0} className={cn('py-2', others && 'opacity-60')}>
             <div className="flex justify-between gap-4">
               {id === null ? (
-                <span>Không rõ kênh</span>
+                <span>{t('Không rõ kênh')}</span>
               ) : (
                 <Link
                   from="/dashboard"
@@ -45,7 +46,10 @@ export function Channels({ channels }: { channels: DashboardSummary['channels'] 
               <div className="h-full rounded-full bg-chart" style={{ width: `${share * 100}%` }} />
             </div>
             <p className="mt-1 text-muted-foreground">
-              {formatShare(share)}, {formatCount(orders)} đơn
+              {t('{share}, {count} đơn', {
+                share: formatShare(share),
+                count: formatCount(orders),
+              })}
             </p>
           </li>
         )

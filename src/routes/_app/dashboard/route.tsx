@@ -39,6 +39,7 @@ import { Breakdown } from './-components/breakdown'
 import { Channels } from './-components/channels'
 import { StatTile } from './-components/stat-tile'
 import { Todo } from './-components/todo'
+import { t } from '../../../lib/text'
 
 const searchDefaults = {
   ...periodDefaults,
@@ -74,7 +75,7 @@ export const Route = createFileRoute('/_app/dashboard')({
       reports && loadQuery(queryClient, summaryQueryOptions),
     ])
   },
-  head: () => ({ meta: [{ title: pageTitle('Tổng quan') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Tổng quan')) }] }),
   pendingComponent: DashboardPending,
   component: DashboardPage,
 })
@@ -84,7 +85,7 @@ function DashboardPage() {
   const can = usePermissions()
   return (
     <div className="space-y-page">
-      <PageHeader title="Tổng quan" />
+      <PageHeader title={t('Tổng quan')} />
       <Todo todo={todo} />
       {can('reports.view') ? <Sales /> : can('orders.view') && <LatestOrders count={10} />}
     </div>
@@ -115,9 +116,12 @@ function Sales() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold">Tình hình bán hàng</h2>
+          <h2 className="text-base font-semibold">{t('Tình hình bán hàng')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {daysText(from, to)}, so với {daysText(previousFrom, previousTo)}
+            {t('{days}, so với {before}', {
+              days: daysText(from, to),
+              before: daysText(previousFrom, previousTo),
+            })}
           </p>
         </div>
         <PeriodPicker shown={summary} />
@@ -136,12 +140,12 @@ function Sales() {
             <div className="grid items-start gap-page md:grid-cols-2 md:*:only:col-span-2">
               {(channels.length > 1 || channelId !== undefined) && (
                 <Card>
-                  <CardHeader title="Theo kênh bán" />
+                  <CardHeader title={t('Theo kênh bán')} />
                   <Channels channels={channels} />
                 </Card>
               )}
               <Card>
-                <CardHeader title="Cần để mắt" />
+                <CardHeader title={t('Cần để mắt')} />
                 <Attention
                   summary={summary}
                   stock={todo.stock}
@@ -153,14 +157,14 @@ function Sales() {
           </div>
           <div className="min-w-0 space-y-page">
             <Card>
-              <CardHeader title="Doanh thu gồm những gì" />
+              <CardHeader title={t('Doanh thu gồm những gì')} />
               <Breakdown summary={summary} />
             </Card>
             <Card>
               <CardHeader
-                title="Bán chạy nhất"
+                title={t('Bán chạy nhất')}
                 actions={
-                  <SegmentedControl label="Xếp theo">
+                  <SegmentedControl label={t('Xếp theo')}>
                     {bestSellerOrders.map(
                       (by) =>
                         (by !== 'profit' || profit) && (
@@ -195,20 +199,26 @@ const metrics: Record<
   { label: string; title: string; format: (n: number) => string; tick: (n: number) => string }
 > = {
   sales: {
-    label: 'Doanh thu',
-    title: 'Doanh thu thuần',
+    label: t('Doanh thu'),
+    title: t('Doanh thu thuần'),
     format: formatMoney,
     tick: formatMoneyCompact,
   },
-  profit: { label: 'Lãi gộp', title: 'Lãi gộp', format: formatMoney, tick: formatMoneyCompact },
-  orders: { label: 'Số đơn', title: 'Số đơn', format: formatCount, tick: formatCountCompact },
+  profit: {
+    label: t('Lãi gộp'),
+    title: t('Lãi gộp'),
+    format: formatMoney,
+    tick: formatMoneyCompact,
+  },
+  orders: { label: t('Số đơn'), title: t('Số đơn'), format: formatCount, tick: formatCountCompact },
 }
 
 type Point = DashboardSummary['points'][number]
 
 /** How the chart calls a step: an hour, a day, a month or a part of one. */
 function pointNames({ date, until, hour }: Point) {
-  if (hour !== null) return { label: `${hour}h đến ${hour + 1}h`, axisLabel: `${hour}h` }
+  if (hour !== null)
+    return { label: t('{from}h đến {to}h', { from: hour, to: hour + 1 }), axisLabel: `${hour}h` }
   if (date === until) return { label: formatDayLong(date), axisLabel: formatDayShort(date) }
   return { label: daysText(date, until), axisLabel: formatMonth(date) }
 }
@@ -220,17 +230,17 @@ function SalesChart({ summary, metric }: { summary: DashboardSummary; metric: Da
   const { title, format, tick } = metrics[metric]
   const unit =
     points[0].hour !== null
-      ? 'Giờ'
+      ? t('Giờ')
       : points.some(({ date, until }) => date !== until)
-        ? 'Tháng'
-        : 'Ngày'
-  const chartTitle = `${title} theo ${unit.toLowerCase()}`
+        ? t('Tháng')
+        : t('Ngày // a unit')
+  const chartTitle = t('{title} theo {unit}', { title, unit: unit.toLowerCase() })
   return (
     <Card>
       <CardHeader
         title={chartTitle}
         actions={
-          <SegmentedControl label="Biểu đồ">
+          <SegmentedControl label={t('Biểu đồ')}>
             {dashboardMetrics.map(
               (one) =>
                 (one !== 'profit' || profit) && (
@@ -250,7 +260,10 @@ function SalesChart({ summary, metric }: { summary: DashboardSummary; metric: Da
       />
       <ColumnChart
         title={chartTitle}
-        series={{ value: 'Kỳ này', previous: compare === 'year' ? 'Năm trước' : 'Kỳ trước' }}
+        series={{
+          value: t('Kỳ này'),
+          previous: compare === 'year' ? t('Năm trước') : t('Kỳ trước'),
+        }}
         pointLabel={unit}
         data={points.map((point) => {
           const { label, axisLabel } = pointNames(point)
@@ -261,7 +274,10 @@ function SalesChart({ summary, metric }: { summary: DashboardSummary; metric: Da
           }
           return {
             key: `${point.date} ${point.hour}`,
-            label: metric === 'orders' ? label : `${label}, ${formatCount(point.orders)} đơn hàng`,
+            label:
+              metric === 'orders'
+                ? label
+                : t('{name}, {count} đơn hàng', { name: label, count: formatCount(point.orders) }),
             axisLabel,
             value: point[metric] ?? 0,
             previous: previous[metric] ?? 0,
@@ -278,7 +294,7 @@ function SalesChart({ summary, metric }: { summary: DashboardSummary; metric: Da
 function KpiGrid({ summary }: { summary: DashboardSummary }) {
   const { compare } = Route.useSearch()
   const ordersBetween = useOrdersBetween()
-  const comparison = compare === 'year' ? 'so với năm trước' : 'so với kỳ trước'
+  const comparison = compare === 'year' ? t('so với năm trước') : t('so với kỳ trước')
   const { sales, orders, returning, profit, from, to } = summary
   const average = (period: 'current' | 'previous') =>
     orders[period] === 0 ? 0 : Math.round(sales[period] / orders[period])
@@ -298,7 +314,7 @@ function KpiGrid({ summary }: { summary: DashboardSummary }) {
       )}
     >
       <StatTile
-        label="Doanh thu thuần"
+        label={t('Doanh thu thuần')}
         value={formatMoney(sales.current)}
         change={sales}
         comparison={comparison}
@@ -306,29 +322,32 @@ function KpiGrid({ summary }: { summary: DashboardSummary }) {
       />
       {profit && (
         <StatTile
-          label="Lãi gộp"
+          label={t('Lãi gộp')}
           value={formatMoney(profit.current)}
           change={profit}
           comparison={comparison}
         />
       )}
       <StatTile
-        label="Đơn hàng"
+        label={t('Đơn hàng')}
         value={formatCount(orders.current)}
         change={orders}
         comparison={comparison}
         link={link}
       />
       <StatTile
-        label="Giá trị đơn trung bình"
+        label={t('Giá trị đơn trung bình')}
         value={formatMoney(averages.current)}
         change={averages}
         comparison={comparison}
       />
       <StatTile
-        label="Khách mua lại"
+        label={t('Khách mua lại')}
         value={returning.of.current === 0 ? '–' : formatShare(shares.current)}
-        hint={`${formatCount(returning.count.current)} trong ${formatCount(returning.of.current)} khách`}
+        hint={t('{count} trong {total} khách', {
+          count: formatCount(returning.count.current),
+          total: formatCount(returning.of.current),
+        })}
         // Without customers on either side there's no share to compare.
         change={returning.of.current > 0 && returning.of.previous > 0 ? shares : undefined}
         formatChange={formatPoints}
@@ -340,7 +359,7 @@ function KpiGrid({ summary }: { summary: DashboardSummary }) {
 
 function DashboardPending() {
   return (
-    <div className="space-y-page" role="status" aria-label="Đang tải trang tổng quan">
+    <div className="space-y-page" role="status" aria-label={t('Đang tải trang tổng quan')}>
       <div className="space-y-2">
         <Skeleton className="h-8 w-40" />
       </div>

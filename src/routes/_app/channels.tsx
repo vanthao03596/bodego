@@ -21,12 +21,13 @@ import { formatCount } from '../../lib/format'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
 import { errorMessage } from '../../lib/utils'
+import { t } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/channels')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allChannelsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle('Kênh bán hàng') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Kênh bán hàng')) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: ChannelsPage,
 })
@@ -36,26 +37,31 @@ function ChannelsPage() {
   return (
     <SimpleList
       needs={{ edit: 'settings.edit', remove: 'settings.edit' }}
-      title="Kênh bán hàng"
-      description="Nơi bạn bán hàng. Trang của từng sản phẩm cho biết sản phẩm bán trên kênh nào."
-      noun="kênh"
+      title={t('Kênh bán hàng')}
+      description={t(
+        'Nơi bạn bán hàng. Trang của từng sản phẩm cho biết sản phẩm bán trên kênh nào.',
+      )}
+      noun={t('kênh // noun')}
       rows={data.items}
       columns={[
         {
           id: 'name',
-          header: 'Tên',
+          header: t('Tên'),
           cell: ({ name }) => <span className="font-medium">{name}</span>,
         },
         {
           id: 'productCount',
-          header: 'Sản phẩm đang bán',
+          header: t('Sản phẩm đang bán'),
           cell: (channel) => (
             <span className="inline-flex items-center gap-3">
               <AreaLink
                 needs="products.view"
                 to="/products"
                 search={{ channelId: channel.id, status: ['active'] }}
-                aria-label={`${formatCount(channel.productCount)} sản phẩm trên ${channel.name}`}
+                aria-label={t('{count} sản phẩm trên {name}', {
+                  count: formatCount(channel.productCount),
+                  name: channel.name,
+                })}
               >
                 {formatCount(channel.productCount)}
               </AreaLink>
@@ -65,7 +71,9 @@ function ChannelsPage() {
         },
       ]}
       remove={channelsResource.mutations.remove}
-      deleteDescription="Bảng giá của kênh này sẽ không còn áp dụng. Không xóa được kênh đã có đơn hàng."
+      deleteDescription={t(
+        'Bảng giá của kênh này sẽ không còn áp dụng. Không xóa được kênh đã có đơn hàng.',
+      )}
       form={(channel, onClose) => <ChannelDialog channel={channel} onClose={onClose} />}
     />
   )
@@ -78,17 +86,22 @@ function PublishAllButton({ channel }: { channel: Channel }) {
     <Button
       size="sm"
       variant="ghost"
-      aria-label={`Thêm mọi sản phẩm đang bán vào ${channel.name}`}
+      aria-label={t('Thêm mọi sản phẩm đang bán vào {name}', { name: channel.name })}
       disabled={publish.isPending}
       onClick={() =>
         publish.mutate(undefined, {
           onSuccess: ({ productCount }) =>
-            toast.success(`${formatCount(productCount)} sản phẩm đang bán trên ${channel.name}.`),
+            toast.success(
+              t('{count} sản phẩm đang bán trên {name}.', {
+                count: formatCount(productCount),
+                name: channel.name,
+              }),
+            ),
           onError: (error) => toast.error(errorMessage(error)),
         })
       }
     >
-      Thêm tất cả
+      {t('Thêm tất cả')}
     </Button>
   )
 }
@@ -100,7 +113,7 @@ function ChannelDialog({ channel, onClose }: { channel: Channel | null; onClose:
   const done = {
     onSuccess: ({ name }: Channel) => {
       onClose()
-      toast.success(`Đã lưu ${name}.`)
+      toast.success(t('Đã lưu {name}.', { name }))
     },
   }
   const {
@@ -117,8 +130,8 @@ function ChannelDialog({ channel, onClose }: { channel: Channel | null; onClose:
 
   return (
     <FormDialog
-      title={channel ? 'Sửa kênh' : 'Thêm kênh'}
-      submitLabel="Lưu"
+      title={channel ? t('Sửa kênh') : t('Thêm kênh')}
+      submitLabel={t('Lưu')}
       pending={save.isPending}
       error={save.error}
       disabled={!isDirty}
@@ -126,7 +139,7 @@ function ChannelDialog({ channel, onClose }: { channel: Channel | null; onClose:
       onClose={onClose}
     >
       <TextField
-        label="Tên"
+        label={t('Tên')}
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}

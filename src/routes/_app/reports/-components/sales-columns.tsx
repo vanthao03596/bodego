@@ -8,6 +8,7 @@ import { margin } from '../../../../features/reports/model'
 import type { SalesGroup, SalesRow, SalesSortKey } from '../../../../features/reports/model'
 import { formatCount, formatShare } from '../../../../lib/format'
 import { amountCell, formatMoney } from '../../../../lib/money'
+import { t } from '../../../../lib/text'
 
 interface ColumnOptions {
   by: SalesGroup
@@ -37,8 +38,8 @@ export function salesColumns({ by, ordersOf, costs }: ColumnOptions) {
       value:
         by === 'variant'
           ? {
-              'Sản phẩm': (row) => subjectName(by, row),
-              'Phân loại': ({ variant }) => variant,
+              [t('Sản phẩm // one')]: (row) => subjectName(by, row),
+              [t('Phân loại')]: ({ variant }) => variant,
               SKU: ({ sku }) => sku,
             }
           : (row) => subjectName(by, row),
@@ -54,34 +55,36 @@ export function salesColumns({ by, ordersOf, costs }: ColumnOptions) {
         )
       },
     },
-    count('orders', 'Đơn'),
-    count('quantity', 'Đã đặt'),
-    { ...count('returned', 'Trả, bỏ'), startsHidden: true },
-    amount('goods', 'Tiền hàng', ({ goods }) => goods),
-    amount('discounts', 'Giảm giá', ({ discounts }) => minus(discounts)),
-    amount('returns', 'Tiền hàng trả', ({ returns }) => minus(returns)),
-    amount('sales', 'Doanh thu thuần', ({ sales }) => sales, { phone: 'aside' }),
-    amount('previousSales', 'So kỳ trước', ({ previousSales }) => previousSales, {
-      value: { 'Doanh thu kỳ trước': ({ previousSales }) => amountCell(previousSales) },
+    count('orders', t('Đơn')),
+    count('quantity', t('Đã đặt')),
+    { ...count('returned', t('Trả, bỏ')), startsHidden: true },
+    amount('goods', t('Tiền hàng // in reports'), ({ goods }) => goods),
+    amount('discounts', t('Giảm giá'), ({ discounts }) => minus(discounts)),
+    amount('returns', t('Tiền hàng trả'), ({ returns }) => minus(returns)),
+    amount('sales', t('Doanh thu thuần'), ({ sales }) => sales, { phone: 'aside' }),
+    amount('previousSales', t('So kỳ trước'), ({ previousSales }) => previousSales, {
+      value: { [t('Doanh thu kỳ trước')]: ({ previousSales }) => amountCell(previousSales) },
       cell: ({ sales, previousSales }) => <Change current={sales} previous={previousSales} />,
     }),
   ]
   if (costs) {
     columns.push(
-      amount('cost', 'Giá vốn', ({ cost }) => cost, { startsHidden: true }),
-      amount('profit', 'Lãi gộp', ({ profit }) => profit, {
+      amount('cost', t('Giá vốn'), ({ cost }) => cost, { startsHidden: true }),
+      amount('profit', t('Lãi gộp'), ({ profit }) => profit, {
         cell: ({ profit, unknownCost }) => (
           <>
             {formatMoney(profit ?? 0)}
             {Boolean(unknownCost) && (
               <span className="block text-xs font-normal text-warning">
-                thiếu giá vốn {formatCount(unknownCost ?? 0)} đơn
+                {t('thiếu giá vốn {count} đơn', {
+                  count: formatCount(unknownCost ?? 0),
+                })}
               </span>
             )}
           </>
         ),
       }),
-      amount('margin', 'Tỷ suất', margin, {
+      amount('margin', t('Tỷ suất'), margin, {
         value: (row) => {
           const share = margin(row)
           return share === null ? null : formatShare(share)

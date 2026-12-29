@@ -28,6 +28,7 @@ import {
 } from '../../../../features/orders/model'
 import { lineName } from '../../../../features/orders/draft'
 import type { CancelReason, Gateway, Order } from '../../../../features/orders/model'
+import { t } from '../../../../lib/text'
 
 /*
  * One dialog per thing that can be done to an order. They only collect the
@@ -58,8 +59,8 @@ export function PayDialog({ order, onClose }: DialogProps) {
   const pay = useMutation(orderActions.pay(order.id))
   return (
     <FormDialog
-      title="Ghi nhận thanh toán"
-      submitLabel="Ghi nhận thanh toán"
+      title={t('Ghi nhận thanh toán')}
+      submitLabel={t('Ghi nhận thanh toán')}
       needsPerson
       pending={pay.isPending}
       error={pay.error}
@@ -67,21 +68,24 @@ export function PayDialog({ order, onClose }: DialogProps) {
       onSubmit={() =>
         pay.mutate(
           { key, amount, gateway },
-          closeWith(onClose, `Đã ghi nhận thanh toán ${formatMoney(amount)}.`),
+          closeWith(
+            onClose,
+            t('Đã ghi nhận thanh toán {amount}.', { amount: formatMoney(amount) }),
+          ),
         )
       }
       onClose={onClose}
     >
       <p className="text-sm text-muted-foreground">
-        Dành cho tiền bạn đã nhận bên ngoài hệ thống. Khách không bị trừ tiền.
+        {t('Dành cho tiền bạn đã nhận bên ngoài hệ thống. Khách không bị trừ tiền.')}
       </p>
       <NumberField
-        label="Số tiền"
-        hint={`Còn phải thu ${formatMoney(-order.balance)}.`}
+        label={t('Số tiền')}
+        hint={t('Còn phải thu {amount}.', { amount: formatMoney(-order.balance) })}
         {...field}
       />
       <ChoiceField
-        label="Hình thức"
+        label={t('Hình thức')}
         options={gateways}
         labels={gatewayLabels}
         value={gateway}
@@ -116,18 +120,21 @@ export function ShipDialog({
     <FormDialog
       title={
         delivered
-          ? `Giao từ ${shipment.location}`
+          ? t('Giao từ {location}', { location: shipment.location })
           : shipment.deliveryMethod === 'pickup'
-            ? `Giao cho khách tại ${shipment.location}`
-            : 'Giao cho khách'
+            ? t('Giao cho khách tại {location}', { location: shipment.location })
+            : t('Giao cho khách')
       }
       submitLabel={
         // Less than everything has to stand out: it's what a mistake looks like too.
         quantities.counting && quantities.count < quantities.total
-          ? `Giao ${formatCount(quantities.count)}/${formatCount(quantities.total)} món`
+          ? t('Giao {count}/{total} món', {
+              count: formatCount(quantities.count),
+              total: formatCount(quantities.total),
+            })
           : delivered
-            ? 'Xác nhận đã gửi'
-            : 'Xác nhận hoàn tất'
+            ? t('Xác nhận đã gửi')
+            : t('Xác nhận hoàn tất')
       }
       wide
       pending={ship.isPending}
@@ -149,7 +156,7 @@ export function ShipDialog({
             onSuccess: () => {
               if (delivered) rememberCarrier(carrier.trim())
               onClose()
-              toast.success(delivered ? 'Đã xác nhận gửi hàng.' : 'Đã xác nhận hoàn tất.')
+              toast.success(delivered ? t('Đã xác nhận gửi hàng.') : t('Đã xác nhận hoàn tất.'))
             },
           },
         )
@@ -161,13 +168,13 @@ export function ShipDialog({
       {delivered && (
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
-            label="Đơn vị vận chuyển"
+            label={t('Đơn vị vận chuyển')}
             maxLength={100}
             value={carrier}
             onChange={(event) => setCarrier(event.target.value)}
           />
           <TextField
-            label="Mã vận đơn"
+            label={t('Mã vận đơn')}
             autoComplete="off"
             maxLength={100}
             value={trackingNumber}
@@ -188,8 +195,8 @@ export function AddDialog({ order, onClose }: DialogProps) {
   const add = useMutation(orderActions.addItem(order.id))
   return (
     <FormDialog
-      title="Thêm sản phẩm"
-      submitLabel="Thêm sản phẩm"
+      title={t('Thêm sản phẩm')}
+      submitLabel={t('Thêm sản phẩm')}
       wide
       pending={add.isPending}
       error={add.error}
@@ -198,14 +205,15 @@ export function AddDialog({ order, onClose }: DialogProps) {
         variant &&
         add.mutate(
           { key, variantId: variant.id, quantity },
-          closeWith(onClose, 'Đã thêm sản phẩm.'),
+          closeWith(onClose, t('Đã thêm sản phẩm.')),
         )
       }
       onClose={onClose}
     >
       <p className="text-sm text-muted-foreground">
-        Tính theo giá hôm nay của khách này, không áp dụng khuyến mãi. Tổng tiền sẽ tăng, phần chưa
-        trả hiện trong mục Thanh toán.
+        {t(
+          'Tính theo giá hôm nay của khách này, không áp dụng khuyến mãi. Tổng tiền sẽ tăng, phần chưa trả hiện trong mục Thanh toán.',
+        )}
       </p>
       {variant ? (
         <PickedList
@@ -218,8 +226,8 @@ export function AddDialog({ order, onClose }: DialogProps) {
         />
       ) : (
         <SearchPicker
-          label="Sản phẩm"
-          placeholder="Tên hoặc SKU"
+          label={t('Sản phẩm // one')}
+          placeholder={t('Tên hoặc SKU')}
           query={(q) => variantSearch(q, order.channelId)}
           items={({ items }) => items}
           option={(found) => ({
@@ -231,16 +239,16 @@ export function AddDialog({ order, onClose }: DialogProps) {
                 {found.color && <Swatch color={found.color} />}
               </>
             ),
-            detail: `${formatMoney(found.price)}${found.tracked ? `, còn ${formatCount(found.available)}` : ''}`,
+            detail: `${formatMoney(found.price)}${found.tracked ? t(', còn {count}', { count: formatCount(found.available) }) : ''}`,
           })}
           onPick={setVariant}
         />
       )}
       <NumberField
-        label="Số lượng"
+        label={t('Số lượng')}
         value={text}
         onValueChange={setText}
-        error={valid ? undefined : 'Nhập số lượng.'}
+        error={valid ? undefined : t('Nhập số lượng.')}
       />
     </FormDialog>
   )
@@ -256,26 +264,26 @@ export function TrackingDialog({
   const save = useMutation(updateTracking(order.id, parcel.id))
   return (
     <FormDialog
-      title={`Vận đơn của ${parcel.name}`}
-      submitLabel="Lưu"
+      title={t('Vận đơn của {name}', { name: parcel.name })}
+      submitLabel={t('Lưu')}
       pending={save.isPending}
       error={save.error}
       onSubmit={() =>
         save.mutate(
           { carrier: carrier.trim(), trackingNumber: trackingNumber.trim() },
-          closeWith(onClose, 'Đã lưu vận đơn.'),
+          closeWith(onClose, t('Đã lưu vận đơn.')),
         )
       }
       onClose={onClose}
     >
       <TextField
-        label="Đơn vị vận chuyển"
+        label={t('Đơn vị vận chuyển')}
         maxLength={100}
         value={carrier}
         onChange={(event) => setCarrier(event.target.value)}
       />
       <TextField
-        label="Mã vận đơn"
+        label={t('Mã vận đơn')}
         autoComplete="off"
         maxLength={100}
         value={trackingNumber}
@@ -294,23 +302,30 @@ export function ApproveDialog({
   const approve = useMutation(orderActions.approveReturn(order.id, record.id))
   return (
     <FormDialog
-      title={`Duyệt ${record.name}?`}
-      submitLabel="Duyệt"
+      title={t('Duyệt {name}?', { name: record.name })}
+      submitLabel={t('Duyệt')}
       pending={approve.isPending}
       error={approve.error}
       disabled={Number.isNaN(amount)}
       onSubmit={() =>
-        approve.mutate({ shippingFee: amount }, closeWith(onClose, `Đã duyệt ${record.name}.`))
+        approve.mutate(
+          { shippingFee: amount },
+          closeWith(onClose, t('Đã duyệt {name}.', { name: record.name })),
+        )
       }
       onClose={onClose}
     >
       <p className="text-sm text-muted-foreground">
         {record.exchange.length > 0
-          ? 'Hàng đổi được giữ ngay cho khách. Khi hàng cũ về, bấm Nhận hàng để gửi hàng đổi.'
-          : 'Khi hàng về, bấm Nhận hàng để hoàn tiền cho khách.'}
-        {record.online && ' Khách xem được phiếu và phí gửi trả ở trang đơn hàng.'}
+          ? t('Hàng đổi được giữ ngay cho khách. Khi hàng cũ về, bấm Nhận hàng để gửi hàng đổi.')
+          : t('Khi hàng về, bấm Nhận hàng để hoàn tiền cho khách.')}
+        {record.online && ` ${t('Khách xem được phiếu và phí gửi trả ở trang đơn hàng.')}`}
       </p>
-      <NumberField label="Phí gửi trả khách chịu" hint="Trừ vào tiền hàng trả." {...field} />
+      <NumberField
+        label={t('Phí gửi trả khách chịu')}
+        hint={t('Trừ vào tiền hàng trả.')}
+        {...field}
+      />
     </FormDialog>
   )
 }
@@ -324,23 +339,26 @@ export function DeclineDialog({
   const decline = useMutation(orderActions.declineReturn(order.id, record.id))
   return (
     <FormDialog
-      title={`Từ chối ${record.name}?`}
-      submitLabel="Từ chối"
+      title={t('Từ chối {name}?', { name: record.name })}
+      submitLabel={t('Từ chối')}
       danger
       pending={decline.isPending}
       error={decline.error}
       onSubmit={() =>
-        decline.mutate({ reason: reason.trim() }, closeWith(onClose, `Đã từ chối ${record.name}.`))
+        decline.mutate(
+          { reason: reason.trim() },
+          closeWith(onClose, t('Đã từ chối {name}.', { name: record.name })),
+        )
       }
       onClose={onClose}
     >
       <TextField
-        label="Lý do"
+        label={t('Lý do')}
         maxLength={500}
         hint={
           record.online
-            ? 'Khách đọc được lý do này ở trang đơn hàng.'
-            : 'Chỉ để lưu nội bộ, không gửi cho khách.'
+            ? t('Khách đọc được lý do này ở trang đơn hàng.')
+            : t('Chỉ để lưu nội bộ, không gửi cho khách.')
         }
         value={reason}
         onChange={(event) => setReason(event.target.value)}
@@ -367,8 +385,8 @@ export function RemoveDialog({ order, onClose }: DialogProps) {
   const remove = useMutation(orderActions.removeItems(order.id))
   return (
     <FormDialog
-      title="Bớt sản phẩm"
-      submitLabel="Bớt sản phẩm"
+      title={t('Bớt sản phẩm')}
+      submitLabel={t('Bớt sản phẩm')}
       danger
       wide
       pending={remove.isPending}
@@ -385,18 +403,19 @@ export function RemoveDialog({ order, onClose }: DialogProps) {
             restock,
             reason,
           },
-          closeWith(onClose, 'Đã bớt sản phẩm.'),
+          closeWith(onClose, t('Đã bớt sản phẩm.')),
         )
       }
       onClose={onClose}
     >
       <p className="text-sm text-muted-foreground">
-        Chỉ bớt được sản phẩm chưa giao. Tổng tiền giảm theo; nếu khách đã trả tiền, bạn sẽ phải
-        hoàn phần chênh lệch.
+        {t(
+          'Chỉ bớt được sản phẩm chưa giao. Tổng tiền giảm theo; nếu khách đã trả tiền, bạn sẽ phải hoàn phần chênh lệch.',
+        )}
       </p>
       <Quantities quantities={quantities} />
       <ChoiceField
-        label="Lý do"
+        label={t('Lý do')}
         options={cancelReasons}
         labels={cancelReasonLabels}
         value={reason}
@@ -416,8 +435,8 @@ function RestockField({
 }) {
   return (
     <CheckboxField
-      label="Trả sản phẩm về kho"
-      hint="Bỏ chọn nếu hàng bị hỏng hoặc mất."
+      label={t('Trả sản phẩm về kho')}
+      hint={t('Bỏ chọn nếu hàng bị hỏng hoặc mất.')}
       checked={checked}
       onCheckedChange={onChange}
     />
@@ -431,25 +450,28 @@ export function CancelDialog({ order, onClose }: DialogProps) {
   const cancel = useMutation(orderActions.cancel(order.id))
   return (
     <FormDialog
-      title={`Hủy đơn ${order.number}?`}
-      submitLabel="Hủy đơn"
+      title={t('Hủy đơn {number}?', { number: order.number })}
+      submitLabel={t('Hủy đơn')}
       danger
       pending={cancel.isPending}
       error={cancel.error}
       onSubmit={() =>
-        cancel.mutate({ reason, restock }, closeWith(onClose, `Đã hủy đơn ${order.number}.`))
+        cancel.mutate(
+          { reason, restock },
+          closeWith(onClose, t('Đã hủy đơn {number}.', { number: order.number })),
+        )
       }
       onClose={onClose}
     >
       <p className="text-sm text-muted-foreground">
         {online
-          ? `Khách đã trả tiền qua ${online.gateway}. Hủy xong, hãy bấm Hoàn tiền để trả lại. `
+          ? `${t('Khách đã trả tiền qua {gateway}. Hủy xong, hãy bấm Hoàn tiền để trả lại.', { gateway: online.gateway })} `
           : order.paid > order.refunded &&
-            'Khách đã trả tiền. Hãy trả lại tiền riêng rồi bấm Hoàn tiền để ghi nhận. '}
-        Không thể hoàn tác thao tác này.
+            `${t('Khách đã trả tiền. Hãy trả lại tiền riêng rồi bấm Hoàn tiền để ghi nhận.')} `}
+        {t('Không thể hoàn tác thao tác này.')}
       </p>
       <ChoiceField
-        label="Lý do"
+        label={t('Lý do')}
         options={cancelReasons}
         labels={cancelReasonLabels}
         value={reason}
@@ -465,7 +487,7 @@ export function useOnlineMoney(order: Order) {
   const { data } = useQuery(gatewayQuery)
   const amount = data?.name ? paidThrough(order, data.name) : 0
   if (!data || amount <= 0) return undefined
-  const gateway = data.name === 'fake' ? 'Cổng thử' : gatewayName(data.name)
+  const gateway = data.name === 'fake' ? t('Cổng thử') : gatewayName(data.name)
   return { gateway, amount, mixed: amount < order.paid - order.refunded }
 }
 
@@ -482,8 +504,12 @@ export function RefundDialog({ order, onClose }: DialogProps) {
   const less = amount > 0 && amount < owed
   return (
     <FormDialog
-      title={online ? 'Hoàn tiền' : 'Ghi nhận hoàn tiền'}
-      submitLabel={through ? `Hoàn tiền qua ${online.gateway}` : 'Ghi nhận hoàn tiền'}
+      title={online ? t('Hoàn tiền') : t('Ghi nhận hoàn tiền')}
+      submitLabel={
+        through
+          ? t('Hoàn tiền qua {gateway}', { gateway: online.gateway })
+          : t('Ghi nhận hoàn tiền')
+      }
       needsPerson
       pending={refund.isPending}
       error={refund.error}
@@ -500,8 +526,8 @@ export function RefundDialog({ order, onClose }: DialogProps) {
           closeWith(
             onClose,
             through
-              ? `Đã hoàn ${formatMoney(amount)} cho khách.`
-              : `Đã ghi nhận hoàn ${formatMoney(amount)}.`,
+              ? t('Đã hoàn {amount} cho khách.', { amount: formatMoney(amount) })
+              : t('Đã ghi nhận hoàn {amount}.', { amount: formatMoney(amount) }),
           ),
         )
       }
@@ -509,38 +535,43 @@ export function RefundDialog({ order, onClose }: DialogProps) {
     >
       <p className="text-sm text-muted-foreground">
         {through
-          ? `${online.gateway} chuyển trả khách ngay khi bạn bấm. Tiền về thẻ của khách sau khoảng 5 đến 10 ngày làm việc.`
-          : 'Dành cho tiền bạn đã trả lại bên ngoài hệ thống. Hệ thống không chuyển tiền.'}
+          ? t(
+              '{gateway} chuyển trả khách ngay khi bạn bấm. Tiền về thẻ của khách sau khoảng 5 đến 10 ngày làm việc.',
+              { gateway: online.gateway },
+            )
+          : t('Dành cho tiền bạn đã trả lại bên ngoài hệ thống. Hệ thống không chuyển tiền.')}
         {through &&
           online.mixed &&
-          ` Khách trả ${formatMoney(online.amount)} qua ${online.gateway}, phần còn lại bạn tự trả.`}
+          ` ${t('Khách trả {amount} qua {gateway}, phần còn lại bạn tự trả.', { amount: formatMoney(online.amount), gateway: online.gateway })}`}
       </p>
       <TextField
-        label="Số tiền"
+        label={t('Số tiền')}
         hint={
           owed > 0
-            ? `Bạn cần hoàn cho khách ${formatMoney(owed)}.`
-            : 'Bạn không nợ khách khoản nào. Khoản này là hỗ trợ thêm cho khách.'
+            ? t('Bạn cần hoàn cho khách {amount}.', { amount: formatMoney(owed) })
+            : t('Bạn không nợ khách khoản nào. Khoản này là hỗ trợ thêm cho khách.')
         }
         {...field}
       />
       {online && (
         <CheckboxField
-          label="Tôi đã trả lại bằng cách khác"
-          hint={`Ví dụ bằng tiền mặt. ${online.gateway} sẽ không chuyển tiền nữa.`}
+          label={t('Tôi đã trả lại bằng cách khác')}
+          hint={t('Ví dụ bằng tiền mặt. {gateway} sẽ không chuyển tiền nữa.', {
+            gateway: online.gateway,
+          })}
           checked={outside}
           onCheckedChange={setOutside}
         />
       )}
       {less && (
         <CheckboxField
-          label={`Không hoàn ${formatMoney(owed - amount)} còn lại nữa`}
+          label={t('Không hoàn {amount} còn lại nữa', { amount: formatMoney(owed - amount) })}
           checked={settle}
           onCheckedChange={setSettle}
         />
       )}
       <TextField
-        label="Lý do"
+        label={t('Lý do')}
         maxLength={500}
         value={reason}
         onChange={(event) => setReason(event.target.value)}

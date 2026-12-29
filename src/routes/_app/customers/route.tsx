@@ -18,6 +18,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
+import { t } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: customerSortKeys,
@@ -33,7 +34,7 @@ export const Route = createFileRoute('/_app/customers')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, state: [] })] },
   loader: ({ context }) => deferQuery(context.queryClient, allGroupsQuery),
-  head: () => ({ meta: [{ title: pageTitle('Khách hàng') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Khách hàng')) }] }),
   component: CustomersLayout,
 })
 
@@ -45,12 +46,12 @@ function CustomersLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Khách hàng"
+        title={t('Khách hàng')}
         actions={
           canEdit && (
             <ButtonLink to="/customers/new" variant="primary">
               <PlusIcon />
-              Thêm khách hàng
+              {t('Thêm khách hàng')}
             </ButtonLink>
           )
         }
@@ -58,20 +59,20 @@ function CustomersLayout() {
       <ListToolbar
         list="customers"
         columns={columns}
-        file={{ name: 'khach-hang', rows: customersResource.api.export }}
-        placeholder="Tên, email hoặc số điện thoại"
+        file={{ name: t('khach-hang'), rows: customersResource.api.export }}
+        placeholder={t('Tên, email hoặc số điện thoại')}
         filters={[state, groupId]}
       >
         <FilterChips
-          label="Tài khoản"
+          label={t('Tài khoản')}
           param="state"
           options={customerStates}
           labels={customerStateLabels}
           value={state}
         />
         <RecordField
-          label="Nhóm"
-          emptyLabel="Tất cả nhóm"
+          label={t('Nhóm')}
+          emptyLabel={t('Tất cả nhóm')}
           options={groups?.items ?? []}
           value={groupId}
           onValueChange={(id) =>

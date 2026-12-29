@@ -20,6 +20,7 @@ import type {
   CustomerInput,
 } from '../../../../features/customers/model'
 import { nameFields } from '../../../../features/customers/name-fields'
+import { t } from '../../../../lib/text'
 
 interface CustomerFormProps {
   values: Values
@@ -64,7 +65,7 @@ export function CustomerForm({
         className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
       >
         <div className="min-w-0 space-y-page">
-          <FormSection title="Liên hệ">
+          <FormSection title={t('Liên hệ')}>
             <div className="grid gap-4 sm:grid-cols-2">
               {nameFields().map(({ part, label }) => (
                 <TextField
@@ -83,7 +84,7 @@ export function CustomerForm({
                 {...register('email')}
               />
               <TextField
-                label="Số điện thoại"
+                label={t('Số điện thoại')}
                 type="tel"
                 autoComplete="off"
                 error={errors.phone?.message}
@@ -91,9 +92,10 @@ export function CustomerForm({
               />
             </div>
           </FormSection>
-          <FormSection title="Địa chỉ" description="Đơn mới dùng sẵn địa chỉ mặc định.">
+          <FormSection title={t('Địa chỉ')} description={t('Đơn mới dùng sẵn địa chỉ mặc định.')}>
             {addresses.fields.map((address, index) => {
-              const name = index === 0 ? 'Địa chỉ mặc định' : `Địa chỉ ${index + 1}`
+              const name =
+                index === 0 ? t('Địa chỉ mặc định') : t('Địa chỉ {number}', { number: index + 1 })
               return (
                 <fieldset
                   key={address.key}
@@ -104,14 +106,14 @@ export function CustomerForm({
                     <p className="flex-1 text-sm font-medium">{name}</p>
                     {index > 0 && (
                       <Button size="sm" variant="ghost" onClick={() => addresses.move(index, 0)}>
-                        Đặt làm mặc định
+                        {t('Đặt làm mặc định')}
                       </Button>
                     )}
                     {addresses.fields.length > 1 && (
                       <Button
                         size="sm"
                         variant="ghost"
-                        aria-label={`Bỏ ${name.toLowerCase()}`}
+                        aria-label={t('Bỏ {name}', { name: name.toLowerCase() })}
                         onClick={() => addresses.remove(index)}
                       >
                         <CloseIcon />
@@ -138,18 +140,18 @@ export function CustomerForm({
               onClick={() => addresses.append(toAddressForm(null))}
             >
               <PlusIcon />
-              Thêm địa chỉ
+              {t('Thêm địa chỉ')}
             </Button>
           </FormSection>
         </div>
         <div className="min-w-0 space-y-page">
-          <FormSection title="Tài khoản">
+          <FormSection title={t('Tài khoản')}>
             <Controller
               control={control}
               name="state"
               render={({ field: { onChange, ...field } }) => (
                 <ChoiceField
-                  label="Trạng thái"
+                  label={t('Trạng thái')}
                   options={customerStates}
                   labels={customerStateLabels}
                   onValueChange={onChange}
@@ -158,20 +160,20 @@ export function CustomerForm({
               )}
             />
             <FormCheckboxField
-              label="Đồng ý nhận quảng cáo"
+              label={t('Đồng ý nhận quảng cáo')}
               control={control}
               name="acceptsMarketing"
             />
           </FormSection>
           <FormSection
-            title="Nhóm"
-            description="Nhóm có đặt số đơn sẽ gồm cả những khách đã đạt số đơn đó."
+            title={t('Nhóm')}
+            description={t('Nhóm có đặt số đơn sẽ gồm cả những khách đã đạt số đơn đó.')}
           >
             <Controller
               control={control}
               name="groupIds"
               render={({ field }) => (
-                <GroupsField label="Nhóm" value={field.value} onValueChange={field.onChange} />
+                <GroupsField label={t('Nhóm')} value={field.value} onValueChange={field.onChange} />
               )}
             />
           </FormSection>

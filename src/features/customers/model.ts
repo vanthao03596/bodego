@@ -5,7 +5,7 @@ import { formatCountry, lowerFirst } from '../../lib/format'
 import { optionalWhole } from '../../lib/money'
 import { formatPhone, isPhone, phoneExample } from '../../lib/phone'
 import { shopRegion } from '../../lib/region'
-import type { Language } from '../../lib/region'
+import type { Language } from '../../lib/text'
 import {
   findState,
   fullName,
@@ -17,13 +17,14 @@ import {
   statesOf,
 } from './address'
 import type { Part } from './address'
+import { t } from '../../lib/text'
 
 export const customerStates = ['guest', 'active', 'disabled'] as const
 export type CustomerState = (typeof customerStates)[number]
 export const customerStateLabels: Record<CustomerState, string> = {
-  guest: 'Chưa có tài khoản',
-  active: 'Có tài khoản',
-  disabled: 'Đã chặn',
+  guest: t('Chưa có tài khoản'),
+  active: t('Có tài khoản'),
+  disabled: t('Đã chặn'),
 }
 export const customerStateTones: Record<CustomerState, BadgeTone> = {
   guest: 'gray',
@@ -95,15 +96,16 @@ export const customerName = (customer: Customer) =>
   fullName({ first: customer.firstName, last: customer.lastName }) ||
   customer.email ||
   toPhoneForm(customer.phone) ||
-  'Khách hàng'
+  t('Khách hàng // one')
 
 /** A customer's own number. Without a country code it's one of the shop's country. */
 export const phoneFormSchema = z
   .string()
   .trim()
-  .max(30, 'Nhập tối đa 30 ký tự.')
+  .max(30, t('Nhập tối đa 30 ký tự.'))
   .refine((phone) => !phone || isPhone(phone, shopCountry()), {
-    error: () => `Nhập số điện thoại, ví dụ ${phoneExample(shopCountry())}.`,
+    error: () =>
+      t('Nhập số điện thoại, ví dụ {example}.', { example: phoneExample(shopCountry()) }),
   })
 export const toPhoneForm = (phone: string | null) => (phone ? formatPhone(phone) : '')
 
@@ -127,13 +129,19 @@ export const addressFormSchema = addressFields
     const refuse = (field: string, message: string) =>
       context.addIssue({ code: 'custom', path: [field], message })
     if (phone && !isPhone(phone, country)) {
-      refuse('phone', `Nhập số điện thoại, ví dụ ${phoneExample(country)}.`)
+      refuse('phone', t('Nhập số điện thoại, ví dụ {example}.', { example: phoneExample(country) }))
     }
     if (state && statesOf(country).length > 0 && !findState(country, state)) {
-      refuse('state', `Chọn ${lowerFirst(partLabel(country, 'state'))} có trong danh sách.`)
+      refuse(
+        'state',
+        t('Chọn {name} có trong danh sách.', {
+          name: lowerFirst(partLabel(country, 'state')),
+        }),
+      )
     }
     if (postcode && !isPostcode(country, postcode)) {
-      refuse('postcode', `Nhập đúng dạng, ví dụ ${postcodeExample(country)}.`)
+      const example = postcodeExample(country) ?? ''
+      refuse('postcode', t('Nhập đúng dạng, ví dụ {example}.', { example }))
     }
   })
   .transform((address) => {
@@ -155,9 +163,10 @@ export const missingFromAddress = (address: Address) => {
 
 /** What to do about a part that's missing. */
 export function askForPart(country: string, part: Part) {
-  if (part === 'address1') return 'Nhập số nhà và tên đường.'
+  if (part === 'address1') return t('Nhập số nhà và tên đường.')
   const choose = part === 'state' && statesOf(country).length > 0
-  return `${choose ? 'Chọn' : 'Nhập'} ${lowerFirst(partLabel(country, part))}.`
+  const name = lowerFirst(partLabel(country, part))
+  return choose ? t('Chọn {name}.', { name }) : t('Nhập {name}.', { name })
 }
 
 export function toAddressForm(address: Address | null): AddressForm {
@@ -190,9 +199,9 @@ const addressKeys = addressFields.keyof().options
 const nullIfEmpty = (text: string) => text || null
 
 export const customerFormSchema = z.object({
-  firstName: z.string().trim().max(100, 'Nhập tối đa 100 ký tự.').transform(nullIfEmpty),
-  lastName: z.string().trim().max(100, 'Nhập tối đa 100 ký tự.').transform(nullIfEmpty),
-  email: z.union([z.literal(''), z.email('Nhập địa chỉ email hợp lệ.')]).transform(nullIfEmpty),
+  firstName: z.string().trim().max(100, t('Nhập tối đa 100 ký tự.')).transform(nullIfEmpty),
+  lastName: z.string().trim().max(100, t('Nhập tối đa 100 ký tự.')).transform(nullIfEmpty),
+  email: z.union([z.literal(''), z.email(t('Nhập địa chỉ email hợp lệ.'))]).transform(nullIfEmpty),
   phone: phoneFormSchema.transform(nullIfEmpty),
   state: z.enum(customerStates),
   acceptsMarketing: z.boolean(),
@@ -227,7 +236,7 @@ export const groupSchema = z.object({
 export type CustomerGroup = z.infer<typeof groupSchema>
 
 export const groupFormSchema = z.object({
-  name: z.string().trim().min(1, 'Nhập tên.').max(80, 'Nhập tối đa 80 ký tự.'),
+  name: z.string().trim().min(1, t('Nhập tên.')).max(80, t('Nhập tối đa 80 ký tự.')),
   minOrders: optionalWhole(),
 })
 export type GroupInput = z.output<typeof groupFormSchema>

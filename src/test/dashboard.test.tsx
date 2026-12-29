@@ -1,10 +1,11 @@
-import { addDays, todayDate } from '@ui-sdk/core/date'
+import { addDays } from '@ui-sdk/core/date'
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { DashboardSummary, DashboardTodo } from '../features/dashboard/model'
 import { withinAYear } from '../features/dashboard/period-picker'
+import { today } from '../lib/format'
 import { choose, fakeApi, openApp, staff } from './app'
 
 const summary: DashboardSummary = {
@@ -312,7 +313,7 @@ describe('the date filter of orders', () => {
     await user.click(await screen.findByRole('button', { name: 'Thêm bộ lọc' }))
     await user.click(await screen.findByRole('button', { name: 'Mở lịch' }))
     await user.click(await screen.findByRole('button', { name: '7 ngày qua' }))
-    const now = todayDate()
+    const now = today()
     await waitFor(() =>
       expect(router.state.location.search).toMatchObject({ from: addDays(now, -6), to: now }),
     )

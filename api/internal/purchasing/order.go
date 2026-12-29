@@ -3,6 +3,7 @@ package purchasing
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -228,7 +229,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in OrderFields) error {
 	case total > maxTotal:
 		return rest.Invalid("lines", "Tổng tiền quá lớn. Kiểm tra lại số lượng và giá nhập.")
 	case lost != nil && (in.Lines != nil || in.Place):
-		return rest.Invalid("lines", *lost+": đã bị xóa hoặc không theo dõi tồn kho. Hãy bỏ khỏi đơn.")
+		return rest.Invalid("lines", fmt.Sprintf("%s: đã bị xóa hoặc không theo dõi tồn kho. Hãy bỏ khỏi đơn.", *lost))
 	}
 	return nil
 }

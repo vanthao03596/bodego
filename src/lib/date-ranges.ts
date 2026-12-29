@@ -1,4 +1,5 @@
 import { addDays, endOfMonth, startOfMonth } from '@ui-sdk/core/date'
+import { t } from './text'
 
 export type DateRange = [from: string, to: string]
 
@@ -6,11 +7,11 @@ export type DateRange = [from: string, to: string]
 export function rangePresets(now: string): { label: string; range: DateRange }[] {
   const lastMonth = addDays(startOfMonth(now), -1)
   return [
-    { label: 'Hôm nay', range: [now, now] },
-    { label: 'Hôm qua', range: [addDays(now, -1), addDays(now, -1)] },
-    { label: '7 ngày qua', range: [addDays(now, -6), now] },
-    { label: '30 ngày qua', range: [addDays(now, -29), now] },
-    { label: 'Tháng này', range: [startOfMonth(now), endOfMonth(now)] },
-    { label: 'Tháng trước', range: [startOfMonth(lastMonth), lastMonth] },
+    { label: t('Hôm nay'), range: [now, now] },
+    { label: t('Hôm qua'), range: [addDays(now, -1), addDays(now, -1)] },
+    { label: t('7 ngày qua'), range: [addDays(now, -6), now] },
+    { label: t('30 ngày qua'), range: [addDays(now, -29), now] },
+    { label: t('Tháng này'), range: [startOfMonth(now), endOfMonth(now)] },
+    { label: t('Tháng trước'), range: [startOfMonth(lastMonth), lastMonth] },
   ]
 }

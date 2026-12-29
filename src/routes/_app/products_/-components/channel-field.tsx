@@ -5,6 +5,7 @@ import { DateField } from '../../../../components/date-field'
 import { CheckboxField } from '../../../../components/form-fields'
 import type { Channel } from '../../../../features/channels/api'
 import type { ProductForm } from '../../../../features/products/model'
+import { t } from '../../../../lib/text'
 
 type Channels = ProductForm['channels']
 
@@ -22,9 +23,11 @@ export function ChannelField({
   const [scheduling, setScheduling] = useState<Array<number>>([])
   const scheduled = (id: number, publishAt: string) => publishAt !== '' || scheduling.includes(id)
   return (
-    <div role="group" aria-label="Kênh bán hàng" className="grid gap-2">
-      <p className="text-[0.8125rem] font-medium">Kênh bán hàng</p>
-      {channels.length === 0 && <p className="text-sm text-muted-foreground">Chưa có kênh nào.</p>}
+    <div role="group" aria-label={t('Kênh bán hàng')} className="grid gap-2">
+      <p className="text-[0.8125rem] font-medium">{t('Kênh bán hàng')}</p>
+      {channels.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t('Chưa có kênh nào.')}</p>
+      )}
       {channels.map(({ id, name }) => {
         const chosen = value.find(({ channelId }) => channelId === id)
         return (
@@ -48,19 +51,19 @@ export function ChannelField({
                   variant="ghost"
                   size="sm"
                   className="flush-l"
-                  aria-label={`Hẹn ngày bán trên ${name}`}
+                  aria-label={t('Hẹn ngày bán trên {name}', { name })}
                   onClick={() => setScheduling([...scheduling, id])}
                 >
-                  Hẹn ngày bán
+                  {t('Hẹn ngày bán')}
                 </Button>
               </div>
             )}
             {chosen && scheduled(id, chosen.publishAt) && (
               <DateField
-                label={`Bán trên ${name} từ`}
+                label={t('Bán trên {name} từ', { name })}
                 pickedTime="00:00"
                 className="mt-1.5 mb-2 ml-6"
-                hint={chosen.publishAt ? undefined : 'Để trống: bán ngay.'}
+                hint={chosen.publishAt ? undefined : t('Để trống: bán ngay.')}
                 value={chosen.publishAt}
                 onValueChange={(publishAt) =>
                   onValueChange(

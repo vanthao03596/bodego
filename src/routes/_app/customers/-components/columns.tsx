@@ -6,11 +6,12 @@ import { amountCell, formatMoney } from '../../../../lib/money'
 import { formatPhone } from '../../../../lib/phone'
 import type { CustomerRow, CustomerSortKey } from '../../../../features/customers/model'
 import type { ListColumn } from '../../../../components/list'
+import { t } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
   {
     id: 'name',
-    header: 'Tên',
+    header: t('Tên'),
     sortKey: 'name',
     value: ({ name }) => name,
     cell: (customer) => (
@@ -22,18 +23,18 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
   {
     id: 'contact',
     phone: 'plain',
-    header: 'Liên hệ',
+    header: t('Liên hệ'),
     className: 'text-muted-foreground',
     value: {
       Email: ({ email }) => email,
-      'Số điện thoại': ({ phone }) => phone && formatPhone(phone),
+      [t('Số điện thoại')]: ({ phone }) => phone && formatPhone(phone),
     },
     cell: ({ email, phone }) => [email, phone && formatPhone(phone)].filter(Boolean).join(', '),
   },
   {
     id: 'state',
     phone: 'plain',
-    header: 'Tài khoản',
+    header: t('Tài khoản'),
     value: ({ state }) => customerStateLabels[state],
     cell: ({ state }) => (
       <Badge tone={customerStateTones[state]}>{customerStateLabels[state]}</Badge>
@@ -41,7 +42,7 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
   },
   {
     id: 'orderCount',
-    header: 'Đơn hàng',
+    header: t('Đơn hàng'),
     sortKey: 'orderCount',
     sortFirst: 'desc',
     align: 'right',
@@ -50,7 +51,7 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
   },
   {
     id: 'spent',
-    header: 'Đã trả',
+    header: t('Đã trả'),
     sortKey: 'spent',
     sortFirst: 'desc',
     align: 'right',
@@ -59,7 +60,7 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
   },
   {
     id: 'createdAt',
-    header: 'Từ ngày',
+    header: t('Từ ngày // a customer'),
     sortKey: 'createdAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-muted-foreground',

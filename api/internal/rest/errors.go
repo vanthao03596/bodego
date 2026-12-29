@@ -3,6 +3,7 @@ package rest
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -156,21 +157,20 @@ func translateOrder(err *store.OrderError) error {
 	_ = json.Unmarshal([]byte(err.Detail), &detail)
 	switch err.Code {
 	case "STOCK_BELOW_ZERO":
-		return Invalid("delta", "Tồn thực tế chỉ có "+grouped(detail.OnHand)+" nên không bớt nhiều hơn được.")
+		return Invalid("delta", fmt.Sprintf("Tồn thực tế chỉ có %s nên không bớt nhiều hơn được.", grouped(detail.OnHand)))
 	case "STOCK_CHANGED":
-		return Conflict("Tồn vừa đổi thành " + grouped(detail.OnHand) + ". Kiểm lại rồi nhập số mới.")
+		return Conflict(fmt.Sprintf("Tồn vừa đổi thành %s. Kiểm lại rồi nhập số mới.", grouped(detail.OnHand)))
 	case "NOT_ENOUGH_STOCK":
-		message := "Ở đó chỉ còn " + grouped(detail.Available)
 		if detail.Item != "" {
-			message += " " + detail.Item
+			return Conflict(fmt.Sprintf("Ở đó chỉ còn %s %s.", grouped(detail.Available), detail.Item))
 		}
-		return Conflict(message + ".")
+		return Conflict(fmt.Sprintf("Ở đó chỉ còn %s.", grouped(detail.Available)))
 	case "OUT_OF_STOCK":
 		if detail.Item != "" {
-			return Conflict("Không có địa điểm nào đủ hàng: " + detail.Item + ".")
+			return Conflict(fmt.Sprintf("Không có địa điểm nào đủ hàng: %s.", detail.Item))
 		}
 	case "NOT_ENOUGH_SET_ASIDE":
-		return Conflict("Ở đó chỉ đang giữ lại " + grouped(detail.Available) + ".")
+		return Conflict(fmt.Sprintf("Ở đó chỉ đang giữ lại %s.", grouped(detail.Available)))
 	}
 	if e, ok := business[err.Code]; ok {
 		return huma.NewError(e.status, e.message)

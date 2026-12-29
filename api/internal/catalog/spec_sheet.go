@@ -16,6 +16,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
 // Staff fill in the specs of many products in Excel. The panel makes the file and
@@ -50,7 +51,7 @@ type SpecSheetCells struct {
 	Line      int      `json:"line" minimum:"1" doc:"Where it is in the file, for messages."`
 	ProductID int64    `json:"productId" minimum:"0"`
 	Title     string   `json:"title,omitempty" doc:"If given, it has to be the product's: rows that were sorted apart from their IDs must not mix up products."`
-	Cells     []string `json:"cells" nullable:"false" doc:"Several values with semicolons between them. A number as 1234.5. Có or Không."`
+	Cells     []string `json:"cells" nullable:"false" doc:"Several values with semicolons between them. A number as 1234.5. Yes or No, in Vietnamese or English."`
 }
 
 // SpecSheetResult says what changed, or would.
@@ -142,16 +143,17 @@ func same[T comparable](a, b *T) bool { return a == b || a != nil && b != nil &&
 // sheet is a SpecSheet on its way into the database.
 type sheet struct {
 	SpecSheet
-	result SpecSheetResult
-	specs  []Spec            // In the order of the cells.
-	keys   map[string]string // How two spellings of a value are compared: see color_key.
-	ids    []map[string]int64
-	names  []map[int64]string
-	added  []map[int64]string // Values that aren't there yet.
+	language text.Language // Of the person who sent it.
+	result   SpecSheetResult
+	specs    []Spec            // In the order of the cells.
+	keys     map[string]string // How two spellings of a value are compared: see color_key.
+	ids      []map[string]int64
+	names    []map[int64]string
+	added    []map[int64]string // Values that aren't there yet.
 }
 
 func fillSpecs(ctx context.Context, tx pgx.Tx, in SpecSheet, refresh func(context.Context, pgx.Tx, ...int64) error) (SpecSheetResult, error) {
-	s := sheet{SpecSheet: in, result: SpecSheetResult{Changes: []SpecSheetChange{}, Problems: []SpecSheetProblem{}, NewValues: []SpecSheetValues{}}}
+	s := sheet{SpecSheet: in, language: text.Of(ctx), result: SpecSheetResult{Changes: []SpecSheetChange{}, Problems: []SpecSheetProblem{}, NewValues: []SpecSheetValues{}}}
 	if err := s.readSpecs(ctx, tx); err != nil {
 		return s.result, err
 	}
@@ -295,7 +297,7 @@ func (s *sheet) readSpecs(ctx context.Context, tx pgx.Tx) error {
 func (s *sheet) problem(line int, spec, message string) {
 	s.result.Skipped++
 	if len(s.result.Problems) < maxListed {
-		s.result.Problems = append(s.result.Problems, SpecSheetProblem{Line: line, Spec: spec, Message: message})
+		s.result.Problems = append(s.result.Problems, SpecSheetProblem{Line: line, Spec: spec, Message: s.language.Translate(message)})
 	}
 }
 
@@ -323,13 +325,13 @@ func (s *sheet) read(line, i int, cell string) (filled, bool) {
 		number, err := strconv.ParseFloat(cell, 64)
 		// Also false for NaN.
 		if err != nil || !(number >= 0 && number <= 1e15) {
-			return refuse("“" + shorten(cell) + "” không phải là số từ 0 trở lên.")
+			return refuse(fmt.Sprintf("“%s” không phải là số từ 0 trở lên.", shorten(cell)))
 		}
 		f.number = &number
 	case "boolean":
 		yes, ok := yesWords[strings.ToLower(cell)]
 		if !ok {
-			return refuse("“" + shorten(cell) + "” không phải là Có hoặc Không.")
+			return refuse(fmt.Sprintf("“%s” không phải là Có hoặc Không.", shorten(cell)))
 		}
 		f.yes = &yes
 	default:
@@ -368,9 +370,9 @@ func (s *sheet) show(i int, f filled) string {
 	case f.number != nil:
 		return strings.Replace(strconv.FormatFloat(*f.number, 'f', -1, 64), ".", ",", 1)
 	case f.yes != nil && *f.yes:
-		return "Có"
+		return s.language.Say("Có")
 	case f.yes != nil:
-		return "Không"
+		return s.language.Say("Không")
 	}
 	names := make([]string, len(f.valueIDs))
 	for n, id := range f.valueIDs {

@@ -15,7 +15,7 @@ import (
 var vietnamese = regexp.MustCompile(`[À-ỹ]`)
 
 // A shop that speaks English does so wherever customers read something: errors, filters, emails and the
-// payment page. Staff still read Vietnamese.
+// payment page, whatever language the staff chose.
 func TestEnglishForCustomers(t *testing.T) {
 	server := smtptest.New(t)
 	staff, visitor, p := openWebsite(t, withEmails(server))
@@ -40,6 +40,7 @@ func TestEnglishForCustomers(t *testing.T) {
 	}
 	staff.want(422, "PATCH", "/v1/regional-settings", `{"language":"xx"}`)
 	staff.want(200, "PATCH", "/v1/regional-settings", `{"country":"US","currency":"USD","language":"en","timezone":"America/New_York","timeFormat":"12h"}`)
+	staff.want(200, "PATCH", "/v1/me", `{"language":"vi"}`)
 	visitor.want(200, "GET", "/v1/store/shop", "").decode(t, &settings)
 	if settings.Language != "en" {
 		t.Errorf("the website speaks %q", settings.Language)
@@ -149,5 +150,85 @@ func TestEnglishForCustomers(t *testing.T) {
 
 	if res := staff.want(422, "POST", "/v1/customers", `{"phone":"12"}`); !strings.Contains(res.body, "Nhập số điện thoại, ví dụ (") {
 		t.Errorf("staff read: %s", res.body)
+	}
+}
+
+// Staff read the shop's language until they choose their own. Errors come in it too.
+func TestLanguageOfStaff(t *testing.T) {
+	app := newTestApp(t)
+	alice, bob := app.login(t, "alice"), app.staff(t, "bob", "products.view", "products.edit", "orders.ship")
+	reads := func(b *browser, want string) {
+		t.Helper()
+		var me struct{ Language string }
+		if b.want(200, "GET", "/v1/me", "").decode(t, &me); me.Language != want {
+			t.Errorf("the panel is in %q, not %q", me.Language, want)
+		}
+	}
+	says := func(b *browser, status int, method, path, body, want string) {
+		t.Helper()
+		if got := b.want(status, method, path, body).body; !strings.Contains(got, want) {
+			t.Errorf("%s %s doesn't say %q: %s", method, path, want, got)
+		}
+	}
+	reads(alice, "vi")
+	alice.want(200, "PATCH", "/v1/regional-settings", `{"language":"en"}`)
+	says(app.browser(t), 200, "GET", "/v1/language", "", `"en"`)
+	reads(alice, "en")
+	alice.want(422, "PATCH", "/v1/me", `{"language":"xx"}`)
+	says(alice, 200, "PATCH", "/v1/me", `{"language":"vi"}`, `"language":"vi"`)
+	reads(alice, "vi")
+	reads(bob, "en")
+
+	size := `{"title":"A","handle":"a","options":[{"name":"Size","values":["S","S"]}],"variants":[{"optionValues":["S"],"price":1,"oversell":false,"requiresShipping":true,"taxable":true,"tracked":false}]}`
+	says(alice, 422, "POST", "/v1/products", size, "Phân loại Size có hai giá trị trùng nhau.")
+	says(bob, 422, "POST", "/v1/products", size, `"detail":"The option Size has the same value twice."`)
+	says(bob, 422, "POST", "/v1/products", `{"title":"A","handle":"","variants":[]}`, `"message":"Add at least 1."`)
+	says(bob, 403, "GET", "/v1/customers", "", "Your role doesn't allow this. Ask an admin.")
+	says(bob, 404, "GET", "/v1/products/999", "", "Not found.")
+	says(bob, 200, "POST", "/v1/orders/batch/shipments", `{"key":"`+uuid.New().String()+`","items":[{"orderId":999}]}`, "There is nothing left to ship.")
+	says(bob, 200, "POST", "/v1/products/import", `{"rows":[{"line":2,"title":"A","price":"x"}],"status":"draft","channelIds":[],"preview":true}`, "“x” isn't an amount.")
+}
+
+// What a new shop starts with is in its language too, until it has its own.
+func TestNewShopInEnglish(t *testing.T) {
+	app := newTestApp(t)
+	alice := app.login(t, "alice")
+	names := func() (all string) {
+		t.Helper()
+		if err := app.pool.QueryRow(t.Context(), `SELECT string_agg(name, '|' ORDER BY name) FROM (SELECT name FROM staff_role UNION ALL SELECT description FROM staff_role
+			UNION ALL SELECT name FROM color UNION ALL SELECT name FROM spec UNION ALL SELECT name FROM spec_value) n`).Scan(&all); err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	speak := func(language string) {
+		t.Helper()
+		alice.want(200, "PATCH", "/v1/regional-settings", `{"language":"`+language+`"}`)
+	}
+	before := names()
+	speak("en")
+	if got := vietnamese.FindString(names()); got != "" || strings.Contains(names(), "Kho|") {
+		t.Errorf("%q is left in %s", got, names())
+	}
+	speak("vi")
+	if names() != before {
+		t.Errorf("there and back:\n%s\n%s", before, names())
+	}
+
+	// What the shop has already changed stays, and nothing gets a name that is taken.
+	for _, change := range []string{`UPDATE color SET name = 'Đen tuyền' WHERE name = 'Đen'`, `INSERT INTO color (name, hex) VALUES ('white', '#fffffe')`} {
+		if _, err := app.pool.Exec(t.Context(), change); err != nil {
+			t.Fatal(err)
+		}
+	}
+	speak("en")
+	if got := names(); !strings.Contains(got, "|Đen tuyền|") || !strings.Contains(got, "|Trắng|") || !strings.Contains(got, "|Red|") {
+		t.Error(got)
+	}
+	// Products find their colors by name.
+	alice.want(201, "POST", "/v1/products", `{"title":"Shirt","handle":"shirt","options":[],"variants":[{"optionValues":[],"price":1,"oversell":false,"requiresShipping":true,"taxable":true,"tracked":false}]}`)
+	speak("vi")
+	if got := names(); !strings.Contains(got, "|Red|") || !strings.Contains(got, "|Kho|") {
+		t.Error(got)
 	}
 }

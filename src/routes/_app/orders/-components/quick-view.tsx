@@ -10,6 +10,7 @@ import { Thumbnail } from '../../../../features/products/thumbnail'
 import { ordersResource } from '../../../../features/orders/api'
 import { lineName } from '../../../../features/orders/draft'
 import type { OrderRow } from '../../../../features/orders/model'
+import { t } from '../../../../lib/text'
 
 /** The number of items of an order. Pressing it shows which ones, without leaving the list. */
 export function QuickView({ order }: { order: OrderRow }) {
@@ -18,13 +19,16 @@ export function QuickView({ order }: { order: OrderRow }) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         {...buttonLook({ variant: 'ghost', size: 'sm' })}
-        aria-label={`Xem ${formatCount(order.itemCount)} sản phẩm của ${order.number}`}
+        aria-label={t('Xem {count} sản phẩm của {number}', {
+          count: formatCount(order.itemCount),
+          number: order.number,
+        })}
         className="-my-1 flush-r tabular-nums underline decoration-dotted underline-offset-4 pointer-coarse:-my-2"
       >
         {formatCount(order.itemCount)}
       </PopoverTrigger>
       <PopoverContent className="w-80 max-w-[calc(100vw-2rem)] text-left">
-        <PopoverTitle>{`Sản phẩm trong ${order.number}`}</PopoverTitle>
+        <PopoverTitle>{t('Sản phẩm trong {number}', { number: order.number })}</PopoverTitle>
         {open && <Items id={order.id} />}
       </PopoverContent>
     </Popover>

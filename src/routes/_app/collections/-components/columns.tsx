@@ -2,11 +2,12 @@ import { RowLink } from '../../../../components/links'
 import { formatCount } from '../../../../lib/format'
 import type { CollectionRow, CollectionSortKey } from '../../../../features/collections/model'
 import type { ListColumn } from '../../../../components/list'
+import { t } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<CollectionRow, CollectionSortKey>> = [
   {
     id: 'title',
-    header: 'Bộ sưu tập',
+    header: t('Bộ sưu tập // one'),
     sortKey: 'title',
     value: ({ title }) => title,
     cell: (collection) => (
@@ -18,14 +19,15 @@ export const columns: Array<ListColumn<CollectionRow, CollectionSortKey>> = [
   {
     id: 'kind',
     phone: 'plain',
-    header: 'Cách chọn sản phẩm',
+    header: t('Cách chọn sản phẩm'),
     className: 'text-muted-foreground',
-    value: ({ conditionCount }) => (conditionCount > 0 ? 'Theo điều kiện' : 'Chọn thủ công'),
-    cell: (collection) => (collection.conditionCount > 0 ? 'Theo điều kiện' : 'Chọn thủ công'),
+    value: ({ conditionCount }) => (conditionCount > 0 ? t('Theo điều kiện') : t('Chọn thủ công')),
+    cell: (collection) =>
+      collection.conditionCount > 0 ? t('Theo điều kiện') : t('Chọn thủ công'),
   },
   {
     id: 'productCount',
-    header: 'Sản phẩm',
+    header: t('Sản phẩm'),
     sortKey: 'productCount',
     sortFirst: 'desc',
     align: 'right',

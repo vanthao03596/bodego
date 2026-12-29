@@ -39,6 +39,7 @@ import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, formatShare, taxName } from '../../../lib/format'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
+import { t } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: returnSortKeys,
@@ -63,7 +64,7 @@ export const Route = createFileRoute('/_app/reports/returns')({
     if (query.by === 'reason') await loadQuery(queryClient, returnReasonReport.query(query))
     else await loadQuery(queryClient, returnReport.query(query))
   },
-  head: () => ({ meta: [{ title: pageTitle('Hoàn và hủy') }] }),
+  head: () => ({ meta: [{ title: pageTitle(t('Hoàn và hủy')) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: ReturnsPage,
 })
@@ -101,23 +102,23 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
   return (
     <div className="space-y-page">
       <PageHeader
-        title="Hoàn và hủy"
-        description={`Đơn đặt ${daysText(shown.from, shown.to)}`}
+        title={t('Hoàn và hủy')}
+        description={t('Đơn đặt {days}', { days: daysText(shown.from, shown.to) })}
         // A phone has no room for it, and little use.
         actions={can('export') && !phone && exportButton}
       />
       <div className="space-y-3">
         <ReportTabs>
           {returnSubjects.filter(isUseful).map((subject) => tab(subjectHeaders[subject], subject))}
-          {tab('Thời gian', 'week', byTime)}
-          {tab('Lý do', 'reason')}
+          {tab(t('Thời gian'), 'week', byTime)}
+          {tab(t('Lý do'), 'reason')}
         </ReportTabs>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <PeriodPicker shown={shown} comparable={false}>
             {categories && (categories.items.length > 0 || categoryId !== undefined) && (
               <RecordField
-                label="Danh mục"
-                emptyLabel="Mọi danh mục"
+                label={t('Danh mục // one')}
+                emptyLabel={t('Mọi danh mục')}
                 options={categories.items}
                 value={categoryId}
                 onValueChange={(id) =>
@@ -131,7 +132,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
           </PeriodPicker>
           <div className="flex items-center gap-2">
             {byTime && (
-              <SegmentedControl label="Chia theo">
+              <SegmentedControl label={t('Chia theo')}>
                 {salesUnits.map((unit) => (
                   <SegmentLink
                     key={unit}
@@ -164,7 +165,10 @@ function rateColumn(
   const rate = (row: ReturnRow) => (of(row) === 0 ? null : formatShare(row[id] / of(row)))
   return countColumn<ReturnRow, ReturnSortKey>(id, header, (row) => row[id], {
     sortKey: id,
-    value: { [header]: (row) => row[id], [`Tỷ lệ ${header.toLowerCase()}`]: rate },
+    value: {
+      [header]: (row) => row[id],
+      [t('Tỷ lệ {name}', { name: header.toLowerCase() })]: rate,
+    },
     cell: (row) => (
       <>
         {formatCount(row[id])}
@@ -176,17 +180,17 @@ function rateColumn(
 }
 
 const nouns = {
-  product: 'sản phẩm',
-  variant: 'phân loại',
-  category: 'danh mục',
-  city: 'khu vực',
-  channel: 'kênh bán',
+  product: t('sản phẩm // noun'),
+  variant: t('phân loại // noun'),
+  category: t('danh mục // noun'),
+  city: t('khu vực // noun'),
+  channel: t('kênh bán // noun'),
 }
 
 const nothing = (
   <EmptyState
-    title="Chưa có đơn hàng nào"
-    description="Không có đơn hàng nào trong thời gian này với bộ lọc đang chọn."
+    title={t('Chưa có đơn hàng nào')}
+    description={t('Không có đơn hàng nào trong thời gian này với bộ lọc đang chọn.')}
   />
 )
 
@@ -207,8 +211,8 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
       value:
         by === 'variant'
           ? {
-              'Sản phẩm': (row) => subjectName(by, row),
-              'Phân loại': ({ variant }) => variant,
+              [t('Sản phẩm // one')]: (row) => subjectName(by, row),
+              [t('Phân loại')]: ({ variant }) => variant,
               SKU: ({ sku }) => sku,
             }
           : (row) => subjectName(by, row),
@@ -227,21 +231,21 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
         )
       },
     },
-    countColumn('orders', 'Đơn đặt', ({ orders }) => orders, { sortKey: 'orders' }),
-    rateColumn('cancelled', 'Đã hủy', ({ orders }) => orders),
-    rateColumn('refused', 'Không nhận', ({ reached }) => reached),
-    rateColumn('returned', 'Trả hoặc đổi', ({ delivered }) => delivered, { phone: 'aside' }),
-    rateColumn('exchanged', 'Đổi hàng', ({ returned }) => returned),
+    countColumn('orders', t('Đơn đặt'), ({ orders }) => orders, { sortKey: 'orders' }),
+    rateColumn('cancelled', t('Đã hủy'), ({ orders }) => orders),
+    rateColumn('refused', t('Không nhận'), ({ reached }) => reached),
+    rateColumn('returned', t('Trả hoặc đổi'), ({ delivered }) => delivered, { phone: 'aside' }),
+    rateColumn('exchanged', t('Đổi hàng'), ({ returned }) => returned),
     {
       id: 'reason',
-      header: 'Lý do trả nhiều nhất',
+      header: t('Lý do trả nhiều nhất'),
       value: ({ reason }) => reason && returnReasonName(reason),
       cell: ({ reason }) => reason && returnReasonName(reason),
     },
-    moneyColumn('returnedGoods', 'Tiền hàng trả', (row) => minus(row.returnedGoods), {
+    moneyColumn('returnedGoods', t('Tiền hàng trả'), (row) => minus(row.returnedGoods), {
       sortKey: 'returnedGoods',
     }),
-    moneyColumn('cancelledGoods', 'Tiền hàng hủy', (row) => minus(row.cancelledGoods), {
+    moneyColumn('cancelledGoods', t('Tiền hàng hủy'), (row) => minus(row.cancelledGoods), {
       sortKey: 'cancelledGoods',
       startsHidden: true,
     }),
@@ -252,14 +256,19 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
     <Layout
       shown={report}
       exportButton={
-        <ExportButton list={list} columns={columns} name="hoan-huy" rows={returnReport.export} />
+        <ExportButton
+          list={list}
+          columns={columns}
+          name={t('hoan-huy')}
+          rows={returnReport.export}
+        />
       }
       columnPicker={<ColumnPicker list={list} columns={columns} />}
     >
       <ListResults
         list={list}
         data={report}
-        caption="Hoàn và hủy"
+        caption={t('Hoàn và hủy')}
         noun={isUnit(by) ? '' : nouns[by]}
         columns={columns}
         rowKey={({ id }) => id}
@@ -269,21 +278,20 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
         empty={nothing}
       />
       <p className="max-w-prose text-sm text-muted-foreground">
-        Tính theo ngày đặt đơn, như trang Tổng quan. Tỷ lệ hủy tính trên đơn đã đặt, tỷ lệ không
-        nhận tính trên đơn đã giao tới khách, tỷ lệ trả hoặc đổi tính trên đơn khách đã nhận, và tỷ
-        lệ đổi hàng tính trên đơn trả hoặc đổi. Một đơn có nhiều sản phẩm được tính ở từng sản phẩm.
-        Tiền hàng chưa gồm {taxName()}. Tiền hàng trả tính khi hàng đã về, gồm cả món bỏ khỏi đơn
-        trước khi giao; hàng khách nhận khi đổi nằm trong doanh thu.
+        {t(
+          'Tính theo ngày đặt đơn, như trang Tổng quan. Tỷ lệ hủy tính trên đơn đã đặt, tỷ lệ không nhận tính trên đơn đã giao tới khách, tỷ lệ trả hoặc đổi tính trên đơn khách đã nhận, và tỷ lệ đổi hàng tính trên đơn trả hoặc đổi. Một đơn có nhiều sản phẩm được tính ở từng sản phẩm. Tiền hàng chưa gồm {tax}. Tiền hàng trả tính khi hàng đã về, gồm cả món bỏ khỏi đơn trước khi giao; hàng khách nhận khi đổi nằm trong doanh thu.',
+          { tax: taxName() },
+        )}
       </p>
     </Layout>
   )
 }
 
 const kinds: Record<ReturnReasonRow['kind'], string> = {
-  cancelled: 'Hủy đơn',
-  refused: 'Không nhận hàng',
-  returned: 'Trả lấy tiền',
-  exchanged: 'Đổi hàng',
+  cancelled: t('Hủy đơn // in reports'),
+  refused: t('Không nhận hàng'),
+  returned: t('Trả lấy tiền'),
+  exchanged: t('Đổi hàng'),
 }
 const reasonName = ({ kind, reason }: ReturnReasonRow) =>
   kind === 'cancelled' ? cancelReasonName(reason) : returnReasonName(reason)
@@ -291,20 +299,20 @@ const reasonName = ({ kind, reason }: ReturnReasonRow) =>
 const reasonColumns: Array<ListColumn<ReturnReasonRow, never>> = [
   {
     id: 'reason',
-    header: 'Lý do',
+    header: t('Lý do'),
     value: reasonName,
     cell: reasonName,
   },
   {
     id: 'kind',
-    header: 'Loại',
+    header: t('Loại'),
     phone: 'plain',
     value: ({ kind }) => kinds[kind],
     cell: ({ kind }) => kinds[kind],
   },
-  countColumn('orders', 'Đơn', ({ orders }) => orders),
-  countColumn('quantity', 'Số món', ({ quantity }) => quantity),
-  countColumn('share', 'Tỷ trọng trong loại', ({ quantity, of }) => quantity / of, {
+  countColumn('orders', t('Đơn'), ({ orders }) => orders),
+  countColumn('quantity', t('Số món'), ({ quantity }) => quantity),
+  countColumn('share', t('Tỷ trọng trong loại'), ({ quantity, of }) => quantity / of, {
     phone: 'aside',
     value: ({ quantity, of }) => formatShare(quantity / of),
     cell: ({ quantity, of }) => formatShare(quantity / of),
@@ -322,7 +330,7 @@ function Reasons() {
         <ExportButton
           list={list}
           columns={reasonColumns}
-          name="ly-do-hoan-huy"
+          name={t('ly-do-hoan-huy')}
           rows={returnReasonReport.export}
         />
       }
@@ -331,7 +339,7 @@ function Reasons() {
       <ListResults
         list={list}
         data={report}
-        caption="Lý do hoàn và hủy"
+        caption={t('Lý do hoàn và hủy')}
         noun=""
         columns={reasonColumns}
         rowKey={({ kind, reason }) => `${kind} ${reason}`}
@@ -339,14 +347,17 @@ function Reasons() {
         paged={false}
         empty={
           <EmptyState
-            title="Không có đơn nào bị hủy hay trả"
-            description="Không có đơn nào bị hủy, không nhận hay trả lại trong thời gian này với bộ lọc đang chọn."
+            title={t('Không có đơn nào bị hủy hay trả')}
+            description={t(
+              'Không có đơn nào bị hủy, không nhận hay trả lại trong thời gian này với bộ lọc đang chọn.',
+            )}
           />
         }
       />
       <p className="max-w-prose text-sm text-muted-foreground">
-        Tính theo ngày đặt đơn. Yêu cầu trả hoặc đổi hàng tính ngay khi được ghi nhận, không đợi
-        hàng về kho, trừ những yêu cầu đã từ chối hoặc hủy.
+        {t(
+          'Tính theo ngày đặt đơn. Yêu cầu trả hoặc đổi hàng tính ngay khi được ghi nhận, không đợi hàng về kho, trừ những yêu cầu đã từ chối hoặc hủy.',
+        )}
       </p>
     </Layout>
   )

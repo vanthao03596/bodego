@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { t } from '../../lib/text'
 
 export const inventorySortKeys = ['product', 'sku', 'available', 'onHand'] as const
 export type InventorySortKey = (typeof inventorySortKeys)[number]
@@ -71,12 +72,12 @@ export const adjustmentReasons = [
 ] as const
 export type AdjustmentReason = (typeof adjustmentReasons)[number]
 export const adjustmentReasonLabels: Record<AdjustmentReason, string> = {
-  received: 'Nhận hàng',
-  correction: 'Kiểm kho',
-  damaged: 'Hư hỏng',
-  theft_or_loss: 'Mất hoặc thất lạc',
-  promotion: 'Khuyến mãi hoặc tặng',
-  manual_adjustment: 'Khác',
+  received: t('Nhận hàng // in the history'),
+  correction: t('Kiểm kho'),
+  damaged: t('Hư hỏng'),
+  theft_or_loss: t('Mất hoặc thất lạc'),
+  promotion: t('Khuyến mãi hoặc tặng'),
+  manual_adjustment: t('Khác'),
 }
 
 export const stockCountsSchema = z.object({
@@ -92,29 +93,29 @@ export const setAsideReasons = [
 ] as const
 export type SetAsideReason = (typeof setAsideReasons)[number]
 export const setAsideReasonLabels: Record<SetAsideReason, string> = {
-  quality_check: 'Chờ kiểm tra',
-  damaged: 'Hư hỏng',
-  safety_stock: 'Hàng dự phòng',
-  reserved: 'Giữ cho khách',
-  other: 'Khác',
+  quality_check: t('Chờ kiểm tra'),
+  damaged: t('Hư hỏng'),
+  safety_stock: t('Hàng dự phòng'),
+  reserved: t('Giữ cho khách'),
+  other: t('Khác'),
 }
 
 const movementReasons: Record<string, string> = {
   ...adjustmentReasonLabels,
   ...setAsideReasonLabels,
-  initial: 'Nhập kho lần đầu',
-  opening_balance: 'Tồn đầu kỳ',
-  order_created: 'Đặt hàng',
-  order_fulfilled: 'Giao hàng',
-  order_cancelled: 'Hủy đơn hàng',
-  order_edited: 'Sửa đơn hàng',
-  restock: 'Trả lại kho',
-  exchange_held: 'Giữ để đổi hàng',
-  exchange_dropped: 'Thôi giữ để đổi hàng',
-  tracking_resumed: 'Bật lại theo dõi tồn kho',
-  transfer_sent: 'Gửi chuyển kho',
-  transfer_received: 'Nhận chuyển kho',
-  transfer_cancelled: 'Hủy chuyển kho',
+  initial: t('Nhập kho lần đầu'),
+  opening_balance: t('Tồn đầu kỳ'),
+  order_created: t('Đặt hàng // in the history'),
+  order_fulfilled: t('Giao hàng // in the history'),
+  order_cancelled: t('Hủy đơn hàng'),
+  order_edited: t('Sửa đơn hàng'),
+  restock: t('Trả lại kho'),
+  exchange_held: t('Giữ để đổi hàng'),
+  exchange_dropped: t('Thôi giữ để đổi hàng'),
+  tracking_resumed: t('Bật lại theo dõi tồn kho'),
+  transfer_sent: t('Gửi chuyển kho'),
+  transfer_received: t('Nhận chuyển kho'),
+  transfer_cancelled: t('Hủy chuyển kho'),
 }
 /** The API may add reasons; those show in a readable form too. */
 export const movementReason = (reason: string) =>
@@ -130,18 +131,18 @@ export const locationSchema = z.object({
 export type Location = z.infer<typeof locationSchema>
 
 export const locationInputSchema = z.object({
-  name: z.string().trim().min(1, 'Nhập tên.').max(80, 'Nhập tối đa 80 ký tự.'),
+  name: z.string().trim().min(1, t('Nhập tên.')).max(80, t('Nhập tối đa 80 ký tự.')),
   priority: z
     .string()
     .trim()
-    .min(1, 'Nhập một số.')
+    .min(1, t('Nhập một số.'))
     .transform(Number)
     .pipe(
       z
-        .number('Nhập số nguyên.')
-        .int('Nhập số nguyên.')
-        .min(0, 'Nhập từ 0 trở lên.')
-        .max(1000, 'Nhập tối đa 1.000.'),
+        .number(t('Nhập số nguyên.'))
+        .int(t('Nhập số nguyên.'))
+        .min(0, t('Nhập từ 0 trở lên.'))
+        .max(1000, t('Nhập tối đa 1.000.')),
     ),
   pickup: z.boolean(),
 })

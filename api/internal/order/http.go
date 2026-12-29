@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"strings"
@@ -516,9 +517,9 @@ func (h handlers) sayMost(ctx context.Context, order int64, err error) error {
 	var amount int64
 	switch business.Code {
 	case "AMOUNT_EXCEEDS_BALANCE":
-		message, amount = "Khách chỉ còn nợ ", most.Due
+		message, amount = "Khách chỉ còn nợ %s.", most.Due
 	case "AMOUNT_EXCEEDS_PAID":
-		message, amount = "Chỉ hoàn được tối đa ", most.Refundable
+		message, amount = "Chỉ hoàn được tối đa %s.", most.Refundable
 	default:
 		return err
 	}
@@ -526,7 +527,7 @@ func (h handlers) sayMost(ctx context.Context, order int64, err error) error {
 	if err := h.pool.QueryRow(ctx, `SELECT o.currency, r.country FROM orders o, regional_setting r WHERE o.id = $1`, order).Scan(&currency, &here); err != nil {
 		return err
 	}
-	return rest.Invalid("amount", message+country.Money(amount, currency, here)+".")
+	return rest.Invalid("amount", fmt.Sprintf(message, country.Money(amount, currency, here)))
 }
 
 // belongs returns pgx.ErrNoRows unless the part of an order named in a request

@@ -22,6 +22,7 @@ import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form'
 import { CloseIcon } from './icons'
 import { CreateDialog, CreateOption } from './quick-create'
 import type { QuickCreate } from './quick-create'
+import { t } from '../lib/text'
 
 interface RecordPickerProps {
   label: string
@@ -75,9 +76,9 @@ export function RecordPicker({
       >
         <div className="relative items-center">
           <ComboboxInput ref={ref} onBlur={onBlur} placeholder={emptyLabel} className="pr-16" />
-          <ComboboxTrigger aria-label="Mở danh sách" />
+          <ComboboxTrigger aria-label={t('Mở danh sách')} />
           <ComboboxClear
-            aria-label="Bỏ chọn"
+            aria-label={t('Bỏ chọn')}
             data-variant="ghost"
             className="absolute right-8 size-6"
           >
@@ -85,7 +86,7 @@ export function RecordPicker({
           </ComboboxClear>
         </div>
         <ComboboxContent>
-          <ComboboxEmpty>Không tìm thấy</ComboboxEmpty>
+          <ComboboxEmpty>{t('Không tìm thấy')}</ComboboxEmpty>
           <ComboboxList>
             {options.map((option) => (
               <ComboboxItem key={option.id} value={String(option.id)} label={option.name}>
@@ -152,7 +153,7 @@ export function RecordsPicker({
               value.map((id) => (
                 <ComboboxChip key={id} value={String(id)}>
                   {nameOf(String(id))}
-                  <ComboboxChipRemove aria-label={`Bỏ ${nameOf(String(id))}`}>
+                  <ComboboxChipRemove aria-label={t('Bỏ {name}', { name: nameOf(String(id)) })}>
                     <CloseIcon className="size-3" />
                   </ComboboxChipRemove>
                 </ComboboxChip>
@@ -162,7 +163,7 @@ export function RecordsPicker({
           <ComboboxInput placeholder={value.length === 0 ? emptyLabel : undefined} />
         </ComboboxChips>
         <ComboboxContent>
-          <ComboboxEmpty>Không tìm thấy</ComboboxEmpty>
+          <ComboboxEmpty>{t('Không tìm thấy')}</ComboboxEmpty>
           <ComboboxList>
             {options.map((option) => (
               <ComboboxItem key={option.id} value={String(option.id)} label={option.name}>

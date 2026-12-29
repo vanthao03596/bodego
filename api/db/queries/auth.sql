@@ -23,10 +23,15 @@ RETURNING id, status;
 INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3);
 
 -- name: GetSessionUser :one
-SELECT users.id, users.email, users.name, staff_role.name AS role, staff_role.is_admin, staff_role.permissions FROM sessions
+SELECT users.id, users.email, users.name, staff_role.name AS role, staff_role.is_admin, staff_role.permissions,
+    COALESCE(users.language, regional_setting.language) AS language FROM sessions
 JOIN users ON users.id = sessions.user_id
 JOIN staff_role ON staff_role.id = users.role_id
+CROSS JOIN regional_setting
 WHERE sessions.token_hash = $1 AND sessions.expires_at > now() AND users.status = 'active';
+
+-- name: SetUserLanguage :exec
+UPDATE users SET language = @language::text WHERE id = @id;
 
 -- name: DeleteSession :exec
 DELETE FROM sessions WHERE token_hash = $1;
