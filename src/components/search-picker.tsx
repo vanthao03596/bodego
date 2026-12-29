@@ -9,17 +9,17 @@ import {
   ComboboxItem,
   ComboboxList,
 } from '@ui-sdk/react/combobox'
-import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { useDeferredValue, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { cn, errorMessage } from '../lib/utils'
+import { LabelledField } from './form-fields'
 import { CloseIcon } from './icons'
 import { CreateDialog, CreateOption } from './quick-create'
 import type { QuickCreate } from './quick-create'
 import { t } from '../lib/text'
 
-export interface PickerOption {
+interface PickerOption {
   key: string
   label: string
   detail?: string
@@ -76,8 +76,7 @@ export function SearchPicker<TData, T, TKey extends QueryKey, TNew = never>({
   const canCreate = settled && !all.some(({ item }) => create?.exists?.(item, q))
 
   return (
-    <Field invalid={error !== undefined}>
-      <FieldLabel>{label}</FieldLabel>
+    <LabelledField label={label} error={error}>
       <Combobox
         items={found.map(({ key, text: value }) => ({ value: key, label: value }))}
         filter={false}
@@ -132,7 +131,6 @@ export function SearchPicker<TData, T, TKey extends QueryKey, TNew = never>({
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      {error !== undefined && <FieldError match>{error}</FieldError>}
       {create && creating !== null && (
         <CreateDialog
           create={create}
@@ -144,7 +142,7 @@ export function SearchPicker<TData, T, TKey extends QueryKey, TNew = never>({
           onSaved={create.onPick}
         />
       )}
-    </Field>
+    </LabelledField>
   )
 }
 
@@ -153,16 +151,12 @@ export function PickedList<T>({
   items,
   option,
   onRemove,
-  empty,
 }: {
   items: ReadonlyArray<T>
   option: (item: T) => { key: string; label: string }
   onRemove: (item: T) => void
-  empty?: ReactNode
 }) {
-  if (items.length === 0) {
-    return empty ? <p className="text-sm text-muted-foreground">{empty}</p> : null
-  }
+  if (items.length === 0) return null
   return (
     <ul className="flex flex-wrap gap-1.5">
       {items.map((item) => {

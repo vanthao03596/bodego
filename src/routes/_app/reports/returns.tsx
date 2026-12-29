@@ -1,12 +1,11 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { z } from 'zod'
 
 import { ColumnPicker } from '../../../components/column-picker'
-import { ExportButton } from '../../../components/export-button'
-import { RecordField } from '../../../components/form-fields'
-import { RowLink, SegmentLink, SegmentedControl, ViewLink } from '../../../components/links'
+import { ExportButton, useCanExport } from '../../../components/export-button'
+import { ViewLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import type { ListColumn } from '../../../components/list'
 import { EmptyState, ListSkeleton, PageHeader } from '../../../components/ui'
@@ -23,7 +22,6 @@ import {
   returnGroups,
   returnSortKeys,
   returnSubjects,
-  salesUnits,
 } from '../../../features/reports/model'
 import type { ReturnReasonRow, ReturnRow, ReturnSortKey } from '../../../features/reports/model'
 import { ReportTabs } from '../../../features/reports/report-tabs'
@@ -31,14 +29,15 @@ import {
   everything,
   isUseful,
   ordersBehind,
+  subjectColumn,
   subjectHeaders,
-  subjectName,
 } from '../../../features/reports/subjects'
+import { UnitSegments } from '../../../features/reports/unit-segments'
 import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, formatShare, taxName } from '../../../lib/format'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { useIsPhone } from '../../../lib/use-is-phone'
+import { CategoryFilter } from './-components/category-filter'
 import { t } from '../../../lib/text'
 
 const search = createListSearch({
@@ -82,11 +81,8 @@ interface LayoutProps {
 }
 
 function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
-  const { by, categoryId } = Route.useSearch()
-  const navigate = Route.useNavigate()
-  const { data: categories } = useQuery(allCategoriesQuery)
-  const can = usePermissions()
-  const phone = useIsPhone()
+  const { by } = Route.useSearch()
+  const canExport = useCanExport()
   const byTime = by !== 'reason' && isUnit(by)
   const tab = (label: string, group: typeof by, selected = by === group) => (
     <ViewLink
@@ -104,8 +100,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
       <PageHeader
         title={t('Hoàn và hủy')}
         description={t('Đơn đặt {days}', { days: daysText(shown.from, shown.to) })}
-        // A phone has no room for it, and little use.
-        actions={can('export') && !phone && exportButton}
+        actions={canExport && exportButton}
       />
       <div className="space-y-3">
         <ReportTabs>
@@ -115,37 +110,10 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
         </ReportTabs>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <PeriodPicker shown={shown} comparable={false}>
-            {categories && (categories.items.length > 0 || categoryId !== undefined) && (
-              <RecordField
-                label={t('Danh mục // one')}
-                emptyLabel={t('Mọi danh mục')}
-                options={categories.items}
-                value={categoryId}
-                onValueChange={(id) =>
-                  void navigate({
-                    search: (prev) => ({ ...prev, categoryId: id ?? undefined, page: 1 }),
-                    resetScroll: false,
-                  })
-                }
-              />
-            )}
+            <CategoryFilter />
           </PeriodPicker>
           <div className="flex items-center gap-2">
-            {byTime && (
-              <SegmentedControl label={t('Chia theo')}>
-                {salesUnits.map((unit) => (
-                  <SegmentLink
-                    key={unit}
-                    from={Route.fullPath}
-                    search={(prev) => ({ ...prev, by: unit })}
-                    activeOptions={{ exact: true }}
-                    resetScroll={false}
-                  >
-                    {subjectHeaders[unit]}
-                  </SegmentLink>
-                ))}
-              </SegmentedControl>
-            )}
+            {byTime && <UnitSegments />}
             {columnPicker}
           </div>
         </div>
@@ -203,34 +171,11 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
   const list = 'report-returns'
 
   const all: Array<ListColumn<ReturnRow, ReturnSortKey>> = [
-    {
-      id: 'name',
-      header: subjectHeaders[by],
-      sortKey: 'name',
-      className: 'min-w-40',
-      value:
-        by === 'variant'
-          ? {
-              [t('Sản phẩm // one')]: (row) => subjectName(by, row),
-              [t('Phân loại')]: ({ variant }) => variant,
-              SKU: ({ sku }) => sku,
-            }
-          : (row) => subjectName(by, row),
-      cell: (row) => {
-        const link =
-          row.orders > 0 && can('orders.view')
-            ? ordersBehind(row, { by, from, to, channelId, categoryId })
-            : undefined
-        const name = subjectName(by, row)
-        const details = [row.variant, row.sku].filter(Boolean).join(' · ')
-        return (
-          <>
-            {link ? <RowLink {...link}>{name}</RowLink> : name}
-            {details && <span className="block text-muted-foreground">{details}</span>}
-          </>
-        )
-      },
-    },
+    subjectColumn(by, (row) =>
+      row.orders > 0 && can('orders.view')
+        ? ordersBehind(row, { by, from, to, channelId, categoryId })
+        : undefined,
+    ),
     countColumn('orders', t('Đơn đặt'), ({ orders }) => orders, { sortKey: 'orders' }),
     rateColumn('cancelled', t('Đã hủy'), ({ orders }) => orders),
     rateColumn('refused', t('Không nhận'), ({ reached }) => reached),
@@ -271,7 +216,6 @@ function Rates({ by }: { by: Exclude<(typeof returnGroups)[number], 'reason'> })
         caption={t('Hoàn và hủy')}
         noun={isUnit(by) ? '' : nouns[by]}
         columns={columns}
-        rowKey={({ id }) => id}
         sort={{ sort, dir }}
         summary={{ ...everything, ...report.totals }}
         paged={!isUnit(by)}
@@ -342,7 +286,6 @@ function Reasons() {
         caption={t('Lý do hoàn và hủy')}
         noun=""
         columns={reasonColumns}
-        rowKey={({ kind, reason }) => `${kind} ${reason}`}
         sort={{ sort: 'kind', dir: 'asc' }}
         paged={false}
         empty={

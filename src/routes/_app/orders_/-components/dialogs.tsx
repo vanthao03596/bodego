@@ -4,17 +4,15 @@ import { useState } from 'react'
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
 import { CheckboxField, ChoiceField, TextField } from '../../../../components/form-fields'
 import { NumberField } from '../../../../components/number-input'
-import { PickedList, SearchPicker } from '../../../../components/search-picker'
+import { PickedList } from '../../../../components/search-picker'
 import { toast } from '../../../../components/toaster'
 import { Quantities, ScanField, useQuantities } from '../../../../components/quantities'
 import { formatCount } from '../../../../lib/format'
 import { formatMoney, moneyText, parseMoney } from '../../../../lib/money'
 import { useOnceKey } from '../../../../lib/use-once-key'
-import { Swatch } from '../../../../features/colors/swatch'
-import { variantSearch } from '../../../../features/products/api'
-import { Thumbnail } from '../../../../features/products/thumbnail'
 import { variantName } from '../../../../features/products/model'
 import type { VariantRow } from '../../../../features/products/model'
+import { VariantPicker } from '../../../../features/products/variant-picker'
 import { gatewayQuery, orderActions, updateTracking } from '../../../../features/orders/api'
 import { lastCarrier, rememberCarrier } from '../../../../features/orders/carrier'
 import {
@@ -95,6 +93,32 @@ export function PayDialog({ order, onClose }: DialogProps) {
   )
 }
 
+/** Who carries a parcel and its number there, with their two fields. */
+function useTracking(initialCarrier: string | (() => string), initialNumber: string) {
+  const [carrier, setCarrier] = useState(initialCarrier)
+  const [trackingNumber, setTrackingNumber] = useState(initialNumber)
+  return {
+    tracking: { carrier: carrier.trim(), trackingNumber: trackingNumber.trim() },
+    trackingFields: (
+      <>
+        <TextField
+          label={t('Đơn vị vận chuyển')}
+          maxLength={100}
+          value={carrier}
+          onChange={(event) => setCarrier(event.target.value)}
+        />
+        <TextField
+          label={t('Mã vận đơn')}
+          autoComplete="off"
+          maxLength={100}
+          value={trackingNumber}
+          onChange={(event) => setTrackingNumber(event.target.value)}
+        />
+      </>
+    ),
+  }
+}
+
 export function ShipDialog({
   order,
   shipment,
@@ -112,8 +136,7 @@ export function ShipDialog({
       })),
     'all',
   )
-  const [carrier, setCarrier] = useState(lastCarrier)
-  const [trackingNumber, setTrackingNumber] = useState('')
+  const { tracking, trackingFields } = useTracking(lastCarrier, '')
   const ship = useMutation(orderActions.ship(order.id))
   const delivered = shipment.deliveryMethod === 'shipping'
   return (
@@ -149,12 +172,11 @@ export function ShipDialog({
               fulfillmentOrderLineId: row.key,
               quantity,
             })),
-            carrier: delivered ? carrier.trim() : '',
-            trackingNumber: trackingNumber.trim(),
+            ...(delivered ? tracking : { carrier: '', trackingNumber: '' }),
           },
           {
             onSuccess: () => {
-              if (delivered) rememberCarrier(carrier.trim())
+              if (delivered) rememberCarrier(tracking.carrier)
               onClose()
               toast.success(delivered ? t('Đã xác nhận gửi hàng.') : t('Đã xác nhận hoàn tất.'))
             },
@@ -165,23 +187,7 @@ export function ShipDialog({
     >
       <ScanField quantities={quantities} />
       <Quantities quantities={quantities} />
-      {delivered && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField
-            label={t('Đơn vị vận chuyển')}
-            maxLength={100}
-            value={carrier}
-            onChange={(event) => setCarrier(event.target.value)}
-          />
-          <TextField
-            label={t('Mã vận đơn')}
-            autoComplete="off"
-            maxLength={100}
-            value={trackingNumber}
-            onChange={(event) => setTrackingNumber(event.target.value)}
-          />
-        </div>
-      )}
+      {delivered && <div className="grid gap-4 sm:grid-cols-2">{trackingFields}</div>}
     </FormDialog>
   )
 }
@@ -225,22 +231,9 @@ export function AddDialog({ order, onClose }: DialogProps) {
           onRemove={() => setVariant(null)}
         />
       ) : (
-        <SearchPicker
+        <VariantPicker
           label={t('Sản phẩm // one')}
-          placeholder={t('Tên hoặc SKU')}
-          query={(q) => variantSearch(q, order.channelId)}
-          items={({ items }) => items}
-          option={(found) => ({
-            key: String(found.id),
-            label: variantName(found.productTitle, found.title),
-            picture: (
-              <>
-                <Thumbnail imageId={found.imageId} />
-                {found.color && <Swatch color={found.color} />}
-              </>
-            ),
-            detail: `${formatMoney(found.price)}${found.tracked ? t(', còn {count}', { count: formatCount(found.available) }) : ''}`,
-          })}
+          channelId={order.channelId}
           onPick={setVariant}
         />
       )}
@@ -259,8 +252,10 @@ export function TrackingDialog({
   parcel,
   onClose,
 }: DialogProps & { parcel: Order['fulfillments'][number] }) {
-  const [carrier, setCarrier] = useState(parcel.carrier ?? '')
-  const [trackingNumber, setTrackingNumber] = useState(parcel.trackingNumber ?? '')
+  const { tracking, trackingFields } = useTracking(
+    parcel.carrier ?? '',
+    parcel.trackingNumber ?? '',
+  )
   const save = useMutation(updateTracking(order.id, parcel.id))
   return (
     <FormDialog
@@ -268,27 +263,10 @@ export function TrackingDialog({
       submitLabel={t('Lưu')}
       pending={save.isPending}
       error={save.error}
-      onSubmit={() =>
-        save.mutate(
-          { carrier: carrier.trim(), trackingNumber: trackingNumber.trim() },
-          closeWith(onClose, t('Đã lưu vận đơn.')),
-        )
-      }
+      onSubmit={() => save.mutate(tracking, closeWith(onClose, t('Đã lưu vận đơn.')))}
       onClose={onClose}
     >
-      <TextField
-        label={t('Đơn vị vận chuyển')}
-        maxLength={100}
-        value={carrier}
-        onChange={(event) => setCarrier(event.target.value)}
-      />
-      <TextField
-        label={t('Mã vận đơn')}
-        autoComplete="off"
-        maxLength={100}
-        value={trackingNumber}
-        onChange={(event) => setTrackingNumber(event.target.value)}
-      />
+      {trackingFields}
     </FormDialog>
   )
 }
@@ -367,6 +345,32 @@ export function DeclineDialog({
   )
 }
 
+/** Why products leave an order, and whether they go back into stock. */
+function useRemoval() {
+  const [reason, setReason] = useState<CancelReason>('customer')
+  const [restock, setRestock] = useState(true)
+  return {
+    removal: { reason, restock },
+    removalFields: (
+      <>
+        <ChoiceField
+          label={t('Lý do')}
+          options={cancelReasons}
+          labels={cancelReasonLabels}
+          value={reason}
+          onValueChange={(next) => next && setReason(next)}
+        />
+        <CheckboxField
+          label={t('Trả sản phẩm về kho')}
+          hint={t('Bỏ chọn nếu hàng bị hỏng hoặc mất.')}
+          checked={restock}
+          onCheckedChange={setRestock}
+        />
+      </>
+    ),
+  }
+}
+
 export function RemoveDialog({ order, onClose }: DialogProps) {
   const key = useOnceKey()
   const quantities = useQuantities(
@@ -380,8 +384,7 @@ export function RemoveDialog({ order, onClose }: DialogProps) {
       })),
     'none',
   )
-  const [restock, setRestock] = useState(true)
-  const [reason, setReason] = useState<CancelReason>('customer')
+  const { removal, removalFields } = useRemoval()
   const remove = useMutation(orderActions.removeItems(order.id))
   return (
     <FormDialog
@@ -400,8 +403,7 @@ export function RemoveDialog({ order, onClose }: DialogProps) {
               fulfillmentOrderLineId: row.key,
               quantity,
             })),
-            restock,
-            reason,
+            ...removal,
           },
           closeWith(onClose, t('Đã bớt sản phẩm.')),
         )
@@ -414,39 +416,14 @@ export function RemoveDialog({ order, onClose }: DialogProps) {
         )}
       </p>
       <Quantities quantities={quantities} />
-      <ChoiceField
-        label={t('Lý do')}
-        options={cancelReasons}
-        labels={cancelReasonLabels}
-        value={reason}
-        onValueChange={(next) => next && setReason(next)}
-      />
-      <RestockField checked={restock} onChange={setRestock} />
+      {removalFields}
     </FormDialog>
-  )
-}
-
-function RestockField({
-  checked,
-  onChange,
-}: {
-  checked: boolean
-  onChange: (checked: boolean) => void
-}) {
-  return (
-    <CheckboxField
-      label={t('Trả sản phẩm về kho')}
-      hint={t('Bỏ chọn nếu hàng bị hỏng hoặc mất.')}
-      checked={checked}
-      onCheckedChange={onChange}
-    />
   )
 }
 
 export function CancelDialog({ order, onClose }: DialogProps) {
   const online = useOnlineMoney(order)
-  const [restock, setRestock] = useState(true)
-  const [reason, setReason] = useState<CancelReason>('customer')
+  const { removal, removalFields } = useRemoval()
   const cancel = useMutation(orderActions.cancel(order.id))
   return (
     <FormDialog
@@ -457,7 +434,7 @@ export function CancelDialog({ order, onClose }: DialogProps) {
       error={cancel.error}
       onSubmit={() =>
         cancel.mutate(
-          { reason, restock },
+          removal,
           closeWith(onClose, t('Đã hủy đơn {number}.', { number: order.number })),
         )
       }
@@ -470,14 +447,7 @@ export function CancelDialog({ order, onClose }: DialogProps) {
             `${t('Khách đã trả tiền. Hãy trả lại tiền riêng rồi bấm Hoàn tiền để ghi nhận.')} `}
         {t('Không thể hoàn tác thao tác này.')}
       </p>
-      <ChoiceField
-        label={t('Lý do')}
-        options={cancelReasons}
-        labels={cancelReasonLabels}
-        value={reason}
-        onValueChange={(next) => next && setReason(next)}
-      />
-      <RestockField checked={restock} onChange={setRestock} />
+      {removalFields}
     </FormDialog>
   )
 }

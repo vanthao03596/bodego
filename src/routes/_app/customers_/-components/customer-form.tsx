@@ -1,11 +1,12 @@
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
-import { FormCheckboxField, ChoiceField, TextField } from '../../../../components/form-fields'
+import { FormCheckboxField, FormChoiceField, TextField } from '../../../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { useCan } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import type { RecordFormProps } from '../../../../lib/use-zod-form'
 import { AddressFields } from '../../../../features/customers/address-fields'
 import { GroupsField } from '../../../../features/customers/groups-field'
 import {
@@ -22,21 +23,6 @@ import type {
 import { nameFields } from '../../../../features/customers/name-fields'
 import { t } from '../../../../lib/text'
 
-interface CustomerFormProps {
-  values: Values
-  /** The one being edited. */
-  record?: Customer
-  submitLabel: string
-  saving: boolean
-  error: Error | null
-  onSubmit: (
-    values: CustomerInput,
-    changes: Partial<CustomerInput>,
-    reset: (saved: Values) => void,
-    opened: Customer | undefined,
-  ) => void
-}
-
 export function CustomerForm({
   values,
   record,
@@ -44,7 +30,7 @@ export function CustomerForm({
   saving,
   error,
   onSubmit,
-}: CustomerFormProps) {
+}: RecordFormProps<Values, CustomerInput, Customer>) {
   const canEdit = useCan('customers.edit')
   const {
     register,
@@ -146,18 +132,12 @@ export function CustomerForm({
         </div>
         <div className="min-w-0 space-y-page">
           <FormSection title={t('Tài khoản')}>
-            <Controller
+            <FormChoiceField
+              label={t('Trạng thái')}
+              options={customerStates}
+              labels={customerStateLabels}
               control={control}
               name="state"
-              render={({ field: { onChange, ...field } }) => (
-                <ChoiceField
-                  label={t('Trạng thái')}
-                  options={customerStates}
-                  labels={customerStateLabels}
-                  onValueChange={onChange}
-                  {...field}
-                />
-              )}
             />
             <FormCheckboxField
               label={t('Đồng ý nhận quảng cáo')}

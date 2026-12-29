@@ -1,6 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useRef } from 'react'
-import { useController, useFieldArray, useWatch } from 'react-hook-form'
+import { useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
 import { FormDateField } from '../../../../components/date-field'
@@ -8,7 +8,7 @@ import { FormSelectField, recordOptions, TextField } from '../../../../component
 import { CloseIcon } from '../../../../components/icons'
 import { FormNumberInput } from '../../../../components/number-input'
 import { FormFooter, FormSection } from '../../../../components/record'
-import { RecordPicker } from '../../../../components/record-picker'
+import { FormRecordPicker } from '../../../../components/record-picker'
 import { SearchPicker } from '../../../../components/search-picker'
 import { allLocationsQuery, inventoryResource } from '../../../../features/inventory/api'
 import { variantName } from '../../../../features/products/model'
@@ -71,10 +71,6 @@ export function TransferForm({
   })
   const items = useFieldArray({ control, name: 'items', keyName: 'key' })
   const from = Number(useWatch({ control, name: 'fromLocationId' })) || undefined
-  const { onChange: pickSupplier, ...supplier } = useController({
-    control,
-    name: 'supplierId',
-  }).field
 
   return (
     <form
@@ -153,8 +149,10 @@ export function TransferForm({
             options={[{ value: '', label: supplierLabel }, ...recordOptions(locations.items)]}
           />
           {from === undefined && seesSuppliers && (
-            <RecordPicker
+            <FormRecordPicker
               label={t('Nhà cung cấp // one')}
+              control={control}
+              name="supplierId"
               emptyLabel={t('Không ghi')}
               options={suppliersWith(
                 suppliers?.items ?? [],
@@ -164,23 +162,15 @@ export function TransferForm({
               )}
               create={canAddSupplier ? createSupplier : undefined}
               error={errors.supplierId?.message}
-              {...supplier}
-              onValueChange={pickSupplier}
             />
           )}
           <FormSelectField
             label={t('Đến')}
             control={control}
             name="toLocationId"
-            error={errors.toLocationId?.message}
             options={[{ value: '', label: t('Chọn') }, ...recordOptions(locations.items)]}
           />
-          <FormDateField
-            label={t('Ngày dự kiến')}
-            control={control}
-            name="expectedOn"
-            error={errors.expectedOn?.message}
-          />
+          <FormDateField label={t('Ngày dự kiến')} control={control} name="expectedOn" />
           <TextField
             label={t('Mã tham chiếu')}
             autoComplete="off"

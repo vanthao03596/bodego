@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import { useForm } from 'react-hook-form'
-import type { DefaultValues, FieldValues, Path } from 'react-hook-form'
+import type { FieldValues, Path } from 'react-hook-form'
 import type { z } from 'zod'
 
 import { ApiError } from './api/errors'
@@ -31,6 +31,16 @@ interface UseZodFormOptions<TInput extends FieldValues, TOutput, TRecord> {
   ) => void
 }
 
+/** What a form for creating and editing one kind of record takes. */
+export interface RecordFormProps<TInput extends FieldValues, TOutput, TRecord> extends Pick<
+  UseZodFormOptions<TInput, TOutput, TRecord>,
+  'values' | 'record' | 'onSubmit'
+> {
+  submitLabel: string
+  saving: boolean
+  error: Error | null
+}
+
 /** `dirtyFields` mirrors the values: `true` for an edited field, nested for objects and arrays. */
 function isDirty(entry: unknown): boolean {
   if (typeof entry === 'object' && entry !== null) return Object.values(entry).some(isDirty)
@@ -57,8 +67,6 @@ export function useZodForm<
 >({ schema, values, record, serverError, onSubmit }: UseZodFormOptions<TInput, TOutput, TRecord>) {
   const form = useForm<TInput, unknown, TOutput>({
     resolver: zodResolver(schema),
-    // What `reset()` and the first render use; `values` keeps them up to date.
-    defaultValues: values as DefaultValues<TInput>,
     values,
     resetOptions: { keepDirtyValues: true },
   })

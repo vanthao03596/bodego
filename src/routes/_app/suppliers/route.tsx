@@ -1,8 +1,7 @@
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { PlusIcon } from '../../../components/icons'
-import { ButtonLink } from '../../../components/links'
+import { AddLink } from '../../../components/links'
 import { FilterChips, ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -34,14 +33,7 @@ function SuppliersLayout() {
     <div className="space-y-page">
       <PageHeader
         title={t('Nhà cung cấp')}
-        actions={
-          canEdit && (
-            <ButtonLink to="/suppliers/new" variant="primary">
-              <PlusIcon />
-              {t('Thêm nhà cung cấp')}
-            </ButtonLink>
-          )
-        }
+        actions={canEdit && <AddLink to="/suppliers/new">{t('Thêm nhà cung cấp')}</AddLink>}
       />
       <ListToolbar
         list="suppliers"

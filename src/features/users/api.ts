@@ -1,9 +1,9 @@
 import { createResource } from '../../lib/crud/resource'
-import { userInputSchema, userSchema, userUpdateSchema } from './model'
+import { userSchema } from './model'
+import type { User, UserInput } from './model'
 
-export const usersResource = createResource({
+export const usersResource = createResource<User, UserInput, Partial<UserInput>>({
   key: 'users',
   path: '/users',
   schema: userSchema,
-  input: { create: userInputSchema, update: userUpdateSchema },
 })

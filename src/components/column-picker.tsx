@@ -20,11 +20,9 @@ export function ColumnPicker({ list, columns }: ColumnPickerProps) {
   const { mutate } = useSaveColumns(list)
   const [first, ...rest] = ordered
 
+  const failed = { onError: (error: Error) => toast.error(errorMessage(error)) }
   const save = (next: typeof rest, nextHidden: ReadonlySet<string>) =>
-    mutate(
-      { ordered: next.map(({ id }) => id), hidden: [...nextHidden] },
-      { onError: (error) => toast.error(errorMessage(error)) },
-    )
+    mutate({ ordered: next.map(({ id }) => id), hidden: [...nextHidden] }, failed)
   const show = (id: string, shown: boolean) => {
     const next = new Set(hidden)
     if (shown) next.delete(id)
@@ -70,10 +68,7 @@ export function ColumnPicker({ list, columns }: ColumnPickerProps) {
           </Sortable>
         </div>
         {changed && (
-          <Button
-            className="shrink-0"
-            onClick={() => mutate(null, { onError: (error) => toast.error(errorMessage(error)) })}
-          >
+          <Button className="shrink-0" onClick={() => mutate(null, failed)}>
             {t('Về mặc định')}
           </Button>
         )}

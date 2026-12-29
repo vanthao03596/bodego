@@ -8,19 +8,8 @@ const show = ([label, tone]: readonly [string, BadgeTone]) => <Badge tone={tone}
 
 export const FinancialBadge = ({ status }: { status: string }) => show(financialBadge(status))
 export const DeliveryBadge = ({ status }: { status: string }) => show(deliveryBadge(status))
-
-/** Whether it has shipped, and once all of it has, whether it arrived. */
-export function FulfillmentBadge({
-  order: { fulfillmentStatus, deliveryStatus },
-}: {
-  order: Pick<OrderRow, 'fulfillmentStatus' | 'deliveryStatus'>
-}) {
-  return fulfillmentStatus === 'fulfilled' && deliveryStatus !== null ? (
-    <DeliveryBadge status={deliveryStatus} />
-  ) : (
-    show(fulfillmentBadge(fulfillmentStatus))
-  )
-}
+export const FulfillmentBadge = ({ order }: { order: Parameters<typeof fulfillmentBadge>[0] }) =>
+  show(fulfillmentBadge(order))
 export function ReturnBadge({ status }: { status: string }) {
   const badge = returnBadge(status)
   return badge ? show(badge) : null

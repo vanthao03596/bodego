@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { BadgeTone } from '../../components/ui'
 import { dateText } from '../../lib/date-text'
 import { formatCount } from '../../lib/format'
-import { moneyText, optionalMoney, parseMoney, requiredMoney } from '../../lib/money'
+import { moneyText, optionalMoney, parseMoney, requiredMoney, wholeField } from '../../lib/money'
 import { numberOf, percentText, rateOf } from '../../lib/numbers'
 import { variantName } from '../products/model'
 import { paymentTerms, paymentTermsField } from '../suppliers/model'
@@ -76,8 +76,6 @@ export const purchaseOrderSchema = purchaseRowSchema.extend({
   transferId: z.number().int().nullable(),
   goods: z.number().int(),
   tax: z.number().int(),
-  rejected: z.number().int(),
-  cancelled: z.number().int(),
   lines: z.array(
     z.object({
       id: z.number().int(),
@@ -124,14 +122,7 @@ export const purchaseItemSchema = z.object({
 })
 export type PurchaseItem = z.infer<typeof purchaseItemSchema>
 
-export const quantityField = z.string().transform((text, context) => {
-  const quantity = Number(text || NaN)
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) {
-    context.addIssue({ code: 'custom', message: t('Nhập số lượng.') })
-  }
-  return quantity
-})
-export const costField = requiredMoney
+export const quantityField = wholeField(1, 1_000_000, t('Nhập số lượng.'))
 /** "8" to 800. Empty is no VAT. */
 export const taxField = z.string().transform((text, context) => {
   const rate = text.trim() === '' ? 0 : (numberOf('rate', text) ?? NaN)
@@ -172,7 +163,7 @@ export const purchaseFormSchema = purchaseDetailsSchema.extend({
           sku: z.string(),
           supplierSku: text(100),
           quantity: quantityField,
-          unitCost: costField,
+          unitCost: requiredMoney,
           taxRate: taxField,
         })
         .transform(({ inventoryItemId, supplierSku, quantity, unitCost, taxRate }) => ({

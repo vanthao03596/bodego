@@ -6,7 +6,6 @@ import { CloseIcon, SearchIcon } from './icons'
 import { t } from '../lib/text'
 
 interface SearchInputProps {
-  label: string
   placeholder?: string
   /** The committed value, read from the URL. */
   value: string
@@ -19,7 +18,7 @@ interface SearchInputProps {
  * A text box whose source of truth is the URL. Keystrokes stay local until
  * typing pauses, then `onSearch` writes them to the URL in one navigation.
  */
-export function SearchInput({ label, placeholder, value, onSearch, className }: SearchInputProps) {
+export function SearchInput({ placeholder, value, onSearch, className }: SearchInputProps) {
   const [draft, setDraft] = useState(value)
   // True from a keystroke until its text is handed to `onSearch`. Only then may
   // the draft replace the URL's value; otherwise the URL wins.
@@ -68,7 +67,7 @@ export function SearchInput({ label, placeholder, value, onSearch, className }: 
       }}
     >
       <Field>
-        <FieldLabel>{label}</FieldLabel>
+        <FieldLabel>{t('Tìm kiếm')}</FieldLabel>
         <InputGroup>
           <SearchIcon className="size-4 shrink-0" />
           <Input

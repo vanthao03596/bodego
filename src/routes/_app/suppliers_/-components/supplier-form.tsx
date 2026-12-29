@@ -13,22 +13,8 @@ import type {
 } from '../../../../features/suppliers/model'
 import { useCan } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import type { RecordFormProps } from '../../../../lib/use-zod-form'
 import { t } from '../../../../lib/text'
-
-interface SupplierFormProps {
-  values: Values
-  /** The one being edited. */
-  record?: Supplier
-  submitLabel: string
-  saving: boolean
-  error: Error | null
-  onSubmit: (
-    values: SupplierInput,
-    changes: Partial<SupplierInput>,
-    reset: (saved: Values) => void,
-    opened: Supplier | undefined,
-  ) => void
-}
 
 export function SupplierForm({
   values,
@@ -37,7 +23,7 @@ export function SupplierForm({
   saving,
   error,
   onSubmit,
-}: SupplierFormProps) {
+}: RecordFormProps<Values, SupplierInput, Supplier>) {
   const canEdit = useCan('purchases.edit')
   const {
     register,

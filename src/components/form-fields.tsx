@@ -71,7 +71,7 @@ export function TextareaField({ label, error, hint, className, ...props }: Texta
   )
 }
 
-export interface SelectOption<T extends string = string> {
+interface SelectOption<T extends string = string> {
   value: T
   label: string
   disabled?: boolean
@@ -97,10 +97,6 @@ interface SelectFieldProps<T extends string> extends FieldProps, ControlProps {
 
 /** A choice from a list. An option that stands for no choice has '' as its value. */
 export function SelectField<T extends string>({
-  label,
-  error,
-  hint,
-  className,
   options,
   value,
   onValueChange,
@@ -108,11 +104,12 @@ export function SelectField<T extends string>({
   disabled,
   ref,
   onBlur,
+  ...field
 }: SelectFieldProps<T>) {
   return (
-    <LabelledField label={label} error={error} hint={hint} className={className}>
+    <LabelledField {...field}>
       <Select<T>
-        items={options.map((option) => ({ ...option }))}
+        items={[...options]}
         value={value}
         onValueChange={(next) => {
           if (next !== null) onValueChange(next)
@@ -136,7 +133,11 @@ export function SelectField<T extends string>({
   )
 }
 
-interface FormFieldProps<TValues extends FieldValues, TName extends FieldPath<TValues>, TOutput> {
+export interface FormFieldProps<
+  TValues extends FieldValues,
+  TName extends FieldPath<TValues>,
+  TOutput,
+> {
   // `TOutput` is what the form submits after parsing; it doesn't matter to a field.
   control: Control<TValues, unknown, TOutput>
   name: TName
@@ -152,13 +153,12 @@ export function FormSelectField<
   name,
   ...props
 }: FormFieldProps<TValues, TName, TOutput> &
-  Pick<
-    SelectFieldProps<string>,
-    'label' | 'error' | 'hint' | 'className' | 'options' | 'disabled'
-  >) {
-  const { field } = useController({ control, name })
-  const { onChange, value, ...rest } = field
-  return <SelectField value={value} onValueChange={onChange} {...rest} {...props} />
+  Pick<SelectFieldProps<string>, 'label' | 'hint' | 'className' | 'options' | 'disabled'>) {
+  const { field, fieldState } = useController({ control, name })
+  const { onChange, ...rest } = field
+  return (
+    <SelectField onValueChange={onChange} error={fieldState.error?.message} {...rest} {...props} />
+  )
 }
 
 interface RecordFieldProps extends FieldProps, ControlProps {
@@ -221,6 +221,23 @@ export function ChoiceField<T extends string>({
       onValueChange={(next) => onValueChange(next === '' ? undefined : next)}
     />
   )
+}
+
+/** `ChoiceField` for one of a fixed set in a form. */
+export function FormChoiceField<
+  TValues extends FieldValues,
+  TName extends FieldPathByValue<TValues, T>,
+  TOutput,
+  T extends string,
+>({
+  control,
+  name,
+  ...props
+}: FormFieldProps<TValues, TName, TOutput> &
+  Pick<ChoiceFieldProps<T>, 'label' | 'error' | 'hint' | 'options' | 'labels'>) {
+  const { field } = useController({ control, name })
+  const { onChange, ...rest } = field
+  return <ChoiceField onValueChange={onChange} {...rest} {...props} />
 }
 
 interface CheckboxFieldProps
@@ -303,10 +320,18 @@ export function CheckboxGroup({
   )
 }
 
+/** What's wrong with a part of a form that has no field of its own to say it. */
+export const ErrorText = ({ children }: { children: string | undefined }) =>
+  children && (
+    <p role="alert" className="text-xs text-danger">
+      {children}
+    </p>
+  )
+
 /** The message of a failed submit, under the form. */
-export function FormError({ error }: { error: unknown }) {
+export function FormError({ error, className }: { error: unknown; className?: string }) {
   return (
-    <p role="alert" className="text-sm text-danger">
+    <p role="alert" className={cn('text-sm text-danger', className)}>
       {t('Không lưu được: {error}', { error: errorMessage(error) })}
     </p>
   )

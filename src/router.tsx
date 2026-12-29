@@ -64,10 +64,6 @@ export const router = createRouter({
   // waits when a write invalidated the data (see `lib/route-loading.ts`);
   // without it, the page would show the outdated values and fix them later.
   defaultStaleReloadMode: 'blocking',
-  // Show a route's pending component only if loading takes longer than a
-  // second, and then keep it up for at least half a second to avoid flicker.
-  defaultPendingMs: 1000,
-  defaultPendingMinMs: 500,
   defaultPendingComponent: PendingPanel,
   defaultErrorComponent: RouteErrorPanel,
   defaultNotFoundComponent: () => <NotFoundPanel />,

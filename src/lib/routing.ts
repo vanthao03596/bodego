@@ -1,13 +1,19 @@
 import { notFound } from '@tanstack/react-router'
 
 /**
- * Path params arrive as strings. Anything that isn't a positive integer can't be
- * a numeric record id, so `/users/abc` renders the route's not-found boundary
- * instead of reaching the loader. For string ids (UUIDs, slugs), skip `params.parse`.
+ * The `params` of a route with a numeric record id. Anything that isn't a positive integer
+ * can't be one, so `/users/abc` renders the route's not-found boundary instead of reaching
+ * the loader.
  */
-export function parseIdParam(value: string): number {
-  if (!/^[1-9]\d{0,14}$/.test(value)) throw notFound()
-  return Number(value)
+export function idParam<TName extends string>(name: TName) {
+  return {
+    parse: (params: Record<TName, string>) => {
+      if (!/^[1-9]\d{0,14}$/.test(params[name])) throw notFound()
+      return { [name]: Number(params[name]) } as Record<TName, number>
+    },
+    stringify: (params: Record<TName, number>) =>
+      ({ [name]: String(params[name]) }) as Record<TName, string>,
+  }
 }
 
 /**

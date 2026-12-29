@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterAll, beforeEach, expect, it, vi } from 'vitest'
 
-import { choose, fakeApi, openApp, problem, staff } from './app'
+import { choose, fakeApi, openApp, page, problem, staff } from './app'
 
 let api: ReturnType<typeof fakeApi>
 beforeEach(() => {
@@ -13,13 +13,6 @@ beforeEach(() => {
 // The next file would get this app's modules, and with them its country.
 afterAll(() => vi.resetModules())
 
-const page = (items: Array<unknown>) => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: 100,
-  pageCount: 1,
-})
 const shopIn = (country: 'US' | 'SG') => {
   const region = {
     country,
@@ -35,7 +28,7 @@ const shopIn = (country: 'US' | 'SG') => {
   }
   api.on['GET /v1/regional-settings'] = () => region
 }
-const sent = () => api.requests.findLast(({ method }) => method === 'POST')?.body
+const sent = () => api.sent('POST').at(-1)
 const labels = () =>
   [...document.querySelectorAll('main label')].map(({ textContent }) => textContent)
 const save = (name: string) => screen.findByRole('button', { name })
@@ -172,7 +165,7 @@ it('has no places to compare in Singapore', async () => {
 
 it('writes the phones of drafts the way people there do', async () => {
   shopIn('US')
-  const draft = { id: 'd1', draft: true, channel: null, itemCount: 1, subtotal: 100 }
+  const draft = { id: 'd1', channel: null, itemCount: 1, subtotal: 100 }
   const phone = '+14155552671'
   api.on['GET /v1/draft-orders'] = () =>
     page([

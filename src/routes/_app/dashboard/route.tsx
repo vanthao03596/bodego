@@ -57,13 +57,10 @@ const dashboardSearchSchema = z.object({
 
 export const Route = createFileRoute('/_app/dashboard')({
   validateSearch: dashboardSearchSchema,
-  // Default values stay out of the URL, so `/dashboard` and `/dashboard?range=30d` are one link.
   search: { middlewares: [stripSearchParams(searchDefaults)] },
   loaderDeps: ({ search: { range, from, to, compare, channelId } }) => ({
     period: { range, from, to, compare, channelId },
   }),
-  // Runs only when the loader deps change. The loader prefetches these exact
-  // options and the components subscribe to them, so the two can't drift apart.
   context: ({ deps: { period } }) => ({
     summaryQueryOptions: dashboardQueries.summary(period),
   }),
@@ -127,7 +124,6 @@ function Sales() {
         <PeriodPicker shown={summary} />
       </div>
 
-      {/* Short reloads keep the previous numbers on screen, dimmed, instead of a skeleton. */}
       <div className={cn('space-y-page transition-opacity', refreshing && 'opacity-60')}>
         <KpiGrid summary={summary} />
         <div className="grid items-start gap-page xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -360,9 +356,7 @@ function KpiGrid({ summary }: { summary: DashboardSummary }) {
 function DashboardPending() {
   return (
     <div className="space-y-page" role="status" aria-label={t('Đang tải trang tổng quan')}>
-      <div className="space-y-2">
-        <Skeleton className="h-8 w-40" />
-      </div>
+      <Skeleton className="h-8 w-40" />
       <Card className="p-card">
         <Skeleton className="h-52 w-full lg:h-24" />
       </Card>

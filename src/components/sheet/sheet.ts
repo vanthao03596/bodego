@@ -98,9 +98,8 @@ export const sheet = definePrimitive({
     })
 
     const show = (value: Cells, reason: SheetReason, event?: Event) => {
-      const changed = change('value', value, { reason, event })
+      change('value', value, { reason, event })
       store.set({ canUndo: history.canUndo(), canRedo: history.canRedo() })
-      return changed
     }
     /** Writes to the cells that can be changed. One call is one step to undo. */
     const write = (

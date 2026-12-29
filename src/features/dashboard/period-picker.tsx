@@ -9,10 +9,12 @@ import type { DateRange } from '../../lib/date-ranges'
 import { today } from '../../lib/format'
 import { allChannelsQuery } from '../channels/api'
 import { dashboardComparisons, dashboardRanges, periodDefaults } from './model'
-import type { DashboardComparison, DashboardPeriod, DashboardRange } from './model'
+import type { DashboardComparison, DashboardPeriod } from './model'
 import { t } from '../../lib/text'
 
-const rangeLabels: Record<DashboardRange, string> = {
+/** `custom` is any range of days, chosen on a calendar. */
+const rangeChoices = [...dashboardRanges, 'custom'] as const
+const rangeLabels: Record<(typeof rangeChoices)[number], string> = {
   today: t('Hôm nay'),
   '7d': t('7 ngày'),
   '30d': t('30 ngày'),
@@ -89,7 +91,7 @@ export function PeriodPicker({
       )}
       <ChoiceField
         label={t('Khoảng thời gian')}
-        options={dashboardRanges}
+        options={rangeChoices}
         labels={rangeLabels}
         value={custom ? 'custom' : range}
         onValueChange={(next = '30d') =>

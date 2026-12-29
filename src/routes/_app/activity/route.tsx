@@ -2,8 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { RecordField } from '../../../components/form-fields'
-import { DateRangeFilter, ListToolbar, SelectFilter } from '../../../components/list'
+import { DateRangeFilter, ListToolbar, RecordFilter, SelectFilter } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import {
@@ -43,7 +42,6 @@ export const Route = createFileRoute('/_app/activity')({
 
 function ActivityLayout() {
   const { actorId, action, subject, from, to } = Route.useSearch()
-  const navigate = Route.useNavigate()
   const { data: staff } = useQuery(staffQuery)
   return (
     <div className="space-y-page">
@@ -59,17 +57,12 @@ function ActivityLayout() {
         placeholder={t('Tên sản phẩm, khách, vai trò...')}
         filters={[actorId, action, subject, from ?? to]}
       >
-        <RecordField
+        <RecordFilter
           label={t('Nhân viên // one')}
           emptyLabel={t('Mọi nhân viên')}
+          param="actorId"
           options={staff?.items ?? []}
           value={actorId}
-          onValueChange={(id) =>
-            navigate({
-              search: (prev) => ({ ...prev, actorId: id ?? undefined, page: 1 }),
-              resetScroll: false,
-            })
-          }
         />
         <SelectFilter
           label={t('Việc')}
@@ -87,12 +80,7 @@ function ActivityLayout() {
           labels={activitySubjectLabels}
           value={subject}
         />
-        <DateRangeFilter
-          label={t('Ngày')}
-          params={{ from: 'from', to: 'to' }}
-          from={from}
-          to={to}
-        />
+        <DateRangeFilter label={t('Ngày')} from={from} to={to} />
       </ListToolbar>
       <Outlet />
     </div>

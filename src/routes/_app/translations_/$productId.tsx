@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { NotFoundPanel } from '../../../components/boundaries'
-import { ButtonLink } from '../../../components/links'
+import { BackLink, ButtonLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -15,15 +15,12 @@ import {
 } from '../../../features/translations/api'
 import { LanguageLinks } from '../../../features/translations/language-links'
 import { loadQuery } from '../../../lib/route-loading'
-import { parseIdParam } from '../../../lib/routing'
+import { idParam } from '../../../lib/routing'
 import { languages, t } from '../../../lib/text'
 import { TranslationForm } from './-components/translation-form'
 
 export const Route = createFileRoute('/_app/translations_/$productId')({
-  params: {
-    parse: ({ productId }) => ({ productId: parseIdParam(productId) }),
-    stringify: ({ productId }) => ({ productId: String(productId) }),
-  },
+  params: idParam('productId'),
   validateSearch: z.object({ language: z.enum(languages).optional().catch(undefined) }),
   loaderDeps: ({ search }) => search,
   context: ({ params, deps }) => ({
@@ -54,11 +51,7 @@ function ProductTranslationPage() {
     // Another product or language is another form.
     <div key={`${product.id} ${language}`} className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/translations" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả bản dịch')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/translations">{t('Tất cả bản dịch')}</BackLink>}
         title={product.title}
         description={t('Bản dịch {language}', { language: languageInText(language) })}
         actions={

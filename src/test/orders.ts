@@ -1,10 +1,12 @@
 import { screen } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
 
+import type { Draft } from '../features/orders/api'
 import type { Customer } from '../features/customers/model'
-import type { Order, Quote } from '../features/orders/model'
+import type { Order, OrderRow, Quote } from '../features/orders/model'
 import type { VariantRow } from '../features/products/model'
-import { fakeApi, staff } from './app'
+import { button, fakeApi, openApp, page, staff } from './app'
 
 export const order: Order = {
   id: 1,
@@ -76,6 +78,41 @@ export const order: Order = {
   events: [],
 }
 
+/** An order as the list shows it: paid and shipped. */
+export const orderRow = (id: number): OrderRow => ({
+  id,
+  number: `#100${id}`,
+  createdAt: '2026-01-02T03:04:05Z',
+  customer: 'Mai',
+  phone: '+84901234567',
+  financialStatus: 'paid',
+  fulfillmentStatus: 'fulfilled',
+  returnStatus: 'no_return',
+  deliveryStatus: null,
+  cancelledAt: null,
+  closedAt: null,
+  channel: 'Facebook',
+  staff: null,
+  city: 'Hà Nội',
+  note: null,
+  itemCount: 2,
+  total: 330_000,
+  balance: 0,
+  profit: null,
+})
+
+export const parcel: Order['fulfillments'][number] = {
+  id: 51,
+  name: '#1001-F1',
+  carrier: 'GHN',
+  trackingNumber: 'G1',
+  createdAt: '2026-01-03T00:00:00Z',
+  deliveryStatus: 'delivered',
+  deliveryChangedAt: null,
+  returnUntil: '2026-01-10T17:00:00Z',
+  lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2 }],
+}
+
 export const openReturn: Order['returns'][number] = {
   id: 41,
   name: '#1001-R1',
@@ -93,13 +130,6 @@ export const openReturn: Order['returns'][number] = {
 
 export const noCounts = { shipping: 0, payment: 0, inTransit: 0, refund: 0, return: 0 }
 
-export const page = (items: Array<unknown>) => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: 100,
-  pageCount: Math.min(1, items.length),
-})
 export const quote: Quote = {
   subtotal: 300_000,
   discountTotal: 0,
@@ -140,7 +170,6 @@ export const customer: Customer = {
   groupIds: [],
   addresses: [],
 }
-export const button = (name: string) => screen.findByRole('button', { name })
 /** Presses something in an order's menu. */
 export async function more(user: UserEvent, name: string) {
   await user.click(await button('Thao tác khác'))
@@ -153,7 +182,24 @@ export function ordersApi() {
   api.signedIn = staff(7, 'Grace', 'editor')
   api.on['GET /v1/orders/1'] = () => order
   api.on['GET /v1/payment-gateway'] = () => ({ name: '' })
-  api.on['GET /v1/channels'] = () => page([])
   api.on['GET /v1/locations'] = () => page([])
   return api
+}
+
+/** Starts an order with a shirt in it. `answer` is what saving its draft gives. */
+export async function newOrder(
+  api: ReturnType<typeof ordersApi>,
+  answer: (draft: Draft, path: string) => unknown = () => quote,
+) {
+  const user = userEvent.setup()
+  api.on['GET /v1/variants'] = () => page([shirt])
+  api.fallback = (method, path, body) =>
+    method === 'PUT' ? answer(body as Draft, path) : undefined
+  const { router } = await openApp('/orders/new')
+  const add = async () => {
+    await user.click(await screen.findByRole('combobox', { name: 'Thêm sản phẩm' }))
+    await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
+  }
+  await add()
+  return { user, router, add }
 }

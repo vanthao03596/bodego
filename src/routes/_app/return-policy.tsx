@@ -1,5 +1,6 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
+import { addDays } from '@ui-sdk/core/date'
 import { useState } from 'react'
 import { useWatch } from 'react-hook-form'
 
@@ -40,7 +41,7 @@ function ReturnPolicyPage() {
     control,
     submit,
     discard,
-    formState: { errors, isDirty },
+    formState: { isDirty },
   } = useZodForm({
     schema: returnFormSchema,
     values: toReturnForm(settings),
@@ -76,13 +77,12 @@ function ReturnPolicyPage() {
               placeholder="0"
               control={control}
               name="days"
-              error={errors.days?.message}
             />
             <p aria-live="polite" className="rounded-md bg-muted px-3 py-2 text-sm tabular-nums">
               {days === null || days === 0
                 ? t('Trang bán hàng không nhắc đến đổi trả.')
                 : t('Khách nhận hàng hôm nay được đổi trả đến hết ngày {date}.', {
-                    date: formatDay(daysAfter(day, days)),
+                    date: formatDay(addDays(day, days)),
                   })}
             </p>
           </FormSection>
@@ -113,11 +113,4 @@ function ReturnPolicyPage() {
       </form>
     </div>
   )
-}
-
-/** `YYYY-MM-DD`, this many days later. */
-function daysAfter(day: string, days: number) {
-  const date = new Date(`${day}T00:00:00Z`)
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString().slice(0, 10)
 }

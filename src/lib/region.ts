@@ -137,7 +137,7 @@ export const moneyWriter = (style: NumberStyle) =>
   inLocale(style.locale, { ...withCurrency(style), ...withCents(style) })
 
 /** Writes numbers, and amounts in whole units of the currency: 12.5 dollars, not 1250 cents. */
-export function numberWriter(style: NumberStyle) {
+function numberWriter(style: NumberStyle) {
   const number = (options?: Intl.NumberFormatOptions) => inLocale(style.locale, options)
   const money = withCurrency(style)
   const compact = { notation: 'compact', maximumFractionDigits: 1 } as const
@@ -188,6 +188,7 @@ let known = false
 
 /** The settings in use now. */
 export const shopRegion = () => current
+export const shopCountry = () => current.region.country
 
 /**
  * The language that puts the day, month and year of a date box in the shop's order. Where the month

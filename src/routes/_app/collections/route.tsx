@@ -1,7 +1,6 @@
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 
-import { PlusIcon } from '../../../components/icons'
-import { ButtonLink } from '../../../components/links'
+import { AddLink } from '../../../components/links'
 import { ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -31,14 +30,7 @@ function CollectionsLayout() {
     <div className="space-y-page">
       <PageHeader
         title={t('Bộ sưu tập')}
-        actions={
-          canEdit && (
-            <ButtonLink to="/collections/new" variant="primary">
-              <PlusIcon />
-              {t('Thêm bộ sưu tập')}
-            </ButtonLink>
-          )
-        }
+        actions={canEdit && <AddLink to="/collections/new">{t('Thêm bộ sưu tập')}</AddLink>}
       />
       <ListToolbar
         list="collections"

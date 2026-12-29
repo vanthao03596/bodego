@@ -1,9 +1,14 @@
 import { useState } from 'react'
+import type { ZodType } from 'zod'
 
 import { FormDialog } from '../form-dialog'
 import { Sheet, sheetCells } from './index'
 import type { SheetColumn } from './index'
 import { t } from '../../lib/text'
+
+/** Checks a cell like the form does. One that's still empty is the form's to point out. */
+export const errorOf = (field: ZodType) => (text: string) =>
+  text === '' ? undefined : field.safeParse(text).error?.issues[0].message
 
 interface SheetDialogProps<TRow> {
   title: string

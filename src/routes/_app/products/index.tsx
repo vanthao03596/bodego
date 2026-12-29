@@ -34,7 +34,6 @@ function ProductsResults() {
         caption={t('Sản phẩm')}
         noun={t('sản phẩm // noun')}
         columns={columns}
-        rowKey={(product) => product.id}
         sort={search}
         selection={canEdit ? { ...selection, label: (product) => product.title } : undefined}
       />

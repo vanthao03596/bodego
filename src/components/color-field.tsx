@@ -8,7 +8,9 @@ import {
   ColorPickerSwatch,
 } from '@ui-sdk/react/color-picker'
 import { useController } from 'react-hook-form'
-import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form'
+import type { FieldPathByValue, FieldValues } from 'react-hook-form'
+
+import type { FormFieldProps } from './form-fields'
 import { t } from '../lib/text'
 
 /** What the area's thumb stands for, in words: ui-sdk only says it in English. */
@@ -27,15 +29,7 @@ export function FormColorField<
   TValues extends FieldValues,
   TName extends FieldPathByValue<TValues, string>,
   TOutput,
->({
-  control,
-  name,
-  label,
-}: {
-  control: Control<TValues, unknown, TOutput>
-  name: TName
-  label: string
-}) {
+>({ control, name, label }: FormFieldProps<TValues, TName, TOutput> & { label: string }) {
   const { field } = useController({ control, name })
   return (
     <div className="grid content-start gap-1.5">

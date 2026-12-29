@@ -4,8 +4,8 @@ import { z } from 'zod'
 
 import { ColumnChart } from '../../../components/column-chart'
 import { ColumnPicker } from '../../../components/column-picker'
-import { ExportButton } from '../../../components/export-button'
-import { RowLink, SegmentLink, SegmentedControl } from '../../../components/links'
+import { ExportButton, useCanExport } from '../../../components/export-button'
+import { RowLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import type { ListColumn } from '../../../components/list'
 import { Card, CardHeader, ListSkeleton, PageHeader } from '../../../components/ui'
@@ -18,11 +18,11 @@ import { TOTAL, countColumn, moneyColumn } from '../../../features/reports/colum
 import { salesUnits } from '../../../features/reports/model'
 import type { BuyerRow } from '../../../features/reports/model'
 import { stepName, subjectHeaders } from '../../../features/reports/subjects'
+import { UnitSegments } from '../../../features/reports/unit-segments'
 import { usePermissions } from '../../../lib/auth/auth'
 import { formatCount, formatDayShort, formatShare } from '../../../lib/format'
 import { formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { useIsPhone } from '../../../lib/use-is-phone'
 import { t } from '../../../lib/text'
 
 const LIST = 'report-customers'
@@ -59,7 +59,7 @@ function CustomersReportPage() {
   const { by } = query
   const { totals } = report
   const can = usePermissions()
-  const phone = useIsPhone()
+  const canExport = useCanExport()
 
   const name = (row: BuyerRow) =>
     row.id === TOTAL ? t('Tổng cộng') : stepName(by, row.from, row.to)
@@ -109,9 +109,7 @@ function CustomersReportPage() {
         title={t('Khách mới và quay lại')}
         description={daysText(report.from, report.to)}
         actions={
-          // A phone has no room for it, and little use.
-          can('export') &&
-          !phone && (
+          canExport && (
             <ExportButton
               list={LIST}
               columns={columns}
@@ -126,28 +124,10 @@ function CustomersReportPage() {
         <ColumnPicker list={LIST} columns={columns} />
       </div>
       <Card>
-        <CardHeader
-          title={title}
-          actions={
-            <SegmentedControl label={t('Chia theo')}>
-              {salesUnits.map((unit) => (
-                <SegmentLink
-                  key={unit}
-                  from={Route.fullPath}
-                  search={(prev) => ({ ...prev, by: unit })}
-                  activeOptions={{ exact: true }}
-                  resetScroll={false}
-                >
-                  {subjectHeaders[unit]}
-                </SegmentLink>
-              ))}
-            </SegmentedControl>
-          }
-        />
+        <CardHeader title={title} actions={<UnitSegments />} />
         <ColumnChart
           title={title}
           series={{ value: t('Khách quay lại'), previous: t('Khách mới') }}
-          pointLabel={subjectHeaders[by]}
           data={report.items.map((row) => ({
             key: row.id,
             label: name(row),
@@ -158,7 +138,6 @@ function CustomersReportPage() {
           }))}
           formatValue={formatMoney}
           formatTick={formatMoneyCompact}
-          table={false}
         />
       </Card>
       <ListResults
@@ -167,7 +146,6 @@ function CustomersReportPage() {
         caption={t('Khách mới và quay lại')}
         noun=""
         columns={columns}
-        rowKey={({ id }) => id}
         sort={{ sort: 'at', dir: 'asc' }}
         summary={{ ...totals, id: TOTAL, from: report.from, to: report.to }}
         paged={false}

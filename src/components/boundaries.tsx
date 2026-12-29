@@ -1,7 +1,7 @@
 import { useQueryErrorResetBoundary } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import type { ErrorComponentProps } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import { homeLink } from '../config/navigation'
@@ -21,24 +21,12 @@ import { t } from '../lib/text'
 export function RouteErrorPanel({ error }: ErrorComponentProps) {
   const router = useRouter()
   const queryErrorResetBoundary = useQueryErrorResetBoundary()
-  const [retrying, setRetrying] = useState(false)
 
   // Lets a failed query fetch again the next time a component reads it, whether
   // that's after "Try again" or after navigating away and back.
   useEffect(() => {
     queryErrorResetBoundary.reset()
   }, [queryErrorResetBoundary])
-
-  const retry = async () => {
-    setRetrying(true)
-    try {
-      // Re-runs the loaders, which refetch the failed queries (cached ones
-      // return at once). The new match also resets this boundary.
-      await router.invalidate()
-    } finally {
-      setRetrying(false)
-    }
-  }
 
   if (error instanceof ApiError && error.status === 403) {
     return (
@@ -49,9 +37,7 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
         <h2 className="text-lg font-semibold">{t('Bạn chưa được xem trang này')}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{errorMessage(error)}</p>
         <div className="mt-5">
-          <ButtonLink {...homeLink} variant="secondary">
-            {t('Về trang chủ')}
-          </ButtonLink>
+          <ButtonLink {...homeLink}>{t('Về trang chủ')}</ButtonLink>
         </div>
       </div>
     )
@@ -62,8 +48,13 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
         {error instanceof ApiError ? t('Không tải được phần này') : t('Đã xảy ra lỗi')}
       </h2>
       <p className="mt-1 text-sm text-danger">{errorMessage(error)}</p>
-      <Button className="mt-4" onClick={retry} disabled={retrying}>
-        {retrying ? <Spinner className="size-3.5" /> : <RefreshIcon className="size-3.5" />}
+      <Button
+        className="mt-4"
+        // Re-runs the loaders, which refetch the failed queries (cached ones
+        // return at once). The new match also resets this boundary.
+        onClick={() => router.invalidate()}
+      >
+        <RefreshIcon className="size-3.5" />
         {t('Thử lại')}
       </Button>
     </div>
@@ -100,11 +91,7 @@ export function NotFoundPanel({
       <h2 className="mt-1 text-lg font-semibold">{title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       <div className="mt-5">
-        {action ?? (
-          <ButtonLink {...homeLink} variant="secondary">
-            {t('Về trang chủ')}
-          </ButtonLink>
-        )}
+        {action ?? <ButtonLink {...homeLink}>{t('Về trang chủ')}</ButtonLink>}
       </div>
     </div>
   )

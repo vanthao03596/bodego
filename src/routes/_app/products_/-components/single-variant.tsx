@@ -26,16 +26,9 @@ export function SingleVariant({
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <FormNumberField
-          label={t('Giá')}
-          error={wrong?.price?.message}
-          control={control}
-          name="variants.0.price"
-          kind="money"
-        />
+        <FormNumberField label={t('Giá')} control={control} name="variants.0.price" kind="money" />
         <FormNumberField
           label={t('Giá so sánh')}
-          error={wrong?.compareAtPrice?.message}
           control={control}
           name="variants.0.compareAtPrice"
           kind="money"
@@ -43,7 +36,6 @@ export function SingleVariant({
         {canSeeCosts && (
           <FormNumberField
             label={t('Giá vốn')}
-            error={wrong?.unitCost?.message}
             control={control}
             name="variants.0.unitCost"
             kind="money"
@@ -55,12 +47,7 @@ export function SingleVariant({
           error={wrong?.sku?.message}
           {...register('variants.0.sku')}
         />
-        <FormNumberField
-          label={t('Cân nặng (g)')}
-          error={wrong?.weightG?.message}
-          control={control}
-          name="variants.0.weightG"
-        />
+        <FormNumberField label={t('Cân nặng (g)')} control={control} name="variants.0.weightG" />
         {saved ? (
           <div className="grid content-start gap-2 text-sm">
             <span className="font-medium">{t('Có thể bán')}</span>
@@ -72,7 +59,6 @@ export function SingleVariant({
           canStock && (
             <FormNumberField
               label={t('Tồn kho // how many')}
-              error={wrong?.initialStock?.message}
               control={control}
               name="variants.0.initialStock"
             />

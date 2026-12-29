@@ -7,7 +7,7 @@ import { fetchAll } from './crud/fetch-all'
 import { viewSearch } from './list-settings'
 
 /** As many as the dialogs and the API handle well at once. */
-export const MAX_SELECTED = 500
+const MAX_SELECTED = 500
 
 /**
  * The selected rows of a list. Only those on screen count, not ones left behind on

@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import { ButtonLink } from '../../../components/links'
+import { BackLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -33,11 +33,7 @@ function NewDiscountPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/discounts" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả khuyến mãi')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/discounts">{t('Tất cả khuyến mãi')}</BackLink>}
         title={t('Thêm khuyến mãi')}
       />
       <DiscountForm

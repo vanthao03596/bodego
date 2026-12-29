@@ -3,14 +3,14 @@ import { DatePicker, DatePickerContent, DatePickerTrigger } from '@ui-sdk/react/
 import { useEffect, useImperativeHandle, useState } from 'react'
 import type { Ref } from 'react'
 import { useController } from 'react-hook-form'
-import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form'
+import type { FieldPathByValue, FieldValues } from 'react-hook-form'
 
 import { halfDate } from '../lib/date-text'
 import { today } from '../lib/format'
 import { dateBoxLocale } from '../lib/region'
 import { CalendarMonths } from './calendar-months'
 import { LabelledField } from './form-fields'
-import type { FieldProps } from './form-fields'
+import type { FieldProps, FormFieldProps } from './form-fields'
 import { t } from '../lib/text'
 
 interface DateFieldProps extends FieldProps {
@@ -116,11 +116,11 @@ export function FormDateField<
   control,
   name,
   ...props
-}: { control: Control<TValues, unknown, TOutput>; name: TName } & Pick<
-  DateFieldProps,
-  'label' | 'error' | 'hint' | 'className' | 'pickedTime'
->) {
-  const { field } = useController({ control, name })
+}: FormFieldProps<TValues, TName, TOutput> &
+  Pick<DateFieldProps, 'label' | 'hint' | 'className' | 'pickedTime'>) {
+  const { field, fieldState } = useController({ control, name })
   const { onChange, name: _, ...rest } = field
-  return <DateField onValueChange={onChange} {...rest} {...props} />
+  return (
+    <DateField onValueChange={onChange} error={fieldState.error?.message} {...rest} {...props} />
+  )
 }

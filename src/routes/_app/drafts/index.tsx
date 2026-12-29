@@ -28,7 +28,6 @@ function DraftsResults() {
       caption={t('Đơn nháp và giỏ hàng')}
       noun={kind === 'draft' ? t('đơn nháp // noun') : t('giỏ hàng bỏ dở // noun')}
       columns={columns}
-      rowKey={(row) => row.id}
       sort={{ sort, dir }}
       view={{ kind }}
     />

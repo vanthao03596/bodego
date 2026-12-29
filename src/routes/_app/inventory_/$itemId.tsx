@@ -6,7 +6,7 @@ import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
 import { DataTable } from '../../../components/data-table'
 import type { Column } from '../../../components/data-table'
-import { AreaLink, ButtonLink } from '../../../components/links'
+import { AreaLink, BackLink, ButtonLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { pageTitle } from '../../../config/app'
 import { AdjustDialog } from './-components/adjust-dialog'
@@ -18,16 +18,13 @@ import { variantName } from '../../../features/products/model'
 import { useCan } from '../../../lib/auth/auth'
 import { formatCount, formatDateTime } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
-import { parseIdParam } from '../../../lib/routing'
+import { idParam } from '../../../lib/routing'
 import { t } from '../../../lib/text'
 
 const title = (item: InventoryItem) => variantName(item.productTitle, item.variantTitle)
 
 export const Route = createFileRoute('/_app/inventory_/$itemId')({
-  params: {
-    parse: ({ itemId }) => ({ itemId: parseIdParam(itemId) }),
-    stringify: ({ itemId }) => ({ itemId: String(itemId) }),
-  },
+  params: idParam('itemId'),
   context: ({ params }) => ({ recordQuery: inventoryResource.queries.detail(params.itemId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
   head: ({ loaderData }) => ({
@@ -44,46 +41,24 @@ export const Route = createFileRoute('/_app/inventory_/$itemId')({
   component: InventoryItemPage,
 })
 
-const levelColumns: Array<Column<InventoryItem['levels'][number]>> = [
-  { id: 'location', header: t('Địa điểm // one'), cell: (level) => level.location },
-  {
-    id: 'available',
-    header: t('Có thể bán'),
-    align: 'right',
-    cell: (level) => formatCount(level.available),
-  },
-  {
-    id: 'committed',
-    header: t('Chờ giao'),
-    align: 'right',
-    cell: (level) => formatCount(level.committed),
-  },
-  {
-    id: 'unavailable',
-    header: t('Giữ lại'),
-    align: 'right',
-    cell: (level) => formatCount(level.unavailable),
-  },
-  {
-    id: 'onHand',
-    header: t('Tồn thực tế'),
-    align: 'right',
-    cell: (level) => formatCount(level.onHand),
-  },
-  {
-    id: 'incoming',
-    header: t('Sắp về'),
-    align: 'right',
-    cell: (level) => formatCount(level.incoming),
-  },
-]
-
-const stateLabels: Record<string, string> = {
+const quantityLabels = {
   available: t('Có thể bán'),
   committed: t('Chờ giao'),
   unavailable: t('Giữ lại'),
+  onHand: t('Tồn thực tế'),
   incoming: t('Sắp về'),
 }
+type Quantity = keyof typeof quantityLabels
+
+const levelColumns: Array<Column<InventoryItem['levels'][number]>> = [
+  { id: 'location', header: t('Địa điểm // one'), cell: (level) => level.location },
+  ...(Object.keys(quantityLabels) as Array<Quantity>).map((id) => ({
+    id,
+    header: quantityLabels[id],
+    align: 'right' as const,
+    cell: (level: InventoryItem['levels'][number]) => formatCount(level[id]),
+  })),
+]
 
 const movementColumns: Array<Column<InventoryItem['movements'][number]>> = [
   {
@@ -127,7 +102,11 @@ const movementColumns: Array<Column<InventoryItem['movements'][number]>> = [
   },
   { id: 'actor', header: t('Người thực hiện'), cell: (movement) => movement.actor ?? '' },
   { id: 'location', header: t('Địa điểm // one'), cell: (movement) => movement.location },
-  { id: 'state', header: t('Loại tồn'), cell: ({ state }) => stateLabels[state] ?? state },
+  {
+    id: 'state',
+    header: t('Loại tồn'),
+    cell: ({ state }) => quantityLabels[state as Quantity] ?? state,
+  },
   {
     id: 'delta',
     header: t('Thay đổi'),
@@ -152,11 +131,7 @@ function InventoryItemPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/inventory" variant="ghost" size="sm" className="flush-l">
-            {t('Tồn kho')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/inventory">{t('Tồn kho')}</BackLink>}
         title={title(item)}
         description={item.sku && `SKU ${item.sku}`}
         actions={

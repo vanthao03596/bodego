@@ -1,9 +1,9 @@
-import { mutationOptions, queryOptions } from '@tanstack/react-query'
+import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 
 import { appConfig } from '../../config/app'
 import { http } from '../../lib/api/http'
-import { isOutdated } from '../../lib/crud/seen'
+import { createSettings } from '../../lib/crud/settings'
 import { formatCountry, formatCurrency, lowerFirst } from '../../lib/format'
 import { loadPhoneNumbers } from '../../lib/phone'
 import { applyRegion, dateFormats, timeFormats } from '../../lib/region'
@@ -157,25 +157,12 @@ export const zoneOptions = (...inUse: Array<string>) =>
     label: `(${offset(value)}) ${zones[value] ?? value}`,
   }))
 
-export const regionQuery = queryOptions({
-  queryKey: ['regional-settings'],
-  queryFn: async ({ signal }) =>
-    withPhoneNumbers(await http.get('/regional-settings', regionSchema, { signal })),
-})
-
-/** `seen` is what the settings were when the form was opened. */
-export const saveRegion = mutationOptions({
-  mutationFn: async (
-    body: Partial<z.infer<typeof regionFormSchema>> & { seen?: Record<string, unknown> },
-  ) => withPhoneNumbers(await http.patch('/regional-settings', regionSchema, { body })),
-  onSuccess: async (saved, _body, _onMutateResult, { client }) => {
-    await client.cancelQueries({ queryKey: regionQuery.queryKey })
+export const { query: regionQuery, save: saveRegion } = createSettings(
+  'regional-settings',
+  regionSchema,
+  {
+    prepare: withPhoneNumbers,
     // Its own page shows no other times or amounts, so it needn't wait for the next one.
-    applyRegion(saved)
-    // Reports count other days with it.
-    await client.invalidateQueries()
-    client.setQueryData(regionQuery.queryKey, saved)
+    apply: applyRegion,
   },
-  onError: (error, _body, _onMutateResult, { client }) =>
-    isOutdated(error) ? client.invalidateQueries(regionQuery) : undefined,
-})
+)

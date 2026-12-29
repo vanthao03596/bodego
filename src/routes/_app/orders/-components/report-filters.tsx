@@ -3,9 +3,9 @@ import { getRouteApi } from '@tanstack/react-router'
 
 import type { AppliedFilter } from '../../../../components/list'
 import { allCategoriesQuery } from '../../../../features/categories/api'
-import { fullName, placeName } from '../../../../features/customers/address'
+import { placeName } from '../../../../features/customers/address'
 import { customersResource } from '../../../../features/customers/api'
-import { toPhoneForm } from '../../../../features/customers/model'
+import { customerName } from '../../../../features/customers/model'
 import { productsResource } from '../../../../features/products/api'
 import { usePermissions } from '../../../../lib/auth/auth'
 import { t } from '../../../../lib/text'
@@ -55,10 +55,9 @@ export function useReportFilters() {
     })
   }
   if (customerId) {
-    const name = fullName({ first: customer?.firstName, last: customer?.lastName })
     applied.push({
       label: t('Khách hàng // one'),
-      value: name || toPhoneForm(customer?.phone ?? null) || customer?.email || number(customerId),
+      value: customer ? customerName(customer) : number(customerId),
       params: ['customerId'],
     })
   }

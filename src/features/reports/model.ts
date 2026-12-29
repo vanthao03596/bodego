@@ -76,14 +76,11 @@ export type Subject = z.infer<typeof subjectSchema>
 const salesRowSchema = subjectSchema.extend(numbers)
 export type SalesRow = z.infer<typeof salesRowSchema>
 
+const days = { from: z.string(), to: z.string() }
+const previousDays = { previousFrom: z.string(), previousTo: z.string() }
+
 export const salesReportSchema = pageSchema(salesRowSchema).and(
-  z.object({
-    from: z.string(),
-    to: z.string(),
-    previousFrom: z.string(),
-    previousTo: z.string(),
-    totals: z.object(numbers),
-  }),
+  z.object({ ...days, ...previousDays, totals: z.object(numbers) }),
 )
 export type SalesReport = z.infer<typeof salesReportSchema>
 
@@ -92,9 +89,6 @@ export function margin({ cost, profit }: Pick<SalesRow, 'cost' | 'profit'>) {
   if (cost === null || profit === null || cost + profit <= 0) return null
   return profit / (cost + profit)
 }
-
-const days = { from: z.string(), to: z.string() }
-const previousDays = { previousFrom: z.string(), previousTo: z.string() }
 
 /** What a row of the payment report is: a step of time, a way of paying or a single payment. */
 export const paymentGroups = [...salesUnits, 'gateway', 'entry'] as const
@@ -335,15 +329,17 @@ export const returnReportSchema = pageSchema(returnRowSchema).and(
   z.object({ ...days, totals: z.object(returnNumbers) }),
 )
 
-const returnReasonSchema = z.object({
-  kind: z.enum(['cancelled', 'refused', 'returned', 'exchanged']),
-  reason: z.string(),
-  orders: z.number(),
-  /** Units. */
-  quantity: z.number(),
-  /** The units of all reasons of this kind. */
-  of: z.number(),
-})
+const returnReasonSchema = z
+  .object({
+    kind: z.enum(['cancelled', 'refused', 'returned', 'exchanged']),
+    reason: z.string(),
+    orders: z.number(),
+    /** Units. */
+    quantity: z.number(),
+    /** The units of all reasons of this kind. */
+    of: z.number(),
+  })
+  .transform((row) => ({ ...row, id: `${row.kind} ${row.reason}` }))
 export type ReturnReasonRow = z.infer<typeof returnReasonSchema>
 export const returnReasonsSchema = pageSchema(returnReasonSchema).and(z.object(days))
 

@@ -1,9 +1,7 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { http } from './http'
-
-afterEach(() => vi.unstubAllGlobals())
 
 /** Answers with the start of a body, and hands over the rest of the stream. */
 function answerPartly(status = 200) {

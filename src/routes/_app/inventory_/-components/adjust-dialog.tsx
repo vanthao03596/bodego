@@ -1,8 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
-import { Controller } from 'react-hook-form'
 import { z } from 'zod'
 
-import { ChoiceField, FormSelectField } from '../../../../components/form-fields'
+import { FormChoiceField, FormSelectField } from '../../../../components/form-fields'
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
 import { FormNumberField } from '../../../../components/number-input'
 import { formatCount } from '../../../../lib/format'
@@ -35,12 +34,7 @@ interface Adjustment {
 export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: () => void }) {
   const key = useOnceKey()
   const adjust = useMutation(inventoryResource.action<Adjustment>(item.id, 'adjustments'))
-  const {
-    control,
-    submit,
-    watch,
-    formState: { errors },
-  } = useZodForm({
+  const { control, submit, watch } = useZodForm({
     schema: formSchema,
     values: { locationId: String(item.levels[0]?.locationId ?? ''), delta: '', reason: 'received' },
     serverError: adjust.error,
@@ -68,7 +62,6 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
           value: String(other.locationId),
           label: other.location,
         }))}
-        error={errors.locationId?.message}
       />
       <FormNumberField
         label={t('Thêm hoặc bớt')}
@@ -83,20 +76,13 @@ export function AdjustDialog({ item, onClose }: { item: InventoryItem; onClose: 
             after: formatCount(after),
           })
         }
-        error={errors.delta?.message}
       />
-      <Controller
+      <FormChoiceField
+        label={t('Lý do')}
+        options={adjustmentReasons}
+        labels={adjustmentReasonLabels}
         control={control}
         name="reason"
-        render={({ field: { onChange, ...field } }) => (
-          <ChoiceField
-            label={t('Lý do')}
-            options={adjustmentReasons}
-            labels={adjustmentReasonLabels}
-            onValueChange={onChange}
-            {...field}
-          />
-        )}
       />
     </FormDialog>
   )

@@ -1,3 +1,4 @@
+import { plain } from '../../lib/utils'
 import type { AddressForm } from './model'
 
 /** The wards of each province and city. */
@@ -37,7 +38,7 @@ const merged: Record<string, ReadonlyArray<string>> = {
   'An Giang': ['Kiên Giang'],
 }
 
-export const formerNames = (city: string) => merged[city] ?? []
+const formerNames = (city: string) => merged[city] ?? []
 
 /** Other ways to write a name. The API knows the same ones: `city_key` in its migrations. */
 const aliases: Record<string, string> = {
@@ -54,12 +55,8 @@ const aliases: Record<string, string> = {
 }
 
 /** Compares names whatever their accents, case and punctuation. */
-export const placeKey = (text: string) =>
-  text
-    .normalize('NFD')
-    .replaceAll(/\p{M}/gu, '')
-    .toLowerCase()
-    .replaceAll('đ', 'd')
+const placeKey = (text: string) =>
+  plain(text)
     .replaceAll(/[^a-z0-9]+/g, ' ')
     .trim()
 
@@ -88,7 +85,7 @@ function hasOtherAccents(text: string, name: string) {
 }
 
 /** Like `findCity`, but looks at accents too, and also knows a province by the name it had before the merger. */
-export function findCityNow(units: Units, text: string) {
+function findCityNow(units: Units, text: string) {
   const key = cityKey(text)
   return Object.keys(units).find((city) =>
     [city, ...formerNames(city)].some(

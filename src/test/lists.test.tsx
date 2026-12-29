@@ -3,31 +3,11 @@ import { userEvent } from '@testing-library/user-event'
 import { strFromU8, unzipSync } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { OrderRow } from '../features/orders/model'
 import type { SavedView } from '../lib/list-settings'
-import { fakeApi, openApp, staff } from './app'
+import { button, fakeApi, openApp, page, staff } from './app'
+import { orderRow } from './orders'
 
-const order: OrderRow = {
-  id: 1,
-  number: '#1001',
-  createdAt: '2026-01-02T03:04:05Z',
-  customer: 'Mai',
-  phone: null,
-  financialStatus: 'paid',
-  fulfillmentStatus: 'fulfilled',
-  returnStatus: 'no_return',
-  deliveryStatus: null,
-  cancelledAt: null,
-  closedAt: null,
-  channel: 'Facebook',
-  staff: null,
-  city: 'Hà Nội',
-  note: 'Gọi trước',
-  itemCount: 2,
-  total: 330_000,
-  balance: 0,
-  profit: 120_000,
-}
+const order = { ...orderRow(1), phone: null, note: 'Gọi trước', profit: 120_000 }
 const paid: SavedView = {
   id: 5,
   list: 'orders',
@@ -40,17 +20,9 @@ beforeEach(() => {
   api = fakeApi()
   // Viewers set up their own lists too.
   api.signedIn = staff(7, 'Grace', 'viewer')
-  api.on['GET /v1/orders'] = () => ({
-    items: [order],
-    total: 1,
-    page: 1,
-    pageSize: 25,
-    pageCount: 1,
-  })
+  api.on['GET /v1/orders'] = () => page([order])
 })
-const button = (name: string) => screen.findByRole('button', { name })
 const tab = (name: string) => screen.findByRole('link', { name })
-const sent = (method: string) => api.requests.filter((request) => request.method === method)
 
 describe('saved tabs', () => {
   it('keep the filters that are on, under a name', async () => {
@@ -68,7 +40,7 @@ describe('saved tabs', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
 
     expect((await tab('Của Mai')).getAttribute('aria-current')).toBe('true')
-    expect(sent('POST').map(({ body }) => body)).toEqual([
+    expect(api.sent('POST')).toEqual([
       {
         list: 'orders',
         name: 'Của Mai',
@@ -93,7 +65,7 @@ describe('saved tabs', () => {
     await button('Lưu thành tab mới')
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText('Đã lưu thay đổi vào tab Đã trả tiền.')
-    expect(sent('PATCH').map(({ body }) => body)).toEqual([
+    expect(api.sent('PATCH')).toEqual([
       { search: { sort: 'createdAt', dir: 'desc', needs: 'shipping' } },
     ])
     expect(screen.queryByRole('button', { name: 'Lưu thay đổi' })).toBeNull()
@@ -155,8 +127,8 @@ describe('columns', () => {
       'Tổng cộng',
       'Tỉnh thành',
     ])
-    await waitFor(() => expect(sent('PUT')).toHaveLength(2))
-    expect(sent('PUT').at(-1)?.body).toEqual({
+    await waitFor(() => expect(api.sent('PUT')).toHaveLength(2))
+    expect(api.sent('PUT').at(-1)).toEqual({
       ordered: [
         'createdAt',
         'customer',
@@ -173,7 +145,7 @@ describe('columns', () => {
 
     await user.click(within(picker).getByRole('button', { name: 'Về mặc định' }))
     expect(headers()).toEqual(usual)
-    await waitFor(() => expect(sent('DELETE')).toHaveLength(1))
+    await waitFor(() => expect(api.sent('DELETE')).toHaveLength(1))
   })
 
   it('follow the saved choice', async () => {
@@ -191,7 +163,6 @@ describe('columns', () => {
     await openApp('/orders')
     await user.click(await button('Cột'))
     const picker = await screen.findByRole('dialog', { name: 'Cột' })
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
     await user.click(within(picker).getByRole('checkbox', { name: 'Ngày' }))
     await screen.findByText(/no handler for PUT/)
     await waitFor(() => expect(headers()).toContain('Ngày'))
@@ -243,11 +214,11 @@ describe('selecting', () => {
     await user.click(await box('#1'))
     await user.click(await button('Lưu trữ (129)'))
     const dialog = await screen.findByRole('alertdialog', { name: 'Lưu trữ 129 đơn?' })
-    expect(sent('POST')).toHaveLength(0)
+    expect(api.sent('POST')).toHaveLength(0)
     await user.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
     await screen.findByText('Đã lưu trữ 129 đơn.')
     // The API takes 100 at a time.
-    const ids = sent('POST').map(({ body }) => (body as { orderIds: Array<number> }).orderIds)
+    const ids = api.sent('POST').map((body) => (body as { orderIds: Array<number> }).orderIds)
     expect(ids.map(({ length }) => length)).toEqual([100, 29])
     expect(new Set(ids.flat()).size).toBe(129)
     expect(ids.flat()).not.toContain(1)
@@ -271,13 +242,7 @@ describe('selecting', () => {
 describe('a quick look at an order', () => {
   const second = { ...order, id: 2, number: '#1002' }
   beforeEach(() => {
-    api.on['GET /v1/orders'] = () => ({
-      items: [order, second],
-      total: 2,
-      page: 1,
-      pageSize: 25,
-      pageCount: 1,
-    })
+    api.on['GET /v1/orders'] = () => page([order, second])
   })
 
   it('opens and closes with Space, and goes through the list with the arrows', async () => {
@@ -364,13 +329,7 @@ describe('exporting', () => {
   })
 
   it('has the profit only for those who may see costs', async () => {
-    api.on['GET /v1/orders/export'] = () => ({
-      items: [order],
-      total: 1,
-      page: 1,
-      pageSize: 10_000,
-      pageCount: 1,
-    })
+    api.on['GET /v1/orders/export'] = () => page([order])
     // Chosen while they still could.
     api.on['GET /v1/list-settings'] = () => ({
       views: [],

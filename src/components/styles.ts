@@ -24,6 +24,6 @@ export type ButtonStyleProps =
   | { variant?: Exclude<keyof typeof variants, 'ghost'>; size?: 'md' }
 
 /** The attributes that `src/styles.css` and ui-sdk style a button by. */
-export function buttonLook({ variant = 'secondary', size = 'md' }: ButtonStyleProps = {}) {
+export function buttonLook({ variant = 'secondary', size = 'md' }: ButtonStyleProps) {
   return { ...variants[variant], ...sizes[size] }
 }

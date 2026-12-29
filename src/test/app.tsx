@@ -39,8 +39,6 @@ export const staff = (
 ): SessionUser => ({
   id,
   name,
-  email: `${name.toLowerCase()}@example.com`,
-  role: typeof role === 'string' ? role : 'custom',
   admin: role === 'admin',
   permissions:
     typeof role !== 'string'
@@ -59,6 +57,32 @@ export const roles: Array<Role> = [
   { id: 2, name: 'Biên tập viên', admin: false, permissions: every },
   { id: 3, name: 'Người xem', admin: false, permissions: ['orders.view'] },
 ].map((role) => ({ ...role, description: '', memberCount: 1 }))
+
+/** The regional settings of the shop. */
+export const vietnam = {
+  country: 'VN',
+  currency: 'VND',
+  currencyDigits: 0,
+  currencyFixed: false,
+  locale: 'vi-VN',
+  language: 'vi',
+  timezone: 'Asia/Ho_Chi_Minh',
+  dateFormat: 'dd/MM/yyyy',
+  timeFormat: '24h',
+  taxName: 'VAT',
+}
+
+/** A list as the API sends it, all on one page. */
+export const page = <T,>(items: Array<T>) => ({
+  items,
+  total: items.length,
+  page: 1,
+  pageSize: 100,
+  pageCount: Math.min(1, items.length),
+})
+
+export const button = (name: string | RegExp) =>
+  screen.findByRole<HTMLButtonElement>('button', { name })
 
 /** Chooses from a select, as a person does: open it, then press the option. */
 export async function choose(user: UserEvent, select: HTMLElement, option: string) {
@@ -108,6 +132,11 @@ export function fakeApi() {
     user: { ...ann },
     deleted: false,
     requests: [] as Array<RecordedRequest>,
+    /** The bodies that were sent with this method, to any path or this one. */
+    sent: (method: string, path?: string): Array<unknown> =>
+      api.requests
+        .filter((request) => request.method === method && (!path || request.path === path))
+        .map(({ body }) => body),
     /** Whose cookie the browser has. */
     signedIn: null as SessionUser | null,
     /** What the login page is in for someone new. */
@@ -128,19 +157,13 @@ export function fakeApi() {
         return: 0,
       }),
       'GET /v1/dashboard/todo': () => ({ orders: null, stock: null }),
-      'GET /v1/roles': () => ({
-        items: roles,
-        total: roles.length,
-        page: 1,
-        pageSize: 100,
-        pageCount: 1,
-      }),
+      'GET /v1/roles': () => page(roles),
       // The product form finds the colors of option values in it.
-      'GET /v1/colors': () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 }),
+      'GET /v1/colors': () => page([]),
       // The product form has a box for each one in the template of the category.
-      'GET /v1/specs': () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 }),
+      'GET /v1/specs': () => page([]),
       // The orders and the dashboard can be of one of them.
-      'GET /v1/channels': () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 }),
+      'GET /v1/channels': () => page([]),
       'GET /v1/tax-settings': () => ({
         taxName: 'VAT',
         rateBps: 1000,
@@ -160,20 +183,9 @@ export function fakeApi() {
         transferGuide: '',
       }),
       'GET /v1/return-settings': () => ({ days: 0, online: true }),
-      'GET /v1/regional-settings': () => ({
-        country: 'VN',
-        currency: 'VND',
-        currencyDigits: 0,
-        currencyFixed: false,
-        locale: 'vi-VN',
-        language: 'vi',
-        timezone: 'Asia/Ho_Chi_Minh',
-        dateFormat: 'dd/MM/yyyy',
-        timeFormat: '24h',
-        taxName: 'VAT',
-      }),
+      'GET /v1/regional-settings': () => vietnam,
       'GET /v1/list-settings': () => ({ views: [], columns: [] }),
-      'GET /v1/orders': () => ({ items: [], total: 0, page: 1, pageSize: 1, pageCount: 0 }),
+      'GET /v1/orders': () => page([]),
     } as Record<string, Handler>,
     /** For paths that aren't known beforehand. Undefined means: not handled. */
     fallback: undefined as ((method: string, path: string, body: unknown) => unknown) | undefined,
@@ -206,9 +218,7 @@ export function fakeApi() {
         api.user = withRole({ ...ann, ...(body as Partial<User>) })
         return json(api.user, 201)
       }
-      const items = api.deleted ? [] : [api.user]
-      const total = items.length
-      return json({ items, total, page: 1, pageSize: 25, pageCount: total })
+      return json(page(api.deleted ? [] : [api.user]))
     }
     if (pathname === '/v1/users/1' && !api.deleted) {
       if (method === 'DELETE') {

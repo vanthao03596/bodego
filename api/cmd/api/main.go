@@ -100,7 +100,7 @@ func run() (err error) {
 	return errors.Join(serveErr, jobs.Stop(stopCtx))
 }
 
-// build connects the features. Add yours here.
+// build connects the features.
 func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handler, *river.Client[pgx.Tx], error) {
 	gateway, err := payment.NewGateway(cfg.PaymentGateway, cfg.BaseURL, payment.StripeConfig(cfg.Stripe))
 	if err != nil {

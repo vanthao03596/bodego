@@ -15,14 +15,13 @@ import { formatCount } from '../../../../lib/format'
 import {
   addOption,
   addValue,
+  changeOption,
   MAX_VARIANTS,
   removeOption,
   removeValue,
-  renameOption,
   renameValue,
   reorderOptions,
   reorderValues,
-  showOptionAs,
 } from '../../../../features/products/variants'
 import type { Options, OptionState } from '../../../../features/products/variants'
 import { t } from '../../../../lib/text'
@@ -157,7 +156,9 @@ function OptionRow({
           className="w-44 min-w-0 flex-1 sm:max-w-56"
           error={error}
           value={option.name}
-          onChange={(event) => change((state) => renameOption(state, index, event.target.value))}
+          onChange={(event) =>
+            change((state) => changeOption(state, index, { name: event.target.value }))
+          }
         />
         <Button
           variant="ghost"
@@ -175,7 +176,7 @@ function OptionRow({
           labels={optionDisplayLabels}
           value={option.display}
           onValueChange={(display) =>
-            display && change((state) => showOptionAs(state, index, display))
+            display && change((state) => changeOption(state, index, { display }))
           }
           disabled={disabled}
         />

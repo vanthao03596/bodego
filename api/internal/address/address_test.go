@@ -95,8 +95,8 @@ func TestNames(t *testing.T) {
 
 // Every country that a shop can be in needs rules, and an address made of their examples has to pass them.
 func TestCountries(t *testing.T) {
-	if len(known) != len(country.All) {
-		t.Errorf("%d countries have rules, a shop can be in %d", len(known), len(country.All))
+	if len(known)-1 != len(country.All) { // And *.
+		t.Errorf("%d countries have rules, a shop can be in %d", len(known)-1, len(country.All))
 	}
 	for _, c := range country.All {
 		r, ok := known[c.Code]

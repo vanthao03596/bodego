@@ -1,5 +1,5 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { Button } from '../../../../components/button'
 import { FormDialog } from '../../../../components/form-dialog'
@@ -59,7 +59,6 @@ export function ProductSheetDialog({
     locationId: locations.items.at(0)?.id,
     addCategories: false,
   })
-  const latest = useRef(0)
 
   const make = useMutation({
     mutationFn: async () => {
@@ -88,14 +87,12 @@ export function ProductSheetDialog({
     },
   })
   const choose = (file: File) => {
-    const turn = ++latest.current
     setOpened(null)
     setResult(null)
     preview.reset()
     save.reset()
     open.mutate(file, {
       onSuccess: (next) => {
-        if (turn !== latest.current) return
         setOpened(next)
         check(next.rows, { ...options, addCategories: false })
       },

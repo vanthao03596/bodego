@@ -5,12 +5,12 @@ export type Id = string | number
 export const sortDirections = ['asc', 'desc'] as const
 export type SortDirection = (typeof sortDirections)[number]
 
-export type QueryValue = string | number | boolean | null | undefined
+type QueryValue = string | number | boolean | null | undefined
 
 /** Query string parameters. Empty values are left out; arrays repeat the key. */
 export type QueryParams = { readonly [key: string]: QueryValue | ReadonlyArray<string | number> }
 
-/** One page of a list endpoint. Adapt `pageSchema` if your backend uses another shape. */
+/** One page of a list endpoint. */
 export interface Page<T> {
   items: Array<T>
   total: number

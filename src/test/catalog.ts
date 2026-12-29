@@ -3,15 +3,7 @@ import type { UserEvent } from '@testing-library/user-event'
 
 import type { Channel } from '../features/channels/api'
 import type { Product } from '../features/products/model'
-import { fakeApi, staff } from './app'
-
-export const page = (items: Array<unknown>) => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: 100,
-  pageCount: Math.min(1, items.length),
-})
+import { button, fakeApi, page, staff } from './app'
 
 export const website: Channel = { id: 1, name: 'Website', productCount: 0 }
 export const variant = {
@@ -48,8 +40,19 @@ export const bag: Product = {
   categoryId: null,
   channels: [],
 }
-
-export const button = (name: string | RegExp) => screen.findByRole('button', { name })
+/** In two sizes, S and M. */
+export const sized: Product = {
+  ...bag,
+  options: [{ name: 'Size', display: 'buttons', values: ['S', 'M'] }],
+  variants: ['S', 'M'].map((size, index) => ({
+    ...variant,
+    id: index + 1,
+    sku: size,
+    optionValues: [size],
+    tracked: true,
+    available: 4,
+  })),
+}
 
 /** Chooses from the menu of an image. */
 export const act = async (user: UserEvent, image: string, action: string) => {

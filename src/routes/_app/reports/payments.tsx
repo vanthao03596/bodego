@@ -5,10 +5,9 @@ import { z } from 'zod'
 
 import { ColumnChart } from '../../../components/column-chart'
 import { ColumnPicker } from '../../../components/column-picker'
-import { ExportButton } from '../../../components/export-button'
-import { ChoiceField } from '../../../components/form-fields'
-import { RowLink, SegmentLink, SegmentedControl, ViewLink } from '../../../components/links'
-import { ListResults } from '../../../components/list'
+import { ExportButton, useCanExport } from '../../../components/export-button'
+import { RowLink, ViewLink } from '../../../components/links'
+import { ListResults, SelectFilter } from '../../../components/list'
 import type { ListColumn } from '../../../components/list'
 import { Card, CardHeader, EmptyState, ListSkeleton, PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -17,16 +16,17 @@ import { daysText, periodDefaults, periodSearch } from '../../../features/dashbo
 import { PeriodPicker } from '../../../features/dashboard/period-picker'
 import { gatewayLabels, gatewayName, gateways } from '../../../features/orders/model'
 import { paymentList, paymentReport } from '../../../features/reports/api'
-import { Change, TOTAL, minus, moneyColumn, monthText } from '../../../features/reports/columns'
-import { paymentGroups, salesUnits } from '../../../features/reports/model'
+import { Change, TOTAL, minus, moneyColumn } from '../../../features/reports/columns'
+import { paymentGroups } from '../../../features/reports/model'
 import type { Payment, PaymentReport, PaymentRow, SalesUnit } from '../../../features/reports/model'
 import { ReportTabs } from '../../../features/reports/report-tabs'
+import { stepName, subjectHeaders } from '../../../features/reports/subjects'
+import { UnitSegments } from '../../../features/reports/unit-segments'
 import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, formatDateTime, formatDayShort, taxName } from '../../../lib/format'
 import { amountCell, formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { useIsPhone } from '../../../lib/use-is-phone'
 import { t } from '../../../lib/text'
 
 const search = createListSearch({
@@ -61,16 +61,6 @@ function PaymentsPage() {
   return by === 'entry' ? <Entries /> : <Sums by={by} />
 }
 
-const unitLabels: Record<SalesUnit, string> = {
-  day: t('Ngày // a unit'),
-  week: t('Tuần'),
-  month: t('Tháng'),
-}
-
-/** "11/2026" or "28/11/2026" */
-const stepName = (by: SalesUnit, from: string, to: string) =>
-  by === 'month' ? monthText(from, to) : daysText(from, to)
-
 interface LayoutProps {
   shown: { from: string; to: string; previousFrom?: string; previousTo?: string }
   exportButton: ReactNode
@@ -80,10 +70,8 @@ interface LayoutProps {
 
 function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
   const { by, gateway } = Route.useSearch()
-  const navigate = Route.useNavigate()
   const { from, to, previousFrom, previousTo } = shown
-  const can = usePermissions()
-  const phone = useIsPhone()
+  const canExport = useCanExport()
   const known: ReadonlyArray<string> = gateways
   const labels: Record<string, string> = gatewayLabels
   return (
@@ -98,8 +86,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
               })
             : daysText(from, to)
         }
-        // A phone has no room for it, and little use.
-        actions={can('export') && !phone && exportButton}
+        actions={canExport && exportButton}
       />
       <div className="space-y-3">
         <ReportTabs>
@@ -130,18 +117,13 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
         </ReportTabs>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <PeriodPicker shown={shown} comparable={by !== 'entry'}>
-            <ChoiceField
+            <SelectFilter
               label={t('Hình thức thanh toán')}
               emptyLabel={t('Mọi hình thức')}
+              param="gateway"
               options={gateway && !known.includes(gateway) ? [...known, gateway] : known}
               labels={gateway ? { ...labels, [gateway]: gatewayName(gateway) } : labels}
               value={gateway}
-              onValueChange={(next) =>
-                void navigate({
-                  search: (prev) => ({ ...prev, gateway: next, page: 1 }),
-                  resetScroll: false,
-                })
-              }
             />
           </PeriodPicker>
           {columnPicker}
@@ -189,7 +171,7 @@ function Sums({ by }: { by: SalesUnit | 'gateway' }) {
   const columns: Array<ListColumn<PaymentRow, never>> = [
     {
       id: 'name',
-      header: by === 'gateway' ? t('Hình thức') : unitLabels[by],
+      header: by === 'gateway' ? t('Hình thức') : subjectHeaders[by],
       className: 'min-w-32',
       value: (row) => rowName(by, row),
       cell: (row) => {
@@ -244,7 +226,6 @@ function Sums({ by }: { by: SalesUnit | 'gateway' }) {
         caption={t('Tiền đã thu')}
         noun=""
         columns={columns}
-        rowKey={({ id }) => id}
         sort={{ sort: 'at', dir: 'asc' }}
         summary={{ ...totals, id: TOTAL, from: null, to: null, gateway: null }}
         paged={false}
@@ -268,34 +249,16 @@ interface PaymentChartProps {
 
 function PaymentChart({ by, report, entriesOf }: PaymentChartProps) {
   const { compare } = Route.useSearch()
-  const title = t('Thực thu theo {unit}', { unit: unitLabels[by].toLowerCase() })
+  const title = t('Thực thu theo {unit}', { unit: subjectHeaders[by].toLowerCase() })
   return (
     <Card>
-      <CardHeader
-        title={title}
-        actions={
-          <SegmentedControl label={t('Chia theo')}>
-            {salesUnits.map((unit) => (
-              <SegmentLink
-                key={unit}
-                from={Route.fullPath}
-                search={(prev) => ({ ...prev, by: unit })}
-                activeOptions={{ exact: true }}
-                resetScroll={false}
-              >
-                {unitLabels[unit]}
-              </SegmentLink>
-            ))}
-          </SegmentedControl>
-        }
-      />
+      <CardHeader title={title} actions={<UnitSegments />} />
       <ColumnChart
         title={title}
         series={{
           value: t('Kỳ này'),
           previous: compare === 'year' ? t('Năm trước') : t('Kỳ trước'),
         }}
-        pointLabel={unitLabels[by]}
         data={report.items.map((row) => ({
           key: row.id,
           label: stepName(by, row.from ?? '', row.to ?? ''),
@@ -306,7 +269,6 @@ function PaymentChart({ by, report, entriesOf }: PaymentChartProps) {
         }))}
         formatValue={formatMoney}
         formatTick={formatMoneyCompact}
-        table={false}
       />
     </Card>
   )
@@ -386,7 +348,6 @@ function Entries() {
         caption={t('Từng lần thu, hoàn')}
         noun={t('lần thu, hoàn // noun')}
         columns={columns}
-        rowKey={({ id }) => id}
         sort={query}
         summary={{
           id: 0,

@@ -9,7 +9,7 @@ import { ConfirmDialog } from '../../../components/confirm-dialog'
 import { DataTable } from '../../../components/data-table'
 import type { Column } from '../../../components/data-table'
 import { closeWith } from '../../../components/form-dialog'
-import { AreaLink, ButtonLink } from '../../../components/links'
+import { AreaLink, BackLink, ButtonLink } from '../../../components/links'
 import { DeleteButton, RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { Badge, Card } from '../../../components/ui'
@@ -28,17 +28,14 @@ import { withSeen } from '../../../lib/crud/seen'
 import { formatCount, formatDateTime, formatDayLong } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
-import { parseIdParam } from '../../../lib/routing'
+import { idParam } from '../../../lib/routing'
 import { errorMessage } from '../../../lib/utils'
 import { ReceiveDialog } from './-components/receive-dialog'
 import { TransferForm } from './-components/transfer-form'
 import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/transfers_/$transferId')({
-  params: {
-    parse: ({ transferId }) => ({ transferId: parseIdParam(transferId) }),
-    stringify: ({ transferId }) => ({ transferId: String(transferId) }),
-  },
+  params: idParam('transferId'),
   /** Opens with the dialog for what arrived. */
   validateSearch: z.object({ receive: z.boolean().optional().catch(undefined) }),
   context: ({ params }) => ({ recordQuery: transfersResource.queries.detail(params.transferId) }),
@@ -66,11 +63,7 @@ export const Route = createFileRoute('/_app/transfers_/$transferId')({
   component: TransferPage,
 })
 
-const back = (
-  <ButtonLink to="/transfers" variant="ghost" size="sm" className="flush-l">
-    {t('Tất cả phiếu chuyển')}
-  </ButtonLink>
-)
+const back = <BackLink to="/transfers">{t('Tất cả phiếu chuyển')}</BackLink>
 const nameOf = ({ id }: Transfer) => t('Phiếu chuyển #{id}', { id })
 const StatusBadge = ({ transfer: { status } }: { transfer: Transfer }) => (
   <Badge tone={transferStatusTones[status]}>{transferStatusLabels[status]}</Badge>
@@ -82,7 +75,6 @@ function TransferPage() {
   const { recordQuery } = Route.useRouteContext()
   const { data: transfer } = useSuspenseQuery(recordQuery)
   return transfer.status === 'draft' ? (
-    // Another transfer is another form.
     <DraftPage key={transfer.id} transfer={transfer} />
   ) : (
     <SentPage key={transfer.id} transfer={transfer} />

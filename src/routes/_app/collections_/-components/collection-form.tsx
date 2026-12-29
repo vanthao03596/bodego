@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
-import { ChoiceField, TextField } from '../../../../components/form-fields'
+import { ChoiceField, FormChoiceField, TextField } from '../../../../components/form-fields'
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon, PlusIcon } from '../../../../components/icons'
 import { FormNumberField } from '../../../../components/number-input'
 import { FormFooter, FormSection } from '../../../../components/record'
@@ -13,6 +13,7 @@ import { Grip, Sortable } from '../../../../components/sortable'
 import { useCan } from '../../../../lib/auth/auth'
 import { formatCount } from '../../../../lib/format'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import type { RecordFormProps } from '../../../../lib/use-zod-form'
 import { allCategoriesQuery } from '../../../../features/categories/api'
 import { createCategory } from '../../../../features/categories/category-dialog'
 import { ProductPicker } from '../../../../features/collections/product-picker'
@@ -39,29 +40,14 @@ import type {
 } from '../../../../features/collections/model'
 import { t } from '../../../../lib/text'
 
-interface CollectionFormProps {
-  values: Values
-  /** The collection being edited, to show which products it has now. */
-  collection?: Collection
-  submitLabel: string
-  saving: boolean
-  error: Error | null
-  onSubmit: (
-    values: CollectionInput,
-    changes: Partial<CollectionInput>,
-    reset: (saved: Values) => void,
-    opened: Collection | undefined,
-  ) => void
-}
-
 export function CollectionForm({
   values,
-  collection,
+  record: collection,
   submitLabel,
   saving,
   error,
   onSubmit,
-}: CollectionFormProps) {
+}: RecordFormProps<Values, CollectionInput, Collection>) {
   const { data: categories } = useSuspenseQuery(allCategoriesQuery)
   const canEdit = useCan('products.edit')
   const {
@@ -115,18 +101,12 @@ export function CollectionForm({
             description={t('Sản phẩm thỏa điều kiện được tự động thêm vào, kể cả sản phẩm mới.')}
           >
             {conditions.fields.length > 1 && (
-              <Controller
+              <FormChoiceField
+                label={t('Sản phẩm thuộc bộ sưu tập này khi')}
+                options={matchTypes}
+                labels={matchTypeLabels}
                 control={control}
                 name="matchType"
-                render={({ field: { onChange, ...field } }) => (
-                  <ChoiceField
-                    label={t('Sản phẩm thuộc bộ sưu tập này khi')}
-                    options={matchTypes}
-                    labels={matchTypeLabels}
-                    onValueChange={onChange}
-                    {...field}
-                  />
-                )}
               />
             )}
             {conditions.fields.map((row, index) => {
@@ -199,7 +179,6 @@ export function CollectionForm({
                       kind="money"
                       control={control}
                       name={`conditions.${index}.value`}
-                      error={rowErrors?.value?.message}
                     />
                   ) : (
                     <TextField

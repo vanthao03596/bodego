@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { createResource } from '../../lib/crud/resource'
 import { t } from '../../lib/text'
 
-export const channelSchema = z.object({
+const channelSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   /** Active products that are sold there. */

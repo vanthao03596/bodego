@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
-import { ButtonLink } from '../../../components/links'
+import { BackLink, ButtonLink } from '../../../components/links'
 import { toast } from '../../../components/toaster'
 import { RecordHeader } from '../../../components/record'
 import { pageTitle } from '../../../config/app'
@@ -23,19 +23,12 @@ const blankUser: UserFormValues = { name: '', email: '', roleId: 0, status: 'inv
 function NewUserPage() {
   const navigate = Route.useNavigate()
 
-  // Keeps the cache correct, and caches the new user from the response, so
-  // their page opens without a request. Leaving the page is UI work, so it
-  // goes in the `mutate` call's own callback below.
   const create = useMutation(usersResource.mutations.create())
 
   return (
     <div className="max-w-2xl space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/users" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả nhân viên')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/users">{t('Tất cả nhân viên')}</BackLink>}
         title={t('Thêm nhân viên')}
         description={t(
           'Từ giờ người này đăng nhập được bằng địa chỉ email này. Hệ thống không gửi email, nên bạn hãy báo cho họ.',

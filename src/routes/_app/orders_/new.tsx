@@ -18,15 +18,16 @@ import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
 import {
   FormCheckboxField,
+  FormChoiceField,
   FormSelectField,
-  ChoiceField,
   RecordField,
   SelectField,
   TextField,
   TextareaField,
 } from '../../../components/form-fields'
-import { ButtonLink } from '../../../components/links'
+import { BackLink, ButtonLink } from '../../../components/links'
 import { DeleteButton, FormSection, RecordHeader, RecordPending } from '../../../components/record'
+import { Row } from '../../../components/rows'
 import { PickedList, SearchPicker } from '../../../components/search-picker'
 import { toast } from '../../../components/toaster'
 import { BusyLabel } from '../../../components/ui'
@@ -56,14 +57,12 @@ import {
 } from '../../../features/orders/draft'
 import { gatewayLabels, gateways, quoteReason } from '../../../features/orders/model'
 import type { Quote, SavedDraft } from '../../../features/orders/model'
-import { Swatch } from '../../../features/colors/swatch'
-import { variantSearch } from '../../../features/products/api'
-import { Thumbnail } from '../../../features/products/thumbnail'
 import { variantName } from '../../../features/products/model'
 import type { VariantRow } from '../../../features/products/model'
+import { VariantPicker } from '../../../features/products/variant-picker'
 import { languageOptions } from '../../../features/regional/api'
 import { useCan } from '../../../lib/auth/auth'
-import { formatCount, formatList, taxName } from '../../../lib/format'
+import { formatList, taxName } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { shopRegion } from '../../../lib/region'
 import { loadQuery } from '../../../lib/route-loading'
@@ -320,13 +319,9 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
       <RecordHeader
         back={
           saved ? (
-            <ButtonLink to="/drafts" variant="ghost" size="sm" className="flush-l">
-              {t('Đơn nháp và giỏ hàng')}
-            </ButtonLink>
+            <BackLink to="/drafts">{t('Đơn nháp và giỏ hàng')}</BackLink>
           ) : (
-            <ButtonLink to="/orders" variant="ghost" size="sm" className="flush-l">
-              {t('Tất cả đơn hàng')}
-            </ButtonLink>
+            <BackLink to="/orders">{t('Tất cả đơn hàng')}</BackLink>
           )
         }
         title={cart ? t('Giỏ hàng bỏ dở // one') : saved ? t('Đơn nháp // one') : t('Tạo đơn hàng')}
@@ -378,22 +373,9 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   />
                 )}
               />
-              <SearchPicker
+              <VariantPicker
                 label={t('Thêm sản phẩm')}
-                placeholder={t('Tên hoặc SKU')}
-                query={(q) => variantSearch(q, values.channelId)}
-                items={({ items }) => items}
-                option={(variant) => ({
-                  key: String(variant.id),
-                  label: variantName(variant.productTitle, variant.title),
-                  picture: (
-                    <>
-                      <Thumbnail imageId={variant.imageId} />
-                      {variant.color && <Swatch color={variant.color} />}
-                    </>
-                  ),
-                  detail: `${formatMoney(variant.price)}${variant.tracked ? t(', còn {count}', { count: formatCount(variant.available) }) : ''}`,
-                })}
+                channelId={values.channelId}
                 onPick={addVariant}
                 error={errors.lines?.message ?? errors.lines?.root?.message}
               />
@@ -482,7 +464,6 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   options={languageOptions}
                   control={control}
                   name="language"
-                  error={errors.language?.message}
                 />
               </div>
             </FormSection>
@@ -580,18 +561,12 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   )}
                 />
               )}
-              <Controller
+              <FormChoiceField
+                label={t('Khách thanh toán bằng')}
+                options={gateways}
+                labels={gatewayLabels}
                 control={control}
                 name="paymentMethod"
-                render={({ field: { onChange, ...field } }) => (
-                  <ChoiceField
-                    label={t('Khách thanh toán bằng')}
-                    options={gateways}
-                    labels={gatewayLabels}
-                    onValueChange={onChange}
-                    {...field}
-                  />
-                )}
               />
               <TextField
                 label={t('Mã giảm giá')}
@@ -721,20 +696,18 @@ function Totals({ quote, className }: { quote: Quote; className?: string }) {
   return (
     <dl className={cn('grid gap-2 text-sm transition-opacity', className)}>
       {rows.map(([label, amount]) => (
-        <div key={label} className="flex justify-between gap-4">
-          <dt>{label}</dt>
-          <dd className="tabular-nums">{amount === null ? t('Chưa chọn') : formatMoney(amount)}</dd>
-        </div>
+        <Row
+          key={label}
+          label={label}
+          value={amount === null ? t('Chưa chọn') : formatMoney(amount)}
+        />
       ))}
-      <div className="flex justify-between gap-4 text-base font-semibold">
-        <dt>{t('Tổng cộng')}</dt>
-        <dd className="tabular-nums">{formatMoney(quote.total)}</dd>
-      </div>
+      <Row label={t('Tổng cộng')} value={formatMoney(quote.total)} strong className="text-base" />
       {quote.taxTotal > 0 && quote.taxIncluded && (
-        <div className="flex justify-between gap-4">
-          <dt>{t('Trong đó thuế {tax}', { tax: taxName() })}</dt>
-          <dd className="tabular-nums">{formatMoney(quote.taxTotal)}</dd>
-        </div>
+        <Row
+          label={t('Trong đó thuế {tax}', { tax: taxName() })}
+          value={formatMoney(quote.taxTotal)}
+        />
       )}
     </dl>
   )

@@ -29,10 +29,10 @@ type Address struct {
 	Country   string `json:"country,omitempty" maxLength:"2" doc:"ISO 3166-1. The shop's when left out."`
 }
 
-// countries.json has the rules for the countries that a shop can be in. The admin panel reads it too. It
-// was made from Google's address data, https://github.com/google/libaddressinput (CC BY 4.0), and then
-// corrected: provinces that are new since, parts that Google leaves optional and that couriers there
-// need, and states by the name people know them by.
+// countries.json has the rules for the countries that a shop can be in, and * for all others. The admin
+// panel reads it too. It was made from Google's address data, https://github.com/google/libaddressinput
+// (CC BY 4.0), and then corrected: provinces that are new since, parts that Google leaves optional and
+// that couriers there need, and states by the name people know them by.
 //
 //go:embed countries.json
 var file []byte
@@ -55,9 +55,6 @@ type Postcode struct {
 	regexp    *regexp.Regexp
 }
 
-// anywhere is for countries that aren't in the file.
-var anywhere = Rules{Format: "{address1}\n{city}\n{state} {postcode}", Required: []string{"city"}}
-
 var known = func() map[string]Rules {
 	var all map[string]Rules
 	if err := json.Unmarshal(file, &all); err != nil {
@@ -76,7 +73,7 @@ func RulesFor(country string) Rules {
 	if r, ok := known[country]; ok {
 		return r
 	}
-	return anywhere
+	return known["*"]
 }
 
 func (a *Address) part(name string) *string {

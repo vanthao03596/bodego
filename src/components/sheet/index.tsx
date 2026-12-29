@@ -5,7 +5,6 @@ import type { ReactNode } from 'react'
 
 import { formatCount } from '../../lib/format'
 import { cn } from '../../lib/utils'
-import { buttonLook } from '../styles'
 import { toast } from '../toaster'
 import { cellKey, sheet } from './sheet'
 import type { Cells } from './sheet'
@@ -18,8 +17,6 @@ const parts = createParts(sheet, {
   undo: 'button',
   redo: 'button',
 })
-
-const undoLook = { ...buttonLook(), className: 'aria-disabled:opacity-50' }
 
 export interface SheetColumn<TRow> {
   id: string
@@ -92,10 +89,10 @@ export function Sheet<TRow>({
           </p>
           {!readOnly && (
             <>
-              <parts.Undo {...undoLook} render={<UiButton />}>
+              <parts.Undo className="aria-disabled:opacity-50" render={<UiButton />}>
                 {t('Hoàn tác')}
               </parts.Undo>
-              <parts.Redo {...undoLook} render={<UiButton />}>
+              <parts.Redo className="aria-disabled:opacity-50" render={<UiButton />}>
                 {t('Làm lại')}
               </parts.Redo>
             </>

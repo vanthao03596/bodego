@@ -1,5 +1,3 @@
-import { useMemo } from 'react'
-
 import { RowLink } from '../../../../components/links'
 import { OrderStatus } from '../../../../features/orders/badges'
 import { QuickView } from './quick-view'
@@ -10,6 +8,7 @@ import { formatPhone } from '../../../../lib/phone'
 import { placeName, shopPlaceLabel } from '../../../../features/customers/address'
 import { orderStatusNames } from '../../../../features/orders/model'
 import type { OrderRow, OrderSortKey } from '../../../../features/orders/model'
+import { createdColumn } from '../../../../components/list'
 import type { ListColumn } from '../../../../components/list'
 import { t } from '../../../../lib/text'
 
@@ -24,16 +23,10 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
       </RowLink>
     ),
   },
-  {
-    id: 'createdAt',
+  createdColumn(t('Ngày'), {
     phone: 'plain',
-    header: t('Ngày'),
-    sortKey: 'createdAt',
-    sortFirst: 'desc',
-    className: 'whitespace-nowrap text-muted-foreground',
-    value: ({ createdAt }) => new Date(createdAt),
-    cell: (order) => formatDateTime(order.createdAt),
-  },
+    cell: ({ createdAt }) => formatDateTime(createdAt),
+  }),
   {
     id: 'customer',
     phone: 'plain',
@@ -128,11 +121,7 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
 export function useOrderColumns() {
   const costs = useCan('costs.view')
   const place = shopPlaceLabel()
-  return useMemo(
-    () =>
-      columns
-        .filter(({ id }) => (id !== 'profit' || costs) && (id !== 'city' || place))
-        .map((column) => (column.id === 'city' && place ? { ...column, header: place } : column)),
-    [costs, place],
-  )
+  return columns
+    .filter(({ id }) => (id !== 'profit' || costs) && (id !== 'city' || place))
+    .map((column) => (column.id === 'city' && place ? { ...column, header: place } : column))
 }

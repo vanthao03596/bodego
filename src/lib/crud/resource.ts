@@ -10,7 +10,7 @@ import type { Id, QueryParams } from '../api/types'
 import { fetchAll } from './fetch-all'
 import { isOutdated } from './seen'
 
-interface ResourceOptions<TItem extends { id: Id }, TCreate, TUpdate, TRow extends { id: Id }> {
+interface ResourceOptions<TItem extends { id: Id }, TRow extends { id: Id }> {
   /** First element of every query key for this resource, e.g. `'users'`. */
   key: string
   /** Collection path on the API, e.g. `'/users'`. Items live at `${path}/${id}`. */
@@ -19,12 +19,6 @@ interface ResourceOptions<TItem extends { id: Id }, TCreate, TUpdate, TRow exten
   schema: z.ZodType<TItem>
   /** Validates the rows of the list, when they have other fields than the item. */
   row?: z.ZodType<TRow>
-  /**
-   * Payload schemas for create and update. Leave out for a read-only resource,
-   * and for one whose form schema turns text into other values: a payload can't
-   * go through that twice, so such a schema doesn't compile here.
-   */
-  input?: { create: z.ZodType<TCreate, TCreate>; update: z.ZodType<TUpdate, TUpdate> }
 }
 
 /**
@@ -50,8 +44,8 @@ export function createResource<
   TCreate = never,
   TUpdate = TCreate,
   TRow extends { id: Id } = TItem,
->(options: ResourceOptions<TItem, TCreate, TUpdate, TRow>) {
-  const { key, path, schema, input } = options
+>(options: ResourceOptions<TItem, TRow>) {
+  const { key, path, schema } = options
   // Without `row`, TRow is TItem.
   const listSchema = pageSchema((options.row ?? schema) as z.ZodType<TRow>)
   const itemPath = (id: TItem['id']) => `${path}/${encodeURIComponent(String(id))}`
@@ -62,12 +56,9 @@ export function createResource<
     /** All rows of the list at once, for a file. Needs the permission to export, and is logged. */
     export: (query: QueryParams) => http.get(`${path}/export`, listSchema, { query }),
     get: (id: TItem['id'], signal?: AbortSignal) => http.get(itemPath(id), schema, { signal }),
-    // Payloads go through the same schema the form validated with, which also
-    // strips any fields the API doesn't expect.
-    create: (values: TCreate) =>
-      http.post(path, schema, { body: input ? input.create.parse(values) : values }),
+    create: (values: TCreate) => http.post(path, schema, { body: values }),
     update: (id: TItem['id'], values: TUpdate) =>
-      http.patch(itemPath(id), schema, { body: input ? input.update.parse(values) : values }),
+      http.patch(itemPath(id), schema, { body: values }),
     remove: (id: TItem['id']) => http.delete(itemPath(id)),
   }
 
@@ -110,8 +101,7 @@ export function createResource<
 
   /**
    * Marks cached data out of date after a write. `mutations` below call it for
-   * create, update and delete; call it yourself after any other write (an
-   * "archive" or "resend invite" endpoint, say).
+   * create, update and delete; call it yourself after any other write.
    *
    * Every cached query is invalidated, because other resources (a dashboard,
    * say) may include this one's data. Loaders fetch invalidated data again

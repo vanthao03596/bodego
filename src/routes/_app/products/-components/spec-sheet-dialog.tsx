@@ -1,5 +1,5 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { Button } from '../../../../components/button'
 import { FormDialog } from '../../../../components/form-dialog'
@@ -46,7 +46,6 @@ export function SpecSheetDialog({
   const [options, setOptions] = useState({ addValues: false, clear: false })
   // Stays while the next one is on its way.
   const [result, setResult] = useState<SheetResult | null>(null)
-  const latest = useRef(0)
 
   const make = useMutation({
     mutationFn: async () => {
@@ -82,13 +81,11 @@ export function SpecSheetDialog({
     },
   })
   const choose = (file: File) => {
-    const turn = ++latest.current
     setOpened(null)
     setResult(null)
     preview.reset()
     open.mutate(file, {
       onSuccess: (next) => {
-        if (turn !== latest.current) return
         setOpened(next)
         check(next.sheet, { addValues: false, clear: false })
       },

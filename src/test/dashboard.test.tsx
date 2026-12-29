@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { DashboardSummary, DashboardTodo } from '../features/dashboard/model'
 import { withinAYear } from '../features/dashboard/period-picker'
 import { today } from '../lib/format'
-import { choose, fakeApi, openApp, staff } from './app'
+import { choose, fakeApi, openApp, page, staff } from './app'
 
 const summary: DashboardSummary = {
   from: '2026-12-25',
@@ -93,7 +93,7 @@ beforeEach(() => {
   api.on['GET /v1/dashboard/todo'] = () => todo
   api.on['GET /v1/orders'] = (_body, query) => {
     ordersAsked = query
-    return { items: [], total: 0, page: 1, pageSize: 25, pageCount: 0 }
+    return page([])
   }
 })
 
@@ -198,16 +198,11 @@ describe('the gross profit', () => {
 describe('the period', () => {
   let asked: URLSearchParams | undefined
   beforeEach(() => {
-    api.on['GET /v1/channels'] = () => ({
-      items: [
+    api.on['GET /v1/channels'] = () =>
+      page([
         { id: 1, name: 'Website', productCount: 3 },
         { id: 2, name: 'Cửa hàng', productCount: 3 },
-      ],
-      total: 2,
-      page: 1,
-      pageSize: 100,
-      pageCount: 1,
-    })
+      ])
     api.on['GET /v1/dashboard/summary'] = (_body, query) => {
       asked = query
       return summary

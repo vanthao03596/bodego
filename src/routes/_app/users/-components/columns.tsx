@@ -1,9 +1,9 @@
 import { RowLink } from '../../../../components/links'
 import { Avatar } from '../../../../components/ui'
 import { RoleBadge, UserStatusBadge } from '../../../../features/users/badges'
-import { formatDate } from '../../../../lib/format'
 import { userStatusLabels } from '../../../../features/users/model'
 import type { User, UserSortKey } from '../../../../features/users/model'
+import { createdColumn } from '../../../../components/list'
 import type { ListColumn } from '../../../../components/list'
 import { t } from '../../../../lib/text'
 
@@ -45,13 +45,5 @@ export const columns: Array<ListColumn<User, UserSortKey>> = [
     value: ({ status }) => userStatusLabels[status],
     cell: (user) => <UserStatusBadge status={user.status} />,
   },
-  {
-    id: 'createdAt',
-    header: t('Ngày tạo'),
-    sortKey: 'createdAt',
-    sortFirst: 'desc',
-    className: 'whitespace-nowrap text-muted-foreground',
-    value: ({ createdAt }) => new Date(createdAt),
-    cell: (user) => formatDate(user.createdAt),
-  },
+  createdColumn(t('Ngày tạo')),
 ]

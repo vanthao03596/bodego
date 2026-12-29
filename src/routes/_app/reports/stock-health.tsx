@@ -3,7 +3,7 @@ import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { ColumnPicker } from '../../../components/column-picker'
-import { ExportButton } from '../../../components/export-button'
+import { ExportButton, useCanExport } from '../../../components/export-button'
 import { RowLink, ViewLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import type { ListColumn } from '../../../components/list'
@@ -13,7 +13,7 @@ import { allCategoriesQuery } from '../../../features/categories/api'
 import { allLocationsQuery } from '../../../features/inventory/api'
 import { variantName } from '../../../features/products/model'
 import { stockHealth } from '../../../features/reports/api'
-import { countColumn, moneyColumn, ownVariant } from '../../../features/reports/columns'
+import { moneyColumn, ownVariant, sortedCount } from '../../../features/reports/columns'
 import { stockHealthGroups, stockHealthSortKeys } from '../../../features/reports/model'
 import type { StockHealthRow, StockHealthSortKey } from '../../../features/reports/model'
 import { ReportTabs } from '../../../features/reports/report-tabs'
@@ -23,7 +23,6 @@ import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, formatDate } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { useIsPhone } from '../../../lib/use-is-phone'
 import { StockFilters } from './-components/stock-filters'
 import { t } from '../../../lib/text'
 
@@ -62,17 +61,6 @@ export const Route = createFileRoute('/_app/reports/stock-health')({
   component: StockHealthPage,
 })
 
-const count = (
-  id: StockHealthSortKey & keyof StockHealthRow,
-  header: string,
-  value: (row: StockHealthRow) => number,
-  more?: Partial<ListColumn<StockHealthRow, StockHealthSortKey>>,
-) =>
-  countColumn<StockHealthRow, StockHealthSortKey>(id, header, value, {
-    sortKey: id,
-    ...more,
-  })
-
 const explanations = {
   low: t('Hàng đang bán đã hết, hoặc sẽ hết trong 14 ngày nếu bán đều như 30 ngày qua.'),
   idle: t('Hàng còn để bán mà 60 ngày qua không ai đặt, và cũng không nhập thêm.'),
@@ -84,7 +72,7 @@ function StockHealthPage() {
   const { data: report } = useSuspenseQuery(reportQueryOptions)
   const { group, sort, dir } = Route.useSearch()
   const can = usePermissions()
-  const phone = useIsPhone()
+  const canExport = useCanExport()
   const costs = can('costs.view')
   const { value, unknownCost } = report.groups[group]
 
@@ -115,21 +103,20 @@ function StockHealthPage() {
         </>
       ),
     },
-    count('available', t('Có thể bán'), ({ available }) => available, {
+    sortedCount('available', t('Có thể bán'), ({ available }) => available, {
       cell: ({ available }) => (
         <span className={available <= 0 ? 'text-danger' : undefined}>{formatCount(available)}</span>
       ),
     }),
-    count('sold', t('Bán 30 ngày qua'), ({ sold }) => sold),
-    countColumn('daysLeft', t('Đủ bán'), ({ daysLeft }) => daysLeft, {
-      sortKey: 'daysLeft',
+    sortedCount('sold', t('Bán 30 ngày qua'), ({ sold }) => sold),
+    sortedCount('daysLeft', t('Đủ bán'), ({ daysLeft }) => daysLeft, {
       sortFirst: 'asc',
       phone: 'aside',
       value: { [t('Đủ bán (ngày)')]: ({ daysLeft }) => daysLeft },
       cell: ({ daysLeft }) =>
         daysLeft === null ? '–' : t('{count} ngày', { count: formatCount(daysLeft) }),
     }),
-    count('incoming', t('Sắp về'), ({ incoming }) => incoming),
+    sortedCount('incoming', t('Sắp về'), ({ incoming }) => incoming),
     {
       id: 'lastSoldAt',
       header: t('Đặt gần nhất'),
@@ -143,7 +130,7 @@ function StockHealthPage() {
           <span className="text-muted-foreground">{t('Chưa ai đặt')}</span>
         ),
     },
-    count('onHand', t('Tồn thực tế'), ({ onHand }) => onHand),
+    sortedCount('onHand', t('Tồn thực tế'), ({ onHand }) => onHand),
     ...(costs
       ? [
           moneyColumn<StockHealthRow, StockHealthSortKey>(
@@ -162,9 +149,7 @@ function StockHealthPage() {
         title={t('Hàng sắp hết và tồn lâu')}
         description={t('Tính đến bây giờ')}
         actions={
-          // A phone has no room for it, and little use.
-          can('export') &&
-          !phone && (
+          canExport && (
             <ExportButton
               list={LIST}
               columns={columns}
@@ -225,7 +210,6 @@ function StockHealthPage() {
         caption={t('Hàng sắp hết và tồn lâu')}
         noun={t('mặt hàng // noun')}
         columns={columns}
-        rowKey={({ id }) => id}
         sort={{ sort, dir }}
         empty={
           <EmptyState

@@ -98,21 +98,14 @@ export function removeOption(state: OptionState, index: number): OptionState {
   }
 }
 
-export function renameOption(state: OptionState, index: number, name: string): OptionState {
-  return {
-    ...state,
-    options: replaceAt(state.options, index, { ...state.options[index], name }),
-  }
-}
-
-export function showOptionAs(
+export function changeOption(
   state: OptionState,
   index: number,
-  display: OptionDisplay,
+  change: Partial<Pick<Options[number], 'name' | 'display'>>,
 ): OptionState {
   return {
     ...state,
-    options: replaceAt(state.options, index, { ...state.options[index], display }),
+    options: replaceAt(state.options, index, { ...state.options[index], ...change }),
   }
 }
 

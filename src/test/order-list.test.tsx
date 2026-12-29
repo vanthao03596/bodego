@@ -1,10 +1,10 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Order, OrderRow } from '../features/orders/model'
-import { choose, openApp, problem } from './app'
-import { button, customer, noCounts, order, ordersApi, page } from './orders'
+import type { Order } from '../features/orders/model'
+import { button, choose, openApp, page, problem } from './app'
+import { customer, noCounts, order, orderRow, ordersApi } from './orders'
 
 let api: ReturnType<typeof ordersApi>
 beforeEach(() => {
@@ -12,32 +12,8 @@ beforeEach(() => {
 })
 
 describe('lists', () => {
-  afterEach(() => vi.unstubAllGlobals())
-
-  const row = (id: number, createdAt: string): OrderRow => ({
-    id,
-    number: `#100${id}`,
-    createdAt,
-    customer: 'Mai',
-    phone: '+84901234567',
-    financialStatus: 'paid',
-    fulfillmentStatus: 'fulfilled',
-    returnStatus: 'no_return',
-    deliveryStatus: null,
-    cancelledAt: null,
-    closedAt: null,
-    channel: 'Facebook',
-    staff: null,
-    city: 'Hà Nội',
-    note: null,
-    itemCount: 2,
-    total: 330_000,
-    balance: 0,
-    profit: null,
-  })
-
   it('open an order from anywhere in its row, but not while selecting text', async () => {
-    api.on['GET /v1/orders'] = () => page([row(1, '2026-01-02T03:04:05Z')])
+    api.on['GET /v1/orders'] = () => page([orderRow(1)])
     const user = userEvent.setup()
     const { router } = await openApp('/orders')
     const cell = await screen.findByRole('cell', { name: /^Mai\s*0901234567$/ })
@@ -53,7 +29,7 @@ describe('lists', () => {
 
   it('go to the next parcel on Enter, which a barcode scanner sends after each number', async () => {
     api.on['GET /v1/orders'] = () =>
-      page([1, 2].map((id) => ({ ...row(id, order.createdAt), fulfillmentStatus: 'unfulfilled' })))
+      page([1, 2].map((id) => ({ ...orderRow(id), fulfillmentStatus: 'unfulfilled' })))
     api.on['POST /v1/orders/batch/shipments'] = () => ({
       results: [1, 2].map((orderId) => ({ orderId, error: null })),
     })
@@ -64,16 +40,16 @@ describe('lists', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Giao 2 đơn hàng' })
     await user.click(within(dialog).getByLabelText(/^Mã vận đơn #1001/))
     await user.keyboard('G1{Enter}')
-    expect(api.requests.filter(({ method }) => method === 'POST')).toEqual([])
+    expect(api.sent('POST')).toEqual([])
     expect(document.activeElement).toBe(within(dialog).getByLabelText(/^Mã vận đơn #1002/))
     await user.keyboard('G2{Enter}')
     expect(document.activeElement).toBe(
       within(dialog).getByRole('button', { name: 'Xác nhận đã gửi' }),
     )
-    expect(api.requests.filter(({ method }) => method === 'POST')).toEqual([])
+    expect(api.sent('POST')).toEqual([])
     await user.keyboard('{Enter}')
     await screen.findByText('Đã gửi 2 đơn.')
-    expect(api.requests.find(({ method }) => method === 'POST')?.body).toMatchObject({
+    expect(api.sent('POST')[0]).toMatchObject({
       items: [
         { orderId: 1, trackingNumber: 'G1' },
         { orderId: 2, trackingNumber: 'G2' },
@@ -83,7 +59,7 @@ describe('lists', () => {
 
   it('mark the parcels of several orders as delivered', async () => {
     const user = userEvent.setup()
-    const orders = [row(1, order.createdAt), row(2, order.createdAt), row(3, order.createdAt)]
+    const orders = [orderRow(1), orderRow(2), orderRow(3)]
     api.on['GET /v1/orders'] = () =>
       page(orders.map((one, i) => ({ ...one, deliveryStatus: i === 0 ? null : 'in_transit' })))
     api.on['POST /v1/orders/batch/deliveries'] = () => ({
@@ -93,7 +69,7 @@ describe('lists', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
     await user.click(await button('Khách đã nhận (2)'))
     await screen.findByText('Khách của 2 đơn đã nhận hàng.')
-    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+    expect(api.sent('POST')[0]).toEqual({
       orderIds: [2, 3],
     })
   })
@@ -105,7 +81,7 @@ describe('lists', () => {
       [...document.querySelectorAll('.print-sheet h1 + p')].map(({ textContent }) => textContent),
     )
     const press = async () => {
-      api.on['GET /v1/orders'] = () => page(ids.map((id) => row(id, order.createdAt)))
+      api.on['GET /v1/orders'] = () => page(ids.map(orderRow))
       const user = userEvent.setup()
       await openApp('/orders')
       await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
@@ -149,24 +125,15 @@ describe('lists', () => {
       expect(document.querySelector('.print-sheets')).toBeNull()
       expect(printed).not.toHaveBeenCalled()
     })
-
-    it('also from an API that only reads one at a time', async () => {
-      api.on['GET /v1/orders/details'] = () => problem(422, 'validation failed')
-      for (const id of ids) api.on[`GET /v1/orders/${id}`] = () => detail(id)
-      await press()
-      await waitFor(() => expect(printed).toHaveBeenCalledOnce())
-      expect(printed.mock.results[0].value).toEqual(ids.map((id) => `Đơn hàng #${id}`))
-    })
   })
 
   it('ship several orders at once and keep those that were refused', async () => {
     const waiting = (id: number, customer: string) => ({
-      ...row(id, '2026-01-02T03:04:05Z'),
+      ...orderRow(id),
       customer,
       fulfillmentStatus: 'unfulfilled',
     })
-    api.on['GET /v1/orders'] = () =>
-      page([waiting(1, 'Mai'), waiting(2, 'An'), row(3, order.createdAt)])
+    api.on['GET /v1/orders'] = () => page([waiting(1, 'Mai'), waiting(2, 'An'), orderRow(3)])
     const answers = [[null, 'Không còn gì để giao.'], [null]]
     api.on['POST /v1/orders/batch/shipments'] = (body) => {
       const { items } = body as { items: Array<{ orderId: number }> }
@@ -190,8 +157,7 @@ describe('lists', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Thử lại' }))
     await screen.findByText('Đã gửi 2 đơn.')
     expect(screen.queryByText('Đã chọn 3 đơn')).toBeNull()
-    const sent = api.requests.filter(({ method }) => method === 'POST').map(({ body }) => body)
-    expect(sent).toEqual([
+    expect(api.sent('POST')).toEqual([
       {
         key: expect.any(String),
         carrier: 'GHN',
@@ -206,7 +172,7 @@ describe('lists', () => {
 
   it('keep each tracking number with its order, after a paste and a refusal too', async () => {
     const waiting = [1, 2, 3, 4].map((id) => ({
-      ...row(id, order.createdAt),
+      ...orderRow(id),
       fulfillmentStatus: 'unfulfilled',
     }))
     api.on['GET /v1/orders'] = () => page(waiting)
@@ -225,10 +191,7 @@ describe('lists', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
     await user.click(await button('Giao hàng (4)'))
     const box = (id: number) => screen.getByLabelText<HTMLInputElement>(`Mã vận đơn #100${id}, Mai`)
-    const sent = () =>
-      api.requests
-        .filter(({ method }) => method === 'POST')
-        .map(({ body }) => body as { key: string; items: Array<unknown> })
+    const sent = () => api.sent('POST') as Array<{ key: string; items: Array<unknown> }>
 
     await screen.findByRole('dialog', { name: 'Giao 4 đơn hàng' })
     await user.click(box(1))
@@ -277,7 +240,7 @@ describe('lists', () => {
   })
 
   it('show what is in an order, and go on to the next one from its page', async () => {
-    api.on['GET /v1/orders'] = () => page([row(1, order.createdAt), row(2, order.createdAt)])
+    api.on['GET /v1/orders'] = () => page([orderRow(1), orderRow(2)])
     api.on['GET /v1/orders/2'] = () => ({ ...order, id: 2, number: '#1002' })
     const user = userEvent.setup()
     const { router } = await openApp('/orders?financial=paid')
@@ -300,7 +263,7 @@ describe('lists', () => {
     api.on['GET /v1/orders/counts'] = () => ({ ...noCounts, shipping: 12, inTransit: 1200 })
     api.on['GET /v1/orders'] = (_body, query) => {
       asked.push(`${query.get('needs')} ${query.get('delivery')} ${query.get('financial')}`)
-      return page([row(1, order.createdAt)])
+      return page([orderRow(1)])
     }
     const user = userEvent.setup()
     const { router } = await openApp('/orders?q=mai&financial=paid&sort=total&page=1')
@@ -323,7 +286,7 @@ describe('lists', () => {
   })
 
   it('show the filters that are on, and take them away one by one or all at once', async () => {
-    api.on['GET /v1/orders'] = () => page([row(1, order.createdAt)])
+    api.on['GET /v1/orders'] = () => page([orderRow(1)])
     const user = userEvent.setup()
     const { router } = await openApp(
       '/orders?needs=payment&state=open&delivery=refused&from=2026-12-01&to=2026-12-25',
@@ -350,7 +313,7 @@ describe('lists', () => {
       addEventListener: () => {},
       removeEventListener: () => {},
     }))
-    api.on['GET /v1/orders'] = () => page([row(1, order.createdAt)])
+    api.on['GET /v1/orders'] = () => page([orderRow(1)])
     const user = userEvent.setup()
     const { router } = await openApp('/orders?needs=payment')
     const cards = await screen.findByRole('list', { name: 'Đơn hàng' })
@@ -381,7 +344,7 @@ describe('lists', () => {
     api.on['GET /v1/customers/1'] = () => customer
     api.on['GET /v1/orders'] = (_body, query) => {
       asked = `${query.get('customerId')} ${query.get('sort')} ${query.get('dir')}`
-      return page([row(2, '2026-01-03T00:00:00Z'), row(1, '2026-01-02T00:00:00Z')])
+      return page([orderRow(2), orderRow(1)])
     }
     await openApp('/customers/1')
     await screen.findByRole('link', { name: '#1002' })
@@ -397,29 +360,7 @@ describe('from any page', () => {
     api.on['GET /v1/orders/counts'] = () => ({ ...noCounts, shipping: 12 })
     api.on['GET /v1/orders'] = (_body, query) => {
       asked = query.get('q')
-      return page([
-        {
-          id: 1,
-          number: '#1001',
-          createdAt: order.createdAt,
-          customer: 'Mai',
-          phone: null,
-          financialStatus: 'paid',
-          fulfillmentStatus: 'fulfilled',
-          returnStatus: 'no_return',
-          deliveryStatus: null,
-          cancelledAt: null,
-          closedAt: null,
-          channel: null,
-          staff: null,
-          city: null,
-          note: null,
-          itemCount: 2,
-          total: 330_000,
-          balance: 0,
-          profit: null,
-        } satisfies OrderRow,
-      ])
+      return page([orderRow(1)])
     }
     const user = userEvent.setup()
     await openApp('/products')

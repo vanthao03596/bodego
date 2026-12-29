@@ -13,12 +13,13 @@ import {
   ComboboxTrigger,
   ComboboxValue,
 } from '@ui-sdk/react/combobox'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { useState } from 'react'
 import type { Ref } from 'react'
 import { useController } from 'react-hook-form'
-import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form'
+import type { FieldPathByValue, FieldValues } from 'react-hook-form'
 
+import { LabelledField } from './form-fields'
+import type { FormFieldProps } from './form-fields'
 import { CloseIcon } from './icons'
 import { CreateDialog, CreateOption } from './quick-create'
 import type { QuickCreate } from './quick-create'
@@ -34,7 +35,6 @@ interface RecordPickerProps {
   create?: QuickCreate<{ id: number }>
   /** Like `create`, for something that is only a name, so there's no dialog. */
   add?: { noun: string; onAdd: (name: string) => void }
-  hint?: string
   error?: string
   className?: string
   name?: string
@@ -52,7 +52,6 @@ export function RecordPicker({
   emptyLabel,
   create,
   add,
-  hint,
   error,
   className,
   name,
@@ -64,8 +63,7 @@ export function RecordPicker({
   const nameOf = (id: string) => options.find((option) => String(option.id) === id)?.name ?? ''
 
   return (
-    <Field invalid={error !== undefined} className={className}>
-      <FieldLabel>{label}</FieldLabel>
+    <LabelledField label={label} error={error} className={className}>
       <Combobox
         value={value === null ? null : String(value)}
         onValueChange={(id) => onValueChange(id === null ? null : Number(id))}
@@ -99,11 +97,6 @@ export function RecordPicker({
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      {error !== undefined ? (
-        <FieldError match>{error}</FieldError>
-      ) : (
-        hint && <FieldDescription>{hint}</FieldDescription>
-      )}
       {create && creating !== null && (
         <CreateDialog
           create={create}
@@ -112,13 +105,13 @@ export function RecordPicker({
           onSaved={({ id }) => onValueChange(id)}
         />
       )}
-    </Field>
+    </LabelledField>
   )
 }
 
 interface RecordsPickerProps extends Pick<
   RecordPickerProps,
-  'label' | 'options' | 'emptyLabel' | 'add' | 'hint' | 'disabled'
+  'label' | 'options' | 'emptyLabel' | 'add' | 'disabled'
 > {
   value: ReadonlyArray<number>
   onValueChange: (ids: Array<number>) => void
@@ -132,13 +125,11 @@ export function RecordsPicker({
   onValueChange,
   emptyLabel,
   add,
-  hint,
   disabled,
 }: RecordsPickerProps) {
   const nameOf = (id: string) => options.find((option) => String(option.id) === id)?.name ?? ''
   return (
-    <Field>
-      <FieldLabel>{label}</FieldLabel>
+    <LabelledField label={label}>
       <Combobox
         multiple
         value={value.map(String)}
@@ -175,8 +166,7 @@ export function RecordsPicker({
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      {hint && <FieldDescription>{hint}</FieldDescription>}
-    </Field>
+    </LabelledField>
   )
 }
 
@@ -189,14 +179,8 @@ export function FormRecordPicker<
   control,
   name,
   ...props
-}: {
-  // `TOutput` is what the form submits after parsing; it doesn't matter to a field.
-  control: Control<TValues, unknown, TOutput>
-  name: TName
-} & Pick<
-  RecordPickerProps,
-  'label' | 'options' | 'emptyLabel' | 'create' | 'error' | 'className'
->) {
+}: FormFieldProps<TValues, TName, TOutput> &
+  Pick<RecordPickerProps, 'label' | 'options' | 'emptyLabel' | 'create' | 'error' | 'className'>) {
   const { field } = useController({ control, name })
   const { onChange, value, ...rest } = field
   return (

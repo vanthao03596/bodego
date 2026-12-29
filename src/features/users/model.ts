@@ -1,11 +1,6 @@
 import { z } from 'zod'
 import { t } from '../../lib/text'
 
-/*
- * Everything the app knows about a user, in one place: the shape the API
- * returns, the payload it accepts, and the labels the UI shows.
- */
-
 export const userStatuses = ['active', 'invited', 'disabled'] as const
 export type UserStatus = (typeof userStatuses)[number]
 
@@ -38,10 +33,6 @@ export const userInputSchema = z.object({
 })
 export type UserInput = z.output<typeof userInputSchema>
 export type UserFormValues = z.input<typeof userInputSchema>
-
-/** What update sends: only the fields that changed. */
-export const userUpdateSchema = userInputSchema.partial()
-export type UserUpdate = z.output<typeof userUpdateSchema>
 
 export const userStatusLabels: Record<UserStatus, string> = {
   active: t('Đang hoạt động'),

@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
-import { ButtonLink } from '../../../components/links'
+import { BackLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -53,11 +53,7 @@ function NewProductPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/products" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả sản phẩm')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/products">{t('Tất cả sản phẩm')}</BackLink>}
         title={t('Thêm sản phẩm // a new one')}
       />
       <ProductForm

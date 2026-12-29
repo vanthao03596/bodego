@@ -2,9 +2,11 @@ import { useMutation } from '@tanstack/react-query'
 import { useSearch } from '@tanstack/react-router'
 
 import type { Page, QueryParams } from '../lib/api/types'
+import { useCan } from '../lib/auth/auth'
 import { download } from '../lib/download'
 import { formatCount, today } from '../lib/format'
 import { useColumns, viewSearch } from '../lib/list-settings'
+import { useIsPhone } from '../lib/use-is-phone'
 import { errorMessage } from '../lib/utils'
 import { Button } from './button'
 import { DownloadIcon } from './icons'
@@ -12,6 +14,12 @@ import type { ListColumn } from './list'
 import { toast } from './toaster'
 import { BusyLabel } from './ui'
 import { t } from '../lib/text'
+
+/** For who may export, but not on a phone, which has no room for the button and little use. */
+export function useCanExport() {
+  const may = useCan('export')
+  return !useIsPhone() && may
+}
 
 interface ExportButtonProps<TRow> {
   list: string

@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
-import { SimpleList } from '../../components/simple-list'
+import { SimpleList, nameColumn } from '../../components/simple-list'
 import { ListSkeleton } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import { allSpecsQuery, specTypeLabels, specsResource } from '../../features/specs/api'
@@ -31,11 +31,7 @@ function SpecsPage() {
       noun={t('thông số // noun')}
       rows={data.items}
       columns={[
-        {
-          id: 'name',
-          header: t('Tên'),
-          cell: ({ name }) => <span className="font-medium">{name}</span>,
-        },
+        nameColumn,
         {
           id: 'type',
           header: t('Cách nhập'),

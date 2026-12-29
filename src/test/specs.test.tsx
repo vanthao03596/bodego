@@ -4,15 +4,8 @@ import { beforeEach, expect, it } from 'vitest'
 
 import type { Category } from '../features/categories/api'
 import type { Spec } from '../features/specs/api'
-import { fakeApi, openApp, staff } from './app'
-
-const page = (items: Array<unknown>) => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: 100,
-  pageCount: Math.min(1, items.length),
-})
+import { fakeApi, openApp, page, staff } from './app'
+import { bag } from './catalog'
 
 const spec = (id: number, name: string, type: Spec['type'], values: Array<string> = []): Spec => ({
   id,
@@ -41,10 +34,6 @@ const shirts: Category = {
   ],
 }
 const bags: Category = { id: 7, name: 'Túi', productCount: 0, groups: [] }
-const sent = (method: string, path: string) =>
-  api.requests
-    .filter((request) => request.method === method && request.path === path)
-    .map(({ body }) => body)
 
 beforeEach(() => {
   api = fakeApi()
@@ -61,12 +50,8 @@ beforeEach(() => {
 })
 
 const product = {
-  id: 1,
+  ...bag,
   title: 'Tee',
-  handle: 'tee',
-  status: 'active',
-  description: '',
-  images: [],
   specs: [
     {
       id: 1,
@@ -79,28 +64,7 @@ const product = {
     { id: 4, name: 'Dài áo', values: [], text: null, number: 70.5, yes: null },
   ],
   attributes: { 'Số cúc': '4' },
-  options: [],
-  variants: [
-    {
-      id: 5,
-      title: 'Default Title',
-      imageId: null,
-      optionValues: [],
-      price: 100_000,
-      compareAtPrice: null,
-      sku: '',
-      unitCost: null,
-      weightG: 0,
-      tracked: false,
-      requiresShipping: true,
-      taxable: true,
-      oversell: false,
-      inventoryItemId: 9,
-      available: 0,
-    },
-  ],
   categoryId: 6,
-  channels: [],
 }
 
 it('fills in the specs of a product, and only sends those', async () => {
@@ -142,8 +106,8 @@ it('fills in the specs of a product, and only sends those', async () => {
   expect(screen.queryByRole('group', { name: 'Thông số khác' })).toBeNull()
 
   await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
-  await waitFor(() => expect(sent('PATCH', '/v1/products/1')).toHaveLength(1))
-  expect(sent('PATCH', '/v1/products/1')).toEqual([
+  await waitFor(() => expect(api.sent('PATCH', '/v1/products/1')).toHaveLength(1))
+  expect(api.sent('PATCH', '/v1/products/1')).toEqual([
     {
       specs: [
         { id: 1, valueIds: [10, 11], text: '' },
@@ -175,13 +139,13 @@ it('starts the template of a category from a ready one', async () => {
   await user.type(first, 'Nhãn')
   await user.click(screen.getByRole('button', { name: 'Lưu mẫu' }))
   await screen.findByText('Đã có nhóm tên này.')
-  expect(sent('PATCH', '/v1/categories/7')).toEqual([])
+  expect(api.sent('PATCH', '/v1/categories/7')).toEqual([])
 
   await user.clear(first)
   await user.type(first, 'Vải')
   await user.click(screen.getByRole('button', { name: 'Lưu mẫu' }))
   await screen.findByText('Đã lưu mẫu thông số của Túi.')
-  expect(sent('PATCH', '/v1/categories/7')).toEqual([
+  expect(api.sent('PATCH', '/v1/categories/7')).toEqual([
     {
       groups: [
         { name: 'Vải', specs: [mark(1, 'needed', 'highlight')] },
@@ -202,8 +166,8 @@ it('keeps a value that was typed but not entered, and the commas in it', async (
   await user.type(within(dialog).getByLabelText('Giá trị mới'), 'Cổ bẻ, có cúc')
   await user.click(within(dialog).getByRole('checkbox', { name: /^Khách lọc được/ }))
   await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
-  await waitFor(() => expect(sent('PATCH', '/v1/specs/2')).toHaveLength(1))
-  expect(sent('PATCH', '/v1/specs/2')[0]).toMatchObject({
+  await waitFor(() => expect(api.sent('PATCH', '/v1/specs/2')).toHaveLength(1))
+  expect(api.sent('PATCH', '/v1/specs/2')[0]).toMatchObject({
     name: 'Kiểu cổ',
     type: 'choice',
     unit: null,
@@ -253,7 +217,6 @@ it('says who can make the file of the specs', async () => {
 it('fills in specs from a file, after showing what it would change', async () => {
   const user = userEvent.setup({ pointerEventsCheck: 0 })
   api.on['GET /v1/products'] = () => page([])
-  api.on['GET /v1/channels'] = () => page([])
   api.on['POST /v1/products/specs'] = (body) => {
     const { addValues, clear } = body as { addValues: boolean; clear: boolean }
     return {
@@ -300,7 +263,7 @@ it('fills in specs from a file, after showing what it would change', async () =>
     ],
     clear: false,
   }
-  expect(sent('POST', '/v1/products/specs')).toEqual([
+  expect(api.sent('POST', '/v1/products/specs')).toEqual([
     { ...sheet, addValues: false, preview: true },
     { ...sheet, addValues: true, preview: true },
     { ...sheet, addValues: true, preview: false },

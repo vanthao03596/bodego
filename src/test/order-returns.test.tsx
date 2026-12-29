@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { Order, Settlement } from '../features/orders/model'
 import type { Arrival, ReturnTerms } from '../features/orders/api'
-import { choose, openApp } from './app'
-import { button, more, openReturn, order, ordersApi, page, shirt } from './orders'
+import { button, choose, openApp, page } from './app'
+import { more, openReturn, order, ordersApi, parcel, shirt } from './orders'
 
 let api: ReturnType<typeof ordersApi>
 beforeEach(() => {
@@ -20,17 +20,6 @@ describe('returns and exchanges', () => {
     exchanged: 0,
     expected: 0,
     balance: 150_000,
-  }
-  const parcel = {
-    id: 51,
-    name: '#1001-F1',
-    carrier: null,
-    trackingNumber: null,
-    createdAt: '2026-01-03T00:00:00Z',
-    deliveryStatus: 'delivered',
-    deliveryChangedAt: null,
-    returnUntil: '2026-01-10T17:00:00Z',
-    lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2 }],
   }
   const lines = [{ ...order.lines[0], productId: 4, properties: { Note: 'For An' } }]
   const record: Order['returns'][number] = {
@@ -65,8 +54,6 @@ describe('returns and exchanges', () => {
       location: 'Warehouse',
     },
   ]
-  const posted = (to: string) =>
-    api.requests.find(({ method, path }) => method === 'POST' && path === to)?.body
 
   /** Opens the dialog on an order whose two shirts were delivered, and takes one back. */
   async function startReturn(user: UserEvent, shown = { ...order, lines, fulfillments: [parcel] }) {
@@ -102,7 +89,7 @@ describe('returns and exchanges', () => {
     await user.type(fee, '15.000')
     await user.click(within(dialog).getByRole('button', { name: 'Tạo phiếu trả' }))
     await screen.findByText('Đã tạo phiếu trả hàng.')
-    expect(posted('/v1/orders/1/returns')).toMatchObject({
+    expect(api.sent('POST', '/v1/orders/1/returns')[0]).toMatchObject({
       items: [{ fulfillmentId: 51, quantity: 1, restockingFee: 15_000 }],
       exchange: [],
     })
@@ -121,7 +108,7 @@ describe('returns and exchanges', () => {
     await user.type(within(dialog).getByLabelText('Giảm thêm cho hàng đổi'), '10.000')
     await user.click(within(dialog).getByRole('button', { name: 'Tạo phiếu đổi' }))
     await screen.findByText('Đã tạo phiếu đổi hàng.')
-    expect(posted('/v1/orders/1/returns')).toMatchObject({
+    expect(api.sent('POST', '/v1/orders/1/returns')[0]).toMatchObject({
       items: [{ quantity: 1 }],
       exchange: [{ variantId: 6, quantity: 1, discount: 10_000 }],
     })
@@ -146,7 +133,7 @@ describe('returns and exchanges', () => {
     await act(() => queryClient.invalidateQueries())
     await user.click(within(dialog).getByRole('button', { name: 'Tạo phiếu trả' }))
     await screen.findByText('Đã tạo phiếu trả hàng.')
-    expect(posted('/v1/orders/1/returns')).toMatchObject({
+    expect(api.sent('POST', '/v1/orders/1/returns')[0]).toMatchObject({
       items: [{ fulfillmentOrderLineId: 31, quantity: 1 }],
     })
   })
@@ -180,7 +167,7 @@ describe('returns and exchanges', () => {
     await waitFor(() => expect(submit).toHaveProperty('disabled', false))
     await user.click(submit)
     await screen.findByText('Đã nhận hàng.')
-    expect(posted('/v1/orders/1/returns/41/receipts')).toMatchObject({
+    expect(api.sent('POST', '/v1/orders/1/returns/41/receipts')[0]).toMatchObject({
       locationId: 2,
       items: [{ returnLineId: 61, quantity: 1, restock: true }],
       refund: 150_000,
@@ -196,7 +183,7 @@ describe('returns and exchanges', () => {
     await screen.findByText('Khách trả thêm khi đổi xong')
     await user.click(await button('Không nhận thêm nữa'))
     const ask = await screen.findByRole('alertdialog')
-    expect(posted('/v1/orders/1/returns/41/close')).toBeUndefined()
+    expect(api.sent('POST', '/v1/orders/1/returns/41/close')).toEqual([])
     await user.click(within(ask).getByRole('button', { name: 'Không nhận thêm nữa' }))
     await screen.findByText('Đã đóng #1001-R1.')
   })

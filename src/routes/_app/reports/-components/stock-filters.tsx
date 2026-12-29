@@ -3,21 +3,19 @@ import { useNavigate, useSearch } from '@tanstack/react-router'
 
 import { RecordField } from '../../../../components/form-fields'
 import { SearchInput } from '../../../../components/search-input'
-import { allCategoriesQuery } from '../../../../features/categories/api'
 import { allLocationsQuery } from '../../../../features/inventory/api'
+import { CategoryFilter } from './category-filter'
 import { t } from '../../../../lib/text'
 
 interface StockSearch {
   q?: string
   locationId?: number
-  categoryId?: number
 }
 
 /** Which items at which location. For any route whose search has `StockSearch`. */
 export function StockFilters() {
-  const { q = '', locationId, categoryId }: StockSearch = useSearch({ strict: false })
+  const { q = '', locationId }: StockSearch = useSearch({ strict: false })
   const { data: locations } = useQuery(allLocationsQuery)
-  const { data: categories } = useQuery(allCategoriesQuery)
   const navigate = useNavigate()
   const choose = (change: StockSearch, replace = false) =>
     void navigate({
@@ -29,7 +27,6 @@ export function StockFilters() {
   return (
     <>
       <SearchInput
-        label={t('Tìm kiếm')}
         placeholder={t('Sản phẩm hoặc SKU')}
         value={q}
         className="w-56 [&>*>[data-slot=field-label]]:sr-only"
@@ -45,15 +42,7 @@ export function StockFilters() {
           onValueChange={(id) => choose({ locationId: id ?? undefined })}
         />
       )}
-      {categories && (categories.items.length > 0 || categoryId !== undefined) && (
-        <RecordField
-          label={t('Danh mục // one')}
-          emptyLabel={t('Mọi danh mục')}
-          options={categories.items}
-          value={categoryId}
-          onValueChange={(id) => choose({ categoryId: id ?? undefined })}
-        />
-      )}
+      <CategoryFilter />
     </>
   )
 }

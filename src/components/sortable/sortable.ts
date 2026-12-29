@@ -4,7 +4,7 @@ import { t } from '../../lib/text'
 
 type SortReason = 'drag' | 'move-key' | 'imperative'
 
-export interface SortableOptions {
+interface SortableOptions {
   /** The keys of the items, in order. */
   value: Array<string>
   onValueChange?: (value: Array<string>, details: ChangeDetails<SortReason>) => void
@@ -16,7 +16,6 @@ export interface SortableOptions {
 
 interface SortableState {
   value: Array<string>
-  disabled: boolean
   moving: ReorderDraft | null
 }
 
@@ -47,10 +46,9 @@ export const sortable = definePrimitive({
   controlled: ['value'],
   state: (options: SortableOptions): SortableState => ({
     value: options.value,
-    disabled: options.disabled ?? false,
     moving: null,
   }),
-  sync: (options) => ({ value: options.value, disabled: options.disabled ?? false }),
+  sync: (options) => ({ value: options.value }),
   api: (context) => {
     const change = createChange(context)
     return {
@@ -62,7 +60,7 @@ export const sortable = definePrimitive({
         preview: true,
         set: (value, details) => change('value', value, details),
         orientation: () => context.options().orientation ?? 'vertical',
-        disabled: () => context.store.get().disabled,
+        disabled: () => context.options().disabled ?? false,
         label: (key) => context.options().label(key),
         message: say,
       }),

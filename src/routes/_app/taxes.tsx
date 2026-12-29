@@ -113,7 +113,6 @@ function TaxesPage() {
                   aria-label={t('Giá bán')}
                   value={value}
                   onValueChange={onChange}
-                  disabled={disabled}
                   className="grid gap-3"
                 >
                   {taxModes.map((one) => (
@@ -153,7 +152,6 @@ function TaxesPage() {
                   control={control}
                   name="rate"
                   kind="rate"
-                  error={errors.rate?.message}
                 />
               </div>
             )}
@@ -188,45 +186,41 @@ function TaxesPage() {
                 'Cho hàng có thuế suất khác, như thực phẩm hay sách. Danh mục không có ở đây theo mức chung.',
               )}
             >
-              {rates.fields.map((one, index) => {
-                const problems = errors.categoryRates?.[index]
-                return (
-                  <div key={one.key} className="flex items-start gap-3">
-                    <Controller
-                      control={control}
-                      name={`categoryRates.${index}.category`}
-                      render={({ field: { onChange, ...field } }) => (
-                        <RecordPicker
-                          label={t('Danh mục // one')}
-                          emptyLabel={t('Tìm danh mục')}
-                          className="min-w-0 flex-1"
-                          options={categories.items}
-                          onValueChange={onChange}
-                          error={problems?.category?.message}
-                          {...field}
-                          disabled={disabled}
-                        />
-                      )}
-                    />
-                    <FormNumberField
-                      label={t('Thuế suất (%)')}
-                      className="w-28 shrink-0"
-                      control={control}
-                      name={`categoryRates.${index}.rate`}
-                      kind="rate"
-                      error={problems?.rate?.message}
-                    />
-                    <Button
-                      variant="ghost"
-                      className="mt-label"
-                      aria-label={t('Bỏ danh mục này')}
-                      onClick={() => rates.remove(index)}
-                    >
-                      <CloseIcon />
-                    </Button>
-                  </div>
-                )
-              })}
+              {rates.fields.map((one, index) => (
+                <div key={one.key} className="flex items-start gap-3">
+                  <Controller
+                    control={control}
+                    name={`categoryRates.${index}.category`}
+                    render={({ field: { onChange, ...field } }) => (
+                      <RecordPicker
+                        label={t('Danh mục // one')}
+                        emptyLabel={t('Tìm danh mục')}
+                        className="min-w-0 flex-1"
+                        options={categories.items}
+                        onValueChange={onChange}
+                        error={errors.categoryRates?.[index]?.category?.message}
+                        {...field}
+                        disabled={disabled}
+                      />
+                    )}
+                  />
+                  <FormNumberField
+                    label={t('Thuế suất (%)')}
+                    className="w-28 shrink-0"
+                    control={control}
+                    name={`categoryRates.${index}.rate`}
+                    kind="rate"
+                  />
+                  <Button
+                    variant="ghost"
+                    className="mt-label"
+                    aria-label={t('Bỏ danh mục này')}
+                    onClick={() => rates.remove(index)}
+                  >
+                    <CloseIcon />
+                  </Button>
+                </div>
+              ))}
               <Button
                 className="justify-self-start"
                 onClick={() => rates.append({ category: null, rate: '' })}

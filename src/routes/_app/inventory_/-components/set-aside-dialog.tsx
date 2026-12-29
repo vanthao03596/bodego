@@ -80,7 +80,9 @@ export function SetAsideDialog({ item, onClose }: { item: InventoryItem; onClose
         value={text}
         onValueChange={setText}
         error={
-          text !== '' && !valid ? t('Nhập từ 1 đến {max}.', { max: formatCount(max) }) : undefined
+          text !== '' && !valid
+            ? t('Nhập từ {min} đến {max}.', { min: 1, max: formatCount(max) })
+            : undefined
         }
         hint={
           direction === 'aside'

@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import { Button } from '../../../../components/button'
 import { ConfirmDialog } from '../../../../components/confirm-dialog'
+import { Row, Rows } from '../../../../components/rows'
 import { toast } from '../../../../components/toaster'
 import { Badge, Card, CardHeader } from '../../../../components/ui'
 import { orderActions } from '../../../../features/orders/api'
@@ -14,7 +15,6 @@ import { useCan } from '../../../../lib/auth/auth'
 import { formatCount, formatDateTime } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { errorMessage } from '../../../../lib/utils'
-import { Row, Rows } from './rows'
 import { t } from '../../../../lib/text'
 
 interface ReturnCardProps {

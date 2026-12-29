@@ -28,7 +28,6 @@ function TransfersResults() {
       caption={t('Chuyển kho')}
       noun={t('phiếu chuyển // noun')}
       columns={columns}
-      rowKey={(row) => row.id}
       sort={{ sort, dir }}
     />
   )

@@ -2,7 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { NotFoundPanel } from '../../../components/boundaries'
-import { ButtonLink } from '../../../components/links'
+import { BackLink, ButtonLink } from '../../../components/links'
 import { DeleteButton, RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -12,14 +12,11 @@ import { toCollectionForm } from '../../../features/collections/model'
 import { CollectionForm } from './-components/collection-form'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
-import { parseIdParam } from '../../../lib/routing'
+import { idParam } from '../../../lib/routing'
 import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/collections_/$collectionId')({
-  params: {
-    parse: ({ collectionId }) => ({ collectionId: parseIdParam(collectionId) }),
-    stringify: ({ collectionId }) => ({ collectionId: String(collectionId) }),
-  },
+  params: idParam('collectionId'),
   context: ({ params }) => ({
     recordQuery: collectionsResource.queries.detail(params.collectionId),
   }),
@@ -54,31 +51,24 @@ function CollectionPage() {
   const name = record.title
 
   return (
-    // Another collection is another form.
     <div key={record.id} className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/collections" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả bộ sưu tập')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/collections">{t('Tất cả bộ sưu tập')}</BackLink>}
         title={name}
         actions={
-          <>
-            <DeleteButton
-              needs="products.delete"
-              name={name}
-              description={t('Sản phẩm trong đó vẫn còn. Không thể hoàn tác thao tác này.')}
-              mutation={collectionsResource.mutations.remove(record.id)}
-              queryKey={recordQuery.queryKey}
-              leave={() => navigate({ to: '/collections', ignoreBlocker: true })}
-            />
-          </>
+          <DeleteButton
+            needs="products.delete"
+            name={name}
+            description={t('Sản phẩm trong đó vẫn còn. Không thể hoàn tác thao tác này.')}
+            mutation={collectionsResource.mutations.remove(record.id)}
+            queryKey={recordQuery.queryKey}
+            leave={() => navigate({ to: '/collections', ignoreBlocker: true })}
+          />
         }
       />
       <CollectionForm
         values={toCollectionForm(record)}
-        collection={record}
+        record={record}
         submitLabel={t('Lưu thay đổi')}
         saving={save.isPending}
         error={save.error}

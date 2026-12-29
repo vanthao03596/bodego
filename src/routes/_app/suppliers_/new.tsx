@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
-import { ButtonLink } from '../../../components/links'
+import { BackLink } from '../../../components/links'
 import { RecordHeader } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -21,11 +21,7 @@ function NewSupplierPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/suppliers" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả nhà cung cấp')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/suppliers">{t('Tất cả nhà cung cấp')}</BackLink>}
         title={t('Thêm nhà cung cấp')}
       />
       <SupplierForm

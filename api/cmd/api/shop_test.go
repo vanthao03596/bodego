@@ -208,7 +208,7 @@ func TestOrderFromDraftToRefund(t *testing.T) {
 	}
 	b.want(422, "POST", path+"/refunds", fmt.Sprintf(`{"key":"%s","amount":999999,"keepOwing":false}`, uuid.New()))
 	for _, e := range o.Events {
-		if e.Type != "order_placed" && e.Type != "order_sale_pending" && (e.Actor == nil || *e.Actor == "") {
+		if e.Type != "order_placed" && (e.Actor == nil || *e.Actor == "") {
 			t.Errorf("nobody is named for %s", e.Type)
 		}
 	}

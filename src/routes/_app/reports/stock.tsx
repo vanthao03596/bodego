@@ -3,7 +3,7 @@ import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { ColumnPicker } from '../../../components/column-picker'
-import { ExportButton } from '../../../components/export-button'
+import { ExportButton, useCanExport } from '../../../components/export-button'
 import { RowLink, ViewLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import type { ListColumn } from '../../../components/list'
@@ -15,7 +15,7 @@ import { PeriodPicker } from '../../../features/dashboard/period-picker'
 import { allLocationsQuery } from '../../../features/inventory/api'
 import { variantName } from '../../../features/products/model'
 import { stockReport } from '../../../features/reports/api'
-import { countColumn, moneyColumn, ownVariant } from '../../../features/reports/columns'
+import { moneyColumn, ownVariant, sortedCount } from '../../../features/reports/columns'
 import { stockSortKeys } from '../../../features/reports/model'
 import type { StockRow, StockSortKey } from '../../../features/reports/model'
 import { ReportTabs } from '../../../features/reports/report-tabs'
@@ -24,7 +24,6 @@ import { allows } from '../../../lib/auth/session'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount } from '../../../lib/format'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { useIsPhone } from '../../../lib/use-is-phone'
 import { StockFilters } from './-components/stock-filters'
 import { t } from '../../../lib/text'
 
@@ -71,25 +70,13 @@ export const Route = createFileRoute('/_app/reports/stock')({
   component: StockReportPage,
 })
 
-function units(
-  id: StockSortKey,
-  header: string,
-  value: (row: StockRow) => number,
-  more?: Partial<ListColumn<StockRow, StockSortKey>>,
-) {
-  return countColumn<StockRow, StockSortKey>(id, header, value, {
-    sortKey: id,
-    ...more,
-  })
-}
-
 function StockReportPage() {
   const { reportQueryOptions } = Route.useRouteContext()
   const { data: report } = useSuspenseQuery(reportQueryOptions)
   const { by, sort, dir } = Route.useSearch()
   const { data: locations } = useQuery(allLocationsQuery)
   const can = usePermissions()
-  const phone = useIsPhone()
+  const canExport = useCanExport()
   const { totals } = report
 
   const columns: Array<ListColumn<StockRow, StockSortKey>> = [
@@ -108,16 +95,18 @@ function StockReportPage() {
           : ({ name }) => name,
       cell: (row) => <StockName row={row} by={by} />,
     },
-    units('opening', t('Tồn đầu kỳ'), ({ opening }) => opening),
-    units('in', t('Nhập'), (row) => row.in),
-    units('out', t('Xuất'), ({ out }) => out),
-    units('closing', t('Tồn cuối kỳ'), ({ closing }) => closing, { phone: 'aside' }),
+    sortedCount('opening', t('Tồn đầu kỳ'), ({ opening }) => opening),
+    sortedCount('in', t('Nhập'), (row) => row.in),
+    sortedCount('out', t('Xuất'), ({ out }) => out),
+    sortedCount('closing', t('Tồn cuối kỳ'), ({ closing }) => closing, { phone: 'aside' }),
     // Why it came and went, for those who ask.
-    units('received', t('Mua vào'), ({ received }) => received, { startsHidden: true }),
-    units('returned', t('Khách trả'), ({ returned }) => returned, { startsHidden: true }),
-    units('shipped', t('Giao khách'), ({ shipped }) => shipped, { startsHidden: true }),
-    units('transferred', t('Chuyển kho'), ({ transferred }) => transferred, { startsHidden: true }),
-    units('adjusted', t('Điều chỉnh'), ({ adjusted }) => adjusted, { startsHidden: true }),
+    sortedCount('received', t('Mua vào'), ({ received }) => received, { startsHidden: true }),
+    sortedCount('returned', t('Khách trả'), ({ returned }) => returned, { startsHidden: true }),
+    sortedCount('shipped', t('Giao khách'), ({ shipped }) => shipped, { startsHidden: true }),
+    sortedCount('transferred', t('Chuyển kho'), ({ transferred }) => transferred, {
+      startsHidden: true,
+    }),
+    sortedCount('adjusted', t('Điều chỉnh'), ({ adjusted }) => adjusted, { startsHidden: true }),
     ...(can('costs.view')
       ? [
           moneyColumn<StockRow, StockSortKey>(
@@ -138,9 +127,7 @@ function StockReportPage() {
         title={t('Xuất nhập tồn')}
         description={daysText(report.from, report.to)}
         actions={
-          // A phone has no room for it, and little use.
-          can('export') &&
-          !phone && (
+          canExport && (
             <ExportButton
               list={LIST}
               columns={columns}
@@ -184,7 +171,6 @@ function StockReportPage() {
         caption={t('Xuất nhập tồn')}
         noun={by === 'item' ? t('mặt hàng // noun') : t('địa điểm // noun')}
         columns={columns}
-        rowKey={({ id }) => id}
         sort={{ sort, dir }}
         summary={{ ...totals, id: TOTAL, name: '', variant: null, sku: null }}
         empty={

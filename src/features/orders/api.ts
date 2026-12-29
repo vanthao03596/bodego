@@ -52,14 +52,8 @@ const DETAILS_SIZE = 25
 const DETAILS_AT_ONCE = 4
 
 const getDetails = async (ids: ReadonlyArray<number>) => {
-  try {
-    const schema = z.object({ items: z.array(orderSchema) })
-    return (await http.get('/orders/details', schema, { query: { ids } })).items
-  } catch (error) {
-    // The version of the API before this one, during a release, takes "details" for an id.
-    if (!(error instanceof ApiError && error.status === 422)) throw error
-    return Promise.all(ids.map((id) => ordersResource.api.get(id)))
-  }
+  const schema = z.object({ items: z.array(orderSchema) })
+  return (await http.get('/orders/details', schema, { query: { ids } })).items
 }
 
 /** Everything about these orders, in the same order. Fails when one of them can't be read. */
@@ -88,10 +82,7 @@ export const orderStaffQuery = queryOptions({
   queryFn: ({ signal }) => http.get('/orders/staff', orderStaffSchema, { signal }),
 })
 
-/**
- * Money and stock must not move twice. A dialog makes one key when it opens;
- * sending it again (a double click, a retry after a lost answer) changes nothing.
- */
+/** For what must not happen twice: the key of `useOnceKey`. */
 interface Once {
   key: string
 }

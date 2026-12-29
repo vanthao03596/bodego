@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { changeSessionInAnotherTab, fakeApi, openApp, roles, staff } from './app'
+import { changeSessionInAnotherTab, fakeApi, openApp, page, roles, staff } from './app'
 
 let api: ReturnType<typeof fakeApi>
 
@@ -23,9 +23,7 @@ const menu = async () => {
 describe('Roles', () => {
   it('get what a permission needs, and lose what is useless without it', async () => {
     const user = userEvent.setup()
-    const saved = { ...roles[2], id: 9, name: 'Thu ngân', memberCount: 0 }
-    api.on['POST /v1/roles'] = (body) => Object.assign(saved, body)
-    api.on['GET /v1/roles/9'] = () => saved
+    api.on['POST /v1/roles'] = (body) => ({ ...roles[2], id: 9, ...(body as object) })
     await openApp('/roles/new')
 
     await user.type(await screen.findByLabelText('Tên'), 'Thu ngân')
@@ -39,7 +37,7 @@ describe('Roles', () => {
     await user.click(screen.getByRole('button', { name: 'Tạo vai trò' }))
 
     await screen.findByRole('heading', { name: 'Thu ngân', level: 1 })
-    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+    expect(api.sent('POST')[0]).toEqual({
       name: 'Thu ngân',
       description: '',
       permissions: ['orders.refund', 'orders.view'],
@@ -116,8 +114,8 @@ describe('Someone with few permissions', () => {
 
 describe('The activity log', () => {
   it('says what changed in words', async () => {
-    api.on['GET /v1/activity'] = () => ({
-      items: [
+    api.on['GET /v1/activity'] = () =>
+      page([
         {
           id: 2,
           createdAt: '2026-12-26T03:00:00Z',
@@ -161,12 +159,7 @@ describe('The activity log', () => {
           currencyDigits: 2,
           details: { changes: [{ field: 'unitCost', kind: 'changed', from: 1050, to: 1125 }] },
         },
-      ],
-      total: 3,
-      page: 1,
-      pageSize: 25,
-      pageCount: 1,
-    })
+      ])
     await openApp('/activity')
     const link = await screen.findByRole('link', { name: 'Áo thun' })
     expect(link.getAttribute('href')).toBe('/products/5')

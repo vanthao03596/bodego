@@ -1,9 +1,10 @@
+import { createdColumn } from '../../../../components/list'
 import type { ListColumn } from '../../../../components/list'
 import { RowLink } from '../../../../components/links'
 import { Badge } from '../../../../components/ui'
 import { paymentTermsLabels } from '../../../../features/suppliers/model'
 import type { Supplier, SupplierSortKey } from '../../../../features/suppliers/model'
-import { formatCount, formatDate } from '../../../../lib/format'
+import { formatCount } from '../../../../lib/format'
 import { t } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<Supplier, SupplierSortKey>> = [
@@ -49,14 +50,5 @@ export const columns: Array<ListColumn<Supplier, SupplierSortKey>> = [
     value: ({ orderCount }) => orderCount,
     cell: ({ orderCount }) => formatCount(orderCount),
   },
-  {
-    id: 'createdAt',
-    header: t('Ngày thêm'),
-    sortKey: 'createdAt',
-    sortFirst: 'desc',
-    startsHidden: true,
-    className: 'whitespace-nowrap text-muted-foreground',
-    value: ({ createdAt }) => new Date(createdAt),
-    cell: ({ createdAt }) => formatDate(createdAt),
-  },
+  createdColumn(t('Ngày thêm'), { startsHidden: true }),
 ]

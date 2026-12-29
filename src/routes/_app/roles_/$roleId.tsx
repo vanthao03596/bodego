@@ -2,7 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { NotFoundPanel } from '../../../components/boundaries'
-import { ButtonLink } from '../../../components/links'
+import { BackLink, ButtonLink } from '../../../components/links'
 import { DeleteButton, RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { Card } from '../../../components/ui'
@@ -12,15 +12,12 @@ import type { Role, RoleInput } from '../../../features/roles/api'
 import { formatCount } from '../../../lib/format'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
-import { parseIdParam } from '../../../lib/routing'
+import { idParam } from '../../../lib/routing'
 import { RoleForm } from './-components/role-form'
 import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/roles_/$roleId')({
-  params: {
-    parse: ({ roleId }) => ({ roleId: parseIdParam(roleId) }),
-    stringify: ({ roleId }) => ({ roleId: String(roleId) }),
-  },
+  params: idParam('roleId'),
   context: ({ params }) => ({ recordQuery: rolesResource.queries.detail(params.roleId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
   head: ({ loaderData }) => ({
@@ -56,11 +53,7 @@ function RolePage() {
   return (
     <div key={role.id} className="max-w-short space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/roles" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả vai trò')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/roles">{t('Tất cả vai trò')}</BackLink>}
         title={role.name}
         description={
           role.admin || role.memberCount === 0

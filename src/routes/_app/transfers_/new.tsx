@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
-import { ButtonLink } from '../../../components/links'
+import { BackLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -29,11 +29,7 @@ function NewTransferPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/transfers" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả phiếu chuyển')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/transfers">{t('Tất cả phiếu chuyển')}</BackLink>}
         title={t('Tạo phiếu chuyển')}
         description={t(
           'Hàng được tính là sắp về cho đến khi bạn nhận. Nếu chuyển từ địa điểm khác, hàng rời kho ở đó ngay.',

@@ -14,9 +14,6 @@ import type { Permission } from './permissions'
 export const sessionUserSchema = z.object({
   id: z.number().int(),
   name: z.string().min(1),
-  email: z.string(),
-  /** The name of their role. */
-  role: z.string(),
   /** May manage staff and roles. */
   admin: z.boolean(),
   permissions: z.array(z.string()),

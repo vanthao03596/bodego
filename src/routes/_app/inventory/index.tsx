@@ -28,7 +28,6 @@ function InventoryResults() {
       caption={t('Tồn kho')}
       noun={t('mặt hàng // noun')}
       columns={columns}
-      rowKey={(row) => row.id}
       sort={{ sort, dir }}
     />
   )

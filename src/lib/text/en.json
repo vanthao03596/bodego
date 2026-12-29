@@ -282,7 +282,6 @@
   "Mức điều chỉnh": "Adjustment",
   "Áp dụng cho": "Applies to",
   "Giá riêng": "Own prices",
-  "Số lượng từ": "Quantity from",
   "Cách áp dụng": "How it's applied",
   "Loại": "Type",
   "Kiểu giảm": "Kind of discount",
@@ -575,8 +574,6 @@
   "Chuyển khoản": "Bank transfer",
   "Thu hộ (COD)": "Cash on delivery (COD)",
   "Thẻ": "Card",
-  "đang chờ": "pending",
-  "thành công": "succeeded",
   "thất bại": "failed",
   "Trực tuyến (thử)": "Online (test)",
   "Quá hạn thanh toán": "Payment overdue",
@@ -595,8 +592,6 @@
   ", do {staff} tạo": ", created by {staff}",
   "Khách đặt hàng": "Customer placed the order",
   "Nhân viên tạo đơn": "Staff created the order",
-  "Xác nhận đơn hàng": "Order confirmed",
-  "Chờ thanh toán": "Waiting for payment",
   "Đã nhận thanh toán": "Payment received",
   "Đang giao trở lại": "On its way again",
   "Khách đã nhận hàng": "Delivered to the customer",
@@ -649,7 +644,7 @@
   "Mọi khách": "All customers",
   "Nhập phần trăm, ví dụ -10.": "Enter a percentage, such as -10.",
   "Nhập từ -100 đến 1.000.": "Enter -100 to 1,000.",
-  "Nhập từ 1 đến {max}.": "Enter 1 to {max}.",
+  "Nhập từ {min} đến {max}.": "Enter {min} to {max}.",
   "Số lượng này đã có giá.": "This quantity already has a price.",
 
   "Bản nháp": "Draft",
@@ -2222,7 +2217,6 @@
   "Tất cả nhân viên": "All staff",
   "Các mục": "Sections",
   "Người này mất quyền truy cập ngay. Không thể hoàn tác thao tác này.": "They lose access right away. This can't be undone.",
-  "Xóa nhân viên": "Delete staff member",
 
   "Chọn vai trò": "Choose a role",
 

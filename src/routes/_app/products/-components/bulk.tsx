@@ -17,8 +17,6 @@ import type { BulkSelection } from '../../../../lib/use-list-selection'
 import { errorMessage } from '../../../../lib/utils'
 import { t } from '../../../../lib/text'
 
-const changed = (count: number) => t('Đã cập nhật {count} sản phẩm.', { count: formatCount(count) })
-
 /** What can be done to the selected products. */
 export function BulkBar({
   ids,
@@ -33,25 +31,20 @@ export function BulkBar({
   )
   const [confirming, setConfirming] = useState<ProductStatus | null>(null)
   const change = useMutation(changeProducts())
+  const onDone = ({ changed }: { changed: number }) => {
+    toast.success(t('Đã cập nhật {count} sản phẩm.', { count: formatCount(changed) }))
+    setOpen(null)
+    onClear()
+  }
   const changeStatus = (next: ProductStatus) =>
     change.mutate(
       { productIds: ids, status: next },
       {
-        onSuccess: (result) => {
-          toast.success(changed(result.changed))
-          onClear()
-        },
+        onSuccess: onDone,
         onError: (error) => toast.error(errorMessage(error)),
       },
     )
-  const dialog = {
-    ids: open?.ids ?? [],
-    onClose: () => setOpen(null),
-    onDone: () => {
-      setOpen(null)
-      onClear()
-    },
-  }
+  const dialog = { ids: open?.ids ?? [], onDone, onClose: () => setOpen(null) }
   return (
     <>
       {ids.length > 0 && (
@@ -92,7 +85,7 @@ export function BulkBar({
 
 interface BulkDialogProps {
   ids: Array<number>
-  onDone: () => void
+  onDone: (result: { changed: number }) => void
   onClose: () => void
 }
 
@@ -110,12 +103,7 @@ function CategoryDialog({ ids, onDone, onClose }: BulkDialogProps) {
       onSubmit={() =>
         change.mutate(
           { productIds: ids, categoryId: category === 'none' ? null : Number(category) },
-          {
-            onSuccess: (result) => {
-              toast.success(changed(result.changed))
-              onDone()
-            },
-          },
+          { onSuccess: onDone },
         )
       }
       onClose={onClose}
@@ -155,12 +143,7 @@ function ChannelDialog({ ids, onDone, onClose }: BulkDialogProps) {
             productIds: ids,
             [what === 'add' ? 'addChannelId' : 'removeChannelId']: Number(channel),
           },
-          {
-            onSuccess: (result) => {
-              toast.success(changed(result.changed))
-              onDone()
-            },
-          },
+          { onSuccess: onDone },
         )
       }
       onClose={onClose}

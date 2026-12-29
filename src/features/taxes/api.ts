@@ -1,8 +1,6 @@
-import { mutationOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 
-import { http } from '../../lib/api/http'
-import { isOutdated } from '../../lib/crud/seen'
+import { createSettings } from '../../lib/crud/settings'
 import { countryInText } from '../../lib/format'
 import { percentText, rateOf } from '../../lib/numbers'
 import { applyRegion } from '../../lib/region'
@@ -150,26 +148,14 @@ export function taxOf(price: number, mode: TaxMode, rate: string) {
   return { total: price + tax, tax }
 }
 
-export const taxSettingsQuery = queryOptions({
-  queryKey: ['tax-settings'],
-  queryFn: ({ signal }) => http.get('/tax-settings', taxSettingsSchema, { signal }),
-})
-
-/** `seen` is what the settings were when the form was opened. */
-export const saveTaxSettings = mutationOptions({
-  mutationFn: (body: TaxInput & { seen?: TaxSettings }) =>
-    http.patch('/tax-settings', taxSettingsSchema, { body }),
-  onSuccess: async (saved, _body, _onMutateResult, { client }) => {
-    await client.cancelQueries({ queryKey: taxSettingsQuery.queryKey })
-    // Drafts are worked out again with it.
-    await client.invalidateQueries()
-    client.setQueryData(taxSettingsQuery.queryKey, saved)
+export const { query: taxSettingsQuery, save: saveTaxSettings } = createSettings<
+  TaxSettings,
+  TaxInput
+>('tax-settings', taxSettingsSchema, {
+  apply: ({ taxName }, client) =>
     client.setQueryData(regionQuery.queryKey, (region) => {
-      const renamed = region && { ...region, taxName: saved.taxName }
+      const renamed = region && { ...region, taxName }
       if (renamed) applyRegion(renamed)
       return renamed
-    })
-  },
-  onError: (error, _body, _onMutateResult, { client }) =>
-    isOutdated(error) ? client.invalidateQueries(taxSettingsQuery) : undefined,
+    }),
 })

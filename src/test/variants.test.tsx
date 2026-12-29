@@ -4,8 +4,8 @@ import type { UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Product } from '../features/products/model'
-import { choose, openApp, problem } from './app'
-import { act, bag, button, catalogApi, fill } from './catalog'
+import { button, choose, openApp, problem } from './app'
+import { act, bag, catalogApi, fill, sized, variant } from './catalog'
 
 // jsdom can't decode or draw images.
 vi.mock('../lib/resize-image', () => ({ resizeImage: async (file: Blob) => file }))
@@ -15,11 +15,7 @@ beforeEach(() => {
   api = catalogApi()
 })
 
-const sent = (method: string, path: string) =>
-  api.requests.filter((request) => request.method === method && request.path === path)
-
 describe('the variants of a product', () => {
-  const [first] = bag.variants
   const names = ['Red / S', 'Red / M', 'Blue / S', 'Blue / M']
   const shirt: Product = {
     ...bag,
@@ -28,7 +24,7 @@ describe('the variants of a product', () => {
       { name: 'Size', display: 'buttons', values: ['S', 'M'] },
     ],
     variants: names.map((name, index) => ({
-      ...first,
+      ...variant,
       id: index + 1,
       sku: `T${index + 1}`,
       optionValues: name.split(' / '),
@@ -40,7 +36,7 @@ describe('the variants of a product', () => {
   const saved = async (user: UserEvent) => {
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText('Đã lưu Bag.')
-    return sent('PATCH', '/v1/products/1')[0].body
+    return api.sent('PATCH', '/v1/products/1')[0]
   }
   beforeEach(() => {
     api.on['GET /v1/products/1'] = () => shirt
@@ -69,8 +65,8 @@ describe('the variants of a product', () => {
     await user.click(apply)
     expect(await saved(user)).toMatchObject({
       variants: [
-        { price: first.price, oversell: false },
-        { price: first.price, oversell: false },
+        { price: variant.price, oversell: false },
+        { price: variant.price, oversell: false },
         { price: 250_000, weightG: 102, oversell: true },
         { price: 250_000, weightG: 103, oversell: true },
       ],
@@ -85,9 +81,9 @@ describe('the variants of a product', () => {
     await user.type(screen.getByLabelText('Giá cả nhóm M'), '300000{Enter}')
     expect(await saved(user)).toMatchObject({
       variants: [
-        { price: first.price },
+        { price: variant.price },
         { price: 300_000 },
-        { price: first.price },
+        { price: variant.price },
         { price: 300_000 },
       ],
     })
@@ -204,7 +200,7 @@ describe('the variants of a product', () => {
     expect((await screen.findByLabelText('Giá, Blue / S')).getAttribute('aria-invalid')).toBe(
       'true',
     )
-    expect(sent('PATCH', '/v1/products/1')).toEqual([])
+    expect(api.sent('PATCH', '/v1/products/1')).toEqual([])
   })
 
   /** The boxes with an error, with its text. */
@@ -251,9 +247,9 @@ describe('the variants of a product', () => {
     await waitFor(() => expect(wrong()).toEqual([]))
     expect(await saved(user)).toMatchObject({
       variants: [
-        { id: 1, price: first.price },
+        { id: 1, price: variant.price },
         { id: 3, price: 300_000 },
-        { id: 4, price: first.price },
+        { id: 4, price: variant.price },
       ],
     })
   })
@@ -388,7 +384,7 @@ describe('the variants of a product', () => {
     await user.type(sku(), '-three')
     await user.click(await button('Lưu thay đổi'))
     await waitFor(() => expect(sku().value).toBe('ONE-THREE'))
-    expect(sent('PATCH', '/v1/products/1')[2].body).toMatchObject({
+    expect(api.sent('PATCH', '/v1/products/1')[2]).toMatchObject({
       variants: [{ sku: 'T1' }, { sku: 'T2' }, { sku: 'ONE-three' }, { sku: 'T4' }],
     })
   })
@@ -397,18 +393,6 @@ describe('the variants of a product', () => {
 describe('the sheet of a form', () => {
   it('fills in the variants of a product', async () => {
     const user = userEvent.setup()
-    const [first] = bag.variants
-    const variants = ['S', 'M'].map((size, index) => ({
-      ...first,
-      id: index + 1,
-      sku: size,
-      optionValues: [size],
-    }))
-    const sized = {
-      ...bag,
-      options: [{ name: 'Size', display: 'buttons', values: ['S', 'M'] }],
-      variants,
-    }
     api.on['GET /v1/products/1'] = () => sized
     api.on['PATCH /v1/products/1'] = () => sized
     await openApp('/products/1')
@@ -423,8 +407,8 @@ describe('the sheet of a form', () => {
     await user.click(apply)
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText('Đã lưu Bag.')
-    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({
-      variants: [{ price: first.price }, { price: 250_000 }],
+    expect(api.sent('PATCH', '/v1/products/1')[0]).toMatchObject({
+      variants: [{ price: variant.price }, { price: 250_000 }],
     })
   })
 })

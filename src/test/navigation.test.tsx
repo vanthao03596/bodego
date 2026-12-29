@@ -1,9 +1,9 @@
 import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { sidebarCollapsed } from '../routes/_app/-components/sidebar'
-import { fakeApi, openApp, staff } from './app'
+import { button, fakeApi, openApp, staff } from './app'
 
 let api: ReturnType<typeof fakeApi>
 
@@ -12,10 +12,7 @@ beforeEach(() => {
   api.signedIn = staff(7, 'Grace')
 })
 
-afterEach(() => vi.unstubAllGlobals())
-
 const menu = () => screen.findByRole('navigation', { name: 'Chính' })
-const button = (name: string) => screen.findByRole('button', { name })
 
 describe('The sidebar', () => {
   it('shows the pages of the open group only, and marks one page', async () => {

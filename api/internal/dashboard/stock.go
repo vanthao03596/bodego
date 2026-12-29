@@ -99,7 +99,7 @@ var stockFlow = `
 		SELECT m.inventory_item_id, m.location_id, sum(m.delta) AS units, min(m.created_at) >= @until AS later,
 			CASE min(m.reference_type) WHEN 'order' THEN 'shipped' WHEN 'order_return' THEN 'returned'
 				WHEN 'transfer' THEN CASE WHEN bool_or(t.from_location_id IS NULL) THEN 'received' ELSE 'transferred' END
-				ELSE CASE WHEN min(m.reason) IN ('received', 'initial', 'opening_balance') THEN 'received' ELSE 'adjusted' END END AS kind
+				ELSE CASE WHEN min(m.reason) IN ('received', 'initial') THEN 'received' ELSE 'adjusted' END END AS kind
 		FROM stock_movement m LEFT JOIN stock_transfer t ON m.reference_type = 'transfer' AND t.id = m.reference_id
 		WHERE m.state <> 'incoming' AND m.created_at >= @from AND (@location = 0 OR m.location_id = @location)
 		GROUP BY m.idempotency_key, m.inventory_item_id, m.location_id

@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
 import { formatCount } from '../../lib/format'
-import { moneyText, requiredMoney } from '../../lib/money'
-import { percentText } from '../../lib/numbers'
+import { moneyText, requiredMoney, wholeField } from '../../lib/money'
+import { numberOf, percentText } from '../../lib/numbers'
 import { t } from '../../lib/text'
 
 export const priceListSortKeys = ['name', 'adjustmentBps'] as const
@@ -54,11 +54,10 @@ export const priceListSchema = z.object({
 })
 export type PriceList = z.infer<typeof priceListSchema>
 
-/** "-12.5" to -1250. */
+/** "-12,5" to -1250. */
 const percentField = z.string().transform((text, context) => {
-  const clean = text.trim().replace(/%$/, '').replace(',', '.').replace('−', '-')
-  const bps = Math.round(Number(clean) * 100)
-  if (clean === '' || !/^[+-]?\d+(\.\d{1,2})?$/.test(clean)) {
+  const bps = Math.round((numberOf('percent', text) ?? NaN) * 100)
+  if (Number.isNaN(bps)) {
     context.addIssue({ code: 'custom', message: t('Nhập phần trăm, ví dụ -10.') })
   } else if (bps < -10_000 || bps > 100_000) {
     context.addIssue({ code: 'custom', message: t('Nhập từ -100 đến 1.000.') })
@@ -66,29 +65,16 @@ const percentField = z.string().transform((text, context) => {
   return bps
 })
 
-const wholeField = (max: number) =>
-  z.string().transform((text, context) => {
-    const value = Number(text)
-    if (text.trim() === '' || !Number.isInteger(value) || value < 1 || value > max) {
-      context.addIssue({
-        code: 'custom',
-        message: t('Nhập từ 1 đến {max}.', { max: formatCount(max) }),
-      })
-    }
-    return value
-  })
-
 /** A select's value: an ID, or empty for any. */
 const idField = z.string().transform((text) => Number(text) || null)
 
-/** The texts of one price. */
-export const minQtyField = wholeField(1_000_000)
+export const minQtyField = wholeField(1, 1_000_000)
 
 export const priceListFormSchema = z.object({
   name: z.string().trim().min(1, t('Nhập tên.')).max(200, t('Nhập tối đa 200 ký tự.')),
   adjustmentBps: percentField,
   assignments: z.array(
-    z.object({ channelId: idField, groupId: idField, priority: wholeField(1000) }),
+    z.object({ channelId: idField, groupId: idField, priority: wholeField(1, 1000) }),
   ),
   prices: z
     .array(

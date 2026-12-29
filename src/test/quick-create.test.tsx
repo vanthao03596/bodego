@@ -5,30 +5,19 @@ import { beforeEach, expect, it } from 'vitest'
 import type { Category } from '../features/categories/api'
 import { guessCustomer } from '../features/customers/customer-dialog'
 import type { CustomerGroup } from '../features/customers/model'
-import { fakeApi, openApp, staff } from './app'
+import { fakeApi, openApp, page, staff } from './app'
 
 /* A picker offers to make what it didn't find, and chooses it once it's saved. */
-
-const page = (items: Array<unknown>) => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: 100,
-  pageCount: Math.min(1, items.length),
-})
 
 let api: ReturnType<typeof fakeApi>
 let categories: Array<Category>
 let groups: Array<CustomerGroup>
-const sent = (path: string) =>
-  api.requests.filter((request) => request.method === 'POST' && request.path === path)
 
 beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace', 'editor')
   categories = [{ id: 6, name: 'Áo', groups: [], productCount: 1 }]
   groups = [{ id: 3, name: 'VIP', minOrders: null, memberCount: 0 }]
-  api.on['GET /v1/channels'] = () => page([])
   api.on['GET /v1/locations'] = () => page([])
   api.on['GET /v1/categories'] = () => page(categories)
   api.on['GET /v1/customer-groups'] = () => page(groups)
@@ -65,8 +54,8 @@ it('makes a category from the product form, with only the keyboard', async () =>
   await waitFor(() => expect(picker).toHaveProperty('value', 'Túi xách'))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(document.activeElement).toBe(picker)
-  expect(sent('/v1/categories').map(({ body }) => body)).toEqual([{ name: 'Túi xách' }])
-  expect(sent('/v1/products')).toEqual([])
+  expect(api.sent('POST', '/v1/categories')).toEqual([{ name: 'Túi xách' }])
+  expect(api.sent('POST', '/v1/products')).toEqual([])
 
   await user.click(screen.getByRole('button', { name: 'Bỏ chọn' }))
   expect(picker).toHaveProperty('value', '')
@@ -80,7 +69,6 @@ it('makes a collection for a discount', async () => {
       ? [sale]
       : // A product with the same name is no reason not to make the collection.
         [{ type: 'product', id: 2, label: query.get('q') }]
-  api.on['GET /v1/products'] = () => page([])
   api.on['POST /v1/collections'] = (body) => ({
     ...(body as object),
     id: 5,
@@ -93,8 +81,7 @@ it('makes a collection for a discount', async () => {
   await openApp('/discounts/new')
   await user.click(await screen.findByLabelText('Loại'))
   await user.click(await screen.findByRole('option', { name: 'Giảm giá sản phẩm' }))
-  const all = screen.queryByRole('checkbox', { name: 'Mọi sản phẩm', checked: true })
-  if (all) await user.click(all)
+  await user.click(screen.getByRole('checkbox', { name: 'Mọi sản phẩm', checked: true }))
   const picker = screen.getByRole('combobox', { name: 'Sản phẩm và bộ sưu tập' })
 
   await user.type(picker, 'sale')
@@ -111,7 +98,7 @@ it('makes a collection for a discount', async () => {
   await waitFor(() => expect(document.activeElement).toBe(picker))
   // Getting the focus back doesn't open the list again.
   expect(screen.queryByRole('listbox')).toBeNull()
-  expect(sent('/v1/collections')).toEqual([])
+  expect(api.sent('POST', '/v1/collections')).toEqual([])
 
   await user.type(picker, 'Tết')
   await user.click(await screen.findByRole('option', { name: 'Tạo bộ sưu tập “Tết”' }))
@@ -119,7 +106,7 @@ it('makes a collection for a discount', async () => {
   await user.click(within(dialog).getByRole('button', { name: 'Tạo và chọn' }))
   await screen.findByRole('button', { name: 'Bỏ Tết' })
   expect(screen.getByRole('button', { name: 'Bỏ Sale' })).toBeTruthy()
-  expect(sent('/v1/collections')[0].body).toMatchObject({ title: 'Tết', handle: 'tet' })
+  expect(api.sent('POST', '/v1/collections')[0]).toMatchObject({ title: 'Tết', handle: 'tet' })
 })
 
 it('makes a customer for an order, and keeps the address typed before', async () => {
@@ -141,7 +128,6 @@ it('makes a customer for an order, and keeps the address typed before', async ()
     addresses: [],
   }
   api.on['POST /v1/customers'] = () => saved
-  api.on['GET /v1/customers/4'] = () => saved
   await openApp('/orders/new')
   await user.type(await screen.findByLabelText('Địa chỉ'), '1 Lê Lợi')
   await user.type(screen.getByRole('combobox', { name: /^Khách hàng/ }), 'Nguyễn Văn An')
@@ -150,7 +136,7 @@ it('makes a customer for an order, and keeps the address typed before', async ()
   await user.type(within(dialog).getByLabelText('Số điện thoại'), '0900000000')
   await user.click(within(dialog).getByRole('button', { name: 'Tạo và chọn' }))
   await screen.findByRole('button', { name: 'Bỏ Nguyễn Văn An' })
-  expect(sent('/v1/customers')[0].body).toMatchObject({
+  expect(api.sent('POST', '/v1/customers')[0]).toMatchObject({
     firstName: 'An',
     lastName: 'Nguyễn Văn',
     phone: '0900000000',

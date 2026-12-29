@@ -29,7 +29,6 @@ function PurchaseOrdersResults() {
       caption={t('Đơn nhập hàng')}
       noun={t('đơn nhập // noun')}
       columns={columns}
-      rowKey={(row) => row.id}
       sort={{ sort, dir }}
     />
   )

@@ -84,21 +84,16 @@ async function readBody(response: Response): Promise<unknown> {
   const text = await response.text()
   if (!text) return undefined
   try {
-    const data: unknown = JSON.parse(text)
-    return data
+    return JSON.parse(text)
   } catch {
     return text
   }
 }
 
-function isList(value: QueryParams[string]): value is ReadonlyArray<string | number> {
-  return Array.isArray(value)
-}
-
 function toSearchParams(query: QueryParams = {}) {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
-    if (isList(value)) {
+    if (Array.isArray(value)) {
       for (const item of value) params.append(key, String(item))
     } else if (value !== undefined && value !== null && value !== '') {
       params.set(key, String(value))

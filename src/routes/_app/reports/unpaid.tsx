@@ -3,10 +3,9 @@ import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { ColumnPicker } from '../../../components/column-picker'
-import { ExportButton } from '../../../components/export-button'
-import { RecordField } from '../../../components/form-fields'
+import { ExportButton, useCanExport } from '../../../components/export-button'
 import { RowLink, ViewLink } from '../../../components/links'
-import { ListResults } from '../../../components/list'
+import { ListResults, RecordFilter } from '../../../components/list'
 import type { ListColumn } from '../../../components/list'
 import { EmptyState, ListSkeleton, PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -22,7 +21,6 @@ import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, formatDate } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { useIsPhone } from '../../../lib/use-is-phone'
 import { t } from '../../../lib/text'
 
 const LIST = 'report-unpaid'
@@ -70,9 +68,8 @@ function UnpaidPage() {
   const { query } = Route.useLoaderDeps()
   const { data: report } = useSuspenseQuery(unpaidReport.query(query))
   const { data: channels } = useQuery(allChannelsQuery)
-  const navigate = Route.useNavigate()
   const can = usePermissions()
-  const phone = useIsPhone()
+  const canExport = useCanExport()
   const { group, channelId } = query
 
   const orders = can('orders.view')
@@ -150,9 +147,7 @@ function UnpaidPage() {
         title={t('Đơn chưa thu tiền')}
         description={t('Tính đến bây giờ')}
         actions={
-          // A phone has no room for it, and little use.
-          can('export') &&
-          !phone && (
+          canExport && (
             <ExportButton
               list={LIST}
               columns={columns}
@@ -182,17 +177,12 @@ function UnpaidPage() {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 [&_[data-slot=field-label]]:sr-only">
             {channels && (channels.items.length > 1 || channelId !== undefined) && (
-              <RecordField
+              <RecordFilter
                 label={t('Kênh bán hàng // one')}
                 emptyLabel={t('Mọi kênh')}
+                param="channelId"
                 options={channels.items}
                 value={channelId}
-                onValueChange={(id) =>
-                  void navigate({
-                    search: (prev) => ({ ...prev, channelId: id ?? undefined, page: 1 }),
-                    resetScroll: false,
-                  })
-                }
               />
             )}
             <p className="text-sm">
@@ -211,7 +201,6 @@ function UnpaidPage() {
         caption={t('Đơn chưa thu tiền')}
         noun={t('đơn hàng // noun')}
         columns={columns}
-        rowKey={({ id }) => id}
         sort={query}
         empty={
           <EmptyState

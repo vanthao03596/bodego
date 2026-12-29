@@ -42,7 +42,6 @@ function OrdersResults() {
         caption={t('Đơn hàng')}
         noun={t('đơn hàng // noun')}
         columns={columns}
-        rowKey={(row) => row.id}
         sort={search}
         peek={{
           open: peeking?.id ?? null,

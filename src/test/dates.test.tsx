@@ -3,15 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { fakeApi, openApp, problem, staff } from './app'
-
-const page = (items: Array<unknown>) => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: 100,
-  pageCount: 1,
-})
+import { fakeApi, openApp, page, problem, staff } from './app'
 
 /** The parts of a date box: hour, minute, day, month and year. */
 const parts = (label: string) =>
@@ -24,9 +16,7 @@ const typeDay = async (user: UserEvent, label: string, digits: string) => {
 }
 
 let api: ReturnType<typeof fakeApi>
-const posted = <T,>(path: string) =>
-  api.requests.filter((request) => request.method === 'POST' && request.path === path).at(-1)
-    ?.body as T | undefined
+const posted = <T,>(path: string) => api.sent('POST', path).at(-1) as T | undefined
 beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace')

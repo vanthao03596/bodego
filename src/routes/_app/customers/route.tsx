@@ -2,10 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { PlusIcon } from '../../../components/icons'
-import { ButtonLink } from '../../../components/links'
-import { RecordField } from '../../../components/form-fields'
-import { FilterChips, ListToolbar } from '../../../components/list'
+import { AddLink } from '../../../components/links'
+import { FilterChips, ListToolbar, RecordFilter } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { allGroupsQuery, customersResource } from '../../../features/customers/api'
@@ -40,21 +38,13 @@ export const Route = createFileRoute('/_app/customers')({
 
 function CustomersLayout() {
   const { state, groupId } = Route.useSearch()
-  const navigate = Route.useNavigate()
   const { data: groups } = useQuery(allGroupsQuery)
   const canEdit = useCan('customers.edit')
   return (
     <div className="space-y-page">
       <PageHeader
         title={t('Khách hàng')}
-        actions={
-          canEdit && (
-            <ButtonLink to="/customers/new" variant="primary">
-              <PlusIcon />
-              {t('Thêm khách hàng')}
-            </ButtonLink>
-          )
-        }
+        actions={canEdit && <AddLink to="/customers/new">{t('Thêm khách hàng')}</AddLink>}
       />
       <ListToolbar
         list="customers"
@@ -70,17 +60,12 @@ function CustomersLayout() {
           labels={customerStateLabels}
           value={state}
         />
-        <RecordField
+        <RecordFilter
           label={t('Nhóm')}
           emptyLabel={t('Tất cả nhóm')}
+          param="groupId"
           options={groups?.items ?? []}
           value={groupId}
-          onValueChange={(id) =>
-            navigate({
-              search: (prev) => ({ ...prev, groupId: id ?? undefined, page: 1 }),
-              resetScroll: false,
-            })
-          }
         />
       </ListToolbar>
       <Outlet />

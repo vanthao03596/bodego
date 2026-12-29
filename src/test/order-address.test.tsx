@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { Customer } from '../features/customers/model'
 import type { Order } from '../features/orders/model'
-import { choose, openApp } from './app'
-import { button, order, ordersApi, page, quote, shirt } from './orders'
+import { button, choose, openApp, page } from './app'
+import { customer, newOrder, order, ordersApi, quote } from './orders'
 
 let api: ReturnType<typeof ordersApi>
 beforeEach(() => {
@@ -13,26 +13,17 @@ beforeEach(() => {
 })
 
 describe('the address of a new order', () => {
-  const lastDraft = () => api.requests.findLast(({ method }) => method === 'PUT')?.body
-  const start = async (user: ReturnType<typeof userEvent.setup>) => {
-    api.on['GET /v1/variants'] = () => page([shirt])
-    api.fallback = (method) => (method === 'PUT' ? quote : undefined)
-    await openApp('/orders/new')
-    await user.click(await screen.findByRole('combobox', { name: 'Thêm sản phẩm' }))
-    await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
-  }
+  const lastDraft = () => api.sent('PUT').at(-1)
 
   it('starts with a product, with its color in the list', async () => {
-    const user = userEvent.setup()
-    await start(user)
+    const { user } = await newOrder(api)
     await user.click(screen.getByRole('combobox', { name: 'Thêm sản phẩm' }))
     const option = await screen.findByRole('option', { name: /Shirt, M/ })
     expect(option.querySelector('[data-swatch="#1a1a1a"]')).toBeTruthy()
   })
 
   it("is read from the customer's message", async () => {
-    const user = userEvent.setup()
-    await start(user)
+    const { user } = await newOrder(api)
     await user.click(await button('Dán từ tin nhắn'))
     await user.click(await screen.findByLabelText('Tin nhắn của khách'))
     await user.paste('Nguyễn Thị Lan 0901 234 567\n12 Lê Lợi, P. Sài Gòn, TP.HCM')
@@ -54,8 +45,7 @@ describe('the address of a new order', () => {
   })
 
   it('gets its province from the ward', async () => {
-    const user = userEvent.setup()
-    await start(user)
+    const { user } = await newOrder(api)
     await user.type(screen.getByRole('combobox', { name: 'Phường, xã' }), 'ba dinh')
     await user.click(await screen.findByRole('option', { name: 'Phường Ba Đình, Hà Nội' }))
     expect(screen.getByLabelText('Phường, xã')).toHaveProperty('value', 'Phường Ba Đình')
@@ -63,8 +53,7 @@ describe('the address of a new order', () => {
   })
 
   it('spells a known city in full', async () => {
-    const user = userEvent.setup()
-    await start(user)
+    const { user } = await newOrder(api)
     const city = screen.getByRole('combobox', { name: 'Tỉnh, thành phố' })
     await user.type(city, 'tp.hcm')
     await user.tab()
@@ -72,9 +61,8 @@ describe('the address of a new order', () => {
   })
 
   it('holds nothing back once it is out of sight', async () => {
-    const user = userEvent.setup()
     api.on['GET /v1/locations'] = () => page([{ id: 2, name: 'Shop', priority: 1, pickup: true }])
-    await start(user)
+    const { user } = await newOrder(api)
     const same = screen.getByRole('checkbox', { name: 'Giống địa chỉ giao hàng' })
     await user.click(same)
     await user.type(screen.getAllByLabelText('Số điện thoại nhận hàng')[1], '09')
@@ -100,32 +88,21 @@ describe('an order that a customer has to get', () => {
     country: 'VN',
   }
   const mai: Customer = {
+    ...customer,
     id: 3,
-    firstName: 'Mai',
     lastName: 'Lê',
     email: 'mai@example.com',
     phone: '+84901234567',
     language: 'en',
-    state: 'guest',
-    acceptsMarketing: false,
-    createdAt: order.createdAt,
-    orderCount: 0,
-    spent: 0,
-    groupIds: [],
     addresses: [home],
   }
-  const patched = () => api.requests.findLast(({ method }) => method === 'PATCH')?.body
+  const patched = () => api.sent('PATCH').at(-1)
 
   it('needs a street and a city, not just a name', async () => {
-    const user = userEvent.setup()
-    api.on['GET /v1/variants'] = () => page([shirt])
-    api.fallback = (method) =>
-      method === 'PUT'
-        ? { ...quote, shippingOptions: [{ methodId: 1, name: 'Express', price: 1 }] }
-        : undefined
-    await openApp('/orders/new')
-    await user.click(await screen.findByRole('combobox', { name: 'Thêm sản phẩm' }))
-    await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
+    const { user } = await newOrder(api, () => ({
+      ...quote,
+      shippingOptions: [{ methodId: 1, name: 'Express', price: 1 }],
+    }))
     await user.type(screen.getByLabelText('Email'), 'a@example.com')
     await user.type(screen.getByLabelText('Tên'), 'Mai')
     await screen.findByText('Để đặt hàng, còn cần địa chỉ và tỉnh, thành phố.')
@@ -138,8 +115,7 @@ describe('an order that a customer has to get', () => {
 
   it('forgets a customer who was picked by mistake, but not what was typed', async () => {
     const user = userEvent.setup()
-    api.on['GET /v1/customers'] = () =>
-      page([{ ...mai, name: 'Lê Mai', phone: mai.phone, email: mai.email }])
+    api.on['GET /v1/customers'] = () => page([{ ...mai, name: 'Lê Mai' }])
     api.on['GET /v1/customers/3'] = () => mai
     await openApp('/orders/new')
     const value = (label: string, selector?: string) =>

@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { AreaLink } from '../../components/links'
-import { SimpleList } from '../../components/simple-list'
+import { SimpleList, nameColumn } from '../../components/simple-list'
 import { ListSkeleton } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import { allCategoriesQuery, categoriesResource } from '../../features/categories/api'
@@ -32,11 +32,7 @@ function CategoriesPage() {
       noun={t('danh mục // noun')}
       rows={data.items}
       columns={[
-        {
-          id: 'name',
-          header: t('Tên'),
-          cell: ({ name }) => <span className="font-medium">{name}</span>,
-        },
+        nameColumn,
         {
           id: 'groups',
           header: t('Mẫu thông số'),

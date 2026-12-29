@@ -6,7 +6,7 @@ import type { SortDirection } from '../lib/api/types'
 import { useCan } from '../lib/auth/auth'
 import type { Permission } from '../lib/auth/permissions'
 import { cn } from '../lib/utils'
-import { ArrowDownIcon, ArrowUpIcon, SortIcon } from './icons'
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon, SortIcon } from './icons'
 import { buttonLook } from './styles'
 import type { ButtonStyleProps } from './styles'
 
@@ -46,6 +46,23 @@ export function ButtonAnchor({
 
 export const ButtonLink = createLink(ButtonAnchor)
 
+/** Leads from a record to its list, in the place and the look of `BackButton`. */
+export const BackLink = createLink((props: AnchorProps) => (
+  <ButtonAnchor {...props} variant="ghost" size="sm" className="flush-l" />
+))
+
+function AddAnchor({ children, ...props }: AnchorProps) {
+  return (
+    <ButtonAnchor variant="primary" {...props}>
+      <PlusIcon />
+      {children}
+    </ButtonAnchor>
+  )
+}
+
+/** The button above a list that opens the form for a new record. */
+export const AddLink = createLink(AddAnchor)
+
 /** The link that a table row stands for: `DataTable` follows it from anywhere in the row. */
 function RowAnchor({ className, 'aria-current': _ariaCurrent, ...props }: AnchorProps) {
   return <a data-row-action className={cn('font-medium hover:underline', className)} {...props} />
@@ -78,7 +95,6 @@ function SegmentAnchor({ className, ...props }: AnchorProps) {
       className={cn(
         'inline-flex h-full items-center rounded-sm px-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground active:text-foreground min-[22.5rem]:px-2.5',
         'data-[status=active]:bg-raised data-[status=active]:text-foreground data-[status=active]:shadow-sm',
-        '',
         className,
       )}
       {...props}
@@ -88,23 +104,12 @@ function SegmentAnchor({ className, ...props }: AnchorProps) {
 
 export const SegmentLink = createLink(SegmentAnchor)
 
-export function SegmentedControl({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: ReactNode
-}) {
+export function SegmentedControl({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div
       role="group"
       aria-label={label}
-      className={cn(
-        'inline-flex h-control items-center gap-0.5 rounded-md bg-muted p-0.5',
-        className,
-      )}
+      className="inline-flex h-control items-center gap-0.5 rounded-md bg-muted p-0.5"
     >
       {children}
     </div>
@@ -166,7 +171,6 @@ function TabAnchor({ className, ...props }: AnchorProps) {
       className={cn(
         '-mb-px border-b-2 border-transparent px-1 pb-2.5 text-sm font-medium text-muted-foreground hover:text-foreground pointer-coarse:py-3',
         'data-[status=active]:border-primary data-[status=active]:text-foreground',
-        '',
         className,
       )}
       {...props}

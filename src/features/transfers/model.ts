@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
+import { wholeField } from '../../lib/money'
 import { dateText } from '../../lib/date-text'
 import { variantName } from '../products/model'
 import { t } from '../../lib/text'
@@ -105,7 +106,7 @@ export const transferFormSchema = z
   .object({
     /** Empty for a supplier. */
     fromLocationId: z.string().transform((text) => Number(text) || null),
-    supplierId: z.number().int().nullable(),
+    supplierId: z.string().transform((text) => Number(text) || null),
     toLocationId: z.coerce.number<string>().int().positive(t('Chọn một địa điểm.')),
     reference: z.string().trim().max(200, t('Nhập tối đa 200 ký tự.')),
     expectedOn: dateText(),
@@ -114,13 +115,7 @@ export const transferFormSchema = z
         z.object({
           inventoryItemId: z.number(),
           label: z.string(),
-          quantity: z.string().transform((text, context) => {
-            const quantity = Number(text || NaN)
-            if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) {
-              context.addIssue({ code: 'custom', message: t('Nhập số lượng.') })
-            }
-            return quantity
-          }),
+          quantity: wholeField(1, 1_000_000, t('Nhập số lượng.')),
         }),
       )
       .min(1, t('Thêm ít nhất một sản phẩm.')),
@@ -147,7 +142,7 @@ export type TransferInput = z.output<typeof transferFormSchema> & {
 
 export const blankTransfer: TransferForm = {
   fromLocationId: '',
-  supplierId: null,
+  supplierId: '',
   toLocationId: '',
   reference: '',
   expectedOn: '',
@@ -156,7 +151,7 @@ export const blankTransfer: TransferForm = {
 
 export const toTransferForm = (transfer: Transfer): TransferForm => ({
   fromLocationId: String(transfer.fromLocationId ?? ''),
-  supplierId: transfer.supplierId,
+  supplierId: String(transfer.supplierId ?? ''),
   toLocationId: String(transfer.toLocationId),
   reference: transfer.reference,
   expectedOn: transfer.expectedOn ?? '',

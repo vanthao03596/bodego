@@ -2,10 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { RecordField } from '../../../components/form-fields'
-import { PlusIcon } from '../../../components/icons'
-import { ButtonLink } from '../../../components/links'
-import { FilterChips, ListToolbar } from '../../../components/list'
+import { AddLink } from '../../../components/links'
+import { FilterChips, ListToolbar, RecordFilter } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { purchaseOrdersResource } from '../../../features/purchase-orders/api'
@@ -43,7 +41,6 @@ export const Route = createFileRoute('/_app/purchase-orders')({
 
 function PurchaseOrdersLayout() {
   const { status, supplierId } = Route.useSearch()
-  const navigate = Route.useNavigate()
   const { data: suppliers } = useQuery(allSuppliersQuery)
   const canEdit = useCan('purchases.edit')
   return (
@@ -53,14 +50,7 @@ function PurchaseOrdersLayout() {
         description={t(
           'Hàng đặt mua từ nhà cung cấp. Đặt xong, hàng được tính là đang về cho đến khi kho nhận.',
         )}
-        actions={
-          canEdit && (
-            <ButtonLink to="/purchase-orders/new" variant="primary">
-              <PlusIcon />
-              {t('Tạo đơn nhập')}
-            </ButtonLink>
-          )
-        }
+        actions={canEdit && <AddLink to="/purchase-orders/new">{t('Tạo đơn nhập')}</AddLink>}
       />
       <ListToolbar
         list="purchase-orders"
@@ -76,17 +66,12 @@ function PurchaseOrdersLayout() {
           labels={purchaseStatusLabels}
           value={status}
         />
-        <RecordField
+        <RecordFilter
           label={t('Nhà cung cấp // one')}
           emptyLabel={t('Mọi nhà cung cấp')}
+          param="supplierId"
           options={suppliers?.items ?? []}
           value={supplierId}
-          onValueChange={(id) =>
-            navigate({
-              search: (prev) => ({ ...prev, supplierId: id ?? undefined, page: 1 }),
-              resetScroll: false,
-            })
-          }
         />
       </ListToolbar>
       <Outlet />

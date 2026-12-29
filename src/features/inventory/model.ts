@@ -13,7 +13,6 @@ export const stockRowSchema = z.object({
   oversell: z.boolean(),
   available: z.number().int(),
   committed: z.number().int(),
-  unavailable: z.number().int(),
   onHand: z.number().int(),
   incoming: z.number().int(),
   /** Ordered in the last 30 days. */
@@ -104,7 +103,6 @@ const movementReasons: Record<string, string> = {
   ...adjustmentReasonLabels,
   ...setAsideReasonLabels,
   initial: t('Nhập kho lần đầu'),
-  opening_balance: t('Tồn đầu kỳ'),
   order_created: t('Đặt hàng // in the history'),
   order_fulfilled: t('Giao hàng // in the history'),
   order_cancelled: t('Hủy đơn hàng'),

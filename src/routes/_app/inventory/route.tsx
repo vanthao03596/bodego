@@ -2,9 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { RecordField } from '../../../components/form-fields'
 import { ButtonLink } from '../../../components/links'
-import { FilterChips, ListToolbar } from '../../../components/list'
+import { FilterChips, ListToolbar, RecordFilter } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { allLocationsQuery, inventoryResource } from '../../../features/inventory/api'
@@ -36,7 +35,6 @@ export const Route = createFileRoute('/_app/inventory')({
 function InventoryLayout() {
   const { q, locationId, low, idle } = Route.useSearch()
   const canEdit = useCan('inventory.adjust')
-  const navigate = Route.useNavigate()
   const { data: locations } = useQuery(allLocationsQuery)
   return (
     <div className="space-y-page">
@@ -58,17 +56,12 @@ function InventoryLayout() {
         placeholder={t('Sản phẩm hoặc SKU')}
         filters={[low, idle, locationId]}
       >
-        <RecordField
+        <RecordFilter
           label={t('Địa điểm // one')}
           emptyLabel={t('Tất cả địa điểm')}
+          param="locationId"
           options={locations?.items ?? []}
           value={locationId}
-          onValueChange={(id) =>
-            navigate({
-              search: (prev) => ({ ...prev, locationId: id ?? undefined, page: 1 }),
-              resetScroll: false,
-            })
-          }
         />
         <FilterChips
           label={t('Tồn kho // how many')}

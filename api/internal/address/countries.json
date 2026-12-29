@@ -1,4 +1,5 @@
 {
+  "*": {"format": "{address1}\n{city}\n{state} {postcode}", "required": ["city"], "labels": {"state": "region"}},
   "VN": {"format": "{address1}\n{ward}, {city}", "required": ["city", "ward"], "familyNameFirst": true, "labels": {"city": "province", "ward": "ward"}},
   "SG": {"format": "{address1}\nSingapore {postcode}", "required": ["postcode"], "postcode": {"pattern": "\\d{6}", "example": "546080"}},
   "MY": {"format": "{address1}\n{postcode} {city}\n{state}", "required": ["postcode", "city", "state"], "labels": {"state": "state"}, "postcode": {"pattern": "\\d{5}", "example": "50754"}, "states": [["Johor"], ["Kedah"], ["Kelantan"], ["Kuala Lumpur"], ["Labuan"], ["Melaka"], ["Negeri Sembilan"], ["Pahang"], ["Perak"], ["Perlis"], ["Pulau Pinang"], ["Putrajaya"], ["Sabah"], ["Sarawak"], ["Selangor"], ["Terengganu"]]},

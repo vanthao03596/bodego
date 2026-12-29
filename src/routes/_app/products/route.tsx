@@ -3,10 +3,8 @@ import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-rout
 import { Suspense, useState } from 'react'
 import { z } from 'zod'
 
-import { PlusIcon } from '../../../components/icons'
-import { ButtonLink } from '../../../components/links'
-import { RecordField } from '../../../components/form-fields'
-import { FilterChips, ListToolbar } from '../../../components/list'
+import { AddLink } from '../../../components/links'
+import { FilterChips, ListToolbar, RecordFilter } from '../../../components/list'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../../components/menu'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -25,12 +23,6 @@ import { columns } from './-components/columns'
 import { ProductSheetDialog } from './-components/product-sheet-dialog'
 import { SpecSheetDialog } from './-components/spec-sheet-dialog'
 import { t } from '../../../lib/text'
-
-/*
- * This layout owns the search schema and the toolbar; the results are the child
- * index route. Changing a filter only reloads the child, so the search box never
- * loses focus. Every list in the app is built like this one.
- */
 
 const search = createListSearch({
   sortKeys: productSortKeys,
@@ -79,10 +71,7 @@ function ProductsLayout() {
                   </MenuItem>
                 </MenuContent>
               </Menu>
-              <ButtonLink to="/products/new" variant="primary">
-                <PlusIcon />
-                {t('Thêm sản phẩm')}
-              </ButtonLink>
+              <AddLink to="/products/new">{t('Thêm sản phẩm')}</AddLink>
             </>
           )
         }
@@ -101,29 +90,19 @@ function ProductsLayout() {
           labels={productStatusLabels}
           value={status}
         />
-        <RecordField
+        <RecordFilter
           label={t('Kênh bán hàng // one')}
           emptyLabel={t('Tất cả kênh bán hàng')}
+          param="channelId"
           options={channels?.items ?? []}
           value={channelId}
-          onValueChange={(id) =>
-            navigate({
-              search: (prev) => ({ ...prev, channelId: id ?? undefined, page: 1 }),
-              resetScroll: false,
-            })
-          }
         />
-        <RecordField
+        <RecordFilter
           label={t('Danh mục // one')}
           emptyLabel={t('Tất cả danh mục')}
+          param="categoryId"
           options={categories?.items ?? []}
           value={categoryId}
-          onValueChange={(id) =>
-            navigate({
-              search: (prev) => ({ ...prev, categoryId: id ?? undefined, page: 1 }),
-              resetScroll: false,
-            })
-          }
         />
       </ListToolbar>
       <Outlet />

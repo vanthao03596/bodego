@@ -14,37 +14,29 @@ import {
 import { CloseIcon } from '../../../../components/icons'
 import { NumberField } from '../../../../components/number-input'
 import { Quantities, useQuantities } from '../../../../components/quantities'
-import { SearchPicker } from '../../../../components/search-picker'
-import { Swatch } from '../../../../features/colors/swatch'
+import { Row } from '../../../../components/rows'
 import { allLocationsQuery } from '../../../../features/inventory/api'
 import { orderActions, receiptSettlement, returnSettlement } from '../../../../features/orders/api'
 import type { Arrival, ExchangeItem, ReturnTerms } from '../../../../features/orders/api'
 import { lineName } from '../../../../features/orders/draft'
 import { returnReasonLabels, returnReasons } from '../../../../features/orders/model'
 import type { Order, ReturnReason, Settlement } from '../../../../features/orders/model'
-import { variantSearch, variantsOf } from '../../../../features/products/api'
+import { variantsOf } from '../../../../features/products/api'
 import { variantName } from '../../../../features/products/model'
 import type { VariantRow } from '../../../../features/products/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
+import { VariantPicker, stockText } from '../../../../features/products/variant-picker'
 import { useCan } from '../../../../lib/auth/auth'
-import { formatCount, formatDate } from '../../../../lib/format'
+import { formatDate } from '../../../../lib/format'
 import { formatMoney, moneyText, parseMoney } from '../../../../lib/money'
 import { useDebounced } from '../../../../lib/use-debounced'
 import { useOnceKey } from '../../../../lib/use-once-key'
 import { errorMessage } from '../../../../lib/utils'
 import { useOnlineMoney } from './dialogs'
 import type { DialogProps } from './dialogs'
-import { Row } from './rows'
 import { t } from '../../../../lib/text'
 
 type Return = Order['returns'][number]
-
-const stockText = ({ tracked, available }: VariantRow) =>
-  !tracked
-    ? ''
-    : available > 0
-      ? t(', còn {count}', { count: formatCount(available) })
-      : t(', hết hàng')
 
 /** The time to return something ends as the next day starts, so this is on the last day. */
 const lastMoment = (until: string) => new Date(Date.parse(until) - 1).toISOString()
@@ -363,23 +355,10 @@ function ExchangeList({
           ))}
         </ul>
       )}
-      <SearchPicker
+      <VariantPicker
         label={label}
-        placeholder={t('Tên hoặc SKU')}
-        query={(q) => variantSearch(q, channelId)}
-        items={({ items }) => items}
+        channelId={channelId}
         exclude={exchange.items.map(({ variantId }) => String(variantId))}
-        option={(found) => ({
-          key: String(found.id),
-          label: variantName(found.productTitle, found.title),
-          picture: (
-            <>
-              <Thumbnail imageId={found.imageId} />
-              {found.color && <Swatch color={found.color} />}
-            </>
-          ),
-          detail: `${formatMoney(found.price)}${stockText(found)}`,
-        })}
         onPick={(found) =>
           exchange.add({
             variantId: found.id,

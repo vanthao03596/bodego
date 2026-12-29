@@ -1,14 +1,14 @@
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
-import { ButtonLink } from '../../../components/links'
+import { BackLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
 import { zonesResource } from '../../../features/shipping/api'
 import { blankMethod } from '../../../features/shipping/model'
 import type { ZoneForm as Values } from '../../../features/shipping/model'
-import { shopRegion } from '../../../lib/region'
+import { shopCountry } from '../../../lib/region'
 import { ZoneForm } from './-components/zone-form'
 import { t } from '../../../lib/text'
 
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/_app/shipping_/new')({
 
 const blank = (): Values => ({
   name: '',
-  regions: [{ country: shopRegion().region.country, city: '' }],
+  regions: [{ country: shopCountry(), city: '' }],
   methods: [blankMethod],
 })
 
@@ -33,11 +33,7 @@ function NewZonePage() {
   return (
     <div className="max-w-short space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/shipping" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả khu vực')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/shipping">{t('Tất cả khu vực')}</BackLink>}
         title={t('Thêm khu vực')}
       />
       <ZoneForm

@@ -5,7 +5,8 @@ import { dateText } from '../../lib/date-text'
 import { fromLocalInput, toLocalInput } from '../../lib/format'
 import { variantColorSchema } from '../colors/api'
 import { numberOf, numberText } from '../../lib/numbers'
-import { moneyText, optionalMoney, requiredMoney } from '../../lib/money'
+import { moneyText, optionalMoney, requiredMoney, wholeField } from '../../lib/money'
+import { plain } from '../../lib/utils'
 import { t } from '../../lib/text'
 
 export const productStatuses = ['draft', 'active', 'archived'] as const
@@ -141,21 +142,9 @@ export const variantFormSchema = z.object({
   unitCost: optionalMoney,
   /** The cost was left out when this page loaded, so an empty box doesn't mean that there is none. */
   costHidden: z.boolean(),
-  weightG: z.string().transform((text, context) => {
-    const grams = Number(text || '0')
-    if (!Number.isInteger(grams) || grams < 0 || grams > 10_000_000) {
-      context.addIssue({ code: 'custom', message: t('Nhập số gam nguyên.') })
-    }
-    return grams
-  }),
+  weightG: wholeField(0, 10_000_000, t('Nhập số gam nguyên.')),
   /** Only for one that isn't saved yet. After that, stock changes on its own page. */
-  initialStock: z.string().transform((text, context) => {
-    const units = Number(text || '0')
-    if (!Number.isInteger(units) || units < 0 || units > 1_000_000) {
-      context.addIssue({ code: 'custom', message: t('Nhập số lượng.') })
-    }
-    return units
-  }),
+  initialStock: wholeField(0, 1_000_000, t('Nhập số lượng.')),
   tracked: z.boolean(),
   requiresShipping: z.boolean(),
   taxable: z.boolean(),
@@ -168,11 +157,10 @@ const withoutHiddenCost = ({
   costHidden,
   unitCost,
   ...variant
-}: z.output<typeof variantFormSchema>): Omit<
-  z.output<typeof variantFormSchema>,
-  'costHidden' | 'unitCost'
-> & { unitCost?: number | null } =>
-  costHidden && unitCost === null ? variant : { ...variant, unitCost }
+}: z.output<typeof variantFormSchema>) => ({
+  ...variant,
+  ...((!costHidden || unitCost !== null) && { unitCost }),
+})
 
 const specFormSchema = z
   .object({
@@ -207,12 +195,11 @@ export const blankSpec = (id: number): SpecForm => ({
 export const isBlankSpec = ({ valueIds, text, number, yes }: SpecForm) =>
   valueIds.length === 0 && !text.trim() && !number && !yes
 
-export const handlePattern = /^[a-z0-9]+(-[a-z0-9]+)*$/
 export const handleField = z
   .string()
   .trim()
   .max(200, t('Nhập tối đa 200 ký tự.'))
-  .regex(handlePattern, t('Chỉ dùng chữ thường không dấu, số và dấu gạch ngang đơn.'))
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, t('Chỉ dùng chữ thường không dấu, số và dấu gạch ngang đơn.'))
 
 export const productFormSchema = z.object({
   title: z.string().trim().min(1, t('Nhập tên.')).max(200, t('Nhập tối đa 200 ký tự.')),
@@ -314,11 +301,7 @@ export function toProductForm(product: Product): ProductForm {
 
 /** "Áo thun Tết" becomes "ao-thun-tet". */
 export function toHandle(title: string) {
-  return title
-    .normalize('NFD')
-    .replaceAll(/\p{Diacritic}/gu, '')
-    .replaceAll(/[đĐ]/g, 'd')
-    .toLowerCase()
+  return plain(title)
     .replaceAll(/[^a-z0-9]+/g, '-')
     .replaceAll(/^-+|-+$/g, '')
     .slice(0, 200)
