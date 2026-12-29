@@ -5,7 +5,6 @@ import { formatCountry, lowerFirst } from '../../lib/format'
 import { optionalWhole } from '../../lib/money'
 import { formatPhone, isPhone, phoneExample } from '../../lib/phone'
 import { shopRegion } from '../../lib/region'
-import type { Language } from '../../lib/text'
 import {
   findState,
   fullName,
@@ -17,7 +16,8 @@ import {
   statesOf,
 } from './address'
 import type { Part } from './address'
-import { t } from '../../lib/text'
+import { languages, t } from '../../lib/text'
+import type { Language } from '../../lib/text'
 
 export const customerStates = ['guest', 'active', 'disabled'] as const
 export type CustomerState = (typeof customerStates)[number]
@@ -81,6 +81,8 @@ export const customerSchema = z.object({
   lastName: z.string().nullable(),
   email: z.string().nullable(),
   phone: z.string().nullable(),
+  /** What they read when they last ordered. Null if nobody knows. */
+  language: z.enum(languages).nullable(),
   state: z.enum(customerStates),
   acceptsMarketing: z.boolean(),
   createdAt: z.string(),

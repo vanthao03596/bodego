@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { BadgeTone } from '../../components/ui'
 import { formatMoney } from '../../lib/money'
 import { addressSchema } from '../customers/model'
-import { t } from '../../lib/text'
+import { languages, t } from '../../lib/text'
 
 /*
  * Statuses, reasons and event types are plain text here, not enums: the database
@@ -99,6 +99,8 @@ export const orderSchema = z.object({
   customerName: z.string(),
   email: z.string().nullable(),
   phone: z.string().nullable(),
+  /** What the customer reads: of the emails and the page to pay. */
+  language: z.enum(languages),
   shippingAddress: addressSchema.nullable(),
   /** Null: the same as the delivery address. */
   billingAddress: addressSchema.nullable(),
@@ -579,6 +581,7 @@ export const savedDraftSchema = z.object({
   customerName: z.string(),
   email: z.string(),
   phone: z.string(),
+  language: z.enum(languages),
   address: addressSchema.nullable(),
   billingAddress: addressSchema.nullable(),
   channelId: z.number().int().nullable(),

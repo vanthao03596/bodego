@@ -51,6 +51,15 @@ func (l Language) Say(vietnamese string, args ...any) string {
 	return fmt.Sprintf(words, args...)
 }
 
+// Page is the address on the website of a page that is at vietnamese in Vietnamese. "" is the first one. Another
+// language than the shop's stands in front of it.
+func (l Language) Page(shop Language, vietnamese string) string {
+	if l == shop {
+		return l.Say(vietnamese)
+	}
+	return "/" + string(l) + l.Say(vietnamese)
+}
+
 // Message is something to say once the language is known. It's an error, for what a customer did wrong. As one
 // it's in Vietnamese, which staff read.
 type Message struct {

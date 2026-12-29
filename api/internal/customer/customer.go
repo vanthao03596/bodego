@@ -46,6 +46,7 @@ type Customer struct {
 	LastName         *string           `json:"lastName"`
 	Email            *string           `json:"email"`
 	Phone            *string           `json:"phone"`
+	Language         *string           `json:"language" doc:"What they read when they last ordered. Null if nobody knows."`
 	State            string            `json:"state" enum:"guest,active,disabled"`
 	AcceptsMarketing bool              `json:"acceptsMarketing"`
 	CreatedAt        time.Time         `json:"createdAt"`
@@ -91,6 +92,7 @@ const inGroup = `c.id IN (SELECT customer_id FROM customer_group_member WHERE gr
 func read(ctx context.Context, db rest.DB, id int64) (Customer, error) {
 	c, err := rest.Row[Customer](ctx, db, `
 		SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.state, c.accepts_marketing, c.created_at, `+totals+`,
+		       (SELECT language FROM orders WHERE customer_id = c.id AND language IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 1) AS language,
 		       ARRAY(SELECT group_id FROM customer_group_member WHERE customer_id = c.id ORDER BY 1) AS group_ids,
 		       (SELECT address FROM customer_address a WHERE a.customer_id = c.id AND a.is_default) AS address,
 		       (SELECT coalesce(json_agg(a.address ORDER BY a.is_default DESC, a.id), '[]') FROM customer_address a WHERE a.customer_id = c.id) AS addresses

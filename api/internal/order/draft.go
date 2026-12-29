@@ -22,6 +22,7 @@ type Draft struct {
 	CustomerID       *int64           `json:"customerId" required:"false"`
 	Email            string           `json:"email" maxLength:"200" required:"false"`
 	Phone            string           `json:"phone" maxLength:"30" required:"false"`
+	Language         string           `json:"language" enum:"vi,en" required:"false" doc:"What the customer reads: of the emails and the page to pay. The shop's if it's left out."`
 	Address          *address.Address `json:"address" required:"false"`
 	BillingAddress   *address.Address `json:"billingAddress" required:"false" doc:"Leave out when it's the delivery address."`
 	ChannelID        *int64           `json:"channelId" required:"false" doc:"Where the order came from. Its prices apply, and only what is on sale there can be ordered."`
@@ -135,15 +136,15 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 	err = pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
 			INSERT INTO cart (id, customer_id, currency, email, phone, shipping_address, shipping_method_id, payment_method, note,
-			  billing_address, channel_id, pickup_location_id, draft)
-			VALUES ($1, $2, (SELECT currency FROM regional_setting), nullif(lower($3), ''), nullif($4, ''), $5, $6, $7, nullif($8, ''), $9, $10, $11, true)
+			  billing_address, channel_id, pickup_location_id, language, draft)
+			VALUES ($1, $2, (SELECT currency FROM regional_setting), nullif(lower($3), ''), nullif($4, ''), $5, $6, $7, nullif($8, ''), $9, $10, $11, nullif($12, ''), true)
 			ON CONFLICT (id) DO UPDATE SET customer_id = EXCLUDED.customer_id, email = EXCLUDED.email, phone = EXCLUDED.phone,
 			  shipping_address = EXCLUDED.shipping_address, shipping_method_id = EXCLUDED.shipping_method_id,
 			  payment_method = EXCLUDED.payment_method, note = EXCLUDED.note,
-			  billing_address = EXCLUDED.billing_address, channel_id = EXCLUDED.channel_id, pickup_location_id = EXCLUDED.pickup_location_id, updated_at = now()
+			  billing_address = EXCLUDED.billing_address, channel_id = EXCLUDED.channel_id, pickup_location_id = EXCLUDED.pickup_location_id, language = EXCLUDED.language, updated_at = now()
 			WHERE cart.status = 'active' AND cart.draft`, // Never a customer's own cart.
 			id, in.CustomerID, strings.TrimSpace(in.Email), phone, in.Address, in.ShippingMethodID, in.PaymentMethod, in.Note,
-			in.BillingAddress, in.ChannelID, in.PickupLocationID)
+			in.BillingAddress, in.ChannelID, in.PickupLocationID, in.Language)
 		if err != nil {
 			return err
 		}

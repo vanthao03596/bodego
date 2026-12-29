@@ -14,7 +14,7 @@ import {
   countryOptions,
   currencyOptions,
   dateFormatLabels,
-  languageLabels,
+  languageOptions,
   regionFormSchema,
   regionQuery,
   saveRegion,
@@ -27,7 +27,7 @@ import { withSeen } from '../../lib/crud/seen'
 import { dateFormats, dateWriter, moneyWriter, timeFormats, wallClock } from '../../lib/region'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
-import { languages, t } from '../../lib/text'
+import { t } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/regional')({
   loader: async ({ context: { queryClient } }) => {
@@ -42,7 +42,6 @@ export const Route = createFileRoute('/_app/regional')({
   component: RegionalPage,
 })
 
-const languageOptions = languages.map((value) => ({ value, label: languageLabels[value] }))
 const dateOptions = dateFormats.map((value) => ({ value, label: dateFormatLabels[value] }))
 const timeOptions = timeFormats.map((value) => ({ value, label: timeFormatLabels[value] }))
 
@@ -169,7 +168,7 @@ function RegionalPage() {
             <FormSelectField
               label={t('Ngôn ngữ cho khách')}
               hint={t(
-                'Trang bán hàng mở bằng ngôn ngữ này, và khách đổi được sang ngôn ngữ khác. Email và phiếu giao hàng luôn dùng ngôn ngữ này. Tên sản phẩm, danh mục và cách giao vẫn hiện như bạn đã nhập. Nhân viên chưa chọn ngôn ngữ cho mình cũng thấy trang quản trị bằng ngôn ngữ này, từ lần mở sau.',
+                'Trang bán hàng mở bằng ngôn ngữ này, và khách đổi được sang ngôn ngữ khác. Email theo ngôn ngữ của khách, còn phiếu giao hàng luôn dùng ngôn ngữ này. Tên sản phẩm, danh mục và cách giao hiện như bạn đã nhập, trừ khi có bản dịch. Nhân viên chưa chọn ngôn ngữ cho mình cũng thấy trang quản trị bằng ngôn ngữ này, từ lần mở sau.',
               )}
               options={languageOptions}
               control={control}

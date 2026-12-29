@@ -438,6 +438,7 @@ describe('customer addresses', () => {
       lastName: null,
       email: null,
       phone: '+84900000000',
+      language: null,
       state: 'guest',
       acceptsMarketing: false,
       createdAt: '2026-01-01T00:00:00Z',

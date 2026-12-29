@@ -7,11 +7,9 @@ import { ApiError } from '../../lib/api/errors'
 import { http } from '../../lib/api/http'
 import { pageSchema } from '../../lib/api/types'
 import { isOutdated } from '../../lib/crud/seen'
-import { lowerFirst } from '../../lib/format'
 import { shopRegion } from '../../lib/region'
-import { language as own, languages, t } from '../../lib/text'
+import { languages, t } from '../../lib/text'
 import type { Language } from '../../lib/text'
-import { languageLabels } from '../regional/api'
 
 /** What the website can be in besides the shop's own language. */
 export const otherLanguages = () =>
@@ -20,10 +18,6 @@ export const otherLanguages = () =>
 /** The one to translate into: from the address, or else the first. */
 export const translateInto = (asked: Language | undefined) =>
   otherLanguages().find((language) => language === asked) ?? otherLanguages()[0]
-
-/** Inside a sentence: "tiếng Anh", but "English". */
-export const languageInText = (language: Language) =>
-  own === 'vi' ? lowerFirst(languageLabels[language]) : languageLabels[language]
 
 export const wordKinds = ['category', 'collection', 'option', 'spec', 'delivery'] as const
 export type WordKind = (typeof wordKinds)[number]

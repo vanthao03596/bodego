@@ -353,13 +353,15 @@ another one on the website:
 - The emails, the payment pages and the answers to the website go through
   `language.Say("Giỏ hàng đang trống.")`, with the English in `api/internal/text/en.json`. A test
   says which one is missing, or isn't used any more. The website sends the language of the page as
-  `Accept-Language`. Emails and payment links from staff are in the shop's.
-- The packing slip goes into the parcel, so `packing-slips.tsx` has its few words in both.
+  `Accept-Language`, and the order remembers it (`orders.language`) for its emails and payment links.
+  Staff can change it there, and choose it for an order that they enter.
+- The packing slip goes into the parcel, so `packing-slips.tsx` has its few words in both. It's in the
+  shop's language, since packers and couriers read it too.
 - **What staff typed** is translated by them, under "Bản dịch" (`features/translations`). A product
   has its own title and description in each language. The names of categories, collections, options,
   specs and ways to deliver go by their words: "Đen" is translated once for all products, and a new
   name after a rename has to be translated again. Something new that customers read needs a kind in
-  `api/internal/catalog/translation.go`, and `internal/storefront/translate.go` puts it on the page.
+  `api/internal/catalog/translation.go`, and `internal/translation` puts it on the page or in the email.
 
 For another language, start with the website: see Languages in `storefront/README.md`. Customers can
 read it from then on, except for products and what the API says. So that staff can translate the

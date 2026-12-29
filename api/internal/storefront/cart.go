@@ -191,9 +191,10 @@ func (s *service) registerCart(api huma.API) {
 	})
 }
 
-// open finds a customer's own cart that isn't ordered yet, and marks it as used just now.
+// open finds a customer's own cart that isn't ordered yet, and marks it as used just now, in the language of the page.
 func (s *service) open(ctx context.Context, db rest.DB, id string) error {
-	err := rest.Changed(db.Exec(ctx, `UPDATE cart SET updated_at = now() WHERE id = $1 AND status = 'active' AND NOT draft`, id))
+	err := rest.Changed(db.Exec(ctx, `UPDATE cart SET updated_at = now(), language = coalesce(nullif($2, ''), language) WHERE id = $1 AND status = 'active' AND NOT draft`,
+		id, text.Asked(ctx)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.ErrCartNotFound
 	}
@@ -520,18 +521,18 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 	if out.InStock, err = s.shop.InStock(ctx, id); err != nil {
 		return out, err
 	}
-	names, err := s.translation(ctx)
+	names, err := s.names(ctx)
 	if err != nil {
 		return out, err
 	}
 	for i := range out.Lines {
-		names.product(out.Lines[i].ProductID, &out.Lines[i].Title)
-		names.variant(&out.Lines[i].VariantTitle)
+		names.Product(out.Lines[i].ProductID, &out.Lines[i].Title)
+		names.Variant(&out.Lines[i].VariantTitle)
 	}
 	for i := range out.Shipping {
-		names.word("delivery", &out.Shipping[i].Name)
+		names.Word("delivery", &out.Shipping[i].Name)
 	}
-	return out, names.apply(ctx)
+	return out, names.Apply(ctx, s.pool)
 }
 
 func methods(res *pricing.Result) []int64 {
@@ -570,16 +571,16 @@ func (s *service) removeGone(ctx context.Context, id, detail string) (notice *te
 	if err != nil {
 		return nil, err
 	}
-	names, err := s.translation(ctx)
+	names, err := s.names(ctx)
 	if err != nil {
 		return nil, err
 	}
 	titles := make([]string, len(products))
 	for i, p := range products {
 		titles[i] = p.Title
-		names.product(p.ID, &titles[i])
+		names.Product(p.ID, &titles[i])
 	}
-	if err := names.apply(ctx); err != nil {
+	if err := names.Apply(ctx, s.pool); err != nil {
 		return nil, err
 	}
 	return text.New("%s đã ngừng bán nên được bỏ khỏi giỏ.", strings.Join(titles, ", ")), nil

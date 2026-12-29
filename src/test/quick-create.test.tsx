@@ -131,6 +131,7 @@ it('makes a customer for an order, and keeps the address typed before', async ()
     lastName: 'Nguyễn Văn',
     email: null,
     phone: '+84900000000',
+    language: null,
     state: 'guest',
     acceptsMarketing: false,
     createdAt: '2026-01-01T00:00:00Z',

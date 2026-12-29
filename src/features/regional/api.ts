@@ -4,11 +4,11 @@ import { z } from 'zod'
 import { appConfig } from '../../config/app'
 import { http } from '../../lib/api/http'
 import { isOutdated } from '../../lib/crud/seen'
-import { formatCountry, formatCurrency } from '../../lib/format'
+import { formatCountry, formatCurrency, lowerFirst } from '../../lib/format'
 import { loadPhoneNumbers } from '../../lib/phone'
 import { applyRegion, dateFormats, timeFormats } from '../../lib/region'
 import type { DateFormat, Region, TimeFormat } from '../../lib/region'
-import { languages, t } from '../../lib/text'
+import { language as own, languages, t } from '../../lib/text'
 import type { Language } from '../../lib/text'
 
 /** What the form asks for. */
@@ -82,6 +82,10 @@ export const languageLabels: Record<Language, string> = {
   vi: t('Tiếng Việt'),
   en: t('Tiếng Anh'),
 }
+export const languageOptions = languages.map((value) => ({ value, label: languageLabels[value] }))
+/** Inside a sentence: "tiếng Anh", but "English". */
+export const languageInText = (language: Language) =>
+  own === 'vi' ? lowerFirst(languageLabels[language]) : languageLabels[language]
 export const dateFormatLabels: Record<DateFormat, string> = {
   'dd/MM/yyyy': '28/12/2026',
   'MM/dd/yyyy': '12/28/2026',

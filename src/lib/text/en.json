@@ -1878,7 +1878,7 @@
   "Sau khi lưu, hãy xem lại trang": "After saving, check the pages",
   "và": "and",
   "Ngôn ngữ": "Language",
-  "Trang bán hàng mở bằng ngôn ngữ này, và khách đổi được sang ngôn ngữ khác. Email và phiếu giao hàng luôn dùng ngôn ngữ này. Tên sản phẩm, danh mục và cách giao vẫn hiện như bạn đã nhập. Nhân viên chưa chọn ngôn ngữ cho mình cũng thấy trang quản trị bằng ngôn ngữ này, từ lần mở sau.": "The website opens in it, and customers can switch to another one. Emails and packing slips are always in it. Names of products, categories and shipping methods stay as you typed them. Staff who haven't chosen a language see the panel in it too, from the next time they open it.",
+  "Trang bán hàng mở bằng ngôn ngữ này, và khách đổi được sang ngôn ngữ khác. Email theo ngôn ngữ của khách, còn phiếu giao hàng luôn dùng ngôn ngữ này. Tên sản phẩm, danh mục và cách giao hiện như bạn đã nhập, trừ khi có bản dịch. Nhân viên chưa chọn ngôn ngữ cho mình cũng thấy trang quản trị bằng ngôn ngữ này, từ lần mở sau.": "The website opens in it, and customers can switch to another one. Emails are in the language of the customer, and packing slips always in this one. Names of products, categories and shipping methods show as you typed them, unless they have a translation. Staff who haven't chosen a language see the panel in it too, from the next time they open it.",
   "Múi giờ của cửa hàng": "The shop's time zone",
   "Quyết định một ngày bắt đầu lúc nào trong báo cáo và bộ lọc, và giờ bạn nhập cho khuyến mãi.": "Decides when a day starts in reports and filters, and what the times you enter for discounts mean.",
   "Sau khi lưu, báo cáo cũ cũng được chia lại theo ngày của múi giờ mới. Khuyến mãi và lịch đăng bán đã hẹn vẫn chạy đúng thời điểm cũ, nên giờ hiển thị của chúng sẽ khác.": "After saving, old reports are split by the days of the new time zone too. Discounts and products with a start date still start at the same moment as before, so they will show another time.",
@@ -2308,5 +2308,8 @@
   "Danh mục, phân loại và thông số dùng chung: sửa ở đây là sửa cho mọi sản phẩm có tên đó.": "Products share categories, options and specs: a change here goes for every product with that name.",
   "Bản dịch vẫn đúng": "The translation is still right",
   "Lưu bản dịch": "Save translation",
-  "Vai trò của bạn không được xuất file. Hãy nhờ người có quyền này tải file mẫu.": "Your role can't export files. Ask someone who can to download the template."
+  "Vai trò của bạn không được xuất file. Hãy nhờ người có quyền này tải file mẫu.": "Your role can't export files. Ask someone who can to download the template.",
+  "Ngôn ngữ của khách": "Customer's language",
+  "Dùng cho email và trang thanh toán của đơn này.": "For this order's emails and payment page.",
+  "Khách thấy trang thanh toán bằng {language}.": "The customer sees the payment page in {language}."
 }
