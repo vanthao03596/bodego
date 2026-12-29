@@ -30,6 +30,7 @@ function DraftsResults() {
       columns={columns}
       rowKey={(row) => row.id}
       sort={{ sort, dir }}
+      view={{ kind }}
     />
   )
 }

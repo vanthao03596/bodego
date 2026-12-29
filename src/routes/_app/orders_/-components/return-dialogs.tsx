@@ -49,8 +49,10 @@ const stockText = ({ tracked, available }: VariantRow) =>
 /** The time to return something ends as the next day starts, so this is on the last day. */
 const lastMoment = (until: string) => new Date(Date.parse(until) - 1).toISOString()
 
-export function ReturnDialog({ order, onClose }: DialogProps) {
+export function ReturnDialog({ order: latest, onClose }: DialogProps) {
   const key = useOnceKey()
+  // As it was when this opened: with a parcel more or less, what's filled in would move to another row.
+  const [order] = useState(latest)
   // The same product can be in several parcels, so every parcel has its own rows.
   const parcels = order.fulfillments.flatMap((parcel) =>
     parcel.lines.filter(({ returnable }) => returnable > 0).map((line) => ({ parcel, line })),

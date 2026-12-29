@@ -66,6 +66,7 @@ function DraftsLayout() {
         columns={columns}
         file={{ name: t('don-nhap'), rows: draftsResource.api.export }}
         placeholder={t('Tên, email hoặc số điện thoại')}
+        view={{ kind }}
       />
       <Outlet />
     </div>

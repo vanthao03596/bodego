@@ -76,12 +76,26 @@ export function findCity(units: Units, text: string) {
   return key ? Object.keys(units).find((city) => placeKey(city) === key) : undefined
 }
 
-/** Like `findCity`, and also knows a province by the name it had before the merger. */
-export const findCityNow = (units: Units, text: string) =>
-  findCity(units, text) ??
-  Object.keys(units).find((city) =>
-    formerNames(city).some((former) => placeKey(former) === cityKey(text)),
+const wordsOf = (text: string) => text.normalize('NFC').split(/[^\p{L}\p{M}]+/u)
+const accentsOf = (text: string): ReadonlyArray<string> =>
+  text.normalize('NFD').match(/\p{M}/gu) ?? []
+
+/** Whether a text has accents that a name lacks: "Huệ" isn't "Huế". People do leave them out, as in "Hue". */
+function hasOtherAccents(text: string, name: string) {
+  // Without the "Tỉnh" or "Thành phố" before it.
+  const written = wordsOf(text).slice(-wordsOf(name).length).join(' ')
+  return accentsOf(written).some((accent) => !accentsOf(name).includes(accent))
+}
+
+/** Like `findCity`, but looks at accents too, and also knows a province by the name it had before the merger. */
+export function findCityNow(units: Units, text: string) {
+  const key = cityKey(text)
+  return Object.keys(units).find((city) =>
+    [city, ...formerNames(city)].some(
+      (name) => placeKey(name) === key && !hasOtherAccents(text, name),
+    ),
   )
+}
 
 /** A name alone can be of two wards, "Phường Tân An" and "Xã Tân An": then it's neither. */
 function findWard(wards: ReadonlyArray<string>, text: string) {
@@ -150,6 +164,8 @@ const addressWords =
   /(?:^|\s)(?:đường|phố|quận|huyện|phường|xã|thôn|ấp|khu|ngõ|ngách|hẻm|kiệt|thị trấn|thị xã|chung cư|tòa|toà|tỉnh|thành phố|công ty|chợ|trường|xóm|căn hộ|tầng|lô)(?:\s|$)/iu
 const district = /^(quan|huyen|thi xa|q|h|tx) /
 const wardWord = /^(phuong|xa|p|x)$/
+/** What comes after one of these is no province, also when it's called like one: "Xa lộ Hà Nội". */
+const placeWord = /^(phuong|xa|p|x|quan|huyen|q|h|duong|pho|lo)$/
 
 /** Where the phone number was. A name is often next to it. */
 const PHONE = '\0'
@@ -207,18 +223,26 @@ export function parseAddress(units: Units, message: string): ParsedAddress {
   }
 }
 
-/** Finds the province at the end of a part, the last one first, and takes it out. */
+/** Finds the province, and takes it out: a part of its own, the last one first, or else how the last part ends. */
 function takeCity(units: Units, parts: Array<string>) {
-  for (const whole of [true, false]) {
-    for (let index = parts.length - 1; index >= 0; index--) {
-      const words = parts[index].split(' ')
-      for (let start = 0; start < (whole ? 1 : words.length); start++) {
-        const city = findCityNow(units, words.slice(start).join(' '))
-        if (city) {
-          parts[index] = words.slice(0, start).join(' ')
-          return city
-        }
-      }
+  // Some write a postcode after it.
+  const wordsAt = (index: number) => (parts[index] ?? '').replace(/ \d{5,6}$/, '').split(' ')
+  const last = parts.length - 1
+  for (let index = last; index >= 0; index--) {
+    const city = findCityNow(units, wordsAt(index).join(' '))
+    if (city) {
+      parts[index] = ''
+      return city
+    }
+  }
+  const words = wordsAt(last)
+  for (let start = 1; start < words.length; start++) {
+    const city =
+      !placeWord.test(placeKey(words[start - 1])) &&
+      findCityNow(units, words.slice(start).join(' '))
+    if (city) {
+      parts[last] = words.slice(0, start).join(' ')
+      return city
     }
   }
   return undefined

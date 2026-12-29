@@ -7,9 +7,10 @@ import { ApiError } from '../api/errors'
 import { http } from '../api/http'
 import { pageSchema } from '../api/types'
 import type { Id, QueryParams } from '../api/types'
+import { fetchAll } from './fetch-all'
 import { isOutdated } from './seen'
 
-interface ResourceOptions<TItem extends { id: Id }, TCreate, TUpdate, TRow> {
+interface ResourceOptions<TItem extends { id: Id }, TCreate, TUpdate, TRow extends { id: Id }> {
   /** First element of every query key for this resource, e.g. `'users'`. */
   key: string
   /** Collection path on the API, e.g. `'/users'`. Items live at `${path}/${id}`. */
@@ -48,7 +49,7 @@ export function createResource<
   TItem extends { id: Id },
   TCreate = never,
   TUpdate = TCreate,
-  TRow = TItem,
+  TRow extends { id: Id } = TItem,
 >(options: ResourceOptions<TItem, TCreate, TUpdate, TRow>) {
   const { key, path, schema, input } = options
   // Without `row`, TRow is TItem.
@@ -84,6 +85,12 @@ export function createResource<
       queryOptions({
         queryKey: keys.list(query),
         queryFn: ({ signal }) => api.list(query, signal),
+      }),
+    /** Every row, however many pages that takes, for choosing one of them. */
+    all: (query: QueryParams = {}) =>
+      queryOptions({
+        queryKey: [...keys.lists, 'all', query] as const,
+        queryFn: ({ signal }) => fetchAll((page) => api.list(page, signal), query),
       }),
     // A missing record throws `notFound()`, so the route's loader rejects with it
     // and its not-found boundary renders. Components only ever see an item.

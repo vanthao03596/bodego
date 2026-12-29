@@ -1,7 +1,8 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { expect, it } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 
 import { readXlsx } from '../../lib/read-xlsx'
+import { applyRegion, shopRegion } from '../../lib/region'
 import type { SheetRow, Spec } from './api'
 import { everyLanguage } from '../../lib/text'
 import { makeSheet, readSheet } from './sheet'
@@ -83,6 +84,28 @@ it('reads what Excel saves: shared texts, gaps, days and formulas', () => {
   expect(third.slice(0, 6)).toEqual([null, 'Áo len', null, 5, '02/01/2026', null])
   expect(third.slice(26)).toEqual(['Mã', true])
   expect(() => readXlsx(strToU8('a,b'))).toThrow(/Không đọc được/)
+})
+
+it.each([
+  ['vi-VN', '0.500', '0.500'],
+  ['vi-VN', '1.200.000', '1200000'],
+  ['en-US', '1,200', '1200'],
+  ['en-US', '1,200.5 g/m²', '1200.5'],
+  ['en-US', '1.200', '1.200'],
+  ['en-US', '1,5', '1.5'],
+])('takes numbers as the country writes them: %s %s', (locale, text, number) => {
+  const { region } = shopRegion()
+  applyRegion({ ...region, locale })
+  onTestFinished(() => applyRegion(region))
+  const sheet = readSheet(
+    [
+      ['Mã sản phẩm', 'Định lượng'],
+      [1, text],
+    ],
+    specs,
+    written,
+  )
+  expect(sheet.rows[0].cells).toEqual([number])
 })
 
 it('takes numbers as people write them, and says which columns it knows', () => {

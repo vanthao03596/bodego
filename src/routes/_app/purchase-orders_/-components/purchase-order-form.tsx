@@ -267,8 +267,11 @@ export function PurchaseOrderForm({
           '{count} món sẽ được tính là hàng đang về {to}. Sản phẩm, số lượng và giá không sửa được nữa.',
           { count: formatCount(units), to },
         ),
-        order: () =>
-          onSubmit({ ...order, place: true }, { ...changes, place: true }, reset, opened),
+        order: () => {
+          // All of it, also what wasn't edited: it's ordered as it was here, or not at all.
+          const placed = { ...order, place: true } as const
+          onSubmit(placed, placed, reset, opened)
+        },
       })
     },
   })

@@ -60,52 +60,53 @@ beforeEach(() => {
   api.on['GET /v1/categories/7'] = () => bags
 })
 
+const product = {
+  id: 1,
+  title: 'Tee',
+  handle: 'tee',
+  status: 'active',
+  description: '',
+  images: [],
+  specs: [
+    {
+      id: 1,
+      name: 'Chất liệu',
+      values: [{ id: 10, name: 'Cotton' }],
+      text: null,
+      number: null,
+      yes: null,
+    },
+    { id: 4, name: 'Dài áo', values: [], text: null, number: 70.5, yes: null },
+  ],
+  attributes: { 'Số cúc': '4' },
+  options: [],
+  variants: [
+    {
+      id: 5,
+      title: 'Default Title',
+      imageId: null,
+      optionValues: [],
+      price: 100_000,
+      compareAtPrice: null,
+      sku: '',
+      unitCost: null,
+      weightG: 0,
+      tracked: false,
+      requiresShipping: true,
+      taxable: true,
+      oversell: false,
+      inventoryItemId: 9,
+      available: 0,
+    },
+  ],
+  categoryId: 6,
+  channels: [],
+}
+
 it('fills in the specs of a product, and only sends those', async () => {
   const user = userEvent.setup()
-  const saved = {
-    id: 1,
-    title: 'Tee',
-    handle: 'tee',
-    status: 'active',
-    description: '',
-    images: [],
-    specs: [
-      {
-        id: 1,
-        name: 'Chất liệu',
-        values: [{ id: 10, name: 'Cotton' }],
-        text: null,
-        number: null,
-        yes: null,
-      },
-      { id: 4, name: 'Dài áo', values: [], text: null, number: 70.5, yes: null },
-    ],
-    attributes: { 'Số cúc': '4' },
-    options: [],
-    variants: [
-      {
-        id: 5,
-        title: 'Default Title',
-        imageId: null,
-        optionValues: [],
-        price: 100_000,
-        compareAtPrice: null,
-        sku: '',
-        unitCost: null,
-        weightG: 0,
-        tracked: false,
-        requiresShipping: true,
-        taxable: true,
-        oversell: false,
-        inventoryItemId: 9,
-        available: 0,
-      },
-    ],
-    categoryId: 6,
-    channels: [],
-  }
-  api.on['GET /v1/products/1'] = () => saved
-  api.on['PATCH /v1/products/1'] = () => saved
+  api.on['GET /v1/products/1'] = () => product
+  api.on['PATCH /v1/products/1'] = () => product
   // A value that's missing is made at once, without a dialog.
   api.on['POST /v1/specs/2/values'] = (body) => {
     const { name } = body as { name: string }
@@ -149,7 +150,7 @@ it('fills in the specs of a product, and only sends those', async () => {
         { id: 2, valueIds: [29], text: '' },
         { id: 3, valueIds: [], text: '55% linen' },
       ],
-      seen: { specs: saved.specs },
+      seen: { specs: product.specs },
     },
   ])
 })
@@ -212,6 +213,41 @@ it('keeps a value that was typed but not entered, and the commas in it', async (
       { id: 0, name: 'Cổ bẻ, có cúc' },
     ],
   })
+})
+
+it('keeps what is filled in while a new value is being made', async () => {
+  const user = userEvent.setup()
+  api.on['GET /v1/products/1'] = () => ({ ...product, specs: [] })
+  let answer = () => {}
+  api.on['POST /v1/specs/2/values'] = () =>
+    new Promise((resolve) => {
+      answer = () => {
+        specs[1] = spec(2, 'Kiểu cổ', 'choice', ['Cổ tròn', 'Cổ tim', 'Cổ bẻ'])
+        resolve(specs[1])
+      }
+    })
+  await openApp('/products/1')
+  const collar = await screen.findByRole('combobox', { name: 'Kiểu cổ' })
+  await user.click(collar)
+  await user.keyboard('Cổ bẻ')
+  await user.click(await screen.findByRole('option', { name: 'Tạo giá trị “Cổ bẻ”' }))
+  const text = screen.getByLabelText('Thành phần')
+  await user.type(text, '55% linen')
+  answer()
+  await waitFor(() => expect(collar).toHaveProperty('value', 'Cổ bẻ'))
+  expect(text).toHaveProperty('value', '55% linen')
+})
+
+it('says who can make the file of the specs', async () => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 })
+  api.signedIn = staff(7, 'Grace', ['products.view', 'products.edit'])
+  api.on['GET /v1/products'] = () => page([])
+  await openApp('/products')
+  await user.click(await screen.findByRole('button', { name: 'Nhập từ Excel' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Thông số của sản phẩm' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nhập thông số từ Excel' }))
+  dialog.getByText(/^Vai trò của bạn không được xuất file\./)
+  expect(dialog.queryByRole('button', { name: 'Tải file mẫu' })).toBeNull()
 })
 
 it('fills in specs from a file, after showing what it would change', async () => {

@@ -38,6 +38,7 @@ import { createCustomer } from '../../../features/customers/customer-dialog'
 import {
   addressLines,
   customerName,
+  hasPlace,
   isSameAddress,
   toAddressForm,
   toPhoneForm,
@@ -224,15 +225,25 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
   const setAddress = (name: 'address' | 'billing', fields: Partial<AddressForm>) =>
     setValue(name, { ...getValues(name), ...fields }, { shouldDirty: true })
 
+  /** What staff typed before they picked the customer stays, here and for the address. */
+  const fillContact = ({ email, phone }: Customer) => {
+    if (!getValues('email')) setValue('email', email ?? '')
+    if (!getValues('phone')) setValue('phone', toPhoneForm(phone))
+  }
+
   const pickCustomer = async (id: number, name: string) => {
     setValue('customer', { id, name }, { shouldDirty: true })
     try {
       const customer = await queryClient.fetchQuery(customersResource.queries.detail(id))
       // Someone else may have been picked meanwhile.
       if (getValues('customer')?.id !== id) return
-      setValue('email', customer.email ?? '')
-      setValue('phone', toPhoneForm(customer.phone))
-      setValue('address', toAddressForm(customer.addresses[0] ?? null))
+      fillContact(customer)
+      const typed = getValues('address')
+      if (!hasPlace(typed)) {
+        const saved = toAddressForm(customer.addresses[0] ?? null)
+        const { first_name, last_name } = typed.first_name || typed.last_name ? typed : saved
+        setValue('address', { ...saved, first_name, last_name, phone: typed.phone || saved.phone })
+      }
     } catch (error) {
       toast.error(t('Không tải được địa chỉ: {error}', { error: errorMessage(error) }))
     }
@@ -255,11 +266,10 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
     }
   }
 
-  /** There's no saved address yet, so what's typed as the address stays. */
   const pickNewCustomer = (customer: Customer) => {
     setValue('customer', { id: customer.id, name: customerName(customer) }, { shouldDirty: true })
-    setValue('email', customer.email ?? '')
-    setValue('phone', toPhoneForm(customer.phone))
+    fillContact(customer)
+    // There's no saved address yet.
     if (!getValues('address.last_name') && !getValues('address.first_name')) {
       setValue('address.last_name', customer.lastName ?? '')
       setValue('address.first_name', customer.firstName ?? '')

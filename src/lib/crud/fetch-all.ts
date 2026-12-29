@@ -5,11 +5,11 @@ const pageSize = 100
 /** Requests at a time, so that a long list doesn't keep the API from answering anyone else. */
 const parallel = 4
 
-/** Reads every page of a list with these filters, up to `limit` rows. */
+/** Reads every page of a list with these filters, up to `limit` rows, as if it were one page. */
 export async function fetchAll<TRow extends { id: PropertyKey }>(
   list: (query: QueryParams) => Promise<Page<TRow>>,
   search: object,
-  limit: number,
+  limit = 10_000,
 ) {
   const read = (page: number) => list({ ...viewSearch(search), page, pageSize })
   const first = await read(1)
@@ -21,5 +21,5 @@ export async function fetchAll<TRow extends { id: PropertyKey }>(
   }
   // A row that was added meanwhile moves the others, so one can be on two pages.
   const rows = new Map(parts.flat().map((row) => [row.id, row]))
-  return { rows: [...rows.values()].slice(0, limit), total: first.total }
+  return { items: [...rows.values()].slice(0, limit), total: first.total }
 }

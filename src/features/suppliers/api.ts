@@ -9,11 +9,7 @@ export const suppliersResource = createResource<Supplier, SupplierInput, Partial
 })
 
 /** For choosing one for something new. */
-export const activeSuppliersQuery = suppliersResource.queries.list({
-  active: 'true',
-  sort: 'name',
-  pageSize: 100,
-})
+export const activeSuppliersQuery = suppliersResource.queries.all({ active: 'true', sort: 'name' })
 
 /** The active ones, and the one that was chosen before it stopped being active. */
 export const suppliersWith = (

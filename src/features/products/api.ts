@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { http } from '../../lib/api/http'
 import { pageSchema } from '../../lib/api/types'
+import { fetchAll } from '../../lib/crud/fetch-all'
 import { createResource } from '../../lib/crud/resource'
 import { resizeImage } from '../../lib/resize-image'
 import { productRowSchema, productSchema, variantRowSchema } from './model'
@@ -133,7 +134,9 @@ export const variantsOf = (productIds: ReadonlyArray<number>) =>
   queryOptions({
     queryKey: ['variants', { productIds }],
     queryFn: ({ signal }) =>
-      http.get('/variants', variantPageSchema, { query: { productIds, pageSize: 100 }, signal }),
+      fetchAll((query) => http.get('/variants', variantPageSchema, { query, signal }), {
+        productIds,
+      }),
   })
 
 export const productSearch = (q: string) => productsResource.queries.list({ q, pageSize: 25 })

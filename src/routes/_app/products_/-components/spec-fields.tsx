@@ -23,13 +23,14 @@ interface SpecFieldsProps {
   category: Category | undefined
   /** The ones that are filled in, in the order of their ids. */
   value: ReadonlyArray<SpecForm>
-  onValueChange: (value: Array<SpecForm>) => void
+  /** Gets them as they are by then: a value that is being made can arrive after other boxes were filled in. */
+  onChange: (update: (now: ReadonlyArray<SpecForm>) => Array<SpecForm>) => void
   errorOf: (index: number) => string | undefined
   disabled: boolean
 }
 
 /** A box for each spec in the template of the category, and for the others that are filled in. */
-export function SpecFields({ category, value, onValueChange, errorOf, disabled }: SpecFieldsProps) {
+export function SpecFields({ category, value, onChange, errorOf, disabled }: SpecFieldsProps) {
   const { data: specs } = useSuspenseQuery(allSpecsQuery)
   const specOf = new Map(specs.items.map((spec) => [spec.id, spec]))
   // Added here, and still empty.
@@ -46,10 +47,11 @@ export function SpecFields({ category, value, onValueChange, errorOf, disabled }
     .filter(({ id, needed }) => needed && !filled.has(id))
     .flatMap(({ id }) => specOf.get(id)?.name ?? [])
 
-  const change = (next: SpecForm) => {
-    const rest = value.filter(({ id }) => id !== next.id)
-    onValueChange((isBlankSpec(next) ? rest : [...rest, next]).toSorted((a, b) => a.id - b.id))
-  }
+  const change = (next: SpecForm) =>
+    onChange((now) => {
+      const rest = now.filter(({ id }) => id !== next.id)
+      return (isBlankSpec(next) ? rest : [...rest, next]).toSorted((a, b) => a.id - b.id)
+    })
   const field = (id: number, needed = false) => {
     const spec = specOf.get(id)
     if (!spec) return null

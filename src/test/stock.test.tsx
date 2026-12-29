@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -284,9 +284,11 @@ describe('transfers', () => {
       expectedOn: '',
       items: [{ inventoryItemId: 9, quantity: 5 }],
     }
+    const { fromLocationId, supplierId, toLocationId, expectedOn, lines } = transfer
+    const seen = { fromLocationId, supplierId, toLocationId, expectedOn, lines }
     expect(patched.map(({ body }) => body)).toEqual([
-      { ...sent, draft: true },
-      { ...sent, draft: false },
+      { ...sent, draft: true, seen: { ...seen, reference: 'INV-7' } },
+      { ...sent, draft: false, seen: { ...seen, reference: 'INV-7B' } },
     ])
   })
 
@@ -354,6 +356,22 @@ describe('counting stock', () => {
         ],
       },
     ])
+  })
+
+  it('asks before going back to the first location throws the counts away', async () => {
+    const user = userEvent.setup()
+    const { router } = await openApp('/inventory/count')
+    const place = await screen.findByLabelText('Địa điểm')
+    await choose(user, place, 'Shop')
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ locationId: 2 }))
+    const grid = await screen.findByRole('grid', { name: 'Số đếm được' })
+    await waitFor(() => expect(grid.closest('[inert]')).toBeNull())
+    await user.click(within(grid).getAllByRole('gridcell')[3])
+    await user.keyboard('12{Enter}')
+    await screen.findByText('Đã đếm 1 mặt hàng, 1 lệch so với hệ thống.')
+    router.history.back()
+    await screen.findByRole('alertdialog', { name: 'Bỏ các thay đổi chưa lưu?' })
+    expect(place.textContent).toContain('Shop')
   })
 
   it('does not save what is no number', async () => {

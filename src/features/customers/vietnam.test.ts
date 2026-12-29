@@ -108,6 +108,29 @@ describe('parseAddress', () => {
     })
   })
 
+  it.each([
+    '12 Nguyễn Huệ',
+    '12 Nguyễn Huệ, phường Sài Gòn',
+    '12 Xa lộ Hà Nội',
+    '12 Xa lộ Hà Nội, An Khánh',
+  ])('takes no street or ward for a province in "%s"', (address1) => {
+    const { address, missing } = parseAddress(units, `Lan 0901234567, ${address1}`)
+    expect(address).toMatchObject({ address1, ward: '', city: '' })
+    expect(missing).toEqual(['ward', 'city'])
+  })
+
+  it('knows a name from a province by its accents, and a province before a postcode', () => {
+    expect(
+      parseAddress(units, 'Huệ 0901234567, 12 Lê Lợi, phường Thuận Hóa, Thành phố Huế 530000')
+        .address,
+    ).toMatchObject({
+      first_name: 'Huệ',
+      address1: '12 Lê Lợi',
+      ward: 'Phường Thuận Hóa',
+      city: 'Huế',
+    })
+  })
+
   it('says what is missing', () => {
     expect(parseAddress(units, '12 Lê Lợi').missing).toEqual(['name', 'phone', 'ward', 'city'])
   })

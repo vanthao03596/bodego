@@ -31,7 +31,7 @@ const search = createListSearch({
   },
 })
 
-const allSuppliersQuery = suppliersResource.queries.list({ sort: 'name', pageSize: 100 })
+const allSuppliersQuery = suppliersResource.queries.all({ sort: 'name' })
 
 export const Route = createFileRoute('/_app/purchase-orders')({
   validateSearch: search.schema,

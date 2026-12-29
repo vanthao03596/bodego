@@ -451,6 +451,8 @@ interface ListResultsProps<TRow, TSortKey extends string> {
   paged?: boolean
   /** Shown when there are no rows, if a cleared filter wouldn't bring any. */
   empty?: ReactNode
+  /** What clearing the filters keeps, as for `ListToolbar`. */
+  view?: object
 }
 
 export function ListResults<TRow, TSortKey extends string>({
@@ -466,6 +468,7 @@ export function ListResults<TRow, TSortKey extends string>({
   summary,
   paged = true,
   empty,
+  view,
 }: ListResultsProps<TRow, TSortKey>) {
   const navigate = useNavigate()
   const refreshing = useIsRefreshing()
@@ -483,7 +486,7 @@ export function ListResults<TRow, TSortKey extends string>({
       <EmptyState
         title={t('Không có {noun} nào', { noun })}
         description={t('Không có kết quả nào khớp với từ khóa và bộ lọc.')}
-        action={<ClearFilters />}
+        action={<ClearFilters view={view} />}
       />
     )
   }

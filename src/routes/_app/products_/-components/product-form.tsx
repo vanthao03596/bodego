@@ -362,7 +362,7 @@ export function ProductForm({
               <SpecFields
                 category={categories.items.find(({ id }) => id === categoryId)}
                 value={field.value}
-                onValueChange={field.onChange}
+                onChange={(update) => field.onChange(update(getValues('specs')))}
                 errorOf={(index) =>
                   errors.specs?.[index]?.text?.message ?? errors.specs?.[index]?.number?.message
                 }

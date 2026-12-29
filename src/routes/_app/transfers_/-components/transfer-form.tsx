@@ -32,7 +32,11 @@ interface TransferFormProps {
   saving: boolean
   error: Error | null
   submitLabel: string
-  onSubmit: (values: TransferInput, reset: (saved: Values) => void) => void
+  onSubmit: (
+    values: TransferInput,
+    reset: (saved: Values) => void,
+    opened: Transfer | undefined,
+  ) => void
 }
 
 /** A transfer that didn't leave yet. */
@@ -55,14 +59,15 @@ export function TransferForm({
     register,
     control,
     submit,
+    discard,
     formState: { errors, isDirty },
   } = useZodForm({
     schema: transferFormSchema,
     values,
     record,
     serverError: error,
-    onSubmit: (transfer, _changes, reset) =>
-      onSubmit({ ...transfer, draft: asDraft.current }, reset),
+    onSubmit: (transfer, _changes, reset, opened) =>
+      onSubmit({ ...transfer, draft: asDraft.current }, reset, opened),
   })
   const items = useFieldArray({ control, name: 'items', keyName: 'key' })
   const from = Number(useWatch({ control, name: 'fromLocationId' })) || undefined
@@ -191,6 +196,7 @@ export function TransferForm({
         ready={record !== undefined}
         saving={saving}
         error={error}
+        onDiscard={discard}
         submitLabel={submitLabel}
         secondary={
           <Button

@@ -24,6 +24,7 @@ import {
 } from '../../../features/transfers/model'
 import type { Transfer, TransferLine } from '../../../features/transfers/model'
 import { useCan } from '../../../lib/auth/auth'
+import { withSeen } from '../../../lib/crud/seen'
 import { formatCount, formatDateTime, formatDayLong } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
@@ -116,8 +117,8 @@ function DraftPage({ transfer }: { transfer: Transfer }) {
         submitLabel={t('Bắt đầu chuyển')}
         saving={save.isPending}
         error={save.error}
-        onSubmit={(values, reset) =>
-          save.mutate(values, {
+        onSubmit={(values, reset, opened) =>
+          save.mutate(withSeen(values, opened, { items: 'lines' }), {
             onSuccess: (saved) => {
               reset(toTransferForm(saved))
               toast.success(
