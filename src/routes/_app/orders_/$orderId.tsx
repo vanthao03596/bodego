@@ -42,7 +42,7 @@ import { OrderItems, unshipped } from './-components/order-items'
 import { PackingSlips } from '../../../features/orders/packing-slips'
 import { PaymentLinkButton } from './-components/payment-link'
 import { neighbours } from '../../../features/orders/queue'
-import { ghnOptionsQuery } from '../../../features/ghn/api'
+import { deliveryOptionsQuery } from '../../../features/carriers/api'
 import { usePermissions } from '../../../lib/auth/auth'
 import { allows } from '../../../lib/auth/session'
 import type { Permission } from '../../../lib/auth/permissions'
@@ -62,7 +62,7 @@ export const Route = createFileRoute('/_app/orders_/$orderId')({
   loader: ({ context: { queryClient, auth, orderQuery }, params }) => {
     // For the dialogs, which would change under someone's hands if they had to wait for it.
     if (allows(auth.getUser(), 'orders.ship')) {
-      deferQuery(queryClient, ghnOptionsQuery(params.orderId))
+      deferQuery(queryClient, deliveryOptionsQuery(params.orderId))
     }
     return loadQuery(queryClient, orderQuery)
   },

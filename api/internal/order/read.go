@@ -95,18 +95,19 @@ type Fulfillment struct {
 	TrackingNumber *string       `json:"trackingNumber"`
 	CreatedAt      time.Time     `json:"createdAt"`
 	DeliveryStatus string        `json:"deliveryStatus" doc:"in_transit, delivered or refused"`
-	Waybill        *Waybill      `json:"waybill" doc:"What GHN says about it, when they deliver it."`
+	Waybill        *Waybill      `json:"waybill" doc:"What its carrier says about it, when the shop is connected there."`
 	ReturnUntil    *time.Time    `json:"returnUntil" doc:"When the customer's time to return it is over. Null when the shop promises nothing, or they don't have it."`
 	Lines          []ShippedLine `json:"lines" nullable:"false"`
 }
 
-// Waybill is a parcel at GHN. Its code is the parcel's tracking number.
+// Waybill is a parcel at a carrier. Its code is the parcel's tracking number.
 type Waybill struct {
+	Carrier    string     `json:"carrier" doc:"ghn or ghtk"`
 	Code       string     `json:"code"`
-	Status     string     `json:"status" doc:"GHN's own word, such as delivering: https://developer.ghn.vn/en/docs/master-data/order-status."`
-	Test       bool       `json:"test" doc:"It's at GHN's staging, so nobody picks it up."`
+	Status     string     `json:"status" doc:"A word of GHN, such as delivering, whoever the carrier is: https://developer.ghn.vn/en/docs/master-data/order-status."`
+	Test       bool       `json:"test" doc:"It's at the carrier's staging, so nobody picks it up."`
 	COD        int64      `json:"cod" doc:"What the courier collects from the customer."`
-	Fee        int64      `json:"fee" doc:"What GHN charges the shop."`
+	Fee        int64      `json:"fee" doc:"What the carrier charges the shop."`
 	ExpectedAt *time.Time `json:"expectedAt" doc:"When it should arrive."`
 }
 
@@ -297,8 +298,8 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		          'quantity', x.quantity, 'returnable', r.returnable) ORDER BY x.fulfillment_order_line_id)
 		        FROM fulfillment_line x JOIN returnable_line r ON r.fulfillment_id = x.fulfillment_id AND r.fulfillment_order_line_id = x.fulfillment_order_line_id
 		        WHERE x.fulfillment_id = f.id) AS lines,
-		       (SELECT json_build_object('code', w.code, 'status', w.status, 'test', w.test, 'cod', w.cod, 'fee', w.fee, 'expectedAt', w.expected_at)
-		        FROM ghn_waybill w WHERE w.fulfillment_id = f.id AND w.cancelled_at IS NULL) AS waybill
+		       (SELECT json_build_object('carrier', w.carrier, 'code', w.code, 'status', w.status, 'test', w.test, 'cod', w.cod, 'fee', w.fee, 'expectedAt', w.expected_at)
+		        FROM waybill w WHERE w.fulfillment_id = f.id AND w.cancelled_at IS NULL) AS waybill
 		FROM fulfillment f WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
 		return o, err
 	}

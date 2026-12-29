@@ -4,7 +4,7 @@ import type { BadgeTone } from '../../components/ui'
 import { lowerFirst, readable } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { addressSchema } from '../customers/model'
-import { ghnStatus } from '../ghn/model'
+import { carriers, waybillStatus } from '../carriers/model'
 import { languages, m } from '../../lib/text'
 
 /*
@@ -166,15 +166,16 @@ export const orderSchema = z.object({
       trackingNumber: z.string().nullable(),
       createdAt: z.string(),
       deliveryStatus: z.string(),
-      /** What GHN says about it, when they deliver it. The code is the tracking number. */
+      /** What its carrier says about it, if the shop is connected there. The code is the tracking number. */
       waybill: z
         .object({
+          carrier: z.enum(carriers),
           code: z.string(),
-          /** GHN's own word, such as "delivering". */
+          /** A word of GHN, such as "delivering", whoever the carrier is. */
           status: z.string(),
           /** Nobody picks it up. */
           test: z.boolean(),
-          /** What the courier collects from the customer, and what GHN charges the shop. */
+          /** What the courier collects from the customer, and what the carrier charges the shop. */
           cod: z.number().int(),
           fee: z.number().int(),
           expectedAt: z.string().nullable(),
@@ -444,9 +445,9 @@ const eventTexts: Record<string, string> = {
   order_item_added: m.orders_added(),
   order_details_changed: m.orders_contact_or_address_changed(),
   order_tracking_changed: m.orders_tracking_changed(),
-  order_waybill_created: m.orders_made_ghn_waybill(),
-  order_waybill_cancelled: m.orders_cancelled_ghn_waybill(),
-  order_waybill_problem: m.orders_ghn_has_problem(),
+  order_waybill_created: m.orders_made_waybill(),
+  order_waybill_cancelled: m.orders_cancelled_waybill(),
+  order_waybill_problem: m.orders_carrier_has_problem(),
   order_cancelled: m.order_cancelled(),
   order_return_created: m.orders_return_created(),
   order_return_requested: m.orders_return_requested(),
@@ -486,7 +487,7 @@ export function describeEvent({ type, payload }: Order['events'][number]) {
       : m.orders_sent_email_to({ about, to })
   }
   if (type === 'order_waybill_problem' && payload) {
-    return `${text}: ${String(payload.fulfillment)}, ${lowerFirst(ghnStatus(String(payload.status)))}`
+    return `${text}: ${String(payload.fulfillment)}, ${lowerFirst(waybillStatus(String(payload.status)))}`
   }
   const detail =
     typeof payload?.amount === 'number'

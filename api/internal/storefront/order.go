@@ -188,7 +188,7 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 		     FROM refund_line WHERE order_line_id = l.id) x
 		   WHERE l.order_id = o.id) AS lines,
 		  (SELECT coalesce(json_agg(json_build_object('carrier', coalesce(f.carrier, ''), 'trackingNumber', coalesce(f.tracking_number, ''),
-		     'trackingUrl', coalesce((SELECT 'https://donhang.ghn.vn/?order_code=' || w.code FROM ghn_waybill w WHERE w.fulfillment_id = f.id AND w.cancelled_at IS NULL AND NOT w.test), ''),
+		     'trackingUrl', coalesce((SELECT CASE w.carrier WHEN 'ghn' THEN 'https://donhang.ghn.vn/?order_code=' ELSE 'https://i.ghtk.vn/' END || w.code FROM waybill w WHERE w.fulfillment_id = f.id AND w.cancelled_at IS NULL AND NOT w.test), ''),
 		     'status', f.delivery_status, 'sentAt', f.created_at, 'changedAt', f.delivery_changed_at) ORDER BY f.id), '[]')
 		   FROM fulfillment f WHERE f.order_id = o.id) AS parcels,
 		  o.fulfillment_status = 'fulfilled' OR (o.fulfillment_status = 'partially_fulfilled' AND NOT EXISTS (

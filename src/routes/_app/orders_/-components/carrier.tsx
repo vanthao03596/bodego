@@ -9,17 +9,20 @@ import { FormNumberField } from '../../../../components/number-input'
 import { FormRecordPicker } from '../../../../components/record-picker'
 import { Row } from '../../../../components/rows'
 import { toast } from '../../../../components/toaster'
-import { ghnOptionsQuery, quoteQuery, waybillActions } from '../../../../features/ghn/api'
-import type { GhnOptions, ParcelContents } from '../../../../features/ghn/api'
+import { deliveryOptionsQuery, quoteQuery, waybillActions } from '../../../../features/carriers/api'
+import type { DeliveryOptions, Offer, ParcelContents } from '../../../../features/carriers/api'
 import {
   MAX_COD,
-  MAX_INSURANCE,
   MAX_SIZE,
   MAX_WEIGHT,
   codLeft,
+  companies,
   inspectionLabels,
   inspections,
-} from '../../../../features/ghn/model'
+  transportLabels,
+  transports,
+} from '../../../../features/carriers/model'
+import type { Carrier } from '../../../../features/carriers/model'
 import { rememberCarrier } from '../../../../features/orders/carrier'
 import type { Order } from '../../../../features/orders/model'
 import { formatDate } from '../../../../lib/format'
@@ -30,8 +33,6 @@ import { useOnceKey } from '../../../../lib/use-once-key'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { errorMessage } from '../../../../lib/utils'
 
-const GHN = 'GHN'
-
 interface Tracking {
   carrier: string
   trackingNumber: string
@@ -39,18 +40,18 @@ interface Tracking {
 
 interface CarrierOptions {
   order: Order
-  /** Where the parcel leaves from. Null when GHN can't take it. */
+  /** Where the parcel leaves from. Null when no connected carrier can take it. */
   locationId: number | null
   contents: ParcelContents
   /** What's in it, for its weight. */
   lines: ReadonlyArray<{ lineId: number | undefined; quantity: number }>
   initial: Tracking
   onClose: () => void
-  /** Another carrier takes it, whose number staff know. */
+  /** Someone else takes it, whose number staff know. */
   onTracking: (tracking: Tracking) => void
 }
 
-/** Who delivers a parcel: GHN, which gets a waybill, or anyone else, with the number they gave. */
+/** Who delivers a parcel: a connected carrier, which gets a waybill, or anyone else, with the number they gave. */
 export function useCarrier({
   order,
   locationId,
@@ -61,47 +62,66 @@ export function useCarrier({
   onTracking,
 }: CarrierOptions) {
   const { data: options } = useQuery({
-    ...ghnOptionsQuery(order.id),
+    ...deliveryOptionsQuery(order.id),
     enabled: locationId !== null,
   })
-  const usable =
-    locationId !== null && options?.usable === true && options.locations.includes(locationId)
+  const offers =
+    locationId === null
+      ? []
+      : (options?.offers.filter(({ locations }) => locations.includes(locationId)) ?? [])
   // Whoever took the last parcel usually takes the next one.
-  const [chosen, setChosen] = useState<'ghn' | 'other'>(
-    initial.trackingNumber === '' && ['', GHN].includes(initial.carrier) ? 'ghn' : 'other',
-  )
-  const withGhn = usable && chosen === 'ghn'
+  const usual =
+    initial.trackingNumber === ''
+      ? offers.find((one) => ['', companies[one.carrier].name].includes(initial.carrier))
+      : undefined
+  const [picked, setPicked] = useState<Carrier | 'other' | null>(null)
+  const chosen = picked ?? usual?.carrier ?? 'other'
+  const offer = offers.find((one) => one.carrier === chosen)
   const [carrier, setCarrier] = useState(initial.carrier)
   const [trackingNumber, setTrackingNumber] = useState(initial.trackingNumber)
-  const waybill = useWaybill({ order, options, contents, lines, asking: withGhn, onClose })
+  const waybill = useWaybill({
+    order,
+    offer,
+    weights: options?.weights ?? [],
+    contents,
+    lines,
+    onClose,
+  })
 
   return {
-    withGhn,
+    /** The name of the carrier that gets a waybill. Undefined when staff enter a number. */
+    booking: offer && companies[offer.carrier].name,
     pending: waybill.pending,
     error: waybill.error,
-    /** Nothing that can be typed here would let GHN take it. */
-    blocked: withGhn && waybill.unknownPlace,
+    /** Nothing that can be typed here would let the carrier take it. */
+    blocked: waybill.unknownPlace,
     submit: (event: SyntheticEvent) => {
-      if (withGhn) waybill.submit(event)
+      if (offer) waybill.submit(event)
       else onTracking({ carrier: carrier.trim(), trackingNumber: trackingNumber.trim() })
     },
     fields: (
       <>
-        {usable && (
+        {offers.length > 0 && (
           <SelectField
-            label={m.ghn_deliver_with()}
+            label={m.carrier_deliver_with()}
             options={[
-              { value: 'ghn', label: m.ghn_name() },
-              { value: 'other', label: m.ghn_another_carrier() },
+              ...offers.map((one) => ({
+                value: one.carrier,
+                label: companies[one.carrier].fullName,
+              })),
+              { value: 'other', label: m.carrier_another_carrier() },
             ]}
             value={chosen}
             onValueChange={(next) => {
-              setChosen(next)
-              if (carrier === GHN && trackingNumber === '') setCarrier('')
+              setPicked(next)
+              waybill.reset()
+              // Those of the list aren't "another carrier".
+              const listed = offers.some((one) => companies[one.carrier].name === carrier)
+              if (listed && trackingNumber === '') setCarrier('')
             }}
           />
         )}
-        {withGhn ? (
+        {offer ? (
           waybill.fields
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -125,77 +145,92 @@ export function useCarrier({
   }
 }
 
-/** An amount in đồng up to what GHN takes. */
+/** An amount in đồng up to what the carrier takes. */
 const upTo = (max: number) =>
   requiredMoney.refine((amount) => Number.isNaN(amount) || amount <= max, {
-    message: m.ghn_enter_up_to({ amount: formatMoney(max) }),
+    message: m.carrier_enter_up_to({ amount: formatMoney(max) }),
   })
 
 const parcelSchema = z.object({
-  /** '' when GHN has the ward by its name, and until staff choose one. */
-  wardId: z.string(),
   weight: wholeField(1, MAX_WEIGHT),
   length: wholeField(1, MAX_SIZE),
   width: wholeField(1, MAX_SIZE),
   height: wholeField(1, MAX_SIZE),
   cod: upTo(MAX_COD),
-  insurance: upTo(MAX_INSURANCE),
   inspection: z.enum(inspections),
+  transport: z.enum(transports),
   note: z.string().trim().max(500),
 })
 
 function useWaybill({
   order,
-  options,
+  offer,
+  weights,
   contents,
   lines,
-  asking,
   onClose,
 }: Pick<CarrierOptions, 'order' | 'contents' | 'lines' | 'onClose'> & {
-  options: GhnOptions | undefined
-  /** Whether to ask GHN for the price. */
-  asking: boolean
+  /** Of the carrier that should take it. */
+  offer: Offer | undefined
+  weights: DeliveryOptions['weights']
 }) {
   const key = useOnceKey()
   const book = useMutation(waybillActions.book(order.id))
-  const weightOf = (lineId: number | undefined) =>
-    options?.weights.find((one) => one.lineId === lineId)?.weight ?? 0
-  const weight = lines.reduce((sum, line) => sum + weightOf(line.lineId) * line.quantity, 0)
+  const company = companies[offer?.carrier ?? 'ghn']
+  const { name: carrier } = company
+  const sum = (of: (lineId: number) => number | undefined) =>
+    lines.reduce((total, { lineId, quantity }) => total + (of(lineId ?? 0) ?? 0) * quantity, 0)
+  const weight = sum((id) => weights.find(({ lineId }) => lineId === id)?.weight)
+  const worth = sum((id) => order.lines.find((line) => line.id === id)?.unitPrice)
+  const { min, max } = company.insurance
   // Without `byName` the API needs to hear which ward it is.
-  const choosing = options !== undefined && !options.byName
-  const schema = choosing
-    ? parcelSchema.extend({ wardId: z.string().min(1, m.ghn_choose_ward()) })
-    : parcelSchema
-  const inspection = inspections.find((one) => one === options?.defaults.inspection)
+  const choosing = offer !== undefined && !offer.byName
+  const schema = parcelSchema.extend({
+    insurance: upTo(max).refine((amount) => Number.isNaN(amount) || amount >= min, {
+      message: m.enter_amount(),
+    }),
+    wardId: choosing ? z.string().min(1, m.carrier_choose_ward()) : z.string(),
+  })
+  const inspection = company.inspections.find((one) => one === offer?.defaults.inspection)
 
   const {
     register,
     control,
     submit,
+    resetField,
     formState: { errors },
   } = useZodForm({
     schema,
     // Fields that nobody has touched follow what's picked.
     values: {
-      wardId: choosing ? wholeText(options.ward?.id) : '',
+      // '' when the carrier finds the ward by its name, and until staff choose one.
+      wardId: choosing ? wholeText(offer.ward?.id) : '',
       weight: weight > 0 ? wholeText(weight) : '',
-      length: wholeText(options?.defaults.length),
-      width: wholeText(options?.defaults.width),
-      height: wholeText(options?.defaults.height),
+      length: wholeText(offer?.defaults.length),
+      width: wholeText(offer?.defaults.width),
+      height: wholeText(offer?.defaults.height),
       cod: moneyText(codLeft(order)),
-      insurance: moneyText(0),
-      inspection: inspection ?? inspections[0],
+      // Those that have to hear a value get the right one.
+      insurance: moneyText(min > 0 ? Math.min(max, Math.max(min, worth)) : 0),
+      inspection: inspection ?? company.inspections[0],
+      transport: transports[0],
       note: '',
     },
     onSubmit: (parcel) =>
+      offer &&
       book.mutate(
-        { key, ...contents, parcel: { ...parcel, wardId: Number(parcel.wardId) } },
+        {
+          key,
+          carrier: offer.carrier,
+          ...contents,
+          parcel: { ...parcel, wardId: Number(parcel.wardId) },
+        },
         {
           onSuccess: (saved) => {
-            rememberCarrier(GHN)
+            rememberCarrier(carrier)
             onClose()
             const made = saved.fulfillments.findLast(({ waybill }) => waybill !== null)?.waybill
-            toast.success(m.ghn_made_waybill({ code: made?.code ?? '' }))
+            toast.success(m.carrier_made_waybill({ code: made?.code ?? '' }))
           },
         },
       ),
@@ -204,8 +239,12 @@ function useWaybill({
   const parsed = schema.safeParse(useWatch({ control }))
   const empty = 'items' in contents && contents.items.length === 0
   const body =
-    asking && parsed.success && !empty
-      ? { ...contents, parcel: { ...parsed.data, wardId: Number(parsed.data.wardId) } }
+    offer && parsed.success && !empty
+      ? {
+          carrier: offer.carrier,
+          ...contents,
+          parcel: { ...parsed.data, wardId: Number(parsed.data.wardId) },
+        }
       : null
   const text = body && JSON.stringify(body)
   const settled = useDebounced(text)
@@ -215,31 +254,41 @@ function useWaybill({
     enabled: !book.isPending && !book.isSuccess,
     placeholderData: keepPreviousData,
   })
-  const unknownPlace = choosing && options.wards.length === 0
+  // The last answer stays while the next one is on its way, but not under another carrier's name.
+  const answer = quote.data?.carrier === offer?.carrier ? quote.data : undefined
+  const unknownPlace = choosing && offer.wards.length === 0
   const { ward = '', city = '' } = order.shippingAddress ?? {}
 
   return {
     pending: book.isPending,
     error: book.error,
     unknownPlace,
+    /** Forgets what only makes sense for the carrier that was picked before. */
+    reset: () => {
+      book.reset()
+      resetField('wardId')
+      resetField('inspection')
+    },
     submit,
     fields: unknownPlace ? (
       <p role="alert" className="text-sm text-danger">
-        {m.ghn_doesnt_know_province({ city })}
+        {m.carrier_doesnt_know_province({ carrier, city })}
       </p>
     ) : (
       <>
-        {options?.test && <p className="text-sm text-warning">{m.ghn_nobody_picks_up()}</p>}
+        {offer?.test && (
+          <p className="text-sm text-warning">{m.carrier_nobody_picks_up({ carrier })}</p>
+        )}
         {choosing && (
           <FormRecordPicker
-            label={m.ghn_ward()}
+            label={m.carrier_ward({ carrier })}
             hint={
               ward === ''
-                ? m.ghn_order_has_no_ward()
-                : m.ghn_has_no_such_ward({ place: `${ward}, ${city}` })
+                ? m.carrier_order_has_no_ward()
+                : m.carrier_has_no_such_ward({ carrier, place: `${ward}, ${city}` })
             }
-            emptyLabel={m.ghn_search_wards()}
-            options={options.wards}
+            emptyLabel={m.carrier_search_wards()}
+            options={offer.wards}
             control={control}
             name="wardId"
             error={errors.wardId?.message}
@@ -247,33 +296,46 @@ function useWaybill({
         )}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <FormNumberField label={m.weight_g()} control={control} name="weight" />
-          <FormNumberField label={m.ghn_length()} control={control} name="length" />
-          <FormNumberField label={m.ghn_width()} control={control} name="width" />
-          <FormNumberField label={m.ghn_height()} control={control} name="height" />
+          {company.asksForSize && (
+            <>
+              <FormNumberField label={m.carrier_length()} control={control} name="length" />
+              <FormNumberField label={m.carrier_width()} control={control} name="width" />
+              <FormNumberField label={m.carrier_height()} control={control} name="height" />
+            </>
+          )}
+          {company.asksForTransport && (
+            <FormChoiceField
+              label={m.carrier_transport()}
+              options={transports}
+              labels={transportLabels}
+              control={control}
+              name="transport"
+            />
+          )}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormNumberField
             kind="money"
-            label={m.ghn_cod()}
-            hint={m.ghn_customer_owes({ amount: formatMoney(Math.max(0, -order.balance)) })}
+            label={m.carrier_cod()}
+            hint={m.carrier_customer_owes({ amount: formatMoney(Math.max(0, -order.balance)) })}
             control={control}
             name="cod"
           />
           <FormNumberField
             kind="money"
-            label={m.ghn_declared_value()}
-            hint={m.ghn_what_declared_value_does()}
+            label={m.carrier_declared_value()}
+            hint={m.carrier_what_declared_value_does({ carrier })}
             control={control}
             name="insurance"
           />
           <FormChoiceField
-            label={m.ghn_before_paying()}
-            options={inspections}
+            label={m.carrier_before_paying()}
+            options={company.inspections}
             labels={inspectionLabels}
             control={control}
             name="inspection"
           />
-          <TextField label={m.ghn_note()} error={errors.note?.message} {...register('note')} />
+          <TextField label={m.carrier_note()} error={errors.note?.message} {...register('note')} />
         </div>
         <section className="rounded-md bg-muted p-3 text-sm">
           {quote.error && text === settled && !quote.isFetching ? (
@@ -281,19 +343,19 @@ function useWaybill({
               {errorMessage(quote.error)}
             </p>
           ) : text === null ? (
-            <p className="text-muted-foreground">{m.ghn_fill_in_for_fee()}</p>
-          ) : quote.data ? (
+            <p className="text-muted-foreground">{m.carrier_fill_in_for_fee({ carrier })}</p>
+          ) : answer ? (
             <dl
               aria-busy={text !== settled || quote.isFetching || quote.isPlaceholderData}
               className="grid gap-2"
             >
-              <Row label={m.ghn_fee()} value={formatMoney(quote.data.fee)} />
-              {quote.data.expectedAt && (
-                <Row label={m.ghn_should_arrive()} value={formatDate(quote.data.expectedAt)} />
+              <Row label={m.carrier_fee({ carrier })} value={formatMoney(answer.fee)} />
+              {answer.expectedAt && (
+                <Row label={m.carrier_should_arrive()} value={formatDate(answer.expectedAt)} />
               )}
             </dl>
           ) : (
-            <p className="text-muted-foreground">{m.ghn_asking_for_fee()}</p>
+            <p className="text-muted-foreground">{m.carrier_asking_for_fee({ carrier })}</p>
           )}
         </section>
       </>

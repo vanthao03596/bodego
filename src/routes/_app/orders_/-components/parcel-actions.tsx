@@ -15,8 +15,9 @@ import { toast } from '../../../../components/toaster'
 import { orderActions } from '../../../../features/orders/api'
 import { deliveryLabels } from '../../../../features/orders/model'
 import type { DeliveryStatus, Order } from '../../../../features/orders/model'
-import { labelSizes, waybillActions } from '../../../../features/ghn/api'
-import type { LabelSize } from '../../../../features/ghn/api'
+import { waybillActions } from '../../../../features/carriers/api'
+import { companies } from '../../../../features/carriers/model'
+import type { LabelSize } from '../../../../features/carriers/model'
 import { errorMessage } from '../../../../lib/utils'
 import { m } from '../../../../lib/text'
 
@@ -80,14 +81,14 @@ export function ParcelActions({
           {waybill ? (
             <>
               <MenuSeparator />
-              {labelSizes.map((size) => (
+              {companies[waybill.carrier].labelSizes.map((size) => (
                 <MenuItem key={size} value={size} onSelect={() => print(waybill.code, size)}>
-                  {m.ghn_print_label({ size: sizeNames[size] })}
+                  {m.carrier_print_label({ size: sizeNames[size] })}
                 </MenuItem>
               ))}
               {parcel.deliveryStatus === 'in_transit' && (
                 <MenuItem value="cancel-waybill" destructive onSelect={() => setCancelling(true)}>
-                  {m.ghn_cancel_waybill()}
+                  {m.carrier_cancel_waybill()}
                 </MenuItem>
               )}
             </>
@@ -102,6 +103,7 @@ export function ParcelActions({
         <CancelWaybill
           orderId={order.id}
           code={waybill.code}
+          carrier={companies[waybill.carrier].name}
           onClose={() => setCancelling(false)}
         />
       )}
@@ -131,11 +133,12 @@ export function ParcelActions({
 /** As people buy the paper. */
 const sizeNames: Record<LabelSize, string> = {
   a5: 'A5',
+  a6: 'A6',
   '80x80': '80 × 80 mm',
   '52x70': '52 × 70 mm',
 }
 
-/** Opens the page to print a label from in a new tab. */
+/** Opens the label in a new tab, to print it from there. */
 function usePrintLabel(orderId: number) {
   const label = useMutation(waybillActions.label(orderId))
   return (code: string, size: LabelSize) => {
@@ -145,9 +148,10 @@ function usePrintLabel(orderId: number) {
     label.mutate(
       { code, size },
       {
-        onSuccess: ({ url }) => {
-          if (tab) tab.location.replace(url)
-          else window.location.assign(url)
+        onSuccess: ({ url, pdf }) => {
+          const page = pdf === null ? url : fileUrl(pdf)
+          if (tab) tab.location.replace(page)
+          else window.location.assign(page)
         },
         onError: (error) => {
           tab?.close()
@@ -158,25 +162,33 @@ function usePrintLabel(orderId: number) {
   }
 }
 
+/** The address of a file for this browser only, until the page with the order closes. */
+function fileUrl(pdf: string) {
+  const bytes = Uint8Array.from(atob(pdf), (char) => char.charCodeAt(0))
+  return URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+}
+
 function CancelWaybill({
   orderId,
   code,
+  carrier,
   onClose,
 }: {
   orderId: number
   code: string
+  carrier: string
   onClose: () => void
 }) {
   const cancel = useMutation(waybillActions.cancel(orderId, code))
   return (
     <ConfirmDialog
-      title={m.ghn_cancel_waybill_question({ code })}
-      description={m.ghn_what_cancelling_does()}
-      confirmLabel={m.ghn_cancel_waybill()}
+      title={m.carrier_cancel_waybill_question({ code })}
+      description={m.carrier_what_cancelling_does({ carrier })}
+      confirmLabel={m.carrier_cancel_waybill()}
       pending={cancel.isPending}
       error={cancel.error ? errorMessage(cancel.error) : undefined}
       onConfirm={() =>
-        cancel.mutate(undefined, closeWith(onClose, m.ghn_cancelled_waybill({ code })))
+        cancel.mutate(undefined, closeWith(onClose, m.carrier_cancelled_waybill({ code })))
       }
       onCancel={onClose}
     />

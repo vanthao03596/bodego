@@ -150,15 +150,15 @@ export function ShipDialog({
               count: counted(quantities.count),
               total: counted(quantities.total),
             })
-          : carrier.withGhn
-            ? m.ghn_make_waybill()
+          : carrier.booking
+            ? m.carrier_make_waybill({ carrier: carrier.booking })
             : delivered
               ? m.orders_mark_as_shipped()
               : m.orders_mark_as_done()
       }
       wide
       pending={ship.isPending || carrier.pending}
-      error={carrier.withGhn ? carrier.error : ship.error}
+      error={carrier.booking ? carrier.error : ship.error}
       disabled={items.length === 0 || carrier.blocked}
       onSubmit={carrier.submit}
       onClose={onClose}
@@ -229,7 +229,7 @@ export function TrackingDialog({
   )
   const carrier = useCarrier({
     order,
-    // GHN only takes what hasn't arrived yet.
+    // Carriers only take what hasn't arrived yet.
     locationId: (parcel.deliveryStatus === 'in_transit' && from?.locationId) || null,
     contents: { fulfillmentId: parcel.id },
     lines: parcel.lines,
@@ -240,10 +240,12 @@ export function TrackingDialog({
   return (
     <FormDialog
       title={m.orders_tracking_of({ name: parcel.name })}
-      submitLabel={carrier.withGhn ? m.ghn_make_waybill() : m.save()}
+      submitLabel={
+        carrier.booking ? m.carrier_make_waybill({ carrier: carrier.booking }) : m.save()
+      }
       wide
       pending={save.isPending || carrier.pending}
-      error={carrier.withGhn ? carrier.error : save.error}
+      error={carrier.booking ? carrier.error : save.error}
       disabled={carrier.blocked}
       onSubmit={carrier.submit}
       onClose={onClose}

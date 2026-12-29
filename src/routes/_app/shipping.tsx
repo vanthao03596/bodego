@@ -7,7 +7,7 @@ import { EmptyState, ListSkeleton, PageHeader } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import { allZonesQuery } from '../../features/shipping/api'
 import { describeMethod, describeRegions } from '../../features/shipping/model'
-import { connectionQuery } from '../../features/ghn/api'
+import { connectionsQuery } from '../../features/carriers/api'
 import { allLocationsQuery } from '../../features/inventory/api'
 import { regionQuery } from '../../features/regional/api'
 import { useCan } from '../../lib/auth/auth'
@@ -15,17 +15,17 @@ import { allows } from '../../lib/auth/session'
 import { shopCountry } from '../../lib/region'
 import { loadQuery } from '../../lib/route-loading'
 import { m } from '../../lib/text'
-import { GhnConnectionSection } from './-components/ghn-connection'
+import { CarrierConnection } from './-components/carrier-connection'
 
 export const Route = createFileRoute('/_app/shipping')({
   loader: async ({ context: { queryClient, auth } }) => {
     await Promise.all([
       loadQuery(queryClient, allZonesQuery),
-      // GHN only delivers in Vietnam.
+      // They only deliver in Vietnam.
       loadQuery(queryClient, regionQuery).then(async ({ country }) => {
         if (country !== 'VN' || !allows(auth.getUser(), 'settings.edit')) return
         await Promise.all([
-          loadQuery(queryClient, connectionQuery),
+          loadQuery(queryClient, connectionsQuery),
           loadQuery(queryClient, allLocationsQuery),
         ])
       }),
@@ -40,7 +40,7 @@ function ShippingPage() {
   const { data } = useSuspenseQuery(allZonesQuery)
   const canEdit = useCan('settings.edit')
   const enabled = canEdit && shopCountry() === 'VN'
-  const { data: connection } = useQuery({ ...connectionQuery, enabled })
+  const { data: connections } = useQuery({ ...connectionsQuery, enabled })
   const { data: locations } = useQuery({ ...allLocationsQuery, enabled })
   return (
     <div className="max-w-short space-y-page">
@@ -85,9 +85,15 @@ function ShippingPage() {
           ]}
         />
       )}
-      {enabled && connection && locations && (
-        <GhnConnectionSection connection={connection} locations={locations.items} />
-      )}
+      {enabled &&
+        locations &&
+        connections?.map((connection) => (
+          <CarrierConnection
+            key={connection.carrier}
+            connection={connection}
+            locations={locations.items}
+          />
+        ))}
     </div>
   )
 }
