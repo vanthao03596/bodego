@@ -33,7 +33,7 @@ export const paymentFormSchema = z
     bankBin: z.string(),
     bankAccount: z.string().transform((text) => text.replaceAll(/[\s.-]/g, '')),
     bankHolder: z.string().trim(),
-    transferGuide: z.string().trim().max(1000, m.payments_enter_up_to_1000_characters()),
+    transferGuide: z.string().trim().max(1000),
   })
   .superRefine((form, context) => {
     const wrong = (field: keyof typeof form, message: string) =>

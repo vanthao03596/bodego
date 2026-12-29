@@ -10,11 +10,7 @@ export const templateFormSchema = z.object({
       z.object({
         /** The name changes while it's typed, and the place when it's dragged. */
         key: z.string(),
-        name: z
-          .string()
-          .trim()
-          .min(1, m.categories_enter_name_for_group())
-          .max(100, m.enter_up_to_100_characters()),
+        name: z.string().trim().min(1, m.categories_enter_name_for_group()).max(100),
         specs: z.array(z.object({ id: z.number(), needed: z.boolean(), highlight: z.boolean() })),
       }),
     )

@@ -20,6 +20,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Config says how the website works.
@@ -76,7 +77,7 @@ type market struct {
 func (s *service) market(ctx context.Context) (m market, err error) {
 	err = s.pool.QueryRow(ctx, `SELECT c.id, r.currency, r.language FROM channel c, regional_setting r WHERE c.name = $1`, s.Channel).Scan(&m.channel, &m.currency, &m.language)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return m, refuse(http.StatusServiceUnavailable, "Cửa hàng chưa mở bán trên website.")
+		return m, refuse(http.StatusServiceUnavailable, msg.ShopIsntOnline())
 	}
 	return m, err
 }
@@ -88,12 +89,12 @@ type refusal struct {
 	*text.Message
 }
 
-func refuse(status int, vietnamese string, args ...any) error {
-	return refusal{status: status, Message: text.New(vietnamese, args...)}
+func refuse(status int, message *text.Message) error {
+	return refusal{status: status, Message: message}
 }
 
-func conflict(vietnamese string, args ...any) error {
-	return refuse(http.StatusConflict, vietnamese, args...)
+func conflict(message *text.Message) error {
+	return refuse(http.StatusConflict, message)
 }
 
 func invalid(field string, problem *text.Message) error {
@@ -101,30 +102,30 @@ func invalid(field string, problem *text.Message) error {
 }
 
 // problems are the business errors a customer can run into.
-var problems = map[string]string{
-	"CUSTOMER_BLOCKED":     "Shop chưa nhận được đơn từ số điện thoại hoặc email này. Hãy nhắn shop để được giúp.",
-	"ITEM_UNAVAILABLE":     "Có sản phẩm trong giỏ vừa ngừng bán. Hãy xem lại giỏ hàng.",
-	"CART_CHANGED":         "Giỏ hàng vừa thay đổi. Hãy xem lại rồi đặt lại.",
-	"PRICE_CHANGED":        "Giá vừa thay đổi. Hãy xem lại tổng tiền rồi đặt lại.",
-	"SHIPPING_CHANGED":     "Phí ship vừa thay đổi. Hãy xem lại tổng tiền rồi đặt lại.",
-	"SHIPPING_REQUIRED":    "Shop chưa giao được tới địa chỉ này. Hãy nhắn shop để được giúp.",
-	"ADDRESS_REQUIRED":     "Nhập đủ địa chỉ nhận hàng.",
-	"DISCOUNT_UNAVAILABLE": "Mã giảm giá không còn dùng được. Hãy xem lại tổng tiền rồi đặt lại.",
-	"OUT_OF_STOCK":         "Có sản phẩm trong giỏ vừa hết hàng. Hãy xem lại giỏ hàng.",
+var problems = map[string]*text.Message{
+	"CUSTOMER_BLOCKED":     msg.CheckoutCustomerRefused(),
+	"ITEM_UNAVAILABLE":     msg.CheckoutProductUnavailable(),
+	"CART_CHANGED":         msg.CheckoutCartChanged(),
+	"PRICE_CHANGED":        msg.CheckoutPriceChanged(),
+	"SHIPPING_CHANGED":     msg.CheckoutDeliveryFeeChanged(),
+	"SHIPPING_REQUIRED":    msg.CheckoutAddressNotServed(),
+	"ADDRESS_REQUIRED":     msg.EnterFullAddress(),
+	"DISCOUNT_UNAVAILABLE": msg.CheckoutCodeUnavailable(),
+	"OUT_OF_STOCK":         msg.CheckoutProductSoldOut(),
 }
 
 // reason finds the words for an error of package store.
 func reason(err error) error {
 	var business *store.OrderError
 	switch {
-	case errors.As(err, &business) && problems[business.Code] != "":
+	case errors.As(err, &business) && problems[business.Code] != nil:
 		return conflict(problems[business.Code])
 	case errors.Is(err, store.ErrTotalChanged):
-		return conflict("Tổng tiền vừa thay đổi. Hãy xem lại rồi đặt lại.")
+		return conflict(msg.CheckoutTotalChanged())
 	case errors.Is(err, store.ErrCartEmpty):
-		return conflict("Giỏ hàng đang trống.")
+		return conflict(msg.CartIsEmpty())
 	case errors.Is(err, store.ErrCartNotFound), errors.Is(err, store.ErrCartExpired), errors.Is(err, store.ErrCartCompleted):
-		return refuse(http.StatusNotFound, "Giỏ hàng này không còn nữa.")
+		return refuse(http.StatusNotFound, msg.CartNoLongerExists())
 	}
 	return err
 }
@@ -139,10 +140,7 @@ func (s *service) explain(ctx context.Context, err error) error {
 	if err != nil {
 		return err
 	}
-	if refused.field != "" {
-		return rest.Invalid(refused.field, refused.In(language))
-	}
-	return huma.NewError(refused.status, refused.In(language))
+	return rest.NewProblem(refused.status, refused.field, refused.Message).In(language)
 }
 
 // language is what a customer reads: what they asked for, or else what the shop talks to its customers in. Not

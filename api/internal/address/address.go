@@ -12,6 +12,7 @@ import (
 
 	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 	"golang.org/x/text/width"
 )
 
@@ -124,16 +125,16 @@ func (a *Address) Tidy(shop string) (problems []Problem) {
 		if state, ok := State(a.Country, a.State); ok {
 			a.State = state
 		} else {
-			problems = append(problems, Problem{"state", text.New("Chọn bang, tỉnh có trong danh sách.")})
+			problems = append(problems, Problem{"state", msg.ChooseStateFromList()})
 		}
 	}
 	if a.Postcode != "" && r.Postcode != nil {
 		if code, ok := r.tidyPostcode(a.Postcode); ok {
 			a.Postcode = code
 		} else {
-			problem := text.New("Mã bưu chính chưa đúng. Nhập ví dụ %s.", r.Postcode.Example)
+			problem := msg.PostcodeIsWrong(r.Postcode.Example)
 			if r.Labels["postcode"] == "zip" {
-				problem = text.New("Mã ZIP chưa đúng. Nhập ví dụ %s.", r.Postcode.Example)
+				problem = msg.ZipIsWrong(r.Postcode.Example)
 			}
 			problems = append(problems, Problem{"postcode", problem})
 		}

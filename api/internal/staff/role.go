@@ -10,6 +10,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Role is what a group of staff may do.
@@ -86,7 +87,7 @@ func roleColumns(in RoleFields) (*rest.Columns, error) {
 	if in.Permissions.Sent && !in.Permissions.Null {
 		var err error
 		if in.Permissions.Value, err = auth.Complete(in.Permissions.Value); err != nil {
-			return nil, rest.Invalid("permissions", "Có quyền không tồn tại. Tải lại trang rồi thử lại.")
+			return nil, rest.Invalid("permissions", msg.PermissionDoesntExist())
 		}
 	}
 	var c rest.Columns
@@ -103,7 +104,7 @@ func notAdmin(ctx context.Context, tx pgx.Tx, id int64) error {
 		return err
 	}
 	if admin {
-		return rest.Conflict("Vai trò quản trị viên là cố định, không sửa hay xóa được.")
+		return rest.Conflict(msg.AdminRoleIsFixed())
 	}
 	return nil
 }

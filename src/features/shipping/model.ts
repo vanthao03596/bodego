@@ -71,7 +71,7 @@ const methodFormSchema = z
   .object({
     /** 0 for one that isn't saved yet. */
     id: z.number(),
-    name: z.string().trim().min(1, m.enter_name()).max(100, m.enter_up_to_100_characters()),
+    name: z.string().trim().min(1, m.enter_name()).max(100),
     active: z.boolean(),
     rateBasis: z.enum(rateBases),
     freeFrom: optionalMoney,
@@ -115,13 +115,13 @@ const methodFormSchema = z
   })
 
 export const zoneFormSchema = z.object({
-  name: z.string().trim().min(1, m.enter_name()).max(100, m.enter_up_to_100_characters()),
+  name: z.string().trim().min(1, m.enter_name()).max(100),
   regions: z.array(
     z
       .object({
         country: z.string(),
         /** A state by any of its names: the box has "California (CA)". */
-        city: z.string().trim().max(100, m.enter_up_to_100_characters()),
+        city: z.string().trim().max(100),
       })
       .transform(({ country, city }, context) => {
         if (country === '*' || !city) return { country, city: '*' }

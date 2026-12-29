@@ -3,7 +3,7 @@
 {{.}}
 {{end}}
 {{- with .OrderURL}}
-{{$.Say "Xem đơn hàng"}}: {{.}}
+{{$.Say "email_view_order"}}: {{.}}
 {{end}}
 {{- range .Lists}}
 {{with .Title}}{{.}}:
@@ -13,13 +13,13 @@
 {{- end}}
 {{- if .Total}}
 {{range .Sums}}{{.Name}}: {{.Value}}
-{{end}}{{.Say "Tổng cộng"}}: {{.Total}}{{with .TaxIncluded}} ({{$.Say "đã gồm %s %s" $.TaxName .}}){{end}}
+{{end}}{{.Say "email_total"}}: {{.Total}}{{with .TaxIncluded}} ({{$.Say "email_total_includes_tax" "name" $.TaxName "amount" .}}){{end}}
 {{end}}
 {{- if .Facts}}
 {{range .Facts}}{{.Name}}: {{.Value}}
 {{end}}
 {{- end}}
-{{if .CanReply}}{{.Say "Cần shop giúp, bạn trả lời email này."}}{{else}}{{.Say "Cần shop giúp, bạn xem cách liên hệ ở cuối trang"}} {{.WebURL}}. {{.Say "Hộp thư này không nhận trả lời."}}{{end}}
+{{if .CanReply}}{{.Say "email_reply_for_help"}}{{else}}{{.Say "email_see_contacts_at"}} {{.WebURL}}. {{.Say "email_replies_arent_read"}}{{end}}
 
 {{.Shop}}
 {{.WebURL}}

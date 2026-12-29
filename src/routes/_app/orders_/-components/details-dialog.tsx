@@ -30,10 +30,10 @@ import { languageOptions } from '../../../../features/regional/api'
 import { languages, m } from '../../../../lib/text'
 
 const fields = z.object({
-  email: z.union([z.literal(''), z.email(m.enter_valid_email_address())]),
+  email: z.union([z.literal(''), z.email()]),
   phone: phoneFormSchema,
   language: z.enum(languages),
-  note: z.string().trim().max(1000, m.orders_enter_up_to_1000_characters()),
+  note: z.string().trim().max(1000),
   shippingAddress: addressFormSchema,
   separateBilling: z.boolean(),
   billingAddress: addressFormSchema,

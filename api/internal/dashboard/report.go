@@ -10,6 +10,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // maxExported is how many rows a file can have, as for the lists.
@@ -57,7 +58,7 @@ func handleReport[I, O any](api huma.API, pool *pgxpool.Pool, path, summary stri
 	}, auth.Needs(auth.ReportsView))
 	rest.Handle(api, http.MethodGet, path+"/export", summary+", all rows at once for a file", func(ctx context.Context, in *I) (*rest.Output[O], error) {
 		if !auth.Can(ctx, auth.Export) {
-			return nil, huma.Error403Forbidden("Vai trò của bạn không được xuất file.")
+			return nil, rest.Forbidden(msg.RoleCantExport())
 		}
 		if paged, ok := any(in).(everything); ok {
 			paged.Everything(maxExported)

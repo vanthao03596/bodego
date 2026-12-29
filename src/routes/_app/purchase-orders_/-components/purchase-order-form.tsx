@@ -33,6 +33,7 @@ import {
   lineTotals,
   purchaseFormSchema,
   quantityField,
+  supplierSkuField,
   taxField,
 } from '../../../../features/purchase-orders/model'
 import type {
@@ -62,7 +63,7 @@ const sheetColumns: Array<SheetColumn<LineRow>> = [
     id: 'supplierSku',
     header: m.suppliers_code(),
     text: (row) => row.supplierSku,
-    error: (text) => (text.length > 100 ? m.enter_up_to_100_characters() : undefined),
+    error: errorOf(supplierSkuField),
   },
   {
     id: 'quantity',

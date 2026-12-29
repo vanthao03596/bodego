@@ -567,7 +567,6 @@
   "activity_label_about_edited": "{label}{about}: edited",
 
   "enter_name": "Enter a name.",
-  "enter_up_to_100_characters": "Enter up to 100 characters.",
 
   "saved_name": "Saved {name}.",
   "categories_edit_category": "Edit category",
@@ -592,7 +591,6 @@
   "collections_is_more_than": "is more than",
   "collections_is_less_than": "is less than",
   "enter_value": "Enter a value.",
-  "enter_up_to_200_characters": "Enter up to 200 characters.",
 
   "collections_search_products": "Search products",
 
@@ -652,7 +650,6 @@
   "customers_has_account": "Has an account",
   "customers_blocked": "Blocked",
   "customer": "Customer",
-  "enter_up_to_30_characters": "Enter up to 30 characters.",
   "customers_enter_phone_number_such_as": "Enter a phone number, such as {example}.",
   "choose_from_list": "Choose a {name} from the list.",
   "customers_enter_it_like": "Enter it like {example}.",
@@ -660,7 +657,6 @@
   "customers_choose_name": "Choose the {name}.",
   "customers_enter_name": "Enter the {name}.",
   "enter_valid_email_address": "Enter a valid email address.",
-  "enter_up_to_80_characters": "Enter up to 80 characters.",
 
   "customers_name": "name",
   "customers_phone_number": "phone number",
@@ -746,9 +742,7 @@
   "cancelled": "Cancelled",
 
   "product": "Product",
-  "orders_enter_up_to_500_characters": "Enter up to 500 characters.",
   "add_at_least_one_product": "Add at least one product.",
-  "orders_enter_up_to_1000_characters": "Enter up to 1,000 characters.",
   "orders_delivery_address_inline": "delivery address",
   "orders_phone_number_or_email": "phone number or email",
   "orders_shipping_method_inline": "shipping method",
@@ -770,6 +764,13 @@
   "orders_unpaid": "Unpaid",
   "orders_partly_paid": "Partly paid",
   "orders_paid": "Paid",
+
+  "orders_packing_slip": "Packing slip",
+  "orders_slip_recipient": "Deliver to",
+  "orders_slip_phone": "Phone",
+  "orders_cash_to_collect": "Cash to collect",
+  "orders_still_to_pay": "Still to pay",
+
   "orders_partly_refunded": "Partly refunded",
   "orders_refunded": "Refunded",
   "orders_nothing_to_pay": "Nothing to pay",
@@ -843,7 +844,6 @@
   "orders_draft": "Draft",
   "abandoned_carts": "Abandoned carts",
 
-  "payments_enter_up_to_1000_characters": "Enter up to 1000 characters.",
   "payments_only_digits_and_letters_without": "Only digits and letters without accents, up to 19 characters.",
   "payments_tell_customers_where_to_send": "Tell customers where to send the money.",
   "payments_choose_receiving_bank": "Choose the receiving bank.",
@@ -866,13 +866,10 @@
   "products_dropdown_list": "Dropdown list",
   "products_color_swatches": "Color swatches",
   "products_image_swatches": "Image swatches",
-  "products_enter_up_to_64_characters": "Enter up to 64 characters.",
   "products_enter_whole_grams": "Enter whole grams.",
-  "products_enter_up_to_2000_characters": "Enter up to 2,000 characters.",
   "products_only_lowercase_letters_without_accents": "Only lowercase letters without accents, digits and single hyphens.",
   "products_text_is_too_long": "The text is too long.",
   "products_each_spec_needs_name": "Each spec needs a name of its own.",
-  "products_enter_up_to_50_characters": "Enter up to 50 characters.",
   "products_needs_at_least": "A product needs at least one variant.",
 
   "products_what_customers_choose_such_as_color": "What customers choose, such as Color or Size. Only needed in the product's first row. Leave it empty if the product has no options.",
@@ -919,8 +916,6 @@
   "purchase_orders_choose_supplier": "Choose a supplier.",
   "purchase_orders_choose_where_goods_arrive": "Choose where the goods arrive.",
 
-  "vietnamese": "Vietnamese",
-  "regional_english": "English",
   "pm": "PM",
   "regional_mexico_city": "Mexico City",
   "regional_paris_berlin_prague_warsaw": "Paris, Berlin, Prague, Warsaw",
@@ -952,8 +947,6 @@
 
   "returns_enter_0_to_days": "Enter 0 to {max} days.",
 
-  "roles_enter_up_to_300_characters": "Enter up to 300 characters.",
-
   "shipping_one_price": "One price",
   "shipping_by_weight": "By weight",
   "shipping_by_order_value": "By order value",
@@ -968,7 +961,6 @@
   "specs_choose_one_value": "Choose one value",
   "specs_choose_several_values": "Choose several values",
   "specs_free_text": "Free text",
-  "specs_enter_up_to_20_characters": "Enter up to 20 characters.",
 
   "yes": "Yes",
   "no": "No",

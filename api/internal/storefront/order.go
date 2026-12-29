@@ -20,6 +20,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Order is an order as its customer sees it.
@@ -132,7 +133,7 @@ func (s *service) payOnline(ctx context.Context, cart string) (string, error) {
 	url, err := s.payments.Start(ctx, order.ID, own)
 	if err != nil {
 		slog.ErrorContext(ctx, "page to pay online", "order", order.ID, "err", err)
-		return "", conflict("Chưa mở được trang thanh toán. Hãy thử lại sau ít phút, hoặc nhắn shop để được giúp.")
+		return "", conflict(msg.PaymentPageDidntOpen())
 	}
 	return url, nil
 }
@@ -141,7 +142,7 @@ func (s *service) payOnline(ctx context.Context, cart string) (string, error) {
 func (s *service) page(ctx context.Context, cart string) (string, error) {
 	shop, err := s.shopLanguage(ctx)
 	language := cmp.Or(text.Asked(ctx), shop)
-	return s.WebURL + language.Page(shop, "/don-hang/") + cart, err
+	return s.WebURL + language.Page(shop, msg.PageOrder().In(language)) + cart, err
 }
 
 func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
@@ -155,13 +156,13 @@ func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
 		return Order{}, invalid("phone", problem)
 	}
 	if !s.lookups.allow(number, time.Now()) {
-		return Order{}, refuse(http.StatusTooManyRequests, "Bạn đã thử nhiều lần. Hãy đợi 15 phút, hoặc nhắn shop để được giúp.")
+		return Order{}, refuse(http.StatusTooManyRequests, msg.TooManyLookups())
 	}
 	order, err := s.order(ctx, `o.number = $1 AND $2 IN (o.phone, o.shipping_address->>'phone')`, number, stored)
 	if err != nil {
 		// One answer for a wrong number and a wrong phone, so that nobody learns which orders exist.
 		if errors.Is(err, pgx.ErrNoRows) {
-			return Order{}, refuse(http.StatusNotFound, "Không tìm thấy đơn này. Kiểm tra lại mã đơn và số điện thoại lúc đặt.")
+			return Order{}, refuse(http.StatusNotFound, msg.OrderLookupFailed())
 		}
 		return Order{}, err
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Returnable is one product of a parcel that the customer can still ask to return.
@@ -131,9 +132,9 @@ func (s *service) askReturn(ctx context.Context, in ReturnRequest, find func() (
 		return order, err
 	}
 	if !s.lookups.allow("return "+order.Number, time.Now()) {
-		return Order{}, refuse(http.StatusTooManyRequests, "Bạn đã gửi nhiều yêu cầu. Hãy đợi 15 phút, hoặc nhắn shop để được giúp.")
+		return Order{}, refuse(http.StatusTooManyRequests, msg.TooManyReturnRequests())
 	}
-	changed := conflict("Đơn này vừa thay đổi. Xem lại rồi gửi lại.")
+	changed := conflict(msg.ReturnRequestOrderChanged())
 	request := store.NewReturn{OrderID: order.ID, Requested: true, Online: true}
 	for _, item := range in.Items {
 		at := slices.IndexFunc(order.Returnable, func(r Returnable) bool { return r.ParcelID == item.ParcelID && r.LineID == item.LineID })
@@ -150,7 +151,7 @@ func (s *service) askReturn(ctx context.Context, in ReturnRequest, find func() (
 			continue
 		}
 		if !slices.ContainsFunc(order.Returnable[at].Swaps, func(swap Swap) bool { return swap.VariantID == item.VariantID && !swap.SoldOut }) {
-			return Order{}, conflict("Loại bạn muốn đổi sang vừa hết hàng. Chọn loại khác rồi gửi lại.")
+			return Order{}, conflict(msg.ReturnRequestExchangeSoldOut())
 		}
 		if known := slices.IndexFunc(request.Exchange, func(e store.ExchangeItem) bool { return e.VariantID == item.VariantID }); known >= 0 {
 			request.Exchange[known].Quantity += item.Quantity

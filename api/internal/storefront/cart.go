@@ -22,6 +22,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 const (
@@ -224,10 +225,10 @@ func (s *service) add(ctx context.Context, id string, in addBody) error {
 			return err
 		}
 		if !onSale {
-			return conflict("Sản phẩm này vừa ngừng bán.")
+			return conflict(msg.ProductNoLongerSold())
 		}
 		if others >= maxLines {
-			return conflict("Giỏ hàng chứa được tối đa %d sản phẩm khác nhau.", maxLines)
+			return conflict(msg.CartIsFull(maxLines))
 		}
 		if err := enough(most, had, had+in.Quantity); err != nil {
 			return err
@@ -244,13 +245,13 @@ func enough(most *int64, had, want int64) error {
 	case want <= had:
 		return nil
 	case most != nil && *most == 0:
-		return conflict("Sản phẩm này vừa hết hàng.")
+		return conflict(msg.ProductSoldOut())
 	case most != nil && want > *most && had > 0:
-		return conflict("Chỉ còn %d chiếc, trong giỏ của bạn đã có %d.", *most, had)
+		return conflict(msg.OnlyLeftAndInCart(had, *most))
 	case most != nil && want > *most:
-		return conflict("Chỉ còn %d chiếc.", *most)
+		return conflict(msg.OnlyLeft(*most))
 	case want > maxQuantity:
-		return conflict("Mỗi đơn đặt được tối đa %d chiếc cùng loại. Cần nhiều hơn, hãy nhắn shop.", maxQuantity)
+		return conflict(msg.TooManyOfOneProduct(maxQuantity))
 	}
 	return nil
 }
@@ -269,7 +270,7 @@ func (s *service) setQuantity(ctx context.Context, id string, line, quantity int
 		err := tx.QueryRow(ctx, `SELECT `+available+`, l.quantity FROM cart_line l JOIN product_variant v ON v.id = l.variant_id
 			JOIN inventory_item i ON i.id = v.inventory_item_id WHERE l.cart_id = $1 AND l.id = $2`, id, line).Scan(&most, &had)
 		if errors.Is(err, pgx.ErrNoRows) { // Taken out in another tab.
-			return conflict("Sản phẩm này không còn trong giỏ.")
+			return conflict(msg.ProductNotInCart())
 		}
 		if err != nil {
 			return err
@@ -305,10 +306,10 @@ func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, co
 	to.SetFullName(in.Name)
 	problems := to.Tidy(shop)
 	if strings.HasPrefix(to.Phone, "+84") && !vietnamese.MatchString(to.Phone) {
-		problems = append(problems, address.Problem{Field: "phone", Message: text.New("Số điện thoại thiếu hoặc thừa số. Hãy kiểm tra lại.")})
+		problems = append(problems, address.Problem{Field: "phone", Message: msg.PhoneHasWrongLength()})
 	}
 	if in.Email != "" && !customer.ValidEmail(in.Email) {
-		problems = append(problems, address.Problem{Field: "email", Message: text.New("Email này chưa đúng. Sửa lại hoặc để trống.")})
+		problems = append(problems, address.Problem{Field: "email", Message: msg.CorrectOrClearEmail()})
 	}
 	if complete {
 		if problems = append(missing(in.Name, to), problems...); len(problems) > 0 {
@@ -338,36 +339,36 @@ func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, co
 // missing says what an order can't do without.
 func missing(name string, to address.Address) (problems []address.Problem) {
 	if name == "" {
-		problems = append(problems, address.Problem{Field: "name", Message: text.New("Nhập họ tên người nhận.")})
+		problems = append(problems, address.Problem{Field: "name", Message: msg.EnterRecipientsName()})
 	}
 	if to.Phone == "" {
-		problems = append(problems, address.Problem{Field: "phone", Message: text.New("Nhập số điện thoại để shop gọi khi giao.")})
+		problems = append(problems, address.Problem{Field: "phone", Message: msg.EnterPhoneForDelivery()})
 	}
-	messages := map[string]string{
-		"address1": "Nhập số nhà và tên đường.", "ward": "Nhập khu vực trong thành phố.", "city": "Nhập thành phố.", "state": "Chọn bang, tỉnh.", "postcode": "Nhập mã bưu chính.",
+	messages := map[string]*text.Message{
+		"address1": msg.EnterStreetAddress(), "ward": msg.EnterArea(), "city": msg.EnterCity(), "state": msg.ChooseState(), "postcode": msg.EnterPostcode(),
 	}
 	if to.Country == "VN" {
-		messages["city"], messages["ward"] = "Chọn tỉnh, thành phố.", "Chọn phường, xã."
+		messages["city"], messages["ward"] = msg.ChooseProvince(), msg.ChooseWard()
 	}
 	for _, field := range to.Missing() {
-		problems = append(problems, address.Problem{Field: field, Message: text.New(messages[field])})
+		problems = append(problems, address.Problem{Field: field, Message: messages[field]})
 	}
 	return problems
 }
 
 // refusals say why a code can't be used.
-var refusals = map[pricing.Reason]string{
-	pricing.ReasonNotStarted:     "Mã này chưa tới ngày dùng.",
-	pricing.ReasonExpired:        "Mã này đã hết hạn.",
-	pricing.ReasonUsageLimit:     "Mã này đã hết lượt dùng.",
-	pricing.ReasonAlreadyUsed:    "Bạn đã dùng mã này rồi.",
-	pricing.ReasonNotForCustomer: "Mã này chỉ dành cho một số khách hàng.",
-	pricing.ReasonNoMatchingItem: "Mã này không áp dụng cho sản phẩm trong giỏ.",
-	pricing.ReasonMinimumNotMet:  "Giỏ hàng chưa đủ điều kiện dùng mã này.",
-	pricing.ReasonChooseShipping: "Mã này giảm phí ship. Hãy chọn cách giao trước.",
-	pricing.ReasonShippingTooBig: "Mã này không áp dụng cho cách giao đang chọn.",
-	pricing.ReasonNoEffect:       "Mã này không giảm thêm được gì cho giỏ hàng.",
-	pricing.ReasonBetterChosen:   "Giỏ hàng đang có ưu đãi tốt hơn mã này.",
+var refusals = map[pricing.Reason]*text.Message{
+	pricing.ReasonNotStarted:     msg.CodeNotStarted(),
+	pricing.ReasonExpired:        msg.CodeExpired(),
+	pricing.ReasonUsageLimit:     msg.CodeUsedUp(),
+	pricing.ReasonAlreadyUsed:    msg.CodeAlreadyUsed(),
+	pricing.ReasonNotForCustomer: msg.CodeOnlyForSomeCustomers(),
+	pricing.ReasonNoMatchingItem: msg.CodeNotForTheseProducts(),
+	pricing.ReasonMinimumNotMet:  msg.CodeConditionsNotMet(),
+	pricing.ReasonChooseShipping: msg.CodeNeedsDelivery(),
+	pricing.ReasonShippingTooBig: msg.CodeNotForThisDelivery(),
+	pricing.ReasonNoEffect:       msg.CodeHasNoEffect(),
+	pricing.ReasonBetterChosen:   msg.CartHasBetterOffer(),
 }
 
 func (s *service) useCode(ctx context.Context, id, code string) error {
@@ -380,13 +381,13 @@ func (s *service) useCode(ctx context.Context, id, code string) error {
 	err := s.pool.QueryRow(ctx, `SELECT k.id, EXISTS (SELECT 1 FROM cart_discount_code WHERE cart_id = $1 AND discount_code_id = k.id),
 		(SELECT count(*) FROM cart_discount_code WHERE cart_id = $1) FROM discount_code k WHERE lower(k.code) = lower($2)`, id, code).Scan(&codeID, &had, &count)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return invalid("code", text.New("Không có mã này. Kiểm tra lại từng chữ."))
+		return invalid("code", msg.CodeDoesntExist())
 	}
 	if err != nil || had {
 		return err
 	}
 	if count >= maxCodes {
-		return invalid("code", text.New("Mỗi đơn dùng được tối đa %d mã.", maxCodes))
+		return invalid("code", msg.TooManyCodes(maxCodes))
 	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO cart_discount_code (cart_id, discount_code_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, id, codeID); err != nil {
 		return err
@@ -395,7 +396,7 @@ func (s *service) useCode(ctx context.Context, id, code string) error {
 	if err == nil {
 		for _, one := range res.Codes {
 			if strings.EqualFold(one.Code, code) && !one.Applied {
-				err = invalid("code", text.New(refusals[one.Reason]))
+				err = invalid("code", refusals[one.Reason])
 			}
 		}
 	}
@@ -471,7 +472,7 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 		if err := s.dropCode(ctx, id, code.Code); err != nil {
 			return out, err
 		}
-		notices = append(notices, text.New("Đã bỏ mã %s.", code.Code), text.New(refusals[code.Reason]))
+		notices = append(notices, msg.CodeRemoved(code.Code), refusals[code.Reason])
 	}
 	if out.Notice, err = s.notice(ctx, notices); err != nil {
 		return out, err
@@ -568,7 +569,7 @@ func (s *service) removeGone(ctx context.Context, id, detail string) (notice *te
 	if err := names.Apply(ctx, s.pool); err != nil {
 		return nil, err
 	}
-	return text.New("%s đã ngừng bán nên được bỏ khỏi giỏ.", strings.Join(titles, ", ")), nil
+	return msg.RemovedFromCart(strings.Join(titles, ", ")), nil
 }
 
 func (s *service) placeOrder(ctx context.Context, id string, in orderBody) (Order, error) {
@@ -589,7 +590,7 @@ func (s *service) placeOrder(ctx context.Context, id string, in orderBody) (Orde
 			return Order{}, err
 		}
 		if !slices.Contains(methods, in.PaymentMethod) {
-			return Order{}, conflict("Shop vừa ngừng nhận cách thanh toán này. Hãy chọn cách khác.")
+			return Order{}, conflict(msg.PaymentMethodNoLongerTaken())
 		}
 		if in.PaymentMethod == payment.Online {
 			in.PaymentMethod = s.payments.Name()
@@ -605,7 +606,7 @@ func (s *service) placeOrder(ctx context.Context, id string, in orderBody) (Orde
 			return Order{}, err
 		}
 		if !kept {
-			return Order{}, conflict("Cách giao bạn chọn không còn dùng được cho đơn này. Hãy chọn lại.")
+			return Order{}, conflict(msg.CheckoutDeliveryUnavailable())
 		}
 	}
 	// Ordering twice, for example with two taps, gives the same order.

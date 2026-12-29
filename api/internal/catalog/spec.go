@@ -3,7 +3,6 @@ package catalog
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Spec is something that customers can read about products but don't choose,
@@ -162,7 +162,7 @@ func registerSpecs(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 func unfit(err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.TableName == "product_spec" {
-		return rest.Invalid("type", "Đã có sản phẩm điền thông số này, và nội dung đó không hợp với kiểu mới.")
+		return rest.Invalid("type", msg.SpecTypeDoesntFit())
 	}
 	return err
 }
@@ -206,7 +206,7 @@ func saveTemplate(ctx context.Context, tx pgx.Tx, categoryID int64, groups *[]Sp
 	for _, g := range *groups {
 		name := strings.TrimSpace(g.Name)
 		if names[name] {
-			return rest.Invalid("groups", "Hai nhóm trùng tên.")
+			return rest.Invalid("groups", msg.SpecGroupNameTwice())
 		}
 		names[name] = true
 		for _, s := range g.Specs {
@@ -232,7 +232,7 @@ func saveSpecs(ctx context.Context, tx pgx.Tx, productID int64, specs []ProductS
 		var kind, name string
 		err := tx.QueryRow(ctx, `SELECT type, name FROM spec WHERE id = $1`, s.ID).Scan(&kind, &name)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return rest.Invalid("specs", "Một thông số không còn nữa. Tải lại trang rồi thử lại.")
+			return rest.Invalid("specs", msg.SpecIsGone())
 		}
 		if err != nil {
 			return err
@@ -249,7 +249,7 @@ func saveSpecs(ctx context.Context, tx pgx.Tx, productID int64, specs []ProductS
 			continue
 		}
 		if !filled[kind] || others > 1 || kind == "choice" && len(s.ValueIDs) > 1 {
-			return rest.Invalid("specs", fmt.Sprintf("Kiểu của thông số %s vừa thay đổi. Tải lại trang rồi thử lại.", name))
+			return rest.Invalid("specs", msg.SpecTypeChanged(name))
 		}
 		if kind != "choice" && kind != "choices" {
 			if _, err := tx.Exec(ctx, `INSERT INTO product_spec (product_id, spec_id, type, text, number, yes) VALUES ($1, $2, $3, nullif($4, ''), $5, $6)`,
@@ -264,7 +264,7 @@ func saveSpecs(ctx context.Context, tx pgx.Tx, productID int64, specs []ProductS
 			return err
 		}
 		if added.RowsAffected() != int64(len(s.ValueIDs)) {
-			return rest.Invalid("specs", fmt.Sprintf("Một giá trị của thông số %s không còn nữa. Tải lại trang rồi thử lại.", name))
+			return rest.Invalid("specs", msg.SpecValueIsGone(name))
 		}
 	}
 	return nil

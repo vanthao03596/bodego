@@ -4,11 +4,11 @@ import { z } from 'zod'
 import { appConfig } from '../../config/app'
 import { http } from '../../lib/api/http'
 import { createSettings } from '../../lib/crud/settings'
-import { formatCountry, formatCurrency, lowerFirst } from '../../lib/format'
+import { formatCountry, formatCurrency, formatLanguage, lowerFirst } from '../../lib/format'
 import { loadPhoneNumbers } from '../../lib/phone'
 import { applyRegion, dateFormats, timeFormats } from '../../lib/region'
 import type { DateFormat, Region, TimeFormat } from '../../lib/region'
-import { language as own, languages, m } from '../../lib/text'
+import { forEachLanguage, language as own, languages, m } from '../../lib/text'
 import type { Language } from '../../lib/text'
 
 /** What the form asks for. */
@@ -78,10 +78,7 @@ export const currencyOptions = (countries: ReadonlyArray<Country>) =>
     .map((value) => ({ value, label: formatCurrency(value) }))
     .sort(byLabel)
 
-export const languageLabels: Record<Language, string> = {
-  vi: m.vietnamese(),
-  en: m.regional_english(),
-}
+export const languageLabels = forEachLanguage((one) => formatLanguage(one))
 export const languageOptions = languages.map((value) => ({ value, label: languageLabels[value] }))
 /** Inside a sentence: "tiếng Anh", but "English". */
 export const languageInText = (language: Language) =>

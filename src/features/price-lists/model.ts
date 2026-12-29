@@ -71,7 +71,7 @@ const idField = z.string().transform((text) => Number(text) || null)
 export const minQtyField = wholeField(1, 1_000_000)
 
 export const priceListFormSchema = z.object({
-  name: z.string().trim().min(1, m.enter_name()).max(200, m.enter_up_to_200_characters()),
+  name: z.string().trim().min(1, m.enter_name()).max(200),
   adjustmentBps: percentField,
   assignments: z.array(
     z.object({ channelId: idField, groupId: idField, priority: wholeField(1, 1000) }),

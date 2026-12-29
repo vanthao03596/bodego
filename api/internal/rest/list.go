@@ -4,9 +4,10 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"net/http"
 
-	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // ByText sorts a text column as Vietnamese does: "Áo" before "Bóp", "Đầm" after "Dép".
@@ -63,7 +64,7 @@ func Find[T any](ctx context.Context, db DB, q ListQuery, list List) (Page[T], e
 	page := Page[T]{Page: q.Page, PageSize: q.PageSize}
 	column, ok := list.Sorts[q.Sort]
 	if !ok {
-		return page, huma.Error422UnprocessableEntity(fmt.Sprintf("Không sắp xếp được danh sách theo %s", q.Sort))
+		return page, Refuse(http.StatusUnprocessableEntity, msg.CantSortBy(q.Sort))
 	}
 	dir := "ASC"
 	if q.Dir == "desc" {

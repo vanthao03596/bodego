@@ -18,7 +18,7 @@ export type Color = z.infer<typeof colorSchema>
 
 export const colorFormSchema = z
   .object({
-    name: z.string().trim().min(1, m.enter_name()).max(100, m.enter_up_to_100_characters()),
+    name: z.string().trim().min(1, m.enter_name()).max(100),
     hex: z.string(),
     two: z.boolean(),
     hex2: z.string(),

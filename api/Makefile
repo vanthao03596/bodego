@@ -43,8 +43,9 @@ lint: ## Run the linters
 vuln: ## Look for known vulnerabilities
 	$(VULN) ./...
 
-generate: ## Regenerate internal/dbgen after changing db/
+generate: ## Regenerate internal/dbgen and internal/text/msg, after changing db/ or messages/
 	$(SQLC) generate
+	go generate ./internal/text
 
 image: ## Build the production image
 	docker build $(BUILD_FLAGS) -t shop-admin -f Dockerfile ..

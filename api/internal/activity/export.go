@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // maxExported is how many rows one file can have.
@@ -23,7 +24,7 @@ func List[I, T any, P interface {
 	rest.Handle(api, http.MethodGet, path, summary, find, access)
 	rest.Handle(api, http.MethodGet, path+"/export", summary+", all rows at once for a file", func(ctx context.Context, in *I) (*rest.Output[rest.Page[T]], error) {
 		if !auth.Can(ctx, auth.Export) {
-			return nil, huma.Error403Forbidden("Vai trò của bạn không được xuất file.")
+			return nil, rest.Forbidden(msg.RoleCantExport())
 		}
 		P(in).Everything(maxExported)
 		out, err := find(ctx, in)

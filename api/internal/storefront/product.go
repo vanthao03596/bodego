@@ -33,7 +33,7 @@ type Delivery struct {
 // Shop is what every page shows, such as the menu.
 type Shop struct {
 	Country        string        `json:"country" doc:"ISO 3166-1, where the shop is."`
-	Language       text.Language `json:"language" enum:"vi,en" doc:"What it talks to its customers in."`
+	Language       text.Language `json:"language" doc:"What it talks to its customers in."`
 	Locale         string        `json:"locale" doc:"How that country writes numbers, as a language tag."`
 	Currency       string        `json:"currency"`
 	CurrencyDigits int           `json:"currencyDigits" doc:"How many decimals an amount has. The API counts in the smallest unit."`

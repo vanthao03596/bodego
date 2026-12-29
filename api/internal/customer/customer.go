@@ -17,6 +17,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Row is a customer in the list.
@@ -112,7 +113,7 @@ func NormalizePhone(ctx context.Context, db rest.DB, text string) (string, error
 	}
 	number, problem := phone.Normalize(text, shop)
 	if problem != nil {
-		return "", rest.Invalid("phone", problem.Error())
+		return "", rest.Invalid("phone", problem)
 	}
 	return number, nil
 }
@@ -131,7 +132,7 @@ func TidyContact(ctx context.Context, db rest.DB, email, phone *rest.Field[strin
 	}
 	email.Value = strings.ToLower(email.Value)
 	if !email.Null && !ValidEmail(email.Value) {
-		return rest.Invalid("email", "Nhập địa chỉ email hợp lệ.")
+		return rest.Invalid("email", msg.EnterValidEmail())
 	}
 	phone.Value, err = NormalizePhone(ctx, db, phone.Value)
 	return err
@@ -188,7 +189,7 @@ func reachable(ctx context.Context, tx pgx.Tx, id int64) error {
 	var ok bool
 	err := tx.QueryRow(ctx, `SELECT num_nonnulls(first_name, last_name, email, phone) > 0 FROM customer WHERE id = $1`, id).Scan(&ok)
 	if err == nil && !ok {
-		return rest.Invalid("firstName", "Nhập tên, email hoặc số điện thoại.")
+		return rest.Invalid("firstName", msg.EnterNameEmailOrPhone())
 	}
 	return err
 }

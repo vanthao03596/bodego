@@ -3,9 +3,26 @@ import { useEffect, useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import type { FieldValues, Path } from 'react-hook-form'
-import type { z } from 'zod'
+import { z } from 'zod'
 
 import { ApiError } from './api/errors'
+import { counted } from './format'
+import { m } from './text'
+
+/**
+ * What forms say where a schema has no words of its own, so that `.max(100)` and `z.email()` need
+ * none. Zod's own are for developers. A schema that gives a check a message keeps that one.
+ */
+z.config({
+  customError: (issue) => {
+    if (issue.code === 'too_big' && issue.origin === 'string') {
+      return m.enter_up_to_characters({ max: counted(Number(issue.maximum)) })
+    }
+    if (issue.code === 'invalid_format' && issue.format === 'email') {
+      return m.enter_valid_email_address()
+    }
+  },
+})
 
 interface UseZodFormOptions<TInput extends FieldValues, TOutput, TRecord> {
   schema: z.ZodType<TOutput, TInput>

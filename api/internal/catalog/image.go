@@ -17,6 +17,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/httpapi"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // maxImageBytes is far above what the panel sends: it makes photos smaller first.
@@ -43,7 +44,7 @@ func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *
 		// What the bytes are counts, not what the request says they are.
 		kind := http.DetectContentType(in.RawBody)
 		if !slices.Contains(imageTypes, kind) {
-			return nil, huma.Error415UnsupportedMediaType("Dùng ảnh JPEG, PNG, WebP hoặc GIF.")
+			return nil, rest.Refuse(http.StatusUnsupportedMediaType, msg.WrongImageType())
 		}
 		var out stored
 		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
@@ -66,7 +67,7 @@ func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *
 	mux.HandleFunc("GET /images/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, err := uuid.Parse(r.PathValue("id"))
 		if err != nil {
-			httpapi.WriteProblem(w, http.StatusNotFound, "Không tìm thấy.")
+			httpapi.WriteProblem(w, http.StatusNotFound, "")
 			return
 		}
 		cache := "public, max-age=31536000, immutable"
@@ -89,7 +90,7 @@ func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *
 		}
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			httpapi.WriteProblem(w, http.StatusNotFound, "Không tìm thấy.")
+			httpapi.WriteProblem(w, http.StatusNotFound, "")
 			return
 		case r.Context().Err() != nil: // The client has left.
 			return

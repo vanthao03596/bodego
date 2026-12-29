@@ -29,7 +29,7 @@ const categorySchema = z.object({
 export type Category = z.infer<typeof categorySchema>
 
 export const categoryFormSchema = z.object({
-  name: z.string().trim().min(1, m.enter_name()).max(100, m.enter_up_to_100_characters()),
+  name: z.string().trim().min(1, m.enter_name()).max(100),
 })
 type CategoryInput = z.output<typeof categoryFormSchema> & { groups?: Array<SpecGroup> }
 

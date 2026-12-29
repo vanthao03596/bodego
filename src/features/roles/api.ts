@@ -16,8 +16,8 @@ const roleSchema = z.object({
 export type Role = z.infer<typeof roleSchema>
 
 export const roleInputSchema = z.object({
-  name: z.string().trim().min(1, m.enter_name()).max(80, m.enter_up_to_80_characters()),
-  description: z.string().trim().max(300, m.roles_enter_up_to_300_characters()),
+  name: z.string().trim().min(1, m.enter_name()).max(80),
+  description: z.string().trim().max(300),
   permissions: z.array(z.string()),
 })
 export type RoleInput = z.output<typeof roleInputSchema>

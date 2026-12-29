@@ -1,9 +1,11 @@
 package text
 
 import (
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -20,123 +22,150 @@ var unread = []string{"demo", "pricing", "store"}
 // understood are what staff may write in a file, not something that the code says.
 var understood = []string{"có", "không", "màu", "màu sắc"}
 
-var (
-	accents = regexp.MustCompile(`[À-ỹ]`)
-	said    = regexp.MustCompile(`Say "([^"]+)"`)
-	verbs   = regexp.MustCompile(`%(\[\d+\])?[a-z]`)
-)
+var accents = regexp.MustCompile(`[À-ỹ]`)
 
-// words finds what the code says: every literal with Vietnamese letters, and the ones without that are in known.
-func words(t *testing.T, known map[string]string) map[string]string {
+// sources has the code and the templates of the other packages.
+func sources(t *testing.T) map[string]string {
 	t.Helper()
-	found := map[string]string{}
-	packages, err := os.ReadDir("..")
+	files, err := filepath.Glob("../*/*")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range packages {
-		if slices.Contains(unread, p.Name()) {
+	found := map[string]string{}
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") || !slices.Contains([]string{".go", ".html", ".txt"}, filepath.Ext(file)) {
 			continue
 		}
-		files, err := filepath.Glob("../" + p.Name() + "/*")
+		code, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, file := range files {
-			add := func(text string) {
-				if _, ok := known[text]; (ok || accents.MatchString(text)) && !slices.Contains(understood, text) {
-					found[text] = file
-				}
-			}
-			switch filepath.Ext(file) {
-			case ".go":
-				if strings.HasSuffix(file, "_test.go") {
-					continue
-				}
-				parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
-				if err != nil {
-					t.Fatal(err)
-				}
-				ast.Inspect(parsed, func(n ast.Node) bool {
-					if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-						text, _ := strconv.Unquote(lit.Value)
-						add(text)
-					}
-					return true
-				})
-			case ".html", ".txt":
-				page, err := os.ReadFile(file)
-				if err != nil {
-					t.Fatal(err)
-				}
-				for _, match := range said.FindAllStringSubmatch(string(page), -1) {
-					add(match[1])
-				}
-				if left := said.ReplaceAllString(string(page), ""); accents.MatchString(left) {
-					t.Errorf("%s says something in Vietnamese without Say", file)
-				}
-			}
-		}
+		found[file] = string(code)
 	}
 	return found
 }
 
-// Nothing may stay in Vietnamese for customers or staff who read another language.
-func TestEverythingIsTranslated(t *testing.T) {
-	for language, translated := range others {
-		found := words(t, translated)
-		for vietnamese, file := range found {
-			if translated[vietnamese] == "" {
-				t.Errorf("%s.json lacks %q from %s", language, vietnamese, file)
-			}
+// What people read has to be a message. The compiler sees to that for errors, but not for everything.
+func TestNoCodeHasATextOfItsOwn(t *testing.T) {
+	for file, code := range sources(t) {
+		if slices.Contains(unread, filepath.Base(filepath.Dir(file))) {
+			continue
 		}
-		for vietnamese, own := range translated {
-			if found[vietnamese] == "" {
-				t.Errorf("%s.json has %q, which nothing says anymore", language, vietnamese)
+		if filepath.Ext(file) != ".go" {
+			if accents.MatchString(code) {
+				t.Errorf("%s says something in Vietnamese by itself", file)
 			}
-			a, b := verbs.FindAllString(vietnamese, -1), verbs.FindAllString(own, -1)
-			if len(a) != len(b) {
-				t.Errorf("%s.json: %q and %q don't take the same", language, vietnamese, own)
-			}
+			continue
 		}
-	}
-}
-
-func TestSay(t *testing.T) {
-	m := New("Chỉ còn %d chiếc.", 3)
-	if m.Error() != "Chỉ còn 3 chiếc." || m.In(Vietnamese) != m.Error() || m.In(English) != "Only 3 left." {
-		t.Error(m, m.In(English))
-	}
-	if got := English.Say("Chưa ai dịch %s", "100%"); got != "Chưa ai dịch 100%" {
-		t.Error(got)
-	}
-}
-
-// Every sentence with verbs is found again once it's finished, whatever other sentences look like it.
-func TestTranslate(t *testing.T) {
-	for language, words := range others {
-		for vietnamese := range words {
-			var args []any
-			for i, v := range verbs.FindAllString(vietnamese, -1) {
-				switch {
-				case strings.HasSuffix(v, "d"):
-					args = append(args, 7*(i+1))
-				case i == 0:
-					args = append(args, "1.200")
-				default:
-					args = append(args, "Áo thun, đỏ")
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, code, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(parsed, func(n ast.Node) bool {
+			if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+				if words, _ := strconv.Unquote(lit.Value); accents.MatchString(words) && !slices.Contains(understood, words) {
+					t.Errorf("%s says %q by itself", file, words)
 				}
 			}
-			said, want := Vietnamese.Say(vietnamese, args...), language.Say(vietnamese, args...)
-			if got := language.Translate(said); got != want {
-				t.Errorf("%q is %q instead of %q", said, got, want)
+			return true
+		})
+	}
+}
+
+// `inlang check` finds what a language lacks. These two it can't see: messages that nothing says, and templates
+// that say one that doesn't exist, or without one of its values.
+func TestMessagesAreUsed(t *testing.T) {
+	used := map[string]bool{}
+	says := regexp.MustCompile(`Say "(\w+)"((?: "\w+" [$.\w]+)*)`)
+	name := regexp.MustCompile(` "(\w+)"`)
+	names := regexp.MustCompile(`\bmsg\.(\w+)|"(\w+)[" ]`)
+	for file, code := range sources(t) {
+		for _, name := range names.FindAllStringSubmatch(code, -1) {
+			used[name[1]+name[2]] = true
+		}
+		if filepath.Ext(file) == ".go" {
+			continue
+		}
+		for _, said := range says.FindAllStringSubmatch(code, -1) {
+			m := New(said[1])
+			for _, value := range name.FindAllStringSubmatch(said[2], -1) {
+				m.values[value[1]] = "x"
 			}
-			if got := Vietnamese.Translate(said); got != said {
-				t.Error(got)
+			if got := m.In(Vietnamese); got == m.name || strings.Contains(got, "nil") {
+				t.Errorf("%s: %q says %s", file, said[0], got)
 			}
 		}
 	}
-	if got := English.Translate("Chưa ai dịch 100%"); got != "Chưa ai dịch 100%" {
+	functions, err := os.ReadFile("msg/msg.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range regexp.MustCompile(`func (\w+)\([^{]*\{\s*return text\.New\("(\w+)"`).FindAllStringSubmatch(string(functions), -1) {
+		if !used[f[1]] && !used[f[2]] {
+			t.Errorf("nothing says %s", f[2])
+		}
+	}
+}
+
+// `inlang check` only compares the languages in its settings.
+func TestInlangKnowsEveryLanguage(t *testing.T) {
+	file, err := os.ReadFile("../../project.inlang/settings.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings struct{ Locales []Language }
+	if err := json.Unmarshal(file, &settings); err != nil {
+		t.Fatal(err)
+	}
+	if ours, theirs := slices.Sorted(maps.Keys(catalogs)), slices.Sorted(slices.Values(settings.Locales)); !slices.Equal(ours, theirs) {
+		t.Errorf("there are messages in %v, but project.inlang/settings.json has %v", ours, theirs)
+	}
+}
+
+func TestIn(t *testing.T) {
+	for _, c := range []struct {
+		message             *Message
+		vietnamese, english string
+	}{
+		{New("only_left", "count", 3), "Chỉ còn 3 chiếc.", "Only 3 left."},
+		{New("location_has_only", "count", Count(1)), "Ở đó chỉ còn 1.", "There is only 1 left there."},
+		{New("location_has_only", "count", Count(1200)), "Ở đó chỉ còn 1.200.", "There are only 1,200 left there."},
+		{New("code_removed", "code", "{code}$1"), "Đã bỏ mã {code}$1.", "The code {code}$1 was removed."},
+		{New("address_is_wrong", "problem", New("enter_city")), "Địa chỉ chưa đúng. Nhập thành phố.", "The address isn't right. Enter the city."},
+		{New("nope"), "nope", "nope"},
+	} {
+		if got := c.message.In(Vietnamese); got != c.vietnamese || c.message.Error() != got || c.message.In("xx") != got {
+			t.Errorf("%q instead of %q", got, c.vietnamese)
+		}
+		if got := c.message.In(English); got != c.english {
+			t.Errorf("%q instead of %q", got, c.english)
+		}
+	}
+}
+
+func TestParse(t *testing.T) {
+	for written, want := range map[string]string{
+		"cart_is_empty":                       "Your cart is empty.",
+		"enter_at_least_characters min=1":     "Enter at least 1 character.",
+		"must_be_at_most max=1e+06":           "This can't be more than 1,000,000.",
+		"must_be_at_least min=0.5":            "This has to be 0.5 or more.",
+		"must_be_one_of values=a, b=c":        `This has to be one of "a, b=c".`,
+		"request body is required":            "",
+		"nope":                                "",
+		"expected string to be RFC 3339 date": "",
+	} {
+		m := Parse(written)
+		if m == nil && want == "" {
+			continue
+		}
+		if m == nil || m.In(English) != want {
+			t.Errorf("%q is %v instead of %q", written, m, want)
+		}
+	}
+}
+
+func TestBetween(t *testing.T) {
+	if got := Between(Vietnamese, English, "Đỏ") + Between(English, Vietnamese, "Red") + Between(Vietnamese, English, "Đỏ tía"); got != "RedĐỏ" {
 		t.Error(got)
 	}
 }

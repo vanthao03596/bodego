@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"net/http"
 	"strings"
@@ -20,6 +19,8 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Once is part of every operation that must not happen twice. The page makes a
@@ -110,12 +111,12 @@ type NewItem struct {
 
 // Details are the parts of a placed order that can be corrected.
 type Details struct {
-	Email           rest.Field[string] `json:"email,omitzero" maxLength:"200"`
-	Phone           rest.Field[string] `json:"phone,omitzero" maxLength:"30"`
-	Note            rest.Field[string] `json:"note,omitzero" maxLength:"1000"`
-	Language        rest.Field[string] `json:"language,omitzero" enum:"vi,en" doc:"What the customer reads. The emails and the page to pay are in it from now on."`
-	ShippingAddress *address.Address   `json:"shippingAddress,omitempty"`
-	BillingAddress  *address.Address   `json:"billingAddress,omitempty"`
+	Email           rest.Field[string]        `json:"email,omitzero" maxLength:"200"`
+	Phone           rest.Field[string]        `json:"phone,omitzero" maxLength:"30"`
+	Note            rest.Field[string]        `json:"note,omitzero" maxLength:"1000"`
+	Language        rest.Field[text.Language] `json:"language,omitzero" doc:"What the customer reads. The emails and the page to pay are in it from now on."`
+	ShippingAddress *address.Address          `json:"shippingAddress,omitempty"`
+	BillingAddress  *address.Address          `json:"billingAddress,omitempty"`
 }
 
 // Tracking corrects the shipping details of a parcel.
@@ -452,7 +453,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 	})
 	onReturn(h, api, "/receipts", "Receive returned products", func(ctx context.Context, id, actor int64, in Receipt) error {
 		if in.Refund > 0 && !auth.Can(ctx, auth.OrdersRefund) {
-			return huma.Error403Forbidden("Vai trò của bạn không được hoàn tiền. Hãy nhận hàng trước rồi nhờ người có quyền hoàn tiền.")
+			return rest.Forbidden(msg.RoleCantRefund())
 		}
 		receipt := in.forStore(id)
 		receipt.Refund = in.Refund
@@ -512,13 +513,13 @@ func (h handlers) sayMost(ctx context.Context, order int64, err error) error {
 	}
 	var most struct{ Due, Refundable int64 }
 	_ = json.Unmarshal([]byte(business.Detail), &most)
-	var message string
+	var message func(amount any) *text.Message
 	var amount int64
 	switch business.Code {
 	case "AMOUNT_EXCEEDS_BALANCE":
-		message, amount = "Khách chỉ còn nợ %s.", most.Due
+		message, amount = msg.AmountExceedsBalance, most.Due
 	case "AMOUNT_EXCEEDS_PAID":
-		message, amount = "Chỉ hoàn được tối đa %s.", most.Refundable
+		message, amount = msg.AmountExceedsPaid, most.Refundable
 	default:
 		return err
 	}
@@ -526,7 +527,7 @@ func (h handlers) sayMost(ctx context.Context, order int64, err error) error {
 	if err := h.pool.QueryRow(ctx, `SELECT o.currency, r.country FROM orders o, regional_setting r WHERE o.id = $1`, order).Scan(&currency, &here); err != nil {
 		return err
 	}
-	return rest.Invalid("amount", fmt.Sprintf(message, country.Money(amount, currency, here)))
+	return rest.Invalid("amount", message(country.Money(amount, currency, here)))
 }
 
 // belongs returns pgx.ErrNoRows unless the part of an order named in a request

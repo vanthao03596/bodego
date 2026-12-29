@@ -6,6 +6,7 @@ import (
 
 	"github.com/vanthao03596/bodego/api/internal/clock"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // maxDays keeps a period from overlapping with the year before it by more than a day.
@@ -52,22 +53,22 @@ func (c Choice) period(now time.Time) (period, error) {
 	if c.From != "" {
 		var err error
 		if p.first, err = time.ParseInLocation(time.DateOnly, c.From, now.Location()); err != nil {
-			return p, rest.Invalid("from", "Ngày không hợp lệ.")
+			return p, rest.Invalid("from", msg.InvalidDate())
 		}
 		if c.To != "" {
 			to, err := time.ParseInLocation(time.DateOnly, c.To, now.Location())
 			if err != nil {
-				return p, rest.Invalid("to", "Ngày không hợp lệ.")
+				return p, rest.Invalid("to", msg.InvalidDate())
 			}
 			if to.Before(today) {
 				p.last = to
 			}
 		}
 		if p.first.After(p.last) {
-			return p, rest.Invalid("from", "Ngày bắt đầu phải trước ngày kết thúc và không sau hôm nay.")
+			return p, rest.Invalid("from", msg.PeriodStartsTooLate())
 		}
 		if daysFrom(p.first, p.last) >= maxDays {
-			return p, rest.Invalid("from", "Chọn tối đa một năm.")
+			return p, rest.Invalid("from", msg.PeriodTooLong())
 		}
 	} else {
 		switch c.Range {

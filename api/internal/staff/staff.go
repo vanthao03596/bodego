@@ -12,6 +12,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Member is someone on the staff list.
@@ -86,7 +87,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 
 	rest.Handle(api, http.MethodDelete, "/v1/users/{id}", "Remove a staff member", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		if in.ID == auth.User(ctx).ID {
-			return nil, rest.Conflict("Bạn không thể tự xóa mình. Hãy nhờ quản trị viên khác.")
+			return nil, rest.Conflict(msg.CantDeleteYourself())
 		}
 		return activity.Delete(ctx, pool, "users", in.ID, func(tx pgx.Tx) error {
 			if err := rest.Changed(tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, in.ID)); err != nil {
@@ -127,7 +128,7 @@ func keepAnAdmin(ctx context.Context, tx pgx.Tx) error {
 	var left bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users u JOIN staff_role r ON r.id = u.role_id WHERE r.is_admin AND u.status = 'active')`).Scan(&left)
 	if err == nil && !left {
-		return rest.Conflict("Cần có ít nhất một quản trị viên đang hoạt động.")
+		return rest.Conflict(msg.NeedsAnAdmin())
 	}
 	return err
 }

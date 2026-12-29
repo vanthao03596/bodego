@@ -15,6 +15,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Row is a discount in the list.
@@ -168,7 +169,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in Fields) error {
 		for _, code := range *in.Codes {
 			code = strings.TrimSpace(code)
 			if code == "" || len(code) > 60 || strings.ContainsAny(code, " \t\n") {
-				return rest.Invalid("codes", "Mã không được có khoảng trắng và dài tối đa 60 ký tự.")
+				return rest.Invalid("codes", msg.DiscountCodeIsWrong())
 			}
 			if key := strings.ToLower(code); !seen[key] {
 				seen[key] = true
@@ -218,17 +219,17 @@ func check(ctx context.Context, tx pgx.Tx, id int64) error {
 	}
 	switch {
 	case d.Method == "code" && len(d.Codes) == 0:
-		return rest.Invalid("codes", "Thêm ít nhất một mã.")
+		return rest.Invalid("codes", msg.AddACode())
 	case d.Method == "automatic" && len(d.Codes) > 0:
-		return rest.Invalid("codes", "Khuyến mãi tự động không có mã.")
+		return rest.Invalid("codes", msg.AutomaticDiscountHasCode())
 	case d.Kind != "free_shipping" && d.Value == 0:
-		return rest.Invalid("value", "Nhập mức giảm.")
+		return rest.Invalid("value", msg.EnterDiscount())
 	case d.Kind == "buy_x_get_y" && (d.BuysQuantity == nil || d.GetsQuantity == nil):
-		return rest.Invalid("buysQuantity", "Nhập số lượng phải mua và số lượng được nhận.")
+		return rest.Invalid("buysQuantity", msg.EnterBuyAndGetQuantities())
 	case d.Kind == "buy_x_get_y" && !d.BuysAll && len(d.Buys) == 0:
-		return rest.Invalid("buys", "Chọn sản phẩm khách phải mua.")
+		return rest.Invalid("buys", msg.ChooseProductsToBuy())
 	case (d.Kind == "buy_x_get_y" || d.Kind == "amount_off_products") && !d.GetsAll && len(d.Gets) == 0:
-		return rest.Invalid("gets", "Chọn sản phẩm được giảm giá.")
+		return rest.Invalid("gets", msg.ChooseProductsToDiscount())
 	}
 	if d.Method == "automatic" && d.Status != "expired" {
 		var others int
@@ -236,7 +237,7 @@ func check(ctx context.Context, tx pgx.Tx, id int64) error {
 			return err
 		}
 		if others >= store.MaxAutomatic {
-			return rest.Invalid("method", "Đã có 25 khuyến mãi tự động. Hãy kết thúc bớt một khuyến mãi trước.")
+			return rest.Invalid("method", msg.TooManyAutomaticDiscounts())
 		}
 	}
 	return nil

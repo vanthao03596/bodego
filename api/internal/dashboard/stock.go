@@ -10,6 +10,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/inventory"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // StockNumbers are the units that a location has, whether they are for sale, for
@@ -83,11 +84,11 @@ type StockHealthReport struct {
 // canSeeStock is on top of the permission to see reports.
 func canSeeStock(ctx context.Context, sort string) (costs bool, err error) {
 	if !auth.Can(ctx, auth.InventoryView) {
-		return false, huma.Error403Forbidden("Vai trò của bạn không được xem tồn kho.")
+		return false, rest.Forbidden(msg.RoleCantSeeStock())
 	}
 	costs = auth.Can(ctx, auth.CostsView)
 	if !costs && sort == "value" {
-		return false, huma.Error403Forbidden("Vai trò của bạn không được xem giá vốn.")
+		return false, rest.Forbidden(msg.RoleCantSeeCosts())
 	}
 	return costs, nil
 }

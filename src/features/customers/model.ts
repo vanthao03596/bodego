@@ -102,7 +102,7 @@ export const customerName = (customer: Customer) =>
 export const phoneFormSchema = z
   .string()
   .trim()
-  .max(30, m.enter_up_to_30_characters())
+  .max(30)
   .refine((phone) => !phone || isPhone(phone, shopCountry()), {
     error: () => m.customers_enter_phone_number_such_as({ example: phoneExample(shopCountry()) }),
   })
@@ -201,9 +201,9 @@ const addressKeys = addressFields.keyof().options
 const nullIfEmpty = (text: string) => text || null
 
 export const customerFormSchema = z.object({
-  firstName: z.string().trim().max(100, m.enter_up_to_100_characters()).transform(nullIfEmpty),
-  lastName: z.string().trim().max(100, m.enter_up_to_100_characters()).transform(nullIfEmpty),
-  email: z.union([z.literal(''), z.email(m.enter_valid_email_address())]).transform(nullIfEmpty),
+  firstName: z.string().trim().max(100).transform(nullIfEmpty),
+  lastName: z.string().trim().max(100).transform(nullIfEmpty),
+  email: z.union([z.literal(''), z.email()]).transform(nullIfEmpty),
   phone: phoneFormSchema.transform(nullIfEmpty),
   state: z.enum(customerStates),
   acceptsMarketing: z.boolean(),
@@ -238,7 +238,7 @@ export const groupSchema = z.object({
 export type CustomerGroup = z.infer<typeof groupSchema>
 
 export const groupFormSchema = z.object({
-  name: z.string().trim().min(1, m.enter_name()).max(80, m.enter_up_to_80_characters()),
+  name: z.string().trim().min(1, m.enter_name()).max(80),
   minOrders: optionalWhole(),
 })
 export type GroupInput = z.output<typeof groupFormSchema>

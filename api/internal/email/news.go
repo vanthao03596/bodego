@@ -14,6 +14,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 	"github.com/vanthao03596/bodego/api/internal/translation"
 )
 
@@ -78,16 +79,18 @@ func (w *Worker) write(ctx context.Context, n news) (l *letter, err error) {
 	if err != nil || l == nil {
 		return nil, err
 	}
-	page := func(vietnamese string) string { return w.config.WebURL + n.Language.Page(n.ShopLanguage, vietnamese) }
+	page := func(path string) string { return w.config.WebURL + n.Language.Page(n.ShopLanguage, path) }
 	l.Language, l.Shop, l.WebURL, l.CanReply = n.Language, w.config.From.Name, page(""), w.config.ReplyTo != nil
 	switch {
 	case n.PageID != nil:
-		l.OrderURL = page("/don-hang/") + n.PageID.String()
+		l.OrderURL = page(n.say(msg.PageOrder())) + n.PageID.String()
 	case n.HasPhone: // They're asked for it there.
-		l.OrderURL = page("/tra-cuu-don?ma=") + url.QueryEscape(strings.TrimPrefix(n.Number, "#"))
+		l.OrderURL = page(n.say(msg.PageTrackOrder())) + url.QueryEscape(strings.TrimPrefix(n.Number, "#"))
 	}
 	return l, nil
 }
+
+func (n news) say(m *text.Message) string { return m.In(n.Language) }
 
 func (n news) money(amount int64) string { return country.Money(amount, n.Currency, n.Country) }
 
@@ -125,7 +128,7 @@ func (w *Worker) translate(ctx context.Context, n news, delivery *string, lists 
 func (w *Worker) list(n news, products []product, prices bool) []item {
 	items := make([]item, len(products))
 	for i, p := range products {
-		items[i] = item{Title: p.Title, Detail: join(". ", p.VariantTitle, n.Language.Say("Số lượng %d", p.Quantity))}
+		items[i] = item{Title: p.Title, Detail: join(". ", p.VariantTitle, n.say(msg.EmailQuantity(p.Quantity)))}
 		if prices {
 			items[i].Amount = n.money(p.Amount)
 		}
@@ -168,55 +171,55 @@ func (w *Worker) writePlaced(ctx context.Context, n news) (*letter, error) {
 		return nil, err
 	}
 
-	say := n.Language.Say
+	say := n.say
 	l := &letter{
-		Subject: say("Đã nhận đơn %s", n.Number),
+		Subject: say(msg.EmailOrderReceived(n.Number)),
 		Lists:   []list{{Items: w.list(n, products, true)}},
 	}
-	thanks := []string{say("Cảm ơn bạn đã đặt hàng.")}
+	thanks := []string{say(msg.EmailThanks())}
 	var deadline string
 	arrival := when.arrival(o.CreatedAt, o.MinDays, o.MaxDays)
 	switch {
 	case n.Due == 0 && n.Online:
-		thanks = append(thanks, say("Shop đã nhận được tiền."))
+		thanks = append(thanks, say(msg.EmailPaymentReceived()))
 	case n.Due == 0:
 	case n.PaymentMethod == "bank_transfer":
-		l.Subject = say("Đơn %s đang chờ chuyển khoản", n.Number)
-		thanks = append(thanks, say("Bạn chuyển khoản %s để shop gửi hàng.", n.money(n.Due)))
+		l.Subject = say(msg.EmailOrderAwaitsTransfer(n.Number))
+		thanks = append(thanks, say(msg.EmailPleaseTransfer(n.money(n.Due))))
 		switch {
 		case n.PageID == nil:
 		case n.Currency == "VND":
-			thanks = append(thanks, say("Mã QR có sẵn số tiền và nội dung ở trang đơn hàng."))
+			thanks = append(thanks, say(msg.EmailQrCodeOnPage()))
 		default: // VietQR is for đồng.
-			thanks = append(thanks, say("Trang đơn hàng có cách chuyển và nội dung cần ghi."))
+			thanks = append(thanks, say(msg.EmailReferenceOnPage()))
 		}
 		if n.UnpaidSince != nil && w.config.PayWithin > 0 {
-			deadline = say("Hãy chuyển trước %s. Sau lúc đó, đơn chưa trả tiền sẽ tự huỷ.", when.moment(n.UnpaidSince.Add(w.config.PayWithin)))
+			deadline = say(msg.EmailPayBefore(when.moment(n.UnpaidSince.Add(w.config.PayWithin))))
 		}
 		arrival = "" // It only ships once the money is there.
 	case n.PaymentMethod == "cod":
-		thanks = append(thanks, say("Bạn trả %s cho người giao khi nhận hàng.", n.money(n.Due)))
+		thanks = append(thanks, say(msg.EmailPayCourier(n.money(n.Due))))
 	default:
-		thanks = append(thanks, say("Đơn còn %s chưa trả.", n.money(n.Due)))
+		thanks = append(thanks, say(msg.EmailStillToPay(n.money(n.Due))))
 	}
 	l.Text = append(l.Text, strings.Join(thanks, " "))
 	if deadline != "" {
 		l.Text = append(l.Text, deadline)
 	}
 
-	l.Sums = append(l.Sums, row{Name: say("Tiền hàng"), Value: n.money(o.Subtotal)})
+	l.Sums = append(l.Sums, row{Name: say(msg.EmailSubtotal()), Value: n.money(o.Subtotal)})
 	if o.DiscountTotal > 0 {
-		l.Sums = append(l.Sums, row{Name: say("Giảm giá"), Value: "-" + n.money(o.DiscountTotal)})
+		l.Sums = append(l.Sums, row{Name: say(msg.EmailDiscount()), Value: "-" + n.money(o.DiscountTotal)})
 	}
 	if o.Shipping != "" {
-		fee := say("Miễn phí")
+		fee := say(msg.EmailFree())
 		if o.ShippingTotal > 0 {
 			fee = n.money(o.ShippingTotal)
 		}
-		l.Sums = append(l.Sums, row{Name: say("Phí ship"), Value: fee})
+		l.Sums = append(l.Sums, row{Name: say(msg.EmailDeliveryFee()), Value: fee})
 	}
 	if o.TaxTotal > 0 && !o.TaxIncluded {
-		l.Sums = append(l.Sums, row{Name: say("Thuế %s", o.TaxName), Value: n.money(o.TaxTotal)})
+		l.Sums = append(l.Sums, row{Name: say(msg.EmailTax(o.TaxName)), Value: n.money(o.TaxTotal)})
 	}
 	l.Total = n.money(o.Total)
 	if o.TaxTotal > 0 && o.TaxIncluded {
@@ -224,12 +227,12 @@ func (w *Worker) writePlaced(ctx context.Context, n news) (*letter, error) {
 	}
 
 	if o.Pickup != "" {
-		l.Facts = append(l.Facts, row{Name: say("Nhận hàng tại"), Value: o.Pickup})
+		l.Facts = append(l.Facts, row{Name: say(msg.EmailPickUpAt()), Value: o.Pickup})
 	} else if where := join(", ", o.Address.Lines()...); where != "" {
-		l.Facts = append(l.Facts, row{Name: say("Giao đến"), Value: join(", ", o.Address.FullName(), phone.Format(o.Address.Phone, n.Country), where)})
+		l.Facts = append(l.Facts, row{Name: say(msg.EmailDeliverTo()), Value: join(", ", o.Address.FullName(), phone.Format(o.Address.Phone, n.Country), where)})
 	}
 	if o.Shipping != "" {
-		l.Facts = append(l.Facts, row{Name: say("Cách giao"), Value: join(", ", o.Shipping, arrival)})
+		l.Facts = append(l.Facts, row{Name: say(msg.EmailDeliveryMethod()), Value: join(", ", o.Shipping, arrival)})
 	}
 	return l, nil
 }
@@ -261,29 +264,29 @@ func (w *Worker) writeShipped(ctx context.Context, n news) (*letter, error) {
 	if err := w.translate(ctx, n, nil, products); err != nil {
 		return nil, err
 	}
-	say := n.Language.Say
+	say := n.say
 	l := &letter{
-		Subject: say("Đơn %s đang trên đường tới bạn", n.Number),
-		Lists:   []list{{Title: say("Trong kiện này"), Items: w.list(n, products, false)}},
+		Subject: say(msg.EmailOrderSent(n.Number)),
+		Lists:   []list{{Title: say(msg.EmailInThisParcel()), Items: w.list(n, products, false)}},
 	}
 	if p.Swapped {
-		l.Subject = say("Món đổi của đơn %s đang trên đường tới bạn", n.Number)
+		l.Subject = say(msg.EmailExchangeSent(n.Number))
 	} else if p.Part {
-		l.Subject = say("Một phần đơn %s đang trên đường tới bạn", n.Number)
+		l.Subject = say(msg.EmailOrderPartlySent(n.Number))
 	}
-	sent := say("Shop vừa gửi hàng cho bạn.")
+	sent := say(msg.EmailParcelSent())
 	if p.More {
-		sent += " " + say("Những món còn lại được gửi sau, shop sẽ báo bạn lúc đó.")
+		sent += " " + say(msg.EmailRestFollows())
 	}
 	l.Text = append(l.Text, sent)
 	if n.Due > 0 && n.PaymentMethod == "cod" {
-		l.Text = append(l.Text, say("Đơn còn %s, bạn trả cho người giao khi nhận hàng.", n.money(n.Due)))
+		l.Text = append(l.Text, say(msg.EmailStillToPayCourier(n.money(n.Due))))
 	}
 	if p.Carrier != "" {
-		l.Facts = append(l.Facts, row{Name: say("Đơn vị vận chuyển"), Value: p.Carrier})
+		l.Facts = append(l.Facts, row{Name: say(msg.EmailCarrier()), Value: p.Carrier})
 	}
 	if p.TrackingNumber != "" {
-		l.Facts = append(l.Facts, row{Name: say("Mã vận đơn"), Value: p.TrackingNumber})
+		l.Facts = append(l.Facts, row{Name: say(msg.EmailTrackingNumber()), Value: p.TrackingNumber})
 	}
 	return l, nil
 }
@@ -320,38 +323,38 @@ func (w *Worker) writeReturn(ctx context.Context, n news) (*letter, error) {
 	}
 	swap := len(instead) > 0
 
-	say := n.Language.Say
-	either := func(exchange, refund string, args ...any) string {
+	say := n.say
+	either := func(exchange, refund *text.Message) string {
 		if swap {
-			return say(exchange, args...)
+			return say(exchange)
 		}
-		return say(refund, args...)
+		return say(refund)
 	}
-	l := &letter{Lists: []list{{Title: say("Gửi về"), Items: w.list(n, back, false)}}}
+	l := &letter{Lists: []list{{Title: say(msg.EmailToSendBack()), Items: w.list(n, back, false)}}}
 	if n.Type == declined {
-		l.Subject = either("Shop không nhận yêu cầu đổi hàng %s", "Shop không nhận yêu cầu trả hàng %s", n.Return)
+		l.Subject = either(msg.EmailExchangeDeclined(n.Return), msg.EmailReturnDeclined(n.Return))
 		if r.Reason != "" {
-			l.Text = append(l.Text, say("Lý do: %s", r.Reason))
+			l.Text = append(l.Text, say(msg.EmailReason(r.Reason)))
 		}
-		l.Text = append(l.Text, say("Bạn không cần gửi hàng về. Nếu có gì chưa rõ, hãy liên hệ shop."))
-		l.Lists[0].Title = either("Món bạn muốn đổi", "Món bạn muốn trả")
+		l.Text = append(l.Text, say(msg.EmailNothingToSendBack()))
+		l.Lists[0].Title = either(msg.EmailWantedToExchange(), msg.EmailWantedToReturn())
 	} else {
-		l.Subject = either("Shop đã duyệt yêu cầu đổi hàng %s", "Shop đã duyệt yêu cầu trả hàng %s", n.Return)
-		l.Text = append(l.Text, say("Bạn liên hệ shop để hẹn cách gửi hàng về, và ghi %s lên kiện hàng.", n.Return))
+		l.Subject = either(msg.EmailExchangeApproved(n.Return), msg.EmailReturnApproved(n.Return))
+		l.Text = append(l.Text, say(msg.EmailArrangeReturn(n.Return)))
 		switch {
 		case !swap:
-			l.Text = append(l.Text, say("Shop hoàn tiền sau khi nhận lại và kiểm tra hàng."))
+			l.Text = append(l.Text, say(msg.EmailRefundAfterCheck()))
 		case r.ExchangeSent:
-			l.Text = append(l.Text, say("Món bạn đổi lấy được gửi cho bạn trong đơn này."))
+			l.Text = append(l.Text, say(msg.EmailExchangeInThisOrder()))
 		default:
-			l.Text = append(l.Text, say("Shop giữ sẵn món bạn đổi lấy, và gửi đi sau khi nhận lại hàng."))
+			l.Text = append(l.Text, say(msg.EmailExchangeSetAside()))
 		}
 		if r.ShippingFee > 0 {
-			l.Facts = append(l.Facts, row{Name: say("Phí gửi trả bạn chịu"), Value: n.money(r.ShippingFee)})
+			l.Facts = append(l.Facts, row{Name: say(msg.EmailReturnPostage()), Value: n.money(r.ShippingFee)})
 		}
 	}
 	if swap {
-		l.Lists = append(l.Lists, list{Title: say("Đổi lấy"), Items: w.list(n, instead, false)})
+		l.Lists = append(l.Lists, list{Title: say(msg.EmailYouGet()), Items: w.list(n, instead, false)})
 	}
 	return l, nil
 }
@@ -395,7 +398,7 @@ func (n news) dates() (dates, error) {
 
 // moment writes "27/12, 14:30" or "27/12, 2:30 CH".
 func (d dates) moment(t time.Time) string {
-	return strings.NewReplacer("AM", d.language.Say("SA"), "PM", d.language.Say("CH")).Replace(t.In(d.zone).Format(d.day + ", " + d.minute))
+	return strings.NewReplacer("AM", msg.Am().In(d.language), "PM", msg.Pm().In(d.language)).Replace(t.In(d.zone).Format(d.day + ", " + d.minute))
 }
 
 // arrival writes "nhận khoảng 30/12 – 1/1" for something ordered at from, or nothing if nobody knows.
@@ -411,7 +414,7 @@ func (d dates) arrival(from time.Time, least, most *int) string {
 	}
 	day := func(after int) string { return from.In(d.zone).AddDate(0, 0, after).Format(d.day) }
 	if *least == *most {
-		return d.language.Say("nhận khoảng %s", day(*least))
+		return msg.EmailArrivesAround(day(*least)).In(d.language)
 	}
-	return d.language.Say("nhận khoảng %s", day(*least)+" – "+day(*most))
+	return msg.EmailArrivesAround(day(*least) + " – " + day(*most)).In(d.language)
 }

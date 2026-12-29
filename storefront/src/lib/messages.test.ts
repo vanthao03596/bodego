@@ -42,7 +42,7 @@ test('every message is shown somewhere', () => {
 })
 
 test('the website has every language that a shop can choose', () => {
-  const files = readdirSync('../api/internal/text').filter((name) => name.endsWith('.json'))
+  const files = readdirSync('../api/internal/text/messages')
   expect(locales).toEqual(expect.arrayContaining(files.map((name) => name.slice(0, -5))))
 })
 

@@ -4,7 +4,6 @@ package shipping
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -14,6 +13,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Region is a place in a zone. "*" means everywhere else.
@@ -84,7 +84,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in ZoneFields) error {
 			if r.City != "*" {
 				state, ok := address.State(r.Country, r.City)
 				if !ok {
-					return rest.Invalid("regions", fmt.Sprintf("%s không có trong danh sách bang, tỉnh của nước này.", r.City))
+					return rest.Invalid("regions", msg.StateNotInCountry(r.City))
 				}
 				r.City = state
 			}
@@ -114,7 +114,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in ZoneFields) error {
 	}
 	for _, m := range *in.Methods {
 		if m.MinDays != nil && m.MaxDays != nil && *m.MaxDays < *m.MinDays {
-			return rest.Invalid("methods", fmt.Sprintf("%s: thời gian giao chậm nhất ngắn hơn thời gian nhanh nhất.", m.Name))
+			return rest.Invalid("methods", msg.DeliveryDaysAreSwapped(m.Name))
 		}
 		if err := saveMethod(ctx, tx, id, m); err != nil {
 			return err
@@ -136,9 +136,9 @@ func checkFree(ctx context.Context, tx pgx.Tx, zone int64, r Region) error {
 	case err != nil:
 		return err
 	case city == r.City:
-		return rest.Invalid("regions", "Một trong các nơi này đã thuộc khu vực khác.")
+		return rest.Invalid("regions", msg.ShippingRegionTaken())
 	}
-	return rest.Invalid("regions", fmt.Sprintf("%s đã thuộc khu vực %s, ghi là %s.", r.City, name, city))
+	return rest.Invalid("regions", msg.ShippingRegionInZone(r.City, city, name))
 }
 
 func saveMethod(ctx context.Context, tx pgx.Tx, zone int64, m Method) error {
@@ -161,7 +161,7 @@ func saveMethod(ctx context.Context, tx pgx.Tx, zone int64, m Method) error {
 			r.FromValue = 0
 		}
 		if seen[r.FromValue] {
-			return rest.Invalid("methods", fmt.Sprintf("%s: hai mức giá bắt đầu từ cùng một giá trị.", m.Name))
+			return rest.Invalid("methods", msg.ShippingRatesStartTogether(m.Name))
 		}
 		seen[r.FromValue] = true
 		if _, err := tx.Exec(ctx, `INSERT INTO shipping_rate (method_id, from_value, price) VALUES ($1, $2, $3)`, m.ID, r.FromValue, r.Price); err != nil {

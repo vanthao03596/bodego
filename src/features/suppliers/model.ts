@@ -53,13 +53,13 @@ export const supplierSchema = z.object({
 })
 export type Supplier = z.infer<typeof supplierSchema>
 
-const text = (max: number) => z.string().trim().max(max, m.enter_up_to_characters({ max }))
+const text = (max: number) => z.string().trim().max(max)
 
 export const supplierFormSchema = z.object({
   name: text(200).min(1, m.suppliers_enter_suppliers_name()),
   contactName: text(100),
   phone: text(30),
-  email: z.union([z.literal(''), z.email(m.enter_valid_email_address())]),
+  email: z.union([z.literal(''), z.email()]),
   address: text(500),
   note: text(2000),
   paymentTerms: paymentTermsField,

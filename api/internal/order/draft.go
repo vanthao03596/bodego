@@ -13,6 +13,8 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/pricing"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Draft is an order that staff enter for a customer, for example one that came
@@ -22,7 +24,7 @@ type Draft struct {
 	CustomerID       *int64           `json:"customerId" required:"false"`
 	Email            string           `json:"email" maxLength:"200" required:"false"`
 	Phone            string           `json:"phone" maxLength:"30" required:"false"`
-	Language         string           `json:"language" enum:"vi,en" required:"false" doc:"What the customer reads: of the emails and the page to pay. The shop's if it's left out."`
+	Language         text.Language    `json:"language" required:"false" doc:"What the customer reads: of the emails and the page to pay. The shop's if it's left out."`
 	Address          *address.Address `json:"address" required:"false"`
 	BillingAddress   *address.Address `json:"billingAddress" required:"false" doc:"Leave out when it's the delivery address."`
 	ChannelID        *int64           `json:"channelId" required:"false" doc:"Where the order came from. Its prices apply, and only what is on sale there can be ordered."`
@@ -127,7 +129,7 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 			return nil, err
 		}
 		if !pickup {
-			return nil, rest.Invalid("pickupLocationId", "Không nhận hàng được tại địa điểm này.")
+			return nil, rest.Invalid("pickupLocationId", msg.NoPickupAtLocation())
 		}
 	}
 	err = pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
@@ -146,7 +148,7 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 			return err
 		}
 		if tag.RowsAffected() == 0 {
-			return rest.Conflict("Đơn này đã được đặt.")
+			return rest.Conflict(msg.OrderAlreadyPlaced())
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM cart_line WHERE cart_id = $1`, id); err != nil {
 			return err
@@ -168,7 +170,7 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 			return err
 		}
 		if tooMuch {
-			return rest.Invalid("lines", "Tổng tiền quá lớn. Kiểm tra lại số lượng và giá.")
+			return rest.Invalid("lines", msg.OrderTotalTooLarge())
 		}
 		for _, code := range in.Codes {
 			tag, err := tx.Exec(ctx, `INSERT INTO cart_discount_code (cart_id, discount_code_id) SELECT $1, id FROM discount_code WHERE lower(code) = lower($2)

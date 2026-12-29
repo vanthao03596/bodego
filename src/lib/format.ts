@@ -1,6 +1,6 @@
 import { appConfig } from '../config/app'
 import { shopRegion } from './region'
-import { language, m } from './text'
+import { forEachLanguage, language, m } from './text'
 import type { Language } from './text'
 
 const { locale } = appConfig
@@ -8,8 +8,9 @@ const { locale } = appConfig
 const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' })
 const list = new Intl.ListFormat(locale)
 const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-const countryNames = (of: Language) => new Intl.DisplayNames(of, { type: 'region', style: 'short' })
-const countries = { vi: countryNames('vi'), en: countryNames('en') }
+const countries = forEachLanguage(
+  (one) => new Intl.DisplayNames(one, { type: 'region', style: 'short' }),
+)
 const currencyNames = new Intl.DisplayNames(locale, { type: 'currency' })
 
 export const formatCount = (value: number) => shopRegion().numbers.count.format(value)
@@ -32,6 +33,9 @@ export const lowerFirst = (text: string) =>
 /** "Mỹ" for US. */
 export const formatCountry = (code: string, inLanguage: Language = language) =>
   countries[inLanguage].of(code) ?? code
+/** "Tiếng Anh" for en. */
+export const formatLanguage = (code: Language, inLanguage: Language = language) =>
+  upperFirst(new Intl.DisplayNames(inLanguage, { type: 'language' }).of(code) ?? code)
 /** Inside a sentence, where English says "the US". */
 export const countryInText = (code: string) =>
   language === 'en' && ['AE', 'GB', 'NL', 'PH', 'US'].includes(code)

@@ -44,7 +44,7 @@ export const taxFormSchema = z
     const wrong = (path: Array<string | number>, message: string) =>
       context.addIssue({ code: 'custom', path, message })
     if (taxName === '') wrong(['taxName'], m.taxes_enter_name_of_tax())
-    if (taxName.length > 30) wrong(['taxName'], m.enter_up_to_30_characters())
+    if (taxName.length > 30) wrong(['taxName'], m.enter_up_to_characters({ max: 30 }))
     const bps = rateOf(rate)
     if (bps <= 0 || bps > 10_000) wrong(['rate'], m.taxes_enter_tax_rate_above_0())
     categoryRates.forEach((one, index) => {

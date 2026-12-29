@@ -12,6 +12,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // TransferRow is a transfer in the list.
@@ -151,18 +152,18 @@ func checked(in TransferFields) (store.Transfer, error) {
 		t.SupplierID = *in.SupplierID
 	}
 	if t.FromLocationID == t.ToLocationID {
-		return t, rest.Invalid("toLocationId", "Chọn địa điểm khác với nơi gửi.")
+		return t, rest.Invalid("toLocationId", msg.ChooseAnotherLocation())
 	}
 	if t.FromLocationID != 0 && t.SupplierID != 0 {
-		return t, rest.Invalid("supplierId", "Hàng từ địa điểm khác thì không có nhà cung cấp.")
+		return t, rest.Invalid("supplierId", msg.TransferCantHaveSupplier())
 	}
 	if _, err := time.Parse(time.DateOnly, t.ExpectedOn); err != nil && t.ExpectedOn != "" {
-		return t, rest.Invalid("expectedOn", "Nhập ngày.")
+		return t, rest.Invalid("expectedOn", msg.EnterDate())
 	}
 	seen := map[int64]bool{}
 	for _, item := range in.Items {
 		if seen[item.InventoryItemID] {
-			return t, rest.Invalid("items", "Một sản phẩm có hai lần trong danh sách.")
+			return t, rest.Invalid("items", msg.ProductTwiceInList())
 		}
 		seen[item.InventoryItemID] = true
 		t.Items = append(t.Items, store.TransferItem(item))
@@ -230,7 +231,7 @@ func registerTransfers(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			}
 		}
 		if len(items) == 0 {
-			return nil, rest.Invalid("items", "Nhập số lượng đã về.")
+			return nil, rest.Invalid("items", msg.EnterReceivedQuantity())
 		}
 		if err := shop.ReceiveTransfer(ctx, in.Body.Key, in.ID, items, in.Body.AllowExtra, auth.User(ctx).ID); err != nil {
 			return nil, err

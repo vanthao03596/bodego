@@ -133,7 +133,7 @@ const endOf = (text: string) =>
 
 export const discountFormSchema = z
   .object({
-    title: z.string().trim().min(1, m.enter_name()).max(200, m.enter_up_to_200_characters()),
+    title: z.string().trim().min(1, m.enter_name()).max(200),
     method: z.enum(discountMethods),
     kind: z.enum(discountKinds),
     valueType: z.enum(valueTypes),

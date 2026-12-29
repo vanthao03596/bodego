@@ -377,7 +377,6 @@
   "activity_label_about_edited": "{label}{about}: đã sửa",
 
   "enter_name": "Nhập tên.",
-  "enter_up_to_100_characters": "Nhập tối đa 100 ký tự.",
 
   "saved_name": "Đã lưu {name}.",
   "categories_edit_category": "Sửa danh mục",
@@ -402,7 +401,6 @@
   "collections_is_more_than": "lớn hơn",
   "collections_is_less_than": "nhỏ hơn",
   "enter_value": "Nhập giá trị.",
-  "enter_up_to_200_characters": "Nhập tối đa 200 ký tự.",
 
   "collections_search_products": "Tìm sản phẩm",
 
@@ -456,7 +454,6 @@
   "customers_has_account": "Có tài khoản",
   "customers_blocked": "Đã chặn",
   "customer": "Khách hàng",
-  "enter_up_to_30_characters": "Nhập tối đa 30 ký tự.",
   "customers_enter_phone_number_such_as": "Nhập số điện thoại, ví dụ {example}.",
   "choose_from_list": "Chọn {name} có trong danh sách.",
   "customers_enter_it_like": "Nhập đúng dạng, ví dụ {example}.",
@@ -464,7 +461,6 @@
   "customers_choose_name": "Chọn {name}.",
   "customers_enter_name": "Nhập {name}.",
   "enter_valid_email_address": "Nhập địa chỉ email hợp lệ.",
-  "enter_up_to_80_characters": "Nhập tối đa 80 ký tự.",
 
   "customers_name": "tên",
   "customers_phone_number": "số điện thoại",
@@ -550,9 +546,7 @@
   "cancelled": "Đã hủy",
 
   "product": "Sản phẩm",
-  "orders_enter_up_to_500_characters": "Nhập tối đa 500 ký tự.",
   "add_at_least_one_product": "Thêm ít nhất một sản phẩm.",
-  "orders_enter_up_to_1000_characters": "Nhập tối đa 1.000 ký tự.",
   "orders_delivery_address_inline": "địa chỉ giao hàng",
   "orders_phone_number_or_email": "số điện thoại hoặc email",
   "orders_shipping_method_inline": "phương thức vận chuyển",
@@ -574,6 +568,13 @@
   "orders_unpaid": "Chưa thanh toán",
   "orders_partly_paid": "Thanh toán một phần",
   "orders_paid": "Đã thanh toán",
+
+  "orders_packing_slip": "Phiếu giao hàng",
+  "orders_slip_recipient": "Người nhận",
+  "orders_slip_phone": "Điện thoại",
+  "orders_cash_to_collect": "Thu hộ",
+  "orders_still_to_pay": "Khách còn phải trả",
+
   "orders_partly_refunded": "Hoàn tiền một phần",
   "orders_refunded": "Đã hoàn tiền",
   "orders_nothing_to_pay": "Không cần thanh toán",
@@ -647,7 +648,6 @@
   "orders_draft": "Đơn nháp",
   "abandoned_carts": "Giỏ hàng bỏ dở",
 
-  "payments_enter_up_to_1000_characters": "Nhập tối đa 1000 ký tự.",
   "payments_only_digits_and_letters_without": "Chỉ nhập chữ số hoặc chữ không dấu, tối đa 19 ký tự.",
   "payments_tell_customers_where_to_send": "Viết cho khách biết chuyển tiền vào đâu.",
   "payments_choose_receiving_bank": "Chọn ngân hàng nhận tiền.",
@@ -670,13 +670,10 @@
   "products_dropdown_list": "Danh sách thả xuống",
   "products_color_swatches": "Ô màu",
   "products_image_swatches": "Ô ảnh",
-  "products_enter_up_to_64_characters": "Nhập tối đa 64 ký tự.",
   "products_enter_whole_grams": "Nhập số gam nguyên.",
-  "products_enter_up_to_2000_characters": "Nhập tối đa 2.000 ký tự.",
   "products_only_lowercase_letters_without_accents": "Chỉ dùng chữ thường không dấu, số và dấu gạch ngang đơn.",
   "products_text_is_too_long": "Nội dung quá dài.",
   "products_each_spec_needs_name": "Mỗi thông số cần một tên riêng.",
-  "products_enter_up_to_50_characters": "Nhập tối đa 50 ký tự.",
   "products_needs_at_least": "Sản phẩm cần ít nhất một biến thể.",
 
   "products_what_customers_choose_such_as_color": "Thứ khách chọn, như Màu hoặc Size. Chỉ cần điền ở dòng đầu của sản phẩm. Để trống nếu sản phẩm không có phân loại.",
@@ -723,8 +720,6 @@
   "purchase_orders_choose_supplier": "Chọn nhà cung cấp.",
   "purchase_orders_choose_where_goods_arrive": "Chọn nơi nhận hàng.",
 
-  "vietnamese": "Tiếng Việt",
-  "regional_english": "Tiếng Anh",
   "pm": "CH",
   "regional_mexico_city": "Thành phố Mexico",
   "regional_paris_berlin_prague_warsaw": "Paris, Berlin, Praha, Warszawa",
@@ -756,8 +751,6 @@
 
   "returns_enter_0_to_days": "Nhập số ngày từ 0 đến {max}.",
 
-  "roles_enter_up_to_300_characters": "Nhập tối đa 300 ký tự.",
-
   "shipping_one_price": "Một giá",
   "shipping_by_weight": "Theo cân nặng",
   "shipping_by_order_value": "Theo giá trị hàng",
@@ -772,7 +765,6 @@
   "specs_choose_one_value": "Chọn một giá trị",
   "specs_choose_several_values": "Chọn nhiều giá trị",
   "specs_free_text": "Chữ tự nhập",
-  "specs_enter_up_to_20_characters": "Nhập tối đa 20 ký tự.",
 
   "yes": "Có",
   "no": "Không",

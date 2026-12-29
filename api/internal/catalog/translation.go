@@ -13,6 +13,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Word is a name or a short text in the shop's language and another one. Products share them.
@@ -106,7 +107,7 @@ type language text.Language
 
 // LanguageQuery asks for one of them. Exported, for Huma to look into it.
 type LanguageQuery struct {
-	Language text.Language `query:"language" required:"true" enum:"vi,en"`
+	Language text.Language `query:"language" required:"true"`
 }
 
 // check refuses the shop's own language, and returns that.
@@ -115,7 +116,7 @@ func (l language) check(ctx context.Context, db rest.DB) (shop text.Language, er
 		return shop, err
 	}
 	if text.Language(l) == shop {
-		return shop, rest.Invalid("language", "Đây là ngôn ngữ của cửa hàng. Chọn một ngôn ngữ khác để dịch.")
+		return shop, rest.Invalid("language", msg.TranslateIntoAnotherLanguage())
 	}
 	return shop, nil
 }
@@ -182,7 +183,7 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 
 	rest.Handle(api, http.MethodPut, "/v1/translations/words", "Translate names", func(ctx context.Context, in *struct {
 		Body struct {
-			Language text.Language `json:"language" enum:"vi,en"`
+			Language text.Language `json:"language"`
 			Words    []WordFields  `json:"words" minItems:"1" maxItems:"500" nullable:"false"`
 		}
 	}) (*struct{}, error) {
@@ -208,7 +209,7 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 
 	type OneProduct struct { // Exported, for Huma to look into it.
 		rest.ID
-		Language text.Language `path:"language" enum:"vi,en"`
+		Language text.Language `path:"language"`
 	}
 	rest.Handle(api, http.MethodGet, "/v1/products/{id}/translations/{language}", "Get a product to translate", func(ctx context.Context, in *OneProduct) (*rest.Output[ProductTranslation], error) {
 		return rest.Reply(language(in.Language).product(ctx, pool, in.ID.ID))
@@ -270,7 +271,7 @@ func (l language) said(ctx context.Context, db rest.DB, list []WordFields) (tran
 func (l language) saveWords(ctx context.Context, tx pgx.Tx, list []WordFields) error {
 	for _, w := range list {
 		if w.Kind == "delivery" && !auth.Can(ctx, auth.SettingsEdit) {
-			return huma.Error403Forbidden("Vai trò của bạn không được sửa cách giao hàng.")
+			return rest.Forbidden(msg.RoleCantChangeShipping())
 		}
 	}
 	kinds, names, texts := split(list)

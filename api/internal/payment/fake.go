@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // fake stands in for a real provider: its page has a button for a payment that
@@ -46,7 +47,7 @@ func (fake) Routes(mux *http.ServeMux, desk Desk) {
 			text.Language
 			Title, Reference, Number, Currency, Country string
 			Amount                                      int64
-		}{language, language.Say("Cổng thanh toán thử"), q.Get("reference"), q.Get("order"), q.Get("currency"), q.Get("country"), amount})
+		}{language, msg.PayTestGateway().In(language), q.Get("reference"), q.Get("order"), q.Get("currency"), q.Get("country"), amount})
 	})
 	// A real provider reports from its own servers, with a signature to check here.
 	mux.HandleFunc("POST /payments/fake", func(w http.ResponseWriter, r *http.Request) {
