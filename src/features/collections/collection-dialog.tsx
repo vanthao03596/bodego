@@ -97,7 +97,6 @@ function CollectionDialog({
   )
 }
 
-/** For a picker of collections. */
 export const createCollection: QuickCreate<Collection> = {
   noun: t('bộ sưu tập // noun'),
   dialog: (props) => <CollectionDialog {...props} />,

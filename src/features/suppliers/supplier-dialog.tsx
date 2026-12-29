@@ -72,7 +72,6 @@ function SupplierDialog({
   )
 }
 
-/** For a picker of suppliers. */
 export const createSupplier: QuickCreate<Supplier> = {
   noun: t('nhà cung cấp // noun'),
   dialog: (props) => <SupplierDialog {...props} />,

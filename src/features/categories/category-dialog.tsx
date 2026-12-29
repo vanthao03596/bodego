@@ -61,7 +61,6 @@ export function CategoryDialog({ category, text = '', onClose, onSaved }: Catego
   )
 }
 
-/** For a picker of categories. */
 export const createCategory: QuickCreate<Category> = {
   noun: t('danh mục // noun'),
   dialog: (props) => <CategoryDialog category={null} {...props} />,

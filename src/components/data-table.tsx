@@ -50,7 +50,6 @@ export interface Selection<TRow> {
 
 /** A quick look at a row beside the table, by the button in the row or with Space. Not on a phone. */
 export interface Peek<TRow> {
-  /** The row that is open. */
   open: Key | null
   onOpen: (row: TRow) => void
   /** What a row is called, e.g. its number. */

@@ -10,8 +10,7 @@ export function getRouter() {
     rewrite,
     scrollRestoration: true,
     defaultPreload: 'intent',
-    // A page that was just loaded, or preloaded, is shown again as it is.
-    defaultPreloadStaleTime: 30_000,
+    // A page that was just loaded is shown again as it is.
     defaultStaleTime: 30_000,
     defaultErrorComponent: ErrorPage,
     defaultNotFoundComponent: NotFoundPage,

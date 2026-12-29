@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { lineChanges } from '../lib/line-changes'
@@ -63,100 +63,93 @@ export function CartProvider({ initial, children }: { initial: Cart | null; chil
   // One change at a time, so that quick taps can't arrive in another order.
   const queue = useRef<Promise<unknown>>(Promise.resolve())
 
-  const setCart = useCallback((next: Cart | null) => {
+  const setCart = (next: Cart | null) => {
     latest.current = next
     unsure.current = false
     setShown(next)
     if (next?.notice) setNotice(next.notice)
-  }, [])
+  }
 
   /** What the shop has now. Keeps the cart on screen if the shop can't say. */
-  const reread = useCallback(async () => {
+  const reread = async () => {
     const now = await getCart()
     if (now) setCart(now)
-  }, [setCart])
+  }
 
-  const run = useCallback(
-    (send: () => Promise<Result<Cart>>, quiet = false) => {
-      if (!quiet) setNotice('')
-      setPending((count) => count + 1)
-      const step = queue.current.then(async (): Promise<Refusal | undefined> => {
-        try {
-          const result = await send()
-          if (result.ok) {
-            setCart(result.value)
-            return undefined
-          }
-          if (result.status === 404) setCart(await getCart())
-          if (result.status >= 500) unsure.current = true
-          return result
-        } catch {
-          unsure.current = true
-          return { ok: false, status: 0, message: m.offline() }
-        } finally {
-          setPending((count) => count - 1)
+  const run = (send: () => Promise<Result<Cart>>, quiet = false) => {
+    if (!quiet) setNotice('')
+    setPending((count) => count + 1)
+    const step = queue.current.then(async (): Promise<Refusal | undefined> => {
+      try {
+        const result = await send()
+        if (result.ok) {
+          setCart(result.value)
+          return undefined
         }
-      })
-      queue.current = step
-      return step
+        if (result.status === 404) setCart(await getCart())
+        if (result.status >= 500) unsure.current = true
+        return result
+      } catch {
+        unsure.current = true
+        return { ok: false, status: 0, message: m.offline() }
+      } finally {
+        setPending((count) => count - 1)
+      }
+    })
+    queue.current = step
+    return step
+  }
+
+  const state: CartState = {
+    cart,
+    asked,
+    notice,
+    busy: pending > 0,
+    open,
+    setOpen: (next) => {
+      if (!next) closed.current++
+      setOpen(next)
     },
-    [setCart],
-  )
-
-  const actions = useMemo(
-    () => ({
-      setOpen: (next: boolean) => {
-        if (!next) closed.current++
-        setOpen(next)
-      },
-      add: (variantId: number, quantity: number) =>
-        run(() => addToCart({ data: { variantId, quantity } })),
-      setLine: async (line: number, quantity: number) => {
-        const before = closed.current
-        const find = () => latest.current?.lines.find((one) => one.id === line)
-        const title = find()?.title
-        const refusal = await change(line, quantity, (last) =>
-          run(async () => {
-            const result = await setQuantity({ data: { line, quantity: last() } })
-            // The stock changed, or another tab changed the cart.
-            if (!result.ok && result.status === 409) await reread()
-            return result
-          }),
-        )
-        // Nobody sees it beside the line any more, for example because they went on to order.
-        if (refusal && (closed.current !== before || !find())) {
-          setNotice(`${title}: ${refusal.message}`)
-        }
-        return refusal
-      },
-      apply: (code: string) => run(() => applyCode({ data: { code } })),
-      drop: (code: string) => run(() => dropCode({ data: { code } })),
-      save: async (details: Details) => {
-        let problems: Cart['problems'] = []
-        await run(async () => {
-          const result = await saveDetails({ data: details })
-          if (result.ok) problems = result.value.problems
+    add: (variantId, quantity) => run(() => addToCart({ data: { variantId, quantity } })),
+    setLine: async (line, quantity) => {
+      const before = closed.current
+      const find = () => latest.current?.lines.find((one) => one.id === line)
+      const title = find()?.title
+      const refusal = await change(line, quantity, (last) =>
+        run(async () => {
+          const result = await setQuantity({ data: { line, quantity: last() } })
+          // The stock changed, or another tab changed the cart.
+          if (!result.ok && result.status === 409) await reread()
           return result
-        }, true)
-        return problems
-      },
-      refresh: async () => {
-        await queue.current
-        setCart(await getCart())
-      },
-      clear: () => setCart(null),
-      settle: async () => {
-        await queue.current
-        if (unsure.current) await reread()
-        return latest.current
-      },
-    }),
-    [run, setCart, reread, change],
-  )
-
-  const state = useMemo(
-    () => ({ cart, asked, notice, open, busy: pending > 0, ...actions }),
-    [cart, asked, notice, open, pending, actions],
-  )
+        }),
+      )
+      // Nobody sees it beside the line any more, for example because they went on to order.
+      if (refusal && (closed.current !== before || !find())) {
+        setNotice(`${title}: ${refusal.message}`)
+      }
+      return refusal
+    },
+    apply: (code) => run(() => applyCode({ data: { code } })),
+    drop: (code) => run(() => dropCode({ data: { code } })),
+    save: async (details) => {
+      let problems: Cart['problems'] = []
+      await run(async () => {
+        const result = await saveDetails({ data: details })
+        if (result.ok) problems = result.value.problems
+        return result
+      }, true)
+      return problems
+    },
+    refresh: async () => {
+      await queue.current
+      setCart(await getCart())
+    },
+    clear: () => setCart(null),
+    settle: async () => {
+      await queue.current
+      if (unsure.current) await reread()
+      return latest.current
+    },
+  }
   return <CartContext value={state}>{children}</CartContext>
 }

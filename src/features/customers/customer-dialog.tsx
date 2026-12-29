@@ -98,7 +98,6 @@ function CustomerDialog({
   )
 }
 
-/** For a picker of customers. */
 export const createCustomer: QuickCreate<Customer> = {
   noun: t('khách hàng // noun'),
   dialog: (props) => <CustomerDialog {...props} />,

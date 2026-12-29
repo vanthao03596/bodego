@@ -114,8 +114,7 @@ function Line({ line }: { line: CartLine }) {
   }
   const quantity = asked.get(line.id) ?? line.quantity
   const leaving = quantity === 0
-  const short = line.available !== null && line.available < quantity
-  const most = line.available ?? 10
+  const short = line.available < quantity
   return (
     <li
       className={`grid grid-cols-[5.25rem_minmax(0,1fr)] gap-3.5 ${worksOut}`}
@@ -180,7 +179,7 @@ function Line({ line }: { line: CartLine }) {
             <button
               type="button"
               aria-label={m.cart_more()}
-              disabled={leaving || quantity >= most}
+              disabled={leaving || quantity >= line.available}
               onClick={() => change(quantity + 1)}
               className={stepLook}
             >

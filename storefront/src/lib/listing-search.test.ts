@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { askedSearch, readChoices, writeChoices } from './listing-search'
+import { askedSearch, listInput, listingSearch, readChoices, writeChoices } from './listing-search'
 
 const at = (pathname: string, search: object = {}) => ({ pathname, search })
 const shown = { loc: 'Size:M', trang: 2 }
@@ -36,11 +36,14 @@ test('ignores what it cannot use in an address that is still loading', () => {
   expect(askedSearch({ ...going, resolvedLocation: here }, shown)).toEqual({})
 })
 
-test('reads back the choices it wrote', () => {
+test('filters survive the trip through the address', () => {
   const choices = [
-    { name: 'Màu', value: 'Be' },
+    { name: 'Size', value: 'M' },
     { name: 'Tỉ lệ', value: '1:2' },
   ]
   expect(readChoices(writeChoices(choices))).toEqual(choices)
   expect(writeChoices([])).toBeUndefined()
+  expect(readChoices('~:~Size')).toEqual([])
+  const search = listingSearch.parse({ loc: 'Size:M', sap: 'nope', trang: 3 })
+  expect(listInput(search)).toEqual({ values: ['Size:M'], sort: 'popular', pageSize: 72 })
 })

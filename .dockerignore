@@ -1,15 +1,11 @@
 .git
 .github
-.tanstack
 .vscode
-.devcontainer
 **/.env
 **/node_modules
 dist
 api/bin
 api/dev
-*.md
 **/*.md
 **/.output
 **/.tanstack
-**/.nitro

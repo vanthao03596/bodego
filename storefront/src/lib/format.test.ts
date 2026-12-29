@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
 
 import { emailProblem, formatMinutes, howLong, percentOff, phoneProblem } from './format'
-import { listInput, listingSearch, readChoices, writeChoices } from './listing-search'
 
 test('how much less something costs', () => {
   expect(percentOff(459_000, 549_000)).toBe(16)
@@ -43,16 +42,4 @@ test('email addresses', () => {
   ]) {
     expect(emailProblem(wrong)).toBe('Email này chưa đúng. Sửa lại hoặc để trống.')
   }
-})
-
-test('filters survive the trip through the address', () => {
-  const choices = [
-    { name: 'Size', value: 'M' },
-    { name: 'Tỉ lệ', value: '1:2' },
-  ]
-  expect(readChoices(writeChoices(choices))).toEqual(choices)
-  expect(writeChoices([])).toBeUndefined()
-  expect(readChoices('~:~Size')).toEqual([])
-  const search = listingSearch.parse({ loc: 'Size:M', sap: 'nope', trang: 3 })
-  expect(listInput(search)).toEqual({ values: ['Size:M'], sort: 'popular', pageSize: 72 })
 })

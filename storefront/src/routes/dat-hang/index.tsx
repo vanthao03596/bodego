@@ -1,5 +1,5 @@
 import { ParaglideMessage } from '@inlang/paraglide-js-react'
-import { createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible'
 import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
@@ -7,7 +7,7 @@ import { Textarea } from '@ui-sdk/react/textarea'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { Button, ButtonLink, Link, iconLook } from '../../components/button'
+import { Button, ButtonLink, iconLook } from '../../components/button'
 import { Totals, worksOut } from '../../components/cart-drawer'
 import { useCart } from '../../components/cart-provider'
 import { BackIcon } from '../../components/icons'
@@ -22,6 +22,7 @@ import type { Asked } from '../../lib/line-changes'
 import { hasVietQR } from '../../lib/payment'
 import type { PaymentMethod } from '../../lib/payment'
 import type { Policy } from '../../lib/policies'
+import { detailsSchema } from '../../lib/shop'
 import type { Cart, Details } from '../../lib/shop'
 import { useDates, useMoney, useShop } from '../../lib/use-shop'
 import { m } from '../../paraglide/messages'
@@ -80,6 +81,9 @@ function CheckoutPage() {
 
 type Name = 'name' | 'phone' | 'email' | Part
 
+/** How much the server takes. */
+const longest = (name: Name | 'note') => detailsSchema.shape[name].maxLength ?? undefined
+
 interface Refused {
   message: string
   about: string
@@ -116,7 +120,7 @@ function Checkout({ cart }: { cart: Cart }) {
   const { site, shop } = useShop()
   const { arrival } = useDates()
   const { formatMoney, formatFee } = useMoney()
-  const { asked, save, settle, refresh, clear, busy, notice } = useCart()
+  const { asked, save, settle, refresh, clear, busy, notice, setOpen } = useCart()
   const navigate = useNavigate()
   const router = useRouter()
   const form = useRef<HTMLFormElement>(null)
@@ -174,6 +178,7 @@ function Checkout({ cart }: { cart: Cart }) {
     name,
     error: errorOf(name),
     value: details[name],
+    maxLength: longest(name),
     onChange: (event: { target: { value: string } }) => set({ [name]: event.target.value }),
     onBlur: () => {
       if (details[name]) leave(name)
@@ -279,18 +284,12 @@ function Checkout({ cart }: { cart: Cart }) {
             </p>
           )}
           <Step title={m.checkout_recipient()}>
-            <TextField
-              {...typedIn('name')}
-              label={m.checkout_name()}
-              autoComplete="name"
-              maxLength={150}
-            />
+            <TextField {...typedIn('name')} label={m.checkout_name()} autoComplete="name" />
             <TextField
               {...typedIn('phone')}
               label={m.checkout_phone()}
               type="tel"
               autoComplete="tel"
-              maxLength={30}
             />
             {shop.emails && (
               <TextField
@@ -300,7 +299,6 @@ function Checkout({ cart }: { cart: Cart }) {
                 hint={m.checkout_email_hint()}
                 type="email"
                 autoComplete="email"
-                maxLength={200}
               />
             )}
           </Step>
@@ -321,7 +319,6 @@ function Checkout({ cart }: { cart: Cart }) {
                   {...typedIn('address1')}
                   label={m.address_labels_address1()}
                   autoComplete="address-line1"
-                  maxLength={300}
                 />
               </>
             ) : (
@@ -341,7 +338,7 @@ function Checkout({ cart }: { cart: Cart }) {
               </FieldLabel>
               <Textarea
                 rows={2}
-                maxLength={1000}
+                maxLength={longest('note')}
                 value={details.note}
                 onChange={(event) => set({ note: event.target.value })}
                 onBlur={() => void keep({})}
@@ -420,7 +417,11 @@ function Checkout({ cart }: { cart: Cart }) {
             <div ref={alert} role="alert" className="font-semibold text-sale empty:hidden">
               {problem ?? (cart.inStock ? undefined : m.checkout_not_in_stock())}
             </div>
-            {!cart.inStock && <OpenCart />}
+            {!cart.inStock && (
+              <Button look="outline" onClick={() => setOpen(true)}>
+                {m.checkout_open_cart()}
+              </Button>
+            )}
             <Button onClick={submit} disabled={!ready} className="w-full">
               {ready && !busy
                 ? m.checkout_order_total({ total: formatMoney(cart.total) })
@@ -449,15 +450,6 @@ function Checkout({ cart }: { cart: Cart }) {
         </aside>
       </main>
     </>
-  )
-}
-
-function OpenCart() {
-  const { setOpen } = useCart()
-  return (
-    <Button look="outline" onClick={() => setOpen(true)}>
-      {m.checkout_open_cart()}
-    </Button>
   )
 }
 

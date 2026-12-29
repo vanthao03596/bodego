@@ -107,7 +107,6 @@ export function DateField({
   )
 }
 
-/** `DateField` for a date in a form. */
 export function FormDateField<
   TValues extends FieldValues,
   TName extends FieldPathByValue<TValues, string>,

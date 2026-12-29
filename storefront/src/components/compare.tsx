@@ -9,7 +9,6 @@ import { ButtonLink, buttonLook, iconLook } from './button'
 import { CheckIcon, CloseIcon, PlusIcon } from './icons'
 import { Photo } from './photo'
 
-/** Adds a product to the ones to compare, or takes it away. */
 export function CompareToggle({
   product,
   className = '',
@@ -91,14 +90,7 @@ export function CompareBar() {
   )
 }
 
-/** Opens the page with everything that was chosen. */
-export function CompareLink({
-  look,
-  className,
-}: {
-  look?: 'solid' | 'outline'
-  className?: string
-}) {
+function CompareLink({ look, className }: { look?: 'solid' | 'outline'; className?: string }) {
   const { chosen } = useCompared()
   return (
     <ButtonLink

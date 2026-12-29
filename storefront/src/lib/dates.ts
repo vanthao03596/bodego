@@ -1,7 +1,7 @@
 import { m } from '../paraglide/messages'
 import type { Shop } from './shop'
 
-interface Days {
+export interface Days {
   minDays: number | null
   maxDays: number | null
 }

@@ -71,7 +71,6 @@ export function GroupDialog({ group, text = '', onClose, onSaved }: GroupDialogP
   )
 }
 
-/** For a picker of customer groups. */
 export const createGroup: QuickCreate<CustomerGroup> = {
   noun: t('nhóm // noun'),
   dialog: (props) => <GroupDialog group={null} {...props} />,
