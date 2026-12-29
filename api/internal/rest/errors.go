@@ -211,9 +211,7 @@ func grouped(n int64) string {
 func camel(column string) string {
 	words := strings.Split(column, "_")
 	for i, word := range words[1:] {
-		if word != "" {
-			words[i+1] = strings.ToUpper(word[:1]) + word[1:]
-		}
+		words[i+1] = strings.ToUpper(word[:1]) + word[1:]
 	}
 	return strings.Join(words, "")
 }

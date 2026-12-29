@@ -30,8 +30,7 @@ func (s *Store) purchase(ctx context.Context, location int64, items []TransferIt
 	})
 }
 
-// Hai kho gửi hàng cho nhau cùng lúc, xen với hàng nhà cung cấp về cả hai kho. Trước đây hai phiếu ngược chiều
-// khoá chéo nhau và một phiếu báo lỗi.
+// Hai kho gửi hàng cho nhau cùng lúc, xen với hàng nhà cung cấp về cả hai kho: hai phiếu ngược chiều không được khoá chéo nhau.
 func TestTransfersConcurrently(t *testing.T) {
 	s, ctx := newStore(t), context.Background()
 	s.exec(t, `INSERT INTO supplier (name) VALUES ('Xưởng may')`)

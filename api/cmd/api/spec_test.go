@@ -10,7 +10,6 @@ import (
 
 type specDetail struct {
 	ID     int64
-	Type   string
 	Values []struct {
 		ID   int64
 		Name string
@@ -191,9 +190,7 @@ func TestFilterBySpecs(t *testing.T) {
 		"values=Fabric:Wool&values=Size:M": 1, "values=Fabric:Wool&values=Size:L": 0, "values=Fabric:Felt&values=Size:M": 0, "values=Origin:Huế": 0,
 	})
 	// What is sold out is in the whole list, so it stays when only specs are chosen.
-	if _, err := staff.app.pool.Exec(t.Context(), `UPDATE stock_level SET available = 0`); err != nil {
-		t.Fatal(err)
-	}
+	staff.app.exec(t, `UPDATE stock_level SET available = 0`)
 	check("sold out", map[string]int{"": 1, "values=Fabric:Wool": 1, "values=Fabric:Wool&values=Size:M": 0})
 
 	// One value leaves nothing out, unless it's a yes: the other products don't have it.

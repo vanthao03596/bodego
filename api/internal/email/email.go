@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 	gomail "github.com/wneessen/go-mail"
 )
 
@@ -58,18 +59,14 @@ func (Args) InsertOpts() river.InsertOpts {
 func Tell(jobs *river.Client[pgx.Tx]) func(ctx context.Context, tx pgx.Tx, orderID int64) error {
 	return func(ctx context.Context, tx pgx.Tx, orderID int64) error {
 		// now() is when the transaction started, and so the time of every event it made.
-		rows, err := tx.Query(ctx, `SELECT e.id FROM order_event e JOIN orders o ON o.id = e.order_id
+		events, err := rest.Rows[struct{ ID int64 }](ctx, tx, `SELECT e.id FROM order_event e JOIN orders o ON o.id = e.order_id
 			WHERE e.order_id = $1 AND e.created_at = now() AND e.type = ANY ($2) AND o.email IS NOT NULL ORDER BY e.id`,
 			orderID, []string{placed, paid, shipped, approved, declined})
 		if err != nil {
 			return err
 		}
-		events, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-		if err != nil {
-			return err
-		}
-		for _, id := range events {
-			if _, err := jobs.InsertTx(ctx, tx, Args{EventID: id}, nil); err != nil {
+		for _, event := range events {
+			if _, err := jobs.InsertTx(ctx, tx, Args{EventID: event.ID}, nil); err != nil {
 				return err
 			}
 		}

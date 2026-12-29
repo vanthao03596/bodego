@@ -279,7 +279,7 @@ describe('the variants of a product', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await type('SKU, Red / S', 'LAST')
     const [one, two, three, four] = shirt.variants.map((stored) => {
-      const { title: _title, inventoryItemId: _item, available: _available, ...kept } = stored
+      const { inventoryItemId: _item, available: _available, ...kept } = stored
       return { ...kept, initialStock: 0 }
     })
     // The whole request: nothing else may change.

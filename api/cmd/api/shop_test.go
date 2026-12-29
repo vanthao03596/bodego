@@ -35,13 +35,12 @@ type orderDetail struct {
 	FulfillmentOrders []struct {
 		ID             int64
 		DeliveryMethod string
-		Lines          []struct{ ID, Quantity, Remaining int64 }
+		Lines          []struct{ ID, Remaining int64 }
 	}
 	Fulfillments []struct {
 		ID             int64
 		TrackingNumber string
 		DeliveryStatus string
-		Lines          []struct{ FulfillmentOrderLineID, Returnable int64 }
 	}
 	Returns []struct {
 		ID, Value      int64
@@ -49,13 +48,9 @@ type orderDetail struct {
 		ExchangeSentAt *time.Time
 		Lines          []struct{ ID, Quantity, Received int64 }
 		Exchange       []struct {
-			VariantID, Quantity, UnitPrice, Discount, Total int64
-			Location                                        *string
+			VariantID, Quantity, UnitPrice, Total int64
+			Location                              *string
 		}
-	}
-	Transactions []struct {
-		Kind, Status string
-		Amount       int64
 	}
 	Events []struct {
 		Type  string
@@ -163,37 +158,33 @@ func TestOrderFromDraftToRefund(t *testing.T) {
 		t.Fatalf("placed: %+v", o)
 	}
 	path := fmt.Sprintf("/v1/orders/%d", o.ID)
-	do := func(action, body string) {
-		t.Helper()
-		b.want(200, "POST", path+action, body).decode(t, &o)
-	}
 
 	// One of the three can't be sent. The rest is paid, twice by accident.
 	line := o.FulfillmentOrders[0].Lines[0].ID
-	do("/removals", fmt.Sprintf(`{"key":"%s","items":[{"fulfillmentOrderLineId":%d,"quantity":1}],"restock":true,"reason":"customer"}`, uuid.New(), line))
+	b.act(&o, "/removals", `{"key":"%s","items":[{"fulfillmentOrderLineId":%d,"quantity":1}],"restock":true,"reason":"customer"}`, uuid.New(), line)
 	if o.CurrentTotal != 250_000 || o.Lines[0].Removed != 1 {
 		t.Fatalf("after the removal: %+v", o)
 	}
 	pay := fmt.Sprintf(`{"key":"%s","amount":250000,"gateway":"cash"}`, uuid.New())
-	do("/payments", pay)
-	do("/payments", pay)
+	b.act(&o, "/payments", "%s", pay)
+	b.act(&o, "/payments", "%s", pay)
 	if o.Paid != 250_000 || o.Balance != 0 || o.FinancialStatus != "paid" {
 		t.Fatalf("after paying: %+v", o)
 	}
 	b.want(409, "POST", path+"/payments", strings.Replace(pay, "250000", "1000", 1))
 
-	do("/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":2}],"carrier":"GHN","trackingNumber":"X1"}`,
-		uuid.New(), o.FulfillmentOrders[0].ID, line))
+	b.act(&o, "/fulfillments", `{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":2}],"carrier":"GHN","trackingNumber":"X1"}`,
+		uuid.New(), o.FulfillmentOrders[0].ID, line)
 	if o.FulfillmentStatus != "fulfilled" || o.FulfillmentOrders[0].Lines[0].Remaining != 0 {
 		t.Fatalf("after shipping: %+v", o)
 	}
 	b.want(409, "POST", path+"/cancel", `{"reason":"customer","restock":true}`)
 
-	do("/returns", fmt.Sprintf(`{"key":"%s","items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"too_small"}],"shippingFee":0}`,
-		uuid.New(), o.Fulfillments[0].ID, line))
+	b.act(&o, "/returns", `{"key":"%s","items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"too_small"}],"shippingFee":0}`,
+		uuid.New(), o.Fulfillments[0].ID, line)
 	returned := fmt.Sprintf("/returns/%d", o.Returns[0].ID)
-	do(returned+"/receipts", fmt.Sprintf(`{"key":"%s","locationId":%d,"items":[{"returnLineId":%d,"quantity":1,"restock":true}]}`,
-		uuid.New(), location.ID, o.Returns[0].Lines[0].ID))
+	b.act(&o, returned+"/receipts", `{"key":"%s","locationId":%d,"items":[{"returnLineId":%d,"quantity":1,"restock":true}]}`,
+		uuid.New(), location.ID, o.Returns[0].Lines[0].ID)
 	if o.Balance != 110_000 || o.Returns[0].Status != "closed" || o.Lines[0].Returned != 1 || o.Lines[0].Removed != 1 {
 		t.Fatalf("after the return: %+v", o)
 	}
@@ -202,7 +193,7 @@ func TestOrderFromDraftToRefund(t *testing.T) {
 	other := placeOrder(t, b, p.Variants[0].ID, 1)
 	b.want(404, "POST", fmt.Sprintf("/v1/orders/%d%s/close", other.ID, returned), "")
 
-	do("/refunds", fmt.Sprintf(`{"key":"%s","amount":110000,"keepOwing":false}`, uuid.New()))
+	b.act(&o, "/refunds", `{"key":"%s","amount":110000,"keepOwing":false}`, uuid.New())
 	if o.Refunded != 110_000 || o.Balance != 0 {
 		t.Fatalf("after the refund: %+v", o)
 	}
@@ -213,7 +204,7 @@ func TestOrderFromDraftToRefund(t *testing.T) {
 		}
 	}
 
-	do("/archive", `{"archived":true}`)
+	b.act(&o, "/archive", `{"archived":true}`)
 	var list struct{ Total int }
 	b.want(200, "GET", "/v1/orders?state=archived&financial=partially_refunded&fulfillment=fulfilled&q=buyer", "").decode(t, &list)
 	if list.Total != 1 {
@@ -281,10 +272,7 @@ func TestDraftRefusals(t *testing.T) {
 	if len(q.Codes) != 1 || q.Codes[0].Applied || q.Codes[0].Reason != "NOT_FOUND" {
 		t.Errorf("codes = %+v", q.Codes)
 	}
-	res := b.want(409, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total))
-	if !strings.Contains(res.body, "đủ hàng") {
-		t.Error(res.body)
-	}
+	b.says(409, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total), "đủ hàng")
 	b.want(422, "PUT", path, `{"lines":[],"paymentMethod":"cod"}`)
 	b.want(422, "PUT", path, strings.Replace(draft(p.Variants[0].ID, 1, 1, ""), "0901234567", "12", 1))
 	b.want(404, "POST", "/v1/draft-orders/"+uuid.New().String()+"/place", `{"total":1}`)
@@ -301,10 +289,7 @@ func TestProducts(t *testing.T) {
 	if p.Variants[0].Title != "M" || p.Variants[1].SKU != "TEE-L" {
 		t.Errorf("created %+v", p)
 	}
-	res := b.want(409, "POST", "/v1/products", product)
-	if !strings.Contains(res.body, `"location":"body.handle"`) {
-		t.Error(res.body)
-	}
+	b.says(409, "POST", "/v1/products", product, `"location":"body.handle"`)
 	// Each combination once, and one value for every option.
 	for _, variants := range []string{`[]`, `[{"optionValues":["M"],"price":1,"tracked":true,"requiresShipping":true,"taxable":true,"oversell":false},
 		{"optionValues":["M"],"price":1,"tracked":true,"requiresShipping":true,"taxable":true,"oversell":false}]`} {
@@ -339,16 +324,10 @@ func TestProductSaveFailsInOrder(t *testing.T) {
 	body := func(handle string, variants ...string) string {
 		return fmt.Sprintf(`{"title":"A","handle":%q,"options":[{"name":"Size","values":["S","M","L"]}],"variants":[%s]}`, handle, strings.Join(variants, ","))
 	}
-	fails := func(b *browser, status int, message, method, path, body string) {
-		t.Helper()
-		if res := b.want(status, method, path, body); !strings.Contains(res.body, message) {
-			t.Errorf("%s, want %q", res.body, message)
-		}
-	}
 	const stock = `,"initialStock":5`
 	// Nowhere to put the stock, in a variant before the one with a taken SKU, and after it.
-	fails(b, 422, "Hãy thêm một địa điểm", "POST", "/v1/products", body("a", variant("S", "A", stock), variant("M", "B", ""), variant("L", "B", "")))
-	fails(b, 409, "SKU", "POST", "/v1/products", body("a", variant("S", "A", ""), variant("M", "A", ""), variant("L", "B", stock)))
+	b.says(422, "POST", "/v1/products", body("a", variant("S", "A", stock), variant("M", "B", ""), variant("L", "B", "")), "Hãy thêm một địa điểm")
+	b.says(409, "POST", "/v1/products", body("a", variant("S", "A", ""), variant("M", "A", ""), variant("L", "B", stock)), "SKU")
 
 	b.want(201, "POST", "/v1/locations", `{"name":"Main","priority":1}`)
 	var p productDetail
@@ -360,9 +339,9 @@ func TestProductSaveFailsInOrder(t *testing.T) {
 	path := fmt.Sprintf("/v1/products/%d", p.ID)
 	id := func(i int) string { return fmt.Sprintf(`,"id":%d`, p.Variants[i].ID) }
 	writer := app.staff(t, "writer", "products.view", "products.edit")
-	fails(writer, 403, "nhập tồn kho", "PATCH", path, strings.Replace(body("a", variant("S", "A", id(0)), variant("XL", "D", stock), variant("M", "C", id(1)), variant("L", "C", id(2))), `"L"]`, `"L","XL"]`, 1))
-	fails(b, 409, "SKU", "PATCH", path, body("a", variant("S", "A", id(0)), variant("M", "A", id(1)), variant("L", "C", id(2))))
-	fails(b, 409, "Ảnh của biến thể", "PATCH", path, body("a", variant("S", "A", id(0)), variant("M", "B", id(1)), variant("L", "C", id(2)+`,"imageId":"00000000-0000-4000-8000-000000000000"`)))
+	writer.says(403, "PATCH", path, strings.Replace(body("a", variant("S", "A", id(0)), variant("XL", "D", stock), variant("M", "C", id(1)), variant("L", "C", id(2))), `"L"]`, `"L","XL"]`, 1), "nhập tồn kho")
+	b.says(409, "PATCH", path, body("a", variant("S", "A", id(0)), variant("M", "A", id(1)), variant("L", "C", id(2))), "SKU")
+	b.says(409, "PATCH", path, body("a", variant("S", "A", id(0)), variant("M", "B", id(1)), variant("L", "C", id(2)+`,"imageId":"00000000-0000-4000-8000-000000000000"`)), "Ảnh của biến thể")
 
 	// None of that changed anything. Two swap their SKU and all change places, but keep their stock.
 	var after productDetail
@@ -448,7 +427,6 @@ func TestProductBatch(t *testing.T) {
 // meantime, while other changes to the same products wait their turn.
 func TestOrderDuringProductBatch(t *testing.T) {
 	b, p, _ := openShop(t)
-	db := b.app.pool
 	var category, channel ref
 	b.want(201, "POST", "/v1/categories", `{"name":"Tops"}`).decode(t, &category)
 	b.want(201, "POST", "/v1/channels", `{"name":"Fair"}`).decode(t, &channel)
@@ -464,7 +442,7 @@ func TestOrderDuringProductBatch(t *testing.T) {
 			b := &browser{t: t, app: b.app, c: b.c}
 			// Holds up the bulk change at its last step, the job that rebuilds the collections. A connection
 			// of its own leaves those of the pool to the API.
-			conn, err := pgx.ConnectConfig(t.Context(), db.Config().ConnConfig)
+			conn, err := pgx.ConnectConfig(t.Context(), b.app.pool.Config().ConnConfig)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -480,11 +458,7 @@ func TestOrderDuringProductBatch(t *testing.T) {
 			waiting := func(want int) {
 				t.Helper()
 				for range 200 {
-					var n int
-					if err := db.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n); err != nil {
-						t.Fatal(err)
-					}
-					if n == want {
+					if get[int](t, b.app, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) == want {
 						return
 					}
 					time.Sleep(25 * time.Millisecond)
@@ -517,10 +491,7 @@ func TestOrderDuringProductBatch(t *testing.T) {
 				t.Errorf("answers: %d %d %d", first.Load(), second.Load(), edit.Load())
 			}
 			// The second bulk change looked after the first one was done, so it had nothing left to change.
-			var logged int
-			if err := db.QueryRow(t.Context(), `SELECT count(*) FROM activity WHERE action = 'update' AND subject = 'products'`).Scan(&logged); err != nil {
-				t.Fatal(err)
-			}
+			logged := get[int](t, b.app, `SELECT count(*) FROM activity WHERE action = 'update' AND subject = 'products'`)
 			if want := 2 * (i + 1); logged != want {
 				t.Errorf("logged %d changes, want %d: each time one of the bulk changes and the title", logged, want)
 			}
@@ -624,17 +595,13 @@ func TestCustomers(t *testing.T) {
 	if c.Phone == nil || *c.Phone != "+84901234567" || len(c.GroupIDs) != 1 || c.Email != nil {
 		t.Errorf("created %+v", c)
 	}
-	res := b.want(409, "POST", "/v1/customers", `{"firstName":"B","phone":"+84901234567"}`)
-	if !strings.Contains(res.body, "body.phone") {
-		t.Error(res.body)
-	}
+	b.says(409, "POST", "/v1/customers", `{"firstName":"B","phone":"+84901234567"}`, "body.phone")
 	path := fmt.Sprintf("/v1/customers/%d", c.ID)
 	var book struct {
-		Address   *struct{ City string }
 		Addresses []struct{ City string }
 	}
 	b.want(200, "PATCH", path, `{"addresses":[{"city":"Huế","country":"VN"},{},{"city":"Vinh"}]}`).decode(t, &book)
-	if len(book.Addresses) != 2 || book.Address == nil || book.Address.City != "Huế" || book.Addresses[1].City != "Vinh" {
+	if len(book.Addresses) != 2 || book.Addresses[0].City != "Huế" || book.Addresses[1].City != "Vinh" {
 		t.Errorf("addresses: %+v", book)
 	}
 	b.want(200, "PATCH", path, `{"email":"an@example.com","phone":null}`).decode(t, &c)
@@ -709,12 +676,10 @@ func demoShop(t *testing.T) (*testApp, *browser) {
 // from before costs were kept, orders without a channel or city, and one city written in two ways.
 func (a *testApp) leaveGaps(t *testing.T) {
 	t.Helper()
-	if _, err := a.pool.Exec(t.Context(), `
+	a.exec(t, `
 		UPDATE order_line SET unit_cost = NULL WHERE id IN (SELECT min(id) FROM order_line WHERE order_id % 5 = 0 GROUP BY order_id);
 		UPDATE orders SET channel_id = CASE WHEN id % 7 <> 0 THEN channel_id END,
-			shipping_address = CASE id % 7 WHEN 0 THEN NULL WHEN 1 THEN shipping_address || '{"city":"TP.HCM"}' WHEN 2 THEN shipping_address || '{"city":"Hồ Chí Minh"}' ELSE shipping_address END`); err != nil {
-		t.Fatal(err)
-	}
+			shipping_address = CASE id % 7 WHEN 0 THEN NULL WHEN 1 THEN shipping_address || '{"city":"TP.HCM"}' WHEN 2 THEN shipping_address || '{"city":"Hồ Chí Minh"}' ELSE shipping_address END`)
 }
 
 func TestDemoShop(t *testing.T) {
@@ -861,6 +826,12 @@ func TestDemoShopLists(t *testing.T) {
 	for path, sorts := range map[string][]string{
 		"orders": {"createdAt", "total", "customer"}, "products": {"title"}, "price-lists": {"name", "adjustmentBps"}, "channels": {"name"}, "collections": {"title"}, "customers": {"name", "createdAt", "spent"},
 		"discounts": {"title", "startsAt"}, "inventory": {"product", "available"}, "transfers": {"createdAt", "expectedOn"}, "purchase-orders": {"createdAt", "expectedOn", "supplier", "total"}, "suppliers": {"name", "orderCount"}, "draft-orders": {"updatedAt", "customer", "subtotal"}, "categories": {"name"}, "customer-groups": {"name"}, "locations": {"name"}, "users": {"name", "email", "createdAt"},
+		"reports/sales":  {"name", "orders", "quantity", "returned", "goods", "discounts", "returns", "sales", "previousSales", "cost", "profit", "margin"},
+		"reports/unpaid": {"createdAt", "deliveredAt", "total", "owed"}, "reports/payments/entries": {"at", "amount"}, "reports/tax/entries": {"at", "revenue", "tax", "total"},
+		"reports/stock":        {"name", "sku", "opening", "in", "out", "closing", "received", "returned", "shipped", "transferred", "adjusted", "value"},
+		"reports/stock-health": {"name", "sku", "available", "incoming", "onHand", "sold", "daysLeft", "lastSoldAt", "value"},
+		"reports/returns":      {"name", "orders", "cancelled", "refused", "returned", "exchanged", "cancelledGoods", "returnedGoods"},
+		"reports/discounts":    {"title", "code", "orders", "products", "shipping", "amount", "sales"},
 	} {
 		for _, sort := range sorts {
 			b.want(200, "GET", "/v1/"+path+"?sort="+sort+"&dir=desc&page=1&pageSize=10&q=a", "")

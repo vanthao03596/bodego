@@ -2,6 +2,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -71,29 +72,23 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 		return v
 	}
-	optional := func(key, fallback string) string {
-		if v := getenv(key); v != "" {
-			return v
-		}
-		return fallback
-	}
 
 	cfg := Config{
-		Addr:             optional("ADDR", ":8080"),
+		Addr:             cmp.Or(getenv("ADDR"), ":8080"),
 		BaseURL:          strings.TrimRight(required("BASE_URL"), "/"),
 		DatabaseURL:      required("DATABASE_URL"),
 		OIDCIssuer:       required("OIDC_ISSUER"),
 		OIDCClientID:     required("OIDC_CLIENT_ID"),
 		OIDCClientSecret: required("OIDC_CLIENT_SECRET"),
-		FirstAdminEmail:  optional("FIRST_ADMIN_EMAIL", ""),
-		WebDir:           optional("WEB_DIR", ""),
-		PaymentGateway:   optional("PAYMENT_GATEWAY", ""),
-		Stripe:           Stripe{SecretKey: optional("STRIPE_SECRET_KEY", ""), WebhookSecret: optional("STRIPE_WEBHOOK_SECRET", ""), APIURL: optional("STRIPE_API_URL", "")},
+		FirstAdminEmail:  getenv("FIRST_ADMIN_EMAIL"),
+		WebDir:           getenv("WEB_DIR"),
+		PaymentGateway:   getenv("PAYMENT_GATEWAY"),
+		Stripe:           Stripe{SecretKey: getenv("STRIPE_SECRET_KEY"), WebhookSecret: getenv("STRIPE_WEBHOOK_SECRET"), APIURL: getenv("STRIPE_API_URL")},
 		Shop: Shop{
-			WebChannel: optional("SHOP_WEB_CHANNEL", "Website"),
-			WebURL:     strings.TrimRight(optional("SHOP_WEB_URL", ""), "/"),
+			WebChannel: cmp.Or(getenv("SHOP_WEB_CHANNEL"), "Website"),
+			WebURL:     strings.TrimRight(getenv("SHOP_WEB_URL"), "/"),
 		},
-		Email: Email{Host: optional("SMTP_HOST", ""), Username: optional("SMTP_USERNAME", ""), Password: optional("SMTP_PASSWORD", "")},
+		Email: Email{Host: getenv("SMTP_HOST"), Username: getenv("SMTP_USERNAME"), Password: getenv("SMTP_PASSWORD")},
 	}
 	if cfg.BaseURL != "" && !isWebAddress(cfg.BaseURL) {
 		errs = append(errs, errors.New("BASE_URL must look like https://api.example.com"))
@@ -108,16 +103,16 @@ func Load(getenv func(string) string) (Config, error) {
 		errs = append(errs, cfg.Stripe.check()...)
 	}
 	if cfg.Email.Host != "" {
-		errs = append(errs, cfg.loadEmail(optional)...)
+		errs = append(errs, cfg.loadEmail(getenv)...)
 	}
 	var err error
-	if cfg.SessionTTL, err = time.ParseDuration(optional("SESSION_TTL", "168h")); err != nil || cfg.SessionTTL <= 0 {
+	if cfg.SessionTTL, err = time.ParseDuration(cmp.Or(getenv("SESSION_TTL"), "168h")); err != nil || cfg.SessionTTL <= 0 {
 		errs = append(errs, errors.New("SESSION_TTL must be a positive duration such as 168h"))
 	}
-	if err := cfg.LogLevel.UnmarshalText([]byte(optional("LOG_LEVEL", "info"))); err != nil {
+	if err := cfg.LogLevel.UnmarshalText([]byte(cmp.Or(getenv("LOG_LEVEL"), "info"))); err != nil {
 		errs = append(errs, errors.New("LOG_LEVEL must be debug, info, warn or error"))
 	}
-	minutes, err := strconv.ParseInt(optional("SHOP_CANCEL_UNPAID_MINUTES", "1440"), 10, 64)
+	minutes, err := strconv.ParseInt(cmp.Or(getenv("SHOP_CANCEL_UNPAID_MINUTES"), "1440"), 10, 64)
 	if err != nil || minutes < 0 || minutes > maxUnpaidMinutes {
 		errs = append(errs, fmt.Errorf("SHOP_CANCEL_UNPAID_MINUTES must be a whole number of minutes up to %d, such as 1440 for a day, or 0 for never", maxUnpaidMinutes))
 	}
@@ -148,20 +143,20 @@ func isWebAddress(address string) bool {
 }
 
 // loadEmail reads what is only needed when there is a server for emails.
-func (cfg *Config) loadEmail(optional func(key, fallback string) string) (errs []error) {
+func (cfg *Config) loadEmail(getenv func(string) string) (errs []error) {
 	if cfg.Shop.WebURL == "" {
 		errs = append(errs, errors.New("SHOP_WEB_URL is required with SMTP_HOST: emails link to the website"))
 	}
 	var err error
-	if cfg.Email.Port, err = strconv.Atoi(optional("SMTP_PORT", "587")); err != nil || cfg.Email.Port < 1 || cfg.Email.Port > 65535 {
+	if cfg.Email.Port, err = strconv.Atoi(cmp.Or(getenv("SMTP_PORT"), "587")); err != nil || cfg.Email.Port < 1 || cfg.Email.Port > 65535 {
 		errs = append(errs, errors.New("SMTP_PORT must be a port such as 587"))
 	}
-	if from, err := mail.ParseAddress(optional("EMAIL_FROM", "")); err != nil || from.Name == "" {
+	if from, err := mail.ParseAddress(getenv("EMAIL_FROM")); err != nil || from.Name == "" {
 		errs = append(errs, errors.New("EMAIL_FROM must be the shop's name and address, like Shop <orders@example.com>"))
 	} else {
 		cfg.Email.From = *from
 	}
-	if text := optional("EMAIL_REPLY_TO", ""); text != "" {
+	if text := getenv("EMAIL_REPLY_TO"); text != "" {
 		if cfg.Email.ReplyTo, err = mail.ParseAddress(text); err != nil {
 			errs = append(errs, errors.New("EMAIL_REPLY_TO must be an email address"))
 		}

@@ -23,9 +23,9 @@ type evaluation struct {
 }
 
 // evaluate áp nhóm khuyến mãi theo thứ tự: giảm theo sản phẩm, giảm cả đơn, phí ship, rồi thuế.
-func (c *calc) evaluate(set uint64) (*evaluation, error) {
+func (c *calc) evaluate(set uint64) *evaluation {
 	if e, ok := c.memo[set]; ok {
-		return e, nil
+		return e
 	}
 	n, m := len(c.in.Discounts), len(c.in.Lines)
 	e := &evaluation{alloc: make([][]int64, n), shipOff: make([]int64, n), tax: make([]int64, m), why: make([]Reason, n)}
@@ -38,9 +38,7 @@ func (c *calc) evaluate(set uint64) (*evaluation, error) {
 	c.applyOrder(set, e, left)
 
 	e.goods = sum(left)
-	if err := c.applyShipping(set, e); err != nil {
-		return nil, err
-	}
+	c.applyShipping(set, e)
 	for i, l := range c.in.Lines {
 		switch {
 		case !l.Taxable:
@@ -63,7 +61,7 @@ func (c *calc) evaluate(set uint64) (*evaluation, error) {
 		e.total += sum(e.tax)
 	}
 	c.memo[set] = e
-	return e, nil
+	return e
 }
 
 // applyProduct: mỗi dòng nhận tối đa một chương trình lớp product.
@@ -274,14 +272,10 @@ func (c *calc) applyOrder(set uint64, e *evaluation, left []int64) {
 	}
 }
 
-func (c *calc) applyShipping(set uint64, e *evaluation) error {
+func (c *calc) applyShipping(set uint64, e *evaluation) {
 	if c.needsShipping {
-		opts, err := c.shippingAt(e.goods)
-		if err != nil {
-			return err
-		}
-		e.options = opts
-		for _, o := range opts {
+		e.options = c.ship(e.goods)
+		for _, o := range e.options {
 			if o.MethodID == c.in.ShippingMethodID {
 				e.shipping, e.shipFound = o.Price, true
 			}
@@ -309,7 +303,6 @@ func (c *calc) applyShipping(set uint64, e *evaluation) error {
 			e.shipOff[i] = min(d.Value, e.shipping)
 		}
 	}
-	return nil
 }
 
 // shippingTax là thuế nằm trong phí ship: mỗi thuế suất chịu một phần phí, theo giá trị hàng có thuế suất đó.

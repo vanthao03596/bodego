@@ -15,10 +15,7 @@ func TestDeliveryNeedsAFullAddress(t *testing.T) {
 	full := draft(p.Variants[0].ID, 1, 1, "")
 	for _, missing := range []string{`"address1":"1 X",`, `"city":"HN",`} {
 		b.want(200, "PUT", path, strings.Replace(full, missing, "", 1)).decode(t, &q)
-		res := b.want(422, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total))
-		if !strings.Contains(res.body, "Nhập đủ địa chỉ") {
-			t.Error(res.body)
-		}
+		b.says(422, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total), "Nhập đủ địa chỉ")
 	}
 	b.want(422, "PUT", path, strings.Replace(full, `"city":"HN"`, `"city":"HN","phone":"abcxyz"`, 1))
 
@@ -47,13 +44,9 @@ func TestArchivingWaitsForShipping(t *testing.T) {
 		t.Errorf("archived in a batch: %+v", out)
 	}
 
-	path, lot := fmt.Sprintf("/v1/orders/%d", o.ID), o.FulfillmentOrders[0]
-	ship := func(quantity int) string {
-		return fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":%d}]}`, uuid.New(), lot.ID, lot.Lines[0].ID, quantity)
-	}
-	b.want(200, "POST", path+"/fulfillments", ship(1))
+	b.ship(&o, 1)
 	archive(409, o.ID, true)
-	b.want(200, "POST", path+"/fulfillments", ship(1))
+	b.ship(&o, 1)
 	archive(200, o.ID, true)
 	archive(200, o.ID, true)
 	archive(200, o.ID, false)
@@ -79,10 +72,7 @@ func TestDraftWithATotalThatIsTooLarge(t *testing.T) {
 	}
 	price(200_000_000_000)
 	b.want(200, "PUT", path, draft(p.Variants[0].ID, 5000, 1, ""))
-	res := b.want(422, "PUT", path, draft(p.Variants[0].ID, 100_000, 1, ""))
-	if !strings.Contains(res.body, `"location":"body.lines"`) {
-		t.Error(res.body)
-	}
+	b.says(422, "PUT", path, draft(p.Variants[0].ID, 100_000, 1, ""), `"location":"body.lines"`)
 	// What was saved before is still there.
 	var saved struct{ Lines []struct{ Quantity int64 } }
 	b.want(200, "GET", path, "").decode(t, &saved)
@@ -109,8 +99,6 @@ func TestNamesOfFieldsThePanelReads(t *testing.T) {
 	b.want(200, "PUT", path, draft(p.Variants[0].ID, 1, 1, ""))
 	o := placeOrder(t, b, p.Variants[0].ID, 1)
 	for _, path := range []string{path, fmt.Sprintf("/v1/orders/%d", o.ID)} {
-		if res := b.want(200, "GET", path, ""); !strings.Contains(res.body, `"customerName":`) {
-			t.Errorf("%s has no customerName: %s", path, res.body)
-		}
+		b.says(200, "GET", path, "", `"customerName":`)
 	}
 }

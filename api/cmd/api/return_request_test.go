@@ -32,18 +32,14 @@ type storeReturns struct {
 func TestCustomersAskToReturn(t *testing.T) {
 	staff, visitor, p := openWebsite(t)
 	m, l := p.Variants[0], p.Variants[1]
-	var c storeCart
-	visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":3}`, m.ID)).decode(t, &c)
-	cart := "/v1/store/carts/" + c.ID + "/order"
-	var placed storeOrder
-	visitor.want(200, "POST", cart, fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, receiver, c.Total)).decode(t, &placed)
+	cart, placed := buyFor(t, visitor, m.ID, 3, receiver, "cod")
 	var orders struct{ Items []struct{ ID int64 } }
 	staff.want(200, "GET", "/v1/orders", "").decode(t, &orders)
 	path := fmt.Sprintf("/v1/orders/%d", orders.Items[0].ID)
 	var o orderDetail
 	staff.want(200, "GET", path, "").decode(t, &o)
 	line := o.FulfillmentOrders[0].Lines[0].ID
-	staff.want(200, "POST", path+"/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":3}]}`, uuid.New(), o.FulfillmentOrders[0].ID, line)).decode(t, &o)
+	staff.ship(&o, 3)
 	parcel := o.Fulfillments[0].ID
 	staff.want(200, "PATCH", "/v1/return-settings", `{"days":7}`)
 
@@ -62,9 +58,7 @@ func TestCustomersAskToReturn(t *testing.T) {
 	}
 	received := func(when string) {
 		t.Helper()
-		if _, err := staff.app.pool.Exec(t.Context(), `UPDATE fulfillment SET delivery_changed_at = `+when+` WHERE id = $1`, parcel); err != nil {
-			t.Fatal(err)
-		}
+		staff.app.exec(t, `UPDATE fulfillment SET delivery_changed_at = `+when+` WHERE id = $1`, parcel)
 	}
 	offers(0) // Still on its way.
 	staff.want(200, "POST", fmt.Sprintf("%s/fulfillments/%d/delivery", path, parcel), `{"status":"delivered"}`)

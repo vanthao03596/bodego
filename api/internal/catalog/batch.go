@@ -69,9 +69,6 @@ func registerBatch(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 			}
 			return refresh(ctx, tx, ids...)
 		})
-		if err != nil {
-			return nil, err
-		}
-		return &rest.Output[BatchCount]{Body: out}, nil
+		return rest.Reply(out, err)
 	}, auth.Needs(auth.ProductsEdit))
 }

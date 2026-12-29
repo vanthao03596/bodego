@@ -63,7 +63,6 @@ export const discountRowSchema = z.object({
   valueType: z.enum(valueTypes),
   value: z.number().int(),
   status: z.enum(discountStatuses),
-  codeCount: z.number().int(),
   usedCount: z.number().int(),
   startsAt: z.string(),
   endsAt: z.string().nullable(),

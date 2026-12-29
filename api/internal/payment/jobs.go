@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
@@ -26,13 +25,6 @@ type CheckWorker struct {
 
 // NewCheckWorker returns a worker for the payments of s.
 func NewCheckWorker(s *Service) *CheckWorker { return &CheckWorker{service: s} }
-
-// CheckSchedule runs the check every minute.
-func CheckSchedule() *river.PeriodicJob {
-	return river.NewPeriodicJob(river.PeriodicInterval(time.Minute),
-		func() (river.JobArgs, *river.InsertOpts) { return CheckArgs{}, nil },
-		&river.PeriodicJobOpts{RunOnStart: true})
-}
 
 // Work asks about each payment that is due. What can't be found out now is asked again later.
 func (w *CheckWorker) Work(ctx context.Context, _ *river.Job[CheckArgs]) error {

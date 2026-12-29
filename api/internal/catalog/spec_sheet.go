@@ -149,20 +149,20 @@ type sheet struct {
 	keys     map[string]string // How two spellings of a value are compared: see color_key.
 	ids      []map[string]int64
 	names    []map[int64]string
-	added    []map[int64]string // Values that aren't there yet.
+	added    [][]string // Values that aren't there yet, in the order they came in. Their IDs are -1, -2...
 }
 
 func fillSpecs(ctx context.Context, tx pgx.Tx, in SpecSheet, refresh func(context.Context, pgx.Tx, ...int64) error) (SpecSheetResult, error) {
 	s := sheet{SpecSheet: in, language: text.Of(ctx), result: SpecSheetResult{Changes: []SpecSheetChange{}, Problems: []SpecSheetProblem{}, NewValues: []SpecSheetValues{}}}
-	if err := s.readSpecs(ctx, tx); err != nil {
-		return s.result, err
-	}
 	ids := make([]int64, len(in.Rows))
 	for i, r := range in.Rows {
 		if len(r.Cells) != len(in.SpecIDs) {
 			return s.result, rest.Invalid("rows", "Mỗi dòng cần một ô cho từng thông số.")
 		}
 		ids[i] = r.ProductID
+	}
+	if err := s.readSpecs(ctx, tx); err != nil {
+		return s.result, err
 	}
 	if !in.Preview {
 		// In the same order each time and NO KEY, as in a batch of changes.
@@ -226,13 +226,8 @@ func fillSpecs(ctx context.Context, tx pgx.Tx, in SpecSheet, refresh func(contex
 		if len(s.added[i]) == 0 {
 			continue
 		}
-		// In the order they came in: -1, -2...
-		values := SpecSheetValues{Spec: spec.Name}
-		for id := int64(-1); s.added[i][id] != ""; id-- {
-			values.Names = append(values.Names, s.added[i][id])
-		}
-		s.result.NewValues = append(s.result.NewValues, values)
-		if in.AddValues && len(spec.Values)+len(values.Names) > maxSpecValues {
+		s.result.NewValues = append(s.result.NewValues, SpecSheetValues{Spec: spec.Name, Names: s.added[i]})
+		if in.AddValues && len(spec.Values)+len(s.added[i]) > maxSpecValues {
 			return s.result, rest.Invalid("rows", fmt.Sprintf("%s sẽ có hơn %d giá trị. Hãy kiểm tra lại cột này.", spec.Name, maxSpecValues))
 		}
 	}
@@ -264,24 +259,18 @@ func (s *sheet) readSpecs(ctx context.Context, tx pgx.Tx) error {
 			texts[v.Name] = true
 		}
 		for _, r := range s.Rows {
-			if i < len(r.Cells) {
-				for _, name := range splitCell(r.Cells[i]) {
-					texts[name] = true
-				}
+			for _, name := range splitCell(r.Cells[i]) {
+				texts[name] = true
 			}
 		}
 	}
 	s.keys = make(map[string]string, len(texts))
-	rows, err := tx.Query(ctx, `SELECT t, color_key(t) FROM unnest($1::text[]) t`, slices.Collect(maps.Keys(texts)))
+	keys, err := rest.Rows[struct{ Text, Key string }](ctx, tx, `SELECT t AS text, color_key(t) AS key FROM unnest($1::text[]) t`, slices.Collect(maps.Keys(texts)))
 	if err != nil {
 		return err
 	}
-	var text, key string
-	if _, err := pgx.ForEachRow(rows, []any{&text, &key}, func() error {
-		s.keys[text] = key
-		return nil
-	}); err != nil {
-		return err
+	for _, one := range keys {
+		s.keys[one.Text] = one.Key
 	}
 	for _, spec := range s.specs {
 		ids, names := map[string]int64{}, map[int64]string{}
@@ -289,7 +278,7 @@ func (s *sheet) readSpecs(ctx context.Context, tx pgx.Tx) error {
 			ids[s.keys[v.Name]] = v.ID
 			names[v.ID] = v.Name
 		}
-		s.ids, s.names, s.added = append(s.ids, ids), append(s.names, names), append(s.added, map[int64]string{})
+		s.ids, s.names, s.added = append(s.ids, ids), append(s.names, names), append(s.added, nil)
 	}
 	return nil
 }
@@ -347,7 +336,7 @@ func (s *sheet) read(line, i int, cell string) (filled, bool) {
 			id, ok := s.ids[i][s.keys[name]]
 			if !ok {
 				id = int64(-len(s.added[i]) - 1)
-				s.ids[i][s.keys[name]], s.names[i][id], s.added[i][id] = id, name, name
+				s.ids[i][s.keys[name]], s.names[i][id], s.added[i] = id, name, append(s.added[i], name)
 			}
 			known = known && id > 0
 			if !slices.Contains(f.valueIDs, id) {
@@ -444,15 +433,15 @@ func (s *sheet) saveValues(ctx context.Context, tx pgx.Tx, changes map[int64]map
 		if len(s.added[i]) > 0 {
 			ids, before = append(ids, spec.ID), append(before, spec)
 		}
-		for made := int64(-1); s.added[i][made] != ""; made-- {
+		for n, name := range s.added[i] {
 			var id int64
 			// Someone else may have just added it.
 			if err := tx.QueryRow(ctx, `INSERT INTO spec_value (spec_id, name, position) SELECT $1, $2, coalesce(max(position), 0) + 1 FROM spec_value WHERE spec_id = $1
-				ON CONFLICT (spec_id, color_key(name)) DO UPDATE SET position = spec_value.position RETURNING id`, spec.ID, s.added[i][made]).Scan(&id); err != nil {
+				ON CONFLICT (spec_id, color_key(name)) DO UPDATE SET position = spec_value.position RETURNING id`, spec.ID, name).Scan(&id); err != nil {
 				return err
 			}
 			for _, specs := range changes {
-				if at := slices.Index(specs[i].valueIDs, made); at >= 0 {
+				if at := slices.Index(specs[i].valueIDs, int64(-n-1)); at >= 0 {
 					specs[i].valueIDs[at] = id
 				}
 			}

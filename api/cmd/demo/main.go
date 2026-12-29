@@ -17,7 +17,7 @@ import (
 )
 
 func main() {
-	telemetry.SetupLogs(os.Stdout, slog.LevelInfo)
+	telemetry.SetupLogs(slog.LevelInfo)
 	if err := run(); err != nil {
 		slog.Error("demo data failed", "err", err)
 		os.Exit(1)

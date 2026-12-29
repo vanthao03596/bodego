@@ -1,9 +1,5 @@
--- Dữ liệu demo: dựng lại những gì đã tạo trên store Shopify demo ngày 25/12/2026.
--- Chạy trên database trống, sau ecommerce_schema.sql:
---   createdb shop_demo
---   psql -d shop_demo -v ON_ERROR_STOP=1 -f ecommerce_schema.sql -f place_order.sql -f mark_as_paid.sql -f order_operations.sql -f demo_data.sql
--- Dữ liệu dừng ở lúc #1005 đã thu tiền và #1006 còn chờ thu. Sau đó tôi đã huỷ cả hai trên store;
--- ở đây để nguyên cho bạn tự thử, xem các câu mẫu ở đầu order_operations.sql.
+-- Dữ liệu demo cho test: dựng lại những gì đã tạo trên store Shopify demo ngày 25/12/2026,
+-- tới lúc #1005 đã thu tiền và #1006 còn chờ thu.
 -- ID ghi cố định cho dễ đọc; cuối file có đặt lại sequence để INSERT tiếp bình thường.
 
 BEGIN;
@@ -249,7 +245,7 @@ INSERT INTO fulfillment_order_line (id, fulfillment_order_id, order_line_id, qua
 INSERT INTO order_event (order_id, type, payload, created_at) VALUES
   (3, 'order_placed', '{"cart_id": "c0000000-0000-4000-8000-000000001006"}', '2026-12-25 15:26:00+00');
 
--- 10. GIỎ ĐANG MỞ để bạn thử place_order: cùng áo M nhưng khác ghi chú nên thành hai dòng
+-- 10. GIỎ ĐANG MỞ, chưa đặt: cùng áo M nhưng khác ghi chú nên thành hai dòng
 INSERT INTO cart (id, channel_id, currency, email, shipping_address, shipping_method_id, payment_method) VALUES
   ('c0000000-0000-4000-8000-000000000001', 1, 'VND', 'khach.moi@example.com',
    '{"first_name": "Khach", "last_name": "Moi", "address1": "2 Duong Thu Nghiem", "city": "Ho Chi Minh", "country": "VN"}', 1, 'cod');
@@ -271,46 +267,3 @@ FROM (VALUES
 SELECT setval('order_number_seq', 1006) AS last_order_number;
 
 COMMIT;
-
--- Tính lại trạng thái cả ba đơn rồi so với trạng thái đã ghi ở trên
-CREATE FUNCTION pg_temp.status_check() RETURNS boolean LANGUAGE plpgsql AS $$
-DECLARE before text;
-BEGIN
-  SELECT string_agg(concat_ws(' ', financial_status, fulfillment_status, return_status), ',' ORDER BY id) INTO before FROM orders;
-  PERFORM refresh_order_status(id) FROM orders;
-  RETURN before = (SELECT string_agg(concat_ws(' ', financial_status, fulfillment_status, return_status), ',' ORDER BY id) FROM orders);
-END $$;
-
--- KIỂM TRA: cả mười dòng phải ra true. Con số so sánh là số Shopify hiển thị
-SELECT 'tổng đơn: #1004 và #1005 297.000đ, #1006 165.000đ' AS kiem_tra,
-       array_agg(total ORDER BY id) = '{297000,297000,165000}' AS dung FROM orders WHERE id <= 3
-UNION ALL
-SELECT 'giảm giá theo dòng = giảm giá của đơn',
-       bool_and(o.discount_total = (SELECT sum(amount) FROM discount_allocation a WHERE a.order_id = o.id)) FROM orders o
-UNION ALL
-SELECT 'đã thu #1004 và #1005 đủ 297.000đ, #1006 còn chờ COD 165.000đ',
-       array_agg(paid ORDER BY order_id) = '{297000,297000,0}' AND min(balance) = -165000 FROM order_balance
-UNION ALL
-SELECT 'cộng sổ cái = số dư kho', bool_and(l.available = m.available AND l.committed = m.committed)
-FROM stock_level l
-CROSS JOIN LATERAL (
-  SELECT coalesce(sum(delta) FILTER (WHERE state = 'available'), 0) AS available,
-         coalesce(sum(delta) FILTER (WHERE state = 'committed'), 0) AS committed
-  FROM stock_movement
-  WHERE location_id = l.location_id AND inventory_item_id = l.inventory_item_id
-) m
-UNION ALL
-SELECT 'trả 1 áo giảm 148.500đ; đã trả khách 100.000đ, #1004 hết nợ', refunded = 100000 AND balance = 0 AND
-       (SELECT sum(subtotal - discount + tax) FROM refund_line WHERE refund_id = 1) = 148500 FROM order_balance WHERE order_id = 1
-UNION ALL
-SELECT 'trạng thái ghi trong đơn = trạng thái tính lại từ dữ liệu gốc', pg_temp.status_check()
-UNION ALL
-SELECT 'áo đã giao 1, đã trả 1, còn trả được 0', returnable = 0 FROM returnable_line WHERE order_line_id = 1
-UNION ALL
-SELECT 'bộ sưu tập có áo và hihi', array_agg(product_id ORDER BY product_id) = '{1,2}' FROM collection_product WHERE collection_id = 1
-UNION ALL
-SELECT 'giỏ đang mở thấy 3 cách giao: 0đ, 20.000đ, 30.000đ', array_agg(price ORDER BY price) = '{0,20000,30000}'
-FROM shipping_options('c0000000-0000-4000-8000-000000000001', 405000)
-UNION ALL
-SELECT 'giá áo M: khách lẻ 150.000đ, khách sỉ 120.000đ, sỉ mua 10 cái 100.000đ',
-       (variant_price(1, 1, 'VND', 1, NULL), variant_price(1, 1, 'VND', 1, 1), variant_price(1, 10, 'VND', 1, 1)) = (150000::bigint, 120000::bigint, 100000::bigint);

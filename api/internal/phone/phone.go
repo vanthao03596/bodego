@@ -95,25 +95,20 @@ type Search struct {
 	// Part is in the number: 901234567 when someone looks for 0901 234 567, without the zero that stands
 	// for +84. Empty if what they typed is no part of a number.
 	Part string
-	// Whole are the ways to store the number, if they typed all of it.
-	Whole []string
+	// Whole is the stored number, if they typed all of it.
+	Whole string
 }
 
 // Find makes a Search of what someone typed.
 func Find(typed, country string) Search {
 	digits, ok := compact(typed)
 	if !ok || digits == "" {
-		return Search{Whole: []string{}}
+		return Search{}
 	}
 	stored, problem := Normalize(typed, country)
 	if problem != nil {
-		return Search{Part: strings.TrimLeft(digits, "0"), Whole: []string{}}
+		return Search{Part: strings.TrimLeft(digits, "0")}
 	}
-	number, err := phonenumbers.Parse(stored, country)
-	if err != nil {
-		return Search{Part: strings.TrimLeft(digits, "0"), Whole: []string{stored}}
-	}
-	// Older addresses have it as it was typed.
-	part := phonenumbers.GetNationalSignificantNumber(number)
-	return Search{Part: part, Whole: []string{stored, part, "0" + part}}
+	number, _ := phonenumbers.Parse(stored, country)
+	return Search{Part: phonenumbers.GetNationalSignificantNumber(number), Whole: stored}
 }

@@ -9,9 +9,7 @@ import (
 
 func (a *testApp) allow(t *testing.T, role string, permissions ...string) {
 	t.Helper()
-	if _, err := a.pool.Exec(t.Context(), `UPDATE staff_role SET permissions = $2 WHERE name = $1`, role, permissions); err != nil {
-		t.Fatal(err)
-	}
+	a.exec(t, `UPDATE staff_role SET permissions = $2 WHERE name = $1`, role, permissions)
 }
 
 // Another email address hands the account over to whoever has it.
@@ -65,9 +63,7 @@ func TestMaskedContactsCannotBeGuessed(t *testing.T) {
 	for i := range 102 {
 		alice.want(200, "GET", "/v1/customers"+number(i), "")
 	}
-	if _, err := app.pool.Exec(t.Context(), `UPDATE contact_lookup SET at = at - interval '25 hours'`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE contact_lookup SET at = at - interval '25 hours'`)
 	viewer.want(200, "GET", "/v1/customers"+number(555), "")
 }
 
@@ -77,11 +73,9 @@ func TestNotesAreHidden(t *testing.T) {
 	o := placeOrder(t, alice, p.Variants[0].ID, 2)
 	path := fmt.Sprintf("/v1/orders/%d", o.ID)
 	alice.want(200, "PATCH", path, `{"note":"Số 5 Lý Thường Kiệt"}`)
-	if _, err := app.pool.Exec(t.Context(), `UPDATE order_line SET properties = '{"note":"Khắc tên Mai, gọi 0987 111 222"}'`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE order_line SET properties = '{"note":"Khắc tên Mai, gọi 0987 111 222"}'`)
 	fo := o.FulfillmentOrders[0]
-	alice.want(200, "POST", path+"/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":2}]}`, uuid.New(), fo.ID, fo.Lines[0].ID)).decode(t, &o)
+	alice.ship(&o, 2)
 	alice.want(200, "POST", path+"/returns", fmt.Sprintf(`{"key":"%s","shippingFee":0,"requested":true,"items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"other","note":"Rách tay, 1.500.000 đ, mai@example.com"}]}`,
 		uuid.New(), o.Fulfillments[0].ID, fo.Lines[0].ID)).decode(t, &o)
 	alice.want(200, "POST", fmt.Sprintf("%s/returns/%d/decline", path, o.Returns[0].ID), `{"reason":"Đã gọi +84987111222"}`)

@@ -26,7 +26,6 @@ type Row struct {
 	ValueType string     `json:"valueType" enum:"percentage,fixed"`
 	Value     int64      `json:"value"`
 	Status    string     `json:"status" enum:"scheduled,active,expired"`
-	CodeCount int64      `json:"codeCount"`
 	UsedCount int64      `json:"usedCount"`
 	StartsAt  time.Time  `json:"startsAt"`
 	EndsAt    *time.Time `json:"endsAt"`
@@ -224,16 +223,12 @@ func check(ctx context.Context, tx pgx.Tx, id int64) error {
 		return rest.Invalid("codes", "Khuyến mãi tự động không có mã.")
 	case d.Kind != "free_shipping" && d.Value == 0:
 		return rest.Invalid("value", "Nhập mức giảm.")
-	case d.ValueType == "percentage" && d.Value > 10_000:
-		return rest.Invalid("value", "Nhập tối đa 100%.")
 	case d.Kind == "buy_x_get_y" && (d.BuysQuantity == nil || d.GetsQuantity == nil):
 		return rest.Invalid("buysQuantity", "Nhập số lượng phải mua và số lượng được nhận.")
 	case d.Kind == "buy_x_get_y" && !d.BuysAll && len(d.Buys) == 0:
 		return rest.Invalid("buys", "Chọn sản phẩm khách phải mua.")
 	case (d.Kind == "buy_x_get_y" || d.Kind == "amount_off_products") && !d.GetsAll && len(d.Gets) == 0:
 		return rest.Invalid("gets", "Chọn sản phẩm được giảm giá.")
-	case d.EndsAt != nil && !d.EndsAt.After(d.StartsAt):
-		return rest.Invalid("endsAt", "Thời điểm kết thúc phải sau thời điểm bắt đầu.")
 	}
 	if d.Method == "automatic" && d.Status != "expired" {
 		var others int
@@ -256,8 +251,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	}
 	activity.List(api, pool, "/v1/discounts", "List discounts", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
 		return rest.Reply(rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
-			SQL: `SELECT d.id, d.title, d.method, d.kind, d.value_type, d.value, d.starts_at, d.ends_at, ` + status + ` AS status, ` + used + ` AS used_count,
-				(SELECT count(*) FROM discount_code k WHERE k.discount_id = d.id) AS code_count
+			SQL: `SELECT d.id, d.title, d.method, d.kind, d.value_type, d.value, d.starts_at, d.ends_at, ` + status + ` AS status, ` + used + ` AS used_count
 				FROM discount d
 				WHERE (` + rest.Found(`d.title`) + ` OR EXISTS (SELECT 1 FROM discount_code k WHERE k.discount_id = d.id AND ` + rest.Found(`k.code`) + `))
 				AND (@method = '' OR d.method = @method) AND (cardinality(@status::text[]) = 0 OR ` + status + ` = ANY (@status))`,
@@ -307,17 +301,12 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	rest.Handle(api, http.MethodPost, "/v1/discounts/{id}/end", "End a discount now", func(ctx context.Context, in *rest.ID) (*rest.Output[Discount], error) {
 		return activity.Save(ctx, pool, "discounts", in.ID, func(tx pgx.Tx) (int64, error) {
 			// One that hasn't started yet would end before its start, which isn't allowed.
-			tag, err := tx.Exec(ctx, `UPDATE discount SET starts_at = least(starts_at, now() - interval '1 second'), ends_at = now()
+			_, err := tx.Exec(ctx, `UPDATE discount SET starts_at = least(starts_at, now() - interval '1 second'), ends_at = now()
 				WHERE id = $1 AND (ends_at IS NULL OR ends_at > now())`, in.ID)
-			if err == nil && tag.RowsAffected() == 0 {
-				_, err = read(ctx, tx, in.ID) // Already over, or a 404.
-			}
 			return in.ID, err
 		}, read)
 	}, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/discounts/{id}", "Delete an unused discount", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.Delete(ctx, pool, "discounts", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM discount WHERE id = $1`, in.ID))
-		}, read)
+		return activity.DeleteRow(ctx, pool, "discounts", "discount", in.ID, read)
 	}, auth.Needs(auth.DiscountsEdit))
 }

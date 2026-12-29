@@ -15,8 +15,7 @@ import (
 const Stock = `
 	CROSS JOIN LATERAL (
 		SELECT coalesce(sum(available), 0)::bigint AS available, coalesce(sum(committed), 0)::bigint AS committed,
-		       coalesce(sum(unavailable), 0)::bigint AS unavailable, coalesce(sum(on_hand), 0)::bigint AS on_hand,
-		       coalesce(sum(incoming), 0)::bigint AS incoming
+		       coalesce(sum(on_hand), 0)::bigint AS on_hand, coalesce(sum(incoming), 0)::bigint AS incoming
 		FROM stock_level WHERE inventory_item_id = i.id AND (@location = 0 OR location_id = @location)) l
 	CROSS JOIN LATERAL (
 		SELECT greatest(-coalesce(sum(m.delta) FILTER (WHERE m.reference_type = 'order' AND m.created_at > now() - interval '30 days'), 0), 0)::bigint AS sold,

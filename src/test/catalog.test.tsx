@@ -510,7 +510,6 @@ describe('price lists', () => {
     productId: id,
     productTitle,
     title: 'Default Title',
-    sku: productTitle,
     price: 100_000,
     color: null,
     tracked: false,

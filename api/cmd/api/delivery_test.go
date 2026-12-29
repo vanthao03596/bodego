@@ -11,8 +11,7 @@ func TestDelivery(t *testing.T) {
 	item := p.Variants[0].InventoryItemID
 	o := placeOrder(t, b, p.Variants[0].ID, 2)
 	path := fmt.Sprintf("/v1/orders/%d", o.ID)
-	b.want(200, "POST", path+"/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":2}]}`,
-		uuid.New(), o.FulfillmentOrders[0].ID, o.FulfillmentOrders[0].Lines[0].ID)).decode(t, &o)
+	b.ship(&o, 2)
 	if o.DeliveryStatus != "in_transit" {
 		t.Errorf("after shipping: %+v", o)
 	}

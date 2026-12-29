@@ -88,7 +88,6 @@ func TestProductSheet(t *testing.T) {
 	}
 
 	type product struct {
-		ID                                 int64
 		Title, Handle, Status, Description string
 		CategoryID                         *int64
 		Channels                           []struct{ ChannelID int64 }
@@ -131,21 +130,8 @@ func TestProductSheet(t *testing.T) {
 	if bag.Handle != "tui-vai" || bag.Description != "<p>Vải <strong>bố</strong></p>" || bag.CategoryID == nil || len(bag.Options) != 0 || len(bag.Variants) != 1 || bag.Variants[0].Title != "Default Title" {
 		t.Errorf("bag: %+v", bag)
 	}
-	var item struct {
-		Levels []struct {
-			LocationID int64
-			Available  int
-		}
-		Movements []struct{ Reason string }
-	}
-	staff.want(200, "GET", fmt.Sprintf("/v1/inventory/%d", v[0].InventoryItemID), "").decode(t, &item)
-	if len(item.Movements) != 1 || item.Movements[0].Reason != "initial" || !slices.ContainsFunc(item.Levels, func(l struct {
-		LocationID int64
-		Available  int
-	}) bool {
-		return l.LocationID == second.ID && l.Available == 5
-	}) {
-		t.Errorf("stock: %+v", item)
+	if s := stock(t, staff, v[0].InventoryItemID, second.ID, [4]int64{5, 0, 0, 0}); len(s.Movements) != 1 || s.Movements[0].Reason != "initial" {
+		t.Errorf("stock: %+v", s)
 	}
 
 	var log struct {

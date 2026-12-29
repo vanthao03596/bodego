@@ -28,10 +28,6 @@ type period struct {
 	unit                        string    // A step of the chart: hour, day, week or month.
 }
 
-func day(t time.Time) time.Time {
-	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
-}
-
 func nextDay(t time.Time) time.Time { return t.AddDate(0, 0, 1) }
 
 // daysFrom counts calendar days, which don't all have 24 hours everywhere.
@@ -50,7 +46,7 @@ func (c Choice) now(ctx context.Context, db rest.DB) (period, error) {
 }
 
 func (c Choice) period(now time.Time) (period, error) {
-	today := day(now)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	p := period{first: today, last: today}
 	months := 0 // How many a month, quarter or year has.
 	if c.From != "" {
@@ -81,10 +77,7 @@ func (c Choice) period(now time.Time) (period, error) {
 		case "90d":
 			p.first = today.AddDate(0, 0, -89)
 		case "month", "last_month", "quarter", "last_quarter", "year":
-			months = map[string]int{"quarter": 3, "last_quarter": 3, "year": 12}[c.Range]
-			if months == 0 {
-				months = 1
-			}
+			months = map[string]int{"month": 1, "last_month": 1, "quarter": 3, "last_quarter": 3, "year": 12}[c.Range]
 			p.first = today.AddDate(0, -(int(today.Month())-1)%months, 1-today.Day())
 			if c.Range == "last_month" || c.Range == "last_quarter" {
 				p.first, p.last = p.first.AddDate(0, -months, 0), p.first.AddDate(0, 0, -1)

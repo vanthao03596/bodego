@@ -53,7 +53,6 @@ type Customer struct {
 	OrderCount       int64             `json:"orderCount"`
 	Spent            int64             `json:"spent"`
 	GroupIDs         []int64           `json:"groupIds" nullable:"false" doc:"Groups this customer was added to by hand."`
-	Address          *address.Address  `json:"address" doc:"The default address."`
 	Addresses        []address.Address `json:"addresses" nullable:"false" doc:"All of them, the default one first."`
 }
 
@@ -94,12 +93,10 @@ func read(ctx context.Context, db rest.DB, id int64) (Customer, error) {
 		SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.state, c.accepts_marketing, c.created_at, `+totals+`,
 		       (SELECT language FROM orders WHERE customer_id = c.id AND language IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 1) AS language,
 		       ARRAY(SELECT group_id FROM customer_group_member WHERE customer_id = c.id ORDER BY 1) AS group_ids,
-		       (SELECT address FROM customer_address a WHERE a.customer_id = c.id AND a.is_default) AS address,
 		       (SELECT coalesce(json_agg(a.address ORDER BY a.is_default DESC, a.id), '[]') FROM customer_address a WHERE a.customer_id = c.id) AS addresses
 		FROM customer c WHERE c.id = $1`, id)
 	HideEmail(ctx, c.Email)
 	HidePhone(ctx, c.Phone)
-	HideAddress(ctx, c.Address)
 	for i := range c.Addresses {
 		HideAddress(ctx, &c.Addresses[i])
 	}
@@ -125,18 +122,23 @@ var emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 // ValidEmail says whether text looks like an email address.
 func ValidEmail(text string) bool { return emailPattern.MatchString(text) }
 
-func columns(ctx context.Context, db rest.DB, in Fields) (*rest.Columns, error) {
-	// Emptying a box means "no value", not an empty text.
-	for _, f := range []*rest.Field[string]{&in.FirstName, &in.LastName, &in.Email, &in.Phone} {
+// TidyContact writes an email, a phone number and the texts next to them the way they're stored.
+// Emptying a box means "no value", not an empty text.
+func TidyContact(ctx context.Context, db rest.DB, email, phone *rest.Field[string], texts ...*rest.Field[string]) (err error) {
+	for _, f := range append(texts, email, phone) {
 		f.Value = strings.TrimSpace(f.Value)
 		f.Null = f.Null || f.Value == ""
 	}
-	in.Email.Value = strings.ToLower(in.Email.Value)
-	if !in.Email.Null && !ValidEmail(in.Email.Value) {
-		return nil, rest.Invalid("email", "Nhập địa chỉ email hợp lệ.")
+	email.Value = strings.ToLower(email.Value)
+	if !email.Null && !ValidEmail(email.Value) {
+		return rest.Invalid("email", "Nhập địa chỉ email hợp lệ.")
 	}
-	var err error
-	if in.Phone.Value, err = NormalizePhone(ctx, db, in.Phone.Value); err != nil {
+	phone.Value, err = NormalizePhone(ctx, db, phone.Value)
+	return err
+}
+
+func columns(ctx context.Context, db rest.DB, in Fields) (*rest.Columns, error) {
+	if err := TidyContact(ctx, db, &in.Email, &in.Phone, &in.FirstName, &in.LastName); err != nil {
 		return nil, err
 	}
 	var c rest.Columns
@@ -261,9 +263,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, auth.Needs(auth.CustomersEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/customers/{id}", "Delete a customer; their orders stay", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.Delete(ctx, pool, "customers", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM customer WHERE id = $1`, in.ID))
-		}, read)
+		return activity.DeleteRow(ctx, pool, "customers", "customer", in.ID, read)
 	}, auth.Needs(auth.CustomersDelete))
 }
 
@@ -295,8 +295,6 @@ func registerGroups(api huma.API, pool *pgxpool.Pool) {
 		}, readGroup)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/customer-groups/{id}", "Delete a customer group", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.Delete(ctx, pool, "customer-groups", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM customer_group WHERE id = $1`, in.ID))
-		}, readGroup)
+		return activity.DeleteRow(ctx, pool, "customer-groups", "customer_group", in.ID, readGroup)
 	}, auth.Needs(auth.SettingsEdit))
 }

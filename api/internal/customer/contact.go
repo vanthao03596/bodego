@@ -151,12 +151,12 @@ func ContactSearch(ctx context.Context, pool *pgxpool.Pool, q string) (pgx.Named
 	if ValidEmail(q) {
 		email = strings.ToLower(q)
 	}
-	args := pgx.NamedArgs{"contacts": auth.Can(ctx, auth.ContactsView), "phone": number.Part, "full_phones": number.Whole, "full_email": email}
+	args := pgx.NamedArgs{"contacts": auth.Can(ctx, auth.ContactsView), "phone": number.Part, "full_phone": number.Whole, "full_email": email}
 	if auth.Can(ctx, auth.ContactsView) {
 		return args, nil
 	}
-	if len(number.Whole) > 0 {
-		return args, countLookup(ctx, pool, number.Whole[0])
+	if number.Whole != "" {
+		return args, countLookup(ctx, pool, number.Whole)
 	}
 	if email != "" {
 		return args, countLookup(ctx, pool, email)
@@ -173,8 +173,7 @@ func ContactMatches(emails, phones []string) string {
 		or = append(or, `(@contacts AND strpos(search_text(`+email+`), search_text(@q)) > 0) OR (@full_email <> '' AND lower(`+email+`) = @full_email)`)
 	}
 	for _, phone := range phones {
-		digits := `translate(` + phone + `, ' .-', '')`
-		or = append(or, `(@contacts AND @phone <> '' AND strpos(`+digits+`, @phone) > 0) OR `+digits+` = ANY (@full_phones::text[])`)
+		or = append(or, `(@contacts AND @phone <> '' AND strpos(`+phone+`, @phone) > 0) OR (@full_phone <> '' AND `+phone+` = @full_phone)`)
 	}
 	return `coalesce(` + strings.Join(or, " OR ") + `, false)`
 }

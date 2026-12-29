@@ -16,13 +16,9 @@ func TestExchange(t *testing.T) {
 	b.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/adjustments", l.InventoryItemID), fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":2,"reason":"received"}`, uuid.New(), location.ID))
 	o := placeOrder(t, b, m.ID, 2) // 200,000 + 30,000
 	path := fmt.Sprintf("/v1/orders/%d", o.ID)
-	do := func(action, format string, args ...any) {
-		t.Helper()
-		b.want(200, "POST", path+action, fmt.Sprintf(format, args...)).decode(t, &o)
-	}
-	do("/payments", `{"key":"%s","amount":230000,"gateway":"cash"}`, uuid.New())
+	b.act(&o, "/payments", `{"key":"%s","amount":230000,"gateway":"cash"}`, uuid.New())
 	line := o.FulfillmentOrders[0].Lines[0].ID
-	do("/fulfillments", `{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":2}]}`, uuid.New(), o.FulfillmentOrders[0].ID, line)
+	b.ship(&o, 2)
 
 	type settlement struct{ Returned, Fees, Exchanged, Expected, Balance int64 }
 	terms := func(quantity int, exchange string) string {
@@ -38,23 +34,20 @@ func TestExchange(t *testing.T) {
 	}
 	oneL := fmt.Sprintf(`{"variantId":%d,"quantity":1}`, l.ID)
 	want("/returns/preview", "{"+terms(1, oneL)+"}", settlement{100_000, 15_000, 120_000, 0, -35_000})
-	res := b.want(409, "POST", path+"/returns/preview", "{"+terms(1, fmt.Sprintf(`{"variantId":%d,"quantity":3}`, l.ID))+"}")
-	if !strings.Contains(res.body, "Tee / L") {
-		t.Errorf("which one is out of stock? %s", res.body)
-	}
+	b.says(409, "POST", path+"/returns/preview", "{"+terms(1, fmt.Sprintf(`{"variantId":%d,"quantity":3}`, l.ID))+"}", "Tee / L")
 	b.want(422, "POST", path+"/returns/preview", "{"+terms(1, fmt.Sprintf(`{"variantId":%d,"quantity":1,"discount":120001}`, l.ID))+"}")
 	stock(t, b, l.InventoryItemID, location.ID, [4]int64{2, 0, 0, 0})
 
-	do("/returns", `{"key":"%s",%s}`, uuid.New(), terms(2, oneL))
+	b.act(&o, "/returns", `{"key":"%s",%s}`, uuid.New(), terms(2, oneL))
 	r := o.Returns[0]
 	if len(r.Exchange) != 1 || r.Exchange[0].UnitPrice != 120_000 || r.Exchange[0].Location == nil || r.Value != 185_000 || o.Balance != 0 {
 		t.Fatalf("return with an exchange: %+v", o)
 	}
 	stock(t, b, l.InventoryItemID, location.ID, [4]int64{1, 1, 0, 0})
 	back := fmt.Sprintf("/returns/%d", r.ID)
-	do(back+"/exchange", `{"items":[{"variantId":%d,"quantity":2}]}`, l.ID)
+	b.act(&o, back+"/exchange", `{"items":[{"variantId":%d,"quantity":2}]}`, l.ID)
 	stock(t, b, l.InventoryItemID, location.ID, [4]int64{0, 2, 0, 0})
-	do(back+"/exchange", `{"items":[%s]}`, oneL)
+	b.act(&o, back+"/exchange", `{"items":[%s]}`, oneL)
 
 	// The L goes out first. Nobody asks for its price while an M is on its way.
 	b.want(200, "POST", path+back+"/exchange/send", "").decode(t, &o)

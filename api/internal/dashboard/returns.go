@@ -24,20 +24,9 @@ type ReturnNumbers struct {
 	Reason         *string `json:"reason" doc:"Why customers send it back, most of the time."`
 }
 
-// ReturnRow is one product, province, month...
+// ReturnRow is what became of the orders of a subject.
 type ReturnRow struct {
-	ID         string  `json:"id" doc:"Unique in the report."`
-	Name       *string `json:"name"`
-	Variant    *string `json:"variant"`
-	SKU        *string `json:"sku"`
-	From       *string `json:"from" db:"-" format:"date"`
-	To         *string `json:"to" db:"-" format:"date"`
-	ProductID  *int64  `json:"productId"`
-	VariantID  *int64  `json:"variantId"`
-	CategoryID *int64  `json:"categoryId"`
-	ChannelID  *int64  `json:"channelId"`
-	CustomerID *int64  `json:"customerId"`
-	StaffID    *int64  `json:"staffId"`
+	Subject
 	ReturnNumbers
 }
 

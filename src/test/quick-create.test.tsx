@@ -72,7 +72,6 @@ it('makes a collection for a discount', async () => {
   api.on['POST /v1/collections'] = (body) => ({
     ...(body as object),
     id: 5,
-    rebuiltAt: null,
     included: [],
     excluded: [],
     products: [],

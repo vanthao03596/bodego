@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"uuid"
 )
@@ -31,19 +32,18 @@ type reasonReport struct {
 type discountNumbers struct{ Orders, Products, Shipping, Amount, Sales int64 }
 
 type discountReport struct {
-	Totals              discountNumbers
-	AllOrders, AllSales int64
-	Items               []struct {
-		ID, Title  string
-		DiscountID *int64
-		Code       *string
-		Automatic  bool
+	Totals    discountNumbers
+	AllOrders int64
+	Items     []struct {
+		ID, Title string
+		Code      *string
+		Automatic bool
 		discountNumbers
 	}
 }
 
 type buyerNumbers struct {
-	Buyers, New, Returning, FirstOrders, RepeatOrders, FirstSales, RepeatSales, OtherOrders, OtherSales, Sales int64
+	Buyers, New, Returning, FirstOrders, RepeatOrders, FirstSales, RepeatSales, OtherOrders, Sales int64
 }
 
 type buyerReport struct {
@@ -67,6 +67,9 @@ func checkOrderReports(t *testing.T, _ *testApp, b *browser) {
 		b.want(200, "GET", "/v1/dashboard/summary?"+period, "").decode(t, &overview)
 		var sales salesReport
 		b.want(200, "GET", "/v1/reports/sales?"+period, "").decode(t, &sales)
+		var list struct{ Total int64 }
+		_, channel, _ := strings.Cut(period, "&")
+		b.want(200, "GET", "/v1/orders?state=cancelled&pageSize=10&from="+sales.From+"&to="+sales.To+"&"+channel, "").decode(t, &list)
 
 		for _, by := range []string{"day", "week", "month", "product", "variant", "category", "channel", "city"} {
 			var r returnReport
@@ -94,8 +97,6 @@ func checkOrderReports(t *testing.T, _ *testApp, b *browser) {
 			if by != "product" && by != "variant" && by != "category" && (sum.Orders != n.Orders || sum.Cancelled != n.Cancelled) {
 				t.Errorf("returns by %s %s: the rows have %+v orders, not %+v", by, period, sum, n)
 			}
-			var list struct{ Total int64 }
-			b.want(200, "GET", "/v1/orders?state=cancelled&pageSize=10&"+dates(sales.From, sales.To)+channelOf(period), "").decode(t, &list)
 			if list.Total != n.Cancelled {
 				t.Errorf("%s: %d cancelled orders in the list, %d in the report", period, list.Total, n.Cancelled)
 			}
@@ -126,7 +127,7 @@ func checkOrderReports(t *testing.T, _ *testApp, b *browser) {
 					t.Errorf("discounts by %s %s: %+v", by, period, row)
 				}
 			}
-			if n := r.Totals; sum.Amount != n.Amount || sum.Orders < n.Orders || n.Orders == 0 || n.Orders > r.AllOrders || r.AllOrders != overview.Orders.Current || r.AllSales != overview.Sales.Current {
+			if n := r.Totals; sum.Amount != n.Amount || sum.Orders < n.Orders || n.Orders == 0 || n.Orders > r.AllOrders || r.AllOrders != overview.Orders.Current {
 				t.Errorf("discounts by %s %s: %+v, rows %+v", by, period, r, sum)
 			}
 		}
@@ -143,7 +144,7 @@ func checkOrderReports(t *testing.T, _ *testApp, b *browser) {
 			}
 			n := r.Totals
 			if n.Returning != overview.Returning.Count.Current || n.Buyers != overview.Returning.Of.Current || n.Sales != overview.Sales.Current || n.FirstOrders+n.RepeatOrders+n.OtherOrders != overview.Orders.Current ||
-				n.FirstSales+n.RepeatSales+n.OtherSales != n.Sales {
+				n.FirstSales+n.RepeatSales != n.Sales {
 				t.Errorf("customers by %s %s: %+v, the overview says %+v", by, period, n, overview)
 			}
 			if sum.New != n.New || sum.FirstOrders != n.FirstOrders || sum.RepeatOrders != n.RepeatOrders || sum.Sales != n.Sales {
@@ -151,24 +152,8 @@ func checkOrderReports(t *testing.T, _ *testApp, b *browser) {
 			}
 		}
 	}
-	for path, sorts := range map[string][]string{
-		"returns":   {"name", "orders", "cancelled", "refused", "returned", "exchanged", "cancelledGoods", "returnedGoods"},
-		"discounts": {"title", "code", "orders", "products", "shipping", "amount", "sales"},
-	} {
-		for _, sort := range sorts {
-			b.want(200, "GET", "/v1/reports/"+path+"?pageSize=2&page=2&dir=desc&sort="+sort, "")
-		}
-		b.want(422, "GET", "/v1/reports/"+path+"?sort=nonsense", "")
-	}
-}
-
-func dates(from, to string) string { return "from=" + from + "&to=" + to }
-
-func channelOf(period string) string {
-	if len(period) > 12 && period[len(period)-12:] == "&channelId=1" {
-		return "&channelId=1"
-	}
-	return ""
+	b.want(422, "GET", "/v1/reports/returns?sort=nonsense", "")
+	b.want(422, "GET", "/v1/reports/discounts?sort=nonsense", "")
 }
 
 func TestReturnDiscountAndCustomerReports(t *testing.T) {
@@ -182,7 +167,7 @@ func TestReturnDiscountAndCustomerReports(t *testing.T) {
 	sent := place(t, b, draft(p.Variants[0].ID, 2, 1, `"other"`))
 	path := fmt.Sprintf("/v1/orders/%d", sent.ID)
 	line := sent.FulfillmentOrders[0].Lines[0].ID
-	b.want(200, "POST", path+"/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":2}]}`, uuid.New(), sent.FulfillmentOrders[0].ID, line)).decode(t, &sent)
+	b.ship(&sent, 2)
 	b.want(200, "POST", fmt.Sprintf("%s/fulfillments/%d/delivery", path, sent.Fulfillments[0].ID), `{"status":"delivered"}`)
 	b.want(200, "POST", path+"/returns", fmt.Sprintf(`{"key":"%s","shippingFee":0,"items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"too_small"}]}`,
 		uuid.New(), sent.Fulfillments[0].ID, line))

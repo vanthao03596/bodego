@@ -48,16 +48,12 @@ type Line struct {
 	Quantity     int64          `json:"quantity"`
 	Removed      int64          `json:"removed" doc:"Units taken off the order before shipping."`
 	Returned     int64          `json:"returned"`
-	Discount     int64          `json:"discount"`
-	Tax          int64          `json:"tax"`
 	Properties   map[string]any `json:"properties"`
 }
 
 // ShippingLine is the shipping method the customer chose.
 type ShippingLine struct {
-	Title    string `json:"title"`
-	Price    int64  `json:"price"`
-	Discount int64  `json:"discount"`
+	Title string `json:"title"`
 }
 
 // AppliedDiscount is a discount as it was when the order was placed.
@@ -71,7 +67,6 @@ type AppliedDiscount struct {
 type ShipmentLine struct {
 	ID        int64 `json:"id"`
 	LineID    int64 `json:"lineId"`
-	Quantity  int64 `json:"quantity"`
 	Remaining int64 `json:"remaining"`
 }
 
@@ -81,7 +76,6 @@ type FulfillmentOrder struct {
 	LocationID     int64          `json:"locationId"`
 	Location       string         `json:"location"`
 	DeliveryMethod string         `json:"deliveryMethod"`
-	Status         string         `json:"status"`
 	Lines          []ShipmentLine `json:"lines" nullable:"false"`
 }
 
@@ -95,15 +89,14 @@ type ShippedLine struct {
 
 // Fulfillment is a parcel that has shipped.
 type Fulfillment struct {
-	ID                int64         `json:"id"`
-	Name              string        `json:"name"`
-	Carrier           *string       `json:"carrier"`
-	TrackingNumber    *string       `json:"trackingNumber"`
-	CreatedAt         time.Time     `json:"createdAt"`
-	DeliveryStatus    string        `json:"deliveryStatus" doc:"in_transit, delivered or refused"`
-	DeliveryChangedAt *time.Time    `json:"deliveryChangedAt"`
-	ReturnUntil       *time.Time    `json:"returnUntil" doc:"When the customer's time to return it is over. Null when the shop promises nothing, or they don't have it."`
-	Lines             []ShippedLine `json:"lines" nullable:"false"`
+	ID             int64         `json:"id"`
+	Name           string        `json:"name"`
+	Carrier        *string       `json:"carrier"`
+	TrackingNumber *string       `json:"trackingNumber"`
+	CreatedAt      time.Time     `json:"createdAt"`
+	DeliveryStatus string        `json:"deliveryStatus" doc:"in_transit, delivered or refused"`
+	ReturnUntil    *time.Time    `json:"returnUntil" doc:"When the customer's time to return it is over. Null when the shop promises nothing, or they don't have it."`
+	Lines          []ShippedLine `json:"lines" nullable:"false"`
 }
 
 // ReturnLine is one product the customer sends back.
@@ -127,8 +120,7 @@ type ExchangeLine struct {
 	SKU           *string `json:"sku"`
 	Quantity      int64   `json:"quantity"`
 	UnitPrice     int64   `json:"unitPrice"`
-	Discount      int64   `json:"discount" doc:"Everything that is off, for all of them together."`
-	ExtraDiscount int64   `json:"extraDiscount" doc:"The part of discount that staff took off for this exchange."`
+	ExtraDiscount int64   `json:"extraDiscount" doc:"What staff took off for this exchange, for all of them together."`
 	Total         int64   `json:"total" doc:"What they pay for it, with the tax."`
 	KeepsPrice    bool    `json:"keepsPrice" doc:"It has the price of the product it replaces, and not today's."`
 	Location      *string `json:"location" doc:"Where it is held for them, or ships from. Null while it isn't."`
@@ -143,7 +135,6 @@ type Return struct {
 	DeclineReason  *string        `json:"declineReason"`
 	ShippingFee    int64          `json:"shippingFee"`
 	CreatedAt      time.Time      `json:"createdAt"`
-	ClosedAt       *time.Time     `json:"closedAt"`
 	Value          int64          `json:"value" doc:"What still has to come back is worth, after the fees. Zero once the return is over."`
 	ExchangeSentAt *time.Time     `json:"exchangeSentAt" doc:"When the new products became part of the order."`
 	Lines          []ReturnLine   `json:"lines" nullable:"false"`
@@ -201,7 +192,6 @@ type Order struct {
 	BillingAddress    *address.Address `json:"billingAddress"`
 	ChannelID         *int64           `json:"channelId"`
 	Subtotal          int64            `json:"subtotal"`
-	DiscountTotal     int64            `json:"discountTotal"`
 	ShippingTotal     int64            `json:"shippingTotal"`
 	TaxTotal          int64            `json:"taxTotal"`
 	TaxIncluded       bool             `json:"taxIncluded" doc:"Whether the tax is part of the prices, and not added to them."`
@@ -237,7 +227,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `
 		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status, `+deliveryStatus+` AS delivery_status,
 		       ch.name AS channel, `+staffName+` AS staff, o.channel_id, o.currency, o.note, o.customer_id, `+CustomerName+` AS customer_name, o.email, o.phone, coalesce(o.language, (SELECT language FROM regional_setting)) AS language, o.shipping_address, o.billing_address,
-		       o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.expected::bigint, b.balance::bigint
+		       o.subtotal, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.expected::bigint, b.balance::bigint
 		FROM orders o JOIN order_balance b ON b.order_id = o.id
 		LEFT JOIN customer c ON c.id = o.customer_id LEFT JOIN channel ch ON ch.id = o.channel_id
 		WHERE o.id = $1`, id)
@@ -255,9 +245,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		       coalesce((SELECT v.image_id FROM product_variant v WHERE v.id = l.variant_id),
 		         (SELECT m.image_id FROM product_image m WHERE m.product_id = l.product_id ORDER BY m.position LIMIT 1))::text AS image_id, l.title, l.variant_title, l.sku, l.unit_price, l.unit_cost, l.quantity, l.properties,
 		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NULL) AS removed,
-		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NOT NULL) AS returned,
-		       (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.order_line_id = l.id) AS discount,
-		       (SELECT coalesce(sum(t.amount), 0)::bigint FROM tax_line t WHERE t.order_line_id = l.id) AS tax
+		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NOT NULL) AS returned
 		FROM order_line l WHERE l.order_id = $1 ORDER BY l.id`, id); err != nil {
 		return o, err
 	}
@@ -275,9 +263,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		}
 		o.Profit = &profit
 	}
-	if o.ShippingLines, err = rest.Rows[ShippingLine](ctx, db, `
-		SELECT s.title, s.price, (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.shipping_line_id = s.id) AS discount
-		FROM order_shipping_line s WHERE s.order_id = $1 ORDER BY s.id`, id); err != nil {
+	if o.ShippingLines, err = rest.Rows[ShippingLine](ctx, db, `SELECT title FROM order_shipping_line WHERE order_id = $1 ORDER BY id`, id); err != nil {
 		return o, err
 	}
 	if o.Discounts, err = rest.Rows[AppliedDiscount](ctx, db, `
@@ -286,14 +272,14 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		return o, err
 	}
 	if o.FulfillmentOrders, err = rest.Rows[FulfillmentOrder](ctx, db, `
-		SELECT f.id, f.location_id, l.name AS location, f.delivery_method, f.status,
-		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', x.order_line_id, 'quantity', x.quantity, 'remaining', x.remaining_quantity) ORDER BY x.id)
+		SELECT f.id, f.location_id, l.name AS location, f.delivery_method,
+		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', x.order_line_id, 'remaining', x.remaining_quantity) ORDER BY x.id)
 		        FROM fulfillment_order_line x WHERE x.fulfillment_order_id = f.id) AS lines
 		FROM fulfillment_order f JOIN location l ON l.id = f.location_id WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
 		return o, err
 	}
 	if o.Fulfillments, err = rest.Rows[Fulfillment](ctx, db, `
-		SELECT f.id, f.name, f.carrier, f.tracking_number, f.created_at, f.delivery_status, f.delivery_changed_at,
+		SELECT f.id, f.name, f.carrier, f.tracking_number, f.created_at, f.delivery_status,
 		       CASE WHEN f.delivery_status = 'delivered' THEN return_until(coalesce(f.delivery_changed_at, f.created_at)) END AS return_until,
 		       (SELECT json_agg(json_build_object('fulfillmentOrderLineId', x.fulfillment_order_line_id, 'lineId', r.order_line_id,
 		          'quantity', x.quantity, 'returnable', r.returnable) ORDER BY x.fulfillment_order_line_id)
@@ -303,13 +289,13 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		return o, err
 	}
 	if o.Returns, err = rest.Rows[Return](ctx, db, `
-		SELECT r.id, r.name, r.status, r.online, r.decline_reason, r.shipping_fee, r.created_at, r.closed_at, r.exchange_sent_at,
+		SELECT r.id, r.name, r.status, r.online, r.decline_reason, r.shipping_fee, r.created_at, r.exchange_sent_at,
 		       CASE WHEN r.status IN ('requested', 'open') THEN return_value(r.id) ELSE 0 END AS value,
 		       (SELECT coalesce(json_agg(json_build_object('id', e.id, 'variantId', e.variant_id,
 		          'imageId', coalesce((SELECT v.image_id FROM product_variant v WHERE v.id = e.variant_id),
 		            (SELECT m.image_id FROM product_image m WHERE m.product_id = e.product_id ORDER BY m.position LIMIT 1)),
 		          'title', e.title, 'variantTitle', e.variant_title, 'sku', e.sku, 'quantity', e.quantity, 'unitPrice', e.unit_price,
-		          'discount', e.kept_discount + e.extra_discount, 'extraDiscount', e.extra_discount,
+		          'extraDiscount', e.extra_discount,
 		          'total', e.unit_price * e.quantity - e.kept_discount - e.extra_discount + CASE WHEN o.tax_included THEN 0 ELSE e.tax END,
 		          'keepsPrice', e.replaces_line_id IS NOT NULL, 'location', (SELECT name FROM location WHERE id = e.location_id)) ORDER BY e.id), '[]')
 		        FROM exchange_line e WHERE e.return_id = r.id) AS exchange,

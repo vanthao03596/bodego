@@ -12,13 +12,13 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/customer"
+	"github.com/vanthao03596/bodego/api/internal/pricing"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
 // CartRow is a draft or a customer's cart that hasn't become an order.
 type CartRow struct {
 	ID        string    `json:"id"`
-	Draft     bool      `json:"draft" doc:"Entered by staff. False: a customer's own cart."`
 	Customer  string    `json:"customer" doc:"Name, email or phone number, whatever is known."`
 	Contact   string    `json:"contact"`
 	Channel   *string   `json:"channel"`
@@ -66,7 +66,7 @@ var cartCustomer = `nullif(` + address.FullNameSQL("k.last_name", "k.first_name"
 // cartLines adds up the products of a cart "c", as "l".
 var cartLines = `CROSS JOIN LATERAL (SELECT coalesce(sum(x.quantity), 0) AS item_count,
 				    -- A price can go up after saveDraft looked at the total.
-				    least(coalesce(sum(x.quantity * variant_price(x.variant_id, x.quantity, c.currency, c.channel_id, c.customer_id)::numeric), 0), ` + strconv.Itoa(maxTotal) + `)::bigint AS subtotal
+				    least(coalesce(sum(x.quantity * variant_price(x.variant_id, x.quantity, c.currency, c.channel_id, c.customer_id)::numeric), 0), ` + strconv.Itoa(pricing.MaxMoney) + `)::bigint AS subtotal
 				  FROM cart_line x WHERE x.cart_id = c.id) l`
 
 // abandoned is whether a customer left a cart "c" behind that they can be reached about.
@@ -89,7 +89,7 @@ func registerSavedDrafts(api huma.API, h handlers) {
 		}
 		args["kind"] = in.Kind
 		page, err := rest.Find[CartRow](ctx, h.pool, in.ListQuery, rest.List{
-			SQL: `SELECT c.id::text AS id, c.draft, coalesce(` + cartCustomer + `, nullif(` + address.FullNameSQL("c.shipping_address->>'last_name'", "c.shipping_address->>'first_name'") + `, ''), c.email, c.phone, '') AS customer,
+			SQL: `SELECT c.id::text AS id, coalesce(` + cartCustomer + `, nullif(` + address.FullNameSQL("c.shipping_address->>'last_name'", "c.shipping_address->>'first_name'") + `, ''), c.email, c.phone, '') AS customer,
 				coalesce(c.phone, c.email, k.phone, k.email, '') AS contact, h.name AS channel, l.item_count, l.subtotal, c.updated_at
 				FROM cart c LEFT JOIN customer k ON k.id = c.customer_id LEFT JOIN channel h ON h.id = c.channel_id
 				` + cartLines + `

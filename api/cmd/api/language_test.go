@@ -88,9 +88,7 @@ func TestEnglishForCustomers(t *testing.T) {
 	// What the shop changes by itself.
 	staff.want(201, "POST", "/v1/discounts", `{"title":"Less","method":"code","codes":["LESS"],"kind":"amount_off_order","valueType":"fixed","value":1000,"startsAt":"2026-01-01T00:00:00Z"}`)
 	visitor.want(200, "POST", cart+"/codes", `{"code":"LESS"}`)
-	if _, err := staff.app.pool.Exec(t.Context(), `UPDATE discount SET ends_at = '2026-01-02T00:00:00Z'`); err != nil {
-		t.Fatal(err)
-	}
+	staff.app.exec(t, `UPDATE discount SET ends_at = '2026-01-02T00:00:00Z'`)
 	inEnglish("the notice", visitor.want(200, "GET", cart, "").body, `"notice":"The code LESS was removed. This code has expired."`)
 
 	placed := func(payment string) (address string, o storeOrder) {
@@ -149,9 +147,7 @@ func TestEnglishForCustomers(t *testing.T) {
 	inEnglish("a wrong link", visitor.want(404, "GET", "/pay/nope", "").body, "This payment link isn't right.")
 	inEnglish("the gateway", visitor.want(200, "GET", "/payments/fake?"+url.Values{"language": {"en"}, "amount": {"1"}, "currency": {"USD"}, "country": {"US"}}.Encode(), "").body, "Pretend the payment works")
 
-	if res := staff.want(422, "POST", "/v1/customers", `{"phone":"12"}`); !strings.Contains(res.body, "Nhập số điện thoại, ví dụ (") {
-		t.Errorf("staff read: %s", res.body)
-	}
+	staff.says(422, "POST", "/v1/customers", `{"phone":"12"}`, "Nhập số điện thoại, ví dụ (")
 }
 
 // The website can have a page in another language than the shop's. It says so with each question.
@@ -309,13 +305,10 @@ func TestLanguageOfStaff(t *testing.T) {
 func TestNewShopInEnglish(t *testing.T) {
 	app := newTestApp(t)
 	alice := app.login(t, "alice")
-	names := func() (all string) {
+	names := func() string {
 		t.Helper()
-		if err := app.pool.QueryRow(t.Context(), `SELECT string_agg(name, '|' ORDER BY name) FROM (SELECT name FROM staff_role UNION ALL SELECT description FROM staff_role
-			UNION ALL SELECT name FROM color UNION ALL SELECT name FROM spec UNION ALL SELECT name FROM spec_value) n`).Scan(&all); err != nil {
-			t.Fatal(err)
-		}
-		return all
+		return get[string](t, app, `SELECT string_agg(name, '|' ORDER BY name) FROM (SELECT name FROM staff_role UNION ALL SELECT description FROM staff_role
+			UNION ALL SELECT name FROM color UNION ALL SELECT name FROM spec UNION ALL SELECT name FROM spec_value) n`)
 	}
 	speak := func(language string) {
 		t.Helper()
@@ -333,9 +326,7 @@ func TestNewShopInEnglish(t *testing.T) {
 
 	// What the shop has already changed stays, and nothing gets a name that is taken.
 	for _, change := range []string{`UPDATE color SET name = 'Đen tuyền' WHERE name = 'Đen'`, `INSERT INTO color (name, hex) VALUES ('white', '#fffffe')`} {
-		if _, err := app.pool.Exec(t.Context(), change); err != nil {
-			t.Fatal(err)
-		}
+		app.exec(t, change)
 	}
 	speak("en")
 	if got := names(); !strings.Contains(got, "|Đen tuyền|") || !strings.Contains(got, "|Trắng|") || !strings.Contains(got, "|Red|") {

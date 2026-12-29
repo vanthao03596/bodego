@@ -29,7 +29,6 @@ var amounts = []struct{ table, column, where string }{
 	{"shipping_method", "free_from", "true"},
 	{"shipping_rate", "price", "true"},
 	{"shipping_rate", "from_value", "method_id IN (SELECT id FROM shipping_method WHERE rate_basis = 'subtotal')"}, // Or it's a weight.
-	{"supplier_item", "unit_cost", "true"},
 	{"transfer_receipt_line", "cost_before", "true"},
 	{"transfer_receipt_line", "cost_after", "true"},
 }

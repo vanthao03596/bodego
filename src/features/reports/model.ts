@@ -381,7 +381,6 @@ export const discountReportSchema = pageSchema(discountRowSchema).and(
     totals: z.object(discountNumbers),
     /** Also those without a discount. */
     allOrders: z.number(),
-    allSales: z.number(),
   }),
 )
 
@@ -397,7 +396,6 @@ const buyerNumbers = {
   repeatSales: z.number(),
   /** Of customers who were deleted. */
   otherOrders: z.number(),
-  otherSales: z.number(),
   sales: z.number(),
 }
 const buyerRowSchema = z.object({ id: z.string(), ...days, ...buyerNumbers })

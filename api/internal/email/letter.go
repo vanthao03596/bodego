@@ -13,8 +13,7 @@ import (
 // for the rest.
 type letter struct {
 	text.Language
-	Subject     string
-	Title       string
+	Subject     string   // Also the title of the letter itself.
 	Text        []string // Paragraphs.
 	OrderURL    string   // Of the page about the order. Empty when there's none.
 	Lists       []list

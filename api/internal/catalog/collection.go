@@ -3,7 +3,6 @@ package catalog
 import (
 	"context"
 	"net/http"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -16,12 +15,10 @@ import (
 
 // CollectionRow is a collection in the list.
 type CollectionRow struct {
-	ID             int64      `json:"id"`
-	Title          string     `json:"title"`
-	Handle         string     `json:"handle"`
-	ConditionCount int64      `json:"conditionCount"`
-	ProductCount   int64      `json:"productCount"`
-	RebuiltAt      *time.Time `json:"rebuiltAt"`
+	ID             int64  `json:"id"`
+	Title          string `json:"title"`
+	ConditionCount int64  `json:"conditionCount"`
+	ProductCount   int64  `json:"productCount"`
 }
 
 // Condition is one rule that adds products to a collection.
@@ -46,7 +43,6 @@ type Collection struct {
 	Title      string       `json:"title"`
 	Handle     string       `json:"handle"`
 	MatchType  string       `json:"matchType" enum:"all,any"`
-	RebuiltAt  *time.Time   `json:"rebuiltAt"`
 	Conditions []Condition  `json:"conditions" nullable:"false"`
 	Included   []ProductRef `json:"included" nullable:"false"`
 	Excluded   []ProductRef `json:"excluded" nullable:"false"`
@@ -69,7 +65,7 @@ type CollectionFields struct {
 func readCollection(ctx context.Context, db rest.DB, id int64) (Collection, error) {
 	const ref = `coalesce(json_agg(json_build_object('id', p.id, 'title', p.title, 'status', p.status) ORDER BY p.title COLLATE "vi-x-icu", p.id), '[]')`
 	return rest.Row[Collection](ctx, db, `
-		SELECT c.id, c.title, c.handle, c.match_type, c.rebuilt_at,
+		SELECT c.id, c.title, c.handle, c.match_type,
 		       (SELECT coalesce(json_agg(json_build_object('field', k.field, 'attributeKey', k.attribute_key, 'relation', k.relation, 'value', k.value)
 		          ORDER BY k.id), '[]') FROM collection_condition k WHERE k.collection_id = c.id) AS conditions,
 		       (SELECT `+ref+` FROM collection_pick x JOIN product p ON p.id = x.product_id WHERE x.collection_id = c.id AND x.mode = 'include') AS included,
@@ -84,7 +80,7 @@ func readCollection(ctx context.Context, db rest.DB, id int64) (Collection, erro
 func registerCollections(api huma.API, pool *pgxpool.Pool) {
 	activity.List(api, pool, "/v1/collections", "List collections", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[CollectionRow]], error) {
 		return rest.Reply(rest.Find[CollectionRow](ctx, pool, *in, rest.List{
-			SQL: `SELECT c.id, c.title, c.handle, c.rebuilt_at,
+			SQL: `SELECT c.id, c.title,
 				(SELECT count(*) FROM collection_condition k WHERE k.collection_id = c.id) AS condition_count,
 				(SELECT count(*) FROM collection_product x WHERE x.collection_id = c.id) AS product_count
 				FROM collection c WHERE ` + rest.Found(`c.title || ' ' || c.handle`),
@@ -112,9 +108,7 @@ func registerCollections(api huma.API, pool *pgxpool.Pool) {
 		}, readCollection)
 	}, auth.Needs(auth.ProductsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/collections/{id}", "Delete a collection", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.Delete(ctx, pool, "collections", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM collection WHERE id = $1`, in.ID))
-		}, readCollection)
+		return activity.DeleteRow(ctx, pool, "collections", "collection", in.ID, readCollection)
 	}, auth.Needs(auth.ProductsDelete))
 }
 
@@ -180,17 +174,13 @@ func NewRebuildWorker(pool *pgxpool.Pool) *RebuildWorker { return &RebuildWorker
 
 // Work rebuilds one collection at a time, so no lock is held for long.
 func (w *RebuildWorker) Work(ctx context.Context, job *river.Job[RebuildArgs]) error {
-	rows, err := w.pool.Query(ctx, `SELECT DISTINCT collection_id FROM collection_condition ORDER BY 1`)
+	collections, err := rest.Rows[struct{ ID int64 }](ctx, w.pool, `SELECT DISTINCT collection_id AS id FROM collection_condition ORDER BY 1`)
 	if err != nil {
 		return err
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-	if err != nil {
-		return err
-	}
-	for _, id := range ids {
+	for _, c := range collections {
 		// A collection deleted in the meantime is not an error.
-		if _, err := w.pool.Exec(ctx, `SELECT rebuild_collection(id, $2) FROM collection WHERE id = $1`, id, job.Args.ProductIDs); err != nil {
+		if _, err := w.pool.Exec(ctx, `SELECT rebuild_collection(id, $2) FROM collection WHERE id = $1`, c.ID, job.Args.ProductIDs); err != nil {
 			return err
 		}
 	}

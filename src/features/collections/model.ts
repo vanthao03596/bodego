@@ -10,7 +10,6 @@ export type CollectionSortKey = (typeof collectionSortKeys)[number]
 export const collectionRowSchema = z.object({
   id: z.number().int(),
   title: z.string(),
-  handle: z.string(),
   conditionCount: z.number().int(),
   productCount: z.number().int(),
 })
@@ -41,7 +40,6 @@ export const collectionSchema = z.object({
   title: z.string(),
   handle: z.string(),
   matchType: z.enum(matchTypes),
-  rebuiltAt: z.string().nullable(),
   conditions: z.array(conditionSchema),
   included: z.array(productRefSchema),
   excluded: z.array(productRefSchema),

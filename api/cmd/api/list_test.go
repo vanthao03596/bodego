@@ -82,11 +82,7 @@ func checkLists(t *testing.T, app *testApp, b *browser) {
 	// ids are those that a query finds, in order.
 	ids := func(sql string, args ...any) []int64 {
 		t.Helper()
-		var ids []int64
-		if err := app.pool.QueryRow(t.Context(), `SELECT coalesce(array_agg(id ORDER BY id), '{}') FROM (`+sql+`) t`, args...).Scan(&ids); err != nil {
-			t.Fatal(err)
-		}
-		return ids
+		return get[[]int64](t, app, `SELECT coalesce(array_agg(id ORDER BY id), '{}') FROM (`+sql+`) t`, args...)
 	}
 	found := func(path string) []int64 {
 		t.Helper()
@@ -103,10 +99,8 @@ func checkLists(t *testing.T, app *testApp, b *browser) {
 	for _, group := range []string{`{"name":"Once","minOrders":1}`, `{"name":"Twice","minOrders":2}`, `{"name":"Chosen"}`, `{"name":"Empty"}`} {
 		b.want(201, "POST", "/v1/customer-groups", group)
 	}
-	if _, err := app.pool.Exec(t.Context(), `INSERT INTO customer_group_member (group_id, customer_id)
-		SELECT g.id, c.id FROM customer_group g, customer c WHERE g.name IN ('Twice', 'Chosen') AND c.id % 3 = 0`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `INSERT INTO customer_group_member (group_id, customer_id)
+		SELECT g.id, c.id FROM customer_group g, customer c WHERE g.name IN ('Twice', 'Chosen') AND c.id % 3 = 0`)
 	groups := ids(`SELECT id FROM customer_group`)
 	sizes := map[int]bool{}
 	for _, group := range append(groups, 9999) {
@@ -119,10 +113,8 @@ func checkLists(t *testing.T, app *testApp, b *browser) {
 	if len(sizes) < 4 {
 		t.Errorf("the groups are too much alike: %v", sizes)
 	}
-	if _, err := app.pool.Exec(t.Context(), `UPDATE orders SET shipping_address = CASE id % 6 WHEN 0 THEN NULL WHEN 1 THEN shipping_address - 'city'
-		ELSE jsonb_set(shipping_address, '{city}', to_jsonb((ARRAY['', 'TP.HCM', 'sai gon', '"Huế", {VN}'])[id % 6 - 1])) END WHERE id % 2 = 0 OR id % 6 = 1`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE orders SET shipping_address = CASE id % 6 WHEN 0 THEN NULL WHEN 1 THEN shipping_address - 'city'
+		ELSE jsonb_set(shipping_address, '{city}', to_jsonb((ARRAY['', 'TP.HCM', 'sai gon', '"Huế", {VN}'])[id % 6 - 1])) END WHERE id % 2 = 0 OR id % 6 = 1`)
 	for _, city := range []string{"Hồ Chí Minh", "hcm", "hue", "HN", "Huế VN", "--", "nowhere", "NULL"} {
 		want := ids(`SELECT id FROM orders WHERE city_key(shipping_address->>'city') = city_key($1)`, city)
 		if got := found("/v1/orders/export?city=" + url.QueryEscape(city)); !slices.Equal(got, want) {
@@ -193,21 +185,17 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 	t.Helper()
 	// Many equal rows to sort, customers without a name, stock at two places, and
 	// orders that were cancelled, archived or moved to another day.
-	if _, err := app.pool.Exec(t.Context(), `
+	app.exec(t, `
 		UPDATE orders SET created_at = date_trunc('day', created_at), closed_at = CASE WHEN id % 7 = 0 THEN now() END;
 		UPDATE orders SET customer_id = NULL WHERE id % 11 = 0;
 		UPDATE customer SET first_name = NULL, last_name = NULL WHERE id % 4 = 0 AND num_nonnulls(email, phone) > 0;
 		UPDATE inventory_item SET sku = NULL WHERE id % 5 = 0;
 		INSERT INTO location (name, priority) VALUES ('Second', 90);
-		INSERT INTO stock_level (location_id, inventory_item_id, available) SELECT (SELECT max(id) FROM location), id, id % 3 FROM inventory_item WHERE id % 2 = 0 ON CONFLICT DO NOTHING`); err != nil {
-		t.Fatal(err)
-	}
+		INSERT INTO stock_level (location_id, inventory_item_id, available) SELECT (SELECT max(id) FROM location), id, id % 3 FROM inventory_item WHERE id % 2 = 0 ON CONFLICT DO NOTHING`)
 	type row struct {
-		ID, Total, Balance, Profit, ItemCount, OrderCount, Spent, ProductID, Available, Committed, Unavailable, OnHand, Incoming, Sold int64
+		ID, Total, Balance, Profit, ItemCount, OrderCount, Spent, Available, Committed, OnHand, Incoming, Sold int64
 
 		Number, Customer, Name, Phone, Email, State, FinancialStatus, FulfillmentStatus, ReturnStatus, DeliveryStatus, City, Channel, Staff, ProductTitle, VariantTitle, SKU string
-
-		Oversell bool
 	}
 	type page struct {
 		Total, PageCount int
@@ -218,11 +206,7 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 		values       []string
 	}
 	number := func(table string) []string {
-		var values []string
-		if err := app.pool.QueryRow(t.Context(), `SELECT array_agg(id::text) || '999999'::text FROM (SELECT id FROM `+table+` ORDER BY id LIMIT 12) t`).Scan(&values); err != nil {
-			t.Fatal(err)
-		}
-		return values
+		return get[[]string](t, app, `SELECT array_agg(id::text) || '999999'::text FROM (SELECT id FROM `+table+` ORDER BY id LIMIT 12) t`)
 	}
 	lists := []struct {
 		path, sql string
@@ -278,8 +262,8 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 		},
 		{
 			path: "inventory",
-			sql: `SELECT i.id, p.id AS "productId", p.title AS "productTitle", v.title AS "variantTitle", coalesce(i.sku, '') AS sku, v.oversell,
-				s.available, s.committed, s.unavailable, s.on_hand AS "onHand", s.incoming, s.sold
+			sql: `SELECT i.id, p.title AS "productTitle", v.title AS "variantTitle", coalesce(i.sku, '') AS sku,
+				s.available, s.committed, s.on_hand AS "onHand", s.incoming, s.sold
 				FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id ` + inventory.Stock,
 			sorts: map[string]string{"": `"productTitle" COLLATE "vi-x-icu"`, "product": `"productTitle" COLLATE "vi-x-icu"`, "sku": "sku", "available": "available", "onHand": `"onHand"`},
 			filters: []filter{
@@ -291,10 +275,7 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 		},
 	}
 	searches := []string{"nguyen", "Trần", "an", "ao", "ÁO", "#1", "1", "zzzz", " ", "%", "'", "090", "example.com"}
-	var contacts []string
-	if err := app.pool.QueryRow(t.Context(), `SELECT array_agg(x) FROM (SELECT unnest(ARRAY[replace(phone, '+84', '0'), upper(email)]) AS x FROM customer ORDER BY id LIMIT 4) c WHERE x IS NOT NULL`).Scan(&contacts); err != nil {
-		t.Fatal(err)
-	}
+	contacts := get[[]string](t, app, `SELECT array_agg(x) FROM (SELECT unnest(ARRAY[replace(phone, '+84', '0'), upper(email)]) AS x FROM customer ORDER BY id LIMIT 4) c WHERE x IS NOT NULL`)
 	searches = append(searches, contacts...)
 
 	// unmask puts the real contact back where someone who may not see it got a masked one.
@@ -325,7 +306,7 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 				sort, dir := pick(sorts), pick([]string{"asc", "desc"})
 				params := url.Values{"sort": {sort}, "dir": {dir}, "pageSize": {fmt.Sprint(size)}}
 				where := []string{"true"}
-				args := pgx.NamedArgs{"costs": who.costs, "contacts": who.contacts, "location": 0, "size": size, "q": "", "phone": "", "full_phones": []string{}, "full_email": ""}
+				args := pgx.NamedArgs{"costs": who.costs, "contacts": who.contacts, "location": 0, "size": size, "q": "", "phone": "", "full_phone": "", "full_email": ""}
 				if list.path == "inventory" {
 					where = []string{"i.tracked AND p.status <> 'archived'"}
 				}
@@ -347,7 +328,7 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 					params.Set("q", q)
 					args["q"], args["phone"] = q, phone.Find(q, "VN").Part
 					if strings.HasPrefix(q, "0") && len(q) == 10 {
-						args["full_phones"] = []string{"+84" + q[1:]}
+						args["full_phone"] = "+84" + q[1:]
 					}
 					if customer.ValidEmail(q) {
 						args["full_email"] = strings.ToLower(q)

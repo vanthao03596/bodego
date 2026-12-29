@@ -80,8 +80,6 @@ func (a *Address) part(name string) *string {
 	switch name {
 	case "address1":
 		return &a.Address1
-	case "address2":
-		return &a.Address2
 	case "ward":
 		return &a.Ward
 	case "city":

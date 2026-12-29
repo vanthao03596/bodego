@@ -18,7 +18,7 @@ const maxExported = 10_000
 // Days are the first and the last day of a report.
 type Days struct {
 	From string `json:"from" format:"date"`
-	To   string `json:"to" format:"date"`
+	To   string `json:"to" format:"date" doc:"Included. Never after today."`
 }
 
 func (p period) days() Days {

@@ -33,14 +33,11 @@ type LocationFields struct {
 // StockRow is the stock of one variant, at one location or over all of them.
 type StockRow struct {
 	ID           int64  `json:"id" doc:"The inventory item."`
-	ProductID    int64  `json:"productId"`
 	ProductTitle string `json:"productTitle"`
 	VariantTitle string `json:"variantTitle"`
 	SKU          string `json:"sku"`
-	Oversell     bool   `json:"oversell"`
 	Available    int64  `json:"available"`
 	Committed    int64  `json:"committed"`
-	Unavailable  int64  `json:"unavailable"`
 	OnHand       int64  `json:"onHand"`
 	Incoming     int64  `json:"incoming" doc:"On its way, not part of onHand."`
 	Sold         int64  `json:"sold" doc:"Ordered in the last 30 days."`
@@ -79,7 +76,6 @@ type Item struct {
 	ProductTitle string     `json:"productTitle"`
 	VariantTitle string     `json:"variantTitle"`
 	SKU          string     `json:"sku"`
-	Tracked      bool       `json:"tracked"`
 	Levels       []Level    `json:"levels" nullable:"false" db:"-"`
 	Movements    []Movement `json:"movements" nullable:"false" db:"-" doc:"The latest 100."`
 }
@@ -132,7 +128,7 @@ func readLocation(ctx context.Context, db rest.DB, id int64) (Location, error) {
 
 func readItem(ctx context.Context, db rest.DB, id int64) (Item, error) {
 	item, err := rest.Row[Item](ctx, db, `
-		SELECT i.id, p.id AS product_id, p.title AS product_title, v.title AS variant_title, coalesce(i.sku, '') AS sku, i.tracked
+		SELECT i.id, p.id AS product_id, p.title AS product_title, v.title AS variant_title, coalesce(i.sku, '') AS sku
 		FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id
 		WHERE i.id = $1`, id)
 	if err != nil {
@@ -171,8 +167,8 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 	}
 	activity.List(api, pool, "/v1/inventory", "List stock", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[StockRow]], error) {
 		return rest.Reply(rest.Find[StockRow](ctx, pool, in.ListQuery, rest.List{
-			SQL: `SELECT i.id, p.id AS product_id, p.title AS product_title, v.title AS variant_title, coalesce(i.sku, '') AS sku, v.oversell,
-				s.available, s.committed, s.unavailable, s.on_hand, s.incoming, s.sold
+			SQL: `SELECT i.id, p.title AS product_title, v.title AS variant_title, coalesce(i.sku, '') AS sku,
+				s.available, s.committed, s.on_hand, s.incoming, s.sold
 				FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id
 				` + Stock + `
 				WHERE i.tracked AND p.status <> 'archived' AND (@q = '' OR strpos(search_text(concat_ws(' ', p.title, v.title, i.sku)), search_text(@q)) > 0)
@@ -250,8 +246,6 @@ func registerLocations(api huma.API, pool *pgxpool.Pool) {
 		}, readLocation)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/locations/{id}", "Delete an unused location", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.Delete(ctx, pool, "locations", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM location WHERE id = $1`, in.ID))
-		}, readLocation)
+		return activity.DeleteRow(ctx, pool, "locations", "location", in.ID, readLocation)
 	}, auth.Needs(auth.SettingsEdit))
 }

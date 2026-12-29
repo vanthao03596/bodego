@@ -55,12 +55,12 @@ func main() {
 }
 
 func run() (err error) {
-	telemetry.SetupLogs(os.Stdout, slog.LevelInfo)
+	telemetry.SetupLogs(slog.LevelInfo)
 	cfg, err := config.Load(os.Getenv)
 	if err != nil {
 		return fmt.Errorf("invalid settings: %w", err)
 	}
-	telemetry.SetupLogs(os.Stdout, cfg.LogLevel)
+	telemetry.SetupLogs(cfg.LogLevel)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -136,10 +136,16 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 		queues[email.Queue] = river.QueueConfig{MaxWorkers: 2} // Mail servers don't like many connections.
 	}
 	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Logger:       slog.Default(),
-		Queues:       queues,
-		Workers:      workers,
-		PeriodicJobs: []*river.PeriodicJob{auth.CleanupSchedule(), catalog.ImageCleanupSchedule(), catalog.ThumbsSchedule(), order.CleanupSchedule(), payment.CheckSchedule()},
+		Logger:  slog.Default(),
+		Queues:  queues,
+		Workers: workers,
+		PeriodicJobs: []*river.PeriodicJob{
+			every(time.Hour, auth.CleanupArgs{}),
+			every(time.Hour, catalog.ImageCleanupArgs{}),
+			every(10*time.Minute, catalog.ThumbsArgs{}), // For images from before there were small ones, and those that the previous version took in during a release.
+			every(time.Minute, order.CleanupArgs{}),     // So that orders are cancelled at the time that their customers were told.
+			every(time.Minute, payment.CheckArgs{}),
+		},
 	})
 	if err != nil {
 		return nil, nil, err
@@ -194,4 +200,11 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 		mux.Handle("GET /", httpapi.Web(cfg.WebDir))
 	}
 	return httpapi.Wrap(mux), jobs, nil
+}
+
+// every runs a job at the start, and then each time that interval has passed.
+func every(interval time.Duration, args river.JobArgs) *river.PeriodicJob {
+	return river.NewPeriodicJob(river.PeriodicInterval(interval),
+		func() (river.JobArgs, *river.InsertOpts) { return args, nil },
+		&river.PeriodicJobOpts{RunOnStart: true})
 }

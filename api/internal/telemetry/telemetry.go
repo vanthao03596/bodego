@@ -3,7 +3,6 @@ package telemetry
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"os"
 
@@ -16,9 +15,9 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// SetupLogs makes slog write JSON to w, with trace IDs taken from the context.
-func SetupLogs(w io.Writer, level slog.Level) {
-	slog.SetDefault(slog.New(traceHandler{slog.NewJSONHandler(w, &slog.HandlerOptions{Level: level})}))
+// SetupLogs makes slog write JSON to the standard output, with trace IDs taken from the context.
+func SetupLogs(level slog.Level) {
+	slog.SetDefault(slog.New(traceHandler{slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level})}))
 }
 
 // SetupTraces installs the global tracer. Spans are always created, so logs

@@ -86,15 +86,6 @@ func (w *ThumbsWorker) Work(ctx context.Context, _ *river.Job[ThumbsArgs]) error
 	return river.JobSnooze(0) // There may be more.
 }
 
-// ThumbsSchedule looks for images without a small copy at the start, for those
-// from before there were any, and then every ten minutes, for those that the
-// previous version of the API took in during a release.
-func ThumbsSchedule() *river.PeriodicJob {
-	return river.NewPeriodicJob(river.PeriodicInterval(10*time.Minute),
-		func() (river.JobArgs, *river.InsertOpts) { return ThumbsArgs{}, nil },
-		&river.PeriodicJobOpts{RunOnStart: true})
-}
-
 // timedReader stops an image.Decode that takes too long: some files make it do
 // much work for every byte.
 type timedReader struct {

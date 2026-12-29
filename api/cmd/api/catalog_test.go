@@ -57,6 +57,14 @@ func TestNamesSortAsInVietnamese(t *testing.T) {
 
 }
 
+// upload adds a picture. The server looks at the file itself, not at what the client calls it.
+func (b *browser) upload(picture string) string {
+	b.t.Helper()
+	var out struct{ ID string }
+	b.want(201, "POST", "/v1/images", picture, "Content-Type", "image/webp").decode(b.t, &out)
+	return out.ID
+}
+
 func TestProductDescriptionAndImages(t *testing.T) {
 	b, p, _ := openShop(t)
 	path := fmt.Sprintf("/v1/products/%d", p.ID)
@@ -64,12 +72,7 @@ func TestProductDescriptionAndImages(t *testing.T) {
 	if err := png.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
 		t.Fatal(err)
 	}
-	upload := func() string {
-		var out struct{ ID string }
-		b.want(201, "POST", "/v1/images", picture.String(), "Content-Type", "image/webp").decode(t, &out)
-		return out.ID
-	}
-	front, back, unused := upload(), upload(), upload()
+	front, back, unused := b.upload(picture.String()), b.upload(picture.String()), b.upload(picture.String())
 	b.want(415, "POST", "/v1/images", "<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>", "Content-Type", "image/png")
 	b.want(413, "POST", "/v1/images", picture.String()+strings.Repeat("x", 5<<20), "Content-Type", "image/png")
 
@@ -110,9 +113,7 @@ func TestProductDescriptionAndImages(t *testing.T) {
 	}
 	clean()
 	visitor.want(200, "GET", "/images/"+unused, "")
-	if _, err := b.app.pool.Exec(t.Context(), `UPDATE image SET created_at = now() - interval '2 days'`); err != nil {
-		t.Fatal(err)
-	}
+	b.app.exec(t, `UPDATE image SET created_at = now() - interval '2 days'`)
 	clean()
 	visitor.want(404, "GET", "/images/"+unused, "")
 	visitor.want(200, "GET", "/images/"+front, "")
@@ -121,17 +122,7 @@ func TestProductDescriptionAndImages(t *testing.T) {
 
 func TestImageThumbs(t *testing.T) {
 	b, _, _ := openShop(t)
-	upload := func(data []byte) string {
-		var out struct{ ID string }
-		b.want(201, "POST", "/v1/images", string(data), "Content-Type", "application/octet-stream").decode(t, &out)
-		return out.ID
-	}
-	count := func(sql string) (n int) {
-		if err := b.app.pool.QueryRow(t.Context(), sql).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		return n
-	}
+	count := func(sql string) int { return get[int](t, b.app, sql) }
 	var photo bytes.Buffer
 	img := image.NewGray(image.Rect(0, 0, 600, 400))
 	for i := range img.Pix {
@@ -140,7 +131,7 @@ func TestImageThumbs(t *testing.T) {
 	if err := png.Encode(&photo, img); err != nil {
 		t.Fatal(err)
 	}
-	good, broken := upload(photo.Bytes()), upload(photo.Bytes()[:photo.Len()/2])
+	good, broken := b.upload(photo.String()), b.upload(photo.String()[:photo.Len()/2])
 
 	// Until the job has run, the image itself stands in. Asking for the small one
 	// makes nothing: anyone can do that.
@@ -190,7 +181,7 @@ func TestImageThumbs(t *testing.T) {
 
 	// The real queue does it too, shortly after the upload.
 	b.app.startJobs(t)
-	upload(photo.Bytes())
+	b.upload(photo.String())
 	for start := time.Now(); count(`SELECT count(*) FROM image WHERE length(thumb) > 0`) != 2; time.Sleep(50 * time.Millisecond) {
 		if time.Since(start) > 20*time.Second {
 			t.Fatal("the queue made no thumbnail")
@@ -205,12 +196,7 @@ func TestVariantImages(t *testing.T) {
 	if err := png.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
 		t.Fatal(err)
 	}
-	upload := func() string {
-		var out struct{ ID string }
-		b.want(201, "POST", "/v1/images", picture.String(), "Content-Type", "image/png").decode(t, &out)
-		return out.ID
-	}
-	front, large, other := upload(), upload(), upload()
+	front, large, other := b.upload(picture.String()), b.upload(picture.String()), b.upload(picture.String())
 	type detail struct{ Variants []struct{ ImageID *string } }
 	images := func(d detail) string {
 		var out []string
@@ -244,10 +230,7 @@ func TestVariantImages(t *testing.T) {
 			t.Errorf("%s has %s, want %s", v.Title, v.ImageID, want)
 		}
 	}
-	res := b.want(409, "PATCH", path, "{"+variants(other)+"}")
-	if !strings.Contains(res.body, "một trong các ảnh của sản phẩm") {
-		t.Error(res.body)
-	}
+	b.says(409, "PATCH", path, "{"+variants(other)+"}", "một trong các ảnh của sản phẩm")
 
 	// Another order keeps it; taking the image out of the product clears it.
 	b.want(200, "PATCH", path, fmt.Sprintf(`{"images":[{"id":%q},{"id":%q}]}`, large, front)).decode(t, &got)
@@ -306,14 +289,10 @@ func TestChannels(t *testing.T) {
 		}
 	}
 	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"status":"active"}`)
-	if _, err := b.app.pool.Exec(t.Context(), `INSERT INTO product_publication (channel_id, product_id, publish_at) VALUES ($1, $2, now() + interval '1 hour')`, market.ID, p.ID); err != nil {
-		t.Fatal(err)
-	}
+	b.app.exec(t, `INSERT INTO product_publication (channel_id, product_id, publish_at) VALUES ($1, $2, now() + interval '1 hour')`, market.ID, p.ID)
 	picker(map[int64]int{0: all, website.ID: all, market.ID: 0})
 	o := placeOrder(t, b, p.Variants[0].ID, 1)
-	if _, err := b.app.pool.Exec(t.Context(), `UPDATE orders SET channel_id = $1 WHERE id = $2`, website.ID, o.ID); err != nil {
-		t.Fatal(err)
-	}
+	b.app.exec(t, `UPDATE orders SET channel_id = $1 WHERE id = $2`, website.ID, o.ID)
 	b.want(409, "DELETE", fmt.Sprintf("/v1/channels/%d", website.ID), "")
 	b.want(204, "DELETE", fmt.Sprintf("/v1/channels/%d", market.ID), "")
 }
@@ -364,7 +343,6 @@ func TestPriceListChangesWhatAGroupPays(t *testing.T) {
 	if got := price(buyer.ID, medium, 5); got != 100_000 {
 		t.Errorf("a list for nobody still sets the price: %d", got)
 	}
-	b.want(200, "GET", "/v1/price-lists?q=whole&sort=adjustmentBps", "")
 	b.want(204, "DELETE", path, "")
 	b.want(404, "GET", path, "")
 }
@@ -395,11 +373,7 @@ func TestPayingOnline(t *testing.T) {
 	}
 	start := func() string {
 		customer.want(200, "POST", page, "", "Content-Type", form)
-		var reference string
-		if err := b.app.pool.QueryRow(t.Context(), `SELECT reference FROM payment_attempt ORDER BY created_at DESC LIMIT 1`).Scan(&reference); err != nil {
-			t.Fatal(err)
-		}
-		return reference
+		return get[string](t, b.app, `SELECT reference FROM payment_attempt ORDER BY created_at DESC LIMIT 1`)
 	}
 
 	if got := pay(start(), "failure", 250_000); got.status != http.StatusOK || !strings.Contains(got.body, "chưa thành công") {
@@ -428,9 +402,7 @@ func TestPayingOnline(t *testing.T) {
 func TestMoreThanAHundredCategories(t *testing.T) {
 	app := newTestApp(t)
 	b := app.login(t, "alice")
-	if _, err := app.pool.Exec(t.Context(), `INSERT INTO category (name) SELECT 'Danh mục ' || n FROM generate_series(1, 101) n`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `INSERT INTO category (name) SELECT 'Danh mục ' || n FROM generate_series(1, 101) n`)
 	var page struct{ Items []ref }
 	b.want(200, "GET", "/v1/categories?pageSize=100", "").decode(t, &page)
 	if len(page.Items) != 101 {

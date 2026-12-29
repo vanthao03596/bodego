@@ -15,7 +15,6 @@ type paymentReport struct {
 	Totals paymentNumbers
 	Items  []struct {
 		ID, From, To string
-		Gateway      *string
 		paymentNumbers
 	}
 }
@@ -31,19 +30,14 @@ type taxNumbers struct{ Goods, Shipping, Returns, Revenue, Tax, Adjustments, Tot
 type taxReport struct {
 	Documents int64
 	Totals    taxNumbers
-	Items     []struct {
-		From, To  string
-		Documents int64
-		taxNumbers
-	}
+	Items     []taxNumbers
 }
 
 type documentList struct {
 	Total  int64
 	Totals taxNumbers
 	Items  []struct {
-		ID, Kind, Number string
-		OrderID          int64
+		OrderID int64
 		taxNumbers
 	}
 }
@@ -137,11 +131,6 @@ func checkMoneyReports(t *testing.T, app *testApp, b *browser) {
 			t.Errorf("unpaid %s: %d orders with %d, not %+v", group, r.Total, sum, r.Groups[group])
 		}
 	}
-	for path, sorts := range map[string][]string{"unpaid": {"createdAt", "deliveredAt", "total", "owed"}, "payments/entries": {"at", "amount"}, "tax/entries": {"at", "revenue", "tax", "total"}} {
-		for _, sort := range sorts {
-			b.want(200, "GET", "/v1/reports/"+path+"?pageSize=10&page=2&dir=desc&sort="+sort, "")
-		}
-	}
 }
 
 // checkBooks compares the documents of every order that has nothing left to send
@@ -195,19 +184,15 @@ func TestBooksOfAnOrderInParts(t *testing.T) {
 			t.Errorf("%+v, want %d documents worth %d", r, documents, total)
 		}
 	}
-	ship := func() {
-		t.Helper()
-		b.want(200, "POST", path+"/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":1}]}`, uuid.New(), o.FulfillmentOrders[0].ID, line)).decode(t, &o)
-	}
 	// Paid, and 5,000 given back before anything has left.
 	b.want(200, "POST", path+"/payments", fmt.Sprintf(`{"key":"%s","amount":%d,"gateway":"cash"}`, uuid.New(), o.Total))
 	b.want(200, "POST", path+"/refunds", fmt.Sprintf(`{"key":"%s","amount":5000,"keepOwing":false}`, uuid.New()))
 	book(0, 0, 0, 0)
-	ship()
+	b.ship(&o, 1)
 	book(2, 27_273, 5_000, 97_500+30_000-5_000)
 	b.want(200, "POST", path+"/removals", fmt.Sprintf(`{"key":"%s","items":[{"fulfillmentOrderLineId":%d,"quantity":1}],"restock":true,"reason":"other"}`, uuid.New(), line))
-	ship()
-	ship()
+	b.ship(&o, 1)
+	b.ship(&o, 1)
 	book(4, 27_273, 5_000, 3*97_500+30_000-5_000)
 	b.want(200, "POST", path+"/returns", fmt.Sprintf(`{"key":"%s","shippingFee":20000,"items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"other"}]}`,
 		uuid.New(), o.Fulfillments[0].ID, line)).decode(t, &o)

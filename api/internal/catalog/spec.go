@@ -154,9 +154,7 @@ func registerSpecs(api huma.API, pool *pgxpool.Pool, refresh func(context.Contex
 		}, read)
 	}, auth.Needs(auth.ProductsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/specs/{id}", "Delete a spec that no product has", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.Delete(ctx, pool, "specs", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM spec WHERE id = $1`, in.ID))
-		}, read)
+		return activity.DeleteRow(ctx, pool, "specs", "spec", in.ID, read)
 	}, auth.Needs(auth.ProductsDelete))
 }
 

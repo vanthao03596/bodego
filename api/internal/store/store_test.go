@@ -10,12 +10,13 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"uuid"
 
 	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
 	"github.com/vanthao03596/bodego/api/internal/pricing"
 )
 
-const openCart = "c0000000-0000-4000-8000-000000000001" // giỏ đang mở trong demo_data.sql: 3 áo M
+const openCart = "c0000000-0000-4000-8000-000000000001" // giỏ đang mở trong demo.sql: 3 áo M
 
 func newStore(t *testing.T) *Store {
 	t.Helper()
@@ -128,21 +129,18 @@ func TestSameAsShopifyCheckout(t *testing.T) {
 	const old = "schema.test@example.com" // khách đã có đơn
 	for _, c := range []struct {
 		name    string
-		lowest  bool
 		email   string
 		codes   []string
 		variant int64
 		total   int64
 		want    []pricing.CodeStatus
 	}{
-		{"FREESHIP", false, old, []string{"FREESHIP"}, 1, 165000, []pricing.CodeStatus{{Code: "FREESHIP", Applied: true, Saving: 30000}}},
-		{"VIP15 đẩy FREESHIP ra", false, old, []string{"FREESHIP", "VIP15"}, 1, 178500, []pricing.CodeStatus{{Code: "VIP15", Applied: true, Saving: 15000}, {Code: "FREESHIP", Reason: pricing.ReasonBetterChosen}}},
-		{"LowestTotal: FREESHIP rẻ hơn", true, old, []string{"FREESHIP", "VIP15"}, 1, 165000, []pricing.CodeStatus{{Code: "VIP15", Reason: pricing.ReasonBetterChosen}, {Code: "FREESHIP", Applied: true, Saving: 30000}}},
-		{"Polo: tự động 10% thắng", false, old, []string{"FREESHIP", "VIP15"}, 4, 246810, []pricing.CodeStatus{{Code: "VIP15", Reason: pricing.ReasonBetterChosen}, {Code: "FREESHIP", Reason: pricing.ReasonBetterChosen}}},
-		{"khách mới không dùng được VIP15", false, "moi@example.com", []string{"VIP15"}, 1, 195000, []pricing.CodeStatus{{Code: "VIP15", Reason: pricing.ReasonNotForCustomer}}},
+		{"FREESHIP", old, []string{"FREESHIP"}, 1, 165000, []pricing.CodeStatus{{Code: "FREESHIP", Applied: true}}},
+		{"VIP15 đẩy FREESHIP ra", old, []string{"FREESHIP", "VIP15"}, 1, 178500, []pricing.CodeStatus{{Code: "VIP15", Applied: true}, {Code: "FREESHIP", Reason: pricing.ReasonBetterChosen}}},
+		{"Polo: tự động 10% thắng", old, []string{"FREESHIP", "VIP15"}, 4, 246810, []pricing.CodeStatus{{Code: "VIP15", Reason: pricing.ReasonBetterChosen}, {Code: "FREESHIP", Reason: pricing.ReasonBetterChosen}}},
+		{"khách mới không dùng được VIP15", "moi@example.com", []string{"VIP15"}, 1, 195000, []pricing.CodeStatus{{Code: "VIP15", Reason: pricing.ReasonNotForCustomer}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			s.LowestTotal = c.lowest
 			r := s.quote(t, s.cart(t, c.email, 2, c.codes, [2]int64{c.variant, 1}))
 			if r.Quote.Total != c.total || !reflect.DeepEqual(r.Codes, c.want) {
 				t.Errorf("tổng %d (muốn %d), mã %+v", r.Quote.Total, c.total, r.Codes)
@@ -163,7 +161,7 @@ func TestCodeStatus(t *testing.T) {
 
 	first := s.cart(t, "a@example.com", 1, []string{"mot", "MOT-B", "CU", "MAI", "HET"}, [2]int64{1, 1})
 	r := s.quote(t, first)
-	want := []pricing.CodeStatus{{Code: "MOT", Applied: true, Saving: 5000}, {Code: "CU", Reason: pricing.ReasonExpired}, {Code: "MAI", Reason: pricing.ReasonNotStarted},
+	want := []pricing.CodeStatus{{Code: "MOT", Applied: true}, {Code: "CU", Reason: pricing.ReasonExpired}, {Code: "MAI", Reason: pricing.ReasonNotStarted},
 		{Code: "HET", Reason: pricing.ReasonUsageLimit}, {Code: "MOT-B", Reason: pricing.ReasonBetterChosen}}
 	if !reflect.DeepEqual(r.Codes, want) {
 		t.Fatalf("mã %+v", r.Codes)
@@ -310,7 +308,6 @@ func TestRandomCartsAreAcceptedByPlaceOrder(t *testing.T) {
 		for _, k := range r.Perm(len(codes))[:r.IntN(6)] {
 			use = append(use, codes[k])
 		}
-		s.LowestTotal = r.IntN(2) == 0
 		s.taxIncluded(t, r.IntN(2) == 0)
 		id := s.cart(t, fmt.Sprintf("k%d@example.com", r.IntN(60)), []int64{1, 2, 3, 9}[r.IntN(4)], use, lines...)
 		q := s.quote(t, id)
@@ -365,10 +362,10 @@ func TestTaxOfCategory(t *testing.T) {
 
 	o := s.sell(t, 1, 1)
 	taxes(o.order, "GST 1900 19000")
-	must[int64](t)(s.AddItem(ctx, s.key(t), o.order, book, 2, 0))
+	must[int64](t)(s.AddItem(ctx, uuid.New().String(), o.order, book, 2, 0))
 	taxes(o.order, "GST 1900 19000, GST 887.5 17750")
-	ret := must[int64](t)(s.CreateReturn(ctx, s.key(t), o.back(1, ExchangeItem{VariantID: book, Quantity: 1}), 0))
-	must[int64](t)(s.ProcessReturn(ctx, s.key(t), Receipt{ReturnID: ret, LocationID: 1}, 0))
+	ret := must[int64](t)(s.CreateReturn(ctx, uuid.New().String(), o.back(1, ExchangeItem{VariantID: book, Quantity: 1}), 0))
+	must[int64](t)(s.ProcessReturn(ctx, uuid.New().String(), Receipt{ReturnID: ret, LocationID: 1}, 0))
 	taxes(o.order, "GST 1900 19000, GST 887.5 17750, GST 887.5 8875")
 	s.checkBooks(t)
 

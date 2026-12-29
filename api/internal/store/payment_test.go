@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const pendingOrder = 3 // đơn #1006 trong demo_data.sql, chờ COD 165.000đ
+const pendingOrder = 3 // đơn #1006 trong demo.sql, chờ COD 165.000đ
 
 func key(n int) string { return fmt.Sprintf("a0000000-0000-4000-8000-%012d", n) }
 

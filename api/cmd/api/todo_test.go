@@ -28,31 +28,27 @@ func TestTodoFollowsTheBalances(t *testing.T) {
 	check(counts{}) // An empty shop.
 
 	_, p, location := openShopIn(t, app)
-	do := func(o *orderDetail, path, body string, args ...any) {
-		t.Helper()
-		b.want(200, "POST", fmt.Sprintf("/v1/orders/%d%s", o.ID, path), fmt.Sprintf(body, args...)).decode(t, o)
-	}
 	pay := func(o *orderDetail, amount int64) {
 		t.Helper()
-		do(o, "/payments", `{"key":"%s","amount":%d,"gateway":"cash"}`, uuid.New(), amount)
+		b.act(o, "/payments", `{"key":"%s","amount":%d,"gateway":"cash"}`, uuid.New(), amount)
 	}
 	refund := func(o *orderDetail, amount int64, keepOwing bool) {
 		t.Helper()
-		do(o, "/refunds", `{"key":"%s","amount":%d,"keepOwing":%t}`, uuid.New(), amount, keepOwing)
+		b.act(o, "/refunds", `{"key":"%s","amount":%d,"keepOwing":%t}`, uuid.New(), amount, keepOwing)
 	}
 	cancel := func(o *orderDetail) {
 		t.Helper()
-		do(o, "/cancel", `{"reason":"customer","restock":true}`)
+		b.act(o, "/cancel", `{"reason":"customer","restock":true}`)
 	}
 	deliver := func(o *orderDetail) {
 		t.Helper()
-		do(o, "/fulfillments", `{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":1}]}`, uuid.New(), o.FulfillmentOrders[0].ID, o.FulfillmentOrders[0].Lines[0].ID)
-		do(o, fmt.Sprintf("/fulfillments/%d/delivery", o.Fulfillments[0].ID), `{"status":"delivered"}`)
+		b.ship(o, 1)
+		b.act(o, fmt.Sprintf("/fulfillments/%d/delivery", o.Fulfillments[0].ID), `{"status":"delivered"}`)
 	}
 	giveBack := func(o *orderDetail) {
 		t.Helper()
-		do(o, "/returns", `{"key":"%s","shippingFee":20000,"items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"other"}]}`, uuid.New(), o.Fulfillments[0].ID, o.FulfillmentOrders[0].Lines[0].ID)
-		do(o, fmt.Sprintf("/returns/%d/receipts", o.Returns[0].ID), `{"key":"%s","locationId":%d,"items":[{"returnLineId":%d,"quantity":1,"restock":true}]}`, uuid.New(), location.ID, o.Returns[0].Lines[0].ID)
+		b.act(o, "/returns", `{"key":"%s","shippingFee":20000,"items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"other"}]}`, uuid.New(), o.Fulfillments[0].ID, o.FulfillmentOrders[0].Lines[0].ID)
+		b.act(o, fmt.Sprintf("/returns/%d/receipts", o.Returns[0].ID), `{"key":"%s","locationId":%d,"items":[{"returnLineId":%d,"quantity":1,"restock":true}]}`, uuid.New(), location.ID, o.Returns[0].Lines[0].ID)
 	}
 	// Each is worth 140,000: 100,000 + 10% + 30,000 for shipping.
 	for _, c := range []struct {
@@ -80,11 +76,9 @@ func TestTodoFollowsTheBalances(t *testing.T) {
 		}
 	}
 	// Money that never came in: only what succeeded counts, and holding it isn't collecting it.
-	if _, err := app.pool.Exec(t.Context(), `INSERT INTO payment_transaction (order_id, kind, status, gateway, amount, idempotency_key)
+	app.exec(t, `INSERT INTO payment_transaction (order_id, kind, status, gateway, amount, idempotency_key)
 		SELECT o.id, x.kind, x.status, 'cash', 1000, gen_random_uuid() FROM orders o,
-		(VALUES ('sale', 'pending'), ('sale', 'failure'), ('capture', 'failure'), ('authorization', 'success')) x (kind, status)`); err != nil {
-		t.Fatal(err)
-	}
+		(VALUES ('sale', 'pending'), ('sale', 'failure'), ('capture', 'failure'), ('authorization', 'success')) x (kind, status)`)
 	want := counts{
 		Unpaid: 4, UnpaidAmount: 140_000 + 90_000 + 100_000 + 50_000, DeliveredUnpaid: 2, DeliveredUnpaidAmount: 100_000 + 50_000,
 		Owed: 3, OwedAmount: 90_000 + 60_000 + 140_000,
@@ -106,16 +100,10 @@ func TestTodoFollowsTheBalances(t *testing.T) {
 func TestWhichCartsAreAbandoned(t *testing.T) {
 	app := newTestApp(t)
 	b, p, _ := openShopIn(t, app)
-	exec := func(sql string, args ...any) {
-		t.Helper()
-		if _, err := app.pool.Exec(t.Context(), sql, args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	exec(`INSERT INTO customer (id, email) OVERRIDING SYSTEM VALUE VALUES (901, 'one@example.com'), (902, 'two@example.com'), (903, 'three@example.com')`)
+	app.exec(t, `INSERT INTO customer (id, email) OVERRIDING SYSTEM VALUE VALUES (901, 'one@example.com'), (902, 'two@example.com'), (903, 'three@example.com')`)
 	order := func(customer, email, phone any, ago string) {
 		t.Helper()
-		exec(`INSERT INTO orders (number, currency, subtotal, customer_id, email, phone, created_at) VALUES (gen_random_uuid()::text, 'VND', 0, $1, $2, $3, now() - $4::interval)`, customer, email, phone, ago)
+		app.exec(t, `INSERT INTO orders (number, currency, subtotal, customer_id, email, phone, created_at) VALUES (gen_random_uuid()::text, 'VND', 0, $1, $2, $3, now() - $4::interval)`, customer, email, phone, ago)
 	}
 	order(901, "Buyer@Example.com", "0901000001", "1 hour")
 	order(nil, "only@example.com", nil, "1 hour")
@@ -153,8 +141,8 @@ func TestWhichCartsAreAbandoned(t *testing.T) {
 		{"entered by staff", 903, "x@example.com", "0901999999", "2 hours", true, false},
 	} {
 		id := uuid.New().String()
-		exec(`INSERT INTO cart (id, currency, customer_id, email, phone, updated_at, draft) VALUES ($1, 'VND', $2, $3, $4, now() - $5::interval, $6)`, id, c.customer, c.email, c.phone, c.ago, c.draft)
-		exec(`INSERT INTO cart_line (cart_id, variant_id, quantity) VALUES ($1, $2, 1)`, id, p.Variants[0].ID)
+		app.exec(t, `INSERT INTO cart (id, currency, customer_id, email, phone, updated_at, draft) VALUES ($1, 'VND', $2, $3, $4, now() - $5::interval, $6)`, id, c.customer, c.email, c.phone, c.ago, c.draft)
+		app.exec(t, `INSERT INTO cart_line (cart_id, variant_id, quantity) VALUES ($1, $2, 1)`, id, p.Variants[0].ID)
 		if c.abandoned {
 			want[id] = c.name
 		}

@@ -28,9 +28,9 @@ type SalesNumbers struct {
 	UnknownCost   *int64 `json:"unknownCost" doc:"Orders left out of cost and profit."`
 }
 
-// SalesRow is one product, day, province... Its ids are null when there is none
+// Subject is one product, day, province... Its ids are null when there is none
 // to open, such as for a product that was deleted since.
-type SalesRow struct {
+type Subject struct {
 	ID         string  `json:"id" doc:"Unique in the report."`
 	Name       *string `json:"name" doc:"Null for orders without a channel or a place to deliver to, products without a category..."`
 	Variant    *string `json:"variant"`
@@ -43,6 +43,11 @@ type SalesRow struct {
 	ChannelID  *int64  `json:"channelId"`
 	CustomerID *int64  `json:"customerId"`
 	StaffID    *int64  `json:"staffId"`
+}
+
+// SalesRow is what was sold of a subject.
+type SalesRow struct {
+	Subject
 	SalesNumbers
 }
 
@@ -96,7 +101,7 @@ var groups = map[string]group{
 // byTime needs the unit, the time zone and the days between the periods as well.
 var byTime = group{id: `to_char(date_trunc($9, o.created_at AT TIME ZONE $10 + CASE WHEN before THEN make_interval(days => $11::int) ELSE interval '0' END), 'YYYY-MM-DD HH24')`}
 
-// columns are those of SalesRow before its numbers.
+// columns are those of Subject.
 func (g group) columns() string {
 	list := `coalesce(` + g.id + `, '') AS id`
 	for _, c := range []struct{ name, kind, value string }{

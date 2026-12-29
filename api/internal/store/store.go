@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"log/slog"
 	"sort"
 
 	"github.com/jackc/pgx/v5"
@@ -19,8 +17,6 @@ import (
 
 type Store struct {
 	DB *pgxpool.Pool
-	// LowestTotal: xem pricing.Input. false = chọn khuyến mãi như Shopify.
-	LowestTotal bool
 	// Tell báo cho khách việc vừa làm với đơn. Được gọi trong chính giao dịch của việc đó: việc không thành thì
 	// không báo gì. nil = không báo ai.
 	Tell func(ctx context.Context, tx pgx.Tx, orderID int64) error
@@ -55,7 +51,7 @@ func (s *Store) Quote(ctx context.Context, cartID string) (*pricing.Result, erro
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	in := pricing.Input{LowestTotal: s.LowestTotal}
+	var in pricing.Input
 	if err := tx.QueryRow(ctx, `SELECT sales_included FROM tax_setting`).Scan(&in.TaxIncluded); err != nil {
 		return nil, err
 	}
@@ -72,18 +68,18 @@ func (s *Store) Quote(ctx context.Context, cartID string) (*pricing.Result, erro
 		return nil, err
 	}
 	var subtotal int64
+	var delivered bool
 	for _, l := range in.Lines {
 		subtotal += l.UnitPrice * l.Quantity
+		delivered = delivered || l.RequiresShipping
 	}
 	var steps []shippingStep
-	res, err := pricing.Calculate(in, func(merchandise int64) ([]pricing.ShippingOption, error) {
-		if steps == nil {
-			if steps, err = loadShipping(ctx, tx, cartID, subtotal); err != nil {
-				return nil, err
-			}
+	if delivered {
+		if steps, err = loadShipping(ctx, tx, cartID, subtotal); err != nil {
+			return nil, err
 		}
-		return shippingAt(steps, merchandise), nil
-	})
+	}
+	res, err := pricing.Calculate(in, func(merchandise int64) []pricing.ShippingOption { return shippingAt(steps, merchandise) })
 	if err != nil {
 		return nil, err
 	}
@@ -94,15 +90,11 @@ func (s *Store) Quote(ctx context.Context, cartID string) (*pricing.Result, erro
 // Checkout đặt hàng. seenTotal là tổng tiền khách đang thấy trên màn hình; đây là con số duy nhất
 // nhận từ trình duyệt, và chỉ dùng để so sánh. Giỏ đã đặt rồi thì trả về đúng đơn cũ.
 func (s *Store) Checkout(ctx context.Context, cartID string, seenTotal int64) (orderID int64, res *pricing.Result, err error) {
-	return s.checkout(ctx, cartID, seenTotal, 0)
+	return s.CheckoutDraft(ctx, cartID, seenTotal, 0)
 }
 
 // CheckoutDraft giống Checkout, cho đơn nháp mà nhân viên staffID đặt hộ khách. Đơn ghi lại người đặt đầu tiên.
 func (s *Store) CheckoutDraft(ctx context.Context, cartID string, seenTotal, staffID int64) (orderID int64, res *pricing.Result, err error) {
-	return s.checkout(ctx, cartID, seenTotal, staffID)
-}
-
-func (s *Store) checkout(ctx context.Context, cartID string, seenTotal, staffID int64) (orderID int64, res *pricing.Result, err error) {
 	res, err = s.Quote(ctx, cartID)
 	switch {
 	case errors.Is(err, ErrCartCompleted):
@@ -156,12 +148,8 @@ func (s *Store) InStock(ctx context.Context, cartID string) (ok bool, err error)
 }
 
 func (s *Store) place(ctx context.Context, cartID string, q pricing.Quote, staffID int64) (id int64, err error) {
-	body, err := json.Marshal(q)
-	if err != nil {
-		return 0, err
-	}
 	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT place_order($1, $2)`, cartID, body).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT place_order($1, $2)`, cartID, q).Scan(&id); err != nil {
 			return err
 		}
 		if err := s.tell(ctx, tx, id); err != nil || staffID == 0 {
@@ -267,12 +255,11 @@ func loadLines(ctx context.Context, tx pgx.Tx, cartID string) ([]pricing.Line, e
 	case len(lines) == 0:
 		return nil, ErrCartEmpty
 	case len(gone) > 0:
-		return nil, &OrderError{Code: "ITEM_UNAVAILABLE", Detail: fmt.Sprintf(`{"cart_line_ids": %s}`, jsonIDs(gone))}
+		detail, _ := json.Marshal(map[string][]int64{"cart_line_ids": gone})
+		return nil, &OrderError{Code: "ITEM_UNAVAILABLE", Detail: string(detail)}
 	}
 	return lines, nil
 }
-
-func jsonIDs(ids []int64) string { b, _ := json.Marshal(ids); return string(b) }
 
 // loadDiscounts lấy các mã trong giỏ và mọi chương trình tự động đang chạy.
 // repeated là các mã thuộc cùng một chương trình với mã đã có: chỉ tính một lần.
@@ -284,7 +271,7 @@ func loadDiscounts(ctx context.Context, tx pgx.Tx, cartID string, c cart) (ds []
 		  (SELECT id, '', NULL FROM discount
 		   WHERE method = 'automatic' AND starts_at <= now() AND (ends_at IS NULL OR ends_at > now()) ORDER BY id LIMIT $3)
 		)
-		SELECT d.id, d.title, k.code, d.kind, d.value_type, d.value, d.per_item,
+		SELECT d.id, k.code, d.kind, d.value_type, d.value, d.per_item,
 		       coalesce(d.min_subtotal, 0), coalesce(d.min_quantity, 0), d.max_shipping_price,
 		       coalesce(d.buys_quantity, 0), coalesce(d.gets_quantity, 0), coalesce(d.uses_per_order, 0),
 		       d.combines_product, d.combines_order, d.combines_shipping,
@@ -310,27 +297,21 @@ func loadDiscounts(ctx context.Context, tx pgx.Tx, cartID string, c cart) (ds []
 		         coalesce(array_agg(variant_id)    FILTER (WHERE role = 'gets' AND variant_id    IS NOT NULL), '{}') AS gets_variants,
 		         coalesce(array_agg(collection_id) FILTER (WHERE role = 'gets' AND collection_id IS NOT NULL), '{}') AS gets_collections
 		  FROM discount_target WHERE discount_id = d.id) t
-		ORDER BY k.ord NULLS LAST, d.id`, cartID, c.customerID, MaxAutomatic+1)
+		ORDER BY k.ord NULLS LAST, d.id`, cartID, c.customerID, MaxAutomatic)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer rows.Close()
-	seen, automatic := map[int64]bool{}, 0
+	seen := map[int64]bool{}
 	for rows.Next() {
 		var d pricing.Discount
-		if err := rows.Scan(&d.ID, &d.Title, &d.Code, &d.Kind, &d.ValueType, &d.Value, &d.PerItem,
+		if err := rows.Scan(&d.ID, &d.Code, &d.Kind, &d.ValueType, &d.Value, &d.PerItem,
 			&d.MinSubtotal, &d.MinQuantity, &d.MaxShippingPrice,
 			&d.BuysQuantity, &d.GetsQuantity, &d.UsesPerOrder,
 			&d.CombinesProduct, &d.CombinesOrder, &d.CombinesShipping, &d.Blocked,
 			&d.Buys.All, &d.Buys.ProductIDs, &d.Buys.VariantIDs, &d.Buys.CollectionIDs,
 			&d.Gets.All, &d.Gets.ProductIDs, &d.Gets.VariantIDs, &d.Gets.CollectionIDs); err != nil {
 			return nil, nil, err
-		}
-		if d.Code == "" {
-			if automatic++; automatic > MaxAutomatic {
-				slog.WarnContext(ctx, "quá nhiều khuyến mãi tự động, bỏ qua phần dư", "giới hạn", MaxAutomatic)
-				continue
-			}
 		}
 		if seen[d.ID] {
 			repeated = append(repeated, pricing.CodeStatus{Code: d.Code, Reason: pricing.ReasonBetterChosen})

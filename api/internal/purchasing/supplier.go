@@ -110,8 +110,6 @@ func registerSuppliers(api huma.API, pool *pgxpool.Pool) {
 		}, readSupplier)
 	}, auth.Needs(auth.PurchasesEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/suppliers/{id}", "Delete a supplier that nothing was ordered from", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.Delete(ctx, pool, "suppliers", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM supplier WHERE id = $1`, in.ID))
-		}, readSupplier)
+		return activity.DeleteRow(ctx, pool, "suppliers", "supplier", in.ID, readSupplier)
 	}, auth.Needs(auth.PurchasesEdit))
 }

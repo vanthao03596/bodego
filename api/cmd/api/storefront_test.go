@@ -12,7 +12,6 @@ import (
 
 type storeCart struct {
 	ID                                                             string
-	TaxIncluded                                                    bool
 	Count, Subtotal, DiscountTotal, ShippingTotal, TaxTotal, Total int64
 	ShippingID                                                     int64
 	FreeFrom                                                       *int64
@@ -37,8 +36,7 @@ type storeOrder struct {
 		Name, Phone, Country string
 		Lines                []string
 	}
-	Lines   []struct{ Quantity int64 }
-	Parcels []struct{ Carrier, Status string }
+	Lines []struct{ Quantity int64 }
 }
 
 // openWebsite puts the product of openShop on sale on the website, and returns
@@ -134,22 +132,13 @@ func TestCategoriesHaveTheirOwnAddresses(t *testing.T) {
 func TestStorefrontPrices(t *testing.T) {
 	staff, visitor, p := openWebsite(t)
 	m, l := p.Variants[0].ID, p.Variants[1].ID
-	exec := func(sql string, args ...any) {
-		t.Helper()
-		if _, err := staff.app.pool.Exec(t.Context(), sql, args...); err != nil {
-			t.Fatal(err)
-		}
-	}
 	// addList adds a price list with one assignment. Channel and group can be NULL.
-	addList := func(currency string, adjustment int, channel, group string, priority int) (id int64) {
+	addList := func(currency string, adjustment int, channel, group string, priority int) int64 {
 		t.Helper()
-		if err := staff.app.pool.QueryRow(t.Context(), `WITH l AS (INSERT INTO price_list (name, currency, adjustment_bps) VALUES ('List', $1, $2) RETURNING id)
+		return get[int64](t, staff.app, `WITH l AS (INSERT INTO price_list (name, currency, adjustment_bps) VALUES ('List', $1, $2) RETURNING id)
 			INSERT INTO price_list_assignment (price_list_id, channel_id, customer_group_id, priority)
 			SELECT id, (SELECT id FROM channel WHERE name = $3), (SELECT id FROM customer_group WHERE name = $4), $5 FROM l RETURNING price_list_id`,
-			currency, adjustment, channel, group, priority).Scan(&id); err != nil {
-			t.Fatal(err)
-		}
-		return id
+			currency, adjustment, channel, group, priority)
 	}
 	check := func(what string, price int64, ranges bool) {
 		t.Helper()
@@ -173,9 +162,9 @@ func TestStorefrontPrices(t *testing.T) {
 		}
 	}
 
-	exec(`INSERT INTO channel (name) VALUES ('Shopee')`)
-	exec(`INSERT INTO customer_group (name, min_orders) VALUES ('Friends', NULL), ('Returning', 1)`)
-	exec(`UPDATE product_variant SET price = 100005 WHERE id = $1`, m)
+	staff.app.exec(t, `INSERT INTO channel (name) VALUES ('Shopee')`)
+	staff.app.exec(t, `INSERT INTO customer_group (name, min_orders) VALUES ('Friends', NULL), ('Returning', 1)`)
+	staff.app.exec(t, `UPDATE product_variant SET price = 100005 WHERE id = $1`, m)
 	check("no list", 100_005, true)
 	addList("VND", -5000, "", "Friends", 1)
 	addList("VND", -5000, "", "Returning", 1)
@@ -189,15 +178,15 @@ func TestStorefrontPrices(t *testing.T) {
 	check("a list for everyone, rounded up", 90_005, true) // 90,004.5
 	addList("VND", -2000, "", "", 50)
 	check("a tie goes to the older one", 90_005, true)
-	exec(`INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 2, 10)`, everyone, m)
+	staff.app.exec(t, `INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 2, 10)`, everyone, m)
 	check("a price for two or more", 90_005, true)
-	exec(`INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 1, 130000)`, everyone, m)
+	staff.app.exec(t, `INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 1, 130000)`, everyone, m)
 	check("a price of its own, above the other variant", 108_000, true)
-	exec(`INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 1, 130000)`, everyone, l)
+	staff.app.exec(t, `INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 1, 130000)`, everyone, l)
 	check("both the same", 130_000, false)
 	website := addList("VND", 500, "Website", "", 10)
 	check("a list that comes first", 105_005, true) // 105,005.25
-	exec(`INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 1, 0)`, website, l)
+	staff.app.exec(t, `INSERT INTO price_list_price (price_list_id, variant_id, min_qty, price) VALUES ($1, $2, 1, 0)`, website, l)
 	check("free", 0, true)
 }
 
@@ -207,12 +196,6 @@ func TestStorefrontStockAndSales(t *testing.T) {
 	var hat productDetail
 	staff.want(201, "POST", "/v1/products", strings.NewReplacer(`"Tee"`, `"Hat"`, `"tee"`, `"hat"`, "TEE-", "HAT-").Replace(product)).decode(t, &hat)
 	staff.want(200, "POST", "/v1/channels/1/publish-all", "")
-	exec := func(sql string, args ...any) {
-		t.Helper()
-		if _, err := staff.app.pool.Exec(t.Context(), sql, args...); err != nil {
-			t.Fatal(err)
-		}
-	}
 	// check reads the list with the best seller first, "-" before what is sold out.
 	check := func(what, want string) {
 		t.Helper()
@@ -235,22 +218,22 @@ func TestStorefrontStockAndSales(t *testing.T) {
 		}
 	}
 	check("a product that never had stock", "tee -hat")
-	exec(`INSERT INTO location (name) VALUES ('Second')`)
-	exec(`INSERT INTO stock_level (location_id, inventory_item_id, available) SELECT id, $1, -3 FROM location WHERE name = 'Second'`, m.InventoryItemID)
+	staff.app.exec(t, `INSERT INTO location (name) VALUES ('Second')`)
+	staff.app.exec(t, `INSERT INTO stock_level (location_id, inventory_item_id, available) SELECT id, $1, -3 FROM location WHERE name = 'Second'`, m.InventoryItemID)
 	check("one location is short", "tee -hat")
-	exec(`UPDATE stock_level SET available = -1`)
+	staff.app.exec(t, `UPDATE stock_level SET available = -1`)
 	check("both are", "-tee -hat")
-	exec(`UPDATE inventory_item SET tracked = false WHERE id = $1`, hat.Variants[0].InventoryItemID)
+	staff.app.exec(t, `UPDATE inventory_item SET tracked = false WHERE id = $1`, hat.Variants[0].InventoryItemID)
 	check("not tracked", "hat -tee")
-	exec(`UPDATE product_variant SET oversell = true WHERE id = $1`, m.ID)
+	staff.app.exec(t, `UPDATE product_variant SET oversell = true WHERE id = $1`, m.ID)
 	check("sold without stock", "tee hat")
 
 	first := placeOrder(t, staff, hat.Variants[0].ID, 2)
 	placeOrder(t, staff, m.ID, 1)
 	check("the best seller first", "hat tee")
-	exec(`UPDATE orders SET created_at = now() - interval '61 days' WHERE id = $1`, first.ID)
+	staff.app.exec(t, `UPDATE orders SET created_at = now() - interval '61 days' WHERE id = $1`, first.ID)
 	check("sold too long ago", "tee hat")
-	exec(`UPDATE orders SET created_at = now(), cancelled_at = now() WHERE id = $1`, first.ID)
+	staff.app.exec(t, `UPDATE orders SET created_at = now(), cancelled_at = now() WHERE id = $1`, first.ID)
 	check("cancelled", "tee hat")
 }
 
@@ -260,13 +243,7 @@ func TestStorefrontOrder(t *testing.T) {
 	staff.want(201, "POST", "/v1/discounts", `{"title":"Ten","method":"code","kind":"amount_off_order","valueType":"percentage","value":1000,"startsAt":"2020-01-01T00:00:00Z","codes":["TEN"]}`)
 	staff.want(201, "POST", "/v1/discounts", `{"title":"Old","method":"code","kind":"amount_off_order","valueType":"percentage","value":1000,"startsAt":"2020-01-01T00:00:00Z","endsAt":"2020-02-01T00:00:00Z","codes":["OLD"]}`)
 
-	refused := func(status int, method, path, body, says string) {
-		t.Helper()
-		if res := visitor.want(status, method, path, body); !strings.Contains(res.body, says) {
-			t.Errorf("%s %s: %s, want it to say %q", method, path, res.body, says)
-		}
-	}
-	refused(409, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, l), "hết hàng")
+	visitor.says(409, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, l), "hết hàng")
 	var c storeCart
 	visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":2}`, m)).decode(t, &c)
 	// The cheapest delivery is chosen before there is an address. Tax is 10%.
@@ -274,14 +251,14 @@ func TestStorefrontOrder(t *testing.T) {
 		t.Fatalf("cart: %+v", c)
 	}
 	path := "/v1/store/carts/" + c.ID
-	refused(409, "POST", path+"/lines", fmt.Sprintf(`{"variantId":%d,"quantity":9}`, m), "Chỉ còn 10 chiếc")
+	visitor.says(409, "POST", path+"/lines", fmt.Sprintf(`{"variantId":%d,"quantity":9}`, m), "Chỉ còn 10 chiếc")
 	visitor.want(422, "PATCH", fmt.Sprintf("%s/lines/%d", path, c.Lines[0].ID), `{"quantity":11}`)
 	visitor.want(200, "PATCH", fmt.Sprintf("%s/lines/%d", path, c.Lines[0].ID), `{"quantity":3}`).decode(t, &c)
 	if c.Count != 3 {
 		t.Errorf("after three: %+v", c)
 	}
-	refused(422, "POST", path+"/codes", `{"code":"nope"}`, "Không có mã này")
-	refused(422, "POST", path+"/codes", `{"code":"old"}`, "hết hạn")
+	visitor.says(422, "POST", path+"/codes", `{"code":"nope"}`, "Không có mã này")
+	visitor.says(422, "POST", path+"/codes", `{"code":"old"}`, "hết hạn")
 	visitor.want(200, "POST", path+"/codes", `{"code":"ten"}`).decode(t, &c)
 	if len(c.Codes) != 1 || c.DiscountTotal != 30_000 {
 		t.Errorf("with a code: %+v", c)
@@ -313,11 +290,11 @@ func TestStorefrontOrder(t *testing.T) {
 	order := func(details string, total int64) string {
 		return fmt.Sprintf(`{"details":%s,"paymentMethod":"bank_transfer","total":%d}`, details, total)
 	}
-	refused(422, "POST", path+"/order", order(strings.Replace(receiver, "Phường Ba Đình", " ", 1), c.Total), "Chọn phường")
-	refused(422, "POST", path+"/order", order(strings.Replace(receiver, "0901 234 567", "12", 1), c.Total), "số điện thoại")
-	refused(422, "POST", path+"/order", order(strings.Replace(receiver, "0901 234 567", "0901 234 5678", 1), c.Total), "thừa số")
-	refused(409, "POST", path+"/order", order(receiver, c.Total-1), "Tổng tiền vừa thay đổi")
-	refused(409, "POST", path+"/order", order(strings.Replace(receiver, "{", `{"shippingId":999,`, 1), c.Total), "Cách giao bạn chọn")
+	visitor.says(422, "POST", path+"/order", order(strings.Replace(receiver, "Phường Ba Đình", " ", 1), c.Total), "Chọn phường")
+	visitor.says(422, "POST", path+"/order", order(strings.Replace(receiver, "0901 234 567", "12", 1), c.Total), "số điện thoại")
+	visitor.says(422, "POST", path+"/order", order(strings.Replace(receiver, "0901 234 567", "0901 234 5678", 1), c.Total), "thừa số")
+	visitor.says(409, "POST", path+"/order", order(receiver, c.Total-1), "Tổng tiền vừa thay đổi")
+	visitor.says(409, "POST", path+"/order", order(strings.Replace(receiver, "{", `{"shippingId":999,`, 1), c.Total), "Cách giao bạn chọn")
 	visitor.want(200, "PUT", path+"/details", `{"name":"A\u0000n","phone":"","address1":"","ward":"","city":"","note":""}`)
 	visitor.want(404, "GET", path+"/order", "")
 	var o, again storeOrder
@@ -339,7 +316,7 @@ func TestStorefrontOrder(t *testing.T) {
 		t.Errorf("lookup: %+v", again)
 	}
 	for range 10 {
-		refused(404, "POST", "/v1/store/orders/lookup", fmt.Sprintf(`{"number":%q,"phone":"0901234568"}`, number), "Không tìm thấy đơn")
+		visitor.says(404, "POST", "/v1/store/orders/lookup", fmt.Sprintf(`{"number":%q,"phone":"0901234568"}`, number), "Không tìm thấy đơn")
 	}
 	visitor.want(429, "POST", "/v1/store/orders/lookup", fmt.Sprintf(`{"number":%q,"phone":"0901234567"}`, number))
 }
@@ -361,27 +338,19 @@ func TestStorefrontCartKeepsUp(t *testing.T) {
 	visitor.want(200, "PATCH", fmt.Sprintf("%s/lines/%d", path, c.Lines[0].ID), `{"quantity":2}`)
 
 	// Something that isn't delivered can be ordered without a way to deliver it.
-	if _, err := staff.app.pool.Exec(t.Context(), `UPDATE inventory_item SET requires_shipping = false`); err != nil {
-		t.Fatal(err)
-	}
+	staff.app.exec(t, `UPDATE inventory_item SET requires_shipping = false`)
 	c = storeCart{}
 	visitor.want(200, "GET", path, "").decode(t, &c)
 	if c.NeedsShipping || c.ShippingTotal != 0 {
 		t.Errorf("nothing to deliver: %+v", c)
 	}
-	if _, err := staff.app.pool.Exec(t.Context(), `UPDATE inventory_item SET requires_shipping = true`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := staff.app.pool.Exec(t.Context(), `UPDATE stock_level SET available = 1`); err != nil {
-		t.Fatal(err)
-	}
+	staff.app.exec(t, `UPDATE inventory_item SET requires_shipping = true`)
+	staff.app.exec(t, `UPDATE stock_level SET available = 1`)
 	visitor.want(200, "GET", path, "").decode(t, &c)
 	if c.InStock || *c.Lines[0].Available != 1 {
 		t.Errorf("sold in the meantime: %+v", c)
 	}
-	if res := visitor.want(409, "POST", path+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, receiver, c.Total)); !strings.Contains(res.body, "hết hàng") {
-		t.Error(res.body)
-	}
+	visitor.says(409, "POST", path+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, receiver, c.Total), "hết hàng")
 	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"status":"archived"}`)
 	c = storeCart{}
 	visitor.want(200, "GET", path, "").decode(t, &c)
@@ -389,9 +358,7 @@ func TestStorefrontCartKeepsUp(t *testing.T) {
 		t.Errorf("off sale: %+v", c)
 	}
 	// A draft that staff are writing isn't a customer's cart.
-	if _, err := staff.app.pool.Exec(t.Context(), `UPDATE cart SET draft = true`); err != nil {
-		t.Fatal(err)
-	}
+	staff.app.exec(t, `UPDATE cart SET draft = true`)
 	visitor.want(404, "GET", path, "")
 }
 
@@ -404,17 +371,10 @@ func TestStorefrontPayBy(t *testing.T) {
 			if visitor.want(200, "GET", "/v1/store/shop", "").decode(t, &shop); shop.PayWithin != int64(within/time.Minute) {
 				t.Errorf("shop: %+v", shop)
 			}
-			order := func(method string) (path string, o storeOrder) {
-				var c storeCart
-				visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, p.Variants[0].ID)).decode(t, &c)
-				path = "/v1/store/carts/" + c.ID + "/order"
-				visitor.want(200, "POST", path, fmt.Sprintf(`{"details":%s,"paymentMethod":%q,"total":%d}`, receiver, method, c.Total)).decode(t, &o)
-				return path, o
-			}
-			if _, cod := order("cod"); cod.PayBy != nil {
+			if _, cod := buyFor(t, visitor, p.Variants[0].ID, 1, receiver, "cod"); cod.PayBy != nil {
 				t.Errorf("cash on delivery: %+v", cod)
 			}
-			path, o := order("bank_transfer")
+			path, o := buyFor(t, visitor, p.Variants[0].ID, 1, receiver, "bank_transfer")
 			if within == 0 {
 				if o.PayBy != nil {
 					t.Errorf("never cancelled, but pay by %v", o.PayBy)
