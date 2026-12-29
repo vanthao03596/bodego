@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 
 import type { Cart, CartLine } from '../lib/shop'
 import { useMoney, useShop } from '../lib/use-shop'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import { ButtonLink, iconLook } from './button'
 import { useCart } from './cart-provider'
 import { CloseIcon, MinusIcon, PlusIcon } from './icons'
@@ -28,10 +28,10 @@ export function CartDrawer() {
       <DrawerContent initialFocus="content" className="outline-none">
         <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 md:px-6">
           <DrawerTitle className="text-xl font-extrabold">
-            {m.cart.title}
+            {m.cart_title()}
             {cart && cart.count > 0 && ` (${cart.count})`}
           </DrawerTitle>
-          <DrawerClose aria-label={m.cart.close} className={`${iconLook} -mr-2.5`}>
+          <DrawerClose aria-label={m.cart_close()} className={`${iconLook} -mr-2.5`}>
             <CloseIcon />
           </DrawerClose>
         </div>
@@ -54,18 +54,18 @@ export function CartDrawer() {
             </div>
             <div className="flex flex-col gap-3 border-t border-border px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] md:px-6">
               <div className={worksOut} data-busy={busy || undefined}>
-                <Totals cart={cart} label={m.cart.total} />
+                <Totals cart={cart} label={m.cart_total()} />
               </div>
               <ButtonLink to="/dat-hang" onClick={() => setOpen(false)}>
-                {m.cart.order}
+                {m.cart_order()}
               </ButtonLink>
             </div>
           </>
         ) : (
           <div className="flex flex-col items-start gap-4 px-4 pt-2 pb-8 md:px-6">
-            <p className="text-muted-foreground">{m.cart.empty}</p>
+            <p className="text-muted-foreground">{m.cart_empty()}</p>
             <ButtonLink to="/san-pham" onClick={() => setOpen(false)}>
-              {m.seeProducts}
+              {m.see_products()}
             </ButtonLink>
           </div>
         )}
@@ -92,7 +92,7 @@ function FreeShipping({ cart }: { cart: Cart }) {
   return (
     <div className="rounded-md bg-primary-subtle p-3 text-sm">
       <p className="font-semibold">
-        {left > 0 ? m.cart.untilFree(formatMoney(left)) : m.cart.isFree}
+        {left > 0 ? m.cart_until_free({ amount: formatMoney(left) }) : m.cart_is_free()}
       </p>
       <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/10">
         <div
@@ -162,12 +162,12 @@ function Line({ line }: { line: CartLine }) {
         <div className="flex items-center justify-between gap-3">
           <div
             role="group"
-            aria-label={m.cart.quantityOf(line.title)}
+            aria-label={m.cart_quantity_of({ title: line.title })}
             className="flex items-center rounded-md border border-gray-400"
           >
             <button
               type="button"
-              aria-label={m.cart.less}
+              aria-label={m.cart_less()}
               disabled={quantity <= 1}
               onClick={() => change(quantity - 1)}
               className={stepLook}
@@ -179,7 +179,7 @@ function Line({ line }: { line: CartLine }) {
             </span>
             <button
               type="button"
-              aria-label={m.cart.more}
+              aria-label={m.cart_more()}
               disabled={leaving || quantity >= most}
               onClick={() => change(quantity + 1)}
               className={stepLook}
@@ -190,16 +190,17 @@ function Line({ line }: { line: CartLine }) {
           <button
             type="button"
             disabled={leaving}
-            aria-label={m.cart.removeLine(line.title)}
+            aria-label={m.cart_remove_line({ title: line.title })}
             onClick={() => change(0)}
             className="min-h-11 px-1 text-sm text-muted-foreground underline hover:text-foreground"
           >
-            {m.cart.remove}
+            {m.cart_remove()}
           </button>
         </div>
         {(problem ?? short) && (
           <p role="alert" className="text-sm text-sale">
-            {problem ?? (line.available ? m.cart.onlyLeft(line.available) : m.cart.soldOut)}
+            {problem ??
+              (line.available ? m.cart_only_left({ count: line.available }) : m.cart_sold_out())}
           </p>
         )}
       </div>
@@ -219,16 +220,16 @@ export function Totals({ cart, label }: { cart: Cart; label: string }) {
   const chosen = cart.shipping.find((way) => way.id === cart.shippingId)
   return (
     <dl className="flex flex-col gap-1.5">
-      <Row name={m.subtotal} value={formatMoney(cart.subtotal)} />
+      <Row name={m.subtotal()} value={formatMoney(cart.subtotal)} />
       {cart.discountTotal > 0 && (
         <Row
-          name={cart.codes.length > 0 ? `${m.discount} (${cart.codes.join(', ')})` : m.discount}
+          name={cart.codes.length > 0 ? `${m.discount()} (${cart.codes.join(', ')})` : m.discount()}
           value={`-${formatMoney(cart.discountTotal)}`}
         />
       )}
-      {chosen && <Row name={m.delivery} value={formatFee(cart.shippingTotal)} />}
+      {chosen && <Row name={m.delivery()} value={formatFee(cart.shippingTotal)} />}
       {cart.taxTotal > 0 && !cart.taxIncluded && (
-        <Row name={m.tax(taxName)} value={formatMoney(cart.taxTotal)} />
+        <Row name={m.tax({ name: taxName })} value={formatMoney(cart.taxTotal)} />
       )}
       <Row name={label} value={formatMoney(cart.total)} strong />
       <TaxIncluded of={cart} />
@@ -243,7 +244,7 @@ export function TaxIncluded({ of }: { of: Pick<Cart, 'taxTotal' | 'taxIncluded'>
   if (!of.taxIncluded || of.taxTotal === 0) return null
   return (
     <div className="flex justify-end gap-1 text-sm text-muted-foreground">
-      <dt>{m.taxIncluded(taxName)}</dt>
+      <dt>{m.tax_included({ name: taxName })}</dt>
       <dd>{formatMoney(of.taxTotal)}</dd>
     </div>
   )

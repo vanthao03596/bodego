@@ -5,7 +5,8 @@ import { z } from 'zod'
 
 import { orderSchema, returnRequestSchema } from '../lib/shop'
 import { transferCode } from '../lib/vietqr'
-import { m } from '../messages'
+import { shopLanguage } from '../lib/language'
+import { m } from '../paraglide/messages'
 import { api, attempt, orNotFound } from '../server/api.server'
 
 /** The order that a cart became, and how to pay for it by bank transfer. */
@@ -19,7 +20,9 @@ export const getOrder = createServerFn()
     const { transfer: to, due: amount } = order
     if (!to) return { order }
     // Banks drop signs like #.
-    const note = m.transfer.reference(order.number.replaceAll(/\W/g, ''))
+    // In the shop's language, as in its emails: staff look for it on the bank statement.
+    const number = order.number.replaceAll(/\W/g, '')
+    const note = m.transfer_reference({ number }, { locale: shopLanguage() })
     const code = to.bankBin && transferCode({ ...to, bin: to.bankBin, amount, note })
     return { order, transfer: { ...to, amount, note, code } }
   })

@@ -80,7 +80,7 @@ type Card struct {
 type Facet struct {
 	Name    string   `json:"name"`
 	Spec    bool     `json:"spec" doc:"It describes the products, and isn't chosen when buying."`
-	Display string   `json:"display"`
+	Display string   `json:"display" enum:"buttons,color,boolean" doc:"The values of a boolean are yes and no, in every language."`
 	Values  []Swatch `json:"values" nullable:"false"`
 	Useful  bool     `json:"useful" doc:"Whether choosing narrows the list down. A single value doesn't, unless it's a yes: the other products don't have it."`
 }
@@ -165,8 +165,8 @@ const specGroups = `(SELECT coalesce(json_agg(json_build_object('name', g.name, 
 	  SELECT '', 1000001, key, false, NULL, NULL, NULL, json_build_array(value) FROM jsonb_each_text(p.attributes) WHERE value <> '') l
 	GROUP BY l.group_name) g)`
 
-// specValues are the values of the specs that customers can filter by, of all products. It takes the words @yes and @no.
-const specValues = `SELECT x.product_id, s.id AS spec_id, s.name, coalesce(v.name, CASE WHEN x.yes THEN @yes ELSE @no END) AS value, coalesce(v.position, CASE WHEN x.yes THEN 0 ELSE 1 END) AS rank, x.yes
+// specValues are the values of the specs that customers can filter by, of all products.
+const specValues = `SELECT x.product_id, s.id AS spec_id, s.name, coalesce(v.name, CASE WHEN x.yes THEN 'yes' ELSE 'no' END) AS value, coalesce(v.position, CASE WHEN x.yes THEN 0 ELSE 1 END) AS rank, x.yes
 	FROM product_spec x JOIN spec s ON s.id = x.spec_id LEFT JOIN spec_value v ON v.id = x.value_id WHERE s.filter AND s.type IN ('choice', 'choices', 'boolean')`
 
 // available is the most of a variant "v" with item "i" that one location can send.
@@ -292,12 +292,11 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	}
 	args := pgx.NamedArgs{
 		"channel": m.channel, "currency": m.currency, "q": strings.TrimSpace(in.Q), "place": place, "names": names, "values": values,
-		"yes": m.language.Say("Có"), "no": m.language.Say("Không"),
 		"limit": in.PageSize, "offset": (in.Page - 1) * in.PageSize,
 	}
 	all := `WITH card AS (SELECT * FROM (` + cards + `) t` + where + `)`
 	if out.Facets, err = rest.Rows[Facet](ctx, s.pool, all+`
-		SELECT name, bool_and(spec) AS spec, CASE WHEN bool_or(display = 'color') THEN 'color' ELSE 'buttons' END AS display,
+		SELECT name, bool_and(spec) AS spec, CASE WHEN bool_or(display = 'color') THEN 'color' WHEN count(yes) > 0 THEN 'boolean' ELSE 'buttons' END AS display,
 		       json_agg(json_build_object('name', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values, count(*) > 1 OR bool_or(yes) IS TRUE AS useful
 		FROM (SELECT name, value, avg(rank) AS rank,
 		             -- 29, 30, 31 come from fewer products than S, M, L and would end up between them.

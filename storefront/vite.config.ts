@@ -1,3 +1,4 @@
+import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
@@ -12,6 +13,7 @@ export default defineConfig(({ mode }) => {
     server: { port: 3001 },
     plugins: [
       tailwindcss(),
+      paraglideVitePlugin({ project: './project.inlang' }),
       !testing && tanstackStart(),
       !testing &&
         nitro({

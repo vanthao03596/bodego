@@ -1,4 +1,4 @@
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import type { ReturnReason, ReturnRequest, Returnable } from './shop'
 
 /** What the customer filled in for one product that they got. */
@@ -37,8 +37,8 @@ export function choiceOf(choices: Choices, item: Returnable, only: boolean): Cho
 export function problemsOf({ reason, variantId }: Choice, { swaps }: Returnable): ChoiceProblems {
   const wanted = swaps.find((swap) => swap.variantId === variantId)
   return {
-    reason: reason === null ? m.returns.reasonMissing : undefined,
-    variantId: variantId !== 0 && (!wanted || wanted.soldOut) ? m.returns.swapGone : undefined,
+    reason: reason === null ? m.returns_reason_missing() : undefined,
+    variantId: variantId !== 0 && (!wanted || wanted.soldOut) ? m.returns_swap_gone() : undefined,
   }
 }
 
@@ -47,14 +47,15 @@ function swapLabel(
   { title, same, soldOut, difference }: Returnable['swaps'][number],
   formatMoney: (amount: number) => string,
 ) {
-  const name = same ? m.returns.swapSame(title) : m.returns.swapFor(title)
+  const sameName = title ? m.returns_swap_same_title({ title }) : m.returns_swap_same()
+  const name = same ? sameName : m.returns_swap_for({ title })
   const costs = `${difference > 0 ? '+' : '-'}${formatMoney(Math.abs(difference))}`
-  return `${name}${soldOut ? ` (${m.product.soldOut})` : difference === 0 ? '' : ` (${costs})`}`
+  return `${name}${soldOut ? ` (${m.product_sold_out()})` : difference === 0 ? '' : ` (${costs})`}`
 }
 
 /** What they can have for it. The value is the variant's ID. */
 export const wishes = ({ swaps }: Returnable, formatMoney: (amount: number) => string) => [
-  { value: '0', label: m.returns.refund, disabled: false },
+  { value: '0', label: m.returns_refund(), disabled: false },
   ...swaps.map((swap) => ({
     value: String(swap.variantId),
     label: swapLabel(swap, formatMoney),

@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/vanthao03596/bodego/api/internal/email/smtptest"
+	"github.com/vanthao03596/bodego/api/internal/payment/stripetest"
 )
 
 var vietnamese = regexp.MustCompile(`[À-ỹ]`)
@@ -51,8 +52,8 @@ func TestEnglishForCustomers(t *testing.T) {
 	lined := newSpec(t, staff, `{"name":"Lined","type":"boolean","filter":true}`)
 	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), fmt.Sprintf(`{"specs":[{"id":%d,"yes":true}]}`, lined.ID))
 	var list struct{ Total int }
-	res := visitor.want(200, "GET", "/v1/store/products?values=Lined:Yes", "")
-	inEnglish("the filter", res.body, `"name":"Yes"`)
+	res := visitor.want(200, "GET", "/v1/store/products?values=Lined:yes", "")
+	inEnglish("the filter", res.body, `"name":"yes"`)
 	if res.decode(t, &list); list.Total != 1 {
 		t.Errorf("%d products are lined", list.Total)
 	}
@@ -151,6 +152,43 @@ func TestEnglishForCustomers(t *testing.T) {
 	if res := staff.want(422, "POST", "/v1/customers", `{"phone":"12"}`); !strings.Contains(res.body, "Nhập số điện thoại, ví dụ (") {
 		t.Errorf("staff read: %s", res.body)
 	}
+}
+
+// The website can have a page in another language than the shop's. It says so with each question.
+func TestLanguageOfThePage(t *testing.T) {
+	stripe := stripetest.New(t)
+	staff, visitor, p := openWebsite(t, withStripe(stripe))
+	says := func(language string, status int, method, path, body, words string) {
+		t.Helper()
+		if res := visitor.want(status, method, path, body, "Accept-Language", language); !strings.Contains(res.body, words) {
+			t.Errorf("%s %s in %q: %s", method, path, language, res.body)
+		}
+	}
+	lost := "/v1/store/carts/" + uuid.New().String()
+	says("en", 404, "GET", lost, "", "This cart no longer exists.")
+	says("xx", 404, "GET", lost, "", "Giỏ hàng này không còn nữa.")
+	says("", 404, "GET", lost, "", "Giỏ hàng này không còn nữa.")
+	says("en", 200, "GET", "/v1/store/shop", "", `"language":"vi"`)
+
+	path, placed := buy(t, visitor, p.Variants[0].ID, 1, "", "online")
+	id := strings.Split(path, "/")[4]
+	// Going to pay in one language and then in the other: the page that was open closes.
+	pays := func(language, own, name string) {
+		t.Helper()
+		says(language, 200, "POST", path+"/payment", "", "https://checkout.stripe.test/")
+		form := stripe.Pages()[len(stripe.Pages())-1]
+		if got := form.Get("cancel_url"); got != "https://shop.example"+own+id {
+			t.Errorf("back from the payment in %s: %s", language, got)
+		}
+		if got := form.Get("line_items[0][price_data][product_data][name]"); form.Get("locale") != language || got != name+placed.Number {
+			t.Errorf("the payment is in %s: %s", form.Get("locale"), got)
+		}
+	}
+	pays("en", "/en/orders/", "Order ")
+	pays("vi", "/don-hang/", "Đơn hàng ")
+	staff.want(200, "PATCH", "/v1/regional-settings", `{"language":"en"}`)
+	pays("en", "/orders/", "Order ")
+	pays("vi", "/vi/don-hang/", "Đơn hàng ")
 }
 
 // Staff read the shop's language until they choose their own. Errors come in it too.

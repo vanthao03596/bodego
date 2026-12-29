@@ -12,7 +12,9 @@ import { CartProvider } from '../components/cart-provider'
 import { CompareBar } from '../components/compare'
 import { Footer } from '../components/footer'
 import { Header } from '../components/header'
-import { language, m } from '../messages'
+import { shopLanguage } from '../lib/language'
+import { m } from '../paraglide/messages'
+import { getLocale } from '../paraglide/runtime'
 import { getCart } from '../shop/cart.functions'
 import { getShop } from '../shop/shop.functions'
 import styles from '../styles.css?url'
@@ -43,7 +45,7 @@ export const Route = createRootRoute({
             ]
           : []),
         { property: 'og:site_name', content: site?.name },
-        { property: 'og:locale', content: `${language}_${loaderData?.shop.country ?? 'VN'}` },
+        { property: 'og:locale', content: `${getLocale()}_${loaderData?.shop.country ?? 'VN'}` },
       ],
       links: [{ rel: 'stylesheet', href: styles }],
     }
@@ -54,7 +56,7 @@ export const Route = createRootRoute({
 
 function Document({ children }: { children: ReactNode }) {
   return (
-    <html lang={language}>
+    <html lang={getLocale()} data-shop-language={shopLanguage()}>
       <head>
         <HeadContent />
       </head>
@@ -77,7 +79,7 @@ function Layout() {
           href="#noi-dung"
           className="sr-only z-50 bg-background p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
         >
-          {m.layout.skip}
+          {m.layout_skip()}
         </a>
         {!ordering && <Header shop={shop} site={site} />}
         <div id="noi-dung" className="flex flex-1 flex-col">

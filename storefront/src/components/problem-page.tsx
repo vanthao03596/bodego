@@ -1,12 +1,12 @@
 import { useRouter } from '@tanstack/react-router'
 
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import { Button, ButtonLink } from './button'
 
 export function NotFoundPage() {
   return (
-    <Message title={m.problems.notFound} text={m.problems.notFoundHint}>
-      <ButtonLink to="/san-pham">{m.seeAllProducts}</ButtonLink>
+    <Message title={m.problems_not_found()} text={m.problems_not_found_hint()}>
+      <ButtonLink to="/san-pham">{m.see_all_products()}</ButtonLink>
     </Message>
   )
 }
@@ -14,8 +14,8 @@ export function NotFoundPage() {
 export function ErrorPage() {
   const router = useRouter()
   return (
-    <Message title={m.problems.notLoaded} text={m.problems.notLoadedHint}>
-      <Button onClick={() => router.invalidate()}>{m.problems.retry}</Button>
+    <Message title={m.problems_not_loaded()} text={m.problems_not_loaded_hint()}>
+      <Button onClick={() => router.invalidate()}>{m.problems_retry()}</Button>
     </Message>
   )
 }

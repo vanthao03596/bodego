@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react'
 
 import { loadUnits, plain } from '../../../lib/places'
 import type { Units } from '../../../lib/places'
-import { m } from '../../../messages'
+import { m } from '../../../paraglide/messages'
 
 interface PlaceFieldsProps {
   city: string
@@ -38,7 +38,7 @@ export function PlaceFields({ city, ward, cityError, wardError, onChange }: Plac
     <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-3">
       <PlaceField
         name="city"
-        label={m.address.province}
+        label={m.address_province()}
         value={city}
         options={Object.keys(units)}
         error={cityError}
@@ -50,11 +50,11 @@ export function PlaceFields({ city, ward, cityError, wardError, onChange }: Plac
       <PlaceField
         key={city}
         name="ward"
-        label={m.address.ward}
+        label={m.address_ward()}
         value={ward}
         options={units[city] ?? []}
         error={wardError}
-        waiting={city === '' ? m.address.provinceFirst : undefined}
+        waiting={city === '' ? m.address_province_first() : undefined}
         onChange={(value) => onChange({ ward: value })}
       />
     </div>
@@ -87,9 +87,9 @@ function PlaceField({
         onValueChange={(next) => onChange(next ?? '')}
         autoHighlight
       >
-        <ComboboxInput placeholder={m.address.typeToFind} autoComplete="off" />
+        <ComboboxInput placeholder={m.address_type_to_find()} autoComplete="off" />
         <ComboboxContent>
-          <ComboboxEmpty>{waiting ?? m.address.notFound}</ComboboxEmpty>
+          <ComboboxEmpty>{waiting ?? m.address_not_found()}</ComboboxEmpty>
           <ComboboxList>
             {options.map((option) => (
               <ComboboxItem key={option} value={option} label={option} keywords={[plain(option)]}>

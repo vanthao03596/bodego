@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { publicPath } from '../lib/addresses'
+import { locales } from '../paraglide/runtime'
 import { readSite } from '../server/env.server'
 
 export const Route = createFileRoute('/robots.txt')({
@@ -12,8 +13,10 @@ export const Route = createFileRoute('/robots.txt')({
         const lines = url
           ? [
               'User-agent: *',
-              `Disallow: ${publicPath('/dat-hang')}`,
-              `Disallow: ${publicPath('/don-hang/')}`,
+              ...locales.flatMap((language) => [
+                `Disallow: ${publicPath('/dat-hang', language)}`,
+                `Disallow: ${publicPath('/don-hang/', language)}`,
+              ]),
               `Sitemap: ${url}/sitemap.xml`,
             ]
           : ['User-agent: *', 'Disallow: /']

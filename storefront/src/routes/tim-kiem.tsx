@@ -5,7 +5,7 @@ import { SearchForm } from '../components/header'
 import { Listing } from '../components/listing'
 import { pageHead } from '../lib/head'
 import { listInput, listingSearch } from '../lib/listing-search'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import { getProducts } from '../shop/products.functions'
 
 export const Route = createFileRoute('/tim-kiem')({
@@ -16,7 +16,7 @@ export const Route = createFileRoute('/tim-kiem')({
   loaderDeps: ({ search }) => search,
   loader: ({ deps: { q, ...rest } }) => getProducts({ data: { ...listInput(rest), q } }),
   head: ({ matches }) =>
-    pageHead(matches, { title: m.layout.search, path: '/tim-kiem', hidden: true }),
+    pageHead(matches, { title: m.layout_search(), path: '/tim-kiem', hidden: true }),
   component: SearchPage,
 })
 
@@ -24,7 +24,7 @@ function SearchPage() {
   const { q, ...search } = Route.useSearch()
   return (
     <Listing
-      title={q ? m.listing.results(q) : m.layout.search}
+      title={q ? m.listing_results({ query: q }) : m.layout_search()}
       products={Route.useLoaderData()}
       search={search}
     >

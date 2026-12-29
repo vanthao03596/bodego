@@ -32,6 +32,12 @@ export const SearchIcon = (props: Props) => (
     <path d="m16 16 4.5 4.5" />
   </Icon>
 )
+export const GlobeIcon = (props: Props) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17" />
+  </Icon>
+)
 export const BagIcon = (props: Props) => (
   <Icon {...props}>
     <path d="M5 8h14l1 12H4L5 8ZM8.5 8V7a3.5 3.5 0 0 1 7 0v1" />

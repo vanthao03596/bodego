@@ -1,23 +1,17 @@
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start'
 
-import { shopSchema } from './lib/shop'
-import { speak } from './messages'
-import { shared } from './server/shared.server'
+import { languageHeader } from './lib/language'
+import { getLocale } from './paraglide/runtime'
 
-/** Every page, form and file is in the language that the shop chose in its panel. */
-const language = createMiddleware().server(async ({ next }) => {
-  try {
-    speak((await shared('/shop', shopSchema)).language)
-  } catch {
-    // The language stays as it was. The page itself says that something is wrong.
-  }
-  return next()
-})
+/** The answers of server functions are in the language of the page that asks: see `src/server.ts`. */
+const language = createMiddleware({ type: 'function' }).client(({ next }) =>
+  next({ headers: { [languageHeader]: getLocale() } }),
+)
 
 export const startInstance = createStart(() => ({
   requestMiddleware: [
     // Start only adds this by itself to a website without this file.
     createCsrfMiddleware({ filter: ({ handlerType }) => handlerType === 'serverFn' }),
-    language,
   ],
+  functionMiddleware: [language],
 }))

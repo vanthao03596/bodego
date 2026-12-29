@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router'
 
-import { m } from '../messages'
+import { policyTitles } from '../lib/policies'
+import { m } from '../paraglide/messages'
 import type { Site } from '../server/env.server'
+import { LanguageLinks } from './languages'
 
 export function Footer({ site }: { site: Site }) {
   const item = 'flex min-h-11 items-center hover:underline'
@@ -13,48 +15,50 @@ export function Footer({ site }: { site: Site }) {
           {site.business && <p>{site.business}</p>}
           {site.taxCode && (
             <p>
-              {m.layout.taxCode} {site.taxCode}
+              {m.layout_tax_code()} {site.taxCode}
             </p>
           )}
           {site.address && (
             <p>
-              {m.layout.address}: {site.address}
+              {m.layout_address()}: {site.address}
             </p>
           )}
           {site.phone && (
             <p>
-              {m.layout.phone}: <a href={`tel:${site.phone.replaceAll(/\s/g, '')}`}>{site.phone}</a>
+              {m.layout_phone()}:{' '}
+              <a href={`tel:${site.phone.replaceAll(/\s/g, '')}`}>{site.phone}</a>
             </p>
           )}
           {site.email && (
             <p>
-              {m.layout.email}: <a href={`mailto:${site.email}`}>{site.email}</a>
+              {m.layout_email()}: <a href={`mailto:${site.email}`}>{site.email}</a>
             </p>
           )}
         </div>
-        <nav aria-label={m.layout.help}>
+        <nav aria-label={m.layout_help()}>
           <ul className="grid grid-cols-2 gap-x-10 text-[0.9375rem]">
             <li>
               <Link to="/tra-cuu-don" className={item}>
-                {m.trackOrder}
+                {m.track_order()}
               </Link>
             </li>
-            {Object.entries(m.policies).map(([page, { title }]) => (
+            {Object.entries(policyTitles).map(([page, title]) => (
               <li key={page}>
                 <Link to="/chinh-sach/$page" params={{ page }} className={item}>
-                  {title}
+                  {title()}
                 </Link>
               </li>
             ))}
             {site.zalo && (
               <li>
                 <a href={site.zalo} className={item}>
-                  {m.chatOnZalo}
+                  {m.chat_on_zalo()}
                 </a>
               </li>
             )}
           </ul>
         </nav>
+        <LanguageLinks className="w-full border-t border-border pt-3 text-[0.9375rem]" />
       </div>
     </footer>
   )

@@ -84,9 +84,9 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 A shop in another country can choose it in the settings: prices, the time zone and dates follow, and
 so do the parts of an address, phone numbers and the order of names. Delivery is priced by state, or
 by city where addresses have no states. Tax has the name and the rate it has there, with other rates
-for some categories, and is in the prices, on top of them, or not charged. Customers read the website
-and the emails in the language that the shop chooses, and each staff member chooses the panel's. See
-[what's missing](#not-there-yet) for that.
+for some categories, and is in the prices, on top of them, or not charged. The website and the emails
+are in the language that the shop chooses, customers can switch the website to another one, and each
+staff member chooses the panel's. See [what's missing](#not-there-yet) for that.
 
 ## How it's built
 
@@ -114,8 +114,8 @@ flowchart LR
 
 ### Is it for you?
 
-This is one shop's own software: one country, one currency, one language for customers, and changes are
-made in the code. If you need plugins, several countries or a large community, look at [Medusa](https://github.com/medusajs/medusa),
+This is one shop's own software: one country and one currency, and changes are made in the code. If you need
+plugins, several countries or a large community, look at [Medusa](https://github.com/medusajs/medusa),
 [Saleor](https://github.com/saleor/saleor) or [Vendure](https://github.com/vendurehq/vendure).
 
 ## Deploy

@@ -6,7 +6,7 @@ on:
       - storefront/**
       - src/features/customers/vietnam-units.json
       - api/internal/address/countries.json
-      - api/internal/text/en.json
+      - api/internal/text/*.json
       - .github/workflows/storefront.yml
   push:
     branches: [main]
@@ -14,7 +14,7 @@ on:
       - storefront/**
       - src/features/customers/vietnam-units.json
       - api/internal/address/countries.json
-      - api/internal/text/en.json
+      - api/internal/text/*.json
       - .github/workflows/storefront.yml
 
 permissions:

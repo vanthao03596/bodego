@@ -1,3 +1,4 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import {
   Accordion,
@@ -15,15 +16,17 @@ import { CompareNext, CompareToggle } from '../../components/compare'
 import { useCart } from '../../components/cart-provider'
 import { CashIcon, SwapIcon, TruckIcon } from '../../components/icons'
 import { ProductCard, cardGrid } from '../../components/product-card'
+import { strong } from '../../components/strong'
 import { beforeStop } from '../../lib/dates'
-import { howLong, percentOff } from '../../lib/format'
+import { howLong, percentOff, withinSentence } from '../../lib/format'
 import { moneyOf } from '../../lib/money'
+import { payBy } from '../../lib/payment'
 import { publicPath } from '../../lib/addresses'
 import { pageHead } from '../../lib/head'
 import type { Product, Shop } from '../../lib/shop'
 import { useDates, useMoney, useShop } from '../../lib/use-shop'
 import { choose, findVariant, firstChoices, photoOf } from '../../lib/variants'
-import { m } from '../../messages'
+import { m } from '../../paraglide/messages'
 import { getProduct } from '../../shop/products.functions'
 import { Gallery } from './-components/gallery'
 import { OptionPicker } from './-components/option-picker'
@@ -62,7 +65,7 @@ function ProductPage() {
 function Details({ product, asked }: { product: Product; asked?: number }) {
   const { shop, site } = useShop()
   const { arrival } = useDates()
-  const { formatMoney, formatFee } = useMoney()
+  const { formatMoney, formatFee, formatDelivery } = useMoney()
   const { add, setOpen } = useCart()
   const router = useRouter()
   const [choices, setChoices] = useState(() => firstChoices(product, asked))
@@ -94,7 +97,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
       const group = options.current?.children[missing]
       group?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       group?.querySelector<HTMLElement>('[role="radio"], button')?.focus({ preventScroll: true })
-      setProblem(m.product.chooseFirst(product.options[missing].name))
+      setProblem(m.product_choose_first({ option: withinSentence(product.options[missing].name) }))
       return
     }
     const refusal = await add(variant.id, 1)
@@ -104,10 +107,10 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
     else if (refusal.status === 409) await router.invalidate()
   }
   const label = soldOut
-    ? m.soldOut
+    ? m.sold_out()
     : missing >= 0
-      ? m.product.choose(product.options[missing].name)
-      : m.product.add
+      ? m.product_choose({ option: withinSentence(product.options[missing].name) })
+      : m.product_add()
   const buyButton = (className: string) => (
     <Button onClick={buy} disabled={soldOut} className={className}>
       {label}
@@ -125,7 +128,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
           dangerouslySetInnerHTML={{ __html: structuredData(product, site.url, shop) }}
         />
         {product.category && product.categorySlug && (
-          <nav aria-label={m.product.breadcrumb} className="shell mb-3 hidden text-sm md:block">
+          <nav aria-label={m.product_breadcrumb()} className="shell mb-3 hidden text-sm md:block">
             <Link
               to="/danh-muc/$slug"
               params={{ slug: product.categorySlug }}
@@ -146,13 +149,13 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
               <h1 className="text-2xl leading-snug font-extrabold md:text-3xl">{product.title}</h1>
               <p aria-live="polite" className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5">
                 <span className="text-2xl font-extrabold">
-                  {from && <span className="text-base font-normal">{m.from} </span>}
+                  {from && <span className="text-base font-normal">{m.from()} </span>}
                   {formatMoney(price)}
                 </span>
                 {before && percentOff(price, before) > 0 && (
                   <>
                     <s className="text-muted-foreground">
-                      <span className="sr-only">{m.priceBefore} </span>
+                      <span className="sr-only">{m.price_before()} </span>
                       {formatMoney(before)}
                     </s>
                     <span className="text-sm font-semibold text-sale">
@@ -163,7 +166,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
               </p>
               {shop.taxAdded && (
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {m.product.taxAdded(shop.taxName)}
+                  {m.product_tax_added({ name: shop.taxName })}
                 </p>
               )}
             </div>
@@ -185,7 +188,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
               variant.available > 0 &&
               variant.available <= 3 && (
                 <p className="text-sm font-semibold text-sale">
-                  {m.product.left(variant.available)}
+                  {m.product_left({ count: variant.available })}
                 </p>
               )}
             {problem && (
@@ -204,27 +207,30 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
             <ul className="flex flex-col gap-2.5 rounded-md bg-tile p-4 text-sm">
               {way && (
                 <Fact icon={<TruckIcon width={20} height={20} />}>
-                  {when
-                    ? m.product.arrival(<strong>{beforeStop(when)}</strong>)
-                    : m.product.delivers}
-                  {m.product.fee(formatFee(way.price))}
-                  {way.freeFrom !== null && m.promises.freeFrom(formatMoney(way.freeFrom))}.
+                  {when ? (
+                    <ParaglideMessage
+                      message={m.product_arrival}
+                      inputs={{ when: beforeStop(when) }}
+                      markup={{ strong }}
+                    />
+                  ) : (
+                    m.product_delivers()
+                  )}{' '}
+                  {m.product_fee({ fee: formatDelivery(way) })}
                 </Fact>
               )}
               {shop.returnDays > 0 && (
                 <Fact icon={<SwapIcon width={20} height={20} />}>
-                  {m.promises.returns(shop.returnDays)}
+                  {m.promises_returns({ days: shop.returnDays })}
                 </Fact>
               )}
               {shop.paymentMethods.length > 0 && (
-                <Fact icon={<CashIcon width={20} height={20} />}>
-                  {m.payBy(shop.paymentMethods)}
-                </Fact>
+                <Fact icon={<CashIcon width={20} height={20} />}>{payBy(shop.paymentMethods)}</Fact>
               )}
             </ul>
             <Accordion multiple defaultValue={['mo-ta', 'thong-so']}>
               {product.description && (
-                <Fold value="mo-ta" title={m.product.description}>
+                <Fold value="mo-ta" title={m.product_description()}>
                   {/* The API only keeps harmless tags. */}
                   <div
                     className="prose"
@@ -233,11 +239,11 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                 </Fold>
               )}
               {product.specs.length > 0 && (
-                <Fold value="thong-so" title={m.specs}>
+                <Fold value="thong-so" title={m.specs()}>
                   <SpecTable groups={product.specs} />
                 </Fold>
               )}
-              <Fold value="giao-hang" title={m.product.deliveryAndReturns}>
+              <Fold value="giao-hang" title={m.product_delivery_and_returns()}>
                 <div className="prose">
                   <ul>
                     {shop.deliveries.map((one) => (
@@ -246,7 +252,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                         {howLong(one) && `, ${howLong(one)}`}
                       </li>
                     ))}
-                    {shop.returnDays > 0 && <li>{m.product.returns(shop.returnDays)}</li>}
+                    {shop.returnDays > 0 && <li>{m.product_returns({ days: shop.returnDays })}</li>}
                   </ul>
                   <p>
                     <Link
@@ -254,7 +260,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                       params={{ page: 'doi-tra' }}
                       className="text-primary underline"
                     >
-                      {m.product.howToReturn}
+                      {m.product_how_to_return()}
                     </Link>
                   </p>
                 </div>
@@ -264,7 +270,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
         </div>
         {product.related.length > 0 && (
           <section className="shell mt-10 md:mt-16">
-            <h2 className="mb-4 text-xl font-extrabold md:text-2xl">{m.product.related}</h2>
+            <h2 className="mb-4 text-xl font-extrabold md:text-2xl">{m.product_related()}</h2>
             <ul className={cardGrid}>
               {product.related.map((other) => (
                 <li key={other.id}>
@@ -276,7 +282,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
         )}
       </main>
       <section
-        aria-label={m.product.buy}
+        aria-label={m.product_buy()}
         className="sticky bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:hidden"
       >
         <p className="shrink-0 text-lg font-semibold">{formatMoney(price)}</p>

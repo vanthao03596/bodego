@@ -1,4 +1,4 @@
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 
 const read = (name: string) => process.env[name]?.trim() ?? ''
 
@@ -23,7 +23,7 @@ export interface Site {
 export function readSite(): Site {
   const zalo = read('SHOP_ZALO').replaceAll(/\D/g, '')
   return {
-    name: read('SHOP_NAME') || m.unnamedShop,
+    name: read('SHOP_NAME') || m.unnamed_shop(),
     description: read('SHOP_DESCRIPTION'),
     url: read('SHOP_URL').replace(/\/+$/, ''),
     hero: read('SHOP_HERO'),

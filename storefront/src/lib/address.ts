@@ -1,4 +1,5 @@
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
+import { withinSentence } from './format'
 import type { AddressForm, Details } from './shop'
 
 /** The parts of an address that a form asks for. */
@@ -26,6 +27,30 @@ export interface State {
   names: ReadonlyArray<string>
 }
 
+/** By `labels` in `api/internal/address/countries.json`. */
+const labels: Record<string, () => string> = {
+  address1: m.address_labels_address1,
+  address2: m.address_labels_address2,
+  ward: m.address_labels_ward,
+  city: m.address_labels_city,
+  state: m.address_labels_state,
+  postcode: m.address_labels_postcode,
+  province: m.address_labels_province,
+  prefecture: m.address_labels_prefecture,
+  county: m.address_labels_county,
+  municipality: m.address_labels_municipality,
+  emirate: m.address_labels_emirate,
+  area: m.address_labels_area,
+  district: m.address_labels_district,
+  subdistrict: m.address_labels_subdistrict,
+  barangay: m.address_labels_barangay,
+  suburb: m.address_labels_suburb,
+  colonia: m.address_labels_colonia,
+  bairro: m.address_labels_bairro,
+  zip: m.address_labels_zip,
+  eircode: m.address_labels_eircode,
+}
+
 const autoComplete: Record<Part, string> = {
   address1: 'address-line1',
   address2: 'address-line2',
@@ -37,12 +62,11 @@ const autoComplete: Record<Part, string> = {
 
 /** What to ask for in a country, in the order people there write it. */
 export function addressFields({ rules }: AddressForm): Array<AddressField> {
-  const labels: Record<string, string> = m.address.labels
   const parts = [...rules.format.matchAll(/\{(\w+)\}/g)].map((found) => found[1] as Part)
   parts.splice(parts.indexOf('address1') + 1, 0, 'address2')
   const fields = parts.map((name) => ({
     name,
-    label: labels[rules.labels[name]] ?? labels[name],
+    label: (labels[rules.labels[name]] ?? labels[name])(),
     optional: name !== 'address1' && !rules.required.includes(name),
     autoComplete: autoComplete[name],
     digits: name === 'postcode' && !rules.postcode?.pattern.includes('A-Z'),
@@ -76,13 +100,14 @@ export function findState(options: ReadonlyArray<State>, text: string) {
 /** What's missing or can't be chosen. The API checks what's typed. */
 export function addressProblem(field: AddressField, details: Pick<Details, Part>) {
   const text = details[field.name].trim()
-  if (field.name === 'address1') return text ? undefined : m.address.streetMissing
+  const label = withinSentence(field.label)
+  if (field.name === 'address1') return text ? undefined : m.address_street_missing()
   if (!text) {
     if (field.optional) return undefined
-    return field.options.length > 0 ? m.address.choose(field.label) : m.address.enter(field.label)
+    return field.options.length > 0 ? m.address_choose({ label }) : m.address_enter({ label })
   }
   if (field.options.length > 0 && !findState(field.options, text)) {
-    return m.address.chooseFromList(field.label)
+    return m.address_choose_from_list({ label })
   }
   return undefined
 }

@@ -1,3 +1,4 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
@@ -8,14 +9,16 @@ import {
   OrderAddress,
   OrderItems,
   OrderTimeline,
-  orderState,
+  orderStateText,
   useOrderArrival,
 } from '../../components/order-view'
+import { strong } from '../../components/strong'
 import { beforeStop } from '../../lib/dates'
 import { pageHead } from '../../lib/head'
 import { isPrepaid } from '../../lib/payment'
+import type { Order } from '../../lib/shop'
 import { useDates, useMoney } from '../../lib/use-shop'
-import { m } from '../../messages'
+import { m } from '../../paraglide/messages'
 import { askReturn, getOrder } from '../../shop/orders.functions'
 import { PayOnline } from './-components/pay-online'
 import { TransferBox } from './-components/transfer-box'
@@ -26,7 +29,7 @@ export const Route = createFileRoute('/don-hang/$id/')({
   staleTime: 0,
   head: ({ matches, loaderData }) =>
     pageHead(matches, {
-      title: loaderData ? m.order.title(loaderData.order.number) : m.order.untitled,
+      title: loaderData ? m.order_title({ number: loaderData.order.number }) : m.order_untitled(),
       path: '',
       hidden: true,
     }),
@@ -74,9 +77,9 @@ function OrderPage() {
           <>
             <div>
               <h1 className="text-3xl leading-tight font-extrabold">
-                {m.transfer.title(formatMoney(transfer.amount), order.number)}
+                {m.transfer_title({ amount: formatMoney(transfer.amount), number: order.number })}
               </h1>
-              <p className="mt-2">{transfer.code ? m.transfer.hint : m.transfer.guideHint}</p>
+              <p className="mt-2">{transfer.code ? m.transfer_hint() : m.transfer_guide_hint()}</p>
             </div>
             <TransferBox transfer={transfer} payBy={order.payBy} />
           </>
@@ -90,30 +93,32 @@ function OrderPage() {
               </span>
             )}
             <h1 className="text-3xl leading-tight font-extrabold">
-              {fresh ? m.order.received(order.number) : m.order.is[orderState(order)](order.number)}
+              {fresh ? m.order_received({ number: order.number }) : orderStateText(order)}
             </h1>
             {fresh && order.processing && (
               <p>
-                {m.payment.processing(
-                  <strong className="font-semibold">{formatMoney(order.due)}</strong>,
-                )}
+                <ParaglideMessage
+                  message={m.payment_processing}
+                  inputs={{ amount: formatMoney(order.due) }}
+                  markup={{ strong }}
+                />
               </p>
             )}
             {fresh && !order.processing && (
               <p>
-                {order.paymentMethod === 'online' && order.paid && m.payment.received}
-                {m.order.next(
-                  when && <strong className="font-semibold">{beforeStop(when)}</strong>,
-                  order.due > 0 && !isPrepaid(order) && (
-                    <strong className="font-semibold">{formatMoney(order.due)}</strong>
-                  ),
+                {order.paymentMethod === 'online' && order.paid && `${m.payment_received()} `}
+                <Next order={order} when={when && beforeStop(when)} />
+                {order.due > 0 && order.paymentMethod === 'bank_transfer' && (
+                  <>
+                    {' '}
+                    {order.payBy
+                      ? m.order_transfer_later_by({
+                          amount: formatMoney(order.due),
+                          by: formatMoment(order.payBy),
+                        })
+                      : m.order_transfer_later({ amount: formatMoney(order.due) })}
+                  </>
                 )}
-                {order.due > 0 &&
-                  order.paymentMethod === 'bank_transfer' &&
-                  m.order.transferLater(
-                    formatMoney(order.due),
-                    order.payBy ? formatMoment(order.payBy) : undefined,
-                  )}
               </p>
             )}
           </div>
@@ -132,8 +137,8 @@ function OrderPage() {
           }}
         />
         <p className="text-sm text-muted-foreground">
-          {fresh && order.email && m.order.emails(order.email)}
-          {m.order.keepNumber(order.number)}
+          {fresh && order.email && `${m.order_emails({ email: order.email })} `}
+          {m.order_keep_number({ number: order.number })}
         </p>
         <div className="flex flex-col gap-2.5 sm:flex-row">
           {fresh && (
@@ -142,11 +147,11 @@ function OrderPage() {
               to="/tra-cuu-don"
               search={{ ma: order.number.replace('#', '') }}
             >
-              {m.order.track}
+              {m.order_track()}
             </ButtonLink>
           )}
           <ButtonLink look="outline" to="/">
-            {m.order.continue}
+            {m.order_continue()}
           </ButtonLink>
         </div>
       </div>
@@ -156,4 +161,23 @@ function OrderPage() {
       </div>
     </main>
   )
+}
+
+/** What happens now: when it arrives, if the shop says so, and what to pay the courier. */
+function Next({ order, when }: { order: Order; when: string | undefined }) {
+  const { formatMoney } = useMoney()
+  const cash = order.due > 0 && !isPrepaid(order) ? formatMoney(order.due) : undefined
+  if (when && cash)
+    return (
+      <ParaglideMessage
+        message={m.order_next_arrives_cash}
+        inputs={{ when, cash }}
+        markup={{ strong }}
+      />
+    )
+  if (when)
+    return <ParaglideMessage message={m.order_next_arrives} inputs={{ when }} markup={{ strong }} />
+  if (cash)
+    return <ParaglideMessage message={m.order_next_cash} inputs={{ cash }} markup={{ strong }} />
+  return m.order_next()
 }

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { lineChanges } from '../lib/line-changes'
 import type { Asked } from '../lib/line-changes'
 import type { Cart, Details, Refusal, Result } from '../lib/shop'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import {
   addToCart,
   applyCode,
@@ -92,7 +92,7 @@ export function CartProvider({ initial, children }: { initial: Cart | null; chil
           return result
         } catch {
           unsure.current = true
-          return { ok: false, status: 0, message: m.offline }
+          return { ok: false, status: 0, message: m.offline() }
         } finally {
           setPending((count) => count - 1)
         }
