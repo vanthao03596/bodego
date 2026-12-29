@@ -232,6 +232,8 @@
   "address_ward_missing": "Chọn phường, xã.",
   "address_type_to_find": "Gõ để tìm",
   "address_not_found": "Không tìm thấy.",
+  "address_loading": "Đang tải…",
+  "address_not_loaded": "Chưa tải được danh sách. Kiểm tra mạng rồi gõ lại.",
   "order_title": "Đơn {number}",
   "order_untitled": "Đơn hàng",
   "order_is_cancelled": "Đơn {number} đã huỷ",

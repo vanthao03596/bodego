@@ -16,12 +16,14 @@ export const Route = createFileRoute('/')({
   loader: async () => {
     const { site, shop } = await getShop()
     const place = shop.collections.find((one) => one.slug === site.hero) ?? shop.collections.at(0)
-    const [popular, newest, hero] = await Promise.all([
+    const [popular, newest, hero, cheapest] = await Promise.all([
       getProducts({ data: { pageSize: 8 } }),
       getProducts({ data: { sort: 'newest', pageSize: 8 } }),
       place && getProducts({ data: { collection: place.slug, pageSize: 3 } }),
+      place && getProducts({ data: { collection: place.slug, sort: 'price', pageSize: 1 } }),
     ])
-    return { popular, newest, hero: place && hero && { ...place, products: hero } }
+    const from = cheapest?.items.at(0)?.price
+    return { popular, newest, hero: place && hero && { ...place, products: hero, from } }
   },
   head: ({ matches }) => pageHead(matches, { title: undefined, path: '/' }),
   component: Home,
@@ -33,7 +35,7 @@ function Home() {
   return (
     <main className="flex flex-col gap-9 pb-10 md:gap-14 md:pb-16">
       {hero ? (
-        <Hero title={hero.title} handle={hero.slug} products={hero.products} />
+        <Hero title={hero.title} handle={hero.slug} products={hero.products} from={hero.from} />
       ) : (
         <h1 className="sr-only">{site.name}</h1>
       )}
@@ -114,9 +116,20 @@ function Section({
   )
 }
 
-function Hero({ title, handle, products }: { title: string; handle: string; products: Listing }) {
+function Hero({
+  title,
+  handle,
+  products,
+  from,
+}: {
+  title: string
+  handle: string
+  /** The best sellers of the collection. */
+  products: Listing
+  /** What the cheapest of all its products costs. */
+  from: number | undefined
+}) {
   const { formatMoney } = useMoney()
-  const from = Math.min(...products.items.map((product) => product.price))
   return (
     <section className="bg-hero">
       <div className="shell flex flex-col gap-5 py-5 md:flex-row-reverse md:items-center md:gap-12 md:py-10">
@@ -134,7 +147,7 @@ function Hero({ title, handle, products }: { title: string; handle: string; prod
           <h1 className="text-4xl leading-tight font-extrabold tracking-tight md:text-6xl">
             {title}
           </h1>
-          {Number.isFinite(from) && (
+          {from !== undefined && (
             <p className="md:text-lg">
               {m.home_range({
                 products: m.products({ count: products.total }),
