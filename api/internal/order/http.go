@@ -364,7 +364,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		out := details{Items: make([]Order, len(in.IDs))}
 		for i, id := range in.IDs {
 			var err error
-			if out.Items[i], err = read(ctx, pool, id); err != nil {
+			if out.Items[i], err = Read(ctx, pool, id); err != nil {
 				return nil, err
 			}
 		}
@@ -372,7 +372,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 	}, auth.Needs(auth.OrdersView))
 
 	rest.Handle(api, http.MethodGet, "/v1/orders/{id}", "Get an order", func(ctx context.Context, in *rest.ID) (*rest.Output[Order], error) {
-		return rest.Reply(read(ctx, pool, in.ID))
+		return rest.Reply(Read(ctx, pool, in.ID))
 	}, auth.Needs(auth.OrdersView))
 
 	operation(h, api, "/payments", "Record a payment", auth.OrdersPay, func(ctx context.Context, id, actor int64, in Payment) error {
@@ -420,12 +420,19 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		func(ctx context.Context, in *rest.Change[Details]) (*rest.Output[Order], error) {
 			return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 				return in.ID, saveDetails(ctx, tx, in.ID, in.Body)
-			}, read)
+			}, Read)
 		}, auth.Needs(auth.OrdersEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/orders/{id}/fulfillments/{fulfillmentId}", "Correct a parcel's tracking",
 		func(ctx context.Context, in *parcelChange[Tracking]) (*rest.Output[Order], error) {
 			return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 				var name string
+				var booked bool
+				if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ghn_waybill WHERE fulfillment_id = $1 AND cancelled_at IS NULL)`, in.FulfillmentID).Scan(&booked); err != nil {
+					return 0, err
+				}
+				if booked {
+					return 0, rest.Conflict(msg.TrackingIsFromGhn())
+				}
 				if err := tx.QueryRow(ctx, `UPDATE fulfillment SET carrier = nullif($3, ''), tracking_number = nullif($4, '') WHERE id = $1 AND order_id = $2 RETURNING name`,
 					in.FulfillmentID, in.ID, strings.TrimSpace(in.Body.Carrier), strings.TrimSpace(in.Body.TrackingNumber)).Scan(&name); err != nil {
 					return 0, err
@@ -433,7 +440,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 				_, err := tx.Exec(ctx, `INSERT INTO order_event (order_id, type, actor_id, payload) VALUES ($1, 'order_tracking_changed', $2, jsonb_build_object('fulfillment', $3::text))`,
 					in.ID, auth.User(ctx).ID, name)
 				return in.ID, err
-			}, read)
+			}, Read)
 		}, auth.Needs(auth.OrdersShip))
 	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/fulfillments/{fulfillmentId}/delivery", "Say what became of a parcel; refusing it starts a return",
 		func(ctx context.Context, in *parcelChange[Delivery]) (*rest.Output[Order], error) {
@@ -443,7 +450,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			if err := shop.SetDelivery(ctx, in.FulfillmentID, in.Body.Status, auth.User(ctx).ID); err != nil {
 				return nil, err
 			}
-			return rest.Reply(read(ctx, pool, in.ID))
+			return rest.Reply(Read(ctx, pool, in.ID))
 		}, auth.Needs(auth.OrdersShip))
 	onReturn(h, api, "/approve", "Approve a return the customer asked for", func(ctx context.Context, id, actor int64, in Approval) error {
 		return shop.ApproveReturn(ctx, id, in.ShippingFee, actor)
@@ -490,7 +497,7 @@ func onReturn[T any](h handlers, api huma.API, path, summary string, run func(ct
 		if err := run(ctx, in.ReturnID, auth.User(ctx).ID, in.Body); err != nil {
 			return nil, err
 		}
-		return rest.Reply(read(ctx, h.pool, in.ID))
+		return rest.Reply(Read(ctx, h.pool, in.ID))
 	}, auth.Needs(auth.OrdersReturn))
 }
 
@@ -501,7 +508,7 @@ func operation[T any](h handlers, api huma.API, path, summary string, needed aut
 		if err := run(ctx, in.ID, auth.User(ctx).ID, in.Body); err != nil {
 			return nil, err
 		}
-		return rest.Reply(read(ctx, h.pool, in.ID))
+		return rest.Reply(Read(ctx, h.pool, in.ID))
 	}, auth.Needs(needed))
 }
 

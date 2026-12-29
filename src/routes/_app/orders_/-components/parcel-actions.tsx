@@ -3,11 +3,20 @@ import { useState } from 'react'
 
 import { Button } from '../../../../components/button'
 import { ConfirmDialog } from '../../../../components/confirm-dialog'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../../../components/menu'
+import { closeWith } from '../../../../components/form-dialog'
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from '../../../../components/menu'
 import { toast } from '../../../../components/toaster'
 import { orderActions } from '../../../../features/orders/api'
 import { deliveryLabels } from '../../../../features/orders/model'
 import type { DeliveryStatus, Order } from '../../../../features/orders/model'
+import { labelSizes, waybillActions } from '../../../../features/ghn/api'
+import type { LabelSize } from '../../../../features/ghn/api'
 import { errorMessage } from '../../../../lib/utils'
 import { m } from '../../../../lib/text'
 
@@ -22,6 +31,9 @@ export function ParcelActions({
   onEdit: () => void
 }) {
   const [refusing, setRefusing] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const { waybill } = parcel
+  const print = usePrintLabel(order.id)
   const deliver = useMutation(orderActions.deliver(order.id, parcel.id))
   const say = (status: DeliveryStatus) =>
     deliver.mutate(
@@ -65,11 +77,34 @@ export function ParcelActions({
               {m.orders_back_to_on_its_way()}
             </MenuItem>
           )}
-          <MenuItem value="tracking" onSelect={onEdit}>
-            {m.orders_edit_tracking()}
-          </MenuItem>
+          {waybill ? (
+            <>
+              <MenuSeparator />
+              {labelSizes.map((size) => (
+                <MenuItem key={size} value={size} onSelect={() => print(waybill.code, size)}>
+                  {m.ghn_print_label({ size: sizeNames[size] })}
+                </MenuItem>
+              ))}
+              {parcel.deliveryStatus === 'in_transit' && (
+                <MenuItem value="cancel-waybill" destructive onSelect={() => setCancelling(true)}>
+                  {m.ghn_cancel_waybill()}
+                </MenuItem>
+              )}
+            </>
+          ) : (
+            <MenuItem value="tracking" onSelect={onEdit}>
+              {m.orders_edit_tracking()}
+            </MenuItem>
+          )}
         </MenuContent>
       </Menu>
+      {waybill && cancelling && (
+        <CancelWaybill
+          orderId={order.id}
+          code={waybill.code}
+          onClose={() => setCancelling(false)}
+        />
+      )}
       {refusing && (
         <ConfirmDialog
           title={m.orders_did_customer_refuse({ name: parcel.name })}
@@ -90,5 +125,60 @@ export function ParcelActions({
         />
       )}
     </span>
+  )
+}
+
+/** As people buy the paper. */
+const sizeNames: Record<LabelSize, string> = {
+  a5: 'A5',
+  '80x80': '80 × 80 mm',
+  '52x70': '52 × 70 mm',
+}
+
+/** Opens the page to print a label from in a new tab. */
+function usePrintLabel(orderId: number) {
+  const label = useMutation(waybillActions.label(orderId))
+  return (code: string, size: LabelSize) => {
+    // Browsers only let a press open a tab, not the answer that comes later.
+    const tab = window.open('', '_blank')
+    if (tab) tab.opener = null
+    label.mutate(
+      { code, size },
+      {
+        onSuccess: ({ url }) => {
+          if (tab) tab.location.replace(url)
+          else window.location.assign(url)
+        },
+        onError: (error) => {
+          tab?.close()
+          toast.error(errorMessage(error))
+        },
+      },
+    )
+  }
+}
+
+function CancelWaybill({
+  orderId,
+  code,
+  onClose,
+}: {
+  orderId: number
+  code: string
+  onClose: () => void
+}) {
+  const cancel = useMutation(waybillActions.cancel(orderId, code))
+  return (
+    <ConfirmDialog
+      title={m.ghn_cancel_waybill_question({ code })}
+      description={m.ghn_what_cancelling_does()}
+      confirmLabel={m.ghn_cancel_waybill()}
+      pending={cancel.isPending}
+      error={cancel.error ? errorMessage(cancel.error) : undefined}
+      onConfirm={() =>
+        cancel.mutate(undefined, closeWith(onClose, m.ghn_cancelled_waybill({ code })))
+      }
+      onCancel={onClose}
+    />
   )
 }

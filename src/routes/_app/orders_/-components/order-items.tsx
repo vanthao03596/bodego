@@ -9,6 +9,7 @@ import { Thumbnail } from '../../../../features/products/thumbnail'
 import { DeliveryBadge } from '../../../../features/orders/badges'
 import { propertyLabel } from '../../../../features/orders/draft'
 import type { Order } from '../../../../features/orders/model'
+import { ghnStatus, isStuck, trackingUrl } from '../../../../features/ghn/model'
 import { ParcelActions } from './parcel-actions'
 import { m } from '../../../../lib/text'
 
@@ -67,12 +68,7 @@ export function OrderItems({
           <Group
             key={parcel.id}
             title={m.orders_parcel_name({ name: parcel.name })}
-            detail={[
-              formatDate(parcel.createdAt),
-              [parcel.carrier, parcel.trackingNumber].filter(Boolean).join(' '),
-            ]
-              .filter(Boolean)
-              .join(', ')}
+            detail={<ParcelDetail parcel={parcel} />}
             badge={<DeliveryBadge status={parcel.deliveryStatus} />}
             action={
               onEditParcel && (
@@ -84,6 +80,7 @@ export function OrderItems({
               )
             }
           >
+            {parcel.waybill && <WaybillLine {...parcel.waybill} />}
             <Parts order={order} parts={parcel.lines} />
           </Group>
         ))}
@@ -102,6 +99,53 @@ export function OrderItems({
   )
 }
 
+type Parcel = Order['fulfillments'][number]
+
+function ParcelDetail({
+  parcel: { createdAt, carrier, trackingNumber, waybill },
+}: {
+  parcel: Parcel
+}) {
+  const sent = formatDate(createdAt)
+  if (waybill === null || waybill.test) {
+    return [sent, [carrier, trackingNumber].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+  }
+  return (
+    <>
+      {sent}, {carrier}{' '}
+      <a
+        className="text-foreground underline underline-offset-2"
+        href={trackingUrl(waybill.code)}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {trackingNumber}
+      </a>
+    </>
+  )
+}
+
+/** Where GHN says that a parcel is, and the money that goes with it. */
+function WaybillLine({ status, test, cod, fee, expectedAt }: NonNullable<Parcel['waybill']>) {
+  const arrived = ['delivered', 'returned'].includes(status)
+  return (
+    <p className="pt-2 text-muted-foreground">
+      <span className={isStuck(status) ? 'font-medium text-danger' : 'text-foreground'}>
+        GHN: {ghnStatus(status)}
+      </span>
+      {[
+        '',
+        test && m.ghn_test_waybill(),
+        !arrived && expectedAt && m.ghn_arrives_on({ date: formatDate(expectedAt) }),
+        cod > 0 && m.ghn_collects({ amount: formatMoney(cod) }),
+        m.ghn_costs({ amount: formatMoney(fee) }),
+      ]
+        .filter((part) => part !== false && part !== null)
+        .join(', ')}
+    </p>
+  )
+}
+
 function Group({
   title,
   badge,
@@ -111,7 +155,7 @@ function Group({
 }: {
   title: string
   badge?: ReactNode
-  detail?: string
+  detail?: ReactNode
   action?: ReactNode
   children: ReactNode
 }) {

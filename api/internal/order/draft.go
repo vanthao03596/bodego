@@ -109,7 +109,7 @@ func registerDrafts(api huma.API, h handlers) {
 			if err != nil {
 				return nil, err
 			}
-			return rest.Reply(read(ctx, h.pool, id))
+			return rest.Reply(Read(ctx, h.pool, id))
 		}, rest.Created, auth.Needs(auth.OrdersEdit))
 }
 

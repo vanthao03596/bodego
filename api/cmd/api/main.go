@@ -25,6 +25,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/dashboard"
 	"github.com/vanthao03596/bodego/api/internal/discount"
 	"github.com/vanthao03596/bodego/api/internal/email"
+	"github.com/vanthao03596/bodego/api/internal/ghn"
 	"github.com/vanthao03596/bodego/api/internal/httpapi"
 	"github.com/vanthao03596/bodego/api/internal/inventory"
 	"github.com/vanthao03596/bodego/api/internal/listing"
@@ -34,6 +35,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/purchasing"
 	"github.com/vanthao03596/bodego/api/internal/regional"
 	"github.com/vanthao03596/bodego/api/internal/returns"
+	"github.com/vanthao03596/bodego/api/internal/secret"
 	"github.com/vanthao03596/bodego/api/internal/shipping"
 	"github.com/vanthao03596/bodego/api/internal/staff"
 	"github.com/vanthao03596/bodego/api/internal/store"
@@ -110,7 +112,12 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 		slog.WarnContext(ctx, "the fake payment gateway is on: anyone with a payment link can mark that order as paid")
 	}
 	shop := &store.Store{DB: pool}
+	secrets, err := secret.NewBox(cfg.SecretsKey)
+	if err != nil {
+		return nil, nil, fmt.Errorf("SECRETS_KEY: %w", err)
+	}
 	payments := payment.New(pool, shop, gateway, cfg.BaseURL)
+	deliveries := ghn.New(pool, shop, cfg.BaseURL, secrets, cfg.GHNURL)
 
 	workers := river.NewWorkers()
 	river.AddWorker(workers, auth.NewCleanupWorker(pool))
@@ -119,6 +126,8 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	river.AddWorker(workers, catalog.NewThumbsWorker(pool))
 	river.AddWorker(workers, order.NewCleanupWorker(pool, cfg.Shop.CancelUnpaidAfter))
 	river.AddWorker(workers, payment.NewCheckWorker(payments))
+	river.AddWorker(workers, ghn.NewFollowWorker(deliveries))
+	river.AddWorker(workers, ghn.NewCheckWorker(deliveries))
 	queues := map[string]river.QueueConfig{
 		river.QueueDefault:  {MaxWorkers: 10},
 		catalog.ThumbsQueue: {MaxWorkers: 1}, // Unpacking a photo takes much memory.
@@ -145,6 +154,8 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 			every(10*time.Minute, catalog.ThumbsArgs{}), // For images from before there were small ones, and those that the previous version took in during a release.
 			every(time.Minute, order.CleanupArgs{}),     // So that orders are cancelled at the time that their customers were told.
 			every(time.Minute, payment.CheckArgs{}),
+			every(time.Minute, ghn.FollowArgs{}),
+			every(24*time.Hour, ghn.CheckArgs{}),
 		},
 	})
 	if err != nil {
@@ -178,6 +189,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	order.Register(api, pool, shop)
 	catalog.Register(mux, api, pool, jobs)
 	payments.Register(mux, api)
+	deliveries.Register(mux, api)
 	inventory.Register(api, pool, shop)
 	purchasing.Register(api, pool, shop)
 	storefront.Register(api, pool, shop, payments, storefront.Config{

@@ -33,7 +33,7 @@ var derived = map[string]bool{
 	"supplierId": true, "toLocationId": true, "transferId": true, "productId": true, "orderedAt": true, "goods": true, "tax": true,
 	"bankBin": true, "currencyFixed": true, "currencyDigits": true, "locale": true,
 	"subtotal": true, "landedUnitCost": true, "received": true, "rejected": true, "cancelled": true,
-	"titleOutdated": true, "descriptionOutdated": true, "suggested": true,
+	"titleOutdated": true, "descriptionOutdated": true, "suggested": true, "checkedAt": true, "problem": true,
 }
 
 // compare lists the fields that differ.

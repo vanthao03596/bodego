@@ -27,6 +27,8 @@ export const formatCountCompact = (value: number) => shopRegion().numbers.countC
 export const formatShare = (value: number) => shopRegion().numbers.share.format(value)
 export const formatList = (items: ReadonlyArray<string>) => list.format(items)
 export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+/** A code of the API that this app has no words for: "In transit" is better than nothing. */
+export const readable = (value: string) => upperFirst(value.replaceAll('_', ' '))
 /** A label inside a sentence. Leaves "ZIP code" and "SKU" as they are. */
 export const lowerFirst = (text: string) =>
   /^\p{Lu}{2}/u.test(text) ? text : text[0].toLowerCase() + text.slice(1)

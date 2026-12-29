@@ -95,8 +95,19 @@ type Fulfillment struct {
 	TrackingNumber *string       `json:"trackingNumber"`
 	CreatedAt      time.Time     `json:"createdAt"`
 	DeliveryStatus string        `json:"deliveryStatus" doc:"in_transit, delivered or refused"`
+	Waybill        *Waybill      `json:"waybill" doc:"What GHN says about it, when they deliver it."`
 	ReturnUntil    *time.Time    `json:"returnUntil" doc:"When the customer's time to return it is over. Null when the shop promises nothing, or they don't have it."`
 	Lines          []ShippedLine `json:"lines" nullable:"false"`
+}
+
+// Waybill is a parcel at GHN. Its code is the parcel's tracking number.
+type Waybill struct {
+	Code       string     `json:"code"`
+	Status     string     `json:"status" doc:"GHN's own word, such as delivering: https://developer.ghn.vn/en/docs/master-data/order-status."`
+	Test       bool       `json:"test" doc:"It's at GHN's staging, so nobody picks it up."`
+	COD        int64      `json:"cod" doc:"What the courier collects from the customer."`
+	Fee        int64      `json:"fee" doc:"What GHN charges the shop."`
+	ExpectedAt *time.Time `json:"expectedAt" doc:"When it should arrive."`
 }
 
 // ReturnLine is one product the customer sends back.
@@ -223,7 +234,8 @@ const staffName = `coalesce((SELECT name FROM users WHERE id = o.staff_id), o.st
 const deliveryStatus = `(SELECT CASE WHEN bool_or(f.delivery_status = 'in_transit') THEN 'in_transit' WHEN bool_or(f.delivery_status = 'refused') THEN 'refused'
 	WHEN count(*) > 0 THEN 'delivered' END FROM fulfillment f WHERE f.order_id = o.id)`
 
-func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
+// Read returns an order as its page shows it.
+func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `
 		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status, `+deliveryStatus+` AS delivery_status,
 		       ch.name AS channel, `+staffName+` AS staff, o.channel_id, o.currency, o.note, o.customer_id, `+CustomerName+` AS customer_name, o.email, o.phone, coalesce(o.language, (SELECT language FROM regional_setting)) AS language, o.shipping_address, o.billing_address,
@@ -284,7 +296,9 @@ func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		       (SELECT json_agg(json_build_object('fulfillmentOrderLineId', x.fulfillment_order_line_id, 'lineId', r.order_line_id,
 		          'quantity', x.quantity, 'returnable', r.returnable) ORDER BY x.fulfillment_order_line_id)
 		        FROM fulfillment_line x JOIN returnable_line r ON r.fulfillment_id = x.fulfillment_id AND r.fulfillment_order_line_id = x.fulfillment_order_line_id
-		        WHERE x.fulfillment_id = f.id) AS lines
+		        WHERE x.fulfillment_id = f.id) AS lines,
+		       (SELECT json_build_object('code', w.code, 'status', w.status, 'test', w.test, 'cod', w.cod, 'fee', w.fee, 'expectedAt', w.expected_at)
+		        FROM ghn_waybill w WHERE w.fulfillment_id = f.id AND w.cancelled_at IS NULL) AS waybill
 		FROM fulfillment f WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
 		return o, err
 	}

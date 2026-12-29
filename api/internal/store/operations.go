@@ -30,6 +30,8 @@ type Shipment struct {
 	Items              []Item
 	Carrier            string
 	TrackingNumber     string
+	// Also ghi thêm về kiện vừa tạo trong chính giao dịch này, ví dụ vận đơn của bên vận chuyển. nil = không có gì thêm.
+	Also func(ctx context.Context, tx pgx.Tx, fulfillmentID int64) error
 }
 
 // Fulfill ghi nhận một kiện đã giao cho bên vận chuyển, trả về fulfillment.id.
@@ -40,6 +42,11 @@ func (s *Store) Fulfill(ctx context.Context, key string, p Shipment, actorID int
 			(SELECT order_id FROM fulfillment_order WHERE id = $1)`,
 			p.FulfillmentOrderID, key, list(p.Items), p.Carrier, p.TrackingNumber, actorID).Scan(&id, &orderID); err != nil {
 			return err
+		}
+		if p.Also != nil {
+			if err := p.Also(ctx, tx, id); err != nil {
+				return err
+			}
 		}
 		return s.tell(ctx, tx, orderID)
 	})

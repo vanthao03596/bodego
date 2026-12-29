@@ -265,6 +265,8 @@ export const orderSchema = z.object({
     z.object({
       carrier: z.string(),
       trackingNumber: z.string(),
+      /** Where the carrier says how far it is. Empty when there's no such page. */
+      trackingUrl: z.union([z.literal(''), z.url({ protocol: /^https$/ })]),
       status: z.enum(['in_transit', 'delivered', 'refused']),
       sentAt: z.string(),
       changedAt: z.string().nullable(),

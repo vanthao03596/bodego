@@ -135,6 +135,12 @@ func ChooseAnotherLocation() *text.Message { return text.New("choose_another_loc
 // ChooseBank: Chọn ngân hàng nhận tiền.
 func ChooseBank() *text.Message { return text.New("choose_bank") }
 
+// ChooseGhnPickups: Chọn nơi GHN lấy hàng cho từng địa điểm.
+func ChooseGhnPickups() *text.Message { return text.New("choose_ghn_pickups") }
+
+// ChooseGhnWard: Chọn phường, xã theo danh sách của GHN.
+func ChooseGhnWard() *text.Message { return text.New("choose_ghn_ward") }
+
 // ChooseProductsToBuy: Chọn sản phẩm khách phải mua.
 func ChooseProductsToBuy() *text.Message { return text.New("choose_products_to_buy") }
 
@@ -541,6 +547,27 @@ func GatewayRefusedRefund(reason any) *text.Message {
 	return text.New("gateway_refused_refund", "reason", reason)
 }
 
+// GhnCantCancel: GHN không cho hủy vận đơn này nữa. Trạng thái của kiện hàng sẽ được cập nhật sau ít phút.
+func GhnCantCancel() *text.Message { return text.New("ghn_cant_cancel") }
+
+// GhnDidntAnswer: GHN chưa trả lời. Hãy thử lại sau ít phút.
+func GhnDidntAnswer() *text.Message { return text.New("ghn_didnt_answer") }
+
+// GhnIsNotConnected: Cửa hàng chưa kết nối với GHN. Hãy kết nối trong Cài đặt > Vận chuyển.
+func GhnIsNotConnected() *text.Message { return text.New("ghn_is_not_connected") }
+
+// GhnOnlyInVietnam: GHN chỉ giao được đơn tính bằng đồng và gửi trong Việt Nam.
+func GhnOnlyInVietnam() *text.Message { return text.New("ghn_only_in_vietnam") }
+
+// GhnRefused: GHN không nhận: {reason}
+func GhnRefused(reason any) *text.Message { return text.New("ghn_refused", "reason", reason) }
+
+// GhnTokenIsWrong: GHN không nhận token này. Hãy sao chép lại từ trang của GHN.
+func GhnTokenIsWrong() *text.Message { return text.New("ghn_token_is_wrong") }
+
+// GhnTokenStoppedWorking: GHN không còn nhận token của cửa hàng. Hãy kết nối lại trong Cài đặt > Vận chuyển.
+func GhnTokenStoppedWorking() *text.Message { return text.New("ghn_token_stopped_working") }
+
 // ImageIsGone: Một trong các ảnh không còn nữa. Hãy tải lên lại.
 func ImageIsGone() *text.Message { return text.New("image_is_gone") }
 
@@ -572,6 +599,11 @@ func IsMissing(field any) *text.Message { return text.New("is_missing", "field",
 
 // LinkedDataIsGoneOrInUse: Dữ liệu liên quan không còn tồn tại hoặc vẫn đang được dùng.
 func LinkedDataIsGoneOrInUse() *text.Message { return text.New("linked_data_is_gone_or_in_use") }
+
+// LocationHasNoGhnPickup: {location} chưa có nơi lấy hàng của GHN. Hãy chọn trong Cài đặt > Vận chuyển.
+func LocationHasNoGhnPickup(location any) *text.Message {
+	return text.New("location_has_no_ghn_pickup", "location", location)
+}
 
 // LocationHasOnly: Ở đó chỉ còn {count}.
 func LocationHasOnly(count text.Count) *text.Message {
@@ -739,6 +771,9 @@ func PageOrder() *text.Message { return text.New("page_order") }
 
 // PageTrackOrder: /tra-cuu-don?ma=
 func PageTrackOrder() *text.Message { return text.New("page_track_order") }
+
+// ParcelAlreadyShipped: Phần hàng này đã gửi đi rồi. Tải lại trang để xem đơn hàng lúc này.
+func ParcelAlreadyShipped() *text.Message { return text.New("parcel_already_shipped") }
 
 // ParcelCameBack: Hàng của kiện này đã về cửa hàng nên không đổi được trạng thái.
 func ParcelCameBack() *text.Message { return text.New("parcel_came_back") }
@@ -926,6 +961,9 @@ func RoleNameTaken() *text.Message { return text.New("role_name_taken") }
 
 // SavedViewNameTaken: Bạn đã có tab khác dùng tên này.
 func SavedViewNameTaken() *text.Message { return text.New("saved_view_name_taken") }
+
+// SecretsKeyIsMissing: Máy chủ chưa có SECRETS_KEY nên chưa giữ được khóa của dịch vụ khác. Hãy nhờ người cài đặt máy chủ thêm vào.
+func SecretsKeyIsMissing() *text.Message { return text.New("secrets_key_is_missing") }
 
 // SheetCategoryTooLong: Tên danh mục dài quá 100 ký tự.
 func SheetCategoryTooLong() *text.Message { return text.New("sheet_category_too_long") }
@@ -1182,6 +1220,9 @@ func TooManyReturnRequests() *text.Message { return text.New("too_many_return_re
 
 // TotalChanged: Tổng tiền đã thay đổi. Kiểm tra tổng tiền mới rồi thử lại.
 func TotalChanged() *text.Message { return text.New("total_changed") }
+
+// TrackingIsFromGhn: Mã vận đơn này do GHN cấp. Hãy hủy vận đơn trước khi đổi.
+func TrackingIsFromGhn() *text.Message { return text.New("tracking_is_from_ghn") }
 
 // TransferCantHaveSupplier: Hàng từ địa điểm khác thì không có nhà cung cấp.
 func TransferCantHaveSupplier() *text.Message { return text.New("transfer_cant_have_supplier") }

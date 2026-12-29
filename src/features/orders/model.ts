@@ -1,17 +1,16 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
-import { upperFirst } from '../../lib/format'
+import { lowerFirst, readable } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { addressSchema } from '../customers/model'
+import { ghnStatus } from '../ghn/model'
 import { languages, m } from '../../lib/text'
 
 /*
  * Statuses, reasons and event types are plain text here, not enums: the database
  * works them out, and an order must open even with one this app doesn't know yet.
  */
-
-const readable = (value: string) => upperFirst(value.replaceAll('_', ' '))
 
 export const orderStates = ['valid', 'open', 'archived', 'cancelled'] as const
 export type OrderState = (typeof orderStates)[number]
@@ -167,6 +166,20 @@ export const orderSchema = z.object({
       trackingNumber: z.string().nullable(),
       createdAt: z.string(),
       deliveryStatus: z.string(),
+      /** What GHN says about it, when they deliver it. The code is the tracking number. */
+      waybill: z
+        .object({
+          code: z.string(),
+          /** GHN's own word, such as "delivering". */
+          status: z.string(),
+          /** Nobody picks it up. */
+          test: z.boolean(),
+          /** What the courier collects from the customer, and what GHN charges the shop. */
+          cod: z.number().int(),
+          fee: z.number().int(),
+          expectedAt: z.string().nullable(),
+        })
+        .nullable(),
       /** The first moment too late for a return. Null without such a promise, or before it arrives. */
       returnUntil: z.string().nullable(),
       lines: z.array(
@@ -431,6 +444,9 @@ const eventTexts: Record<string, string> = {
   order_item_added: m.orders_added(),
   order_details_changed: m.orders_contact_or_address_changed(),
   order_tracking_changed: m.orders_tracking_changed(),
+  order_waybill_created: m.orders_made_ghn_waybill(),
+  order_waybill_cancelled: m.orders_cancelled_ghn_waybill(),
+  order_waybill_problem: m.orders_ghn_has_problem(),
   order_cancelled: m.order_cancelled(),
   order_return_created: m.orders_return_created(),
   order_return_requested: m.orders_return_requested(),
@@ -468,6 +484,9 @@ export function describeEvent({ type, payload }: Order['events'][number]) {
     return type === 'order_email_failed'
       ? m.orders_couldnt_send_email_to({ about, to })
       : m.orders_sent_email_to({ about, to })
+  }
+  if (type === 'order_waybill_problem' && payload) {
+    return `${text}: ${String(payload.fulfillment)}, ${lowerFirst(ghnStatus(String(payload.status)))}`
   }
   const detail =
     typeof payload?.amount === 'number'

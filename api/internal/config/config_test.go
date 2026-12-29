@@ -104,6 +104,9 @@ func TestPaymentSettings(t *testing.T) {
 		"the public key":              {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web, "STRIPE_SECRET_KEY": "pk_test_1"}, "STRIPE_SECRET_KEY"},
 		"live without reports":        {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web, "STRIPE_SECRET_KEY": "rk_live_1"}, "STRIPE_WEBHOOK_SECRET"},
 		"something else as secret":    {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web, "STRIPE_SECRET_KEY": "sk_live_1", "STRIPE_WEBHOOK_SECRET": "we_1"}, "STRIPE_WEBHOOK_SECRET"},
+		"to keep keys":                {map[string]string{"SECRETS_KEY": strings.Repeat("A", 43) + "="}, ""},
+		"a short key to keep them":    {map[string]string{"SECRETS_KEY": "c2hvcnQ="}, "SECRETS_KEY"},
+		"a key that isn't base64":     {map[string]string{"SECRETS_KEY": "my secret"}, "SECRETS_KEY"},
 		"live with all that's needed": {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web, "STRIPE_SECRET_KEY": "sk_live_1", "STRIPE_WEBHOOK_SECRET": "whsec_1"}, ""},
 	} {
 		kv := valid()

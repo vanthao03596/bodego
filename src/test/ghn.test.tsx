@@ -1,0 +1,321 @@
+import { screen, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { GhnConnection, GhnOptions } from '../features/ghn/api'
+import { codLeft } from '../features/ghn/model'
+import type { Order } from '../features/orders/model'
+import { button, choose, openApp, page, problem, staff } from './app'
+import { noGhn, order, ordersApi, parcel } from './orders'
+
+let api: ReturnType<typeof ordersApi>
+beforeEach(() => {
+  api = ordersApi()
+})
+
+const payment = (status: string, amount: number, gateway = 'cod') => ({
+  id: 1,
+  kind: 'sale',
+  status,
+  gateway,
+  amount,
+  createdAt: '',
+})
+/** To be paid on delivery. */
+const cod: Order = {
+  ...order,
+  shippingAddress: {
+    first_name: 'Mai',
+    address1: '5 Kim Mã',
+    ward: 'Xã Tân Thanh',
+    city: 'Tây Ninh',
+    country: 'VN',
+  },
+  transactions: [payment('pending', 330_000)],
+}
+const waybill = {
+  code: 'L1',
+  status: 'ready_to_pick',
+  test: false,
+  cod: 330_000,
+  fee: 22_000,
+  expectedAt: '2026-01-06T10:00:00Z',
+}
+const booked: Order = {
+  ...cod,
+  fulfillmentStatus: 'fulfilled',
+  fulfillmentOrders: [
+    { ...order.fulfillmentOrders[0], lines: [{ id: 31, lineId: 11, remaining: 0 }] },
+  ],
+  fulfillments: [{ ...parcel, trackingNumber: 'L1', deliveryStatus: 'in_transit', waybill }],
+}
+const usable: GhnOptions = {
+  usable: true,
+  test: false,
+  ward: { id: 5, name: 'Phường Ba Đình', province: 'Hà Nội' },
+  byName: true,
+  wards: [],
+  locations: [2],
+  weights: [{ lineId: 11, weight: 250 }],
+  defaults: { inspection: 'CHOTHUHANG', length: 20, width: 15, height: 10 },
+}
+const sentParcel = {
+  weight: 500,
+  length: 20,
+  width: 15,
+  height: 10,
+  cod: 330_000,
+  insurance: 0,
+  inspection: 'CHOTHUHANG',
+  note: '',
+  wardId: 0,
+}
+
+describe('Shipping with GHN', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    api.on['GET /v1/orders/1'] = () => cod
+    api.on['GET /v1/orders/1/ghn'] = () => usable
+    api.on['POST /v1/orders/1/ghn/preview'] = () => ({ fee: 22_000, expectedAt: null })
+    api.on['POST /v1/orders/1/ghn'] = () => booked
+  })
+
+  it('fills in what the order says, and shows the fee before anything is made', async () => {
+    const user = userEvent.setup()
+    await openApp('/orders/1')
+    await user.click(await button('Giao hàng'))
+    const dialog = await screen.findByRole('dialog', { name: 'Giao từ Warehouse' })
+    expect(within(dialog).getByLabelText('Cân nặng (g)')).toHaveProperty('value', '500')
+    expect(within(dialog).queryByRole('combobox', { name: /Phường, xã/ })).toBeNull()
+    await within(dialog).findByText(/22\.000/)
+    expect(api.sent('POST')).toEqual([
+      {
+        fulfillmentOrderId: 21,
+        items: [{ fulfillmentOrderLineId: 31, quantity: 2 }],
+        parcel: sentParcel,
+      },
+    ])
+
+    // One of the two weighs half, unless staff put it on the scales.
+    const quantity = within(dialog).getByRole('textbox', { name: 'Shirt, M' })
+    await user.clear(quantity)
+    await user.type(quantity, '1')
+    expect(within(dialog).getByLabelText('Cân nặng (g)')).toHaveProperty('value', '250')
+    await user.clear(within(dialog).getByLabelText('Cân nặng (g)'))
+    await user.type(within(dialog).getByLabelText('Cân nặng (g)'), '700')
+    await user.clear(quantity)
+    await user.type(quantity, '2')
+    await user.click(within(dialog).getByRole('button', { name: 'Tạo vận đơn GHN' }))
+
+    await screen.findByText('Đã tạo vận đơn L1.')
+    expect(api.sent('POST', '/v1/orders/1/ghn')).toEqual([
+      {
+        key: expect.any(String),
+        fulfillmentOrderId: 21,
+        items: [{ fulfillmentOrderLineId: 31, quantity: 2 }],
+        parcel: { ...sentParcel, weight: 700 },
+      },
+    ])
+    screen.getByText(/GHN: Chờ lấy hàng/)
+    expect(screen.getByRole('link', { name: 'L1' }).getAttribute('href')).toBe(
+      'https://donhang.ghn.vn/?order_code=L1',
+    )
+  })
+
+  it('has staff choose a ward that GHN does not have by that name', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/orders/1/ghn'] = () => ({
+      ...usable,
+      ward: null,
+      byName: false,
+      wards: [
+        { id: 7, name: 'Xã Tân Thành', province: 'Tỉnh Tây Ninh' },
+        { id: 8, name: 'Xã Tân Thạnh', province: 'Tỉnh Tây Ninh' },
+      ],
+    })
+    await openApp('/orders/1')
+    await user.click(await button('Giao hàng'))
+    await screen.findByText(/GHN không có tên “Xã Tân Thanh, Tây Ninh”/)
+    await user.click(await button('Tạo vận đơn GHN'))
+    await screen.findByText('Chọn phường, xã.')
+    expect(api.sent('POST')).toEqual([])
+    await choose(user, screen.getByRole('combobox', { name: /Phường, xã/ }), 'Xã Tân Thạnh')
+    await user.click(await button('Tạo vận đơn GHN'))
+    await screen.findByText('Đã tạo vận đơn L1.')
+    expect(api.sent('POST', '/v1/orders/1/ghn')).toMatchObject([{ parcel: { wardId: 8 } }])
+  })
+
+  it('leaves the order as it is when GHN refuses, and lets another carrier take it', async () => {
+    const user = userEvent.setup()
+    api.on['POST /v1/orders/1/ghn'] = () => problem(409, 'GHN không nhận: Số điện thoại sai')
+    api.on['POST /v1/orders/1/fulfillments'] = () => booked
+    await openApp('/orders/1')
+    await user.click(await button('Giao hàng'))
+    await user.click(await button('Tạo vận đơn GHN'))
+    await screen.findByText('GHN không nhận: Số điện thoại sai')
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: 'Giao bằng' }),
+      'Bên khác, tự nhập mã vận đơn',
+    )
+    expect(screen.queryByText('GHN không nhận: Số điện thoại sai')).toBeNull()
+    await user.type(screen.getByLabelText('Đơn vị vận chuyển'), 'GHTK')
+    await user.type(screen.getByLabelText('Mã vận đơn'), 'S1')
+    await user.click(await button('Xác nhận đã gửi'))
+    await screen.findByText('Đã xác nhận gửi hàng.')
+    expect(api.sent('POST', '/v1/orders/1/fulfillments')).toMatchObject([
+      { carrier: 'GHTK', trackingNumber: 'S1' },
+    ])
+  })
+
+  it('prints and cancels a waybill, whose number only GHN can change', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/orders/1'] = () => booked
+    api.on['POST /v1/orders/1/ghn/L1/label'] = () => ({ url: 'https://print.example/L1' })
+    api.on['POST /v1/orders/1/ghn/L1/cancel'] = () => ({
+      ...booked,
+      fulfillments: [
+        { ...booked.fulfillments[0], carrier: 'GHN', trackingNumber: null, waybill: null },
+      ],
+    })
+    const tab = {
+      opener: window,
+      location: { replace: vi.fn<(url: string) => void>() },
+      close: vi.fn<() => void>(),
+    }
+    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+    await openApp('/orders/1')
+    const actions = await button('Thao tác với #1001-F1')
+    await user.click(actions)
+    expect(screen.queryByRole('menuitem', { name: 'Sửa vận đơn' })).toBeNull()
+    await user.click(await screen.findByRole('menuitem', { name: 'In nhãn A5' }))
+    await vi.waitFor(() =>
+      expect(tab.location.replace).toHaveBeenCalledWith('https://print.example/L1'),
+    )
+
+    await user.click(actions)
+    await user.click(await screen.findByRole('menuitem', { name: 'Hủy vận đơn' }))
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Hủy vận đơn' }),
+    )
+    await screen.findByText('Đã hủy vận đơn L1.')
+
+    // The parcel can get another one.
+    await user.click(await button('Thao tác với #1001-F1'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sửa vận đơn' }))
+    await user.click(await button('Tạo vận đơn GHN'))
+    await vi.waitFor(() =>
+      expect(api.sent('POST', '/v1/orders/1/ghn')).toMatchObject([
+        { fulfillmentId: 51, parcel: { cod: 330_000 } },
+      ]),
+    )
+  })
+})
+
+it('has couriers collect what others do not bring already', () => {
+  const sent = (deliveryStatus: string, amount: number) => ({
+    ...parcel,
+    deliveryStatus,
+    waybill: { ...waybill, cod: amount },
+  })
+  expect(codLeft(cod)).toBe(330_000)
+  expect(codLeft({ ...cod, transactions: [payment('pending', 330_000, 'bank_transfer')] })).toBe(0)
+  expect(codLeft({ ...cod, fulfillments: [sent('in_transit', 100_000)] })).toBe(230_000)
+  expect(codLeft({ ...cod, fulfillments: [sent('refused', 100_000)] })).toBe(330_000)
+  // The first courier brought the money, and staff recorded it.
+  expect(
+    codLeft({
+      ...cod,
+      balance: -230_000,
+      transactions: [payment('success', 100_000)],
+      fulfillments: [sent('delivered', 100_000)],
+    }),
+  ).toBe(230_000)
+})
+
+describe('Connecting GHN', () => {
+  const none: GhnConnection = {
+    available: true,
+    reportTo: 'https://shop.example/carriers/ghn',
+    connected: false,
+    token: '',
+    test: false,
+    inspection: 'CHOXEMHANGKHONGTHU',
+    length: 20,
+    width: 20,
+    height: 10,
+    pickups: [],
+    problem: '',
+    checkedAt: null,
+  }
+  const connected: GhnConnection = {
+    ...none,
+    connected: true,
+    token: '••••1234',
+    test: true,
+    pickups: [{ locationId: 2, shopId: 885, name: 'Kho Cầu Giấy', address: '12 Trần Thái Tông' }],
+  }
+  beforeEach(() => {
+    api.signedIn = staff(1, 'Ada', 'admin')
+    api.on['GET /v1/shipping-zones'] = () => page([])
+    api.on['GET /v1/locations'] = () =>
+      page([{ id: 2, name: 'Warehouse', priority: 1, pickup: false }])
+    api.on['GET /v1/ghn-settings'] = () => none
+  })
+
+  it('asks for the token, then where to pick up', async () => {
+    const user = userEvent.setup()
+    let wrong = true
+    api.on['POST /v1/ghn-settings/shops'] = () =>
+      wrong
+        ? problem(422, 'GHN không nhận token này.', { token: 'GHN không nhận token này.' })
+        : {
+            test: true,
+            items: [{ id: 885, name: 'Kho Cầu Giấy', phone: '', address: '12 Trần Thái Tông' }],
+          }
+    api.on['PUT /v1/ghn-settings'] = () => {
+      api.on['GET /v1/ghn-settings'] = () => connected
+      return connected
+    }
+    await openApp('/shipping')
+    await user.click(await button('Kết nối GHN'))
+    const token = await screen.findByLabelText('Token API')
+    await user.type(token, 'abc')
+    await user.click(await button('Tiếp tục'))
+    await vi.waitFor(() => expect(token).toHaveProperty('ariaInvalid', 'true'))
+    wrong = false
+    await user.click(await button('Tiếp tục'))
+
+    await screen.findByText(/không ai tới lấy hàng/)
+    await user.click(await button('Kết nối'))
+    await screen.findByText('Đã kết nối với GHN.')
+    expect(api.sent('PUT')).toEqual([
+      {
+        token: 'abc',
+        pickups: [{ locationId: 2, shopId: 885 }],
+        inspection: 'CHOXEMHANGKHONGTHU',
+        length: 20,
+        width: 20,
+        height: 10,
+      },
+    ])
+    screen.getByText('Kho Cầu Giấy, 12 Trần Thái Tông')
+    screen.getByText('••••1234')
+  })
+
+  it('is only for people who can change the settings', async () => {
+    api.signedIn = staff(7, 'Grace', 'viewer')
+    await openApp('/shipping')
+    await screen.findByText('Chưa có khu vực giao hàng')
+    expect(screen.queryByText('Giao Hàng Nhanh (GHN)')).toBeNull()
+  })
+})
+
+it('ships as before without GHN', async () => {
+  const user = userEvent.setup()
+  api.on['GET /v1/orders/1/ghn'] = () => noGhn
+  await openApp('/orders/1')
+  await user.click(await button('Giao hàng'))
+  await screen.findByLabelText('Mã vận đơn')
+  expect(screen.queryByRole('combobox', { name: 'Giao bằng' })).toBeNull()
+})

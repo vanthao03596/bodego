@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { DataTable } from '../../components/data-table'
@@ -7,13 +7,29 @@ import { EmptyState, ListSkeleton, PageHeader } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import { allZonesQuery } from '../../features/shipping/api'
 import { describeMethod, describeRegions } from '../../features/shipping/model'
+import { connectionQuery } from '../../features/ghn/api'
+import { allLocationsQuery } from '../../features/inventory/api'
+import { regionQuery } from '../../features/regional/api'
 import { useCan } from '../../lib/auth/auth'
+import { allows } from '../../lib/auth/session'
+import { shopCountry } from '../../lib/region'
 import { loadQuery } from '../../lib/route-loading'
 import { m } from '../../lib/text'
+import { GhnConnectionSection } from './-components/ghn-connection'
 
 export const Route = createFileRoute('/_app/shipping')({
-  loader: async ({ context }) => {
-    await loadQuery(context.queryClient, allZonesQuery)
+  loader: async ({ context: { queryClient, auth } }) => {
+    await Promise.all([
+      loadQuery(queryClient, allZonesQuery),
+      // GHN only delivers in Vietnam.
+      loadQuery(queryClient, regionQuery).then(async ({ country }) => {
+        if (country !== 'VN' || !allows(auth.getUser(), 'settings.edit')) return
+        await Promise.all([
+          loadQuery(queryClient, connectionQuery),
+          loadQuery(queryClient, allLocationsQuery),
+        ])
+      }),
+    ])
   },
   head: () => ({ meta: [{ title: pageTitle(m.shipping()) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
@@ -23,6 +39,9 @@ export const Route = createFileRoute('/_app/shipping')({
 function ShippingPage() {
   const { data } = useSuspenseQuery(allZonesQuery)
   const canEdit = useCan('settings.edit')
+  const enabled = canEdit && shopCountry() === 'VN'
+  const { data: connection } = useQuery({ ...connectionQuery, enabled })
+  const { data: locations } = useQuery({ ...allLocationsQuery, enabled })
   return (
     <div className="max-w-short space-y-page">
       <PageHeader
@@ -65,6 +84,9 @@ function ShippingPage() {
             },
           ]}
         />
+      )}
+      {enabled && connection && locations && (
+        <GhnConnectionSection connection={connection} locations={locations.items} />
       )}
     </div>
   )
