@@ -3,16 +3,10 @@ import { expect, it } from 'vitest'
 
 import vietnamese from '../../messages/vi.json'
 import { counted } from './format'
-import { m } from './text'
+import { languages, m } from './text'
 
-/** Data in Vietnamese, the names of the languages, and what goes into a parcel. */
-const data = [
-  /\/account-menu\.tsx$/,
-  /\/customers\/vietnam\.ts$/,
-  /\/payments\/banks\.ts$/,
-  /\/categories\/template\.ts$/,
-  /\/orders\/packing-slips\.tsx$/,
-]
+/** Data in Vietnamese. */
+const data = [/\/customers\/vietnam\.ts$/, /\/payments\/banks\.ts$/, /\/categories\/template\.ts$/]
 
 const sources = Object.entries(
   import.meta.glob<string>(
@@ -58,6 +52,13 @@ it('shows every message somewhere', () => {
   const shown = new Set(nodes.map(({ node }) => messageOf(node)))
   const names = Object.keys(vietnamese).filter((name) => name !== '$schema')
   expect(names.filter((name) => !shown.has(name))).toEqual([])
+})
+
+it('has every language that the API lets people choose', () => {
+  const files = Object.keys(import.meta.glob('../../api/internal/text/messages/*.json'))
+  const theirs = files.map((file) => file.replace(/.*\/(.+)\.json$/, '$1'))
+  expect(theirs).toContain('vi')
+  expect(languages).toEqual(expect.arrayContaining(theirs))
 })
 
 it('gives messages numbers to count with, not their text', () => {

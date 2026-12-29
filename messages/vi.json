@@ -568,6 +568,13 @@
   "orders_unpaid": "Chưa thanh toán",
   "orders_partly_paid": "Thanh toán một phần",
   "orders_paid": "Đã thanh toán",
+
+  "orders_packing_slip": "Phiếu giao hàng",
+  "orders_slip_recipient": "Người nhận",
+  "orders_slip_phone": "Điện thoại",
+  "orders_cash_to_collect": "Thu hộ",
+  "orders_still_to_pay": "Khách còn phải trả",
+
   "orders_partly_refunded": "Hoàn tiền một phần",
   "orders_refunded": "Đã hoàn tiền",
   "orders_nothing_to_pay": "Không cần thanh toán",
@@ -713,8 +720,6 @@
   "purchase_orders_choose_supplier": "Chọn nhà cung cấp.",
   "purchase_orders_choose_where_goods_arrive": "Chọn nơi nhận hàng.",
 
-  "vietnamese": "Tiếng Việt",
-  "regional_english": "Tiếng Anh",
   "pm": "CH",
   "regional_mexico_city": "Thành phố Mexico",
   "regional_paris_berlin_prague_warsaw": "Paris, Berlin, Praha, Warszawa",

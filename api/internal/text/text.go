@@ -9,10 +9,13 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 
+	"github.com/danielgtaylor/huma/v2"
 	"golang.org/x/text/language"
 	"golang.org/x/text/language/display"
 	"golang.org/x/text/message"
@@ -29,6 +32,17 @@ const (
 
 // Known says whether there are messages in it.
 func (l Language) Known() bool { return catalogs[l] != nil }
+
+// Schema has Huma take only the known ones.
+func (Language) Schema(huma.Registry) *huma.Schema {
+	known := []any{string(Vietnamese)}
+	for _, l := range slices.Sorted(maps.Keys(catalogs)) {
+		if l != Vietnamese {
+			known = append(known, string(l))
+		}
+	}
+	return &huma.Schema{Type: huma.TypeString, Enum: known}
+}
 
 // Name is what the language calls itself, such as "Tiếng Việt".
 func (l Language) Name() string { return display.Self.Name(language.Make(string(l))) }

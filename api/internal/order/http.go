@@ -111,12 +111,12 @@ type NewItem struct {
 
 // Details are the parts of a placed order that can be corrected.
 type Details struct {
-	Email           rest.Field[string] `json:"email,omitzero" maxLength:"200"`
-	Phone           rest.Field[string] `json:"phone,omitzero" maxLength:"30"`
-	Note            rest.Field[string] `json:"note,omitzero" maxLength:"1000"`
-	Language        rest.Field[string] `json:"language,omitzero" enum:"vi,en" doc:"What the customer reads. The emails and the page to pay are in it from now on."`
-	ShippingAddress *address.Address   `json:"shippingAddress,omitempty"`
-	BillingAddress  *address.Address   `json:"billingAddress,omitempty"`
+	Email           rest.Field[string]        `json:"email,omitzero" maxLength:"200"`
+	Phone           rest.Field[string]        `json:"phone,omitzero" maxLength:"30"`
+	Note            rest.Field[string]        `json:"note,omitzero" maxLength:"1000"`
+	Language        rest.Field[text.Language] `json:"language,omitzero" doc:"What the customer reads. The emails and the page to pay are in it from now on."`
+	ShippingAddress *address.Address          `json:"shippingAddress,omitempty"`
+	BillingAddress  *address.Address          `json:"billingAddress,omitempty"`
 }
 
 // Tracking corrects the shipping details of a parcel.

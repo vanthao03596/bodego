@@ -19,32 +19,32 @@ import (
 
 // Settings are for the panel and the website alike. No stored time changes with them.
 type Settings struct {
-	Country        string `json:"country" doc:"One of /v1/countries. It decides how numbers and amounts are written."`
-	Currency       string `json:"currency" doc:"Of every price, and one of /v1/countries. The numbers stay when it changes: 12 VND becomes 12.00 SGD."`
-	CurrencyFixed  bool   `json:"currencyFixed" doc:"There are orders or purchase orders, so it can't change anymore."`
-	CurrencyDigits int    `json:"currencyDigits" db:"-" doc:"How many decimals an amount has. The API counts in the smallest unit."`
-	Locale         string `json:"locale" db:"-" doc:"How the country writes numbers, as a language tag."`
-	Language       string `json:"language" enum:"vi,en" doc:"What customers read on the website, in emails and on the payment page. The panel is in it too for staff who haven't chosen one."`
-	Timezone       string `json:"timezone" doc:"An IANA name. It decides when a day starts, and what a time that staff type means."`
-	DateFormat     string `json:"dateFormat" enum:"dd/MM/yyyy,MM/dd/yyyy,dd.MM.yyyy,dd-MM-yyyy,yyyy-MM-dd"`
-	TimeFormat     string `json:"timeFormat" enum:"24h,12h"`
-	TaxName        string `json:"taxName" doc:"What the shop calls its tax, such as VAT. /v1/tax-settings changes it."`
+	Country        string        `json:"country" doc:"One of /v1/countries. It decides how numbers and amounts are written."`
+	Currency       string        `json:"currency" doc:"Of every price, and one of /v1/countries. The numbers stay when it changes: 12 VND becomes 12.00 SGD."`
+	CurrencyFixed  bool          `json:"currencyFixed" doc:"There are orders or purchase orders, so it can't change anymore."`
+	CurrencyDigits int           `json:"currencyDigits" db:"-" doc:"How many decimals an amount has. The API counts in the smallest unit."`
+	Locale         string        `json:"locale" db:"-" doc:"How the country writes numbers, as a language tag."`
+	Language       text.Language `json:"language" doc:"What customers read on the website, in emails and on the payment page. The panel is in it too for staff who haven't chosen one."`
+	Timezone       string        `json:"timezone" doc:"An IANA name. It decides when a day starts, and what a time that staff type means."`
+	DateFormat     string        `json:"dateFormat" enum:"dd/MM/yyyy,MM/dd/yyyy,dd.MM.yyyy,dd-MM-yyyy,yyyy-MM-dd"`
+	TimeFormat     string        `json:"timeFormat" enum:"24h,12h"`
+	TaxName        string        `json:"taxName" doc:"What the shop calls its tax, such as VAT. /v1/tax-settings changes it."`
 }
 
 // Language is all that someone sees who hasn't logged in.
 type Language struct {
-	Language string `json:"language" enum:"vi,en"`
+	Language text.Language `json:"language"`
 }
 
 // Fields are the parts of Settings that can be edited.
 type Fields struct {
-	Country    rest.Field[string] `json:"country,omitzero" minLength:"2" maxLength:"2"`
-	Currency   rest.Field[string] `json:"currency,omitzero" minLength:"3" maxLength:"3"`
-	Language   rest.Field[string] `json:"language,omitzero" enum:"vi,en"`
-	Timezone   rest.Field[string] `json:"timezone,omitzero" minLength:"1" maxLength:"60"`
-	DateFormat rest.Field[string] `json:"dateFormat,omitzero" enum:"dd/MM/yyyy,MM/dd/yyyy,dd.MM.yyyy,dd-MM-yyyy,yyyy-MM-dd"`
-	TimeFormat rest.Field[string] `json:"timeFormat,omitzero" enum:"24h,12h"`
-	Seen       rest.Seen          `json:"seen,omitempty"`
+	Country    rest.Field[string]        `json:"country,omitzero" minLength:"2" maxLength:"2"`
+	Currency   rest.Field[string]        `json:"currency,omitzero" minLength:"3" maxLength:"3"`
+	Language   rest.Field[text.Language] `json:"language,omitzero"`
+	Timezone   rest.Field[string]        `json:"timezone,omitzero" minLength:"1" maxLength:"60"`
+	DateFormat rest.Field[string]        `json:"dateFormat,omitzero" enum:"dd/MM/yyyy,MM/dd/yyyy,dd.MM.yyyy,dd-MM-yyyy,yyyy-MM-dd"`
+	TimeFormat rest.Field[string]        `json:"timeFormat,omitzero" enum:"24h,12h"`
+	Seen       rest.Seen                 `json:"seen,omitempty"`
 }
 
 // The only row of regional_setting.
@@ -85,7 +85,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 				return 0, err
 			}
 			if language := in.Body.Language; language.Sent && !language.Null {
-				if err := startIn(ctx, tx, text.Language(language.Value)); err != nil {
+				if err := startIn(ctx, tx, language.Value); err != nil {
 					return 0, err
 				}
 			}

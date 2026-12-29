@@ -110,12 +110,12 @@ type Profile struct {
 	Role  string `json:"role" doc:"The role's name."`
 	Admin bool   `json:"admin" doc:"Whether they may manage staff and roles."`
 	// Admins get all of them.
-	Permissions []string `json:"permissions" nullable:"false" doc:"What they may do."`
-	Language    string   `json:"language" enum:"vi,en" doc:"What the panel and the messages of the API are in. It's the shop's until they choose."`
+	Permissions []string      `json:"permissions" nullable:"false" doc:"What they may do."`
+	Language    text.Language `json:"language" doc:"What the panel and the messages of the API are in. It's the shop's until they choose."`
 }
 
 func (p Person) profile() Profile {
-	return Profile{ID: p.ID, Email: p.Email, Name: p.Name, Role: p.Role, Admin: p.IsAdmin, Permissions: p.all(), Language: p.Language}
+	return Profile{ID: p.ID, Email: p.Email, Name: p.Name, Role: p.Role, Admin: p.IsAdmin, Permissions: p.all(), Language: text.Language(p.Language)}
 }
 
 // Register adds the browser login routes and the ones for one's own account.
@@ -136,11 +136,11 @@ func (s *Service) Register(mux *http.ServeMux, api huma.API) {
 		Errors: []int{http.StatusUnauthorized}, Metadata: map[string]any{accessKey: everyone},
 	}, func(ctx context.Context, in *struct {
 		Body struct {
-			Language string `json:"language" enum:"vi,en"`
+			Language text.Language `json:"language"`
 		}
 	}) (*output, error) {
 		u := User(ctx)
-		u.Language = in.Body.Language
+		u.Language = string(in.Body.Language)
 		return &output{u.profile()}, s.q.SetUserLanguage(ctx, dbgen.SetUserLanguageParams{ID: u.ID, Language: u.Language})
 	})
 }

@@ -764,6 +764,13 @@
   "orders_unpaid": "Unpaid",
   "orders_partly_paid": "Partly paid",
   "orders_paid": "Paid",
+
+  "orders_packing_slip": "Packing slip",
+  "orders_slip_recipient": "Deliver to",
+  "orders_slip_phone": "Phone",
+  "orders_cash_to_collect": "Cash to collect",
+  "orders_still_to_pay": "Still to pay",
+
   "orders_partly_refunded": "Partly refunded",
   "orders_refunded": "Refunded",
   "orders_nothing_to_pay": "Nothing to pay",
@@ -909,8 +916,6 @@
   "purchase_orders_choose_supplier": "Choose a supplier.",
   "purchase_orders_choose_where_goods_arrive": "Choose where the goods arrive.",
 
-  "vietnamese": "Vietnamese",
-  "regional_english": "English",
   "pm": "PM",
   "regional_mexico_city": "Mexico City",
   "regional_paris_berlin_prague_warsaw": "Paris, Berlin, Prague, Warsaw",

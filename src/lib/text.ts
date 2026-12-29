@@ -51,5 +51,9 @@ export type PlainMessage = (values?: object, options?: { locale?: Language }) =>
 export const inEveryLanguage = (message: PlainMessage) =>
   languages.map((locale) => message({}, { locale }))
 
+/** Something for each language. */
+export const forEachLanguage = <T>(make: (one: Language) => T) =>
+  Object.fromEntries(languages.map((one) => [one, make(one)])) as Record<Language, T>
+
 /** What something is called inside of a sentence, for so many of it: "order" or "orders". */
 export type Noun = (values: { count: number }) => string

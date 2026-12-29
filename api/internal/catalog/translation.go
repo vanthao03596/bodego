@@ -107,7 +107,7 @@ type language text.Language
 
 // LanguageQuery asks for one of them. Exported, for Huma to look into it.
 type LanguageQuery struct {
-	Language text.Language `query:"language" required:"true" enum:"vi,en"`
+	Language text.Language `query:"language" required:"true"`
 }
 
 // check refuses the shop's own language, and returns that.
@@ -183,7 +183,7 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 
 	rest.Handle(api, http.MethodPut, "/v1/translations/words", "Translate names", func(ctx context.Context, in *struct {
 		Body struct {
-			Language text.Language `json:"language" enum:"vi,en"`
+			Language text.Language `json:"language"`
 			Words    []WordFields  `json:"words" minItems:"1" maxItems:"500" nullable:"false"`
 		}
 	}) (*struct{}, error) {
@@ -209,7 +209,7 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 
 	type OneProduct struct { // Exported, for Huma to look into it.
 		rest.ID
-		Language text.Language `path:"language" enum:"vi,en"`
+		Language text.Language `path:"language"`
 	}
 	rest.Handle(api, http.MethodGet, "/v1/products/{id}/translations/{language}", "Get a product to translate", func(ctx context.Context, in *OneProduct) (*rest.Output[ProductTranslation], error) {
 		return rest.Reply(language(in.Language).product(ctx, pool, in.ID.ID))

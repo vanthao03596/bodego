@@ -346,8 +346,8 @@ another one on the website:
 - The emails, the payment pages and the answers to the website are the API's. The website sends the
   language of the page as `Accept-Language`, and the order remembers it (`orders.language`) for its
   emails and payment links. Staff can change it there, and choose it for an order that they enter.
-- The packing slip goes into the parcel, so `packing-slips.tsx` has its few words in both. It's in the
-  shop's language, since packers and couriers read it too.
+- The packing slip goes into the parcel, so it's in the shop's language and not in that of whoever
+  prints it: `packing-slips.tsx` asks for each message in that one. Packers and couriers read it too.
 - **What staff typed** is translated by them, under "Bản dịch" (`features/translations`). A product
   has its own title and description in each language. The names of categories, collections, options,
   specs and ways to deliver go by their words: "Đen" is translated once for all products, and a new
@@ -369,15 +369,20 @@ emails and Excel files are made there, and the panel and the website show its er
 - The panel's schemas repeat the limits that the API checks, such as the length of a name, so that a
   form answers at once. The API has the last word: change both.
 
-For another language, start with the website: see Languages in `storefront/README.md`. Customers can
-read it from then on, except for products and what the API says. So that staff can translate the
-products, and that a shop and its staff can choose the language too:
+For another language, such as `fr`:
 
-- Translate `messages/en.json`, `api/internal/text/messages/en.json` and the packing slip.
-- Add its code to `project.inlang/settings.json`, `api/project.inlang/settings.json`, and each
-  `enum:"vi,en"` in the API.
+1. Add it to `locales` in the three `project.inlang/settings.json`: here, in `storefront` and in `api`.
+2. Translate `en.json` to `fr.json` in `messages`, `storefront/messages` and
+   `api/internal/text/messages`, and run `make generate` in `api`.
+3. Give it words for the website's addresses in `storefront/src/lib/addresses.ts`.
 
-The compiler, `inlang check` and the tests find the rest.
+Nothing else lists the languages: their names come from the browser and from Go, and what the API
+takes comes from its files. The compiler, `inlang check` and the tests find what is missing, except for
+one text: `send_exchange`, a function in the database, writes "Exchange discount" on an order, and takes
+the Vietnamese for a language that it doesn't know. That needs a migration.
+
+The website can go first. Customers can read it then, but products and what the API says stay in the
+shop's language until the other two have it.
 
 ## Tests
 

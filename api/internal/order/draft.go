@@ -13,6 +13,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/pricing"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text"
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
@@ -23,7 +24,7 @@ type Draft struct {
 	CustomerID       *int64           `json:"customerId" required:"false"`
 	Email            string           `json:"email" maxLength:"200" required:"false"`
 	Phone            string           `json:"phone" maxLength:"30" required:"false"`
-	Language         string           `json:"language" enum:"vi,en" required:"false" doc:"What the customer reads: of the emails and the page to pay. The shop's if it's left out."`
+	Language         text.Language    `json:"language" required:"false" doc:"What the customer reads: of the emails and the page to pay. The shop's if it's left out."`
 	Address          *address.Address `json:"address" required:"false"`
 	BillingAddress   *address.Address `json:"billingAddress" required:"false" doc:"Leave out when it's the delivery address."`
 	ChannelID        *int64           `json:"channelId" required:"false" doc:"Where the order came from. Its prices apply, and only what is on sale there can be ordered."`

@@ -17,13 +17,15 @@ import { variantName } from '../products/model'
 import { gateways } from './model'
 import type { Order, Quote, SavedDraft } from './model'
 import { languages, m } from '../../lib/text'
+import type { Language } from '../../lib/text'
 
 /**
  * Among a line's properties, the one that staff type here. Orders are stored
  * with this name, so it isn't translated; `propertyLabel` is what people see.
  */
 const noteProperty = 'Note'
-export const propertyLabel = (name: string) => (name === noteProperty ? m.note() : name)
+export const propertyLabel = (name: string, locale?: Language) =>
+  name === noteProperty ? m.note({}, { locale }) : name
 
 /** What a line of an order is called, with what the customer asked for. */
 export function lineName(order: Order, lineId: number) {

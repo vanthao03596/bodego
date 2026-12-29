@@ -1,9 +1,11 @@
 package text
 
 import (
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -102,6 +104,21 @@ func TestMessagesAreUsed(t *testing.T) {
 		if !used[f[1]] && !used[f[2]] {
 			t.Errorf("nothing says %s", f[2])
 		}
+	}
+}
+
+// `inlang check` only compares the languages in its settings.
+func TestInlangKnowsEveryLanguage(t *testing.T) {
+	file, err := os.ReadFile("../../project.inlang/settings.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings struct{ Locales []Language }
+	if err := json.Unmarshal(file, &settings); err != nil {
+		t.Fatal(err)
+	}
+	if ours, theirs := slices.Sorted(maps.Keys(catalogs)), slices.Sorted(slices.Values(settings.Locales)); !slices.Equal(ours, theirs) {
+		t.Errorf("there are messages in %v, but project.inlang/settings.json has %v", ours, theirs)
 	}
 }
 

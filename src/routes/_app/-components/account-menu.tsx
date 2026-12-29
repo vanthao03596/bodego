@@ -14,12 +14,10 @@ import { toast } from '../../../components/toaster'
 import { Avatar } from '../../../components/ui'
 import { auth } from '../../../lib/auth/auth'
 import type { SessionUser } from '../../../lib/auth/session'
+import { formatLanguage } from '../../../lib/format'
 import { language, languages, m } from '../../../lib/text'
 import type { Language } from '../../../lib/text'
 import { errorMessage } from '../../../lib/utils'
-
-/** In their own words, for people who can't read the rest of the page. */
-const ownNames: Record<Language, string> = { vi: 'Tiếng Việt', en: 'English' }
 
 interface AccountMenuProps {
   user: SessionUser
@@ -53,7 +51,8 @@ export function AccountMenu({ user, collapsed }: AccountMenuProps) {
             {languages.map((one) => (
               <MenuRadioItem key={one} value={one} lang={one} closeOnSelect>
                 <MenuItemIndicator />
-                {ownNames[one]}
+                {/* In its own words, for people who can't read the rest of the page. */}
+                {formatLanguage(one, one)}
               </MenuRadioItem>
             ))}
           </MenuRadioGroup>

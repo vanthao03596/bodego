@@ -10,7 +10,7 @@ export const appConfig = {
   },
   /** Of the words that the browser writes itself. How numbers look depends on the shop's country: `src/lib/region.ts`. */
   get locale() {
-    return { vi: 'vi-VN', en: 'en-GB' }[language]
+    return language === 'en' ? 'en-GB' : language
   },
 } as const
 

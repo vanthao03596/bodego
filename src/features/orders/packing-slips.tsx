@@ -5,41 +5,13 @@ import { formatCount, formatDate } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { formatPhone } from '../../lib/phone'
 import { shopRegion } from '../../lib/region'
+import { m } from '../../lib/text'
+import type { PlainMessage } from '../../lib/text'
 import { variantName } from '../products/model'
 import { addressLines } from '../customers/model'
 import { propertyLabel } from './draft'
 import { expectedGateway } from './model'
 import type { Order } from './model'
-
-/** It goes into the parcel, so it's in the language of the shop's customers. */
-const texts = {
-  vi: {
-    title: 'Phiếu giao hàng',
-    order: 'Đơn hàng',
-    recipient: 'Người nhận',
-    phone: 'Điện thoại',
-    product: 'Sản phẩm',
-    quantity: 'Số lượng',
-    note: 'Ghi chú',
-    collect: 'Thu hộ',
-    due: 'Khách còn phải trả',
-    paid: 'Đã thanh toán',
-    property: propertyLabel,
-  },
-  en: {
-    title: 'Packing slip',
-    order: 'Order',
-    recipient: 'Deliver to',
-    phone: 'Phone',
-    product: 'Product',
-    quantity: 'Quantity',
-    note: 'Note',
-    collect: 'Cash to collect',
-    due: 'Still to pay',
-    paid: 'Paid',
-    property: (name: string) => name,
-  },
-}
 
 /** Prints a page for each order when mounted. On screen there's nothing to see. */
 export function PackingSlips({
@@ -86,24 +58,25 @@ function contents(order: Order) {
     .filter(({ toPack }) => toPack > 0)
 }
 
+/** It goes into the parcel, so it's in the language of the shop's customers, whoever prints it. */
 function Slip({ order }: { order: Order }) {
   const address = order.shippingAddress
   const phone = address?.phone || order.phone
   const { language } = shopRegion().region
-  const text = texts[language]
+  const say = (message: PlainMessage) => message({}, { locale: language })
   return (
     <section className="print-sheet text-sm">
       <header className="flex items-start justify-between gap-6 border-b border-current pb-3">
         <div>
-          <h1 className="text-xl font-semibold">{text.title}</h1>
+          <h1 className="text-xl font-semibold">{say(m.orders_packing_slip)}</h1>
           <p>
-            {text.order} {order.number}
+            {say(m.order)} {order.number}
           </p>
         </div>
         <p>{formatDate(order.createdAt)}</p>
       </header>
       <div className="py-4">
-        <h2 className="font-semibold">{text.recipient}</h2>
+        <h2 className="font-semibold">{say(m.orders_slip_recipient)}</h2>
         {address ? (
           addressLines({ ...address, phone: '' }, language).map((line, index) => (
             <p key={index}>{line}</p>
@@ -113,16 +86,16 @@ function Slip({ order }: { order: Order }) {
         )}
         {phone && (
           <p>
-            {text.phone}: {formatPhone(phone)}
+            {say(m.orders_slip_phone)}: {formatPhone(phone)}
           </p>
         )}
       </div>
       <table className="w-full text-left">
         <thead>
           <tr className="border-y border-current">
-            <th className="py-1.5 pr-4 font-semibold">{text.product}</th>
+            <th className="py-1.5 pr-4 font-semibold">{say(m.product)}</th>
             <th className="py-1.5 pr-4 font-semibold">SKU</th>
-            <th className="py-1.5 text-right font-semibold">{text.quantity}</th>
+            <th className="py-1.5 text-right font-semibold">{say(m.quantity)}</th>
           </tr>
         </thead>
         <tbody>
@@ -132,7 +105,7 @@ function Slip({ order }: { order: Order }) {
                 {variantName(line.title, line.variantTitle)}
                 {Object.entries(line.properties ?? {}).map(([key, value]) => (
                   <p key={key}>
-                    {text.property(key)}: {String(value)}
+                    {propertyLabel(key, language)}: {String(value)}
                   </p>
                 ))}
               </td>
@@ -144,13 +117,13 @@ function Slip({ order }: { order: Order }) {
       </table>
       {order.note && (
         <p className="pt-4 whitespace-pre-wrap">
-          {text.note}: {order.note}
+          {say(m.note)}: {order.note}
         </p>
       )}
       <p className="pt-4 text-base font-semibold">
         {order.balance < 0
-          ? `${expectedGateway(order) === 'cod' ? text.collect : text.due}: ${formatMoney(-order.balance)}`
-          : text.paid}
+          ? `${expectedGateway(order) === 'cod' ? say(m.orders_cash_to_collect) : say(m.orders_still_to_pay)}: ${formatMoney(-order.balance)}`
+          : say(m.orders_paid)}
       </p>
     </section>
   )

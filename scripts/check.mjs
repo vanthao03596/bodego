@@ -36,7 +36,7 @@ const parts = {
       { run: 'pnpm format:check', files: [allOfPanel] },
       { run: 'pnpm lint', files: panel },
       { run: 'pnpm build', files: [...panel, apiTexts], same: 'src/routeTree.gen.ts' },
-      { run: 'pnpm test', files: panel },
+      { run: 'pnpm test', files: [...panel, apiTexts] },
     ],
   },
   storefront: {
