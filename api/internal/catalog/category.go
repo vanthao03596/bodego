@@ -38,6 +38,8 @@ func registerCategories(api huma.API, pool *pgxpool.Pool) {
 		return &c
 	}
 	rest.Handle(api, http.MethodGet, "/v1/categories", "List categories", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[Category]], error) {
+		// The panel chooses from all of them.
+		in.Everything(10_000)
 		return rest.Reply(rest.Find[Category](ctx, pool, *in, rest.List{
 			SQL:   selectCategory + ` WHERE ` + rest.Found(`c.name`),
 			Sorts: map[string]string{"": rest.ByText("name"), "name": rest.ByText("name")},

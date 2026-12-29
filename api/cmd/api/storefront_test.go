@@ -15,6 +15,7 @@ type storeCart struct {
 	TaxIncluded                                                    bool
 	Count, Subtotal, DiscountTotal, ShippingTotal, TaxTotal, Total int64
 	ShippingID                                                     int64
+	FreeFrom                                                       *int64
 	Codes                                                          []string
 	Lines                                                          []struct {
 		ID, Quantity, UnitPrice, Discount int64
@@ -103,6 +104,28 @@ func TestStorefrontProducts(t *testing.T) {
 	visitor.want(404, "GET", "/v1/store/products/"+all.Items[0].Handle, "")
 	if got := list(""); got.Total != 0 {
 		t.Errorf("a draft is on sale: %+v", got)
+	}
+}
+
+// Bò and Bơ are the same without accents, and 日本 has no letters for an address at all.
+func TestCategoriesHaveTheirOwnAddresses(t *testing.T) {
+	staff, visitor, p := openWebsite(t)
+	staff.want(201, "POST", "/v1/categories", `{"name":"Bò"}`)
+	for name, slug := range map[string]string{"Bơ": "bo-%d", "日本": "%d"} {
+		var category ref
+		staff.want(201, "POST", "/v1/categories", fmt.Sprintf(`{"name":%q}`, name)).decode(t, &category)
+		staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), fmt.Sprintf(`{"categoryId":%d}`, category.ID))
+		slug = fmt.Sprintf(slug, category.ID)
+		var product struct{ CategorySlug string }
+		visitor.want(200, "GET", "/v1/store/products/tee", "").decode(t, &product)
+		var list struct {
+			Title string
+			Total int
+		}
+		visitor.want(200, "GET", "/v1/store/products?category="+slug, "").decode(t, &list)
+		if product.CategorySlug != slug || list.Title != name || list.Total != 1 {
+			t.Errorf("%s has the address %q, which lists %+v", name, product.CategorySlug, list)
+		}
 	}
 }
 
@@ -267,6 +290,21 @@ func TestStorefrontOrder(t *testing.T) {
 	if len(c.Codes) != 0 || c.DiscountTotal != 0 {
 		t.Errorf("without the code: %+v", c)
 	}
+	// How much makes delivery free goes by the way that's chosen, not by the best one.
+	staff.want(200, "PATCH", "/v1/shipping-zones/1", `{"methods":[
+		{"id":1,"name":"Standard","active":true,"rateBasis":"flat","freeFrom":500000,"minDays":1,"maxDays":3,"rates":[{"fromValue":0,"price":30000}]},
+		{"name":"Fast","active":true,"rateBasis":"flat","freeFrom":null,"minDays":1,"maxDays":1,"rates":[{"fromValue":0,"price":50000}]}]}`)
+	visitor.want(200, "GET", path, "").decode(t, &c)
+	if c.ShippingTotal != 30_000 || c.FreeFrom == nil || *c.FreeFrom != 500_000 {
+		t.Errorf("standard delivery: %+v", c)
+	}
+	choose := func(id int) {
+		visitor.want(200, "PUT", path+"/details", fmt.Sprintf(`{"name":"","phone":"","address1":"","city":"Hà Nội","note":"","shippingId":%d}`, id)).decode(t, &c)
+	}
+	if choose(2); c.ShippingTotal != 50_000 || c.FreeFrom != nil {
+		t.Errorf("fast delivery: %+v", c)
+	}
+	choose(1)
 	visitor.want(200, "PUT", path+"/details", `{"name":"Nguyễn Thị An","phone":"09","address1":"","ward":"","city":"Hà Nội","note":""}`).decode(t, &c)
 	if c.Details.Name != "Nguyễn Thị An" || c.Details.City != "Hà Nội" {
 		t.Errorf("details: %+v", c.Details)

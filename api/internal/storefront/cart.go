@@ -47,7 +47,7 @@ type Cart struct {
 	TaxTotal      int64         `json:"taxTotal"`
 	TaxIncluded   bool          `json:"taxIncluded" doc:"Whether the tax is part of the prices, and not added to them."`
 	Total         int64         `json:"total"`
-	FreeFrom      *int64        `json:"freeFrom" doc:"Delivery is free for this much, after discounts."`
+	FreeFrom      *int64        `json:"freeFrom" doc:"The chosen way to deliver is free for this much, after discounts on the goods. Null if it never is."`
 	InStock       bool          `json:"inStock" doc:"False when no single location has everything."`
 	Notice        string        `json:"notice" doc:"What the shop changed in the cart, if anything."`
 	Problems      []CartProblem `json:"problems" nullable:"false" doc:"What can't be right in details that were just saved. Those parts aren't in the cart."`
@@ -510,7 +510,7 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 		}
 		out.Count += line.Quantity
 	}
-	if err := s.pool.QueryRow(ctx, `SELECT coalesce(shipping_method_id, 0), (SELECT min(free_from) FROM shipping_method WHERE id = ANY ($2)) FROM cart WHERE id = $1`,
+	if err := s.pool.QueryRow(ctx, `SELECT coalesce(shipping_method_id, 0), (SELECT free_from FROM shipping_method WHERE id = shipping_method_id AND id = ANY ($2)) FROM cart WHERE id = $1`,
 		id, methods(res)).Scan(&out.ShippingID, &out.FreeFrom); err != nil {
 		return out, err
 	}

@@ -91,3 +91,27 @@ func TestSeenOnEveryRecordWithLists(t *testing.T) {
 		b.want(200, "PATCH", path, "{"+c.mine+`,"seen":`+opened(t, b, path, c.field)+"}")
 	}
 }
+
+// A collection and a product show what other records are called. Renaming one of those isn't editing them.
+func TestSeenLooksPastTheNamesOfOtherRecords(t *testing.T) {
+	b, p, _ := openShop(t)
+	var other, spec, collection ref
+	b.want(201, "POST", "/v1/products", strings.NewReplacer(`"tee"`, `"cap"`, `"Tee"`, `"Cap"`, "TEE-", "CAP-", `"active"`, `"draft"`).Replace(product)).decode(t, &other)
+	b.want(201, "POST", "/v1/collections", fmt.Sprintf(`{"title":"A","handle":"a","conditions":[],"includedIds":[%d,%d]}`, p.ID, other.ID)).decode(t, &collection)
+	b.want(201, "POST", "/v1/specs", `{"name":"Material","type":"text"}`).decode(t, &spec)
+	tee, picks := fmt.Sprintf("/v1/products/%d", p.ID), fmt.Sprintf("/v1/collections/%d", collection.ID)
+	b.want(200, "PATCH", tee, fmt.Sprintf(`{"specs":[{"id":%d,"text":"Cotton"}]}`, spec.ID))
+
+	included, specs := opened(t, b, picks, "included"), opened(t, b, tee, "specs")
+	b.want(200, "PATCH", tee, `{"title":"A tee"}`) // Now the first by name.
+	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", other.ID), `{"status":"active"}`)
+	b.want(200, "PATCH", fmt.Sprintf("/v1/specs/%d", spec.ID), `{"name":"Fabric"}`)
+	onlyTee := fmt.Sprintf(`{"includedIds":[%d],"seen":%s}`, p.ID, included)
+	linen := fmt.Sprintf(`{"specs":[{"id":%d,"text":"Linen"}],"seen":%s}`, spec.ID, specs)
+	b.want(200, "PATCH", picks, onlyTee)
+	b.want(200, "PATCH", tee, linen)
+
+	// By now they are other products, and another material.
+	b.want(409, "PATCH", picks, onlyTee)
+	b.want(409, "PATCH", tee, linen)
+}

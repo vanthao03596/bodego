@@ -247,7 +247,17 @@ func TestDraftTransfer(t *testing.T) {
 	}
 	b.want(200, "PATCH", path, edit(from+`"draft":true,"reference":"T"`, 4))
 	stock(t, b, item, main.ID, [4]int64{10, 0, 0, 0})
-	b.want(200, "PATCH", path, edit(from+`"reference":"T"`, 4)).decode(t, &tr)
+
+	// Someone else saves while it's open here.
+	seen := `,"seen":` + opened(t, b, path, "reference", "lines")
+	b.want(200, "PATCH", path, edit(from+`"draft":true,"reference":"T"`, 8))
+	b.want(409, "PATCH", path, edit(from+`"reference":"T"`+seen, 4))
+	b.want(200, "GET", path, "").decode(t, &tr)
+	if tr.Status != "draft" || tr.Quantity != 8 {
+		t.Errorf("after someone else saved: %+v", tr)
+	}
+
+	b.want(200, "PATCH", path, edit(from+`"reference":"T","seen":`+opened(t, b, path, "reference", "lines"), 4)).decode(t, &tr)
 	if tr.Status != "in_transit" || tr.Lines[0].Remaining != 4 {
 		t.Errorf("sent: %+v", tr)
 	}

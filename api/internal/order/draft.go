@@ -197,8 +197,9 @@ func (h handlers) quote(ctx context.Context, cart string, res *pricing.Result, u
 		row := QuoteLine{UnitPrice: line.UnitPrice}
 		if err := h.pool.QueryRow(ctx, `
 			SELECT l.variant_id, CASE WHEN i.tracked AND NOT v.oversell THEN
-			  greatest(0, (SELECT coalesce(max(s.available), 0) FROM stock_level s WHERE s.inventory_item_id = i.id)) END
-			FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id WHERE l.id = $1`,
+			  greatest(0, (SELECT coalesce(max(s.available), 0) FROM stock_level s
+			    WHERE s.inventory_item_id = i.id AND (c.pickup_location_id IS NULL OR s.location_id = c.pickup_location_id))) END
+			FROM cart_line l JOIN cart c ON c.id = l.cart_id JOIN product_variant v ON v.id = l.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id WHERE l.id = $1`,
 			line.CartLineID).Scan(&row.VariantID, &row.Available); err != nil {
 			return out, err
 		}

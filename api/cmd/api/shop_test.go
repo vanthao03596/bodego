@@ -251,7 +251,7 @@ func TestDraftStock(t *testing.T) {
 		t.Errorf("11 of 10: %+v", q)
 	}
 	var second ref
-	b.want(201, "POST", "/v1/locations", `{"name":"Second","priority":2}`).decode(t, &second)
+	b.want(201, "POST", "/v1/locations", `{"name":"Second","priority":2,"pickup":true}`).decode(t, &second)
 	for i, delta := range []int{4, 3} {
 		b.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/adjustments", p.Variants[i].InventoryItemID),
 			fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":%d,"reason":"received"}`, uuid.New(), second.ID, delta))
@@ -264,6 +264,12 @@ func TestDraftStock(t *testing.T) {
 	}
 	if q := quote(5, 3); q.InStock || *q.Lines[0].Available != 10 || *q.Lines[1].Available != 3 {
 		t.Errorf("in two places: %+v", q)
+	}
+	// Only what's there can be collected there.
+	var q quoteBody
+	b.want(200, "PUT", path, fmt.Sprintf(`{"paymentMethod":"cash","pickupLocationId":%d,"lines":[{"variantId":%d,"quantity":5}]}`, second.ID, p.Variants[0].ID)).decode(t, &q)
+	if q.InStock || *q.Lines[0].Available != 4 {
+		t.Errorf("5 of 4 at the counter: %+v", q)
 	}
 }
 

@@ -423,3 +423,17 @@ func TestPayingOnline(t *testing.T) {
 	}
 	b.want(409, "POST", path+"/payment-link", "")
 }
+
+// The panel asks for a hundred and has to choose from all of them.
+func TestMoreThanAHundredCategories(t *testing.T) {
+	app := newTestApp(t)
+	b := app.login(t, "alice")
+	if _, err := app.pool.Exec(t.Context(), `INSERT INTO category (name) SELECT 'Danh mục ' || n FROM generate_series(1, 101) n`); err != nil {
+		t.Fatal(err)
+	}
+	var page struct{ Items []ref }
+	b.want(200, "GET", "/v1/categories?pageSize=100", "").decode(t, &page)
+	if len(page.Items) != 101 {
+		t.Errorf("%d of 101 categories", len(page.Items))
+	}
+}

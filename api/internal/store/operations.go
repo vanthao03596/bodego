@@ -349,9 +349,11 @@ func (s *Store) CreateTransfer(ctx context.Context, key string, t Transfer, acto
 }
 
 // ChangeTransfer ghi lại toàn bộ một phiếu nháp, và gửi hàng đi nếu t.Draft = false.
-func (s *Store) ChangeTransfer(ctx context.Context, id int64, t Transfer, actorID int64) error {
-	return s.do(ctx, `SELECT change_transfer($1, nullif($2::bigint, 0), $3, $4, nullif($5, '')::date, $6::jsonb, nullif($7::bigint, 0), nullif($8::bigint, 0), $9)`,
+// Nhận tx vì trước đó phải xem phiếu còn như lúc người gửi mở nó không.
+func (s *Store) ChangeTransfer(ctx context.Context, tx pgx.Tx, id int64, t Transfer, actorID int64) error {
+	_, err := tx.Exec(ctx, `SELECT change_transfer($1, nullif($2::bigint, 0), $3, $4, nullif($5, '')::date, $6::jsonb, nullif($7::bigint, 0), nullif($8::bigint, 0), $9)`,
 		id, t.FromLocationID, t.ToLocationID, t.Reference, t.ExpectedOn, list(t.Items), actorID, t.SupplierID, t.Draft)
+	return businessError(err)
 }
 
 // DeleteTransfer xoá phiếu nháp. Phiếu đã gửi thì ở lại vì sổ kho trỏ tới nó.

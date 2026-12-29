@@ -151,8 +151,11 @@ type Product struct {
 	Related      []Card      `json:"related" nullable:"false" db:"-" doc:"Popular ones from other categories."`
 }
 
-// slug is a category's name in an address: "Váy đầm" is vay-dam.
-const slug = `trim(both '-' from regexp_replace(search_text(c.name), '[^a-z0-9]+', '-', 'g'))`
+// categories are all of them, with their address: "Váy đầm" is vay-dam. Another one with the same letters, or one
+// without any, such as 日本, has its ID in it.
+const categories = `(SELECT id, name, own, CASE WHEN bare = '' OR row_number() OVER (PARTITION BY bare ORDER BY id) > 1 THEN own ELSE bare END AS slug
+	FROM (SELECT id, name, bare, concat_ws('-', nullif(bare, ''), id) AS own
+	      FROM (SELECT id, name, trim(both '-' from regexp_replace(search_text(name), '[^a-z0-9]+', '-', 'g')) AS bare FROM category) x) x)`
 
 // specGroups are the specs of product "p", in the order of its category's template. What the
 // template doesn't have comes last, and then what only this product has.
@@ -250,8 +253,8 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 	out.Language, out.Locale, out.Currency, out.CurrencyDigits = m.language, here.Locale, m.currency, country.Digits(m.currency)
 	args := pgx.NamedArgs{"channel": m.channel, "currency": m.currency}
 	if out.Categories, err = rest.Rows[Place](ctx, s.pool, `WITH card AS (`+cards+`)
-		SELECT `+slug+` AS slug, c.name AS title, (SELECT image_id FROM card WHERE category_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
-		FROM category c WHERE EXISTS (SELECT 1 FROM card WHERE category_id = c.id) ORDER BY c.id`, args); err != nil {
+		SELECT c.slug, c.name AS title, (SELECT image_id FROM card WHERE category_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
+		FROM `+categories+` c WHERE EXISTS (SELECT 1 FROM card WHERE category_id = c.id) ORDER BY c.id`, args); err != nil {
 		return out, err
 	}
 	if out.Collections, err = rest.Rows[Place](ctx, s.pool, `WITH card AS (`+cards+`)
@@ -299,7 +302,8 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 		SELECT 1 FROM product_translation x WHERE x.product_id = t.id AND x.language = @language AND strpos(search_text(x.title), search_text(@q)) > 0))`
 	switch {
 	case in.Category != "":
-		err = s.pool.QueryRow(ctx, `SELECT c.id, c.name FROM category c WHERE `+slug+` = $1 ORDER BY c.id LIMIT 1`, in.Category).Scan(&place, &out.Title)
+		// Its address with the ID goes on working when it could do without.
+		err = s.pool.QueryRow(ctx, `SELECT id, name FROM `+categories+` c WHERE $1 IN (slug, own) ORDER BY slug = $1 DESC, id LIMIT 1`, in.Category).Scan(&place, &out.Title)
 		where += ` AND category_id = @place`
 	case in.Collection != "":
 		err = s.pool.QueryRow(ctx, `SELECT id, title FROM collection WHERE handle = $1`, in.Collection).Scan(&place, &out.Title)
@@ -381,7 +385,7 @@ func (s *service) product(ctx context.Context, handle string) (Product, error) {
 	}
 	args := pgx.NamedArgs{"channel": m.channel, "currency": m.currency, "handle": handle, "most": maxQuantity}
 	out, err := rest.Row[Product](ctx, s.pool, `
-		SELECT p.id, p.handle, p.title, p.description, c.name AS category, `+slug+` AS category_slug,
+		SELECT p.id, p.handle, p.title, p.description, c.name AS category, c.slug AS category_slug,
 		  (SELECT coalesce(json_agg(json_build_object('id', image_id, 'alt', alt) ORDER BY position), '[]') FROM product_image WHERE product_id = p.id) AS images,
 		  (SELECT coalesce(json_agg(json_build_object('name', o.name, 'label', o.name, 'display', o.display, 'values', (
 		     SELECT json_agg(json_build_object('name', x.name, 'label', x.name, 'hex', k.hex, 'hex2', k.hex2) ORDER BY x.position, x.id)
@@ -394,7 +398,7 @@ func (s *service) product(ctx context.Context, handle string) (Product, error) {
 		   FROM (SELECT v.id, v.position, v.compare_at_price, v.image_id, variant_price(v.id, 1, @currency, @channel, NULL) AS price, `+available+` AS available
 		         FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE v.product_id = p.id) v WHERE v.price IS NOT NULL) AS variants,
 		  `+specGroups+` AS specs
-		FROM product p LEFT JOIN category c ON c.id = p.category_id
+		FROM product p LEFT JOIN `+categories+` c ON c.id = p.category_id
 		WHERE p.handle = @handle AND p.status = 'active' AND on_channel(p.id, @channel)`, args)
 	if err != nil {
 		return out, err

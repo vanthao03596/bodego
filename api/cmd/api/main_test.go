@@ -340,6 +340,26 @@ func TestOnlyInvitedPeopleGetIn(t *testing.T) {
 	alice.want(200, "PATCH", path, `{"status":"active"}`)
 	bob.want(401, "GET", "/v1/me", "")
 	app.login(t, "bob").want(200, "GET", "/v1/me", "")
+
+	// So does being invited again.
+	alice.want(200, "PATCH", path, `{"status":"disabled"}`)
+	alice.want(200, "PATCH", path, `{"status":"invited"}`)
+	app.login(t, "bob").want(200, "GET", "/v1/me", "")
+	alice.want(200, "GET", path, "").decode(t, &me)
+	if me.Status != "active" || me.Name != "Bob" { // The provider calls him "bob".
+		t.Errorf("after coming back: %+v", me)
+	}
+}
+
+func TestMicrosoftEntraSaysInItsOwnWayThatAnEmailIsVerified(t *testing.T) {
+	app := newTestApp(t)
+	app.idp.LoginAs("alice")
+	for _, claim := range []any{nil, false, "0"} {
+		app.idp.Override(map[string]any{"email_verified": nil, "xms_edov": claim})
+		app.browser(t).wantLoginError("/auth/login", "no_access")
+	}
+	app.idp.Override(map[string]any{"email_verified": nil, "xms_edov": true})
+	app.login(t, "alice").want(200, "GET", "/v1/me", "")
 }
 
 // staff adds someone with a new role that lets them do only this, and signs them in.
