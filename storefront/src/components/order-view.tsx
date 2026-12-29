@@ -183,6 +183,16 @@ export function OrderTimeline({ order }: { order: Order }) {
                     .join(', ')}
                 </span>
               )}
+              {parcel.trackingUrl && (
+                <a
+                  className="flex min-h-11 w-fit items-center font-medium text-foreground underline underline-offset-2"
+                  href={parcel.trackingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {m.order_follow_parcel()}
+                </a>
+              )}
             </Event>
           ))}
           <Event title={m.order_delivered()} done={delivered(order)} last>

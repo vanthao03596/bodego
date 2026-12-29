@@ -143,6 +143,8 @@ it('names the places that a price of delivery is for', async () => {
   api.on['GET /v1/shipping-zones'] = () => page([{ ...zone, regions }])
   await openApp('/shipping')
   expect(await screen.findByText('California, Ontario (Canada), Việt Nam')).toBeDefined()
+  // It only delivers in Vietnam.
+  expect(screen.queryByText('Giao Hàng Nhanh (GHN)')).toBeNull()
 })
 
 it('names the states of orders', async () => {

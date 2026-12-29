@@ -37,6 +37,7 @@ interface RecordPickerProps {
   /** Like `create`, for something that is only a name, so there's no dialog. */
   add?: { noun: Noun; onAdd: (name: string) => void }
   error?: string
+  hint?: string
   className?: string
   name?: string
   ref?: Ref<HTMLInputElement>
@@ -54,6 +55,7 @@ export function RecordPicker({
   create,
   add,
   error,
+  hint,
   className,
   name,
   ref,
@@ -64,7 +66,7 @@ export function RecordPicker({
   const nameOf = (id: string) => options.find((option) => String(option.id) === id)?.name ?? ''
 
   return (
-    <LabelledField label={label} error={error} className={className}>
+    <LabelledField label={label} error={error} hint={hint} className={className}>
       <Combobox
         value={value === null ? null : String(value)}
         onValueChange={(id) => onValueChange(id === null ? null : Number(id))}
@@ -181,7 +183,10 @@ export function FormRecordPicker<
   name,
   ...props
 }: FormFieldProps<TValues, TName, TOutput> &
-  Pick<RecordPickerProps, 'label' | 'options' | 'emptyLabel' | 'create' | 'error' | 'className'>) {
+  Pick<
+    RecordPickerProps,
+    'label' | 'options' | 'emptyLabel' | 'create' | 'error' | 'hint' | 'className'
+  >) {
   const { field } = useController({ control, name })
   const { onChange, value, ...rest } = field
   return (

@@ -42,12 +42,14 @@ import { OrderItems, unshipped } from './-components/order-items'
 import { PackingSlips } from '../../../features/orders/packing-slips'
 import { PaymentLinkButton } from './-components/payment-link'
 import { neighbours } from '../../../features/orders/queue'
+import { ghnOptionsQuery } from '../../../features/ghn/api'
 import { usePermissions } from '../../../lib/auth/auth'
+import { allows } from '../../../lib/auth/session'
 import type { Permission } from '../../../lib/auth/permissions'
 import { formatDate, formatDateTime, taxName } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { formatPhone } from '../../../lib/phone'
-import { loadQuery } from '../../../lib/route-loading'
+import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
 import { errorMessage } from '../../../lib/utils'
 import { languageLabels } from '../../../features/regional/api'
@@ -57,7 +59,13 @@ import { m } from '../../../lib/text'
 export const Route = createFileRoute('/_app/orders_/$orderId')({
   params: idParam('orderId'),
   context: ({ params }) => ({ orderQuery: ordersResource.queries.detail(params.orderId) }),
-  loader: ({ context }) => loadQuery(context.queryClient, context.orderQuery),
+  loader: ({ context: { queryClient, auth, orderQuery }, params }) => {
+    // For the dialogs, which would change under someone's hands if they had to wait for it.
+    if (allows(auth.getUser(), 'orders.ship')) {
+      deferQuery(queryClient, ghnOptionsQuery(params.orderId))
+    }
+    return loadQuery(queryClient, orderQuery)
+  },
   head: ({ loaderData }) => ({
     meta: [{ title: pageTitle(loaderData?.number ?? m.order(), m.orders()) }],
   }),

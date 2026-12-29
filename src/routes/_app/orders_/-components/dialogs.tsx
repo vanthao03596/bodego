@@ -27,6 +27,7 @@ import {
 import { lineName } from '../../../../features/orders/draft'
 import type { CancelReason, Gateway, Order } from '../../../../features/orders/model'
 import { m } from '../../../../lib/text'
+import { useCarrier } from './carrier'
 
 /*
  * One dialog per thing that can be done to an order. They only collect the
@@ -88,32 +89,6 @@ export function PayDialog({ order, onClose }: DialogProps) {
   )
 }
 
-/** Who carries a parcel and its number there, with their two fields. */
-function useTracking(initialCarrier: string | (() => string), initialNumber: string) {
-  const [carrier, setCarrier] = useState(initialCarrier)
-  const [trackingNumber, setTrackingNumber] = useState(initialNumber)
-  return {
-    tracking: { carrier: carrier.trim(), trackingNumber: trackingNumber.trim() },
-    trackingFields: (
-      <>
-        <TextField
-          label={m.orders_carrier()}
-          maxLength={100}
-          value={carrier}
-          onChange={(event) => setCarrier(event.target.value)}
-        />
-        <TextField
-          label={m.orders_tracking_number()}
-          autoComplete="off"
-          maxLength={100}
-          value={trackingNumber}
-          onChange={(event) => setTrackingNumber(event.target.value)}
-        />
-      </>
-    ),
-  }
-}
-
 export function ShipDialog({
   order,
   shipment,
@@ -131,9 +106,34 @@ export function ShipDialog({
       })),
     'all',
   )
-  const { tracking, trackingFields } = useTracking(lastCarrier, '')
   const ship = useMutation(orderActions.ship(order.id))
   const delivered = shipment.deliveryMethod === 'shipping'
+  const items = quantities.picked.map(({ row, quantity }) => ({
+    fulfillmentOrderLineId: row.key,
+    quantity,
+  }))
+  const carrier = useCarrier({
+    order,
+    locationId: delivered ? shipment.locationId : null,
+    contents: { fulfillmentOrderId: shipment.id, items },
+    lines: quantities.picked.map(({ row, quantity }) => ({
+      lineId: shipment.lines.find(({ id }) => id === row.key)?.lineId,
+      quantity,
+    })),
+    initial: { carrier: lastCarrier(), trackingNumber: '' },
+    onClose,
+    onTracking: (tracking) =>
+      ship.mutate(
+        { key, fulfillmentOrderId: shipment.id, items, ...tracking },
+        {
+          onSuccess: () => {
+            if (delivered) rememberCarrier(tracking.carrier)
+            onClose()
+            toast.success(delivered ? m.orders_marked_as_shipped() : m.orders_marked_as_done())
+          },
+        },
+      ),
+  })
   return (
     <FormDialog
       title={
@@ -150,39 +150,22 @@ export function ShipDialog({
               count: counted(quantities.count),
               total: counted(quantities.total),
             })
-          : delivered
-            ? m.orders_mark_as_shipped()
-            : m.orders_mark_as_done()
+          : carrier.withGhn
+            ? m.ghn_make_waybill()
+            : delivered
+              ? m.orders_mark_as_shipped()
+              : m.orders_mark_as_done()
       }
       wide
-      pending={ship.isPending}
-      error={ship.error}
-      disabled={quantities.picked.length === 0}
-      onSubmit={() =>
-        ship.mutate(
-          {
-            key,
-            fulfillmentOrderId: shipment.id,
-            items: quantities.picked.map(({ row, quantity }) => ({
-              fulfillmentOrderLineId: row.key,
-              quantity,
-            })),
-            ...(delivered ? tracking : { carrier: '', trackingNumber: '' }),
-          },
-          {
-            onSuccess: () => {
-              if (delivered) rememberCarrier(tracking.carrier)
-              onClose()
-              toast.success(delivered ? m.orders_marked_as_shipped() : m.orders_marked_as_done())
-            },
-          },
-        )
-      }
+      pending={ship.isPending || carrier.pending}
+      error={carrier.withGhn ? carrier.error : ship.error}
+      disabled={items.length === 0 || carrier.blocked}
+      onSubmit={carrier.submit}
       onClose={onClose}
     >
       <ScanField quantities={quantities} />
       <Quantities quantities={quantities} />
-      {delivered && <div className="grid gap-4 sm:grid-cols-2">{trackingFields}</div>}
+      {delivered && carrier.fields}
     </FormDialog>
   )
 }
@@ -239,21 +222,33 @@ export function TrackingDialog({
   parcel,
   onClose,
 }: DialogProps & { parcel: Order['fulfillments'][number] }) {
-  const { tracking, trackingFields } = useTracking(
-    parcel.carrier ?? '',
-    parcel.trackingNumber ?? '',
-  )
   const save = useMutation(updateTracking(order.id, parcel.id))
+  const [first] = parcel.lines
+  const from = order.fulfillmentOrders.find(({ lines }) =>
+    lines.some(({ id }) => id === first.fulfillmentOrderLineId),
+  )
+  const carrier = useCarrier({
+    order,
+    // GHN only takes what hasn't arrived yet.
+    locationId: (parcel.deliveryStatus === 'in_transit' && from?.locationId) || null,
+    contents: { fulfillmentId: parcel.id },
+    lines: parcel.lines,
+    initial: { carrier: parcel.carrier ?? '', trackingNumber: parcel.trackingNumber ?? '' },
+    onClose,
+    onTracking: (tracking) => save.mutate(tracking, closeWith(onClose, m.orders_saved_tracking())),
+  })
   return (
     <FormDialog
       title={m.orders_tracking_of({ name: parcel.name })}
-      submitLabel={m.save()}
-      pending={save.isPending}
-      error={save.error}
-      onSubmit={() => save.mutate(tracking, closeWith(onClose, m.orders_saved_tracking()))}
+      submitLabel={carrier.withGhn ? m.ghn_make_waybill() : m.save()}
+      wide
+      pending={save.isPending || carrier.pending}
+      error={carrier.withGhn ? carrier.error : save.error}
+      disabled={carrier.blocked}
+      onSubmit={carrier.submit}
       onClose={onClose}
     >
-      {trackingFields}
+      {carrier.fields}
     </FormDialog>
   )
 }

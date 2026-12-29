@@ -374,6 +374,7 @@
   "order_sent_parcel": "Parcel {number} sent",
   "order_sent": "Sent",
   "order_tracking": "tracking number {number}",
+  "order_follow_parcel": "See where the parcel is",
   "order_delivered": "Delivered",
   "order_pay_on_delivery": "Pay {amount} when it arrives",
   "order_done": ", done",

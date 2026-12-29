@@ -273,6 +273,7 @@
   "order_sent_parcel": "Đã gửi kiện {number}",
   "order_sent": "Đã gửi hàng",
   "order_tracking": "mã vận đơn {number}",
+  "order_follow_parcel": "Xem kiện hàng đang ở đâu",
   "order_delivered": "Đã giao",
   "order_pay_on_delivery": "Trả {amount} khi nhận",
   "order_done": ", xong",
