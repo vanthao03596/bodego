@@ -266,7 +266,9 @@ export async function openApp(path: string, language?: Language) {
       window.removeEventListener(type, listener, options)
     }
     listen.mockRestore()
-    if (language) vi.resetModules() // The next file would get them, with the words of this language.
+    // The next file would get both, and with them this language.
+    localStorage.clear()
+    if (language) vi.resetModules()
   })
 
   render(<RouterProvider router={router} />)
