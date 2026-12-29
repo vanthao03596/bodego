@@ -7,7 +7,7 @@ import {
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { ClipboardEvent, FocusEvent, FormEvent, Ref } from 'react'
 import { useController } from 'react-hook-form'
-import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form'
+import type { FieldPathByValue, FieldValues } from 'react-hook-form'
 
 import {
   boxValue,
@@ -24,7 +24,7 @@ import type { NumberKind } from '../lib/numbers'
 import { shopRegion } from '../lib/region'
 import { cn } from '../lib/utils'
 import { LabelledField } from './form-fields'
-import type { FieldProps } from './form-fields'
+import type { FieldProps, FormFieldProps } from './form-fields'
 
 /** Past this a number isn't exact anymore. The API counts amounts in the smallest unit. */
 const largest = (kind: NumberKind) => 1e15 / (kind === 'money' ? 10 ** moneyDigits() : 1)
@@ -215,7 +215,7 @@ export function NumberInput({
   )
 }
 
-type NumberFieldProps = Omit<NumberInputProps, 'invalid' | 'className'> & FieldProps
+type NumberFieldProps = Omit<NumberInputProps, 'invalid' | 'className' | 'onFocus'> & FieldProps
 
 export function NumberField({ label, error, hint, className, ...props }: NumberFieldProps) {
   const { kind = 'whole', value } = props
@@ -232,10 +232,7 @@ export function NumberField({ label, error, hint, className, ...props }: NumberF
     >
       <NumberInput
         {...props}
-        onFocus={(event) => {
-          setFocused(true)
-          props.onFocus?.(event)
-        }}
+        onFocus={() => setFocused(true)}
         onBlur={() => {
           setFocused(false)
           props.onBlur?.()
@@ -245,25 +242,17 @@ export function NumberField({ label, error, hint, className, ...props }: NumberF
   )
 }
 
-interface FormProps<
-  TValues extends FieldValues,
-  TName extends FieldPathByValue<TValues, string>,
-  TOutput,
-> {
-  control: Control<TValues, unknown, TOutput>
-  name: TName
-}
-
 function useNumber<
   TValues extends FieldValues,
   TName extends FieldPathByValue<TValues, string>,
   TOutput,
->({ control, name }: FormProps<TValues, TName, TOutput>) {
-  const { value, onChange, onBlur, ref } = useController({ control, name }).field
-  return { value, onValueChange: onChange, onBlur, ref }
+>({ control, name }: FormFieldProps<TValues, TName, TOutput>) {
+  const { field, fieldState } = useController({ control, name })
+  const { value, onChange, onBlur, ref } = field
+  return { box: { value, onValueChange: onChange, onBlur, ref }, error: fieldState.error?.message }
 }
 
-type Controlled = 'value' | 'onValueChange' | 'onBlur' | 'ref'
+type Controlled = 'value' | 'onValueChange' | 'onBlur' | 'ref' | 'error'
 
 /** `NumberInput` for a number in a form. */
 export function FormNumberInput<
@@ -274,8 +263,8 @@ export function FormNumberInput<
   control,
   name,
   ...props
-}: FormProps<TValues, TName, TOutput> & Omit<NumberInputProps, Controlled>) {
-  return <NumberInput {...useNumber({ control, name })} {...props} />
+}: FormFieldProps<TValues, TName, TOutput> & Omit<NumberInputProps, Controlled>) {
+  return <NumberInput {...useNumber({ control, name }).box} {...props} />
 }
 
 /** `NumberField` for a number in a form. */
@@ -287,6 +276,7 @@ export function FormNumberField<
   control,
   name,
   ...props
-}: FormProps<TValues, TName, TOutput> & Omit<NumberFieldProps, Controlled>) {
-  return <NumberField {...useNumber({ control, name })} {...props} />
+}: FormFieldProps<TValues, TName, TOutput> & Omit<NumberFieldProps, Controlled>) {
+  const { box, error } = useNumber({ control, name })
+  return <NumberField error={error} {...box} {...props} />
 }

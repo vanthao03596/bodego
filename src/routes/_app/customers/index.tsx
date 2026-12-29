@@ -28,7 +28,6 @@ function CustomersResults() {
       caption={t('Khách hàng')}
       noun={t('khách hàng // noun')}
       columns={columns}
-      rowKey={(row) => row.id}
       sort={{ sort, dir }}
     />
   )

@@ -3,7 +3,12 @@ import { useRef } from 'react'
 import { Controller, useWatch } from 'react-hook-form'
 
 import { FormDialog } from '../../components/form-dialog'
-import { ChoiceField, FormCheckboxField, TextField } from '../../components/form-fields'
+import {
+  ErrorText,
+  FormCheckboxField,
+  FormChoiceField,
+  TextField,
+} from '../../components/form-fields'
 import { Input } from '../../components/input'
 import type { QuickCreate } from '../../components/quick-create'
 import { Sortable } from '../../components/sortable'
@@ -94,19 +99,13 @@ export function SpecDialog({ spec, text = '', onClose, onSaved }: SpecDialogProp
         {...register('name')}
       />
       <div className="grid items-start gap-4 sm:grid-cols-2">
-        <Controller
+        <FormChoiceField
+          label={t('Cách nhập')}
+          options={specTypes}
+          labels={specTypeLabels}
+          error={errors.type?.message}
           control={control}
           name="type"
-          render={({ field: { onChange, ...field } }) => (
-            <ChoiceField
-              label={t('Cách nhập')}
-              options={specTypes}
-              labels={specTypeLabels}
-              error={errors.type?.message}
-              onValueChange={onChange}
-              {...field}
-            />
-          )}
         />
         {type === 'number' && (
           <TextField
@@ -146,11 +145,7 @@ export function SpecDialog({ spec, text = '', onClose, onSaved }: SpecDialogProp
           hint={t('Hiện trong bộ lọc của trang bán hàng khi có sản phẩm đã điền.')}
         />
       )}
-      {errors.values?.message && (
-        <p role="alert" className="text-xs text-danger">
-          {errors.values.message}
-        </p>
-      )}
+      <ErrorText>{errors.values?.message}</ErrorText>
     </FormDialog>
   )
 }

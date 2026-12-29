@@ -6,8 +6,9 @@ import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
 import { DataTable } from '../../../components/data-table'
 import type { Column } from '../../../components/data-table'
-import { AreaLink, ButtonLink } from '../../../components/links'
+import { AreaLink, BackLink, ButtonLink } from '../../../components/links'
 import { DeleteButton, RecordHeader, RecordPending } from '../../../components/record'
+import { Row, Rows } from '../../../components/rows'
 import { toast } from '../../../components/toaster'
 import { Badge, Card, CardHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -29,16 +30,13 @@ import { formatCount, formatDateTime, formatDayLong, taxName } from '../../../li
 import { formatMoney } from '../../../lib/money'
 import { percentText } from '../../../lib/numbers'
 import { loadQuery } from '../../../lib/route-loading'
-import { parseIdParam } from '../../../lib/routing'
+import { idParam } from '../../../lib/routing'
 import { DetailsDialog } from './-components/details-dialog'
 import { PurchaseOrderForm } from './-components/purchase-order-form'
 import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/purchase-orders_/$orderId')({
-  params: {
-    parse: ({ orderId }) => ({ orderId: parseIdParam(orderId) }),
-    stringify: ({ orderId }) => ({ orderId: String(orderId) }),
-  },
+  params: idParam('orderId'),
   context: ({ params }) => ({ recordQuery: purchaseOrdersResource.queries.detail(params.orderId) }),
   loader: async ({ context }) => {
     const [order] = await Promise.all([
@@ -63,17 +61,12 @@ export const Route = createFileRoute('/_app/purchase-orders_/$orderId')({
   component: PurchaseOrderPage,
 })
 
-const back = (
-  <ButtonLink to="/purchase-orders" variant="ghost" size="sm" className="flush-l">
-    {t('Tất cả đơn nhập')}
-  </ButtonLink>
-)
+const back = <BackLink to="/purchase-orders">{t('Tất cả đơn nhập')}</BackLink>
 
 function PurchaseOrderPage() {
   const { recordQuery } = Route.useRouteContext()
   const { data: order } = useSuspenseQuery(recordQuery)
   return order.status === 'draft' ? (
-    // Another order is another form.
     <DraftPage key={order.id} order={order} />
   ) : (
     <OrderedPage key={order.id} order={order} />
@@ -316,35 +309,27 @@ function Details({ order }: { order: PurchaseOrder }) {
 }
 
 function TotalsCard({ order }: { order: PurchaseOrder }) {
-  const rows = [
-    [t('Tiền hàng ({count} món)', { count: formatCount(order.quantity) }), order.goods],
-    ...(order.taxIncluded ? [] : ([[taxName(), order.tax]] as const)),
-    ...order.charges.map(
-      ({ kind, amount }) =>
-        [chargeKindLabels[kind], kind === 'discount' ? -amount : amount] as const,
-    ),
-  ] as const
   return (
     <Card>
       <CardHeader title={t('Tổng tiền')} />
-      <dl className="grid gap-2 px-card pt-3 pb-card text-sm tabular-nums">
-        {rows.map(([label, amount], index) => (
-          <div key={index} className="flex justify-between gap-4">
-            <dt>{label}</dt>
-            <dd>{formatMoney(amount)}</dd>
-          </div>
+      <Rows>
+        <Row
+          label={t('Tiền hàng ({count} món)', { count: formatCount(order.quantity) })}
+          value={formatMoney(order.goods)}
+        />
+        {!order.taxIncluded && <Row label={taxName()} value={formatMoney(order.tax)} />}
+        {order.charges.map(({ kind, amount }, index) => (
+          <Row
+            key={index}
+            label={chargeKindLabels[kind]}
+            value={formatMoney(kind === 'discount' ? -amount : amount)}
+          />
         ))}
-        <div className="flex justify-between gap-4 text-base font-semibold">
-          <dt>{t('Tổng cộng')}</dt>
-          <dd>{formatMoney(order.total)}</dd>
-        </div>
+        <Row label={t('Tổng cộng')} value={formatMoney(order.total)} strong className="text-base" />
         {order.taxIncluded && order.tax > 0 && (
-          <div className="flex justify-between gap-4">
-            <dt>{t('Trong đó {tax}', { tax: taxName() })}</dt>
-            <dd>{formatMoney(order.tax)}</dd>
-          </div>
+          <Row label={t('Trong đó {tax}', { tax: taxName() })} value={formatMoney(order.tax)} />
         )}
-      </dl>
+      </Rows>
     </Card>
   )
 }

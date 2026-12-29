@@ -4,7 +4,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { FormDialog } from '../../components/form-dialog'
 import { FormCheckboxField, TextField } from '../../components/form-fields'
 import { FormNumberField } from '../../components/number-input'
-import { SimpleList } from '../../components/simple-list'
+import { SimpleList, nameColumn } from '../../components/simple-list'
 import { toast } from '../../components/toaster'
 import { ListSkeleton } from '../../components/ui'
 import { pageTitle } from '../../config/app'
@@ -34,11 +34,7 @@ function LocationsPage() {
       noun={t('địa điểm // noun')}
       rows={data.items}
       columns={[
-        {
-          id: 'name',
-          header: t('Tên'),
-          cell: ({ name }) => <span className="font-medium">{name}</span>,
-        },
+        nameColumn,
         {
           id: 'pickup',
           header: t('Nhận tại chỗ'),
@@ -99,7 +95,6 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
       <FormNumberField
         label={t('Thứ tự')}
         hint={t('Số nhỏ hơn được giao trước.')}
-        error={errors.priority?.message}
         control={control}
         name="priority"
       />

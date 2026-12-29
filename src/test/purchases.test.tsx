@@ -5,16 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { PurchaseItem, PurchaseOrder } from '../features/purchase-orders/model'
 import { blankSupplier } from '../features/suppliers/model'
 import type { Supplier } from '../features/suppliers/model'
-import { choose, fakeApi, openApp, staff } from './app'
-
-const page = (items: Array<unknown>) => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: 100,
-  pageCount: Math.min(1, items.length),
-})
-const button = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name })
+import { button, choose, fakeApi, openApp, page, staff } from './app'
 
 const supplier: Supplier = {
   ...blankSupplier,
@@ -62,8 +53,6 @@ const order: PurchaseOrder = {
   taxInCost: false,
   quantity: 10,
   received: 0,
-  rejected: 0,
-  cancelled: 0,
   goods: 800_000,
   tax: 64_000,
   total: 914_000,
@@ -94,8 +83,6 @@ const order: PurchaseOrder = {
 }
 
 let api: ReturnType<typeof fakeApi>
-const sent = (verb: string) =>
-  api.requests.filter(({ method }) => method === verb).map(({ body }) => body)
 beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace', 'editor')
@@ -141,10 +128,10 @@ describe('A purchase order', () => {
     await user.click(await button('Đặt hàng'))
     const dialog = within(await screen.findByRole('alertdialog', { name: 'Đặt đơn nhập này?' }))
     dialog.getByText(/^11 món sẽ được tính là hàng đang về Shop\./)
-    expect(sent('POST')).toEqual([])
+    expect(api.sent('POST')).toEqual([])
     await user.click(dialog.getByRole('button', { name: 'Đặt hàng' }))
     await screen.findByRole('heading', { name: '#PO12' })
-    expect(sent('POST')).toEqual([
+    expect(api.sent('POST')).toEqual([
       {
         key: expect.any(String),
         supplierId: 4,
@@ -228,7 +215,7 @@ describe('A purchase order', () => {
     // Now there's something to receive.
     const receive = await screen.findByRole('link', { name: 'Nhận hàng' })
     expect(receive.getAttribute('href')).toBe('/transfers/3?receive=true')
-    const [edited, placed] = sent('PATCH')
+    const [edited, placed] = api.sent('PATCH')
     expect(edited).toEqual({ reference: 'HD-12', seen: { reference: 'HD-1' } })
     // What was on screen is what is ordered.
     expect(placed).toMatchObject({
@@ -249,7 +236,7 @@ describe('A purchase order', () => {
     await choose(user, dialog.getByLabelText('Hạn thanh toán'), 'Chưa thỏa thuận')
     await user.click(dialog.getByRole('button', { name: 'Lưu' }))
     await screen.findByText('Đã lưu #PO12.')
-    expect(sent('PATCH')).toEqual([
+    expect(api.sent('PATCH')).toEqual([
       {
         note: 'Giao buổi sáng',
         paymentTerms: null,
@@ -303,7 +290,7 @@ describe('A supplier', () => {
     expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Nhà cung cấp' }).value).toBe(
       'Hòa Bình',
     )
-    expect(sent('POST')).toMatchObject([{ name: 'Hòa Bình' }])
+    expect(api.sent('POST')).toMatchObject([{ name: 'Hòa Bình' }])
   })
 
   it('can be chosen when there are more than fit on one page', async () => {
@@ -329,6 +316,6 @@ describe('A supplier', () => {
     await user.type(await screen.findByLabelText('Số điện thoại'), '028 3811')
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText(/^Đã lưu/)
-    expect(sent('PATCH')).toEqual([{ phone: '028 3811', seen: { phone: '' } }])
+    expect(api.sent('PATCH')).toEqual([{ phone: '028 3811', seen: { phone: '' } }])
   })
 })

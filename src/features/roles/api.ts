@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { createResource } from '../../lib/crud/resource'
 import { t } from '../../lib/text'
 
-export const roleSchema = z.object({
+const roleSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   description: z.string(),

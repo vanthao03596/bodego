@@ -259,6 +259,12 @@
     input[data-slot='input']
   ) {
     height: var(--control-height);
+
+    @media (pointer: coarse) {
+      &:not(:where([data-slot='combobox-trigger'])) {
+        min-width: var(--touch-height);
+      }
+    }
   }
 
   [data-slot='input-group'] [data-slot='input'] {
@@ -299,7 +305,6 @@
 
     &::placeholder {
       color: var(--ui-muted-foreground);
-      opacity: 1;
     }
   }
 
@@ -480,34 +485,10 @@
 @layer components {
   @media (pointer: coarse) {
     :is(
-      [data-slot='button'],
       [data-slot='toggle'],
-      [data-slot='menu-trigger'],
-      [data-slot='dialog-trigger'],
-      [data-slot='dialog-close'],
-      [data-slot='alert-dialog-close'],
-      [data-slot='drawer-trigger'],
-      [data-slot='drawer-close'],
-      [data-slot='popover-trigger'],
-      [data-slot='select-trigger'],
-      [data-slot='combobox-input'],
-      [data-slot='autocomplete-input'],
-      [data-slot='number-input-control'],
-      [data-slot='number-input-decrement'],
-      [data-slot='number-input-increment'],
-      [data-slot='date-picker-input'],
-      [data-slot='date-input'],
       [data-slot='date-picker-preset'],
       [data-slot='calendar-previous'],
-      [data-slot='calendar-next'],
-      [data-slot='input-group'],
-      [data-slot='collapsible-trigger'],
-      [data-slot='pagination-previous'],
-      [data-slot='pagination-next'],
-      [data-slot='pagination-link'],
-      [data-slot='toast-action'],
-      [data-slot='file-input-trigger'],
-      input[data-slot='input']
+      [data-slot='calendar-next']
     ) {
       min-width: var(--touch-height);
       height: var(--touch-height);
@@ -532,23 +513,6 @@
 
     [data-slot='calendar-day'] {
       height: var(--touch-height);
-    }
-
-    /* Under 16px, iPhones zoom in on a field when it gets the focus. */
-    :is(input, textarea)[data-slot] {
-      font-size: 1rem;
-    }
-
-    /* The box stays small; the area around it counts too. */
-    [data-slot='checkbox'] {
-      position: relative;
-      contain: none;
-
-      &::before {
-        content: '';
-        position: absolute;
-        inset: calc((1rem - var(--touch-height)) / 2);
-      }
     }
   }
 }

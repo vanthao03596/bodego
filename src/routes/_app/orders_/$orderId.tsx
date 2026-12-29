@@ -5,9 +5,10 @@ import { useState } from 'react'
 import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../../components/icons'
-import { AreaLink, ButtonLink } from '../../../components/links'
+import { AreaLink, BackLink, ButtonLink } from '../../../components/links'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../../components/menu'
 import { RecordHeader, RecordPending } from '../../../components/record'
+import { Row, Rows } from '../../../components/rows'
 import { toast } from '../../../components/toaster'
 import { Badge, Card, CardHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -29,14 +30,12 @@ import {
 } from './-components/dialogs'
 import { ReturnCard } from './-components/return-card'
 import { ExchangeDialog, ReceiveDialog, ReturnDialog } from './-components/return-dialogs'
-import { Row, Rows } from './-components/rows'
 import {
   cancelReasonName,
   describeEvent,
   expectedGateway,
   gatewayName,
   orderOrigin,
-  transactionStatusName,
 } from '../../../features/orders/model'
 import type { Order } from '../../../features/orders/model'
 import { OrderItems, unshipped } from './-components/order-items'
@@ -49,17 +48,14 @@ import { formatDate, formatDateTime, taxName } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { formatPhone } from '../../../lib/phone'
 import { loadQuery } from '../../../lib/route-loading'
-import { parseIdParam } from '../../../lib/routing'
+import { idParam } from '../../../lib/routing'
 import { errorMessage } from '../../../lib/utils'
 import { languageLabels } from '../../../features/regional/api'
 import { shopRegion } from '../../../lib/region'
 import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/orders_/$orderId')({
-  params: {
-    parse: ({ orderId }) => ({ orderId: parseIdParam(orderId) }),
-    stringify: ({ orderId }) => ({ orderId: String(orderId) }),
-  },
+  params: idParam('orderId'),
   context: ({ params }) => ({ orderQuery: ordersResource.queries.detail(params.orderId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.orderQuery),
   head: ({ loaderData }) => ({
@@ -278,11 +274,7 @@ function OrderPage() {
   return (
     <div key={order.id} className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/orders" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả đơn hàng')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/orders">{t('Tất cả đơn hàng')}</BackLink>}
         title={order.number}
         badges={
           <span className="flex flex-wrap gap-1.5">
@@ -401,7 +393,7 @@ function PaymentCard({ order }: { order: Order }) {
               <>
                 {transaction.kind === 'refund' ? t('Đã hoàn') : t('Đã trả')}
                 {transaction.status !== 'success' &&
-                  ` (${transactionStatusName(transaction.status)})`}
+                  ` (${transaction.status === 'failure' ? t('thất bại') : transaction.status})`}
                 <span className="block text-muted-foreground">
                   {gatewayName(transaction.gateway)}, {formatDate(transaction.createdAt)}
                 </span>

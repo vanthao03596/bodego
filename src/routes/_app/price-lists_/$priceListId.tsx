@@ -2,7 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { NotFoundPanel } from '../../../components/boundaries'
-import { ButtonLink } from '../../../components/links'
+import { BackLink, ButtonLink } from '../../../components/links'
 import { DeleteButton, RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -13,14 +13,11 @@ import { toPriceListForm } from '../../../features/price-lists/model'
 import { PriceListForm } from './-components/price-list-form'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
-import { parseIdParam } from '../../../lib/routing'
+import { idParam } from '../../../lib/routing'
 import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/price-lists_/$priceListId')({
-  params: {
-    parse: ({ priceListId }) => ({ priceListId: parseIdParam(priceListId) }),
-    stringify: ({ priceListId }) => ({ priceListId: String(priceListId) }),
-  },
+  params: idParam('priceListId'),
   context: ({ params }) => ({ recordQuery: priceListsResource.queries.detail(params.priceListId) }),
   loader: async ({ context }) => {
     const [record] = await Promise.all([
@@ -54,14 +51,9 @@ function PriceListPage() {
   const name = record.name
 
   return (
-    // Another price list is another form.
     <div key={record.id} className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/price-lists" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả bảng giá')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/price-lists">{t('Tất cả bảng giá')}</BackLink>}
         title={name}
         actions={
           <DeleteButton

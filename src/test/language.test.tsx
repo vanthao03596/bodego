@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { LANGUAGE_KEY, fakeApi, openApp, staff } from './app'
+import { LANGUAGE_KEY, fakeApi, openApp, page, staff } from './app'
 
 let api: ReturnType<typeof fakeApi>
 beforeEach(() => {
@@ -35,13 +35,7 @@ describe('the language of the panel', () => {
         taxIncluded: false,
       },
     ]
-    api.on['GET /v1/categories'] = () => ({
-      items: [],
-      total: 0,
-      page: 1,
-      pageSize: 100,
-      pageCount: 1,
-    })
+    api.on['GET /v1/categories'] = () => page([])
     await openApp('/taxes', 'en')
     expect(await screen.findByText(/^In the US it's Sales tax, added when/)).toBeTruthy()
   })

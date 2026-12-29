@@ -28,13 +28,13 @@ export interface Column<TRow, TSortKey extends string = never> {
   className?: string
 }
 
-export interface SortState<TSortKey extends string> {
+interface SortState<TSortKey extends string> {
   sort: TSortKey
   dir: SortDirection
 }
 
 /** Props to spread onto the caller's `<SortLink>`. */
-export interface SortLinkProps {
+interface SortLinkProps {
   direction: SortDirection | false
   resetScroll: false
   children: ReactNode
@@ -145,6 +145,13 @@ function useScrollsSideways() {
   return { ref, scrolls }
 }
 
+const cellLook = ({ align, className }: Pick<Column<never>, 'align' | 'className'>) =>
+  cn(
+    'px-4 py-2.5 first:pl-card last:pr-card',
+    align === 'right' && 'text-right tabular-nums',
+    className,
+  )
+
 export function DataTable<TRow, TSortKey extends string = never>({
   columns,
   rows,
@@ -229,14 +236,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
             <tr className="bg-muted/50 font-semibold">
               {selection && <td aria-label={t('Tổng cộng')} />}
               {columns.map((column) => (
-                <td
-                  key={column.id}
-                  className={cn(
-                    'px-4 py-2.5 first:pl-card last:pr-card',
-                    column.align === 'right' && 'text-right tabular-nums',
-                    column.className,
-                  )}
-                >
+                <td key={column.id} className={cellLook(column)}>
                   {column.cell(summary)}
                 </td>
               ))}
@@ -260,14 +260,7 @@ export function DataTable<TRow, TSortKey extends string = never>({
                 </td>
               )}
               {columns.map((column, index) => (
-                <td
-                  key={column.id}
-                  className={cn(
-                    'px-4 py-2.5 first:pl-card last:pr-card',
-                    column.align === 'right' && 'text-right tabular-nums',
-                    column.className,
-                  )}
-                >
+                <td key={column.id} className={cellLook(column)}>
                   {peek && index === 0 ? (
                     <span className="relative inline-flex items-center">
                       {column.cell(row)}

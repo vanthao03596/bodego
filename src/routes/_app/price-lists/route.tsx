@@ -1,7 +1,6 @@
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 
-import { PlusIcon } from '../../../components/icons'
-import { ButtonLink } from '../../../components/links'
+import { AddLink } from '../../../components/links'
 import { ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -32,14 +31,7 @@ function PriceListsLayout() {
       <PageHeader
         title={t('Bảng giá')}
         description={t('Giá khác cho một số khách hoặc kênh bán hàng, ví dụ giá sỉ.')}
-        actions={
-          canEdit && (
-            <ButtonLink to="/price-lists/new" variant="primary">
-              <PlusIcon />
-              {t('Thêm bảng giá')}
-            </ButtonLink>
-          )
-        }
+        actions={canEdit && <AddLink to="/price-lists/new">{t('Thêm bảng giá')}</AddLink>}
       />
       <ListToolbar
         list="price-lists"

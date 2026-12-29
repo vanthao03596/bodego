@@ -11,12 +11,13 @@ import { FormFooter, FormSection } from '../../../../components/record'
 import { FormRecordPicker } from '../../../../components/record-picker'
 import { SearchPicker } from '../../../../components/search-picker'
 import type { SheetColumn } from '../../../../components/sheet'
-import { SheetDialog } from '../../../../components/sheet/dialog'
+import { SheetDialog, errorOf } from '../../../../components/sheet/dialog'
 import { useCan } from '../../../../lib/auth/auth'
 import { plainCount } from '../../../../lib/format'
 import { formatMoney, moneyText, requiredMoney, tidyMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import type { RecordFormProps } from '../../../../lib/use-zod-form'
 import { allChannelsQuery } from '../../../../features/channels/api'
 import { allGroupsQuery } from '../../../../features/customers/api'
 import { createGroup } from '../../../../features/customers/group-dialog'
@@ -31,8 +32,6 @@ import type {
 import { t } from '../../../../lib/text'
 
 type PriceRow = Values['prices'][number]
-const errorOf = (field: typeof requiredMoney) => (text: string) =>
-  text === '' ? undefined : field.safeParse(text).error?.issues[0].message
 const priceColumns: Array<SheetColumn<PriceRow>> = [
   {
     id: 'name',
@@ -124,21 +123,6 @@ const PriceTableRow = memo(function PriceTableRow({
   )
 })
 
-interface PriceListFormProps {
-  values: Values
-  /** The one being edited. */
-  record?: PriceList
-  submitLabel: string
-  saving: boolean
-  error: Error | null
-  onSubmit: (
-    values: PriceListInput,
-    changes: Partial<PriceListInput>,
-    reset: (saved: Values) => void,
-    opened: PriceList | undefined,
-  ) => void
-}
-
 export function PriceListForm({
   values,
   record,
@@ -146,7 +130,7 @@ export function PriceListForm({
   saving,
   error,
   onSubmit,
-}: PriceListFormProps) {
+}: RecordFormProps<Values, PriceListInput, PriceList>) {
   const { data: channels } = useSuspenseQuery(allChannelsQuery)
   const { data: groups } = useSuspenseQuery(allGroupsQuery)
   const canEdit = useCan('discounts.edit')
@@ -178,7 +162,6 @@ export function PriceListForm({
             <FormNumberField
               label={t('Thay đổi mọi giá (%)')}
               hint={t('-10 là giảm mọi giá 10%. 0 là giữ giá gốc.')}
-              error={errors.adjustmentBps?.message}
               control={control}
               name="adjustmentBps"
               kind="percent"
@@ -217,7 +200,6 @@ export function PriceListForm({
               />
               <FormNumberField
                 label={t('Ưu tiên')}
-                error={errors.assignments?.[index]?.priority?.message}
                 control={control}
                 name={`assignments.${index}.priority`}
               />

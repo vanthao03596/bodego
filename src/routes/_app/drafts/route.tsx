@@ -1,8 +1,7 @@
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { PlusIcon } from '../../../components/icons'
-import { ButtonLink, SegmentLink, SegmentedControl } from '../../../components/links'
+import { AddLink, SegmentLink, SegmentedControl } from '../../../components/links'
 import { ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -39,14 +38,7 @@ function DraftsLayout() {
             ? t('Đơn nhân viên đã tạo dở và có thể hoàn tất.')
             : t('Khách còn hàng trong giỏ và cách liên hệ.')
         }
-        actions={
-          canEdit && (
-            <ButtonLink to="/orders/new" variant="primary">
-              <PlusIcon />
-              {t('Tạo đơn hàng')}
-            </ButtonLink>
-          )
-        }
+        actions={canEdit && <AddLink to="/orders/new">{t('Tạo đơn hàng')}</AddLink>}
       />
       <SegmentedControl label={t('Nội dung hiển thị')}>
         {draftKinds.map((value) => (

@@ -129,7 +129,7 @@ INSERT INTO stock_movement (idempotency_key, location_id, inventory_item_id, sta
                             reason, reference_type, reference_id, created_at) VALUES
   -- số dư mang sang của hihi: hàng có từ trước, Shopify không hiện dòng gốc (lịch sử chỉ giữ 180 ngày).
   -- Cần dòng này để cộng sổ ra đúng số dư; ngày giờ là quy ước.
-  ('00000000-0000-0000-0000-000000000005', 2, 3, 'available', 10, 10, 'opening_balance', NULL, NULL, '2026-12-25 00:00:00+00'),
+  ('00000000-0000-0000-0000-000000000005', 2, 3, 'available', 10, 10, 'initial', NULL, NULL, '2026-12-25 00:00:00+00'),
   -- tồn ban đầu khi tạo áo
   ('00000000-0000-0000-0000-000000000001', 1, 1, 'available', 10, 10, 'initial', NULL, NULL, '2026-12-25 13:49:10+00'),
   ('00000000-0000-0000-0000-000000000001', 2, 1, 'available',  5,  5, 'initial', NULL, NULL, '2026-12-25 13:49:10+00'),
@@ -179,7 +179,6 @@ INSERT INTO payment_transaction (id, order_id, parent_id, refund_id, kind, statu
 INSERT INTO order_event (order_id, type, payload, created_at) VALUES
   (1, 'order_placed',           '{"from_draft": "#D5"}',   '2026-12-25 13:54:43+00'),
   (1, 'order_sale_success',     '{"amount": 297000}',      '2026-12-25 13:54:43+00'),
-  (1, 'order_confirmed',        '{}',                      '2026-12-25 13:54:43+00'),
   (1, 'order_return_created',   '{"return": "#1004-R1"}',  '2026-12-25 15:18:27+00'),
   (1, 'order_return_processed', '{"return": "#1004-R1"}',  '2026-12-25 15:19:00+00'),
   (1, 'order_return_closed',    '{"return": "#1004-R1"}',  '2026-12-25 15:19:01+00'),
@@ -221,7 +220,6 @@ INSERT INTO fulfillment_order (id, order_id, location_id, delivery_method) OVERR
 INSERT INTO fulfillment_order_line (id, fulfillment_order_id, order_line_id, quantity, remaining_quantity) OVERRIDING SYSTEM VALUE VALUES (3, 3, 3, 2, 2);
 INSERT INTO order_event (order_id, type, payload, created_at) VALUES
   (2, 'order_placed',       '{"cart_id": "c0000000-0000-4000-8000-000000001005"}', '2026-12-25 14:35:56+00'),
-  (2, 'order_sale_pending', '{"amount": 297000, "gateway": "cod"}',                '2026-12-25 14:35:57+00'),
   (2, 'order_sale_success', '{"amount": 297000, "gateway": "cod", "manual": true}', '2026-12-25 16:05:15+00');
 
 -- 9. ĐƠN #1006: 1 áo M, "Giao nhanh" 30.000đ, mã FREESHIP trừ đúng vào dòng phí ship

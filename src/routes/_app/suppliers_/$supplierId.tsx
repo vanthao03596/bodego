@@ -2,7 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { NotFoundPanel } from '../../../components/boundaries'
-import { ButtonLink } from '../../../components/links'
+import { BackLink, ButtonLink } from '../../../components/links'
 import { DeleteButton, RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { Badge } from '../../../components/ui'
@@ -13,15 +13,12 @@ import { toSupplierForm } from '../../../features/suppliers/model'
 import { useCan } from '../../../lib/auth/auth'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
-import { parseIdParam } from '../../../lib/routing'
+import { idParam } from '../../../lib/routing'
 import { SupplierForm } from './-components/supplier-form'
 import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/suppliers_/$supplierId')({
-  params: {
-    parse: ({ supplierId }) => ({ supplierId: parseIdParam(supplierId) }),
-    stringify: ({ supplierId }) => ({ supplierId: String(supplierId) }),
-  },
+  params: idParam('supplierId'),
   context: ({ params }) => ({ recordQuery: suppliersResource.queries.detail(params.supplierId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
   head: ({ loaderData }) => ({
@@ -47,14 +44,9 @@ function SupplierPage() {
   const { id, name, active, orderCount } = supplier
 
   return (
-    // Another supplier is another form.
     <div key={id} className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/suppliers" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả nhà cung cấp')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/suppliers">{t('Tất cả nhà cung cấp')}</BackLink>}
         title={name}
         badges={!active && <Badge>{t('Ngừng dùng')}</Badge>}
         actions={

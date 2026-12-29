@@ -2,10 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { Quote, SavedDraft } from '../features/orders/model'
+import type { SavedDraft } from '../features/orders/model'
 import type { Draft } from '../features/orders/api'
-import { openApp, problem } from './app'
-import { button, order, ordersApi, page, quote, shirt } from './orders'
+import { button, openApp, page, problem } from './app'
+import { newOrder, order, ordersApi, quote } from './orders'
 
 let api: ReturnType<typeof ordersApi>
 beforeEach(() => {
@@ -120,21 +120,14 @@ describe('drafts', () => {
 })
 
 describe('a new order', () => {
-  it('is placed with the total that was on screen', async () => {
-    const user = userEvent.setup()
-    api.on['GET /v1/variants'] = () => page([shirt])
-    // The id in the path is made by the page.
-    let placed: unknown
-    api.fallback = (method, path, body) => {
-      if (!path.startsWith('/v1/draft-orders/')) return undefined
-      if (method === 'PUT') return quote
-      placed = body
-      return order
-    }
+  const lastDraft = () => api.sent('PUT').at(-1) as Draft
 
-    const { router } = await openApp('/orders/new')
-    await user.click(await screen.findByRole('combobox', { name: 'Thêm sản phẩm' }))
-    await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
+  it('is placed with the total that was on screen', async () => {
+    const { user, router } = await newOrder(api, (_draft, path) => {
+      // The id in the path is made by the page.
+      api.on[`POST ${path}/place`] = () => order
+      return quote
+    })
     const quantity = screen.getByRole('textbox', { name: 'Số lượng Shirt, M' })
     await user.clear(quantity)
     await user.type(quantity, '2')
@@ -152,29 +145,15 @@ describe('a new order', () => {
 
     await screen.findByRole('heading', { name: '#1001' })
     expect(router.state.location.pathname).toBe('/orders/1')
-    expect(placed).toEqual({ total: 300_000 })
-    expect(api.requests.findLast(({ method }) => method === 'PUT')?.body).toMatchObject({
+    expect(api.sent('POST')).toEqual([{ total: 300_000 }])
+    expect(lastDraft()).toMatchObject({
       lines: [{ variantId: 5, quantity: 2, properties: { Note: 'For An' } }],
       address: null,
     })
   })
 
-  const start = async (answer: (draft: Draft) => Quote) => {
-    const user = userEvent.setup()
-    api.on['GET /v1/variants'] = () => page([shirt])
-    api.fallback = (method, _path, body) => (method === 'PUT' ? answer(body as Draft) : undefined)
-    await openApp('/orders/new')
-    const add = async () => {
-      await user.click(await screen.findByRole('combobox', { name: 'Thêm sản phẩm' }))
-      await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
-    }
-    await add()
-    return { user, add }
-  }
-  const lastDraft = () => api.requests.findLast(({ method }) => method === 'PUT')?.body as Draft
-
   it('counts a product that is added again, unless the first has a note', async () => {
-    const { user, add } = await start(() => quote)
+    const { user, add } = await newOrder(api)
     await add()
     expect(screen.getByLabelText('Số lượng Shirt, M')).toHaveProperty('value', '2')
     await user.click(await button('Thêm ghi chú cho Shirt, M'))
@@ -185,7 +164,7 @@ describe('a new order', () => {
   })
 
   it('says which product runs short', async () => {
-    const { user } = await start(({ lines }) => ({
+    const { user } = await newOrder(api, ({ lines }) => ({
       ...quote,
       inStock: lines[0].quantity <= 9,
     }))
@@ -198,27 +177,22 @@ describe('a new order', () => {
   })
 
   it('says at once why the API refuses it', async () => {
-    api.on['GET /v1/variants'] = () => page([shirt])
-    api.fallback = (method, path) => {
-      if (method === 'PUT') api.on[`PUT ${path}`] = () => problem(422, 'Tổng tiền quá lớn.')
-      return method === 'PUT' ? quote : undefined
-    }
-    const user = userEvent.setup()
-    await openApp('/orders/new')
-    await user.click(await screen.findByRole('combobox', { name: 'Thêm sản phẩm' }))
-    await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
+    const { user } = await newOrder(api, (_draft, path) => {
+      api.on[`PUT ${path}`] = () => problem(422, 'Tổng tiền quá lớn.')
+      return quote
+    })
     await screen.findByText(/^Đã lưu\. Bạn có thể/)
     await user.type(screen.getByLabelText('Số lượng Shirt, M'), '000')
     expect(await screen.findByText('Tổng tiền quá lớn.')).toBeTruthy()
   })
 
   it('says when no location has all the products', async () => {
-    await start(() => ({ ...quote, inStock: false }))
+    await newOrder(api, () => ({ ...quote, inStock: false }))
     expect(await screen.findByText(/Không địa điểm nào có đủ tất cả sản phẩm này/)).toBeTruthy()
   })
 
   it('starts with the cheapest delivery and follows the products until staff choose', async () => {
-    const { user } = await start(({ lines, shippingMethodId }) => {
+    const { user } = await newOrder(api, ({ lines, shippingMethodId }) => {
       const many = lines[0].quantity > 1
       return {
         ...quote,

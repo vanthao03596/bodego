@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
-import { ButtonLink } from '../../../components/links'
+import { BackLink, ButtonLink } from '../../../components/links'
 import { DeleteButton, RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -22,15 +22,12 @@ import { withSeen } from '../../../lib/crud/seen'
 import { useCan } from '../../../lib/auth/auth'
 import { formatCount } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
-import { parseIdParam } from '../../../lib/routing'
+import { idParam } from '../../../lib/routing'
 import { errorMessage } from '../../../lib/utils'
 import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/discounts_/$discountId')({
-  params: {
-    parse: ({ discountId }) => ({ discountId: parseIdParam(discountId) }),
-    stringify: ({ discountId }) => ({ discountId: String(discountId) }),
-  },
+  params: idParam('discountId'),
   context: ({ params }) => ({ recordQuery: discountsResource.queries.detail(params.discountId) }),
   loader: async ({ context }) => {
     const [record] = await Promise.all([
@@ -63,14 +60,9 @@ function DiscountPage() {
   const name = record.title
 
   return (
-    // Another discount is another form.
     <div key={record.id} className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/discounts" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả khuyến mãi')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/discounts">{t('Tất cả khuyến mãi')}</BackLink>}
         title={name}
         badges={
           <Badge tone={discountStatusTones[record.status]}>
@@ -101,7 +93,8 @@ function DiscountPage() {
         submitLabel={t('Lưu thay đổi')}
         saving={save.isPending}
         error={save.error}
-        onSubmit={(values, reset, opened) =>
+        // Always every field: what one means depends on the others.
+        onSubmit={(values, _changes, reset, opened) =>
           save.mutate(withSeen(values, opened), {
             onSuccess: (saved) => {
               reset(toDiscountForm(saved))

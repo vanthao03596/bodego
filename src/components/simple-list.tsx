@@ -30,6 +30,12 @@ interface SimpleListProps<T> {
   form: (record: T | null, onClose: () => void) => ReactNode
 }
 
+export const nameColumn: Column<{ name: string }> = {
+  id: 'name',
+  header: t('Tên'),
+  cell: ({ name }) => <span className="font-medium">{name}</span>,
+}
+
 /** Settings with a handful of records and a few fields each: everything happens on one page. */
 export function SimpleList<T extends { id: number; name: string }>({
   needs,

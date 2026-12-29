@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { Button } from '../../../../components/button'
+import { ErrorText } from '../../../../components/form-fields'
 import { MoreIcon } from '../../../../components/icons'
 import {
   Menu,
@@ -207,11 +208,7 @@ export function ImageField({
           </div>
         )}
       </ImageDropzone>
-      {error && (
-        <p role="alert" className="text-xs text-danger">
-          {error}
-        </p>
-      )}
+      <ErrorText>{error}</ErrorText>
       {/* Stays in view above the save button while a long grid is on screen. */}
       <div role="status" className="sticky bottom-20 empty:hidden">
         {last && (

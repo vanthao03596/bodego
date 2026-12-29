@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 
+import { createdColumn } from '../../../../components/list'
 import type { ListColumn } from '../../../../components/list'
 import { changeText, describeAction } from '../../../../features/activity/model'
 import type { Activity } from '../../../../features/activity/model'
@@ -45,15 +46,7 @@ export const columns: Array<ListColumn<Activity, 'createdAt'>> = [
     value: ({ actor }) => actor,
     cell: ({ actor }) => actor,
   },
-  {
-    id: 'createdAt',
-    header: t('Lúc'),
-    sortKey: 'createdAt',
-    sortFirst: 'desc',
-    className: 'whitespace-nowrap text-muted-foreground',
-    value: ({ createdAt }) => new Date(createdAt),
-    cell: ({ createdAt }) => formatDateTime(createdAt),
-  },
+  createdColumn(t('Lúc'), { cell: ({ createdAt }) => formatDateTime(createdAt) }),
 ]
 
 function Details({ lines }: { lines: ReadonlyArray<string> }) {
@@ -85,63 +78,27 @@ function Subject({ row: { action, subject, subjectId: id, title } }: { row: Acti
   // There is only one of the settings, so its number says nothing.
   if (id === null || subject.endsWith('-settings')) return null
   const name = title || `#${id}`
-  const look = 'font-medium hover:underline'
+  const link = { className: 'font-medium hover:underline', children: name }
   if (action !== 'delete') {
     switch (subject) {
       case 'products':
-        return (
-          <Link to="/products/$productId" params={{ productId: id }} className={look}>
-            {name}
-          </Link>
-        )
+        return <Link to="/products/$productId" params={{ productId: id }} {...link} />
       case 'price-lists':
-        return (
-          <Link to="/price-lists/$priceListId" params={{ priceListId: id }} className={look}>
-            {name}
-          </Link>
-        )
+        return <Link to="/price-lists/$priceListId" params={{ priceListId: id }} {...link} />
       case 'discounts':
-        return (
-          <Link to="/discounts/$discountId" params={{ discountId: id }} className={look}>
-            {name}
-          </Link>
-        )
+        return <Link to="/discounts/$discountId" params={{ discountId: id }} {...link} />
       case 'customers':
-        return (
-          <Link to="/customers/$customerId" params={{ customerId: id }} className={look}>
-            {name}
-          </Link>
-        )
+        return <Link to="/customers/$customerId" params={{ customerId: id }} {...link} />
       case 'suppliers':
-        return (
-          <Link to="/suppliers/$supplierId" params={{ supplierId: id }} className={look}>
-            {name}
-          </Link>
-        )
+        return <Link to="/suppliers/$supplierId" params={{ supplierId: id }} {...link} />
       case 'purchase-orders':
-        return (
-          <Link to="/purchase-orders/$orderId" params={{ orderId: id }} className={look}>
-            {name}
-          </Link>
-        )
+        return <Link to="/purchase-orders/$orderId" params={{ orderId: id }} {...link} />
       case 'collections':
-        return (
-          <Link to="/collections/$collectionId" params={{ collectionId: id }} className={look}>
-            {name}
-          </Link>
-        )
+        return <Link to="/collections/$collectionId" params={{ collectionId: id }} {...link} />
       case 'users':
-        return (
-          <Link to="/users/$userId" params={{ userId: id }} className={look}>
-            {name}
-          </Link>
-        )
+        return <Link to="/users/$userId" params={{ userId: id }} {...link} />
       case 'roles':
-        return (
-          <Link to="/roles/$roleId" params={{ roleId: id }} className={look}>
-            {name}
-          </Link>
-        )
+        return <Link to="/roles/$roleId" params={{ roleId: id }} {...link} />
     }
   }
   return <span className="font-medium">{name}</span>

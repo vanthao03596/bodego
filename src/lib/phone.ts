@@ -1,6 +1,6 @@
 import type { CountryCode } from 'libphonenumber-js/min'
 
-import { shopRegion } from './region'
+import { shopCountry } from './region'
 
 const load = async () => {
   const [library, { default: examples }] = await Promise.all([
@@ -28,7 +28,7 @@ const isKnown = (country: string): country is CountryCode =>
   library?.isSupportedCountry(country) ?? false
 
 /** The way people in the shop's country write a number. One from elsewhere has its country code. */
-export function formatPhone(phone: string, country = shopRegion().region.country) {
+export function formatPhone(phone: string, country = shopCountry()) {
   if (country === 'VN' && phone.startsWith('+84')) return phone.replace(/^\+84(?=\d{9,10}$)/, '0')
   // What someone may not see has dots in it: "+65 ••••4567".
   const number = /^\+\d+$/.test(phone) ? library?.parsePhoneNumberFromString(phone) : undefined

@@ -2,7 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { ButtonLink } from '../../../components/links'
+import { BackLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -34,11 +34,7 @@ function NewRolePage() {
   return (
     <div className="max-w-short space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/roles" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả vai trò')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/roles">{t('Tất cả vai trò')}</BackLink>}
         title={t('Thêm vai trò')}
         description={original && t('Bắt đầu với các quyền của {name}.', { name: original.name })}
       />

@@ -2,8 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 
 import { DataTable } from '../../components/data-table'
-import { PlusIcon } from '../../components/icons'
-import { ButtonLink, RowLink } from '../../components/links'
+import { AddLink, RowLink } from '../../components/links'
 import { ListSkeleton, PageHeader } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import { allRolesQuery } from '../../features/roles/api'
@@ -27,12 +26,7 @@ function RolesPage() {
       <PageHeader
         title={t('Vai trò')}
         description={t('Mỗi vai trò là một danh sách việc được làm. Mỗi nhân viên có một vai trò.')}
-        actions={
-          <ButtonLink to="/roles/new" variant="primary">
-            <PlusIcon />
-            {t('Thêm vai trò')}
-          </ButtonLink>
-        }
+        actions={<AddLink to="/roles/new">{t('Thêm vai trò')}</AddLink>}
       />
       <DataTable
         caption={t('Vai trò')}

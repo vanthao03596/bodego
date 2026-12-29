@@ -64,7 +64,6 @@ export function GroupDialog({ group, text = '', onClose, onSaved }: GroupDialogP
       <FormNumberField
         label={t('Số đơn để tự động vào nhóm')}
         hint={t('Để trống nếu chỉ thêm khách thủ công ở trang của khách.')}
-        error={errors.minOrders?.message}
         control={control}
         name="minOrders"
       />

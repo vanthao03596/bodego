@@ -3,7 +3,6 @@ import { z } from 'zod'
 import { formatDay } from '../../lib/format'
 import { t } from '../../lib/text'
 
-/** `custom` is any range of days, chosen on a calendar. */
 export const dashboardRanges = [
   'today',
   '7d',
@@ -14,16 +13,14 @@ export const dashboardRanges = [
   'quarter',
   'last_quarter',
   'year',
-  'custom',
 ] as const
-export type DashboardRange = (typeof dashboardRanges)[number]
 
 export const dashboardComparisons = ['previous', 'year'] as const
 export type DashboardComparison = (typeof dashboardComparisons)[number]
 
 /** Which orders the numbers are about. Without `from` and `to`, they are those of `range`. */
 export interface DashboardPeriod {
-  range: Exclude<DashboardRange, 'custom'>
+  range: (typeof dashboardRanges)[number]
   from?: string
   to?: string
   compare: DashboardComparison
@@ -33,11 +30,7 @@ export interface DashboardPeriod {
 /** The search params of a page about a period. Their defaults go to `stripSearchParams`. */
 export const periodDefaults = { range: '30d', compare: 'previous' } as const
 export const periodSearch = {
-  range: z
-    .enum(dashboardRanges)
-    .exclude(['custom'])
-    .default(periodDefaults.range)
-    .catch(periodDefaults.range),
+  range: z.enum(dashboardRanges).default(periodDefaults.range).catch(periodDefaults.range),
   /** The person's own days, instead of `range`. */
   from: z.iso.date().optional().catch(undefined),
   to: z.iso.date().optional().catch(undefined),

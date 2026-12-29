@@ -8,9 +8,6 @@ import { columns } from './-components/columns'
 import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/users/')({
-  // Every search param here changes the data. A param that only changes
-  // presentation (a table/cards toggle, say) belongs out of the deps, so
-  // switching it doesn't refetch.
   loaderDeps: ({ search }) => search,
   context: ({ deps }) => ({ usersQueryOptions: usersResource.queries.list(deps) }),
   loader: async ({ context }) => {
@@ -31,7 +28,6 @@ function UsersResults() {
       caption={t('Nhân viên')}
       noun={t('nhân viên // noun')}
       columns={columns}
-      rowKey={(user) => user.id}
       sort={{ sort, dir }}
     />
   )

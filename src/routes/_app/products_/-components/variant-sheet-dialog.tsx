@@ -1,4 +1,4 @@
-import { SheetDialog } from '../../../../components/sheet/dialog'
+import { SheetDialog, errorOf } from '../../../../components/sheet/dialog'
 import type { SheetColumn } from '../../../../components/sheet'
 import { useCan } from '../../../../lib/auth/auth'
 import { plainCount } from '../../../../lib/format'
@@ -27,11 +27,7 @@ const columns: Array<SheetColumn<VariantForm>> = [
     className: 'min-w-28',
     text: (variant) => variant[id],
     format,
-    // A price that's still missing is the form's to point out.
-    error: (text) =>
-      text === ''
-        ? undefined
-        : variantFormSchema.shape[id].safeParse(text).error?.issues[0].message,
+    error: errorOf(variantFormSchema.shape[id]),
   })),
 ]
 

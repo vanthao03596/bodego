@@ -1,3 +1,7 @@
+import type { LinkProps } from '@tanstack/react-router'
+
+import { RowLink } from '../../components/links'
+import type { ListColumn } from '../../components/list'
 import { placeName, shopPlaceLabel } from '../customers/address'
 import { daysText } from '../dashboard/model'
 import { TOTAL, monthText } from './columns'
@@ -97,3 +101,33 @@ export function ordersBehind(row: Subject, { by, from, to, channelId, categoryId
     },
   } as const
 }
+
+/** The first column: what a row is about. `ordersOf` opens its orders, for people who may see them. */
+export const subjectColumn = <TRow extends Subject>(
+  by: SalesGroup,
+  ordersOf: (row: TRow) => Pick<LinkProps, 'to' | 'search'> | undefined,
+): ListColumn<TRow, 'name'> => ({
+  id: 'name',
+  header: subjectHeaders[by],
+  sortKey: 'name',
+  className: 'min-w-40',
+  value:
+    by === 'variant'
+      ? {
+          [t('Sản phẩm // one')]: (row) => subjectName(by, row),
+          [t('Phân loại')]: ({ variant }) => variant,
+          SKU: ({ sku }) => sku,
+        }
+      : (row) => subjectName(by, row),
+  cell: (row) => {
+    const link = ordersOf(row)
+    const name = subjectName(by, row)
+    const details = [row.variant, row.sku].filter(Boolean).join(' · ')
+    return (
+      <>
+        {link ? <RowLink {...link}>{name}</RowLink> : name}
+        {details && <span className="block text-muted-foreground">{details}</span>}
+      </>
+    )
+  },
+})

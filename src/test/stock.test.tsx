@@ -6,16 +6,7 @@ import type { InventoryItem, StockRow } from '../features/inventory/model'
 import { blankSupplier } from '../features/suppliers/model'
 import type { Supplier } from '../features/suppliers/model'
 import type { Transfer } from '../features/transfers/model'
-import { choose, fakeApi, openApp, staff } from './app'
-
-const page = (items: Array<unknown>) => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: 100,
-  pageCount: Math.min(1, items.length),
-})
-const button = (name: string) => screen.findByRole('button', { name })
+import { button, choose, fakeApi, openApp, page, staff } from './app'
 
 const names = { productId: 1, productTitle: 'Bag', variantTitle: 'Default Title', sku: 'BAG' }
 const level = { available: 8, committed: 0, unavailable: 2, onHand: 10, incoming: 0 }
@@ -72,7 +63,6 @@ const transfer: Transfer = {
 }
 
 let api: ReturnType<typeof fakeApi>
-const posted = () => api.requests.filter(({ method }) => method === 'POST').map(({ body }) => body)
 beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace', 'editor')
@@ -99,7 +89,7 @@ describe('locations', () => {
     await user.type(screen.getByLabelText('Tên'), 'Kho Hà Nội')
     await save(user)
     await screen.findByText('Đã lưu Kho Hà Nội.')
-    expect(posted()).toEqual([{ name: 'Kho Hà Nội', priority: 100, pickup: false }])
+    expect(api.sent('POST')).toEqual([{ name: 'Kho Hà Nội', priority: 100, pickup: false }])
   })
 
   it('can change place in that order', async () => {
@@ -117,7 +107,7 @@ describe('locations', () => {
     await user.type(screen.getByLabelText('Thứ tự'), '0')
     await save(user)
     await screen.findByText('Đã lưu Shop.')
-    expect(api.requests.find(({ method }) => method === 'PATCH')?.body).toEqual({ priority: 0 })
+    expect(api.sent('PATCH')[0]).toEqual({ priority: 0 })
   })
 })
 
@@ -147,7 +137,7 @@ describe('transfers', () => {
     await user.type(arrived, '2')
     await user.click(within(dialog).getByRole('button', { name: 'Nhận hàng' }))
     await screen.findByText('Đã nhập kho tại Shop.')
-    expect(posted()).toEqual([
+    expect(api.sent('POST')).toEqual([
       {
         key: expect.any(String),
         fromLocationId: null,
@@ -190,7 +180,7 @@ describe('transfers', () => {
     expect((await within(dialog).findByRole('alert')).textContent).toBe('Cap đã đủ số lượng.')
     await user.click(within(dialog).getByRole('button', { name: 'Nhận 2/3 món' }))
     await screen.findByText('Đã nhập kho tại Shop.')
-    expect(posted()).toEqual([
+    expect(api.sent('POST')).toEqual([
       {
         key: expect.any(String),
         items: [
@@ -248,7 +238,7 @@ describe('transfers', () => {
     await user.click(dialog.getByRole('checkbox', { name: 'Nhận dư 2 món so với phiếu' }))
     await user.click(submit)
     await screen.findByText('Đã nhập kho tại Shop.')
-    expect(posted()).toEqual([
+    expect(api.sent('POST')).toEqual([
       {
         key: expect.any(String),
         allowExtra: true,
@@ -268,14 +258,13 @@ describe('transfers', () => {
       return (saved = { ...saved, reference, status: draft ? 'draft' : 'in_transit' })
     }
     await openApp('/transfers/3')
-    const draftButton = (await button('Lưu nháp')) as HTMLButtonElement
+    const draftButton = await button('Lưu nháp')
     expect(draftButton.disabled).toBe(true)
     await user.type(screen.getByLabelText('Mã tham chiếu'), 'B')
     await user.click(draftButton)
     await screen.findByText('Đã lưu nháp phiếu chuyển #3.')
     await user.click(await button('Bắt đầu chuyển'))
     await button('Nhận hàng')
-    const patched = api.requests.filter(({ method }) => method === 'PATCH')
     const sent = {
       fromLocationId: null,
       supplierId: 4,
@@ -286,7 +275,7 @@ describe('transfers', () => {
     }
     const { fromLocationId, supplierId, toLocationId, expectedOn, lines } = transfer
     const seen = { fromLocationId, supplierId, toLocationId, expectedOn, lines }
-    expect(patched.map(({ body }) => body)).toEqual([
+    expect(api.sent('PATCH')).toEqual([
       { ...sent, draft: true, seen: { ...seen, reference: 'INV-7' } },
       { ...sent, draft: false, seen: { ...seen, reference: 'INV-7B' } },
     ])
@@ -316,7 +305,7 @@ describe('stock set aside', () => {
     await user.type(howMany, '2')
     await user.click(submit)
     await screen.findByText('Đã đưa ra bán lại.')
-    expect(posted()).toEqual([
+    expect(api.sent('POST')).toEqual([
       { key: expect.any(String), locationId: 1, delta: -2, reason: 'quality_check' },
     ])
   })
@@ -345,7 +334,7 @@ describe('counting stock', () => {
     expect(cells[11].textContent).toBe('1.200khớp')
     await user.click(await button('Cập nhật tồn kho'))
     await screen.findByText('Cap: Tồn vừa đổi thành 3.')
-    expect(posted()).toEqual([
+    expect(api.sent('POST')).toEqual([
       {
         key: expect.any(String),
         locationId: 1,
@@ -381,6 +370,6 @@ describe('counting stock', () => {
     await user.click(within(grid).getAllByRole('gridcell')[3])
     await user.keyboard('-1{Enter}')
     await screen.findByText('Nhập từ 0 đến 1.000.000.')
-    expect(((await button('Cập nhật tồn kho')) as HTMLButtonElement).disabled).toBe(true)
+    expect((await button('Cập nhật tồn kho')).disabled).toBe(true)
   })
 })

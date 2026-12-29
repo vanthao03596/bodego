@@ -141,7 +141,6 @@ function RegionalPage() {
                 disabled={settings.currencyFixed}
                 control={control}
                 name="currency"
-                error={errors.currency?.message}
               />
             </div>
             <p aria-live="polite" className="rounded-md bg-muted px-3 py-2 text-sm tabular-nums">
@@ -173,7 +172,6 @@ function RegionalPage() {
               options={languageOptions}
               control={control}
               name="language"
-              error={errors.language?.message}
             />
           </FormSection>
           <FormSection title={t('Múi giờ')}>
@@ -185,7 +183,6 @@ function RegionalPage() {
               options={zoneOptions(settings.timezone, timezone)}
               control={control}
               name="timezone"
-              error={errors.timezone?.message}
             />
             {timezone !== settings.timezone && (
               <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">

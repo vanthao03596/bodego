@@ -2,8 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { choose, fakeApi, openApp, staff } from './app'
-import { page } from './catalog'
+import { choose, fakeApi, openApp, page, staff } from './app'
 
 let api: ReturnType<typeof fakeApi>
 const settings = {
@@ -14,7 +13,6 @@ const settings = {
   purchaseIncluded: false,
   purchaseInCost: false,
 }
-const saves = () => api.requests.filter(({ method }) => method === 'PATCH').map(({ body }) => body)
 const button = () => screen.findByRole<HTMLButtonElement>('button', { name: 'Lưu thay đổi' })
 beforeEach(() => {
   api = fakeApi()
@@ -44,6 +42,8 @@ beforeEach(() => {
     const { seen: _seen, ...saved } = body as typeof settings & { seen: unknown }
     const categoryRates = saved.categoryRates.map((one) => ({ name: 'Sách', ...one }))
     api.on['GET /v1/tax-settings'] = () => ({ ...saved, categoryRates })
+    const region = api.on['GET /v1/regional-settings'] as () => object
+    api.on['GET /v1/regional-settings'] = () => ({ ...region(), taxName: saved.taxName })
     return { ...saved, categoryRates }
   }
 })
@@ -66,7 +66,7 @@ describe('The tax settings', () => {
     await user.click(save)
     await screen.findByText('Đã lưu cài đặt thuế.')
     const added = { ...settings, rateBps: 800, salesIncluded: false, purchaseIncluded: true }
-    expect(saves()).toEqual([{ ...added, seen: settings }])
+    expect(api.sent('PATCH')).toEqual([{ ...added, seen: settings }])
 
     // No tax at all needs no rate.
     await user.click(screen.getByRole('radio', { name: /Không tính thuế/ }))
@@ -74,7 +74,12 @@ describe('The tax settings', () => {
     screen.getByText(/khách trả 100\.000\s₫\.$/)
     await user.click(save)
     await screen.findAllByText('Đã lưu cài đặt thuế.')
-    expect(saves().at(-1)).toEqual({ ...added, rateBps: 0, salesIncluded: true, seen: added })
+    expect(api.sent('PATCH').at(-1)).toEqual({
+      ...added,
+      rateBps: 0,
+      salesIncluded: true,
+      seen: added,
+    })
   })
 
   it('can have another name, and rates of their own for categories', async () => {
@@ -98,13 +103,13 @@ describe('The tax settings', () => {
     await user.click(await button())
     await screen.findByText('Danh mục này đã có ở trên.')
     screen.getByText('Nhập từ 0 đến 100.')
-    expect(saves()).toEqual([])
+    expect(api.sent('PATCH')).toEqual([])
     await user.type(second, '0')
     await user.click(screen.getAllByRole('button', { name: 'Bỏ danh mục này' })[1])
     await user.click(await button())
     await screen.findByText('Đã lưu cài đặt thuế.')
     const renamed = { ...settings, taxName: 'GST', categoryRates: [{ id: 6, rateBps: 500 }] }
-    expect(saves()).toEqual([{ ...renamed, seen: settings }])
+    expect(api.sent('PATCH')).toEqual([{ ...renamed, seen: settings }])
     // Everywhere else in the panel it has that name too.
     const nav = within(screen.getByRole('navigation', { name: 'Chính' }))
     await user.click(nav.getByRole('link', { name: 'Báo cáo' }))
@@ -121,7 +126,7 @@ describe('The tax settings', () => {
     expect(screen.queryByText(/Ở Đức thường là/)).toBeNull()
     await user.click(await button())
     await screen.findByText('Đã lưu cài đặt thuế.')
-    expect(saves()).toEqual([{ ...settings, rateBps: 1900, seen: settings }])
+    expect(api.sent('PATCH')).toEqual([{ ...settings, rateBps: 1900, seen: settings }])
   })
 
   it('leave the rate to the shop where every city has its own', async () => {
@@ -141,7 +146,7 @@ describe('The tax settings', () => {
     await user.click(await button())
     await screen.findByText('Đã lưu cài đặt thuế.')
     const sales = { taxName: 'Sales tax', rateBps: 887.5, salesIncluded: false }
-    expect(saves()).toEqual([{ ...settings, ...sales, seen: settings }])
+    expect(api.sent('PATCH')).toEqual([{ ...settings, ...sales, seen: settings }])
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Thuế suất (%)' }).value).toBe(
       '8,875',
     )

@@ -45,7 +45,6 @@ export function PasteDialog({
       error={null}
       disabled={empty}
       onSubmit={() => {
-        if (empty) return
         onFill(address)
         onClose()
       }}

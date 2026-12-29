@@ -6,8 +6,8 @@ import type { Color } from '../features/colors/api'
 import type { Customer } from '../features/customers/model'
 import type { PriceList } from '../features/price-lists/model'
 import type { Product, VariantRow } from '../features/products/model'
-import { choose, openApp, problem, staff, typeDate } from './app'
-import { act, bag, button, catalogApi, fill, page, variant, website } from './catalog'
+import { button, choose, openApp, page, problem, staff, typeDate } from './app'
+import { act, bag, catalogApi, fill, sized, variant, website } from './catalog'
 
 // jsdom can't decode or draw images.
 vi.mock('../lib/resize-image', () => ({ resizeImage: async (file: Blob) => file }))
@@ -16,9 +16,6 @@ let api: ReturnType<typeof catalogApi>
 beforeEach(() => {
   api = catalogApi()
 })
-
-const sent = (method: string, path: string) =>
-  api.requests.filter((request) => request.method === method && request.path === path)
 
 describe('tracking the stock of a product again', () => {
   it('says that the old number is wrong until someone counts', async () => {
@@ -33,7 +30,7 @@ describe('tracking the stock of a product again', () => {
     const save = async (next: boolean) => {
       tracked = next
       await user.click(await button('Lưu thay đổi'))
-      await waitFor(() => expect(sent('PATCH', '/v1/products/1')).toHaveLength(next ? 2 : 1))
+      await waitFor(() => expect(api.sent('PATCH', '/v1/products/1')).toHaveLength(next ? 2 : 1))
     }
     await openApp('/products/1')
     const toggle = async () =>
@@ -80,7 +77,7 @@ describe('several products at once', () => {
     await screen.findByText('Đã chọn 2 sản phẩm')
     return user
   }
-  const changes = () => sent('POST', '/v1/products/batch').map(({ body }) => body)
+  const changes = () => api.sent('POST', '/v1/products/batch')
 
   it('get another status', async () => {
     const user = await start()
@@ -146,7 +143,7 @@ describe('product images and description', () => {
     await waitFor(() => expect(save).toHaveProperty('disabled', false))
     await user.click(save)
     await screen.findByText('Đã lưu Bag.')
-    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({
+    expect(api.sent('PATCH', '/v1/products/1')[0]).toMatchObject({
       images: [
         { id: 'bbb', alt: '' },
         { id: 'new-2', alt: 'Back' },
@@ -169,7 +166,7 @@ describe('product images and description', () => {
     await user.click(await button('Xong'))
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText('Đã lưu Bag.')
-    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({
+    expect(api.sent('PATCH', '/v1/products/1')[0]).toMatchObject({
       images: [
         { id: 'bbb', alt: '' },
         { id: 'aaa', alt: 'Front' },
@@ -195,7 +192,7 @@ describe('product images and description', () => {
     await act(user, 'ảnh 1', 'Bỏ ảnh')
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText('Đã lưu Bag.')
-    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({ images: [] })
+    expect(api.sent('PATCH', '/v1/products/1')[0]).toMatchObject({ images: [] })
   })
 
   it('keeps a failed upload to try again, and says why saving waits', async () => {
@@ -254,7 +251,6 @@ describe('a new product', () => {
   it('has a category, a date per channel and its first stock', async () => {
     const user = userEvent.setup()
     api.on['POST /v1/products'] = () => bag
-    api.on['GET /v1/products/1'] = () => bag
     await openApp('/products/new')
     await user.type(await screen.findByLabelText('Tên'), 'Bag')
     await choose(user, screen.getByLabelText('Danh mục'), 'Bags')
@@ -266,7 +262,7 @@ describe('a new product', () => {
     await user.type(screen.getByLabelText(/^Tồn kho/), '12')
     await user.click(await button('Tạo sản phẩm'))
     await screen.findByText('Đã tạo Bag.')
-    expect(sent('POST', '/v1/products')[0].body).toMatchObject({
+    expect(api.sent('POST', '/v1/products')[0]).toMatchObject({
       categoryId: 6,
       channels: [{ channelId: 1, publishAt: '2030-01-01T02:00:00.000Z' }],
       variants: [{ price: 100_000, initialStock: 12 }],
@@ -320,7 +316,7 @@ describe('how an option shows', () => {
 
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText('Đã lưu Bag.')
-    expect(sent('PATCH', '/v1/products/1')[0].body).toMatchObject({
+    expect(api.sent('PATCH', '/v1/products/1')[0]).toMatchObject({
       options: [{ name: 'Màu', display: 'dropdown', values: ['Đen', 'Lạ'] }],
     })
   })
@@ -347,14 +343,14 @@ describe('how an option shows', () => {
     await type('Màu thứ hai: mã màu', 'white')
     await user.click(dialog.getByRole('button', { name: 'Lưu' }))
     await button('Đổi màu của Lạ')
-    expect(sent('POST', '/v1/colors')[0].body).toEqual({
+    expect(api.sent('POST', '/v1/colors')[0]).toEqual({
       name: 'Lạ',
       hex: '#aa0000',
       hex2: '#ffffff',
     })
     expect(dots((await preview()).getByRole('radio', { name: 'Lạ' }))).toEqual(['#aa0000#ffffff'])
     // The product isn't saved with it: its own change is still there.
-    expect(sent('PATCH', '/v1/products/1')).toEqual([])
+    expect(api.sent('PATCH', '/v1/products/1')).toEqual([])
     expect(await button('Lưu thay đổi')).toHaveProperty('disabled', false)
   })
 
@@ -368,7 +364,7 @@ describe('how an option shows', () => {
     await user.type(dialog.getByLabelText('Tên'), 'Đen tuyền')
     await user.click(dialog.getByRole('button', { name: 'Lưu' }))
     await screen.findByText('Đã lưu màu Đen tuyền.')
-    expect(sent('PATCH', '/v1/colors/1')[0].body).toEqual({
+    expect(api.sent('PATCH', '/v1/colors/1')[0]).toEqual({
       name: 'Đen tuyền',
       hex: '#1a1a1a',
       hex2: null,
@@ -377,19 +373,6 @@ describe('how an option shows', () => {
 })
 
 describe('someone who may edit products', () => {
-  const sized: Product = {
-    ...bag,
-    options: [{ name: 'Size', display: 'buttons', values: ['S', 'M'] }],
-    variants: ['S', 'M'].map((size, index) => ({
-      ...variant,
-      id: index + 1,
-      sku: size,
-      optionValues: [size],
-      tracked: true,
-      available: 4,
-    })),
-  }
-
   it("leaves out a cost that the page didn't get, also once they may see it", async () => {
     const user = userEvent.setup()
     const { unitCost: _, ...hidden } = variant
@@ -400,7 +383,7 @@ describe('someone who may edit products', () => {
     await user.type(await screen.findByLabelText('Giá'), '0')
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText('Đã lưu Bag.')
-    const { variants } = sent('PATCH', '/v1/products/1')[0].body as {
+    const { variants } = api.sent('PATCH', '/v1/products/1')[0] as {
       variants: Array<object>
     }
     expect(variants[0]).toHaveProperty('price')
@@ -448,7 +431,6 @@ describe('customer addresses', () => {
       addresses: [address('1 Lê Lợi'), address('2 Lê Lợi')],
     }
     api.on['GET /v1/customers/1'] = () => customer
-    api.on['GET /v1/orders'] = () => page([])
     api.on['PATCH /v1/customers/1'] = (body) =>
       (customer = { ...customer, ...(body as Partial<Customer>) })
     await openApp('/customers/1')
@@ -460,8 +442,8 @@ describe('customer addresses', () => {
       expect(await button('Lưu thay đổi')).toHaveProperty('disabled', false),
     )
     await user.click(await button('Lưu thay đổi'))
-    await waitFor(() => expect(sent('PATCH', '/v1/customers/1')).toHaveLength(2))
-    expect(sent('PATCH', '/v1/customers/1').map(({ body }) => body)).toMatchObject([
+    await waitFor(() => expect(api.sent('PATCH', '/v1/customers/1')).toHaveLength(2))
+    expect(api.sent('PATCH', '/v1/customers/1')).toMatchObject([
       { addresses: [address('2 Lê Lợi'), address('1 Lê Lợi')] },
       { addresses: [address('2 Lê Lợi')] },
     ])
@@ -506,14 +488,14 @@ describe('a record that someone else saved meanwhile', () => {
     product = { ...product, title: 'Theirs' }
     await user.click(await button('Lưu thay đổi'))
     await screen.findByText(/Người khác vừa sửa/)
-    expect(sent('PATCH', '/v1/products/1')[0].body).toEqual({
+    expect(api.sent('PATCH', '/v1/products/1')[0]).toEqual({
       title: 'Bag 2',
       seen: { title: 'Bag' },
     })
     expect(title.value).toBe('Bag 2')
 
     // The new version was fetched, but what's typed stays until it's dropped.
-    await waitFor(() => expect(sent('GET', '/v1/products/1').length).toBeGreaterThan(1))
+    await waitFor(() => expect(api.sent('GET', '/v1/products/1').length).toBeGreaterThan(1))
     await user.click(await button('Bỏ thay đổi, xem bản mới'))
     await waitFor(() => expect(title.value).toBe('Theirs'))
     await user.type(title, '!')
@@ -523,21 +505,22 @@ describe('a record that someone else saved meanwhile', () => {
 })
 
 describe('price lists', () => {
+  const found = (id: number, productTitle: string): VariantRow => ({
+    id,
+    productId: id,
+    productTitle,
+    title: 'Default Title',
+    sku: productTitle,
+    price: 100_000,
+    color: null,
+    tracked: false,
+    imageId: null,
+    available: 0,
+  })
+
   it('creates one for a group, with its own price for a variant', async () => {
     const user = userEvent.setup()
-    const found: VariantRow = {
-      id: 5,
-      productId: 1,
-      productTitle: 'Bag',
-      title: 'Default Title',
-      sku: 'BAG',
-      price: 100_000,
-      color: null,
-      tracked: false,
-      imageId: null,
-      available: 0,
-    }
-    api.on['GET /v1/variants'] = () => page([found])
+    api.on['GET /v1/variants'] = () => page([found(5, 'Bag')])
     const saved: PriceList = {
       id: 4,
       name: 'Wholesale prices',
@@ -546,7 +529,6 @@ describe('price lists', () => {
       prices: [],
     }
     api.on['POST /v1/price-lists'] = () => saved
-    api.on['GET /v1/price-lists/4'] = () => saved
 
     await openApp('/price-lists/new')
     await user.type(await screen.findByLabelText('Tên'), 'Wholesale prices')
@@ -572,7 +554,7 @@ describe('price lists', () => {
     await waitFor(() => expect(screen.queryByText('Số lượng này đã có giá.')).toBeNull())
     await user.click(await button('Tạo bảng giá'))
     await screen.findByText('Đã tạo Wholesale prices.')
-    expect(sent('POST', '/v1/price-lists')[0].body).toEqual({
+    expect(api.sent('POST', '/v1/price-lists')[0]).toEqual({
       name: 'Wholesale prices',
       adjustmentBps: -1250,
       assignments: [{ channelId: null, groupId: 3, priority: 100 }],
@@ -585,18 +567,6 @@ describe('price lists', () => {
 
   it('gives only the first price of a variant a quantity', async () => {
     const user = userEvent.setup()
-    const found = (id: number, productTitle: string): VariantRow => ({
-      id,
-      productId: id,
-      productTitle,
-      title: 'Default Title',
-      sku: productTitle,
-      price: 100_000,
-      color: null,
-      tracked: false,
-      imageId: null,
-      available: 0,
-    })
     api.on['GET /v1/variants'] = () => page([found(5, 'Bag'), found(6, 'Cap')])
     api.on['GET /v1/price-lists/4'] = () => ({
       id: 4,

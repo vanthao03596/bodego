@@ -3,7 +3,7 @@ import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { ColumnPicker } from '../../../components/column-picker'
-import { ExportButton } from '../../../components/export-button'
+import { ExportButton, useCanExport } from '../../../components/export-button'
 import { RowLink, ViewLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import type { ListColumn } from '../../../components/list'
@@ -21,7 +21,6 @@ import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, formatShare, taxName } from '../../../lib/format'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { useIsPhone } from '../../../lib/use-is-phone'
 import { t } from '../../../lib/text'
 
 const LIST = 'report-discounts'
@@ -65,7 +64,7 @@ function DiscountsReportPage() {
   const { by, sort, dir } = query
   const { totals, allOrders } = report
   const can = usePermissions()
-  const phone = useIsPhone()
+  const canExport = useCanExport()
 
   const name = ({ id, code, title }: DiscountRow) =>
     id === TOTAL ? t('Tổng cộng') : (code ?? title)
@@ -119,9 +118,7 @@ function DiscountsReportPage() {
         title={t('Hiệu quả khuyến mãi')}
         description={daysText(report.from, report.to)}
         actions={
-          // A phone has no room for it, and little use.
-          can('export') &&
-          !phone && (
+          canExport && (
             <ExportButton
               list={LIST}
               columns={columns}
@@ -167,7 +164,6 @@ function DiscountsReportPage() {
         caption={t('Hiệu quả khuyến mãi')}
         noun={by === 'code' ? t('mã // noun') : t('chương trình // noun')}
         columns={columns}
-        rowKey={({ id }) => id}
         sort={{ sort, dir }}
         summary={{
           ...totals,

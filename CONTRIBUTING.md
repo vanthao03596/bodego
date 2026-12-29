@@ -238,7 +238,7 @@ to the cache), a toast says it may be out of date (`QueryCache` `onError` in
 `useZodForm` (`src/lib/use-zod-form.ts`), which returns everything `useForm` does
 plus `submit` for the `<form>`:
 
-- It validates with the same Zod schema the API layer sends. Messages appear on
+- It validates with a Zod schema, whose output goes to the API. Messages appear on
   submit and update as the user corrects a field; focus moves to the first one.
 - Server `fieldErrors` show next to their fields the same way.
 - Fields the user hasn't edited follow the record, also when a background refresh
@@ -246,13 +246,15 @@ plus `submit` for the `<form>`:
   ones. Creates send `values`; updates send `changes`, so saving a form that was
   open for a while doesn't undo what someone else saved to another field. `changes` works per top-level field: editing one line of an
   array sends the whole array.
+- A record's page has the record's id as its `key`: another record is another form, so nothing
+  typed for one stays for the next.
 
 Spread `register('name')` onto `TextField` and `TextareaField`. Selects, checkboxes,
-dates and numbers take the form's `control` and a `name`: `FormSelectField`,
+dates and numbers take the form's `control` and a `name`: `FormSelectField`, `FormChoiceField`,
 `FormCheckboxField`, `FormDateField` and `FormNumberField` (`kind="money"` for amounts).
 Never use a browser's own date or number input. A date's schema is `dateText()`
 (`lib/date-text.ts`), which refuses a date that's only partly typed. Wrap components with their own value and change props, like
-`ChoiceField` and `RecordField`, in `Controller`
+`RecordField`, in `Controller`
 (`routes/_app/users_/-components/user-form.tsx` shows how). Rows that can be added
 and removed use `useFieldArray` with the form's `control`.
 

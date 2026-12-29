@@ -1,12 +1,11 @@
 import { AreaLink } from '../../../../components/links'
-import { bestSellerOrders } from '../../../../features/dashboard/model'
 import type { BestSellerOrder, DashboardSummary } from '../../../../features/dashboard/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { formatCount } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { t } from '../../../../lib/text'
 
-export const bestSellerLabels: Record<(typeof bestSellerOrders)[number], string> = {
+export const bestSellerLabels: Record<BestSellerOrder, string> = {
   sales: t('Doanh thu'),
   quantity: t('Số lượng'),
   profit: t('Lãi'),

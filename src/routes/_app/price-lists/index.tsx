@@ -28,7 +28,6 @@ function PriceListsResults() {
       caption={t('Bảng giá')}
       noun={t('bảng giá // noun')}
       columns={columns}
-      rowKey={(list) => list.id}
       sort={{ sort, dir }}
     />
   )

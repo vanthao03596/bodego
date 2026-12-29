@@ -27,19 +27,12 @@ import { allows } from '../../../lib/auth/session'
 import { formatMoney } from '../../../lib/money'
 import { formatPhone } from '../../../lib/phone'
 import { useDebounced } from '../../../lib/use-debounced'
-import { cn, errorMessage } from '../../../lib/utils'
+import { cn, errorMessage, plain } from '../../../lib/utils'
 import { customersResource } from '../../../features/customers/api'
 import { ordersResource } from '../../../features/orders/api'
 import { productsResource } from '../../../features/products/api'
 import { Thumbnail } from '../../../features/products/thumbnail'
 import { t } from '../../../lib/text'
-
-const plain = (text: string) =>
-  text
-    .normalize('NFD')
-    .replaceAll(/\p{Diacritic}/gu, '')
-    .replaceAll(/[đĐ]/g, 'd')
-    .toLowerCase()
 
 interface GlobalSearchProps {
   className?: string

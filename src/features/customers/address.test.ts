@@ -128,7 +128,7 @@ it('offers every country, with the shop’s first', () => {
   expect(options[0]).toEqual({ value: 'SG', label: 'Singapore' })
   expect(options.length).toBeGreaterThan(240)
   for (const country of Object.keys(countries)) {
-    expect(options.some(({ value }) => value === country)).toBe(true)
+    expect(country === '*' || options.some(({ value }) => value === country)).toBe(true)
   }
   expect(options.filter(({ value, label }) => value === label)).toEqual([])
 })

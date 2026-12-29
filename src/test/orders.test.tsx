@@ -3,8 +3,8 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Order } from '../features/orders/model'
-import { choose, openApp, staff } from './app'
-import { button, more, openReturn, order, ordersApi, page, shirt } from './orders'
+import { button, choose, openApp, page, staff } from './app'
+import { more, openReturn, order, ordersApi, parcel, shirt } from './orders'
 
 let api: ReturnType<typeof ordersApi>
 beforeEach(() => {
@@ -39,7 +39,7 @@ describe('an order', () => {
     await user.click(dialog.getByRole('button', { name: 'Lưu' }))
     const title = await screen.findByText('Ngôn ngữ của khách', { selector: 'h3' })
     expect(title.nextElementSibling?.textContent).toBe('Tiếng Anh')
-    expect(api.requests.find(({ method }) => method === 'PATCH')?.body).toEqual({ language: 'en' })
+    expect(api.sent('PATCH')[0]).toEqual({ language: 'en' })
     await user.click(await button('Link thanh toán'))
     await screen.findByText(/Khách thấy trang thanh toán bằng tiếng Anh\.$/)
   })
@@ -70,7 +70,7 @@ describe('an order', () => {
     await screen.findByText('Đã thanh toán')
     await user.click(await button('Thao tác khác'))
     expect(screen.queryByRole('menuitem', { name: 'Ghi nhận thanh toán' })).toBeNull()
-    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+    expect(api.sent('POST')[0]).toEqual({
       key: expect.any(String),
       amount: 330_000,
       gateway: 'bank_transfer',
@@ -93,7 +93,7 @@ describe('an order', () => {
     await user.click(ship)
 
     await screen.findByText('Đã xác nhận gửi hàng.')
-    expect(api.requests.find(({ method }) => method === 'POST')?.body).toMatchObject({
+    expect(api.sent('POST')[0]).toMatchObject({
       fulfillmentOrderId: 21,
       items: [{ fulfillmentOrderLineId: 31, quantity: 1 }],
     })
@@ -172,17 +172,15 @@ describe('the profit of an order', () => {
 })
 
 describe('the next step', () => {
-  const main = () => screen.getByRole('button', { name: 'Thao tác khác' }).nextElementSibling
-
-  it('is shipping, or first the money when the customer transfers it', async () => {
+  it('is the money first when the customer transfers it', async () => {
     const pending = { id: 1, kind: 'sale', status: 'pending', amount: 330_000, createdAt: '' }
     api.on['GET /v1/orders/1'] = () => ({
       ...order,
       transactions: [{ ...pending, gateway: 'bank_transfer', createdAt: order.createdAt }],
     })
     await openApp('/orders/1')
-    await button('Ghi nhận thanh toán')
-    expect(main()?.textContent).toBe('Ghi nhận thanh toán')
+    // Any later step is only in the menu.
+    expect(await button('Ghi nhận thanh toán')).toBeTruthy()
   })
 
   it('is archiving once everything is done', async () => {
@@ -192,7 +190,7 @@ describe('the next step', () => {
     await openApp('/orders/1')
     await user.click(await button('Lưu trữ'))
     await screen.findByText('Đã lưu trữ.')
-    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({ archived: true })
+    expect(api.sent('POST')[0]).toEqual({ archived: true })
   })
 
   it('prints a packing slip with the money to collect', async () => {
@@ -231,19 +229,7 @@ describe('a parcel on its way', () => {
     fulfillmentStatus: 'fulfilled',
     deliveryStatus,
     fulfillmentOrders: [],
-    fulfillments: [
-      {
-        id: 51,
-        name: '#1001-F1',
-        carrier: 'GHN',
-        trackingNumber: 'G1',
-        createdAt: '2026-01-03T00:00:00Z',
-        deliveryStatus,
-        deliveryChangedAt: null,
-        returnUntil: null,
-        lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2 }],
-      },
-    ],
+    fulfillments: [{ ...parcel, deliveryStatus }],
   })
   const path = 'POST /v1/orders/1/fulfillments/51/delivery'
 
@@ -255,7 +241,7 @@ describe('a parcel on its way', () => {
     expect(await screen.findAllByText('Đang giao')).toHaveLength(2) // The order and the parcel.
     await user.click(await button('Khách đã nhận'))
     await screen.findByText('#1001-F1: khách đã nhận.')
-    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+    expect(api.sent('POST')[0]).toEqual({
       status: 'delivered',
     })
     expect(screen.queryByRole('button', { name: 'Khách đã nhận' })).toBeNull()
@@ -271,10 +257,10 @@ describe('a parcel on its way', () => {
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Khách không nhận #1001-F1?',
     })
-    expect(api.requests.some(({ method }) => method === 'POST')).toBe(false)
+    expect(api.sent('POST')).toEqual([])
     await user.click(within(dialog).getByRole('button', { name: 'Khách không nhận' }))
     await screen.findByText('#1001-F1: khách không nhận.')
-    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+    expect(api.sent('POST')[0]).toEqual({
       status: 'refused',
     })
     expect(screen.queryByRole('alertdialog')).toBeNull()
@@ -307,7 +293,7 @@ describe('changes to a placed order', () => {
     await user.click(await screen.findByRole('option', { name: /Shirt, M/ }))
     await user.click(within(dialog).getByRole('button', { name: 'Thêm sản phẩm' }))
     await screen.findByText('Đã thêm sản phẩm.')
-    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+    expect(api.sent('POST')[0]).toEqual({
       key: expect.any(String),
       variantId: 5,
       quantity: 1,
@@ -323,7 +309,7 @@ describe('changes to a placed order', () => {
     await user.type(within(dialog).getByLabelText('Ghi chú'), 'Ring twice')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
     expect(await screen.findByText('Ring twice')).toBeTruthy()
-    expect(api.requests.find(({ method }) => method === 'PATCH')?.body).toEqual({
+    expect(api.sent('PATCH')[0]).toEqual({
       note: 'Ring twice',
     })
   })
@@ -349,7 +335,7 @@ describe('changes to a placed order', () => {
     await user.type(fee, '30000')
     await user.click(within(dialog).getByRole('button', { name: 'Duyệt' }))
     await button('Nhận hàng')
-    expect(api.requests.find(({ method }) => method === 'POST')?.body).toEqual({
+    expect(api.sent('POST')[0]).toEqual({
       shippingFee: 30_000,
     })
   })

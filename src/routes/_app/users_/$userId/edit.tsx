@@ -20,8 +20,6 @@ function EditUser() {
   const navigate = Route.useNavigate()
   const router = useRouter()
 
-  // Caches the saved user from the response, so the overview shows the new
-  // values at once without fetching them again.
   const save = useMutation(usersResource.mutations.update(user.id))
   const saving = save.isPending || save.isSuccess
 

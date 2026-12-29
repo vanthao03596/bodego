@@ -1,22 +1,16 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { Outlet, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { Outlet, createFileRoute } from '@tanstack/react-router'
 
 import { BackButton } from '../../../../components/back-button'
 import { NotFoundPanel } from '../../../../components/boundaries'
-import { Button } from '../../../../components/button'
-import { ConfirmDialog } from '../../../../components/confirm-dialog'
-import { TrashIcon } from '../../../../components/icons'
-import { ButtonLink, TabLink, Tabs } from '../../../../components/links'
-import { toast } from '../../../../components/toaster'
+import { BackLink, ButtonLink, TabLink, Tabs } from '../../../../components/links'
+import { DeleteButton } from '../../../../components/record'
 import { Avatar, Skeleton } from '../../../../components/ui'
 import { pageTitle } from '../../../../config/app'
 import { usersResource } from '../../../../features/users/api'
 import { RoleBadge, UserStatusBadge } from '../../../../features/users/badges'
-import type { User } from '../../../../features/users/model'
 import { loadQuery } from '../../../../lib/route-loading'
-import { parseIdParam } from '../../../../lib/routing'
-import { errorMessage } from '../../../../lib/utils'
+import { idParam } from '../../../../lib/routing'
 import { t } from '../../../../lib/text'
 
 /*
@@ -27,10 +21,7 @@ import { t } from '../../../../lib/text'
 export const Route = createFileRoute('/_app/users_/$userId')({
   // Parsed once here; every child route and every <Link> sees a number, and
   // `params={{ userId: '42' }}` is a type error.
-  params: {
-    parse: ({ userId }) => ({ userId: parseIdParam(userId) }),
-    stringify: ({ userId }) => ({ userId: String(userId) }),
-  },
+  params: idParam('userId'),
   // Child routes inherit this context, so the tabs read the same query.
   context: ({ params: { userId } }) => ({
     userQueryOptions: usersResource.queries.detail(userId),
@@ -65,17 +56,12 @@ export const Route = createFileRoute('/_app/users_/$userId')({
 function UserLayout() {
   const { userQueryOptions } = Route.useRouteContext()
   const { data: user } = useSuspenseQuery(userQueryOptions)
+  const navigate = Route.useNavigate()
 
   return (
     <div className="max-w-2xl space-y-page">
       <div className="space-y-4">
-        <BackButton
-          fallback={
-            <ButtonLink to="/users" variant="ghost" size="sm" className="flush-l">
-              {t('Tất cả nhân viên')}
-            </ButtonLink>
-          }
-        />
+        <BackButton fallback={<BackLink to="/users">{t('Tất cả nhân viên')}</BackLink>} />
 
         <div className="flex flex-wrap items-center gap-4">
           <Avatar name={user.name} size="lg" />
@@ -86,7 +72,14 @@ function UserLayout() {
           <div className="flex flex-wrap items-center gap-2">
             <RoleBadge role={user.role} admin={user.admin} />
             <UserStatusBadge status={user.status} />
-            <DeleteUserButton user={user} />
+            <DeleteButton
+              needs="admin"
+              name={user.name}
+              description={t('Người này mất quyền truy cập ngay. Không thể hoàn tác thao tác này.')}
+              mutation={usersResource.mutations.remove(user.id)}
+              queryKey={userQueryOptions.queryKey}
+              leave={() => navigate({ to: '/users', ignoreBlocker: true })}
+            />
           </div>
         </div>
       </div>
@@ -103,55 +96,6 @@ function UserLayout() {
 
       <Outlet />
     </div>
-  )
-}
-
-function DeleteUserButton({ user }: { user: User }) {
-  const [confirming, setConfirming] = useState(false)
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-
-  // The deleted user is still on screen, so their query isn't refetched.
-  const remove = useMutation(usersResource.mutations.remove(user.id))
-  const busy = remove.isPending || remove.isSuccess
-
-  return (
-    <>
-      <Button className="text-danger" onClick={() => setConfirming(true)}>
-        <TrashIcon />
-        {t('Xóa')}
-      </Button>
-      {confirming && (
-        <ConfirmDialog
-          title={t('Xóa {name}?', { name: user.name })}
-          description={t('Người này mất quyền truy cập ngay. Không thể hoàn tác thao tác này.')}
-          confirmLabel={t('Xóa nhân viên')}
-          pending={busy}
-          error={remove.error ? errorMessage(remove.error) : undefined}
-          onCancel={() => {
-            setConfirming(false)
-            remove.reset()
-          }}
-          onConfirm={() =>
-            remove.mutate(undefined, {
-              onSuccess: async () => {
-                // Skips the unsaved-changes prompt if the edit tab is open.
-                await navigate({ to: '/users', ignoreBlocker: true })
-                // After leaving, so this dialog no longer hides it from screen readers.
-                toast.success(t('Đã xóa {name}.', { name: user.name }))
-                // Off screen now, so dropping the cached user can't refetch
-                // into a 404. Going Back to their page then shows the
-                // not-found panel, never the deleted user.
-                queryClient.removeQueries({
-                  queryKey: usersResource.keys.detail(user.id),
-                  exact: true,
-                })
-              },
-            })
-          }
-        />
-      )}
-    </>
   )
 }
 

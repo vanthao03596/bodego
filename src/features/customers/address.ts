@@ -1,7 +1,7 @@
 import countries from '../../../api/internal/address/countries.json'
 import { appConfig } from '../../config/app'
 import { formatCountry } from '../../lib/format'
-import { shopRegion } from '../../lib/region'
+import { shopCountry } from '../../lib/region'
 import { t } from '../../lib/text'
 
 /*
@@ -25,14 +25,7 @@ interface Rules {
 }
 
 const known: Partial<Record<string, Rules>> = countries
-/** For countries that no shop can be in. */
-const anywhere: Rules = {
-  format: '{address1}\n{city}\n{state} {postcode}',
-  required: ['city'],
-  labels: { state: 'region' },
-}
-const rulesOf = (country: string) => known[country] ?? anywhere
-const shopCountry = () => shopRegion().region.country
+const rulesOf = (country: string): Rules => known[country] ?? countries['*']
 
 /** By `labels` in the file. */
 const labels: Partial<Record<string, string>> = {
@@ -168,12 +161,10 @@ export const fullName = ({ first, last }: PersonName, country = shopCountry()) =
   (familyNameFirst(country) ? [last, first] : [first, last]).filter(Boolean).join(' ')
 
 /** What people type as one name. A single word is what they are called. */
-export function splitName(name: string, country = shopCountry()) {
+export function splitName(name: string) {
   const words = name.trim().split(/\s+/)
   const [start, end] = [words.slice(0, -1).join(' '), words.at(-1) ?? '']
-  return familyNameFirst(country) || !start
-    ? { first: end, last: start }
-    : { first: start, last: end }
+  return familyNameFirst() || !start ? { first: end, last: start } : { first: start, last: end }
 }
 
 /**

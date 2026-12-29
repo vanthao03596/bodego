@@ -1,10 +1,11 @@
 import { RowLink } from '../../../../components/links'
 import { Badge } from '../../../../components/ui'
 import { customerStateLabels, customerStateTones } from '../../../../features/customers/model'
-import { formatCount, formatDate } from '../../../../lib/format'
+import { formatCount } from '../../../../lib/format'
 import { amountCell, formatMoney } from '../../../../lib/money'
 import { formatPhone } from '../../../../lib/phone'
 import type { CustomerRow, CustomerSortKey } from '../../../../features/customers/model'
+import { createdColumn } from '../../../../components/list'
 import type { ListColumn } from '../../../../components/list'
 import { t } from '../../../../lib/text'
 
@@ -58,13 +59,5 @@ export const columns: Array<ListColumn<CustomerRow, CustomerSortKey>> = [
     value: ({ spent }) => amountCell(spent),
     cell: (customer) => formatMoney(customer.spent),
   },
-  {
-    id: 'createdAt',
-    header: t('Từ ngày // a customer'),
-    sortKey: 'createdAt',
-    sortFirst: 'desc',
-    className: 'whitespace-nowrap text-muted-foreground',
-    value: ({ createdAt }) => new Date(createdAt),
-    cell: (customer) => formatDate(customer.createdAt),
-  },
+  createdColumn(t('Từ ngày // a customer')),
 ]

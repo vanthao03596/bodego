@@ -5,7 +5,7 @@ import { AreaLink } from '../../components/links'
 import { Button } from '../../components/button'
 import { FormDialog } from '../../components/form-dialog'
 import { TextField } from '../../components/form-fields'
-import { SimpleList } from '../../components/simple-list'
+import { SimpleList, nameColumn } from '../../components/simple-list'
 import { toast } from '../../components/toaster'
 import { ListSkeleton } from '../../components/ui'
 import { pageTitle } from '../../config/app'
@@ -44,11 +44,7 @@ function ChannelsPage() {
       noun={t('kênh // noun')}
       rows={data.items}
       columns={[
-        {
-          id: 'name',
-          header: t('Tên'),
-          cell: ({ name }) => <span className="font-medium">{name}</span>,
-        },
+        nameColumn,
         {
           id: 'productCount',
           header: t('Sản phẩm đang bán'),

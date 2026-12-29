@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { SalesReport, SalesRow } from '../features/reports/model'
-import { choose, fakeApi, openApp, staff } from './app'
+import { choose, fakeApi, openApp, page, staff } from './app'
 
 const numbers = {
   orders: 2,
@@ -67,13 +67,7 @@ beforeEach(() => {
     asked.push(query)
     return query.get('by') === 'day' ? day : products
   }
-  api.on['GET /v1/categories'] = () => ({
-    items: [],
-    total: 0,
-    page: 1,
-    pageSize: 100,
-    pageCount: 0,
-  })
+  api.on['GET /v1/categories'] = () => page([])
 })
 
 describe('the sales report', () => {
@@ -172,20 +166,12 @@ const money = {
 }
 const nothing = { ...money, payments: 0, collected: 0, refunded: 0, net: 0, gateways: {} }
 const step = (date: string) => ({ id: date, from: date, to: date, gateway: null })
-const whole = <T,>(items: Array<T>) => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: 25,
-  pageCount: 1,
-})
-
 describe('the payment report', () => {
   it('has a column for each way of paying, and opens the payments behind a day', async () => {
     const user = userEvent.setup()
     let entries: URLSearchParams | undefined
     api.on['GET /v1/reports/payments'] = () => ({
-      ...whole([
+      ...page([
         { ...step('2026-12-01'), ...money },
         { ...step('2026-12-02'), ...nothing },
       ]),
@@ -198,7 +184,7 @@ describe('the payment report', () => {
     api.on['GET /v1/reports/payments/entries'] = (_body, query) => {
       entries = query
       return {
-        ...whole([
+        ...page([
           {
             id: 9,
             at: '2026-12-01T03:00:00Z',
@@ -235,7 +221,7 @@ describe('the orders that are not paid', () => {
     api.on['GET /v1/reports/unpaid'] = (_body, query) => {
       groups.push(query.get('group'))
       return {
-        ...whole([
+        ...page([
           {
             id: 4,
             number: '#1004',
@@ -284,7 +270,7 @@ describe('the revenue book', () => {
     api.on['GET /v1/reports/tax'] = (_body, query) => {
       range = query.get('range')
       return {
-        ...whole([
+        ...page([
           { id: '2026-11-01', from: '2026-11-01', to: '2026-11-30', documents: 2, ...amounts },
         ]),
         from: '2026-11-01',
@@ -294,7 +280,7 @@ describe('the revenue book', () => {
       }
     }
     api.on['GET /v1/reports/tax/entries'] = () => ({
-      ...whole([
+      ...page([
         {
           id: 'r1',
           date: '2026-11-03',
@@ -336,7 +322,7 @@ describe('the stock reports', () => {
   beforeEach(() => {
     queries = []
     api.on['GET /v1/locations'] = () =>
-      whole([
+      page([
         { id: 1, name: 'Kho chính', priority: 1, pickup: false },
         { id: 2, name: 'Kho hai', priority: 2, pickup: false },
       ])
@@ -344,7 +330,7 @@ describe('the stock reports', () => {
       queries.push(query)
       const locations = query.get('by') === 'location'
       return {
-        ...whole(
+        ...page(
           locations
             ? [{ ...flow, id: 2, name: 'Kho hai', variant: null, sku: null }]
             : [
@@ -389,7 +375,7 @@ describe('the stock reports', () => {
     api.on['GET /v1/reports/stock-health'] = (_body, query) => {
       queries.push(query)
       return {
-        ...whole([
+        ...page([
           {
             id: 5,
             name: 'Thắt lưng',
@@ -453,7 +439,7 @@ describe('the report on returns', () => {
     const user = userEvent.setup()
     api.on['GET /v1/products/5'] = () => ({})
     api.on['GET /v1/reports/returns'] = () => ({
-      ...whole([{ ...subject, ...rates }]),
+      ...page([{ ...subject, ...rates }]),
       ...period,
       totals: rates,
     })
@@ -473,9 +459,9 @@ describe('the report on returns', () => {
 
   it('lists the reasons of each kind', async () => {
     const user = userEvent.setup()
-    api.on['GET /v1/reports/returns'] = () => ({ ...whole([]), ...period, totals: rates })
+    api.on['GET /v1/reports/returns'] = () => ({ ...page([]), ...period, totals: rates })
     api.on['GET /v1/reports/returns/reasons'] = () => ({
-      ...whole([
+      ...page([
         { kind: 'cancelled', reason: 'unpaid', orders: 1, quantity: 1, of: 4 },
         { kind: 'returned', reason: 'too_small', orders: 2, quantity: 3, of: 3 },
         { kind: 'exchanged', reason: 'too_small', orders: 1, quantity: 1, of: 1 },
@@ -495,7 +481,7 @@ describe('the report on discounts', () => {
   it('counts orders with two codes once in the total', async () => {
     const used = { orders: 2, products: 20_000, shipping: 0, amount: 20_000, sales: 300_000 }
     api.on['GET /v1/reports/discounts'] = () => ({
-      ...whole([
+      ...page([
         { ...used, id: '1 ten', discountId: 1, title: 'Mười', code: 'TEN', automatic: false },
         { ...used, id: '2', discountId: null, title: 'Đã xóa', code: null, automatic: true },
       ]),
@@ -534,7 +520,7 @@ describe('the report on customers', () => {
     api.on['GET /v1/reports/customers'] = (_body, query) => {
       range = query.get('range')
       return {
-        ...whole([{ id: '2026-11-01', from: '2026-11-01', to: '2026-11-30', ...numbersOf }]),
+        ...page([{ id: '2026-11-01', from: '2026-11-01', to: '2026-11-30', ...numbersOf }]),
         from: '2026-11-01',
         to: '2026-11-30',
         totals: numbersOf,

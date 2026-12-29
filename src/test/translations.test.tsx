@@ -3,8 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, expect, it } from 'vitest'
 
 import type { ProductTranslation, Word } from '../features/translations/api'
-import { choose, fakeApi, openApp, staff } from './app'
-import { page } from './catalog'
+import { choose, fakeApi, openApp, page, staff } from './app'
 
 const word = (kind: Word['kind'], name: string, more: Partial<Word> = {}): Word => ({
   id: `${kind} ${name}`,
@@ -20,10 +19,6 @@ const word = (kind: Word['kind'], name: string, more: Partial<Word> = {}): Word 
 let api: ReturnType<typeof fakeApi>
 let words: Array<Word>
 let asked: URLSearchParams
-const sent = (method: string, path: string) =>
-  api.requests
-    .filter((request) => request.method === method && request.path === path)
-    .map(({ body }) => body)
 const box = (name: string) => screen.findByRole('textbox', { name })
 
 beforeEach(() => {
@@ -64,7 +59,7 @@ it('translates names, with the common ones filled in', async () => {
   words = words.map((one) => (one.name === 'Đen' ? { ...one, text: 'Black' } : one))
   await user.click(save)
   await screen.findByText('Đã lưu 2 bản dịch.')
-  expect(sent('PUT', '/v1/translations/words')).toEqual([
+  expect(api.sent('PUT', '/v1/translations/words')).toEqual([
     {
       language: 'en',
       words: [
@@ -125,8 +120,8 @@ it('translates a product beside the original', async () => {
   await user.type(await box('Tên tiếng Anh'), 'Silk crew-neck shirt')
   await user.type(await box('Đỏ đô (Màu)'), 'Burgundy')
   await user.click(screen.getByRole('button', { name: 'Lưu bản dịch' }))
-  await waitFor(() => expect(sent('PATCH', '/v1/products/1/translations/en')).toHaveLength(2))
-  expect(sent('PATCH', '/v1/products/1/translations/en')).toEqual([
+  await waitFor(() => expect(api.sent('PATCH', '/v1/products/1/translations/en')).toHaveLength(2))
+  expect(api.sent('PATCH', '/v1/products/1/translations/en')).toEqual([
     { translatedTitle: 'Silk shirt' },
     {
       translatedTitle: 'Silk crew-neck shirt',

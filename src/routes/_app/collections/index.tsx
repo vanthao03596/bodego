@@ -28,7 +28,6 @@ function CollectionsResults() {
       caption={t('Bộ sưu tập')}
       noun={t('bộ sưu tập // noun')}
       columns={columns}
-      rowKey={(row) => row.id}
       sort={{ sort, dir }}
     />
   )

@@ -18,16 +18,16 @@ import { Input } from '../../../../components/input'
 import { FormNumberField, FormNumberInput } from '../../../../components/number-input'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { RecordPicker } from '../../../../components/record-picker'
+import { Row } from '../../../../components/rows'
 import { SearchPicker } from '../../../../components/search-picker'
 import type { SheetColumn } from '../../../../components/sheet'
-import { SheetDialog } from '../../../../components/sheet/dialog'
+import { SheetDialog, errorOf } from '../../../../components/sheet/dialog'
 import { allLocationsQuery } from '../../../../features/inventory/api'
 import { variantName } from '../../../../features/products/model'
 import { purchaseItemSearch } from '../../../../features/purchase-orders/api'
 import {
   chargeKindLabels,
   chargeKinds,
-  costField,
   formTotals,
   lastCost,
   lineTotals,
@@ -45,17 +45,16 @@ import { paymentTermsOptions } from '../../../../features/suppliers/model'
 import { createSupplier } from '../../../../features/suppliers/supplier-dialog'
 import { useCan } from '../../../../lib/auth/auth'
 import { formatCount, plainCount, taxName } from '../../../../lib/format'
-import { formatMoney, moneyText, tidyMoney } from '../../../../lib/money'
+import { formatMoney, moneyText, requiredMoney, tidyMoney } from '../../../../lib/money'
 import { percentText } from '../../../../lib/numbers'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import type { RecordFormProps } from '../../../../lib/use-zod-form'
 import { cn } from '../../../../lib/utils'
 import { t } from '../../../../lib/text'
 
 type LineRow = Values['lines'][number]
 type FormControl = Control<Values, unknown, PurchaseInput>
 
-const errorOf = (field: typeof quantityField) => (text: string) =>
-  text === '' ? undefined : field.safeParse(text).error?.issues[0].message
 const sheetColumns: Array<SheetColumn<LineRow>> = [
   { id: 'label', header: t('Sản phẩm // one'), text: (row) => row.label },
   { id: 'sku', header: 'SKU', text: (row) => row.sku },
@@ -80,7 +79,7 @@ const sheetColumns: Array<SheetColumn<LineRow>> = [
     className: 'min-w-28',
     text: (row) => row.unitCost,
     format: tidyMoney,
-    error: errorOf(costField),
+    error: errorOf(requiredMoney),
   },
   {
     id: 'taxRate',
@@ -185,46 +184,18 @@ function Totals({ control }: { control: FormControl }) {
   })
   const { goods, tax, quantity, total } = formTotals({ lines, charges, taxIncluded })
   return (
-    <dl className="grid gap-2 border-t border-divider pt-4 text-sm tabular-nums">
-      <div className="flex justify-between gap-4">
-        <dt>{t('Tiền hàng ({count} món)', { count: formatCount(quantity) })}</dt>
-        <dd>{formatMoney(goods)}</dd>
-      </div>
-      {!taxIncluded && (
-        <div className="flex justify-between gap-4">
-          <dt>{taxName()}</dt>
-          <dd>{formatMoney(tax)}</dd>
-        </div>
-      )}
-      <div className="flex justify-between gap-4 text-base font-semibold">
-        <dt>{t('Tổng cộng')}</dt>
-        <dd>{formatMoney(total)}</dd>
-      </div>
+    <dl className="grid gap-2 border-t border-divider pt-4 text-sm">
+      <Row
+        label={t('Tiền hàng ({count} món)', { count: formatCount(quantity) })}
+        value={formatMoney(goods)}
+      />
+      {!taxIncluded && <Row label={taxName()} value={formatMoney(tax)} />}
+      <Row label={t('Tổng cộng')} value={formatMoney(total)} strong className="text-base" />
       {taxIncluded && (
-        <div className="flex justify-between gap-4">
-          <dt>{t('Trong đó {tax}', { tax: taxName() })}</dt>
-          <dd>{formatMoney(tax)}</dd>
-        </div>
+        <Row label={t('Trong đó {tax}', { tax: taxName() })} value={formatMoney(tax)} />
       )}
     </dl>
   )
-}
-
-interface PurchaseOrderFormProps {
-  values: Values
-  /** The draft being edited. */
-  record?: PurchaseOrder
-  /** It can be ordered as it is, without edits. */
-  ready?: boolean
-  saving: boolean
-  error: Error | null
-  onSubmit: (
-    /** With `place` when it's to be ordered. */
-    values: PurchaseInput,
-    changes: Partial<PurchaseInput>,
-    reset: (saved: Values) => void,
-    opened: PurchaseOrder | undefined,
-  ) => void
 }
 
 /** A purchase order that isn't ordered yet. */
@@ -235,7 +206,10 @@ export function PurchaseOrderForm({
   saving,
   error,
   onSubmit,
-}: PurchaseOrderFormProps) {
+}: Omit<RecordFormProps<Values, PurchaseInput, PurchaseOrder>, 'submitLabel'> & {
+  /** It can be ordered as it is, without edits. */
+  ready?: boolean
+}) {
   const canEdit = useCan('purchases.edit')
   const queryClient = useQueryClient()
   const { data: locations } = useSuspenseQuery(allLocationsQuery)
@@ -431,7 +405,6 @@ export function PurchaseOrderForm({
                 />
                 <FormNumberField
                   label={t('Số tiền')}
-                  error={errors.charges?.[index]?.amount?.message}
                   control={control}
                   name={`charges.${index}.amount`}
                   kind="money"
@@ -501,15 +474,9 @@ export function PurchaseOrderForm({
             label={t('Nhập về')}
             control={control}
             name="toLocationId"
-            error={errors.toLocationId?.message}
             options={[{ value: '', label: t('Chọn') }, ...recordOptions(locations.items)]}
           />
-          <FormDateField
-            label={t('Ngày dự kiến')}
-            control={control}
-            name="expectedOn"
-            error={errors.expectedOn?.message}
-          />
+          <FormDateField label={t('Ngày dự kiến')} control={control} name="expectedOn" />
           <FormSelectField
             label={t('Hạn thanh toán')}
             control={control}

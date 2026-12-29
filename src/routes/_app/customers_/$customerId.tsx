@@ -2,7 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { NotFoundPanel } from '../../../components/boundaries'
-import { ButtonLink } from '../../../components/links'
+import { BackLink, ButtonLink } from '../../../components/links'
 import { DeleteButton, RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -15,14 +15,11 @@ import { useCan } from '../../../lib/auth/auth'
 import { formatCount, formatDate } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
-import { parseIdParam } from '../../../lib/routing'
+import { idParam } from '../../../lib/routing'
 import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/customers_/$customerId')({
-  params: {
-    parse: ({ customerId }) => ({ customerId: parseIdParam(customerId) }),
-    stringify: ({ customerId }) => ({ customerId: String(customerId) }),
-  },
+  params: idParam('customerId'),
   context: ({ params }) => ({ recordQuery: customersResource.queries.detail(params.customerId) }),
   loader: async ({ context }) => {
     const [record] = await Promise.all([
@@ -61,14 +58,9 @@ function CustomerPage() {
   const canSeeOrders = useCan('orders.view')
 
   return (
-    // Another customer is another form.
     <div key={record.id} className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/customers" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả khách hàng')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/customers">{t('Tất cả khách hàng')}</BackLink>}
         title={name}
         description={t('Khách hàng từ {date}. {count} đơn hàng, đã trả {amount}.', {
           date: formatDate(record.createdAt),
@@ -76,18 +68,16 @@ function CustomerPage() {
           amount: formatMoney(record.spent),
         })}
         actions={
-          <>
-            <DeleteButton
-              needs="customers.delete"
-              name={name}
-              description={t(
-                'Đơn hàng của khách vẫn còn nhưng không gắn với khách nữa. Không thể hoàn tác thao tác này.',
-              )}
-              mutation={customersResource.mutations.remove(record.id)}
-              queryKey={recordQuery.queryKey}
-              leave={() => navigate({ to: '/customers', ignoreBlocker: true })}
-            />
-          </>
+          <DeleteButton
+            needs="customers.delete"
+            name={name}
+            description={t(
+              'Đơn hàng của khách vẫn còn nhưng không gắn với khách nữa. Không thể hoàn tác thao tác này.',
+            )}
+            mutation={customersResource.mutations.remove(record.id)}
+            queryKey={recordQuery.queryKey}
+            leave={() => navigate({ to: '/customers', ignoreBlocker: true })}
+          />
         }
       />
       <CustomerForm

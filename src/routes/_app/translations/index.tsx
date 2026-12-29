@@ -45,7 +45,6 @@ function Products({ query }: { query: ReturnType<typeof translatedProductsQuery>
       caption={t('Bản dịch')}
       noun={t('sản phẩm // noun')}
       columns={columns}
-      rowKey={(row) => row.id}
       sort={{ sort, dir }}
       view={{ kind, language }}
     />

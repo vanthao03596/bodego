@@ -29,7 +29,6 @@ function SuppliersResults() {
       caption={t('Nhà cung cấp')}
       noun={t('nhà cung cấp // noun')}
       columns={columns}
-      rowKey={(row) => row.id}
       sort={{ sort, dir }}
     />
   )

@@ -2,7 +2,8 @@ import { screen } from '@testing-library/react'
 import { createAgent } from '@ui-sdk/react/agent'
 import { beforeEach, expect, it } from 'vitest'
 
-import { fakeApi, openApp, staff } from './app'
+import { fakeApi, openApp, page, staff } from './app'
+import { bag, variant } from './catalog'
 
 /*
  * ui-sdk lets an AI agent read and use its parts by name. This keeps the shared
@@ -52,7 +53,7 @@ it('an agent needs a person to delete', async () => {
   await screen.findByRole('alertdialog', { name: 'Xóa Ann Lee?' })
   const confirm = () =>
     agent.act({
-      steps: [{ ref: 'Xóa Ann Lee?', action: 'press', args: ['Xóa nhân viên'] }],
+      steps: [{ ref: 'Xóa Ann Lee?', action: 'press', args: ['Xóa'] }],
     })
 
   expect((await confirm()).ok).toBe(false)
@@ -66,39 +67,16 @@ it('an agent needs a person to delete', async () => {
 })
 
 it('an agent can find every control of the variants, and set a price', async () => {
-  const variant = (id: number, size: string) => ({
-    id,
-    title: size,
-    imageId: null,
-    optionValues: [size],
-    price: 100_000,
-    compareAtPrice: null,
-    sku: size,
-    unitCost: null,
-    weightG: 0,
-    tracked: false,
-    requiresShipping: true,
-    taxable: true,
-    oversell: false,
-    inventoryItemId: id,
-    available: 0,
-  })
-  const none = () => ({ items: [], total: 0, page: 1, pageSize: 100, pageCount: 0 })
-  api.on['GET /v1/channels'] = none
-  api.on['GET /v1/categories'] = none
+  api.on['GET /v1/categories'] = () => page([])
   api.on['GET /v1/products/1'] = () => ({
-    id: 1,
-    title: 'Bag',
-    handle: 'bag',
-    status: 'active',
-    description: '',
-    images: [],
-    specs: [],
-    attributes: {},
+    ...bag,
     options: [{ name: 'Size', display: 'buttons', values: ['Small', 'Large'] }],
-    variants: [variant(1, 'Small'), variant(2, 'Large')],
-    categoryId: null,
-    channels: [],
+    variants: ['Small', 'Large'].map((size, index) => ({
+      ...variant,
+      id: index + 1,
+      title: size,
+      optionValues: [size],
+    })),
   })
   await openApp('/products/1')
   await screen.findByLabelText('Giá, Small')

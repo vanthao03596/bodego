@@ -3,7 +3,7 @@ import { Controller, useWatch } from 'react-hook-form'
 import { FormDateField } from '../../../../components/date-field'
 import {
   FormCheckboxField,
-  ChoiceField,
+  FormChoiceField,
   TextField,
   TextareaField,
 } from '../../../../components/form-fields'
@@ -12,6 +12,7 @@ import { FormFooter, FormSection } from '../../../../components/record'
 import { PickedList, SearchPicker } from '../../../../components/search-picker'
 import { useCan } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import type { RecordFormProps } from '../../../../lib/use-zod-form'
 import { GroupsField } from '../../../../features/customers/groups-field'
 import { createCollection } from '../../../../features/collections/collection-dialog'
 import { targetSearch } from '../../../../features/discounts/api'
@@ -32,21 +33,6 @@ import type {
 } from '../../../../features/discounts/model'
 import { t } from '../../../../lib/text'
 
-interface DiscountFormProps {
-  values: Values
-  /** The one being edited. */
-  record?: Discount
-  submitLabel: string
-  saving: boolean
-  error: Error | null
-  /** Always every field: what one means depends on the others. */
-  onSubmit: (
-    values: DiscountInput,
-    reset: (saved: Values) => void,
-    opened: Discount | undefined,
-  ) => void
-}
-
 export function DiscountForm({
   values,
   record,
@@ -54,7 +40,7 @@ export function DiscountForm({
   saving,
   error,
   onSubmit,
-}: DiscountFormProps) {
+}: RecordFormProps<Values, DiscountInput, Discount>) {
   const canEdit = useCan('discounts.edit')
   const {
     register,
@@ -62,13 +48,7 @@ export function DiscountForm({
     submit,
     discard,
     formState: { errors, isDirty },
-  } = useZodForm({
-    schema: discountFormSchema,
-    values,
-    record,
-    serverError: error,
-    onSubmit: (output, _changes, reset, opened) => onSubmit(output, reset, opened),
-  })
+  } = useZodForm({ schema: discountFormSchema, values, record, serverError: error, onSubmit })
   const [method, kind, valueType, buysAll, getsAll] = useWatch({
     control,
     name: ['method', 'kind', 'valueType', 'buysAll', 'getsAll'],
@@ -91,47 +71,29 @@ export function DiscountForm({
               {...register('title')}
             />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Controller
+              <FormChoiceField
+                label={t('Loại')}
+                options={discountKinds}
+                labels={discountKindLabels}
                 control={control}
                 name="kind"
-                render={({ field: { onChange, ...field } }) => (
-                  <ChoiceField
-                    label={t('Loại')}
-                    options={discountKinds}
-                    labels={discountKindLabels}
-                    onValueChange={onChange}
-                    {...field}
-                  />
-                )}
               />
-              <Controller
+              <FormChoiceField
+                label={t('Cách áp dụng')}
+                options={discountMethods}
+                labels={discountMethodLabels}
+                error={errors.method?.message}
                 control={control}
                 name="method"
-                render={({ field: { onChange, ...field }, fieldState }) => (
-                  <ChoiceField
-                    label={t('Cách áp dụng')}
-                    options={discountMethods}
-                    labels={discountMethodLabels}
-                    error={fieldState.error?.message}
-                    onValueChange={onChange}
-                    {...field}
-                  />
-                )}
               />
               {kind !== 'free_shipping' && (
                 <>
-                  <Controller
+                  <FormChoiceField
+                    label={isBuy ? t('Mức giảm cho hàng được tặng') : t('Mức giảm')}
+                    options={valueTypes}
+                    labels={valueTypeLabels}
                     control={control}
                     name="valueType"
-                    render={({ field: { onChange, ...field } }) => (
-                      <ChoiceField
-                        label={isBuy ? t('Mức giảm cho hàng được tặng') : t('Mức giảm')}
-                        options={valueTypes}
-                        labels={valueTypeLabels}
-                        onValueChange={onChange}
-                        {...field}
-                      />
-                    )}
                   />
                   <FormNumberField
                     label={valueType === 'percentage' ? t('Giảm (%)') : t('Số tiền giảm')}
@@ -140,7 +102,6 @@ export function DiscountForm({
                         ? t('Nhập 100 để tặng miễn phí.')
                         : undefined
                     }
-                    error={errors.value?.message}
                     control={control}
                     name="value"
                     kind={valueType === 'percentage' ? 'percent' : 'money'}
@@ -164,7 +125,6 @@ export function DiscountForm({
               <FormNumberField
                 label={t('Số lượng phải mua')}
                 className="sm:max-w-40"
-                error={errors.buysQuantity?.message}
                 control={control}
                 name="buysQuantity"
               />
@@ -191,14 +151,12 @@ export function DiscountForm({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormNumberField
                     label={t('Số lượng được nhận')}
-                    error={errors.getsQuantity?.message}
                     control={control}
                     name="getsQuantity"
                   />
                   <FormNumberField
                     label={t('Số lần mỗi đơn')}
                     hint={t('Để trống nếu không giới hạn.')}
-                    error={errors.usesPerOrder?.message}
                     control={control}
                     name="usesPerOrder"
                   />
@@ -235,14 +193,12 @@ export function DiscountForm({
                 <>
                   <FormNumberField
                     label={t('Giá trị đơn tối thiểu')}
-                    error={errors.minSubtotal?.message}
                     control={control}
                     name="minSubtotal"
                     kind="money"
                   />
                   <FormNumberField
                     label={t('Số sản phẩm tối thiểu')}
-                    error={errors.minQuantity?.message}
                     control={control}
                     name="minQuantity"
                   />
@@ -251,18 +207,12 @@ export function DiscountForm({
               {kind === 'free_shipping' && (
                 <FormNumberField
                   label={t('Chỉ áp dụng cho phí vận chuyển đến')}
-                  error={errors.maxShippingPrice?.message}
                   control={control}
                   name="maxShippingPrice"
                   kind="money"
                 />
               )}
-              <FormNumberField
-                label={t('Tổng số lượt dùng')}
-                error={errors.usageLimit?.message}
-                control={control}
-                name="usageLimit"
-              />
+              <FormNumberField label={t('Tổng số lượt dùng')} control={control} name="usageLimit" />
             </div>
             <FormCheckboxField
               label={t('Mỗi khách một lần')}
@@ -279,7 +229,6 @@ export function DiscountForm({
               pickedTime="00:00"
               control={control}
               name="startsAt"
-              error={errors.startsAt?.message}
             />
             <FormDateField
               label={t('Kết thúc')}
@@ -287,7 +236,6 @@ export function DiscountForm({
               control={control}
               name="endsAt"
               hint={t('Để trống nếu không có ngày kết thúc.')}
-              error={errors.endsAt?.message}
             />
           </FormSection>
           <FormSection title={t('Dùng chung với')}>

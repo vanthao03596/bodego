@@ -3,13 +3,18 @@ import type { ReactNode } from 'react'
 import { Controller } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
-import { ChoiceField, FormError, RecordField, TextField } from '../../../../components/form-fields'
+import {
+  FormChoiceField,
+  FormError,
+  RecordField,
+  TextField,
+} from '../../../../components/form-fields'
 import { Card, BusyLabel } from '../../../../components/ui'
 import { UnsavedChangesGuard } from '../../../../components/unsaved-changes-guard'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { allRolesQuery } from '../../../../features/roles/api'
 import { userInputSchema, userStatusLabels, userStatuses } from '../../../../features/users/model'
-import type { UserFormValues, UserInput, UserUpdate } from '../../../../features/users/model'
+import type { UserFormValues, UserInput } from '../../../../features/users/model'
 import { t } from '../../../../lib/text'
 
 interface UserFormProps {
@@ -24,7 +29,7 @@ interface UserFormProps {
   /** A link back, written by the page so it stays type-checked against the route tree. */
   cancel: ReactNode
   /** `values` has every field, for a create; `changes` only the edited ones, for an update. */
-  onSubmit: (values: UserInput, changes: UserUpdate) => void
+  onSubmit: (values: UserInput, changes: Partial<UserInput>) => void
 }
 
 /** Shared by the create and edit pages. The page owns the mutation and the navigation after it. */
@@ -49,8 +54,6 @@ export function UserForm({
     <Card className="p-card">
       <form onSubmit={submit} noValidate className="grid gap-4">
         <fieldset disabled={saving} className="grid gap-4 sm:grid-cols-2">
-          {/* Native inputs take `register`; a component with its own value and
-              change props goes through `Controller`. */}
           <TextField
             label={t('Tên')}
             autoComplete="off"
@@ -82,19 +85,13 @@ export function UserForm({
               />
             )}
           />
-          <Controller
+          <FormChoiceField
+            label={t('Trạng thái')}
+            options={userStatuses}
+            labels={userStatusLabels}
+            error={errors.status?.message}
             control={control}
             name="status"
-            render={({ field: { onChange, ...field }, fieldState }) => (
-              <ChoiceField
-                label={t('Trạng thái')}
-                options={userStatuses}
-                labels={userStatusLabels}
-                error={fieldState.error?.message}
-                onValueChange={onChange}
-                {...field}
-              />
-            )}
           />
         </fieldset>
 

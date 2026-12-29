@@ -5,10 +5,12 @@ import { cn, initials } from '../lib/utils'
 
 export function PageHeader({
   title,
+  badges,
   description,
   actions,
 }: {
   title: ReactNode
+  badges?: ReactNode
   description?: ReactNode
   actions?: ReactNode
 }) {
@@ -16,7 +18,10 @@ export function PageHeader({
     <div className="flex flex-wrap items-start justify-between gap-4">
       {/* With finger-sized buttons beside it, the title is as high as they are. */}
       <div className={cn('min-w-0', Boolean(actions) && 'title-line')}>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
+          {badges}
+        </div>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -137,26 +142,6 @@ export function EmptyState({
       {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
-  )
-}
-
-/** Label and value pairs, e.g. the fields of a record on its detail page. */
-export function DescriptionList({
-  items,
-  className,
-}: {
-  items: ReadonlyArray<{ label: string; value: ReactNode }>
-  className?: string
-}) {
-  return (
-    <dl className={cn('grid gap-4 text-sm sm:grid-cols-2', className)}>
-      {items.map((item) => (
-        <div key={item.label} className="min-w-0">
-          <dt className="text-muted-foreground">{item.label}</dt>
-          <dd className="mt-0.5 break-words">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
   )
 }
 

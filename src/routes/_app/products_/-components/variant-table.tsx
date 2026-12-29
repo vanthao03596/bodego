@@ -1,6 +1,6 @@
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
 import { memo, useId, useRef, useState } from 'react'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useWatch } from 'react-hook-form'
 import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
 
@@ -591,12 +591,15 @@ const VariantRow = memo(function VariantRow({
           kind="money"
         />
       )}
-      <Cell
-        heading="SKU"
-        label={`SKU, ${name}`}
-        error={skuError}
-        {...register(`variants.${index}.sku`)}
-      />
+      <CellBox heading="SKU" error={skuError}>
+        <Input
+          aria-label={`SKU, ${name}`}
+          invalid={skuError !== undefined}
+          autoComplete="off"
+          className="w-full min-w-18"
+          {...register(`variants.${index}.sku`)}
+        />
+      </CellBox>
       {saved ? (
         <td data-heading={t('Có thể bán')} className="px-2 py-3 text-right tabular-nums">
           <Available variant={saved} />
@@ -691,20 +694,6 @@ function CellBox({ heading, error, children }: Omit<CellProps, 'label'> & { chil
       {children}
       {error && <p className="mt-1 text-xs text-danger">{error}</p>}
     </td>
-  )
-}
-
-function Cell({ heading, label, error, ...props }: CellProps & ComponentProps<typeof Input>) {
-  return (
-    <CellBox heading={heading} error={error}>
-      <Input
-        aria-label={label}
-        invalid={error !== undefined}
-        autoComplete="off"
-        className="w-full min-w-18"
-        {...props}
-      />
-    </CellBox>
   )
 }
 

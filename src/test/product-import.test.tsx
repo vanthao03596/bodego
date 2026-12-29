@@ -2,15 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 
-import { fakeApi, openApp, staff } from './app'
-
-const page = (items: Array<unknown>) => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: 100,
-  pageCount: Math.min(1, items.length),
-})
+import { fakeApi, openApp, page, staff } from './app'
 
 it('adds the products of a file, and keeps what is wrong with the others on screen', async () => {
   const user = userEvent.setup({ pointerEventsCheck: 0 })
@@ -93,9 +85,7 @@ it('adds the products of a file, and keeps what is wrong with the others on scre
   expect(router.state.location.search).toMatchObject({ sort: 'id', dir: 'desc' })
   expect(router.state.location.search).not.toHaveProperty('q')
 
-  const bodies = api.requests
-    .filter(({ path }) => path === '/v1/products/import')
-    .map(({ body }) => body)
+  const bodies = api.sent('POST', '/v1/products/import')
   const sheet = {
     rows: [
       { line: 2, title: 'Áo thun', category: 'Áo', price: '199000', stock: '5' },

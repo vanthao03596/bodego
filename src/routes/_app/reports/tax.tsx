@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { z } from 'zod'
 
 import { ColumnPicker } from '../../../components/column-picker'
-import { ExportButton } from '../../../components/export-button'
+import { ExportButton, useCanExport } from '../../../components/export-button'
 import { RowLink, ViewLink } from '../../../components/links'
 import { ListResults } from '../../../components/list'
 import type { ListColumn } from '../../../components/list'
@@ -14,15 +14,15 @@ import { allChannelsQuery } from '../../../features/channels/api'
 import { daysText, periodSearch } from '../../../features/dashboard/model'
 import { PeriodPicker } from '../../../features/dashboard/period-picker'
 import { taxDocuments, taxReport } from '../../../features/reports/api'
-import { TOTAL, minus, moneyColumn, monthText } from '../../../features/reports/columns'
+import { TOTAL, minus, moneyColumn } from '../../../features/reports/columns'
 import { taxGroups } from '../../../features/reports/model'
 import type { TaxDocument, TaxRow, TaxTotals } from '../../../features/reports/model'
 import { ReportTabs } from '../../../features/reports/report-tabs'
+import { stepName, subjectHeaders } from '../../../features/reports/subjects'
 import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, formatDay, fromLocalInput, taxName } from '../../../lib/format'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { useIsPhone } from '../../../lib/use-is-phone'
 import { t } from '../../../lib/text'
 
 const sortKeys = ['at', 'revenue', 'tax', 'total'] as const
@@ -78,15 +78,13 @@ interface LayoutProps {
 
 function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
   const { by } = Route.useSearch()
-  const can = usePermissions()
-  const phone = useIsPhone()
+  const canExport = useCanExport()
   return (
     <div className="space-y-page">
       <PageHeader
         title={t('{tax} và sổ doanh thu', { tax: taxName() })}
         description={daysText(shown.from, shown.to)}
-        // A phone has no room for it, and little use.
-        actions={can('export') && !phone && exportButton}
+        actions={canExport && exportButton}
       />
       <div className="space-y-3">
         <ReportTabs>
@@ -165,14 +163,12 @@ function Sums({ by }: { by: 'month' | 'day' }) {
   const { query } = Route.useLoaderDeps()
   const { data: report } = useSuspenseQuery(taxReport.query(query))
   const list = 'report-tax'
-  const name = ({ id, ...row }: TaxRow) => {
-    if (id === TOTAL) return t('Tổng cộng')
-    return by === 'month' ? monthText(row.from, row.to) : daysText(row.from, row.to)
-  }
+  const name = ({ id, from, to }: TaxRow) =>
+    id === TOTAL ? t('Tổng cộng') : stepName(by, from, to)
   const columns: Array<ListColumn<TaxRow, TaxSortKey>> = [
     {
       id: 'name',
-      header: by === 'month' ? t('Tháng') : t('Ngày // a unit'),
+      header: subjectHeaders[by],
       className: 'min-w-32',
       value: name,
       cell: (row) =>
@@ -215,7 +211,6 @@ function Sums({ by }: { by: 'month' | 'day' }) {
         caption={t('{tax} và sổ doanh thu', { tax: taxName() })}
         noun=""
         columns={columns}
-        rowKey={({ id }) => id}
         sort={{ sort: 'at', dir: 'asc' }}
         summary={{
           ...report.totals,
@@ -295,7 +290,6 @@ function Documents() {
         caption={t('Từng chứng từ')}
         noun={t('chứng từ // noun')}
         columns={columns}
-        rowKey={({ id }) => id}
         sort={query}
         summary={{
           ...documents.totals,

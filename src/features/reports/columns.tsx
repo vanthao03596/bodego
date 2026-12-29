@@ -40,6 +40,14 @@ export function countColumn<TRow, TSortKey extends string>(
   }
 }
 
+/** A number to sort by, under its own name. */
+export const sortedCount = <TRow, TSortKey extends string>(
+  id: TSortKey,
+  header: string,
+  value: (row: TRow) => number | null,
+  more?: Partial<ListColumn<TRow, TSortKey>>,
+) => countColumn<TRow, TSortKey>(id, header, value, { sortKey: id, ...more })
+
 export const moneyColumn = <TRow, TSortKey extends string>(
   id: string,
   header: string,

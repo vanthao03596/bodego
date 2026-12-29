@@ -1,8 +1,7 @@
 import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { PlusIcon } from '../../../components/icons'
-import { ButtonLink } from '../../../components/links'
+import { AddLink } from '../../../components/links'
 import { FilterChips, ListToolbar } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -39,14 +38,7 @@ function TransfersLayout() {
       <PageHeader
         title={t('Chuyển kho')}
         description={t('Hàng đang về từ nhà cung cấp hoặc chuyển giữa các địa điểm.')}
-        actions={
-          canEdit && (
-            <ButtonLink to="/transfers/new" variant="primary">
-              <PlusIcon />
-              {t('Tạo phiếu chuyển')}
-            </ButtonLink>
-          )
-        }
+        actions={canEdit && <AddLink to="/transfers/new">{t('Tạo phiếu chuyển')}</AddLink>}
       />
       <ListToolbar
         list="transfers"

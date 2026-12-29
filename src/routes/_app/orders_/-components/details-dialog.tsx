@@ -10,7 +10,7 @@ import {
   TextField,
   TextareaField,
 } from '../../../../components/form-fields'
-import { shopRegion } from '../../../../lib/region'
+import { shopCountry } from '../../../../lib/region'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { AddressFields } from '../../../../features/customers/address-fields'
 import {
@@ -63,7 +63,7 @@ const schemaFor = (order: Order) =>
       context.addIssue({
         code: 'custom',
         path: ['shippingAddress', field],
-        message: askForPart(shippingAddress.country || shopRegion().region.country, field),
+        message: askForPart(shippingAddress.country || shopCountry(), field),
       })
     }
   })
@@ -144,7 +144,6 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           options={languageOptions}
           control={control}
           name="language"
-          error={errors.language?.message}
         />
       </div>
       {order.shippingAddress && (

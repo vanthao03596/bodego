@@ -31,7 +31,6 @@ describe('The return settings', () => {
     screen.getByText(/được đổi trả đến hết ngày \d\d\/\d\d\/\d{4}\./)
     await user.click(save)
     await screen.findByText('Đã lưu cài đặt đổi trả.')
-    const saves = api.requests.filter(({ method }) => method === 'PATCH')
-    expect(saves.map(({ body }) => body)).toEqual([{ days: 7, seen: { days: 0 } }])
+    expect(api.sent('PATCH')).toEqual([{ days: 7, seen: { days: 0 } }])
   })
 })

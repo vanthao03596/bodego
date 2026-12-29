@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
-import { ChoiceField, TextField } from '../../../../components/form-fields'
+import { ErrorText, FormChoiceField, TextField } from '../../../../components/form-fields'
 import { CloseIcon, PlusIcon } from '../../../../components/icons'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { RecordPicker } from '../../../../components/record-picker'
@@ -11,6 +11,7 @@ import { toast } from '../../../../components/toaster'
 import { RichTextField } from '../../../../components/rich-text-field'
 import { useCan } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import type { RecordFormProps } from '../../../../lib/use-zod-form'
 import { allCategoriesQuery } from '../../../../features/categories/api'
 import { createCategory } from '../../../../features/categories/category-dialog'
 import { allChannelsQuery } from '../../../../features/channels/api'
@@ -38,29 +39,14 @@ import type { VariantChanges } from './variant-details-dialog'
 import { RemovedVariants, ResumedTracking, VariantTable } from './variant-table'
 import { t } from '../../../../lib/text'
 
-interface ProductFormProps {
-  values: Values
-  /** The product being edited: its stock is shown next to each variant. */
-  product?: Product
-  submitLabel: string
-  saving: boolean
-  error: Error | null
-  onSubmit: (
-    values: ProductInput,
-    changes: Partial<ProductInput>,
-    reset: (saved: Values) => void,
-    opened: Product | undefined,
-  ) => void
-}
-
 export function ProductForm({
   values,
-  product,
+  record: product,
   submitLabel,
   saving,
   error,
   onSubmit,
-}: ProductFormProps) {
+}: RecordFormProps<Values, ProductInput, Product>) {
   const { data: channels } = useSuspenseQuery(allChannelsQuery)
   const { data: categories } = useSuspenseQuery(allCategoriesQuery)
   const canEdit = useCan('products.edit')
@@ -189,19 +175,13 @@ export function ProductForm({
             />
           </FormSection>
           <FormSection title={t('Hiển thị')}>
-            <Controller
+            <FormChoiceField
+              label={t('Trạng thái')}
+              options={productStatuses}
+              labels={productStatusLabels}
+              hint={t('Chỉ bán được sản phẩm đang bán.')}
               control={control}
               name="status"
-              render={({ field: { onChange, ...field } }) => (
-                <ChoiceField
-                  label={t('Trạng thái')}
-                  options={productStatuses}
-                  labels={productStatusLabels}
-                  hint={t('Chỉ bán được sản phẩm đang bán.')}
-                  onValueChange={onChange}
-                  {...field}
-                />
-              )}
             />
             <Controller
               control={control}
@@ -266,11 +246,7 @@ export function ProductForm({
             'Những gì khách chọn, như kích cỡ hoặc màu. Mỗi cách kết hợp là một biến thể.',
           )}
         >
-          {(errors.options?.message ?? errors.options?.root?.message) && (
-            <p role="alert" className="text-xs text-danger">
-              {errors.options?.message ?? errors.options?.root?.message}
-            </p>
-          )}
+          <ErrorText>{errors.options?.message ?? errors.options?.root?.message}</ErrorText>
           <div
             className={
               options.length > 0
@@ -370,11 +346,7 @@ export function ProductForm({
               />
             )}
           />
-          {errors.specs?.message && (
-            <p role="alert" className="text-xs text-danger">
-              {errors.specs.message}
-            </p>
-          )}
+          <ErrorText>{errors.specs?.message}</ErrorText>
           {attributes.fields.length > 0 && (
             <div role="group" aria-label={t('Thông số riêng')} className="grid gap-3">
               <SpecGroupTitle title={t('Thông số riêng')} description={t('Chỉ sản phẩm này có.')} />
@@ -403,11 +375,7 @@ export function ProductForm({
               ))}
             </div>
           )}
-          {errors.attributes?.message && (
-            <p role="alert" className="text-xs text-danger">
-              {errors.attributes.message}
-            </p>
-          )}
+          <ErrorText>{errors.attributes?.message}</ErrorText>
           {canEdit && (
             <Button
               variant="ghost"

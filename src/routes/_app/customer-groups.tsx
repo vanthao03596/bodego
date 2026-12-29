@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { AreaLink } from '../../components/links'
-import { SimpleList } from '../../components/simple-list'
+import { SimpleList, nameColumn } from '../../components/simple-list'
 import { ListSkeleton } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import { allGroupsQuery, groupsResource } from '../../features/customers/api'
@@ -30,11 +30,7 @@ function GroupsPage() {
       noun={t('nhóm // noun')}
       rows={data.items}
       columns={[
-        {
-          id: 'name',
-          header: t('Tên'),
-          cell: ({ name }) => <span className="font-medium">{name}</span>,
-        },
+        nameColumn,
         {
           id: 'minOrders',
           header: t('Tự động vào nhóm'),

@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
-import { ButtonLink } from '../../../components/links'
+import { BackLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -40,11 +40,7 @@ function NewCollectionPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/collections" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả bộ sưu tập')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/collections">{t('Tất cả bộ sưu tập')}</BackLink>}
         title={t('Thêm bộ sưu tập')}
       />
       <CollectionForm

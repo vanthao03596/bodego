@@ -10,9 +10,10 @@ import { cn, errorMessage } from '../lib/utils'
 import { BackButton } from './back-button'
 import { Button } from './button'
 import { ConfirmDialog } from './confirm-dialog'
+import { FormError } from './form-fields'
 import { TrashIcon } from './icons'
 import { toast } from './toaster'
-import { BusyLabel, Card, CardHeader, Skeleton } from './ui'
+import { BusyLabel, Card, CardHeader, PageHeader, Skeleton } from './ui'
 import { UnsavedChangesGuard } from './unsaved-changes-guard'
 import { t } from '../lib/text'
 
@@ -40,17 +41,7 @@ export function RecordHeader({
         <BackButton fallback={back} />
         {siblings && <div className="flex gap-1">{siblings}</div>}
       </div>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        {/* As in `PageHeader`. */}
-        <div className={cn('min-w-0', Boolean(actions) && 'title-line')}>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
-            {badges}
-          </div>
-          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
-        </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-      </div>
+      <PageHeader title={title} badges={badges} description={description} actions={actions} />
     </div>
   )
 }
@@ -106,11 +97,7 @@ export function FormFooter({
   if (!useCan(needs)) return null
   return (
     <div className="sticky bottom-0 z-10 -mx-1 mt-page flex flex-wrap items-center justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
-      {error && (
-        <p role="alert" className="min-w-0 flex-1 text-sm text-danger">
-          {t('Không lưu được: {error}', { error: errorMessage(error) })}
-        </p>
-      )}
+      {error && <FormError error={error} className="min-w-0 flex-1" />}
       {onDiscard && dirty && !saving && isOutdated(error) && (
         <Button onClick={onDiscard}>{t('Bỏ thay đổi, xem bản mới')}</Button>
       )}

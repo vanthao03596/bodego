@@ -2,7 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { ButtonLink } from '../../../components/links'
+import { BackLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
@@ -50,11 +50,7 @@ function NewPurchaseOrderPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/purchase-orders" variant="ghost" size="sm" className="flush-l">
-            {t('Tất cả đơn nhập')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/purchase-orders">{t('Tất cả đơn nhập')}</BackLink>}
         title={t('Tạo đơn nhập')}
         description={copied && t('Chép từ {name}.', { name: copied.name })}
       />

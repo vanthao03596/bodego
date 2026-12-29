@@ -1,13 +1,11 @@
-import { mutationOptions, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 
-import { http } from '../../lib/api/http'
-import { isOutdated } from '../../lib/crud/seen'
+import { createSettings } from '../../lib/crud/settings'
 import { wholeText } from '../../lib/money'
 import { numberOf } from '../../lib/numbers'
 import { t } from '../../lib/text'
 
-export const returnSettingsSchema = z.object({
+const returnSettingsSchema = z.object({
   /** Whole days after the customer got it. 0: the shop promises nothing. */
   days: z.number().int(),
   /** Within these days customers can ask for a return or an exchange on the website. */
@@ -43,21 +41,7 @@ export const toReturnForm = ({ days, online }: ReturnSettings) => ({
   online,
 })
 
-export const returnSettingsQuery = queryOptions({
-  queryKey: ['return-settings'],
-  queryFn: ({ signal }) => http.get('/return-settings', returnSettingsSchema, { signal }),
-})
-
-/** `seen` is what the settings were when the form was opened. */
-export const saveReturnSettings = mutationOptions({
-  mutationFn: (body: Partial<ReturnSettings> & { seen?: Record<string, unknown> }) =>
-    http.patch('/return-settings', returnSettingsSchema, { body }),
-  onSuccess: async (saved, _body, _onMutateResult, { client }) => {
-    await client.cancelQueries({ queryKey: returnSettingsQuery.queryKey })
-    // Every parcel says until when it can be returned.
-    await client.invalidateQueries()
-    client.setQueryData(returnSettingsQuery.queryKey, saved)
-  },
-  onError: (error, _body, _onMutateResult, { client }) =>
-    isOutdated(error) ? client.invalidateQueries(returnSettingsQuery) : undefined,
-})
+export const { query: returnSettingsQuery, save: saveReturnSettings } = createSettings(
+  'return-settings',
+  returnSettingsSchema,
+)

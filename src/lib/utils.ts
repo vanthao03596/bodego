@@ -17,3 +17,7 @@ export function initials(name: string) {
     .map((part) => (Array.from(part)[0] ?? '').toUpperCase())
     .join('')
 }
+
+/** Text without accents and capitals, so that "ao thun" finds "Áo thun". */
+export const plain = (text: string) =>
+  text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase().replaceAll(/đ/g, 'd')

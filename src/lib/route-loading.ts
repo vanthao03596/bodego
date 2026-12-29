@@ -28,11 +28,7 @@ import { isNotFound } from '@tanstack/react-router'
  * https://github.com/TanStack/query/discussions/6424
  */
 
-/**
- * Resolves with the query's data: from the cache, or fetched first if missing or
- * invalidated. When fetching invalidated data fails, resolves with the cached
- * data anyway, unless the record no longer exists.
- */
+/** The query's data, for a loader: from the cache, or fetched first if missing or invalidated. */
 export async function loadQuery<
   TQueryFnData,
   TError = DefaultError,

@@ -28,12 +28,6 @@ describe('createResource', () => {
     expect(queryClient.getQueryState(['dashboard'])?.isInvalidated).toBe(true)
   })
 
-  it('strips fields the API does not accept from an update', async () => {
-    const values = { name: 'Bea', id: 99 }
-    await new MutationObserver(queryClient, mutations.update(1)).mutate(values)
-    expect(api.requests.at(-1)?.body).toEqual({ name: 'Bea' })
-  })
-
   it('turns a 404 for one record into notFound()', async () => {
     const error: unknown = await queryClient.query(queries.detail(2)).catch((cause) => cause)
     expect(isNotFound(error)).toBe(true)

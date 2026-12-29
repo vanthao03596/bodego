@@ -1,10 +1,9 @@
 import type { LinkProps } from '@tanstack/react-router'
 
 import type { ListColumn } from '../../../../components/list'
-import { RowLink } from '../../../../components/links'
 import { Change, countColumn, minus, moneyColumn } from '../../../../features/reports/columns'
-import { subjectHeaders, subjectName } from '../../../../features/reports/subjects'
-import { margin } from '../../../../features/reports/model'
+import { subjectColumn } from '../../../../features/reports/subjects'
+import { isUnit, margin } from '../../../../features/reports/model'
 import type { SalesGroup, SalesRow, SalesSortKey } from '../../../../features/reports/model'
 import { formatCount, formatShare } from '../../../../lib/format'
 import { amountCell, formatMoney } from '../../../../lib/money'
@@ -30,31 +29,7 @@ export function salesColumns({ by, ordersOf, costs }: ColumnOptions) {
 
   // Two start hidden, so that the profit fits on a laptop without scrolling.
   const columns: Array<SalesColumn> = [
-    {
-      id: 'name',
-      header: subjectHeaders[by],
-      sortKey: 'name',
-      className: 'min-w-40',
-      value:
-        by === 'variant'
-          ? {
-              [t('Sản phẩm // one')]: (row) => subjectName(by, row),
-              [t('Phân loại')]: ({ variant }) => variant,
-              SKU: ({ sku }) => sku,
-            }
-          : (row) => subjectName(by, row),
-      cell: (row) => {
-        const link = ordersOf(row)
-        const name = subjectName(by, row)
-        const details = [row.variant, row.sku].filter(Boolean).join(' · ')
-        return (
-          <>
-            {link ? <RowLink {...link}>{name}</RowLink> : name}
-            {details && <span className="block text-muted-foreground">{details}</span>}
-          </>
-        )
-      },
-    },
+    subjectColumn(by, ordersOf),
     count('orders', t('Đơn')),
     count('quantity', t('Đã đặt')),
     { ...count('returned', t('Trả, bỏ')), startsHidden: true },
@@ -97,7 +72,5 @@ export function salesColumns({ by, ordersOf, costs }: ColumnOptions) {
     )
   }
   // Time goes one way.
-  return by === 'day' || by === 'week' || by === 'month'
-    ? columns.map(({ sortKey: _sortKey, ...column }) => column as SalesColumn)
-    : columns
+  return isUnit(by) ? columns.map(({ sortKey: _sortKey, ...column }) => column) : columns
 }

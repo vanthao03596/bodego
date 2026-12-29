@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { wholeDigits } from './format'
+import { formatCount, wholeDigits } from './format'
 import { moneyWriter, shopRegion } from './region'
 import type { Region } from './region'
 import { t } from './text'
@@ -34,10 +34,8 @@ export const amountCell = (amount: number | null): Amount | null =>
   amount === null ? null : { amount }
 
 /** What a text box shows for an amount. */
-export const moneyText = (amount: number | null | undefined) =>
-  amount === null || amount === undefined
-    ? ''
-    : shopRegion().numbers.amount.format(moneyValue(amount))
+export const moneyText = (amount: number | null) =>
+  amount === null ? '' : shopRegion().numbers.amount.format(moneyValue(amount))
 
 /** Without the currency before or after it, by its symbol or its code. */
 function bareAmount(text: string) {
@@ -112,6 +110,20 @@ export const optionalWhole = (min = 1) =>
     const value = Number(text)
     if (!Number.isInteger(value) || value < min || value > 1_000_000_000) {
       context.addIssue({ code: 'custom', message: t('Nhập số nguyên từ {min} trở lên.', { min }) })
+    }
+    return value
+  })
+
+/** Form text to a whole number. Empty is 0. */
+export const wholeField = (min: number, max: number, message?: string) =>
+  z.string().transform((text, context) => {
+    const value = Number(text)
+    if (!Number.isInteger(value) || value < min || value > max) {
+      const range = { min, max: formatCount(max) }
+      context.addIssue({
+        code: 'custom',
+        message: message ?? t('Nhập từ {min} đến {max}.', range),
+      })
     }
     return value
   })

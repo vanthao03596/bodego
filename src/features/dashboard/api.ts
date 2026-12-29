@@ -4,7 +4,6 @@ import { http } from '../../lib/api/http'
 import { dashboardSummarySchema, dashboardTodoSchema } from './model'
 import type { DashboardPeriod } from './model'
 
-/** Endpoints that aren't a CRUD collection are written by hand, like this one. */
 export const dashboardQueries = {
   summary: (period: DashboardPeriod) =>
     queryOptions({

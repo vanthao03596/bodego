@@ -7,24 +7,17 @@ import type { Role, RoleInput } from '../../../../features/roles/api'
 import { permissionGroups, togglePermission } from '../../../../lib/auth/permissions'
 import type { Permission } from '../../../../lib/auth/permissions'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import type { RecordFormProps } from '../../../../lib/use-zod-form'
 import { t } from '../../../../lib/text'
 
-interface RoleFormProps {
-  values: RoleInput
-  /** The one being edited. */
-  record?: Role
-  submitLabel: string
-  saving: boolean
-  error: Error | null
-  onSubmit: (
-    values: RoleInput,
-    changes: Partial<RoleInput>,
-    reset: (saved: RoleInput) => void,
-    opened: Role | undefined,
-  ) => void
-}
-
-export function RoleForm({ values, record, submitLabel, saving, error, onSubmit }: RoleFormProps) {
+export function RoleForm({
+  values,
+  record,
+  submitLabel,
+  saving,
+  error,
+  onSubmit,
+}: RecordFormProps<RoleInput, RoleInput, Role>) {
   const {
     register,
     control,
@@ -66,7 +59,6 @@ export function RoleForm({ values, record, submitLabel, saving, error, onSubmit 
                     label={label}
                     permissions={permissions}
                     chosen={field.value}
-                    disabled={saving}
                     onChange={field.onChange}
                   />
                 ))}
@@ -96,13 +88,11 @@ function Group({
   label,
   permissions,
   chosen,
-  disabled,
   onChange,
 }: {
   label: string
   permissions: Partial<Record<Permission, string>>
   chosen: ReadonlyArray<string>
-  disabled: boolean
   onChange: (chosen: Array<string>) => void
 }) {
   return (
@@ -112,7 +102,6 @@ function Group({
         <CheckboxField
           key={permission}
           label={name}
-          disabled={disabled}
           checked={chosen.includes(permission)}
           // Sorted as the API sorts them, so that ticking back is no change.
           onCheckedChange={(on) => onChange(togglePermission(chosen, permission, on).toSorted())}

@@ -2,8 +2,8 @@ import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fakeApi, openApp, staff } from './app'
-import { button, more, order, ordersApi } from './orders'
+import { button, fakeApi, openApp, staff } from './app'
+import { more, order, ordersApi } from './orders'
 
 let api: ReturnType<typeof fakeApi>
 const settings = {
@@ -28,7 +28,6 @@ afterAll(() => vi.resetModules())
 
 const box = (name: string) => screen.findByRole('checkbox', { name })
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
-const sent = () => api.requests.filter(({ method }) => method === 'PATCH').map(({ body }) => body)
 
 describe('How customers pay', () => {
   it('asks for the account behind a VietQR code', async () => {
@@ -50,7 +49,7 @@ describe('How customers pay', () => {
     await user.click(cod)
     await save()
     await screen.findByText('Đã lưu cài đặt thanh toán.')
-    expect(sent()).toEqual([
+    expect(api.sent('PATCH')).toEqual([
       {
         cod: false,
         bankTransfer: true,
@@ -84,7 +83,9 @@ describe('How customers pay', () => {
     await user.type(screen.getByLabelText('Hướng dẫn chuyển khoản'), 'PayNow UEN 201912345K')
     await save()
     await screen.findByText('Đã lưu cài đặt thanh toán.')
-    expect(sent()).toMatchObject([{ bankTransfer: true, transferGuide: 'PayNow UEN 201912345K' }])
+    expect(api.sent('PATCH')).toMatchObject([
+      { bankTransfer: true, transferGuide: 'PayNow UEN 201912345K' },
+    ])
   })
 
   it('says how to get a gateway, and leaves the settings to who may change them', async () => {
@@ -115,8 +116,6 @@ describe('Money that came through the gateway', () => {
     api.on['GET /v1/orders/1'] = () => shown
     api.on['POST /v1/orders/1/refunds'] = () => shown
   }
-  const posted = () =>
-    api.requests.find(({ method, path }) => method === 'POST' && path.endsWith('/refunds'))?.body
 
   it('goes back the same way', async () => {
     const user = userEvent.setup()
@@ -129,7 +128,10 @@ describe('Money that came through the gateway', () => {
     await user.type(within(dialog).getByLabelText('Số tiền'), '50000')
     await user.click(within(dialog).getByRole('button', { name: 'Hoàn tiền qua Stripe' }))
     await screen.findByText('Đã hoàn 50.000 ₫ cho khách.')
-    expect(posted()).toMatchObject({ amount: 50_000, refundOutside: false })
+    expect(api.sent('POST', '/v1/orders/1/refunds')[0]).toMatchObject({
+      amount: 50_000,
+      refundOutside: false,
+    })
   })
 
   it('stays there when staff gave it back themselves', async () => {
@@ -146,6 +148,6 @@ describe('Money that came through the gateway', () => {
     within(dialog).getByText(/Hệ thống không chuyển tiền/)
     await user.click(await button('Ghi nhận hoàn tiền'))
     await screen.findByText(/^Đã ghi nhận hoàn/)
-    expect(posted()).toMatchObject({ refundOutside: true })
+    expect(api.sent('POST', '/v1/orders/1/refunds')[0]).toMatchObject({ refundOutside: true })
   })
 })

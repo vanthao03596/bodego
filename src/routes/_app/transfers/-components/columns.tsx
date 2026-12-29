@@ -5,8 +5,9 @@ import {
   transferStatusLabels,
   transferStatusTones,
 } from '../../../../features/transfers/model'
-import { formatCount, formatDate, formatDayLong, fromLocalInput } from '../../../../lib/format'
+import { formatCount, formatDayLong, fromLocalInput } from '../../../../lib/format'
 import type { TransferRow, TransferSortKey } from '../../../../features/transfers/model'
+import { createdColumn } from '../../../../components/list'
 import type { ListColumn } from '../../../../components/list'
 import { t } from '../../../../lib/text'
 
@@ -61,13 +62,5 @@ export const columns: Array<ListColumn<TransferRow, TransferSortKey>> = [
     value: ({ expectedOn }) => expectedOn && fromLocalInput(expectedOn),
     cell: ({ expectedOn }) => expectedOn && formatDayLong(expectedOn),
   },
-  {
-    id: 'createdAt',
-    header: t('Ngày tạo'),
-    sortKey: 'createdAt',
-    sortFirst: 'desc',
-    className: 'whitespace-nowrap text-muted-foreground',
-    value: ({ createdAt }) => new Date(createdAt),
-    cell: ({ createdAt }) => formatDate(createdAt),
-  },
+  createdColumn(t('Ngày tạo')),
 ]

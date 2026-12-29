@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { z } from 'zod'
 
 import { Button } from '../../../components/button'
-import { ChoiceField, SelectField } from '../../../components/form-fields'
+import { ChoiceField, FormError, SelectField } from '../../../components/form-fields'
 import { ListToolbar } from '../../../components/list'
 import { ListFooter } from '../../../components/list-footer'
-import { ButtonLink } from '../../../components/links'
+import { BackLink, ButtonLink } from '../../../components/links'
 import { RecordHeader } from '../../../components/record'
 import { Sheet } from '../../../components/sheet'
 import type { SheetColumn } from '../../../components/sheet'
@@ -29,7 +29,6 @@ import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, parseCount, tidyCount } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
-import { errorMessage } from '../../../lib/utils'
 import { t } from '../../../lib/text'
 
 const search = createListSearch({
@@ -67,11 +66,7 @@ function CountPage() {
   return (
     <div className="space-y-page">
       <RecordHeader
-        back={
-          <ButtonLink to="/inventory" variant="ghost" size="sm" className="flush-l">
-            {t('Tồn kho')}
-          </ButtonLink>
-        }
+        back={<BackLink to="/inventory">{t('Tồn kho')}</BackLink>}
         title={t('Kiểm kho')}
         description={t('Nhập số đếm được ở kho. Ô để trống giữ nguyên tồn.')}
       />
@@ -205,11 +200,7 @@ function Counts({ locationId }: { locationId: number }) {
                 changed: formatCount(changed.length),
               })}
           </p>
-          {save.error && (
-            <p role="alert" className="self-center text-sm text-danger">
-              {t('Không lưu được: {error}', { error: errorMessage(save.error) })}
-            </p>
-          )}
+          {save.error && <FormError error={save.error} className="self-center" />}
           <ChoiceField
             label={t('Lý do')}
             options={adjustmentReasons}

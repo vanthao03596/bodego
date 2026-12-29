@@ -4,6 +4,7 @@ import { blankVariant, toHandle } from './model'
 import {
   addOption,
   addValue,
+  changeOption,
   missingCombinations,
   removeOption,
   removeValue,
@@ -12,7 +13,6 @@ import {
   reorderOptions,
   reorderValues,
   restoreVariants,
-  showOptionAs,
 } from './variants'
 import type { OptionState } from './variants'
 
@@ -40,7 +40,7 @@ describe('options and variants', () => {
       (name) => addOption(start, name, ['1']).options[0].display,
     )
     expect(displays).toEqual(['color', 'color', 'buttons', 'buttons'])
-    const shown = showOptionAs(both, 0, 'dropdown')
+    const shown = changeOption(both, 0, { display: 'dropdown' })
     expect(shown.options.map(({ display }) => display)).toEqual(['dropdown', 'color'])
     expect(renameValue(shown, 0, 'M', 'Medium').options[0].display).toBe('dropdown')
   })

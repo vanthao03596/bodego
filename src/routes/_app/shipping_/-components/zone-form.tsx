@@ -3,8 +3,9 @@ import type { Control, FieldErrors, UseFormRegister } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
 import {
+  ErrorText,
   FormCheckboxField,
-  ChoiceField,
+  FormChoiceField,
   SelectField,
   TextField,
 } from '../../../../components/form-fields'
@@ -12,8 +13,9 @@ import { CloseIcon, PlusIcon } from '../../../../components/icons'
 import { FormNumberField } from '../../../../components/number-input'
 import { FormFooter, FormSection } from '../../../../components/record'
 import { useCan } from '../../../../lib/auth/auth'
-import { shopRegion } from '../../../../lib/region'
+import { shopCountry } from '../../../../lib/region'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import type { RecordFormProps } from '../../../../lib/use-zod-form'
 import { countryOptions, placeParts } from '../../../../features/customers/address'
 import { PlaceField } from '../../../../features/customers/place-field'
 import {
@@ -25,22 +27,14 @@ import {
 import type { Zone, ZoneForm as Values, ZoneInput } from '../../../../features/shipping/model'
 import { t } from '../../../../lib/text'
 
-interface ZoneFormProps {
-  values: Values
-  /** The one being edited. */
-  record?: Zone
-  submitLabel: string
-  saving: boolean
-  error: Error | null
-  onSubmit: (
-    values: ZoneInput,
-    changes: Partial<ZoneInput>,
-    reset: (saved: Values) => void,
-    opened: Zone | undefined,
-  ) => void
-}
-
-export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit }: ZoneFormProps) {
+export function ZoneForm({
+  values,
+  record,
+  submitLabel,
+  saving,
+  error,
+  onSubmit,
+}: RecordFormProps<Values, ZoneInput, Zone>) {
   const canEdit = useCan('settings.edit')
   const {
     register,
@@ -123,14 +117,10 @@ export function ZoneForm({ values, record, submitLabel, saving, error, onSubmit 
               </div>
             )
           })}
-          {errors.regions?.message && (
-            <p role="alert" className="text-xs text-danger">
-              {errors.regions.message}
-            </p>
-          )}
+          <ErrorText>{errors.regions?.message}</ErrorText>
           <Button
             className="justify-self-start"
-            onClick={() => regions.append({ country: shopRegion().region.country, city: '' })}
+            onClick={() => regions.append({ country: shopCountry(), city: '' })}
           >
             <PlusIcon />
             {t('Thêm nơi')}
@@ -198,18 +188,12 @@ function MethodSection({
           error={errors?.name?.message}
           {...register(`${method}.name`)}
         />
-        <Controller
+        <FormChoiceField
+          label={t('Cách tính phí')}
+          options={rateBases}
+          labels={rateBasisLabels}
           control={control}
           name={`${method}.rateBasis`}
-          render={({ field: { onChange, ...field } }) => (
-            <ChoiceField
-              label={t('Cách tính phí')}
-              options={rateBases}
-              labels={rateBasisLabels}
-              onValueChange={onChange}
-              {...field}
-            />
-          )}
         />
       </div>
       {steps.map((rate, step) => (
@@ -220,7 +204,6 @@ function MethodSection({
               className="w-40"
               // The first step always starts at zero.
               readOnly={step === 0}
-              error={errors?.rates?.[step]?.fromValue?.message}
               control={control}
               name={`${method}.rates.${step}.fromValue`}
               kind={basis === 'weight' ? 'whole' : 'money'}
@@ -230,7 +213,6 @@ function MethodSection({
             label={t('Phí vận chuyển')}
             className="w-48"
             hint={step > 0 ? t('Để trống nếu không giao.') : undefined}
-            error={errors?.rates?.[step]?.price?.message}
             control={control}
             name={`${method}.rates.${step}.price`}
             kind="money"
@@ -260,20 +242,17 @@ function MethodSection({
         <FormNumberField
           label={t('Miễn phí từ')}
           hint={t('Giá trị hàng sau khuyến mãi.')}
-          error={errors?.freeFrom?.message}
           control={control}
           name={`${method}.freeFrom`}
           kind="money"
         />
         <FormNumberField
           label={t('Giao nhanh nhất (ngày)')}
-          error={errors?.minDays?.message}
           control={control}
           name={`${method}.minDays`}
         />
         <FormNumberField
           label={t('Giao chậm nhất (ngày)')}
-          error={errors?.maxDays?.message}
           control={control}
           name={`${method}.maxDays`}
         />

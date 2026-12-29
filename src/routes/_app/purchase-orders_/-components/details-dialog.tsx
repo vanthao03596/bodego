@@ -49,12 +49,7 @@ export function DetailsDialog({ order, onClose }: { order: PurchaseOrder; onClos
         error={errors.reference?.message}
         {...register('reference')}
       />
-      <FormDateField
-        label={t('Ngày dự kiến')}
-        control={control}
-        name="expectedOn"
-        error={errors.expectedOn?.message}
-      />
+      <FormDateField label={t('Ngày dự kiến')} control={control} name="expectedOn" />
       <FormSelectField
         label={t('Hạn thanh toán')}
         control={control}

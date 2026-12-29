@@ -294,13 +294,11 @@ function Group({
                     label={t('Cần điền')}
                     checked={needed}
                     onCheckedChange={(next) => setSpec(id, { needed: next })}
-                    disabled={disabled}
                   />
                   <CheckboxField
                     label={t('Nổi bật')}
                     checked={highlight}
                     onCheckedChange={(next) => setSpec(id, { highlight: next })}
-                    disabled={disabled}
                   />
                   {!disabled && (
                     <Button

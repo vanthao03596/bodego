@@ -29,7 +29,6 @@ function ActivityResults() {
       caption={t('Nhật ký')}
       noun={t('việc // noun')}
       columns={columns}
-      rowKey={(row) => row.id}
       sort={{ sort, dir }}
     />
   )

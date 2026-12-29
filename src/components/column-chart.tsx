@@ -25,13 +25,11 @@ interface ColumnChartProps {
   title: string
   /** The legend: what the columns and the line stand for. */
   series: { value: string; previous: string }
-  /** What one column is, e.g. "Ngày". Heads the table's first column. */
-  pointLabel: string
+  /** What one column is, e.g. "Ngày", to head the table. Leave it out where the page has its own. */
+  pointLabel?: string
   data: ReadonlyArray<ColumnDatum>
   formatValue: (value: number) => string
   formatTick: (value: number) => string
-  /** False where the page has a table of the same numbers. */
-  table?: boolean
 }
 
 const MAX_INTERVALS = 4
@@ -73,7 +71,6 @@ export function ColumnChart({
   data,
   formatValue,
   formatTick,
-  table = true,
 }: ColumnChartProps) {
   const navigate = useNavigate()
   const tapped = useRef<number | null>(null)
@@ -279,7 +276,7 @@ export function ColumnChart({
           : ''}
       </p>
 
-      {table && (
+      {pointLabel && (
         <Collapsible className="mt-3">
           <CollapsibleTrigger>{t('Xem dạng bảng')}</CollapsibleTrigger>
           <CollapsiblePanel className="mt-1 max-h-64 overflow-auto rounded-md border border-border">

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { lowerFirst } from '../../lib/format'
+import { wholeField } from '../../lib/money'
 import { shopRegion } from '../../lib/region'
 import { partLabel } from '../customers/address'
 import {
@@ -50,13 +51,7 @@ const draftFields = z
           note: z.string().trim().max(500, t('Nhập tối đa 500 ký tự.')),
           /** Anything else a customer's cart says about it. */
           properties: z.record(z.string(), z.unknown()).nullable(),
-          quantity: z.string().transform((text, context) => {
-            const quantity = Number(text || NaN)
-            if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100_000) {
-              context.addIssue({ code: 'custom', message: t('Nhập số lượng.') })
-            }
-            return quantity
-          }),
+          quantity: wholeField(1, 100_000, t('Nhập số lượng.')),
         }),
       )
       .min(1, t('Thêm ít nhất một sản phẩm.')),

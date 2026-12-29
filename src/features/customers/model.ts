@@ -4,7 +4,7 @@ import type { BadgeTone } from '../../components/ui'
 import { formatCountry, lowerFirst } from '../../lib/format'
 import { optionalWhole } from '../../lib/money'
 import { formatPhone, isPhone, phoneExample } from '../../lib/phone'
-import { shopRegion } from '../../lib/region'
+import { shopCountry } from '../../lib/region'
 import {
   findState,
   fullName,
@@ -61,8 +61,6 @@ export const addressSchema = z.object({
   country: z.string().optional(),
 })
 export type Address = z.infer<typeof addressSchema>
-
-const shopCountry = () => shopRegion().region.country
 
 /** The way people in its country write it. The country itself only if it isn't the shop's. */
 export function addressLines(address: Address, language?: Language) {

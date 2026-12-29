@@ -1,13 +1,21 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { SESSION_KEY, changeSessionInAnotherTab, choose, fakeApi, openApp, staff } from './app'
+import {
+  SESSION_KEY,
+  button,
+  changeSessionInAnotherTab,
+  choose,
+  fakeApi,
+  openApp,
+  page,
+  staff,
+} from './app'
 
 const grace = staff(7, 'Grace')
 const linus = staff(8, 'Linus')
 
-const button = (name: string) => screen.findByRole('button', { name })
 const nameField = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'Tên' })
 const roleField = () => screen.findByRole('combobox', { name: 'Vai trò' })
 const signInHeading = () => screen.findByRole('heading', { name: 'Đăng nhập' })
@@ -41,7 +49,7 @@ describe('editing while someone else changes the record', () => {
     await user.click(await button('Lưu thay đổi'))
 
     await screen.findByRole('heading', { name: 'Ann Marie Lee' })
-    expect(api.requests.find((request) => request.method === 'PATCH')?.body).toEqual({
+    expect(api.sent('PATCH')[0]).toEqual({
       name: 'Ann Marie Lee',
     })
     expect(api.user.roleId).toBe(1)
@@ -79,7 +87,8 @@ describe('success messages', () => {
     const user = userEvent.setup()
     const { router } = await openApp('/users/1')
     await user.click(await button('Xóa'))
-    await user.click(await button('Xóa nhân viên'))
+    const dialog = within(await screen.findByRole('alertdialog'))
+    await user.click(dialog.getByRole('button', { name: 'Xóa' }))
 
     await screen.findByText('Đã xóa Ann Lee.')
     expect(screen.queryByRole('alertdialog')).toBeNull()
@@ -171,13 +180,7 @@ describe('signing in', () => {
 describe('roles', () => {
   it("don't show a viewer what they can't do", async () => {
     api.signedIn = staff(9, 'Vera', 'viewer')
-    api.on['GET /v1/locations'] = () => ({
-      items: [{ id: 1, name: 'Shop', priority: 0, pickup: true }],
-      total: 1,
-      page: 1,
-      pageSize: 100,
-      pageCount: 1,
-    })
+    api.on['GET /v1/locations'] = () => page([{ id: 1, name: 'Shop', priority: 0, pickup: true }])
     await openApp('/locations')
 
     await screen.findByRole('heading', { name: 'Địa điểm' })

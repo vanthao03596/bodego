@@ -28,7 +28,6 @@ function DiscountsResults() {
       caption={t('Khuyến mãi')}
       noun={t('khuyến mãi // noun')}
       columns={columns}
-      rowKey={(row) => row.id}
       sort={{ sort, dir }}
     />
   )

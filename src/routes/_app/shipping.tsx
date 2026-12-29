@@ -2,8 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { DataTable } from '../../components/data-table'
-import { PlusIcon } from '../../components/icons'
-import { ButtonLink, RowLink } from '../../components/links'
+import { AddLink, RowLink } from '../../components/links'
 import { EmptyState, ListSkeleton, PageHeader } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import { allZonesQuery } from '../../features/shipping/api'
@@ -29,14 +28,7 @@ function ShippingPage() {
       <PageHeader
         title={t('Vận chuyển')}
         description={t('Nơi bạn giao hàng và phí giao.')}
-        actions={
-          canEdit && (
-            <ButtonLink to="/shipping/new" variant="primary">
-              <PlusIcon />
-              {t('Thêm khu vực')}
-            </ButtonLink>
-          )
-        }
+        actions={canEdit && <AddLink to="/shipping/new">{t('Thêm khu vực')}</AddLink>}
       />
       {data.items.length === 0 ? (
         <EmptyState

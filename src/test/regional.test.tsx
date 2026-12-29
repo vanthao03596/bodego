@@ -2,21 +2,9 @@ import { screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { choose, fakeApi, openApp, staff, typeDate } from './app'
+import { choose, fakeApi, openApp, page, staff, typeDate, vietnam } from './app'
 
 let api: ReturnType<typeof fakeApi>
-const vietnam = {
-  country: 'VN',
-  currency: 'VND',
-  currencyDigits: 0,
-  currencyFixed: false,
-  locale: 'vi-VN',
-  language: 'vi',
-  timezone: 'Asia/Ho_Chi_Minh',
-  dateFormat: 'dd/MM/yyyy',
-  timeFormat: '24h',
-  taxName: 'VAT',
-}
 const singapore = {
   country: 'SG',
   currency: 'SGD',
@@ -78,8 +66,7 @@ describe('The country', () => {
     await screen.findByText('Đã lưu cài đặt.')
     // The tax is still the one of a shop in Vietnam.
     screen.getByText(/Ở Singapore thường là GST 9%, tính sẵn trong giá\./)
-    const { body } = api.requests.find(({ method }) => method === 'PATCH') ?? {}
-    expect(body).toEqual({
+    expect(api.sent('PATCH')[0]).toEqual({
       country: 'SG',
       currency: 'SGD',
       language: 'en',
@@ -141,8 +128,7 @@ describe('The time zone and the date format', () => {
     screen.getByText(/báo cáo cũ cũng được chia lại/)
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
     await screen.findByText('Đã lưu cài đặt.')
-    const { body } = api.requests.find(({ method }) => method === 'PATCH') ?? {}
-    expect(body).toEqual({
+    expect(api.sent('PATCH')[0]).toEqual({
       timezone: 'Asia/Tokyo',
       dateFormat: 'yyyy-MM-dd',
       timeFormat: '12h',
@@ -153,13 +139,7 @@ describe('The time zone and the date format', () => {
   it('say what a typed time means: a discount until 23:59 lasts the whole day', async () => {
     const user = userEvent.setup()
     api.on['GET /v1/regional-settings'] = () => ({ ...vietnam, timezone: 'Asia/Tokyo' })
-    api.on['GET /v1/customer-groups'] = () => ({
-      items: [],
-      total: 0,
-      page: 1,
-      pageSize: 100,
-      pageCount: 0,
-    })
+    api.on['GET /v1/customer-groups'] = () => page([])
     api.on['POST /v1/discounts'] = () => new Response('{}', { status: 500 })
     await openApp('/discounts/new')
     await user.type(await screen.findByRole('textbox', { name: /^Tên/ }), 'Tết')
@@ -169,7 +149,7 @@ describe('The time zone and the date format', () => {
     await typeDate(user, 'Kết thúc', '235903022030')
     await user.click(screen.getByRole('button', { name: 'Tạo khuyến mãi' }))
     await expect
-      .poll(() => api.requests.find(({ method }) => method === 'POST')?.body)
+      .poll(() => api.sent('POST')[0])
       .toMatchObject({
         startsAt: '2030-01-31T15:00:00.000Z',
         endsAt: '2030-02-03T14:59:59.999Z',

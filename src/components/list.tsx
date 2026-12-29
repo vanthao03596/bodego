@@ -9,12 +9,10 @@ import {
 } from '@ui-sdk/react/drawer'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
 import { useEffect, useRef } from 'react'
-import type { Key, ReactNode } from 'react'
+import type { ComponentProps, Key, ReactNode } from 'react'
 
 import type { Page, QueryParams, SortDirection } from '../lib/api/types'
-import { useCan } from '../lib/auth/auth'
-import type { PageSize } from '../lib/crud/list-search'
-import { formatCount } from '../lib/format'
+import { formatCount, formatDate } from '../lib/format'
 import { useColumns, useOpenView, useSavedViews } from '../lib/list-settings'
 import { useIsPhone } from '../lib/use-is-phone'
 import { useIsRefreshing } from '../lib/use-is-refreshing'
@@ -24,11 +22,11 @@ import { ColumnPicker } from './column-picker'
 import { DataTable } from './data-table'
 import type { Column, Peek, Selection } from './data-table'
 import { DateRangeField } from './date-range-field'
-import { ExportButton } from './export-button'
+import { ExportButton, useCanExport } from './export-button'
 import { CloseIcon, PlusIcon } from './icons'
 import { ListFooter } from './list-footer'
 import { ButtonLink, FilterChipLink, SortLink, ViewLink } from './links'
-import { ChoiceField, SelectField } from './form-fields'
+import { ChoiceField, RecordField, SelectField } from './form-fields'
 import { SaveView, ViewMenu } from './saved-views'
 import { SearchInput } from './search-input'
 import { buttonLook } from './styles'
@@ -42,20 +40,7 @@ import { t } from '../lib/text'
  * this page and change these params") instead of naming a route.
  */
 
-export interface ListParams {
-  q: string
-  sort: string
-  dir: SortDirection
-  page: number
-  pageSize: PageSize
-}
-
-/** The params of the current list, whichever it is. */
-function useListParams() {
-  return useSearch({ strict: false, structuralSharing: false }) satisfies Partial<ListParams>
-}
-
-export interface ListView {
+interface ListView {
   label: string
   /** The search params that make this view, e.g. `{ needs: 'shipping' }`. */
   search: object
@@ -75,7 +60,7 @@ interface ListViewsProps {
  * themselves. Each starts without other filters.
  */
 function ListViews({ list, label, views }: ListViewsProps) {
-  const { sort, dir, pageSize } = useListParams()
+  const { sort, dir, pageSize } = useSearch({ strict: false })
   const saved = useSavedViews(list)
   const open = useOpenView(list)
   const bar = useRef<HTMLElement>(null)
@@ -147,6 +132,21 @@ export interface ListColumn<TRow, TSortKey extends string = never> extends Colum
   value: ((row: TRow) => Cell) | Record<string, (row: TRow) => Cell>
 }
 
+/** The day each row was made. `more` changes it. */
+export const createdColumn = <TRow extends { createdAt: string }>(
+  header: string,
+  more?: Partial<ListColumn<TRow, 'createdAt'>>,
+): ListColumn<TRow, 'createdAt'> => ({
+  id: 'createdAt',
+  header,
+  sortKey: 'createdAt',
+  sortFirst: 'desc',
+  className: 'whitespace-nowrap text-muted-foreground',
+  value: ({ createdAt }) => new Date(createdAt),
+  cell: ({ createdAt }) => formatDate(createdAt),
+  ...more,
+})
+
 interface ListToolbarProps<TRow> {
   /** The path of the list's route. Lets people save their filters and choose the columns. */
   list?: string
@@ -184,10 +184,10 @@ export function ListToolbar<TRow extends { id: PropertyKey }>({
   more,
   view,
 }: ListToolbarProps<TRow>) {
-  const { q = '' } = useListParams()
+  const { q = '' } = useSearch({ strict: false })
   const navigate = useNavigate()
   const phone = useIsPhone()
-  const canExport = useCan('export')
+  const canExport = useCanExport()
   const saved = useSavedViews(list)
   const applied = more?.applied ?? []
   const active =
@@ -199,7 +199,6 @@ export function ListToolbar<TRow extends { id: PropertyKey }>({
     // One row: the placeholders and options say what the labels would. Screen readers still get them.
     <div className="flex flex-wrap items-end gap-x-3 gap-y-2 [&>*>[data-slot=field-label]]:sr-only [&>form>*>[data-slot=field-label]]:sr-only">
       <SearchInput
-        label={t('Tìm kiếm')}
         placeholder={placeholder}
         value={q}
         className="min-w-0 flex-1 md:max-w-64 md:basis-44"
@@ -241,8 +240,7 @@ export function ListToolbar<TRow extends { id: PropertyKey }>({
       )}
       {list && columns && (
         <div className="flex gap-2 md:order-last md:ml-auto">
-          {/* A phone has no room for it, and little use. */}
-          {file && canExport && !phone && <ExportButton list={list} columns={columns} {...file} />}
+          {file && canExport && <ExportButton list={list} columns={columns} {...file} />}
           <ColumnPicker list={list} columns={columns} />
         </div>
       )}
@@ -306,7 +304,7 @@ function FilterDrawer({ active, view, children }: FilterDrawerProps) {
 
 /** Clears the filters but keeps how the list is sorted and paged. */
 function ClearFilters({ variant, view }: { variant?: 'ghost'; view?: object }) {
-  const { sort, dir, pageSize } = useListParams()
+  const { sort, dir, pageSize } = useSearch({ strict: false })
   return (
     <ButtonLink
       to="."
@@ -402,16 +400,37 @@ export function SelectFilter<T extends string>({
   )
 }
 
+interface RecordFilterProps extends Omit<ComponentProps<typeof RecordField>, 'onValueChange'> {
+  /** The search param, which gets the id. */
+  param: string
+}
+
+/** One record out of a short list, such as a sales channel. */
+export function RecordFilter({ param, ...props }: RecordFilterProps) {
+  const navigate = useNavigate()
+  return (
+    <RecordField
+      {...props}
+      onValueChange={(id) =>
+        void navigate({
+          to: '.',
+          search: (prev) => ({ ...prev, [param]: id ?? undefined, page: 1 }),
+          resetScroll: false,
+        })
+      }
+    />
+  )
+}
+
 interface DateRangeFilterProps {
   label: string
-  /** The search params, from the first day up to and including the last. */
-  params: { from: string; to: string }
-  /** `YYYY-MM-DD`. */
+  /** `YYYY-MM-DD`, up to and including the last day. */
   from: string | undefined
   to: string | undefined
 }
 
-export function DateRangeFilter({ label, params, from, to }: DateRangeFilterProps) {
+/** For the search params `from` and `to`. */
+export function DateRangeFilter({ label, from, to }: DateRangeFilterProps) {
   const navigate = useNavigate()
   return (
     <DateRangeField
@@ -421,12 +440,7 @@ export function DateRangeFilter({ label, params, from, to }: DateRangeFilterProp
       onChange={(range) =>
         void navigate({
           to: '.',
-          search: (prev) => ({
-            ...prev,
-            [params.from]: range?.[0],
-            [params.to]: range?.[1],
-            page: 1,
-          }),
+          search: (prev) => ({ ...prev, from: range?.[0], to: range?.[1], page: 1 }),
           resetScroll: false,
         })
       }
@@ -441,7 +455,6 @@ interface ListResultsProps<TRow, TSortKey extends string> {
   caption: string
   noun: string
   columns: ReadonlyArray<ListColumn<TRow, TSortKey>>
-  rowKey: (row: TRow) => Key
   sort: { sort: TSortKey; dir: SortDirection }
   selection?: Selection<TRow>
   peek?: Peek<TRow>
@@ -455,13 +468,12 @@ interface ListResultsProps<TRow, TSortKey extends string> {
   view?: object
 }
 
-export function ListResults<TRow, TSortKey extends string>({
+export function ListResults<TRow extends { id: Key }, TSortKey extends string>({
   list,
   data,
   caption,
   noun,
   columns,
-  rowKey,
   sort,
   selection,
   peek,
@@ -501,7 +513,7 @@ export function ListResults<TRow, TSortKey extends string>({
         columns={ordered.filter(({ id }) => !hidden.has(id))}
         summary={summary}
         rows={data.items}
-        rowKey={rowKey}
+        rowKey={(row) => row.id}
         sort={sort}
         selection={selection}
         peek={peek}

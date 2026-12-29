@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
+import { upperFirst } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { addressSchema } from '../customers/model'
 import { languages, t } from '../../lib/text'
@@ -10,10 +11,7 @@ import { languages, t } from '../../lib/text'
  * works them out, and an order must open even with one this app doesn't know yet.
  */
 
-const readable = (value: string) => {
-  const text = value.replaceAll('_', ' ')
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
+const readable = (value: string) => upperFirst(value.replaceAll('_', ' '))
 
 export const orderStates = ['valid', 'open', 'archived', 'cancelled'] as const
 export type OrderState = (typeof orderStates)[number]
@@ -292,77 +290,69 @@ const returnStatuses: Record<string, StatusBadge> = {
   declined: [t('Đã từ chối'), 'red'],
   cancelled: [t('Đã hủy'), 'gray'],
 }
-export const returnStatusBadge = (status: string): StatusBadge =>
-  returnStatuses[status] ?? [readable(status), 'gray']
+/** The badge of a status, also of one this app doesn't know. */
+const badgeIn =
+  (badges: Record<string, StatusBadge>) =>
+  (status: string): StatusBadge =>
+    badges[status] ?? [readable(status), 'gray']
+export const returnStatusBadge = badgeIn(returnStatuses)
 
-const financial: Record<string, [string, BadgeTone]> = {
+const financial = {
   pending: [t('Chưa thanh toán'), 'amber'],
   partially_paid: [t('Thanh toán một phần'), 'amber'],
   paid: [t('Đã thanh toán'), 'green'],
   partially_refunded: [t('Hoàn tiền một phần'), 'blue'],
   refunded: [t('Đã hoàn tiền'), 'gray'],
   voided: [t('Không cần thanh toán'), 'gray'],
-}
-const fulfillment: Record<string, [string, BadgeTone]> = {
+} satisfies Record<string, StatusBadge>
+const fulfillment = {
   unfulfilled: [t('Chưa giao'), 'amber'],
   partially_fulfilled: [t('Giao một phần'), 'amber'],
   fulfilled: [t('Đã gửi hàng'), 'green'],
   not_required: [t('Không cần giao'), 'gray'],
-}
-const delivery: Record<string, [string, BadgeTone]> = {
+} satisfies Record<string, StatusBadge>
+const delivery = {
   in_transit: [t('Đang giao'), 'blue'],
   delivered: [t('Khách đã nhận'), 'green'],
   refused: [t('Khách không nhận'), 'red'],
-}
-const returning: Record<string, [string, BadgeTone]> = {
+} satisfies Record<string, StatusBadge>
+const returning: Record<string, StatusBadge> = {
   requested: [t('Yêu cầu trả hàng'), 'amber'],
   in_progress: [t('Đang trả hàng'), 'amber'],
   returned: [t('Đã trả hàng'), 'gray'],
 }
-const statusLabels = <T extends string>(statuses: ReadonlyArray<T>, badges: typeof financial) =>
-  Object.fromEntries(statuses.map((status) => [status, badges[status][0]])) as Record<T, string>
+const statusesIn = <T extends string>(badges: Record<T, StatusBadge>) =>
+  Object.keys(badges) as Array<T>
+const labelsIn = <T extends string>(badges: Record<T, StatusBadge>) =>
+  Object.fromEntries(statusesIn(badges).map((key) => [key, badges[key][0]])) as Record<T, string>
 
-export const financialStatuses = [
-  'pending',
-  'partially_paid',
-  'paid',
-  'partially_refunded',
-  'refunded',
-  'voided',
-] as const
-export const financialLabels = statusLabels(financialStatuses, financial)
-export const fulfillmentStatuses = [
-  'unfulfilled',
-  'partially_fulfilled',
-  'fulfilled',
-  'not_required',
-] as const
-export const fulfillmentLabels = statusLabels(fulfillmentStatuses, fulfillment)
-export const deliveryStatuses = ['in_transit', 'delivered', 'refused'] as const
-export type DeliveryStatus = (typeof deliveryStatuses)[number]
-export const deliveryLabels = statusLabels(deliveryStatuses, delivery)
-
-export const financialBadge = (status: string): StatusBadge =>
-  financial[status] ?? [readable(status), 'gray']
-export const fulfillmentBadge = (status: string): StatusBadge =>
-  fulfillment[status] ?? [readable(status), 'gray']
-export const deliveryBadge = (status: string): StatusBadge =>
-  delivery[status] ?? [readable(status), 'gray']
+export const financialStatuses = statusesIn(financial)
+export const financialLabels = labelsIn(financial)
+export const financialBadge = badgeIn(financial)
+export const fulfillmentStatuses = statusesIn(fulfillment)
+export const fulfillmentLabels = labelsIn(fulfillment)
+export const deliveryStatuses = statusesIn(delivery)
+export type DeliveryStatus = keyof typeof delivery
+export const deliveryLabels = labelsIn(delivery)
+export const deliveryBadge = badgeIn(delivery)
+/** Whether it has shipped, and once all of it has, whether it arrived. */
+export const fulfillmentBadge = ({
+  fulfillmentStatus: status,
+  deliveryStatus,
+}: Pick<OrderRow, 'fulfillmentStatus' | 'deliveryStatus'>): StatusBadge =>
+  status === 'fulfilled' && deliveryStatus !== null
+    ? deliveryBadge(deliveryStatus)
+    : badgeIn(fulfillment)(status)
 /** Nothing for most orders. */
 export const returnBadge = (status: string): StatusBadge | undefined =>
-  status === 'no_return' ? undefined : (returning[status] ?? [readable(status), 'gray'])
+  status === 'no_return' ? undefined : badgeIn(returning)(status)
 
 /** What `OrderStatus` shows, in words. */
 export function orderStatusNames(order: OrderRow) {
-  const { financialStatus, fulfillmentStatus, deliveryStatus, returnStatus } = order
-  const shipped = fulfillmentStatus === 'fulfilled' && deliveryStatus !== null
-  const [fulfillmentName] = shipped
-    ? deliveryBadge(deliveryStatus)
-    : fulfillmentBadge(fulfillmentStatus)
   return {
-    financial: financialBadge(financialStatus)[0],
-    fulfillment: order.cancelledAt ? t('Đã hủy') : fulfillmentName,
-    returned: returnBadge(returnStatus)?.[0],
+    financial: financialBadge(order.financialStatus)[0],
+    fulfillment: order.cancelledAt ? t('Đã hủy') : fulfillmentBadge(order)[0],
+    returned: returnBadge(order.returnStatus)?.[0],
   }
 }
 
@@ -375,18 +365,8 @@ export const gatewayLabels: Record<Gateway, string> = {
   card: t('Thẻ'),
   other: t('Khác'),
 }
-const transactionStatuses: Record<string, string> = {
-  pending: t('đang chờ'),
-  success: t('thành công'),
-  failure: t('thất bại'),
-}
-export const transactionStatusName = (status: string) => transactionStatuses[status] ?? status
-
-export function gatewayName(gateway: string) {
-  if (gateway === 'fake') return t('Trực tuyến (thử)')
-  const known = gateways.find((name) => name === gateway)
-  return known ? gatewayLabels[known] : readable(gateway)
-}
+const gatewayNames: Record<string, string> = { ...gatewayLabels, fake: t('Trực tuyến (thử)') }
+export const gatewayName = (gateway: string) => gatewayNames[gateway] ?? readable(gateway)
 
 /** What the customer paid through a gateway and didn't get back yet. The gateway can return it. */
 export const paidThrough = ({ transactions }: Pick<Order, 'transactions'>, gateway: string) =>
@@ -403,12 +383,6 @@ export const cancelReasons = [
   'other',
 ] as const
 export type CancelReason = (typeof cancelReasons)[number]
-/** Also those that only the system gives. */
-export function cancelReasonName(reason: string) {
-  if (reason === 'unpaid') return t('Quá hạn thanh toán')
-  const known = cancelReasons.find((name) => name === reason)
-  return known ? cancelReasonLabels[known] : readable(reason)
-}
 export const cancelReasonLabels: Record<CancelReason, string> = {
   customer: t('Khách đổi ý'),
   inventory: t('Hết hàng'),
@@ -417,6 +391,12 @@ export const cancelReasonLabels: Record<CancelReason, string> = {
   staff: t('Lỗi của cửa hàng'),
   other: t('Khác'),
 }
+/** Also those that only the system gives. */
+const cancelReasonNames: Record<string, string> = {
+  ...cancelReasonLabels,
+  unpaid: t('Quá hạn thanh toán'),
+}
+export const cancelReasonName = (reason: string) => cancelReasonNames[reason] ?? readable(reason)
 
 export const returnReasons = [
   'too_small',
@@ -437,12 +417,12 @@ export const returnReasonLabels: Record<ReturnReason, string> = {
   defective: t('Hư hỏng hoặc lỗi'),
   other: t('Khác'),
 }
-export function returnReasonName(reason: string) {
+const returnReasonNames: Record<string, string> = {
+  ...returnReasonLabels,
   // Only the system gives this one, for a parcel that comes back.
-  if (reason === 'refused') return t('Khách không nhận hàng')
-  const known = returnReasons.find((name) => name === reason)
-  return known ? returnReasonLabels[known] : readable(reason)
+  refused: t('Khách không nhận hàng'),
 }
+export const returnReasonName = (reason: string) => returnReasonNames[reason] ?? readable(reason)
 
 /** ", từ Shopee, do Lan tạo", to put after the date. */
 export const orderOrigin = ({ channel, staff }: Pick<OrderRow, 'channel' | 'staff'>) =>
@@ -452,8 +432,6 @@ export const orderOrigin = ({ channel, staff }: Pick<OrderRow, 'channel' | 'staf
 const eventTexts: Record<string, string> = {
   order_placed: t('Khách đặt hàng'),
   order_created_in_admin: t('Nhân viên tạo đơn'),
-  order_confirmed: t('Xác nhận đơn hàng'),
-  order_sale_pending: t('Chờ thanh toán'),
   order_sale_success: t('Đã nhận thanh toán'),
   order_sale_failure: t('Thanh toán thất bại'),
   order_fulfillment_success: t('Đã gửi hàng'),
@@ -563,7 +541,6 @@ export type DraftSortKey = (typeof draftSortKeys)[number]
 
 export const savedDraftRowSchema = z.object({
   id: z.string(),
-  draft: z.boolean(),
   customer: z.string(),
   contact: z.string(),
   channel: z.string().nullable(),

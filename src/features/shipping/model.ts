@@ -9,7 +9,7 @@ import {
   parseMoney,
   wholeText,
 } from '../../lib/money'
-import { shopRegion } from '../../lib/region'
+import { shopCountry } from '../../lib/region'
 import { findState, partLabel, placeName, statesOf } from '../customers/address'
 import { t } from '../../lib/text'
 
@@ -48,7 +48,7 @@ function describeRegion({ country, city }: Zone['regions'][number]) {
   if (country === '*') return t('Mọi nơi khác')
   if (city === '*') return formatCountry(country)
   const place = placeName(city, country)
-  return country === shopRegion().region.country ? place : `${place} (${formatCountry(country)})`
+  return country === shopCountry() ? place : `${place} (${formatCountry(country)})`
 }
 
 export const describeRegions = (zone: Zone) =>

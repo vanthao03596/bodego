@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
 import { dateText } from '../../lib/date-text'
-import { formatCount, fromLocalInput, toLocalInput } from '../../lib/format'
+import { fromLocalInput, toLocalInput } from '../../lib/format'
 import {
   formatMoney,
   amountProblem,
@@ -12,7 +12,7 @@ import {
   parseMoney,
   wholeText,
 } from '../../lib/money'
-import { percentText } from '../../lib/numbers'
+import { numberOf, percentText } from '../../lib/numbers'
 import { t } from '../../lib/text'
 
 export const discountKinds = [
@@ -77,7 +77,7 @@ export function describeDiscount({
   value,
 }: Pick<DiscountRow, 'kind' | 'valueType' | 'value'>) {
   if (kind === 'free_shipping') return t('Miễn phí vận chuyển')
-  const amount = valueType === 'percentage' ? `${formatCount(value / 100)}%` : formatMoney(value)
+  const amount = valueType === 'percentage' ? `${percentText(value)}%` : formatMoney(value)
   if (kind === 'buy_x_get_y') {
     return valueType === 'percentage' && value === 10_000
       ? t('Mua X tặng Y miễn phí')
@@ -173,8 +173,7 @@ export const discountFormSchema = z
     const valueType = kind === 'free_shipping' ? ('percentage' as const) : form.valueType
     if (kind !== 'free_shipping') {
       if (valueType === 'percentage') {
-        value =
-          form.value.trim() === '' ? NaN : Math.round(Number(form.value.replace(',', '.')) * 100)
+        value = Math.round((numberOf('percent', form.value) ?? NaN) * 100)
         if (!(value > 0 && value <= 10_000)) issue('value', t('Nhập phần trăm, tối đa 100.'))
       } else {
         value = parseMoney(form.value)

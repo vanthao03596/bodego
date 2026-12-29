@@ -4,10 +4,14 @@ import { z } from 'zod'
 
 import { allChannelsQuery } from '../../../features/channels/api'
 import { orderCountsQuery, orderStaffQuery, ordersResource } from '../../../features/orders/api'
-import { RecordField } from '../../../components/form-fields'
-import { PlusIcon } from '../../../components/icons'
-import { ButtonLink } from '../../../components/links'
-import { DateRangeFilter, FilterChips, ListToolbar, SelectFilter } from '../../../components/list'
+import { AddLink } from '../../../components/links'
+import {
+  DateRangeFilter,
+  FilterChips,
+  ListToolbar,
+  RecordFilter,
+  SelectFilter,
+} from '../../../components/list'
 import type { AppliedFilter } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -77,7 +81,6 @@ function OrdersLayout() {
     Route.useSearch()
   const canEdit = useCan('orders.edit')
   const columns = useOrderColumns()
-  const navigate = Route.useNavigate()
   const { data: channels } = useQuery(allChannelsQuery)
   const { data: staff } = useQuery(orderStaffQuery)
   const { data: counts } = useQuery(orderCountsQuery)
@@ -159,14 +162,7 @@ function OrdersLayout() {
     <div className="space-y-page">
       <PageHeader
         title={t('Đơn hàng')}
-        actions={
-          canEdit && (
-            <ButtonLink to="/orders/new" variant="primary">
-              <PlusIcon />
-              {t('Tạo đơn hàng')}
-            </ButtonLink>
-          )
-        }
+        actions={canEdit && <AddLink to="/orders/new">{t('Tạo đơn hàng')}</AddLink>}
       />
       <ListToolbar
         list="orders"
@@ -208,38 +204,23 @@ function OrdersLayout() {
                 labels={deliveryLabels}
                 value={delivery}
               />
-              <RecordField
+              <RecordFilter
                 label={t('Kênh bán hàng // one')}
                 emptyLabel={t('Tất cả')}
+                param="channelId"
                 options={channels?.items ?? []}
                 value={channelId}
-                onValueChange={(id) =>
-                  void navigate({
-                    search: (prev) => ({ ...prev, channelId: id ?? undefined, page: 1 }),
-                    resetScroll: false,
-                  })
-                }
               />
               {staff && (staff.items.length > 0 || staffId !== undefined) && (
-                <RecordField
+                <RecordFilter
                   label={t('Nhân viên tạo')}
                   emptyLabel={t('Tất cả')}
+                  param="staffId"
                   options={staff.items}
                   value={staffId}
-                  onValueChange={(id) =>
-                    void navigate({
-                      search: (prev) => ({ ...prev, staffId: id ?? undefined, page: 1 }),
-                      resetScroll: false,
-                    })
-                  }
                 />
               )}
-              <DateRangeFilter
-                label={t('Ngày đặt')}
-                params={{ from: 'from', to: 'to' }}
-                from={from}
-                to={to}
-              />
+              <DateRangeFilter label={t('Ngày đặt')} from={from} to={to} />
             </>
           ),
         }}
