@@ -6,6 +6,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // ReturnNumbers are how many of the orders placed in a period didn't work out.
@@ -139,7 +140,7 @@ func registerReturns(api huma.API, pool *pgxpool.Pool) {
 			sort, ok = "orders", true
 		}
 		if !ok {
-			return r, rest.Invalid("sort", "Không sắp xếp được theo cột này.")
+			return r, rest.Invalid("sort", msg.CantSortByColumn())
 		}
 		dir := " DESC"
 		if in.Dir == "asc" {

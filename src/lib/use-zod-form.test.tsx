@@ -150,6 +150,18 @@ describe('useZodForm', () => {
     expect(screen.queryByText('Too short.')).toBeNull()
   })
 
+  it('has words for a long text and a wrong email, if the schema has none', () => {
+    const noWords = z.object({
+      note: z.string().max(1000),
+      email: z.union([z.literal(''), z.email()]),
+    })
+    const { error } = noWords.safeParse({ note: 'a'.repeat(1001), email: 'ann@' })
+    expect(error?.issues.map(({ message }) => message)).toEqual([
+      'Nhập tối đa 1.000 ký tự.',
+      'Nhập địa chỉ email hợp lệ.',
+    ])
+  })
+
   it('shows API messages next to their fields, and still lets the user submit again', async () => {
     onSubmit.mockClear()
     const { rerender } = render(<TestForm values={ann} />)

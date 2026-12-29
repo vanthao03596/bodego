@@ -6,6 +6,7 @@ import (
 
 	"github.com/nyaruka/phonenumbers"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 	"golang.org/x/text/width"
 )
 
@@ -25,7 +26,7 @@ func Normalize(typed, country string) (stored string, problem *text.Message) {
 	number, err := phonenumbers.Parse(digits, country)
 	if !ok || err != nil || phonenumbers.IsPossibleNumberWithReason(number) != phonenumbers.IS_POSSIBLE ||
 		number.GetItalianLeadingZero() && !phonenumbers.IsValidNumber(number) {
-		return "", text.New("Nhập số điện thoại, ví dụ %s.", example(country))
+		return "", msg.EnterPhoneSuchAs(example(country))
 	}
 	return phonenumbers.Format(number, phonenumbers.E164), nil
 }

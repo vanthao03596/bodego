@@ -48,7 +48,7 @@ const draftFields = z
           imageId: z.string().nullable(),
           label: z.string(),
           /** What the customer asked for, such as a name to engrave. */
-          note: z.string().trim().max(500, m.orders_enter_up_to_500_characters()),
+          note: z.string().trim().max(500),
           /** Anything else a customer's cart says about it. */
           properties: z.record(z.string(), z.unknown()).nullable(),
           quantity: wholeField(1, 100_000, m.enter_quantity()),
@@ -56,7 +56,7 @@ const draftFields = z
       )
       .min(1, m.add_at_least_one_product()),
     customer: z.object({ id: z.number(), name: z.string() }).nullable(),
-    email: z.union([z.literal(''), z.email(m.enter_valid_email_address())]),
+    email: z.union([z.literal(''), z.email()]),
     phone: phoneFormSchema,
     language: z.enum(languages),
     channelId: z.number().nullable(),
@@ -68,7 +68,7 @@ const draftFields = z
     codes: z.string(),
     shippingMethodId: z.number().nullable(),
     paymentMethod: z.enum(gateways),
-    note: z.string().trim().max(1000, m.orders_enter_up_to_1000_characters()),
+    note: z.string().trim().max(1000),
   })
   .transform(({ customer, address, sameBilling, billing, codes, lines, ...rest }): Draft => ({
     ...rest,

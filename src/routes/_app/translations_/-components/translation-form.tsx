@@ -16,7 +16,7 @@ import type { Language } from '../../../../lib/text'
 import { useZodForm } from '../../../../lib/use-zod-form'
 
 const schema = z.object({
-  translatedTitle: z.string().trim().max(200, m.enter_up_to_200_characters()),
+  translatedTitle: z.string().trim().max(200),
   translatedDescription: z.string(),
   /** By the ID of the word. */
   words: z.record(z.string(), z.string().trim()),

@@ -3,11 +3,11 @@ package customer
 import (
 	"context"
 	"crypto/sha256"
+	"net/http"
 	"regexp"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/address"
@@ -15,7 +15,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/rest"
-	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Without auth.ContactsView people see phone.Mask in place of a phone number.
@@ -95,16 +95,15 @@ func TidyAddresses(ctx context.Context, db rest.DB, addresses ...*address.Addres
 	if err != nil {
 		return err
 	}
-	language := text.Of(ctx)
 	for _, a := range addresses {
 		if a == nil {
 			continue
 		}
 		if strings.Contains(a.Phone+a.Address1+a.Address2+a.Postcode, dots) {
-			return huma.Error422UnprocessableEntity("Địa chỉ này đang bị che bớt nên không lưu được. Tải lại trang rồi thử lại.")
+			return rest.Refuse(http.StatusUnprocessableEntity, msg.AddressIsHidden())
 		}
 		if problems := a.Tidy(shop); len(problems) > 0 {
-			return huma.Error422UnprocessableEntity(language.Say("Địa chỉ chưa đúng.") + " " + problems[0].In(language))
+			return rest.Refuse(http.StatusUnprocessableEntity, msg.AddressIsWrong(problems[0].Message))
 		}
 	}
 	return nil
@@ -135,7 +134,7 @@ func countLookup(ctx context.Context, pool *pgxpool.Pool, contact string) error 
 		return err
 	}
 	if !ok {
-		return huma.Error429TooManyRequests("Bạn đã tìm quá nhiều số điện thoại và email hôm nay. Hãy tìm theo tên hoặc mã đơn, hoặc thử lại ngày mai.")
+		return rest.Refuse(http.StatusTooManyRequests, msg.TooManyContactSearches())
 	}
 	return nil
 }

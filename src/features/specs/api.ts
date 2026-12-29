@@ -58,9 +58,9 @@ export const addValues = <T extends { id: number; name: string }>(
 
 export const specFormSchema = z
   .object({
-    name: z.string().trim().min(1, m.enter_name()).max(100, m.enter_up_to_100_characters()),
+    name: z.string().trim().min(1, m.enter_name()).max(100),
     type: z.enum(specTypes),
-    unit: z.string().trim().max(20, m.specs_enter_up_to_20_characters()),
+    unit: z.string().trim().max(20),
     filter: z.boolean(),
     values: z.array(z.object({ id: z.number(), name: z.string() })),
     /** What's in the box for new values. It counts even if nobody pressed Enter. */

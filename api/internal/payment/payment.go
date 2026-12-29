@@ -8,7 +8,6 @@ import (
 	"context"
 	"embed"
 	"errors"
-	"fmt"
 	"html/template"
 	"log/slog"
 	"net/http"
@@ -25,6 +24,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Gateway is a payment provider. To add one, implement this and return it from
@@ -172,14 +172,14 @@ func (s *Service) Register(mux *http.ServeMux, api huma.API) {
 	}
 	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/payment-link", "Get the address where the customer can pay", func(ctx context.Context, in *rest.ID) (*rest.Output[link], error) {
 		if s.gateway == nil {
-			return nil, rest.Conflict("Thanh toán trực tuyến đang tắt.")
+			return nil, rest.Conflict(msg.OnlinePaymentIsOff())
 		}
 		var due int64
 		if err := s.pool.QueryRow(ctx, `SELECT -balance FROM order_balance WHERE order_id = $1`, in.ID).Scan(&due); err != nil {
 			return nil, err
 		}
 		if due <= 0 {
-			return nil, rest.Conflict("Đơn hàng này không còn khoản nào phải thu.")
+			return nil, rest.Conflict(msg.NothingDue())
 		}
 		// An order keeps its link, so an older message to the customer stays valid.
 		var token string
@@ -359,16 +359,16 @@ func (s *Service) payBack(ctx context.Context, tx pgx.Tx, order int64, outside b
 	}
 	for _, r := range refunds {
 		if r.PaymentID == nil {
-			return rest.Conflict("Cổng thanh toán không biết khoản tiền này. Hãy trả lại bằng cách khác.")
+			return rest.Conflict(msg.GatewayDoesntKnowPayment())
 		}
 		reference, err := s.gateway.Refund(ctx, Refund{Key: r.Key, PaymentID: *r.PaymentID, OrderNumber: r.OrderNumber, Amount: r.Amount, Currency: r.Currency})
 		var refused *Refused
 		switch {
 		case errors.As(err, &refused):
-			return rest.Conflict(fmt.Sprintf("Cổng thanh toán không hoàn được tiền: “%s” Chưa có gì được ghi lại.", refused.Reason))
+			return rest.Conflict(msg.GatewayRefusedRefund(refused.Reason))
 		case err != nil:
 			slog.ErrorContext(ctx, "refund through the gateway", "order", order, "err", err)
-			return rest.Conflict("Chưa hoàn được tiền vì cổng thanh toán không trả lời. Hãy thử lại với đúng số tiền này sau ít phút.")
+			return rest.Conflict(msg.GatewayDidntAnswer())
 		}
 		if _, err := tx.Exec(ctx, `UPDATE payment_transaction SET gateway_reference = $2 WHERE id = $1`, r.ID, reference); err != nil {
 			return err
@@ -417,7 +417,7 @@ func (s *Service) show(w http.ResponseWriter, r *http.Request) {
 		bill
 		Title        string
 		Failed, Fake bool
-	}{b, b.Say("Thanh toán đơn hàng %s", b.Number), r.URL.Query().Has("failed"), s.gateway.Name() == "fake"})
+	}{b, msg.PayForOrder(b.Number).In(b.Language), r.URL.Query().Has("failed"), s.gateway.Name() == "fake"})
 }
 
 func (s *Service) start(w http.ResponseWriter, r *http.Request) {
@@ -447,11 +447,11 @@ func fail(w http.ResponseWriter, r *http.Request, language text.Language, err er
 	page := struct {
 		text.Language
 		Title, Text string
-	}{language, language.Say("Thanh toán"), language.Say("Đường dẫn thanh toán này không đúng.")}
+	}{language, msg.Pay().In(language), msg.PayLinkIsWrong().In(language)}
 	status := http.StatusNotFound
 	if !errors.Is(err, pgx.ErrNoRows) && !errors.Is(err, ErrUnknownAttempt) {
 		slog.ErrorContext(r.Context(), "payment page failed", "err", err)
-		status, page.Text = http.StatusInternalServerError, language.Say("Có lỗi xảy ra. Vui lòng thử lại sau ít phút.")
+		status, page.Text = http.StatusInternalServerError, msg.PaySomethingWentWrong().In(language)
 	}
 	render(w, r, status, "message", page)
 }

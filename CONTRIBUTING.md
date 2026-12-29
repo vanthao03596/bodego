@@ -228,6 +228,8 @@ plus `submit` for the `<form>`:
 
 - It validates with a Zod schema, whose output goes to the API. Messages appear on
   submit and update as the user corrects a field; focus moves to the first one.
+- `.max(100)` and `z.email()` need no message: `use-zod-form.ts` has one for all forms. Give any
+  other check its own, such as `.min(1, m.enter_name())`, because Zod's are for developers.
 - Server `fieldErrors` show next to their fields the same way.
 - Fields the user hasn't edited follow the record, also when a background refresh
   changes it. `onSubmit(values, changes)` gets every field and only the edited
@@ -332,10 +334,6 @@ shop's until they do.
 - A noun that other sentences take in is a message that starts with `noun_`. Pass it on as it is,
   `noun={m.noun_order}`, and the sentence says how many: `noun({ count: total })`.
 - Changing the language loads the page again, so a text can be a constant of a module.
-- The API's messages are in Vietnamese in the Go code, and are translated on their way out, so
-  `huma.Error422UnprocessableEntity("Chưa nhập thông tin nào.")` needs no more than a line in
-  `api/internal/text/en.json`. One can reach the screen as it is: write it for the shop's staff and
-  say what to do next. For one that carries a value, the key is the text with its `%s`.
 - What a new shop starts with, such as its roles and colors, is renamed when the shop's language
   changes, unless staff changed it (`api/internal/regional/start.go`).
 
@@ -345,11 +343,9 @@ another one on the website:
 - The website's texts are in `storefront/messages`, one file for each language. Pages read them as
   `m.cart_title()`. The build fails if one of the files lacks a text: see Languages in
   `storefront/README.md`.
-- The emails, the payment pages and the answers to the website go through
-  `language.Say("Giỏ hàng đang trống.")`, with the English in `api/internal/text/en.json`. A test
-  says which one is missing, or isn't used any more. The website sends the language of the page as
-  `Accept-Language`, and the order remembers it (`orders.language`) for its emails and payment links.
-  Staff can change it there, and choose it for an order that they enter.
+- The emails, the payment pages and the answers to the website are the API's. The website sends the
+  language of the page as `Accept-Language`, and the order remembers it (`orders.language`) for its
+  emails and payment links. Staff can change it there, and choose it for an order that they enter.
 - The packing slip goes into the parcel, so `packing-slips.tsx` has its few words in both. It's in the
   shop's language, since packers and couriers read it too.
 - **What staff typed** is translated by them, under "Bản dịch" (`features/translations`). A product
@@ -358,12 +354,28 @@ another one on the website:
   name after a rename has to be translated again. Something new that customers read needs a kind in
   `api/internal/catalog/translation.go`, and `internal/translation` puts it on the page or in the email.
 
+**The API** has its texts in `api/internal/text/messages`, in the same format, and says them itself:
+emails and Excel files are made there, and the panel and the website show its errors as they are.
+
+- To add one, write it in `vi.json` and in `en.json`, and run `make generate` in `api`. That makes a
+  function of it in package `msg`, with its values in alphabetical order:
+  `rest.Invalid("options", msg.OptionValueTwice(option.Name))`. The compiler finds a wrong name or a
+  missing value. Templates write `{{.Say "email_total"}}`.
+- An error reaches the screen as it is: write it for whoever reads it and say what to do next.
+- Its name is the error's `code`, such as `sku_taken`, for a program that has to know which error it
+  is. Don't translate it again in the panel or on the website. A renamed message is another code.
+- `pnpm build` in the root runs `inlang check` for these files too. Go's tests find a text that isn't
+  in a message, and messages that nothing says.
+- The panel's schemas repeat the limits that the API checks, such as the length of a name, so that a
+  form answers at once. The API has the last word: change both.
+
 For another language, start with the website: see Languages in `storefront/README.md`. Customers can
 read it from then on, except for products and what the API says. So that staff can translate the
 products, and that a shop and its staff can choose the language too:
 
-- Translate `messages/en.json`, `api/internal/text/en.json` and the packing slip.
-- Add its code to `project.inlang/settings.json`, `text.go`, and each `enum:"vi,en"` in the API.
+- Translate `messages/en.json`, `api/internal/text/messages/en.json` and the packing slip.
+- Add its code to `project.inlang/settings.json`, `api/project.inlang/settings.json`, and each
+  `enum:"vi,en"` in the API.
 
 The compiler, `inlang check` and the tests find the rest.
 

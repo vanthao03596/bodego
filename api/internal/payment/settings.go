@@ -11,6 +11,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // The ways to pay on the website.
@@ -108,17 +109,17 @@ func (s *Service) usable(ctx context.Context, tx pgx.Tx) error {
 	case err != nil:
 		return err
 	case !set.Cod && !set.BankTransfer && !set.Online:
-		return rest.Conflict("Bật ít nhất một cách thanh toán, nếu không khách không đặt hàng được.")
+		return rest.Conflict(msg.TurnOnAPaymentMethod())
 	case set.Online && s.gateway == nil:
-		return rest.Invalid("online", "Chưa nối cổng thanh toán nên chưa bật được.")
+		return rest.Invalid("online", msg.NoGatewayConnected())
 	case !set.BankTransfer || set.transfer(currency) != nil:
 		return nil
 	case currency != "VND":
-		return rest.Invalid("transferGuide", "Viết cho khách biết chuyển tiền vào đâu.")
+		return rest.Invalid("transferGuide", msg.EnterTransferGuide())
 	case set.BankBin == "":
-		return rest.Invalid("bankBin", "Chọn ngân hàng nhận tiền.")
+		return rest.Invalid("bankBin", msg.ChooseBank())
 	}
-	return rest.Invalid("bankAccount", "Nhập số tài khoản nhận tiền.")
+	return rest.Invalid("bankAccount", msg.EnterAccountNumber())
 }
 
 // account is what VietQR takes: some banks let people choose letters.
@@ -132,7 +133,7 @@ func (s *Service) registerSettings(api huma.API) {
 		body := &in.Body
 		body.BankAccount.Value = strings.NewReplacer(" ", "", ".", "", "-", "").Replace(body.BankAccount.Value)
 		if !account.MatchString(body.BankAccount.Value) {
-			return nil, rest.Invalid("bankAccount", "Số tài khoản chỉ có chữ số hoặc chữ không dấu, tối đa 19 ký tự.")
+			return nil, rest.Invalid("bankAccount", msg.AccountNumberIsWrong())
 		}
 		for _, field := range []*rest.Field[string]{&body.BankName, &body.BankHolder, &body.TransferGuide} {
 			field.Value = strings.TrimSpace(field.Value)

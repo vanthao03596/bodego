@@ -15,6 +15,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Supplier is a company that the shop buys from.
@@ -62,13 +63,13 @@ func supplierColumns(in SupplierFields) (*rest.Columns, error) {
 	} {
 		f.field.Value = strings.TrimSpace(f.field.Value)
 		if f.column == "name" && f.field.Sent && f.field.Value == "" {
-			return nil, rest.Invalid("name", "Nhập tên nhà cung cấp.")
+			return nil, rest.Invalid("name", msg.EnterSupplierName())
 		}
 		f.field.Null = false // An empty box is an empty text here.
 		c.Add(f.column, f.field)
 	}
 	if email := strings.TrimSpace(in.Email.Value); email != "" && !customer.ValidEmail(email) {
-		return nil, rest.Invalid("email", "Nhập địa chỉ email hợp lệ.")
+		return nil, rest.Invalid("email", msg.EnterValidEmail())
 	}
 	c.Add("payment_terms", in.PaymentTerms)
 	c.Add("active", in.Active)

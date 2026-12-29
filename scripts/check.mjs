@@ -19,7 +19,8 @@ const DAY = 24 * 60 * 60 * 1000
 
 // What the checks read. Each list is one search, so that one can leave out what another adds.
 const countries = ['api/internal/address/countries.json']
-const forStorefront = ['src/features/customers/vietnam-units.json', 'api/internal/text/*.json']
+const apiTexts = ['api/internal/text/messages', 'api/project.inlang']
+const forStorefront = ['src/features/customers/vietnam-units.json', ...apiTexts]
 const notCode = [':!*.md', ':!.github']
 const allOfPanel = ['.', ':!api', ':!storefront', ':!.agents', ':!.claude']
 const panel = [[...allOfPanel, ...notCode], countries]
@@ -34,7 +35,7 @@ const parts = {
     checks: [
       { run: 'pnpm format:check', files: [allOfPanel] },
       { run: 'pnpm lint', files: panel },
-      { run: 'pnpm build', files: panel, same: 'src/routeTree.gen.ts' },
+      { run: 'pnpm build', files: [...panel, apiTexts], same: 'src/routeTree.gen.ts' },
       { run: 'pnpm test', files: panel },
     ],
   },
@@ -52,6 +53,11 @@ const parts = {
     checks: [
       { run: 'go mod tidy -diff', files: api },
       { run: 'make generate', files: queries, same: 'internal/dbgen' },
+      {
+        run: 'go generate ./internal/text',
+        files: [['api/internal/text']],
+        same: 'internal/text/msg',
+      },
       { run: 'make lint', files: api },
       { run: 'make test', files: api },
     ],

@@ -9,6 +9,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // SalesNumbers are the columns of the sales report. They follow the overview:
@@ -175,7 +176,7 @@ var salesSorts = map[string]string{
 func registerSales(api huma.API, pool *pgxpool.Pool) {
 	handleReport(api, pool, "/v1/reports/sales", "Report the sales by product, day, province...", func(ctx context.Context, in *salesInput) (SalesReport, error) {
 		if in.By == "customer" && !auth.Can(ctx, auth.CustomersView) {
-			return SalesReport{}, huma.Error403Forbidden("Vai trò của bạn không được xem khách hàng.")
+			return SalesReport{}, rest.Forbidden(msg.RoleCantSeeCustomers())
 		}
 		p, err := in.now(ctx, pool)
 		if err != nil {
@@ -189,7 +190,7 @@ func readSales(ctx context.Context, db rest.DB, p period, in *salesInput) (Sales
 	r := SalesReport{Days: p.days(), PreviousDays: p.previousDays(), Page: rest.Page[SalesRow]{Page: in.Page, PageSize: in.PageSize}}
 	costs := auth.Can(ctx, auth.CostsView)
 	if !costs && (in.Sort == "cost" || in.Sort == "profit" || in.Sort == "margin") {
-		return r, huma.Error403Forbidden("Vai trò của bạn không được xem giá vốn.")
+		return r, rest.Forbidden(msg.RoleCantSeeCosts())
 	}
 	args := []any{p.first, nextDay(p.last), p.previousFirst, nextDay(p.previousLast), p.previousUntil, in.ChannelID, in.CategoryID, costs}
 	if in.byTime() {

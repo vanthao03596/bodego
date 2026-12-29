@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && inlang check --project ./project.inlang && tsc --noEmit",
+    "build": "vite build && inlang check --project ./project.inlang && inlang check --project ./api/project.inlang && tsc --noEmit",
     "messages": "paraglide-js compile --project ./project.inlang --output-structure locale-modules --silent",
     "typecheck": "pnpm messages && tsc --noEmit",
     "lint": "pnpm messages && oxlint --disable-nested-config",

@@ -14,6 +14,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Settings are for the panel and the website alike. No stored time changes with them.
@@ -72,7 +73,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		return activity.Update(ctx, pool, "regional-settings", "regional_setting", only, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
 			if code := in.Body.Country; code.Sent && !code.Null {
 				if _, known := country.Get(code.Value); !known {
-					return 0, rest.Invalid("country", "Chưa dùng được cho nước này.")
+					return 0, rest.Invalid("country", msg.CountryNotSupported())
 				}
 			}
 			if code := in.Body.Currency; code.Sent && !code.Null {
@@ -113,7 +114,7 @@ func checkZone(ctx context.Context, db rest.DB, name rest.Field[string]) error {
 		}
 	}
 	if !known {
-		return rest.Invalid("timezone", "Không có múi giờ này.")
+		return rest.Invalid("timezone", msg.TimezoneDoesntExist())
 	}
 	return nil
 }

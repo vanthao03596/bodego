@@ -135,7 +135,7 @@ export const variantFormSchema = z.object({
   optionValues: z.array(z.string()),
   price: requiredMoney,
   compareAtPrice: optionalMoney,
-  sku: z.string().trim().max(64, m.products_enter_up_to_64_characters()),
+  sku: z.string().trim().max(64),
   unitCost: optionalMoney,
   /** The cost was left out when this page loaded, so an empty box doesn't mean that there is none. */
   costHidden: z.boolean(),
@@ -164,7 +164,7 @@ const specFormSchema = z
     /** Of the spec. */
     id: z.number(),
     valueIds: z.array(z.number()),
-    text: z.string().trim().max(2000, m.products_enter_up_to_2000_characters()),
+    text: z.string().trim().max(2000),
     number: z.string(),
     yes: z.enum(['', 'yes', 'no']),
   })
@@ -195,11 +195,11 @@ export const isBlankSpec = ({ valueIds, text, number, yes }: SpecForm) =>
 export const handleField = z
   .string()
   .trim()
-  .max(200, m.enter_up_to_200_characters())
+  .max(200)
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, m.products_only_lowercase_letters_without_accents())
 
 export const productFormSchema = z.object({
-  title: z.string().trim().min(1, m.enter_name()).max(200, m.enter_up_to_200_characters()),
+  title: z.string().trim().min(1, m.enter_name()).max(200),
   handle: handleField,
   status: z.enum(productStatuses),
   description: z.string().max(50_000, m.products_text_is_too_long()),
@@ -225,11 +225,7 @@ export const productFormSchema = z.object({
   ),
   options: z.array(
     z.object({
-      name: z
-        .string()
-        .trim()
-        .min(1, m.enter_name())
-        .max(50, m.products_enter_up_to_50_characters()),
+      name: z.string().trim().min(1, m.enter_name()).max(50),
       display: z.enum(optionDisplays),
       values: z.array(z.string().trim().min(1, m.enter_value())),
     }),

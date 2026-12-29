@@ -13,6 +13,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Word is a name or a short text in the shop's language and another one. Products share them.
@@ -115,7 +116,7 @@ func (l language) check(ctx context.Context, db rest.DB) (shop text.Language, er
 		return shop, err
 	}
 	if text.Language(l) == shop {
-		return shop, rest.Invalid("language", "Đây là ngôn ngữ của cửa hàng. Chọn một ngôn ngữ khác để dịch.")
+		return shop, rest.Invalid("language", msg.TranslateIntoAnotherLanguage())
 	}
 	return shop, nil
 }
@@ -270,7 +271,7 @@ func (l language) said(ctx context.Context, db rest.DB, list []WordFields) (tran
 func (l language) saveWords(ctx context.Context, tx pgx.Tx, list []WordFields) error {
 	for _, w := range list {
 		if w.Kind == "delivery" && !auth.Can(ctx, auth.SettingsEdit) {
-			return huma.Error403Forbidden("Vai trò của bạn không được sửa cách giao hàng.")
+			return rest.Forbidden(msg.RoleCantChangeShipping())
 		}
 	}
 	kinds, names, texts := split(list)

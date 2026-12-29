@@ -293,8 +293,8 @@ func TestLanguageOfStaff(t *testing.T) {
 
 	size := `{"title":"A","handle":"a","options":[{"name":"Size","values":["S","S"]}],"variants":[{"optionValues":["S"],"price":1,"oversell":false,"requiresShipping":true,"taxable":true,"tracked":false}]}`
 	says(alice, 422, "POST", "/v1/products", size, "Phân loại Size có hai giá trị trùng nhau.")
-	says(bob, 422, "POST", "/v1/products", size, `"detail":"The option Size has the same value twice."`)
-	says(bob, 422, "POST", "/v1/products", `{"title":"A","handle":"","variants":[]}`, `"message":"Add at least 1."`)
+	says(bob, 422, "POST", "/v1/products", size, `"detail":"The option Size has the same value twice.","code":"option_value_twice"`)
+	says(bob, 422, "POST", "/v1/products", `{"title":"A","handle":"","variants":[]}`, `"message":"Add at least 1.","code":"add_at_least"`)
 	says(bob, 403, "GET", "/v1/customers", "", "Your role doesn't allow this. Ask an admin.")
 	says(bob, 404, "GET", "/v1/products/999", "", "Not found.")
 	says(bob, 200, "POST", "/v1/orders/batch/shipments", `{"key":"`+uuid.New().String()+`","items":[{"orderId":999}]}`, "There is nothing left to ship.")

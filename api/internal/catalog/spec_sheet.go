@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"context"
-	"fmt"
 	"maps"
 	"net/http"
 	"slices"
@@ -17,6 +16,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Staff fill in the specs of many products in Excel. The panel makes the file and
@@ -99,14 +99,14 @@ func registerSpecSheets(api huma.API, pool *pgxpool.Pool, refresh func(context.C
 		CategoryID int64 `query:"categoryId" minimum:"0" doc:"Only products in this category."`
 	}) (*rest.Output[rows], error) {
 		if !auth.Can(ctx, auth.Export) {
-			return nil, huma.Error403Forbidden("Vai trò của bạn không được xuất file.")
+			return nil, rest.Forbidden(msg.RoleCantExport())
 		}
 		items, err := readSpecRows(ctx, pool, `p.status <> 'archived' AND ($1 = 0 OR p.category_id = $1) ORDER BY c.name, p.title, p.id LIMIT $2`, in.CategoryID, maxSheetRows+1)
 		if err != nil {
 			return nil, err
 		}
 		if len(items) > maxSheetRows {
-			return nil, rest.Conflict("Có hơn 10.000 sản phẩm. Hãy chọn từng danh mục.")
+			return nil, rest.Conflict(msg.TooManyProductsToExport())
 		}
 		out := &rest.Output[rows]{Body: rows{Items: items}}
 		return out, activity.Log(ctx, pool, activity.Entry{Action: "export", Subject: "products", Details: activity.Details{Rows: len(items)}})
@@ -157,7 +157,7 @@ func fillSpecs(ctx context.Context, tx pgx.Tx, in SpecSheet, refresh func(contex
 	ids := make([]int64, len(in.Rows))
 	for i, r := range in.Rows {
 		if len(r.Cells) != len(in.SpecIDs) {
-			return s.result, rest.Invalid("rows", "Mỗi dòng cần một ô cho từng thông số.")
+			return s.result, rest.Invalid("rows", msg.SheetRowIsIncomplete())
 		}
 		ids[i] = r.ProductID
 	}
@@ -185,13 +185,13 @@ func fillSpecs(ctx context.Context, tx pgx.Tx, in SpecSheet, refresh func(contex
 		product, ok := products[r.ProductID]
 		switch first, twice := lines[r.ProductID]; {
 		case !ok:
-			s.problem(r.Line, "", "Không có sản phẩm với mã này.")
+			s.problem(r.Line, "", msg.SheetNoSuchProduct())
 			continue
 		case twice:
-			s.problem(r.Line, "", fmt.Sprintf("%s đã có ở dòng %d.", product.Title, first))
+			s.problem(r.Line, "", msg.SheetProductInLine(first, product.Title))
 			continue
 		case r.Title != "" && !strings.EqualFold(oneLine(r.Title), oneLine(product.Title)):
-			s.problem(r.Line, "", fmt.Sprintf("Mã %d là “%s”, không phải “%s”. Có thể cột mã bị lệch dòng, hoặc sản phẩm vừa đổi tên.", r.ProductID, product.Title, r.Title))
+			s.problem(r.Line, "", msg.SheetIdOfOtherProduct(r.ProductID, product.Title, r.Title))
 			continue
 		}
 		lines[r.ProductID] = r.Line
@@ -228,7 +228,7 @@ func fillSpecs(ctx context.Context, tx pgx.Tx, in SpecSheet, refresh func(contex
 		}
 		s.result.NewValues = append(s.result.NewValues, SpecSheetValues{Spec: spec.Name, Names: s.added[i]})
 		if in.AddValues && len(spec.Values)+len(s.added[i]) > maxSpecValues {
-			return s.result, rest.Invalid("rows", fmt.Sprintf("%s sẽ có hơn %d giá trị. Hãy kiểm tra lại cột này.", spec.Name, maxSpecValues))
+			return s.result, rest.Invalid("rows", msg.SheetTooManySpecValues(maxSpecValues, spec.Name))
 		}
 	}
 	if in.Preview || len(changes) == 0 {
@@ -246,7 +246,7 @@ func (s *sheet) readSpecs(ctx context.Context, tx pgx.Tx) error {
 	for _, id := range s.SpecIDs {
 		i := slices.IndexFunc(specs, func(one Spec) bool { return one.ID == id })
 		if i < 0 {
-			return rest.Invalid("specIds", "Một thông số không còn nữa. Tải lại trang rồi thử lại.")
+			return rest.Invalid("specIds", msg.SpecIsGone())
 		}
 		s.specs = append(s.specs, specs[i])
 	}
@@ -283,10 +283,10 @@ func (s *sheet) readSpecs(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-func (s *sheet) problem(line int, spec, message string) {
+func (s *sheet) problem(line int, spec string, message *text.Message) {
 	s.result.Skipped++
 	if len(s.result.Problems) < maxListed {
-		s.result.Problems = append(s.result.Problems, SpecSheetProblem{Line: line, Spec: spec, Message: s.language.Translate(message)})
+		s.result.Problems = append(s.result.Problems, SpecSheetProblem{Line: line, Spec: spec, Message: message.In(s.language)})
 	}
 }
 
@@ -296,7 +296,7 @@ var yesWords = map[string]bool{"có": true, "yes": true, "true": true, "1": true
 func (s *sheet) read(line, i int, cell string) (filled, bool) {
 	var f filled
 	spec := s.specs[i]
-	refuse := func(message string) (filled, bool) {
+	refuse := func(message *text.Message) (filled, bool) {
 		s.problem(line, spec.Name, message)
 		return filled{}, false
 	}
@@ -307,29 +307,29 @@ func (s *sheet) read(line, i int, cell string) (filled, bool) {
 	switch spec.Type {
 	case "text":
 		if utf8.RuneCountInString(cell) > 2000 {
-			return refuse("Dài quá 2.000 ký tự.")
+			return refuse(msg.SheetTextTooLong())
 		}
 		f.text = &cell
 	case "number":
 		number, err := strconv.ParseFloat(cell, 64)
 		// Also false for NaN.
 		if err != nil || !(number >= 0 && number <= 1e15) {
-			return refuse(fmt.Sprintf("“%s” không phải là số từ 0 trở lên.", shorten(cell)))
+			return refuse(msg.SheetNotANumber(shorten(cell)))
 		}
 		f.number = &number
 	case "boolean":
 		yes, ok := yesWords[strings.ToLower(cell)]
 		if !ok {
-			return refuse(fmt.Sprintf("“%s” không phải là Có hoặc Không.", shorten(cell)))
+			return refuse(msg.SheetNotYesOrNo(shorten(cell)))
 		}
 		f.yes = &yes
 	default:
 		names := splitCell(cell)
 		if spec.Type == "choice" && len(names) > 1 {
-			return refuse("Chỉ chọn được một giá trị.")
+			return refuse(msg.SheetOnlyOneValue())
 		}
 		if slices.ContainsFunc(names, func(name string) bool { return utf8.RuneCountInString(name) > 300 }) {
-			return refuse("Có giá trị dài quá 300 ký tự.")
+			return refuse(msg.SheetValueTooLong())
 		}
 		known := true
 		for _, name := range names {
@@ -344,7 +344,7 @@ func (s *sheet) read(line, i int, cell string) (filled, bool) {
 			}
 		}
 		if len(f.valueIDs) > 100 {
-			return refuse("Có quá nhiều giá trị.")
+			return refuse(msg.SheetTooManyValues())
 		}
 		return f, known || s.AddValues
 	}
@@ -359,9 +359,9 @@ func (s *sheet) show(i int, f filled) string {
 	case f.number != nil:
 		return strings.Replace(strconv.FormatFloat(*f.number, 'f', -1, 64), ".", ",", 1)
 	case f.yes != nil && *f.yes:
-		return s.language.Say("Có")
+		return msg.Yes().In(s.language)
 	case f.yes != nil:
-		return s.language.Say("Không")
+		return msg.No().In(s.language)
 	}
 	names := make([]string, len(f.valueIDs))
 	for n, id := range f.valueIDs {

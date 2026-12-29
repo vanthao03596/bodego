@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // inUse is whether another currency would make what happened wrong, as SQL.
@@ -46,10 +47,10 @@ func changeCurrency(ctx context.Context, tx pgx.Tx, to string) error {
 		return err
 	}
 	if fixed {
-		return rest.Invalid("currency", "Đã có đơn hàng hoặc đơn nhập hàng nên không đổi tiền tệ được nữa.")
+		return rest.Invalid("currency", msg.CurrencyIsFixed())
 	}
 	if !country.Uses(to) {
-		return rest.Invalid("currency", "Chưa dùng được tiền tệ này.")
+		return rest.Invalid("currency", msg.CurrencyNotSupported())
 	}
 	if more := country.Digits(to) - country.Digits(from); more != 0 {
 		for _, a := range amounts {
@@ -57,7 +58,7 @@ func changeCurrency(ctx context.Context, tx pgx.Tx, to string) error {
 				// Steps from $10.20 and from $10.40 would both be from ¥10.
 				var pg *pgconn.PgError
 				if errors.As(err, &pg) && pg.ConstraintName == "shipping_rate_pkey" {
-					return rest.Invalid("currency", "Có phí giao hàng theo giá trị đơn mà hai mức chỉ khác nhau phần lẻ. Sửa hai mức đó trước rồi đổi tiền tệ.")
+					return rest.Invalid("currency", msg.CurrencyBreaksShippingRates())
 				}
 				return err
 			}

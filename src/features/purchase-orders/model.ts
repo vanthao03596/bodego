@@ -2,7 +2,6 @@ import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
 import { dateText } from '../../lib/date-text'
-import { counted } from '../../lib/format'
 import { moneyText, optionalMoney, parseMoney, requiredMoney, wholeField } from '../../lib/money'
 import { numberOf, percentText, rateOf } from '../../lib/numbers'
 import { variantName } from '../products/model'
@@ -132,11 +131,8 @@ export const taxField = z.string().transform((text, context) => {
   return rateOf(text)
 })
 
-const text = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, m.enter_up_to_characters({ max: counted(max) }))
+const text = (max: number) => z.string().trim().max(max)
+export const supplierSkuField = text(100)
 const idField = (message: string) => z.coerce.number<string>().int().positive(message)
 
 /** What can still change once it's ordered. */
@@ -161,7 +157,7 @@ export const purchaseFormSchema = purchaseDetailsSchema.extend({
           // Only for showing the row.
           label: z.string(),
           sku: z.string(),
-          supplierSku: text(100),
+          supplierSku: supplierSkuField,
           quantity: quantityField,
           unitCost: requiredMoney,
           taxRate: taxField,

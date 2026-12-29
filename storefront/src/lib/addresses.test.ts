@@ -110,9 +110,9 @@ test('every page has an address of its own in every language', () => {
 })
 
 test('the emails link to the same addresses', () => {
-  const texts = JSON.parse(readFileSync('../api/internal/text/en.json', 'utf8'))
-  const links = Object.entries(texts).filter(([text]) => text.startsWith('/'))
-  expect(links).toHaveLength(2)
+  const [vi, en] = ['vi', 'en'].map((language) =>
+    JSON.parse(readFileSync(`../api/internal/text/messages/${language}.json`, 'utf8')),
+  )
   open('en')
-  for (const [inside, outside] of links) expect(shown(inside)).toBe(outside)
+  for (const page of ['page_order', 'page_track_order']) expect(shown(vi[page])).toBe(en[page])
 })

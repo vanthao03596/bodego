@@ -11,6 +11,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Settings are for what is sold or ordered from now on. Everything before keeps
@@ -70,7 +71,7 @@ func saveCategoryRates(ctx context.Context, tx pgx.Tx, rates *[]CategoryRateFiel
 			return err
 		}
 		if tag.RowsAffected() == 0 {
-			return rest.Invalid("categoryRates", "Một danh mục đã bị xóa hoặc có hai mức thuế. Tải lại trang rồi thử lại.")
+			return rest.Invalid("categoryRates", msg.TaxCategoryIsWrong())
 		}
 	}
 	return nil

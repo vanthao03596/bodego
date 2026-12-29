@@ -19,6 +19,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Staff add many products at once from an Excel file. The panel makes the file and
@@ -91,10 +92,10 @@ func registerProductSheets(api huma.API, pool *pgxpool.Pool, refresh func(contex
 	rest.Handle(api, http.MethodPost, "/v1/products/import", "Add many products from a file", func(ctx context.Context, in *rest.Input[ProductSheet]) (*rest.Output[ProductSheetResult], error) {
 		for _, r := range in.Body.Rows {
 			if r.UnitCost != "" && !auth.Can(ctx, auth.CostsView) {
-				return nil, huma.Error403Forbidden("Vai trò của bạn không được nhập giá vốn. Hãy bỏ cột này.")
+				return nil, rest.Forbidden(msg.RoleCantImportCosts())
 			}
 			if r.Stock != "" && !auth.Can(ctx, auth.InventoryAdjust) {
-				return nil, huma.Error403Forbidden("Vai trò của bạn không được nhập tồn kho. Hãy bỏ cột này.")
+				return nil, rest.Forbidden(msg.RoleCantImportStock())
 			}
 		}
 		out := &rest.Output[ProductSheetResult]{}
@@ -120,12 +121,13 @@ type textKey struct{ same, plain string }
 // productSheet is a ProductSheet being read.
 type productSheet struct {
 	ProductSheet
-	result ProductSheetResult
-	keys   map[string]textKey // Of titles and categories.
+	language text.Language // Of the person who sent it.
+	result   ProductSheetResult
+	keys     map[string]textKey // Of titles and categories.
 }
 
 func importProducts(ctx context.Context, tx pgx.Tx, in ProductSheet, refresh func(context.Context, pgx.Tx, ...int64) error) (ProductSheetResult, error) {
-	s := productSheet{ProductSheet: in, result: ProductSheetResult{
+	s := productSheet{ProductSheet: in, language: text.Of(ctx), result: ProductSheetResult{
 		Items: []ProductSheetItem{}, ExistingTitles: []string{}, Problems: []ProductSheetProblem{}, NewCategories: []string{},
 	}}
 	if err := s.readKeys(ctx, tx); err != nil {
@@ -150,10 +152,6 @@ func importProducts(ctx context.Context, tx pgx.Tx, in ProductSheet, refresh fun
 	slices.SortStableFunc(s.result.Problems, func(a, b ProductSheetProblem) int { return cmp.Compare(a.Line, b.Line) })
 	s.result.ProblemCount = len(s.result.Problems)
 	s.result.Problems = s.result.Problems[:min(maxListed, len(s.result.Problems))]
-	for i := range s.result.Problems {
-		p := &s.result.Problems[i]
-		p.Message = text.Of(ctx).Translate(p.Message)
-	}
 
 	categories, err := s.readCategories(ctx, tx, products)
 	if err != nil {
@@ -166,9 +164,9 @@ func importProducts(ctx context.Context, tx pgx.Tx, in ProductSheet, refresh fun
 	return s.result, s.save(ctx, tx, products, categories, refresh)
 }
 
-func (s *productSheet) problem(p *newProduct, line int, column, message string) {
+func (s *productSheet) problem(p *newProduct, line int, column string, message *text.Message) {
 	p.wrong = true
-	s.result.Problems = append(s.result.Problems, ProductSheetProblem{Line: line, Column: column, Message: message})
+	s.result.Problems = append(s.result.Problems, ProductSheetProblem{Line: line, Column: column, Message: message.In(s.language)})
 }
 
 // readKeys tidies up the texts and finds out how they compare.
@@ -245,12 +243,12 @@ func (s *productSheet) read(p *newProduct) {
 	first := p.rows[0].Line
 	switch {
 	case p.title == "":
-		s.problem(p, first, "title", "Nhập tên sản phẩm.")
+		s.problem(p, first, "title", msg.SheetEnterProductName())
 		return
 	case utf8.RuneCountInString(p.title) > 200:
-		s.problem(p, first, "title", "Tên dài quá 200 ký tự.")
+		s.problem(p, first, "title", msg.SheetProductNameTooLong())
 	case handleOf(s.keys[p.title].plain) == "":
-		s.problem(p, first, "title", "Tên cần có ít nhất một chữ cái hoặc chữ số.")
+		s.problem(p, first, "title", msg.SheetProductNameWithoutLetters())
 	}
 	s.readShared(p)
 	if s.readOptions(p) {
@@ -259,10 +257,10 @@ func (s *productSheet) read(p *newProduct) {
 	for i, r := range p.rows {
 		v := &p.variants[i]
 		if v.SKU = r.SKU; utf8.RuneCountInString(r.SKU) > 64 {
-			s.problem(p, r.Line, "sku", "SKU dài quá 64 ký tự.")
+			s.problem(p, r.Line, "sku", msg.SheetSkuTooLong())
 		}
 		if strings.TrimSpace(r.Price) == "" {
-			s.problem(p, r.Line, "price", "Nhập giá.")
+			s.problem(p, r.Line, "price", msg.EnterPrice())
 		}
 		v.Price = s.number(p, r.Line, "price", r.Price)
 		if strings.TrimSpace(r.CompareAtPrice) != "" {
@@ -285,22 +283,22 @@ func (s *productSheet) readShared(p *newProduct) {
 			if p.category == "" {
 				p.category, categoryLine = r.Category, r.Line
 				if utf8.RuneCountInString(r.Category) > 100 {
-					s.problem(p, r.Line, "category", "Tên danh mục dài quá 100 ký tự.")
+					s.problem(p, r.Line, "category", msg.SheetCategoryTooLong())
 				}
 			} else if s.keys[r.Category].same != s.keys[p.category].same {
-				s.problem(p, r.Line, "category", fmt.Sprintf("Khác với danh mục “%s” ở dòng %d của cùng sản phẩm.", shorten(p.category), categoryLine))
+				s.problem(p, r.Line, "category", msg.SheetOtherCategory(shorten(p.category), categoryLine))
 			}
 		}
 		if text := strings.TrimSpace(r.Description); text != "" {
 			if descriptionLine == 0 {
 				p.description, descriptionLine = text, r.Line
 			} else if text != p.description {
-				s.problem(p, r.Line, "description", fmt.Sprintf("Khác với mô tả ở dòng %d của cùng sản phẩm.", descriptionLine))
+				s.problem(p, r.Line, "description", msg.SheetOtherDescription(descriptionLine))
 			}
 		}
 	}
 	if p.description = descriptionHTML(p.description); utf8.RuneCountInString(p.description) > 50_000 {
-		s.problem(p, descriptionLine, "description", "Mô tả quá dài.")
+		s.problem(p, descriptionLine, "description", msg.SheetDescriptionTooLong())
 	}
 }
 
@@ -318,7 +316,7 @@ func (s *productSheet) readOptions(p *newProduct) bool {
 	}
 	p.options = []Option{}
 	complete := true
-	wrong := func(line int, column, message string) {
+	wrong := func(line int, column string, message *text.Message) {
 		s.problem(p, line, column, message)
 		complete = false
 	}
@@ -337,20 +335,20 @@ func (s *productSheet) readOptions(p *newProduct) bool {
 			if nameLine == 0 {
 				o.Name, nameLine = cell.name, r.Line
 			} else if !strings.EqualFold(cell.name, o.Name) {
-				wrong(r.Line, nameColumn, fmt.Sprintf("Khác với “%s” ở dòng %d của cùng sản phẩm.", shorten(o.Name), nameLine))
+				wrong(r.Line, nameColumn, msg.SheetOtherOption(nameLine, shorten(o.Name)))
 			}
 		}
 		if nameLine == 0 {
 			if valueLine != 0 {
-				wrong(valueLine, nameColumn, "Nhập tên phân loại, như Size hoặc Màu.")
+				wrong(valueLine, nameColumn, msg.SheetEnterOptionName())
 			}
 			continue
 		}
 		if utf8.RuneCountInString(o.Name) > 50 {
-			wrong(nameLine, nameColumn, "Tên phân loại dài quá 50 ký tự.")
+			wrong(nameLine, nameColumn, msg.SheetOptionNameTooLong())
 		}
 		if slices.ContainsFunc(p.options, func(other Option) bool { return strings.EqualFold(other.Name, o.Name) }) {
-			wrong(nameLine, nameColumn, fmt.Sprintf("Đã có phân loại “%s”.", shorten(o.Name)))
+			wrong(nameLine, nameColumn, msg.SheetOptionTwice(shorten(o.Name)))
 		}
 		if slices.Contains([]string{"màu", "màu sắc", "color", "colour"}, strings.ToLower(o.Name)) {
 			o.Display = "color" // As in the product form.
@@ -360,10 +358,10 @@ func (s *productSheet) readOptions(p *newProduct) bool {
 			value := r.options()[at].value
 			switch {
 			case value == "":
-				wrong(r.Line, valueColumn, fmt.Sprintf("Nhập %s của biến thể này.", shorten(o.Name)))
+				wrong(r.Line, valueColumn, msg.SheetEnterOptionValue(shorten(o.Name)))
 				continue
 			case utf8.RuneCountInString(value) > 100:
-				wrong(r.Line, valueColumn, "Dài quá 100 ký tự.")
+				wrong(r.Line, valueColumn, msg.SheetOptionValueTooLong())
 				continue
 			}
 			key := strings.ToLower(value)
@@ -374,7 +372,7 @@ func (s *productSheet) readOptions(p *newProduct) bool {
 			p.variants[i].OptionValues = append(p.variants[i].OptionValues, spelled[key])
 		}
 		if len(o.Values) > 100 {
-			wrong(nameLine, valueColumn, "Mỗi phân loại có tối đa 100 giá trị.")
+			wrong(nameLine, valueColumn, msg.SheetTooManyOptionValues())
 		}
 		p.options = append(p.options, o)
 	}
@@ -384,7 +382,7 @@ func (s *productSheet) readOptions(p *newProduct) bool {
 // readCombinations checks that the rows are different variants.
 func (s *productSheet) readCombinations(p *newProduct) {
 	if len(p.rows) > 500 {
-		s.problem(p, p.rows[0].Line, "title", "Mỗi sản phẩm có tối đa 500 biến thể.")
+		s.problem(p, p.rows[0].Line, "title", msg.SheetTooManyVariants())
 	}
 	lines := map[string]int{}
 	for i, r := range p.rows {
@@ -394,9 +392,9 @@ func (s *productSheet) readCombinations(p *newProduct) {
 		case !taken:
 			lines[key] = r.Line
 		case len(p.options) == 0:
-			s.problem(p, r.Line, "title", fmt.Sprintf("Cùng sản phẩm với dòng %d. Nếu là biến thể khác thì nhập phân loại, nếu là sản phẩm khác thì đổi tên.", other))
+			s.problem(p, r.Line, "title", msg.SheetSameProduct(other))
 		default:
-			s.problem(p, r.Line, "value1", fmt.Sprintf("Trùng biến thể với dòng %d.", other))
+			s.problem(p, r.Line, "value1", msg.SheetSameVariant(other))
 		}
 	}
 }
@@ -404,24 +402,24 @@ func (s *productSheet) readCombinations(p *newProduct) {
 // sheetNumbers are the most that a number can be, and what to say otherwise.
 var sheetNumbers = map[string]struct {
 	most    int64
-	message string
+	message func(cell any) *text.Message
 }{
-	"price":          {1e12, "“%s” không phải là số tiền."},
-	"compareAtPrice": {1e12, "“%s” không phải là số tiền."},
-	"unitCost":       {1e12, "“%s” không phải là số tiền."},
-	"weightG":        {10_000_000, "“%s” không phải là số gam nguyên."},
-	"stock":          {1_000_000, "“%s” không phải là số từ 0 đến 1.000.000."},
+	"price":          {1e12, msg.SheetNotAnAmount},
+	"compareAtPrice": {1e12, msg.SheetNotAnAmount},
+	"unitCost":       {1e12, msg.SheetNotAnAmount},
+	"weightG":        {10_000_000, msg.SheetNotGrams},
+	"stock":          {1_000_000, msg.SheetNotAStock},
 }
 
 // number reads a whole number. Empty is 0.
-func (s *productSheet) number(p *newProduct, line int, column, text string) int64 {
-	if text = strings.TrimSpace(text); text == "" {
+func (s *productSheet) number(p *newProduct, line int, column, cell string) int64 {
+	if cell = strings.TrimSpace(cell); cell == "" {
 		return 0
 	}
 	limit := sheetNumbers[column]
-	n, err := strconv.ParseInt(text, 10, 64)
+	n, err := strconv.ParseInt(cell, 10, 64)
 	if err != nil || n < 0 || n > limit.most {
-		s.problem(p, line, column, fmt.Sprintf(limit.message, shorten(text)))
+		s.problem(p, line, column, limit.message(shorten(cell)))
 		return 0
 	}
 	return n
@@ -437,7 +435,7 @@ func (s *productSheet) checkSKUs(ctx context.Context, tx pgx.Tx, products []*new
 				continue
 			}
 			if other, ok := lines[r.SKU]; ok {
-				s.problem(p, r.Line, "sku", fmt.Sprintf("“%s” đã có ở dòng %d.", shorten(r.SKU), other))
+				s.problem(p, r.Line, "sku", msg.SheetSkuInLine(other, shorten(r.SKU)))
 				continue
 			}
 			lines[r.SKU], skus = r.Line, append(skus, r.SKU)
@@ -455,9 +453,9 @@ func (s *productSheet) checkSKUs(ctx context.Context, tx pgx.Tx, products []*new
 	for _, p := range products {
 		for _, r := range p.rows {
 			if title, ok := used[r.SKU]; ok && lines[r.SKU] == r.Line {
-				message := fmt.Sprintf("“%s” đã dùng cho %s.", shorten(r.SKU), title)
+				message := msg.SheetSkuOfProduct(title, shorten(r.SKU))
 				if title == "" {
-					message = fmt.Sprintf("“%s” đã dùng cho sản phẩm khác.", shorten(r.SKU))
+					message = msg.SheetSkuOfAnotherProduct(shorten(r.SKU))
 				}
 				s.problem(p, r.Line, "sku", message)
 			}

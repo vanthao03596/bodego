@@ -4,7 +4,6 @@ package catalog
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // ProductRow is a product in the list.
@@ -233,7 +233,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 
 	rest.Handle(api, http.MethodPost, "/v1/products", "Add a product", func(ctx context.Context, in *rest.Input[ProductFields]) (*rest.Output[Product], error) {
 		if in.Body.Variants == nil {
-			return nil, rest.Invalid("variants", "Nhập giá.")
+			return nil, rest.Invalid("variants", msg.EnterPrice())
 		}
 		return activity.Save(ctx, pool, "products", 0, func(tx pgx.Tx) (int64, error) {
 			id, err := productColumns(in.Body).Insert(ctx, tx, "product")
@@ -302,7 +302,7 @@ func saveProductParts(ctx context.Context, tx pgx.Tx, id int64, in ProductFields
 		return nil
 	}
 	if in.Options == nil || in.Variants == nil {
-		return rest.Invalid("variants", "Phân loại và biến thể phải được gửi cùng nhau.")
+		return rest.Invalid("variants", msg.OptionsWithoutVariants())
 	}
 	if err := checkVariants(*in.Options, *in.Variants); err != nil {
 		return err
@@ -332,26 +332,26 @@ func checkVariants(options []Option, variants []Variant) error {
 	names := map[string]bool{}
 	for _, o := range options {
 		if names[o.Name] {
-			return rest.Invalid("options", "Hai phân loại trùng tên.")
+			return rest.Invalid("options", msg.OptionNameTwice())
 		}
 		names[o.Name] = true
 		if len(slices.Compact(slices.Sorted(slices.Values(o.Values)))) != len(o.Values) {
-			return rest.Invalid("options", fmt.Sprintf("Phân loại %s có hai giá trị trùng nhau.", o.Name))
+			return rest.Invalid("options", msg.OptionValueTwice(o.Name))
 		}
 	}
 	seen := map[string]bool{}
 	for _, v := range variants {
 		if len(v.OptionValues) != len(options) {
-			return rest.Invalid("variants", "Mỗi biến thể cần một giá trị cho từng phân loại.")
+			return rest.Invalid("variants", msg.VariantNeedsEveryOption())
 		}
 		for i, value := range v.OptionValues {
 			if !slices.Contains(options[i].Values, value) {
-				return rest.Invalid("variants", fmt.Sprintf("%s không phải là giá trị của %s.", value, options[i].Name))
+				return rest.Invalid("variants", msg.NotAValueOfOption(options[i].Name, value))
 			}
 		}
 		key := strings.Join(v.OptionValues, "\x00")
 		if seen[key] {
-			return rest.Invalid("variants", "Hai biến thể có cùng phân loại.")
+			return rest.Invalid("variants", msg.VariantTwice())
 		}
 		seen[key] = true
 	}
@@ -382,7 +382,7 @@ func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Opt
 		return err
 	}
 	if known != len(keep) {
-		return rest.Conflict("Người khác vừa sửa biến thể của sản phẩm này. Tải lại trang rồi thử lại.")
+		return rest.Conflict(msg.VariantsChanged())
 	}
 	if !auth.Can(ctx, auth.ProductsDelete) {
 		// Also when it isn't tracked: turning that off first must not be a way around this.
@@ -393,7 +393,7 @@ func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Opt
 			return err
 		}
 		if stocked {
-			return huma.Error403Forbidden("Vai trò của bạn không được xóa biến thể còn hàng trong kho. Hãy thêm lại biến thể đó, hoặc nhờ người có quyền xóa sản phẩm.")
+			return rest.Forbidden(msg.RoleCantDeleteStockedVariants())
 		}
 	}
 	if err := deleteVariants(ctx, tx, productID, keep); err != nil {
@@ -534,11 +534,11 @@ func queueVariant(ctx context.Context, batch *pgx.Batch, productID int64, positi
 	}
 	batch.Queue(`SELECT id FROM location WHERE $1::bigint = 0 OR id = $1 ORDER BY priority, id LIMIT 1`, location).QueryRow(func(row pgx.Row) error {
 		if !auth.Can(ctx, auth.InventoryAdjust) {
-			return huma.Error403Forbidden("Vai trò của bạn không được nhập tồn kho. Hãy để trống số lượng ban đầu.")
+			return rest.Forbidden(msg.RoleCantEnterStock())
 		}
 		err := row.Scan(&saved.location)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return rest.Invalid("variants", "Hãy thêm một địa điểm trước để có nơi chứa hàng.")
+			return rest.Invalid("variants", msg.AddLocationFirst())
 		}
 		return err
 	})

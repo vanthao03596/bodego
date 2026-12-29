@@ -10,6 +10,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Category is what kind of thing a product is. A product has at most one.
@@ -71,7 +72,7 @@ func registerCategories(api huma.API, pool *pgxpool.Pool) {
 			return nil, err
 		}
 		if used {
-			return nil, rest.Conflict("Có bộ sưu tập chọn sản phẩm theo danh mục này. Hãy sửa bộ sưu tập đó trước.")
+			return nil, rest.Conflict(msg.CategoryHasCollection())
 		}
 		return activity.DeleteRow(ctx, pool, "categories", "category", in.ID, read)
 	}, auth.Needs(auth.ProductsDelete))

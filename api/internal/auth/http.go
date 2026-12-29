@@ -16,7 +16,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/vanthao03596/bodego/api/internal/dbgen"
 	"github.com/vanthao03596/bodego/api/internal/httpapi"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 	"golang.org/x/oauth2"
 )
 
@@ -86,7 +88,7 @@ func (s *Service) Middleware(api huma.API) func(huma.Context, func(huma.Context)
 		}
 		ctx = huma.WithContext(ctx, text.With(ctx.Context(), text.Language(user.Language)))
 		if !allowed(user, ctx.Operation()) {
-			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Vai trò của bạn không được làm việc này. Hãy nhờ quản trị viên.")
+			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "", rest.Forbidden(msg.NotAllowed()))
 			return
 		}
 		next(huma.WithValue(ctx, userKey{}, user))

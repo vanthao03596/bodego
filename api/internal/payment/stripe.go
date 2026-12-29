@@ -20,6 +20,7 @@ import (
 
 	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // StripeConfig is what the shop's Stripe account gives it.
@@ -73,7 +74,7 @@ func (s *stripe) Open(ctx context.Context, a Attempt) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	name := a.Language.Say("Đơn hàng %s", a.OrderNumber)
+	name := msg.OrderWithNumber(a.OrderNumber).In(a.Language)
 	form := url.Values{
 		"mode":                                          {"payment"},
 		"client_reference_id":                           {a.Reference},

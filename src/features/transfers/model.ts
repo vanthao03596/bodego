@@ -107,7 +107,7 @@ export const transferFormSchema = z
     fromLocationId: z.string().transform((text) => Number(text) || null),
     supplierId: z.string().transform((text) => Number(text) || null),
     toLocationId: z.coerce.number<string>().int().positive(m.choose_location()),
-    reference: z.string().trim().max(200, m.enter_up_to_200_characters()),
+    reference: z.string().trim().max(200),
     expectedOn: dateText(),
     items: z
       .array(

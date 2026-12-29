@@ -22,12 +22,8 @@ export type User = z.infer<typeof userSchema>
 
 /** What create sends. The form validates with it too. */
 export const userInputSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, m.users_enter_at_least_2_characters())
-    .max(80, m.enter_up_to_80_characters()),
-  email: z.string().trim().toLowerCase().pipe(z.email(m.enter_valid_email_address())),
+  name: z.string().trim().min(2, m.users_enter_at_least_2_characters()).max(80),
+  email: z.string().trim().toLowerCase().pipe(z.email()),
   roleId: z.number().int().positive(m.users_choose_role_sentence()),
   status: z.enum(userStatuses),
 })

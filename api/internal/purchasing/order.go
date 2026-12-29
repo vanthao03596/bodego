@@ -3,7 +3,6 @@ package purchasing
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/pricing"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // OrderRow is a purchase order in the list.
@@ -176,7 +176,7 @@ func saveLines(ctx context.Context, tx pgx.Tx, id int64, lines []LineFields) err
 	seen := map[int64]bool{}
 	for _, l := range lines {
 		if seen[l.InventoryItemID] {
-			return rest.Invalid("lines", "Một sản phẩm có hai lần trong đơn.")
+			return rest.Invalid("lines", msg.ProductTwiceInOrder())
 		}
 		seen[l.InventoryItemID] = true
 		tag, err := tx.Exec(ctx, `
@@ -189,7 +189,7 @@ func saveLines(ctx context.Context, tx pgx.Tx, id int64, lines []LineFields) err
 			return err
 		}
 		if tag.RowsAffected() == 0 {
-			return rest.Invalid("lines", "Một sản phẩm trong đơn đã bị xóa. Tải lại trang rồi bỏ sản phẩm đó ra.")
+			return rest.Invalid("lines", msg.ProductInOrderDeleted())
 		}
 	}
 	return nil
@@ -223,11 +223,11 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in OrderFields) error {
 	}
 	switch {
 	case goods+charges < 0:
-		return rest.Invalid("charges", "Tiền giảm không được lớn hơn tiền hàng cộng các chi phí.")
+		return rest.Invalid("charges", msg.PurchaseDiscountTooBig())
 	case total > pricing.MaxMoney:
-		return rest.Invalid("lines", "Tổng tiền quá lớn. Kiểm tra lại số lượng và giá nhập.")
+		return rest.Invalid("lines", msg.PurchaseTotalTooLarge())
 	case lost != nil && (in.Lines != nil || in.Place):
-		return rest.Invalid("lines", fmt.Sprintf("%s: đã bị xóa hoặc không theo dõi tồn kho. Hãy bỏ khỏi đơn.", *lost))
+		return rest.Invalid("lines", msg.ProductIsntTracked(*lost))
 	}
 	return nil
 }
@@ -235,7 +235,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in OrderFields) error {
 // placed refuses to change what was ordered. The rest is about paper, and can still change.
 func placed(ctx context.Context, tx pgx.Tx, id int64, in OrderFields) error {
 	if in.SupplierID.Sent || in.ToLocationID.Sent || in.TaxIncluded.Sent || in.TaxInCost.Sent || in.Lines != nil || in.Charges != nil {
-		return rest.Conflict("Đơn này đã đặt nên chỉ còn sửa được mã tham chiếu, ngày dự kiến, hạn thanh toán và ghi chú.")
+		return rest.Conflict(msg.PurchaseOrderIsPlaced())
 	}
 	if err := orderColumnsOf(in).Update(ctx, tx, "purchase_order", id); err != nil {
 		return err
@@ -270,7 +270,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 	}, auth.Needs(auth.PurchasesView))
 	rest.Handle(api, http.MethodPost, "/v1/purchase-orders", "Write a purchase order", func(ctx context.Context, in *rest.Input[NewOrder]) (*rest.Output[Order], error) {
 		if in.Body.Lines == nil {
-			return nil, rest.Invalid("lines", "Thêm ít nhất một sản phẩm.")
+			return nil, rest.Invalid("lines", msg.AddAProduct())
 		}
 		var done int64
 		err := pool.QueryRow(ctx, `SELECT id FROM purchase_order WHERE idempotency_key = $1`, in.Body.Key).Scan(&done)
@@ -315,7 +315,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		return activity.Delete(ctx, pool, "purchase-orders", in.ID, func(tx pgx.Tx) error {
 			tag, err := tx.Exec(ctx, `DELETE FROM purchase_order WHERE id = $1 AND ordered_at IS NULL`, in.ID)
 			if err == nil && tag.RowsAffected() == 0 {
-				return rest.Conflict("Đơn này đã đặt nên không xóa được. Nếu hàng không về nữa, hãy ngừng chờ ở phiếu nhận hàng.")
+				return rest.Conflict(msg.PurchaseOrderCantBeDeleted())
 			}
 			return err
 		}, readOrder)

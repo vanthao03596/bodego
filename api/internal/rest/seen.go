@@ -2,10 +2,12 @@ package rest
 
 import (
 	"cmp"
+	"net/http"
 	"reflect"
 	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Seen has the fields of a record as they were when someone opened it to edit,
@@ -63,8 +65,7 @@ func (s Seen) Check(now map[string]any) error {
 			before, after = link(before), link(after)
 		}
 		if !same(before, after) {
-			const message = "Người khác vừa sửa phần này sau khi bạn mở trang. Xem bản mới rồi sửa lại."
-			return huma.Error409Conflict(message, &huma.ErrorDetail{Location: "body.seen", Message: message})
+			return NewProblem(http.StatusConflict, "seen", msg.ChangedBySomeoneElse())
 		}
 	}
 	return nil

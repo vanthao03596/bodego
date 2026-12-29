@@ -11,6 +11,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // BatchShipment ships everything that's left of several orders.
@@ -136,11 +137,11 @@ func (h handlers) shipRest(ctx context.Context, key string, id int64, carrier, t
 	}
 	for _, p := range parts {
 		if p.DeliveryMethod != "shipping" {
-			return rest.Conflict("Đơn này không giao qua đơn vị vận chuyển. Mở đơn để giao cho khách.")
+			return rest.Conflict(msg.OrderHasNoCarrier())
 		}
 	}
 	if len(parts) > 1 && trackingNumber != "" {
-		return rest.Conflict("Đơn này giao từ nhiều địa điểm nên cần nhiều mã vận đơn. Mở đơn để giao từng kiện.")
+		return rest.Conflict(msg.OrderShipsFromSeveralLocations())
 	}
 	for _, p := range parts {
 		if _, err := h.shop.Fulfill(ctx, rest.PartKey(key, p.ID), store.Shipment{

@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"reflect"
 	"strconv"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Field is one value in a request that may leave it out. It tells "not sent"
@@ -79,7 +81,7 @@ func (c *Columns) Put(name string, value any) {
 // missing required one becomes a 422 (see Translate).
 func (c *Columns) Insert(ctx context.Context, db DB, table string) (id int64, err error) {
 	if len(c.names) == 0 {
-		return 0, huma.Error422UnprocessableEntity("Chưa nhập thông tin nào.")
+		return 0, Refuse(http.StatusUnprocessableEntity, msg.NothingEntered())
 	}
 	marks := make([]string, len(c.names))
 	for i := range marks {

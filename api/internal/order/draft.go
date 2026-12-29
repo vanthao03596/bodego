@@ -13,6 +13,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/pricing"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Draft is an order that staff enter for a customer, for example one that came
@@ -127,7 +128,7 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 			return nil, err
 		}
 		if !pickup {
-			return nil, rest.Invalid("pickupLocationId", "Không nhận hàng được tại địa điểm này.")
+			return nil, rest.Invalid("pickupLocationId", msg.NoPickupAtLocation())
 		}
 	}
 	err = pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
@@ -146,7 +147,7 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 			return err
 		}
 		if tag.RowsAffected() == 0 {
-			return rest.Conflict("Đơn này đã được đặt.")
+			return rest.Conflict(msg.OrderAlreadyPlaced())
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM cart_line WHERE cart_id = $1`, id); err != nil {
 			return err
@@ -168,7 +169,7 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 			return err
 		}
 		if tooMuch {
-			return rest.Invalid("lines", "Tổng tiền quá lớn. Kiểm tra lại số lượng và giá.")
+			return rest.Invalid("lines", msg.OrderTotalTooLarge())
 		}
 		for _, code := range in.Codes {
 			tag, err := tx.Exec(ctx, `INSERT INTO cart_discount_code (cart_id, discount_code_id) SELECT $1, id FROM discount_code WHERE lower(code) = lower($2)
