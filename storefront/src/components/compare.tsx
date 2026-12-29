@@ -37,7 +37,7 @@ export function CompareToggle({
       }
       className={buttonLook(
         'outline',
-        `w-auto data-pressed:border-ink data-pressed:bg-background data-pressed:text-foreground ${className}`,
+        `w-auto data-pressed:border-current data-pressed:bg-foreground/8 data-pressed:text-foreground ${className}`,
       )}
     >
       <Icon width={18} height={18} />

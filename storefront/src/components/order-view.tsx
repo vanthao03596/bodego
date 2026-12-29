@@ -25,11 +25,11 @@ export function OrderItems({ order }: { order: Order }) {
             key={index}
             className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3"
           >
-            <div className="aspect-[5/6] overflow-hidden rounded-sm bg-white">
+            <div className="aspect-4/5 overflow-hidden rounded-sm bg-background">
               <Photo id={line.imageId} alt="" />
             </div>
             <div className="min-w-0 text-sm">
-              <p className="font-semibold break-words">{line.title}</p>
+              <p className="font-medium break-words">{line.title}</p>
               <p className="text-muted-foreground">
                 {[
                   line.variantTitle,
@@ -41,13 +41,13 @@ export function OrderItems({ order }: { order: Order }) {
                   .join('. ')}
               </p>
             </div>
-            <p className="text-sm font-semibold whitespace-nowrap">
+            <p className="text-sm font-medium whitespace-nowrap">
               {formatMoney(line.unitPrice * line.quantity)}
             </p>
           </li>
         ))}
       </ul>
-      <dl className="flex flex-col gap-1.5 border-t border-gray-300 pt-3">
+      <dl className="flex flex-col gap-1.5 border-t border-input/40 pt-3">
         <Row name={m.subtotal()} value={formatMoney(order.subtotal)} />
         {order.discountTotal > 0 && (
           <Row name={m.discount()} value={`-${formatMoney(order.discountTotal)}`} />
@@ -79,7 +79,7 @@ export function OrderAddress({ address }: { address: Order['address'] }) {
   if (lines.length === 0) return null
   return (
     <section>
-      <h2 className="font-semibold">{m.order_deliver_to()}</h2>
+      <h2 className="font-medium">{m.order_deliver_to()}</h2>
       {(name || phone) && <p>{[name, phone].filter(Boolean).join(', ')}</p>}
       <p>{[...lines, country && formatCountry(country)].filter(Boolean).join(', ')}</p>
     </section>
@@ -223,14 +223,14 @@ function Event({
     <li className="flex gap-3.5">
       <div aria-hidden="true" className="flex flex-col items-center">
         <span
-          className={`flex size-6 items-center justify-center rounded-full ${done ? 'bg-primary text-primary-foreground' : 'border-2 border-gray-400'}`}
+          className={`flex size-6 items-center justify-center rounded-full ${done ? 'bg-primary text-primary-foreground' : 'border-2 border-input'}`}
         >
           {done && <CheckIcon width={14} height={14} strokeWidth={3} />}
         </span>
-        {!last && <span className={`w-0.5 flex-1 ${done ? 'bg-primary' : 'bg-gray-300'}`} />}
+        {!last && <span className={`w-0.5 flex-1 ${done ? 'bg-primary' : 'bg-input/40'}`} />}
       </div>
       <div className={last ? '' : 'pb-5'}>
-        <p className={done ? 'font-semibold' : 'text-muted-foreground'}>
+        <p className={done ? 'font-medium' : 'text-muted-foreground'}>
           {title}
           <span className="sr-only">{done ? m.order_done() : m.order_to_come()}</span>
         </p>

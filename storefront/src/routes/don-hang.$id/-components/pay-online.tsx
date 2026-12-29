@@ -33,7 +33,7 @@ export function PayOnline({ id, order }: { id: string; order: Order }) {
   return (
     <>
       <div>
-        <h1 className="text-3xl leading-tight font-extrabold">
+        <h1 className="text-3xl leading-tight">
           {m.payment_title({ amount: formatMoney(order.due), number: order.number })}
         </h1>
         <p className="mt-2">{m.payment_hint()}</p>
@@ -41,7 +41,7 @@ export function PayOnline({ id, order }: { id: string; order: Order }) {
       <Button onClick={pay} className="w-full">
         {m.payment_pay({ amount: formatMoney(order.due) })}
       </Button>
-      <p role="alert" className="font-semibold text-sale empty:hidden">
+      <p role="alert" className="font-medium text-sale empty:hidden">
         {problem}
       </p>
       {order.payBy && (

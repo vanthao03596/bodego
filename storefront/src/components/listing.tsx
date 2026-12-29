@@ -6,6 +6,7 @@ import {
   AccordionPanel,
   AccordionTrigger,
 } from '@ui-sdk/react/accordion'
+import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
 import {
   Drawer,
   DrawerBackdrop,
@@ -15,7 +16,6 @@ import {
   DrawerTrigger,
 } from '@ui-sdk/react/drawer'
 import { Select, SelectContent, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
-import { Toggle } from '@ui-sdk/react/toggle'
 import type { ReactNode } from 'react'
 
 import { PAGE_SIZE, askedSearch, readChoices, writeChoices } from '../lib/listing-search'
@@ -25,12 +25,11 @@ import type { Facet, Listing as Products, Place } from '../lib/shop'
 import { m } from '../paraglide/messages'
 import { Button, ButtonLink, buttonLook, iconLook } from './button'
 import { CloseIcon, FilterIcon } from './icons'
-import { Dot, ProductCard, cardGrid } from './product-card'
+import { Dot, ProductCard, cardGrid, narrowCardGrid } from './product-card'
 import { useSheetSide } from './use-sheet-side'
 
 const pill =
-  'inline-flex whitespace-nowrap h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md border border-gray-400 bg-background px-3.5 text-base font-semibold transition-colors hover:border-ink'
-const chosen = 'border-ink bg-ink text-white'
+  'inline-flex h-11 shrink-0 items-center rounded-button px-4.5 text-[0.9375rem] font-medium whitespace-nowrap transition-colors'
 
 interface ListingProps {
   title: string
@@ -66,74 +65,80 @@ export function Listing({ title, products, search, places, children }: ListingPr
   const left = products.total - products.items.length
 
   return (
-    <main className="shell flex flex-col gap-4 pt-6 pb-14 md:gap-5 md:pt-8">
-      <h1 className="text-3xl font-extrabold md:text-4xl">{title}</h1>
+    <main className="shell flex flex-col gap-4 pt-5 pb-14 md:gap-6 md:pt-8 md:pb-16">
+      <h1 className="text-[2.125rem] md:text-[clamp(2.75rem,4.2vw,3.5rem)]">{title}</h1>
       {children}
-      {places && places.length > 1 && (
-        <nav aria-label={m.listing_categories()}>
-          <ul className="strip gap-2 py-0.5">
-            <li className="shrink-0">
-              <Link
-                to="/san-pham"
-                activeOptions={{ exact: true, includeSearch: false }}
-                className={pill}
-                activeProps={{ className: chosen }}
-              >
-                {m.listing_all()}
-              </Link>
-            </li>
-            {places.map((place) => (
-              <li key={place.slug} className="shrink-0">
+      <div className="flex min-w-0 flex-col gap-4 md:flex-row md:flex-wrap md:items-center md:justify-between">
+        {places && places.length > 1 && (
+          <nav aria-label={m.listing_categories()} className="min-w-0">
+            <ul className="strip gap-2 md:mx-0 md:flex-wrap md:px-0">
+              <li className="shrink-0">
                 <Link
-                  to="/danh-muc/$slug"
-                  params={{ slug: place.slug }}
-                  activeOptions={{ includeSearch: false }}
+                  to="/san-pham"
+                  activeOptions={{ exact: true, includeSearch: false }}
                   className={pill}
-                  activeProps={{ className: chosen }}
+                  activeProps={{ className: 'bg-ink text-white' }}
+                  inactiveProps={{ className: 'bg-tile hover:bg-border' }}
                 >
-                  {place.title}
+                  {m.listing_all()}
                 </Link>
               </li>
-            ))}
-          </ul>
-        </nav>
-      )}
+              {places.map((place) => (
+                <li key={place.slug} className="shrink-0">
+                  <Link
+                    to="/danh-muc/$slug"
+                    params={{ slug: place.slug }}
+                    activeOptions={{ includeSearch: false }}
+                    className={pill}
+                    activeProps={{ className: 'bg-ink text-white' }}
+                    inactiveProps={{ className: 'bg-tile hover:bg-border' }}
+                  >
+                    {place.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+        <div className="flex items-center justify-between gap-6 border-y border-border py-1 md:ml-auto md:border-0 md:py-0">
+          {facets.length > 0 && (
+            <FilterDrawer total={products.total} count={choices.length} loading={loading}>
+              {filters}
+            </FilterDrawer>
+          )}
+          <p role="status" className="hidden text-sm text-muted-foreground md:block">
+            {m.products({ count: products.total })}
+          </p>
+          <Select
+            items={Object.entries(sortNames).map(([value, label]) => ({ value, label: label() }))}
+            value={sap ?? 'ban-chay'}
+            onValueChange={(next) =>
+              change({ sap: next === 'ban-chay' ? undefined : (next as Sort) })
+            }
+          >
+            <SelectTrigger
+              aria-label={m.listing_sort()}
+              className="ml-auto h-11 w-auto min-w-0 gap-2 border-0 bg-transparent px-0 text-[0.9375rem] font-medium"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end" />
+          </Select>
+        </div>
+      </div>
       <div
-        className={facets.length > 0 ? 'md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8' : ''}
+        className={
+          facets.length > 0
+            ? 'md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:gap-10'
+            : ''
+        }
       >
         {facets.length > 0 && (
-          <aside aria-label={m.listing_filters()} className="hidden flex-col gap-7 pt-3 md:flex">
+          <aside aria-label={m.listing_filters()} className="hidden md:block">
             {filters}
           </aside>
         )}
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {facets.length > 0 && (
-              <FilterDrawer total={products.total} count={choices.length} loading={loading}>
-                {filters}
-              </FilterDrawer>
-            )}
-            <p role="status" className="hidden flex-1 text-sm text-muted-foreground md:block">
-              {m.products({ count: products.total })}
-            </p>
-            <div className="min-w-0 flex-auto md:w-56 md:flex-none">
-              <Select
-                items={Object.entries(sortNames).map(([value, label]) => ({
-                  value,
-                  label: label(),
-                }))}
-                value={sap ?? 'ban-chay'}
-                onValueChange={(next) =>
-                  change({ sap: next === 'ban-chay' ? undefined : (next as Sort) })
-                }
-              >
-                <SelectTrigger aria-label={m.listing_sort()} className="w-full min-w-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent />
-              </Select>
-            </div>
-          </div>
           {choices.length > 0 && (
             <ul className="flex flex-wrap items-center gap-2">
               {choices.map((choice) => (
@@ -144,7 +149,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
                       choice: choiceText(products.facets, choice),
                     })}
                     onClick={() => toggle(choice)}
-                    className="inline-flex h-11 items-center gap-2 rounded-md bg-primary-subtle px-3 text-sm font-semibold"
+                    className="inline-flex h-11 items-center gap-2 rounded-button bg-primary-subtle px-4 text-sm font-medium"
                   >
                     {choiceText(products.facets, choice)}
                     <CloseIcon width={16} height={16} />
@@ -155,7 +160,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
                 <button
                   type="button"
                   onClick={() => choose([])}
-                  className="h-11 px-2 text-sm font-semibold text-primary"
+                  className="h-11 px-2 text-sm font-medium text-primary"
                 >
                   {m.listing_clear_filters()}
                 </button>
@@ -168,7 +173,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
           <h2 className="sr-only">{m.listing_heading()}</h2>
           {products.items.length > 0 ? (
             <ul
-              className={`${cardGrid} transition-opacity data-loading:opacity-60`}
+              className={`${facets.length > 0 ? narrowCardGrid : cardGrid} transition-opacity data-loading:opacity-60`}
               data-loading={loading || undefined}
             >
               {products.items.map((product, index) => (
@@ -232,10 +237,10 @@ function Filters({ facets, choices, onToggle }: FiltersProps) {
   const isChosen = (name: string) => choices.some((choice) => choice.name === name)
   const names = specs.map(({ name }) => name)
   return (
-    <>
+    <div className="flex flex-col">
       {options.map((facet) => (
-        <fieldset key={facet.name}>
-          <legend className="mb-2.5 font-semibold">{facet.label}</legend>
+        <fieldset key={facet.name} className="border-t border-border pt-4 pb-3">
+          <legend className="float-left mb-1.5 w-full font-medium">{facet.label}</legend>
           <FacetValues facet={facet} choices={choices} onToggle={onToggle} />
         </fieldset>
       ))}
@@ -244,16 +249,21 @@ function Filters({ facets, choices, onToggle }: FiltersProps) {
           // Another category has other specs.
           key={names.join()}
           multiple
+          className="border-0"
           defaultValue={names.filter((name, index) => index < OPEN || isChosen(name))}
         >
           {specs.map((facet) => (
-            <AccordionItem key={facet.name} value={facet.name}>
+            <AccordionItem
+              key={facet.name}
+              value={facet.name}
+              className="border-0 border-t border-border"
+            >
               <AccordionHeader aria-level={3}>
-                <AccordionTrigger className="min-h-13 text-base font-semibold">
+                <AccordionTrigger className="min-h-13 text-base font-medium">
                   {facet.label}
                 </AccordionTrigger>
               </AccordionHeader>
-              <AccordionPanel className="pb-4">
+              <AccordionPanel className="pb-3">
                 <div role="group" aria-label={facet.label}>
                   <FacetValues facet={facet} choices={choices} onToggle={onToggle} />
                 </div>
@@ -262,7 +272,7 @@ function Filters({ facets, choices, onToggle }: FiltersProps) {
           ))}
         </Accordion>
       )}
-    </>
+    </div>
   )
 }
 
@@ -271,23 +281,29 @@ function FacetValues({
   choices,
   onToggle,
 }: Omit<FiltersProps, 'facets'> & { facet: Facet }) {
+  const texts = facet.values.map((value) => valueText(facet, value.name))
+  const short = texts.every((text) => text.length <= 4)
   return (
-    <div className="flex flex-wrap gap-2">
-      {facet.values.map((value) => {
+    <ul className={`clear-both ${short ? 'grid grid-cols-2' : ''}`}>
+      {facet.values.map((value, index) => {
         const choice = { name: facet.name, value: value.name }
         return (
-          <Toggle
-            key={value.name}
-            pressed={choices.some((one) => same(one, choice))}
-            onPressedChange={() => onToggle(choice)}
-            className={`${pill} data-pressed:border-ink data-pressed:bg-ink data-pressed:text-white`}
-          >
-            {facet.display === 'color' && <Dot color={value} className="size-4 border-black/30" />}
-            {valueText(facet, value.name)}
-          </Toggle>
+          <li key={value.name}>
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.9375rem] text-foreground md:min-h-10">
+              <Checkbox
+                checked={choices.some((one) => same(one, choice))}
+                onCheckedChange={() => onToggle(choice)}
+                className="mt-0 size-[1.125rem] rounded-[0.25rem]"
+              >
+                <CheckboxIndicator />
+              </Checkbox>
+              {facet.display === 'color' && <Dot color={value} className="size-[1.125rem]" />}
+              <span className="min-w-0">{texts[index]}</span>
+            </label>
+          </li>
         )
       })}
-    </div>
+    </ul>
   )
 }
 
@@ -305,19 +321,19 @@ function FilterDrawer({
   const side = useSheetSide('right')
   return (
     <Drawer side={side}>
-      <DrawerTrigger className={buttonLook('outline', 'flex-1 md:hidden')}>
+      <DrawerTrigger className="inline-flex h-11 items-center gap-2.5 border-0 bg-transparent px-0 text-[0.9375rem] font-medium md:hidden">
         <FilterIcon width={20} height={20} />
         {count > 0 ? m.listing_open_filters_count({ count }) : m.listing_open_filters()}
       </DrawerTrigger>
       <DrawerBackdrop />
       <DrawerContent initialFocus="content" className="outline-none">
         <div className="flex items-center justify-between px-4 pt-4 pb-2">
-          <DrawerTitle className="text-xl font-extrabold">{m.listing_filters()}</DrawerTitle>
+          <DrawerTitle className="heading text-2xl">{m.listing_filters()}</DrawerTitle>
           <DrawerClose aria-label={m.listing_close_filters()} className={`${iconLook} -mr-2.5`}>
             <CloseIcon />
           </DrawerClose>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pb-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5">
           {children}
         </div>
         <div className="border-t border-border px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">

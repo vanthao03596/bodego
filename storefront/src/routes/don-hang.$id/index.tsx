@@ -84,7 +84,7 @@ function OrderPage() {
         {transfer ? (
           <>
             <div>
-              <h1 className="text-3xl leading-tight font-extrabold">
+              <h1 className="text-3xl leading-tight">
                 {m.transfer_title({ amount: formatMoney(transfer.amount), number: order.number })}
               </h1>
               <p className="mt-2">{transfer.code ? m.transfer_hint() : m.transfer_guide_hint()}</p>
@@ -100,7 +100,7 @@ function OrderPage() {
                 <CheckIcon width={28} height={28} strokeWidth={2.4} />
               </span>
             )}
-            <h1 className="text-3xl leading-tight font-extrabold">
+            <h1 className="text-3xl leading-tight">
               {fresh ? m.order_received({ number: order.number }) : orderStateText(order)}
             </h1>
             {fresh && order.processing && (

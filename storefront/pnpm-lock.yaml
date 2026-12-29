@@ -11,6 +11,9 @@ importers:
       '@fontsource/be-vietnam-pro':
         specifier: ^6.0.0
         version: 6.0.0
+      '@fontsource/wix-madefor-display':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@inlang/paraglide-js-react':
         specifier: ^1.0.5
         version: 1.0.5(@inlang/paraglide-js@3.5.1(eslint@10.17.0(jiti@2.7.0))(typescript@7.1.2)(vite@8.4.6(@types/node@22.20.8)(jiti@2.7.0)))(react@19.3.1)
@@ -275,6 +278,9 @@ packages:
 
   '@fontsource/be-vietnam-pro@6.0.0':
     resolution: {integrity: sha512-xPZyp1JShiYr+xbwc+L4aE0zr9k4WHPClP9FEknza/0vXQeziR0+Wi3COlNDKV8hqfHjMGFhGqUYvVhlDD7rjA==}
+
+  '@fontsource/wix-madefor-display@6.0.1':
+    resolution: {integrity: sha512-Sgm8jy30+xQ9fW9PPp/vugw3dhCFrmySz+OW7mmOLuZMzXKPJWJ/p8d/XN7/Ipz5y66suQqjVax6OBlh6v/avA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2503,6 +2509,8 @@ snapshots:
       levn: 0.4.1
 
   '@fontsource/be-vietnam-pro@6.0.0': {}
+
+  '@fontsource/wix-madefor-display@6.0.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

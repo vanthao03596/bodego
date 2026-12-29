@@ -28,7 +28,7 @@ function SearchPage() {
       products={Route.useLoaderData()}
       search={search}
     >
-      <SearchForm initial={q} focus={!q} className="flex md:hidden" />
+      <SearchForm initial={q} focus={!q} className="flex max-w-xl" />
     </Listing>
   )
 }

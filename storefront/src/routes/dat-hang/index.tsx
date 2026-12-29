@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import { Button, ButtonLink, iconLook } from '../../components/button'
 import { Totals, worksOut } from '../../components/cart-drawer'
 import { useCart } from '../../components/cart-provider'
+import { nameLook } from '../../components/header'
 import { BackIcon } from '../../components/icons'
 import { Photo } from '../../components/photo'
 import { Message } from '../../components/problem-page'
@@ -60,10 +61,7 @@ function CheckoutPage() {
           <Link to="/san-pham" aria-label={m.checkout_back()} className={`${iconLook} -ml-2.5`}>
             <BackIcon />
           </Link>
-          <Link
-            to="/"
-            className="truncate text-center text-lg font-extrabold tracking-wide md:text-xl"
-          >
+          <Link to="/" className={`${nameLook} text-center`}>
             {site.name}
           </Link>
         </div>
@@ -256,7 +254,7 @@ function Checkout({ cart }: { cart: Cart }) {
   return (
     <>
       <Collapsible className="border-b border-border bg-tile md:hidden">
-        <CollapsibleTrigger className="flex min-h-14 w-full items-center gap-2 border-0 bg-transparent px-4 text-base font-semibold">
+        <CollapsibleTrigger className="flex min-h-14 w-full items-center gap-2 border-0 bg-transparent px-4 text-base font-medium">
           {m.checkout_see_order({ count: lines.reduce((sum, line) => sum + line.quantity, 0) })}
           <span
             className={`order-last ml-auto shrink-0 text-lg whitespace-nowrap ${worksOut}`}
@@ -267,7 +265,7 @@ function Checkout({ cart }: { cart: Cart }) {
         </CollapsibleTrigger>
         <CollapsiblePanel className="px-4 pb-5">{items}</CollapsiblePanel>
       </Collapsible>
-      <main className="shell grid pt-6 pb-10 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:gap-14 md:pt-10">
+      <main className="shell grid max-w-6xl pt-6 pb-10 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:gap-14 md:pt-10">
         <form
           ref={form}
           noValidate
@@ -277,7 +275,7 @@ function Checkout({ cart }: { cart: Cart }) {
             void submit()
           }}
         >
-          <h1 className="text-3xl font-extrabold">{m.checkout_title()}</h1>
+          <h1 className="text-3xl">{m.checkout_title()}</h1>
           {notice && (
             <p role="status" className="rounded-md bg-tile p-4">
               {notice}
@@ -414,7 +412,7 @@ function Checkout({ cart }: { cart: Cart }) {
             </div>
           </div>
           <div className="flex flex-col gap-3">
-            <div ref={alert} role="alert" className="font-semibold text-sale empty:hidden">
+            <div ref={alert} role="alert" className="font-medium text-sale empty:hidden">
               {problem ?? (cart.inStock ? undefined : m.checkout_not_in_stock())}
             </div>
             {!cart.inStock && (
@@ -469,7 +467,7 @@ function PolicyLink({ page, children }: { page: Policy; children?: ReactNode }) 
 function Step({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3.5">
-      <h2 id={id} className="text-lg font-semibold">
+      <h2 id={id} className="text-lg font-medium">
         {title}
       </h2>
       {children}
@@ -489,15 +487,15 @@ function ChoiceCard({
   price?: string
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-md border border-gray-400 p-3.5 transition-colors has-data-checked:border-primary has-data-checked:bg-primary-subtle has-data-checked:ring-1 has-data-checked:ring-primary">
+    <label className="flex cursor-pointer items-start gap-3 rounded-md border border-input p-3.5 transition-colors has-data-checked:border-primary has-data-checked:bg-primary-subtle has-data-checked:ring-1 has-data-checked:ring-primary">
       <Radio value={value} className="mt-0.5 size-5">
         <RadioIndicator />
       </Radio>
       <span className="flex-1">
-        <span className="block font-semibold">{title}</span>
+        <span className="block font-medium">{title}</span>
         {detail && <span className="block text-sm text-muted-foreground">{detail}</span>}
       </span>
-      {price && <span className="font-semibold">{price}</span>}
+      {price && <span className="font-medium">{price}</span>}
     </label>
   )
 }
@@ -511,11 +509,11 @@ function Items({ cart, asked }: { cart: Cart; asked: Asked }) {
           key={line.id}
           className={`${asked.get(line.id) === 0 ? 'hidden' : 'grid'} grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3`}
         >
-          <div className="aspect-[5/6] overflow-hidden rounded-sm bg-white">
+          <div className="aspect-4/5 overflow-hidden rounded-sm bg-background">
             <Photo id={line.imageId} alt="" />
           </div>
           <div className="min-w-0 text-sm">
-            <p className="font-semibold break-words">{line.title}</p>
+            <p className="font-medium break-words">{line.title}</p>
             <p className="text-muted-foreground">
               {[line.variantTitle, m.quantity({ count: asked.get(line.id) ?? line.quantity })]
                 .filter(Boolean)
@@ -523,7 +521,7 @@ function Items({ cart, asked }: { cart: Cart; asked: Asked }) {
             </p>
           </div>
           <p
-            className={`text-sm font-semibold whitespace-nowrap ${worksOut}`}
+            className={`text-sm font-medium whitespace-nowrap ${worksOut}`}
             data-busy={asked.size > 0 || undefined}
           >
             {formatMoney(line.unitPrice * line.quantity - line.discount)}

@@ -138,17 +138,19 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
             </Link>
           </nav>
         )}
-        <div className="md:shell md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] md:items-start md:gap-10">
+        <div className="md:shell md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] md:items-start md:gap-10">
           <Gallery
             title={product.title}
             images={product.images}
             active={photoOf(product, choices)}
           />
-          <div className="shell flex flex-col gap-5 pt-5 md:sticky md:top-24 md:px-0 md:pt-0">
+          <div className="shell flex flex-col gap-6 pt-5 md:sticky md:top-24 md:px-0 md:pt-0">
             <div>
-              <h1 className="text-2xl leading-snug font-extrabold md:text-3xl">{product.title}</h1>
-              <p aria-live="polite" className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5">
-                <span className="text-2xl font-extrabold">
+              <h1 className="text-[1.875rem] md:text-[clamp(1.875rem,3.1vw,2.625rem)]">
+                {product.title}
+              </h1>
+              <p aria-live="polite" className="mt-2 flex flex-wrap items-baseline gap-x-2.5">
+                <span className={`text-[1.375rem] font-medium ${before ? 'text-sale' : ''}`}>
                   {from && <span className="text-base font-normal">{m.from()} </span>}
                   {formatMoney(price)}
                 </span>
@@ -158,7 +160,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                       <span className="sr-only">{m.price_before()} </span>
                       {formatMoney(before)}
                     </s>
-                    <span className="text-sm font-semibold text-sale">
+                    <span className="text-sm font-medium text-sale">
                       -{percentOff(price, before)}%
                     </span>
                   </>
@@ -171,7 +173,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
               )}
             </div>
             {product.options.length > 0 && (
-              <div ref={options} className="flex flex-col gap-5">
+              <div ref={options} className="flex flex-col gap-6">
                 {product.options.map((option, index) => (
                   <OptionPicker
                     key={option.name}
@@ -184,12 +186,12 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
               </div>
             )}
             {variant && variant.available > 0 && variant.available <= 3 && (
-              <p className="text-sm font-semibold text-sale">
+              <p className="text-sm font-medium text-sale">
                 {m.product_left({ count: variant.available })}
               </p>
             )}
             {problem && (
-              <p role="alert" className="text-sm font-semibold text-sale">
+              <p role="alert" className="text-sm font-medium text-sale">
                 {problem}
               </p>
             )}
@@ -201,7 +203,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
               />
               <CompareNext slug={product.categorySlug} />
             </div>
-            <ul className="flex flex-col gap-2.5 rounded-md bg-tile p-4 text-sm">
+            <ul className="flex flex-col gap-3 text-[0.9375rem]">
               {way && (
                 <Fact icon={<TruckIcon width={20} height={20} />}>
                   {when ? (
@@ -225,7 +227,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                 <Fact icon={<CashIcon width={20} height={20} />}>{payBy(shop.paymentMethods)}</Fact>
               )}
             </ul>
-            <Accordion multiple defaultValue={['mo-ta', 'thong-so']}>
+            <Accordion multiple defaultValue={['mo-ta', 'thong-so']} className="border-0">
               {product.description && (
                 <Fold value="mo-ta" title={m.product_description()}>
                   {/* The API only keeps harmless tags. */}
@@ -267,7 +269,9 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
         </div>
         {product.related.length > 0 && (
           <section className="shell mt-10 md:mt-16">
-            <h2 className="mb-4 text-xl font-extrabold md:text-2xl">{m.product_related()}</h2>
+            <h2 className="heading mb-4 text-[1.625rem] md:mb-5 md:text-[2.125rem]">
+              {m.product_related()}
+            </h2>
             <ul className={cardGrid}>
               {product.related.map((other) => (
                 <li key={other.id}>
@@ -282,7 +286,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
         aria-label={m.product_buy()}
         className="sticky bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:hidden"
       >
-        <p className="shrink-0 text-lg font-semibold">{formatMoney(price)}</p>
+        <p className="shrink-0 text-lg font-medium">{formatMoney(price)}</p>
         {buyButton('min-w-40 flex-1')}
       </section>
     </>
@@ -292,7 +296,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
 function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span className="shrink-0">{icon}</span>
+      <span className="shrink-0 text-primary">{icon}</span>
       <span>{children}</span>
     </li>
   )
@@ -300,9 +304,9 @@ function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 
 function Fold({ value, title, children }: { value: string; title: string; children: ReactNode }) {
   return (
-    <AccordionItem value={value}>
+    <AccordionItem value={value} className="border-0 border-t border-border">
       <AccordionHeader aria-level={2}>
-        <AccordionTrigger className="min-h-13 text-base font-semibold">{title}</AccordionTrigger>
+        <AccordionTrigger className="min-h-13 text-base font-medium">{title}</AccordionTrigger>
       </AccordionHeader>
       <AccordionPanel className="pb-4 text-base">{children}</AccordionPanel>
     </AccordionItem>

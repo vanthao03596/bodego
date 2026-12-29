@@ -73,7 +73,7 @@ function ComparePage() {
 
   return (
     <main className="shell flex flex-col gap-5 pt-6 pb-14 md:pt-8">
-      <h1 className="text-3xl font-extrabold md:text-4xl">{m.compare_title()}</h1>
+      <h1 className="text-3xl md:text-4xl">{m.compare_title()}</h1>
       {products.length === 0 ? (
         <div className="flex flex-col items-start gap-4 py-4">
           <p>{m.compare_nothing()}</p>
@@ -96,7 +96,7 @@ function ComparePage() {
                 onPressedChange={setOnlyDifferent}
                 className={buttonLook(
                   'outline',
-                  'w-auto data-pressed:border-ink data-pressed:bg-ink data-pressed:text-white',
+                  'w-auto data-pressed:border-primary data-pressed:bg-primary data-pressed:text-primary-foreground',
                 )}
               >
                 {onlyDifferent && <CheckIcon width={18} height={18} />}
@@ -120,7 +120,7 @@ function ComparePage() {
                     to="/san-pham/$handle"
                     params={{ handle }}
                     aria-label={title}
-                    className="block aspect-[5/6] max-h-72 w-full overflow-hidden rounded-md bg-tile"
+                    className="block aspect-4/5 max-h-72 w-full overflow-hidden rounded-md bg-tile"
                   >
                     <Photo id={images.at(0)?.id ?? null} alt="" first />
                   </Link>
@@ -128,7 +128,7 @@ function ComparePage() {
                     type="button"
                     aria-label={m.compare_remove({ title })}
                     onClick={() => remove(handle)}
-                    className={`${iconLook} absolute top-1 right-1 bg-white/90`}
+                    className={`${iconLook} absolute top-1 right-1 bg-background/90!`}
                   >
                     <CloseIcon width={18} height={18} />
                   </button>
@@ -161,7 +161,7 @@ function ComparePage() {
             {shown.map(({ name, rows }) => (
               <div key={name} role="rowgroup" aria-label={name}>
                 <div role="row">
-                  <div role="rowheader" className="pt-6 pb-1 font-semibold">
+                  <div role="rowheader" className="pt-6 pb-1 font-medium">
                     {name}
                   </div>
                 </div>
@@ -215,13 +215,13 @@ function Price({ product: { variants } }: { product: Compared }) {
   const price = Math.min(...prices)
   if (variants.every(({ available }) => available === 0)) {
     return (
-      <p className="font-semibold">
+      <p className="font-medium">
         {formatMoney(price)} <span className="block text-sm font-normal">{m.sold_out()}</span>
       </p>
     )
   }
   return (
-    <p className="font-semibold">
+    <p className="font-medium">
       {Math.max(...prices) > price && <span className="font-normal">{m.from()} </span>}
       {formatMoney(price)}
     </p>

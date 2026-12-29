@@ -60,7 +60,7 @@ export function CodeForm({ cart }: { cart: Cart }) {
                 type="button"
                 aria-label={m.checkout_drop_code({ code: one })}
                 onClick={() => drop(one)}
-                className="inline-flex h-11 items-center gap-2 rounded-md bg-primary-subtle px-3 text-sm font-semibold"
+                className="inline-flex h-11 items-center gap-2 rounded-md bg-primary-subtle px-3 text-sm font-medium"
               >
                 {one}
                 <CloseIcon width={16} height={16} />

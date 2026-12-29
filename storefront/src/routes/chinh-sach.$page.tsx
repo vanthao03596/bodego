@@ -41,7 +41,7 @@ function PolicyPage() {
   const Text = texts[page]
   return (
     <main className="shell flex max-w-3xl flex-col gap-5 pt-7 pb-14 md:pt-12">
-      <h1 className="text-3xl font-extrabold">{titleOf(page)}</h1>
+      <h1 className="text-3xl">{titleOf(page)}</h1>
       <div className="prose">
         <Text />
       </div>
