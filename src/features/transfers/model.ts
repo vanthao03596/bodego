@@ -4,15 +4,15 @@ import type { BadgeTone } from '../../components/ui'
 import { wholeField } from '../../lib/money'
 import { dateText } from '../../lib/date-text'
 import { variantName } from '../products/model'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const transferStatuses = ['draft', 'in_transit', 'received', 'cancelled'] as const
 export type TransferStatus = (typeof transferStatuses)[number]
 export const transferStatusLabels: Record<TransferStatus, string> = {
-  draft: t('Nháp'),
-  in_transit: t('Đang chuyển'),
-  received: t('Đã nhận'),
-  cancelled: t('Đã hủy'),
+  draft: m.draft(),
+  in_transit: m.transfers_in_transit(),
+  received: m.received(),
+  cancelled: m.cancelled(),
 }
 export const transferStatusTones: Record<TransferStatus, BadgeTone> = {
   draft: 'gray',
@@ -94,37 +94,37 @@ export const transferSchema = transferRowSchema.extend({
 export type Transfer = z.infer<typeof transferSchema>
 export type TransferLine = Transfer['lines'][number]
 
-export const supplierLabel = t('Nhà cung cấp // one')
+export const supplierLabel = m.supplier()
 export const originOf = ({ from, supplier }: Pick<TransferRow, 'from' | 'supplier'>) =>
   from ?? supplier ?? supplierLabel
 
 export const transferLineName = ({ productTitle, variantTitle }: TransferLine) =>
-  productTitle === null ? t('Sản phẩm đã xóa') : variantName(productTitle, variantTitle)
+  productTitle === null ? m.transfers_deleted_product() : variantName(productTitle, variantTitle)
 
 export const transferFormSchema = z
   .object({
     /** Empty for a supplier. */
     fromLocationId: z.string().transform((text) => Number(text) || null),
     supplierId: z.string().transform((text) => Number(text) || null),
-    toLocationId: z.coerce.number<string>().int().positive(t('Chọn một địa điểm.')),
-    reference: z.string().trim().max(200, t('Nhập tối đa 200 ký tự.')),
+    toLocationId: z.coerce.number<string>().int().positive(m.choose_location()),
+    reference: z.string().trim().max(200, m.enter_up_to_200_characters()),
     expectedOn: dateText(),
     items: z
       .array(
         z.object({
           inventoryItemId: z.number(),
           label: z.string(),
-          quantity: wholeField(1, 1_000_000, t('Nhập số lượng.')),
+          quantity: wholeField(1, 1_000_000, m.enter_quantity()),
         }),
       )
-      .min(1, t('Thêm ít nhất một sản phẩm.')),
+      .min(1, m.add_at_least_one_product()),
   })
   .superRefine((form, context) => {
     if (form.fromLocationId === form.toLocationId) {
       context.addIssue({
         code: 'custom',
         path: ['toLocationId'],
-        message: t('Chọn địa điểm khác với nơi gửi.'),
+        message: m.transfers_choose_another_location(),
       })
     }
   })

@@ -5,7 +5,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { collectionsResource } from '../../../features/collections/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/collections/')({
   loaderDeps: ({ search }) => search,
@@ -25,8 +25,8 @@ function CollectionsResults() {
     <ListResults
       list="collections"
       data={data}
-      caption={t('Bộ sưu tập')}
-      noun={t('bộ sưu tập // noun')}
+      caption={m.collections()}
+      noun={m.noun_collection}
       columns={columns}
       sort={{ sort, dir }}
     />

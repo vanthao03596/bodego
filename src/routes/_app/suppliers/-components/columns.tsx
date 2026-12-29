@@ -5,12 +5,12 @@ import { Badge } from '../../../../components/ui'
 import { paymentTermsLabels } from '../../../../features/suppliers/model'
 import type { Supplier, SupplierSortKey } from '../../../../features/suppliers/model'
 import { formatCount } from '../../../../lib/format'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<Supplier, SupplierSortKey>> = [
   {
     id: 'name',
-    header: t('Tên'),
+    header: m.name(),
     sortKey: 'name',
     value: ({ name }) => name,
     cell: ({ id, name, active }) => (
@@ -18,18 +18,18 @@ export const columns: Array<ListColumn<Supplier, SupplierSortKey>> = [
         <RowLink to="/suppliers/$supplierId" params={{ supplierId: id }}>
           {name}
         </RowLink>
-        {!active && <Badge>{t('Ngừng dùng')}</Badge>}
+        {!active && <Badge>{m.suppliers_no_longer_used()}</Badge>}
       </span>
     ),
   },
   {
     id: 'contact',
     phone: 'plain',
-    header: t('Liên hệ'),
+    header: m.contact(),
     className: 'text-muted-foreground',
     value: {
-      [t('Người liên hệ')]: ({ contactName }) => contactName,
-      [t('Số điện thoại')]: ({ phone }) => phone,
+      [m.contact_person()]: ({ contactName }) => contactName,
+      [m.phone_number()]: ({ phone }) => phone,
       Email: ({ email }) => email,
     },
     cell: ({ contactName, phone, email }) =>
@@ -37,18 +37,18 @@ export const columns: Array<ListColumn<Supplier, SupplierSortKey>> = [
   },
   {
     id: 'paymentTerms',
-    header: t('Hạn thanh toán'),
+    header: m.payment_terms(),
     value: ({ paymentTerms }) => paymentTerms && paymentTermsLabels[paymentTerms],
     cell: ({ paymentTerms }) => paymentTerms && paymentTermsLabels[paymentTerms],
   },
   {
     id: 'orderCount',
-    header: t('Đơn nhập // how many'),
+    header: m.suppliers_purchase_orders(),
     sortKey: 'orderCount',
     sortFirst: 'desc',
     align: 'right',
     value: ({ orderCount }) => orderCount,
     cell: ({ orderCount }) => formatCount(orderCount),
   },
-  createdColumn(t('Ngày thêm'), { startsHidden: true }),
+  createdColumn(m.suppliers_added(), { startsHidden: true }),
 ]

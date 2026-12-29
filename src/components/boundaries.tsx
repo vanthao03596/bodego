@@ -11,7 +11,7 @@ import { Button } from './button'
 import { RefreshIcon } from './icons'
 import { ButtonLink } from './links'
 import { Spinner } from './ui'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 /**
  * Default error boundary for every route. Because boundaries are per route, a
@@ -34,10 +34,10 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
         role="alert"
         className="rounded-lg border border-border bg-surface px-6 py-10 text-center"
       >
-        <h2 className="text-lg font-semibold">{t('Bạn chưa được xem trang này')}</h2>
+        <h2 className="text-lg font-semibold">{m.you_cant_see_this_page()}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{errorMessage(error)}</p>
         <div className="mt-5">
-          <ButtonLink {...homeLink}>{t('Về trang chủ')}</ButtonLink>
+          <ButtonLink {...homeLink}>{m.go_to_overview()}</ButtonLink>
         </div>
       </div>
     )
@@ -45,7 +45,7 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
   return (
     <div role="alert" className="rounded-lg border border-danger/25 bg-danger-subtle p-card">
       <h2 className="font-semibold text-danger">
-        {error instanceof ApiError ? t('Không tải được phần này') : t('Đã xảy ra lỗi')}
+        {error instanceof ApiError ? m.this_part_didnt_load() : m.something_went_wrong()}
       </h2>
       <p className="mt-1 text-sm text-danger">{errorMessage(error)}</p>
       <Button
@@ -55,7 +55,7 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
         onClick={() => router.invalidate()}
       >
         <RefreshIcon className="size-3.5" />
-        {t('Thử lại')}
+        {m.try_again()}
       </Button>
     </div>
   )
@@ -65,11 +65,11 @@ export function RouteErrorPanel({ error }: ErrorComponentProps) {
 export function RootErrorScreen({ error }: ErrorComponentProps) {
   return (
     <FullScreenMessage
-      title={t('Ứng dụng gặp lỗi bất ngờ')}
+      title={m.app_hit_unexpected_error()}
       description={errorMessage(error)}
       action={
         <Button variant="primary" onClick={() => window.location.reload()}>
-          {t('Tải lại trang')}
+          {m.reload_page()}
         </Button>
       }
     />
@@ -77,8 +77,8 @@ export function RootErrorScreen({ error }: ErrorComponentProps) {
 }
 
 export function NotFoundPanel({
-  title = t('Không tìm thấy trang'),
-  description = t('Trang bạn tìm không tồn tại hoặc đã được chuyển đi.'),
+  title = m.page_not_found(),
+  description = m.page_youre_looking_for_doesnt(),
   action,
 }: {
   title?: string
@@ -91,7 +91,7 @@ export function NotFoundPanel({
       <h2 className="mt-1 text-lg font-semibold">{title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       <div className="mt-5">
-        {action ?? <ButtonLink {...homeLink}>{t('Về trang chủ')}</ButtonLink>}
+        {action ?? <ButtonLink {...homeLink}>{m.go_to_overview()}</ButtonLink>}
       </div>
     </div>
   )
@@ -100,11 +100,11 @@ export function NotFoundPanel({
 export function NotFoundScreen() {
   return (
     <FullScreenMessage
-      title={t('Không tìm thấy trang')}
-      description={t('Có thể địa chỉ bị gõ sai hoặc trang đã được chuyển đi.')}
+      title={m.page_not_found()}
+      description={m.address_may_be_mistyped()}
       action={
         <ButtonLink {...homeLink} variant="primary">
-          {t('Về trang chủ')}
+          {m.go_to_overview()}
         </ButtonLink>
       }
     />
@@ -118,7 +118,7 @@ export function PendingPanel() {
       className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"
     >
       <Spinner />
-      {t('Đang tải')}
+      {m.loading()}
     </div>
   )
 }

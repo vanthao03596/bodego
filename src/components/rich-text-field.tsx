@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { cn } from '../lib/utils'
 import { Button } from './button'
 import { TextField } from './form-fields'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 interface RichTextFieldProps {
   label: string
@@ -118,25 +118,25 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
   })
   const run = () => editor.chain().focus()
   const tools = [
-    { name: t('Đậm'), on: active.bold, press: () => run().toggleBold().run() },
-    { name: t('Nghiêng'), on: active.italic, press: () => run().toggleItalic().run() },
+    { name: m.bold(), on: active.bold, press: () => run().toggleBold().run() },
+    { name: m.italic(), on: active.italic, press: () => run().toggleItalic().run() },
     {
-      name: t('Tiêu đề'),
+      name: m.heading(),
       on: active.heading,
       press: () => run().toggleHeading({ level: 2 }).run(),
     },
     {
-      name: t('Tiêu đề phụ'),
+      name: m.subheading(),
       on: active.subheading,
       press: () => run().toggleHeading({ level: 3 }).run(),
     },
-    { name: t('Gạch đầu dòng'), on: active.bullets, press: () => run().toggleBulletList().run() },
-    { name: t('Đánh số'), on: active.numbers, press: () => run().toggleOrderedList().run() },
+    { name: m.bullets(), on: active.bullets, press: () => run().toggleBulletList().run() },
+    { name: m.numbers(), on: active.numbers, press: () => run().toggleOrderedList().run() },
   ]
 
   return (
     <div className="border-b border-border p-1">
-      <UiToolbar aria-label={t('Định dạng cho {label}', { label })} className="border-0 p-0">
+      <UiToolbar aria-label={m.formatting_for({ label })} className="border-0 p-0">
         {tools.map(({ name, on, press }) => (
           <ToolButton key={name} pressed={on} onPressedChange={press}>
             {name}
@@ -147,7 +147,7 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
           disabled={!active.canLink}
           onPressedChange={() => (active.link ? run().unsetLink().run() : setLinking(true))}
         >
-          {active.link ? t('Bỏ liên kết') : t('Liên kết')}
+          {active.link ? m.remove_link() : m.link()}
         </ToolButton>
       </UiToolbar>
       {linking && (
@@ -204,12 +204,12 @@ function LinkForm({
   return (
     <div className="flex flex-wrap items-start gap-2 p-2">
       <TextField
-        label={t('Địa chỉ web')}
+        label={m.web_address()}
         type="url"
         autoComplete="off"
         ref={focus}
         className="min-w-48 flex-1"
-        error={failed ? t('Nhập một địa chỉ, ví dụ https://example.com.') : undefined}
+        error={failed ? m.enter_address_such_as_https() : undefined}
         value={text}
         onChange={(event) => {
           setText(event.target.value)
@@ -223,10 +223,10 @@ function LinkForm({
         }}
       />
       <Button className="mt-label" onClick={apply}>
-        {t('Thêm liên kết')}
+        {m.add_link()}
       </Button>
       <Button variant="ghost" className="mt-label" onClick={onCancel}>
-        {t('Hủy')}
+        {m.cancel()}
       </Button>
     </div>
   )

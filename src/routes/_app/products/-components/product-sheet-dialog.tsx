@@ -20,10 +20,10 @@ import type { ImportResult, SheetColumn, SheetRow } from '../../../../features/p
 import { productStatusLabels } from '../../../../features/products/model'
 import { useCan } from '../../../../lib/auth/auth'
 import { download } from '../../../../lib/download'
-import { formatCount } from '../../../../lib/format'
+import { counted, formatCount } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { IgnoredColumns, SheetError, SheetInput, SheetProblems, SheetTable } from './sheet-parts'
-import { everyLanguage, t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 interface Opened {
   name: string
@@ -64,7 +64,7 @@ export function ProductSheetDialog({
     mutationFn: async () => {
       const { makeProductSheet } = await import('../../../../features/products/sheet')
       const names = categories.items.map(({ name }) => name)
-      download(makeProductSheet(names, hidden), t('san-pham-moi.xlsx'))
+      download(makeProductSheet(names, hidden), m.filename_new_products())
     },
   })
   const preview = useMutation(previewImport())
@@ -74,15 +74,12 @@ export function ProductSheetDialog({
   }
   const open = useMutation({
     mutationFn: async (file: File) => {
-      const [{ readXlsx }, { readProductSheet, columnHeading }, written, bytes] = await Promise.all(
-        [
-          import('../../../../lib/read-xlsx'),
-          import('../../../../features/products/sheet'),
-          everyLanguage(),
-          file.arrayBuffer(),
-        ],
-      )
-      const sheet = readProductSheet(readXlsx(new Uint8Array(bytes)), hidden, written)
+      const [{ readXlsx }, { readProductSheet, columnHeading }, bytes] = await Promise.all([
+        import('../../../../lib/read-xlsx'),
+        import('../../../../features/products/sheet'),
+        file.arrayBuffer(),
+      ])
+      const sheet = readProductSheet(readXlsx(new Uint8Array(bytes)), hidden)
       return { name: file.name, ...sheet, heading: columnHeading }
     },
   })
@@ -105,7 +102,7 @@ export function ProductSheetDialog({
       { rows: opened.rows, ...options },
       {
         onSuccess: ({ products, skipped }) => {
-          toast.success(t('Đã thêm {count} sản phẩm.', { count: formatCount(products) }))
+          toast.success(m.products_added_products({ count: counted(products) }))
           onAdded()
           if (skipped === 0) return onClose()
           // What's left to fix stays on screen.
@@ -120,13 +117,11 @@ export function ProductSheetDialog({
 
   return (
     <FormDialog
-      title={t('Nhập sản phẩm từ Excel')}
+      title={m.products_import_products_from_excel()}
       submitLabel={
-        products > 0
-          ? t('Thêm {count} sản phẩm', { count: formatCount(products) })
-          : t('Thêm sản phẩm')
+        products > 0 ? m.products_add_products({ count: counted(products) }) : m.add_products()
       }
-      cancelLabel={added ? t('Đóng') : undefined}
+      cancelLabel={added ? m.close() : undefined}
       wide="table"
       keepOnEscape={opened !== null}
       // One press adds many products.
@@ -140,13 +135,9 @@ export function ProductSheetDialog({
       <section aria-labelledby="sheet-make" className="grid gap-3">
         <div>
           <h3 id="sheet-make" className="text-sm font-semibold">
-            {t('1. Tải file mẫu')}
+            {m.products_1_download_template()}
           </h3>
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'Mỗi dòng là một biến thể, như áo đen size M. Các dòng cùng tên là một sản phẩm. File có sẵn trang Ví dụ và trang Cách điền.',
-            )}
-          </p>
+          <p className="text-sm text-muted-foreground">{m.products_each_row_is_variant_such()}</p>
         </div>
         <Button
           className="justify-self-start"
@@ -154,7 +145,7 @@ export function ProductSheetDialog({
           onClick={() => make.mutate()}
         >
           <DownloadIcon />
-          <BusyLabel busy={make.isPending}>{t('Tải file mẫu')}</BusyLabel>
+          <BusyLabel busy={make.isPending}>{m.products_download_template()}</BusyLabel>
         </Button>
         <SheetError error={make.error} />
       </section>
@@ -164,13 +155,11 @@ export function ProductSheetDialog({
       {opened && (
         <section aria-labelledby="sheet-check" className="grid gap-3">
           <h3 id="sheet-check" className="text-sm font-semibold">
-            {t('3. Kiểm tra trước khi thêm')}
+            {m.products_3_check_before_adding()}
           </h3>
           {opened.ignored.length > 0 && (
             <IgnoredColumns>
-              {t('Bỏ qua cột không có trong file mẫu: {names}.', {
-                names: opened.ignored.join(', '),
-              })}
+              {m.products_ignores_columns_that_arent({ names: opened.ignored.join(', ') })}
             </IgnoredColumns>
           )}
           <SheetError error={preview.error} />
@@ -188,12 +177,10 @@ export function ProductSheetDialog({
               {result.newCategories.length > 0 && (
                 <div className="grid gap-2 rounded-md bg-warning-subtle px-3 py-2">
                   <CheckboxField
-                    label={t('Tạo {count} danh mục mới', {
-                      count: formatCount(result.newCategories.length),
+                    label={m.products_create_new_categories({
+                      count: counted(result.newCategories.length),
                     })}
-                    hint={t(
-                      'Hãy xem có tên nào gõ nhầm không. Khi chưa chọn, sản phẩm của các danh mục này được thêm mà chưa có danh mục.',
-                    )}
+                    hint={m.products_check_names_for_typos()}
                     checked={options.addCategories}
                     disabled={busy}
                     onCheckedChange={(addCategories) =>
@@ -209,8 +196,8 @@ export function ProductSheetDialog({
                 <>
                   <div className="grid items-start gap-4 sm:grid-cols-3">
                     <ChoiceField
-                      label={t('Trạng thái')}
-                      hint={t('Khách chưa thấy bản nháp. Bạn có thể thêm ảnh trước rồi mới bán.')}
+                      label={m.status()}
+                      hint={m.products_customers_dont_see_drafts()}
                       options={['draft', 'active']}
                       labels={productStatusLabels}
                       value={options.status}
@@ -218,7 +205,7 @@ export function ProductSheetDialog({
                     />
                     {result.stock > 0 && locations.items.length > 1 && (
                       <RecordField
-                        label={t('Nhập tồn kho vào')}
+                        label={m.products_add_stock_to()}
                         options={locations.items}
                         value={options.locationId}
                         onValueChange={(id) =>
@@ -227,10 +214,10 @@ export function ProductSheetDialog({
                       />
                     )}
                     <div className="grid gap-1.5">
-                      <p className="text-[0.8125rem] font-medium">{t('Kênh bán hàng')}</p>
+                      <p className="text-[0.8125rem] font-medium">{m.sales_channels()}</p>
                       <CheckboxGroup
-                        label={t('Kênh bán hàng')}
-                        empty={t('Chưa có kênh nào.')}
+                        label={m.sales_channels()}
+                        empty={m.products_no_channels_yet()}
                         options={channels.items}
                         value={options.channelIds}
                         onValueChange={(channelIds) => setOptions({ ...options, channelIds })}
@@ -259,28 +246,22 @@ function Summary({
   result: ImportResult
 }) {
   const names = existingTitles.slice(0, NAMES).join(', ')
-  const added = { products: formatCount(products), variants: formatCount(variants) }
+  const added = { products: counted(products), variants: counted(variants) }
   const summary =
     stock > 0
-      ? t('Sẽ thêm {products} sản phẩm với {variants} biến thể, tồn kho {stock}.', {
-          ...added,
-          stock: formatCount(stock),
-        })
-      : t('Sẽ thêm {products} sản phẩm với {variants} biến thể.', added)
+      ? m.products_adds_products_with_variants_and_stock({ ...added, stock: counted(stock) })
+      : m.products_adds_products_with_variants(added)
   return (
     <div>
       <p role="status" className="font-medium">
-        {products > 0 ? summary : t('Không có sản phẩm nào để thêm.')}
-        {skipped > 0 && ` ${t('Bỏ qua {count} sản phẩm có lỗi.', { count: formatCount(skipped) })}`}
+        {products > 0 ? summary : m.products_there_are_no_products()}
+        {skipped > 0 && ` ${m.products_skips_products_with_mistakes({ count: counted(skipped) })}`}
       </p>
       {existing > 0 && (
         <p className="break-words text-muted-foreground">
-          {t('Bỏ qua {count} sản phẩm đã có trong cửa hàng: {names}', {
-            count: formatCount(existing),
-            names,
-          })}
+          {m.products_skips_products_shop_already_has({ count: counted(existing), names })}
           {existing > NAMES &&
-            ` ${t('và {count} sản phẩm khác', { count: formatCount(existing - NAMES) })}`}
+            ` ${m.products_and_more_products({ count: counted(existing - NAMES) })}`}
           .
         </p>
       )}
@@ -290,17 +271,17 @@ function Summary({
 
 const Products = ({ result: { items, products } }: { result: ImportResult }) => (
   <SheetTable
-    label={t('Sản phẩm sẽ thêm')}
+    label={m.products_to_add()}
     headings={[
-      { text: t('Sản phẩm // one'), className: 'w-2/5' },
-      { text: t('Danh mục // one') },
-      { text: t('Giá'), className: 'text-right' },
-      { text: t('Biến thể'), className: 'w-24 text-right' },
-      { text: t('Tồn kho // how many'), className: 'w-24 text-right' },
+      { text: m.product(), className: 'w-2/5' },
+      { text: m.category() },
+      { text: m.price(), className: 'text-right' },
+      { text: m.variants(), className: 'w-24 text-right' },
+      { text: m.stock(), className: 'w-24 text-right' },
     ]}
     shown={items.length}
     total={products}
-    noun={t('sản phẩm // noun')}
+    noun={m.noun_product}
     className="min-w-2xl"
   >
     {items.map((item) => (
@@ -314,13 +295,13 @@ const Products = ({ result: { items, products } }: { result: ImportResult }) => 
           ))}
         </td>
         <td className="px-3 py-2">
-          {item.category || <span className="text-muted-foreground">{t('Không có')}</span>}
+          {item.category || <span className="text-muted-foreground">{m.none()}</span>}
         </td>
         <td className="px-3 py-2 text-right tabular-nums">
           {formatMoney(item.minPrice)}
           {item.maxPrice > item.minPrice && (
             <span className="block text-muted-foreground">
-              {t('đến {price}', { price: formatMoney(item.maxPrice) })}
+              {m.up_to({ price: formatMoney(item.maxPrice) })}
             </span>
           )}
         </td>

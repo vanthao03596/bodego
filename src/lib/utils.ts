@@ -1,4 +1,4 @@
-import { t } from './text'
+import { m } from './text'
 
 export function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(' ')
@@ -6,7 +6,7 @@ export function cn(...classes: Array<string | false | null | undefined>) {
 
 export function errorMessage(error: unknown) {
   if (error instanceof Error && error.message) return error.message
-  return t('Đã xảy ra lỗi.')
+  return m.something_went_wrong_sentence()
 }
 
 export function initials(name: string) {

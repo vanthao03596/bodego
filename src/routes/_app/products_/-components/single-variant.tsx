@@ -6,7 +6,7 @@ import type { Product, ProductForm } from '../../../../features/products/model'
 import { useCan } from '../../../../lib/auth/auth'
 import { Available } from './variant-table'
 import type { FormControl } from './variant-table'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 /** Price and stock of a product without options. */
 export function SingleVariant({
@@ -26,16 +26,16 @@ export function SingleVariant({
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <FormNumberField label={t('Giá')} control={control} name="variants.0.price" kind="money" />
+        <FormNumberField label={m.price()} control={control} name="variants.0.price" kind="money" />
         <FormNumberField
-          label={t('Giá so sánh')}
+          label={m.compare_at_price()}
           control={control}
           name="variants.0.compareAtPrice"
           kind="money"
         />
         {canSeeCosts && (
           <FormNumberField
-            label={t('Giá vốn')}
+            label={m.cost()}
             control={control}
             name="variants.0.unitCost"
             kind="money"
@@ -47,41 +47,33 @@ export function SingleVariant({
           error={wrong?.sku?.message}
           {...register('variants.0.sku')}
         />
-        <FormNumberField label={t('Cân nặng (g)')} control={control} name="variants.0.weightG" />
+        <FormNumberField label={m.weight_g()} control={control} name="variants.0.weightG" />
         {saved ? (
           <div className="grid content-start gap-2 text-sm">
-            <span className="font-medium">{t('Có thể bán')}</span>
+            <span className="font-medium">{m.available()}</span>
             <span className="tabular-nums">
               <Available variant={saved} />
             </span>
           </div>
         ) : (
           canStock && (
-            <FormNumberField
-              label={t('Tồn kho // how many')}
-              control={control}
-              name="variants.0.initialStock"
-            />
+            <FormNumberField label={m.stock()} control={control} name="variants.0.initialStock" />
           )
         )}
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        <FormCheckboxField
-          control={control}
-          name="variants.0.tracked"
-          label={t('Theo dõi tồn kho')}
-        />
+        <FormCheckboxField control={control} name="variants.0.tracked" label={m.track_stock()} />
         <FormCheckboxField
           control={control}
           name="variants.0.oversell"
-          label={t('Bán khi hết hàng')}
+          label={m.sell_when_out_of_stock()}
         />
         <FormCheckboxField
           control={control}
           name="variants.0.requiresShipping"
-          label={t('Cần giao hàng')}
+          label={m.needs_shipping()}
         />
-        <FormCheckboxField control={control} name="variants.0.taxable" label={t('Tính thuế')} />
+        <FormCheckboxField control={control} name="variants.0.taxable" label={m.taxable()} />
       </div>
     </>
   )

@@ -6,7 +6,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { suppliersResource } from '../../../features/suppliers/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/suppliers/')({
   loaderDeps: ({ search }) => search,
@@ -26,8 +26,8 @@ function SuppliersResults() {
     <ListResults
       list="suppliers"
       data={data}
-      caption={t('Nhà cung cấp')}
-      noun={t('nhà cung cấp // noun')}
+      caption={m.suppliers()}
+      noun={m.noun_supplier}
       columns={columns}
       sort={{ sort, dir }}
     />

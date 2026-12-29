@@ -22,7 +22,7 @@ import { productsResource } from '../../../features/products/api'
 import { columns } from './-components/columns'
 import { ProductSheetDialog } from './-components/product-sheet-dialog'
 import { SpecSheetDialog } from './-components/spec-sheet-dialog'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: productSortKeys,
@@ -41,7 +41,7 @@ export const Route = createFileRoute('/_app/products')({
     deferQuery(context.queryClient, allChannelsQuery)
     deferQuery(context.queryClient, allCategoriesQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Sản phẩm')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.products()) }] }),
   component: ProductsLayout,
 })
 
@@ -56,22 +56,22 @@ function ProductsLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Sản phẩm')}
+        title={m.products()}
         actions={
           canEdit && (
             <>
               <Menu>
-                <MenuTrigger>{t('Nhập từ Excel')}</MenuTrigger>
+                <MenuTrigger>{m.products_import_from_excel()}</MenuTrigger>
                 <MenuContent>
                   <MenuItem value="products" onSelect={() => setImporting('products')}>
-                    {t('Sản phẩm mới')}
+                    {m.products_new_product()}
                   </MenuItem>
                   <MenuItem value="specs" onSelect={() => setImporting('specs')}>
-                    {t('Thông số của sản phẩm')}
+                    {m.products_specs_of_products()}
                   </MenuItem>
                 </MenuContent>
               </Menu>
-              <AddLink to="/products/new">{t('Thêm sản phẩm')}</AddLink>
+              <AddLink to="/products/new">{m.add_products()}</AddLink>
             </>
           )
         }
@@ -79,27 +79,27 @@ function ProductsLayout() {
       <ListToolbar
         list="products"
         columns={columns}
-        file={{ name: t('san-pham'), rows: productsResource.api.export }}
-        placeholder={t('Tên hoặc SKU')}
+        file={{ name: m.filename_products(), rows: productsResource.api.export }}
+        placeholder={m.name_or_sku()}
         filters={[status, channelId, categoryId]}
       >
         <FilterChips
-          label={t('Trạng thái')}
+          label={m.status()}
           param="status"
           options={productStatuses}
           labels={productStatusLabels}
           value={status}
         />
         <RecordFilter
-          label={t('Kênh bán hàng // one')}
-          emptyLabel={t('Tất cả kênh bán hàng')}
+          label={m.sales_channel()}
+          emptyLabel={m.products_all_sales_channels()}
           param="channelId"
           options={channels?.items ?? []}
           value={channelId}
         />
         <RecordFilter
-          label={t('Danh mục // one')}
-          emptyLabel={t('Tất cả danh mục')}
+          label={m.category()}
+          emptyLabel={m.all_categories()}
           param="categoryId"
           options={categories?.items ?? []}
           value={categoryId}

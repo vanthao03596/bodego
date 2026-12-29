@@ -5,7 +5,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { usersResource } from '../../../features/users/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/users/')({
   loaderDeps: ({ search }) => search,
@@ -25,8 +25,8 @@ function UsersResults() {
     <ListResults
       list="users"
       data={data}
-      caption={t('Nhân viên')}
-      noun={t('nhân viên // noun')}
+      caption={m.staff()}
+      noun={m.noun_staff_member}
       columns={columns}
       sort={{ sort, dir }}
     />

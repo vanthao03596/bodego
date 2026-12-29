@@ -11,14 +11,14 @@ import {
   MenuTrigger,
 } from '../../../../components/menu'
 import { Grip, GripArea, Sortable } from '../../../../components/sortable'
-import { formatCount } from '../../../../lib/format'
+import { counted } from '../../../../lib/format'
 import { cn } from '../../../../lib/utils'
 import { imageUrl } from '../../../../features/products/model'
 import type { ProductImage } from '../../../../features/products/model'
 import { ImageDialog } from './image-dialog'
 import { AddImage, aroundImages, ImageDropzone, MAX_IMAGES, UploadTile } from './image-dropzone'
 import { useImageUploads } from './use-image-uploads'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 /** An image that was taken out since the last save, and where it was. */
 export interface RemovedImage {
@@ -42,8 +42,8 @@ interface ImageFieldProps {
 /** Always with its number: descriptions can be the same. */
 const nameOf = (image: ProductImage, index: number) =>
   image.alt
-    ? t('ảnh {number}, {alt}', { number: index + 1, alt: image.alt })
-    : t('ảnh {number}', { number: index + 1 })
+    ? m.products_image_number_alt({ number: index + 1, alt: image.alt })
+    : m.products_image_number_inline({ number: index + 1 })
 
 /** On top of a photo it needs a background of its own. For fingers it's larger, and below the photo. */
 const onPhoto =
@@ -93,16 +93,16 @@ export function ImageField({
       >
         {value.length + uploads.length === 0 ? (
           <>
-            <AddImage>{t('Thêm ảnh')}</AddImage>
+            <AddImage>{m.products_add_images()}</AddImage>
             <span className="pointer-coarse:hidden">
-              {t('hoặc thả nhiều ảnh cùng lúc vào đây')}
+              {m.products_or_drop_several_images_here()}
             </span>
           </>
         ) : (
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-5 xl:grid-cols-6">
             {value.length > 0 && (
               <Sortable
-                label={t('Thứ tự ảnh')}
+                label={m.products_order_of_images()}
                 grid
                 items={value}
                 itemKey={({ id }) => id}
@@ -124,7 +124,7 @@ export function ImageField({
                     <>
                       <GripArea className="relative">
                         <Button
-                          aria-label={t('Xem {name}', { name })}
+                          aria-label={m.products_view_name({ name })}
                           onClick={() => setShown(image.id)}
                           className={cn(
                             'aspect-square h-auto w-full overflow-hidden border-border bg-canvas p-0',
@@ -140,43 +140,43 @@ export function ImageField({
                         </Button>
                         {index === 0 && (
                           <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-sm bg-caption px-1.5 py-0.5 text-xs font-medium text-caption-foreground">
-                            {t('Chính')}
+                            {m.main()}
                           </span>
                         )}
                       </GripArea>
                       <div className="pointer-events-none absolute inset-x-1 top-1 flex justify-between pointer-coarse:static">
-                        {movable && <Grip label={t('Kéo {name}', { name })} className={onPhoto} />}
+                        {movable && <Grip label={m.drag_name({ name })} className={onPhoto} />}
                         <Menu>
                           <MenuTrigger
                             variant="ghost"
                             size="sm"
-                            aria-label={t('Thao tác với {name}', { name })}
+                            aria-label={m.actions_for({ name })}
                             className={cn(onPhoto, 'ml-auto')}
                           >
                             <MoreIcon />
                           </MenuTrigger>
                           <MenuContent className="pointer-events-auto">
                             <MenuItem value="show" onSelect={() => setShown(image.id)}>
-                              {t('Xem và mô tả')}
+                              {m.products_view_and_describe()}
                             </MenuItem>
                             {index > 0 && (
                               <>
                                 <MenuItem value="main" onSelect={() => moveTo(image.id, 0)}>
-                                  {t('Đặt làm ảnh chính')}
+                                  {m.products_make_it_main_image()}
                                 </MenuItem>
                                 <MenuItem value="back" onSelect={() => moveTo(image.id, index - 1)}>
-                                  {t('Đưa lên trước')}
+                                  {m.products_move_earlier()}
                                 </MenuItem>
                               </>
                             )}
                             {index < value.length - 1 && (
                               <MenuItem value="on" onSelect={() => moveTo(image.id, index + 1)}>
-                                {t('Đưa ra sau')}
+                                {m.products_move_later()}
                               </MenuItem>
                             )}
                             <MenuSeparator />
                             <MenuItem value="remove" onSelect={() => remove(index)}>
-                              {t('Bỏ ảnh')}
+                              {m.products_remove_image()}
                             </MenuItem>
                           </MenuContent>
                         </Menu>
@@ -185,7 +185,7 @@ export function ImageField({
                         className="truncate text-xs text-muted-foreground pointer-coarse:hidden"
                         title={image.alt || undefined}
                       >
-                        {image.alt || t('Chưa có mô tả')}
+                        {image.alt || m.products_no_description_yet()}
                       </span>
                     </>
                   )
@@ -202,7 +202,9 @@ export function ImageField({
             ))}
             <div>
               <AddImage tile>
-                {room > 0 ? t('Thêm ảnh') : t('Đủ {max} ảnh', { max: MAX_IMAGES })}
+                {room > 0
+                  ? m.products_add_images()
+                  : m.products_all_images_used({ max: MAX_IMAGES })}
               </AddImage>
             </div>
           </div>
@@ -214,14 +216,13 @@ export function ImageField({
         {last && (
           <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface px-3 py-2 text-sm">
             <p className="min-w-0 break-words">
-              {t('Đã bỏ {name}.', {
+              {m.products_removed_name({
                 name:
                   removed.length > 1
-                    ? t('{count} ảnh', { count: removed.length })
+                    ? m.products_count_images({ count: removed.length })
                     : nameOf(last.image, last.index),
               })}
-              {uses > 0 &&
-                ` ${t('{count} biến thể đang dùng ảnh vừa bỏ sẽ theo ảnh chính.', { count: formatCount(uses) })}`}
+              {uses > 0 && ` ${m.products_variants_with_this_image_will({ count: counted(uses) })}`}
             </p>
             <Button
               className="shrink-0"
@@ -231,7 +232,7 @@ export function ImageField({
                 onValueChange((images) => images.toSpliced(last.index, 0, last.image))
               }}
             >
-              {t('Hoàn tác')}
+              {m.undo()}
             </Button>
           </div>
         )}

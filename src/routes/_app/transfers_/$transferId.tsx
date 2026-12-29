@@ -25,14 +25,14 @@ import {
 import type { Transfer, TransferLine } from '../../../features/transfers/model'
 import { useCan } from '../../../lib/auth/auth'
 import { withSeen } from '../../../lib/crud/seen'
-import { formatCount, formatDateTime, formatDayLong } from '../../../lib/format'
+import { counted, formatCount, formatDateTime, formatDayLong } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
 import { errorMessage } from '../../../lib/utils'
 import { ReceiveDialog } from './-components/receive-dialog'
 import { TransferForm } from './-components/transfer-form'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/transfers_/$transferId')({
   params: idParam('transferId'),
@@ -49,22 +49,24 @@ export const Route = createFileRoute('/_app/transfers_/$transferId')({
   },
   head: ({ loaderData }) => ({
     meta: [
-      { title: pageTitle(loaderData ? `#${loaderData.id}` : t('Phiếu chuyển'), t('Chuyển kho')) },
+      {
+        title: pageTitle(loaderData ? `#${loaderData.id}` : m.transfers_transfer(), m.transfers()),
+      },
     ],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy phiếu chuyển')}
-      description={t('Không có phiếu chuyển nào với mã này.')}
-      action={<ButtonLink to="/transfers">{t('Tất cả phiếu chuyển')}</ButtonLink>}
+      title={m.transfers_not_found()}
+      description={m.transfers_theres_no_transfer()}
+      action={<ButtonLink to="/transfers">{m.transfers_all_transfers()}</ButtonLink>}
     />
   ),
   component: TransferPage,
 })
 
-const back = <BackLink to="/transfers">{t('Tất cả phiếu chuyển')}</BackLink>
-const nameOf = ({ id }: Transfer) => t('Phiếu chuyển #{id}', { id })
+const back = <BackLink to="/transfers">{m.transfers_all_transfers()}</BackLink>
+const nameOf = ({ id }: Transfer) => m.transfers_transfer_id({ id })
 const StatusBadge = ({ transfer: { status } }: { transfer: Transfer }) => (
   <Badge tone={transferStatusTones[status]}>{transferStatusLabels[status]}</Badge>
 )
@@ -91,12 +93,12 @@ function DraftPage({ transfer }: { transfer: Transfer }) {
         back={back}
         title={nameOf(transfer)}
         badges={<StatusBadge transfer={transfer} />}
-        description={t('Hàng chưa rời kho và chưa được tính là sắp về.')}
+        description={m.transfers_nothing_has_left_yet()}
         actions={
           <DeleteButton
             needs="inventory.transfer"
-            name={t('phiếu chuyển #{id}', { id: transfer.id })}
-            description={t('Bản nháp này sẽ mất. Không thể hoàn tác thao tác này.')}
+            name={m.transfers_transfer_id_inline({ id: transfer.id })}
+            description={m.this_draft_will_be_lost()}
             mutation={transfersResource.mutations.remove(transfer.id)}
             queryKey={recordQuery.queryKey}
             leave={() => navigate({ to: '/transfers', ignoreBlocker: true })}
@@ -106,7 +108,7 @@ function DraftPage({ transfer }: { transfer: Transfer }) {
       <TransferForm
         values={toTransferForm(transfer)}
         record={transfer}
-        submitLabel={t('Bắt đầu chuyển')}
+        submitLabel={m.transfers_start_transfer()}
         saving={save.isPending}
         error={save.error}
         onSubmit={(values, reset, opened) =>
@@ -115,8 +117,8 @@ function DraftPage({ transfer }: { transfer: Transfer }) {
               reset(toTransferForm(saved))
               toast.success(
                 values.draft
-                  ? t('Đã lưu nháp phiếu chuyển #{id}.', { id: saved.id })
-                  : t('Phiếu chuyển #{id} đang trên đường.', { id: saved.id }),
+                  ? m.transfers_saved_draft_of_transfer({ id: saved.id })
+                  : m.transfers_is_on_its_way({ id: saved.id }),
               )
             },
           })
@@ -129,7 +131,7 @@ function DraftPage({ transfer }: { transfer: Transfer }) {
 const columns: Array<Column<TransferLine>> = [
   {
     id: 'product',
-    header: t('Sản phẩm // one'),
+    header: m.product(),
     cell: (line) =>
       line.productTitle === null ? (
         transferLineName(line)
@@ -151,13 +153,13 @@ const columns: Array<Column<TransferLine>> = [
   },
   {
     id: 'quantity',
-    header: t('Đã gửi'),
+    header: m.transfers_sent(),
     align: 'right',
     cell: (line) => formatCount(line.quantity),
   },
   {
     id: 'received',
-    header: t('Đã nhận'),
+    header: m.received(),
     align: 'right',
     cell: (line) => formatCount(line.received),
   },
@@ -165,13 +167,13 @@ const columns: Array<Column<TransferLine>> = [
 /** Only there for transfers where it happened. */
 const rejectedColumn: Column<TransferLine> = {
   id: 'rejected',
-  header: t('Từ chối'),
+  header: m.decline(),
   align: 'right',
   cell: (line) => formatCount(line.rejected),
 }
 const cancelledColumn: Column<TransferLine> = {
   id: 'cancelled',
-  header: t('Hủy // a quantity'),
+  header: m.transfers_cancelled(),
   align: 'right',
   cell: (line) => formatCount(line.cancelled),
 }
@@ -196,18 +198,18 @@ function SentPage({ transfer }: { transfer: Transfer }) {
         back={back}
         title={nameOf(transfer)}
         badges={<StatusBadge transfer={transfer} />}
-        description={t('Từ {from} đến {to}', {
-          from: transfer.from ?? transfer.supplier ?? t('nhà cung cấp'),
+        description={m.transfers_from_to({
+          from: transfer.from ?? transfer.supplier ?? m.transfers_supplier(),
           to: transfer.to,
         })}
         actions={
           moving && (
             <>
               <Button className="text-danger" onClick={() => setOpen('cancel')}>
-                {hasArrived(transfer) ? t('Hủy phần còn lại') : t('Hủy phiếu chuyển')}
+                {hasArrived(transfer) ? m.transfers_cancel_rest() : m.transfers_cancel_transfer()}
               </Button>
               <Button variant="primary" onClick={() => setOpen('receive')}>
-                {t('Nhận hàng')}
+                {m.receive()}
               </Button>
             </>
           )
@@ -217,7 +219,7 @@ function SentPage({ transfer }: { transfer: Transfer }) {
         {(
           [
             [
-              t('Đơn nhập'),
+              m.purchase_order(),
               transfer.purchaseOrderId && (
                 <AreaLink
                   needs="purchases.view"
@@ -228,14 +230,14 @@ function SentPage({ transfer }: { transfer: Transfer }) {
                 </AreaLink>
               ),
             ],
-            [t('Mã tham chiếu'), transfer.reference],
-            [t('Dự kiến'), transfer.expectedOn && formatDayLong(transfer.expectedOn)],
+            [m.reference(), transfer.reference],
+            [m.expected(), transfer.expectedOn && formatDayLong(transfer.expectedOn)],
             [
-              t('Ngày tạo'),
+              m.created(),
               [formatDateTime(transfer.createdAt), transfer.actor].filter(Boolean).join(', '),
             ],
             [
-              transfer.status === 'cancelled' ? t('Đã hủy') : t('Đã nhận'),
+              transfer.status === 'cancelled' ? m.cancelled() : m.received(),
               transfer.closedAt && formatDateTime(transfer.closedAt),
             ],
           ] as const
@@ -249,7 +251,7 @@ function SentPage({ transfer }: { transfer: Transfer }) {
           ))}
       </dl>
       <DataTable
-        caption={t('Sản phẩm')}
+        caption={m.products()}
         columns={[
           ...columns,
           ...(transfer.rejected > 0 ? [rejectedColumn] : []),
@@ -271,7 +273,7 @@ function Receipts({ transfer }: { transfer: Transfer }) {
   const names = new Map(transfer.lines.map((line) => [line.id, transferLineName(line)]))
   return (
     <section className="space-y-3">
-      <h2 className="text-base font-semibold">{t('Các lần nhận')}</h2>
+      <h2 className="text-base font-semibold">{m.transfers_times_received()}</h2>
       <Card>
         <ol className="divide-y divide-divider px-card text-sm">
           {transfer.receipts.map((receipt) => (
@@ -284,11 +286,9 @@ function Receipts({ transfer }: { transfer: Transfer }) {
                   <li key={line.lineId}>
                     <span className="font-medium">{names.get(line.lineId)}</span>:{' '}
                     {[
-                      line.accepted > 0 && t('nhận {count}', { count: formatCount(line.accepted) }),
-                      line.rejected > 0 &&
-                        t('từ chối {count}', { count: formatCount(line.rejected) }),
-                      line.cancelled > 0 &&
-                        t('hủy {count}', { count: formatCount(line.cancelled) }),
+                      line.accepted > 0 && m.transfers_received({ count: counted(line.accepted) }),
+                      line.rejected > 0 && m.rejected({ count: counted(line.rejected) }),
+                      line.cancelled > 0 && m.count_cancelled({ count: counted(line.cancelled) }),
                     ]
                       .filter(Boolean)
                       .join(', ')}
@@ -296,8 +296,8 @@ function Receipts({ transfer }: { transfer: Transfer }) {
                     {line.costAfter !== null && (
                       <span className="block text-muted-foreground tabular-nums">
                         {line.costBefore === null
-                          ? t('Giá vốn {amount}', { amount: formatMoney(line.costAfter) })
-                          : t('Giá vốn {before} → {after}', {
+                          ? m.cost_amount({ amount: formatMoney(line.costAfter) })
+                          : m.transfers_cost_before_after({
                               before: formatMoney(line.costBefore),
                               after: formatMoney(line.costAfter),
                             })}
@@ -318,16 +318,20 @@ function CancelDialog({ transfer, onClose }: { transfer: Transfer; onClose: () =
   const cancel = useMutation(transferActions.cancel(transfer.id))
   return (
     <ConfirmDialog
-      title={hasArrived(transfer) ? t('Hủy phần còn lại?') : t('Hủy phiếu chuyển này?')}
+      title={
+        hasArrived(transfer)
+          ? m.transfers_cancel_rest_question()
+          : m.transfers_cancel_this_transfer()
+      }
       description={
         transfer.from === null
-          ? t('Hàng chưa đến sẽ không còn tính là sắp về. Không thể hoàn tác thao tác này.')
-          : t('Hàng chưa đến được trả về kho tại {from}. Không thể hoàn tác thao tác này.', {
-              from: transfer.from,
-            })
+          ? m.transfers_what_hasnt_arrived_no_longer()
+          : m.transfers_what_hasnt_arrived_goes_back({ from: transfer.from })
       }
-      cancelLabel={t('Giữ lại')}
-      confirmLabel={hasArrived(transfer) ? t('Hủy phần còn lại') : t('Hủy phiếu chuyển')}
+      cancelLabel={m.set_aside()}
+      confirmLabel={
+        hasArrived(transfer) ? m.transfers_cancel_rest() : m.transfers_cancel_transfer()
+      }
       pending={cancel.isPending}
       error={cancel.error ? errorMessage(cancel.error) : undefined}
       onCancel={onClose}
@@ -336,7 +340,7 @@ function CancelDialog({ transfer, onClose }: { transfer: Transfer; onClose: () =
           undefined,
           closeWith(
             onClose,
-            hasArrived(transfer) ? t('Đã hủy phần còn lại.') : t('Đã hủy phiếu chuyển.'),
+            hasArrived(transfer) ? m.transfers_cancelled_rest() : m.transfers_cancelled_transfer(),
           ),
         )
       }

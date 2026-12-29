@@ -1,12 +1,12 @@
 import { SegmentLink, SegmentedControl } from '../../components/links'
 import { salesUnits } from './model'
 import { subjectHeaders } from './subjects'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 /** Days, weeks or months. For any route whose search has `by`. */
 export function UnitSegments() {
   return (
-    <SegmentedControl label={t('Chia theo')}>
+    <SegmentedControl label={m.reports_split_by()}>
       {salesUnits.map((unit) => (
         <SegmentLink
           key={unit}

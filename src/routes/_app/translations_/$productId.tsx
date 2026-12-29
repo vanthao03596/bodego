@@ -16,7 +16,7 @@ import {
 import { LanguageLinks } from '../../../features/translations/language-links'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
-import { languages, t } from '../../../lib/text'
+import { languages, m } from '../../../lib/text'
 import { TranslationForm } from './-components/translation-form'
 
 export const Route = createFileRoute('/_app/translations_/$productId')({
@@ -28,14 +28,14 @@ export const Route = createFileRoute('/_app/translations_/$productId')({
   }),
   loader: ({ context }) => loadQuery(context.queryClient, context.translationQuery),
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.title ?? t('Sản phẩm // one'), t('Bản dịch')) }],
+    meta: [{ title: pageTitle(loaderData?.title ?? m.product(), m.translations()) }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy sản phẩm')}
-      description={t('Không có sản phẩm nào với mã này. Có thể nó đã bị xóa.')}
-      action={<ButtonLink to="/translations">{t('Tất cả bản dịch')}</ButtonLink>}
+      title={m.product_not_found()}
+      description={m.theres_no_product()}
+      action={<ButtonLink to="/translations">{m.translations_all_translations()}</ButtonLink>}
     />
   ),
   component: ProductTranslationPage,
@@ -51,14 +51,14 @@ function ProductTranslationPage() {
     // Another product or language is another form.
     <div key={`${product.id} ${language}`} className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/translations">{t('Tất cả bản dịch')}</BackLink>}
+        back={<BackLink to="/translations">{m.translations_all_translations()}</BackLink>}
         title={product.title}
-        description={t('Bản dịch {language}', { language: languageInText(language) })}
+        description={m.translations_language_translation({ language: languageInText(language) })}
         actions={
           <>
             <LanguageLinks />
             <ButtonLink to="/products/$productId" params={{ productId: product.id }}>
-              {t('Sửa bản gốc')}
+              {m.translations_edit_original()}
             </ButtonLink>
           </>
         }
@@ -72,7 +72,7 @@ function ProductTranslationPage() {
           save.mutate(changes, {
             onSuccess: (now) => {
               saved?.(now)
-              toast.success(t('Đã lưu bản dịch của {name}.', { name: now.title }))
+              toast.success(m.translations_saved_translation_of({ name: now.title }))
             },
           })
         }

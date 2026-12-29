@@ -6,35 +6,35 @@ import { placeName, shopPlaceLabel } from '../customers/address'
 import { daysText } from '../dashboard/model'
 import { TOTAL, monthText } from './columns'
 import type { SalesGroup, Subject } from './model'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const subjectHeaders: Record<SalesGroup, string> = {
-  day: t('Ngày // a unit'),
-  week: t('Tuần'),
-  month: t('Tháng'),
-  product: t('Sản phẩm // one'),
-  variant: t('Phân loại'),
-  category: t('Danh mục // one'),
-  channel: t('Kênh bán'),
-  city: t('Khu vực // in reports'),
-  customer: t('Khách hàng // one'),
-  staff: t('Nhân viên // one'),
+  day: m.day(),
+  week: m.reports_week(),
+  month: m.month(),
+  product: m.product(),
+  variant: m.option_values(),
+  category: m.category(),
+  channel: m.channel(),
+  city: m.region(),
+  customer: m.customer(),
+  staff: m.staff_member(),
 }
 
 /** What the orders, products or customers of the row without a name have in common. */
 const nameless: Partial<Record<SalesGroup, string>> = {
-  category: t('Chưa có danh mục'),
-  channel: t('Không có kênh'),
-  city: t('Không có địa chỉ giao'),
-  customer: t('Khách đã xóa'),
-  staff: t('Khách tự đặt'),
+  category: m.reports_no_category(),
+  channel: m.reports_no_channel(),
+  city: m.reports_no_delivery_address(),
+  customer: m.reports_deleted_customer(),
+  staff: m.reports_ordered_by_customer(),
 }
 
 export const stepName = (by: SalesGroup, from: string, to: string) =>
   by === 'month' ? monthText(from, to) : daysText(from, to)
 
 export function subjectName(by: SalesGroup, { id, name, from, to }: Subject) {
-  if (id === TOTAL) return t('Tổng cộng')
+  if (id === TOTAL) return m.total()
   if (from && to) return stepName(by, from, to)
   if (by === 'city' && name) return placeName(name)
   return name ?? nameless[by] ?? ''
@@ -114,8 +114,8 @@ export const subjectColumn = <TRow extends Subject>(
   value:
     by === 'variant'
       ? {
-          [t('Sản phẩm // one')]: (row) => subjectName(by, row),
-          [t('Phân loại')]: ({ variant }) => variant,
+          [m.product()]: (row) => subjectName(by, row),
+          [m.option_values()]: ({ variant }) => variant,
           SKU: ({ sku }) => sku,
         }
       : (row) => subjectName(by, row),

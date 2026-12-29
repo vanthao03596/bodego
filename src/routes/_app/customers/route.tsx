@@ -16,7 +16,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: customerSortKeys,
@@ -32,7 +32,7 @@ export const Route = createFileRoute('/_app/customers')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, state: [] })] },
   loader: ({ context }) => deferQuery(context.queryClient, allGroupsQuery),
-  head: () => ({ meta: [{ title: pageTitle(t('Khách hàng')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.customers()) }] }),
   component: CustomersLayout,
 })
 
@@ -43,26 +43,26 @@ function CustomersLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Khách hàng')}
-        actions={canEdit && <AddLink to="/customers/new">{t('Thêm khách hàng')}</AddLink>}
+        title={m.customers()}
+        actions={canEdit && <AddLink to="/customers/new">{m.customers_add_customer()}</AddLink>}
       />
       <ListToolbar
         list="customers"
         columns={columns}
-        file={{ name: t('khach-hang'), rows: customersResource.api.export }}
-        placeholder={t('Tên, email hoặc số điện thoại')}
+        file={{ name: m.filename_customers(), rows: customersResource.api.export }}
+        placeholder={m.name_email_or_phone_number()}
         filters={[state, groupId]}
       >
         <FilterChips
-          label={t('Tài khoản')}
+          label={m.account()}
           param="state"
           options={customerStates}
           labels={customerStateLabels}
           value={state}
         />
         <RecordFilter
-          label={t('Nhóm')}
-          emptyLabel={t('Tất cả nhóm')}
+          label={m.customers_groups()}
+          emptyLabel={m.customers_all_groups()}
           param="groupId"
           options={groups?.items ?? []}
           value={groupId}

@@ -8,7 +8,7 @@ import { useZodForm } from '../../lib/use-zod-form'
 import { suppliersResource } from './api'
 import { blankSupplier, paymentTermsOptions, supplierFormSchema } from './model'
 import type { Supplier } from './model'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 /** The few things to know about a new supplier. The rest is on its page. */
 function SupplierDialog({
@@ -35,14 +35,14 @@ function SupplierDialog({
         onSuccess: (saved) => {
           onClose()
           onSaved(saved)
-          toast.success(t('Đã lưu {name}.', { name: saved.name }))
+          toast.success(m.saved_name({ name: saved.name }))
         },
       }),
   })
   return (
     <FormDialog
-      title={t('Thêm nhà cung cấp')}
-      submitLabel={t('Lưu')}
+      title={m.suppliers_add_supplier()}
+      submitLabel={m.save()}
       pending={create.isPending}
       error={create.error}
       disabled={!isDirty && !text}
@@ -50,20 +50,20 @@ function SupplierDialog({
       onClose={onClose}
     >
       <TextField
-        label={t('Tên')}
+        label={m.name()}
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
       />
       <TextField
-        label={t('Số điện thoại')}
+        label={m.phone_number()}
         type="tel"
         autoComplete="off"
         error={errors.phone?.message}
         {...register('phone')}
       />
       <FormSelectField
-        label={t('Hạn thanh toán')}
+        label={m.payment_terms()}
         control={control}
         name="paymentTerms"
         options={paymentTermsOptions}
@@ -73,6 +73,6 @@ function SupplierDialog({
 }
 
 export const createSupplier: QuickCreate<Supplier> = {
-  noun: t('nhà cung cấp // noun'),
+  noun: m.noun_supplier,
   dialog: (props) => <SupplierDialog {...props} />,
 }

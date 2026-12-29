@@ -19,7 +19,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { formatCount, formatDateTime } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const title = (item: InventoryItem) => variantName(item.productTitle, item.variantTitle)
 
@@ -28,30 +28,32 @@ export const Route = createFileRoute('/_app/inventory_/$itemId')({
   context: ({ params }) => ({ recordQuery: inventoryResource.queries.detail(params.itemId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData ? title(loaderData) : t('Mặt hàng'), t('Tồn kho')) }],
+    meta: [
+      { title: pageTitle(loaderData ? title(loaderData) : m.inventory_item(), m.inventory()) },
+    ],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy mặt hàng')}
-      description={t('Không có mặt hàng nào với mã này. Có thể sản phẩm đã bị xóa.')}
-      action={<ButtonLink to="/inventory">{t('Tồn kho')}</ButtonLink>}
+      title={m.inventory_item_not_found()}
+      description={m.inventory_theres_no_item()}
+      action={<ButtonLink to="/inventory">{m.inventory()}</ButtonLink>}
     />
   ),
   component: InventoryItemPage,
 })
 
 const quantityLabels = {
-  available: t('Có thể bán'),
-  committed: t('Chờ giao'),
-  unavailable: t('Giữ lại'),
-  onHand: t('Tồn thực tế'),
-  incoming: t('Sắp về'),
+  available: m.available(),
+  committed: m.to_ship(),
+  unavailable: m.set_aside(),
+  onHand: m.in_stock(),
+  incoming: m.incoming(),
 }
 type Quantity = keyof typeof quantityLabels
 
 const levelColumns: Array<Column<InventoryItem['levels'][number]>> = [
-  { id: 'location', header: t('Địa điểm // one'), cell: (level) => level.location },
+  { id: 'location', header: m.location(), cell: (level) => level.location },
   ...(Object.keys(quantityLabels) as Array<Quantity>).map((id) => ({
     id,
     header: quantityLabels[id],
@@ -63,13 +65,13 @@ const levelColumns: Array<Column<InventoryItem['levels'][number]>> = [
 const movementColumns: Array<Column<InventoryItem['movements'][number]>> = [
   {
     id: 'createdAt',
-    header: t('Thời điểm'),
+    header: m.inventory_time(),
     className: 'whitespace-nowrap text-muted-foreground',
     cell: (movement) => formatDateTime(movement.createdAt),
   },
   {
     id: 'reason',
-    header: t('Nội dung // of a stock change'),
+    header: m.inventory_what_happened(),
     cell: (movement) => (
       <>
         {movementReason(movement.reason)}
@@ -100,22 +102,22 @@ const movementColumns: Array<Column<InventoryItem['movements'][number]>> = [
       </>
     ),
   },
-  { id: 'actor', header: t('Người thực hiện'), cell: (movement) => movement.actor ?? '' },
-  { id: 'location', header: t('Địa điểm // one'), cell: (movement) => movement.location },
+  { id: 'actor', header: m.inventory_who_did_it(), cell: (movement) => movement.actor ?? '' },
+  { id: 'location', header: m.location(), cell: (movement) => movement.location },
   {
     id: 'state',
-    header: t('Loại tồn'),
+    header: m.inventory_kind_of_stock(),
     cell: ({ state }) => quantityLabels[state as Quantity] ?? state,
   },
   {
     id: 'delta',
-    header: t('Thay đổi'),
+    header: m.change(),
     align: 'right',
     cell: ({ delta }) => (delta > 0 ? `+${formatCount(delta)}` : formatCount(delta)),
   },
   {
     id: 'after',
-    header: t('Sau đó'),
+    header: m.inventory_balance(),
     align: 'right',
     cell: (movement) => formatCount(movement.quantityAfter),
   },
@@ -131,19 +133,19 @@ function InventoryItemPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/inventory">{t('Tồn kho')}</BackLink>}
+        back={<BackLink to="/inventory">{m.inventory()}</BackLink>}
         title={title(item)}
         description={item.sku && `SKU ${item.sku}`}
         actions={
           <>
             <ButtonLink to="/products/$productId" params={{ productId: item.productId }}>
-              {t('Xem sản phẩm')}
+              {m.inventory_view_product()}
             </ButtonLink>
             {canEdit && item.levels.length > 0 && (
               <>
-                <Button onClick={() => setOpen('set-aside')}>{t('Giữ lại')}</Button>
+                <Button onClick={() => setOpen('set-aside')}>{m.set_aside()}</Button>
                 <Button variant="primary" onClick={() => setOpen('adjust')}>
-                  {t('Điều chỉnh tồn kho')}
+                  {m.inventory_adjust_stock()}
                 </Button>
               </>
             )}
@@ -151,18 +153,18 @@ function InventoryItemPage() {
         }
       />
       <DataTable
-        caption={t('Tồn kho theo địa điểm')}
+        caption={m.inventory_stock_by_location()}
         columns={levelColumns}
         rows={item.levels}
         rowKey={(level) => level.locationId}
       />
       <section className="space-y-3">
-        <h2 className="text-base font-semibold">{t('Lịch sử')}</h2>
+        <h2 className="text-base font-semibold">{m.inventory_history()}</h2>
         {item.movements.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('Chưa có thay đổi nào.')}</p>
+          <p className="text-sm text-muted-foreground">{m.inventory_no_changes_yet()}</p>
         ) : (
           <DataTable
-            caption={t('Lịch sử tồn kho')}
+            caption={m.inventory_stock_history()}
             columns={movementColumns}
             rows={item.movements}
             rowKey={(movement) => movement.id}

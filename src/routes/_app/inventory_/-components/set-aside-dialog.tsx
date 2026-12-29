@@ -4,18 +4,18 @@ import { useState } from 'react'
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
 import { ChoiceField, RecordField } from '../../../../components/form-fields'
 import { NumberField } from '../../../../components/number-input'
-import { formatCount } from '../../../../lib/format'
+import { counted } from '../../../../lib/format'
 import { useOnceKey } from '../../../../lib/use-once-key'
 import { inventoryResource } from '../../../../features/inventory/api'
 import { setAsideReasonLabels, setAsideReasons } from '../../../../features/inventory/model'
 import type { InventoryItem, SetAsideReason } from '../../../../features/inventory/model'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 const directions = ['aside', 'back'] as const
 type Direction = (typeof directions)[number]
 const directionLabels: Record<Direction, string> = {
-  aside: t('Giữ lại, không bán'),
-  back: t('Đưa ra bán lại'),
+  aside: m.inventory_set_aside_not_for_sale(),
+  back: m.inventory_put_back_for_sale(),
 }
 
 /** Moves stock between "for sale" and "set aside". What's on hand stays the same. */
@@ -40,8 +40,8 @@ export function SetAsideDialog({ item, onClose }: { item: InventoryItem; onClose
 
   return (
     <FormDialog
-      title={t('Giữ hàng lại')}
-      submitLabel={direction === 'aside' ? t('Giữ lại') : t('Đưa ra bán')}
+      title={m.inventory_set_aside()}
+      submitLabel={direction === 'aside' ? m.set_aside() : m.inventory_put_up_for_sale()}
       pending={setAside.isPending}
       error={setAside.error}
       disabled={!valid}
@@ -56,42 +56,40 @@ export function SetAsideDialog({ item, onClose }: { item: InventoryItem; onClose
           },
           closeWith(
             onClose,
-            direction === 'aside' ? t('Đã giữ hàng lại.') : t('Đã đưa ra bán lại.'),
+            direction === 'aside'
+              ? m.inventory_set_items_aside()
+              : m.inventory_put_items_back_for_sale(),
           ),
         )
       }
       onClose={onClose}
     >
       <RecordField
-        label={t('Địa điểm // one')}
+        label={m.location()}
         options={item.levels.map((other) => ({ id: other.locationId, name: other.location }))}
         value={locationId}
         onValueChange={(id) => id !== null && setLocationId(id)}
       />
       <ChoiceField
-        label={t('Việc cần làm // a choice')}
+        label={m.inventory_what_to_do()}
         options={directions}
         labels={directionLabels}
         value={direction}
         onValueChange={(next) => next && setDirection(next)}
       />
       <NumberField
-        label={t('Số lượng')}
+        label={m.quantity()}
         value={text}
         onValueChange={setText}
-        error={
-          text !== '' && !valid
-            ? t('Nhập từ {min} đến {max}.', { min: 1, max: formatCount(max) })
-            : undefined
-        }
+        error={text !== '' && !valid ? m.enter_from_to({ min: 1, max: counted(max) }) : undefined}
         hint={
           direction === 'aside'
-            ? t('Ở đây có {count} đang bán.', { count: formatCount(max) })
-            : t('Ở đây có {count} đang giữ lại.', { count: formatCount(max) })
+            ? m.inventory_for_sale_here({ count: counted(max) })
+            : m.inventory_set_aside_here({ count: counted(max) })
         }
       />
       <ChoiceField
-        label={t('Lý do')}
+        label={m.reason()}
         options={setAsideReasons}
         labels={setAsideReasonLabels}
         value={reason}

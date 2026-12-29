@@ -13,7 +13,7 @@ import type { Page } from '../../../../lib/api/types'
 import { useCan } from '../../../../lib/auth/auth'
 import { cn } from '../../../../lib/utils'
 import { useIsRefreshing } from '../../../../lib/use-is-refreshing'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 import type { Language } from '../../../../lib/text'
 
 /** One page of names, to translate one after the other. */
@@ -47,8 +47,8 @@ export function WordForm({
   if (words.length === 0) {
     return (
       <EmptyState
-        title={t('Không có gì để dịch ở đây')}
-        description={t('Mọi tên khớp với từ khóa và bộ lọc đều đã dịch, hoặc chưa có tên nào.')}
+        title={m.translations_nothing_to_translate_here()}
+        description={m.translations_every_name_that_matches_search()}
       />
     )
   }
@@ -63,7 +63,7 @@ export function WordForm({
           {
             onSuccess: () => {
               setEdits({})
-              toast.success(t('Đã lưu {count} bản dịch.', { count: changed.length }))
+              toast.success(m.translations_saved_translations({ count: changed.length }))
             },
           },
         )
@@ -76,7 +76,7 @@ export function WordForm({
       <div className="mt-4">
         <ListFooter
           result={data}
-          noun={t('tên // noun')}
+          noun={m.noun_name}
           onPageSizeChange={(pageSize) =>
             void navigate({ to: '.', search: (prev) => ({ ...prev, pageSize, page: 1 }) })
           }
@@ -88,7 +88,7 @@ export function WordForm({
           dirty={changed.length > 0}
           saving={save.isPending}
           error={save.error}
-          submitLabel={t('Lưu thay đổi')}
+          submitLabel={m.save_changes()}
         />
       )}
     </form>

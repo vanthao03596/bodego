@@ -4,9 +4,8 @@ import { ApiError } from '../api/errors'
 import { http } from '../api/http'
 import type { Permission } from './permissions'
 import { SESSION_KEY, allows, session, sessionUserSchema } from './session'
-import { t } from '../text'
+import { m, readIn, startIn } from '../text'
 import type { Language } from '../text'
-import { readIn, startIn } from '../text/remembered'
 
 let loading: Promise<void> | undefined
 
@@ -45,9 +44,9 @@ export const auth = {
     try {
       response = await fetch('/auth/logout', { method: 'POST' })
     } catch {
-      throw new ApiError(t('Không kết nối được với máy chủ nên bạn vẫn đang đăng nhập.'), 0)
+      throw new ApiError(m.couldnt_reach_server_so_youre(), 0)
     }
-    if (!response.ok) throw new ApiError(t('Chưa đăng xuất được. Hãy thử lại.'), response.status)
+    if (!response.ok) throw new ApiError(m.couldnt_sign_out(), response.status)
     session.set(null)
   },
   /** Their own language, on every device. The page loads again in it. */

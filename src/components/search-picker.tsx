@@ -17,7 +17,7 @@ import { LabelledField } from './form-fields'
 import { CloseIcon } from './icons'
 import { CreateDialog, CreateOption } from './quick-create'
 import type { QuickCreate } from './quick-create'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 interface PickerOption {
   key: string
@@ -109,8 +109,8 @@ export function SearchPicker<TData, T, TKey extends QueryKey, TNew = never>({
             {search.error
               ? errorMessage(search.error)
               : search.isPending
-                ? t('Đang tìm')
-                : t('Không tìm thấy')}
+                ? m.searching()
+                : m.nothing_found()}
           </ComboboxEmpty>
           <ComboboxList>
             {found.map(({ key, name, detail, picture, text: itemText }) => (
@@ -169,7 +169,7 @@ export function PickedList<T>({
             <span className="truncate">{label}</span>
             <Button
               data-variant="ghost"
-              aria-label={t('Bỏ {name}', { name: label })}
+              aria-label={m.remove_name({ name: label })}
               onClick={() => onRemove(item)}
               className="size-6 pointer-coarse:size-touch"
             >

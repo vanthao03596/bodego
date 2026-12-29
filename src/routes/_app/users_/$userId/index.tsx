@@ -4,7 +4,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Card, CardHeader } from '../../../../components/ui'
 import { userStatusLabels } from '../../../../features/users/model'
 import { formatDateTime, formatRelative } from '../../../../lib/format'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const Route = createFileRoute('/_app/users_/$userId/')({
   component: UserOverview,
@@ -16,20 +16,20 @@ function UserOverview() {
   const { data: user } = useSuspenseQuery(userQueryOptions)
 
   const fields = [
-    { label: t('Tên'), value: user.name },
+    { label: m.name(), value: user.name },
     { label: 'Email', value: user.email },
-    { label: t('Vai trò // one'), value: user.role },
-    { label: t('Trạng thái'), value: userStatusLabels[user.status] },
+    { label: m.role(), value: user.role },
+    { label: m.status(), value: userStatusLabels[user.status] },
     {
-      label: t('Ngày tạo'),
+      label: m.created(),
       value: `${formatDateTime(user.createdAt)} (${formatRelative(user.createdAt)})`,
     },
-    { label: t('Mã người dùng'), value: user.id },
+    { label: m.users_id(), value: user.id },
   ]
 
   return (
     <Card>
-      <CardHeader title={t('Thông tin')} />
+      <CardHeader title={m.information()} />
       <dl className="grid gap-4 px-card pt-3 pb-card text-sm sm:grid-cols-2">
         {fields.map(({ label, value }) => (
           <div key={label} className="min-w-0">

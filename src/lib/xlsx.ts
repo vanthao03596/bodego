@@ -3,7 +3,7 @@ import { strToU8, zipSync } from 'fflate'
 import { moneyDigits, moneyValue } from './money'
 import type { Amount } from './money'
 import { shopRegion } from './region'
-import { t } from './text'
+import { m } from './text'
 
 /*
  * Writes a plain Excel file: a sheet with a heading, or a few. Excel opens a CSV with Vietnamese text or
@@ -106,7 +106,7 @@ const columnName = (index: number): string =>
   (index >= 26 ? columnName(Math.floor(index / 26) - 1) : '') +
   String.fromCharCode(65 + (index % 26))
 
-const choiceSheet = t('Giá trị để chọn')
+const choiceSheet = m.values_to_choose_from()
 
 /** A sheet with a heading that stays in view. `after` goes below its rows. */
 function sheetXml(

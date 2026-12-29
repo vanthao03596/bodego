@@ -9,13 +9,13 @@ import { allZonesQuery } from '../../features/shipping/api'
 import { describeMethod, describeRegions } from '../../features/shipping/model'
 import { useCan } from '../../lib/auth/auth'
 import { loadQuery } from '../../lib/route-loading'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/shipping')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allZonesQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Vận chuyển')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.shipping()) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: ShippingPage,
 })
@@ -26,35 +26,35 @@ function ShippingPage() {
   return (
     <div className="max-w-short space-y-page">
       <PageHeader
-        title={t('Vận chuyển')}
-        description={t('Nơi bạn giao hàng và phí giao.')}
-        actions={canEdit && <AddLink to="/shipping/new">{t('Thêm khu vực')}</AddLink>}
+        title={m.shipping()}
+        description={m.shipping_where_you_deliver_and_what()}
+        actions={canEdit && <AddLink to="/shipping/new">{m.shipping_add_zone()}</AddLink>}
       />
       {data.items.length === 0 ? (
         <EmptyState
-          title={t('Chưa có khu vực giao hàng')}
-          description={t('Chưa có khu vực thì không đặt được đơn có hàng cần giao.')}
+          title={m.shipping_no_shipping_zones_yet()}
+          description={m.shipping_without_zone_orders_that_need()}
         />
       ) : (
         <DataTable
-          caption={t('Khu vực giao hàng')}
+          caption={m.shipping_zones()}
           rows={data.items}
           rowKey={(zone) => zone.id}
           columns={[
             {
               id: 'name',
-              header: t('Khu vực'),
+              header: m.shipping_zone(),
               cell: (zone) => (
                 <RowLink to="/shipping/$zoneId" params={{ zoneId: zone.id }}>
                   {zone.name}
                 </RowLink>
               ),
             },
-            { id: 'regions', phone: 'plain', header: t('Nơi giao'), cell: describeRegions },
+            { id: 'regions', phone: 'plain', header: m.shipping_places(), cell: describeRegions },
             {
               id: 'methods',
               phone: 'plain',
-              header: t('Phương thức'),
+              header: m.shipping_methods(),
               cell: (zone) => (
                 <ul>
                   {zone.methods.map((method) => (

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import { AreaLink } from '../../../../components/links'
 import { Card, CardHeader } from '../../../../components/ui'
-import { formatCount, formatDate } from '../../../../lib/format'
+import { counted, formatCount, formatDate } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { variantName } from '../../../../features/products/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
@@ -10,7 +10,7 @@ import { DeliveryBadge } from '../../../../features/orders/badges'
 import { propertyLabel } from '../../../../features/orders/draft'
 import type { Order } from '../../../../features/orders/model'
 import { ParcelActions } from './parcel-actions'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 type Part = { lineId: number; quantity: number }
 
@@ -18,9 +18,9 @@ export const unshipped = (order: Order) =>
   order.fulfillmentOrders.filter(({ lines }) => lines.some(({ remaining }) => remaining > 0))
 
 function shipmentTitle({ deliveryMethod, location }: Order['fulfillmentOrders'][number]) {
-  if (deliveryMethod === 'shipping') return t('Chờ giao từ {location}', { location })
-  if (deliveryMethod === 'pickup') return t('Chờ khách nhận tại {location}', { location })
-  return t('Chờ giao cho khách')
+  if (deliveryMethod === 'shipping') return m.orders_to_ship_from({ location })
+  if (deliveryMethod === 'pickup') return m.orders_to_be_picked_up_at({ location })
+  return m.orders_to_hand_over()
 }
 
 /** Every product once for each place it's in: waiting, in a parcel, or taken off the order. */
@@ -56,7 +56,7 @@ export function OrderItems({
 
   return (
     <Card>
-      <CardHeader title={t('Sản phẩm')} />
+      <CardHeader title={m.products()} />
       <div className="space-y-4 px-card pt-3 pb-3 text-sm">
         {waiting.map((shipment) => (
           <Group key={shipment.id} title={shipmentTitle(shipment)}>
@@ -66,7 +66,7 @@ export function OrderItems({
         {order.fulfillments.map((parcel) => (
           <Group
             key={parcel.id}
-            title={t('Kiện hàng {name}', { name: parcel.name })}
+            title={m.orders_parcel_name({ name: parcel.name })}
             detail={[
               formatDate(parcel.createdAt),
               [parcel.carrier, parcel.trackingNumber].filter(Boolean).join(' '),
@@ -88,12 +88,12 @@ export function OrderItems({
           </Group>
         ))}
         {rest.length > 0 && (
-          <Group title={order.cancelledAt ? t('Đã hủy') : t('Không cần giao')}>
+          <Group title={order.cancelledAt ? m.cancelled() : m.no_shipping_needed()}>
             <Parts order={order} parts={rest} />
           </Group>
         )}
         {removed.length > 0 && (
-          <Group title={t('Đã bớt khỏi đơn')}>
+          <Group title={m.orders_removed_from_order()}>
             <Parts order={order} parts={removed} />
           </Group>
         )}
@@ -179,8 +179,8 @@ function Item({
         {costs && (
           <p className="text-muted-foreground">
             {line.unitCost === null
-              ? t('Chưa có giá vốn')
-              : t('Giá vốn {amount}', { amount: formatMoney(line.unitCost) })}
+              ? m.orders_no_cost_yet()
+              : m.cost_amount({ amount: formatMoney(line.unitCost) })}
           </p>
         )}
         {Object.entries(line.properties ?? {}).map(([key, value]) => (
@@ -190,7 +190,7 @@ function Item({
         ))}
         {line.returned > 0 && (
           <p className="text-warning">
-            {t('Khách đã trả {count}', { count: formatCount(line.returned) })}
+            {m.orders_count_returned({ count: counted(line.returned) })}
           </p>
         )}
       </div>

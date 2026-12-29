@@ -1,5 +1,5 @@
 import { appConfig } from '../config/app'
-import { t } from './text'
+import { m } from './text'
 import type { Language } from './text'
 
 /*
@@ -112,7 +112,7 @@ export function dateWriter({ dateFormat, timeFormat }: Pick<Region, 'dateFormat'
       const [hours, minutes] = [date.getUTCHours(), pad(date.getUTCMinutes())]
       return timeFormat === '24h'
         ? `${pad(hours)}:${minutes}`
-        : `${hours % 12 || 12}:${minutes} ${hours < 12 ? t('SA') : t('CH')}`
+        : `${hours % 12 || 12}:${minutes} ${hours < 12 ? m.am() : m.pm()}`
     },
     dateTime: (date: Date) => `${write.time(date)} ${write.date(date)}`,
   }

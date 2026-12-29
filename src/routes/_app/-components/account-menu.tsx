@@ -14,7 +14,7 @@ import { toast } from '../../../components/toaster'
 import { Avatar } from '../../../components/ui'
 import { auth } from '../../../lib/auth/auth'
 import type { SessionUser } from '../../../lib/auth/session'
-import { language, languages, t } from '../../../lib/text'
+import { language, languages, m } from '../../../lib/text'
 import type { Language } from '../../../lib/text'
 import { errorMessage } from '../../../lib/utils'
 
@@ -35,7 +35,7 @@ export function AccountMenu({ user, collapsed }: AccountMenuProps) {
     <Menu>
       <MenuTrigger
         variant="ghost"
-        aria-label={t('Tài khoản của {name}', { name: user.name })}
+        aria-label={m.layout_account_of({ name: user.name })}
         className={collapsed ? 'px-0.5' : 'min-w-0 flex-1 justify-start gap-2 px-1'}
       >
         <Avatar name={user.name} />
@@ -43,7 +43,7 @@ export function AccountMenu({ user, collapsed }: AccountMenuProps) {
       </MenuTrigger>
       <MenuContent>
         <MenuGroup>
-          <MenuGroupLabel>{t('Ngôn ngữ')}</MenuGroupLabel>
+          <MenuGroupLabel>{m.language()}</MenuGroupLabel>
           <MenuRadioGroup
             value={language}
             onValueChange={(next: Language) =>

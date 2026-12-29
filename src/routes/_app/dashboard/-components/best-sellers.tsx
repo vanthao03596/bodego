@@ -1,14 +1,14 @@
 import { AreaLink } from '../../../../components/links'
 import type { BestSellerOrder, DashboardSummary } from '../../../../features/dashboard/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
-import { formatCount } from '../../../../lib/format'
+import { counted, formatCount } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const bestSellerLabels: Record<BestSellerOrder, string> = {
-  sales: t('Doanh thu'),
-  quantity: t('Số lượng'),
-  profit: t('Lãi'),
+  sales: m.dashboard_sales(),
+  quantity: m.quantity(),
+  profit: m.dashboard_profit(),
 }
 
 interface BestSellersProps {
@@ -26,8 +26,8 @@ export function BestSellers({ products, by }: BestSellersProps) {
     return (
       <p className="px-card pt-3 pb-card text-sm text-muted-foreground">
         {products.length === 0
-          ? t('Chưa bán được gì trong thời gian này.')
-          : t('Chưa có giá vốn để tính lãi.')}
+          ? m.dashboard_nothing_sold_in_this_period()
+          : m.dashboard_there_are_no_costs()}
       </p>
     )
   }
@@ -52,7 +52,7 @@ export function BestSellers({ products, by }: BestSellersProps) {
             <p className="text-muted-foreground">
               {by === 'quantity'
                 ? formatMoney(sales)
-                : t('Đã bán {count}', { count: formatCount(quantity) })}
+                : m.dashboard_sold({ count: counted(quantity) })}
             </p>
           </div>
           <span className="shrink-0 tabular-nums">

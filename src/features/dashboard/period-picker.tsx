@@ -10,26 +10,26 @@ import { today } from '../../lib/format'
 import { allChannelsQuery } from '../channels/api'
 import { dashboardComparisons, dashboardRanges, periodDefaults } from './model'
 import type { DashboardComparison, DashboardPeriod } from './model'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 /** `custom` is any range of days, chosen on a calendar. */
 const rangeChoices = [...dashboardRanges, 'custom'] as const
 const rangeLabels: Record<(typeof rangeChoices)[number], string> = {
-  today: t('Hôm nay'),
-  '7d': t('7 ngày'),
-  '30d': t('30 ngày'),
-  '90d': t('90 ngày'),
-  month: t('Tháng này'),
-  last_month: t('Tháng trước'),
-  quarter: t('Quý này'),
-  last_quarter: t('Quý trước'),
-  year: t('Năm nay'),
-  custom: t('Tự chọn ngày'),
+  today: m.today(),
+  '7d': m.dashboard_7_days(),
+  '30d': m.dashboard_30_days(),
+  '90d': m.dashboard_90_days(),
+  month: m.this_month(),
+  last_month: m.last_month(),
+  quarter: m.dashboard_this_quarter(),
+  last_quarter: m.dashboard_last_quarter(),
+  year: m.dashboard_this_year(),
+  custom: m.dashboard_custom_dates(),
 }
 
 const comparisonLabels: Record<DashboardComparison, string> = {
-  previous: t('So với kỳ trước'),
-  year: t('So với năm trước'),
+  previous: m.dashboard_compared_with_period_before(),
+  year: m.dashboard_compared_with_last_year(),
 }
 
 /** The API refuses more than a year, and there is nothing to tell about days to come. */
@@ -82,15 +82,15 @@ export function PeriodPicker({
       {children}
       {byChannel && channels && (channels.items.length > 1 || channelId !== undefined) && (
         <RecordField
-          label={t('Kênh bán hàng // one')}
-          emptyLabel={t('Mọi kênh')}
+          label={m.sales_channel()}
+          emptyLabel={m.all_channels()}
           options={channels.items}
           value={channelId}
           onValueChange={(id) => choose({ channelId: id ?? undefined })}
         />
       )}
       <ChoiceField
-        label={t('Khoảng thời gian')}
+        label={m.dashboard_period()}
         options={rangeChoices}
         labels={rangeLabels}
         value={custom ? 'custom' : range}
@@ -105,7 +105,7 @@ export function PeriodPicker({
       />
       {custom && (
         <DateRangeField
-          label={t('Ngày')}
+          label={m.date()}
           from={from}
           to={to}
           onChange={(chosen) => {
@@ -116,7 +116,7 @@ export function PeriodPicker({
       )}
       {comparable && (
         <ChoiceField
-          label={t('So sánh')}
+          label={m.dashboard_compare_with()}
           options={dashboardComparisons}
           labels={comparisonLabels}
           value={compare}

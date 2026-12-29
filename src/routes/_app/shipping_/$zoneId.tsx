@@ -12,21 +12,21 @@ import { ZoneForm } from './-components/zone-form'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/shipping_/$zoneId')({
   params: idParam('zoneId'),
   context: ({ params }) => ({ recordQuery: zonesResource.queries.detail(params.zoneId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData ? loaderData.name : t('Khu vực'), t('Vận chuyển')) }],
+    meta: [{ title: pageTitle(loaderData ? loaderData.name : m.shipping_zone(), m.shipping()) }],
   }),
   pendingComponent: () => <RecordPending className="max-w-short" />,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy khu vực')}
-      description={t('Không có khu vực nào với mã này. Có thể nó đã bị xóa.')}
-      action={<ButtonLink to="/shipping">{t('Tất cả khu vực')}</ButtonLink>}
+      title={m.shipping_zone_not_found()}
+      description={m.shipping_theres_no_zone()}
+      action={<ButtonLink to="/shipping">{m.shipping_all_zones()}</ButtonLink>}
     />
   ),
   component: ZonePage,
@@ -42,15 +42,13 @@ function ZonePage() {
   return (
     <div key={record.id} className="max-w-short space-y-page">
       <RecordHeader
-        back={<BackLink to="/shipping">{t('Tất cả khu vực')}</BackLink>}
+        back={<BackLink to="/shipping">{m.shipping_all_zones()}</BackLink>}
         title={name}
         actions={
           <DeleteButton
             needs="settings.edit"
             name={name}
-            description={t(
-              'Khách ở đó sẽ không đặt giao hàng được nữa, trừ khi có khu vực khác bao gồm.',
-            )}
+            description={m.shipping_customers_there_can_no_longer()}
             mutation={zonesResource.mutations.remove(record.id)}
             queryKey={recordQuery.queryKey}
             leave={() => navigate({ to: '/shipping', ignoreBlocker: true })}
@@ -60,14 +58,14 @@ function ZonePage() {
       <ZoneForm
         values={toZoneForm(record)}
         record={record}
-        submitLabel={t('Lưu thay đổi')}
+        submitLabel={m.save_changes()}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset, opened) =>
           save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toZoneForm(saved))
-              toast.success(t('Đã lưu {name}.', { name: saved.name }))
+              toast.success(m.saved_name({ name: saved.name }))
             },
           })
         }

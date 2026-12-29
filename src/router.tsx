@@ -9,7 +9,7 @@ import { auth } from './lib/auth/auth'
 import { applyRegion } from './lib/region'
 import { errorMessage } from './lib/utils'
 import { routeTree } from './routeTree.gen'
-import { t } from './lib/text'
+import { m } from './lib/text'
 
 export const queryClient = new QueryClient({
   // A failed fetch of a query that already has data leaves that data on screen:
@@ -24,14 +24,10 @@ export const queryClient = new QueryClient({
         // Read by a loader (nothing on screen uses it yet): the route shows its
         // not-found panel, so there's no outdated record to warn about.
         if (query.getObserversCount() === 0) return
-        toast.error(t('Có dữ liệu trên trang này không còn nữa. Nội dung bạn thấy đã cũ.'))
+        toast.error(m.something_on_this_page())
         return
       }
-      toast.error(
-        t('Không làm mới được trang: {error} Nội dung bạn thấy có thể đã cũ.', {
-          error: errorMessage(error),
-        }),
-      )
+      toast.error(m.couldnt_refresh_page({ error: errorMessage(error) }))
     },
   }),
   defaultOptions: {

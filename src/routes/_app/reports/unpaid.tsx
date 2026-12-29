@@ -18,10 +18,10 @@ import type { Unpaid } from '../../../features/reports/model'
 import { ReportTabs } from '../../../features/reports/report-tabs'
 import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { formatCount, formatDate } from '../../../lib/format'
+import { counted, formatCount, formatDate } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const LIST = 'report-unpaid'
 const sortKeys = ['createdAt', 'deliveredAt', 'total', 'owed'] as const
@@ -44,24 +44,26 @@ export const Route = createFileRoute('/_app/reports/unpaid')({
     deferQuery(queryClient, allChannelsQuery)
     await loadQuery(queryClient, unpaidReport.query(query))
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Đơn chưa thu tiền')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.unpaid_orders()) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: UnpaidPage,
 })
 
 const tabs = [
-  { group: undefined, key: 'all', label: t('Tất cả') },
-  { group: 'delivered', key: 'delivered', label: t('Đã giao, chưa thu') },
-  { group: 'week', key: 'week', label: t('Quá 7 ngày') },
-  { group: 'month', key: 'month', label: t('Quá 30 ngày') },
+  { group: undefined, key: 'all', label: m.all() },
+  { group: 'delivered', key: 'delivered', label: m.reports_delivered_not_paid() },
+  { group: 'week', key: 'week', label: m.reports_over_7_days() },
+  { group: 'month', key: 'month', label: m.reports_over_30_days() },
 ] as const
 
 const waiting = (days: number) =>
-  days === 0 ? t('hôm nay') : t('đã {count} ngày', { count: formatCount(days) })
+  days === 0 ? m.reports_today() : m.reports_days({ count: counted(days) })
 
 function delivery({ delivered, deliveredAt }: Unpaid) {
   if (!delivered) return null
-  return deliveredAt ? t('Đã giao {date}', { date: formatDate(deliveredAt) }) : t('Đã giao')
+  return deliveredAt
+    ? m.reports_delivered_date({ date: formatDate(deliveredAt) })
+    : m.reports_delivered()
 }
 
 function UnpaidPage() {
@@ -76,7 +78,7 @@ function UnpaidPage() {
   const columns: Array<ListColumn<Unpaid, (typeof sortKeys)[number]>> = [
     {
       id: 'number',
-      header: t('Đơn hàng // one'),
+      header: m.order(),
       value: ({ number }) => number,
       cell: ({ id, number }) =>
         orders ? (
@@ -91,7 +93,7 @@ function UnpaidPage() {
       ? [
           {
             id: 'customer',
-            header: t('Khách hàng // one'),
+            header: m.customer(),
             phone: 'plain',
             value: ({ customer }: Unpaid) => customer,
             cell: ({ customer }: Unpaid) => customer,
@@ -100,12 +102,12 @@ function UnpaidPage() {
       : []),
     {
       id: 'createdAt',
-      header: t('Ngày đặt'),
+      header: m.ordered_on(),
       sortKey: 'createdAt',
       className: 'whitespace-nowrap',
       value: {
-        [t('Ngày đặt')]: ({ createdAt }) => new Date(createdAt),
-        [t('Số ngày chờ')]: ({ days }) => days,
+        [m.ordered_on()]: ({ createdAt }) => new Date(createdAt),
+        [m.reports_days_waiting()]: ({ days }) => days,
       },
       cell: ({ createdAt, days }) => (
         <>
@@ -116,42 +118,42 @@ function UnpaidPage() {
     },
     {
       id: 'deliveredAt',
-      header: t('Giao hàng'),
+      header: m.delivery(),
       sortKey: 'deliveredAt',
       className: 'whitespace-nowrap',
       value: delivery,
       cell: (row) =>
-        delivery(row) ?? <span className="text-muted-foreground">{t('Chưa giao // yet')}</span>,
+        delivery(row) ?? <span className="text-muted-foreground">{m.reports_not_delivered()}</span>,
     },
     {
       id: 'gateway',
-      header: t('Cách trả'),
+      header: m.reports_ways_to_pay(),
       value: ({ gateway }) => gateway && gatewayName(gateway),
       cell: ({ gateway }) => gateway && gatewayName(gateway),
     },
     {
       id: 'channel',
-      header: t('Kênh bán'),
+      header: m.channel(),
       startsHidden: true,
       value: ({ channel }) => channel,
       cell: ({ channel }) => channel,
     },
-    moneyColumn('total', t('Giá trị đơn'), ({ total }) => total, { sortKey: 'total' }),
-    moneyColumn('paid', t('Đã trả'), ({ paid }) => paid),
-    moneyColumn('owed', t('Còn thiếu'), ({ owed }) => owed, { sortKey: 'owed', phone: 'aside' }),
+    moneyColumn('total', m.reports_order_value(), ({ total }) => total, { sortKey: 'total' }),
+    moneyColumn('paid', m.paid(), ({ paid }) => paid),
+    moneyColumn('owed', m.reports_owed(), ({ owed }) => owed, { sortKey: 'owed', phone: 'aside' }),
   ]
 
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Đơn chưa thu tiền')}
-        description={t('Tính đến bây giờ')}
+        title={m.unpaid_orders()}
+        description={m.reports_as_of_now()}
         actions={
           canExport && (
             <ExportButton
               list={LIST}
               columns={columns}
-              name={t('don-chua-thu')}
+              name={m.filename_unpaid_orders()}
               rows={unpaidReport.export}
             />
           )
@@ -178,15 +180,15 @@ function UnpaidPage() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 [&_[data-slot=field-label]]:sr-only">
             {channels && (channels.items.length > 1 || channelId !== undefined) && (
               <RecordFilter
-                label={t('Kênh bán hàng // one')}
-                emptyLabel={t('Mọi kênh')}
+                label={m.sales_channel()}
+                emptyLabel={m.all_channels()}
                 param="channelId"
                 options={channels.items}
                 value={channelId}
               />
             )}
             <p className="text-sm">
-              {t('Còn thiếu')}{' '}
+              {m.reports_owed()}{' '}
               <strong className="font-semibold tabular-nums">
                 {formatMoney(report.groups[group ?? 'all'].amount)}
               </strong>
@@ -198,14 +200,14 @@ function UnpaidPage() {
       <ListResults
         list={LIST}
         data={report}
-        caption={t('Đơn chưa thu tiền')}
-        noun={t('đơn hàng // noun')}
+        caption={m.unpaid_orders()}
+        noun={m.noun_order}
         columns={columns}
         sort={query}
         empty={
           <EmptyState
-            title={t('Không có đơn nào')}
-            description={t('Không có đơn nào còn thiếu tiền trong nhóm này.')}
+            title={m.reports_no_orders()}
+            description={m.reports_no_order_in_this_group()}
           />
         }
       />

@@ -7,7 +7,7 @@ import { PlusIcon } from '../../components/icons'
 import { useCan } from '../../lib/auth/auth'
 import { allGroupsQuery } from './api'
 import { GroupDialog } from './group-dialog'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 /** Any number of customer groups. A group that's missing can be made on the spot. */
 export function GroupsField({
@@ -29,12 +29,12 @@ export function GroupsField({
         options={groups.items}
         value={value}
         onValueChange={onValueChange}
-        empty={t('Chưa có nhóm nào.')}
+        empty={m.customers_no_groups_yet()}
       />
       {canCreate && (
         <Button className="justify-self-start" onClick={() => setCreating(true)}>
           <PlusIcon />
-          {t('Tạo nhóm')}
+          {m.customers_create_group()}
         </Button>
       )}
       {creating && (

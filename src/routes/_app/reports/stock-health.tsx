@@ -20,11 +20,11 @@ import { ReportTabs } from '../../../features/reports/report-tabs'
 import { usePermissions } from '../../../lib/auth/auth'
 import { allows } from '../../../lib/auth/session'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { formatCount, formatDate } from '../../../lib/format'
+import { counted, formatCount, formatDate } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { StockFilters } from './-components/stock-filters'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const LIST = 'report-stock-health'
 
@@ -56,15 +56,15 @@ export const Route = createFileRoute('/_app/reports/stock-health')({
     deferQuery(queryClient, allCategoriesQuery)
     await loadQuery(queryClient, reportQueryOptions)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Hàng sắp hết và tồn lâu')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.reports_low_and_slow_stock()) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: StockHealthPage,
 })
 
 const explanations = {
-  low: t('Hàng đang bán đã hết, hoặc sẽ hết trong 14 ngày nếu bán đều như 30 ngày qua.'),
-  idle: t('Hàng còn để bán mà 60 ngày qua không ai đặt, và cũng không nhập thêm.'),
-  all: t('Mọi mặt hàng có theo dõi tồn kho, trừ sản phẩm đã lưu trữ.'),
+  low: m.reports_active_products_that_are_out(),
+  idle: m.reports_items_on_hand_that_nobody(),
+  all: m.reports_every_item_with_its_stock(),
 }
 
 function StockHealthPage() {
@@ -79,19 +79,19 @@ function StockHealthPage() {
   // The most money first.
   const largest = { sort: costs ? 'value' : 'onHand', dir: 'desc' } as const
   const tabs = [
-    { group: 'low', label: t('Sắp hết'), order: { sort: 'daysLeft', dir: 'asc' } },
-    { group: 'idle', label: t('Tồn lâu'), order: largest },
-    { group: 'all', label: t('Tất cả'), order: largest },
+    { group: 'low', label: m.reports_running_low(), order: { sort: 'daysLeft', dir: 'asc' } },
+    { group: 'idle', label: m.reports_slow(), order: largest },
+    { group: 'all', label: m.all(), order: largest },
   ] as const
   const columns: Array<ListColumn<StockHealthRow, StockHealthSortKey>> = [
     {
       id: 'name',
-      header: t('Sản phẩm // one'),
+      header: m.product(),
       sortKey: 'name',
       className: 'min-w-40',
       value: {
-        [t('Sản phẩm // one')]: ({ name }) => name,
-        [t('Phân loại')]: ({ variant }) => ownVariant(variant),
+        [m.product()]: ({ name }) => name,
+        [m.option_values()]: ({ variant }) => ownVariant(variant),
         SKU: ({ sku }) => sku,
       },
       cell: (row) => (
@@ -103,23 +103,22 @@ function StockHealthPage() {
         </>
       ),
     },
-    sortedCount('available', t('Có thể bán'), ({ available }) => available, {
+    sortedCount('available', m.available(), ({ available }) => available, {
       cell: ({ available }) => (
         <span className={available <= 0 ? 'text-danger' : undefined}>{formatCount(available)}</span>
       ),
     }),
-    sortedCount('sold', t('Bán 30 ngày qua'), ({ sold }) => sold),
-    sortedCount('daysLeft', t('Đủ bán'), ({ daysLeft }) => daysLeft, {
+    sortedCount('sold', m.reports_sold_in_30_days(), ({ sold }) => sold),
+    sortedCount('daysLeft', m.lasts(), ({ daysLeft }) => daysLeft, {
       sortFirst: 'asc',
       phone: 'aside',
-      value: { [t('Đủ bán (ngày)')]: ({ daysLeft }) => daysLeft },
-      cell: ({ daysLeft }) =>
-        daysLeft === null ? '–' : t('{count} ngày', { count: formatCount(daysLeft) }),
+      value: { [m.reports_lasts_days()]: ({ daysLeft }) => daysLeft },
+      cell: ({ daysLeft }) => (daysLeft === null ? '–' : m.days({ count: counted(daysLeft) })),
     }),
-    sortedCount('incoming', t('Sắp về'), ({ incoming }) => incoming),
+    sortedCount('incoming', m.incoming(), ({ incoming }) => incoming),
     {
       id: 'lastSoldAt',
-      header: t('Đặt gần nhất'),
+      header: m.reports_last_ordered(),
       sortKey: 'lastSoldAt',
       className: 'whitespace-nowrap',
       value: ({ lastSoldAt }) => lastSoldAt && new Date(lastSoldAt),
@@ -127,15 +126,15 @@ function StockHealthPage() {
         lastSoldAt ? (
           formatDate(lastSoldAt)
         ) : (
-          <span className="text-muted-foreground">{t('Chưa ai đặt')}</span>
+          <span className="text-muted-foreground">{m.reports_never_ordered()}</span>
         ),
     },
-    sortedCount('onHand', t('Tồn thực tế'), ({ onHand }) => onHand),
+    sortedCount('onHand', m.in_stock(), ({ onHand }) => onHand),
     ...(costs
       ? [
           moneyColumn<StockHealthRow, StockHealthSortKey>(
             'value',
-            t('Vốn trong kho'),
+            m.reports_cost_of_stock(),
             (row) => row.value,
             { sortKey: 'value' },
           ),
@@ -146,17 +145,19 @@ function StockHealthPage() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Hàng sắp hết và tồn lâu')}
-        description={t('Tính đến bây giờ')}
+        title={m.reports_low_and_slow_stock()}
+        description={m.reports_as_of_now()}
         actions={
           canExport && (
             <ExportButton
               list={LIST}
               columns={columns}
               name={
-                { low: t('hang-sap-het'), idle: t('hang-ton-lau'), all: t('suc-ban-ton-kho') }[
-                  group
-                ]
+                {
+                  low: m.filename_low_stock(),
+                  idle: m.filename_slow_stock(),
+                  all: m.filename_stock_health(),
+                }[group]
               }
               rows={stockHealth.export}
             />
@@ -191,14 +192,12 @@ function StockHealthPage() {
           {value !== null && group !== 'low' && (
             <>
               {' '}
-              {t('Vốn trong kho:')}{' '}
+              {m.reports_cost_of_stock_colon()}{' '}
               <strong className="font-semibold text-foreground tabular-nums">
                 {formatMoney(value)}
               </strong>
               {Boolean(unknownCost) &&
-                t(', chưa kể {count} mặt hàng thiếu giá vốn', {
-                  count: formatCount(unknownCost ?? 0),
-                })}
+                m.reports_without_items({ count: counted(unknownCost ?? 0) })}
               .
             </>
           )}
@@ -207,16 +206,11 @@ function StockHealthPage() {
       <ListResults
         list={LIST}
         data={report}
-        caption={t('Hàng sắp hết và tồn lâu')}
-        noun={t('mặt hàng // noun')}
+        caption={m.reports_low_and_slow_stock()}
+        noun={m.noun_item}
         columns={columns}
         sort={{ sort, dir }}
-        empty={
-          <EmptyState
-            title={t('Không có mặt hàng nào')}
-            description={t('Không có mặt hàng nào trong nhóm này với bộ lọc đang chọn.')}
-          />
-        }
+        empty={<EmptyState title={m.no_items()} description={m.reports_no_items_in_this_group()} />}
       />
     </div>
   )

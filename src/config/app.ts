@@ -1,4 +1,4 @@
-import { language, t } from '../lib/text'
+import { language, m } from '../lib/text'
 
 /**
  * App-wide settings. Renaming the app starts here; the sidebar and the home page are in
@@ -6,10 +6,8 @@ import { language, t } from '../lib/text'
  */
 export const appConfig = {
   get name() {
-    return t('Quản trị cửa hàng')
+    return m.shop_admin()
   },
-  /** Prefix for every localStorage key the app writes, so two apps on one origin don't collide. */
-  storagePrefix: 'shop-admin',
   /** Of the words that the browser writes itself. How numbers look depends on the shop's country: `src/lib/region.ts`. */
   get locale() {
     return { vi: 'vi-VN', en: 'en-GB' }[language]

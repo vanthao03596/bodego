@@ -9,7 +9,7 @@ import { pageTitle } from '../../../config/app'
 import { allRolesQuery, rolesResource } from '../../../features/roles/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { RoleForm } from './-components/role-form'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/roles_/new')({
   /** A role to start from. */
@@ -17,7 +17,7 @@ export const Route = createFileRoute('/_app/roles_/new')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allRolesQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Thêm vai trò'), t('Vai trò')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.roles_add_role(), m.roles()) }] }),
   pendingComponent: () => <RecordPending className="max-w-short" />,
   component: NewRolePage,
 })
@@ -34,19 +34,19 @@ function NewRolePage() {
   return (
     <div className="max-w-short space-y-page">
       <RecordHeader
-        back={<BackLink to="/roles">{t('Tất cả vai trò')}</BackLink>}
-        title={t('Thêm vai trò')}
-        description={original && t('Bắt đầu với các quyền của {name}.', { name: original.name })}
+        back={<BackLink to="/roles">{m.all_roles()}</BackLink>}
+        title={m.roles_add_role()}
+        description={original && m.roles_starts_with_permissions_of({ name: original.name })}
       />
       <RoleForm
         values={{ name: '', description: '', permissions: original?.permissions ?? [] }}
-        submitLabel={t('Tạo vai trò')}
+        submitLabel={m.roles_create_role()}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (saved) => {
-              toast.success(t('Đã tạo {name}.', { name: saved.name }))
+              toast.success(m.created_name({ name: saved.name }))
               await navigate({
                 to: '/roles/$roleId',
                 params: { roleId: saved.id },

@@ -2,7 +2,7 @@ import { Badge } from '../../components/ui'
 import type { BadgeTone } from '../../components/ui'
 import { deliveryBadge, financialBadge, fulfillmentBadge, returnBadge } from './model'
 import type { OrderRow } from './model'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 const show = ([label, tone]: readonly [string, BadgeTone]) => <Badge tone={tone}>{label}</Badge>
 
@@ -20,7 +20,7 @@ export function OrderStatus({ order }: { order: OrderRow }) {
   return (
     <span className="flex flex-wrap gap-1">
       {order.cancelledAt ? (
-        <Badge tone="red">{t('Đã hủy')}</Badge>
+        <Badge tone="red">{m.cancelled()}</Badge>
       ) : (
         <>
           <FinancialBadge status={order.financialStatus} />

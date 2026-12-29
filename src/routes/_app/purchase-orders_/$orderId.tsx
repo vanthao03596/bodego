@@ -26,14 +26,14 @@ import { activeSuppliersQuery } from '../../../features/suppliers/api'
 import { paymentTermsLabels } from '../../../features/suppliers/model'
 import { useCan } from '../../../lib/auth/auth'
 import { withSeen } from '../../../lib/crud/seen'
-import { formatCount, formatDateTime, formatDayLong, taxName } from '../../../lib/format'
+import { counted, formatCount, formatDateTime, formatDayLong, taxName } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { percentText } from '../../../lib/numbers'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
 import { DetailsDialog } from './-components/details-dialog'
 import { PurchaseOrderForm } from './-components/purchase-order-form'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/purchase-orders_/$orderId')({
   params: idParam('orderId'),
@@ -48,20 +48,22 @@ export const Route = createFileRoute('/_app/purchase-orders_/$orderId')({
     return order
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.name ?? t('Đơn nhập'), t('Đơn nhập hàng')) }],
+    meta: [{ title: pageTitle(loaderData?.name ?? m.purchase_order(), m.purchase_orders()) }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy đơn nhập')}
-      description={t('Không có đơn nhập nào với mã này. Có thể nó đã bị xóa.')}
-      action={<ButtonLink to="/purchase-orders">{t('Tất cả đơn nhập')}</ButtonLink>}
+      title={m.purchase_orders_purchase_order_not_found()}
+      description={m.purchase_orders_theres_no_purchase_order()}
+      action={
+        <ButtonLink to="/purchase-orders">{m.purchase_orders_all_purchase_orders()}</ButtonLink>
+      }
     />
   ),
   component: PurchaseOrderPage,
 })
 
-const back = <BackLink to="/purchase-orders">{t('Tất cả đơn nhập')}</BackLink>
+const back = <BackLink to="/purchase-orders">{m.purchase_orders_all_purchase_orders()}</BackLink>
 
 function PurchaseOrderPage() {
   const { recordQuery } = Route.useRouteContext()
@@ -87,12 +89,12 @@ function DraftPage({ order }: { order: PurchaseOrder }) {
         back={back}
         title={order.name}
         badges={<StatusBadge order={order} />}
-        description={t('Chưa đặt nên chưa tính là hàng đang về.')}
+        description={m.purchase_orders_not_ordered_yet()}
         actions={
           <DeleteButton
             needs="purchases.edit"
             name={order.name}
-            description={t('Bản nháp này sẽ mất. Không thể hoàn tác thao tác này.')}
+            description={m.this_draft_will_be_lost()}
             mutation={purchaseOrdersResource.mutations.remove(order.id)}
             queryKey={recordQuery.queryKey}
             leave={() => navigate({ to: '/purchase-orders', ignoreBlocker: true })}
@@ -111,8 +113,8 @@ function DraftPage({ order }: { order: PurchaseOrder }) {
               reset(toPurchaseForm(saved))
               toast.success(
                 changes.place
-                  ? t('Đã đặt {name}.', { name: saved.name })
-                  : t('Đã lưu nháp {name}.', { name: saved.name }),
+                  ? m.purchase_orders_ordered_name({ name: saved.name })
+                  : m.purchase_orders_saved_draft({ name: saved.name }),
               )
             },
           })
@@ -128,7 +130,7 @@ const lineName = ({ productTitle, variantTitle }: PurchaseLine) =>
 const columns: Array<Column<PurchaseLine>> = [
   {
     id: 'product',
-    header: t('Sản phẩm // one'),
+    header: m.product(),
     cell: (line) => (
       <>
         {line.productId === null ? (
@@ -143,29 +145,37 @@ const columns: Array<Column<PurchaseLine>> = [
           </Link>
         )}
         <span className="block text-xs text-muted-foreground">
-          {[line.sku, line.supplierSku && t('NCC: {code}', { code: line.supplierSku })]
+          {[
+            line.sku,
+            line.supplierSku && m.purchase_orders_suppliers_code({ code: line.supplierSku }),
+          ]
             .filter(Boolean)
             .join(', ')}
         </span>
       </>
     ),
   },
-  { id: 'quantity', header: t('Đặt'), align: 'right', cell: (line) => formatCount(line.quantity) },
+  {
+    id: 'quantity',
+    header: m.purchase_orders_ordered(),
+    align: 'right',
+    cell: (line) => formatCount(line.quantity),
+  },
   {
     id: 'received',
-    header: t('Đã nhận'),
+    header: m.received(),
     align: 'right',
     cell: ({ received, rejected, cancelled }) => (
       <>
         {formatCount(received)}
         {rejected > 0 && (
           <span className="block text-xs text-danger">
-            {t('từ chối {count}', { count: formatCount(rejected) })}
+            {m.rejected({ count: counted(rejected) })}
           </span>
         )}
         {cancelled > 0 && (
           <span className="block text-xs text-muted-foreground">
-            {t('hủy {count}', { count: formatCount(cancelled) })}
+            {m.count_cancelled({ count: counted(cancelled) })}
           </span>
         )}
       </>
@@ -173,7 +183,7 @@ const columns: Array<Column<PurchaseLine>> = [
   },
   {
     id: 'unitCost',
-    header: t('Giá nhập'),
+    header: m.purchase_orders_purchase_price(),
     align: 'right',
     cell: ({ unitCost, taxRateBps }) => (
       <>
@@ -188,13 +198,13 @@ const columns: Array<Column<PurchaseLine>> = [
   },
   {
     id: 'landedUnitCost',
-    header: t('Giá vốn nhập'),
+    header: m.purchase_orders_landed_cost(),
     align: 'right',
     cell: ({ landedUnitCost }) => formatMoney(landedUnitCost),
   },
   {
     id: 'subtotal',
-    header: t('Thành tiền'),
+    header: m.purchase_orders_line_total(),
     align: 'right',
     cell: ({ subtotal }) => formatMoney(subtotal),
   },
@@ -212,12 +222,12 @@ function OrderedPage({ order }: { order: PurchaseOrder }) {
         back={back}
         title={order.name}
         badges={<StatusBadge order={order} />}
-        description={t('Từ {supplier} về {to}', { supplier: order.supplier, to: order.to })}
+        description={m.purchase_orders_from_to({ supplier: order.supplier, to: order.to })}
         actions={
           <>
             {canEdit && (
               <ButtonLink to="/purchase-orders/new" search={{ from: order.id }}>
-                {t('Đặt lại')}
+                {m.purchase_orders_order_again()}
               </ButtonLink>
             )}
             {transferId !== null &&
@@ -228,11 +238,11 @@ function OrderedPage({ order }: { order: PurchaseOrder }) {
                   search={{ receive: true }}
                   variant="primary"
                 >
-                  {t('Nhận hàng')}
+                  {m.receive()}
                 </ButtonLink>
               ) : (
                 <ButtonLink to="/transfers/$transferId" params={{ transferId }}>
-                  {t('Xem phiếu nhận hàng')}
+                  {m.purchase_orders_see_transfer()}
                 </ButtonLink>
               ))}
           </>
@@ -241,7 +251,7 @@ function OrderedPage({ order }: { order: PurchaseOrder }) {
       <div className="grid items-start gap-page lg:grid-cols-aside">
         <div className="min-w-0 space-y-page">
           <DataTable
-            caption={t('Sản phẩm')}
+            caption={m.products()}
             columns={columns}
             rows={order.lines}
             rowKey={(line) => line.id}
@@ -250,11 +260,11 @@ function OrderedPage({ order }: { order: PurchaseOrder }) {
         </div>
         <Card>
           <CardHeader
-            title={t('Đơn nhập')}
+            title={m.purchase_order()}
             actions={
               canEdit && (
                 <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
-                  {t('Sửa')}
+                  {m.edit()}
                 </Button>
               )
             }
@@ -270,7 +280,7 @@ function OrderedPage({ order }: { order: PurchaseOrder }) {
 function Details({ order }: { order: PurchaseOrder }) {
   const rows = [
     [
-      t('Nhà cung cấp // one'),
+      m.supplier(),
       <AreaLink
         key="supplier"
         needs="purchases.view"
@@ -280,19 +290,22 @@ function Details({ order }: { order: PurchaseOrder }) {
         {order.supplier}
       </AreaLink>,
     ],
-    [t('Nhập về'), order.to],
-    [t('Ngày dự kiến'), order.expectedOn && formatDayLong(order.expectedOn)],
-    [t('Hạn thanh toán'), order.paymentTerms && paymentTermsLabels[order.paymentTerms]],
-    [t('Mã tham chiếu'), order.reference],
-    [t('Ghi chú'), order.note],
+    [m.deliver_to(), order.to],
+    [m.expected_date(), order.expectedOn && formatDayLong(order.expectedOn)],
+    [m.payment_terms(), order.paymentTerms && paymentTermsLabels[order.paymentTerms]],
+    [m.reference(), order.reference],
+    [m.note(), order.note],
     [
       taxName(),
-      [order.taxIncluded && t('Đã gồm trong giá nhập'), order.taxInCost && t('Tính vào giá vốn')]
+      [
+        order.taxIncluded && m.purchase_orders_included_in_purchase_prices(),
+        order.taxInCost && m.purchase_orders_added_to_cost(),
+      ]
         .filter(Boolean)
         .join('. '),
     ],
-    [t('Đặt lúc'), order.orderedAt && formatDateTime(order.orderedAt)],
-    [t('Người tạo'), order.actor],
+    [m.purchase_orders_ordered_on(), order.orderedAt && formatDateTime(order.orderedAt)],
+    [m.purchase_orders_created_by(), order.actor],
   ] as const
   return (
     <dl className="grid gap-3 px-card pt-3 pb-card text-sm">
@@ -311,10 +324,10 @@ function Details({ order }: { order: PurchaseOrder }) {
 function TotalsCard({ order }: { order: PurchaseOrder }) {
   return (
     <Card>
-      <CardHeader title={t('Tổng tiền')} />
+      <CardHeader title={m.purchase_orders_grand_total()} />
       <Rows>
         <Row
-          label={t('Tiền hàng ({count} món)', { count: formatCount(order.quantity) })}
+          label={m.purchase_orders_goods_items({ count: counted(order.quantity) })}
           value={formatMoney(order.goods)}
         />
         {!order.taxIncluded && <Row label={taxName()} value={formatMoney(order.tax)} />}
@@ -325,9 +338,12 @@ function TotalsCard({ order }: { order: PurchaseOrder }) {
             value={formatMoney(kind === 'discount' ? -amount : amount)}
           />
         ))}
-        <Row label={t('Tổng cộng')} value={formatMoney(order.total)} strong className="text-base" />
+        <Row label={m.total()} value={formatMoney(order.total)} strong className="text-base" />
         {order.taxIncluded && order.tax > 0 && (
-          <Row label={t('Trong đó {tax}', { tax: taxName() })} value={formatMoney(order.tax)} />
+          <Row
+            label={m.purchase_orders_includes_tax({ tax: taxName() })}
+            value={formatMoney(order.tax)}
+          />
         )}
       </Rows>
     </Card>

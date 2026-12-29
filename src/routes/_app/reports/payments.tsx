@@ -27,7 +27,7 @@ import { createListSearch } from '../../../lib/crud/list-search'
 import { formatCount, formatDateTime, formatDayShort, taxName } from '../../../lib/format'
 import { amountCell, formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: ['at', 'amount'],
@@ -51,7 +51,7 @@ export const Route = createFileRoute('/_app/reports/payments')({
     if (query.by === 'entry') await loadQuery(queryClient, paymentList.query(query))
     else await loadQuery(queryClient, paymentReport.query(query))
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Tiền đã thu')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.payments_received()) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: PaymentsPage,
 })
@@ -77,10 +77,10 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Tiền đã thu')}
+        title={m.payments_received()}
         description={
           previousFrom && previousTo
-            ? t('{days}, so với {before}', {
+            ? m.compared_with({
                 days: daysText(from, to),
                 before: daysText(previousFrom, previousTo),
               })
@@ -96,7 +96,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
             selected={by !== 'gateway' && by !== 'entry'}
             resetScroll={false}
           >
-            {t('Thời gian')}
+            {m.reports_time()}
           </ViewLink>
           <ViewLink
             to="."
@@ -104,7 +104,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
             selected={by === 'gateway'}
             resetScroll={false}
           >
-            {t('Hình thức thanh toán')}
+            {m.reports_way_to_pay()}
           </ViewLink>
           <ViewLink
             to="."
@@ -112,14 +112,14 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
             selected={by === 'entry'}
             resetScroll={false}
           >
-            {t('Từng lần thu, hoàn')}
+            {m.reports_each_payment_and_refund()}
           </ViewLink>
         </ReportTabs>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <PeriodPicker shown={shown} comparable={by !== 'entry'}>
             <SelectFilter
-              label={t('Hình thức thanh toán')}
-              emptyLabel={t('Mọi hình thức')}
+              label={m.reports_way_to_pay()}
+              emptyLabel={m.reports_all_ways_to_pay()}
               param="gateway"
               options={gateway && !known.includes(gateway) ? [...known, gateway] : known}
               labels={gateway ? { ...labels, [gateway]: gatewayName(gateway) } : labels}
@@ -131,20 +131,14 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
       </div>
       {children}
       <p className="max-w-prose text-sm text-muted-foreground">
-        {t(
-          'Tính theo ngày tiền được ghi nhận trên đơn, không phải ngày đặt. Số này là tiền khách trả, đã gồm {tax} và phí giao, nên không bằng doanh thu thuần.',
-          { tax: taxName() },
-        )}
+        {m.reports_by_day_money_was_recorded({ tax: taxName() })}
       </p>
     </div>
   )
 }
 
 const nothing = (
-  <EmptyState
-    title={t('Chưa có khoản thu nào')}
-    description={t('Không có lần thu hay hoàn tiền nào trong thời gian này với bộ lọc đang chọn.')}
-  />
+  <EmptyState title={m.reports_no_payments_yet()} description={m.reports_no_payment_or_refund()} />
 )
 
 function Sums({ by }: { by: SalesUnit | 'gateway' }) {
@@ -171,7 +165,7 @@ function Sums({ by }: { by: SalesUnit | 'gateway' }) {
   const columns: Array<ListColumn<PaymentRow, never>> = [
     {
       id: 'name',
-      header: by === 'gateway' ? t('Hình thức') : subjectHeaders[by],
+      header: by === 'gateway' ? m.paid_by() : subjectHeaders[by],
       className: 'min-w-32',
       value: (row) => rowName(by, row),
       cell: (row) => {
@@ -181,16 +175,18 @@ function Sums({ by }: { by: SalesUnit | 'gateway' }) {
     },
     {
       id: 'payments',
-      header: t('Số lần'),
+      header: m.reports_times(),
       align: 'right',
       value: ({ payments }) => payments,
       cell: ({ payments }) => formatCount(payments),
     },
-    moneyColumn('collected', t('Đã thu'), ({ collected }) => collected),
-    moneyColumn('refunded', t('Đã hoàn'), ({ refunded }) => minus(refunded)),
-    moneyColumn('net', t('Thực thu'), ({ net }) => net, { phone: 'aside' }),
-    moneyColumn('previousNet', t('So kỳ trước'), ({ previousNet }) => previousNet, {
-      value: { [t('Thực thu kỳ trước')]: ({ previousNet }) => amountCell(previousNet) },
+    moneyColumn('collected', m.reports_received(), ({ collected }) => collected),
+    moneyColumn('refunded', m.refunded(), ({ refunded }) => minus(refunded)),
+    moneyColumn('net', m.reports_net_received(), ({ net }) => net, { phone: 'aside' }),
+    moneyColumn('previousNet', m.reports_change(), ({ previousNet }) => previousNet, {
+      value: {
+        [m.reports_net_received_in_period_before()]: ({ previousNet }) => amountCell(previousNet),
+      },
       cell: ({ net, previousNet }) => <Change current={net} previous={previousNet} />,
     }),
     // Which ways there are depends on the period.
@@ -213,7 +209,7 @@ function Sums({ by }: { by: SalesUnit | 'gateway' }) {
         <ExportButton
           list={list}
           columns={columns}
-          name={t('tien-da-thu')}
+          name={m.filename_payments_received()}
           rows={paymentReport.export}
         />
       }
@@ -223,8 +219,7 @@ function Sums({ by }: { by: SalesUnit | 'gateway' }) {
       <ListResults
         list={list}
         data={report}
-        caption={t('Tiền đã thu')}
-        noun=""
+        caption={m.payments_received()}
         columns={columns}
         sort={{ sort: 'at', dir: 'asc' }}
         summary={{ ...totals, id: TOTAL, from: null, to: null, gateway: null }}
@@ -236,7 +231,7 @@ function Sums({ by }: { by: SalesUnit | 'gateway' }) {
 }
 
 function rowName(by: SalesUnit | 'gateway', { id, from, to }: PaymentRow) {
-  if (id === TOTAL) return t('Tổng cộng')
+  if (id === TOTAL) return m.total()
   if (by === 'gateway') return gatewayName(id)
   return stepName(by, from ?? '', to ?? '')
 }
@@ -249,15 +244,15 @@ interface PaymentChartProps {
 
 function PaymentChart({ by, report, entriesOf }: PaymentChartProps) {
   const { compare } = Route.useSearch()
-  const title = t('Thực thu theo {unit}', { unit: subjectHeaders[by].toLowerCase() })
+  const title = m.reports_net_received_by({ unit: subjectHeaders[by].toLowerCase() })
   return (
     <Card>
       <CardHeader title={title} actions={<UnitSegments />} />
       <ColumnChart
         title={title}
         series={{
-          value: t('Kỳ này'),
-          previous: compare === 'year' ? t('Năm trước') : t('Kỳ trước'),
+          value: m.this_period(),
+          previous: compare === 'year' ? m.last_year() : m.previous_period(),
         }}
         data={report.items.map((row) => ({
           key: row.id,
@@ -282,7 +277,7 @@ function Entries() {
   const columns: Array<ListColumn<Payment, 'at' | 'amount'>> = [
     {
       id: 'number',
-      header: t('Đơn hàng // one'),
+      header: m.order(),
       value: ({ number }) => number,
       cell: ({ id, number, orderId }) =>
         id !== 0 && can('orders.view') ? (
@@ -295,7 +290,7 @@ function Entries() {
     },
     {
       id: 'at',
-      header: t('Lúc'),
+      header: m.when(),
       phone: 'plain',
       sortKey: 'at',
       sortFirst: 'desc',
@@ -305,26 +300,26 @@ function Entries() {
     },
     {
       id: 'kind',
-      header: t('Loại'),
+      header: m.type(),
       phone: 'plain',
-      value: ({ amount }) => (amount < 0 ? t('Hoàn') : t('Thu')),
-      cell: ({ id, amount }) => id !== 0 && (amount < 0 ? t('Hoàn') : t('Thu')),
+      value: ({ amount }) => (amount < 0 ? m.reports_refund() : m.reports_payment()),
+      cell: ({ id, amount }) => id !== 0 && (amount < 0 ? m.reports_refund() : m.reports_payment()),
     },
     {
       id: 'gateway',
-      header: t('Hình thức'),
+      header: m.paid_by(),
       phone: 'plain',
       value: ({ gateway }) => gatewayName(gateway),
       cell: ({ gateway }) => gatewayName(gateway),
     },
     {
       id: 'reference',
-      header: t('Mã giao dịch'),
+      header: m.reports_transaction_number(),
       startsHidden: true,
       value: ({ reference }) => reference,
       cell: ({ reference }) => reference,
     },
-    moneyColumn('amount', t('Số tiền'), ({ amount }) => amount, {
+    moneyColumn('amount', m.amount(), ({ amount }) => amount, {
       sortKey: 'amount',
       phone: 'aside',
     }),
@@ -336,7 +331,7 @@ function Entries() {
         <ExportButton
           list={list}
           columns={columns}
-          name={t('thu-hoan')}
+          name={m.filename_payments_and_refunds()}
           rows={paymentList.export}
         />
       }
@@ -345,15 +340,15 @@ function Entries() {
       <ListResults
         list={list}
         data={payments}
-        caption={t('Từng lần thu, hoàn')}
-        noun={t('lần thu, hoàn // noun')}
+        caption={m.reports_each_payment_and_refund()}
+        noun={m.noun_payment_or_refund}
         columns={columns}
         sort={query}
         summary={{
           id: 0,
           at: '',
           orderId: 0,
-          number: t('Tổng cộng'),
+          number: m.total(),
           gateway: '',
           reference: null,
           amount: payments.amount,

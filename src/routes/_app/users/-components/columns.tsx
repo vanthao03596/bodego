@@ -5,12 +5,12 @@ import { userStatusLabels } from '../../../../features/users/model'
 import type { User, UserSortKey } from '../../../../features/users/model'
 import { createdColumn } from '../../../../components/list'
 import type { ListColumn } from '../../../../components/list'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<User, UserSortKey>> = [
   {
     id: 'name',
-    header: t('Tên'),
+    header: m.name(),
     sortKey: 'name',
     value: ({ name }) => name,
     cell: (user) => (
@@ -34,16 +34,16 @@ export const columns: Array<ListColumn<User, UserSortKey>> = [
   {
     id: 'role',
     phone: 'plain',
-    header: t('Vai trò // one'),
+    header: m.role(),
     value: ({ role }) => role,
     cell: (user) => <RoleBadge role={user.role} admin={user.admin} />,
   },
   {
     id: 'status',
     phone: 'plain',
-    header: t('Trạng thái'),
+    header: m.status(),
     value: ({ status }) => userStatusLabels[status],
     cell: (user) => <UserStatusBadge status={user.status} />,
   },
-  createdColumn(t('Ngày tạo')),
+  createdColumn(m.created()),
 ]

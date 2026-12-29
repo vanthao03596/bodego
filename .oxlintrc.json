@@ -12,6 +12,17 @@
   "categories": { "correctness": "error" },
   "rules": {
     "react/rules-of-hooks": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["**/paraglide/*"],
+            "message": "Use src/lib/text.ts, which finds the language first."
+          }
+        ]
+      }
+    ],
     "typescript/no-explicit-any": "error",
     "typescript/no-unnecessary-type-assertion": "error",
     // Async event handlers and callbacks like `onSuccess` are fine: nobody uses what they return.
@@ -57,11 +68,19 @@
                   "@ui-sdk/react/toast"
                 ],
                 "message": "Use the wrapper in src/components."
+              },
+              {
+                "group": ["**/paraglide/*"],
+                "message": "Use src/lib/text.ts, which finds the language first."
               }
             ]
           }
         ]
       }
+    },
+    {
+      "files": ["src/lib/text.ts"],
+      "rules": { "no-restricted-imports": "off" }
     },
     {
       // Wrappers for `createLink`: the content comes in through the spread props.

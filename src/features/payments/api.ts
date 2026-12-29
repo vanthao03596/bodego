@@ -5,7 +5,7 @@ import { http } from '../../lib/api/http'
 import { isOutdated } from '../../lib/crud/seen'
 import { shopRegion } from '../../lib/region'
 import { bankName } from './banks'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 const paymentSettingsSchema = z.object({
   cod: z.boolean(),
@@ -33,23 +33,23 @@ export const paymentFormSchema = z
     bankBin: z.string(),
     bankAccount: z.string().transform((text) => text.replaceAll(/[\s.-]/g, '')),
     bankHolder: z.string().trim(),
-    transferGuide: z.string().trim().max(1000, t('Nhập tối đa 1000 ký tự.')),
+    transferGuide: z.string().trim().max(1000, m.payments_enter_up_to_1000_characters()),
   })
   .superRefine((form, context) => {
     const wrong = (field: keyof typeof form, message: string) =>
       context.addIssue({ code: 'custom', path: [field], message })
     if (!/^[0-9A-Za-z]{0,19}$/.test(form.bankAccount)) {
-      wrong('bankAccount', t('Chỉ nhập chữ số hoặc chữ không dấu, tối đa 19 ký tự.'))
+      wrong('bankAccount', m.payments_only_digits_and_letters_without())
     }
     if (!form.bankTransfer) return
     if (!hasVietQR()) {
       if (form.transferGuide === '') {
-        wrong('transferGuide', t('Viết cho khách biết chuyển tiền vào đâu.'))
+        wrong('transferGuide', m.payments_tell_customers_where_to_send())
       }
       return
     }
-    if (form.bankBin === '') wrong('bankBin', t('Chọn ngân hàng nhận tiền.'))
-    if (form.bankAccount === '') wrong('bankAccount', t('Nhập số tài khoản nhận tiền.'))
+    if (form.bankBin === '') wrong('bankBin', m.payments_choose_receiving_bank())
+    if (form.bankAccount === '') wrong('bankAccount', m.payments_enter_receiving_account_number())
   })
 
 export const toPaymentForm = ({ bankName: _name, ...settings }: PaymentSettings) => settings

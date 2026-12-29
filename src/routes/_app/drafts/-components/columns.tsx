@@ -4,21 +4,21 @@ import { amountCell, formatMoney } from '../../../../lib/money'
 import { formatPhone } from '../../../../lib/phone'
 import type { DraftSortKey, SavedDraftRow } from '../../../../features/orders/model'
 import type { ListColumn } from '../../../../components/list'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<SavedDraftRow, DraftSortKey>> = [
   {
     id: 'customer',
-    header: t('Khách hàng // one'),
+    header: m.customer(),
     sortKey: 'customer',
     value: {
-      [t('Khách hàng // one')]: ({ customer }) => formatPhone(customer),
-      [t('Liên hệ')]: ({ contact }) => contact && formatPhone(contact),
+      [m.customer()]: ({ customer }) => formatPhone(customer),
+      [m.contact()]: ({ contact }) => contact && formatPhone(contact),
     },
     cell: ({ id, customer, contact }) => (
       <>
         <RowLink to="/orders/new" search={{ draft: id }}>
-          {formatPhone(customer) || t('Chưa có tên')}
+          {formatPhone(customer) || m.drafts_no_name_yet()}
         </RowLink>
         {contact && contact !== customer && (
           <span className="block text-muted-foreground">{formatPhone(contact)}</span>
@@ -28,14 +28,14 @@ export const columns: Array<ListColumn<SavedDraftRow, DraftSortKey>> = [
   },
   {
     id: 'channel',
-    header: t('Kênh'),
+    header: m.channel_short(),
     value: ({ channel }) => channel,
     cell: ({ channel }) => channel,
   },
   {
     id: 'updatedAt',
     phone: 'plain',
-    header: t('Sửa lần cuối'),
+    header: m.drafts_last_changed(),
     sortKey: 'updatedAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-muted-foreground',
@@ -44,7 +44,7 @@ export const columns: Array<ListColumn<SavedDraftRow, DraftSortKey>> = [
   },
   {
     id: 'items',
-    header: t('Số lượng'),
+    header: m.quantity(),
     align: 'right',
     value: ({ itemCount }) => itemCount,
     cell: (row) => formatCount(row.itemCount),
@@ -52,7 +52,7 @@ export const columns: Array<ListColumn<SavedDraftRow, DraftSortKey>> = [
   {
     id: 'subtotal',
     phone: 'aside',
-    header: t('Tạm tính'),
+    header: m.subtotal(),
     sortKey: 'subtotal',
     sortFirst: 'desc',
     align: 'right',

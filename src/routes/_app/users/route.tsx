@@ -12,7 +12,7 @@ import { allRolesQuery } from '../../../features/roles/api'
 import { usersResource } from '../../../features/users/api'
 import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const usersSearch = createListSearch({
   sortKeys: userSortKeys,
@@ -27,7 +27,7 @@ export const Route = createFileRoute('/_app/users')({
   validateSearch: usersSearch.schema,
   search: { middlewares: [stripSearchParams({ ...usersSearch.defaults, status: [] })] },
   loader: ({ context }) => deferQuery(context.queryClient, allRolesQuery),
-  head: () => ({ meta: [{ title: pageTitle(t('Nhân viên')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.staff()) }] }),
   component: UsersLayout,
 })
 
@@ -35,11 +35,9 @@ function UsersLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Nhân viên')}
-        description={t(
-          'Những người đăng nhập được vào đây. Mỗi người có một vai trò, và vai trò quyết định họ làm được gì.',
-        )}
-        actions={<AddLink to="/users/new">{t('Thêm nhân viên')}</AddLink>}
+        title={m.staff()}
+        description={m.users_everyone_who_can_sign()}
+        actions={<AddLink to="/users/new">{m.users_add_staff_member()}</AddLink>}
       />
       <Toolbar />
       <Outlet />
@@ -54,19 +52,19 @@ function Toolbar() {
     <ListToolbar
       list="users"
       columns={columns}
-      file={{ name: t('nhan-vien'), rows: usersResource.api.export }}
-      placeholder={t('Tên hoặc email')}
+      file={{ name: m.filename_staff(), rows: usersResource.api.export }}
+      placeholder={m.users_name_or_email()}
       filters={[roleId, status]}
     >
       <RecordFilter
-        label={t('Vai trò // one')}
-        emptyLabel={t('Tất cả vai trò')}
+        label={m.role()}
+        emptyLabel={m.all_roles()}
         param="roleId"
         options={roles?.items ?? []}
         value={roleId}
       />
       <FilterChips
-        label={t('Trạng thái')}
+        label={m.status()}
         param="status"
         options={userStatuses}
         labels={userStatusLabels}

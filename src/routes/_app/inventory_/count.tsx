@@ -26,10 +26,10 @@ import { variantName } from '../../../features/products/model'
 import type { Page } from '../../../lib/api/types'
 import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { formatCount, parseCount, tidyCount } from '../../../lib/format'
+import { counted, formatCount, parseCount, tidyCount } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
 import { useIsPhone } from '../../../lib/use-is-phone'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: inventorySortKeys,
@@ -46,7 +46,7 @@ export const Route = createFileRoute('/_app/inventory_/count')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
   loader: ({ context }) => loadQuery(context.queryClient, allLocationsQuery),
-  head: () => ({ meta: [{ title: pageTitle(t('Kiểm kho')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.stock_count()) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: CountPage,
 })
@@ -66,15 +66,15 @@ function CountPage() {
   return (
     <div className="space-y-page">
       <RecordHeader
-        back={<BackLink to="/inventory">{t('Tồn kho')}</BackLink>}
-        title={t('Kiểm kho')}
-        description={t('Nhập số đếm được ở kho. Ô để trống giữ nguyên tồn.')}
+        back={<BackLink to="/inventory">{m.inventory()}</BackLink>}
+        title={m.stock_count()}
+        description={m.inventory_enter_what_you_counted()}
       />
       {location ? (
         <>
-          <ListToolbar placeholder={t('Sản phẩm hoặc SKU')}>
+          <ListToolbar placeholder={m.product_or_sku()}>
             <SelectField
-              label={t('Địa điểm // one')}
+              label={m.location()}
               options={locations.items.map(({ id, name: label }) => ({ value: String(id), label }))}
               value={String(location.id)}
               onValueChange={(id) =>
@@ -90,9 +90,9 @@ function CountPage() {
         </>
       ) : (
         <EmptyState
-          title={t('Chưa có địa điểm nào')}
-          description={t('Thêm một địa điểm để có nơi chứa hàng.')}
-          action={<ButtonLink to="/locations">{t('Địa điểm')}</ButtonLink>}
+          title={m.inventory_no_locations_yet()}
+          description={m.inventory_add_location_to_have_somewhere()}
+          action={<ButtonLink to="/locations">{m.locations()}</ButtonLink>}
         />
       )}
     </div>
@@ -105,7 +105,7 @@ interface Count {
 }
 
 const countError = (text: string) =>
-  text === '' || parseCount(text) <= 1_000_000 ? undefined : t('Nhập từ 0 đến 1.000.000.')
+  text === '' || parseCount(text) <= 1_000_000 ? undefined : m.inventory_enter_0_to_1000000()
 
 function Counts({ locationId }: { locationId: number }) {
   const params = Route.useSearch()
@@ -152,7 +152,7 @@ function Counts({ locationId }: { locationId: number }) {
           setKey(crypto.randomUUID())
           const saved = changed.length - left.length
           if (saved > 0)
-            toast.success(t('Đã cập nhật tồn của {count} mặt hàng.', { count: formatCount(saved) }))
+            toast.success(m.inventory_updated_stock_of_items({ count: counted(saved) }))
         },
       },
     )
@@ -163,7 +163,7 @@ function Counts({ locationId }: { locationId: number }) {
     <div className="space-y-4">
       {refused.length > 0 && (
         <div role="alert" className="text-sm text-danger">
-          <p>{t('Chưa cập nhật được {count} mặt hàng:', { count: formatCount(refused.length) })}</p>
+          <p>{m.inventory_items_not_updated({ count: counted(refused.length) })}</p>
           <ul className="list-disc pl-5">
             {refused.map((count) => (
               <li key={count.row.id}>
@@ -174,10 +174,7 @@ function Counts({ locationId }: { locationId: number }) {
         </div>
       )}
       {data.items.length === 0 ? (
-        <EmptyState
-          title={t('Không có mặt hàng nào')}
-          description={t('Không có kết quả nào khớp với từ khóa.')}
-        />
+        <EmptyState title={m.no_items()} description={m.inventory_nothing_matches_this_search()} />
       ) : (
         <div inert={isPlaceholderData || save.isPending}>
           <CountSheet
@@ -190,19 +187,19 @@ function Counts({ locationId }: { locationId: number }) {
           />
         </div>
       )}
-      <ListFooter result={data} noun={t('mặt hàng // noun')} />
+      <ListFooter result={data} noun={m.noun_item} />
       {canEdit && (
         <div className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-end justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
           <p role="status" className="mr-auto self-center text-sm">
             {all.length > 0 &&
-              t('Đã đếm {count} mặt hàng, {changed} lệch so với hệ thống.', {
-                count: formatCount(all.length),
-                changed: formatCount(changed.length),
+              m.inventory_items_counted_differ_from_system({
+                count: counted(all.length),
+                changed: counted(changed.length),
               })}
           </p>
           {save.error && <FormError error={save.error} className="self-center" />}
           <ChoiceField
-            label={t('Lý do')}
+            label={m.reason()}
             options={adjustmentReasons}
             labels={adjustmentReasonLabels}
             value={reason}
@@ -213,7 +210,7 @@ function Counts({ locationId }: { locationId: number }) {
             disabled={changed.length === 0 || wrong || save.isPending}
             onClick={submit}
           >
-            <BusyLabel busy={save.isPending}>{t('Cập nhật tồn kho')}</BusyLabel>
+            <BusyLabel busy={save.isPending}>{m.inventory_update_stock()}</BusyLabel>
           </Button>
         </div>
       )}
@@ -241,17 +238,17 @@ function CountSheet({
   const [rows] = useState(items)
   const phone = useIsPhone()
   const columns: Array<SheetColumn<StockRow>> = [
-    { id: 'product', header: t('Sản phẩm // one'), text: name },
+    { id: 'product', header: m.product(), text: name },
     ...(phone ? [] : [{ id: 'sku', header: 'SKU', text: (row: StockRow) => row.sku }]),
     {
       id: 'onHand',
-      header: phone ? t('Tồn') : t('Tồn trên hệ thống'),
+      header: phone ? m.inventory_stock() : m.inventory_stock_in_system(),
       align: 'right',
       text: (row) => formatCount(row.onHand),
     },
     {
       id: 'counted',
-      header: t('Đếm được'),
+      header: m.inventory_counted(),
       align: 'right',
       className: 'min-w-28',
       text: (row) => counts.get(row.id)?.text ?? '',
@@ -263,8 +260,8 @@ function CountSheet({
         return (
           <span className="ml-2 text-xs text-muted-foreground">
             {delta === 0
-              ? t('khớp')
-              : `${delta > 0 ? t('thừa') : t('thiếu')} ${formatCount(Math.abs(delta))}`}
+              ? m.inventory_matches()
+              : `${delta > 0 ? m.inventory_over() : m.inventory_short()} ${formatCount(Math.abs(delta))}`}
           </span>
         )
       },
@@ -272,7 +269,7 @@ function CountSheet({
   ]
   return (
     <Sheet
-      label={t('Số đếm được')}
+      label={m.inventory_quantity_counted()}
       columns={columns}
       rows={rows}
       rowKey={(row) => row.id}

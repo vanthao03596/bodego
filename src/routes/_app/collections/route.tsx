@@ -9,7 +9,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { collectionsResource } from '../../../features/collections/api'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: collectionSortKeys,
@@ -20,7 +20,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/collections')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults })] },
-  head: () => ({ meta: [{ title: pageTitle(t('Bộ sưu tập')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.collections()) }] }),
   component: CollectionsLayout,
 })
 
@@ -29,14 +29,16 @@ function CollectionsLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Bộ sưu tập')}
-        actions={canEdit && <AddLink to="/collections/new">{t('Thêm bộ sưu tập')}</AddLink>}
+        title={m.collections()}
+        actions={
+          canEdit && <AddLink to="/collections/new">{m.collections_add_collection()}</AddLink>
+        }
       />
       <ListToolbar
         list="collections"
         columns={columns}
-        file={{ name: t('bo-suu-tap'), rows: collectionsResource.api.export }}
-        placeholder={t('Tên')}
+        file={{ name: m.filename_collections(), rows: collectionsResource.api.export }}
+        placeholder={m.name()}
       />
       <Outlet />
     </div>

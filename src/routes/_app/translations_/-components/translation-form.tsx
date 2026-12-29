@@ -11,12 +11,12 @@ import type { ProductTranslation, Word } from '../../../../features/translations
 import { FillSuggested, WordFields } from '../../../../features/translations/word-fields'
 import { useCan } from '../../../../lib/auth/auth'
 import { withSeen } from '../../../../lib/crud/seen'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 import type { Language } from '../../../../lib/text'
 import { useZodForm } from '../../../../lib/use-zod-form'
 
 const schema = z.object({
-  translatedTitle: z.string().trim().max(200, t('Nhập tối đa 200 ký tự.')),
+  translatedTitle: z.string().trim().max(200, m.enter_up_to_200_characters()),
   translatedDescription: z.string(),
   /** By the ID of the word. */
   words: z.record(z.string(), z.string().trim()),
@@ -88,21 +88,21 @@ export function TranslationForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-page">
-      <FormSection title={t('Tên và mô tả')}>
+      <FormSection title={m.translations_name_and_description()}>
         <Pair>
-          <Original label={t('Tên gốc')}>
+          <Original label={m.translations_original_name()}>
             <p className="break-words">{product.title}</p>
           </Original>
           <div className="grid gap-2">
             <TextField
-              label={t('Tên {language}', { language: into })}
+              label={m.translations_language_name({ language: into })}
               error={errors.translatedTitle?.message}
               disabled={disabled}
               {...register('translatedTitle')}
             />
             {product.titleOutdated && (
               <Outdated
-                text={t('Tên gốc đã đổi sau khi dịch.')}
+                text={m.translations_original_name_has_changed_since()}
                 disabled={disabled}
                 onKeep={() => onSubmit({ translatedTitle: product.translatedTitle })}
               />
@@ -111,7 +111,7 @@ export function TranslationForm({
         </Pair>
         {(product.description || product.translatedDescription) && (
           <Pair>
-            <Original label={t('Mô tả gốc')}>
+            <Original label={m.translations_original_description()}>
               {/* The API has taken out everything but simple formatting. */}
               <div
                 className="rich-text"
@@ -124,7 +124,7 @@ export function TranslationForm({
                 name="translatedDescription"
                 render={({ field }) => (
                   <RichTextField
-                    label={t('Mô tả {language}', { language: into })}
+                    label={m.translations_language_description({ language: into })}
                     value={field.value}
                     onValueChange={field.onChange}
                     onBlur={field.onBlur}
@@ -140,12 +140,12 @@ export function TranslationForm({
                     setValue('translatedDescription', product.description, { shouldDirty: true })
                   }
                 >
-                  {t('Chép mô tả gốc sang để dịch')}
+                  {m.translations_copy_original_to_translate_it()}
                 </Button>
               )}
               {product.descriptionOutdated && (
                 <Outdated
-                  text={t('Mô tả gốc đã đổi sau khi dịch.')}
+                  text={m.translations_original_description_has_changed_since()}
                   disabled={disabled}
                   onKeep={() => onSubmit({ translatedDescription: product.translatedDescription })}
                 />
@@ -156,10 +156,8 @@ export function TranslationForm({
       </FormSection>
       {fields.words.length > 0 && (
         <FormSection
-          title={t('Các tên khác trên trang sản phẩm')}
-          description={t(
-            'Danh mục, phân loại và thông số dùng chung: sửa ở đây là sửa cho mọi sản phẩm có tên đó.',
-          )}
+          title={m.translations_other_names_on_product_page()}
+          description={m.translations_products_share_categories_options()}
           actions={<FillSuggested {...fields} />}
         >
           <WordFields {...fields} />
@@ -170,7 +168,7 @@ export function TranslationForm({
         dirty={isDirty}
         saving={saving}
         error={error}
-        submitLabel={t('Lưu bản dịch')}
+        submitLabel={m.translations_save_translation()}
         onDiscard={discard}
       />
     </form>
@@ -203,7 +201,7 @@ function Outdated({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-warning">
       <p>{text}</p>
-      {!disabled && <Button onClick={onKeep}>{t('Bản dịch vẫn đúng')}</Button>}
+      {!disabled && <Button onClick={onKeep}>{m.translations_is_still_right()}</Button>}
     </div>
   )
 }

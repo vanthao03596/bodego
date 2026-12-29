@@ -21,9 +21,9 @@ import type {
   TransferInput,
 } from '../../../../features/transfers/model'
 import { useCan } from '../../../../lib/auth/auth'
-import { formatCount } from '../../../../lib/format'
+import { counted } from '../../../../lib/format'
 import { useZodForm } from '../../../../lib/use-zod-form'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 interface TransferFormProps {
   values: Values
@@ -83,10 +83,10 @@ export function TransferForm({
         disabled={saving || !canEdit}
         className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
       >
-        <FormSection title={t('Sản phẩm')}>
+        <FormSection title={m.products()}>
           <SearchPicker
-            label={t('Thêm sản phẩm')}
-            placeholder={t('Tên hoặc SKU')}
+            label={m.add_products()}
+            placeholder={m.name_or_sku()}
             query={(q) =>
               inventoryResource.queries.list({
                 q,
@@ -99,7 +99,7 @@ export function TransferForm({
             option={(item) => ({
               key: String(item.id),
               label: variantName(item.productTitle, item.variantTitle),
-              detail: t('còn {count}', { count: formatCount(item.available) }),
+              detail: m.count_left({ count: counted(item.available) }),
             })}
             exclude={items.fields.map(({ inventoryItemId }) => String(inventoryItemId))}
             onPick={(item) =>
@@ -120,7 +120,7 @@ export function TransferForm({
                 <li key={item.key} className="flex items-center gap-3 py-3">
                   <p className="min-w-0 flex-1 font-medium">{item.label}</p>
                   <FormNumberInput
-                    aria-label={t('Số lượng {name}', { name: item.label })}
+                    aria-label={m.quantity_of({ name: item.label })}
                     invalid={errors.items?.[index]?.quantity !== undefined}
                     className="w-24"
                     align="right"
@@ -130,7 +130,7 @@ export function TransferForm({
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={t('Bỏ {name}', { name: item.label })}
+                    aria-label={m.remove_name({ name: item.label })}
                     onClick={() => items.remove(index)}
                   >
                     <CloseIcon />
@@ -140,19 +140,19 @@ export function TransferForm({
             </ul>
           )}
         </FormSection>
-        <FormSection title={t('Phiếu chuyển')}>
+        <FormSection title={m.transfers_transfer()}>
           <FormSelectField
-            label={t('Từ')}
+            label={m.transfers_from()}
             control={control}
             name="fromLocationId"
             options={[{ value: '', label: supplierLabel }, ...recordOptions(locations.items)]}
           />
           {from === undefined && seesSuppliers && (
             <FormRecordPicker
-              label={t('Nhà cung cấp // one')}
+              label={m.supplier()}
               control={control}
               name="supplierId"
-              emptyLabel={t('Không ghi')}
+              emptyLabel={m.transfers_not_recorded()}
               options={suppliersWith(
                 suppliers?.items ?? [],
                 record?.supplierId && record.supplier
@@ -164,16 +164,16 @@ export function TransferForm({
             />
           )}
           <FormSelectField
-            label={t('Đến')}
+            label={m.transfers_to()}
             control={control}
             name="toLocationId"
-            options={[{ value: '', label: t('Chọn') }, ...recordOptions(locations.items)]}
+            options={[{ value: '', label: m.choose() }, ...recordOptions(locations.items)]}
           />
-          <FormDateField label={t('Ngày dự kiến')} control={control} name="expectedOn" />
+          <FormDateField label={m.expected_date()} control={control} name="expectedOn" />
           <TextField
-            label={t('Mã tham chiếu')}
+            label={m.reference()}
             autoComplete="off"
-            hint={t('Số hóa đơn hoặc mã vận đơn.')}
+            hint={m.transfers_invoice_or_tracking_number()}
             error={errors.reference?.message}
             {...register('reference')}
           />
@@ -195,7 +195,7 @@ export function TransferForm({
               submit(event)
             }}
           >
-            {t('Lưu nháp')}
+            {m.save_draft()}
           </Button>
         }
       />

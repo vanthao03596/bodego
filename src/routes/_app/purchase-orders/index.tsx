@@ -6,7 +6,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { purchaseOrdersResource } from '../../../features/purchase-orders/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/purchase-orders/')({
   loaderDeps: ({ search }) => search,
@@ -26,8 +26,8 @@ function PurchaseOrdersResults() {
     <ListResults
       list="purchase-orders"
       data={data}
-      caption={t('Đơn nhập hàng')}
-      noun={t('đơn nhập // noun')}
+      caption={m.purchase_orders()}
+      noun={m.noun_purchase_order_short}
       columns={columns}
       sort={{ sort, dir }}
     />

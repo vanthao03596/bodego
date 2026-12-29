@@ -27,7 +27,7 @@ import { withSeen } from '../../lib/crud/seen'
 import { dateFormats, dateWriter, moneyWriter, timeFormats, wallClock } from '../../lib/region'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/regional')({
   loader: async ({ context: { queryClient } }) => {
@@ -37,7 +37,7 @@ export const Route = createFileRoute('/_app/regional')({
       loadQuery(queryClient, taxSettingsQuery),
     ])
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Quốc gia và ngày giờ')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.country_and_dates()) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: RegionalPage,
 })
@@ -66,7 +66,7 @@ function RegionalPage() {
       save.mutate(withSeen(changes, opened), {
         onSuccess: (saved) => {
           reset(saved)
-          toast.success(t('Đã lưu cài đặt.'))
+          toast.success(m.regional_saved_settings())
         },
       }),
   })
@@ -97,33 +97,28 @@ function RegionalPage() {
   const { currencyDigits } = countries.find((one) => one.currency === currency) ?? settings
   const next = { locale, currency, currencyDigits }
   // Both prices have the same digits: nothing is converted.
-  const kept = t('Các giá bạn đã nhập giữ nguyên con số, không quy đổi: {before} thành {after}.', {
-    before: price(settings),
-    after: price(next),
-  })
+  const kept = m.regional_prices_you_entered_keep({ before: price(settings), after: price(next) })
   const rounded =
     currencyDigits < settings.currencyDigits
-      ? ` ${t('Tiền tệ mới không có phần lẻ nên các giá được làm tròn: {before} thành {after}.', { before: price(settings, 19.95), after: price(next, 19.95) })}`
+      ? ` ${m.regional_new_currency_has_no_cents({ before: price(settings, 19.95), after: price(next, 19.95) })}`
       : ''
 
   return (
     <div className="max-w-short space-y-page">
       <PageHeader
-        title={t('Quốc gia và ngày giờ')}
-        description={t(
-          'Dùng chung cho trang quản trị, file Excel, email và trang bán hàng, dù mở trên máy ở nước nào.',
-        )}
+        title={m.country_and_dates()}
+        description={m.regional_used_in_admin_excel_files()}
       />
       <form onSubmit={submit} noValidate>
         <fieldset disabled={save.isPending || !canEdit} className="min-w-0 space-y-page">
-          <FormSection title={t('Quốc gia')}>
+          <FormSection title={m.country()}>
             <div className="grid gap-4 sm:grid-cols-2">
               <SelectField
-                label={t('Cửa hàng ở')}
+                label={m.regional_shop_is_in()}
                 hint={
                   settings.currencyFixed
-                    ? t('Chọn nước thì ngôn ngữ, múi giờ, kiểu ngày và giờ bên dưới đổi theo.')
-                    : t('Chọn nước thì tiền tệ, ngôn ngữ, múi giờ, kiểu ngày và giờ đổi theo.')
+                    ? m.regional_choosing_country_also_changes_language()
+                    : m.regional_choosing_country_also_changes_currency()
                 }
                 options={countryOptions(countries)}
                 value={country}
@@ -131,11 +126,11 @@ function RegionalPage() {
                 error={errors.country?.message}
               />
               <FormSelectField
-                label={t('Tiền tệ')}
+                label={m.currency()}
                 hint={
                   settings.currencyFixed
-                    ? t('Đã có đơn hàng hoặc đơn nhập hàng nên không đổi được nữa.')
-                    : t('Không đổi được nữa khi đã có đơn đầu tiên.')
+                    ? m.regional_there_are_orders_or_purchase()
+                    : m.regional_this_cant_be_changed()
                 }
                 options={currencyOptions(countries)}
                 disabled={settings.currencyFixed}
@@ -145,74 +140,71 @@ function RegionalPage() {
             </div>
             <p aria-live="polite" className="rounded-md bg-muted px-3 py-2 text-sm tabular-nums">
               {currency === settings.currency
-                ? t('Giá sẽ hiện như {price}.', { price: price(next) })
-                : `${kept}${rounded} ${t('Hãy xem lại giá sau khi lưu.')}`}
+                ? m.regional_prices_will_look_like({ price: price(next) })
+                : `${kept}${rounded} ${m.regional_check_your_prices_after_saving()}`}
             </p>
             {country !== oldCountry && (
               <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
                 {usual && `${usual.text} `}
-                {t('Sau khi lưu, hãy xem lại trang')}{' '}
+                {m.regional_after_saving_check_pages()}{' '}
                 <AreaLink needs="settings.edit" to="/taxes">
-                  {t('Thuế')}
+                  {m.tax()}
                 </AreaLink>{' '}
-                {t('và')}{' '}
+                {m.regional_and()}{' '}
                 <AreaLink needs="payments.edit" to="/payments">
-                  {t('Thanh toán // the settings')}
+                  {m.payments()}
                 </AreaLink>
                 .
               </p>
             )}
           </FormSection>
-          <FormSection title={t('Ngôn ngữ')}>
+          <FormSection title={m.language()}>
             <FormSelectField
-              label={t('Ngôn ngữ cho khách')}
-              hint={t(
-                'Trang bán hàng mở bằng ngôn ngữ này, và khách đổi được sang ngôn ngữ khác. Email theo ngôn ngữ của khách, còn phiếu giao hàng luôn dùng ngôn ngữ này. Tên sản phẩm, danh mục và cách giao hiện như bạn đã nhập, trừ khi có bản dịch. Nhân viên chưa chọn ngôn ngữ cho mình cũng thấy trang quản trị bằng ngôn ngữ này, từ lần mở sau.',
-              )}
+              label={m.language_for_customers()}
+              hint={m.regional_website_opens()}
               options={languageOptions}
               control={control}
               name="language"
             />
           </FormSection>
-          <FormSection title={t('Múi giờ')}>
+          <FormSection title={m.time_zone()}>
             <FormSelectField
-              label={t('Múi giờ của cửa hàng')}
-              hint={t(
-                'Quyết định một ngày bắt đầu lúc nào trong báo cáo và bộ lọc, và giờ bạn nhập cho khuyến mãi.',
-              )}
+              label={m.regional_shops_time_zone()}
+              hint={m.regional_decides_when_day_starts()}
               options={zoneOptions(settings.timezone, timezone)}
               control={control}
               name="timezone"
             />
             {timezone !== settings.timezone && (
               <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
-                {t(
-                  'Sau khi lưu, báo cáo cũ cũng được chia lại theo ngày của múi giờ mới. Khuyến mãi và lịch đăng bán đã hẹn vẫn chạy đúng thời điểm cũ, nên giờ hiển thị của chúng sẽ khác.',
-                )}
+                {m.regional_after_saving_old_reports()}
               </p>
             )}
           </FormSection>
-          <FormSection title={t('Cách hiển thị')}>
+          <FormSection title={m.regional_how_its_shown()}>
             <div className="grid gap-4 sm:grid-cols-2">
               <FormSelectField
-                label={t('Kiểu ngày')}
+                label={m.date_format()}
                 options={dateOptions}
                 control={control}
                 name="dateFormat"
               />
               <FormSelectField
-                label={t('Kiểu giờ')}
+                label={m.time_format()}
                 options={timeOptions}
                 control={control}
                 name="timeFormat"
               />
             </div>
             <p aria-live="polite" className="rounded-md bg-muted px-3 py-2 text-sm tabular-nums">
-              {t('Bây giờ ở cửa hàng là {now}.', { now })}
+              {m.regional_its_now_in_shop({ now })}
             </p>
             <p className="text-sm text-muted-foreground">
-              {t('Các ô nhập ngày theo thứ tự {order} và giờ 24 tiếng.', {
-                order: dateFormat === 'MM/dd/yyyy' ? t('tháng, ngày, năm') : t('ngày, tháng, năm'),
+              {m.regional_boxes_for_dates_have_order({
+                order:
+                  dateFormat === 'MM/dd/yyyy'
+                    ? m.regional_month_day_year()
+                    : m.regional_day_month_year(),
               })}
             </p>
           </FormSection>
@@ -222,7 +214,7 @@ function RegionalPage() {
           dirty={isDirty}
           saving={save.isPending}
           error={save.error}
-          submitLabel={t('Lưu thay đổi')}
+          submitLabel={m.save_changes()}
           onDiscard={discard}
         />
       </form>

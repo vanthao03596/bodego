@@ -5,7 +5,7 @@ import { RecordField } from '../../../../components/form-fields'
 import { SearchInput } from '../../../../components/search-input'
 import { allLocationsQuery } from '../../../../features/inventory/api'
 import { CategoryFilter } from './category-filter'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 interface StockSearch {
   q?: string
@@ -27,7 +27,7 @@ export function StockFilters() {
   return (
     <>
       <SearchInput
-        placeholder={t('Sản phẩm hoặc SKU')}
+        placeholder={m.product_or_sku()}
         value={q}
         className="w-56 [&>*>[data-slot=field-label]]:sr-only"
         // Typing replaces the history entry instead of adding one per keystroke.
@@ -35,8 +35,8 @@ export function StockFilters() {
       />
       {locations && (locations.items.length > 1 || locationId !== undefined) && (
         <RecordField
-          label={t('Địa điểm // one')}
-          emptyLabel={t('Mọi địa điểm')}
+          label={m.location()}
+          emptyLabel={m.reports_all_locations()}
           options={locations.items}
           value={locationId}
           onValueChange={(id) => choose({ locationId: id ?? undefined })}

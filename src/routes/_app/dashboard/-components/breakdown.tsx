@@ -1,8 +1,8 @@
 import type { DashboardSummary } from '../../../../features/dashboard/model'
-import { formatCount, formatShare } from '../../../../lib/format'
+import { counted, formatShare } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 /** How the net sales come about, and what customers paid on top of them. */
 export function Breakdown({
@@ -14,35 +14,35 @@ export function Breakdown({
   const margin = profit && profit.sales > 0 ? formatShare(profit.current / profit.sales) : undefined
   return (
     <dl className="px-card pt-2 pb-4 text-sm">
-      <Amount label={t('Tiền hàng // in reports')} value={goods} />
-      <Amount label={t('Giảm giá')} value={-discounts} />
-      <Amount label={t('Hàng trả hoặc bỏ khỏi đơn')} value={-returns} />
-      <Amount label={t('Doanh thu thuần')} value={sales.current} sum />
+      <Amount label={m.gross_sales()} value={goods} />
+      <Amount label={m.discount()} value={-discounts} />
+      <Amount label={m.dashboard_returned_or_removed_from_orders()} value={-returns} />
+      <Amount label={m.net_sales()} value={sales.current} sum />
       {profit && (
         <>
-          <Amount label={t('Giá vốn')} value={profit.current - profit.sales} />
+          <Amount label={m.cost()} value={profit.current - profit.sales} />
           {profit.unknownCost > 0 && (
             <Amount
-              label={t('{count} đơn thiếu giá vốn, chưa tính', {
-                count: formatCount(profit.unknownCost),
+              label={m.dashboard_orders_without_cost_left_out({
+                count: counted(profit.unknownCost),
               })}
               value={profit.sales - sales.current}
             />
           )}
           <Amount
-            label={t('Lãi gộp')}
-            hint={margin && t('{share} doanh thu thuần', { share: margin })}
+            label={m.gross_profit()}
+            hint={margin && m.dashboard_of_net_sales({ share: margin })}
             value={profit.current}
             sum
           />
         </>
       )}
-      <Amount label={t('Phí giao hàng')} value={shipping} />
-      <Amount label={t('Thuế')} value={tax} />
-      {adjustments !== 0 && <Amount label={t('Hoàn thêm cho khách')} value={-adjustments} />}
+      <Amount label={m.dashboard_shipping_fees()} value={shipping} />
+      <Amount label={m.tax()} value={tax} />
+      {adjustments !== 0 && <Amount label={m.dashboard_other_refunds()} value={-adjustments} />}
       <Amount
-        label={t('Tổng khách phải trả')}
-        hint={t('Doanh thu thuần, phí giao và thuế')}
+        label={m.dashboard_total_customers_pay()}
+        hint={m.dashboard_net_sales_shipping_fees()}
         value={total}
         sum
       />

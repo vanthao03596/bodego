@@ -14,7 +14,7 @@ import { PriceListForm } from './-components/price-list-form'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/price-lists_/$priceListId')({
   params: idParam('priceListId'),
@@ -29,15 +29,20 @@ export const Route = createFileRoute('/_app/price-lists_/$priceListId')({
   },
   head: ({ loaderData }) => ({
     meta: [
-      { title: pageTitle(loaderData ? loaderData.name : t('Bảng giá // one'), t('Bảng giá')) },
+      {
+        title: pageTitle(
+          loaderData ? loaderData.name : m.price_lists_price_list(),
+          m.price_lists(),
+        ),
+      },
     ],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy bảng giá')}
-      description={t('Không có bảng giá nào với mã này. Có thể nó đã bị xóa.')}
-      action={<ButtonLink to="/price-lists">{t('Tất cả bảng giá')}</ButtonLink>}
+      title={m.price_lists_price_list_not_found()}
+      description={m.price_lists_theres_no_price_list()}
+      action={<ButtonLink to="/price-lists">{m.price_lists_all_price_lists()}</ButtonLink>}
     />
   ),
   component: PriceListPage,
@@ -53,13 +58,13 @@ function PriceListPage() {
   return (
     <div key={record.id} className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/price-lists">{t('Tất cả bảng giá')}</BackLink>}
+        back={<BackLink to="/price-lists">{m.price_lists_all_price_lists()}</BackLink>}
         title={name}
         actions={
           <DeleteButton
             needs="discounts.edit"
             name={name}
-            description={t('Khách sẽ trả theo giá gốc trở lại. Đơn đã đặt vẫn giữ giá cũ.')}
+            description={m.price_lists_customers_go_back_to_original()}
             mutation={priceListsResource.mutations.remove(record.id)}
             queryKey={recordQuery.queryKey}
             leave={() => navigate({ to: '/price-lists', ignoreBlocker: true })}
@@ -69,14 +74,14 @@ function PriceListPage() {
       <PriceListForm
         values={toPriceListForm(record)}
         record={record}
-        submitLabel={t('Lưu thay đổi')}
+        submitLabel={m.save_changes()}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset, opened) =>
           save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toPriceListForm(saved))
-              toast.success(t('Đã lưu {name}.', { name: saved.name }))
+              toast.success(m.saved_name({ name: saved.name }))
             },
           })
         }

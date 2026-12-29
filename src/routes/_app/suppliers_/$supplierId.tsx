@@ -15,21 +15,21 @@ import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
 import { SupplierForm } from './-components/supplier-form'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/suppliers_/$supplierId')({
   params: idParam('supplierId'),
   context: ({ params }) => ({ recordQuery: suppliersResource.queries.detail(params.supplierId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.name ?? t('Nhà cung cấp // one'), t('Nhà cung cấp')) }],
+    meta: [{ title: pageTitle(loaderData?.name ?? m.supplier(), m.suppliers()) }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy nhà cung cấp')}
-      description={t('Không có nhà cung cấp nào với mã này. Có thể đã bị xóa.')}
-      action={<ButtonLink to="/suppliers">{t('Tất cả nhà cung cấp')}</ButtonLink>}
+      title={m.suppliers_not_found()}
+      description={m.suppliers_theres_no_supplier()}
+      action={<ButtonLink to="/suppliers">{m.suppliers_all_suppliers()}</ButtonLink>}
     />
   ),
   component: SupplierPage,
@@ -46,9 +46,9 @@ function SupplierPage() {
   return (
     <div key={id} className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/suppliers">{t('Tất cả nhà cung cấp')}</BackLink>}
+        back={<BackLink to="/suppliers">{m.suppliers_all_suppliers()}</BackLink>}
         title={name}
-        badges={!active && <Badge>{t('Ngừng dùng')}</Badge>}
+        badges={!active && <Badge>{m.suppliers_no_longer_used()}</Badge>}
         actions={
           <>
             {/* The API refuses once something was ordered. */}
@@ -56,7 +56,7 @@ function SupplierPage() {
               <DeleteButton
                 needs="purchases.edit"
                 name={name}
-                description={t('Không thể hoàn tác thao tác này.')}
+                description={m.this_cant_be_undone()}
                 mutation={suppliersResource.mutations.remove(id)}
                 queryKey={recordQuery.queryKey}
                 leave={() => navigate({ to: '/suppliers', ignoreBlocker: true })}
@@ -64,7 +64,7 @@ function SupplierPage() {
             )}
             {canEdit && active && (
               <ButtonLink to="/purchase-orders/new" search={{ supplierId: id }}>
-                {t('Tạo đơn nhập')}
+                {m.create_purchase_order()}
               </ButtonLink>
             )}
           </>
@@ -73,14 +73,14 @@ function SupplierPage() {
       <SupplierForm
         values={toSupplierForm(supplier)}
         record={supplier}
-        submitLabel={t('Lưu thay đổi')}
+        submitLabel={m.save_changes()}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset, opened) =>
           save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toSupplierForm(saved))
-              toast.success(t('Đã lưu {name}.', { name: saved.name }))
+              toast.success(m.saved_name({ name: saved.name }))
             },
           })
         }

@@ -10,13 +10,13 @@ import { collectionsResource } from '../../../features/collections/api'
 import type { CollectionForm as Values } from '../../../features/collections/model'
 import { CollectionForm } from './-components/collection-form'
 import { loadQuery } from '../../../lib/route-loading'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/collections_/new')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allCategoriesQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Thêm bộ sưu tập'), t('Bộ sưu tập')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.collections_add_collection(), m.collections()) }] }),
   pendingComponent: RecordPending,
   component: NewCollectionPage,
 })
@@ -40,18 +40,18 @@ function NewCollectionPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/collections">{t('Tất cả bộ sưu tập')}</BackLink>}
-        title={t('Thêm bộ sưu tập')}
+        back={<BackLink to="/collections">{m.collections_all_collections()}</BackLink>}
+        title={m.collections_add_collection()}
       />
       <CollectionForm
         values={blank}
-        submitLabel={t('Tạo bộ sưu tập')}
+        submitLabel={m.collections_create_collection()}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (saved) => {
-              toast.success(t('Đã tạo {name}.', { name: saved.title }))
+              toast.success(m.created_name({ name: saved.title }))
               await navigate({
                 to: '/collections/$collectionId',
                 params: { collectionId: saved.id },

@@ -14,7 +14,7 @@ import type { ProductForm as Values } from '../../../features/products/model'
 import { allSpecsQuery } from '../../../features/specs/api'
 import { ProductForm } from './-components/product-form'
 import { loadQuery } from '../../../lib/route-loading'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/products_/new')({
   loader: async ({ context }) => {
@@ -25,7 +25,7 @@ export const Route = createFileRoute('/_app/products_/new')({
       loadQuery(context.queryClient, allSpecsQuery),
     ])
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Thêm sản phẩm // a new one'), t('Sản phẩm')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.products_add_product(), m.products()) }] }),
   pendingComponent: RecordPending,
   component: NewProductPage,
 })
@@ -53,18 +53,18 @@ function NewProductPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/products">{t('Tất cả sản phẩm')}</BackLink>}
-        title={t('Thêm sản phẩm // a new one')}
+        back={<BackLink to="/products">{m.products_all_products()}</BackLink>}
+        title={m.products_add_product()}
       />
       <ProductForm
         values={blankProduct}
-        submitLabel={t('Tạo sản phẩm')}
+        submitLabel={m.products_create_product()}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (product) => {
-              toast.success(t('Đã tạo {name}.', { name: product.title }))
+              toast.success(m.created_name({ name: product.title }))
               await navigate({
                 to: '/products/$productId',
                 params: { productId: product.id },

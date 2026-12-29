@@ -1,5 +1,5 @@
 import { SegmentLink, SegmentedControl } from '../../components/links'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 import { languageLabels } from '../regional/api'
 import { otherLanguages } from './api'
 
@@ -8,7 +8,7 @@ export function LanguageLinks() {
   const languages = otherLanguages()
   if (languages.length < 2) return null
   return (
-    <SegmentedControl label={t('Dịch sang')}>
+    <SegmentedControl label={m.translations_translate_into()}>
       {languages.map((language) => (
         <SegmentLink
           key={language}

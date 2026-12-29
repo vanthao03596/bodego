@@ -10,7 +10,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { draftsResource } from '../../../features/orders/api'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: draftSortKeys,
@@ -22,7 +22,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/drafts')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, kind: 'draft' })] },
-  head: () => ({ meta: [{ title: pageTitle(t('Đơn nháp và giỏ hàng')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.drafts_and_carts()) }] }),
   component: DraftsLayout,
 })
 
@@ -32,15 +32,15 @@ function DraftsLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Đơn nháp và giỏ hàng')}
+        title={m.drafts_and_carts()}
         description={
           kind === 'draft'
-            ? t('Đơn nhân viên đã tạo dở và có thể hoàn tất.')
-            : t('Khách còn hàng trong giỏ và cách liên hệ.')
+            ? m.drafts_orders_that_staff_started()
+            : m.drafts_customers_who_left_something()
         }
-        actions={canEdit && <AddLink to="/orders/new">{t('Tạo đơn hàng')}</AddLink>}
+        actions={canEdit && <AddLink to="/orders/new">{m.create_order()}</AddLink>}
       />
-      <SegmentedControl label={t('Nội dung hiển thị')}>
+      <SegmentedControl label={m.drafts_what_to_show()}>
         {draftKinds.map((value) => (
           <SegmentLink
             key={value}
@@ -56,8 +56,8 @@ function DraftsLayout() {
       <ListToolbar
         list="drafts"
         columns={columns}
-        file={{ name: t('don-nhap'), rows: draftsResource.api.export }}
-        placeholder={t('Tên, email hoặc số điện thoại')}
+        file={{ name: m.filename_drafts(), rows: draftsResource.api.export }}
+        placeholder={m.name_email_or_phone_number()}
         view={{ kind }}
       />
       <Outlet />

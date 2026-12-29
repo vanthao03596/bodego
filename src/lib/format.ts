@@ -1,6 +1,6 @@
 import { appConfig } from '../config/app'
 import { shopRegion } from './region'
-import { language, t } from './text'
+import { language, m } from './text'
 import type { Language } from './text'
 
 const { locale } = appConfig
@@ -13,6 +13,14 @@ const countries = { vi: countryNames('vi'), en: countryNames('en') }
 const currencyNames = new Intl.DisplayNames(locale, { type: 'currency' })
 
 export const formatCount = (value: number) => shopRegion().numbers.count.format(value)
+/**
+ * A number for a message, which goes by it for "1 order" and "2 orders" and shows it as `formatCount`
+ * does. The text alone won't do: "1.000", as a shop in Vietnam writes a thousand, reads as 1.
+ */
+export const counted = (value: number, shown = formatCount(value)) => ({
+  valueOf: () => value,
+  toString: () => shown,
+})
 export const formatCountCompact = (value: number) => shopRegion().numbers.countCompact.format(value)
 /** 0.4 is "40%". */
 export const formatShare = (value: number) => shopRegion().numbers.share.format(value)
@@ -69,11 +77,11 @@ export function formatRelative(iso: string) {
   for (const [unit, size] of units) {
     if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit)
   }
-  return t('vừa xong')
+  return m.just_now()
 }
 
 export function formatChange(current: number, previous: number) {
-  if (previous === 0) return current === 0 ? t('Không đổi') : t('Mới')
+  if (previous === 0) return current === 0 ? m.no_change() : m.new()
   // From a loss to a profit goes up.
   return shopRegion().numbers.change.format((current - previous) / Math.abs(previous))
 }
@@ -82,9 +90,9 @@ export function formatChange(current: number, previous: number) {
 export function formatPoints(current: number, previous: number) {
   const points = Math.round((current - previous) * 1000) / 10
   return points === 0
-    ? t('Không đổi')
+    ? m.no_change()
     : (points > 0 ? '+' : '') +
-        t('{count} điểm', { count: shopRegion().numbers.decimal.format(points) })
+        m.points({ count: counted(points, shopRegion().numbers.decimal.format(points)) })
 }
 
 /** What a `DateField` with a time works with: the time in the shop, without a zone. */

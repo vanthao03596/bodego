@@ -12,7 +12,7 @@ import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
 import { TemplateForm } from './-components/template-form'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/categories_/$categoryId')({
   params: idParam('categoryId'),
@@ -26,14 +26,14 @@ export const Route = createFileRoute('/_app/categories_/$categoryId')({
     return category
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.name ?? t('Danh mục // one'), t('Danh mục')) }],
+    meta: [{ title: pageTitle(loaderData?.name ?? m.category(), m.categories()) }],
   }),
   pendingComponent: () => <RecordPending className="max-w-short" />,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy danh mục')}
-      description={t('Không có danh mục nào với mã này. Có thể nó đã bị xóa.')}
-      action={<ButtonLink to="/categories">{t('Tất cả danh mục')}</ButtonLink>}
+      title={m.categories_category_not_found()}
+      description={m.categories_theres_no_category()}
+      action={<ButtonLink to="/categories">{m.all_categories()}</ButtonLink>}
     />
   ),
   component: CategoryPage,
@@ -47,11 +47,9 @@ function CategoryPage() {
   return (
     <div key={category.id} className="max-w-short space-y-page">
       <RecordHeader
-        back={<BackLink to="/categories">{t('Tất cả danh mục')}</BackLink>}
-        title={t('Mẫu thông số: {name}', { name: category.name })}
-        description={t(
-          'Khi thêm sản phẩm vào danh mục này, form hiện sẵn các ô dưới đây. Khách thấy đúng thứ tự này trên trang bán hàng.',
-        )}
+        back={<BackLink to="/categories">{m.all_categories()}</BackLink>}
+        title={m.categories_spec_template({ name: category.name })}
+        description={m.categories_when_you_add_product()}
       />
       <TemplateForm
         category={category}
@@ -61,7 +59,7 @@ function CategoryPage() {
           save.mutate(withSeen({ groups }, opened), {
             onSuccess: (saved) => {
               reset(saved)
-              toast.success(t('Đã lưu mẫu thông số của {name}.', { name: saved.name }))
+              toast.success(m.categories_saved_spec_template_of({ name: saved.name }))
             },
           })
         }

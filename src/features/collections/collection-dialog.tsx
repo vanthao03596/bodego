@@ -11,7 +11,7 @@ import { collectionsResource } from './api'
 import { collectionFormSchema, toCollectionInput } from './model'
 import type { Collection } from './model'
 import { ProductPicker } from './product-picker'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 /** A new collection of products picked by hand. Conditions are on the collection's page. */
 function CollectionDialog({
@@ -47,15 +47,15 @@ function CollectionDialog({
         onSuccess: (saved) => {
           onClose()
           onSaved(saved)
-          toast.success(t('Đã tạo {name}.', { name: saved.title }))
+          toast.success(m.created_name({ name: saved.title }))
         },
       }),
   })
 
   return (
     <FormDialog
-      title={t('Thêm bộ sưu tập')}
-      submitLabel={t('Tạo và chọn')}
+      title={m.collections_add_collection()}
+      submitLabel={m.create_and_select()}
       wide
       pending={create.isPending}
       error={create.error}
@@ -63,7 +63,7 @@ function CollectionDialog({
       onClose={onClose}
     >
       <TextField
-        label={t('Tên')}
+        label={m.name()}
         autoComplete="off"
         error={errors.title?.message}
         {...register('title', {
@@ -73,9 +73,9 @@ function CollectionDialog({
         })}
       />
       <TextField
-        label={t('Đường dẫn')}
+        label={m.address_on_website()}
         autoComplete="off"
-        hint={t('Phần cuối trong địa chỉ web của bộ sưu tập.')}
+        hint={m.collections_last_part_of_collections_web()}
         error={errors.handle?.message}
         {...register('handle')}
       />
@@ -84,20 +84,20 @@ function CollectionDialog({
         name="included"
         render={({ field }) => (
           <ProductPicker
-            label={t('Sản phẩm trong bộ sưu tập')}
+            label={m.collections_products_in_collection()}
             value={field.value}
             onValueChange={field.onChange}
           />
         )}
       />
       <p className="text-sm text-muted-foreground">
-        {t('Muốn tự động thêm sản phẩm theo điều kiện, mở trang của bộ sưu tập sau khi tạo.')}
+        {m.collections_to_add_products_by_conditions()}
       </p>
     </FormDialog>
   )
 }
 
 export const createCollection: QuickCreate<Collection> = {
-  noun: t('bộ sưu tập // noun'),
+  noun: m.noun_collection,
   dialog: (props) => <CollectionDialog {...props} />,
 }

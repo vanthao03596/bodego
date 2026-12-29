@@ -29,7 +29,7 @@ import { formatMoney, moneyAmount, moneyDigits } from '../../lib/money'
 import { shopRegion } from '../../lib/region'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/taxes')({
   loader: async ({ context: { queryClient } }) => {
@@ -39,21 +39,21 @@ export const Route = createFileRoute('/_app/taxes')({
       loadQuery(queryClient, countriesQuery),
     ])
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Thuế')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.tax()) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: TaxesPage,
 })
 
 const modes: Record<TaxMode, { label: string; hint: string }> = {
   included: {
-    label: t('Giá đã gồm thuế'),
-    hint: t('Khách trả đúng giá niêm yết. Phần thuế được tách ra từ giá bán và phí giao.'),
+    label: m.taxes_prices_include_tax(),
+    hint: m.taxes_customers_pay_price_you_list(),
   },
   added: {
-    label: t('Giá chưa gồm thuế'),
-    hint: t('Thuế được cộng thêm vào tiền hàng khi đặt đơn. Phí giao không cộng thuế.'),
+    label: m.taxes_prices_dont_include_tax(),
+    hint: m.taxes_tax_is_added_to_goods(),
   },
-  none: { label: t('Không tính thuế'), hint: t('Đơn hàng không có dòng thuế.') },
+  none: { label: m.no_tax(), hint: m.taxes_orders_have_no_line() },
 }
 /** 100.000 ₫ or $100.00. */
 const exampleAmount = () => moneyAmount(moneyDigits() === 0 ? 100_000 : 100)
@@ -82,7 +82,7 @@ function TaxesPage() {
         {
           onSuccess: (saved) => {
             reset(toTaxForm(saved))
-            toast.success(t('Đã lưu cài đặt thuế.'))
+            toast.success(m.taxes_saved_tax_settings())
           },
         },
       ),
@@ -97,20 +97,17 @@ function TaxesPage() {
 
   return (
     <div className="max-w-short space-y-page">
-      <PageHeader
-        title={t('Thuế')}
-        description={t('Áp dụng cho đơn mới. Đổi cài đặt không làm đổi các giá bạn đã nhập.')}
-      />
+      <PageHeader title={m.tax()} description={m.taxes_applies_to_new_orders()} />
       <form onSubmit={submit} noValidate>
         <fieldset disabled={disabled} className="min-w-0 space-y-page">
-          <FormSection title={t('Bán hàng')}>
+          <FormSection title={m.sales()}>
             <Controller
               control={control}
               name="mode"
               render={({ field: { value, onChange, ref, ...field } }) => (
                 <RadioGroup
                   {...field}
-                  aria-label={t('Giá bán')}
+                  aria-label={m.taxes_prices()}
                   value={value}
                   onValueChange={onChange}
                   className="grid gap-3"
@@ -141,14 +138,14 @@ function TaxesPage() {
             {mode !== 'none' && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextField
-                  label={t('Tên thuế')}
-                  hint={t('Khách thấy tên này trong giỏ hàng, đơn hàng và email.')}
+                  label={m.tax_name()}
+                  hint={m.taxes_customers_see_this_name()}
                   autoComplete="off"
                   error={errors.taxName?.message}
                   {...register('taxName')}
                 />
                 <FormNumberField
-                  label={t('Thuế suất (%)')}
+                  label={m.taxes_tax_rate()}
                   control={control}
                   name="rate"
                   kind="rate"
@@ -167,24 +164,22 @@ function TaxesPage() {
                     }
                   }}
                 >
-                  {t('Điền giúp')}
+                  {m.taxes_fill_it_in()}
                 </button>
               </p>
             )}
             <p aria-live="polite" className="rounded-md bg-muted px-3 py-2 text-sm tabular-nums">
-              {t('Ví dụ sản phẩm giá {price}: khách trả {total}', {
+              {m.taxes_for_example_for_product({
                 price: formatMoney(example),
                 total: formatMoney(total),
               })}
-              {tax > 0 && t(', trong đó thuế {amount}', { amount: formatMoney(tax) })}.
+              {tax > 0 && m.taxes_of_it_tax({ amount: formatMoney(tax) })}.
             </p>
           </FormSection>
           {mode !== 'none' && (
             <FormSection
-              title={t('Mức riêng theo danh mục')}
-              description={t(
-                'Cho hàng có thuế suất khác, như thực phẩm hay sách. Danh mục không có ở đây theo mức chung.',
-              )}
+              title={m.taxes_rates_by_category()}
+              description={m.taxes_for_goods_with_another_rate()}
             >
               {rates.fields.map((one, index) => (
                 <div key={one.key} className="flex items-start gap-3">
@@ -193,8 +188,8 @@ function TaxesPage() {
                     name={`categoryRates.${index}.category`}
                     render={({ field: { onChange, ...field } }) => (
                       <RecordPicker
-                        label={t('Danh mục // one')}
-                        emptyLabel={t('Tìm danh mục')}
+                        label={m.category()}
+                        emptyLabel={m.taxes_search_categories()}
                         className="min-w-0 flex-1"
                         options={categories.items}
                         onValueChange={onChange}
@@ -205,7 +200,7 @@ function TaxesPage() {
                     )}
                   />
                   <FormNumberField
-                    label={t('Thuế suất (%)')}
+                    label={m.taxes_tax_rate()}
                     className="w-28 shrink-0"
                     control={control}
                     name={`categoryRates.${index}.rate`}
@@ -214,7 +209,7 @@ function TaxesPage() {
                   <Button
                     variant="ghost"
                     className="mt-label"
-                    aria-label={t('Bỏ danh mục này')}
+                    aria-label={m.taxes_remove_this_category()}
                     onClick={() => rates.remove(index)}
                   >
                     <CloseIcon />
@@ -226,29 +221,25 @@ function TaxesPage() {
                 onClick={() => rates.append({ category: null, rate: '' })}
               >
                 <PlusIcon />
-                {t('Thêm danh mục')}
+                {m.add_category()}
               </Button>
             </FormSection>
           )}
           <FormSection
-            title={t('Nhập hàng')}
-            description={t(
-              'Đơn nhập mới bắt đầu với các lựa chọn này. Bạn vẫn đổi được trên từng đơn.',
-            )}
+            title={m.taxes_purchasing()}
+            description={m.taxes_new_purchase_orders_start()}
           >
             <FormCheckboxField
               control={control}
               name="purchaseIncluded"
-              label={t('Giá nhập đã gồm thuế')}
-              hint={t('Chọn khi nhà cung cấp báo giá đã có thuế.')}
+              label={m.purchase_prices_include_tax()}
+              hint={m.taxes_turn_this_on_if_suppliers()}
             />
             <FormCheckboxField
               control={control}
               name="purchaseInCost"
-              label={t('Tính thuế vào giá vốn')}
-              hint={t(
-                'Chọn khi cửa hàng không được khấu trừ hay hoàn thuế đã trả cho nhà cung cấp.',
-              )}
+              label={m.include_tax_in_cost()}
+              hint={m.taxes_turn_this_on_if_shop()}
             />
           </FormSection>
         </fieldset>
@@ -257,7 +248,7 @@ function TaxesPage() {
           dirty={isDirty}
           saving={save.isPending}
           error={save.error}
-          submitLabel={t('Lưu thay đổi')}
+          submitLabel={m.save_changes()}
           onDiscard={discard}
         />
       </form>

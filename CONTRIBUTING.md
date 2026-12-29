@@ -9,6 +9,7 @@ have their own READMEs, and the [quick start](README.md#quick-start) gets all th
 pnpm dev        # http://localhost:3000, needs the API: `make run` in api/
 pnpm build      # production build, then a full type-check
 pnpm typecheck
+pnpm messages   # messages/*.json to functions; dev, build, test, lint and typecheck do it too
 pnpm test       # Vitest, once; pnpm test:watch re-runs on change
 pnpm lint       # oxlint; pnpm lint:fix applies the safe fixes
 pnpm format     # oxfmt; pnpm format:check only reports
@@ -39,9 +40,11 @@ on the Staff page. Admins make and change roles on the Roles page; the shop star
 
 ```
 api/                    the Go backend
+messages/               what the panel says, a file for each language
 src/
   config/
-    app.ts              app name, localStorage prefix
+    app.ts              app name
+    storage.ts          localStorage prefix
     navigation.ts       sidebar groups and the home page
   lib/
     api/http.ts         the HTTP client: errors, Zod-validated responses
@@ -50,6 +53,7 @@ src/
     auth/               who is signed in, useCan(), the list of permissions
     crud/resource.ts    createResource(): endpoints, query keys, query and mutation options
     crud/list-search.ts createListSearch(): q/sort/dir/page/pageSize + filters, in the URL
+    text.ts             `m`, the messages, and the language that they're in
     money.ts            amounts: format, read from a text box, Zod fields
     use-zod-form.ts     React Hook Form + Zod, with the options every form here needs
   components/           generic UI: lists, record pages, form fields, pickers, dialogs...
@@ -306,24 +310,29 @@ box also listens for its shortcut.
 
 ## Language
 
-Everything that people read is in Vietnamese and in English. The code says it in Vietnamese, and an
-`en.json` has the English by the Vietnamese. Comments and logs are in English only. Dates, numbers
+Everything that people read is in Vietnamese and in English. Comments and logs are in English only. Dates, numbers
 and amounts always go through `src/lib/format.ts` and `src/lib/money.ts`, never through a format of
 their own: they follow the shop, whatever language they're read in.
 
 **Staff** choose their own language in the menu of their account (`users.language`), and get the
 shop's until they do.
 
-- In the panel, every text goes through `t` of `src/lib/text`: `t('Đã lưu {name}.', { name })`. One
-  without English doesn't compile, and a test finds texts that forgot `t` and English that nothing
-  uses any more.
+- The panel's texts are in `messages`, one file for each language, as on the website.
+  [Paraglide](https://paraglidejs.com) turns them into the functions in `src/paraglide`, which isn't
+  committed. Get them from `src/lib/text.ts`, which finds the language first: `m.saved_name({ name })`.
+- A message that only one part of the panel shows starts with its name, such as `orders_`. Before
+  adding one, search `messages/vi.json` for the words.
+- `pnpm build` runs `inlang check`, which fails if a language lacks a message, one of its values or a
+  plural. A test finds texts that aren't in a message, and messages that nothing shows.
 - Write whole sentences. One made of parts can't be translated, because the order of the words differs.
-- Two texts can be the same in Vietnamese and not in English. A note tells them apart, which isn't
-  shown: `t('Hủy // a quantity')`.
-- The English says which value makes a noun plural: `{count} {count:order|orders}`. A noun that other
-  sentences take in ends with ` // noun` and has both forms: `"đơn hàng // noun": "order|orders"`.
+- Two texts can be the same in Vietnamese and not in English. Those are two messages:
+  `transfers_cancelled` and `cancel` are both "Hủy".
+- A number goes in as `counted(n)` of `src/lib/format.ts`, which picks "order" or "orders" and writes
+  1.200 as the shop does. For a plural, copy the form of `exported_rows` in `messages/en.json`.
+- A noun that other sentences take in is a message that starts with `noun_`. Pass it on as it is,
+  `noun={m.noun_order}`, and the sentence says how many: `noun({ count: total })`.
 - Changing the language loads the page again, so a text can be a constant of a module.
-- The API's messages are Vietnamese in the Go code too, and are translated on their way out, so
+- The API's messages are in Vietnamese in the Go code, and are translated on their way out, so
   `huma.Error422UnprocessableEntity("Chưa nhập thông tin nào.")` needs no more than a line in
   `api/internal/text/en.json`. One can reach the screen as it is: write it for the shop's staff and
   say what to do next. For one that carries a value, the key is the text with its `%s`.
@@ -351,10 +360,12 @@ another one on the website:
 
 For another language, start with the website: see Languages in `storefront/README.md`. Customers can
 read it from then on, except for products and what the API says. So that staff can translate the
-products, and that a shop and its staff can choose the language too, translate
-`src/lib/text/en.json`, `api/internal/text/en.json` and the packing slip, and add its code where
-`'en'` is: `languages` in `src/lib/text/index.ts`, `text.go`, and each `enum:"vi,en"` in the API. The
-compiler and the tests find the rest.
+products, and that a shop and its staff can choose the language too:
+
+- Translate `messages/en.json`, `api/internal/text/en.json` and the packing slip.
+- Add its code to `project.inlang/settings.json`, `text.go`, and each `enum:"vi,en"` in the API.
+
+The compiler, `inlang check` and the tests find the rest.
 
 ## Tests
 

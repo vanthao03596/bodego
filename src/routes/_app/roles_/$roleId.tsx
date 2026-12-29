@@ -9,26 +9,26 @@ import { Card } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { rolesResource } from '../../../features/roles/api'
 import type { Role, RoleInput } from '../../../features/roles/api'
-import { formatCount } from '../../../lib/format'
+import { counted } from '../../../lib/format'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
 import { RoleForm } from './-components/role-form'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/roles_/$roleId')({
   params: idParam('roleId'),
   context: ({ params }) => ({ recordQuery: rolesResource.queries.detail(params.roleId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.recordQuery),
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.name ?? t('Vai trò // one'), t('Vai trò')) }],
+    meta: [{ title: pageTitle(loaderData?.name ?? m.role(), m.roles()) }],
   }),
   pendingComponent: () => <RecordPending className="max-w-short" />,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy vai trò')}
-      description={t('Không có vai trò nào với mã này. Có thể đã bị xóa.')}
-      action={<ButtonLink to="/roles">{t('Tất cả vai trò')}</ButtonLink>}
+      title={m.roles_not_found()}
+      description={m.roles_theres_no_role()}
+      action={<ButtonLink to="/roles">{m.all_roles()}</ButtonLink>}
     />
   ),
   component: RolePage,
@@ -47,30 +47,30 @@ function RolePage() {
   const save = useMutation(rolesResource.mutations.update(role.id))
   const members =
     role.memberCount > 0
-      ? t('{count} nhân viên có vai trò này.', { count: formatCount(role.memberCount) })
-      : t('Chưa nhân viên nào có vai trò này.')
+      ? m.roles_staff_members_have_this_role({ count: counted(role.memberCount) })
+      : m.roles_no_staff_member()
 
   return (
     <div key={role.id} className="max-w-short space-y-page">
       <RecordHeader
-        back={<BackLink to="/roles">{t('Tất cả vai trò')}</BackLink>}
+        back={<BackLink to="/roles">{m.all_roles()}</BackLink>}
         title={role.name}
         description={
           role.admin || role.memberCount === 0
             ? members
-            : `${members} ${t('Thay đổi có hiệu lực với họ ngay khi bạn lưu.')}`
+            : `${members} ${m.roles_changes_apply_to_them()}`
         }
         actions={
           !role.admin && (
             <>
               <ButtonLink to="/roles/new" search={{ from: role.id }}>
-                {t('Nhân bản')}
+                {m.roles_duplicate()}
               </ButtonLink>
               {role.memberCount === 0 && (
                 <DeleteButton
                   needs="admin"
                   name={role.name}
-                  description={t('Không thể hoàn tác thao tác này.')}
+                  description={m.this_cant_be_undone()}
                   mutation={rolesResource.mutations.remove(role.id)}
                   queryKey={recordQuery.queryKey}
                   leave={() => navigate({ to: '/roles', ignoreBlocker: true })}
@@ -81,23 +81,19 @@ function RolePage() {
         }
       />
       {role.admin ? (
-        <Card className="p-card text-sm">
-          {t(
-            'Vai trò này làm được mọi việc, và là vai trò duy nhất quản lý được nhân viên và vai trò. Không sửa hay xóa được.',
-          )}
-        </Card>
+        <Card className="p-card text-sm">{m.roles_this_role_can_do_everything()}</Card>
       ) : (
         <RoleForm
           values={toForm(role)}
           record={role}
-          submitLabel={t('Lưu thay đổi')}
+          submitLabel={m.save_changes()}
           saving={save.isPending}
           error={save.error}
           onSubmit={(_values, changes, reset, opened) =>
             save.mutate(withSeen(changes, opened), {
               onSuccess: (saved) => {
                 reset(toForm(saved))
-                toast.success(t('Đã lưu {name}.', { name: saved.name }))
+                toast.success(m.saved_name({ name: saved.name }))
               },
             })
           }

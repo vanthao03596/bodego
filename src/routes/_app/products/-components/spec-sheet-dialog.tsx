@@ -18,9 +18,9 @@ import {
 import type { FilledSheet, SheetResult } from '../../../../features/specs/api'
 import { useCan } from '../../../../lib/auth/auth'
 import { download } from '../../../../lib/download'
-import { formatCount, today } from '../../../../lib/format'
+import { counted, today } from '../../../../lib/format'
 import { IgnoredColumns, SheetError, SheetInput, SheetProblems, SheetTable } from './sheet-parts'
-import { everyLanguage, t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 interface Opened {
   name: string
@@ -59,7 +59,7 @@ export function SpecSheetDialog({
         order.length > 0 ? specs.items.filter(({ id }) => used.has(id)) : specs.items
       ).toSorted((a, b) => (place(a) === place(b) ? 0 : place(a) - place(b)))
       const { makeSheet } = await import('../../../../features/specs/sheet')
-      download(makeSheet(items, columns), t('thong-so-{date}.xlsx', { date: today() }))
+      download(makeSheet(items, columns), m.filename_specs({ date: today() }))
     },
   })
   const preview = useMutation(previewSheet())
@@ -69,14 +69,13 @@ export function SpecSheetDialog({
   }
   const open = useMutation({
     mutationFn: async (file: File) => {
-      const [{ readXlsx }, { readSheet }, written, bytes] = await Promise.all([
+      const [{ readXlsx }, { readSheet }, bytes] = await Promise.all([
         import('../../../../lib/read-xlsx'),
         import('../../../../features/specs/sheet'),
-        everyLanguage(),
         file.arrayBuffer(),
       ])
       const cells = readXlsx(new Uint8Array(bytes))
-      const { unknown, ...sheet } = readSheet(cells, specs.items, written)
+      const { unknown, ...sheet } = readSheet(cells, specs.items)
       return { name: file.name, sheet, unknown }
     },
   })
@@ -98,24 +97,22 @@ export function SpecSheetDialog({
   if (specs.items.length === 0) {
     return (
       <FormDialog
-        title={t('Nhập thông số từ Excel')}
-        submitLabel={t('Đóng')}
+        title={m.products_import_specs_from_excel()}
+        submitLabel={m.close()}
         pending={false}
         error={null}
         onSubmit={onClose}
         onClose={onClose}
       >
-        <p className="text-sm">{t('Cửa hàng chưa có thông số nào. Hãy thêm thông số trước.')}</p>
-        <ButtonLink to="/specs">{t('Mở trang Thông số')}</ButtonLink>
+        <p className="text-sm">{m.products_shop_has_no_specs_yet()}</p>
+        <ButtonLink to="/specs">{m.products_open_specs_page()}</ButtonLink>
       </FormDialog>
     )
   }
   return (
     <FormDialog
-      title={t('Nhập thông số từ Excel')}
-      submitLabel={
-        products > 0 ? t('Lưu {count} sản phẩm', { count: formatCount(products) }) : t('Lưu')
-      }
+      title={m.products_import_specs_from_excel()}
+      submitLabel={products > 0 ? m.products_save_products({ count: counted(products) }) : m.save()}
       wide="table"
       keepOnEscape={opened !== null}
       // One press changes many products.
@@ -130,9 +127,7 @@ export function SpecSheetDialog({
           {
             onSuccess: (saved) => {
               toast.success(
-                t('Đã cập nhật thông số của {count} sản phẩm.', {
-                  count: formatCount(saved.products),
-                }),
+                m.products_updated_specs_of_products({ count: counted(saved.products) }),
               )
               onClose()
             },
@@ -144,19 +139,15 @@ export function SpecSheetDialog({
       <section aria-labelledby="sheet-make" className="grid gap-3">
         <div>
           <h3 id="sheet-make" className="text-sm font-semibold">
-            {t('1. Tải file mẫu')}
+            {m.products_1_download_template()}
           </h3>
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'Mỗi dòng là một sản phẩm, mỗi cột là một thông số, đã điền sẵn những gì đang có. Ô nhiều giá trị thì cách nhau bằng dấu chấm phẩy, như Cotton; Linen.',
-            )}
-          </p>
+          <p className="text-sm text-muted-foreground">{m.products_each_row_is_product()}</p>
         </div>
         {canExport ? (
           <div className="flex flex-wrap items-end gap-3">
             <RecordField
-              label={t('Sản phẩm trong danh mục')}
-              emptyLabel={t('Tất cả danh mục')}
+              label={m.products_in_category()}
+              emptyLabel={m.all_categories()}
               options={categories.items}
               value={category}
               onValueChange={setCategory}
@@ -164,13 +155,11 @@ export function SpecSheetDialog({
             />
             <Button disabled={make.isPending} onClick={() => make.mutate()}>
               <DownloadIcon />
-              <BusyLabel busy={make.isPending}>{t('Tải file mẫu')}</BusyLabel>
+              <BusyLabel busy={make.isPending}>{m.products_download_template()}</BusyLabel>
             </Button>
           </div>
         ) : (
-          <p className="text-sm">
-            {t('Vai trò của bạn không được xuất file. Hãy nhờ người có quyền này tải file mẫu.')}
-          </p>
+          <p className="text-sm">{m.products_your_role_cant_export_files()}</p>
         )}
         <SheetError error={make.error} />
       </section>
@@ -180,13 +169,11 @@ export function SpecSheetDialog({
       {opened && (
         <section aria-labelledby="sheet-check" className="grid gap-3">
           <h3 id="sheet-check" className="text-sm font-semibold">
-            {t('3. Kiểm tra trước khi lưu')}
+            {m.products_3_check_before_saving()}
           </h3>
           {opened.unknown.length > 0 && (
             <IgnoredColumns>
-              {t('Bỏ qua cột không có trong danh sách thông số: {names}.', {
-                names: opened.unknown.join(', '),
-              })}
+              {m.products_ignores_columns_that_arent_in_list({ names: opened.unknown.join(', ') })}
             </IgnoredColumns>
           )}
           <SheetError error={preview.error} />
@@ -223,20 +210,18 @@ function Result({
     <div className="grid gap-3 text-sm" aria-busy={busy}>
       <p role="status" className="font-medium">
         {products > 0
-          ? t('Sẽ đổi {count} ô của {products} sản phẩm.', {
-              count: formatCount(cells),
-              products: formatCount(products),
+          ? m.products_changes_cells_of_products({
+              count: counted(cells),
+              products: counted(products),
             })
-          : t('Không có gì khác với thông số đang có.')}
-        {skipped > 0 && ` ${t('Bỏ qua {count} chỗ có lỗi.', { count: formatCount(skipped) })}`}
+          : m.products_nothing_differs_from_specs()}
+        {skipped > 0 && ` ${m.products_skips_mistakes({ count: counted(skipped) })}`}
       </p>
       {added > 0 && (
         <div className="grid gap-2 rounded-md bg-warning-subtle px-3 py-2">
           <CheckboxField
-            label={t('Thêm {count} giá trị mới vào danh sách', { count: formatCount(added) })}
-            hint={t(
-              'Hãy xem có giá trị nào gõ nhầm không. Khi chưa chọn, các ô có giá trị mới được bỏ qua.',
-            )}
+            label={m.products_add_new_values_to_list({ count: counted(added) })}
+            hint={m.products_check_values_for_typos()}
             checked={options.addValues}
             disabled={busy}
             onCheckedChange={(addValues) => onOptionsChange({ ...options, addValues })}
@@ -251,8 +236,8 @@ function Result({
         </div>
       )}
       <CheckboxField
-        label={t('Ô trống thì xóa thông số đang có')}
-        hint={t('Khi chưa chọn, ô trống được giữ nguyên như hiện tại.')}
+        label={m.products_empty_cells_delete_spec()}
+        hint={m.products_while_this_is_off_empty()}
         checked={options.clear}
         disabled={busy}
         onCheckedChange={(clear) => onOptionsChange({ ...options, clear })}
@@ -263,11 +248,11 @@ function Result({
       />
       {changes.length > 0 && (
         <SheetTable
-          label={t('Các thay đổi')}
-          headings={[{ text: t('Thông số // one') }, { text: t('Đang có') }, { text: t('Sẽ là') }]}
+          label={m.products_changes()}
+          headings={[{ text: m.spec() }, { text: m.products_now() }, { text: m.products_after() }]}
           shown={changes.length}
           total={cells}
-          noun={t('chỗ // noun')}
+          noun={m.noun_mistake}
         >
           {changes.map(({ line, title, spec, from, to }) => (
             <tr key={`${line} ${spec}`}>
@@ -276,10 +261,10 @@ function Result({
                 <span className="text-muted-foreground">{title}</span>
               </td>
               <td className="px-3 py-2 text-muted-foreground">
-                <span className="line-clamp-3">{from || t('Trống')}</span>
+                <span className="line-clamp-3">{from || m.products_empty()}</span>
               </td>
               <td className="px-3 py-2 font-medium">
-                <span className="line-clamp-3">{to || t('Trống')}</span>
+                <span className="line-clamp-3">{to || m.products_empty()}</span>
               </td>
             </tr>
           ))}

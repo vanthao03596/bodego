@@ -10,10 +10,10 @@ import { blankMethod } from '../../../features/shipping/model'
 import type { ZoneForm as Values } from '../../../features/shipping/model'
 import { shopCountry } from '../../../lib/region'
 import { ZoneForm } from './-components/zone-form'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/shipping_/new')({
-  head: () => ({ meta: [{ title: pageTitle(t('Thêm khu vực'), t('Vận chuyển')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.shipping_add_zone(), m.shipping()) }] }),
   pendingComponent: () => <RecordPending className="max-w-short" />,
   component: NewZonePage,
 })
@@ -33,18 +33,18 @@ function NewZonePage() {
   return (
     <div className="max-w-short space-y-page">
       <RecordHeader
-        back={<BackLink to="/shipping">{t('Tất cả khu vực')}</BackLink>}
-        title={t('Thêm khu vực')}
+        back={<BackLink to="/shipping">{m.shipping_all_zones()}</BackLink>}
+        title={m.shipping_add_zone()}
       />
       <ZoneForm
         values={blank()}
-        submitLabel={t('Tạo khu vực')}
+        submitLabel={m.shipping_create_zone()}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (saved) => {
-              toast.success(t('Đã tạo {name}.', { name: saved.name }))
+              toast.success(m.created_name({ name: saved.name }))
               await navigate({
                 to: '/shipping/$zoneId',
                 params: { zoneId: saved.id },

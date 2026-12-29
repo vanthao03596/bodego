@@ -1,9 +1,20 @@
-import { speak } from './lib/text'
-import { rememberedLanguage } from './lib/text/remembered'
+import { RouterProvider } from '@tanstack/react-router'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+
+import { appConfig } from './config/app'
+import { language } from './lib/text'
+import { router } from './router'
 import './styles.css'
 
-// Many texts are constants, so their words have to be there before the rest is imported. Without
-// them it's in Vietnamese.
-void speak(rememberedLanguage() ?? 'vi')
-  .catch(() => {})
-  .then(() => import('./app'))
+const rootElement = document.getElementById('app')
+if (!rootElement) throw new Error('Missing #app element in index.html')
+
+document.documentElement.lang = language
+document.title = appConfig.name
+
+createRoot(rootElement).render(
+  <StrictMode>
+    <RouterProvider router={router} />
+  </StrictMode>,
+)

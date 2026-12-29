@@ -8,7 +8,7 @@ import { loadQuery } from '../../../lib/route-loading'
 import { useListSelection } from '../../../lib/use-list-selection'
 import { BulkBar } from './-components/bulk'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/products/')({
   loaderDeps: ({ search }) => search,
@@ -31,8 +31,8 @@ function ProductsResults() {
       <ListResults
         list="products"
         data={data}
-        caption={t('Sản phẩm')}
-        noun={t('sản phẩm // noun')}
+        caption={m.products()}
+        noun={m.noun_product}
         columns={columns}
         sort={search}
         selection={canEdit ? { ...selection, label: (product) => product.title } : undefined}

@@ -6,15 +6,15 @@ import { AddLink, RowLink } from '../../components/links'
 import { ListSkeleton, PageHeader } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import { allRolesQuery } from '../../features/roles/api'
-import { formatCount } from '../../lib/format'
+import { counted, formatCount } from '../../lib/format'
 import { loadQuery } from '../../lib/route-loading'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/roles')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allRolesQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Vai trò')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.roles()) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: RolesPage,
 })
@@ -24,18 +24,18 @@ function RolesPage() {
   return (
     <div className="max-w-short space-y-page">
       <PageHeader
-        title={t('Vai trò')}
-        description={t('Mỗi vai trò là một danh sách việc được làm. Mỗi nhân viên có một vai trò.')}
-        actions={<AddLink to="/roles/new">{t('Thêm vai trò')}</AddLink>}
+        title={m.roles()}
+        description={m.roles_each_role_is_list()}
+        actions={<AddLink to="/roles/new">{m.roles_add_role()}</AddLink>}
       />
       <DataTable
-        caption={t('Vai trò')}
+        caption={m.roles()}
         rows={data.items}
         rowKey={(role) => role.id}
         columns={[
           {
             id: 'name',
-            header: t('Tên'),
+            header: m.name(),
             cell: (role) => (
               <RowLink to="/roles/$roleId" params={{ roleId: role.id }}>
                 {role.name}
@@ -45,30 +45,30 @@ function RolesPage() {
           {
             id: 'description',
             phone: 'plain',
-            header: t('Mô tả'),
+            header: m.description(),
             className: 'text-muted-foreground',
             cell: (role) => role.description,
           },
           {
             id: 'permissions',
-            header: t('Quyền'),
+            header: m.permissions(),
             className: 'whitespace-nowrap',
             cell: (role) =>
               role.admin
-                ? t('Tất cả')
-                : t('{count} quyền', { count: formatCount(role.permissions.length) }),
+                ? m.all()
+                : m.roles_permissions({ count: counted(role.permissions.length) }),
           },
           {
             id: 'memberCount',
-            header: t('Nhân viên'),
+            header: m.staff(),
             align: 'right',
             cell: ({ id, name, memberCount }) =>
               memberCount > 0 ? (
                 <Link
                   to="/users"
                   search={{ roleId: id }}
-                  aria-label={t('{count} nhân viên là {name}', {
-                    count: formatCount(memberCount),
+                  aria-label={m.roles_staff_members_with_role({
+                    count: counted(memberCount),
                     name,
                   })}
                   className="text-link hover:underline"

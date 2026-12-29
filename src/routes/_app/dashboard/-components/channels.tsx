@@ -1,10 +1,10 @@
 import { Link, getRouteApi } from '@tanstack/react-router'
 
 import type { DashboardSummary } from '../../../../features/dashboard/model'
-import { formatCount, formatShare } from '../../../../lib/format'
+import { counted, formatShare } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 const route = getRouteApi('/_app/dashboard')
 
@@ -15,7 +15,7 @@ export function Channels({ channels }: { channels: DashboardSummary['channels'] 
   if (channels.length === 0) {
     return (
       <p className="px-card pt-3 pb-card text-sm text-muted-foreground">
-        {t('Chưa bán được gì trong thời gian này.')}
+        {m.dashboard_nothing_sold_in_this_period()}
       </p>
     )
   }
@@ -28,7 +28,7 @@ export function Channels({ channels }: { channels: DashboardSummary['channels'] 
           <li key={id ?? 0} className={cn('py-2', others && 'opacity-60')}>
             <div className="flex justify-between gap-4">
               {id === null ? (
-                <span>{t('Không rõ kênh')}</span>
+                <span>{m.dashboard_unknown_channel()}</span>
               ) : (
                 <Link
                   from="/dashboard"
@@ -46,9 +46,9 @@ export function Channels({ channels }: { channels: DashboardSummary['channels'] 
               <div className="h-full rounded-full bg-chart" style={{ width: `${share * 100}%` }} />
             </div>
             <p className="mt-1 text-muted-foreground">
-              {t('{share}, {count} đơn', {
+              {m.dashboard_share_count_orders({
                 share: formatShare(share),
-                count: formatCount(orders),
+                count: counted(orders),
               })}
             </p>
           </li>

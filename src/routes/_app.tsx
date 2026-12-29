@@ -30,7 +30,7 @@ import { startWithRegion } from '../lib/region'
 import { loadQuery } from '../lib/route-loading'
 import { useIsPhone } from '../lib/use-is-phone'
 import { cn } from '../lib/utils'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 /** Pathless layout: guards every route below it and renders the app shell. */
 export const Route = createFileRoute('/_app')({
@@ -109,7 +109,7 @@ function SkipLink() {
         document.getElementById('content')?.focus()
       }}
     >
-      {t('Đến nội dung chính')}
+      {m.skip_to_content()}
     </a>
   )
 }
@@ -121,7 +121,7 @@ function MobileMenu({ user }: { user: SessionUser }) {
   return (
     <Drawer side="left" open={open} onOpenChange={setOpen}>
       <DrawerTrigger
-        aria-label={t('Mở menu')}
+        aria-label={m.open_menu()}
         className="-ml-2"
         {...buttonLook({ variant: 'ghost', size: 'sm' })}
       >
@@ -132,7 +132,7 @@ function MobileMenu({ user }: { user: SessionUser }) {
         <div className="flex items-center justify-between pl-2.5">
           <DrawerTitle className="text-sm tracking-tight">{appConfig.name}</DrawerTitle>
           <DrawerClose
-            aria-label={t('Đóng menu')}
+            aria-label={m.close_menu()}
             {...buttonLook({ variant: 'ghost', size: 'sm' })}
           >
             <CloseIcon />
@@ -150,7 +150,7 @@ function UserMenu({ user }: { user: SessionUser }) {
     <div className="ml-auto flex items-center gap-2">
       <AccountMenu user={user} collapsed />
       <SignOutButton className="flush-r">
-        <span className="sr-only sm:not-sr-only">{t('Đăng xuất')}</span>
+        <span className="sr-only sm:not-sr-only">{m.sign_out()}</span>
       </SignOutButton>
     </div>
   )

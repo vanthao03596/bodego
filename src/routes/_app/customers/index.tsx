@@ -5,7 +5,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { customersResource } from '../../../features/customers/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/customers/')({
   loaderDeps: ({ search }) => search,
@@ -25,8 +25,8 @@ function CustomersResults() {
     <ListResults
       list="customers"
       data={data}
-      caption={t('Khách hàng')}
-      noun={t('khách hàng // noun')}
+      caption={m.customers()}
+      noun={m.noun_customer}
       columns={columns}
       sort={{ sort, dir }}
     />

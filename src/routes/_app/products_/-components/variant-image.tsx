@@ -15,7 +15,7 @@ import type { ProductImage } from '../../../../features/products/model'
 import { AddImage, aroundImages, ImageDropzone, MAX_IMAGES, UploadTile } from './image-dropzone'
 import { useImageUploads } from './use-image-uploads'
 import type { FormControl } from './variant-table'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 /** The image that these variants share, null for none and undefined when they differ. */
 export function sharedImage(
@@ -60,7 +60,7 @@ export function VariantImageButton({
       {imageId ? (
         <img src={imageUrl(imageId)} alt="" loading="lazy" className="size-full object-cover" />
       ) : imageId === undefined ? (
-        <span className="text-xs">{t('Khác // of several')}</span>
+        <span className="text-xs">{m.products_mixed()}</span>
       ) : (
         <PlusIcon />
       )}
@@ -134,7 +134,7 @@ export function VariantImageDialog({
                   />
                 )}
               </span>
-              <span className="text-xs">{t('Theo ảnh chính')}</span>
+              <span className="text-xs">{m.products_same_as_main_image()}</span>
             </Button>
             {/* Before the images, where a phone shows it without scrolling. */}
             {uploads.map((upload) => (
@@ -148,8 +148,8 @@ export function VariantImageDialog({
             {!busy && (
               <AddImage tile>
                 {images.length < MAX_IMAGES
-                  ? t('Tải ảnh mới')
-                  : t('Đủ {max} ảnh', { max: MAX_IMAGES })}
+                  ? m.products_upload_new_image()
+                  : m.products_all_images_used({ max: MAX_IMAGES })}
               </AddImage>
             )}
             {images.map((image, index) => (
@@ -166,14 +166,14 @@ export function VariantImageDialog({
                   className="aspect-square w-full rounded-sm object-cover"
                 />
                 <span className="line-clamp-2 text-xs">
-                  {image.alt || t('Ảnh {number}', { number: index + 1 })}
+                  {image.alt || m.products_image_number({ number: index + 1 })}
                 </span>
               </Button>
             ))}
           </div>
         </ImageDropzone>
         <div className="flex justify-end">
-          <DialogClose disabled={busy}>{t('Đóng')}</DialogClose>
+          <DialogClose disabled={busy}>{m.close()}</DialogClose>
         </div>
       </DialogContent>
     </Dialog>

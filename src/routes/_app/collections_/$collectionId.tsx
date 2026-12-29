@@ -13,7 +13,7 @@ import { CollectionForm } from './-components/collection-form'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/collections_/$collectionId')({
   params: idParam('collectionId'),
@@ -28,16 +28,14 @@ export const Route = createFileRoute('/_app/collections_/$collectionId')({
     return collection
   },
   head: ({ loaderData }) => ({
-    meta: [
-      { title: pageTitle(loaderData ? loaderData.title : t('Bộ sưu tập // one'), t('Bộ sưu tập')) },
-    ],
+    meta: [{ title: pageTitle(loaderData ? loaderData.title : m.collection(), m.collections()) }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy bộ sưu tập')}
-      description={t('Không có bộ sưu tập nào với mã này. Có thể nó đã bị xóa.')}
-      action={<ButtonLink to="/collections">{t('Tất cả bộ sưu tập')}</ButtonLink>}
+      title={m.collections_not_found()}
+      description={m.collections_theres_no_collection()}
+      action={<ButtonLink to="/collections">{m.collections_all_collections()}</ButtonLink>}
     />
   ),
   component: CollectionPage,
@@ -53,13 +51,13 @@ function CollectionPage() {
   return (
     <div key={record.id} className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/collections">{t('Tất cả bộ sưu tập')}</BackLink>}
+        back={<BackLink to="/collections">{m.collections_all_collections()}</BackLink>}
         title={name}
         actions={
           <DeleteButton
             needs="products.delete"
             name={name}
-            description={t('Sản phẩm trong đó vẫn còn. Không thể hoàn tác thao tác này.')}
+            description={m.collections_its_products_stay()}
             mutation={collectionsResource.mutations.remove(record.id)}
             queryKey={recordQuery.queryKey}
             leave={() => navigate({ to: '/collections', ignoreBlocker: true })}
@@ -69,7 +67,7 @@ function CollectionPage() {
       <CollectionForm
         values={toCollectionForm(record)}
         record={record}
-        submitLabel={t('Lưu thay đổi')}
+        submitLabel={m.save_changes()}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset, opened) =>
@@ -78,7 +76,7 @@ function CollectionPage() {
             {
               onSuccess: (saved) => {
                 reset(toCollectionForm(saved))
-                toast.success(t('Đã lưu {name}.', { name: saved.title }))
+                toast.success(m.saved_name({ name: saved.title }))
               },
             },
           )

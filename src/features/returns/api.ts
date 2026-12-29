@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { createSettings } from '../../lib/crud/settings'
 import { wholeText } from '../../lib/money'
 import { numberOf } from '../../lib/numbers'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 const returnSettingsSchema = z.object({
   /** Whole days after the customer got it. 0: the shop promises nothing. */
@@ -28,7 +28,7 @@ export const returnFormSchema = z.object({
     if (days === null) {
       context.addIssue({
         code: 'custom',
-        message: t('Nhập số ngày từ 0 đến {max}.', { max: MAX_DAYS }),
+        message: m.returns_enter_0_to_days({ max: MAX_DAYS }),
       })
     }
     return days ?? 0

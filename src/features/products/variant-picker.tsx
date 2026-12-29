@@ -1,7 +1,7 @@
 import { SearchPicker } from '../../components/search-picker'
-import { formatCount } from '../../lib/format'
+import { counted } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 import { Swatch } from '../colors/swatch'
 import { variantSearch } from './api'
 import { variantName } from './model'
@@ -10,11 +10,7 @@ import { Thumbnail } from './thumbnail'
 
 /** Goes after the price. */
 export const stockText = ({ tracked, available }: VariantRow) =>
-  !tracked
-    ? ''
-    : available > 0
-      ? t(', còn {count}', { count: formatCount(available) })
-      : t(', hết hàng')
+  !tracked ? '' : available > 0 ? m.left({ count: counted(available) }) : m.products_out_of_stock()
 
 /** Finds something to sell. With a channel: only what's on sale there now. */
 export function VariantPicker({
@@ -29,7 +25,7 @@ export function VariantPicker({
 }) {
   return (
     <SearchPicker
-      placeholder={t('Tên hoặc SKU')}
+      placeholder={m.name_or_sku()}
       query={(q) => variantSearch(q, channelId)}
       items={({ items }) => items}
       option={(variant) => ({

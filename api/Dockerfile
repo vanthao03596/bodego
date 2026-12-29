@@ -5,6 +5,8 @@ RUN npm install --global pnpm@10.28.0
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY index.html tsconfig.json vite.config.js ./
+COPY project.inlang ./project.inlang
+COPY messages ./messages
 COPY src ./src
 COPY api/internal/address/countries.json ./api/internal/address/
 RUN pnpm exec vite build

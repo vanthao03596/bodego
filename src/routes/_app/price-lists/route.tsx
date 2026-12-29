@@ -9,7 +9,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { priceListsResource } from '../../../features/price-lists/api'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: priceListSortKeys,
@@ -20,7 +20,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/price-lists')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
-  head: () => ({ meta: [{ title: pageTitle(t('Bảng giá')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.price_lists()) }] }),
   component: PriceListsLayout,
 })
 
@@ -29,15 +29,17 @@ function PriceListsLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Bảng giá')}
-        description={t('Giá khác cho một số khách hoặc kênh bán hàng, ví dụ giá sỉ.')}
-        actions={canEdit && <AddLink to="/price-lists/new">{t('Thêm bảng giá')}</AddLink>}
+        title={m.price_lists()}
+        description={m.price_lists_other_prices_for_some_customers()}
+        actions={
+          canEdit && <AddLink to="/price-lists/new">{m.price_lists_add_price_list()}</AddLink>
+        }
       />
       <ListToolbar
         list="price-lists"
         columns={columns}
-        file={{ name: t('bang-gia'), rows: priceListsResource.api.export }}
-        placeholder={t('Tên')}
+        file={{ name: m.filename_price_lists(), rows: priceListsResource.api.export }}
+        placeholder={m.name()}
       />
       <Outlet />
     </div>

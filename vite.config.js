@@ -1,46 +1,18 @@
+import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import tailwindcss from '@tailwindcss/vite'
 
-/**
- * The page starts with a small script that finds the words of the language (`src/main.tsx`). The browser
- * gets the app at the same time, not after it.
- */
-const preloadApp = {
-  name: 'preload-app',
-  transformIndexHtml: {
-    order: 'post',
-    handler(_html, { bundle }) {
-      if (!bundle) return []
-      const files = new Set()
-      const add = (file) => {
-        if (files.has(file) || bundle[file].isEntry) return
-        files.add(file)
-        bundle[file].imports.forEach(add)
-      }
-      const app = Object.values(bundle).find((chunk) =>
-        chunk.facadeModuleId?.endsWith('/src/app.tsx'),
-      )
-      add(app.fileName)
-      return [...files].map((file) => ({
-        tag: 'link',
-        attrs: { rel: 'modulepreload', crossorigin: true, href: `/${file}` },
-        injectTo: 'head',
-      }))
-    },
-  },
-}
-
 export default defineConfig({
   plugins: [
     tailwindcss(),
+    paraglideVitePlugin({ project: './project.inlang' }),
     tanstackRouter({
       target: 'react',
       autoCodeSplitting: true,
     }),
     react(),
-    preloadApp,
   ],
   server: {
     port: 3000,

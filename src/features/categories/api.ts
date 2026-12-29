@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { createResource } from '../../lib/crud/resource'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 const groupSchema = z.object({
   name: z.string(),
@@ -29,7 +29,7 @@ const categorySchema = z.object({
 export type Category = z.infer<typeof categorySchema>
 
 export const categoryFormSchema = z.object({
-  name: z.string().trim().min(1, t('Nhập tên.')).max(100, t('Nhập tối đa 100 ký tự.')),
+  name: z.string().trim().min(1, m.enter_name()).max(100, m.enter_up_to_100_characters()),
 })
 type CategoryInput = z.output<typeof categoryFormSchema> & { groups?: Array<SpecGroup> }
 

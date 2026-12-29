@@ -11,7 +11,7 @@ import { TextField } from '../../../../components/form-fields'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../../../components/icons'
 import { imageUrl } from '../../../../features/products/model'
 import type { ProductImage } from '../../../../features/products/model'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 /** Shows an image large, to describe it. The others are a press away. */
 export function ImageDialog({
@@ -38,8 +38,8 @@ export function ImageDialog({
       {/* Outside the product's form, whose buttons and fields it would join. */}
       <DialogContent container={document.body} className="max-w-2xl sm:w-full">
         <DialogTitle>
-          {t('Ảnh {number} trên {total}', { number: index + 1, total: images.length })}
-          {index === 0 && t(', ảnh chính')}
+          {m.products_image_of({ number: index + 1, total: images.length })}
+          {index === 0 && m.products_main_image()}
         </DialogTitle>
         <div className="relative">
           <img
@@ -50,14 +50,14 @@ export function ImageDialog({
           {images.length > 1 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-between p-2 *:pointer-events-auto">
               <Button
-                aria-label={t('Ảnh trước')}
+                aria-label={m.products_previous_image()}
                 disabled={index === 0}
                 onClick={() => onShow(images[index - 1].id)}
               >
                 <ChevronLeftIcon />
               </Button>
               <Button
-                aria-label={t('Ảnh sau')}
+                aria-label={m.products_next_image()}
                 disabled={index === images.length - 1}
                 onClick={() => onShow(images[index + 1].id)}
               >
@@ -68,9 +68,9 @@ export function ImageDialog({
         </div>
         <TextField
           key={image.id}
-          label={t('Mô tả ảnh')}
-          hint={t('Dành cho người không xem được ảnh và công cụ tìm kiếm.')}
-          placeholder={t('Áo thun trắng, mặt trước')}
+          label={m.products_image_description()}
+          hint={m.products_for_people_who_cant_see()}
+          placeholder={m.products_white_t_shirt_front()}
           autoComplete="off"
           maxLength={200}
           value={image.alt}
@@ -78,10 +78,10 @@ export function ImageDialog({
         />
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={onRemove} className="mr-auto text-danger">
-            {t('Bỏ ảnh')}
+            {m.products_remove_image()}
           </Button>
-          {index > 0 && <Button onClick={onMakeMain}>{t('Đặt làm ảnh chính')}</Button>}
-          <DialogClose data-variant="solid">{t('Xong')}</DialogClose>
+          {index > 0 && <Button onClick={onMakeMain}>{m.products_make_it_main_image()}</Button>}
+          <DialogClose data-variant="solid">{m.products_done()}</DialogClose>
         </div>
       </DialogContent>
     </Dialog>

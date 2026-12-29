@@ -1,7 +1,7 @@
 import { useRouterState } from '@tanstack/react-router'
 
 import { cn } from '../../lib/utils'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 /** A thin bar across the top of the window while any navigation is loading. */
 export function NavigationProgress() {
@@ -20,7 +20,7 @@ export function NavigationProgress() {
         <div className="h-full w-1/3 animate-progress bg-primary" />
       </div>
       <span role="status" className="sr-only">
-        {isPending ? t('Đang tải') : ''}
+        {isPending ? m.loading() : ''}
       </span>
     </>
   )

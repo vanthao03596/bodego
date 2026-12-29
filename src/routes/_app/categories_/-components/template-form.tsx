@@ -23,7 +23,7 @@ import type { Spec } from '../../../../features/specs/api'
 import { SpecPicker } from '../../../../features/specs/spec-picker'
 import { useCan } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 /** Which specs the products of a category have, in groups. */
 export function TemplateForm({
@@ -83,7 +83,7 @@ export function TemplateForm({
         dirty={isDirty}
         saving={saving}
         error={error}
-        submitLabel={t('Lưu mẫu')}
+        submitLabel={m.categories_save_template()}
         onDiscard={discard}
       />
     </form>
@@ -111,7 +111,7 @@ function Groups({
       onClick={() => onGroupsChange([...groups, { key: newKey(groups), name: '', specs: [] }])}
     >
       <PlusIcon />
-      {t('Thêm nhóm')}
+      {m.add_group()}
     </Button>
   )
   const ready = (
@@ -125,10 +125,8 @@ function Groups({
   if (groups.length === 0) {
     return (
       <EmptyState
-        title={t('Danh mục này chưa có mẫu')}
-        description={
-          disabled ? undefined : t('Bắt đầu từ mẫu có sẵn rồi thêm bớt, hoặc tự lập từng nhóm.')
-        }
+        title={m.categories_this_category_has_no_template()}
+        description={disabled ? undefined : m.categories_start_from_ready_made()}
         action={
           !disabled && (
             <div className="flex flex-wrap justify-center gap-2">
@@ -143,10 +141,10 @@ function Groups({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-page">
       <Sortable
-        label={t('Thứ tự nhóm')}
+        label={m.categories_order_of_groups()}
         items={groups}
         itemKey={({ key }) => key}
-        itemLabel={({ name }) => name || t('nhóm chưa có tên')}
+        itemLabel={({ name }) => name || m.categories_group_without_name()}
         onReorder={onGroupsChange}
         disabled={disabled || groups.length < 2}
         className="grid grid-cols-[minmax(0,1fr)] gap-page"
@@ -194,16 +192,16 @@ function ReadyMade({
   if (starters.length + others.length === 0) return null
   return (
     <Menu>
-      <MenuTrigger>{t('Lấy từ mẫu có sẵn')}</MenuTrigger>
+      <MenuTrigger>{m.categories_use_ready_made_template()}</MenuTrigger>
       <MenuContent>
         {starters.map(({ name, groups }) => (
           <MenuItem key={name} value={name} onSelect={() => onPick(groups)}>
-            {t('Mẫu {name}', { name })}
+            {m.categories_name_template({ name })}
           </MenuItem>
         ))}
         {others.map(({ id, name, groups }) => (
           <MenuItem key={id} value={String(id)} onSelect={() => onPick(groups)}>
-            {t('Chép từ danh mục {name}', { name })}
+            {m.categories_copy_from_category({ name })}
           </MenuItem>
         ))}
       </MenuContent>
@@ -231,7 +229,7 @@ function Group({
   onChange: (group: GroupForm) => void
   onRemove: () => void
 }) {
-  const name = group.name || t('nhóm chưa có tên')
+  const name = group.name || m.categories_group_without_name()
   const setSpec = (id: number, change: { needed?: boolean; highlight?: boolean }) =>
     onChange({
       ...group,
@@ -240,10 +238,10 @@ function Group({
   return (
     <Card className="grid grid-cols-[minmax(0,1fr)] gap-4 p-card">
       <div className="flex items-end gap-2">
-        {movable && <Grip label={t('Kéo {name}', { name })} className="pointer-fine:mb-0.5" />}
+        {movable && <Grip label={m.drag_name({ name })} className="pointer-fine:mb-0.5" />}
         <TextField
-          label={t('Tên nhóm')}
-          placeholder={t('Chất liệu & Kiểu dáng')}
+          label={m.categories_group_name()}
+          placeholder={m.categories_material_fit()}
           autoComplete="off"
           className="min-w-0 flex-1"
           error={error}
@@ -251,14 +249,14 @@ function Group({
           onChange={(event) => onChange({ ...group, name: event.target.value })}
         />
         {!disabled && (
-          <Button variant="ghost" aria-label={t('Bỏ {name}', { name })} onClick={onRemove}>
+          <Button variant="ghost" aria-label={m.remove_name({ name })} onClick={onRemove}>
             <CloseIcon />
           </Button>
         )}
       </div>
       {group.specs.length > 0 && (
         <Sortable
-          label={t('Thứ tự trong {name}', { name })}
+          label={m.categories_order_in({ name })}
           items={group.specs}
           itemKey={({ id }) => String(id)}
           itemLabel={({ id }) => specOf.get(id)?.name ?? ''}
@@ -274,7 +272,7 @@ function Group({
               <>
                 <span className="flex min-w-48 flex-1 items-center gap-2">
                   {!disabled && group.specs.length > 1 && (
-                    <Grip label={t('Kéo {name}', { name: spec.name })} />
+                    <Grip label={m.drag_name({ name: spec.name })} />
                   )}
                   <span className="min-w-0">
                     <span className="block text-sm font-medium break-words">{spec.name}</span>
@@ -291,12 +289,12 @@ function Group({
                   className="flex flex-1 items-center justify-end gap-4"
                 >
                   <CheckboxField
-                    label={t('Cần điền')}
+                    label={m.should_be_filled_in()}
                     checked={needed}
                     onCheckedChange={(next) => setSpec(id, { needed: next })}
                   />
                   <CheckboxField
-                    label={t('Nổi bật')}
+                    label={m.categories_highlighted()}
                     checked={highlight}
                     onCheckedChange={(next) => setSpec(id, { highlight: next })}
                   />
@@ -304,7 +302,7 @@ function Group({
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={t('Bỏ {name}', { name: spec.name })}
+                      aria-label={m.remove_name({ name: spec.name })}
                       onClick={() =>
                         onChange({ ...group, specs: group.specs.filter((one) => one.id !== id) })
                       }
@@ -320,7 +318,7 @@ function Group({
       )}
       {!disabled && (
         <SpecPicker
-          label={t('Thêm thông số')}
+          label={m.add_spec()}
           exclude={used}
           onPick={({ id }) =>
             onChange({ ...group, specs: [...group.specs, { id, needed: false, highlight: false }] })

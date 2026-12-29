@@ -254,7 +254,6 @@ export async function openApp(path: string, language?: Language) {
   // and put its components, with their old session, into the new one.
   Reflect.deleteProperty(window, '__TSR_ROUTER__')
   const listen = vi.spyOn(window, 'addEventListener')
-  if (language) await (await import('../lib/text')).speak(language)
   const { router, queryClient } = await import('../router')
 
   // All tests in a file share one `window`. Close this "tab" completely, or it

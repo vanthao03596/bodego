@@ -22,7 +22,7 @@ import { useCan } from '../../lib/auth/auth'
 import { withSeen } from '../../lib/crud/seen'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/payments')({
   loader: async ({ context: { queryClient } }) => {
@@ -31,22 +31,17 @@ export const Route = createFileRoute('/_app/payments')({
       loadQuery(queryClient, gatewayQuery),
     ])
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Thanh toán // the settings')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.payments()) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: PaymentsPage,
 })
 
 function onlineHint(gateway: string) {
   if (gateway === '') {
-    return t(
-      'Chưa nối cổng thanh toán. Người cài đặt máy chủ thêm tài khoản Stripe của cửa hàng vào file .env, ở mục PAYMENT_GATEWAY.',
-    )
+    return m.payments_no_payment_gateway_connected_yet()
   }
-  if (gateway === 'fake') return t('Đang nối với cổng thử: không có tiền thật nào được chuyển.')
-  return t(
-    'Khách trả bằng thẻ hoặc ví điện tử trên trang của {gateway}. Đơn hàng tự ghi nhận đã thu tiền.',
-    { gateway: gatewayName(gateway) },
-  )
+  if (gateway === 'fake') return m.payments_connected_to_test_gateway()
+  return m.payments_customers_pay_by_card({ gateway: gatewayName(gateway) })
 }
 
 function PaymentsPage() {
@@ -70,7 +65,7 @@ function PaymentsPage() {
       save.mutate(withSeen(changes, opened), {
         onSuccess: (saved) => {
           reset(toPaymentForm(saved))
-          toast.success(t('Đã lưu cài đặt thanh toán.'))
+          toast.success(m.payments_saved_payment_settings())
         },
       }),
   })
@@ -90,64 +85,45 @@ function PaymentsPage() {
 
   return (
     <div className="max-w-short space-y-page">
-      <PageHeader
-        title={t('Thanh toán // the settings')}
-        description={t(
-          'Các cách trả tiền khách chọn được khi đặt hàng trên trang bán hàng. Với đơn nhân viên tạo, bạn vẫn ghi nhận được mọi cách trả.',
-        )}
-      />
+      <PageHeader title={m.payments()} description={m.payments_how_customers_can_pay()} />
       <form onSubmit={submit} noValidate>
         <fieldset disabled={save.isPending || !canEdit} className="min-w-0 space-y-page">
           <FormSection
-            title={t('Cách trả tiền')}
-            description={
-              chosen === 1
-                ? t('Cần ít nhất một cách, nên cách đang bật này chưa tắt được.')
-                : undefined
-            }
+            title={m.payments_ways_to_pay()}
+            description={chosen === 1 ? m.payments_at_least_one_is_needed() : undefined}
           >
             <CheckboxField
-              label={t('Trả tiền khi nhận hàng')}
-              hint={t('Khách trả tiền mặt cho người giao hàng.')}
+              label={m.cash_on_delivery()}
+              hint={m.payments_customers_pay_courier_in_cash()}
               {...method('cod', cod)}
             />
             <CheckboxField
-              label={t('Chuyển khoản ngân hàng')}
+              label={m.bank_transfer()}
               hint={
                 vietQR
-                  ? t(
-                      'Khách quét mã QR có sẵn số tiền và nội dung. Khi tiền về, bạn ghi nhận ở trang đơn hàng.',
-                    )
-                  : t(
-                      'Khách làm theo hướng dẫn của bạn. Khi tiền về, bạn ghi nhận ở trang đơn hàng.',
-                    )
+                  ? m.payments_customers_scan_qr_code()
+                  : m.payments_customers_follow_your_instructions()
               }
               {...method('bankTransfer', bankTransfer)}
             />
             <CheckboxField
-              label={t('Thanh toán online')}
+              label={m.online_payment()}
               hint={onlineHint(gateway.name)}
               {...method('online', online)}
             />
           </FormSection>
           {bankTransfer && (
             <FormSection
-              title={t('Nhận chuyển khoản')}
+              title={m.payments_bank_account()}
               description={
-                vietQR
-                  ? t(
-                      'Dùng để tạo mã VietQR. Hãy kiểm tra kỹ: khách chuyển thẳng vào tài khoản này.',
-                    )
-                  : t(
-                      'Khách đọc phần này ở trang đơn hàng, cùng số tiền và mã đơn cần ghi khi chuyển.',
-                    )
+                vietQR ? m.payments_used_to_make_vietqr_code() : m.payments_customers_read()
               }
             >
               {vietQR && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormRecordPicker
-                    label={t('Ngân hàng')}
-                    emptyLabel={t('Tìm ngân hàng')}
+                    label={m.payments_bank()}
+                    emptyLabel={m.payments_search_banks()}
                     className="sm:col-span-2"
                     options={bankOptions}
                     control={control}
@@ -155,13 +131,13 @@ function PaymentsPage() {
                     error={errors.bankBin?.message}
                   />
                   <TextField
-                    label={t('Số tài khoản')}
+                    label={m.payments_account_number()}
                     autoComplete="off"
                     error={errors.bankAccount?.message}
                     {...register('bankAccount')}
                   />
                   <TextField
-                    label={t('Tên chủ tài khoản')}
+                    label={m.account_holder()}
                     autoComplete="off"
                     error={errors.bankHolder?.message}
                     {...register('bankHolder')}
@@ -169,13 +145,11 @@ function PaymentsPage() {
                 </div>
               )}
               <TextareaField
-                label={vietQR ? t('Dặn thêm khách') : t('Hướng dẫn chuyển khoản')}
+                label={vietQR ? m.payments_note_for_customers() : m.transfer_instructions()}
                 hint={
                   vietQR
-                    ? t('Không bắt buộc. Hiện ngay dưới số tài khoản.')
-                    : t(
-                        'Viết bằng ngôn ngữ của khách: tên ngân hàng, số tài khoản, tên người nhận, hoặc số PayNow, IBAN.',
-                      )
+                    ? m.payments_optional_shown_right_below_account()
+                    : m.payments_write_it_in_your_customers()
                 }
                 error={errors.transferGuide?.message}
                 {...register('transferGuide')}
@@ -188,7 +162,7 @@ function PaymentsPage() {
           dirty={isDirty}
           saving={save.isPending}
           error={save.error}
-          submitLabel={t('Lưu thay đổi')}
+          submitLabel={m.save_changes()}
           onDiscard={discard}
         />
       </form>

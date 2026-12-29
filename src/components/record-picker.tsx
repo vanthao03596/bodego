@@ -23,7 +23,8 @@ import type { FormFieldProps } from './form-fields'
 import { CloseIcon } from './icons'
 import { CreateDialog, CreateOption } from './quick-create'
 import type { QuickCreate } from './quick-create'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
+import type { Noun } from '../lib/text'
 
 interface RecordPickerProps {
   label: string
@@ -34,7 +35,7 @@ interface RecordPickerProps {
   emptyLabel: string
   create?: QuickCreate<{ id: number }>
   /** Like `create`, for something that is only a name, so there's no dialog. */
-  add?: { noun: string; onAdd: (name: string) => void }
+  add?: { noun: Noun; onAdd: (name: string) => void }
   error?: string
   className?: string
   name?: string
@@ -74,9 +75,9 @@ export function RecordPicker({
       >
         <div className="relative items-center">
           <ComboboxInput ref={ref} onBlur={onBlur} placeholder={emptyLabel} className="pr-16" />
-          <ComboboxTrigger aria-label={t('Mở danh sách')} />
+          <ComboboxTrigger aria-label={m.open_list()} />
           <ComboboxClear
-            aria-label={t('Bỏ chọn')}
+            aria-label={m.clear()}
             data-variant="ghost"
             className="absolute right-8 size-6"
           >
@@ -84,7 +85,7 @@ export function RecordPicker({
           </ComboboxClear>
         </div>
         <ComboboxContent>
-          <ComboboxEmpty>{t('Không tìm thấy')}</ComboboxEmpty>
+          <ComboboxEmpty>{m.nothing_found()}</ComboboxEmpty>
           <ComboboxList>
             {options.map((option) => (
               <ComboboxItem key={option.id} value={String(option.id)} label={option.name}>
@@ -144,7 +145,7 @@ export function RecordsPicker({
               value.map((id) => (
                 <ComboboxChip key={id} value={String(id)}>
                   {nameOf(String(id))}
-                  <ComboboxChipRemove aria-label={t('Bỏ {name}', { name: nameOf(String(id)) })}>
+                  <ComboboxChipRemove aria-label={m.remove_name({ name: nameOf(String(id)) })}>
                     <CloseIcon className="size-3" />
                   </ComboboxChipRemove>
                 </ComboboxChip>
@@ -154,7 +155,7 @@ export function RecordsPicker({
           <ComboboxInput placeholder={value.length === 0 ? emptyLabel : undefined} />
         </ComboboxChips>
         <ComboboxContent>
-          <ComboboxEmpty>{t('Không tìm thấy')}</ComboboxEmpty>
+          <ComboboxEmpty>{m.nothing_found()}</ComboboxEmpty>
           <ComboboxList>
             {options.map((option) => (
               <ComboboxItem key={option.id} value={String(option.id)} label={option.name}>

@@ -1,4 +1,4 @@
-import { t } from '../text'
+import { m } from '../text'
 
 /*
  * What a role can let people do. The API has the same list, in
@@ -8,67 +8,67 @@ import { t } from '../text'
 
 export const permissionGroups = [
   {
-    label: t('Đơn hàng'),
+    label: m.orders(),
     permissions: {
-      'orders.view': t('Xem đơn hàng'),
-      'orders.edit': t('Tạo và sửa đơn'),
-      'orders.pay': t('Ghi nhận thu tiền'),
-      'orders.ship': t('Giao hàng // a permission'),
-      'orders.return': t('Nhận đổi trả'),
-      'orders.cancel': t('Hủy đơn, bớt hàng'),
-      'orders.refund': t('Hoàn tiền'),
+      'orders.view': m.see_orders(),
+      'orders.edit': m.create_and_edit_orders(),
+      'orders.pay': m.record_payments(),
+      'orders.ship': m.ship_orders(),
+      'orders.return': m.handle_returns_and_exchanges(),
+      'orders.cancel': m.cancel_orders_remove_items(),
+      'orders.refund': m.refund(),
     },
   },
   {
-    label: t('Khách hàng'),
+    label: m.customers(),
     permissions: {
-      'customers.view': t('Xem khách hàng'),
-      'customers.edit': t('Thêm và sửa khách hàng'),
-      'customers.delete': t('Xóa khách hàng'),
+      'customers.view': m.see_customers(),
+      'customers.edit': m.add_and_edit_customers(),
+      'customers.delete': m.delete_customers(),
     },
   },
   {
-    label: t('Sản phẩm'),
+    label: m.products(),
     permissions: {
-      'products.view': t('Xem sản phẩm và bộ sưu tập'),
-      'products.edit': t('Thêm và sửa sản phẩm, bộ sưu tập, danh mục, bảng màu'),
-      'products.delete': t('Xóa sản phẩm, biến thể còn hàng, bộ sưu tập, danh mục, màu'),
+      'products.view': m.see_products_and_collections(),
+      'products.edit': m.add_and_edit_products_collections(),
+      'products.delete': m.delete_products_variants_still(),
     },
   },
   {
-    label: t('Kho'),
+    label: m.inventory_group(),
     permissions: {
-      'inventory.view': t('Xem tồn kho'),
-      'inventory.adjust': t('Kiểm kho và chỉnh tồn'),
-      'inventory.transfer': t('Chuyển kho và nhận hàng về kho'),
-      'purchases.view': t('Xem đơn nhập, giá nhập và nhà cung cấp'),
-      'purchases.edit': t('Tạo và sửa đơn nhập, nhà cung cấp'),
+      'inventory.view': m.see_stock(),
+      'inventory.adjust': m.count_and_adjust_stock(),
+      'inventory.transfer': m.transfer_and_receive_stock(),
+      'purchases.view': m.see_purchase_orders_purchase_prices(),
+      'purchases.edit': m.create_and_edit_purchase_orders(),
     },
   },
   {
-    label: t('Khuyến mãi và bảng giá'),
+    label: m.discounts_and_price_lists(),
     permissions: {
-      'discounts.view': t('Xem khuyến mãi và bảng giá'),
-      'discounts.edit': t('Thêm, sửa và xóa khuyến mãi, bảng giá'),
+      'discounts.view': m.see_discounts_and_price_lists(),
+      'discounts.edit': m.add_edit_and_delete_discounts(),
     },
   },
   {
-    label: t('Báo cáo'),
-    permissions: { 'reports.view': t('Xem báo cáo và số liệu bán hàng trên trang tổng quan') },
+    label: m.reports(),
+    permissions: { 'reports.view': m.see_reports_and_sales_figures() },
   },
   {
-    label: t('Dữ liệu nhạy cảm'),
+    label: m.sensitive_data(),
     permissions: {
-      'costs.view': t('Xem giá vốn và lãi của đơn, sửa giá vốn nếu sửa được sản phẩm'),
-      'contacts.view': t('Xem đầy đủ SĐT, email, địa chỉ khách và ghi chú đơn'),
-      export: t('Xuất danh sách ra file'),
+      'costs.view': m.see_cost_and_profit(),
+      'contacts.view': m.see_customers_full_phone_numbers(),
+      export: m.export_lists_to_files(),
     },
   },
   {
-    label: t('Cài đặt'),
+    label: m.settings(),
     permissions: {
-      'settings.edit': t('Sửa kênh bán hàng, vận chuyển, địa điểm, thuế, nhóm khách hàng'),
-      'payments.edit': t('Sửa cách khách trả tiền và tài khoản nhận tiền'),
+      'settings.edit': m.edit_sales_channels_shipping_locations(),
+      'payments.edit': m.change_how_customers_pay(),
     },
   },
 ] as const

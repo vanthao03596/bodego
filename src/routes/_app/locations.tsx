@@ -13,13 +13,13 @@ import { locationInputSchema } from '../../features/inventory/model'
 import type { Location } from '../../features/inventory/model'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/locations')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allLocationsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Địa điểm')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.locations()) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: LocationsPage,
 })
@@ -29,21 +29,26 @@ function LocationsPage() {
   return (
     <SimpleList
       needs={{ edit: 'settings.edit', remove: 'settings.edit' }}
-      title={t('Địa điểm')}
-      description={t('Kho và cửa hàng có chứa hàng. Đơn được giao từ nơi đầu tiên có đủ hàng.')}
-      noun={t('địa điểm // noun')}
+      title={m.locations()}
+      description={m.locations_warehouses_and_shops_with_stock()}
+      noun={m.noun_location}
       rows={data.items}
       columns={[
         nameColumn,
         {
           id: 'pickup',
-          header: t('Nhận tại chỗ'),
-          cell: ({ pickup }) => (pickup ? t('Có') : t('Không')),
+          header: m.locations_pickup(),
+          cell: ({ pickup }) => (pickup ? m.yes() : m.no()),
         },
-        { id: 'priority', header: t('Thứ tự'), align: 'right', cell: ({ priority }) => priority },
+        {
+          id: 'priority',
+          header: m.locations_priority(),
+          align: 'right',
+          cell: ({ priority }) => priority,
+        },
       ]}
       remove={locationsResource.mutations.remove}
-      deleteDescription={t('Chỉ xóa được địa điểm chưa từng chứa hàng.')}
+      deleteDescription={m.locations_only_location_that_has_never()}
       form={(location, onClose) => <LocationDialog location={location} onClose={onClose} />}
     />
   )
@@ -56,7 +61,7 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
   const done = {
     onSuccess: ({ name }: Location) => {
       onClose()
-      toast.success(t('Đã lưu {name}.', { name }))
+      toast.success(m.saved_name({ name }))
     },
   }
   const {
@@ -78,8 +83,8 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
 
   return (
     <FormDialog
-      title={location ? t('Sửa địa điểm') : t('Thêm địa điểm')}
-      submitLabel={t('Lưu')}
+      title={location ? m.locations_edit_location() : m.locations_add_location()}
+      submitLabel={m.save()}
       pending={save.isPending}
       error={save.error}
       disabled={!isDirty}
@@ -87,19 +92,19 @@ function LocationDialog({ location, onClose }: { location: Location | null; onCl
       onClose={onClose}
     >
       <TextField
-        label={t('Tên')}
+        label={m.name()}
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
       />
       <FormNumberField
-        label={t('Thứ tự')}
-        hint={t('Số nhỏ hơn được giao trước.')}
+        label={m.locations_priority()}
+        hint={m.locations_lower_numbers_ship_first()}
         control={control}
         name="priority"
       />
       <FormCheckboxField
-        label={t('Khách có thể đến nhận hàng ở đây')}
+        label={m.locations_customers_can_pick_up_orders()}
         control={control}
         name="pickup"
       />

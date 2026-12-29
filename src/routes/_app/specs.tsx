@@ -8,13 +8,13 @@ import { allSpecsQuery, specTypeLabels, specsResource } from '../../features/spe
 import { SpecDialog } from '../../features/specs/spec-dialog'
 import { formatCount } from '../../lib/format'
 import { loadQuery } from '../../lib/route-loading'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/specs')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allSpecsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Thông số')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.specs()) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: SpecsPage,
 })
@@ -24,17 +24,15 @@ function SpecsPage() {
   return (
     <SimpleList
       needs={{ edit: 'products.edit', remove: 'products.delete' }}
-      title={t('Thông số')}
-      description={t(
-        'Khách đọc để biết về sản phẩm, như chất liệu hay xuất xứ. Mẫu của mỗi danh mục lấy từ đây.',
-      )}
-      noun={t('thông số // noun')}
+      title={m.specs()}
+      description={m.specs_customers_read_these_to_get()}
+      noun={m.noun_spec}
       rows={data.items}
       columns={[
         nameColumn,
         {
           id: 'type',
-          header: t('Cách nhập'),
+          header: m.input_type(),
           cell: ({ type, unit, values }) => (
             <>
               <span>{unit ? `${specTypeLabels[type]} (${unit})` : specTypeLabels[type]}</span>
@@ -48,19 +46,17 @@ function SpecsPage() {
         },
         {
           id: 'filter',
-          header: t('Khách lọc'),
-          cell: ({ filter }) => (filter ? t('Có') : t('Không')),
+          header: m.specs_filter(),
+          cell: ({ filter }) => (filter ? m.yes() : m.no()),
         },
         {
           id: 'productCount',
-          header: t('Sản phẩm'),
+          header: m.products(),
           cell: ({ productCount }) => formatCount(productCount),
         },
       ]}
       remove={specsResource.mutations.remove}
-      deleteDescription={t(
-        'Thông số cũng biến mất khỏi mẫu của các danh mục. Không xóa được khi còn sản phẩm đang dùng.',
-      )}
+      deleteDescription={m.specs_also_disappears_from_templates()}
       form={(spec, onClose) => <SpecDialog spec={spec} onClose={onClose} />}
     />
   )

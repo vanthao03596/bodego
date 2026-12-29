@@ -15,7 +15,7 @@ import { Sortable } from '../../components/sortable'
 import { toast } from '../../components/toaster'
 import { ValueChip } from '../../components/value-chip'
 import { withSeen } from '../../lib/crud/seen'
-import { formatCount } from '../../lib/format'
+import { counted } from '../../lib/format'
 import { useZodForm } from '../../lib/use-zod-form'
 import {
   addValues,
@@ -27,7 +27,7 @@ import {
   specsResource,
 } from './api'
 import type { Spec } from './api'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 interface SpecDialogProps {
   /** The spec to edit, or null for a new one. */
@@ -46,7 +46,7 @@ export function SpecDialog({ spec, text = '', onClose, onSaved }: SpecDialogProp
     onSuccess: (saved: Spec) => {
       onClose()
       onSaved?.(saved)
-      toast.success(t('Đã lưu {name}.', { name: saved.name }))
+      toast.success(m.saved_name({ name: saved.name }))
     },
   }
   const {
@@ -75,8 +75,8 @@ export function SpecDialog({ spec, text = '', onClose, onSaved }: SpecDialogProp
 
   return (
     <FormDialog
-      title={spec ? t('Sửa thông số') : t('Thêm thông số')}
-      submitLabel={t('Lưu')}
+      title={spec ? m.specs_edit_spec() : m.add_spec()}
+      submitLabel={m.save()}
       wide
       pending={save.isPending}
       error={save.error}
@@ -86,21 +86,19 @@ export function SpecDialog({ spec, text = '', onClose, onSaved }: SpecDialogProp
     >
       {spec && spec.productCount > 0 && (
         <p className="text-sm text-muted-foreground">
-          {t('{count} sản phẩm đang có thông số này và sẽ đổi theo.', {
-            count: formatCount(spec.productCount),
-          })}
+          {m.specs_products_have_this_spec({ count: counted(spec.productCount) })}
         </p>
       )}
       <TextField
-        label={t('Tên')}
-        placeholder={t('Chất liệu')}
+        label={m.name()}
+        placeholder={m.material()}
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
       />
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <FormChoiceField
-          label={t('Cách nhập')}
+          label={m.input_type()}
           options={specTypes}
           labels={specTypeLabels}
           error={errors.type?.message}
@@ -109,7 +107,7 @@ export function SpecDialog({ spec, text = '', onClose, onSaved }: SpecDialogProp
         />
         {type === 'number' && (
           <TextField
-            label={t('Đơn vị')}
+            label={m.unit()}
             placeholder="cm"
             autoComplete="off"
             error={errors.unit?.message}
@@ -141,8 +139,8 @@ export function SpecDialog({ spec, text = '', onClose, onSaved }: SpecDialogProp
         <FormCheckboxField
           control={control}
           name="filter"
-          label={t('Khách lọc được theo thông số này')}
-          hint={t('Hiện trong bộ lọc của trang bán hàng khi có sản phẩm đã điền.')}
+          label={m.specs_customers_can_filter()}
+          hint={m.specs_shown_in_websites_filters_once()}
         />
       )}
       <ErrorText>{errors.values?.message}</ErrorText>
@@ -165,13 +163,13 @@ function ValuesEditor({
 }) {
   const box = useRef<HTMLInputElement>(null)
   return (
-    <div role="group" aria-label={t('Các giá trị')} className="grid gap-2">
+    <div role="group" aria-label={m.specs_values()} className="grid gap-2">
       <span aria-hidden="true" className="text-sm font-medium">
-        {t('Các giá trị')}
+        {m.specs_values()}
       </span>
       <div className="flex flex-wrap items-center gap-2">
         <Sortable
-          label={t('Thứ tự giá trị')}
+          label={m.specs_order_of_values()}
           grid
           items={values}
           itemKey={({ name }) => name}
@@ -199,8 +197,8 @@ function ValuesEditor({
         </Sortable>
         <Input
           ref={box}
-          aria-label={t('Giá trị mới')}
-          placeholder={t('Thêm giá trị, rồi nhấn Enter')}
+          aria-label={m.specs_new_value()}
+          placeholder={m.specs_add_value_then_press_enter()}
           autoComplete="off"
           enterKeyHint="done"
           value={text}
@@ -220,6 +218,6 @@ function ValuesEditor({
 }
 
 export const createSpec: QuickCreate<Spec> = {
-  noun: t('thông số // noun'),
+  noun: m.noun_spec,
   dialog: (props) => <SpecDialog spec={null} {...props} />,
 }

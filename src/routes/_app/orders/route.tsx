@@ -35,7 +35,7 @@ import { useOpenView } from '../../../lib/list-settings'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { useOrderColumns } from './-components/columns'
 import { useReportFilters } from './-components/report-filters'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: orderSortKeys,
@@ -63,17 +63,17 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/orders')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
-  head: () => ({ meta: [{ title: pageTitle(t('Đơn hàng')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.orders()) }] }),
   component: OrdersLayout,
 })
 
 /** "01/12/2026 đến 25/12/2026". A link can hold only one of the two days. */
 function describeDays(from: string | undefined, to: string | undefined) {
   if (from === to && from) return formatDay(from)
-  if (!from) return t('đến {price}', { price: formatDay(to ?? '') })
+  if (!from) return m.up_to({ price: formatDay(to ?? '') })
   return to
-    ? t('{from} đến {to}', { from: formatDay(from), to: formatDay(to) })
-    : t('từ {from}', { from: formatDay(from) })
+    ? m.from_to({ from: formatDay(from), to: formatDay(to) })
+    : m.orders_from({ from: formatDay(from) })
 }
 
 function OrdersLayout() {
@@ -90,7 +90,7 @@ function OrdersLayout() {
     search: { needs?: OrderNeed; delivery?: DeliveryStatus }
     count?: number
   }> = [
-    { label: t('Tất cả'), search: {} },
+    { label: m.all(), search: {} },
     { label: orderNeedLabels.shipping, search: { needs: 'shipping' }, count: counts?.shipping },
     { label: orderNeedLabels.payment, search: { needs: 'payment' }, count: counts?.payment },
     {
@@ -112,71 +112,72 @@ function OrdersLayout() {
   const open = saved ? tabs[0] : tab
   const applied: Array<AppliedFilter> = []
   if (needs && needs !== open.search.needs) {
-    applied.push({ label: t('Việc cần làm'), value: orderNeedLabels[needs], params: ['needs'] })
+    applied.push({ label: m.to_do(), value: orderNeedLabels[needs], params: ['needs'] })
   }
   if (state) {
-    applied.push({ label: t('Trạng thái'), value: orderStateLabels[state], params: ['state'] })
+    applied.push({ label: m.status(), value: orderStateLabels[state], params: ['state'] })
   }
   if (financial) {
     applied.push({
-      label: t('Thanh toán'),
+      label: m.orders_payment(),
       value: financialLabels[financial],
       params: ['financial'],
     })
   }
   if (fulfillment) {
     applied.push({
-      label: t('Gửi hàng'),
+      label: m.orders_shipping(),
       value: fulfillmentLabels[fulfillment],
       params: ['fulfillment'],
     })
   }
   if (delivery && !open.search.delivery) {
     applied.push({
-      label: t('Giao đến khách'),
+      label: m.orders_delivery(),
       value: deliveryLabels[delivery],
       params: ['delivery'],
     })
   }
   if (channelId) {
     applied.push({
-      label: t('Kênh'),
+      label: m.channel_short(),
       value:
-        channels?.items.find(({ id }) => id === channelId)?.name ?? t('số {id}', { id: channelId }),
+        channels?.items.find(({ id }) => id === channelId)?.name ??
+        m.orders_no_id({ id: channelId }),
       params: ['channelId'],
     })
   }
   if (staffId) {
     applied.push({
-      label: t('Nhân viên tạo'),
-      value: staff?.items.find(({ id }) => id === staffId)?.name ?? t('số {id}', { id: staffId }),
+      label: m.orders_created_by(),
+      value: staff?.items.find(({ id }) => id === staffId)?.name ?? m.orders_no_id({ id: staffId }),
       params: ['staffId'],
     })
   }
   applied.push(...useReportFilters())
   if (from ?? to) {
-    applied.push({ label: t('Ngày đặt'), value: describeDays(from, to), params: ['from', 'to'] })
+    applied.push({ label: m.ordered_on(), value: describeDays(from, to), params: ['from', 'to'] })
   }
 
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Đơn hàng')}
-        actions={canEdit && <AddLink to="/orders/new">{t('Tạo đơn hàng')}</AddLink>}
+        title={m.orders()}
+        actions={canEdit && <AddLink to="/orders/new">{m.create_order()}</AddLink>}
       />
       <ListToolbar
         list="orders"
         columns={columns}
-        file={{ name: t('don-hang'), rows: ordersResource.api.export }}
-        tabs={{ label: t('Đơn hàng theo việc cần làm'), views }}
-        placeholder={t('Tên, SĐT, mã đơn, vận đơn')}
+        file={{ name: m.filename_orders(), rows: ordersResource.api.export }}
+        tabs={{ label: m.orders_by_what_they_need(), views }}
+        placeholder={m.orders_name_phone_order_tracking()}
         view={open.search}
         more={{
           applied,
           fields: (
             <>
               <FilterChips
-                label={t('Trạng thái')}
+                label={m.status()}
                 param="state"
                 // Only links from the overview ask for this one; it isn't worth a chip of its own.
                 options={orderStates.filter((option) => option !== 'valid' || state === 'valid')}
@@ -184,43 +185,43 @@ function OrdersLayout() {
                 value={state}
               />
               <SelectFilter
-                label={t('Thanh toán')}
+                label={m.orders_payment()}
                 param="financial"
                 options={financialStatuses}
                 labels={financialLabels}
                 value={financial}
               />
               <SelectFilter
-                label={t('Gửi hàng')}
+                label={m.orders_shipping()}
                 param="fulfillment"
                 options={fulfillmentStatuses}
                 labels={fulfillmentLabels}
                 value={fulfillment}
               />
               <SelectFilter
-                label={t('Giao đến khách')}
+                label={m.orders_delivery()}
                 param="delivery"
                 options={deliveryStatuses}
                 labels={deliveryLabels}
                 value={delivery}
               />
               <RecordFilter
-                label={t('Kênh bán hàng // one')}
-                emptyLabel={t('Tất cả')}
+                label={m.sales_channel()}
+                emptyLabel={m.all()}
                 param="channelId"
                 options={channels?.items ?? []}
                 value={channelId}
               />
               {staff && (staff.items.length > 0 || staffId !== undefined) && (
                 <RecordFilter
-                  label={t('Nhân viên tạo')}
-                  emptyLabel={t('Tất cả')}
+                  label={m.orders_created_by()}
+                  emptyLabel={m.all()}
                   param="staffId"
                   options={staff.items}
                   value={staffId}
                 />
               )}
-              <DateRangeFilter label={t('Ngày đặt')} from={from} to={to} />
+              <DateRangeFilter label={m.ordered_on()} from={from} to={to} />
             </>
           ),
         }}

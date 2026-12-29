@@ -44,29 +44,29 @@ import { activeSuppliersQuery, suppliersWith } from '../../../../features/suppli
 import { paymentTermsOptions } from '../../../../features/suppliers/model'
 import { createSupplier } from '../../../../features/suppliers/supplier-dialog'
 import { useCan } from '../../../../lib/auth/auth'
-import { formatCount, plainCount, taxName } from '../../../../lib/format'
+import { counted, plainCount, taxName } from '../../../../lib/format'
 import { formatMoney, moneyText, requiredMoney, tidyMoney } from '../../../../lib/money'
 import { percentText } from '../../../../lib/numbers'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import type { RecordFormProps } from '../../../../lib/use-zod-form'
 import { cn } from '../../../../lib/utils'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 type LineRow = Values['lines'][number]
 type FormControl = Control<Values, unknown, PurchaseInput>
 
 const sheetColumns: Array<SheetColumn<LineRow>> = [
-  { id: 'label', header: t('Sản phẩm // one'), text: (row) => row.label },
+  { id: 'label', header: m.product(), text: (row) => row.label },
   { id: 'sku', header: 'SKU', text: (row) => row.sku },
   {
     id: 'supplierSku',
-    header: t('Mã của nhà cung cấp'),
+    header: m.suppliers_code(),
     text: (row) => row.supplierSku,
-    error: (text) => (text.length > 100 ? t('Nhập tối đa 100 ký tự.') : undefined),
+    error: (text) => (text.length > 100 ? m.enter_up_to_100_characters() : undefined),
   },
   {
     id: 'quantity',
-    header: t('Số lượng'),
+    header: m.quantity(),
     align: 'right',
     text: (row) => row.quantity,
     format: plainCount,
@@ -74,7 +74,7 @@ const sheetColumns: Array<SheetColumn<LineRow>> = [
   },
   {
     id: 'unitCost',
-    header: t('Giá nhập'),
+    header: m.purchase_orders_purchase_price(),
     align: 'right',
     className: 'min-w-28',
     text: (row) => row.unitCost,
@@ -123,9 +123,9 @@ const PurchaseLine = memo(function PurchaseLine({
         {label}
         {sku && <span className="block text-xs font-normal text-muted-foreground">{sku}</span>}
       </th>
-      <td data-heading={t('Mã của nhà cung cấp')} className="py-1.5 pr-3">
+      <td data-heading={m.suppliers_code()} className="py-1.5 pr-3">
         <Input
-          aria-label={t('Mã của nhà cung cấp, {name}', { name: label })}
+          aria-label={m.purchase_orders_suppliers_code_name({ name: label })}
           autoComplete="off"
           className="max-md:w-full md:w-28"
           {...register(`lines.${index}.supplierSku`)}
@@ -133,8 +133,8 @@ const PurchaseLine = memo(function PurchaseLine({
       </td>
       {(
         [
-          ['quantity', t('Số lượng'), 'whole', 'md:w-20', quantityError],
-          ['unitCost', t('Giá nhập'), 'money', 'md:w-28', costError],
+          ['quantity', m.quantity(), 'whole', 'md:w-20', quantityError],
+          ['unitCost', m.purchase_orders_purchase_price(), 'money', 'md:w-28', costError],
           ['taxRate', `${taxName()} (%)`, 'rate', 'md:w-16', taxError],
         ] as const
       ).map(([field, heading, kind, width, error]) => (
@@ -152,7 +152,7 @@ const PurchaseLine = memo(function PurchaseLine({
         </td>
       ))}
       <td
-        data-heading={t('Thành tiền')}
+        data-heading={m.purchase_orders_line_total()}
         className="py-3 pr-3 whitespace-nowrap tabular-nums md:text-right"
       >
         <LineTotal control={control} index={index} />
@@ -161,7 +161,7 @@ const PurchaseLine = memo(function PurchaseLine({
         <Button
           variant="ghost"
           size="sm"
-          aria-label={t('Bỏ {name}', { name: label })}
+          aria-label={m.remove_name({ name: label })}
           onClick={() => onRemove(index)}
         >
           <CloseIcon />
@@ -186,13 +186,13 @@ function Totals({ control }: { control: FormControl }) {
   return (
     <dl className="grid gap-2 border-t border-divider pt-4 text-sm">
       <Row
-        label={t('Tiền hàng ({count} món)', { count: formatCount(quantity) })}
+        label={m.purchase_orders_goods_items({ count: counted(quantity) })}
         value={formatMoney(goods)}
       />
       {!taxIncluded && <Row label={taxName()} value={formatMoney(tax)} />}
-      <Row label={t('Tổng cộng')} value={formatMoney(total)} strong className="text-base" />
+      <Row label={m.total()} value={formatMoney(total)} strong className="text-base" />
       {taxIncluded && (
-        <Row label={t('Trong đó {tax}', { tax: taxName() })} value={formatMoney(tax)} />
+        <Row label={m.purchase_orders_includes_tax({ tax: taxName() })} value={formatMoney(tax)} />
       )}
     </dl>
   )
@@ -237,10 +237,7 @@ export function PurchaseOrderForm({
       const units = order.lines.reduce((sum, { quantity }) => sum + quantity, 0)
       const to = locations.items.find(({ id }) => id === order.toLocationId)?.name ?? ''
       setAsking({
-        about: t(
-          '{count} món sẽ được tính là hàng đang về {to}. Sản phẩm, số lượng và giá không sửa được nữa.',
-          { count: formatCount(units), to },
-        ),
+        about: m.purchase_orders_items_will_count_as_incoming({ count: counted(units), to }),
         order: () => {
           // All of it, also what wasn't edited: it's ordered as it was here, or not at all.
           const placed = { ...order, place: true } as const
@@ -279,19 +276,19 @@ export function PurchaseOrderForm({
         className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
       >
         <div className="min-w-0 space-y-page">
-          <FormSection title={t('Sản phẩm')}>
+          <FormSection title={m.products()}>
             <SearchPicker
-              label={t('Thêm sản phẩm')}
-              placeholder={t('Tên, SKU hoặc mã của nhà cung cấp')}
+              label={m.add_products()}
+              placeholder={m.purchase_orders_name_sku_or_suppliers_code()}
               query={(q) => purchaseItemSearch(q, supplierId)}
               items={(page) => page.items}
               option={(item) => ({
                 key: String(item.id),
                 label: variantName(item.productTitle, item.variantTitle),
                 detail:
-                  t('còn {count}', { count: formatCount(item.onHand) }) +
+                  m.count_left({ count: counted(item.onHand) }) +
                   (item.incoming > 0
-                    ? t(', đang về {count}', { count: formatCount(item.incoming) })
+                    ? m.purchase_orders_incoming({ count: counted(item.incoming) })
                     : ''),
               })}
               exclude={lines.fields.map(({ inventoryItemId }) => String(inventoryItemId))}
@@ -317,12 +314,12 @@ export function PurchaseOrderForm({
             />
             {lines.fields.length > 1 && (
               <Button className="justify-self-start max-md:hidden" onClick={() => setFilling(true)}>
-                {t('Nhập nhanh')}
+                {m.quick_entry()}
               </Button>
             )}
             {filling && (
               <SheetDialog
-                title={t('Nhập nhanh số lượng và giá')}
+                title={m.purchase_orders_quick_entry_of_quantities()}
                 columns={sheetColumns}
                 rows={getValues('lines')}
                 rowLabel={(row) => row.label}
@@ -345,10 +342,10 @@ export function PurchaseOrderForm({
                   <thead className="text-xs text-muted-foreground">
                     <tr>
                       {[
-                        t('Sản phẩm // one'),
-                        t('Mã của NCC'),
-                        t('Số lượng'),
-                        t('Giá nhập'),
+                        m.product(),
+                        m.purchase_orders_suppliers_code_short(),
+                        m.quantity(),
+                        m.purchase_orders_purchase_price(),
                         `${taxName()} (%)`,
                       ].map((heading) => (
                         <th key={heading} scope="col" className="pr-3 pb-1.5 font-medium">
@@ -356,10 +353,10 @@ export function PurchaseOrderForm({
                         </th>
                       ))}
                       <th scope="col" className="pr-3 pb-1.5 text-right font-medium">
-                        {t('Thành tiền')}
+                        {m.purchase_orders_line_total()}
                       </th>
                       <th scope="col">
-                        <span className="sr-only">{t('Bỏ')}</span>
+                        <span className="sr-only">{m.remove()}</span>
                       </th>
                     </tr>
                   </thead>
@@ -384,10 +381,8 @@ export function PurchaseOrderForm({
             )}
           </FormSection>
           <FormSection
-            title={t('Chi phí và tổng tiền')}
-            description={t(
-              'Chi phí và giảm giá của cả đơn được chia vào giá vốn từng sản phẩm theo giá trị.',
-            )}
+            title={m.purchase_orders_costs_and_total()}
+            description={m.purchase_orders_costs_and_discounts_of_whole()}
           >
             {charges.fields.map((charge, index) => (
               <div
@@ -395,7 +390,7 @@ export function PurchaseOrderForm({
                 className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-3"
               >
                 <FormSelectField
-                  label={t('Loại')}
+                  label={m.type()}
                   control={control}
                   name={`charges.${index}.kind`}
                   options={chargeKinds.map((kind) => ({
@@ -404,7 +399,7 @@ export function PurchaseOrderForm({
                   }))}
                 />
                 <FormNumberField
-                  label={t('Số tiền')}
+                  label={m.amount()}
                   control={control}
                   name={`charges.${index}.amount`}
                   kind="money"
@@ -413,7 +408,7 @@ export function PurchaseOrderForm({
                 <Button
                   variant="ghost"
                   className="mt-label"
-                  aria-label={t('Bỏ khoản này')}
+                  aria-label={m.purchase_orders_remove_this_line()}
                   onClick={() => charges.remove(index)}
                 >
                   <CloseIcon />
@@ -436,30 +431,28 @@ export function PurchaseOrderForm({
                 }
               >
                 <PlusIcon />
-                {t('Thêm chi phí hoặc giảm giá')}
+                {m.purchase_orders_add_cost_or_discount()}
               </Button>
             )}
             <FormCheckboxField
-              label={t('Giá nhập đã gồm {tax}', { tax: taxName() })}
-              hint={t('Nếu không chọn, {tax} được cộng thêm vào tiền hàng.', { tax: taxName() })}
+              label={m.purchase_orders_purchase_prices_include({ tax: taxName() })}
+              hint={m.purchase_orders_if_this_is_off({ tax: taxName() })}
               control={control}
               name="taxIncluded"
             />
             <FormCheckboxField
-              label={t('Tính {tax} vào giá vốn', { tax: taxName() })}
-              hint={t('Chọn khi cửa hàng không được khấu trừ hay hoàn {tax} đã trả.', {
-                tax: taxName(),
-              })}
+              label={m.purchase_orders_include_in_cost({ tax: taxName() })}
+              hint={m.purchase_orders_turn_this_on_if_shop({ tax: taxName() })}
               control={control}
               name="taxInCost"
             />
             <Totals control={control} />
           </FormSection>
         </div>
-        <FormSection title={t('Đơn nhập')}>
+        <FormSection title={m.purchase_order()}>
           <RecordPicker
-            label={t('Nhà cung cấp // one')}
-            emptyLabel={t('Tìm hoặc thêm mới')}
+            label={m.supplier()}
+            emptyLabel={m.purchase_orders_find_or_add()}
             options={suppliersWith(
               suppliers.items,
               record && { id: record.supplierId, name: record.supplier },
@@ -471,26 +464,26 @@ export function PurchaseOrderForm({
             onValueChange={pickSupplier}
           />
           <FormSelectField
-            label={t('Nhập về')}
+            label={m.deliver_to()}
             control={control}
             name="toLocationId"
-            options={[{ value: '', label: t('Chọn') }, ...recordOptions(locations.items)]}
+            options={[{ value: '', label: m.choose() }, ...recordOptions(locations.items)]}
           />
-          <FormDateField label={t('Ngày dự kiến')} control={control} name="expectedOn" />
+          <FormDateField label={m.expected_date()} control={control} name="expectedOn" />
           <FormSelectField
-            label={t('Hạn thanh toán')}
+            label={m.payment_terms()}
             control={control}
             name="paymentTerms"
             options={paymentTermsOptions}
           />
           <TextField
-            label={t('Mã tham chiếu')}
+            label={m.reference()}
             autoComplete="off"
-            hint={t('Số đơn hoặc số hóa đơn của nhà cung cấp.')}
+            hint={m.purchase_orders_suppliers_order_or_invoice_number()}
             error={errors.reference?.message}
             {...register('reference')}
           />
-          <TextareaField label={t('Ghi chú')} error={errors.note?.message} {...register('note')} />
+          <TextareaField label={m.note()} error={errors.note?.message} {...register('note')} />
         </FormSection>
       </fieldset>
       <FormFooter
@@ -499,7 +492,7 @@ export function PurchaseOrderForm({
         ready={ready}
         saving={saving}
         error={error}
-        submitLabel={t('Đặt hàng')}
+        submitLabel={m.place_order()}
         secondary={
           <Button
             disabled={!isDirty || saving}
@@ -508,17 +501,17 @@ export function PurchaseOrderForm({
               submit(event)
             }}
           >
-            {t('Lưu nháp')}
+            {m.save_draft()}
           </Button>
         }
         onDiscard={discard}
       />
       {asking && (
         <ConfirmDialog
-          title={t('Đặt đơn nhập này?')}
+          title={m.purchase_orders_place_this_purchase_order()}
           description={asking.about}
           tone="primary"
-          confirmLabel={t('Đặt hàng')}
+          confirmLabel={m.place_order()}
           onCancel={() => setAsking(null)}
           onConfirm={() => {
             setAsking(null)

@@ -5,7 +5,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { inventoryResource } from '../../../features/inventory/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/inventory/')({
   loaderDeps: ({ search }) => search,
@@ -25,8 +25,8 @@ function InventoryResults() {
     <ListResults
       list="inventory"
       data={data}
-      caption={t('Tồn kho')}
-      noun={t('mặt hàng // noun')}
+      caption={m.inventory()}
+      noun={m.noun_item}
       columns={columns}
       sort={{ sort, dir }}
     />

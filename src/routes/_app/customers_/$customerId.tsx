@@ -12,11 +12,11 @@ import { CustomerForm } from './-components/customer-form'
 import { LatestOrders } from '../../../features/orders/latest-orders'
 import { withSeen } from '../../../lib/crud/seen'
 import { useCan } from '../../../lib/auth/auth'
-import { formatCount, formatDate } from '../../../lib/format'
+import { counted, formatDate } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/customers_/$customerId')({
   params: idParam('customerId'),
@@ -31,19 +31,16 @@ export const Route = createFileRoute('/_app/customers_/$customerId')({
   head: ({ loaderData }) => ({
     meta: [
       {
-        title: pageTitle(
-          loaderData ? customerName(loaderData) : t('Khách hàng // one'),
-          t('Khách hàng'),
-        ),
+        title: pageTitle(loaderData ? customerName(loaderData) : m.customer(), m.customers()),
       },
     ],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy khách hàng')}
-      description={t('Không có khách hàng nào với mã này. Có thể đã bị xóa.')}
-      action={<ButtonLink to="/customers">{t('Tất cả khách hàng')}</ButtonLink>}
+      title={m.customers_not_found()}
+      description={m.customers_theres_no_customer()}
+      action={<ButtonLink to="/customers">{m.customers_all_customers()}</ButtonLink>}
     />
   ),
   component: CustomerPage,
@@ -60,20 +57,18 @@ function CustomerPage() {
   return (
     <div key={record.id} className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/customers">{t('Tất cả khách hàng')}</BackLink>}
+        back={<BackLink to="/customers">{m.customers_all_customers()}</BackLink>}
         title={name}
-        description={t('Khách hàng từ {date}. {count} đơn hàng, đã trả {amount}.', {
+        description={m.customers_customer_since_date_count_orders_amount_paid({
           date: formatDate(record.createdAt),
-          count: formatCount(record.orderCount),
+          count: counted(record.orderCount),
           amount: formatMoney(record.spent),
         })}
         actions={
           <DeleteButton
             needs="customers.delete"
             name={name}
-            description={t(
-              'Đơn hàng của khách vẫn còn nhưng không gắn với khách nữa. Không thể hoàn tác thao tác này.',
-            )}
+            description={m.customers_their_orders_stay()}
             mutation={customersResource.mutations.remove(record.id)}
             queryKey={recordQuery.queryKey}
             leave={() => navigate({ to: '/customers', ignoreBlocker: true })}
@@ -83,14 +78,14 @@ function CustomerPage() {
       <CustomerForm
         values={toCustomerForm(record)}
         record={record}
-        submitLabel={t('Lưu thay đổi')}
+        submitLabel={m.save_changes()}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset, opened) =>
           save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toCustomerForm(saved))
-              toast.success(t('Đã lưu {name}.', { name: customerName(saved) }))
+              toast.success(m.saved_name({ name: customerName(saved) }))
             },
           })
         }
