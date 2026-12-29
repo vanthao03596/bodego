@@ -1,4 +1,4 @@
-import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useWatch } from 'react-hook-form'
 
@@ -18,17 +18,21 @@ import {
   toPaymentForm,
 } from '../../features/payments/api'
 import { bankOptions } from '../../features/payments/banks'
+import { connectionQuery } from '../../features/payments/connection'
 import { useCan } from '../../lib/auth/auth'
+import { allows } from '../../lib/auth/session'
 import { withSeen } from '../../lib/crud/seen'
 import { loadQuery } from '../../lib/route-loading'
 import { useZodForm } from '../../lib/use-zod-form'
 import { m } from '../../lib/text'
+import { BankConnectionSection } from './-components/bank-connection'
 
 export const Route = createFileRoute('/_app/payments')({
-  loader: async ({ context: { queryClient } }) => {
+  loader: async ({ context: { queryClient, auth } }) => {
     await Promise.all([
       loadQuery(queryClient, paymentSettingsQuery),
       loadQuery(queryClient, gatewayQuery),
+      allows(auth.getUser(), 'payments.edit') && loadQuery(queryClient, connectionQuery),
     ])
   },
   head: () => ({ meta: [{ title: pageTitle(m.payments()) }] }),
@@ -48,6 +52,7 @@ function PaymentsPage() {
   const { data: settings } = useSuspenseQuery(paymentSettingsQuery)
   const { data: gateway } = useSuspenseQuery(gatewayQuery)
   const canEdit = useCan('payments.edit')
+  const { data: connection } = useQuery({ ...connectionQuery, enabled: canEdit })
   const save = useMutation(savePaymentSettings)
   const {
     register,
@@ -101,7 +106,9 @@ function PaymentsPage() {
               label={m.bank_transfer()}
               hint={
                 vietQR
-                  ? m.payments_customers_scan_qr_code()
+                  ? connection?.automatic
+                    ? m.payments_customers_scan_and_order_records()
+                    : m.payments_customers_scan_qr_code()
                   : m.payments_customers_follow_your_instructions()
               }
               {...method('bankTransfer', bankTransfer)}
@@ -155,6 +162,9 @@ function PaymentsPage() {
                 {...register('transferGuide')}
               />
             </FormSection>
+          )}
+          {vietQR && connection && (bankTransfer || connection.connected) && (
+            <BankConnectionSection connection={connection} qrAccount={settings.bankAccount} />
           )}
         </fieldset>
         <FormFooter

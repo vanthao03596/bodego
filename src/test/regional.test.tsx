@@ -97,7 +97,7 @@ describe('The country', () => {
     const user = userEvent.setup()
     api.on['GET /v1/regional-settings'] = () => ({ ...vietnam, currencyFixed: true })
     await openApp('/regional')
-    await screen.findByText(/Đã có đơn hàng hoặc đơn nhập hàng/)
+    await screen.findByText(/^Đã có đơn hàng/)
     expect(field('Tiền tệ')).toHaveProperty('disabled', true)
     await choose(user, field('Cửa hàng ở'), 'Singapore')
     expect(field('Tiền tệ').textContent).toBe('Đồng Việt Nam (VND)')

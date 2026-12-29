@@ -1,6 +1,6 @@
 // Package payment is about how customers pay on the website, and lets them pay online: on the website, or behind
 // a link that staff send. It hands the customer to a Gateway, records what the gateway says about the payment,
-// and gives money back the same way.
+// and gives money back the same way. It also finds the order for each bank transfer that ApiPay reports.
 package payment
 
 import (
@@ -22,6 +22,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/secret"
 	"github.com/vanthao03596/bodego/api/internal/store"
 	"github.com/vanthao03596/bodego/api/internal/text"
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
@@ -143,11 +144,14 @@ type Service struct {
 	shop    *store.Store
 	gateway Gateway
 	baseURL string
+
+	secrets   *secret.Box // Nil when admins can't connect ApiPay.
+	apipayURL string      // Empty for the real one.
 }
 
-// New returns the service, and has shop give money back through the gateway. gateway may be nil.
-func New(pool *pgxpool.Pool, shop *store.Store, gateway Gateway, baseURL string) *Service {
-	s := &Service{pool, shop, gateway, baseURL}
+// New returns the service, and has shop give money back through the gateway. gateway and secrets may be nil.
+func New(pool *pgxpool.Pool, shop *store.Store, gateway Gateway, baseURL string, secrets *secret.Box, apipayURL string) *Service {
+	s := &Service{pool, shop, gateway, baseURL, secrets, apipayURL}
 	if gateway != nil {
 		shop.PayBack = s.payBack
 	}
@@ -157,6 +161,8 @@ func New(pool *pgxpool.Pool, shop *store.Store, gateway Gateway, baseURL string)
 // Register adds the routes for the settings, for staff who send a payment link and for the customers who open it.
 func (s *Service) Register(mux *http.ServeMux, api huma.API) {
 	s.registerSettings(api)
+	s.registerConnection(api)
+	s.registerTransfers(mux, api)
 
 	type info struct {
 		Name string `json:"name" doc:"Empty when online payments are off."`

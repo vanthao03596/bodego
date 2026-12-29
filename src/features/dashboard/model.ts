@@ -144,6 +144,9 @@ export const dashboardTodoSchema = z.object({
       refusedReturns: z.number(),
       /** Staff still have to approve or decline a return. */
       askedReturns: z.number(),
+      /** Money that arrived by bank transfer, while nobody knows for which order. */
+      unmatchedTransfers: z.number(),
+      unmatchedAmount: z.number(),
       abandonedCarts: z.number(),
       abandonedAmount: z.number(),
     })
