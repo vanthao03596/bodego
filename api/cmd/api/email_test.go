@@ -16,6 +16,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/config"
 	"github.com/vanthao03596/bodego/api/internal/email"
 	"github.com/vanthao03596/bodego/api/internal/email/smtptest"
+	"github.com/vanthao03596/bodego/api/internal/payment/stripetest"
 )
 
 const website = "https://shop.example.com"
@@ -211,6 +212,33 @@ func TestEmailsThatDontArrive(t *testing.T) {
 	wrong := strings.Replace(receiver, "{", `{"email":"an@gmail",`, 1)
 	visitor.want(200, "PUT", "/v1/store/carts/"+c.ID+"/details", wrong) // Still being typed.
 	visitor.says(422, "POST", "/v1/store/carts/"+c.ID+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, wrong, c.Total), "body.email")
+}
+
+// The money can arrive before the first job runs, such as after a restart. Then both jobs find a paid order.
+func TestPaidOrdersGetOneEmail(t *testing.T) {
+	stripe, server := stripetest.New(t), smtptest.New(t)
+	staff, visitor, p := openWebsite(t, withEmails(server), withStripe(stripe))
+	app := staff.app
+	worker, err := email.NewWorker(app.pool, email.Config{Host: "127.0.0.1", Port: server.Port, From: mail.Address{Name: "Shop", Address: "don@example.com"}, WebURL: website})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, _ := buy(t, visitor, p.Variants[0].ID, 1, "an@example.com", "online")
+	visitor.want(200, "POST", path+"/payment", "")
+	app.report(t, 200, "checkout.session.completed", stripe.End("paid"), "complete")
+
+	// They run side by side, so the one about placing the order can also be the last.
+	events := get[[]int64](t, app, `SELECT array_agg((args->>'event_id')::bigint ORDER BY id DESC) FROM river_job WHERE kind = 'order_email'`)
+	if len(events) != 2 {
+		t.Fatalf("%d jobs, want one about the order and one about the money", len(events))
+	}
+	for _, event := range events {
+		if err := worker.Work(t.Context(), &river.Job[email.Args]{JobRow: &rivertype.JobRow{Attempt: 1, MaxAttempts: 12}, Args: email.Args{EventID: event}}); err != nil {
+			t.Error(err)
+		}
+	}
+	says(t, server.Next(t), "an@example.com", "Đã nhận đơn #1001", "Shop đã nhận được tiền.")
+	server.None(t)
 }
 
 // Someone who ordered with only a phone number is the same customer when they add an email address.
