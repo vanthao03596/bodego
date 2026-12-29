@@ -63,7 +63,6 @@ export const shopSchema = z.object({
   ),
 })
 export type Shop = z.infer<typeof shopSchema>
-export type Delivery = Shop['deliveries'][number]
 
 const card = z.object({
   id,
@@ -126,7 +125,7 @@ export const productSchema = z.object({
       price: money,
       compareAtPrice: money.nullable(),
       imageId,
-      available: z.number().nullable(),
+      available: z.number(),
     }),
   ),
   /** The table of specs, in groups. What isn't in the template of the category has no name. */
@@ -151,7 +150,6 @@ export type Product = z.infer<typeof productSchema>
 export type SpecGroup = Product['specs'][number]
 export type Spec = SpecGroup['specs'][number]
 export type Variant = Product['variants'][number]
-export type Option = Product['options'][number]
 
 export const cartSchema = z.object({
   id: z.string(),
@@ -164,9 +162,8 @@ export const cartSchema = z.object({
       variantTitle: z.string(),
       imageId,
       quantity: z.number(),
-      available: z.number().nullable(),
+      available: z.number(),
       unitPrice: money,
-      compareAtPrice: money.nullable(),
       discount: money,
     }),
   ),

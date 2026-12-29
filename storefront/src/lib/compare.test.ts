@@ -6,13 +6,7 @@ import type { Compared } from './compare'
 const product = (
   options: Record<string, Array<string>>,
   specs: Record<string, Record<string, string>>,
-): Compared => ({
-  id: 1,
-  handle: 'a',
-  title: 'A',
-  images: [],
-  variants: [],
-  categorySlug: null,
+): Pick<Compared, 'options' | 'specs'> => ({
   options: Object.entries(options).map(([name, values]) => ({
     // Customers read the labels.
     name: `${name} of the shop`,

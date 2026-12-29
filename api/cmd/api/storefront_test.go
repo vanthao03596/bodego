@@ -18,7 +18,7 @@ type storeCart struct {
 	Codes                                                          []string
 	Lines                                                          []struct {
 		ID, Quantity, UnitPrice, Discount int64
-		Available                         *int64
+		Available                         int64
 	}
 	Details                struct{ Name, Phone, City, State, Postcode string }
 	Problems               []struct{ Field, Message string }
@@ -91,11 +91,11 @@ func TestStorefrontProducts(t *testing.T) {
 	var one struct {
 		Variants []struct {
 			OptionValues []string
-			Available    *int64
+			Available    int64
 		}
 	}
 	visitor.want(200, "GET", "/v1/store/products/"+all.Items[0].Handle, "").decode(t, &one)
-	if len(one.Variants) != 2 || *one.Variants[0].Available != 10 || *one.Variants[1].Available != 0 {
+	if len(one.Variants) != 2 || one.Variants[0].Available != 10 || one.Variants[1].Available != 0 {
 		t.Errorf("product: %+v", one)
 	}
 	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"status":"draft"}`)
@@ -347,7 +347,7 @@ func TestStorefrontCartKeepsUp(t *testing.T) {
 	staff.app.exec(t, `UPDATE inventory_item SET requires_shipping = true`)
 	staff.app.exec(t, `UPDATE stock_level SET available = 1`)
 	visitor.want(200, "GET", path, "").decode(t, &c)
-	if c.InStock || *c.Lines[0].Available != 1 {
+	if c.InStock || c.Lines[0].Available != 1 {
 		t.Errorf("sold in the meantime: %+v", c)
 	}
 	visitor.says(409, "POST", path+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, receiver, c.Total), "hết hàng")

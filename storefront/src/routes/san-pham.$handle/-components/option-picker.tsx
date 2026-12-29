@@ -85,8 +85,6 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
         {option.values.map((value) => {
           const sold = !available(value.name)
           const name = sold ? `${value.label}, ${m.product_sold_out()}` : value.label
-          // Sold-out colors can still be looked at. A size has nothing to show.
-          const disabled = sold && !isColor && !isImage
           if (isColor) {
             return (
               <Radio
@@ -114,7 +112,8 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
               key={value.name}
               value={value.name}
               aria-label={name}
-              disabled={disabled}
+              // Sold-out colors and photos can still be looked at. A size has nothing to show.
+              disabled={sold && !isImage}
               className={`relative overflow-hidden rounded-md border-gray-400 bg-background text-base font-semibold text-foreground transition-colors data-disabled:border-border data-disabled:text-gray-500 data-disabled:opacity-100 ${
                 isImage
                   ? 'h-20 w-16 bg-tile data-checked:border-2 data-checked:border-ink'

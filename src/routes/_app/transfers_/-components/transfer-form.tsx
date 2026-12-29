@@ -27,7 +27,6 @@ import { t } from '../../../../lib/text'
 
 interface TransferFormProps {
   values: Values
-  /** The draft being edited. */
   record?: Transfer
   saving: boolean
   error: Error | null

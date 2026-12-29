@@ -254,7 +254,6 @@ function useNumber<
 
 type Controlled = 'value' | 'onValueChange' | 'onBlur' | 'ref' | 'error'
 
-/** `NumberInput` for a number in a form. */
 export function FormNumberInput<
   TValues extends FieldValues,
   TName extends FieldPathByValue<TValues, string>,
@@ -267,7 +266,6 @@ export function FormNumberInput<
   return <NumberInput {...useNumber({ control, name }).box} {...props} />
 }
 
-/** `NumberField` for a number in a form. */
 export function FormNumberField<
   TValues extends FieldValues,
   TName extends FieldPathByValue<TValues, string>,

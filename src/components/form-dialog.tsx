@@ -33,7 +33,6 @@ interface FormDialogProps {
   /** An AI agent can't submit it alone. `danger` dialogs always have this. */
   needsPerson?: boolean
   pending: boolean
-  /** The failed submit, if any. */
   error: Error | null
   /** Blocks submitting while there's nothing to submit. */
   disabled?: boolean

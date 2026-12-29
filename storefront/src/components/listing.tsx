@@ -49,13 +49,14 @@ export function Listing({ title, products, search, places, children }: ListingPr
   const loc = useRouterState({ select: (state) => askedSearch(state, search).loc })
   const sap = useRouterState({ select: (state) => askedSearch(state, search).sap })
   const choices = readChoices(loc)
-  const choose = (next: Array<Choice>) =>
+  const change = (next: Partial<ListingSearch>) =>
     navigate({
       to: '.',
-      search: (old) => ({ ...old, loc: writeChoices(next), trang: undefined }),
+      search: (old) => ({ ...old, ...next, trang: undefined }),
       replace: true,
       resetScroll: false,
     })
+  const choose = (next: Array<Choice>) => change({ loc: writeChoices(next) })
   const toggle = (choice: Choice) => {
     const others = choices.filter((one) => !same(one, choice))
     return choose(others.length < choices.length ? others : [...choices, choice])
@@ -123,16 +124,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
                 }))}
                 value={sap ?? 'ban-chay'}
                 onValueChange={(next) =>
-                  navigate({
-                    to: '.',
-                    search: (old) => ({
-                      ...old,
-                      sap: next === 'ban-chay' ? undefined : (next as Sort),
-                      trang: undefined,
-                    }),
-                    replace: true,
-                    resetScroll: false,
-                  })
+                  change({ sap: next === 'ban-chay' ? undefined : (next as Sort) })
                 }
               >
                 <SelectTrigger aria-label={m.listing_sort()} className="w-full min-w-0">

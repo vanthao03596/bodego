@@ -143,7 +143,6 @@ export interface FormFieldProps<
   name: TName
 }
 
-/** `SelectField` for a text value in a form. */
 export function FormSelectField<
   TValues extends FieldValues,
   TName extends FieldPathByValue<TValues, string>,
@@ -270,7 +269,6 @@ export function CheckboxField({
   )
 }
 
-/** `CheckboxField` for a yes or no in a form. */
 export function FormCheckboxField<
   TValues extends FieldValues,
   TName extends FieldPathByValue<TValues, boolean>,

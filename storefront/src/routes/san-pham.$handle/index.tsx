@@ -1,5 +1,5 @@
 import { ParaglideMessage } from '@inlang/paraglide-js-react'
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import {
   Accordion,
   AccordionHeader,
@@ -11,7 +11,7 @@ import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { z } from 'zod'
 
-import { Button, Link } from '../../components/button'
+import { Button } from '../../components/button'
 import { CompareNext, CompareToggle } from '../../components/compare'
 import { useCart } from '../../components/cart-provider'
 import { CashIcon, SwapIcon, TruckIcon } from '../../components/icons'
@@ -183,14 +183,11 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
                 ))}
               </div>
             )}
-            {variant &&
-              variant.available !== null &&
-              variant.available > 0 &&
-              variant.available <= 3 && (
-                <p className="text-sm font-semibold text-sale">
-                  {m.product_left({ count: variant.available })}
-                </p>
-              )}
+            {variant && variant.available > 0 && variant.available <= 3 && (
+              <p className="text-sm font-semibold text-sale">
+                {m.product_left({ count: variant.available })}
+              </p>
+            )}
             {problem && (
               <p role="alert" className="text-sm font-semibold text-sale">
                 {problem}

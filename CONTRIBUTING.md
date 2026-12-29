@@ -183,34 +183,20 @@ and [Reliable Query Prefetching with TanStack Router](https://tkdodo.eu/blog/rel
 
 - Each route builds the query options it needs in its `context` function from
   `params` and `loaderDeps`; child routes inherit them.
-- Loaders call `loadQuery(queryClient, options)` (`src/lib/route-loading.ts`):
-  cached data returns at once however old it is, and the component refreshes
-  it in the background; data that is missing, or that a write invalidated, is
-  fetched before the route renders. (`staleTime: 'static'` on its own, as in the
-  router guide, would also serve invalidated data, so a page could open with
-  values a save had just changed.) The router's `defaultStaleReloadMode:
-  'blocking'` makes revisits wait for the loader too, instead of rendering the
-  previous result while it reloads in the background. If fetching invalidated
-  data fails, the loader returns the cached data rather than failing the page,
-  except for a record that no longer exists, which shows the not-found panel.
+- Loaders call `loadQuery(queryClient, options)` (`src/lib/route-loading.ts`, which
+  says why): cached data returns at once however old it is, and the component
+  refreshes it in the background; data that is missing, or that a write
+  invalidated, is fetched before the route renders.
 - Components read the same options with `Route.useRouteContext()` and
   `useSuspenseQuery`, so they can't ask for different data than was prefetched.
 - `defaultPreload: 'intent'` loads a route's code and data on hover or focus.
 
 **After a write.** Pages pass `resource.mutations.create()`, `.update(id)` or
 `.remove(id)` to `useMutation`. Each one keeps the cache correct in its own
-`onSuccess`:
-
-- Create and update put the item from the response into the cache as that
-  item's detail, so the page that shows it next opens without another request.
-  A fetch of that item still in flight is cancelled first, so an older response
-  can't overwrite the saved values.
-- Every other query is invalidated (other resources, like the dashboard, may
-  include the changed data), and the ones on screen refetch. Every other page
-  then loads fresh data before it shows, so nothing opens with outdated values.
-- A delete doesn't refetch the deleted record, which is still on screen until
-  the page navigates away. After navigating, the page removes it from the cache
-  (`queryClient.removeQueries`), so Back shows the not-found panel.
+`onSuccess`, as `src/lib/crud/resource.ts` explains: the saved item is cached, and
+every other query is invalidated, so nothing opens with outdated values. After a
+delete, `DeleteButton` leaves the page and then removes the record from the cache,
+so Back shows the not-found panel.
 
 Navigation after a save happens in the `mutate` call's own callback, and so does
 the confirmation: `toast.success(...)` from `src/components/toaster.tsx`. A delete
@@ -227,12 +213,10 @@ its results in a child route, so changing a filter reloads only the results:
 short reloads dim the old results, loads over a second show the route's
 skeleton, and the search box keeps focus. Error, not-found and pending UI are per
 route. Retry re-runs the loaders, which refetch the failed queries. Loaders don't
-retry, so a route's error panel shows at once. That's also why the `QueryClient`
-has no `retry` default: one would apply to loaders too. When a fetch fails but
-the page still shows cached data (a background refresh, or a loader falling back
-to the cache), a toast says it may be out of date (`QueryCache` `onError` in
-`src/router.tsx`, after the query's retries), as described in
+retry, so a route's error panel shows at once. When a fetch fails but the page
+still shows cached data, a toast says it may be out of date, as described in
 [React Query Error Handling](https://tkdodo.eu/blog/react-query-error-handling).
+Both are set up in `src/router.tsx`.
 
 **Forms.** Forms use [React Hook Form](https://react-hook-form.com) through
 `useZodForm` (`src/lib/use-zod-form.ts`), which returns everything `useForm` does

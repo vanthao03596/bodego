@@ -60,7 +60,7 @@ function Home() {
         </nav>
       )}
       {popular.items.length > 0 && (
-        <Section title={m.home_popular()} more={<MoreLink sap={undefined} />}>
+        <Section title={m.home_popular()}>
           <ul className={cardGrid}>
             {popular.items.map((product) => (
               <li key={product.id}>
@@ -71,7 +71,7 @@ function Home() {
         </Section>
       )}
       {newest.items.length > 0 && (
-        <Section title={m.home_newest()} more={<MoreLink sap="moi" />}>
+        <Section title={m.home_newest()} sap="moi">
           <ul className="strip snap-x gap-3 md:gap-5">
             {newest.items.map((product) => (
               <li key={product.id} className="w-38 shrink-0 snap-start md:w-56">
@@ -86,30 +86,18 @@ function Home() {
   )
 }
 
-const MoreLink = ({ sap }: { sap: 'moi' | undefined }) => (
-  <Link
-    to="/san-pham"
-    search={{ sap }}
-    className="flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
-  >
-    {m.home_see_all()}
-  </Link>
-)
-
-function Section({
-  title,
-  more,
-  children,
-}: {
-  title: string
-  more: ReactNode
-  children: ReactNode
-}) {
+function Section({ title, sap, children }: { title: string; sap?: 'moi'; children: ReactNode }) {
   return (
     <section className="shell">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-xl font-extrabold md:text-2xl">{title}</h2>
-        {more}
+        <Link
+          to="/san-pham"
+          search={{ sap }}
+          className="flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
+        >
+          {m.home_see_all()}
+        </Link>
       </div>
       {children}
     </section>

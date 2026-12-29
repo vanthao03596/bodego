@@ -4,7 +4,7 @@ import type { Product } from './shop'
 import { canChoose, choose, findVariant, firstChoices, photoOf } from './variants'
 
 const swatch = (name: string) => ({ name, label: name, hex: null, hex2: null })
-const variant = (id: number, optionValues: Array<string>, available: number | null) => ({
+const variant = (id: number, optionValues: Array<string>, available: number) => ({
   id,
   optionValues,
   available,
@@ -46,6 +46,6 @@ test('shows the photo of the color before a size is chosen', () => {
 })
 
 test('a product without options has one variant', () => {
-  const bag = { options: [], variants: [variant(9, [], null)] }
+  const bag = { options: [], variants: [variant(9, [], 10)] }
   expect(findVariant(bag, firstChoices(bag))?.id).toBe(9)
 })

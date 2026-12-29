@@ -115,7 +115,7 @@ type Variant struct {
 	Price          int64      `json:"price"`
 	CompareAtPrice *int64     `json:"compareAtPrice"`
 	ImageID        *uuid.UUID `json:"imageId"`
-	Available      *int64     `json:"available" doc:"The most one order can have, up to 10. Null when it can always be sold."`
+	Available      int64      `json:"available" doc:"The most one order can have, up to 10. 0 when sold out."`
 }
 
 // SpecGroup is a part of the table of specs.

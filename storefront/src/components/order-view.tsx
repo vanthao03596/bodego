@@ -86,7 +86,6 @@ export function OrderAddress({ address }: { address: Order['address'] }) {
   )
 }
 
-const inTransit = (order: Order) => order.parcels.some((parcel) => parcel.status === 'in_transit')
 const delivered = (order: Order) =>
   order.shipped && order.parcels.every((parcel) => parcel.status === 'delivered')
 
@@ -125,7 +124,7 @@ export function orderState(order: Order): keyof typeof states {
     return 'refused'
   }
   if (delivered(order)) return 'delivered'
-  if (inTransit(order)) return 'inTransit'
+  if (order.parcels.some((parcel) => parcel.status === 'in_transit')) return 'inTransit'
   return awaitedPayment(order) ?? 'preparing'
 }
 

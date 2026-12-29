@@ -1,5 +1,5 @@
 import { m } from '../paraglide/messages'
-import type { Delivery, Shop } from './shop'
+import type { Shop } from './shop'
 
 type Market = Pick<Shop, 'locale' | 'currency' | 'currencyDigits'>
 
@@ -32,7 +32,10 @@ function createMoney({ locale, currency, currencyDigits }: Market) {
   const formatFee = (amount: number) => (amount === 0 ? m.free() : formatMoney(amount))
 
   /** "30.000đ, miễn phí cho đơn từ 500.000đ". */
-  const formatDelivery = ({ price, freeFrom }: Pick<Delivery, 'price' | 'freeFrom'>) =>
+  const formatDelivery = ({
+    price,
+    freeFrom,
+  }: Pick<Shop['deliveries'][number], 'price' | 'freeFrom'>) =>
     freeFrom === null
       ? formatFee(price)
       : m.fee_free_from({ fee: formatFee(price), amount: formatMoney(freeFrom) })

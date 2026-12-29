@@ -32,7 +32,10 @@ interface Group {
  * What there is to choose and all specs, side by side. A spec is found by its name: products of
  * other categories may have it in another group, or not at all.
  */
-export function compare(products: ReadonlyArray<Compared>, locale: string): Array<Group> {
+export function compare(
+  products: ReadonlyArray<Pick<Compared, 'options' | 'specs'>>,
+  locale: string,
+): Array<Group> {
   const options = m.compare_options()
   const groups = new Map<string, Map<string, Array<string>>>()
   const placeOf = new Map<string, Array<string>>()

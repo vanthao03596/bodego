@@ -403,4 +403,3 @@ export type BuyerRow = z.infer<typeof buyerRowSchema>
 export const buyerReportSchema = pageSchema(buyerRowSchema).and(
   z.object({ ...days, totals: z.object(buyerNumbers) }),
 )
-export type BuyerReport = z.infer<typeof buyerReportSchema>

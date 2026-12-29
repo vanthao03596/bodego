@@ -1,5 +1,5 @@
 import { Button as UiButton } from '@ui-sdk/react/button'
-import { Link, createLink } from '@tanstack/react-router'
+import { createLink } from '@tanstack/react-router'
 import type { ComponentProps } from 'react'
 
 const base =
@@ -33,11 +33,8 @@ function LookLink({ look, className, children, ...props }: AnchorProps) {
     </a>
   )
 }
-/** A link that looks like a button. */
 export const ButtonLink = createLink(LookLink)
 
 /** A square button or link with only an icon. */
 export const iconLook =
   'inline-flex size-[44px] shrink-0 items-center justify-center rounded-md border-0 bg-transparent p-0 text-foreground transition-colors hover:bg-muted active:bg-border'
-
-export { Link }

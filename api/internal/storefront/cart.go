@@ -61,18 +61,17 @@ type CartProblem struct {
 
 // CartLine is one variant in the cart.
 type CartLine struct {
-	ID             int64      `json:"id"`
-	VariantID      int64      `json:"variantId"`
-	ProductID      int64      `json:"-"`
-	Handle         string     `json:"handle"`
-	Title          string     `json:"title"`
-	VariantTitle   string     `json:"variantTitle" doc:"Empty when there is nothing to choose."`
-	ImageID        *uuid.UUID `json:"imageId"`
-	Quantity       int64      `json:"quantity"`
-	Available      *int64     `json:"available"`
-	UnitPrice      int64      `json:"unitPrice"`
-	CompareAtPrice *int64     `json:"compareAtPrice"`
-	Discount       int64      `json:"discount" doc:"Taken off the whole line."`
+	ID           int64      `json:"id"`
+	VariantID    int64      `json:"variantId"`
+	ProductID    int64      `json:"-"`
+	Handle       string     `json:"handle"`
+	Title        string     `json:"title"`
+	VariantTitle string     `json:"variantTitle" doc:"Empty when there is nothing to choose."`
+	ImageID      *uuid.UUID `json:"imageId"`
+	Quantity     int64      `json:"quantity"`
+	Available    int64      `json:"available" doc:"The most one order can have, up to 10. 0 when sold out."`
+	UnitPrice    int64      `json:"unitPrice"`
+	Discount     int64      `json:"discount" doc:"Taken off the whole line."`
 }
 
 // CartShip is a way to deliver the cart.
@@ -495,7 +494,7 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 	if out.Lines, err = rest.Rows[CartLine](ctx, s.pool, `
 		SELECT l.id, v.id AS variant_id, p.id AS product_id, p.handle, p.title, CASE WHEN v.title = 'Default Title' THEN '' ELSE v.title END AS variant_title,
 		       coalesce(v.image_id, (SELECT image_id FROM product_image WHERE product_id = p.id ORDER BY position LIMIT 1)) AS image_id,
-		       l.quantity, least(`+available+`, $2) AS available, 0::bigint AS unit_price, v.compare_at_price, 0::bigint AS discount
+		       l.quantity, least(`+available+`, $2) AS available, 0::bigint AS unit_price, 0::bigint AS discount
 		FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
 		WHERE l.cart_id = $1 ORDER BY l.id`, id, maxQuantity); err != nil {
 		return out, err
@@ -503,9 +502,6 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 	for i := range out.Lines {
 		line := &out.Lines[i]
 		line.UnitPrice, line.Discount = prices[line.ID].unit, prices[line.ID].discount
-		if line.CompareAtPrice != nil && *line.CompareAtPrice <= line.UnitPrice {
-			line.CompareAtPrice = nil
-		}
 		out.Count += line.Quantity
 	}
 	if err := s.pool.QueryRow(ctx, `SELECT coalesce(shipping_method_id, 0), (SELECT free_from FROM shipping_method WHERE id = shipping_method_id AND id = ANY ($2)) FROM cart WHERE id = $1`,

@@ -10,7 +10,6 @@ export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), 'SHOP_'))
   const testing = mode === 'test'
   return {
-    server: { port: 3001 },
     plugins: [
       tailwindcss(),
       paraglideVitePlugin({ project: './project.inlang' }),

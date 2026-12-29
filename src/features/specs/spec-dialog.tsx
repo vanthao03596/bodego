@@ -219,7 +219,6 @@ function ValuesEditor({
   )
 }
 
-/** For a picker of specs. */
 export const createSpec: QuickCreate<Spec> = {
   noun: t('thông số // noun'),
   dialog: (props) => <SpecDialog spec={null} {...props} />,

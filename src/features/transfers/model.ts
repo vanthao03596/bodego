@@ -95,7 +95,6 @@ export type Transfer = z.infer<typeof transferSchema>
 export type TransferLine = Transfer['lines'][number]
 
 export const supplierLabel = t('Nhà cung cấp // one')
-/** Where the goods come from. */
 export const originOf = ({ from, supplier }: Pick<TransferRow, 'from' | 'supplier'>) =>
   from ?? supplier ?? supplierLabel
 
