@@ -1,5 +1,8 @@
 import type { Site } from '../server/env.server'
+import { getLocale, locales } from '../paraglide/runtime'
+import type { Locale } from '../paraglide/runtime'
 import { publicPath } from './addresses'
+import { shopLanguage } from './language'
 
 interface Page {
   title: string | undefined
@@ -14,7 +17,8 @@ interface Page {
 /** The `<head>` of a page. The matches bring the shop's name, which the root route loaded. */
 export function pageHead(matches: ReadonlyArray<{ loaderData?: unknown }>, page: Page) {
   const site = (matches[0]?.loaderData as { site?: Site } | undefined)?.site
-  const url = site?.url && !page.hidden ? site.url + publicPath(page.path) : undefined
+  const at = (language: Locale) => (site?.url ?? '') + publicPath(page.path, language)
+  const url = site?.url && !page.hidden ? at(getLocale()) : undefined
   const title = [page.title, site?.name].filter(Boolean).join(' | ')
   return {
     meta: [
@@ -32,6 +36,13 @@ export function pageHead(matches: ReadonlyArray<{ loaderData?: unknown }>, page:
       ...(page.hidden ? [{ name: 'robots', content: 'noindex' }] : []),
       ...(url ? [{ property: 'og:url', content: url }] : []),
     ],
-    links: url ? [{ rel: 'canonical', href: url }] : [],
+    links: url
+      ? [
+          { rel: 'canonical', href: url },
+          // Search engines show people the one in their language.
+          ...locales.map((one) => ({ rel: 'alternate', hrefLang: one, href: at(one) })),
+          { rel: 'alternate', hrefLang: 'x-default', href: at(shopLanguage()) },
+        ]
+      : [],
   }
 }

@@ -15,11 +15,14 @@ type key struct{}
 // With remembers the language of the person who is asking.
 func With(ctx context.Context, l Language) context.Context { return context.WithValue(ctx, key{}, l) }
 
-// Of is their language. Without anyone it's Vietnamese.
-func Of(ctx context.Context) Language {
+// Asked is their language, or empty if nobody has said it.
+func Asked(ctx context.Context) Language {
 	l, _ := ctx.Value(key{}).(Language)
-	return cmp.Or(l, Vietnamese)
+	return l
 }
+
+// Of is their language. Without anyone it's Vietnamese.
+func Of(ctx context.Context) Language { return cmp.Or(Asked(ctx), Vietnamese) }
 
 // Translate is for messages that were made before the language was known, such as errors. It finds the words of
 // finished sentences too: "Chỉ còn 3 chiếc." is "Chỉ còn %d chiếc." with a 3. What it doesn't know stays as it is.

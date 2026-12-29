@@ -2,7 +2,8 @@ import { notFound } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import type { Result } from '../lib/shop'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
+import { getLocale } from '../paraglide/runtime'
 import { apiUrl } from './env.server'
 
 /** An answer other than 2xx from the Go API. */
@@ -34,7 +35,11 @@ export async function api<T>(
 ): Promise<T> {
   const response = await fetch(`${apiUrl()}/v1/store${path}`, {
     method,
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    headers: {
+      // Its refusals are in the language of the page.
+      'accept-language': getLocale(),
+      ...(body !== undefined && { 'content-type': 'application/json' }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
   })
@@ -42,7 +47,7 @@ export async function api<T>(
     const problem = problemSchema.safeParse(await response.json().catch(() => null)).data
     throw new ApiError(
       response.status,
-      problem?.detail || m.trouble,
+      problem?.detail || m.trouble(),
       problem?.errors?.[0]?.location?.replace(/^body\.(details\.)?/, ''),
     )
   }
@@ -70,6 +75,6 @@ export async function attempt<T>(request: () => Promise<T>): Promise<Result<T>> 
       return { ok: false, status: error.status, message: error.message, field: error.field }
     }
     console.error(error)
-    return { ok: false, status: 503, message: m.trouble }
+    return { ok: false, status: 503, message: m.trouble() }
   }
 }

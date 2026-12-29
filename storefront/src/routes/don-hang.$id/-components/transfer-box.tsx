@@ -1,11 +1,14 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { useState } from 'react'
 import { encode } from 'uqr'
 
 import { Button, iconLook } from '../../../components/button'
 import { CheckIcon, CopyIcon } from '../../../components/icons'
+import { strong } from '../../../components/strong'
+import { withinSentence } from '../../../lib/format'
 import type { Order } from '../../../lib/shop'
 import { useDates, useMoney } from '../../../lib/use-shop'
-import { m } from '../../../messages'
+import { m } from '../../../paraglide/messages'
 
 interface Transfer extends NonNullable<Order['transfer']> {
   amount: number
@@ -26,17 +29,17 @@ export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: st
         <p className="rounded-lg bg-hero p-5 break-words whitespace-pre-line">{transfer.guide}</p>
       )}
       <dl className="-mt-2 divide-y divide-border">
-        {transfer.bankName && <Line name={m.transfer.bank} value={transfer.bankName} />}
+        {transfer.bankName && <Line name={m.transfer_bank()} value={transfer.bankName} />}
         {transfer.account && (
-          <Line name={m.transfer.account} value={transfer.account} copy={transfer.account} />
+          <Line name={m.transfer_account()} value={transfer.account} copy={transfer.account} />
         )}
-        {transfer.holder && <Line name={m.transfer.holder} value={transfer.holder} />}
+        {transfer.holder && <Line name={m.transfer_holder()} value={transfer.holder} />}
         <Line
-          name={m.transfer.amount}
+          name={m.transfer_amount()}
           value={formatMoney(transfer.amount)}
           copy={plainMoney(transfer.amount)}
         />
-        <Line name={m.transfer.note} value={transfer.note} copy={transfer.note} />
+        <Line name={m.transfer_note()} value={transfer.note} copy={transfer.note} />
       </dl>
       <p role="status" className="flex gap-3 rounded-md bg-tile p-3.5">
         <span
@@ -44,13 +47,15 @@ export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: st
           className="mt-2 size-2.5 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
         />
         <span>
-          <strong className="font-semibold">{m.transfer.waiting}</strong>
-          {m.transfer.waitingHint}
+          <strong className="font-semibold">{m.transfer_waiting()}</strong>{' '}
+          {m.transfer_waiting_hint()}
           {payBy && (
             <span className="mt-1 block">
-              {m.transfer.deadline(
-                <strong className="font-semibold">{formatMoment(payBy)}</strong>,
-              )}
+              <ParaglideMessage
+                message={m.transfer_deadline}
+                inputs={{ by: formatMoment(payBy) }}
+                markup={{ strong }}
+              />
             </span>
           )}
         </span>
@@ -69,7 +74,7 @@ function Code({ transfer }: { transfer: Transfer }) {
     <div className="flex flex-col items-center gap-4 rounded-lg bg-hero p-6">
       <svg
         role="img"
-        aria-label={m.transfer.code(formatMoney(transfer.amount), transfer.note)}
+        aria-label={m.transfer_code({ amount: formatMoney(transfer.amount), note: transfer.note })}
         viewBox={`0 0 ${data.length} ${data.length}`}
         shapeRendering="crispEdges"
         className="w-full max-w-64 rounded-md bg-white"
@@ -77,8 +82,11 @@ function Code({ transfer }: { transfer: Transfer }) {
         <path d={path} />
       </svg>
       {/* On one phone the code can't be scanned. Bank apps read it from a picture instead. */}
-      <Button look="outline" onClick={() => saveImage(data, m.transfer.fileName(transfer.note))}>
-        {m.transfer.save}
+      <Button
+        look="outline"
+        onClick={() => saveImage(data, m.transfer_file_name({ note: transfer.note }))}
+      >
+        {m.transfer_save()}
       </Button>
     </div>
   )
@@ -86,6 +94,7 @@ function Code({ transfer }: { transfer: Transfer }) {
 
 function Line({ name, value, copy }: { name: string; value: string; copy?: string }) {
   const [copied, setCopied] = useState(false)
+  const what = withinSentence(name)
   return (
     <div className="relative flex min-h-14 flex-col justify-center py-1.5">
       <dt className="text-sm text-muted-foreground">{name}</dt>
@@ -94,7 +103,7 @@ function Line({ name, value, copy }: { name: string; value: string; copy?: strin
         {copy && (
           <button
             type="button"
-            aria-label={copied ? m.transfer.copied(name) : m.transfer.copy(name)}
+            aria-label={copied ? m.transfer_copied({ what }) : m.transfer_copy({ what })}
             onClick={async () => {
               await navigator.clipboard.writeText(copy)
               setCopied(true)

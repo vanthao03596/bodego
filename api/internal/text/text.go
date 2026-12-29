@@ -1,5 +1,5 @@
-// Package text has what people read: customers in the language of the shop, and staff in the one that they
-// chose. The code says it in Vietnamese. Every other language has a file, which finds its words by the
+// Package text has what people read: customers in the language of the page or of the shop, and staff in the one
+// that they chose. The code says it in Vietnamese. Every other language has a file, which finds its words by the
 // Vietnamese ones.
 package text
 
@@ -12,7 +12,7 @@ import (
 // Language is an ISO 639-1 code.
 type Language string
 
-// The website and the panel have a file for each of them too: storefront/src/messages and src/lib/text.
+// The website and the panel have a file for each of them too: storefront/messages and src/lib/text.
 const (
 	Vietnamese Language = "vi"
 	English    Language = "en"
@@ -22,6 +22,9 @@ const (
 var english []byte
 
 var others = map[Language]map[string]string{English: read(english)}
+
+// Known says whether there are words in it.
+func (l Language) Known() bool { return l == Vietnamese || others[l] != nil }
 
 func read(file []byte) (words map[string]string) {
 	if err := json.Unmarshal(file, &words); err != nil {

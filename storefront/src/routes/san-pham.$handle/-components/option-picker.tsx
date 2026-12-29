@@ -11,10 +11,11 @@ import { useId } from 'react'
 
 import { Photo } from '../../../components/photo'
 import { Dot } from '../../../components/product-card'
+import { withinSentence } from '../../../lib/format'
 import type { Product } from '../../../lib/shop'
 import { canChoose, photoOf } from '../../../lib/variants'
 import type { Choices } from '../../../lib/variants'
-import { m } from '../../../messages'
+import { m } from '../../../paraglide/messages'
 
 interface OptionPickerProps {
   product: Product
@@ -51,13 +52,13 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
           }}
         >
           <SelectTrigger aria-labelledby={id}>
-            <SelectValue placeholder={m.product.choose(option.name)} />
+            <SelectValue placeholder={m.product_choose({ option: withinSentence(option.name) })} />
           </SelectTrigger>
           <SelectContent>
             {option.values.map(({ name }) => (
               <SelectItem key={name} value={name} disabled={!available(name)}>
                 {name}
-                {!available(name) && ` (${m.product.soldOut})`}
+                {!available(name) && ` (${m.product_sold_out()})`}
                 <SelectItemIndicator />
               </SelectItem>
             ))}
@@ -82,7 +83,7 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
       >
         {option.values.map((value) => {
           const sold = !available(value.name)
-          const name = sold ? `${value.name}, ${m.product.soldOut}` : value.name
+          const name = sold ? `${value.name}, ${m.product_sold_out()}` : value.name
           // Sold-out colors can still be looked at. A size has nothing to show.
           const disabled = sold && !isColor && !isImage
           if (isColor) {

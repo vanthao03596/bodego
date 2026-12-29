@@ -4,6 +4,7 @@
 package payment
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"errors"
@@ -217,7 +218,8 @@ type attempt struct {
 const attempts = `SELECT reference, order_id, gateway, amount, state, page_id, page_url, return_url, check_at FROM payment_attempt `
 
 // Start returns the address where the customer pays what is left of an order. Afterwards they get to returnURL,
-// which is also the answer when there is nothing to pay.
+// which is also the answer when there is nothing to pay. The page is in the language that they asked for, or else
+// in the shop's.
 func (s *Service) Start(ctx context.Context, order int64, returnURL string) (next string, err error) {
 	next = returnURL
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -250,6 +252,7 @@ func (s *Service) Start(ctx context.Context, order int64, returnURL string) (nex
 				return err
 			}
 		}
+		pay.Language = cmp.Or(text.Asked(ctx), pay.Language)
 		pay.Reference, pay.ReturnURL = strings.ReplaceAll(uuid.New().String(), "-", ""), returnURL
 		page, err := s.gateway.Open(ctx, pay)
 		if err != nil {

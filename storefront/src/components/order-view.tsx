@@ -4,7 +4,7 @@ import { formatCountry } from '../lib/format'
 import { isPrepaid } from '../lib/payment'
 import type { Order } from '../lib/shop'
 import { useDates, useMoney, useShop } from '../lib/use-shop'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import { Row, TaxIncluded } from './cart-drawer'
 import { CheckIcon } from './icons'
 import { Photo } from './photo'
@@ -15,7 +15,7 @@ export function OrderItems({ order }: { order: Order }) {
   const { taxName } = useShop().shop
   return (
     <section
-      aria-label={m.order.items}
+      aria-label={m.order_items()}
       className="flex flex-col gap-4 rounded-md bg-tile p-4 md:p-6"
     >
       <ul className="flex flex-col gap-3.5">
@@ -33,9 +33,9 @@ export function OrderItems({ order }: { order: Order }) {
               <p className="text-muted-foreground">
                 {[
                   line.variantTitle,
-                  m.quantity(line.quantity),
-                  line.returned > 0 && m.order.returned(line.returned),
-                  line.removed > 0 && m.order.removed(line.removed),
+                  m.quantity({ count: line.quantity }),
+                  line.returned > 0 && m.order_returned({ count: line.returned }),
+                  line.removed > 0 && m.order_removed({ count: line.removed }),
                 ]
                   .filter(Boolean)
                   .join('. ')}
@@ -48,24 +48,24 @@ export function OrderItems({ order }: { order: Order }) {
         ))}
       </ul>
       <dl className="flex flex-col gap-1.5 border-t border-gray-300 pt-3">
-        <Row name={m.subtotal} value={formatMoney(order.subtotal)} />
+        <Row name={m.subtotal()} value={formatMoney(order.subtotal)} />
         {order.discountTotal > 0 && (
-          <Row name={m.discount} value={`-${formatMoney(order.discountTotal)}`} />
+          <Row name={m.discount()} value={`-${formatMoney(order.discountTotal)}`} />
         )}
-        {order.shippingName && <Row name={m.delivery} value={formatFee(order.shippingTotal)} />}
+        {order.shippingName && <Row name={m.delivery()} value={formatFee(order.shippingTotal)} />}
         {order.taxTotal > 0 && !order.taxIncluded && (
-          <Row name={m.tax(taxName)} value={formatMoney(order.taxTotal)} />
+          <Row name={m.tax({ name: taxName })} value={formatMoney(order.taxTotal)} />
         )}
         <Row
-          name={m.total}
+          name={m.total()}
           value={formatMoney(order.total)}
           strong={order.currentTotal === order.total}
         />
         <TaxIncluded of={order} />
         {order.currentTotal !== order.total && (
           <>
-            <Row name={m.order.totalNow} value={formatMoney(order.currentTotal)} strong />
-            {order.due > 0 && <Row name={m.order.due} value={formatMoney(order.due)} />}
+            <Row name={m.order_total_now()} value={formatMoney(order.currentTotal)} strong />
+            {order.due > 0 && <Row name={m.order_due()} value={formatMoney(order.due)} />}
           </>
         )}
       </dl>
@@ -79,7 +79,7 @@ export function OrderAddress({ address }: { address: Order['address'] }) {
   if (lines.length === 0) return null
   return (
     <section>
-      <h2 className="font-semibold">{m.order.deliverTo}</h2>
+      <h2 className="font-semibold">{m.order_deliver_to()}</h2>
       {(name || phone) && <p>{[name, phone].filter(Boolean).join(', ')}</p>}
       <p>{[...lines, country && formatCountry(country)].filter(Boolean).join(', ')}</p>
     </section>
@@ -90,15 +90,36 @@ const inTransit = (order: Order) => order.parcels.some((parcel) => parcel.status
 const delivered = (order: Order) =>
   order.shipped && order.parcels.every((parcel) => parcel.status === 'delivered')
 
-/** Which of `m.order.awaits` the shop waits for, if any. */
-function awaitedPayment(order: Order) {
+/** What the shop waits for. */
+const awaits = {
+  transfer: m.order_awaits_transfer,
+  online: m.order_awaits_online,
+  processing: m.order_awaits_processing,
+}
+
+/** Which of `awaits` it is, if any. */
+function awaitedPayment(order: Order): keyof typeof awaits | undefined {
   if (!isPrepaid(order) || order.due === 0) return undefined
   if (order.paymentMethod === 'bank_transfer') return 'transfer'
   return order.processing ? 'processing' : 'online'
 }
 
-/** Which of `m.order.is` it is. */
-export function orderState(order: Order) {
+/** The state of the whole order. */
+const states = {
+  cancelled: m.order_is_cancelled,
+  refused: m.order_is_refused,
+  delivered: m.order_is_delivered,
+  inTransit: m.order_is_in_transit,
+  transfer: m.order_is_transfer,
+  online: m.order_is_online,
+  processing: m.order_is_processing,
+  preparing: m.order_is_preparing,
+}
+
+/** "Đơn #1142 đang giao" */
+export const orderStateText = (order: Order) => states[orderState(order)]({ number: order.number })
+
+export function orderState(order: Order): keyof typeof states {
   if (order.cancelledAt) return 'cancelled'
   if (order.parcels.length > 0 && order.parcels.every((parcel) => parcel.status === 'refused')) {
     return 'refused'
@@ -118,24 +139,27 @@ export function OrderTimeline({ order }: { order: Order }) {
   const lastParcel = parcels.at(-1)
   return (
     <ol>
-      <Event title={m.order.placed} done last={Boolean(order.cancelledAt)}>
+      <Event title={m.order_placed()} done last={Boolean(order.cancelledAt)}>
         {formatMoment(order.placedAt)}
       </Event>
       {order.cancelledAt ? (
-        <Event title={m.order.cancelled} done last>
+        <Event title={m.order_cancelled()} done last>
           {formatMoment(order.cancelledAt)}
         </Event>
       ) : (
         <>
           {prepaid && (
-            <Event title={awaited ? m.order.awaits[awaited] : m.order.paid} done={!awaited}>
+            <Event title={awaited ? awaits[awaited]() : m.order_paid()} done={!awaited}>
               {order.due > 0 &&
                 (order.payBy
-                  ? m.order.payBy(formatMoney(order.due), formatMoment(order.payBy))
+                  ? m.order_pay_by({
+                      amount: formatMoney(order.due),
+                      by: formatMoment(order.payBy),
+                    })
                   : formatMoney(order.due))}
             </Event>
           )}
-          {parcels.length === 0 && <Event title={m.order.onItsWay} />}
+          {parcels.length === 0 && <Event title={m.order_on_its_way()} />}
           {parcels.map((parcel, index) => (
             <Event
               // Parcels are never taken out of an order.
@@ -143,10 +167,10 @@ export function OrderTimeline({ order }: { order: Order }) {
               done
               title={
                 parcel.status === 'refused'
-                  ? m.order.refused
+                  ? m.order_refused()
                   : parcels.length > 1
-                    ? m.order.sentParcel(index + 1)
-                    : m.order.sent
+                    ? m.order_sent_parcel({ number: index + 1 })
+                    : m.order_sent()
               }
             >
               {formatMoment(parcel.sentAt)}
@@ -154,7 +178,7 @@ export function OrderTimeline({ order }: { order: Order }) {
                 <span className="block break-words">
                   {[
                     parcel.carrier,
-                    parcel.trackingNumber && m.order.tracking(parcel.trackingNumber),
+                    parcel.trackingNumber && m.order_tracking({ number: parcel.trackingNumber }),
                   ]
                     .filter(Boolean)
                     .join(', ')}
@@ -162,10 +186,12 @@ export function OrderTimeline({ order }: { order: Order }) {
               )}
             </Event>
           ))}
-          <Event title={m.order.delivered} done={delivered(order)} last>
+          <Event title={m.order_delivered()} done={delivered(order)} last>
             {delivered(order)
               ? lastParcel?.changedAt && formatMoment(lastParcel.changedAt)
-              : !prepaid && order.due > 0 && m.order.payOnDelivery(formatMoney(order.due))}
+              : !prepaid &&
+                order.due > 0 &&
+                m.order_pay_on_delivery({ amount: formatMoney(order.due) })}
           </Event>
         </>
       )}
@@ -197,7 +223,7 @@ function Event({
       <div className={last ? '' : 'pb-5'}>
         <p className={done ? 'font-semibold' : 'text-muted-foreground'}>
           {title}
-          <span className="sr-only">{done ? m.order.done : m.order.toCome}</span>
+          <span className="sr-only">{done ? m.order_done() : m.order_to_come()}</span>
         </p>
         {children && <p className="text-sm text-muted-foreground">{children}</p>}
       </div>

@@ -343,20 +343,24 @@ shop's until they do.
 - What a new shop starts with, such as its roles and colors, is renamed when the shop's language
   changes, unless staff changed it (`api/internal/regional/start.go`).
 
-**Customers** read the language that the shop chose (`regional_setting.language`):
+**Customers** read the language that the shop chose (`regional_setting.language`), and can switch to
+another one on the website:
 
-- The website's texts are in `storefront/src/messages`, one file for each language. Pages read them
-  as `m.cart.title`. A text that one of the files lacks doesn't compile.
+- The website's texts are in `storefront/messages`, one file for each language. Pages read them as
+  `m.cart_title()`. The build fails if one of the files lacks a text: see Languages in
+  `storefront/README.md`.
 - The emails, the payment pages and the answers to the website go through
   `language.Say("Giỏ hàng đang trống.")`, with the English in `api/internal/text/en.json`. A test
-  says which one is missing, or isn't used any more.
+  says which one is missing, or isn't used any more. The website sends the language of the page as
+  `Accept-Language`. Emails and payment links from staff are in the shop's.
 - The packing slip goes into the parcel, so `packing-slips.tsx` has its few words in both.
 
-For another language, translate `src/lib/text/en.json`, `api/internal/text/en.json`,
-`storefront/src/messages/en.tsx` and the packing slip, and add its code where `'en'` is: `languages`
-in the website and in `src/lib/text/index.ts`, `text.go`, and each `enum:"vi,en"` in the API. The
-compiler and the tests find the rest. The names of products, categories and ways to deliver are what
-staff typed, in any language.
+For another language, start with the website: see Languages in `storefront/README.md`. Customers can
+read it from then on, except for what the API says. So that a shop and its staff can choose it too,
+translate `src/lib/text/en.json`, `api/internal/text/en.json` and the packing slip, and add its code
+where `'en'` is: `languages` in `src/lib/text/index.ts`, `text.go`, and each `enum:"vi,en"` in the
+API. The compiler and the tests find the rest. The names of products, categories and ways to deliver
+are what staff typed, in any language.
 
 ## Tests
 

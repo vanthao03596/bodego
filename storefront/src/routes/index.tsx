@@ -5,9 +5,10 @@ import { ButtonLink } from '../components/button'
 import { Photo } from '../components/photo'
 import { ProductCard, cardGrid } from '../components/product-card'
 import { Promises } from '../components/promises'
+import { pageHead } from '../lib/head'
 import type { Listing } from '../lib/shop'
 import { useMoney, useShop } from '../lib/use-shop'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import { getShop } from '../shop/shop.functions'
 import { getProducts } from '../shop/products.functions'
 
@@ -22,6 +23,7 @@ export const Route = createFileRoute('/')({
     ])
     return { popular, newest, hero: place && hero && { ...place, products: hero } }
   },
+  head: ({ matches }) => pageHead(matches, { title: undefined, path: '/' }),
   component: Home,
 })
 
@@ -36,7 +38,7 @@ function Home() {
         <h1 className="sr-only">{site.name}</h1>
       )}
       {shop.categories.length > 0 && (
-        <nav aria-label={m.home.categories} className="shell">
+        <nav aria-label={m.home_categories()} className="shell">
           <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {shop.categories.map((place) => (
               <li key={place.slug}>
@@ -56,7 +58,7 @@ function Home() {
         </nav>
       )}
       {popular.items.length > 0 && (
-        <Section title={m.home.popular} more={<MoreLink sap={undefined} />}>
+        <Section title={m.home_popular()} more={<MoreLink sap={undefined} />}>
           <ul className={cardGrid}>
             {popular.items.map((product) => (
               <li key={product.id}>
@@ -67,7 +69,7 @@ function Home() {
         </Section>
       )}
       {newest.items.length > 0 && (
-        <Section title={m.home.newest} more={<MoreLink sap="moi" />}>
+        <Section title={m.home_newest()} more={<MoreLink sap="moi" />}>
           <ul className="strip snap-x gap-3 md:gap-5">
             {newest.items.map((product) => (
               <li key={product.id} className="w-38 shrink-0 snap-start md:w-56">
@@ -88,7 +90,7 @@ const MoreLink = ({ sap }: { sap: 'moi' | undefined }) => (
     search={{ sap }}
     className="flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
   >
-    {m.home.seeAll}
+    {m.home_see_all()}
   </Link>
 )
 
@@ -134,11 +136,14 @@ function Hero({ title, handle, products }: { title: string; handle: string; prod
           </h1>
           {Number.isFinite(from) && (
             <p className="md:text-lg">
-              {m.home.range(m.products(products.total), formatMoney(from))}
+              {m.home_range({
+                products: m.products({ count: products.total }),
+                from: formatMoney(from),
+              })}
             </p>
           )}
           <ButtonLink to="/bo-suu-tap/$handle" params={{ handle }} className="mt-2">
-            {m.home.seeCollection(title)}
+            {m.home_see_collection({ title })}
           </ButtonLink>
         </div>
       </div>

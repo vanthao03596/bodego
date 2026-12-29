@@ -1,6 +1,7 @@
 package storefront
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -18,6 +19,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/phone"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
 // Order is an order as its customer sees it.
@@ -119,11 +121,10 @@ func (s *service) payOnline(ctx context.Context, cart string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	language, err := s.language(ctx)
+	own, err := s.page(ctx, cart)
 	if err != nil {
 		return "", err
 	}
-	own := s.WebURL + language.Say("/don-hang/") + cart
 	if !order.PayOnline {
 		return own, nil
 	}
@@ -133,6 +134,17 @@ func (s *service) payOnline(ctx context.Context, cart string) (string, error) {
 		return "", conflict("Chưa mở được trang thanh toán. Hãy thử lại sau ít phút, hoặc nhắn shop để được giúp.")
 	}
 	return url, nil
+}
+
+// page is the address of an order on the website. Another language than the shop's is in front of it.
+func (s *service) page(ctx context.Context, cart string) (string, error) {
+	shop, err := s.shopLanguage(ctx)
+	language := cmp.Or(text.Asked(ctx), shop)
+	path := language.Say("/don-hang/") + cart
+	if language != shop {
+		path = "/" + string(language) + path
+	}
+	return s.WebURL + path, err
 }
 
 func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {

@@ -31,16 +31,11 @@ the shipping zones.
 - The browser only talks to this app. Server functions (`src/shop/*.functions.ts`) call the Go API's
   public routes under `/v1/store`, so the API can stay on a private network. Everything it returns is
   checked with the schemas in `src/lib/shop.ts`.
-- Every text is in `src/messages`, in Vietnamese and in English. The shop chooses one of the two in the
-  panel; `src/start.ts` asks the API which one before each request, and the browser finds it in the
-  page's `lang`. Read a text where it is shown (`m.cart.title`), not in a constant beside the imports,
-  which would keep the language that the server started with.
-- The routes have Vietnamese addresses. `src/lib/addresses.ts` shows them in the shop's language:
+- The routes have Vietnamese addresses. `src/lib/addresses.ts` shows them in the language of the page:
   `/san-pham?sap=gia-tang` is `/products?sort=price` in English. Links in the code always use the
-  route's own address, and an address in the other language leads to the right one. What doesn't go
-  through the router, such as the sitemap, uses `publicPath`. The API's emails link to
-  `/don-hang/` and `/tra-cuu-don`, so those are in `api/internal/text/en.json` too.
-- The menu, lists and product pages are the same for everybody, so visitors share an answer of the API
+  route's own address, and an address in the words of another language leads to the right one. What
+  doesn't go through the router, such as the sitemap, uses `publicPath`.
+- The menu, lists and product pages are the same for everybody who reads one language, so they share an answer of the API
   for up to 10 seconds (`src/server/shared.server.ts`). Searches, filters, carts and orders are always
   asked for again.
 - The cart lives in the API's database. The browser has its ID in a cookie that scripts can't read,
@@ -67,6 +62,33 @@ the shipping zones.
   their browser (`src/lib/use-compared.ts`), and the address has it too, so it can be shared.
 - What only one page uses is in that route's `-components` folder.
 
+## Languages
+
+Customers can read the website in every language of `project.inlang/settings.json`: Vietnamese and
+English for now. [Paraglide](https://paraglidejs.com) turns `messages/*.json` into the functions in
+`src/paraglide`, which isn't committed: `pnpm dev`, `pnpm build` and `pnpm test` write it.
+
+- The address says which language a page is in. The one that the shop chose in the panel has nothing
+  in front, and the others have their code: `/san-pham` and `/en/products`. When the shop chooses
+  English, those become `/vi/san-pham` and `/products`, and the old addresses lead there. Nobody is
+  sent to another language by themselves: customers choose it in the header, the menu or the footer.
+- Show a text with `m.cart_title()`, or `m.products({ count })`. Call it where the text is shown: a
+  constant beside the imports would keep the language that the server started with.
+- For bold words or a link inside of a sentence, the message has `{#strong}…{/strong}`, and
+  `ParaglideMessage` gets what that is.
+- Write whole sentences. For a plural, copy the form of `products` in `messages/en.json`.
+- `pnpm build` ends with `inlang check`. It fails if a language lacks a message, one of its values or
+  a plural. A test finds messages that nothing shows, and texts that aren't in a message.
+- `src/server.ts` finds the language of each request, for `getLocale()` and every message.
+  `src/lib/language.ts` does it in the browser and says why Paraglide's own `url` strategy isn't used.
+- The Go API answers in the same language: the server sends it `Accept-Language`. Emails are always
+  in the shop's language. They link to `/don-hang/` and `/tra-cuu-don`, so those are in
+  `api/internal/text/en.json` too.
+
+For another language, add its code to `project.inlang/settings.json`, translate `messages/en.json`,
+and give it words in `src/lib/addresses.ts`. The names of products and categories are what staff
+typed, in every language.
+
 ## Theme
 
 The block at the top of `src/styles.css` has the colors, corners, font and height of the controls.
@@ -82,7 +104,7 @@ Change it there and nowhere else. The logo is the shop's name, in `components/he
 - Choose under Thuế in the admin panel what the tax is called, its rates, and whether prices include
   it. The pages say so, or nothing if there's no tax.
 - Give the API a mail server, so that customers hear about their order: see Deploy in `api/README.md`.
-- Read and complete the `policies` at the end of `src/messages/vi.tsx` or `en.tsx`.
+- Read and complete the shop's terms: the messages that start with `policy_`, in every language.
 - Put a proxy in front that limits how many requests one visitor can make.
 
 Not there yet: size charts, reviews, smaller versions of photos.

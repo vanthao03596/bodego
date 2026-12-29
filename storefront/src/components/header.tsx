@@ -12,11 +12,12 @@ import { useState } from 'react'
 import { publicPath } from '../lib/addresses'
 import { moneyOf } from '../lib/money'
 import type { Shop } from '../lib/shop'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import type { Site } from '../server/env.server'
 import { iconLook } from './button'
 import { useCart } from './cart-provider'
 import { BagIcon, CloseIcon, MenuIcon, SearchIcon } from './icons'
+import { LanguageLinks, LanguageMenu } from './languages'
 
 export function Header({ shop, site }: { shop: Shop; site: Site }) {
   const { cart, setOpen } = useCart()
@@ -26,10 +27,10 @@ export function Header({ shop, site }: { shop: Shop; site: Site }) {
     <>
       {Number.isFinite(freeFrom) && (
         <aside
-          aria-label={m.layout.offer}
+          aria-label={m.layout_offer()}
           className="bg-ink px-4 py-2 text-center text-sm text-white"
         >
-          {m.layout.freeFrom(moneyOf(shop).formatMoney(freeFrom))}
+          {m.layout_free_from({ amount: moneyOf(shop).formatMoney(freeFrom) })}
         </aside>
       )}
       <header className="sticky top-0 z-20 border-b border-border bg-background pt-[env(safe-area-inset-top,0px)]">
@@ -44,7 +45,7 @@ export function Header({ shop, site }: { shop: Shop; site: Site }) {
             {site.name}
           </Link>
           <nav
-            aria-label={m.layout.categories}
+            aria-label={m.layout_categories()}
             className="hidden min-w-0 flex-1 overflow-hidden md:block"
           >
             <ul className="flex h-11 flex-wrap gap-x-6 overflow-hidden">
@@ -70,12 +71,13 @@ export function Header({ shop, site }: { shop: Shop; site: Site }) {
           </nav>
           <SearchForm className="hidden w-60 md:flex" />
           <div className="-mr-2.5 flex justify-end">
-            <Link to="/tim-kiem" aria-label={m.layout.search} className={`${iconLook} md:hidden`}>
+            <Link to="/tim-kiem" aria-label={m.layout_search()} className={`${iconLook} md:hidden`}>
               <SearchIcon />
             </Link>
+            <LanguageMenu className="max-md:hidden" />
             <button
               type="button"
-              aria-label={m.layout.cart(count)}
+              aria-label={count > 0 ? m.layout_cart({ count }) : m.cart_title()}
               onClick={() => setOpen(true)}
               className={`${iconLook} relative`}
             >
@@ -102,25 +104,25 @@ function Menu({ shop, site }: { shop: Shop; site: Site }) {
   const item = 'flex min-h-control items-center border-b border-border text-lg font-semibold'
   return (
     <Drawer open={open} onOpenChange={setOpen} side="left">
-      <DrawerTrigger aria-label={m.layout.openMenu} className={iconLook}>
+      <DrawerTrigger aria-label={m.layout_open_menu()} className={iconLook}>
         <MenuIcon />
       </DrawerTrigger>
       <DrawerBackdrop />
       <DrawerContent initialFocus="content" className="outline-none">
         <div className="flex items-center justify-between px-4 pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
           <DrawerTitle className="text-lg font-extrabold">{site.name}</DrawerTitle>
-          <DrawerClose aria-label={m.layout.closeMenu} className={`${iconLook} -mr-2.5`}>
+          <DrawerClose aria-label={m.layout_close_menu()} className={`${iconLook} -mr-2.5`}>
             <CloseIcon />
           </DrawerClose>
         </div>
         <nav
-          aria-label={m.layout.menu}
+          aria-label={m.layout_menu()}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8"
         >
           <ul>
             <li>
               <Link to="/san-pham" onClick={close} className={item}>
-                {m.allProducts}
+                {m.all_products()}
               </Link>
             </li>
             {shop.categories.map((place) => (
@@ -149,18 +151,19 @@ function Menu({ shop, site }: { shop: Shop; site: Site }) {
             ))}
             <li>
               <Link to="/tra-cuu-don" onClick={close} className={`${item} font-normal`}>
-                {m.trackOrder}
+                {m.track_order()}
               </Link>
             </li>
             {site.zalo && (
               <li>
                 <a href={site.zalo} className={`${item} font-normal`}>
-                  {m.chatOnZalo}
+                  {m.chat_on_zalo()}
                 </a>
               </li>
             )}
           </ul>
         </nav>
+        <LanguageLinks className="border-t border-border px-4 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))]" />
       </DrawerContent>
     </Drawer>
   )
@@ -196,8 +199,8 @@ export function SearchForm({
           type="search"
           enterKeyHint="search"
           autoComplete="off"
-          aria-label={m.layout.search}
-          placeholder={m.layout.search}
+          aria-label={m.layout_search()}
+          placeholder={m.layout_search()}
           defaultValue={initial}
           maxLength={100}
           // The search page has nothing else to do.

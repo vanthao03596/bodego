@@ -20,9 +20,9 @@ import type { ReactNode } from 'react'
 
 import { PAGE_SIZE, askedSearch, readChoices, writeChoices } from '../lib/listing-search'
 import type { Choice, ListingSearch, Sort } from '../lib/listing-search'
-import { choiceText } from '../lib/facets'
+import { choiceText, valueText } from '../lib/facets'
 import type { Facet, Listing as Products, Place } from '../lib/shop'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import { Button, ButtonLink, buttonLook, iconLook } from './button'
 import { CloseIcon, FilterIcon } from './icons'
 import { Dot, ProductCard, cardGrid } from './product-card'
@@ -69,7 +69,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
       <h1 className="text-3xl font-extrabold md:text-4xl">{title}</h1>
       {children}
       {places && places.length > 1 && (
-        <nav aria-label={m.listing.categories}>
+        <nav aria-label={m.listing_categories()}>
           <ul className="strip gap-2 py-0.5">
             <li className="shrink-0">
               <Link
@@ -78,7 +78,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
                 className={pill}
                 activeProps={{ className: chosen }}
               >
-                {m.listing.all}
+                {m.listing_all()}
               </Link>
             </li>
             {places.map((place) => (
@@ -101,7 +101,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
         className={facets.length > 0 ? 'md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8' : ''}
       >
         {facets.length > 0 && (
-          <aside aria-label={m.listing.filters} className="hidden flex-col gap-7 pt-3 md:flex">
+          <aside aria-label={m.listing_filters()} className="hidden flex-col gap-7 pt-3 md:flex">
             {filters}
           </aside>
         )}
@@ -113,13 +113,13 @@ export function Listing({ title, products, search, places, children }: ListingPr
               </FilterDrawer>
             )}
             <p role="status" className="hidden flex-1 text-sm text-muted-foreground md:block">
-              {m.products(products.total)}
+              {m.products({ count: products.total })}
             </p>
             <div className="min-w-0 flex-auto md:w-56 md:flex-none">
               <Select
-                items={Object.entries(m.listing.sortNames).map(([value, label]) => ({
+                items={Object.entries(sortNames).map(([value, label]) => ({
                   value,
-                  label,
+                  label: label(),
                 }))}
                 value={sap ?? 'ban-chay'}
                 onValueChange={(next) =>
@@ -135,7 +135,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
                   })
                 }
               >
-                <SelectTrigger aria-label={m.listing.sort} className="w-full min-w-0">
+                <SelectTrigger aria-label={m.listing_sort()} className="w-full min-w-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent />
@@ -148,7 +148,9 @@ export function Listing({ title, products, search, places, children }: ListingPr
                 <li key={`${choice.name}:${choice.value}`}>
                   <button
                     type="button"
-                    aria-label={m.listing.removeFilter(choice.name, choice.value)}
+                    aria-label={m.listing_remove_filter({
+                      choice: choiceText(products.facets, choice),
+                    })}
                     onClick={() => toggle(choice)}
                     className="inline-flex h-11 items-center gap-2 rounded-md bg-primary-subtle px-3 text-sm font-semibold"
                   >
@@ -163,13 +165,15 @@ export function Listing({ title, products, search, places, children }: ListingPr
                   onClick={() => choose([])}
                   className="h-11 px-2 text-sm font-semibold text-primary"
                 >
-                  {m.listing.clearFilters}
+                  {m.listing_clear_filters()}
                 </button>
               </li>
             </ul>
           )}
-          <p className="text-sm text-muted-foreground md:hidden">{m.products(products.total)}</p>
-          <h2 className="sr-only">{m.listing.heading}</h2>
+          <p className="text-sm text-muted-foreground md:hidden">
+            {m.products({ count: products.total })}
+          </p>
+          <h2 className="sr-only">{m.listing_heading()}</h2>
           {products.items.length > 0 ? (
             <ul
               className={`${cardGrid} transition-opacity data-loading:opacity-60`}
@@ -183,14 +187,14 @@ export function Listing({ title, products, search, places, children }: ListingPr
             </ul>
           ) : (
             <div className="flex flex-col items-start gap-4 py-8">
-              <p>{m.listing.nothing}</p>
+              <p>{m.listing_nothing()}</p>
               {readChoices(search.loc).length > 0 ? (
                 <Button look="outline" onClick={() => choose([])}>
-                  {m.listing.clearFilters}
+                  {m.listing_clear_filters()}
                 </Button>
               ) : (
                 <ButtonLink look="outline" to="/san-pham">
-                  {m.seeAllProducts}
+                  {m.see_all_products()}
                 </ButtonLink>
               )}
             </div>
@@ -203,13 +207,20 @@ export function Listing({ title, products, search, places, children }: ListingPr
               resetScroll={false}
               className={buttonLook('outline', 'mt-4 self-center')}
             >
-              {m.listing.more(Math.min(left, PAGE_SIZE))}
+              {m.listing_more({ count: Math.min(left, PAGE_SIZE) })}
             </Link>
           )}
         </div>
       </div>
     </main>
   )
+}
+
+const sortNames: Record<Sort, () => string> = {
+  'ban-chay': m.listing_sort_popular,
+  moi: m.listing_sort_newest,
+  'gia-tang': m.listing_sort_price,
+  'gia-giam': m.listing_sort_price_desc,
 }
 
 const same = (a: Choice, b: Choice) => a.name === b.name && a.value === b.value
@@ -280,7 +291,7 @@ function FacetValues({
             className={`${pill} data-pressed:border-ink data-pressed:bg-ink data-pressed:text-white`}
           >
             {facet.display === 'color' && <Dot color={value} className="size-4 border-black/30" />}
-            {value.name}
+            {valueText(facet, value.name)}
           </Toggle>
         )
       })}
@@ -304,13 +315,13 @@ function FilterDrawer({
     <Drawer side={side}>
       <DrawerTrigger className={buttonLook('outline', 'flex-1 md:hidden')}>
         <FilterIcon width={20} height={20} />
-        {m.listing.openFilters(count)}
+        {count > 0 ? m.listing_open_filters_count({ count }) : m.listing_open_filters()}
       </DrawerTrigger>
       <DrawerBackdrop />
       <DrawerContent initialFocus="content" className="outline-none">
         <div className="flex items-center justify-between px-4 pt-4 pb-2">
-          <DrawerTitle className="text-xl font-extrabold">{m.listing.filters}</DrawerTitle>
-          <DrawerClose aria-label={m.listing.closeFilters} className={`${iconLook} -mr-2.5`}>
+          <DrawerTitle className="text-xl font-extrabold">{m.listing_filters()}</DrawerTitle>
+          <DrawerClose aria-label={m.listing_close_filters()} className={`${iconLook} -mr-2.5`}>
             <CloseIcon />
           </DrawerClose>
         </div>
@@ -323,7 +334,7 @@ function FilterDrawer({
               className="transition-opacity data-loading:opacity-60"
               data-loading={loading || undefined}
             >
-              {m.listing.show(total)}
+              {total > 0 ? m.listing_show({ count: total }) : m.listing_show_none()}
             </span>
           </DrawerClose>
         </div>

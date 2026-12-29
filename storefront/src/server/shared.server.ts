@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 
+import { getLocale } from '../paraglide/runtime'
 import { api } from './api.server'
 
 /**
@@ -14,7 +15,7 @@ const keepLength = 50_000
 /** What is the same for every visitor. A cart or an order doesn't fit here. */
 type PublicPath = '/shop' | '/address-form' | `/products/${string}` | `/products?${string}`
 
-/** As text, so that every visitor gets a copy of their own. The oldest comes first. */
+/** By language and path. As text, so that every visitor gets a copy of their own. The oldest comes first. */
 const kept = new Map<string, { text: string; until: number }>()
 const underway = new Map<string, Promise<string>>()
 
@@ -23,33 +24,34 @@ const underway = new Map<string, Promise<string>>()
  * error goes to everybody who is waiting for it, and isn't kept.
  */
 export async function shared<T>(path: PublicPath, schema: z.ZodType<T>): Promise<T> {
-  const known = kept.get(path)
+  const key = `${getLocale()} ${path}`
+  const known = kept.get(key)
   if (known && known.until > performance.now()) return JSON.parse(known.text) as T
-  let request = underway.get(path)
+  let request = underway.get(key)
   if (!request) {
-    request = ask(path, schema)
-    underway.set(path, request)
+    request = ask(key, path, schema)
+    underway.set(key, request)
   }
   return JSON.parse(await request) as T
 }
 
-async function ask(path: PublicPath, schema: z.ZodType) {
+async function ask(key: string, path: PublicPath, schema: z.ZodType) {
   // From before the question, so that a slow answer isn't kept for longer.
   const until = performance.now() + keepFor
   try {
     const text = JSON.stringify(await api(path, schema))
-    if (text.length <= keepLength) keep(path, text, until)
+    if (text.length <= keepLength) keep(key, text, until)
     return text
   } finally {
-    underway.delete(path)
+    underway.delete(key)
   }
 }
 
-function keep(path: string, text: string, until: number) {
-  kept.delete(path)
+function keep(key: string, text: string, until: number) {
+  kept.delete(key)
   for (const [oldest, { until: end }] of kept) {
     if (end > performance.now() && kept.size < keepMost) break
     kept.delete(oldest)
   }
-  kept.set(path, { text, until })
+  kept.set(key, { text, until })
 }

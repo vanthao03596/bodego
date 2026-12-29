@@ -174,7 +174,7 @@ func TestFilterBySpecs(t *testing.T) {
 		return strings.Join(all, ", ")
 	}
 	// Options come first. A number and what the shop doesn't filter by aren't there.
-	if got, want := facets(), "Size false M L, Fabric true Wool Silk, Lined true Có"; got != want {
+	if got, want := facets(), "Size false M L, Fabric true Wool Silk, Lined true yes"; got != want {
 		t.Errorf("filters: %q, want %q", got, want)
 	}
 	// L is sold out.
@@ -187,7 +187,7 @@ func TestFilterBySpecs(t *testing.T) {
 		}
 	}
 	check("in stock", map[string]int{
-		"values=Fabric:Wool": 1, "values=Fabric:Felt": 0, "values=Fabric:Felt&values=Fabric:Silk": 1, "values=Fabric:Wool&values=Lined:Không": 0,
+		"values=Fabric:Wool": 1, "values=Fabric:Felt": 0, "values=Fabric:Felt&values=Fabric:Silk": 1, "values=Fabric:Wool&values=Lined:no": 0,
 		"values=Fabric:Wool&values=Size:M": 1, "values=Fabric:Wool&values=Size:L": 0, "values=Fabric:Felt&values=Size:M": 0, "values=Origin:Huế": 0,
 	})
 	// What is sold out is in the whole list, so it stays when only specs are chosen.
@@ -219,7 +219,7 @@ func TestFilterBySpecs(t *testing.T) {
 	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), specs(fabric.Values[0].ID, true))
 
 	staff.want(200, "PATCH", fmt.Sprintf("/v1/specs/%d", fabric.ID), `{"filter":false}`)
-	if got, want := facets(), "Size false M L, Lined true Có"; got != want {
+	if got, want := facets(), "Size false M L, Lined true yes"; got != want {
 		t.Errorf("without the fabric: %q, want %q", got, want)
 	}
 }

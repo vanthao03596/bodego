@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { cartSchema, detailsSchema, orderSchema, shopSchema } from '../lib/shop'
 import type { Cart, Result } from '../lib/shop'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import { api, attempt, isMissing } from '../server/api.server'
 import { forgetCartId, keepCartId, readCartId } from '../server/cart-cookie.server'
 
@@ -14,7 +14,7 @@ async function change(
   body?: unknown,
 ): Promise<Result<Cart>> {
   const id = readCartId()
-  if (!id) return { ok: false, status: 404, message: m.cart.gone }
+  if (!id) return { ok: false, status: 404, message: m.cart_gone() }
   return attempt(() => api(`/carts/${id}${path}`, cartSchema, { method, body }))
 }
 
@@ -100,7 +100,7 @@ export const placeOrder = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }): Promise<Result<string>> => {
     const id = readCartId()
-    if (!id) return { ok: false, status: 404, message: m.cart.ordered }
+    if (!id) return { ok: false, status: 404, message: m.cart_ordered() }
     const result = await attempt(() =>
       api(`/carts/${id}/order`, orderSchema, { method: 'POST', body: data }),
     )

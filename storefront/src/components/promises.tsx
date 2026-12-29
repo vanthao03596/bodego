@@ -2,15 +2,15 @@ import type { ReactNode } from 'react'
 
 import { howLong } from '../lib/format'
 import { moneyOf } from '../lib/money'
-import { hasVietQR } from '../lib/payment'
+import { hasVietQR, payBy } from '../lib/payment'
 import type { Shop } from '../lib/shop'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import { CashIcon, SwapIcon, TruckIcon } from './icons'
 
 /** What people want to know before they buy, only as far as the shop has set it up. */
 export function Promises({ shop }: { shop: Shop }) {
-  const { formatMoney, formatFee } = moneyOf(shop)
   const way = shop.deliveries.at(0)
+  const days = way && howLong(way)
   const ways = shop.paymentMethods
   const cash = ways.includes('cod')
   return (
@@ -18,24 +18,23 @@ export function Promises({ shop }: { shop: Shop }) {
       {way && (
         <Point
           icon={<TruckIcon width={24} height={24} />}
-          title={m.promises.delivery(howLong(way))}
+          title={days ? m.promises_delivery_days({ days }) : m.promises_delivery()}
         >
-          {formatFee(way.price)}
-          {way.freeFrom !== null && m.promises.freeFrom(formatMoney(way.freeFrom))}
+          {moneyOf(shop).formatDelivery(way)}
         </Point>
       )}
       {shop.returnDays > 0 && (
         <Point
           icon={<SwapIcon width={24} height={24} />}
-          title={m.promises.returns(shop.returnDays)}
+          title={m.promises_returns({ days: shop.returnDays })}
         >
-          {m.promises.returnsHint}
+          {m.promises_returns_hint()}
         </Point>
       )}
       {ways.length > 0 && (
         <Point
           icon={<CashIcon width={24} height={24} />}
-          title={cash ? m.ways.cod.title : m.payBy(ways)}
+          title={cash ? m.ways_cod_title() : payBy(ways)}
         >
           {cash && otherWays(shop)}
         </Point>
@@ -48,10 +47,10 @@ export function Promises({ shop }: { shop: Shop }) {
 function otherWays(shop: Shop) {
   const online = shop.paymentMethods.includes('online')
   if (!shop.paymentMethods.includes('bank_transfer')) {
-    return online ? m.promises.orCard : m.ways.cod.hint
+    return online ? m.promises_or_card() : m.ways_cod_hint()
   }
-  if (online) return m.promises.orTransferOrCard
-  return hasVietQR(shop) ? m.promises.orCode : m.promises.orTransfer
+  if (online) return m.promises_or_transfer_or_card()
+  return hasVietQR(shop) ? m.promises_or_code() : m.promises_or_transfer()
 }
 
 function Point({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {

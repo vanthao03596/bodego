@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { locales } from '../paraglide/runtime'
+
 /** What the API answers. The Go side is in `api/internal/storefront`. */
 
 const id = z.number().int()
@@ -19,8 +21,8 @@ export type Place = z.infer<typeof place>
 export const shopSchema = z.object({
   /** ISO 3166-1. It delivers there, and phone numbers without a country code are from there. */
   country: z.string(),
-  /** Of the website, the emails and the answers of the API. */
-  language: z.enum(['vi', 'en']),
+  /** Of the emails, and of the pages without a language in their address: see `language.ts`. */
+  language: z.enum(locales),
   /** Writes numbers as the shop's country does, whatever the language. */
   locale: z.string(),
   currency: z.string(),
@@ -87,7 +89,7 @@ export const listingSchema = z.object({
       spec: z.boolean(),
       /** Choosing one of its values can leave products out. */
       useful: z.boolean(),
-      display: z.string(),
+      display: z.enum(['buttons', 'color', 'boolean']),
       values: z.array(swatch),
     }),
   ),

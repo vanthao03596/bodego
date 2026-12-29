@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from 'vitest'
 
 import countries from '../../../api/internal/address/countries.json'
-import { speak } from '../messages'
+import { baseLocale, locales, overwriteGetLocale } from '../paraglide/runtime'
 import { addressFields, addressProblem, findState } from './address'
 import { addressFormSchema } from './shop'
 
-afterEach(() => speak('vi'))
+afterEach(() => overwriteGetLocale(() => baseLocale))
 
 const fieldsIn = (country: keyof typeof countries) =>
   addressFields(addressFormSchema.parse({ country, rules: countries[country] }))
@@ -24,17 +24,14 @@ test('the fields are in the order that people in the country write them', () => 
   expect(summary('HU')).toBe('Thành phố!, Số nhà, tên đường!, Căn hộ, tầng, Mã bưu chính!')
 })
 
-test.each(['vi', 'en'] as const)(
-  'every country has a name for each of its fields in %s',
-  (code) => {
-    speak(code)
-    const unclear = (Object.keys(countries) as Array<keyof typeof countries>).filter((country) => {
-      const names = fieldsIn(country).map(({ label }) => label)
-      return !names.every(Boolean) || new Set(names).size < names.length
-    })
-    expect(unclear).toEqual([])
-  },
-)
+test.each(locales)('every country has a name for each of its fields in %s', (code) => {
+  overwriteGetLocale(() => code)
+  const unclear = (Object.keys(countries) as Array<keyof typeof countries>).filter((country) => {
+    const names = fieldsIn(country).map(({ label }) => label)
+    return !names.every(Boolean) || new Set(names).size < names.length
+  })
+  expect(unclear).toEqual([])
+})
 
 test('phones show numbers for a postal code without letters', () => {
   const digits = (country: keyof typeof countries) =>

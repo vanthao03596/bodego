@@ -16,7 +16,7 @@ import type {
   Returnable,
 } from '../lib/shop'
 import { useDates, useMoney } from '../lib/use-shop'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import { Button } from './button'
 import { Photo } from './photo'
 
@@ -40,7 +40,7 @@ export function OrderReturns({ order, ask }: OrderReturnsProps) {
   return (
     <section className="flex flex-col gap-4">
       <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
-        {m.returns.title}
+        {m.returns_title()}
       </h2>
       {returns.length > 0 && (
         <ul className="flex flex-col gap-3">
@@ -52,12 +52,12 @@ export function OrderReturns({ order, ask }: OrderReturnsProps) {
       {returnable.length > 0 && !open && (
         <div className="flex flex-col items-start gap-2">
           <Button look="outline" onClick={() => setOpen(true)}>
-            {returns.length > 0 ? m.returns.askMore : m.returns.ask}
+            {returns.length > 0 ? m.returns_ask_more() : m.returns_ask()}
           </Button>
           {returnUntil && (
             <p className="text-sm text-muted-foreground">
               {/* It ends as the next day starts. */}
-              {m.returns.until(formatDay(new Date(Date.parse(returnUntil) - 1)))}
+              {m.returns_until({ day: formatDay(new Date(Date.parse(returnUntil) - 1)) })}
             </p>
           )}
         </div>
@@ -69,6 +69,16 @@ export function OrderReturns({ order, ask }: OrderReturnsProps) {
   )
 }
 
+const reasons: Record<ReturnReason, () => string> = {
+  too_small: m.returns_reasons_too_small,
+  too_large: m.returns_reasons_too_large,
+  changed_mind: m.returns_reasons_changed_mind,
+  not_as_described: m.returns_reasons_not_as_described,
+  wrong_item: m.returns_reasons_wrong_item,
+  defective: m.returns_reasons_defective,
+  other: m.returns_reasons_other,
+}
+
 const list = (items: OrderReturn['items']) =>
   items
     .map(({ title, variantTitle, quantity }) =>
@@ -77,16 +87,18 @@ const list = (items: OrderReturn['items']) =>
     .join('; ')
 
 function stateOf({ name, status, declineReason, exchange, exchangeSent }: OrderReturn) {
-  const added = exchange.length > 0 && exchangeSent ? m.returns.exchangeSent : ''
+  const added = exchange.length > 0 && exchangeSent && m.returns_exchange_sent()
   switch (status) {
     case 'requested':
-      return m.returns.requested
+      return m.returns_requested()
     case 'open':
-      return m.returns.approved(name) + added
+      return [m.returns_approved({ name }), added].filter(Boolean).join(' ')
     case 'closed':
-      return m.returns.closed + added
+      return [m.returns_closed(), added].filter(Boolean).join(' ')
     case 'declined':
-      return m.returns.declined(declineReason)
+      return declineReason
+        ? m.returns_declined_reason({ reason: declineReason })
+        : m.returns_declined()
   }
 }
 
@@ -97,15 +109,15 @@ function Asked({ record }: { record: OrderReturn }) {
   return (
     <li className="rounded-md border border-border p-4 text-sm">
       <p className="text-base font-semibold">
-        {exchange.length > 0 ? m.returns.exchangeName(name) : m.returns.returnName(name)}
+        {exchange.length > 0 ? m.returns_exchange_name({ name }) : m.returns_return_name({ name })}
       </p>
       <p className="text-muted-foreground">{formatMoment(at)}</p>
       <p className="mt-2">{stateOf(record)}</p>
       <dl className="mt-2 flex flex-col gap-1 text-muted-foreground">
-        <Detail name={m.returns.sendBack} value={list(items)} />
-        {exchange.length > 0 && <Detail name={m.returns.getInstead} value={list(exchange)} />}
+        <Detail name={m.returns_send_back()} value={list(items)} />
+        {exchange.length > 0 && <Detail name={m.returns_get_instead()} value={list(exchange)} />}
         {shippingFee > 0 && status !== 'declined' && (
-          <Detail name={m.returns.postage} value={formatMoney(shippingFee)} />
+          <Detail name={m.returns_postage()} value={formatMoney(shippingFee)} />
         )}
       </dl>
     </li>
@@ -137,7 +149,7 @@ function RequestForm({
     const items = toItems(returnable, choices)
     if (!items) {
       const none = returnable.every((item) => !choiceOf(choices, item, only).chosen)
-      setProblem(none ? m.returns.nothingChosen : m.returns.unfinished)
+      setProblem(none ? m.returns_nothing_chosen() : m.returns_unfinished())
       return
     }
     try {
@@ -145,7 +157,7 @@ function RequestForm({
       if (refusal) setProblem(refusal.message)
       else onClose()
     } catch {
-      setProblem(m.returns.offline)
+      setProblem(m.returns_offline())
     }
   }
 
@@ -182,13 +194,13 @@ function RequestForm({
       </p>
       <div className="flex flex-col gap-2.5 sm:flex-row">
         <Button type="button" onClick={send}>
-          {m.returns.send}
+          {m.returns_send()}
         </Button>
         <Button type="button" look="outline" onClick={onClose}>
-          {m.returns.cancel}
+          {m.returns_cancel()}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{m.returns.hint}</p>
+      <p className="text-sm text-muted-foreground">{m.returns_hint()}</p>
       {/* Lets Enter send the form: the button above keeps itself busy. */}
       <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
     </form>
@@ -240,7 +252,7 @@ function Item({ item, choice, only, problems, onChange }: ItemProps) {
         <div className="grid gap-3.5 sm:grid-cols-2">
           {quantity > 1 && (
             <Choose
-              label={m.returns.quantity}
+              label={m.returns_quantity()}
               options={Array.from({ length: quantity }, (_, index) => ({
                 value: String(index + 1),
                 label: String(index + 1),
@@ -250,15 +262,15 @@ function Item({ item, choice, only, problems, onChange }: ItemProps) {
             />
           )}
           <Choose
-            label={m.returns.reason}
-            options={returnReasons.map((value) => ({ value, label: m.returns.reasons[value] }))}
-            placeholder={m.returns.chooseReason}
+            label={m.returns_reason()}
+            options={returnReasons.map((value) => ({ value, label: reasons[value]() }))}
+            placeholder={m.returns_choose_reason()}
             value={choice.reason}
             error={problems.reason}
             onChange={(value) => onChange({ reason: value as ReturnReason })}
           />
           <Choose
-            label={m.returns.wish}
+            label={m.returns_wish()}
             options={wishes(item, formatMoney)}
             value={String(choice.variantId)}
             error={problems.variantId}
@@ -266,8 +278,8 @@ function Item({ item, choice, only, problems, onChange }: ItemProps) {
           />
           <Field className="sm:col-span-2">
             <FieldLabel>
-              {m.returns.note}{' '}
-              <span className="font-normal text-muted-foreground">{m.optional}</span>
+              {m.returns_note()}{' '}
+              <span className="font-normal text-muted-foreground">{m.optional()}</span>
             </FieldLabel>
             <Textarea
               rows={2}

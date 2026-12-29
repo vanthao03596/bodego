@@ -46,12 +46,23 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, payments *pay
 	s.registerOrders(api)
 }
 
-// handle registers a public operation that explains errors to customers.
+// handle registers a public operation that explains errors to customers, in the language of Accept-Language: the
+// one of the page that they're on.
 func handle[I, O any](s *service, api huma.API, method, path, summary string, handler func(context.Context, *I) (*O, error)) {
 	rest.Handle(api, method, "/v1/store"+path, summary, func(ctx context.Context, in *I) (*O, error) {
 		out, err := handler(ctx, in)
 		return out, s.explain(ctx, err)
-	}, func(op *huma.Operation) { op.Security = auth.Public })
+	}, func(op *huma.Operation) {
+		op.Security, op.Middlewares = auth.Public, append(op.Middlewares, hear)
+	})
+}
+
+// hear remembers the language that the website asks for.
+func hear(ctx huma.Context, next func(huma.Context)) {
+	if asked := text.Language(ctx.Header("Accept-Language")); asked.Known() {
+		ctx = huma.WithContext(ctx, text.With(ctx.Context(), asked))
+	}
+	next(ctx)
 }
 
 // market is what everything on sale depends on.
@@ -118,7 +129,7 @@ func reason(err error) error {
 	return err
 }
 
-// explain says a refusal in the shop's language.
+// explain says a refusal in the customer's language.
 func (s *service) explain(ctx context.Context, err error) error {
 	var refused refusal
 	if err == nil || !errors.As(reason(err), &refused) {
@@ -134,8 +145,16 @@ func (s *service) explain(ctx context.Context, err error) error {
 	return huma.NewError(refused.status, refused.In(language))
 }
 
-// language is what the shop talks to its customers in. Not inside a transaction: it takes a connection.
-func (s *service) language(ctx context.Context) (language text.Language, err error) {
+// language is what a customer reads: what they asked for, or else what the shop talks to its customers in. Not
+// inside a transaction: it takes a connection.
+func (s *service) language(ctx context.Context) (text.Language, error) {
+	if asked := text.Asked(ctx); asked != "" {
+		return asked, nil
+	}
+	return s.shopLanguage(ctx)
+}
+
+func (s *service) shopLanguage(ctx context.Context) (language text.Language, err error) {
 	err = s.pool.QueryRow(ctx, `SELECT language FROM regional_setting`).Scan(&language)
 	return language, err
 }

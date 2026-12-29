@@ -12,7 +12,7 @@ import type { Compared } from '../lib/compare'
 import { pageHead } from '../lib/head'
 import { useCompared } from '../lib/use-compared'
 import { useMoney, useShop } from '../lib/use-shop'
-import { m } from '../messages'
+import { m } from '../paraglide/messages'
 import { getCompared } from '../shop/products.functions'
 
 export const Route = createFileRoute('/so-sanh')({
@@ -23,7 +23,7 @@ export const Route = createFileRoute('/so-sanh')({
   loaderDeps: ({ search }) => ({ handles: readHandles(search.sp) }),
   loader: ({ deps }) => getCompared({ data: deps }),
   head: ({ matches }) =>
-    pageHead(matches, { title: m.compare.title, path: '/so-sanh', hidden: true }),
+    pageHead(matches, { title: m.compare_title(), path: '/so-sanh', hidden: true }),
   component: ComparePage,
 })
 
@@ -66,19 +66,19 @@ function ComparePage() {
     children: (
       <>
         <PlusIcon width={18} height={18} />
-        {m.compare.addProduct}
+        {m.compare_add_product()}
       </>
     ),
   }
 
   return (
     <main className="shell flex flex-col gap-5 pt-6 pb-14 md:pt-8">
-      <h1 className="text-3xl font-extrabold md:text-4xl">{m.compare.title}</h1>
+      <h1 className="text-3xl font-extrabold md:text-4xl">{m.compare_title()}</h1>
       {products.length === 0 ? (
         <div className="flex flex-col items-start gap-4 py-4">
-          <p>{m.compare.nothing}</p>
+          <p>{m.compare_nothing()}</p>
           <ButtonLink look="outline" to="/san-pham">
-            {m.seeAllProducts}
+            {m.see_all_products()}
           </ButtonLink>
         </div>
       ) : (
@@ -100,19 +100,19 @@ function ComparePage() {
                 )}
               >
                 {onlyDifferent && <CheckIcon width={18} height={18} />}
-                {m.compare.onlyDifferent}
+                {m.compare_only_different()}
               </Toggle>
             )}
           </div>
           {/* The rows are grids, which takes away what a table says to a screen reader. */}
           <div
             role="table"
-            aria-label={m.compare.title}
+            aria-label={m.compare_title()}
             style={{ '--products': products.length } as CSSProperties}
           >
             <div role="row" className={row}>
               <span role="columnheader" className="max-md:hidden">
-                <span className="sr-only">{m.specs}</span>
+                <span className="sr-only">{m.specs()}</span>
               </span>
               {products.map(({ handle, title, images }) => (
                 <div key={handle} role="columnheader" className="relative min-w-0">
@@ -126,7 +126,7 @@ function ComparePage() {
                   </Link>
                   <button
                     type="button"
-                    aria-label={m.compare.remove(title)}
+                    aria-label={m.compare_remove({ title })}
                     onClick={() => remove(handle)}
                     className={`${iconLook} absolute top-1 right-1 bg-white/90`}
                   >
@@ -143,7 +143,7 @@ function ComparePage() {
                 role="rowheader"
                 className="self-end text-sm text-muted-foreground max-md:sr-only"
               >
-                {m.compare.price}
+                {m.compare_price()}
               </span>
               {products.map((product) => (
                 <div key={product.handle} role="cell" className="min-w-0">
@@ -186,7 +186,7 @@ function ComparePage() {
                         {text || (
                           <>
                             <span aria-hidden="true">–</span>
-                            <span className="sr-only">{m.compare.unknown}</span>
+                            <span className="sr-only">{m.compare_unknown()}</span>
                           </>
                         )}
                       </span>
@@ -196,7 +196,9 @@ function ComparePage() {
               </div>
             ))}
           </div>
-          {shown.length === 0 && <p>{onlyDifferent ? m.compare.allSame : m.compare.noSpecs}</p>}
+          {shown.length === 0 && (
+            <p>{onlyDifferent ? m.compare_all_same() : m.compare_no_specs()}</p>
+          )}
         </>
       )}
     </main>
@@ -214,13 +216,13 @@ function Price({ product: { variants } }: { product: Compared }) {
   if (variants.every(({ available }) => available === 0)) {
     return (
       <p className="font-semibold">
-        {formatMoney(price)} <span className="block text-sm font-normal">{m.soldOut}</span>
+        {formatMoney(price)} <span className="block text-sm font-normal">{m.sold_out()}</span>
       </p>
     )
   }
   return (
     <p className="font-semibold">
-      {Math.max(...prices) > price && <span className="font-normal">{m.from} </span>}
+      {Math.max(...prices) > price && <span className="font-normal">{m.from()} </span>}
       {formatMoney(price)}
     </p>
   )
