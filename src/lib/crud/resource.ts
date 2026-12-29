@@ -21,9 +21,9 @@ interface ResourceOptions<TItem extends { id: Id }, TCreate, TUpdate, TRow> {
   /**
    * Payload schemas for create and update. Leave out for a read-only resource,
    * and for one whose form schema turns text into other values: a payload can't
-   * go through that twice.
+   * go through that twice, so such a schema doesn't compile here.
    */
-  input?: { create: z.ZodType<TCreate>; update: z.ZodType<TUpdate> }
+  input?: { create: z.ZodType<TCreate, TCreate>; update: z.ZodType<TUpdate, TUpdate> }
 }
 
 /**

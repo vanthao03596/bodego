@@ -321,6 +321,19 @@ export const draftQuote = (id: string, draft: Draft) =>
       failures < 3 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
   })
 
+/**
+ * The draft is still on screen after this, and getting its price saves it, which would bring it
+ * back. So a price that's on its way is stopped, and nothing on screen is fetched again.
+ */
+export const deleteDraft = (id: string) =>
+  mutationOptions<void, Error, void, unknown>({
+    mutationKey: ['delete-draft', id],
+    mutationFn: () => draftsResource.api.remove(id),
+    onMutate: (_variables, { client }) => client.cancelQueries({ queryKey: ['draft-order', id] }),
+    onSuccess: (_data, _variables, _onMutateResult, { client }) =>
+      client.invalidateQueries({ refetchType: 'none' }),
+  })
+
 export const placeDraft = (id: string) =>
   mutationOptions({
     // Saved once more first, so that what's ordered is exactly what's on screen,

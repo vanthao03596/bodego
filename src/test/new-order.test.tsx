@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -57,13 +57,39 @@ describe('drafts', () => {
     })
   })
 
-  it('are deleted after asking', async () => {
+  it('are deleted after asking, and stay deleted', async () => {
     const user = userEvent.setup()
-    api.on[`GET ${path}`] = () => saved
-    api.on[`PUT ${path}`] = () => quote
-    await openApp(`/orders/new?draft=${saved.id}`)
+    // As in the API, saving makes a draft that isn't there.
+    let stored = true
+    api.on[`GET ${path}`] = () => (stored ? saved : problem(404, 'not found'))
+    api.on[`PUT ${path}`] = () => {
+      stored = true
+      return quote
+    }
+    let refused = true
+    api.on[`DELETE ${path}`] = async () => {
+      await new Promise((answer) => setTimeout(answer, 50))
+      if (refused) return problem(500, 'Máy chủ đang bận.')
+      stored = false
+      return null
+    }
+    api.on['GET /v1/draft-orders'] = () => {
+      // Back from another window while the list loads, which is when prices are asked for again.
+      window.dispatchEvent(new Event('visibilitychange'))
+      return page([])
+    }
+    const { router } = await openApp(`/orders/new?draft=${saved.id}`)
+    await screen.findByText(/^Đã lưu\. Bạn có thể/)
     await user.click(await button('Xóa'))
-    expect(await screen.findByRole('alertdialog', { name: 'Xóa đơn nháp này?' })).toBeTruthy()
+    const dialog = await screen.findByRole('alertdialog', { name: 'Xóa đơn nháp này?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Xóa' }))
+    await within(dialog).findByText('Máy chủ đang bận.')
+
+    refused = false
+    await user.click(within(dialog).getByRole('button', { name: 'Xóa' }))
+    await screen.findByText('Đã xóa đơn nháp này.')
+    expect(router.state.location.pathname).toBe('/drafts')
+    expect(stored).toBe(false)
   })
 
   it("leave a customer's own cart alone and start from a copy", async () => {
