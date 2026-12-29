@@ -18,6 +18,7 @@ import { NotFoundPanel } from '../../../components/boundaries'
 import { Button } from '../../../components/button'
 import {
   FormCheckboxField,
+  FormSelectField,
   ChoiceField,
   RecordField,
   SelectField,
@@ -60,9 +61,11 @@ import { variantSearch } from '../../../features/products/api'
 import { Thumbnail } from '../../../features/products/thumbnail'
 import { variantName } from '../../../features/products/model'
 import type { VariantRow } from '../../../features/products/model'
+import { languageOptions } from '../../../features/regional/api'
 import { useCan } from '../../../lib/auth/auth'
 import { formatCount, formatList, taxName } from '../../../lib/format'
 import { formatMoney } from '../../../lib/money'
+import { shopRegion } from '../../../lib/region'
 import { loadQuery } from '../../../lib/route-loading'
 import { useDebounced } from '../../../lib/use-debounced'
 import { useZodForm } from '../../../lib/use-zod-form'
@@ -225,10 +228,12 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
   const setAddress = (name: 'address' | 'billing', fields: Partial<AddressForm>) =>
     setValue(name, { ...getValues(name), ...fields }, { shouldDirty: true })
 
+  const shopLanguage = shopRegion().region.language
   /** What staff typed before they picked the customer stays, here and for the address. */
-  const fillContact = ({ email, phone }: Customer) => {
+  const fillContact = ({ email, phone, language }: Customer) => {
     if (!getValues('email')) setValue('email', email ?? '')
     if (!getValues('phone')) setValue('phone', toPhoneForm(phone))
+    if (language && getValues('language') === shopLanguage) setValue('language', language)
   }
 
   const pickCustomer = async (id: number, name: string) => {
@@ -253,9 +258,10 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
   const removeCustomer = () => {
     setValue('customer', null, { shouldDirty: true })
     if (!customer) return
-    const { email, phone, address } = getValues()
+    const { email, phone, language, address } = getValues()
     if (email === (customer.email ?? '')) setValue('email', '')
     if (phone === toPhoneForm(customer.phone)) setValue('phone', '')
+    if (language === customer.language) setValue('language', shopLanguage)
     if (addresses.some((saved) => isSameAddress(toAddressForm(saved), address))) {
       setValue('address', toAddressForm(null))
     } else if (
@@ -469,6 +475,14 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   autoComplete="off"
                   error={errors.phone?.message}
                   {...register('phone')}
+                />
+                <FormSelectField
+                  label={t('Ngôn ngữ của khách')}
+                  hint={t('Dùng cho email và trang thanh toán của đơn này.')}
+                  options={languageOptions}
+                  control={control}
+                  name="language"
+                  error={errors.language?.message}
                 />
               </div>
             </FormSection>

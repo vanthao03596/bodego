@@ -5,8 +5,8 @@ import { z } from 'zod'
 import { ListToolbar, SelectFilter } from '../../../components/list'
 import { PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
+import { languageInText } from '../../../features/regional/api'
 import {
-  languageInText,
   otherLanguages,
   translateInto,
   translationCountsQuery,

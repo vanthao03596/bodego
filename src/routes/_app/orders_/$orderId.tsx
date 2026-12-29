@@ -51,6 +51,8 @@ import { formatPhone } from '../../../lib/phone'
 import { loadQuery } from '../../../lib/route-loading'
 import { parseIdParam } from '../../../lib/routing'
 import { errorMessage } from '../../../lib/utils'
+import { languageLabels } from '../../../features/regional/api'
+import { shopRegion } from '../../../lib/region'
 import { t } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/orders_/$orderId')({
@@ -521,6 +523,12 @@ function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) 
           {order.email && <p>{order.email}</p>}
           {order.phone && <p>{formatPhone(order.phone)}</p>}
         </div>
+        {order.language !== shopRegion().region.language && (
+          <div>
+            <h3 className="text-muted-foreground">{t('Ngôn ngữ của khách')}</h3>
+            <p>{languageLabels[order.language]}</p>
+          </div>
+        )}
         {order.shippingAddress && (
           <AddressBlock title={t('Giao đến')} address={order.shippingAddress} />
         )}

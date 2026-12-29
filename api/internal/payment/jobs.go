@@ -53,7 +53,7 @@ func takeLate(ctx context.Context, pool *pgxpool.Pool) ([]attempt, error) {
 	return rest.Rows[attempt](ctx, pool, `
 		UPDATE payment_attempt SET check_at = now() + CASE state WHEN 'open' THEN interval '10 minutes' ELSE interval '1 hour' END
 		WHERE reference IN (SELECT reference FROM payment_attempt WHERE state IN ('open', 'processing') AND check_at < now() ORDER BY check_at LIMIT 20)
-		RETURNING reference, order_id, gateway, amount, state, page_id, page_url, return_url, check_at`)
+		RETURNING `+attemptColumns)
 }
 
 func (s *Service) check(ctx context.Context, a attempt) error {

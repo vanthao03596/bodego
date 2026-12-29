@@ -84,9 +84,9 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 A shop in another country can choose it in the settings: prices, the time zone and dates follow, and
 so do the parts of an address, phone numbers and the order of names. Delivery is priced by state, or
 by city where addresses have no states. Tax has the name and the rate it has there, with other rates
-for some categories, and is in the prices, on top of them, or not charged. The website and the emails
-are in the language that the shop chooses, customers can switch the website to another one, and each
-staff member chooses the panel's. Staff translate their products, categories and options in the
+for some categories, and is in the prices, on top of them, or not charged. The website is in
+the language that the shop chooses, customers can switch to another one and get their emails in it,
+and each staff member chooses the panel's. Staff translate their products, categories and options in the
 panel. See [what's missing](#not-there-yet) for that.
 
 ## How it's built

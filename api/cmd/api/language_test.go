@@ -191,6 +191,84 @@ func TestLanguageOfThePage(t *testing.T) {
 	pays("vi", "/vi/don-hang/", "Đơn hàng ")
 }
 
+// An order remembers what its customer reads. The emails and the page to pay are in that, whatever the shop's own
+// language is, and staff can correct it.
+func TestLanguageOfTheOrder(t *testing.T) {
+	server := smtptest.New(t)
+	staff, visitor, p := openWebsite(t, withEmails(server))
+	staff.app.startJobs(t)
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"title":"Áo lụa"}`)
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d/translations/en", p.ID), `{"translatedTitle":"Silk shirt","words":[{"kind":"option","name":"M","text":"Medium"}]}`)
+	staff.want(204, "PUT", "/v1/translations/words", `{"language":"en","words":[{"kind":"delivery","name":"Giao hàng","text":"Standard"}]}`)
+	const to = "mary@example.com"
+
+	// They fill the cart in one language and order in another.
+	var c storeCart
+	visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, p.Variants[0].ID), "Accept-Language", "vi").decode(t, &c)
+	var cart struct{ Language string }
+	staff.want(200, "GET", "/v1/draft-orders/"+c.ID, "").decode(t, &cart)
+	if cart.Language != "vi" {
+		t.Errorf("the cart is in %q", cart.Language)
+	}
+	var placed storeOrder
+	visitor.want(200, "POST", "/v1/store/carts/"+c.ID+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"bank_transfer","total":%d}`,
+		strings.Replace(receiver, "{", fmt.Sprintf(`{"email":%q,`, to), 1), c.Total), "Accept-Language", "en").decode(t, &placed)
+	m := server.Next(t)
+	says(t, m, to, "Order "+placed.Number+" is waiting for your bank transfer", website+"/en/orders/"+c.ID, "Silk shirt", "Medium. Quantity 1", "Standard", website+"/en", "!Áo lụa", "!Giao hàng")
+
+	var orders struct {
+		Items []struct{ ID, CustomerID int64 }
+	}
+	staff.want(200, "GET", "/v1/orders", "").decode(t, &orders)
+	path := fmt.Sprintf("/v1/orders/%d", orders.Items[0].ID)
+	var o struct {
+		orderDetail
+		Language   string
+		CustomerID int64
+	}
+	staff.want(200, "GET", path, "").decode(t, &o)
+	if o.Language != "en" {
+		t.Errorf("the order is in %q", o.Language)
+	}
+	var customer struct{ Language *string }
+	staff.want(200, "GET", fmt.Sprintf("/v1/customers/%d", o.CustomerID), "").decode(t, &customer)
+	if customer.Language == nil || *customer.Language != "en" {
+		t.Errorf("the customer reads %v", customer.Language)
+	}
+	var link struct{ URL string }
+	staff.want(200, "POST", path+"/payment-link", "").decode(t, &link)
+	pays := func(language, title, pay string) {
+		t.Helper()
+		page := strings.TrimPrefix(link.URL, staff.app.url)
+		if body := html.UnescapeString(visitor.want(200, "GET", page, "").body); !strings.Contains(body, `<html lang="`+language+`">`) || !strings.Contains(body, title+placed.Number) {
+			t.Errorf("the page to pay in %s: %s", language, body)
+		}
+		if body := visitor.want(200, "POST", page, "").body; !strings.Contains(body, pay) {
+			t.Errorf("the gateway in %s: %s", language, body)
+		}
+	}
+	pays("en", "Pay for order ", "Pretend the payment works")
+
+	// Staff heard that it's the other one.
+	staff.want(422, "PATCH", path, `{"language":"xx"}`)
+	staff.want(200, "PATCH", path, `{"language":"vi"}`)
+	pays("vi", "Thanh toán đơn hàng ", "Giả lập thanh toán")
+	line := o.FulfillmentOrders[0].Lines[0].ID
+	staff.want(200, "PATCH", "/v1/regional-settings", `{"language":"en"}`)
+	staff.want(200, "POST", path+"/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":1}]}`, uuid.New(), o.FulfillmentOrders[0].ID, line))
+	says(t, server.Next(t), to, "Đơn "+placed.Number+" đang trên đường tới bạn", website+"/vi/don-hang/"+c.ID, "Áo lụa", "M. Số lượng 1")
+
+	// Staff say it for the orders that they enter. Without that it's the shop's, and there is no page of the order.
+	for language, page := range map[string]string{`"language":"vi",`: "/vi/tra-cuu-don?ma=", "": "/track-order?number="} {
+		body := strings.Replace(draft(p.Variants[0].ID, 1, c.ShippingID, ""), "{", "{"+language, 1)
+		place(t, staff, body)
+		m := server.Next(t)
+		if !strings.Contains(m.Text, website+page) {
+			t.Errorf("with %q: %s", language, m.Text)
+		}
+	}
+}
+
 // Staff read the shop's language until they choose their own. Errors come in it too.
 func TestLanguageOfStaff(t *testing.T) {
 	app := newTestApp(t)

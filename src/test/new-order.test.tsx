@@ -20,6 +20,7 @@ describe('drafts', () => {
     customerName: '',
     email: '',
     phone: '0900000000',
+    language: 'en',
     address: null,
     billingAddress: null,
     channelId: null,
@@ -52,6 +53,7 @@ describe('drafts', () => {
     expect(puts()).toHaveLength(1)
     expect(puts()[0].body).toMatchObject({
       phone: '0900000000',
+      language: 'en',
       paymentMethod: 'cash',
       lines: [{ variantId: 5, quantity: 2, properties: { Name: 'Mai', Note: 'Gift wrap' } }],
     })

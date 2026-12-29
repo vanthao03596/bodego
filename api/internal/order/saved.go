@@ -35,6 +35,7 @@ type SavedDraft struct {
 	CustomerName     string           `json:"customerName"`
 	Email            string           `json:"email"`
 	Phone            string           `json:"phone"`
+	Language         string           `json:"language" doc:"What the customer reads. The shop's if nobody knows."`
 	Address          *address.Address `json:"address"`
 	BillingAddress   *address.Address `json:"billingAddress"`
 	ChannelID        *int64           `json:"channelId"`
@@ -107,7 +108,7 @@ func registerSavedDrafts(api huma.API, h handlers) {
 	}, auth.Needs(auth.OrdersView))
 	rest.Handle(api, http.MethodGet, "/v1/draft-orders/{id}", "Get a draft or an abandoned cart", func(ctx context.Context, in *draftID) (*rest.Output[SavedDraft], error) {
 		draft, err := rest.Row[SavedDraft](ctx, h.pool, `
-			SELECT c.id::text AS id, c.draft, c.customer_id, coalesce(`+cartCustomer+`, k.email, k.phone, '') AS customer_name, coalesce(c.email, '') AS email, coalesce(c.phone, '') AS phone,
+			SELECT c.id::text AS id, c.draft, c.customer_id, coalesce(`+cartCustomer+`, k.email, k.phone, '') AS customer_name, coalesce(c.email, '') AS email, coalesce(c.phone, '') AS phone, coalesce(c.language, (SELECT language FROM regional_setting)) AS language,
 			       c.shipping_address AS address, c.billing_address, c.channel_id, c.pickup_location_id, c.shipping_method_id,
 			       coalesce(c.payment_method, '') AS payment_method, coalesce(c.note, '') AS note,
 			       ARRAY(SELECT d.code FROM cart_discount_code x JOIN discount_code d ON d.id = x.discount_code_id WHERE x.cart_id = c.id ORDER BY d.id) AS codes,

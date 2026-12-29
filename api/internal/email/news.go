@@ -14,6 +14,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/translation"
 )
 
 // news is something that happened to an order, and what every email says about the order.
@@ -34,7 +35,8 @@ type news struct {
 	UnpaidSince   *time.Time // When it was placed, if it still has to be paid in advance.
 	PageID        *uuid.UUID // Of the order's page on the website. Orders that staff enter have none.
 	HasPhone      bool
-	Language      text.Language
+	Language      text.Language // The customer's.
+	ShopLanguage  text.Language
 	Timezone      string
 	DateFormat    string
 	TimeFormat    string
@@ -48,7 +50,7 @@ func (w *Worker) read(ctx context.Context, event int64) (news, error) {
 		       o.id AS order_id, o.number, o.email, o.currency, coalesce(c.payment_method, '') AS payment_method, `+payment.ChoseOnline+` AS online,
 		       EXISTS (SELECT 1 FROM order_event s WHERE s.order_id = o.id AND s.type = 'order_email_sent' AND s.payload->>'about' IN ('order_placed', 'order_sale_success')) AS welcomed, greatest(0, -b.balance)::bigint AS due,
 		       CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS unpaid_since, CASE WHEN NOT c.draft THEN c.id END AS page_id,
-		       coalesce(o.phone, nullif(o.shipping_address->>'phone', '')) IS NOT NULL AS has_phone, z.country, z.language, z.timezone, z.date_format, z.time_format
+		       coalesce(o.phone, nullif(o.shipping_address->>'phone', '')) IS NOT NULL AS has_phone, z.country, coalesce(o.language, z.language) AS language, z.language AS shop_language, z.timezone, z.date_format, z.time_format
 		FROM order_event e JOIN orders o ON o.id = e.order_id JOIN order_balance b ON b.order_id = o.id LEFT JOIN cart c ON c.id = o.cart_id
 		CROSS JOIN regional_setting z
 		WHERE e.id = $1 AND o.email IS NOT NULL AND o.cancelled_at IS NULL AND e.created_at > now() - interval '2 days'
@@ -76,12 +78,13 @@ func (w *Worker) write(ctx context.Context, n news) (l *letter, err error) {
 	if err != nil || l == nil {
 		return nil, err
 	}
-	l.Language, l.Shop, l.WebURL, l.CanReply = n.Language, w.config.From.Name, w.config.WebURL, w.config.ReplyTo != nil
+	page := func(vietnamese string) string { return w.config.WebURL + n.Language.Page(n.ShopLanguage, vietnamese) }
+	l.Language, l.Shop, l.WebURL, l.CanReply = n.Language, w.config.From.Name, page(""), w.config.ReplyTo != nil
 	switch {
 	case n.PageID != nil:
-		l.OrderURL = w.config.WebURL + n.Language.Say("/don-hang/") + n.PageID.String()
+		l.OrderURL = page("/don-hang/") + n.PageID.String()
 	case n.HasPhone: // They're asked for it there.
-		l.OrderURL = w.config.WebURL + n.Language.Say("/tra-cuu-don?ma=") + url.QueryEscape(strings.TrimPrefix(n.Number, "#"))
+		l.OrderURL = page("/tra-cuu-don?ma=") + url.QueryEscape(strings.TrimPrefix(n.Number, "#"))
 	}
 	return l, nil
 }
@@ -94,6 +97,7 @@ const image = `coalesce((SELECT image_id FROM product_variant WHERE id = l.varia
 
 // product is one line of a list of products.
 type product struct {
+	ProductID    int64 // 0 when it's no longer there.
 	Title        string
 	VariantTitle string
 	Quantity     int64
@@ -101,8 +105,22 @@ type product struct {
 	ImageID      *uuid.UUID
 }
 
-// variantTitle leaves out the name that a product without options has.
-const variantTitle = `CASE WHEN l.variant_title = 'Default Title' THEN '' ELSE coalesce(l.variant_title, '') END AS variant_title`
+// title is the SQL for what an order_line or an exchange_line "l" is called. A product without options has no name for
+// its only variant.
+const title = `coalesce(l.product_id, 0) AS product_id, l.title, CASE WHEN l.variant_title = 'Default Title' THEN '' ELSE coalesce(l.variant_title, '') END AS variant_title`
+
+// translate puts the names that staff gave to products, and to a way to deliver, into the customer's language.
+func (w *Worker) translate(ctx context.Context, n news, delivery *string, lists ...[]product) error {
+	names := translation.Into(n.Language, n.ShopLanguage)
+	names.Word("delivery", delivery)
+	for _, products := range lists {
+		for i := range products {
+			names.Product(products[i].ProductID, &products[i].Title)
+			names.Variant(&products[i].VariantTitle)
+		}
+	}
+	return names.Apply(ctx, w.pool)
+}
 
 // list shows products, with what they cost if prices is set.
 func (w *Worker) list(n news, products []product, prices bool) []item {
@@ -120,7 +138,7 @@ func (w *Worker) list(n news, products []product, prices bool) []item {
 }
 
 func (w *Worker) writePlaced(ctx context.Context, n news) (*letter, error) {
-	products, err := rest.Rows[product](ctx, w.pool, `SELECT l.title, `+variantTitle+`, l.quantity, l.unit_price * l.quantity AS amount, `+image+` AS image_id
+	products, err := rest.Rows[product](ctx, w.pool, `SELECT `+title+`, l.quantity, l.unit_price * l.quantity AS amount, `+image+` AS image_id
 		FROM order_line l WHERE l.order_id = $1 ORDER BY l.id`, n.OrderID)
 	if err != nil {
 		return nil, err
@@ -141,6 +159,9 @@ func (w *Worker) writePlaced(ctx context.Context, n news) (*letter, error) {
 		LEFT JOIN shipping_method m ON m.id = s.shipping_method_id
 		WHERE o.id = $1`, n.OrderID)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.translate(ctx, n, &o.Shipping, products); err != nil {
 		return nil, err
 	}
 	when, err := n.dates()
@@ -216,7 +237,7 @@ func (w *Worker) writePlaced(ctx context.Context, n news) (*letter, error) {
 }
 
 func (w *Worker) writeShipped(ctx context.Context, n news) (*letter, error) {
-	products, err := rest.Rows[product](ctx, w.pool, `SELECT l.title, `+variantTitle+`, x.quantity::bigint AS quantity, 0::bigint AS amount, `+image+` AS image_id
+	products, err := rest.Rows[product](ctx, w.pool, `SELECT `+title+`, x.quantity::bigint AS quantity, 0::bigint AS amount, `+image+` AS image_id
 		FROM fulfillment f JOIN fulfillment_line x ON x.fulfillment_id = f.id JOIN fulfillment_order_line o ON o.id = x.fulfillment_order_line_id JOIN order_line l ON l.id = o.order_line_id
 		WHERE f.name = $1 ORDER BY l.id`, n.Parcel)
 	if err != nil {
@@ -238,6 +259,9 @@ func (w *Worker) writeShipped(ctx context.Context, n news) (*letter, error) {
 	}
 	if !p.Moving { // They have it already, for example because they came to collect it.
 		return nil, nil
+	}
+	if err := w.translate(ctx, n, nil, products); err != nil {
+		return nil, err
 	}
 	say := n.Language.Say
 	l := &letter{
@@ -283,15 +307,18 @@ func (w *Worker) writeReturn(ctx context.Context, n news) (*letter, error) {
 	if n.Type == approved && r.Status != "open" { // It went on in the meantime.
 		return nil, nil
 	}
-	back, err := rest.Rows[product](ctx, w.pool, `SELECT l.title, `+variantTitle+`, x.quantity::bigint AS quantity, 0::bigint AS amount, `+image+` AS image_id
+	back, err := rest.Rows[product](ctx, w.pool, `SELECT `+title+`, x.quantity::bigint AS quantity, 0::bigint AS amount, `+image+` AS image_id
 		FROM return_line x JOIN fulfillment_order_line o ON o.id = x.fulfillment_order_line_id JOIN order_line l ON l.id = o.order_line_id
 		WHERE x.return_id = $1 ORDER BY x.id`, r.ID)
 	if err != nil {
 		return nil, err
 	}
-	instead, err := rest.Rows[product](ctx, w.pool, `SELECT l.title, `+variantTitle+`, l.quantity::bigint AS quantity, 0::bigint AS amount, `+image+` AS image_id
+	instead, err := rest.Rows[product](ctx, w.pool, `SELECT `+title+`, l.quantity::bigint AS quantity, 0::bigint AS amount, `+image+` AS image_id
 		FROM exchange_line l WHERE l.return_id = $1 ORDER BY l.id`, r.ID)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.translate(ctx, n, nil, back, instead); err != nil {
 		return nil, err
 	}
 	swap := len(instead) > 0

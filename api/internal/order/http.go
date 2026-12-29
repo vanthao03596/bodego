@@ -113,6 +113,7 @@ type Details struct {
 	Email           rest.Field[string] `json:"email,omitzero" maxLength:"200"`
 	Phone           rest.Field[string] `json:"phone,omitzero" maxLength:"30"`
 	Note            rest.Field[string] `json:"note,omitzero" maxLength:"1000"`
+	Language        rest.Field[string] `json:"language,omitzero" enum:"vi,en" doc:"What the customer reads. The emails and the page to pay are in it from now on."`
 	ShippingAddress *address.Address   `json:"shippingAddress,omitempty"`
 	BillingAddress  *address.Address   `json:"billingAddress,omitempty"`
 }
@@ -605,6 +606,7 @@ func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
 	c.Add("email", in.Email)
 	c.Add("phone", in.Phone)
 	c.Add("note", in.Note)
+	c.Add("language", in.Language)
 	if in.ShippingAddress != nil {
 		c.Put("shipping_address", in.ShippingAddress)
 	}

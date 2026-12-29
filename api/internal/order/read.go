@@ -196,6 +196,7 @@ type Order struct {
 	CustomerName      string           `json:"customerName"`
 	Email             *string          `json:"email"`
 	Phone             *string          `json:"phone"`
+	Language          string           `json:"language" doc:"What the customer reads: of the emails and the page to pay. The shop's if nobody knows."`
 	ShippingAddress   *address.Address `json:"shippingAddress"`
 	BillingAddress    *address.Address `json:"billingAddress"`
 	ChannelID         *int64           `json:"channelId"`
@@ -235,7 +236,7 @@ const deliveryStatus = `(SELECT CASE WHEN bool_or(f.delivery_status = 'in_transi
 func read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `
 		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status, `+deliveryStatus+` AS delivery_status,
-		       ch.name AS channel, `+staffName+` AS staff, o.channel_id, o.currency, o.note, o.customer_id, `+CustomerName+` AS customer_name, o.email, o.phone, o.shipping_address, o.billing_address,
+		       ch.name AS channel, `+staffName+` AS staff, o.channel_id, o.currency, o.note, o.customer_id, `+CustomerName+` AS customer_name, o.email, o.phone, coalesce(o.language, (SELECT language FROM regional_setting)) AS language, o.shipping_address, o.billing_address,
 		       o.subtotal, o.discount_total, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.expected::bigint, b.balance::bigint
 		FROM orders o JOIN order_balance b ON b.order_id = o.id
 		LEFT JOIN customer c ON c.id = o.customer_id LEFT JOIN channel ch ON ch.id = o.channel_id

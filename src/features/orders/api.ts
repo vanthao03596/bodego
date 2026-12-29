@@ -5,6 +5,7 @@ import { ApiError } from '../../lib/api/errors'
 import { http } from '../../lib/api/http'
 import { createResource } from '../../lib/crud/resource'
 import type { addressFormSchema } from '../customers/model'
+import type { Language } from '../../lib/text'
 import {
   batchSchema,
   orderCountsSchema,
@@ -33,6 +34,7 @@ type AddressInput = z.output<typeof addressFormSchema>
 interface OrderDetails {
   email: string
   phone: string
+  language: Language
   note: string
   shippingAddress: AddressInput
   billingAddress: AddressInput
@@ -278,6 +280,7 @@ export interface Draft {
   customerId: number | null
   email: string
   phone: string
+  language: Language
   /** Null: an order without a channel, at the normal prices. */
   channelId: number | null
   /** The customer collects it here. Null: it's delivered. */

@@ -81,9 +81,9 @@ English for now. [Paraglide](https://paraglidejs.com) turns `messages/*.json` in
   a plural. A test finds messages that nothing shows, and texts that aren't in a message.
 - `src/server.ts` finds the language of each request, for `getLocale()` and every message.
   `src/lib/language.ts` does it in the browser and says why Paraglide's own `url` strategy isn't used.
-- The Go API answers in the same language: the server sends it `Accept-Language`. Emails are always
-  in the shop's language. They link to `/don-hang/` and `/tra-cuu-don`, so those are in
-  `api/internal/text/en.json` too.
+- The Go API answers in the same language: the server sends it `Accept-Language`. The emails about an
+  order are in the one that it was placed in. They link to `/don-hang/` and `/tra-cuu-don`, so those
+  are in `api/internal/text/en.json` too.
 
 For another language, add its code to `project.inlang/settings.json`, translate `messages/en.json`,
 and give it words in `src/lib/addresses.ts`. Then teach it to the API and the panel, as Language in

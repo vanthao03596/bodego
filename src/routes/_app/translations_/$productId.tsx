@@ -7,8 +7,8 @@ import { ButtonLink } from '../../../components/links'
 import { RecordHeader, RecordPending } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { pageTitle } from '../../../config/app'
+import { languageInText } from '../../../features/regional/api'
 import {
-  languageInText,
   productTranslationQuery,
   saveProductTranslation,
   translateInto,

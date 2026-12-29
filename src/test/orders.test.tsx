@@ -26,6 +26,24 @@ describe('an order', () => {
     expect(await navigator.clipboard.readText()).toBe(url)
   })
 
+  it('says what a customer reads who reads something else than the shop', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/payment-gateway'] = () => ({ name: 'fake' })
+    api.on['POST /v1/orders/1/payment-link'] = () => ({ url: 'https://shop.example/pay/abc' })
+    api.on['PATCH /v1/orders/1'] = (body) => ({ ...order, ...(body as Partial<Order>) })
+    await openApp('/orders/1')
+    await user.click(await button('Sửa liên hệ, địa chỉ và ghi chú'))
+    expect(screen.queryByText('Ngôn ngữ của khách', { selector: 'h3' })).toBeNull()
+    const dialog = within(await screen.findByRole('dialog'))
+    await choose(user, dialog.getByLabelText('Ngôn ngữ của khách'), 'Tiếng Anh')
+    await user.click(dialog.getByRole('button', { name: 'Lưu' }))
+    const title = await screen.findByText('Ngôn ngữ của khách', { selector: 'h3' })
+    expect(title.nextElementSibling?.textContent).toBe('Tiếng Anh')
+    expect(api.requests.find(({ method }) => method === 'PATCH')?.body).toEqual({ language: 'en' })
+    await user.click(await button('Link thanh toán'))
+    await screen.findByText(/Khách thấy trang thanh toán bằng tiếng Anh\.$/)
+  })
+
   it('has no payment link without a gateway', async () => {
     await openApp('/orders/1')
     await button('Giao hàng')

@@ -137,15 +137,11 @@ func (s *service) payOnline(ctx context.Context, cart string) (string, error) {
 	return url, nil
 }
 
-// page is the address of an order on the website. Another language than the shop's is in front of it.
+// page is the address of an order on the website.
 func (s *service) page(ctx context.Context, cart string) (string, error) {
 	shop, err := s.shopLanguage(ctx)
 	language := cmp.Or(text.Asked(ctx), shop)
-	path := language.Say("/don-hang/") + cart
-	if language != shop {
-		path = "/" + string(language) + path
-	}
-	return s.WebURL + path, err
+	return s.WebURL + language.Page(shop, "/don-hang/") + cart, err
 }
 
 func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
@@ -232,12 +228,12 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 	if err := s.addReturns(ctx, &out); err != nil {
 		return out, err
 	}
-	names, err := s.translation(ctx)
+	names, err := s.names(ctx)
 	if err != nil {
 		return out, err
 	}
-	names.order(&out)
-	return out, names.apply(ctx)
+	translateOrder(names, &out)
+	return out, names.Apply(ctx, s.pool)
 }
 
 const (

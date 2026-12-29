@@ -212,14 +212,14 @@ type attempt struct {
 	PageID    *string
 	PageURL   *string
 	ReturnURL string
+	Language  text.Language
 	CheckAt   time.Time
 }
 
-const attempts = `SELECT reference, order_id, gateway, amount, state, page_id, page_url, return_url, check_at FROM payment_attempt `
+const attemptColumns = `reference, order_id, gateway, amount, state, page_id, page_url, return_url, coalesce(language, '') AS language, check_at`
 
 // Start returns the address where the customer pays what is left of an order. Afterwards they get to returnURL,
-// which is also the answer when there is nothing to pay. The page is in the language that they asked for, or else
-// in the shop's.
+// which is also the answer when there is nothing to pay.
 func (s *Service) Start(ctx context.Context, order int64, returnURL string) (next string, err error) {
 	next = returnURL
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -227,7 +227,7 @@ func (s *Service) Start(ctx context.Context, order int64, returnURL string) (nex
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('payment', $1))`, order); err != nil {
 			return err
 		}
-		before, err := rest.Rows[attempt](ctx, tx, attempts+`WHERE order_id = $1 AND state IN ('open', 'processing') ORDER BY created_at DESC`, order)
+		before, err := rest.Rows[attempt](ctx, tx, `SELECT `+attemptColumns+` FROM payment_attempt WHERE order_id = $1 AND state IN ('open', 'processing') ORDER BY created_at DESC`, order)
 		if err != nil {
 			return err
 		}
@@ -239,7 +239,7 @@ func (s *Service) Start(ctx context.Context, order int64, returnURL string) (nex
 			if a.State == string(Processing) {
 				return nil
 			}
-			if a.Gateway == s.gateway.Name() && a.Amount == pay.Amount && a.ReturnURL == returnURL && a.PageURL != nil && time.Until(a.CheckAt) > almostClosed {
+			if a.Gateway == s.gateway.Name() && a.Amount == pay.Amount && a.ReturnURL == returnURL && a.Language == pay.Language && a.PageURL != nil && time.Until(a.CheckAt) > almostClosed {
 				next = *a.PageURL
 				return nil
 			}
@@ -252,25 +252,26 @@ func (s *Service) Start(ctx context.Context, order int64, returnURL string) (nex
 				return err
 			}
 		}
-		pay.Language = cmp.Or(text.Asked(ctx), pay.Language)
 		pay.Reference, pay.ReturnURL = strings.ReplaceAll(uuid.New().String(), "-", ""), returnURL
 		page, err := s.gateway.Open(ctx, pay)
 		if err != nil {
 			return err
 		}
 		next = page.URL
-		_, err = tx.Exec(ctx, `INSERT INTO payment_attempt (reference, order_id, gateway, amount, return_url, page_id, page_url, check_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			pay.Reference, order, s.gateway.Name(), pay.Amount, returnURL, page.ID, page.URL, page.Expires)
+		_, err = tx.Exec(ctx, `INSERT INTO payment_attempt (reference, order_id, gateway, amount, return_url, language, page_id, page_url, check_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			pay.Reference, order, s.gateway.Name(), pay.Amount, returnURL, pay.Language, page.ID, page.URL, page.Expires)
 		return err
 	})
 	return next, err
 }
 
-// due is an attempt to pay everything that's left. Nothing is, if the order was cancelled.
+// due is an attempt to pay everything that's left. Nothing is, if the order was cancelled. It's in the language that
+// they ask for, or else in the one of the order.
 func due(ctx context.Context, db rest.DB, order int64) (a Attempt, err error) {
-	err = db.QueryRow(ctx, `SELECT o.number, coalesce(o.email, ''), o.currency, z.country, z.language, CASE WHEN o.cancelled_at IS NULL THEN greatest(0, -b.balance)::bigint ELSE 0 END
+	err = db.QueryRow(ctx, `SELECT o.number, coalesce(o.email, ''), o.currency, z.country, coalesce(o.language, z.language), CASE WHEN o.cancelled_at IS NULL THEN greatest(0, -b.balance)::bigint ELSE 0 END
 		FROM orders o JOIN order_balance b ON b.order_id = o.id CROSS JOIN regional_setting z WHERE o.id = $1`, order).
 		Scan(&a.OrderNumber, &a.Email, &a.Currency, &a.Country, &a.Language, &a.Amount)
+	a.Language = cmp.Or(text.Asked(ctx), a.Language)
 	return a, err
 }
 
@@ -396,7 +397,7 @@ func (s *Service) bill(r *http.Request) (bill, error) {
 		return bill{}, pgx.ErrNoRows
 	}
 	return rest.Row[bill](r.Context(), s.pool, `
-		SELECT o.id, o.number, o.currency, z.country, z.language, o.cancelled_at IS NOT NULL AS cancelled, `+IsProcessing+` AS processing, (-b.balance)::bigint AS due, l.token::text
+		SELECT o.id, o.number, o.currency, z.country, coalesce(o.language, z.language) AS language, o.cancelled_at IS NOT NULL AS cancelled, `+IsProcessing+` AS processing, (-b.balance)::bigint AS due, l.token::text
 		FROM payment_link l JOIN orders o ON o.id = l.order_id JOIN order_balance b ON b.order_id = o.id CROSS JOIN regional_setting z WHERE l.token = $1`, token.String())
 }
 
@@ -427,12 +428,13 @@ func (s *Service) start(w http.ResponseWriter, r *http.Request) {
 	}
 	next, err := s.Start(r.Context(), b.OrderID, s.linkURL(b.Token))
 	if err != nil {
-		s.fail(w, r, err)
+		fail(w, r, b.Language, err)
 		return
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
+// fail is for when nobody knows the order, and so the customer's language.
 func (s *Service) fail(w http.ResponseWriter, r *http.Request, err error) {
 	language := text.Vietnamese
 	if err := s.pool.QueryRow(r.Context(), `SELECT language FROM regional_setting`).Scan(&language); err != nil {

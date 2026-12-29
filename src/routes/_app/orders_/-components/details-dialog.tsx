@@ -4,7 +4,12 @@ import { useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
-import { FormCheckboxField, TextField, TextareaField } from '../../../../components/form-fields'
+import {
+  FormCheckboxField,
+  FormSelectField,
+  TextField,
+  TextareaField,
+} from '../../../../components/form-fields'
 import { shopRegion } from '../../../../lib/region'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { AddressFields } from '../../../../features/customers/address-fields'
@@ -21,11 +26,13 @@ import {
 import type { AddressForm } from '../../../../features/customers/model'
 import { ordersResource } from '../../../../features/orders/api'
 import type { Order } from '../../../../features/orders/model'
-import { t } from '../../../../lib/text'
+import { languageOptions } from '../../../../features/regional/api'
+import { languages, t } from '../../../../lib/text'
 
 const fields = z.object({
   email: z.union([z.literal(''), z.email(t('Nhập địa chỉ email hợp lệ.'))]),
   phone: phoneFormSchema,
+  language: z.enum(languages),
   note: z.string().trim().max(1000, t('Nhập tối đa 1.000 ký tự.')),
   shippingAddress: addressFormSchema,
   separateBilling: z.boolean(),
@@ -77,6 +84,7 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
     values: {
       email: order.email ?? '',
       phone: toPhoneForm(order.phone),
+      language: order.language,
       note: order.note ?? '',
       shippingAddress: toAddressForm(order.shippingAddress),
       separateBilling: hasOwnBilling(order),
@@ -129,6 +137,14 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           autoComplete="off"
           error={errors.phone?.message}
           {...register('phone')}
+        />
+        <FormSelectField
+          label={t('Ngôn ngữ của khách')}
+          hint={t('Dùng cho email và trang thanh toán của đơn này.')}
+          options={languageOptions}
+          control={control}
+          name="language"
+          error={errors.language?.message}
         />
       </div>
       {order.shippingAddress && (

@@ -105,6 +105,7 @@ describe('an order that a customer has to get', () => {
     lastName: 'Lê',
     email: 'mai@example.com',
     phone: '+84901234567',
+    language: 'en',
     state: 'guest',
     acceptsMarketing: false,
     createdAt: order.createdAt,
@@ -148,9 +149,12 @@ describe('an order that a customer has to get', () => {
       await user.click(await screen.findByRole('option', { name: /Lê Mai/ }))
       await waitFor(() => expect(value('Địa chỉ')).toBe('1 Lê Lợi'))
     }
+    const language = () => screen.getByLabelText('Ngôn ngữ của khách').textContent
     await pick()
     expect(value('Email')).toBe('mai@example.com')
+    expect(language()).toBe('Tiếng Anh')
     await user.click(await button('Bỏ Lê Mai'))
+    expect(language()).toBe('Tiếng Việt')
     expect([value('Email'), value('Số điện thoại', '[name=phone]'), value('Địa chỉ')]).toEqual([
       '',
       '',

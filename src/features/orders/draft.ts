@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { lowerFirst } from '../../lib/format'
+import { shopRegion } from '../../lib/region'
 import { partLabel } from '../customers/address'
 import {
   addressFormSchema,
@@ -14,7 +15,7 @@ import type { Draft } from './api'
 import { variantName } from '../products/model'
 import { gateways } from './model'
 import type { Order, Quote, SavedDraft } from './model'
-import { t } from '../../lib/text'
+import { languages, t } from '../../lib/text'
 
 /**
  * Among a line's properties, the one that staff type here. Orders are stored
@@ -62,6 +63,7 @@ const draftFields = z
     customer: z.object({ id: z.number(), name: z.string() }).nullable(),
     email: z.union([z.literal(''), z.email(t('Nhập địa chỉ email hợp lệ.'))]),
     phone: phoneFormSchema,
+    language: z.enum(languages),
     channelId: z.number().nullable(),
     pickupLocationId: z.number().nullable(),
     address: addressFormSchema,
@@ -120,6 +122,7 @@ export const blankDraft = (): DraftForm => ({
   customer: null,
   email: '',
   phone: '',
+  language: shopRegion().region.language,
   channelId: null,
   pickupLocationId: null,
   address: toAddressForm(null),
@@ -147,6 +150,7 @@ export const toDraftForm = (saved: SavedDraft): DraftForm => ({
   customer: saved.customerId === null ? null : { id: saved.customerId, name: saved.customerName },
   email: saved.email,
   phone: toPhoneForm(saved.phone),
+  language: saved.language,
   channelId: saved.channelId,
   pickupLocationId: saved.pickupLocationId,
   address: toAddressForm(saved.address),

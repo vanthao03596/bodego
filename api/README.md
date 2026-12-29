@@ -24,37 +24,38 @@ Run `make` to list the other commands, such as `make test` and `make lint`.
 ## Layout
 
 ```text
-cmd/api/             start-up, wiring and shutdown; end-to-end tests
-cmd/migrate/         updates the database schema
-cmd/demo/            fills an empty database with an example shop
-db/migrations/       schema and SQL functions: edit these by adding files
-internal/store/      the shop's rules that need the database: carts, placing orders,
-                     payments, shipping, returns, refunds, stock
-internal/pricing/    discounts, tax and shipping prices; no database
-internal/order/      orders and draft orders over HTTP
-internal/catalog/    products, images, collections, categories, specs, colors, sales channels, price lists
-internal/payment/    payment links and gateways
-internal/inventory/  stock, locations and transfers
-internal/purchasing/ suppliers and purchase orders
-internal/customer/   customers and groups
-internal/email/      emails that tell customers about their order
-internal/discount/   discounts and codes
-internal/shipping/   shipping zones and prices
-internal/regional/   the shop's country, currency, language, time zone and date format
-internal/returns/    how long customers may return something, and whether they can ask on the website
-internal/clock/      reads the time zone, for whatever counts days
-internal/country/    the countries a shop can be in, and how amounts are written there
-internal/address/    what an address has in each country, and how it's written on a parcel
-internal/phone/      phone numbers of every country
-internal/text/       what people read, in their own language or in the shop's
-internal/dashboard/  the numbers on the first page, and the reports
-internal/staff/      who may sign in, and their roles
-internal/listing/    each person's saved tabs and columns
-internal/rest/       lists with search, sorting and pages; partial updates
-internal/activity/   the log of who changed or exported what
-internal/auth/       login, sessions, the current user and role checks
-internal/httpapi/    errors, middleware, the built frontend and shutdown
-internal/postgres/   connection pool, migrations and test databases
+cmd/api/              start-up, wiring and shutdown; end-to-end tests
+cmd/migrate/          updates the database schema
+cmd/demo/             fills an empty database with an example shop
+db/migrations/        schema and SQL functions: edit these by adding files
+internal/store/       the shop's rules that need the database: carts, placing orders,
+                      payments, shipping, returns, refunds, stock
+internal/pricing/     discounts, tax and shipping prices; no database
+internal/order/       orders and draft orders over HTTP
+internal/catalog/     products, images, collections, categories, specs, colors, sales channels, price lists
+internal/payment/     payment links and gateways
+internal/inventory/   stock, locations and transfers
+internal/purchasing/  suppliers and purchase orders
+internal/customer/    customers and groups
+internal/email/       emails that tell customers about their order
+internal/discount/    discounts and codes
+internal/shipping/    shipping zones and prices
+internal/translation/ what staff typed, in the language that a customer reads
+internal/regional/    the shop's country, currency, language, time zone and date format
+internal/returns/     how long customers may return something, and whether they can ask on the website
+internal/clock/       reads the time zone, for whatever counts days
+internal/country/     the countries a shop can be in, and how amounts are written there
+internal/address/     what an address has in each country, and how it's written on a parcel
+internal/phone/       phone numbers of every country
+internal/text/        what people read, in their own language or in the shop's
+internal/dashboard/   the numbers on the first page, and the reports
+internal/staff/       who may sign in, and their roles
+internal/listing/     each person's saved tabs and columns
+internal/rest/        lists with search, sorting and pages; partial updates
+internal/activity/    the log of who changed or exported what
+internal/auth/        login, sessions, the current user and role checks
+internal/httpapi/     errors, middleware, the built frontend and shutdown
+internal/postgres/    connection pool, migrations and test databases
 ```
 
 ## Good to know
@@ -66,8 +67,8 @@ internal/postgres/   connection pool, migrations and test databases
 - **Whether prices include tax, its name and its rate are up to the shop** (`tax_setting`, one row). A category can have a rate of its own (`tax_category_rate`); `tax_rate()` says what a product has. An order keeps whether its prices had the tax in them (`orders.tax_included`), and each line its rate: `tax_total` is then the part of `total` that is tax, on delivery too, which has the rates of the products in proportion. For sales without tax, use the view `order_line_sales`, and `refund_line.amount` for what a customer gets back.
 - **Times are moments, stored in UTC** (`timestamptz`). Which day one belongs to depends on the shop's time zone (`regional_setting`, one row, Vietnam by default), so read it with `clock.Zone` on every request instead of using the server's or the database's own day. The panel and the website show times in it too, wherever they are opened. A day without a time, such as `expected_on`, is a `date` and never shifts.
 - **An address goes by its own country**, not by the shop's: which parts it has and needs, what they are called, the states to choose from, the postal code and the order of the names. All of that is in `internal/address/countries.json`, which the panel reads too and the website gets from `/v1/store/address-form`; other countries have a plain form. `address.Address.Tidy` writes an address the way it's stored: a state as it's printed on a parcel (`CA`), a phone number with its country code. Anything that takes an address has to call it.
-- **What customers read is in the shop's language** (`regional_setting.language`), or in the `Accept-Language` that the website sends, the language of the page; **what staff read is in their own** (`users.language`, the shop's until they choose). Both have the Vietnamese as the key of `internal/text/en.json`. Anything that reaches a customer goes through `text.Language.Say`; a function that both use returns a `text.Message`, which says it in either. Errors for staff are written in Vietnamese and translated on their way out (`httpapi/errors.go`); for other words, such as those in an Excel file, `text.Of(ctx)` is the language of who asks. A test reads the code and fails for a text without its translation.
-- **What staff typed has translations for the website** (`product_translation`, `word_translation`). A product has its own; every other name goes by its words, so there is one translation of "Đen" for all products. `internal/storefront/translate.go` puts them into an answer at the end, all with one query, and leaves the original where one is missing. Options, specs and filters keep the shop's own `name` in every language, for addresses and requests, beside the `label` that customers read. A translation keeps the MD5 of its original, so that the panel can say which ones to look at again; customers go on reading it. Emails, payments and what staff see of an order stay in the shop's language.
+- **What customers read is in the shop's language** (`regional_setting.language`), or in the `Accept-Language` that the website sends, the language of the page. A cart takes that over at every change, and its order keeps it (`orders.language`, NULL for the shop's) for what they get later: emails and the page behind a payment link. Staff can correct it. **What staff read is in their own** (`users.language`, the shop's until they choose). Both have the Vietnamese as the key of `internal/text/en.json`. Anything that reaches a customer goes through `text.Language.Say`; a function that both use returns a `text.Message`, which says it in either. Errors for staff are written in Vietnamese and translated on their way out (`httpapi/errors.go`); for other words, such as those in an Excel file, `text.Of(ctx)` is the language of who asks. A test reads the code and fails for a text without its translation.
+- **What staff typed has translations for the website** (`product_translation`, `word_translation`). A product has its own; every other name goes by its words, so there is one translation of "Đen" for all products. `internal/translation` puts them into an answer or an email at the end, with one query for all names and one for the products, and leaves the original where one is missing. Options, specs and filters keep the shop's own `name` in every language, for addresses and requests, beside the `label` that customers read. A translation keeps the MD5 of its original, so that the panel can say which ones to look at again; customers go on reading it. What staff see of an order stays in the shop's language, and so does the packing slip.
 - **Shipping zones and reports go by `address_place`**, an SQL function: the state or, where addresses have none, the city, which in Vietnam is the province. `shipping_zone_region.city` has the same.
 - **A purchase order moves no stock.** Placing it (`place_purchase_order`) makes one transfer from the supplier, and `receive_transfer` takes in what arrives, in as many parts as it takes. Units that are refused go into no stock, and only a supplier can send more than the transfer says.
 - **Receiving from a purchase order changes what a product costs** (`inventory_item.unit_cost`): the average of what was in stock and what arrived, by quantity. What arrived counts without VAT, whether the unit costs were entered with it (`purchase_order.tax_included`) or not, unless the order has `tax_in_cost`, and with its share of the order's charges, by value. `transfer_receipt_line` keeps the cost before and after.

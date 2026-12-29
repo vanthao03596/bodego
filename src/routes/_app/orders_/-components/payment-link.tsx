@@ -9,6 +9,8 @@ import { formatMoney } from '../../../../lib/money'
 import { errorMessage } from '../../../../lib/utils'
 import { gatewayQuery, makePaymentLink } from '../../../../features/orders/api'
 import type { Order } from '../../../../features/orders/model'
+import { languageInText } from '../../../../features/regional/api'
+import { shopRegion } from '../../../../lib/region'
 import { t } from '../../../../lib/text'
 
 /** Gets the address where the customer can pay online. Not there when the shop has no gateway. */
@@ -55,6 +57,8 @@ export function PaymentLinkButton({ order }: { order: Order }) {
               'Gửi link này cho khách để thu {amount}. Khi khách trả tiền, đơn hàng tự cập nhật.',
               { amount: formatMoney(-order.balance) },
             )}
+            {order.language !== shopRegion().region.language &&
+              ` ${t('Khách thấy trang thanh toán bằng {language}.', { language: languageInText(order.language) })}`}
           </p>
           <TextField
             label={t('Địa chỉ')}

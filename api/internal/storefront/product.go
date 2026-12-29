@@ -271,20 +271,20 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 	if err != nil {
 		return out, err
 	}
-	names, err := s.translation(ctx)
+	names, err := s.names(ctx)
 	if err != nil {
 		return out, err
 	}
 	for i := range out.Categories {
-		names.word("category", &out.Categories[i].Title)
+		names.Word("category", &out.Categories[i].Title)
 	}
 	for i := range out.Collections {
-		names.word("collection", &out.Collections[i].Title)
+		names.Word("collection", &out.Collections[i].Title)
 	}
 	for i := range out.Deliveries {
-		names.word("delivery", &out.Deliveries[i].Name)
+		names.Word("delivery", &out.Deliveries[i].Name)
 	}
-	return out, names.apply(ctx)
+	return out, names.Apply(ctx, s.pool)
 }
 
 func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
@@ -294,7 +294,7 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 		return out, err
 	}
 	var place int64
-	names, err := s.translation(ctx)
+	names, err := s.names(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -314,9 +314,9 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	}
 	switch {
 	case in.Category != "":
-		names.word("category", &out.Title)
+		names.Word("category", &out.Title)
 	case in.Collection != "":
-		names.word("collection", &out.Title)
+		names.Word("collection", &out.Title)
 	}
 	options, values := []string{}, []string{}
 	for _, chosen := range in.Values {
@@ -369,13 +369,13 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 		if facet.Spec {
 			kind = "spec"
 		}
-		names.word(kind, &facet.Label)
+		names.Word(kind, &facet.Label)
 		if facet.Display != "boolean" {
-			names.swatches(kind, facet.Values)
+			translateSwatches(names, kind, facet.Values)
 		}
 	}
-	names.cards(out.Items)
-	return out, names.apply(ctx)
+	translateCards(names, out.Items)
+	return out, names.Apply(ctx, s.pool)
 }
 
 func (s *service) product(ctx context.Context, handle string) (Product, error) {
@@ -413,10 +413,10 @@ func (s *service) product(ctx context.Context, handle string) (Product, error) {
 	if err != nil {
 		return out, err
 	}
-	names, err := s.translation(ctx)
+	names, err := s.names(ctx)
 	if err != nil {
 		return out, err
 	}
-	names.whole(&out)
-	return out, names.apply(ctx)
+	translateProduct(names, &out)
+	return out, names.Apply(ctx, s.pool)
 }
