@@ -9,10 +9,10 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
-// A new column with an amount has to be in amounts, or in a table that is empty until there is an order.
+// A new column with an amount has to be in amounts, or in a table that is empty until the currency is inUse.
 func TestAmountsAreComplete(t *testing.T) {
 	later := []string{
-		"discount_allocation", "discount_application", "exchange_line", "order_line", "order_return", "order_shipping_line", "orders",
+		"bank_transfer", "discount_allocation", "discount_application", "exchange_line", "order_line", "order_return", "order_shipping_line", "orders",
 		"payment_attempt", "payment_transaction", "purchase_order_charge", "purchase_order_line", "refund", "refund_line", "return_line", "supplier_item", "tax_line", "waybill",
 	}
 	columns, err := rest.Rows[struct{ Name string }](t.Context(), pgtest.New(t), `

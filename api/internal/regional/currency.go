@@ -13,9 +13,9 @@ import (
 )
 
 // inUse is whether another currency would make what happened wrong, as SQL.
-const inUse = `(EXISTS (SELECT 1 FROM orders) OR EXISTS (SELECT 1 FROM purchase_order))`
+const inUse = `(EXISTS (SELECT 1 FROM orders) OR EXISTS (SELECT 1 FROM purchase_order) OR EXISTS (SELECT 1 FROM bank_transfer))`
 
-// amounts are the columns that can have an amount before there is any order. TestCurrency fails when
+// amounts are the columns that can have an amount before the currency is inUse. TestAmountsAreComplete fails when
 // one is missing.
 var amounts = []struct{ table, column, where string }{
 	{"collection_condition", "value", "field = 'price'"}, // As text.
@@ -37,8 +37,8 @@ var amounts = []struct{ table, column, where string }{
 // changeCurrency makes every price one in another currency, with the number that people typed: 150000 VND
 // becomes 150000.00 SGD, not 1500.00. Nothing is converted, since the shop decides on its prices.
 func changeCurrency(ctx context.Context, tx pgx.Tx, to string) error {
-	// No order may come in between.
-	if _, err := tx.Exec(ctx, `LOCK TABLE cart, orders, purchase_order IN EXCLUSIVE MODE`); err != nil {
+	// No order or money may come in between.
+	if _, err := tx.Exec(ctx, `LOCK TABLE cart, orders, purchase_order, bank_transfer IN EXCLUSIVE MODE`); err != nil {
 		return err
 	}
 	var from string

@@ -118,7 +118,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	if err != nil {
 		return nil, nil, fmt.Errorf("SECRETS_KEY: %w", err)
 	}
-	payments := payment.New(pool, shop, gateway, cfg.BaseURL)
+	payments := payment.New(pool, shop, gateway, cfg.BaseURL, secrets, cfg.ApipayURL)
 	deliveries := carrier.New(pool, shop, cfg.BaseURL, secrets, ghn.Company(cfg.GHNURL), ghtk.Company(cfg.GHTKURL))
 
 	workers := river.NewWorkers()
@@ -126,8 +126,9 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	river.AddWorker(workers, catalog.NewRebuildWorker(pool))
 	river.AddWorker(workers, catalog.NewImageCleanupWorker(pool))
 	river.AddWorker(workers, catalog.NewThumbsWorker(pool))
-	river.AddWorker(workers, order.NewCleanupWorker(pool, cfg.Shop.CancelUnpaidAfter))
+	river.AddWorker(workers, order.NewCleanupWorker(pool, cfg.Shop.CancelUnpaidAfter, payments.CatchUp))
 	river.AddWorker(workers, payment.NewCheckWorker(payments))
+	river.AddWorker(workers, payment.NewTransferWorker(payments))
 	river.AddWorker(workers, carrier.NewFollowWorker(deliveries))
 	river.AddWorker(workers, carrier.NewCheckWorker(deliveries))
 	queues := map[string]river.QueueConfig{
@@ -156,6 +157,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 			every(10*time.Minute, catalog.ThumbsArgs{}), // For images from before there were small ones, and those that the previous version took in during a release.
 			every(time.Minute, order.CleanupArgs{}),     // So that orders are cancelled at the time that their customers were told.
 			every(time.Minute, payment.CheckArgs{}),
+			every(time.Minute, payment.TransferArgs{}),
 			// One for each, so that nobody waits for a carrier that is down.
 			every(time.Minute, carrier.FollowArgs{Carrier: "ghn"}),
 			every(time.Minute, carrier.FollowArgs{Carrier: "ghtk"}),

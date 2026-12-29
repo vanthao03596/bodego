@@ -20,7 +20,8 @@ export default defineConfig({
     // and its protection against requests from other sites depend on it.
     // '/pay' also covers '/payments'.
     proxy: Object.fromEntries(
-      ['/v1', '/auth', '/images', '/pay', '/carriers'].map((path) => [
+      // `/payments` itself is a page of the panel.
+      ['/v1', '/auth', '/images', '/pay/', '/payments/', '/carriers/'].map((path) => [
         path,
         'http://localhost:8080',
       ]),

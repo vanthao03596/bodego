@@ -22,6 +22,8 @@ type Todo struct {
 	OpenReturns         int64  `json:"openReturns" doc:"Orders with a return that isn't finished."`
 	RefusedReturns      int64  `json:"refusedReturns" doc:"Those of them with a parcel that the customer refused."`
 	AskedReturns        int64  `json:"askedReturns" doc:"Those with a return that staff still have to approve or decline."`
+	UnmatchedTransfers  int64  `json:"unmatchedTransfers" doc:"Bank transfers that arrived, while nobody knows for which order."`
+	UnmatchedAmount     int64  `json:"unmatchedAmount"`
 	AbandonedCarts      int64  `json:"abandonedCarts"`
 	AbandonedAmount     int64  `json:"abandonedAmount"`
 }
@@ -47,7 +49,7 @@ func CountTodo(ctx context.Context, db rest.DB) (Todo, error) {
 		return Todo{}, err
 	}
 	return rest.Row[Todo](ctx, db, `
-		SELECT o.*, c.*, to_char(late.day, 'YYYY-MM-DD') AS late_until
+		SELECT o.*, c.*, b.*, to_char(late.day, 'YYYY-MM-DD') AS late_until
 		FROM (SELECT (now() AT TIME ZONE $1)::date - 2 AS day) late
 		CROSS JOIN LATERAL (
 		  SELECT count(*) FILTER (WHERE ship) AS to_ship,
@@ -62,5 +64,6 @@ func CountTodo(ctx context.Context, db rest.DB) (Todo, error) {
 		        FROM orders o JOIN `+balances+` b ON b.order_id = o.id) o) o
 		CROSS JOIN (
 		  SELECT count(*) AS abandoned_carts, coalesce(sum(l.subtotal), 0)::bigint AS abandoned_amount
-		  FROM cart c `+cartLines+` WHERE c.status = 'active' AND l.item_count > 0 AND `+abandoned+`) c`, zone.String())
+		  FROM cart c `+cartLines+` WHERE c.status = 'active' AND l.item_count > 0 AND `+abandoned+`) c
+		CROSS JOIN (SELECT count(*) AS unmatched_transfers, coalesce(sum(amount), 0)::bigint AS unmatched_amount FROM bank_transfer WHERE transaction_id IS NULL AND NOT ignored) b`, zone.String())
 }

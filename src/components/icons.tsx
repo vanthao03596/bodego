@@ -310,6 +310,12 @@ export const TransfersIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const BankTransfersIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 10l8-6 8 6zM6 10v7M10 10v7M14 10v7M18 10v7M4 20h16" />
+  </Icon>
+)
+
 export const PurchaseOrdersIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M9 4H6v17h12V4h-3M9 2.500h6v3.500H9zM12 9.500v7M9 13.500l3 3 3-3" />

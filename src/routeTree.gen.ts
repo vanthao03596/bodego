@@ -14,6 +14,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as AppActivityRouteRouteImport } from './routes/_app/activity/route'
+import { Route as AppBankTransfersRouteRouteImport } from './routes/_app/bank-transfers/route'
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
 import { Route as AppChannelsRouteImport } from './routes/_app/channels'
 import { Route as AppCollectionsRouteRouteImport } from './routes/_app/collections/route'
@@ -41,6 +42,7 @@ import { Route as AppTransfersRouteRouteImport } from './routes/_app/transfers/r
 import { Route as AppTranslationsRouteRouteImport } from './routes/_app/translations/route'
 import { Route as AppUsersRouteRouteImport } from './routes/_app/users/route'
 import { Route as AppActivityIndexRouteImport } from './routes/_app/activity/index'
+import { Route as AppBankTransfersIndexRouteImport } from './routes/_app/bank-transfers/index'
 import { Route as AppCategoriesCategoryIdRouteImport } from './routes/_app/categories_/$categoryId'
 import { Route as AppCollectionsIndexRouteImport } from './routes/_app/collections/index'
 import { Route as AppCollectionsCollectionIdRouteImport } from './routes/_app/collections_/$collectionId'
@@ -117,6 +119,11 @@ const LogoutRoute = LogoutRouteImport.update({
 const AppActivityRouteRoute = AppActivityRouteRouteImport.update({
   id: '/activity',
   path: '/activity',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBankTransfersRouteRoute = AppBankTransfersRouteRouteImport.update({
+  id: '/bank-transfers',
+  path: '/bank-transfers',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCategoriesRoute = AppCategoriesRouteImport.update({
@@ -253,6 +260,11 @@ const AppActivityIndexRoute = AppActivityIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AppActivityRouteRoute,
+} as any)
+const AppBankTransfersIndexRoute = AppBankTransfersIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppBankTransfersRouteRoute,
 } as any)
 const AppCategoriesCategoryIdRoute = AppCategoriesCategoryIdRouteImport.update({
   id: '/categories_/$categoryId',
@@ -529,6 +541,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/activity': typeof AppActivityRouteRouteWithChildren
+  '/bank-transfers': typeof AppBankTransfersRouteRouteWithChildren
   '/collections': typeof AppCollectionsRouteRouteWithChildren
   '/customers': typeof AppCustomersRouteRouteWithChildren
   '/dashboard': typeof AppDashboardRouteRoute
@@ -593,6 +606,7 @@ export interface FileRoutesByFullPath {
   '/translations/$productId': typeof AppTranslationsProductIdRoute
   '/users/new': typeof AppUsersNewRoute
   '/activity/': typeof AppActivityIndexRoute
+  '/bank-transfers/': typeof AppBankTransfersIndexRoute
   '/collections/': typeof AppCollectionsIndexRoute
   '/customers/': typeof AppCustomersIndexRoute
   '/discounts/': typeof AppDiscountsIndexRoute
@@ -664,6 +678,7 @@ export interface FileRoutesByTo {
   '/translations/$productId': typeof AppTranslationsProductIdRoute
   '/users/new': typeof AppUsersNewRoute
   '/activity': typeof AppActivityIndexRoute
+  '/bank-transfers': typeof AppBankTransfersIndexRoute
   '/collections': typeof AppCollectionsIndexRoute
   '/customers': typeof AppCustomersIndexRoute
   '/discounts': typeof AppDiscountsIndexRoute
@@ -688,6 +703,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/_app/activity': typeof AppActivityRouteRouteWithChildren
+  '/_app/bank-transfers': typeof AppBankTransfersRouteRouteWithChildren
   '/_app/collections': typeof AppCollectionsRouteRouteWithChildren
   '/_app/customers': typeof AppCustomersRouteRouteWithChildren
   '/_app/dashboard': typeof AppDashboardRouteRoute
@@ -752,6 +768,7 @@ export interface FileRoutesById {
   '/_app/translations_/$productId': typeof AppTranslationsProductIdRoute
   '/_app/users_/new': typeof AppUsersNewRoute
   '/_app/activity/': typeof AppActivityIndexRoute
+  '/_app/bank-transfers/': typeof AppBankTransfersIndexRoute
   '/_app/collections/': typeof AppCollectionsIndexRoute
   '/_app/customers/': typeof AppCustomersIndexRoute
   '/_app/discounts/': typeof AppDiscountsIndexRoute
@@ -776,6 +793,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/activity'
+    | '/bank-transfers'
     | '/collections'
     | '/customers'
     | '/dashboard'
@@ -840,6 +858,7 @@ export interface FileRouteTypes {
     | '/translations/$productId'
     | '/users/new'
     | '/activity/'
+    | '/bank-transfers/'
     | '/collections/'
     | '/customers/'
     | '/discounts/'
@@ -911,6 +930,7 @@ export interface FileRouteTypes {
     | '/translations/$productId'
     | '/users/new'
     | '/activity'
+    | '/bank-transfers'
     | '/collections'
     | '/customers'
     | '/discounts'
@@ -934,6 +954,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/_app/activity'
+    | '/_app/bank-transfers'
     | '/_app/collections'
     | '/_app/customers'
     | '/_app/dashboard'
@@ -998,6 +1019,7 @@ export interface FileRouteTypes {
     | '/_app/translations_/$productId'
     | '/_app/users_/new'
     | '/_app/activity/'
+    | '/_app/bank-transfers/'
     | '/_app/collections/'
     | '/_app/customers/'
     | '/_app/discounts/'
@@ -1058,6 +1080,13 @@ declare module '@tanstack/react-router' {
       path: '/activity'
       fullPath: '/activity'
       preLoaderRoute: typeof AppActivityRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/bank-transfers': {
+      id: '/_app/bank-transfers'
+      path: '/bank-transfers'
+      fullPath: '/bank-transfers'
+      preLoaderRoute: typeof AppBankTransfersRouteRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/categories': {
@@ -1248,6 +1277,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/activity/'
       preLoaderRoute: typeof AppActivityIndexRouteImport
       parentRoute: typeof AppActivityRouteRoute
+    }
+    '/_app/bank-transfers/': {
+      id: '/_app/bank-transfers/'
+      path: '/'
+      fullPath: '/bank-transfers/'
+      preLoaderRoute: typeof AppBankTransfersIndexRouteImport
+      parentRoute: typeof AppBankTransfersRouteRoute
     }
     '/_app/categories_/$categoryId': {
       id: '/_app/categories_/$categoryId'
@@ -1634,6 +1670,19 @@ const AppActivityRouteRouteChildren: AppActivityRouteRouteChildren = {
 const AppActivityRouteRouteWithChildren =
   AppActivityRouteRoute._addFileChildren(AppActivityRouteRouteChildren)
 
+interface AppBankTransfersRouteRouteChildren {
+  AppBankTransfersIndexRoute: typeof AppBankTransfersIndexRoute
+}
+
+const AppBankTransfersRouteRouteChildren: AppBankTransfersRouteRouteChildren = {
+  AppBankTransfersIndexRoute: AppBankTransfersIndexRoute,
+}
+
+const AppBankTransfersRouteRouteWithChildren =
+  AppBankTransfersRouteRoute._addFileChildren(
+    AppBankTransfersRouteRouteChildren,
+  )
+
 interface AppCollectionsRouteRouteChildren {
   AppCollectionsIndexRoute: typeof AppCollectionsIndexRoute
 }
@@ -1798,6 +1847,7 @@ const AppUsersUserIdRouteRouteWithChildren =
 
 interface AppRouteChildren {
   AppActivityRouteRoute: typeof AppActivityRouteRouteWithChildren
+  AppBankTransfersRouteRoute: typeof AppBankTransfersRouteRouteWithChildren
   AppCollectionsRouteRoute: typeof AppCollectionsRouteRouteWithChildren
   AppCustomersRouteRoute: typeof AppCustomersRouteRouteWithChildren
   AppDashboardRouteRoute: typeof AppDashboardRouteRoute
@@ -1866,6 +1916,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppActivityRouteRoute: AppActivityRouteRouteWithChildren,
+  AppBankTransfersRouteRoute: AppBankTransfersRouteRouteWithChildren,
   AppCollectionsRouteRoute: AppCollectionsRouteRouteWithChildren,
   AppCustomersRouteRoute: AppCustomersRouteRouteWithChildren,
   AppDashboardRouteRoute: AppDashboardRouteRoute,
