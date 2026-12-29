@@ -31,6 +31,7 @@ type news struct {
 	Country       string // The shop's.
 	PaymentMethod string
 	Online        bool // They wanted to pay on the website.
+	Paid          bool // Money has arrived, and with it an event of its own.
 	Welcomed      bool // They had the email about placing it.
 	Due           int64
 	UnpaidSince   *time.Time // When it was placed, if it still has to be paid in advance.
@@ -49,6 +50,7 @@ func (w *Worker) read(ctx context.Context, event int64) (news, error) {
 	return rest.Row[news](ctx, w.pool, `
 		SELECT e.id, e.type, coalesce(e.payload->>'fulfillment', '') AS parcel, coalesce(e.payload->>'return', '') AS return,
 		       o.id AS order_id, o.number, o.email, o.currency, coalesce(c.payment_method, '') AS payment_method, `+payment.ChoseOnline+` AS online,
+		       EXISTS (SELECT 1 FROM order_event s WHERE s.order_id = o.id AND s.type = 'order_sale_success') AS paid,
 		       EXISTS (SELECT 1 FROM order_event s WHERE s.order_id = o.id AND s.type = 'order_email_sent' AND s.payload->>'about' IN ('order_placed', 'order_sale_success')) AS welcomed, greatest(0, -b.balance)::bigint AS due,
 		       CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS unpaid_since, CASE WHEN NOT c.draft THEN c.id END AS page_id,
 		       coalesce(o.phone, nullif(o.shipping_address->>'phone', '')) IS NOT NULL AS has_phone, z.country, coalesce(o.language, z.language) AS language, z.language AS shop_language, z.timezone, z.date_format, z.time_format
@@ -62,7 +64,8 @@ func (w *Worker) read(ctx context.Context, event int64) (news, error) {
 func (w *Worker) write(ctx context.Context, n news) (l *letter, err error) {
 	switch n.Type {
 	case placed:
-		if n.Online && n.Due > 0 { // They're paying now. Without that there won't be an order.
+		// They're paying now: without that there won't be an order. Once they have, the email is about the money.
+		if n.Online && (n.Due > 0 || n.Paid) {
 			return nil, nil
 		}
 		l, err = w.writePlaced(ctx, n)
