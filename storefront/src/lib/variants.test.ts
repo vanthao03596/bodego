@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import type { Product } from './shop'
 import { canChoose, choose, findVariant, firstChoices, photoOf } from './variants'
 
-const swatch = (name: string) => ({ name, hex: null, hex2: null })
+const swatch = (name: string) => ({ name, label: name, hex: null, hex2: null })
 const variant = (id: number, optionValues: Array<string>, available: number | null) => ({
   id,
   optionValues,
@@ -15,8 +15,8 @@ const variant = (id: number, optionValues: Array<string>, available: number | nu
 
 const shirt: Pick<Product, 'options' | 'variants'> = {
   options: [
-    { name: 'Màu', display: 'color', values: [swatch('Đỏ'), swatch('Be')] },
-    { name: 'Size', display: 'buttons', values: [swatch('M'), swatch('L')] },
+    { name: 'Màu', label: 'Color', display: 'color', values: [swatch('Đỏ'), swatch('Be')] },
+    { name: 'Size', label: 'Size', display: 'buttons', values: [swatch('M'), swatch('L')] },
   ],
   variants: [
     variant(1, ['Đỏ', 'M'], 0),

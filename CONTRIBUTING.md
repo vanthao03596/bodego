@@ -355,13 +355,18 @@ another one on the website:
   says which one is missing, or isn't used any more. The website sends the language of the page as
   `Accept-Language`. Emails and payment links from staff are in the shop's.
 - The packing slip goes into the parcel, so `packing-slips.tsx` has its few words in both.
+- **What staff typed** is translated by them, under "Bản dịch" (`features/translations`). A product
+  has its own title and description in each language. The names of categories, collections, options,
+  specs and ways to deliver go by their words: "Đen" is translated once for all products, and a new
+  name after a rename has to be translated again. Something new that customers read needs a kind in
+  `api/internal/catalog/translation.go`, and `internal/storefront/translate.go` puts it on the page.
 
 For another language, start with the website: see Languages in `storefront/README.md`. Customers can
-read it from then on, except for what the API says. So that a shop and its staff can choose it too,
-translate `src/lib/text/en.json`, `api/internal/text/en.json` and the packing slip, and add its code
-where `'en'` is: `languages` in `src/lib/text/index.ts`, `text.go`, and each `enum:"vi,en"` in the
-API. The compiler and the tests find the rest. The names of products, categories and ways to deliver
-are what staff typed, in any language.
+read it from then on, except for products and what the API says. So that staff can translate the
+products, and that a shop and its staff can choose the language too, translate
+`src/lib/text/en.json`, `api/internal/text/en.json` and the packing slip, and add its code where
+`'en'` is: `languages` in `src/lib/text/index.ts`, `text.go`, and each `enum:"vi,en"` in the API. The
+compiler and the tests find the rest.
 
 ## Tests
 

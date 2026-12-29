@@ -243,7 +243,7 @@ function Filters({ facets, choices, onToggle }: FiltersProps) {
     <>
       {options.map((facet) => (
         <fieldset key={facet.name}>
-          <legend className="mb-2.5 font-semibold">{facet.name}</legend>
+          <legend className="mb-2.5 font-semibold">{facet.label}</legend>
           <FacetValues facet={facet} choices={choices} onToggle={onToggle} />
         </fieldset>
       ))}
@@ -258,11 +258,11 @@ function Filters({ facets, choices, onToggle }: FiltersProps) {
             <AccordionItem key={facet.name} value={facet.name}>
               <AccordionHeader aria-level={3}>
                 <AccordionTrigger className="min-h-13 text-base font-semibold">
-                  {facet.name}
+                  {facet.label}
                 </AccordionTrigger>
               </AccordionHeader>
               <AccordionPanel className="pb-4">
-                <div role="group" aria-label={facet.name}>
+                <div role="group" aria-label={facet.label}>
                   <FacetValues facet={facet} choices={choices} onToggle={onToggle} />
                 </div>
               </AccordionPanel>

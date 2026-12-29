@@ -7,6 +7,9 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 )
 
 // Language is an ISO 639-1 code.
@@ -25,6 +28,9 @@ var others = map[Language]map[string]string{English: read(english)}
 
 // Known says whether there are words in it.
 func (l Language) Known() bool { return l == Vietnamese || others[l] != nil }
+
+// Name is what the language calls itself, such as "Tiếng Việt".
+func (l Language) Name() string { return display.Self.Name(language.Make(string(l))) }
 
 func read(file []byte) (words map[string]string) {
 	if err := json.Unmarshal(file, &words); err != nil {

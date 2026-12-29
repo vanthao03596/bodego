@@ -716,6 +716,9 @@ func TestDemoShop(t *testing.T) {
 	if err := demo.Fill(t.Context(), app.pool, &store.Store{DB: app.pool}); err != demo.ErrNotEmpty { //nolint:errorlint // Returned as is.
 		t.Errorf("second time: %v", err)
 	}
+	if left := b.want(200, "GET", "/v1/translations?language=en", "").body; strings.Count(left, `"count":0}`) != 6 {
+		t.Errorf("the example shop isn't all in English: %s", left)
+	}
 	type summary struct {
 		Sales, Orders struct{ Current, Previous int64 }
 		Profit        *struct{ Current, Sales, UnknownCost int64 }

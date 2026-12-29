@@ -94,7 +94,7 @@ func Fill(ctx context.Context, pool *pgxpool.Pool, s *store.Store) error {
 		return ErrNotEmpty
 	}
 	d := &shop{Store: s, random: rand.New(rand.NewPCG(1, 2))} //nolint:gosec // Repeatable on purpose.
-	for _, step := range []func(context.Context) error{d.settings, d.templates, d.products, d.collections, d.customers, d.priceLists, d.discounts, d.orders, d.unfinished} {
+	for _, step := range []func(context.Context) error{d.settings, d.templates, d.products, d.collections, d.customers, d.priceLists, d.discounts, d.orders, d.unfinished, d.translate} {
 		if err := step(ctx); err != nil {
 			return err
 		}

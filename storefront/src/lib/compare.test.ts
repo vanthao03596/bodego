@@ -14,9 +14,16 @@ const product = (
   variants: [],
   categorySlug: null,
   options: Object.entries(options).map(([name, values]) => ({
-    name,
+    // Customers read the labels.
+    name: `${name} of the shop`,
+    label: name,
     display: 'buttons',
-    values: values.map((value) => ({ name: value, hex: null, hex2: null })),
+    values: values.map((value) => ({
+      name: `${value} of the shop`,
+      label: value,
+      hex: null,
+      hex2: null,
+    })),
   })),
   specs: Object.entries(specs).map(([name, group]) => ({
     name,

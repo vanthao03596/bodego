@@ -75,16 +75,21 @@ function ProductPage() {
           </Badge>
         }
         actions={
-          <DeleteButton
-            needs="products.delete"
-            name={product.title}
-            description={t(
-              'Đơn hàng vẫn giữ thông tin đã mua. Không thể hoàn tác thao tác này; nếu chỉ muốn ẩn, hãy lưu trữ sản phẩm.',
-            )}
-            mutation={productsResource.mutations.remove(product.id)}
-            queryKey={productQuery.queryKey}
-            leave={() => navigate({ to: '/products', ignoreBlocker: true })}
-          />
+          <>
+            <ButtonLink to="/translations/$productId" params={{ productId: product.id }}>
+              {t('Bản dịch')}
+            </ButtonLink>
+            <DeleteButton
+              needs="products.delete"
+              name={product.title}
+              description={t(
+                'Đơn hàng vẫn giữ thông tin đã mua. Không thể hoàn tác thao tác này; nếu chỉ muốn ẩn, hãy lưu trữ sản phẩm.',
+              )}
+              mutation={productsResource.mutations.remove(product.id)}
+              queryKey={productQuery.queryKey}
+              leave={() => navigate({ to: '/products', ignoreBlocker: true })}
+            />
+          </>
         }
       />
       <ProductForm

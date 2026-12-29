@@ -55,9 +55,10 @@ type Shop struct {
 
 // Swatch is a value of an option, with what it looks like if it's a color.
 type Swatch struct {
-	Name string  `json:"name"`
-	Hex  *string `json:"hex"`
-	Hex2 *string `json:"hex2" doc:"The other half of a two-colored one."`
+	Name  string  `json:"name" doc:"The same in every language: what variants and filters call it."`
+	Label string  `json:"label" doc:"In the language of the page."`
+	Hex   *string `json:"hex"`
+	Hex2  *string `json:"hex2" doc:"The other half of a two-colored one."`
 }
 
 // Card is a product in a list.
@@ -78,7 +79,8 @@ type Card struct {
 
 // Facet is an option or a spec to filter by.
 type Facet struct {
-	Name    string   `json:"name"`
+	Name    string   `json:"name" doc:"The same in every language."`
+	Label   string   `json:"label" doc:"In the language of the page."`
 	Spec    bool     `json:"spec" doc:"It describes the products, and isn't chosen when buying."`
 	Display string   `json:"display" enum:"buttons,color,boolean" doc:"The values of a boolean are yes and no, in every language."`
 	Values  []Swatch `json:"values" nullable:"false"`
@@ -102,7 +104,8 @@ type Image struct {
 
 // Option is something to choose, such as a size.
 type Option struct {
-	Name    string   `json:"name"`
+	Name    string   `json:"name" doc:"The same in every language."`
+	Label   string   `json:"label" doc:"In the language of the page."`
 	Display string   `json:"display" enum:"buttons,dropdown,color,image"`
 	Values  []Swatch `json:"values" nullable:"false"`
 }
@@ -110,7 +113,7 @@ type Option struct {
 // Variant is one combination of option values.
 type Variant struct {
 	ID             int64      `json:"id"`
-	OptionValues   []string   `json:"optionValues" nullable:"false"`
+	OptionValues   []string   `json:"optionValues" nullable:"false" doc:"Their names, in the order of options."`
 	Price          int64      `json:"price"`
 	CompareAtPrice *int64     `json:"compareAtPrice"`
 	ImageID        *uuid.UUID `json:"imageId"`
@@ -177,7 +180,7 @@ const available = `CASE WHEN i.tracked AND NOT v.oversell THEN
 // which takes far less work than looking them up for each product.
 const cards = `
 	SELECT p.id, p.handle, p.title, p.category_id, v.price, CASE WHEN v.compare_at > v.price THEN v.compare_at END AS compare_at_price, v.ranges, m.image_id, coalesce(m.alt, '') AS image_alt,
-	       (SELECT coalesce(json_agg(json_build_object('name', x.name, 'hex', k.hex, 'hex2', k.hex2) ORDER BY o.position, x.position, x.id), '[]')
+	       (SELECT coalesce(json_agg(json_build_object('name', x.name, 'label', x.name, 'hex', k.hex, 'hex2', k.hex2) ORDER BY o.position, x.position, x.id), '[]')
 	        FROM product_option o JOIN product_option_value x ON x.option_id = o.id JOIN color k ON color_key(k.name) = color_key(x.name)
 	        WHERE o.product_id = p.id AND o.display = 'color') AS colors,
 	       v.sold_out, b.publish_at AS since,
@@ -262,7 +265,23 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 		FROM (SELECT zone_id FROM shipping_zone_region WHERE country IN ($1, '*') AND city = '*' ORDER BY country = '*' LIMIT 1) z
 		JOIN shipping_method m ON m.zone_id = z.zone_id AND m.active
 		JOIN shipping_rate r ON r.method_id = m.id AND r.from_value = 0 AND r.price IS NOT NULL ORDER BY r.price, m.id`, out.Country)
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	names, err := s.translation(ctx)
+	if err != nil {
+		return out, err
+	}
+	for i := range out.Categories {
+		names.word("category", &out.Categories[i].Title)
+	}
+	for i := range out.Collections {
+		names.word("collection", &out.Collections[i].Title)
+	}
+	for i := range out.Deliveries {
+		names.word("delivery", &out.Deliveries[i].Name)
+	}
+	return out, names.apply(ctx)
 }
 
 func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
@@ -272,7 +291,12 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 		return out, err
 	}
 	var place int64
-	where := ` WHERE (@q = '' OR strpos(search_text(title), search_text(@q)) > 0)`
+	names, err := s.translation(ctx)
+	if err != nil {
+		return out, err
+	}
+	where := ` WHERE (@q = '' OR strpos(search_text(title), search_text(@q)) > 0 OR EXISTS (
+		SELECT 1 FROM product_translation x WHERE x.product_id = t.id AND x.language = @language AND strpos(search_text(x.title), search_text(@q)) > 0))`
 	switch {
 	case in.Category != "":
 		err = s.pool.QueryRow(ctx, `SELECT c.id, c.name FROM category c WHERE `+slug+` = $1 ORDER BY c.id LIMIT 1`, in.Category).Scan(&place, &out.Title)
@@ -284,20 +308,26 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	if err != nil {
 		return out, err
 	}
-	names, values := []string{}, []string{}
+	switch {
+	case in.Category != "":
+		names.word("category", &out.Title)
+	case in.Collection != "":
+		names.word("collection", &out.Title)
+	}
+	options, values := []string{}, []string{}
 	for _, chosen := range in.Values {
 		if name, value, ok := strings.Cut(chosen, ":"); ok {
-			names, values = append(names, name), append(values, value)
+			options, values = append(options, name), append(values, value)
 		}
 	}
 	args := pgx.NamedArgs{
-		"channel": m.channel, "currency": m.currency, "q": strings.TrimSpace(in.Q), "place": place, "names": names, "values": values,
+		"channel": m.channel, "currency": m.currency, "q": strings.TrimSpace(in.Q), "language": text.Asked(ctx), "place": place, "names": options, "values": values,
 		"limit": in.PageSize, "offset": (in.Page - 1) * in.PageSize,
 	}
 	all := `WITH card AS (SELECT * FROM (` + cards + `) t` + where + `)`
 	if out.Facets, err = rest.Rows[Facet](ctx, s.pool, all+`
-		SELECT name, bool_and(spec) AS spec, CASE WHEN bool_or(display = 'color') THEN 'color' WHEN count(yes) > 0 THEN 'boolean' ELSE 'buttons' END AS display,
-		       json_agg(json_build_object('name', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values, count(*) > 1 OR bool_or(yes) IS TRUE AS useful
+		SELECT name, name AS label, bool_and(spec) AS spec, CASE WHEN bool_or(display = 'color') THEN 'color' WHEN count(yes) > 0 THEN 'boolean' ELSE 'buttons' END AS display,
+		       json_agg(json_build_object('name', value, 'label', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values, count(*) > 1 OR bool_or(yes) IS TRUE AS useful
 		FROM (SELECT name, value, avg(rank) AS rank,
 		             -- 29, 30, 31 come from fewer products than S, M, L and would end up between them.
 		             CASE WHEN value ~ '^[0-9]{1,6}$' THEN value::int ELSE 0 END AS size, min(position) AS position, max(display) FILTER (WHERE display = 'color') AS display, min(hex) AS hex, min(hex2) AS hex2, bool_and(spec) AS spec, bool_or(yes) AS yes
@@ -327,7 +357,21 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	}
 	out.PageCount = (out.Total + in.PageSize - 1) / in.PageSize
 	out.Items, err = rest.Rows[Card](ctx, s.pool, all+` SELECT `+cardColumns+from+` ORDER BY `+sorts[in.Sort]+` LIMIT @limit OFFSET @offset`, args)
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	for i := range out.Facets {
+		facet, kind := &out.Facets[i], "option"
+		if facet.Spec {
+			kind = "spec"
+		}
+		names.word(kind, &facet.Label)
+		if facet.Display != "boolean" {
+			names.swatches(kind, facet.Values)
+		}
+	}
+	names.cards(out.Items)
+	return out, names.apply(ctx)
 }
 
 func (s *service) product(ctx context.Context, handle string) (Product, error) {
@@ -339,8 +383,8 @@ func (s *service) product(ctx context.Context, handle string) (Product, error) {
 	out, err := rest.Row[Product](ctx, s.pool, `
 		SELECT p.id, p.handle, p.title, p.description, c.name AS category, `+slug+` AS category_slug,
 		  (SELECT coalesce(json_agg(json_build_object('id', image_id, 'alt', alt) ORDER BY position), '[]') FROM product_image WHERE product_id = p.id) AS images,
-		  (SELECT coalesce(json_agg(json_build_object('name', o.name, 'display', o.display, 'values', (
-		     SELECT json_agg(json_build_object('name', x.name, 'hex', k.hex, 'hex2', k.hex2) ORDER BY x.position, x.id)
+		  (SELECT coalesce(json_agg(json_build_object('name', o.name, 'label', o.name, 'display', o.display, 'values', (
+		     SELECT json_agg(json_build_object('name', x.name, 'label', x.name, 'hex', k.hex, 'hex2', k.hex2) ORDER BY x.position, x.id)
 		     FROM product_option_value x LEFT JOIN color k ON o.display = 'color' AND color_key(k.name) = color_key(x.name) WHERE x.option_id = o.id)) ORDER BY o.position, o.id), '[]')
 		   FROM product_option o WHERE o.product_id = p.id) AS options,
 		  (SELECT json_agg(json_build_object('id', v.id, 'price', v.price, 'compareAtPrice', CASE WHEN v.compare_at_price > v.price THEN v.compare_at_price END,
@@ -362,5 +406,13 @@ func (s *service) product(ctx context.Context, handle string) (Product, error) {
 		  SELECT *, row_number() OVER (PARTITION BY category_id ORDER BY sold DESC, id) AS place FROM (`+cards+`) t
 		  WHERE NOT sold_out AND id <> @id AND category_id IS DISTINCT FROM (SELECT category_id FROM product WHERE id = @id)) t
 		ORDER BY place, sold DESC, id LIMIT 4`, args)
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	names, err := s.translation(ctx)
+	if err != nil {
+		return out, err
+	}
+	names.whole(&out)
+	return out, names.apply(ctx)
 }

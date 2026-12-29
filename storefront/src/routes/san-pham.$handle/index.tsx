@@ -97,7 +97,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
       const group = options.current?.children[missing]
       group?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       group?.querySelector<HTMLElement>('[role="radio"], button')?.focus({ preventScroll: true })
-      setProblem(m.product_choose_first({ option: withinSentence(product.options[missing].name) }))
+      setProblem(m.product_choose_first({ option: withinSentence(product.options[missing].label) }))
       return
     }
     const refusal = await add(variant.id, 1)
@@ -109,7 +109,7 @@ function Details({ product, asked }: { product: Product; asked?: number }) {
   const label = soldOut
     ? m.sold_out()
     : missing >= 0
-      ? m.product_choose({ option: withinSentence(product.options[missing].name) })
+      ? m.product_choose({ option: withinSentence(product.options[missing].label) })
       : m.product_add()
   const buyButton = (className: string) => (
     <Button onClick={buy} disabled={soldOut} className={className}>
@@ -322,7 +322,12 @@ function structuredData(product: Product, url: string, shop: Shop) {
     image: url ? product.images.map((image) => `${url}/images/${image.id}`) : undefined,
     offers: product.variants.map((variant) => ({
       '@type': 'Offer',
-      name: variant.optionValues.join(' / ') || undefined,
+      name:
+        variant.optionValues
+          .map(
+            (own, index) => product.options[index].values.find(({ name }) => name === own)?.label,
+          )
+          .join(' / ') || undefined,
       price: moneyOf(shop).plainMoney(variant.price),
       priceCurrency: shop.currency,
       availability: `https://schema.org/${variant.available === 0 ? 'OutOfStock' : 'InStock'}`,

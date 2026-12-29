@@ -210,6 +210,12 @@ export const ColorsIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const TranslationsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M3 6h11M8.5 3.5V6M12 6c-1 4-4 7.500-8 9M6 9c1 2.500 3 4.500 5.500 5.500M12 20.500l4.500-10 4.500 10M13.500 17h6" />
+  </Icon>
+)
+
 export const SpecsIcon = (props: IconProps) => (
   <Icon {...props}>
     <rect x="3" y="4" width="18" height="16" rx="2" />
