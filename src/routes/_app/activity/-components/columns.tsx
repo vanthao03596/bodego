@@ -4,8 +4,8 @@ import { createdColumn } from '../../../../components/list'
 import type { ListColumn } from '../../../../components/list'
 import { changeText, describeAction } from '../../../../features/activity/model'
 import type { Activity } from '../../../../features/activity/model'
-import { formatCount, formatDateTime } from '../../../../lib/format'
-import { t } from '../../../../lib/text'
+import { counted, formatDateTime } from '../../../../lib/format'
+import { m } from '../../../../lib/text'
 
 /** As many as fit without making the row a page of its own. */
 const SHOWN = 5
@@ -13,16 +13,16 @@ const SHOWN = 5
 function details(entry: Activity) {
   const { changes = [], more = 0, rows } = entry.details
   return [
-    ...(rows === undefined ? [] : [t('{count} dòng', { count: formatCount(rows) })]),
+    ...(rows === undefined ? [] : [m.activity_rows({ count: counted(rows) })]),
     ...changes.map((change) => changeText(entry, change)),
-    ...(more > 0 ? [t('và {count} thay đổi khác', { count: formatCount(more) })] : []),
+    ...(more > 0 ? [m.activity_and_more_changes({ count: counted(more) })] : []),
   ]
 }
 
 export const columns: Array<ListColumn<Activity, 'createdAt'>> = [
   {
     id: 'what',
-    header: t('Việc đã làm'),
+    header: m.activity_what_was_done(),
     className: 'min-w-56',
     value: (row) => `${describeAction(row)} ${row.title}`.trim(),
     cell: (row) => (
@@ -34,19 +34,19 @@ export const columns: Array<ListColumn<Activity, 'createdAt'>> = [
   {
     id: 'details',
     phone: 'plain',
-    header: t('Chi tiết'),
+    header: m.details(),
     className: 'text-muted-foreground',
     value: (row) => details(row).join('; '),
     cell: (row) => <Details lines={details(row)} />,
   },
   {
     id: 'actor',
-    header: t('Nhân viên // one'),
+    header: m.staff_member(),
     className: 'whitespace-nowrap',
     value: ({ actor }) => actor,
     cell: ({ actor }) => actor,
   },
-  createdColumn(t('Lúc'), { cell: ({ createdAt }) => formatDateTime(createdAt) }),
+  createdColumn(m.when(), { cell: ({ createdAt }) => formatDateTime(createdAt) }),
 ]
 
 function Details({ lines }: { lines: ReadonlyArray<string> }) {
@@ -65,7 +65,7 @@ function Details({ lines }: { lines: ReadonlyArray<string> }) {
       {list(lines.slice(0, SHOWN))}
       <details className="mt-0.5">
         <summary className="cursor-pointer text-link">
-          {t('Xem thêm {count} thay đổi', { count: formatCount(lines.length - SHOWN) })}
+          {m.activity_show_more_changes({ count: counted(lines.length - SHOWN) })}
         </summary>
         {list(lines.slice(SHOWN))}
       </details>

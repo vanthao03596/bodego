@@ -11,7 +11,7 @@ import type { Options } from '../../../../features/products/variants'
 import { formatMoney, parseMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
 import type { FormControl } from './variant-table'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 /** What a customer would choose from, to try out. Nothing chosen here is saved. */
 export function CustomerPreview({
@@ -45,7 +45,7 @@ export function CustomerPreview({
       className="grid content-start gap-3 rounded-md border border-border bg-canvas p-3"
     >
       <h3 id={id} className="text-xs font-medium text-muted-foreground">
-        {t('Khách sẽ thấy')}
+        {m.products_customers_will_see()}
       </h3>
       <div className="flex items-center gap-3">
         {image ? (
@@ -58,12 +58,12 @@ export function CustomerPreview({
           <span className="size-16 shrink-0 rounded-md bg-muted" />
         )}
         <div className="min-w-0 text-sm">
-          <p className="truncate font-medium">{title || t('Sản phẩm // one')}</p>
+          <p className="truncate font-medium">{title || m.product()}</p>
           <p role="status" className="text-muted-foreground">
             {!variant
-              ? t('Không bán loại này')
+              ? m.products_doesnt_sell_this_one()
               : Number.isNaN(price)
-                ? t('Chưa có giá')
+                ? m.products_no_price_yet()
                 : formatMoney(price)}
           </p>
         </div>
@@ -119,7 +119,7 @@ function Choice({
         label={name}
         options={values.map((one) => ({
           value: one,
-          label: sold(one) ? one : t('{name} (không bán)', { name: one }),
+          label: sold(one) ? one : m.products_not_sold({ name: one }),
         }))}
         value={value}
         onValueChange={onValueChange}
@@ -148,7 +148,7 @@ function Choice({
             <Radio
               key={one}
               value={one}
-              aria-label={missing ? t('{name}, không bán', { name: one }) : one}
+              aria-label={missing ? m.products_name_not_sold({ name: one }) : one}
               title={one}
               className={cn(
                 radio,

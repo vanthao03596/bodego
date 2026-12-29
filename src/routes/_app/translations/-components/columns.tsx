@@ -7,12 +7,12 @@ import {
   translationStateTones,
 } from '../../../../features/translations/api'
 import type { TranslatedProduct } from '../../../../features/translations/api'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<TranslatedProduct, 'title'>> = [
   {
     id: 'title',
-    header: t('Sản phẩm // one'),
+    header: m.product(),
     value: ({ title }) => title,
     cell: (product) => (
       <span className="flex items-center gap-3">
@@ -29,14 +29,14 @@ export const columns: Array<ListColumn<TranslatedProduct, 'title'>> = [
   },
   {
     id: 'translatedTitle',
-    header: t('Tên đã dịch'),
+    header: m.translated_name(),
     value: ({ translatedTitle }) => translatedTitle,
     cell: ({ translatedTitle }) => translatedTitle,
   },
   {
     id: 'state',
     phone: 'plain',
-    header: t('Trạng thái'),
+    header: m.status(),
     value: ({ state }) => translationStateLabels[state],
     cell: ({ state }) => (
       <Badge tone={translationStateTones[state]}>{translationStateLabels[state]}</Badge>

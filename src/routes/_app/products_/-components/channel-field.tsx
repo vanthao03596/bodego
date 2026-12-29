@@ -8,7 +8,7 @@ import { CheckboxField } from '../../../../components/form-fields'
 import type { Channel } from '../../../../features/channels/api'
 import type { ProductForm } from '../../../../features/products/model'
 import { halfDate } from '../../../../lib/date-text'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 type Channels = ProductForm['channels']
 
@@ -31,10 +31,10 @@ export function ChannelField({
   const [scheduling, setScheduling] = useState<Array<number>>([])
   const scheduled = (id: number, publishAt: string) => publishAt !== '' || scheduling.includes(id)
   return (
-    <div role="group" aria-label={t('Kênh bán hàng')} className="grid gap-2">
-      <p className="text-[0.8125rem] font-medium">{t('Kênh bán hàng')}</p>
+    <div role="group" aria-label={m.sales_channels()} className="grid gap-2">
+      <p className="text-[0.8125rem] font-medium">{m.sales_channels()}</p>
       {channels.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t('Chưa có kênh nào.')}</p>
+        <p className="text-sm text-muted-foreground">{m.products_no_channels_yet()}</p>
       )}
       {channels.map(({ id, name }) => {
         const chosen = value.find(({ channelId }) => channelId === id)
@@ -59,19 +59,19 @@ export function ChannelField({
                   variant="ghost"
                   size="sm"
                   className="flush-l"
-                  aria-label={t('Hẹn ngày bán trên {name}', { name })}
+                  aria-label={m.products_set_start_date_on({ name })}
                   onClick={() => setScheduling([...scheduling, id])}
                 >
-                  {t('Hẹn ngày bán')}
+                  {m.products_set_start_date()}
                 </Button>
               </div>
             )}
             {chosen && scheduled(id, chosen.publishAt) && (
               <DateField
-                label={t('Bán trên {name} từ', { name })}
+                label={m.products_for_sale_on_from({ name })}
                 pickedTime="00:00"
                 className="mt-1.5 mb-2 ml-6"
-                hint={chosen.publishAt ? undefined : t('Để trống: bán ngay.')}
+                hint={chosen.publishAt ? undefined : m.products_leave_empty()}
                 error={errors?.[value.indexOf(chosen)]?.publishAt?.message}
                 ref={chosen.publishAt === halfDate ? ref : undefined}
                 value={chosen.publishAt}

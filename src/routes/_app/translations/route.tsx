@@ -16,7 +16,7 @@ import {
 } from '../../../features/translations/api'
 import { LanguageLinks } from '../../../features/translations/language-links'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { languages, t } from '../../../lib/text'
+import { languages, m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: ['title'],
@@ -33,7 +33,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/translations')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, kind: 'product' })] },
-  head: () => ({ meta: [{ title: pageTitle(t('Bản dịch')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.translations()) }] }),
   component: TranslationsLayout,
 })
 
@@ -44,16 +44,15 @@ function TranslationsLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Bản dịch')}
-        description={t(
-          'Những gì khách đọc trên trang bán hàng {language}. Chỗ nào chưa dịch thì khách thấy bản gốc.',
-          { language: languageInText(into) },
-        )}
+        title={m.translations()}
+        description={m.translations_what_customers_read_on_website({
+          language: languageInText(into),
+        })}
         actions={otherLanguages().length > 1 && <LanguageLinks />}
       />
       <ListToolbar
         tabs={{
-          label: t('Cần dịch gì'),
+          label: m.translations_what_to_translate(),
           views: translationKinds.map((one) => ({
             label: translationKindLabels[one],
             search: { kind: one, language },
@@ -63,16 +62,16 @@ function TranslationsLayout() {
           })),
         }}
         view={{ kind, language }}
-        placeholder={t('Tên')}
+        placeholder={m.name()}
         filters={[todo]}
       >
         <SelectFilter
-          label={t('Trạng thái')}
+          label={m.status()}
           param="todo"
           options={['yes']}
           labels={{ yes: translationStateLabels.missing }}
           value={todo}
-          emptyLabel={t('Tất cả')}
+          emptyLabel={m.all()}
         />
       </ListToolbar>
       <Outlet />

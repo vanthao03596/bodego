@@ -11,13 +11,13 @@ import { discountsResource } from '../../../features/discounts/api'
 import { blankDiscount } from '../../../features/discounts/model'
 import { DiscountForm } from './-components/discount-form'
 import { loadQuery } from '../../../lib/route-loading'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/discounts_/new')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allGroupsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Thêm khuyến mãi'), t('Khuyến mãi')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.discounts_add_discount(), m.discounts()) }] }),
   pendingComponent: RecordPending,
   component: NewDiscountPage,
 })
@@ -33,18 +33,18 @@ function NewDiscountPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/discounts">{t('Tất cả khuyến mãi')}</BackLink>}
-        title={t('Thêm khuyến mãi')}
+        back={<BackLink to="/discounts">{m.discounts_all_discounts()}</BackLink>}
+        title={m.discounts_add_discount()}
       />
       <DiscountForm
         values={blank}
-        submitLabel={t('Tạo khuyến mãi')}
+        submitLabel={m.discounts_create_discount()}
         saving={saving}
         error={create.error}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (saved) => {
-              toast.success(t('Đã tạo {name}.', { name: saved.title }))
+              toast.success(m.created_name({ name: saved.title }))
               await navigate({
                 to: '/discounts/$discountId',
                 params: { discountId: saved.id },

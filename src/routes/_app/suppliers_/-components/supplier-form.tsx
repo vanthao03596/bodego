@@ -14,7 +14,7 @@ import type {
 import { useCan } from '../../../../lib/auth/auth'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import type { RecordFormProps } from '../../../../lib/use-zod-form'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export function SupplierForm({
   values,
@@ -39,22 +39,22 @@ export function SupplierForm({
         disabled={saving || !canEdit}
         className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
       >
-        <FormSection title={t('Liên hệ')}>
+        <FormSection title={m.contact()}>
           <TextField
-            label={t('Tên')}
+            label={m.name()}
             autoComplete="off"
             error={errors.name?.message}
             {...register('name')}
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
-              label={t('Người liên hệ')}
+              label={m.contact_person()}
               autoComplete="off"
               error={errors.contactName?.message}
               {...register('contactName')}
             />
             <TextField
-              label={t('Số điện thoại')}
+              label={m.phone_number()}
               type="tel"
               autoComplete="off"
               error={errors.phone?.message}
@@ -69,24 +69,24 @@ export function SupplierForm({
             {...register('email')}
           />
           <TextField
-            label={t('Địa chỉ')}
+            label={m.address()}
             autoComplete="off"
             error={errors.address?.message}
             {...register('address')}
           />
         </FormSection>
-        <FormSection title={t('Mua hàng')}>
+        <FormSection title={m.suppliers_buying()}>
           <FormSelectField
-            label={t('Hạn thanh toán')}
-            hint={t('Điền sẵn vào đơn nhập mới.')}
+            label={m.payment_terms()}
+            hint={m.suppliers_filled_in_on_new_purchase()}
             control={control}
             name="paymentTerms"
             options={paymentTermsOptions}
           />
-          <TextareaField label={t('Ghi chú')} error={errors.note?.message} {...register('note')} />
+          <TextareaField label={m.note()} error={errors.note?.message} {...register('note')} />
           <FormCheckboxField
-            label={t('Đang dùng')}
-            hint={t('Bỏ chọn để không còn hiện khi tạo đơn nhập mới.')}
+            label={m.active()}
+            hint={m.suppliers_turn_this_off_to_hide()}
             control={control}
             name="active"
           />

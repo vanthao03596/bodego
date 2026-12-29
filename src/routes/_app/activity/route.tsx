@@ -15,7 +15,7 @@ import { usersResource } from '../../../features/users/api'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: ['createdAt'],
@@ -36,7 +36,7 @@ export const Route = createFileRoute('/_app/activity')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
   loader: ({ context }) => deferQuery(context.queryClient, staffQuery),
-  head: () => ({ meta: [{ title: pageTitle(t('Nhật ký')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.activity_log()) }] }),
   component: ActivityLayout,
 })
 
@@ -45,42 +45,37 @@ function ActivityLayout() {
   const { data: staff } = useQuery(staffQuery)
   return (
     <div className="space-y-page">
-      <PageHeader
-        title={t('Nhật ký')}
-        description={t(
-          'Ai đã thêm, sửa, xóa hay xuất file. Lịch sử của đơn hàng và tồn kho nằm ở trang của từng đơn, từng sản phẩm trong kho.',
-        )}
-      />
+      <PageHeader title={m.activity_log()} description={m.activity_who_added_changed_deleted()} />
       <ListToolbar
         list="activity"
         columns={columns}
-        placeholder={t('Tên sản phẩm, khách, vai trò...')}
+        placeholder={m.activity_product_customer_role()}
         filters={[actorId, action, subject, from ?? to]}
       >
         <RecordFilter
-          label={t('Nhân viên // one')}
-          emptyLabel={t('Mọi nhân viên')}
+          label={m.staff_member()}
+          emptyLabel={m.activity_all_staff()}
           param="actorId"
           options={staff?.items ?? []}
           value={actorId}
         />
         <SelectFilter
-          label={t('Việc')}
-          emptyLabel={t('Mọi việc')}
+          label={m.activity_action()}
+          emptyLabel={m.activity_all_actions()}
           param="action"
           options={activityActions}
           labels={activityActionLabels}
           value={action}
         />
         <SelectFilter
-          label={t('Ở đâu')}
-          emptyLabel={t('Mọi mục')}
+          label={m.activity_where()}
+          emptyLabel={m.activity_everywhere()}
           param="subject"
           options={activitySubjects}
           labels={activitySubjectLabels}
           value={subject}
         />
-        <DateRangeFilter label={t('Ngày')} from={from} to={to} />
+        <DateRangeFilter label={m.date()} from={from} to={to} />
       </ListToolbar>
       <Outlet />
     </div>

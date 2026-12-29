@@ -7,7 +7,7 @@ import { toast } from '../../../../components/toaster'
 import { Spinner } from '../../../../components/ui'
 import { cn } from '../../../../lib/utils'
 import type { ImageUpload } from './use-image-uploads'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const MAX_IMAGES = 30
 
@@ -39,17 +39,14 @@ export function ImageDropzone({
       onReject={(rejected) => {
         if (rejected.some(({ reasons }) => reasons.includes('too-many-files')))
           toast.error(
-            multiple
-              ? t('Mỗi sản phẩm có tối đa {max} ảnh.', { max: MAX_IMAGES })
-              : t('Chỉ thêm được từng ảnh một.'),
+            multiple ? m.products_can_have_up({ max: MAX_IMAGES }) : m.products_only_one_image(),
           )
         for (const { file, reasons } of rejected)
-          if (reasons.includes('file-type'))
-            toast.error(t('{name} không phải là ảnh.', { name: file.name }))
+          if (reasons.includes('file-type')) toast.error(m.products_isnt_image({ name: file.name }))
       }}
       onValueChange={(files) => onFiles(files)}
       announcement={({ added }) =>
-        added.length > 0 ? t('Đang tải lên {count} ảnh.', { count: added.length }) : null
+        added.length > 0 ? m.products_uploading_images({ count: added.length }) : null
       }
       className="max-w-none"
     >
@@ -114,18 +111,18 @@ export function UploadTile({
               <span className="sr-only">{file.name}: </span>
               {error}
             </p>
-            <Button aria-label={t('Thử lại {name}', { name: file.name })} onClick={onRetry}>
-              {t('Thử lại')}
+            <Button aria-label={m.products_try_again({ name: file.name })} onClick={onRetry}>
+              {m.try_again()}
             </Button>
           </>
         ) : (
-          <span>{state === 'uploading' ? t('Đang tải lên') : t('Đang chờ')}</span>
+          <span>{state === 'uploading' ? m.products_uploading() : m.products_waiting()}</span>
         )}
         {state !== 'uploading' && (
           <Button
             variant="ghost"
             size="sm"
-            aria-label={t('Bỏ {name}', { name: file.name })}
+            aria-label={m.remove_name({ name: file.name })}
             onClick={onDismiss}
             className="absolute top-1 right-1"
           >

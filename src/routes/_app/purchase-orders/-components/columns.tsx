@@ -9,15 +9,15 @@ import {
 import type { PurchaseRow, PurchaseSortKey } from '../../../../features/purchase-orders/model'
 import { formatCount, formatDayLong, fromLocalInput } from '../../../../lib/format'
 import { amountCell, formatMoney } from '../../../../lib/money'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<PurchaseRow, PurchaseSortKey>> = [
   {
     id: 'name',
-    header: t('Đơn nhập'),
+    header: m.purchase_order(),
     value: {
-      [t('Đơn nhập')]: ({ name }) => name,
-      [t('Mã tham chiếu')]: ({ reference }) => reference,
+      [m.purchase_order()]: ({ name }) => name,
+      [m.reference()]: ({ reference }) => reference,
     },
     cell: ({ id, name, reference }) => (
       <>
@@ -31,16 +31,16 @@ export const columns: Array<ListColumn<PurchaseRow, PurchaseSortKey>> = [
   {
     id: 'supplier',
     phone: 'plain',
-    header: t('Nhà cung cấp // one'),
+    header: m.supplier(),
     sortKey: 'supplier',
     value: ({ supplier }) => supplier,
     cell: ({ supplier }) => supplier,
   },
-  { id: 'to', header: t('Nhập về'), value: ({ to }) => to, cell: ({ to }) => to },
+  { id: 'to', header: m.deliver_to(), value: ({ to }) => to, cell: ({ to }) => to },
   {
     id: 'status',
     phone: 'aside',
-    header: t('Trạng thái'),
+    header: m.status(),
     value: ({ status }) => purchaseStatusLabels[status],
     cell: ({ status }) => (
       <Badge tone={purchaseStatusTones[status]}>{purchaseStatusLabels[status]}</Badge>
@@ -48,17 +48,17 @@ export const columns: Array<ListColumn<PurchaseRow, PurchaseSortKey>> = [
   },
   {
     id: 'received',
-    header: t('Đã nhận'),
+    header: m.received(),
     align: 'right',
     value: {
-      [t('Đã nhận')]: ({ received }) => received,
-      [t('Đã đặt')]: ({ quantity }) => quantity,
+      [m.received()]: ({ received }) => received,
+      [m.ordered()]: ({ quantity }) => quantity,
     },
     cell: ({ received, quantity }) => `${formatCount(received)}/${formatCount(quantity)}`,
   },
   {
     id: 'total',
-    header: t('Tổng cộng'),
+    header: m.total(),
     sortKey: 'total',
     sortFirst: 'desc',
     align: 'right',
@@ -67,11 +67,11 @@ export const columns: Array<ListColumn<PurchaseRow, PurchaseSortKey>> = [
   },
   {
     id: 'expectedOn',
-    header: t('Dự kiến'),
+    header: m.expected(),
     sortKey: 'expectedOn',
     className: 'whitespace-nowrap',
     value: ({ expectedOn }) => expectedOn && fromLocalInput(expectedOn),
     cell: ({ expectedOn }) => expectedOn && formatDayLong(expectedOn),
   },
-  createdColumn(t('Ngày tạo')),
+  createdColumn(m.created()),
 ]

@@ -1,15 +1,15 @@
 import { RowLink } from '../../../../components/links'
 import { variantName } from '../../../../features/products/model'
-import { formatCount } from '../../../../lib/format'
+import { counted, formatCount } from '../../../../lib/format'
 import { daysLeft } from '../../../../features/inventory/model'
 import type { InventorySortKey, StockRow } from '../../../../features/inventory/model'
 import type { ListColumn } from '../../../../components/list'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
   {
     id: 'product',
-    header: t('Sản phẩm // one'),
+    header: m.product(),
     sortKey: 'product',
     value: (item) => variantName(item.productTitle, item.variantTitle),
     cell: (item) => (
@@ -28,7 +28,7 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
   },
   {
     id: 'available',
-    header: t('Có thể bán'),
+    header: m.available(),
     sortKey: 'available',
     align: 'right',
     value: ({ available }) => available,
@@ -40,24 +40,24 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
   },
   {
     id: 'daysLeft',
-    header: t('Đủ bán'),
+    header: m.lasts(),
     align: 'right',
     value: daysLeft,
     cell: (item) => {
       const days = daysLeft(item)
-      return days === null ? '–' : t('{count} ngày', { count: formatCount(days) })
+      return days === null ? '–' : m.days({ count: counted(days) })
     },
   },
   {
     id: 'committed',
-    header: t('Chờ giao'),
+    header: m.to_ship(),
     align: 'right',
     value: ({ committed }) => committed,
     cell: (item) => formatCount(item.committed),
   },
   {
     id: 'onHand',
-    header: t('Tồn thực tế'),
+    header: m.in_stock(),
     sortKey: 'onHand',
     sortFirst: 'desc',
     align: 'right',
@@ -66,7 +66,7 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
   },
   {
     id: 'incoming',
-    header: t('Sắp về'),
+    header: m.incoming(),
     align: 'right',
     value: ({ incoming }) => incoming,
     cell: (item) => formatCount(item.incoming),

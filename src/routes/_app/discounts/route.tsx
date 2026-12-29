@@ -16,7 +16,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { discountsResource } from '../../../features/discounts/api'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: discountSortKeys,
@@ -31,7 +31,7 @@ const search = createListSearch({
 export const Route = createFileRoute('/_app/discounts')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, status: [] })] },
-  head: () => ({ meta: [{ title: pageTitle(t('Khuyến mãi')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.discounts()) }] }),
   component: DiscountsLayout,
 })
 
@@ -41,26 +41,26 @@ function DiscountsLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Khuyến mãi')}
-        actions={canEdit && <AddLink to="/discounts/new">{t('Thêm khuyến mãi')}</AddLink>}
+        title={m.discounts()}
+        actions={canEdit && <AddLink to="/discounts/new">{m.discounts_add_discount()}</AddLink>}
       />
       <ListToolbar
         list="discounts"
         columns={columns}
-        file={{ name: t('khuyen-mai'), rows: discountsResource.api.export }}
-        placeholder={t('Tên hoặc mã')}
+        file={{ name: m.filename_discounts(), rows: discountsResource.api.export }}
+        placeholder={m.discounts_name_or_code()}
         filters={[status, method]}
       >
         <SelectFilter
-          label={t('Cách áp dụng')}
-          emptyLabel={t('Mọi cách áp dụng')}
+          label={m.how_its_applied()}
+          emptyLabel={m.discounts_code_or_automatic()}
           param="method"
           options={discountMethods}
           labels={discountMethodLabels}
           value={method}
         />
         <FilterChips
-          label={t('Trạng thái')}
+          label={m.status()}
           param="status"
           options={discountStatuses}
           labels={discountStatusLabels}

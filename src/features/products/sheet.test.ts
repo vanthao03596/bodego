@@ -3,15 +3,12 @@ import { afterEach, expect, it } from 'vitest'
 
 import { readXlsx } from '../../lib/read-xlsx'
 import { applyRegion, shopRegion } from '../../lib/region'
-import { everyLanguage } from '../../lib/text'
 import { makeProductSheet, readProductSheet } from './sheet'
 
 const vietnam = shopRegion().region
 afterEach(() => applyRegion(vietnam))
 
 const sheet = (number: number) => `xl/worksheets/sheet${number}.xml`
-
-const written = await everyLanguage()
 
 it('makes an empty file, whose example can be read back', async () => {
   const blob = makeProductSheet(['Áo', 'Túi & ví'], ['unitCost'])
@@ -23,11 +20,11 @@ it('makes an empty file, whose example can be read back', async () => {
   expect(first).toContain(
     `sqref="B2:B5001"><formula1>'Giá trị để chọn'!$A$2:$A$3</formula1></dataValidation>`,
   )
-  expect(() => readProductSheet(readXlsx(file), [], written)).toThrow(/chưa có sản phẩm nào/)
+  expect(() => readProductSheet(readXlsx(file), [])).toThrow(/chưa có sản phẩm nào/)
 
   const filled = readXlsx(zipSync({ ...files, [sheet(1)]: files[sheet(2)] }))
   expect(filled[0]).not.toContain('Giá vốn')
-  const { rows, ignored } = readProductSheet(filled, ['unitCost'], written)
+  const { rows, ignored } = readProductSheet(filled, ['unitCost'])
   expect(ignored).toEqual([])
   expect(rows).toHaveLength(5)
   expect(rows[1]).toEqual({
@@ -51,7 +48,6 @@ it('has amounts with cents where the shop does', async () => {
   const { rows } = readProductSheet(
     readXlsx(zipSync({ ...files, [sheet(1)]: files[sheet(2)] })),
     [],
-    written,
   )
   expect(rows[4]).toMatchObject({ title: 'Túi vải bố', price: '1500', unitCost: '600' })
   const read = (price: string | number) =>
@@ -61,7 +57,6 @@ it('has amounts with cents where the shop does', async () => {
         ['Tee', price],
       ],
       [],
-      written,
     ).rows[0].price
   expect([19.95, 1234.5, '19.95', '19,95', '1.234,50 €', '1,234.50'].map(read)).toEqual([
     '1995',
@@ -79,7 +74,7 @@ it('has amounts with cents where the shop does', async () => {
 
 it('takes amounts as people write them, and says which columns it leaves out', () => {
   const read = (...rows: Parameters<typeof readProductSheet>[0]) =>
-    readProductSheet(rows, ['unitCost'], written)
+    readProductSheet(rows, ['unitCost'])
   const { rows, ignored } = read(
     [' tên  sản PHẨM *', 'Giá', 'Tồn kho', 'Cân nặng (g)', 'SKU', 'Giá vốn', 'Ghi chú'],
     ['Áo', '199.000 đ', '1.200', '180 g', 8934567890123, 5, 'x'],

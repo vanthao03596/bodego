@@ -20,10 +20,10 @@ import type { BuyerRow } from '../../../features/reports/model'
 import { stepName, subjectHeaders } from '../../../features/reports/subjects'
 import { UnitSegments } from '../../../features/reports/unit-segments'
 import { usePermissions } from '../../../lib/auth/auth'
-import { formatCount, formatDayShort, formatShare } from '../../../lib/format'
+import { counted, formatDayShort, formatShare } from '../../../lib/format'
 import { formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const LIST = 'report-customers'
 const { range, from, to, channelId } = periodSearch
@@ -45,7 +45,7 @@ export const Route = createFileRoute('/_app/reports/customers')({
     deferQuery(queryClient, allChannelsQuery)
     await loadQuery(queryClient, buyerReport.query(query))
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Khách mới và quay lại')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.new_and_returning_customers()) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: CustomersReportPage,
 })
@@ -61,8 +61,7 @@ function CustomersReportPage() {
   const can = usePermissions()
   const canExport = useCanExport()
 
-  const name = (row: BuyerRow) =>
-    row.id === TOTAL ? t('Tổng cộng') : stepName(by, row.from, row.to)
+  const name = (row: BuyerRow) => (row.id === TOTAL ? m.total() : stepName(by, row.from, row.to))
   const ordersOf = (row: BuyerRow) =>
     row.buyers + row.otherOrders > 0 && can('orders.view')
       ? ({
@@ -86,34 +85,36 @@ function CustomersReportPage() {
         return link ? <RowLink {...link}>{name(row)}</RowLink> : name(row)
       },
     },
-    count('buyers', t('Khách mua')),
-    count('new', t('Khách mới')),
-    count('returning', t('Quay lại // of customers')),
-    countColumn('share', t('Tỷ lệ quay lại'), () => null, {
+    count('buyers', m.reports_customers()),
+    count('new', m.reports_new_customers()),
+    count('returning', m.reports_returning()),
+    countColumn('share', m.reports_return_rate(), () => null, {
       value: share,
       cell: (row) => share(row) ?? '–',
     }),
-    count('firstOrders', t('Đơn đầu tiên'), { startsHidden: true }),
-    count('repeatOrders', t('Đơn mua lại'), { startsHidden: true }),
-    moneyColumn('firstSales', t('Doanh thu khách mới'), ({ firstSales }) => firstSales),
-    moneyColumn('repeatSales', t('Doanh thu quay lại'), ({ repeatSales }) => repeatSales),
-    moneyColumn('sales', t('Doanh thu thuần'), ({ sales }) => sales, { phone: 'aside' }),
+    count('firstOrders', m.reports_first_orders(), { startsHidden: true }),
+    count('repeatOrders', m.reports_repeat_orders(), { startsHidden: true }),
+    moneyColumn('firstSales', m.reports_sales_to_new_customers(), ({ firstSales }) => firstSales),
+    moneyColumn(
+      'repeatSales',
+      m.reports_sales_to_returning_customers(),
+      ({ repeatSales }) => repeatSales,
+    ),
+    moneyColumn('sales', m.net_sales(), ({ sales }) => sales, { phone: 'aside' }),
   ]
-  const title = t('Doanh thu thuần theo {unit}', {
-    unit: subjectHeaders[by].toLowerCase(),
-  })
+  const title = m.reports_net_sales_by({ unit: subjectHeaders[by].toLowerCase() })
 
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Khách mới và quay lại')}
+        title={m.new_and_returning_customers()}
         description={daysText(report.from, report.to)}
         actions={
           canExport && (
             <ExportButton
               list={LIST}
               columns={columns}
-              name={t('khach-moi-quay-lai')}
+              name={m.filename_new_and_returning_customers()}
               rows={buyerReport.export}
             />
           )
@@ -127,7 +128,7 @@ function CustomersReportPage() {
         <CardHeader title={title} actions={<UnitSegments />} />
         <ColumnChart
           title={title}
-          series={{ value: t('Khách quay lại'), previous: t('Khách mới') }}
+          series={{ value: m.reports_returning_customers(), previous: m.reports_new_customers() }}
           data={report.items.map((row) => ({
             key: row.id,
             label: name(row),
@@ -143,19 +144,16 @@ function CustomersReportPage() {
       <ListResults
         list={LIST}
         data={report}
-        caption={t('Khách mới và quay lại')}
-        noun=""
+        caption={m.new_and_returning_customers()}
         columns={columns}
         sort={{ sort: 'at', dir: 'asc' }}
         summary={{ ...totals, id: TOTAL, from: report.from, to: report.to }}
         paged={false}
       />
       <p className="max-w-prose text-sm text-muted-foreground">
-        {t(
-          'Khách mới là khách có đơn đầu tiên trong thời gian đó, khách quay lại là khách đã từng mua trước đơn này. Ai mua lần đầu rồi mua lại trong cùng một kỳ được tính ở cả hai cột, nên hai cột cộng lại có thể nhiều hơn số khách mua. Doanh thu chia theo từng đơn nên không bị trùng. Không tính đơn đã hủy.',
-        )}
+        {m.reports_new_customers_placed_their_first()}
         {totals.otherOrders > 0 &&
-          ` ${t('{count} đơn của khách đã xóa chỉ nằm trong doanh thu thuần.', { count: formatCount(totals.otherOrders) })}`}
+          ` ${m.reports_orders_of_deleted_customers({ count: counted(totals.otherOrders) })}`}
       </p>
     </div>
   )

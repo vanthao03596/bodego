@@ -14,9 +14,9 @@ import type { SpecForm } from '../../../../features/products/model'
 import { allSpecsQuery, specLabel, specsResource } from '../../../../features/specs/api'
 import type { Spec } from '../../../../features/specs/api'
 import { SpecPicker } from '../../../../features/specs/spec-picker'
-import { formatCount } from '../../../../lib/format'
+import { counted } from '../../../../lib/format'
 import { errorMessage } from '../../../../lib/utils'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 interface SpecFieldsProps {
   /** Its template says which boxes there are. */
@@ -71,24 +71,22 @@ export function SpecFields({ category, value, onChange, errorOf, disabled }: Spe
   return (
     <>
       {!category && (
-        <p className="text-sm text-muted-foreground">
-          {t('Chọn danh mục để hiện sẵn các ô cần điền. Mỗi danh mục có mẫu riêng.')}
-        </p>
+        <p className="text-sm text-muted-foreground">{m.products_choose_category_to_see_boxes()}</p>
       )}
       {category && groups.length === 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-          <p>{t('Danh mục {name} chưa có mẫu thông số.', { name: category.name })}</p>
+          <p>{m.products_category_has_no_spec_template({ name: category.name })}</p>
           {!disabled && (
             <ButtonLink to="/categories/$categoryId" params={{ categoryId: category.id }} size="sm">
-              {t('Lập mẫu')}
+              {m.products_make_template()}
             </ButtonLink>
           )}
         </div>
       )}
       {missing.length > 0 && !disabled && (
         <p role="status" className="rounded-md bg-warning-subtle px-3 py-2 text-sm text-warning">
-          {t('Còn {count} ô cần điền: {names}. Bạn vẫn lưu được.', {
-            count: formatCount(missing.length),
+          {m.products_boxes_still_to_fill({
+            count: counted(missing.length),
             names: missing.join(', '),
           })}
         </p>
@@ -106,10 +104,10 @@ export function SpecFields({ category, value, onChange, errorOf, disabled }: Spe
         </div>
       ))}
       {others.length > 0 && (
-        <div role="group" aria-label={t('Thông số khác')} className="grid gap-3">
+        <div role="group" aria-label={m.products_other_specs()} className="grid gap-3">
           <SpecGroupTitle
-            title={t('Thông số khác')}
-            description={t('Không có trong mẫu của danh mục.')}
+            title={m.products_other_specs()}
+            description={m.products_not_in_categorys_template()}
           />
           <div className="grid items-start gap-4 sm:grid-cols-2">
             {others.map((id) => (
@@ -119,7 +117,7 @@ export function SpecFields({ category, value, onChange, errorOf, disabled }: Spe
                   <Button
                     variant="ghost"
                     className="mt-label"
-                    aria-label={t('Bỏ {name}', { name: specOf.get(id)?.name ?? '' })}
+                    aria-label={m.remove_name({ name: specOf.get(id)?.name ?? '' })}
                     onClick={() => {
                       setAdded(added.filter((one) => one !== id))
                       change(blankSpec(id))
@@ -135,7 +133,7 @@ export function SpecFields({ category, value, onChange, errorOf, disabled }: Spe
       )}
       {!disabled && (
         <SpecPicker
-          label={t('Thêm thông số khác')}
+          label={m.products_add_another_spec()}
           exclude={[...inTemplate, ...others]}
           onPick={({ id }) => setAdded([...added, id])}
         />
@@ -170,7 +168,7 @@ function SpecField({
 }) {
   const addValue = useMutation(specsResource.action<{ name: string }>(spec.id, 'values'))
   const add = {
-    noun: t('giá trị // noun'),
+    noun: m.noun_value,
     onAdd: (name: string) =>
       addValue.mutate(
         { name },
@@ -192,7 +190,7 @@ function SpecField({
       ),
   }
   const label = specLabel(spec)
-  const emptyLabel = needed ? t('Cần điền') : t('Chưa điền')
+  const emptyLabel = needed ? m.should_be_filled_in() : m.products_not_filled_in()
 
   if (spec.type === 'choice') {
     return (
@@ -239,8 +237,8 @@ function SpecField({
         label={label}
         options={[
           { value: '', label: emptyLabel },
-          { value: 'yes', label: t('Có') },
-          { value: 'no', label: t('Không') },
+          { value: 'yes', label: m.yes() },
+          { value: 'no', label: m.no() },
         ]}
         value={value.yes}
         onValueChange={(yes) => onValueChange({ ...value, yes })}

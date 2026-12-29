@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
 import { createResource } from '../../lib/crud/resource'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 const paintSchema = z.object({
   hex: z.string(),
@@ -18,7 +18,7 @@ export type Color = z.infer<typeof colorSchema>
 
 export const colorFormSchema = z
   .object({
-    name: z.string().trim().min(1, t('Nhập tên.')).max(100, t('Nhập tối đa 100 ký tự.')),
+    name: z.string().trim().min(1, m.enter_name()).max(100, m.enter_up_to_100_characters()),
     hex: z.string(),
     two: z.boolean(),
     hex2: z.string(),

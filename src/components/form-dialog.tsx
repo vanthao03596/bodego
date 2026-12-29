@@ -11,7 +11,7 @@ import { cn, errorMessage } from '../lib/utils'
 import { Button } from './button'
 import { toast } from './toaster'
 import { BusyLabel } from './ui'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 /** For a mutation started by a dialog: closes it and says what happened. */
 export const closeWith = (onClose: () => void, message: string) => ({
@@ -49,7 +49,7 @@ interface FormDialogProps {
 export function FormDialog({
   title,
   submitLabel,
-  cancelLabel = t('Hủy'),
+  cancelLabel = m.cancel(),
   danger = false,
   wide = false,
   keepOnEscape = false,

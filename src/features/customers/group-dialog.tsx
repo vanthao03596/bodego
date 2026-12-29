@@ -10,7 +10,7 @@ import { useZodForm } from '../../lib/use-zod-form'
 import { groupsResource } from './api'
 import { groupFormSchema } from './model'
 import type { CustomerGroup } from './model'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 interface GroupDialogProps {
   /** The group to edit, or null for a new one. */
@@ -29,7 +29,7 @@ export function GroupDialog({ group, text = '', onClose, onSaved }: GroupDialogP
     onSuccess: (saved: CustomerGroup) => {
       onClose()
       onSaved?.(saved)
-      toast.success(t('Đã lưu {name}.', { name: saved.name }))
+      toast.success(m.saved_name({ name: saved.name }))
     },
   }
   const {
@@ -47,8 +47,8 @@ export function GroupDialog({ group, text = '', onClose, onSaved }: GroupDialogP
 
   return (
     <FormDialog
-      title={group ? t('Sửa nhóm') : t('Thêm nhóm')}
-      submitLabel={t('Lưu')}
+      title={group ? m.edit_group() : m.add_group()}
+      submitLabel={m.save()}
       pending={save.isPending}
       error={save.error}
       disabled={!isDirty && !text}
@@ -56,14 +56,14 @@ export function GroupDialog({ group, text = '', onClose, onSaved }: GroupDialogP
       onClose={onClose}
     >
       <TextField
-        label={t('Tên')}
+        label={m.name()}
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
       />
       <FormNumberField
-        label={t('Số đơn để tự động vào nhóm')}
-        hint={t('Để trống nếu chỉ thêm khách thủ công ở trang của khách.')}
+        label={m.customers_orders_needed_to_join()}
+        hint={m.customers_leave_it_empty()}
         control={control}
         name="minOrders"
       />
@@ -72,6 +72,6 @@ export function GroupDialog({ group, text = '', onClose, onSaved }: GroupDialogP
 }
 
 export const createGroup: QuickCreate<CustomerGroup> = {
-  noun: t('nhóm // noun'),
+  noun: m.noun_group,
   dialog: (props) => <GroupDialog group={null} {...props} />,
 }

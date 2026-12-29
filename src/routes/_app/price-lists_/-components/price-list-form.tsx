@@ -29,24 +29,24 @@ import type {
   PriceListForm as Values,
   PriceListInput,
 } from '../../../../features/price-lists/model'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 type PriceRow = Values['prices'][number]
 const priceColumns: Array<SheetColumn<PriceRow>> = [
   {
     id: 'name',
-    header: t('Sản phẩm // one'),
+    header: m.product(),
     text: (row) => variantName(row.productTitle, row.title),
   },
   {
     id: 'basePrice',
-    header: t('Giá gốc'),
+    header: m.price_lists_original_price(),
     align: 'right',
     text: (row) => moneyText(row.basePrice),
   },
   {
     id: 'minQty',
-    header: t('Từ số lượng'),
+    header: m.price_lists_from_quantity(),
     align: 'right',
     text: (row) => row.minQty,
     format: plainCount,
@@ -54,7 +54,7 @@ const priceColumns: Array<SheetColumn<PriceRow>> = [
   },
   {
     id: 'price',
-    header: t('Giá'),
+    header: m.price(),
     align: 'right',
     className: 'min-w-28',
     text: (row) => row.price,
@@ -88,13 +88,13 @@ const PriceTableRow = memo(function PriceTableRow({
       <th scope="row" className="py-3 pr-3 font-medium">
         {name}
       </th>
-      <td data-heading={t('Giá gốc')} className="py-3 pr-3 tabular-nums">
+      <td data-heading={m.price_lists_original_price()} className="py-3 pr-3 tabular-nums">
         {formatMoney(basePrice)}
       </td>
       {(
         [
-          ['minQty', t('Từ số lượng'), 'w-24', minQtyError],
-          ['price', t('Giá'), 'w-32', priceError],
+          ['minQty', m.price_lists_from_quantity(), 'w-24', minQtyError],
+          ['price', m.price(), 'w-32', priceError],
         ] as const
       ).map(([column, label, width, error]) => (
         <td key={column} data-heading={label} className="py-1.5 pr-3">
@@ -113,7 +113,7 @@ const PriceTableRow = memo(function PriceTableRow({
         <Button
           variant="ghost"
           size="sm"
-          aria-label={t('Bỏ {name}', { name })}
+          aria-label={m.remove_name({ name })}
           onClick={() => onRemove(index)}
         >
           <CloseIcon />
@@ -151,17 +151,17 @@ export function PriceListForm({
   return (
     <form onSubmit={submit} noValidate>
       <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-page">
-        <FormSection title={t('Bảng giá // one')}>
+        <FormSection title={m.price_lists_price_list()}>
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
-              label={t('Tên')}
+              label={m.name()}
               autoComplete="off"
               error={errors.name?.message}
               {...register('name')}
             />
             <FormNumberField
-              label={t('Thay đổi mọi giá (%)')}
-              hint={t('-10 là giảm mọi giá 10%. 0 là giữ giá gốc.')}
+              label={m.price_lists_change_every_price_by()}
+              hint={m.price_lists_percentage_hint()}
               control={control}
               name="adjustmentBps"
               kind="percent"
@@ -171,13 +171,11 @@ export function PriceListForm({
         </FormSection>
 
         <FormSection
-          title={t('Đối tượng áp dụng')}
-          description={t(
-            'Khi một khách thuộc nhiều bảng giá, bảng có số ưu tiên nhỏ nhất được dùng. Đơn do nhân viên tạo không có kênh.',
-          )}
+          title={m.price_lists_who_its_for()}
+          description={m.price_lists_when_several_price_lists_fit()}
         >
           {assignments.fields.length === 0 && (
-            <p className="text-sm text-muted-foreground">{t('Chưa có ai.')}</p>
+            <p className="text-sm text-muted-foreground">{m.price_lists_nobody_yet_sentence()}</p>
           )}
           {assignments.fields.map((field, index) => (
             <div
@@ -185,28 +183,28 @@ export function PriceListForm({
               className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-sm:*:data-[slot=field]:not-nth-3:col-span-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_auto]"
             >
               <FormRecordPicker
-                label={t('Khách hàng // one')}
+                label={m.customer()}
                 control={control}
                 name={`assignments.${index}.groupId`}
-                emptyLabel={t('Mọi khách')}
+                emptyLabel={m.price_lists_all_customers()}
                 options={groups.items}
                 create={canAddGroup ? createGroup : undefined}
               />
               <FormSelectField
-                label={t('Kênh bán hàng // one')}
+                label={m.sales_channel()}
                 control={control}
                 name={`assignments.${index}.channelId`}
-                options={[{ value: '', label: t('Tất cả') }, ...recordOptions(channels.items)]}
+                options={[{ value: '', label: m.all() }, ...recordOptions(channels.items)]}
               />
               <FormNumberField
-                label={t('Ưu tiên')}
+                label={m.price_lists_priority()}
                 control={control}
                 name={`assignments.${index}.priority`}
               />
               <Button
                 variant="ghost"
                 className="mt-label"
-                aria-label={t('Bỏ nhóm khách này')}
+                aria-label={m.price_lists_remove_this_customer_group()}
                 onClick={() => assignments.remove(index)}
               >
                 <CloseIcon />
@@ -218,19 +216,17 @@ export function PriceListForm({
             onClick={() => assignments.append({ channelId: '', groupId: '', priority: '100' })}
           >
             <PlusIcon />
-            {t('Thêm đối tượng')}
+            {m.price_lists_add_who_its_for()}
           </Button>
         </FormSection>
 
         <FormSection
-          title={t('Giá riêng cho từng sản phẩm')}
-          description={t(
-            'Giá này thay cho phần trăm. Thêm lại cùng biến thể để đặt giá khác khi mua nhiều.',
-          )}
+          title={m.price_lists_prices_of_single_products()}
+          description={m.price_lists_these_replace_percentage()}
         >
           <SearchPicker
-            label={t('Thêm sản phẩm')}
-            placeholder={t('Tên hoặc SKU')}
+            label={m.add_products()}
+            placeholder={m.name_or_sku()}
             query={variantSearch}
             items={(page) => page.items}
             option={(variant) => ({
@@ -257,12 +253,12 @@ export function PriceListForm({
           />
           {prices.fields.length > 1 && (
             <Button className="justify-self-start max-md:hidden" onClick={() => setQuick(true)}>
-              {t('Nhập nhanh')}
+              {m.quick_entry()}
             </Button>
           )}
           {quick && (
             <SheetDialog
-              title={t('Nhập nhanh giá riêng')}
+              title={m.price_lists_quick_entry_of_prices()}
               columns={priceColumns}
               rows={getValues('prices')}
               rowLabel={(row) => variantName(row.productTitle, row.title)}
@@ -282,15 +278,18 @@ export function PriceListForm({
               <table className="stacked-table w-full text-left text-sm md:min-w-[34rem]">
                 <thead className="text-xs text-muted-foreground">
                   <tr>
-                    {[t('Sản phẩm // one'), t('Giá gốc'), t('Từ số lượng'), t('Giá')].map(
-                      (heading) => (
-                        <th key={heading} scope="col" className="pr-3 pb-1.5 font-medium">
-                          {heading}
-                        </th>
-                      ),
-                    )}
+                    {[
+                      m.product(),
+                      m.price_lists_original_price(),
+                      m.price_lists_from_quantity(),
+                      m.price(),
+                    ].map((heading) => (
+                      <th key={heading} scope="col" className="pr-3 pb-1.5 font-medium">
+                        {heading}
+                      </th>
+                    ))}
                     <th scope="col">
-                      <span className="sr-only">{t('Bỏ')}</span>
+                      <span className="sr-only">{m.remove()}</span>
                     </th>
                   </tr>
                 </thead>

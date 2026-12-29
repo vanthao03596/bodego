@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 import { Button } from './button'
 import { ArrowLeftIcon } from './icons'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 /**
  * Going back restores the exact list the user came from (filters, sort, page),
@@ -18,7 +18,7 @@ export function BackButton({ fallback }: { fallback: ReactNode }) {
   return (
     <Button variant="ghost" size="sm" className="flush-l" onClick={() => router.history.back()}>
       <ArrowLeftIcon />
-      {t('Quay lại')}
+      {m.back()}
     </Button>
   )
 }

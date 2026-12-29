@@ -13,7 +13,8 @@ import type { Column } from './data-table'
 import { PlusIcon } from './icons'
 import { toast } from './toaster'
 import { EmptyState, PageHeader } from './ui'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
+import type { Noun } from '../lib/text'
 
 interface SimpleListProps<T> {
   /** What it takes to add and change these, and to delete them. */
@@ -21,7 +22,7 @@ interface SimpleListProps<T> {
   title: string
   description: string
   /** What one of these is called, e.g. "địa điểm". */
-  noun: string
+  noun: Noun
   rows: ReadonlyArray<T>
   columns: ReadonlyArray<Column<T>>
   remove: (id: number) => MutationOptions<void, Error, void>
@@ -32,7 +33,7 @@ interface SimpleListProps<T> {
 
 export const nameColumn: Column<{ name: string }> = {
   id: 'name',
-  header: t('Tên'),
+  header: m.name(),
   cell: ({ name }) => <span className="font-medium">{name}</span>,
 }
 
@@ -56,7 +57,7 @@ export function SimpleList<T extends { id: number; name: string }>({
   const actions: Column<T> = {
     id: 'actions',
     phone: 'plain',
-    header: <span className="sr-only">{t('Thao tác')}</span>,
+    header: <span className="sr-only">{m.actions()}</span>,
     align: 'right',
     cell: (record) => (
       <span className="inline-flex gap-1 max-md:flush-l md:flush-r">
@@ -65,20 +66,20 @@ export function SimpleList<T extends { id: number; name: string }>({
             variant="ghost"
             size="sm"
             data-row-action
-            aria-label={t('Sửa {name}', { name: record.name })}
+            aria-label={m.edit_name({ name: record.name })}
             onClick={() => setEditing(record)}
           >
-            {t('Sửa')}
+            {m.edit()}
           </Button>
         )}
         {canRemove && (
           <Button
             variant="ghost"
             size="sm"
-            aria-label={t('Xóa {name}', { name: record.name })}
+            aria-label={m.delete_name({ name: record.name })}
             onClick={() => setDeleting(record)}
           >
-            {t('Xóa')}
+            {m.delete()}
           </Button>
         )}
       </span>
@@ -94,13 +95,13 @@ export function SimpleList<T extends { id: number; name: string }>({
           canEdit && (
             <Button variant="primary" onClick={() => setEditing('new')}>
               <PlusIcon />
-              {t('Thêm {noun}', { noun })}
+              {m.add_noun({ noun: noun({ count: 1 }) })}
             </Button>
           )
         }
       />
       {rows.length === 0 ? (
-        <EmptyState title={t('Chưa có {noun} nào', { noun })} />
+        <EmptyState title={m.no_noun_yet({ noun: noun({ count: 2 }) })} />
       ) : (
         <DataTable
           caption={title}
@@ -136,9 +137,9 @@ function DeleteDialog({
   const remove = useMutation(mutation)
   return (
     <ConfirmDialog
-      title={t('Xóa {name}?', { name })}
+      title={m.delete_name_question({ name })}
       description={description}
-      confirmLabel={t('Xóa')}
+      confirmLabel={m.delete()}
       pending={remove.isPending}
       error={remove.error ? errorMessage(remove.error) : undefined}
       onCancel={onClose}
@@ -146,7 +147,7 @@ function DeleteDialog({
         remove.mutate(undefined, {
           onSuccess: () => {
             onClose()
-            toast.success(t('Đã xóa {name}.', { name }))
+            toast.success(m.deleted_name({ name }))
           },
         })
       }

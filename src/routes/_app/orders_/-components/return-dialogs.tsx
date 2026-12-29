@@ -34,7 +34,7 @@ import { useOnceKey } from '../../../../lib/use-once-key'
 import { errorMessage } from '../../../../lib/utils'
 import { useOnlineMoney } from './dialogs'
 import type { DialogProps } from './dialogs'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 type Return = Order['returns'][number]
 
@@ -119,9 +119,13 @@ export function ReturnDialog({ order: latest, onClose }: DialogProps) {
 
   return (
     <FormDialog
-      title={t('Trả hoặc đổi hàng')}
+      title={m.orders_return_or_exchange()}
       submitLabel={
-        requested ? t('Lưu yêu cầu') : exchanging ? t('Tạo phiếu đổi') : t('Tạo phiếu trả')
+        requested
+          ? m.orders_save_request()
+          : exchanging
+            ? m.orders_create_exchange()
+            : m.orders_create_return()
       }
       wide
       pending={start.isPending}
@@ -134,10 +138,10 @@ export function ReturnDialog({ order: latest, onClose }: DialogProps) {
           closeWith(
             onClose,
             requested
-              ? t('Đã ghi nhận yêu cầu.')
+              ? m.orders_recorded_request()
               : exchanging
-                ? t('Đã tạo phiếu đổi hàng.')
-                : t('Đã tạo phiếu trả hàng.'),
+                ? m.orders_created_exchange()
+                : m.orders_created_return(),
           ),
         )
       }
@@ -145,16 +149,10 @@ export function ReturnDialog({ order: latest, onClose }: DialogProps) {
     >
       {overdue && (
         <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
-          {t('Kiện này đã hết hạn đổi trả ngày {date}. Bạn vẫn tạo được phiếu.', {
-            date: formatDate(lastMoment(overdue)),
-          })}
+          {m.orders_time_to_return_this_parcel({ date: formatDate(lastMoment(overdue)) })}
         </p>
       )}
-      <p className="text-sm text-muted-foreground">
-        {t(
-          'Hàng đổi được giữ ngay cho khách. Tiền và tồn kho của hàng trả chỉ thay đổi khi bạn nhận lại hàng.',
-        )}
-      </p>
+      <p className="text-sm text-muted-foreground">{m.orders_new_items_are_kept_for_customer()}</p>
       <Quantities quantities={quantities}>
         {(row) => {
           const line = lineOf(row.key)
@@ -164,7 +162,7 @@ export function ReturnDialog({ order: latest, onClose }: DialogProps) {
           return (
             <div className="grid gap-3 sm:grid-cols-2">
               <ChoiceField
-                label={t('Lý do')}
+                label={m.reason()}
                 options={returnReasons}
                 labels={returnReasonLabels}
                 value={reasonOf(row.key)}
@@ -173,7 +171,7 @@ export function ReturnDialog({ order: latest, onClose }: DialogProps) {
                 }
               />
               <TextField
-                label={t('Ghi chú')}
+                label={m.note()}
                 maxLength={500}
                 value={notes[row.key] ?? ''}
                 onChange={(event) =>
@@ -182,10 +180,10 @@ export function ReturnDialog({ order: latest, onClose }: DialogProps) {
               />
               {canExchange && (
                 <SelectField
-                  label={t('Đổi sang')}
+                  label={m.orders_exchange_for()}
                   hint={variants.error ? errorMessage(variants.error) : undefined}
                   options={[
-                    { value: '', label: t('Không đổi, hoàn tiền') },
+                    { value: '', label: m.orders_no_exchange_refund() },
                     ...choices.map((choice) => ({
                       value: String(choice.id),
                       label: `${swapName(choice, line)}${stockText(choice)}`,
@@ -197,10 +195,10 @@ export function ReturnDialog({ order: latest, onClose }: DialogProps) {
               )}
               {canExchange && swaps[row.key] && (
                 <NumberField
-                  label={t('Giảm thêm cho hàng đổi')}
+                  label={m.orders_extra_discount_on_new_items()}
                   placeholder="0"
                   kind="money"
-                  hint={t('Ví dụ khi shop chịu phần chênh lệch.')}
+                  hint={m.orders_for_example_when_shop_covers()}
                   value={swapDiscounts[row.key] ?? ''}
                   onValueChange={(next) =>
                     setSwapDiscounts((prev) => ({ ...prev, [row.key]: next }))
@@ -208,10 +206,10 @@ export function ReturnDialog({ order: latest, onClose }: DialogProps) {
                 />
               )}
               <NumberField
-                label={t('Phí nhập lại kho')}
+                label={m.orders_restocking_fee()}
                 placeholder="0"
                 kind="money"
-                hint={t('Tổng phí cho các sản phẩm này, trừ vào tiền hàng trả.')}
+                hint={m.orders_for_all_of_these_products()}
                 value={fees[row.key] ?? ''}
                 onValueChange={(next) => setFees((prev) => ({ ...prev, [row.key]: next }))}
               />
@@ -221,29 +219,27 @@ export function ReturnDialog({ order: latest, onClose }: DialogProps) {
       </Quantities>
       {canExchange && quantities.picked.length > 0 && (
         <ExchangeList
-          label={t('Đổi lấy sản phẩm khác')}
+          label={m.orders_exchange_for_another_product()}
           channelId={order.channelId}
           exchange={others}
         />
       )}
       <NumberField
-        label={t('Phí gửi trả khách chịu')}
-        hint={t('Trừ vào tiền hàng trả.')}
+        label={m.orders_return_postage_customer_pays()}
+        hint={m.orders_taken_off_refund()}
         kind="money"
         value={fee}
         onValueChange={setFee}
       />
       <CheckboxField
-        label={t('Mới chỉ là yêu cầu')}
-        hint={t(
-          'Nhân viên sẽ duyệt hoặc từ chối trước khi khách gửi hàng về. Hàng đổi chưa được giữ.',
-        )}
+        label={m.orders_only_request_for_now()}
+        hint={m.orders_staff_approve_or_decline()}
         checked={requested}
         onCheckedChange={setRequested}
       />
       {terms && (
         <SettlementRows
-          title={t('Khi nhận đủ hàng')}
+          title={m.orders_once_everything_is_back()}
           settlement={settlement}
           error={error}
           settled={settled}
@@ -255,8 +251,8 @@ export function ReturnDialog({ order: latest, onClose }: DialogProps) {
 
 /** A variant, to someone who is sending back `line`. */
 function swapName({ title }: VariantRow, line: Order['lines'][number] | undefined) {
-  if (title === 'Default Title') return t('Cái khác cùng loại')
-  return title === line?.variantTitle ? t('{title} (cùng loại)', { title }) : title
+  if (title === 'Default Title') return m.orders_another_of_same()
+  return title === line?.variantTitle ? m.orders_title_same({ title }) : title
 }
 
 /** The API prices each variant once. */
@@ -330,7 +326,7 @@ function ExchangeList({
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={t('Bỏ {name}', { name })}
+                  aria-label={m.remove_name({ name })}
                   onClick={() => exchange.remove(variantId)}
                 >
                   <CloseIcon />
@@ -338,13 +334,13 @@ function ExchangeList({
               </div>
               <div role="group" aria-label={name} className="grid gap-3 sm:grid-cols-2">
                 <NumberField
-                  label={t('Số lượng')}
-                  error={Number(quantity) > 0 ? undefined : t('Nhập số lượng.')}
+                  label={m.quantity()}
+                  error={Number(quantity) > 0 ? undefined : m.enter_quantity()}
                   value={quantity}
                   onValueChange={(next) => exchange.change(variantId, { quantity: next })}
                 />
                 <NumberField
-                  label={t('Giảm thêm')}
+                  label={m.orders_extra_discount()}
                   placeholder="0"
                   kind="money"
                   value={discount}
@@ -387,23 +383,21 @@ export function ExchangeDialog({
   const { value } = exchange
   return (
     <FormDialog
-      title={t('Hàng đổi của {name}', { name: record.name })}
-      submitLabel={t('Lưu')}
+      title={m.orders_new_items_of({ name: record.name })}
+      submitLabel={m.save()}
       wide
       pending={save.isPending}
       error={save.error}
       disabled={value === null}
       onSubmit={() =>
-        value && save.mutate({ items: value }, closeWith(onClose, t('Đã lưu hàng đổi.')))
+        value && save.mutate({ items: value }, closeWith(onClose, m.orders_saved_new_items()))
       }
       onClose={onClose}
     >
       <p className="text-sm text-muted-foreground">
-        {t(
-          'Cùng sản phẩm với hàng trả thì giữ giá khách đã mua, chỉ tính phần chênh giữa hai loại. Sản phẩm khác tính theo giá hôm nay. Bỏ hết nếu khách chỉ muốn nhận lại tiền.',
-        )}
+        {m.orders_same_product_keeps_price_customer()}
       </p>
-      <ExchangeList label={t('Thêm sản phẩm')} channelId={order.channelId} exchange={exchange} />
+      <ExchangeList label={m.add_products()} channelId={order.channelId} exchange={exchange} />
     </FormDialog>
   )
 }
@@ -475,13 +469,13 @@ export function ReceiveDialog({ order, record, onClose }: DialogProps & { record
 
   return (
     <FormDialog
-      title={t('Nhận hàng {name}', { name: record.name })}
+      title={m.orders_receive_items_of({ name: record.name })}
       submitLabel={
         refund === 0
-          ? t('Nhận hàng')
+          ? m.receive()
           : online
-            ? t('Nhận hàng và hoàn tiền')
-            : t('Nhận hàng và ghi nhận hoàn tiền')
+            ? m.orders_receive_and_refund()
+            : m.orders_receive_and_record_refund()
       }
       wide
       needsPerson={refund > 0}
@@ -495,8 +489,8 @@ export function ReceiveDialog({ order, record, onClose }: DialogProps & { record
           closeWith(
             onClose,
             held && (!partly || sendFirst)
-              ? t('Đã nhận hàng. Hàng đổi đang chờ giao.')
-              : t('Đã nhận hàng.'),
+              ? m.orders_received_items_new_ones_are_ready()
+              : m.orders_received_items(),
           ),
         )
       }
@@ -505,29 +499,29 @@ export function ReceiveDialog({ order, record, onClose }: DialogProps & { record
       <Quantities quantities={quantities}>
         {(row) => (
           <CheckboxField
-            label={t('Nhập lại kho')}
+            label={m.orders_put_back_in_stock()}
             checked={!damaged[row.key]}
             onCheckedChange={(good) => setDamaged((prev) => ({ ...prev, [row.key]: !good }))}
           />
         )}
       </Quantities>
       <RecordField
-        label={t('Nhận tại')}
+        label={m.orders_received_at()}
         options={known}
         value={locationId}
         onValueChange={(id) => id !== null && setChosen(id)}
       />
       {held && partly && (
         <CheckboxField
-          label={t('Gửi hàng đổi luôn')}
-          hint={t('Không chọn thì hàng đổi chờ đến khi khách gửi đủ hàng.')}
+          label={m.orders_send_new_items_now()}
+          hint={m.orders_if_this_is_off_new()}
           checked={sendFirst}
           onCheckedChange={setSendFirst}
         />
       )}
       {arrival && (
         <SettlementRows
-          title={t('Sau khi nhận hàng')}
+          title={m.orders_after_receiving()}
           settlement={settlement}
           error={error}
           settled={settled}
@@ -537,21 +531,16 @@ export function ReceiveDialog({ order, record, onClose }: DialogProps & { record
         <CheckboxField
           label={
             online
-              ? t('Hoàn {amount} qua {gateway}', {
+              ? m.orders_refund_amount_through_gateway({
                   amount: formatMoney(owed),
                   gateway: online.gateway,
                 })
-              : t('Đã trả {amount} cho khách', { amount: formatMoney(owed) })
+              : m.orders_given_back_to_customer({ amount: formatMoney(owed) })
           }
           hint={
             online
-              ? t(
-                  '{gateway} chuyển trả khách ngay khi bạn bấm. Nếu trả bằng cách khác, đừng chọn ô này mà bấm Hoàn tiền ở trang đơn hàng sau khi nhận hàng.',
-                  { gateway: online.gateway },
-                )
-              : t(
-                  'Ghi nhận luôn tiền bạn đã trả lại bên ngoài hệ thống. Hệ thống không chuyển tiền.',
-                )
+              ? m.orders_sends_money_back_as_soon_as_you_press({ gateway: online.gateway })
+              : m.orders_also_records_money()
           }
           checked={refund > 0}
           onCheckedChange={(checked) => setGiven(checked ? owed : 0)}
@@ -607,7 +596,7 @@ function SettlementRows({
       ) : settlement ? (
         <Amounts {...settlement} busy={!settled} />
       ) : (
-        <p className="text-muted-foreground">{t('Đang tính tiền')}</p>
+        <p className="text-muted-foreground">{m.orders_working_out_amounts()}</p>
       )}
     </section>
   )
@@ -626,13 +615,19 @@ function Amounts({
   const before = balance - expected - returned + fees + exchanged
   return (
     <dl aria-busy={busy} className="grid gap-2">
-      <Row label={t('Hàng trả')} value={formatMoney(returned)} />
-      {fees > 0 && <Row label={t('Phí')} value={formatMoney(-fees)} />}
-      {exchanged > 0 && <Row label={t('Hàng đổi')} value={formatMoney(-exchanged)} />}
-      {expected > 0 && <Row label={t('Hàng còn phải gửi về')} value={formatMoney(expected)} />}
+      <Row label={m.returned_items()} value={formatMoney(returned)} />
+      {fees > 0 && <Row label={m.fees()} value={formatMoney(-fees)} />}
+      {exchanged > 0 && <Row label={m.orders_new_items()} value={formatMoney(-exchanged)} />}
+      {expected > 0 && (
+        <Row label={m.orders_items_still_to_come_back()} value={formatMoney(expected)} />
+      )}
       {before !== 0 && (
         <Row
-          label={before > 0 ? t('Shop nợ khách từ trước') : t('Khách còn nợ từ trước')}
+          label={
+            before > 0
+              ? m.orders_owed_to_customer_from_before()
+              : m.orders_owed_by_customer_from_before()
+          }
           value={formatMoney(before)}
         />
       )}
@@ -641,10 +636,10 @@ function Amounts({
         strong
         label={
           balance > 0
-            ? t('Cần hoàn cho khách')
+            ? m.orders_to_refund_to_customer()
             : balance < 0
-              ? t('Khách trả thêm')
-              : t('Không ai phải trả thêm')
+              ? m.orders_customer_pays()
+              : m.orders_nobody_has_to_pay()
         }
         value={balance === 0 ? '' : formatMoney(Math.abs(balance))}
       />

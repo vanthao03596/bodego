@@ -12,7 +12,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: inventorySortKeys,
@@ -28,7 +28,7 @@ export const Route = createFileRoute('/_app/inventory')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams(search.defaults)] },
   loader: ({ context }) => deferQuery(context.queryClient, allLocationsQuery),
-  head: () => ({ meta: [{ title: pageTitle(t('Tồn kho')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.inventory()) }] }),
   component: InventoryLayout,
 })
 
@@ -39,12 +39,12 @@ function InventoryLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Tồn kho')}
-        description={t('Mọi biến thể có theo dõi tồn kho.')}
+        title={m.inventory()}
+        description={m.inventory_every_variant_with_its_stock()}
         actions={
           canEdit && (
             <ButtonLink to="/inventory/count" search={{ q, locationId, low, idle }}>
-              {t('Kiểm kho')}
+              {m.stock_count()}
             </ButtonLink>
           )
         }
@@ -52,29 +52,29 @@ function InventoryLayout() {
       <ListToolbar
         list="inventory"
         columns={columns}
-        file={{ name: t('ton-kho'), rows: inventoryResource.api.export }}
-        placeholder={t('Sản phẩm hoặc SKU')}
+        file={{ name: m.filename_inventory(), rows: inventoryResource.api.export }}
+        placeholder={m.product_or_sku()}
         filters={[low, idle, locationId]}
       >
         <RecordFilter
-          label={t('Địa điểm // one')}
-          emptyLabel={t('Tất cả địa điểm')}
+          label={m.location()}
+          emptyLabel={m.inventory_all_locations()}
           param="locationId"
           options={locations?.items ?? []}
           value={locationId}
         />
         <FilterChips
-          label={t('Tồn kho // how many')}
+          label={m.stock()}
           param="low"
           options={['true']}
-          labels={{ true: t('Hết trong 14 ngày') }}
+          labels={{ true: m.inventory_runs_out_within_14_days() }}
           value={low}
         />
         <FilterChips
-          label={t('Hàng tồn lâu')}
+          label={m.inventory_slow_stock()}
           param="idle"
           options={['true']}
-          labels={{ true: t('60 ngày không ai mua') }}
+          labels={{ true: m.not_sold_for_60_days() }}
           value={idle}
         />
       </ListToolbar>

@@ -31,7 +31,8 @@ import { SaveView, ViewMenu } from './saved-views'
 import { SearchInput } from './search-input'
 import { buttonLook } from './styles'
 import { EmptyState } from './ui'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
+import type { Noun } from '../lib/text'
 
 /*
  * The parts every list page has in common: search box, filters, table, pages.
@@ -169,8 +170,8 @@ interface ListToolbarProps<TRow> {
 }
 
 const allRows = {
-  label: t('Bộ lọc đã lưu'),
-  views: [{ label: t('Tất cả'), search: {}, selected: true }],
+  label: m.saved_filters(),
+  views: [{ label: m.all(), search: {}, selected: true }],
 }
 
 export function ListToolbar<TRow extends { id: PropertyKey }>({
@@ -224,10 +225,10 @@ export function ListToolbar<TRow extends { id: PropertyKey }>({
             <Popover>
               <PopoverTrigger>
                 <PlusIcon />
-                {t('Thêm bộ lọc')}
+                {m.add_filter()}
               </PopoverTrigger>
               <PopoverContent className="w-88 max-w-[calc(100vw-2rem)]">
-                <PopoverTitle>{t('Bộ lọc')}</PopoverTitle>
+                <PopoverTitle>{m.filters()}</PopoverTitle>
                 <div className="grid gap-4">{more.fields}</div>
               </PopoverContent>
             </Popover>
@@ -266,7 +267,7 @@ function AppliedFilterLink({ label, value, params }: AppliedFilter) {
         page: 1,
       })}
       selected={false}
-      aria-label={t('Bỏ lọc {label}: {value}', { label, value })}
+      aria-label={m.remove_filter({ label, value })}
       className="gap-1.5"
       resetScroll={false}
     >
@@ -286,16 +287,14 @@ interface FilterDrawerProps {
 function FilterDrawer({ active, view, children }: FilterDrawerProps) {
   return (
     <Drawer>
-      <DrawerTrigger>
-        {active > 0 ? t('Bộ lọc ({count})', { count: active }) : t('Bộ lọc')}
-      </DrawerTrigger>
+      <DrawerTrigger>{active > 0 ? m.filters_count({ count: active }) : m.filters()}</DrawerTrigger>
       <DrawerBackdrop />
       <DrawerContent className="overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-        <DrawerTitle>{t('Bộ lọc')}</DrawerTitle>
+        <DrawerTitle>{m.filters()}</DrawerTitle>
         <div className="grid gap-4">{children}</div>
         <div className="flex justify-end gap-2">
           {active > 0 && <ClearFilters variant="ghost" view={view} />}
-          <DrawerClose {...buttonLook({ variant: 'primary' })}>{t('Xem kết quả')}</DrawerClose>
+          <DrawerClose {...buttonLook({ variant: 'primary' })}>{m.show_results()}</DrawerClose>
         </div>
       </DrawerContent>
     </Drawer>
@@ -312,7 +311,7 @@ function ClearFilters({ variant, view }: { variant?: 'ghost'; view?: object }) {
       variant={variant}
       resetScroll={false}
     >
-      {t('Xóa bộ lọc')}
+      {m.clear_filters()}
     </ButtonLink>
   )
 }
@@ -381,7 +380,7 @@ interface SelectFilterProps<T extends string> {
 /** One choice out of several, where a row of chips would take too much room. */
 export function SelectFilter<T extends string>({
   param,
-  emptyLabel = t('Tất cả'),
+  emptyLabel = m.all(),
   ...props
 }: SelectFilterProps<T>) {
   const navigate = useNavigate()
@@ -453,7 +452,8 @@ interface ListResultsProps<TRow, TSortKey extends string> {
   list: string
   data: Page<TRow>
   caption: string
-  noun: string
+  /** What its rows are. */
+  noun?: Noun
   columns: ReadonlyArray<ListColumn<TRow, TSortKey>>
   sort: { sort: TSortKey; dir: SortDirection }
   selection?: Selection<TRow>
@@ -472,7 +472,7 @@ export function ListResults<TRow extends { id: Key }, TSortKey extends string>({
   list,
   data,
   caption,
-  noun,
+  noun = m.noun_row,
   columns,
   sort,
   selection,
@@ -496,8 +496,8 @@ export function ListResults<TRow extends { id: Key }, TSortKey extends string>({
     if (empty) return empty
     return (
       <EmptyState
-        title={t('Không có {noun} nào', { noun })}
-        description={t('Không có kết quả nào khớp với từ khóa và bộ lọc.')}
+        title={m.no_noun_found({ noun: noun({ count: 2 }) })}
+        description={m.nothing_matches_this_search()}
         action={<ClearFilters view={view} />}
       />
     )
@@ -549,12 +549,12 @@ function SortField<TRow, TSortKey extends string>({
       ? []
       : (['desc', 'asc'] as const).map((dir) => ({
           value: `${sortKey} ${dir}`,
-          label: `${header}, ${dir === 'asc' ? t('tăng dần') : t('giảm dần')}`,
+          label: `${header}, ${dir === 'asc' ? m.ascending() : m.descending()}`,
         })),
   )
   return (
     <SelectField
-      label={t('Sắp xếp')}
+      label={m.sort()}
       className="flex-row items-center gap-2 whitespace-nowrap"
       options={options}
       value={`${sort.sort} ${sort.dir}`}

@@ -9,7 +9,7 @@ import { orderActions } from '../../../../features/orders/api'
 import { deliveryLabels } from '../../../../features/orders/model'
 import type { DeliveryStatus, Order } from '../../../../features/orders/model'
 import { errorMessage } from '../../../../lib/utils'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 /** Says what became of a parcel after it was handed to the carrier. */
 export function ParcelActions({
@@ -42,58 +42,44 @@ export function ParcelActions({
     <span className="flush-r flex items-center gap-1">
       {parcel.deliveryStatus === 'in_transit' && (
         <Button disabled={deliver.isPending} onClick={() => say('delivered')}>
-          {t('Khách đã nhận // a button')}
+          {m.orders_mark_as_delivered()}
         </Button>
       )}
       <Menu>
-        <MenuTrigger
-          variant="ghost"
-          size="sm"
-          aria-label={t('Thao tác với {name}', { name: parcel.name })}
-        >
-          {t('Thao tác')}
+        <MenuTrigger variant="ghost" size="sm" aria-label={m.actions_for({ name: parcel.name })}>
+          {m.actions()}
         </MenuTrigger>
         <MenuContent>
           {parcel.deliveryStatus === 'refused' && (
             <MenuItem value="delivered" onSelect={() => say('delivered')}>
-              {t('Khách đã nhận // a button')}
+              {m.orders_mark_as_delivered()}
             </MenuItem>
           )}
           {parcel.deliveryStatus !== 'refused' && (
             <MenuItem value="refused" onSelect={() => setRefusing(true)}>
-              {t('Khách không nhận // a button')}
+              {m.orders_mark_as_refused()}
             </MenuItem>
           )}
           {parcel.deliveryStatus !== 'in_transit' && (
             <MenuItem value="in_transit" onSelect={() => say('in_transit')}>
-              {t('Chuyển lại thành đang giao')}
+              {m.orders_back_to_on_its_way()}
             </MenuItem>
           )}
           <MenuItem value="tracking" onSelect={onEdit}>
-            {t('Sửa vận đơn')}
+            {m.orders_edit_tracking()}
           </MenuItem>
         </MenuContent>
       </Menu>
       {refusing && (
         <ConfirmDialog
-          title={t('Khách không nhận {name}?', { name: parcel.name })}
+          title={m.orders_did_customer_refuse({ name: parcel.name })}
           description={
             <>
-              <p>
-                {t(
-                  'Một phiếu trả hàng được mở cho cả kiện. Khi hàng về, bấm Nhận hàng trả để nhập lại kho.',
-                )}
-              </p>
-              {order.balance < 0 && (
-                <p>
-                  {t(
-                    'Khi mọi sản phẩm của đơn đã về đủ, khách không còn nợ gì, kể cả phí vận chuyển.',
-                  )}
-                </p>
-              )}
+              <p>{m.orders_this_opens_return_for_whole()}</p>
+              {order.balance < 0 && <p>{m.orders_once_everything_in_order()}</p>}
             </>
           }
-          confirmLabel={t('Khách không nhận // a button')}
+          confirmLabel={m.orders_mark_as_refused()}
           pending={deliver.isPending}
           error={deliver.error ? errorMessage(deliver.error) : undefined}
           onConfirm={() => say('refused')}

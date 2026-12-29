@@ -3,7 +3,7 @@ import { formatChange, formatCount, formatMonth } from '../../lib/format'
 import { amountCell, formatMoney } from '../../lib/money'
 import { cn } from '../../lib/utils'
 import { daysText } from '../dashboard/model'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 /** The id of the row that adds up the others. */
 export const TOTAL = 'total'
@@ -67,7 +67,7 @@ export const moneyColumn = <TRow, TSortKey extends string>(
 export function Change({ current, previous }: { current: number; previous: number }) {
   return (
     <span
-      title={t('Kỳ trước: {amount}', { amount: formatMoney(previous) })}
+      title={m.reports_period_before({ amount: formatMoney(previous) })}
       className={cn(current > previous && 'text-success', current < previous && 'text-danger')}
     >
       {formatChange(current, previous)}

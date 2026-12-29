@@ -10,7 +10,7 @@ import type { ReactNode } from 'react'
 
 import { buttonLook } from './styles'
 import { BusyLabel } from './ui'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 interface ConfirmDialogProps {
   title: string
@@ -35,7 +35,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
-  cancelLabel = t('Hủy'),
+  cancelLabel = m.cancel(),
   tone = 'danger',
   pending = false,
   error,

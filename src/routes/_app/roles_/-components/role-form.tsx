@@ -8,7 +8,7 @@ import { permissionGroups, togglePermission } from '../../../../lib/auth/permiss
 import type { Permission } from '../../../../lib/auth/permissions'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import type { RecordFormProps } from '../../../../lib/use-zod-form'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export function RoleForm({
   values,
@@ -29,24 +29,24 @@ export function RoleForm({
   return (
     <form onSubmit={submit} noValidate>
       <fieldset disabled={saving} className="min-w-0 space-y-page">
-        <FormSection title={t('Thông tin')}>
+        <FormSection title={m.information()}>
           <TextField
-            label={t('Tên')}
+            label={m.name()}
             autoComplete="off"
             error={errors.name?.message}
             {...register('name')}
           />
           <TextField
-            label={t('Mô tả')}
+            label={m.description()}
             autoComplete="off"
-            hint={t('Hiện khi chọn vai trò cho nhân viên.')}
+            hint={m.roles_shown_when_choosing_role()}
             error={errors.description?.message}
             {...register('description')}
           />
         </FormSection>
         <FormSection
-          title={t('Được làm gì')}
-          description={t('Quyền đi kèm được chọn giúp bạn: muốn hoàn tiền thì phải xem được đơn.')}
+          title={m.roles_what_it_may_do()}
+          description={m.roles_permissions_that_go_together()}
         >
           <Controller
             control={control}

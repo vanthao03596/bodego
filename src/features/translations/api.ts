@@ -8,7 +8,7 @@ import { http } from '../../lib/api/http'
 import { pageSchema } from '../../lib/api/types'
 import { isOutdated } from '../../lib/crud/seen'
 import { shopRegion } from '../../lib/region'
-import { languages, t } from '../../lib/text'
+import { languages, m } from '../../lib/text'
 import type { Language } from '../../lib/text'
 
 /** What the website can be in besides the shop's own language. */
@@ -24,12 +24,12 @@ export type WordKind = (typeof wordKinds)[number]
 export const translationKinds = ['product', ...wordKinds] as const
 export type TranslationKind = (typeof translationKinds)[number]
 export const translationKindLabels: Record<TranslationKind, string> = {
-  product: t('Sản phẩm'),
-  category: t('Danh mục'),
-  collection: t('Bộ sưu tập'),
-  option: t('Phân loại // of a product'),
-  spec: t('Thông số'),
-  delivery: t('Cách giao'),
+  product: m.products(),
+  category: m.categories(),
+  collection: m.collections(),
+  option: m.options(),
+  spec: m.specs(),
+  delivery: m.ways_to_ship(),
 }
 
 const wordSchema = z.object({
@@ -52,9 +52,9 @@ type WordInput = Pick<Word, 'kind' | 'name' | 'text'>
 export const translationStates = ['missing', 'outdated', 'done'] as const
 export type TranslationState = (typeof translationStates)[number]
 export const translationStateLabels: Record<TranslationState, string> = {
-  missing: t('Chưa dịch xong'),
-  outdated: t('Bản gốc đã đổi'),
-  done: t('Đã dịch'),
+  missing: m.translations_not_finished(),
+  outdated: m.translations_original_changed(),
+  done: m.translations_translated(),
 }
 export const translationStateTones = { missing: 'gray', outdated: 'amber', done: 'green' } as const
 

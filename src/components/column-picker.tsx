@@ -7,7 +7,7 @@ import { CheckboxField } from './form-fields'
 import { ColumnsIcon } from './icons'
 import { Grip, Sortable } from './sortable'
 import { toast } from './toaster'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 interface ColumnPickerProps {
   list: string
@@ -34,10 +34,10 @@ export function ColumnPicker({ list, columns }: ColumnPickerProps) {
     <Popover>
       <PopoverTrigger>
         <ColumnsIcon />
-        <span className="max-md:sr-only">{t('Cột')}</span>
+        <span className="max-md:sr-only">{m.columns()}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
-        <PopoverTitle>{t('Cột')}</PopoverTitle>
+        <PopoverTitle>{m.columns()}</PopoverTitle>
         <div className="grid gap-1">
           <CheckboxField
             className="py-1 pointer-coarse:py-3"
@@ -47,7 +47,7 @@ export function ColumnPicker({ list, columns }: ColumnPickerProps) {
             onCheckedChange={() => undefined}
           />
           <Sortable
-            label={t('Thứ tự cột')}
+            label={m.order_of_columns()}
             items={rest}
             itemKey={({ id }) => id}
             itemLabel={({ header }) => header}
@@ -62,14 +62,14 @@ export function ColumnPicker({ list, columns }: ColumnPickerProps) {
                   checked={!hidden.has(id)}
                   onCheckedChange={(shown) => show(id, shown)}
                 />
-                <Grip label={t('Kéo cột {name}', { name: header })} />
+                <Grip label={m.drag_column({ name: header })} />
               </>
             )}
           </Sortable>
         </div>
         {changed && (
           <Button className="shrink-0" onClick={() => mutate(null, failed)}>
-            {t('Về mặc định')}
+            {m.reset()}
           </Button>
         )}
       </PopoverContent>

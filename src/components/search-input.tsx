@@ -3,7 +3,7 @@ import { Input, InputClear, InputGroup } from '@ui-sdk/react/input'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { CloseIcon, SearchIcon } from './icons'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 interface SearchInputProps {
   placeholder?: string
@@ -67,7 +67,7 @@ export function SearchInput({ placeholder, value, onSearch, className }: SearchI
       }}
     >
       <Field>
-        <FieldLabel>{t('Tìm kiếm')}</FieldLabel>
+        <FieldLabel>{m.search()}</FieldLabel>
         <InputGroup>
           <SearchIcon className="size-4 shrink-0" />
           <Input
@@ -77,7 +77,7 @@ export function SearchInput({ placeholder, value, onSearch, className }: SearchI
             onValueChange={type}
             className="[&::-webkit-search-cancel-button]:hidden"
           />
-          <InputClear aria-label={t('Xóa từ khóa')}>
+          <InputClear aria-label={m.clear_search()}>
             <CloseIcon className="size-3.5" />
           </InputClear>
         </InputGroup>

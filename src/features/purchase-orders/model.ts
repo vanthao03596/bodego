@@ -2,23 +2,23 @@ import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
 import { dateText } from '../../lib/date-text'
-import { formatCount } from '../../lib/format'
+import { counted } from '../../lib/format'
 import { moneyText, optionalMoney, parseMoney, requiredMoney, wholeField } from '../../lib/money'
 import { numberOf, percentText, rateOf } from '../../lib/numbers'
 import { variantName } from '../products/model'
 import { paymentTerms, paymentTermsField } from '../suppliers/model'
 import type { Supplier } from '../suppliers/model'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 /** What happened to the goods. */
 export const purchaseStatuses = ['draft', 'ordered', 'partial', 'received', 'cancelled'] as const
 export type PurchaseStatus = (typeof purchaseStatuses)[number]
 export const purchaseStatusLabels: Record<PurchaseStatus, string> = {
-  draft: t('Nháp'),
-  ordered: t('Đã đặt'),
-  partial: t('Nhận một phần'),
-  received: t('Đã nhận'),
-  cancelled: t('Đã hủy'),
+  draft: m.draft(),
+  ordered: m.ordered(),
+  partial: m.purchase_orders_partly_received(),
+  received: m.received(),
+  cancelled: m.cancelled(),
 }
 export const purchaseStatusTones: Record<PurchaseStatus, BadgeTone> = {
   draft: 'gray',
@@ -31,11 +31,11 @@ export const purchaseStatusTones: Record<PurchaseStatus, BadgeTone> = {
 export const chargeKinds = ['shipping', 'customs', 'insurance', 'other', 'discount'] as const
 export type ChargeKind = (typeof chargeKinds)[number]
 export const chargeKindLabels: Record<ChargeKind, string> = {
-  shipping: t('Vận chuyển'),
-  customs: t('Thuế nhập khẩu'),
-  insurance: t('Bảo hiểm'),
-  other: t('Chi phí khác'),
-  discount: t('Giảm giá'),
+  shipping: m.shipping(),
+  customs: m.purchase_orders_import_duty(),
+  insurance: m.purchase_orders_insurance(),
+  other: m.purchase_orders_other_costs(),
+  discount: m.discount(),
 }
 
 export const purchaseSortKeys = ['createdAt', 'expectedOn', 'supplier', 'total'] as const
@@ -122,12 +122,12 @@ export const purchaseItemSchema = z.object({
 })
 export type PurchaseItem = z.infer<typeof purchaseItemSchema>
 
-export const quantityField = wholeField(1, 1_000_000, t('Nhập số lượng.'))
+export const quantityField = wholeField(1, 1_000_000, m.enter_quantity())
 /** "8" to 800. Empty is no VAT. */
 export const taxField = z.string().transform((text, context) => {
   const rate = text.trim() === '' ? 0 : (numberOf('rate', text) ?? NaN)
   if (!(rate >= 0 && rate <= 100)) {
-    context.addIssue({ code: 'custom', message: t('Nhập từ 0 đến 100.') })
+    context.addIssue({ code: 'custom', message: m.enter_0_to_100() })
   }
   return rateOf(text)
 })
@@ -136,7 +136,7 @@ const text = (max: number) =>
   z
     .string()
     .trim()
-    .max(max, t('Nhập tối đa {max} ký tự.', { max: formatCount(max) }))
+    .max(max, m.enter_up_to_characters({ max: counted(max) }))
 const idField = (message: string) => z.coerce.number<string>().int().positive(message)
 
 /** What can still change once it's ordered. */
@@ -149,8 +149,8 @@ export const purchaseDetailsSchema = z.object({
 export type PurchaseDetailsForm = z.input<typeof purchaseDetailsSchema>
 
 export const purchaseFormSchema = purchaseDetailsSchema.extend({
-  supplierId: idField(t('Chọn nhà cung cấp.')),
-  toLocationId: idField(t('Chọn nơi nhận hàng.')),
+  supplierId: idField(m.purchase_orders_choose_supplier()),
+  toLocationId: idField(m.purchase_orders_choose_where_goods_arrive()),
   taxIncluded: z.boolean(),
   taxInCost: z.boolean(),
   lines: z
@@ -174,7 +174,7 @@ export const purchaseFormSchema = purchaseDetailsSchema.extend({
           taxRateBps: taxRate,
         })),
     )
-    .min(1, t('Thêm ít nhất một sản phẩm.')),
+    .min(1, m.add_at_least_one_product()),
   charges: z
     // One without an amount is none.
     .array(z.object({ kind: z.enum(chargeKinds), amount: optionalMoney }))

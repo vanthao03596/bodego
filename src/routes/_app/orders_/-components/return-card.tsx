@@ -12,10 +12,10 @@ import { returnReasonName, returnStatusBadge } from '../../../../features/orders
 import type { Order } from '../../../../features/orders/model'
 import { variantName } from '../../../../features/products/model'
 import { useCan } from '../../../../lib/auth/auth'
-import { formatCount, formatDateTime } from '../../../../lib/format'
+import { counted, formatDateTime } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { errorMessage } from '../../../../lib/utils'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 interface ReturnCardProps {
   order: Order
@@ -46,7 +46,7 @@ export function ReturnCard({
     closeReturn.mutate(undefined, {
       onSuccess: () => {
         setClosing(false)
-        toast.success(t('Đã đóng {name}.', { name: record.name }))
+        toast.success(m.orders_closed_name({ name: record.name }))
       },
       onError: (error) => {
         if (!closing) toast.error(errorMessage(error)) // The dialog shows its own.
@@ -57,8 +57,8 @@ export function ReturnCard({
       <CardHeader
         title={
           exchanged
-            ? t('Phiếu đổi {name}', { name: record.name })
-            : t('Phiếu trả {name}', { name: record.name })
+            ? m.orders_exchange_name({ name: record.name })
+            : m.orders_return_name({ name: record.name })
         }
         actions={
           canReturn && isOpen ? (
@@ -67,18 +67,18 @@ export function ReturnCard({
                 disabled={closeReturn.isPending}
                 onClick={() => (exchanged ? setClosing(true) : close())}
               >
-                {t('Không nhận thêm nữa')}
+                {m.orders_stop_waiting_for_items()}
               </Button>
-              <Button onClick={onReceive}>{t('Nhận hàng')}</Button>
+              <Button onClick={onReceive}>{m.receive()}</Button>
             </span>
           ) : (
             <span className="flex items-center gap-2">
               <Badge tone={statusTone}>{statusLabel}</Badge>
               {canReturn && record.status === 'requested' && (
                 <>
-                  <Button onClick={onDecline}>{t('Từ chối')}</Button>
+                  <Button onClick={onDecline}>{m.decline()}</Button>
                   <Button variant="primary" onClick={onApprove}>
-                    {t('Duyệt')}
+                    {m.orders_approve()}
                   </Button>
                 </>
               )}
@@ -89,9 +89,7 @@ export function ReturnCard({
       <Rows>
         {record.online && (
           <p className="text-muted-foreground">
-            {t('Khách gửi từ trang bán hàng lúc {time}', {
-              time: formatDateTime(record.createdAt),
-            })}
+            {m.orders_sent_from_website_on({ time: formatDateTime(record.createdAt) })}
           </p>
         )}
         {record.lines.map((line) => (
@@ -106,41 +104,39 @@ export function ReturnCard({
                 </span>
                 {line.restockingFee > 0 && (
                   <span className="block text-muted-foreground">
-                    {t('Phí nhập lại kho {amount}', {
-                      amount: formatMoney(line.restockingFee),
-                    })}
+                    {m.orders_restocking_fee_amount({ amount: formatMoney(line.restockingFee) })}
                   </span>
                 )}
               </>
             }
-            value={t('Đã nhận {count}/{total}', {
-              count: formatCount(line.received),
-              total: formatCount(line.quantity),
+            value={m.orders_received({
+              count: counted(line.received),
+              total: counted(line.quantity),
             })}
           />
         ))}
         {record.shippingFee > 0 && (
-          <Row label={t('Phí gửi trả khách chịu')} value={formatMoney(record.shippingFee)} />
+          <Row
+            label={m.orders_return_postage_customer_pays()}
+            value={formatMoney(record.shippingFee)}
+          />
         )}
-        {record.declineReason && <p>{t('Từ chối: {reason}', { reason: record.declineReason })}</p>}
+        {record.declineReason && (
+          <p>{m.orders_declined_reason({ reason: record.declineReason })}</p>
+        )}
       </Rows>
       <Exchange order={order} record={record} onChange={canReturn ? onExchange : undefined} />
       {closing && (
         <ConfirmDialog
-          title={t('Không nhận thêm hàng của {name}?', { name: record.name })}
+          title={m.orders_stop_waiting_for_more_items({ name: record.name })}
           description={
             record.exchangeSentAt === null
-              ? t(
-                  'Khách sẽ không nhận được hàng đổi, và hàng đang giữ cho khách được bán lại. Nếu vẫn muốn đổi cho khách, hãy bấm Gửi hàng đổi trước.',
-                )
+              ? m.orders_customer_wont_get_new_items()
               : unpaid > 0
-                ? t(
-                    'Khách đã được đổi hàng, nên sẽ phải trả {amount} cho phần hàng cũ không gửi về.',
-                    { amount: formatMoney(unpaid) },
-                  )
-                : t('Khách giữ phần hàng chưa gửi về. Số tiền của đơn không thay đổi.')
+                ? m.orders_customer_has_already_received_new({ amount: formatMoney(unpaid) })
+                : m.orders_customer_keeps_what_they_havent()
           }
-          confirmLabel={t('Không nhận thêm nữa')}
+          confirmLabel={m.orders_stop_waiting_for_items()}
           pending={closeReturn.isPending}
           error={closeReturn.error ? errorMessage(closeReturn.error) : undefined}
           onConfirm={close}
@@ -179,7 +175,7 @@ function Exchange({
     <section className="border-t border-divider">
       <div className="flex min-h-control flex-wrap items-center justify-between gap-2 px-card pt-3">
         <div>
-          <h3 className="text-sm font-medium">{t('Hàng đổi')}</h3>
+          <h3 className="text-sm font-medium">{m.orders_new_items()}</h3>
           <p className="text-sm text-muted-foreground">{exchangeState(record)}</p>
         </div>
         {change && (
@@ -189,16 +185,16 @@ function Exchange({
                 disabled={send.isPending}
                 onClick={() =>
                   send.mutate(undefined, {
-                    onSuccess: () => toast.success(t('Hàng đổi đã chuyển sang chờ giao.')),
+                    onSuccess: () => toast.success(m.orders_new_items_are_now_ready()),
                     onError: (error) => toast.error(errorMessage(error)),
                   })
                 }
               >
-                {t('Gửi hàng đổi trước')}
+                {m.orders_send_new_items_first()}
               </Button>
             )}
             <Button disabled={send.isPending} onClick={change}>
-              {exchange.length > 0 ? t('Sửa hàng đổi') : t('Thêm hàng đổi')}
+              {exchange.length > 0 ? m.orders_edit_new_items() : m.orders_add_new_items()}
             </Button>
           </span>
         )}
@@ -210,18 +206,18 @@ function Exchange({
               key={line.id}
               label={
                 <>
-                  {t('{name} × {quantity}', {
+                  {m.name_times_quantity({
                     name: variantName(line.title, line.variantTitle),
-                    quantity: formatCount(line.quantity),
+                    quantity: counted(line.quantity),
                   })}
                   <span className="block text-muted-foreground">
                     {[
                       line.sku && `SKU ${line.sku}`,
-                      line.keepsPrice ? t('Theo giá khách đã mua') : t('Theo giá hôm nay'),
+                      line.keepsPrice
+                        ? m.orders_at_price_customer_paid()
+                        : m.orders_at_todays_price(),
                       line.extraDiscount > 0 &&
-                        t('giảm thêm {amount}', {
-                          amount: formatMoney(line.extraDiscount),
-                        }),
+                        m.orders_another_off({ amount: formatMoney(line.extraDiscount) }),
                     ]
                       .filter(Boolean)
                       .join(', ')}
@@ -236,10 +232,10 @@ function Exchange({
               strong
               label={
                 difference < 0
-                  ? t('Khách trả thêm khi đổi xong')
+                  ? m.orders_customer_pays_after_exchange()
                   : difference > 0
-                    ? t('Hoàn cho khách khi đổi xong')
-                    : t('Đổi ngang giá')
+                    ? m.orders_refund_after_exchange()
+                    : m.orders_even_exchange()
               }
               value={difference === 0 ? '' : formatMoney(Math.abs(difference))}
             />
@@ -252,10 +248,10 @@ function Exchange({
 }
 
 function exchangeState({ exchange, exchangeSentAt, status }: Order['returns'][number]) {
-  if (exchange.length === 0) return t('Khách nhận lại tiền.')
-  if (exchangeSentAt !== null) return t('Đã vào đơn, xem trong mục Sản phẩm.')
-  if (status === 'requested') return t('Chưa giữ hàng. Hàng được giữ khi bạn duyệt.')
-  if (status !== 'open') return t('Không gửi.')
+  if (exchange.length === 0) return m.orders_customer_gets_their_money_back()
+  if (exchangeSentAt !== null) return m.orders_added_to_order_see_under()
+  if (status === 'requested') return m.orders_not_kept_yet()
+  if (status !== 'open') return m.orders_not_sent()
   const places = [...new Set(exchange.map(({ location }) => location).filter(Boolean))]
-  return t('Đang giữ tại {places}, gửi khi hàng cũ về đủ.', { places: places.join(', ') })
+  return m.orders_kept_at_sent_once_all({ places: places.join(', ') })
 }

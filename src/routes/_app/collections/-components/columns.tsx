@@ -2,12 +2,12 @@ import { RowLink } from '../../../../components/links'
 import { formatCount } from '../../../../lib/format'
 import type { CollectionRow, CollectionSortKey } from '../../../../features/collections/model'
 import type { ListColumn } from '../../../../components/list'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<CollectionRow, CollectionSortKey>> = [
   {
     id: 'title',
-    header: t('Bộ sưu tập // one'),
+    header: m.collection(),
     sortKey: 'title',
     value: ({ title }) => title,
     cell: (collection) => (
@@ -19,15 +19,16 @@ export const columns: Array<ListColumn<CollectionRow, CollectionSortKey>> = [
   {
     id: 'kind',
     phone: 'plain',
-    header: t('Cách chọn sản phẩm'),
+    header: m.collections_how_products_are_chosen(),
     className: 'text-muted-foreground',
-    value: ({ conditionCount }) => (conditionCount > 0 ? t('Theo điều kiện') : t('Chọn thủ công')),
+    value: ({ conditionCount }) =>
+      conditionCount > 0 ? m.collections_by_conditions() : m.collections_by_hand(),
     cell: (collection) =>
-      collection.conditionCount > 0 ? t('Theo điều kiện') : t('Chọn thủ công'),
+      collection.conditionCount > 0 ? m.collections_by_conditions() : m.collections_by_hand(),
   },
   {
     id: 'productCount',
-    header: t('Sản phẩm'),
+    header: m.products(),
     sortKey: 'productCount',
     sortFirst: 'desc',
     align: 'right',

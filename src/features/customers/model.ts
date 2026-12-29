@@ -16,15 +16,15 @@ import {
   statesOf,
 } from './address'
 import type { Part } from './address'
-import { languages, t } from '../../lib/text'
+import { languages, m } from '../../lib/text'
 import type { Language } from '../../lib/text'
 
 export const customerStates = ['guest', 'active', 'disabled'] as const
 export type CustomerState = (typeof customerStates)[number]
 export const customerStateLabels: Record<CustomerState, string> = {
-  guest: t('Chưa có tài khoản'),
-  active: t('Có tài khoản'),
-  disabled: t('Đã chặn'),
+  guest: m.customers_no_account(),
+  active: m.customers_has_account(),
+  disabled: m.customers_blocked(),
 }
 export const customerStateTones: Record<CustomerState, BadgeTone> = {
   guest: 'gray',
@@ -96,16 +96,15 @@ export const customerName = (customer: Customer) =>
   fullName({ first: customer.firstName, last: customer.lastName }) ||
   customer.email ||
   toPhoneForm(customer.phone) ||
-  t('Khách hàng // one')
+  m.customer()
 
 /** A customer's own number. Without a country code it's one of the shop's country. */
 export const phoneFormSchema = z
   .string()
   .trim()
-  .max(30, t('Nhập tối đa 30 ký tự.'))
+  .max(30, m.enter_up_to_30_characters())
   .refine((phone) => !phone || isPhone(phone, shopCountry()), {
-    error: () =>
-      t('Nhập số điện thoại, ví dụ {example}.', { example: phoneExample(shopCountry()) }),
+    error: () => m.customers_enter_phone_number_such_as({ example: phoneExample(shopCountry()) }),
   })
 export const toPhoneForm = (phone: string | null) => (phone ? formatPhone(phone) : '')
 
@@ -129,19 +128,14 @@ export const addressFormSchema = addressFields
     const refuse = (field: string, message: string) =>
       context.addIssue({ code: 'custom', path: [field], message })
     if (phone && !isPhone(phone, country)) {
-      refuse('phone', t('Nhập số điện thoại, ví dụ {example}.', { example: phoneExample(country) }))
+      refuse('phone', m.customers_enter_phone_number_such_as({ example: phoneExample(country) }))
     }
     if (state && statesOf(country).length > 0 && !findState(country, state)) {
-      refuse(
-        'state',
-        t('Chọn {name} có trong danh sách.', {
-          name: lowerFirst(partLabel(country, 'state')),
-        }),
-      )
+      refuse('state', m.choose_from_list({ name: lowerFirst(partLabel(country, 'state')) }))
     }
     if (postcode && !isPostcode(country, postcode)) {
       const example = postcodeExample(country) ?? ''
-      refuse('postcode', t('Nhập đúng dạng, ví dụ {example}.', { example }))
+      refuse('postcode', m.customers_enter_it_like({ example }))
     }
   })
   .transform((address) => {
@@ -163,10 +157,10 @@ export const missingFromAddress = (address: Address) => {
 
 /** What to do about a part that's missing. */
 export function askForPart(country: string, part: Part) {
-  if (part === 'address1') return t('Nhập số nhà và tên đường.')
+  if (part === 'address1') return m.customers_enter_street_address()
   const choose = part === 'state' && statesOf(country).length > 0
   const name = lowerFirst(partLabel(country, part))
-  return choose ? t('Chọn {name}.', { name }) : t('Nhập {name}.', { name })
+  return choose ? m.customers_choose_name({ name }) : m.customers_enter_name({ name })
 }
 
 export function toAddressForm(address: Address | null): AddressForm {
@@ -207,9 +201,9 @@ const addressKeys = addressFields.keyof().options
 const nullIfEmpty = (text: string) => text || null
 
 export const customerFormSchema = z.object({
-  firstName: z.string().trim().max(100, t('Nhập tối đa 100 ký tự.')).transform(nullIfEmpty),
-  lastName: z.string().trim().max(100, t('Nhập tối đa 100 ký tự.')).transform(nullIfEmpty),
-  email: z.union([z.literal(''), z.email(t('Nhập địa chỉ email hợp lệ.'))]).transform(nullIfEmpty),
+  firstName: z.string().trim().max(100, m.enter_up_to_100_characters()).transform(nullIfEmpty),
+  lastName: z.string().trim().max(100, m.enter_up_to_100_characters()).transform(nullIfEmpty),
+  email: z.union([z.literal(''), z.email(m.enter_valid_email_address())]).transform(nullIfEmpty),
   phone: phoneFormSchema.transform(nullIfEmpty),
   state: z.enum(customerStates),
   acceptsMarketing: z.boolean(),
@@ -244,7 +238,7 @@ export const groupSchema = z.object({
 export type CustomerGroup = z.infer<typeof groupSchema>
 
 export const groupFormSchema = z.object({
-  name: z.string().trim().min(1, t('Nhập tên.')).max(80, t('Nhập tối đa 80 ký tự.')),
+  name: z.string().trim().min(1, m.enter_name()).max(80, m.enter_up_to_80_characters()),
   minOrders: optionalWhole(),
 })
 export type GroupInput = z.output<typeof groupFormSchema>

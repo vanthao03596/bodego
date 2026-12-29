@@ -17,7 +17,7 @@ import { useCan } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { deferQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const search = createListSearch({
   sortKeys: purchaseSortKeys,
@@ -35,7 +35,7 @@ export const Route = createFileRoute('/_app/purchase-orders')({
   validateSearch: search.schema,
   search: { middlewares: [stripSearchParams({ ...search.defaults, status: [] })] },
   loader: ({ context }) => deferQuery(context.queryClient, allSuppliersQuery),
-  head: () => ({ meta: [{ title: pageTitle(t('Đơn nhập hàng')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.purchase_orders()) }] }),
   component: PurchaseOrdersLayout,
 })
 
@@ -46,29 +46,29 @@ function PurchaseOrdersLayout() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Đơn nhập hàng')}
-        description={t(
-          'Hàng đặt mua từ nhà cung cấp. Đặt xong, hàng được tính là đang về cho đến khi kho nhận.',
-        )}
-        actions={canEdit && <AddLink to="/purchase-orders/new">{t('Tạo đơn nhập')}</AddLink>}
+        title={m.purchase_orders()}
+        description={m.purchase_orders_goods_bought_from_suppliers()}
+        actions={
+          canEdit && <AddLink to="/purchase-orders/new">{m.create_purchase_order()}</AddLink>
+        }
       />
       <ListToolbar
         list="purchase-orders"
         columns={columns}
-        file={{ name: t('don-nhap-hang'), rows: purchaseOrdersResource.api.export }}
-        placeholder={t('Số đơn, mã tham chiếu hoặc nhà cung cấp')}
+        file={{ name: m.filename_purchase_orders(), rows: purchaseOrdersResource.api.export }}
+        placeholder={m.purchase_orders_number_reference_or_supplier()}
         filters={[status, supplierId]}
       >
         <FilterChips
-          label={t('Trạng thái')}
+          label={m.status()}
           param="status"
           options={purchaseStatuses}
           labels={purchaseStatusLabels}
           value={status}
         />
         <RecordFilter
-          label={t('Nhà cung cấp // one')}
-          emptyLabel={t('Mọi nhà cung cấp')}
+          label={m.supplier()}
+          emptyLabel={m.purchase_orders_all_suppliers()}
           param="supplierId"
           options={suppliers?.items ?? []}
           value={supplierId}

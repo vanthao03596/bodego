@@ -32,7 +32,7 @@ import { customersResource } from '../../../features/customers/api'
 import { ordersResource } from '../../../features/orders/api'
 import { productsResource } from '../../../features/products/api'
 import { Thumbnail } from '../../../features/products/thumbnail'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 interface GlobalSearchProps {
   className?: string
@@ -50,13 +50,13 @@ export function GlobalSearch({ className, collapsed = false }: GlobalSearchProps
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         shortcut="mod+k"
-        aria-label={t('Tìm đơn hàng, sản phẩm, khách hàng')}
+        aria-label={m.layout_search_orders_products_customers()}
         className={cn('min-w-0 gap-2 text-muted-foreground', className)}
       >
         <SearchIcon className="size-4 shrink-0" />
         {!collapsed && (
           <>
-            <span className="truncate">{t('Tìm kiếm')}</span>
+            <span className="truncate">{m.search()}</span>
             <DialogShortcut className="ml-auto max-md:hidden" />
           </>
         )}
@@ -68,7 +68,7 @@ export function GlobalSearch({ className, collapsed = false }: GlobalSearchProps
         initialFocus="input"
         className="top-[10vh] bottom-auto my-0 max-w-xl gap-3 p-3 sm:w-full"
       >
-        <DialogTitle className="sr-only">{t('Tìm kiếm')}</DialogTitle>
+        <DialogTitle className="sr-only">{m.search()}</DialogTitle>
         {open && <Search onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
@@ -112,7 +112,7 @@ function Search({ onDone }: { onDone: () => void }) {
   const fresh = q !== '' && !loading
   const groups: Array<{ label: string; found: Array<Found> }> = [
     {
-      label: t('Đơn hàng'),
+      label: m.orders(),
       found: (fresh ? (orders.data?.items ?? []) : []).map(({ id, number, customer, total }) => ({
         value: `order-${id}`,
         open: () => navigate({ to: '/orders/$orderId', params: { orderId: id } }),
@@ -121,7 +121,7 @@ function Search({ onDone }: { onDone: () => void }) {
       })),
     },
     {
-      label: t('Khách hàng'),
+      label: m.customers(),
       found: (fresh ? (customers.data?.items ?? []) : []).map(({ id, name, phone, email }) => ({
         value: `customer-${id}`,
         open: () => navigate({ to: '/customers/$customerId', params: { customerId: id } }),
@@ -130,7 +130,7 @@ function Search({ onDone }: { onDone: () => void }) {
       })),
     },
     {
-      label: t('Sản phẩm'),
+      label: m.products(),
       found: (fresh ? (products.data?.items ?? []) : []).map(
         ({ id, title, imageId, minPrice }) => ({
           value: `product-${id}`,
@@ -146,7 +146,7 @@ function Search({ onDone }: { onDone: () => void }) {
       ),
     },
     {
-      label: t('Trang'),
+      label: m.layout_pages(),
       found: (loading ? [] : pages).map(({ to, label, icon: Icon }) => ({
         value: `page-${to}`,
         open: () => navigate({ to }),
@@ -178,17 +178,17 @@ function Search({ onDone }: { onDone: () => void }) {
       <div data-slot="row">
         <SearchIcon className="size-4 shrink-0" />
         <CommandInput
-          aria-label={t('Tìm đơn hàng, sản phẩm, khách hàng')}
-          placeholder={t('Mã đơn, mã vận đơn, số điện thoại, tên, sản phẩm')}
+          aria-label={m.layout_search_orders_products_customers()}
+          placeholder={m.layout_order_number_tracking_number_phone()}
         />
       </div>
-      {loading && <p className="px-3 py-2 text-sm text-muted-foreground">{t('Đang tìm…')}</p>}
+      {loading && <p className="px-3 py-2 text-sm text-muted-foreground">{m.layout_searching()}</p>}
       {error && !loading && (
         <p role="alert" className="px-3 py-2 text-sm text-danger">
           {errorMessage(error)}
         </p>
       )}
-      <CommandEmpty>{loading || error ? null : t('Không tìm thấy “{q}”.', { q })}</CommandEmpty>
+      <CommandEmpty>{loading || error ? null : m.layout_nothing_found_for({ q })}</CommandEmpty>
       <CommandList className="max-h-[60vh]">
         {groups.map(({ label, found }) => (
           <CommandGroup key={label}>

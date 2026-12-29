@@ -9,7 +9,7 @@ import { ConfirmManyDialog, SelectionBar } from '../../../../components/selectio
 import { toast } from '../../../../components/toaster'
 import { BusyLabel } from '../../../../components/ui'
 import { usePermissions } from '../../../../lib/auth/auth'
-import { formatCount } from '../../../../lib/format'
+import { counted } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import type { BulkSelection } from '../../../../lib/use-list-selection'
 import { useOnceKey } from '../../../../lib/use-once-key'
@@ -19,7 +19,7 @@ import { lastCarrier, rememberCarrier } from '../../../../features/orders/carrie
 import { gatewayLabels, gateways } from '../../../../features/orders/model'
 import type { Gateway, Order, OrderRow } from '../../../../features/orders/model'
 import { PackingSlips } from '../../../../features/orders/packing-slips'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 const canShip = (order: OrderRow) =>
   !order.cancelledAt && ['unfulfilled', 'partially_fulfilled'].includes(order.fulfillmentStatus)
@@ -67,7 +67,7 @@ export function BulkBar({
   const change = (
     mutation: typeof archive,
     changed: Array<OrderRow>,
-    message: (count: string) => string,
+    message: (count: ReturnType<typeof counted>) => string,
   ) =>
     mutation.mutate(
       { orderIds: changed.map(({ id }) => id) },
@@ -75,14 +75,9 @@ export function BulkBar({
         onSuccess: ({ results }) => {
           const failed = results.flatMap(({ error }) => error ?? [])
           if (failed.length > 1) {
-            toast.error(
-              t('{count} đơn chưa được. Ví dụ: {error}', {
-                count: formatCount(failed.length),
-                error: failed[0],
-              }),
-            )
+            toast.error(m.orders_not_done({ count: counted(failed.length), error: failed[0] }))
           } else if (failed.length > 0) toast.error(failed[0])
-          else toast.success(message(formatCount(results.length)))
+          else toast.success(message(counted(results.length)))
           onClear()
         },
         onError: (error) => toast.error(errorMessage(error)),
@@ -96,10 +91,10 @@ export function BulkBar({
   return (
     <>
       {orders.length > 0 && (
-        <SelectionBar noun={t('đơn // noun')} count={orders.length} more={more} onClear={onClear}>
+        <SelectionBar noun={m.noun_order_short} count={orders.length} more={more} onClear={onClear}>
           {toShip.length > 0 && (
             <Button variant="primary" onClick={() => setOpen({ name: 'ship', orders: toShip })}>
-              {t('Giao hàng ({count})', { count: formatCount(toShip.length) })}
+              {m.orders_ship_count({ count: counted(toShip.length) })}
             </Button>
           )}
           {toDeliver.length > 0 && (
@@ -107,37 +102,35 @@ export function BulkBar({
               disabled={deliver.isPending}
               onClick={() =>
                 ask(
-                  t('Khách của {count} đơn đã nhận hàng?', {
-                    count: formatCount(toDeliver.length),
-                  }),
+                  m.orders_were_orders_delivered_to_customers({ count: counted(toDeliver.length) }),
                   () =>
                     change(deliver, toDeliver, (count) =>
-                      t('Khách của {count} đơn đã nhận hàng.', { count }),
+                      m.orders_marked_orders_as_delivered({ count }),
                     ),
                 )
               }
             >
-              {t('Khách đã nhận ({count})', { count: formatCount(toDeliver.length) })}
+              {m.orders_mark_as_delivered_count({ count: counted(toDeliver.length) })}
             </Button>
           )}
           {toPay.length > 0 && (
             <Button onClick={() => setOpen({ name: 'pay', orders: toPay })}>
-              {t('Ghi nhận thanh toán ({count})', { count: formatCount(toPay.length) })}
+              {m.orders_record_payment_count({ count: counted(toPay.length) })}
             </Button>
           )}
           <Button disabled={print.isPending} onClick={() => print.mutate()}>
-            <BusyLabel busy={print.isPending}>{t('In phiếu giao hàng')}</BusyLabel>
+            <BusyLabel busy={print.isPending}>{m.orders_print_packing_slips()}</BusyLabel>
           </Button>
           {toArchive.length > 0 && (
             <Button
               disabled={archive.isPending}
               onClick={() =>
-                ask(t('Lưu trữ {count} đơn?', { count: formatCount(toArchive.length) }), () =>
-                  change(archive, toArchive, (count) => t('Đã lưu trữ {count} đơn.', { count })),
+                ask(m.orders_archive_orders({ count: counted(toArchive.length) }), () =>
+                  change(archive, toArchive, (count) => m.orders_archived_orders({ count })),
                 )
               }
             >
-              {t('Lưu trữ ({count})', { count: formatCount(toArchive.length) })}
+              {m.orders_archive_count({ count: counted(toArchive.length) })}
             </Button>
           )}
         </SelectionBar>
@@ -215,7 +208,7 @@ function Partly({ worked, left, said }: { worked: number; left: number; said: st
   if (worked === 0) return null
   return (
     <p role="status" className="text-sm">
-      {said} {t('Còn {count} đơn chưa được, lý do ở bên dưới.', { count: formatCount(left) })}
+      {said} {m.orders_are_not_done({ count: counted(left) })}
     </p>
   )
 }
@@ -232,9 +225,9 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
   const ship = useMutation(batchActions.ship())
   return (
     <FormDialog
-      title={t('Giao {count} đơn hàng', { count: formatCount(orders.length) })}
-      submitLabel={worked > 0 ? t('Thử lại') : t('Xác nhận đã gửi')}
-      cancelLabel={worked > 0 ? t('Đóng') : undefined}
+      title={m.orders_ship_orders({ count: counted(orders.length) })}
+      submitLabel={worked > 0 ? m.try_again() : m.orders_mark_as_shipped()}
+      cancelLabel={worked > 0 ? m.close() : undefined}
       wide
       pending={ship.isPending}
       error={ship.error}
@@ -252,7 +245,7 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
             onSuccess: ({ results }) => {
               rememberCarrier(carrier.trim())
               if (!take(results)) return
-              toast.success(t('Đã gửi {count} đơn.', { count: formatCount(orders.length) }))
+              toast.success(m.orders_shipped_orders({ count: counted(orders.length) }))
               onDone()
             },
           },
@@ -263,13 +256,11 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
       <Partly
         worked={worked}
         left={left.length}
-        said={t('Đã gửi {count} đơn.', { count: formatCount(worked) })}
+        said={m.orders_shipped_orders({ count: counted(worked) })}
       />
-      <p className="text-sm text-muted-foreground">
-        {t('Giao tất cả sản phẩm còn lại của từng đơn. Mã vận đơn có thể để trống và điền sau.')}
-      </p>
+      <p className="text-sm text-muted-foreground">{m.orders_ships_everything_thats_left()}</p>
       <TextField
-        label={t('Đơn vị vận chuyển')}
+        label={m.orders_carrier()}
         maxLength={100}
         value={carrier}
         onChange={(event) => setCarrier(event.target.value)}
@@ -304,10 +295,7 @@ const ParcelNumber = memo(function ParcelNumber({
   return (
     <li>
       <TextField
-        label={t('Mã vận đơn {number}, {customer}', {
-          number: order.number,
-          customer: order.customer,
-        })}
+        label={m.orders_tracking_number_of({ number: order.number, customer: order.customer })}
         autoComplete="off"
         maxLength={100}
         error={error}
@@ -326,11 +314,11 @@ function PayManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
   const total = left.reduce((sum, { balance }) => sum - balance, 0)
   return (
     <FormDialog
-      title={t('Ghi nhận thanh toán {count} đơn hàng', { count: formatCount(orders.length) })}
+      title={m.orders_record_payment_of_orders({ count: counted(orders.length) })}
       submitLabel={
-        worked > 0 ? t('Thử lại') : t('Đã nhận {amount}', { amount: formatMoney(total) })
+        worked > 0 ? m.try_again() : m.orders_amount_received({ amount: formatMoney(total) })
       }
-      cancelLabel={worked > 0 ? t('Đóng') : undefined}
+      cancelLabel={worked > 0 ? m.close() : undefined}
       needsPerson
       pending={pay.isPending}
       error={pay.error}
@@ -344,9 +332,7 @@ function PayManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
           {
             onSuccess: ({ results }) => {
               if (!take(results)) return
-              toast.success(
-                t('Đã ghi nhận thanh toán {count} đơn.', { count: formatCount(orders.length) }),
-              )
+              toast.success(m.orders_recorded_payment_of_orders({ count: counted(orders.length) }))
               onDone()
             },
           },
@@ -357,13 +343,13 @@ function PayManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
       <Partly
         worked={worked}
         left={left.length}
-        said={t('Đã ghi nhận {count} đơn.', { count: formatCount(worked) })}
+        said={m.orders_recorded_orders({ count: counted(worked) })}
       />
       <p className="text-sm text-muted-foreground">
-        {t('Dành cho tiền bạn đã nhận đủ bên ngoài hệ thống. Khách không bị trừ tiền.')}
+        {m.orders_for_money_you_have_received_in_full()}
       </p>
       <ChoiceField
-        label={t('Hình thức')}
+        label={m.paid_by()}
         options={gateways}
         labels={gatewayLabels}
         value={gateway}

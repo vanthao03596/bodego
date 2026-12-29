@@ -27,13 +27,13 @@ import type { AddressForm } from '../../../../features/customers/model'
 import { ordersResource } from '../../../../features/orders/api'
 import type { Order } from '../../../../features/orders/model'
 import { languageOptions } from '../../../../features/regional/api'
-import { languages, t } from '../../../../lib/text'
+import { languages, m } from '../../../../lib/text'
 
 const fields = z.object({
-  email: z.union([z.literal(''), z.email(t('Nhập địa chỉ email hợp lệ.'))]),
+  email: z.union([z.literal(''), z.email(m.enter_valid_email_address())]),
   phone: phoneFormSchema,
   language: z.enum(languages),
-  note: z.string().trim().max(1000, t('Nhập tối đa 1.000 ký tự.')),
+  note: z.string().trim().max(1000, m.orders_enter_up_to_1000_characters()),
   shippingAddress: addressFormSchema,
   separateBilling: z.boolean(),
   billingAddress: addressFormSchema,
@@ -99,7 +99,7 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           changes.shippingAddress ?? (separateBilling === false && values.shippingAddress)
         if (address && order.billingAddress) changes.billingAddress = address
       }
-      update.mutate(changes, closeWith(onClose, t('Đã lưu thay đổi.')))
+      update.mutate(changes, closeWith(onClose, m.orders_saved_changes()))
     },
   })
   const [separateBilling, shippingAddress, billingAddress] = useWatch({
@@ -111,8 +111,8 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
 
   return (
     <FormDialog
-      title={t('Sửa liên hệ, địa chỉ và ghi chú')}
-      submitLabel={t('Lưu')}
+      title={m.orders_edit_contact_addresses_and_note()}
+      submitLabel={m.save()}
       wide
       pending={update.isPending}
       error={update.error}
@@ -120,9 +120,7 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
       onSubmit={submit}
       onClose={onClose}
     >
-      <p className="text-sm text-muted-foreground">
-        {t('Chỉ áp dụng cho đơn này. Giá không đổi.')}
-      </p>
+      <p className="text-sm text-muted-foreground">{m.orders_only_for_this_order()}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           label="Email"
@@ -132,15 +130,15 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           {...register('email')}
         />
         <TextField
-          label={t('Số điện thoại')}
+          label={m.phone_number()}
           type="tel"
           autoComplete="off"
           error={errors.phone?.message}
           {...register('phone')}
         />
         <FormSelectField
-          label={t('Ngôn ngữ của khách')}
-          hint={t('Dùng cho email và trang thanh toán của đơn này.')}
+          label={m.orders_customers_language()}
+          hint={m.orders_for_this_orders_emails()}
           options={languageOptions}
           control={control}
           name="language"
@@ -148,7 +146,7 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
       </div>
       {order.shippingAddress && (
         <fieldset className="grid min-w-0 gap-3">
-          <legend className="mb-2 text-sm font-medium">{t('Địa chỉ giao hàng')}</legend>
+          <legend className="mb-2 text-sm font-medium">{m.orders_delivery_address()}</legend>
           <AddressFields
             register={(field) => register(`shippingAddress.${field}`)}
             errors={errors.shippingAddress}
@@ -158,13 +156,13 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
         </fieldset>
       )}
       <FormCheckboxField
-        label={t('Địa chỉ thanh toán khác')}
+        label={m.orders_different_billing_address()}
         control={control}
         name="separateBilling"
       />
       {separateBilling && (
         <fieldset className="grid min-w-0 gap-3">
-          <legend className="mb-2 text-sm font-medium">{t('Địa chỉ thanh toán')}</legend>
+          <legend className="mb-2 text-sm font-medium">{m.orders_billing_address()}</legend>
           <AddressFields
             register={(field) => register(`billingAddress.${field}`)}
             errors={errors.billingAddress}
@@ -173,12 +171,7 @@ export function DetailsDialog({ order, onClose }: { order: Order; onClose: () =>
           />
         </fieldset>
       )}
-      <TextareaField
-        label={t('Ghi chú')}
-        rows={3}
-        error={errors.note?.message}
-        {...register('note')}
-      />
+      <TextareaField label={m.note()} rows={3} error={errors.note?.message} {...register('note')} />
     </FormDialog>
   )
 }

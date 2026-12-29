@@ -15,7 +15,7 @@ import (
 // Language is an ISO 639-1 code.
 type Language string
 
-// The website and the panel have a file for each of them too: storefront/messages and src/lib/text.
+// The website and the panel have a file for each of them too: storefront/messages and messages.
 const (
 	Vietnamese Language = "vi"
 	English    Language = "en"

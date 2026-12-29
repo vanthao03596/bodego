@@ -9,7 +9,7 @@ import {
   Pagination as UiPagination,
 } from '@ui-sdk/react/pagination'
 import type { ComponentProps } from 'react'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 /** The current page of the list in the URL, whichever route it's on, with another `page`. */
 const toPage = (page: number) =>
@@ -35,7 +35,7 @@ export function Pagination({ page, pageCount }: { page: number; pageCount: numbe
 
   return (
     <UiPagination
-      aria-label={t('Phân trang')}
+      aria-label={m.pages()}
       page={page}
       pageCount={pageCount}
       getHref={(target) => router.buildLocation(toPage(target)).href}
@@ -45,7 +45,7 @@ export function Pagination({ page, pageCount }: { page: number; pageCount: numbe
           <>
             <PaginationItem>
               <PaginationPrevious
-                aria-label={t('Trang trước')}
+                aria-label={m.previous_page()}
                 render={(props, state) => <StepLink {...props} {...toPage(state.page)} />}
               />
             </PaginationItem>
@@ -63,7 +63,7 @@ export function Pagination({ page, pageCount }: { page: number; pageCount: numbe
             ))}
             <PaginationItem>
               <PaginationNext
-                aria-label={t('Trang sau')}
+                aria-label={m.next_page()}
                 render={(props, state) => <StepLink {...props} {...toPage(state.page)} />}
               />
             </PaginationItem>

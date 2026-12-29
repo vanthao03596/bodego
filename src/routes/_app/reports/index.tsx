@@ -4,83 +4,77 @@ import { Link, createFileRoute, linkOptions } from '@tanstack/react-router'
 import { Card, CardHeader, PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { usePermissions } from '../../../lib/auth/auth'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/reports/')({
-  head: () => ({ meta: [{ title: pageTitle(t('Báo cáo')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.reports()) }] }),
   component: ReportsPage,
 })
 
 // Each report is also in the menu: `config/navigation.ts`.
 const groups = [
   {
-    title: t('Bán hàng'),
+    title: m.sales(),
     reports: linkOptions([
       {
         to: '/reports/sales',
-        label: t('Bán hàng và lãi gộp'),
-        about: t('Theo ngày, sản phẩm, danh mục, kênh bán, khu vực, khách hàng và nhân viên.'),
+        label: m.sales_and_gross_profit(),
+        about: m.reports_by_day_product_category_channel(),
       },
       {
         to: '/reports/returns',
-        label: t('Hoàn và hủy'),
-        about: t('Bao nhiêu đơn bị hủy, không nhận, trả lại, vì sao, ở sản phẩm và khu vực nào.'),
+        label: m.returns_and_cancellations(),
+        about: m.reports_how_many_orders_are_cancelled(),
       },
       {
         to: '/reports/discounts',
-        label: t('Hiệu quả khuyến mãi'),
-        about: t('Mỗi mã có bao nhiêu đơn, đã giảm bao nhiêu, mang về bao nhiêu doanh thu.'),
+        label: m.discount_results(),
+        about: m.reports_how_many_orders_each_code(),
       },
       {
         to: '/reports/customers',
-        label: t('Khách mới và quay lại'),
-        about: t('Số khách và doanh thu của từng nhóm qua từng tháng.'),
+        label: m.new_and_returning_customers(),
+        about: m.reports_number_of_customers_and_sales(),
       },
     ]),
   },
   {
-    title: t('Tiền và thuế'),
+    title: m.reports_money_and_tax(),
     reports: linkOptions([
       {
         to: '/reports/payments',
-        label: t('Tiền đã thu'),
-        about: t('Thu và hoàn từng ngày, theo hình thức thanh toán.'),
+        label: m.payments_received(),
+        about: m.reports_what_came_in_and_went(),
       },
       {
         to: '/reports/unpaid',
-        label: t('Đơn chưa thu tiền'),
-        about: t('Ai còn thiếu bao nhiêu, chờ mấy ngày rồi, đơn nào đã giao mà tiền chưa về.'),
+        label: m.unpaid_orders(),
+        about: m.reports_who_still_owes_what(),
       },
       {
         to: '/reports/tax',
         get label() {
-          return t('{tax} và sổ doanh thu', { tax: taxName() })
+          return m.and_sales_ledger({ tax: taxName() })
         },
         get about() {
-          return t('Doanh thu và {tax} từng tháng, kèm từng chứng từ để đưa kế toán.', {
-            tax: taxName(),
-          })
+          return m.reports_sales_and_by_month({ tax: taxName() })
         },
       },
     ]),
   },
   {
-    title: t('Kho'),
+    title: m.inventory_group(),
     needs: 'inventory.view',
     reports: linkOptions([
       {
         to: '/reports/stock',
-        label: t('Xuất nhập tồn'),
-        about: t(
-          'Đầu kỳ, nhập, xuất, cuối kỳ của từng mặt hàng, từng địa điểm, và giá trị còn lại.',
-        ),
+        label: m.stock_movements(),
+        about: m.reports_opening_stock_in_out(),
       },
       {
         to: '/reports/stock-health',
-        label: t('Hàng sắp hết và tồn lâu'),
-        about: t(
-          'Còn đủ bán mấy ngày, món nào lâu không ai mua, bao nhiêu vốn đang nằm trong kho.',
-        ),
+        label: m.reports_low_and_slow_stock(),
+        about: m.reports_how_many_days_it_still(),
       },
     ]),
   },
@@ -91,7 +85,7 @@ function ReportsPage() {
   const shown = groups.filter((group) => !('needs' in group) || can(group.needs))
   return (
     <div className="space-y-page">
-      <PageHeader title={t('Báo cáo')} />
+      <PageHeader title={m.reports()} />
       <div className="grid items-start gap-page lg:grid-cols-2">
         {shown.map(({ title, reports }) => (
           <Card key={title}>

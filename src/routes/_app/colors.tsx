@@ -8,13 +8,13 @@ import { allColorsQuery, colorsResource } from '../../features/colors/api'
 import { ColorDialog } from '../../features/colors/color-dialog'
 import { Swatch } from '../../features/colors/swatch'
 import { loadQuery } from '../../lib/route-loading'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const Route = createFileRoute('/_app/colors')({
   loader: async ({ context }) => {
     await loadQuery(context.queryClient, allColorsQuery)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Bảng màu')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.colors()) }] }),
   pendingComponent: () => <ListSkeleton className="max-w-short" />,
   component: ColorsPage,
 })
@@ -24,16 +24,14 @@ function ColorsPage() {
   return (
     <SimpleList
       needs={{ edit: 'products.edit', remove: 'products.delete' }}
-      title={t('Bảng màu')}
-      description={t(
-        'Màu dùng chung cho mọi sản phẩm: phân loại hiện bằng ô màu tự nhận màu theo tên giá trị.',
-      )}
-      noun={t('màu // noun')}
+      title={m.colors()}
+      description={m.colors_shared_by_all_products()}
+      noun={m.noun_color}
       rows={data.items}
       columns={[
         {
           id: 'name',
-          header: t('Tên'),
+          header: m.name(),
           cell: (color) => (
             <span className="flex items-center gap-2.5 font-medium">
               <Swatch color={color} className="size-5" />
@@ -43,14 +41,14 @@ function ColorsPage() {
         },
         {
           id: 'hex',
-          header: t('Mã màu'),
+          header: m.color_code(),
           cell: ({ hex, hex2 }) => (
             <span className="text-muted-foreground">{[hex, hex2].filter(Boolean).join(' / ')}</span>
           ),
         },
       ]}
       remove={colorsResource.mutations.remove}
-      deleteDescription={t('Giá trị phân loại có tên này sẽ hiện bằng chữ.')}
+      deleteDescription={m.colors_option_values_with_this_name()}
       form={(color, onClose) => <ColorDialog color={color} onClose={onClose} />}
     />
   )

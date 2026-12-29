@@ -3,12 +3,12 @@ import { createParts } from '@ui-sdk/react/primitive'
 import { useId, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { formatCount } from '../../lib/format'
+import { counted } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import { toast } from '../toaster'
 import { cellKey, sheet } from './sheet'
 import type { Cells } from './sheet'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 const parts = createParts(sheet, {
   table: 'table',
@@ -70,30 +70,23 @@ export function Sheet<TRow>({
       onValueChange={onValueChange}
       onPaste={({ rows: pasted, left }) => {
         if (left > 0) {
-          toast.error(
-            t('Đã dán {count} dòng. {left} dòng cuối không vừa bảng nên bị bỏ qua.', {
-              count: formatCount(pasted),
-              left: formatCount(left),
-            }),
-          )
+          toast.error(m.pasted_rows({ count: counted(pasted), left: counted(left) }))
         }
       }}
     >
       <div className="grid min-w-0 gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <p id={help} className="mr-auto text-sm text-muted-foreground">
-            <span className="pointer-coarse:hidden">
-              {t('Gõ số rồi nhấn Enter để xuống dòng. Dán được cả cột chép từ Excel.')}
-            </span>
-            <span className="hidden pointer-coarse:inline">{t('Chạm vào ô để nhập.')}</span>
+            <span className="pointer-coarse:hidden">{m.type_number_and_press_enter()}</span>
+            <span className="hidden pointer-coarse:inline">{m.tap_cell_to_type()}</span>
           </p>
           {!readOnly && (
             <>
               <parts.Undo className="aria-disabled:opacity-50" render={<UiButton />}>
-                {t('Hoàn tác')}
+                {m.undo()}
               </parts.Undo>
               <parts.Redo className="aria-disabled:opacity-50" render={<UiButton />}>
-                {t('Làm lại')}
+                {m.redo()}
               </parts.Redo>
             </>
           )}

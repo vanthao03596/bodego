@@ -2,7 +2,7 @@ import countries from '../../../api/internal/address/countries.json'
 import { appConfig } from '../../config/app'
 import { formatCountry } from '../../lib/format'
 import { shopCountry } from '../../lib/region'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 /*
  * What an address has in each country, by the file that the API checks addresses with. The API's
@@ -29,31 +29,31 @@ const rulesOf = (country: string): Rules => known[country] ?? countries['*']
 
 /** By `labels` in the file. */
 const labels: Partial<Record<string, string>> = {
-  address1: t('Địa chỉ'),
-  address2: t('Căn hộ, tầng'),
-  ward: t('Phường, xã'),
-  city: t('Thành phố'),
-  state: t('Bang'),
-  postcode: t('Mã bưu chính'),
-  region: t('Bang, tỉnh'),
-  province: t('Tỉnh'),
-  prefecture: t('Tỉnh // a prefecture'),
-  county: t('Hạt'),
-  municipality: t('Thành phố, huyện'),
-  emirate: t('Tiểu vương quốc'),
-  area: t('Khu vực // of a city'),
-  district: t('Quận, huyện'),
-  subdistrict: t('Phường, xã'),
+  address1: m.address(),
+  address2: m.customers_apartment_floor(),
+  ward: m.customers_ward(),
+  city: m.customers_city(),
+  state: m.customers_state(),
+  postcode: m.customers_postcode(),
+  region: m.customers_state_or_province(),
+  province: m.customers_province(),
+  prefecture: m.customers_prefecture(),
+  county: m.customers_county(),
+  municipality: m.customers_city_or_district(),
+  emirate: m.customers_emirate(),
+  area: m.customers_area(),
+  district: m.customers_district(),
+  subdistrict: m.customers_ward(),
   barangay: 'Barangay',
-  suburb: t('Khu vực // a suburb'),
-  colonia: t('Khu dân cư (colonia)'),
-  bairro: t('Khu phố (bairro)'),
-  zip: t('Mã ZIP'),
+  suburb: m.customers_suburb(),
+  colonia: m.customers_neighborhood_colonia(),
+  bairro: m.customers_neighborhood_bairro(),
+  zip: m.customers_zip_code(),
   eircode: 'Eircode',
 }
 
 export function partLabel(country: string, part: Part) {
-  if (country === 'VN' && part === 'city') return t('Tỉnh, thành phố')
+  if (country === 'VN' && part === 'city') return m.customers_province_or_city()
   return labels[rulesOf(country).labels?.[part] ?? part] ?? labels[part] ?? part
 }
 
@@ -173,7 +173,7 @@ export function splitName(name: string) {
  */
 export function shopPlaceLabel() {
   const country = shopCountry()
-  if (country === 'VN') return t('Tỉnh thành')
+  if (country === 'VN') return m.province()
   const part = (['state', 'city'] as const).find((name) => placeParts(country).includes(name))
   return part && partLabel(country, part)
 }

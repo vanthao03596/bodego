@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { appConfig } from '../../config/app'
+import { storagePrefix } from '../../config/storage'
 import { languages } from '../text'
 import type { Permission } from './permissions'
 
@@ -27,7 +27,7 @@ export const allows = (user: SessionUser | null, needs: Permission | 'admin') =>
   user !== null && (needs === 'admin' ? user.admin : user.permissions.includes(needs))
 
 /** Holds the id of the signed-in user, only to tell other tabs that it changed. */
-export const SESSION_KEY = `${appConfig.storagePrefix}.user`
+export const SESSION_KEY = `${storagePrefix}.user`
 
 let current: SessionUser | null = null
 const listeners = new Set<() => void>()

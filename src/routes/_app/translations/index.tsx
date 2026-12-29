@@ -9,7 +9,7 @@ import {
   wordsQuery,
 } from '../../../features/translations/api'
 import { loadQuery } from '../../../lib/route-loading'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 import { columns } from './-components/columns'
 import { WordForm } from './-components/word-form'
 
@@ -42,8 +42,8 @@ function Products({ query }: { query: ReturnType<typeof translatedProductsQuery>
     <ListResults
       list="translations"
       data={data}
-      caption={t('Bản dịch')}
-      noun={t('sản phẩm // noun')}
+      caption={m.translations()}
+      noun={m.noun_product}
       columns={columns}
       sort={{ sort, dir }}
       view={{ kind, language }}

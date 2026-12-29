@@ -20,11 +20,11 @@ import { DiscountForm } from './-components/discount-form'
 import type { Discount } from '../../../features/discounts/model'
 import { withSeen } from '../../../lib/crud/seen'
 import { useCan } from '../../../lib/auth/auth'
-import { formatCount } from '../../../lib/format'
+import { counted } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
 import { errorMessage } from '../../../lib/utils'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/discounts_/$discountId')({
   params: idParam('discountId'),
@@ -38,15 +38,15 @@ export const Route = createFileRoute('/_app/discounts_/$discountId')({
   },
   head: ({ loaderData }) => ({
     meta: [
-      { title: pageTitle(loaderData ? loaderData.title : t('Khuyến mãi // one'), t('Khuyến mãi')) },
+      { title: pageTitle(loaderData ? loaderData.title : m.discounts_discount(), m.discounts()) },
     ],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy khuyến mãi')}
-      description={t('Không có khuyến mãi nào với mã này. Có thể nó đã bị xóa.')}
-      action={<ButtonLink to="/discounts">{t('Tất cả khuyến mãi')}</ButtonLink>}
+      title={m.discounts_not_found()}
+      description={m.discounts_theres_no_discount()}
+      action={<ButtonLink to="/discounts">{m.discounts_all_discounts()}</ButtonLink>}
     />
   ),
   component: DiscountPage,
@@ -62,16 +62,16 @@ function DiscountPage() {
   return (
     <div key={record.id} className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/discounts">{t('Tất cả khuyến mãi')}</BackLink>}
+        back={<BackLink to="/discounts">{m.discounts_all_discounts()}</BackLink>}
         title={name}
         badges={
           <Badge tone={discountStatusTones[record.status]}>
             {discountStatusLabels[record.status]}
           </Badge>
         }
-        description={t('{discount}. Đã dùng trong {count} đơn hàng.', {
+        description={m.discounts_used_in_orders({
           discount: describeDiscount(record),
-          count: formatCount(record.usedCount),
+          count: counted(record.usedCount),
         })}
         actions={
           <>
@@ -79,7 +79,7 @@ function DiscountPage() {
             <DeleteButton
               needs="discounts.edit"
               name={name}
-              description={t('Không xóa được khuyến mãi đã dùng trong đơn hàng; hãy kết thúc nó.')}
+              description={m.discounts_used_in_orders_cant()}
               mutation={discountsResource.mutations.remove(record.id)}
               queryKey={recordQuery.queryKey}
               leave={() => navigate({ to: '/discounts', ignoreBlocker: true })}
@@ -90,7 +90,7 @@ function DiscountPage() {
       <DiscountForm
         values={toDiscountForm(record)}
         record={record}
-        submitLabel={t('Lưu thay đổi')}
+        submitLabel={m.save_changes()}
         saving={save.isPending}
         error={save.error}
         // Always every field: what one means depends on the others.
@@ -98,7 +98,7 @@ function DiscountPage() {
           save.mutate(withSeen(values, opened), {
             onSuccess: (saved) => {
               reset(toDiscountForm(saved))
-              toast.success(t('Đã lưu {name}.', { name: saved.title }))
+              toast.success(m.saved_name({ name: saved.title }))
             },
           })
         }
@@ -118,12 +118,12 @@ function EndButton({ discount }: { discount: Discount }) {
       disabled={end.isPending}
       onClick={() =>
         end.mutate(undefined, {
-          onSuccess: () => toast.success(t('Đã kết thúc {name}.', { name: discount.title })),
+          onSuccess: () => toast.success(m.discounts_ended_name({ name: discount.title })),
           onError: (error) => toast.error(errorMessage(error)),
         })
       }
     >
-      {t('Kết thúc ngay')}
+      {m.discounts_end_now()}
     </Button>
   )
 }

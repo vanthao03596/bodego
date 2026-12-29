@@ -10,11 +10,11 @@ import { usersResource } from '../../../features/users/api'
 import type { UserFormValues } from '../../../features/users/model'
 import { loadQuery } from '../../../lib/route-loading'
 import { UserForm } from './-components/user-form'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/users_/new')({
   loader: ({ context }) => loadQuery(context.queryClient, allRolesQuery),
-  head: () => ({ meta: [{ title: pageTitle(t('Thêm nhân viên'), t('Nhân viên')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.users_add_staff_member(), m.staff()) }] }),
   component: NewUserPage,
 })
 
@@ -28,23 +28,23 @@ function NewUserPage() {
   return (
     <div className="max-w-2xl space-y-page">
       <RecordHeader
-        back={<BackLink to="/users">{t('Tất cả nhân viên')}</BackLink>}
-        title={t('Thêm nhân viên')}
-        description={t(
-          'Từ giờ người này đăng nhập được bằng địa chỉ email này. Hệ thống không gửi email, nên bạn hãy báo cho họ.',
-        )}
+        back={<BackLink to="/users">{m.users_all_staff()}</BackLink>}
+        title={m.users_add_staff_member()}
+        description={m.users_they_can_now_sign()}
       />
       <UserForm
         values={blankUser}
-        submitLabel={create.isPending || create.isSuccess ? t('Đang thêm') : t('Thêm nhân viên')}
+        submitLabel={
+          create.isPending || create.isSuccess ? m.users_adding() : m.users_add_staff_member()
+        }
         // Stays locked after a successful save, until the navigation away unmounts the form.
         saving={create.isPending || create.isSuccess}
         error={create.error}
-        cancel={<ButtonLink to="/users">{t('Hủy')}</ButtonLink>}
+        cancel={<ButtonLink to="/users">{m.cancel()}</ButtonLink>}
         onSubmit={(values) =>
           create.mutate(values, {
             onSuccess: async (user) => {
-              toast.success(t('Đã thêm {name}.', { name: user.name }))
+              toast.success(m.added_name({ name: user.name }))
               await navigate({
                 to: '/users/$userId',
                 params: { userId: user.id },

@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import type { Spec } from '../specs/api'
 import type { SpecGroup } from './api'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const templateFormSchema = z.object({
   groups: z
@@ -10,7 +10,11 @@ export const templateFormSchema = z.object({
       z.object({
         /** The name changes while it's typed, and the place when it's dragged. */
         key: z.string(),
-        name: z.string().trim().min(1, t('Nhập tên nhóm.')).max(100, t('Nhập tối đa 100 ký tự.')),
+        name: z
+          .string()
+          .trim()
+          .min(1, m.categories_enter_name_for_group())
+          .max(100, m.enter_up_to_100_characters()),
         specs: z.array(z.object({ id: z.number(), needed: z.boolean(), highlight: z.boolean() })),
       }),
     )
@@ -20,7 +24,7 @@ export const templateFormSchema = z.object({
           context.addIssue({
             code: 'custom',
             path: [index, 'name'],
-            message: t('Đã có nhóm tên này.'),
+            message: m.categories_theres_already_group(),
           })
         }
       }

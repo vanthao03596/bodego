@@ -8,16 +8,17 @@ import { SettingsIcon, SidebarIcon, SignOutIcon } from '../../../components/icon
 import { buttonLook } from '../../../components/styles'
 import { appConfig } from '../../../config/app'
 import { homeLink, navigationFor } from '../../../config/navigation'
+import { storagePrefix } from '../../../config/storage'
 import { orderCountsQuery } from '../../../features/orders/api'
 import { allows } from '../../../lib/auth/session'
 import type { SessionUser } from '../../../lib/auth/session'
-import { formatCount } from '../../../lib/format'
+import { counted, formatCount } from '../../../lib/format'
 import { cn } from '../../../lib/utils'
 import { AccountMenu } from './account-menu'
 import { GlobalSearch } from './global-search'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
-const COLLAPSED_KEY = `${appConfig.storagePrefix}.sidebar-collapsed`
+const COLLAPSED_KEY = `${storagePrefix}.sidebar-collapsed`
 
 /** Whether the person last left the sidebar collapsed in this browser. */
 export const sidebarCollapsed = () => localStorage.getItem(COLLAPSED_KEY) === 'true'
@@ -50,7 +51,7 @@ export function Sidebar({ user, collapsed, onToggle }: SidebarProps) {
             {appConfig.name}
           </Link>
         )}
-        <Hint label={collapsed ? t('Mở rộng menu') : t('Thu gọn menu')}>
+        <Hint label={collapsed ? m.layout_expand_menu() : m.layout_collapse_menu()}>
           <TooltipTrigger onClick={onToggle} {...buttonLook({ variant: 'ghost', size: 'sm' })}>
             <SidebarIcon />
           </TooltipTrigger>
@@ -69,7 +70,7 @@ export function Sidebar({ user, collapsed, onToggle }: SidebarProps) {
       >
         <AccountMenu user={user} collapsed={collapsed} />
         <SignOutButton>
-          <span className="sr-only">{t('Đăng xuất')}</span>
+          <span className="sr-only">{m.sign_out()}</span>
         </SignOutButton>
       </div>
     </aside>
@@ -114,13 +115,13 @@ export function Navigation({
   const menu = [
     ...groups.map(([first, ...pages]) => ({ first, label: first.label, icon: first.icon, pages })),
     // The settings have no page of their own, so all of their pages show under the entry.
-    { first: settings[0], label: t('Cài đặt'), icon: SettingsIcon, pages: settings },
+    { first: settings[0], label: m.settings(), icon: SettingsIcon, pages: settings },
   ]
   const isOpen = (to: string) => pathname === to || pathname.startsWith(`${to}/`)
 
   return (
     <nav
-      aria-label={t('Chính')}
+      aria-label={m.main()}
       className={cn(
         'mt-3 flex min-h-0 flex-1 flex-col gap-0.5',
         // Up to the edges, so that the focus rings aren't cut off.
@@ -132,7 +133,7 @@ export function Navigation({
         const open = isOpen(first.to) || pages.some(({ to }) => isOpen(to))
         const own = !pages.some(({ to }) => to === first.to)
         const waiting = first.to === '/orders' ? toShip : 0
-        const waitingLabel = t('{count} đơn chờ giao', { count: formatCount(waiting) })
+        const waitingLabel = m.layout_orders_to_ship({ count: counted(waiting) })
         const EntryLink = own ? Link : GroupLink
 
         if (collapsed)

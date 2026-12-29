@@ -1,4 +1,4 @@
-import { t } from './text'
+import { m } from './text'
 
 /** Long enough for a full-width photo on a sharp screen. */
 const MAX_SIDE = 2000
@@ -20,14 +20,14 @@ export async function resizeImage(file: Blob): Promise<Blob> {
   try {
     bitmap = await createImageBitmap(file)
   } catch {
-    throw new Error(t('Trình duyệt không đọc được tệp ảnh này.'))
+    throw new Error(m.your_browser_cant_read())
   }
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(bitmap.width * scale))
   canvas.height = Math.max(1, Math.round(bitmap.height * scale))
   const context = canvas.getContext('2d')
-  if (!context) throw new Error(t('Trình duyệt này không xử lý được ảnh.'))
+  if (!context) throw new Error(m.this_browser_cant_work())
   context.imageSmoothingQuality = 'high'
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
@@ -36,6 +36,6 @@ export async function resizeImage(file: Blob): Promise<Blob> {
   let blob = await write('image/webp')
   // Safari can't write WebP and makes a PNG instead: many times larger for a photo, so only for what's transparent.
   if (blob?.type === 'image/png' && isOpaque(context)) blob = await write('image/jpeg')
-  if (!blob) throw new Error(t('Ảnh quá lớn. Hãy thu nhỏ ảnh trước.'))
+  if (!blob) throw new Error(m.image_is_too_large())
   return blob
 }

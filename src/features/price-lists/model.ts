@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { formatCount } from '../../lib/format'
 import { moneyText, requiredMoney, wholeField } from '../../lib/money'
 import { numberOf, percentText } from '../../lib/numbers'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const priceListSortKeys = ['name', 'adjustmentBps'] as const
 export type PriceListSortKey = (typeof priceListSortKeys)[number]
@@ -19,15 +19,15 @@ export const priceListRowSchema = z.object({
 export type PriceListRow = z.infer<typeof priceListRowSchema>
 
 export function describeAdjustment(bps: number) {
-  if (bps === 0) return t('Giá gốc')
-  return `${bps < 0 ? t('Rẻ hơn') : t('Đắt hơn')} ${formatCount(Math.abs(bps) / 100)}%`
+  if (bps === 0) return m.price_lists_original_price()
+  return `${bps < 0 ? m.price_lists_cheaper() : m.price_lists_more_expensive()} ${formatCount(Math.abs(bps) / 100)}%`
 }
 
 /** "VIP on Website". */
 export function describeAudience({ channel, group }: PriceListRow['audiences'][number]) {
-  if (group && channel) return t('{group} trên {channel}', { group, channel })
-  if (channel) return t('Mọi khách trên {channel}', { channel })
-  return group ?? t('Mọi khách')
+  if (group && channel) return m.price_lists_group_on_channel({ group, channel })
+  if (channel) return m.price_lists_all_customers_on({ channel })
+  return group ?? m.price_lists_all_customers()
 }
 
 export const priceListSchema = z.object({
@@ -58,9 +58,9 @@ export type PriceList = z.infer<typeof priceListSchema>
 const percentField = z.string().transform((text, context) => {
   const bps = Math.round((numberOf('percent', text) ?? NaN) * 100)
   if (Number.isNaN(bps)) {
-    context.addIssue({ code: 'custom', message: t('Nhập phần trăm, ví dụ -10.') })
+    context.addIssue({ code: 'custom', message: m.price_lists_enter_percentage_such_as_10() })
   } else if (bps < -10_000 || bps > 100_000) {
-    context.addIssue({ code: 'custom', message: t('Nhập từ -100 đến 1.000.') })
+    context.addIssue({ code: 'custom', message: m.price_lists_enter_100_to_1000() })
   }
   return bps
 })
@@ -71,7 +71,7 @@ const idField = z.string().transform((text) => Number(text) || null)
 export const minQtyField = wholeField(1, 1_000_000)
 
 export const priceListFormSchema = z.object({
-  name: z.string().trim().min(1, t('Nhập tên.')).max(200, t('Nhập tối đa 200 ký tự.')),
+  name: z.string().trim().min(1, m.enter_name()).max(200, m.enter_up_to_200_characters()),
   adjustmentBps: percentField,
   assignments: z.array(
     z.object({ channelId: idField, groupId: idField, priority: wholeField(1, 1000) }),
@@ -98,7 +98,7 @@ export const priceListFormSchema = z.object({
           context.addIssue({
             code: 'custom',
             path: [index, 'minQty'],
-            message: t('Số lượng này đã có giá.'),
+            message: m.price_lists_this_quantity_already_has_price(),
           })
         }
         seen.add(key)

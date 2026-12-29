@@ -1,0 +1,3396 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "back": "Back",
+  "reports_returning": "Returning",
+
+  "you_cant_see_this_page": "You can't see this page",
+  "go_to_overview": "Go to the overview",
+  "this_part_didnt_load": "This part didn't load",
+  "something_went_wrong": "Something went wrong",
+  "try_again": "Try again",
+  "app_hit_unexpected_error": "The app hit an unexpected error",
+  "reload_page": "Reload the page",
+  "page_not_found": "Page not found",
+  "page_youre_looking_for_doesnt": "The page you're looking for doesn't exist or has moved.",
+  "address_may_be_mistyped": "The address may be mistyped, or the page has moved.",
+  "loading": "Loading",
+
+  "previous_month": "Previous month",
+  "last_month": "Last month",
+  "next_month": "Next month",
+
+  "saturation_brightness": "Saturation {saturation}%, brightness {brightness}%",
+  "saturation_and_brightness": "{label}: saturation and brightness",
+  "label_hue": "{label}: hue",
+  "label_color_code": "{label}: color code",
+
+  "use_arrow_keys_to_read": "{title}. Use the arrow keys to read each value, Enter to see the orders.",
+  "view_as_table": "View as a table",
+
+  "columns": "Columns",
+  "order_of_columns": "Order of the columns",
+  "drag_column": "Drag the {name} column",
+  "reset": "Reset",
+
+  "cancel": "Cancel",
+
+  "total": "Total",
+  "quick_view_space_bar": "Quick view (space bar)",
+  "quick_view_of": "Quick view of {name}",
+  "select_all": "Select all",
+  "select_everything_on_this_page": "Select everything on this page",
+  "select_name": "Select {name}",
+
+  "open_calendar_label": "Open the calendar: {label}",
+  "this_date_isnt_complete": "This date isn't complete.",
+
+  "label_from": "{label}: from",
+  "from": "From",
+  "customers_since": "Since",
+  "label_to": "{label}: to",
+  "to": "To",
+  "clear_label": "Clear {label}",
+  "open_calendar": "Open the calendar",
+  "quick_choices": "Quick choices",
+
+  "file_only_has_first": "The file only has the first {count} of {total} rows. Use filters to export it in parts.",
+  "exported_rows": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Exported {count} row.",
+        "countPlural=other": "Exported {count} rows."
+      }
+    }
+  ],
+  "export": "Export",
+
+  "couldnt_save": "Couldn't save: {error}",
+
+  "rows_shown": "{first} to {last} of {total} {noun}",
+  "rows_per_page": "Rows per page",
+
+  "saved_filters": "Saved filters",
+  "all": "All",
+  "search": "Search",
+  "add_filter": "Add filter",
+  "filters": "Filters",
+  "remove_filter": "Remove the filter {label}: {value}",
+  "filters_count": "Filters ({count})",
+  "show_results": "Show results",
+  "clear_filters": "Clear filters",
+  "no_noun_found": "No {noun} found",
+  "nothing_matches_this_search": "Nothing matches this search and these filters.",
+  "ascending": "ascending",
+  "descending": "descending",
+  "sort": "Sort",
+
+  "pages": "Pages",
+  "previous_page": "Previous page",
+  "next_page": "Next page",
+
+  "isnt_in_list": "{code} isn't in the list.",
+  "is_already_complete": "{label} is already complete.",
+  "items_too_many": [
+    {
+      "declarations": ["input label", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{label}: {count} item too many.",
+        "countPlural=other": "{label}: {count} items too many."
+      }
+    }
+  ],
+  "scan_skus": "Scan SKUs",
+  "scan_each_item_or_type": "Scan each item, or type its SKU and press Enter",
+  "counted": "{count}/{total} counted",
+  "fill_in_everything": "Fill in everything",
+
+  "create_noun": "Create {noun} “{query}”",
+
+  "open_list": "Open the list",
+  "clear": "Clear",
+  "nothing_found": "Nothing found",
+  "remove_name": "Remove {name}",
+
+  "discard_my_changes_and_show": "Discard my changes and show the new version",
+  "delete": "Delete",
+  "delete_name_question": "Delete {name}?",
+  "deleted_name": "Deleted {name}.",
+
+  "saved_changes_to_tab": "Saved the changes to the tab {name}.",
+  "save_changes": "Save changes",
+  "save_as_new_tab": "Save as a new tab",
+  "save_as_tab": "Save as a tab",
+  "enter_name_for_tab": "Enter a name for the tab.",
+  "tabs_name_can_have_up": "A tab's name can have up to 40 characters.",
+  "save_filters_as_tab": "Save filters as a tab",
+  "only_you_see_this_tab": "Only you see this tab, on every device you sign in on.",
+  "saved_tab": "Saved the tab {name}.",
+  "rename_tab": "Rename tab",
+  "renamed_tab_to": "Renamed the tab to {name}.",
+  "save": "Save",
+  "tab_name": "Tab name",
+  "options_of_tab": "Options of the tab {name}",
+  "rename": "Rename",
+  "delete_tab": "Delete tab",
+  "delete_tab_name": "Delete the tab {name}?",
+  "only_tab_is_deleted": "Only the tab is deleted. What the list shows stays.",
+  "deleted_tab": "Deleted the tab {name}.",
+
+  "clear_search": "Clear the search",
+
+  "searching": "Searching",
+
+  "selected_noun": "Selected {noun}",
+  "selected_count": "{count} {noun} selected",
+  "select_first": "Select the first {count} {noun}",
+  "select_all_total": "Select all {total} {noun}",
+  "this_includes_rows_on_other": "This includes rows on other pages that match the current filters.",
+  "continue": "Continue",
+
+  "apply": "Apply",
+
+  "pasted_rows": [
+    {
+      "declarations": [
+        "input count",
+        "input left",
+        "local countPlural = count: plural",
+        "local leftPlural = left: plural"
+      ],
+      "selectors": ["countPlural", "leftPlural"],
+      "match": {
+        "countPlural=one, leftPlural=one": "Pasted {count} row. The last {left} didn't fit in the table and was left out.",
+        "countPlural=one, leftPlural=other": "Pasted {count} row. The last {left} didn't fit in the table and were left out.",
+        "countPlural=other, leftPlural=one": "Pasted {count} rows. The last {left} didn't fit in the table and was left out.",
+        "countPlural=other, leftPlural=other": "Pasted {count} rows. The last {left} didn't fit in the table and were left out."
+      }
+    }
+  ],
+  "type_number_and_press_enter": "Type a number and press Enter for the next row. You can also paste a column copied from Excel.",
+  "tap_cell_to_type": "Tap a cell to type.",
+  "undo": "Undo",
+  "redo": "Redo",
+
+  "rows_columns_selected": [
+    {
+      "declarations": [
+        "input rows",
+        "input columns",
+        "local rowsPlural = rows: plural",
+        "local columnsPlural = columns: plural"
+      ],
+      "selectors": ["rowsPlural", "columnsPlural"],
+      "match": {
+        "rowsPlural=one, columnsPlural=one": "{rows} row, {columns} column selected",
+        "rowsPlural=one, columnsPlural=other": "{rows} row, {columns} columns selected",
+        "rowsPlural=other, columnsPlural=one": "{rows} rows, {columns} column selected",
+        "rowsPlural=other, columnsPlural=other": "{rows} rows, {columns} columns selected"
+      }
+    }
+  ],
+  "undone": "Undone",
+  "redone": "Redone",
+
+  "actions": "Actions",
+  "edit_name": "Edit {name}",
+  "edit": "Edit",
+  "delete_name": "Delete {name}",
+  "add_noun": "Add {noun}",
+  "no_noun_yet": "No {noun} yet",
+
+  "position_of": "position {position} of {total}",
+  "picked_up": "Picked up {label}, {place}. Use the arrow keys to move it, Space to put it down, Escape to cancel.",
+  "put_at": "Put {label} at {place}",
+  "cancelled_is_back_at": "Cancelled, {label} is back at {place}",
+
+  "notifications": "Notifications",
+  "close": "Close",
+
+  "discard_your_unsaved_changes": "Discard your unsaved changes?",
+  "you_have_changes_that_arent": "You have changes that aren't saved. They're lost if you leave now.",
+  "keep_editing": "Keep editing",
+  "discard_changes": "Discard changes",
+
+  "drag_name": "Drag {name}",
+  "value_name": "Value {name}",
+
+  "shop_admin": "Shop admin",
+
+  "overview": "Overview",
+  "orders": "Orders",
+  "drafts": "Drafts",
+  "products": "Products",
+  "collections": "Collections",
+  "categories": "Categories",
+  "specs": "Specs",
+  "colors": "Colors",
+  "inventory": "Inventory",
+  "stock": "Stock",
+  "purchase_orders": "Purchase orders",
+  "transfers": "Transfers",
+  "suppliers": "Suppliers",
+  "customers": "Customers",
+  "customer_groups": "Customer groups",
+  "discounts": "Discounts",
+  "price_lists": "Price lists",
+  "reports": "Reports",
+  "sales_and_gross_profit": "Sales and gross profit",
+  "returns_and_cancellations": "Returns and cancellations",
+  "discount_results": "Discount results",
+  "new_and_returning_customers": "New and returning customers",
+  "payments_received": "Payments received",
+  "unpaid_orders": "Unpaid orders",
+  "and_sales_ledger": "{tax} and sales ledger",
+  "stock_movements": "Stock movements",
+  "low_and_slow_stock": "Low and slow stock",
+  "sales_channels": "Sales channels",
+  "shipping": "Shipping",
+  "locations": "Locations",
+  "payments": "Payments",
+  "tax": "Tax",
+  "returns": "Returns",
+  "country_and_dates": "Country and dates",
+  "staff": "Staff",
+  "roles": "Roles",
+  "activity_log": "Activity log",
+
+  "activity_added": "Added",
+  "activity_changed": "Changed",
+  "activity_deleted": "Deleted",
+  "activity_put_all_up_for_sale": "Put all up for sale",
+  "activity_exported": "Exported",
+  "noun_row": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "row", "countPlural=other": "rows" }
+    }
+  ],
+  "noun_product": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "product", "countPlural=other": "products" }
+    }
+  ],
+  "noun_price_list": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "price list", "countPlural=other": "price lists" }
+    }
+  ],
+  "noun_discount": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "discount", "countPlural=other": "discounts" }
+    }
+  ],
+  "noun_customer": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "customer", "countPlural=other": "customers" }
+    }
+  ],
+  "noun_staff_member": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "staff member", "countPlural=other": "staff members" }
+    }
+  ],
+  "noun_role": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "role", "countPlural=other": "roles" }
+    }
+  ],
+  "noun_collection": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "collection", "countPlural=other": "collections" }
+    }
+  ],
+  "noun_category": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "category", "countPlural=other": "categories" }
+    }
+  ],
+  "noun_spec": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "spec", "countPlural=other": "specs" }
+    }
+  ],
+  "noun_color": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "color", "countPlural=other": "colors" }
+    }
+  ],
+  "noun_sales_channel": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "sales channel", "countPlural=other": "sales channels" }
+    }
+  ],
+  "noun_customer_group": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "customer group", "countPlural=other": "customer groups" }
+    }
+  ],
+  "noun_shipping_zone": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "shipping zone", "countPlural=other": "shipping zones" }
+    }
+  ],
+  "noun_location": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "location", "countPlural=other": "locations" }
+    }
+  ],
+  "noun_tax_settings": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "tax settings", "countPlural=other": "tax settings" }
+    }
+  ],
+  "noun_payment_settings": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "payment settings", "countPlural=other": "payment settings" }
+    }
+  ],
+  "noun_country_and_dates": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "country and dates", "countPlural=other": "country and dates" }
+    }
+  ],
+  "noun_return_settings": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "return settings", "countPlural=other": "return settings" }
+    }
+  ],
+  "noun_supplier": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "supplier", "countPlural=other": "suppliers" }
+    }
+  ],
+  "noun_purchase_order": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "purchase order", "countPlural=other": "purchase orders" }
+    }
+  ],
+  "noun_order": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "order", "countPlural=other": "orders" }
+    }
+  ],
+  "noun_draft": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "draft", "countPlural=other": "drafts" }
+    }
+  ],
+  "noun_inventory": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "inventory", "countPlural=other": "inventory" }
+    }
+  ],
+  "noun_transfer": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "transfer", "countPlural=other": "transfers" }
+    }
+  ],
+  "noun_report": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "report", "countPlural=other": "reports" }
+    }
+  ],
+  "activity_added_in_log": "Added {noun}",
+  "activity_changed_in_log": "Changed {noun}",
+  "activity_deleted_in_log": "Deleted {noun}",
+  "activity_sell_all_products_on": "Sell all products on {noun}",
+  "activity_exported_noun": "Exported {noun}",
+  "cash_on_delivery": "Cash on delivery",
+  "bank_transfer": "Bank transfer",
+  "activity_receiving_bank": "Receiving bank",
+  "activity_receiving_account_number": "Receiving account number",
+  "account_holder": "Account holder",
+  "transfer_instructions": "Transfer instructions",
+  "online_payment": "Online payment",
+  "name": "Name",
+  "address_on_website": "Address on the website",
+  "status": "Status",
+  "description": "Description",
+  "activity_images": "Images",
+  "image": "Image",
+  "category": "Category",
+  "its_own_specs": "Its own specs",
+  "spec_template": "Spec template",
+  "activity_values": "Values",
+  "input_type": "Type",
+  "unit": "Unit",
+  "activity_customers_can_filter_by_it": "Customers can filter by it",
+  "activity_text": "Text",
+  "number": "Number",
+  "yes_or_no": "Yes or no",
+  "should_be_filled_in": "Should be filled in",
+  "categories_highlighted": "Highlighted",
+  "activity_options": "Options",
+  "color_code": "Color code",
+  "activity_second_color_code": "Second color code",
+  "variants": "Variants",
+  "price": "Price",
+  "compare_at_price": "Compare-at price",
+  "cost": "Cost",
+  "weight_g": "Weight (g)",
+  "track_stock": "Track stock",
+  "needs_shipping": "Needs shipping",
+  "taxable": "Taxable",
+  "sell_when_out_of_stock": "Sell when out of stock",
+  "activity_adjustment": "Adjustment",
+  "applies_to": "Applies to",
+  "own_prices": "Own prices",
+  "how_its_applied": "How it's applied",
+  "type": "Type",
+  "activity_kind_of_discount": "Kind of discount",
+  "amount_off": "Amount off",
+  "off_each_product": "Off each product",
+  "activity_highest_shipping_fee_it_covers": "Highest shipping fee it covers",
+  "minimum_order_value": "Minimum order value",
+  "activity_minimum_quantity": "Minimum quantity",
+  "activity_quantity_to_buy": "Quantity to buy",
+  "activity_quantity_discounted": "Quantity discounted",
+  "uses_per_order": "Uses per order",
+  "activity_buy_any_product": "Buy any product",
+  "activity_discount_on_every_product": "Discount on every product",
+  "total_uses": "Total uses",
+  "once_per_customer": "Once per customer",
+  "activity_combines_with_product_discounts": "Combines with product discounts",
+  "activity_combines_with_order_discounts": "Combines with order discounts",
+  "activity_combines_with_shipping_discounts": "Combines with shipping discounts",
+  "start": "Start",
+  "end": "End",
+  "code": "Code",
+  "activity_products_to_buy": "Products to buy",
+  "discounted_products": "Discounted products",
+  "first_name": "First name",
+  "last_name": "Last name",
+  "phone_number": "Phone number",
+  "account": "Account",
+  "activity_accepts_marketing": "Accepts marketing",
+  "address": "Address",
+  "role": "Role",
+  "permissions": "Permissions",
+  "activity_how_products_are_chosen": "How products are chosen",
+  "conditions": "Conditions",
+  "activity_products_added_by_hand": "Products added by hand",
+  "activity_products_left_out": "Products left out",
+  "activity_minimum_number_of_orders": "Minimum number of orders",
+  "activity_places": "Places",
+  "ways_to_ship": "Ways to ship",
+  "active": "Active",
+  "how_fee_is_set": "How the fee is set",
+  "free_from": "Free from",
+  "activity_days_to_deliver_from": "Days to deliver, from",
+  "activity_days_to_deliver_to": "Days to deliver, to",
+  "fees": "Fees",
+  "activity_priority": "Priority",
+  "activity_customer_pickup": "Customer pickup",
+  "contact_person": "Contact person",
+  "note": "Note",
+  "payment_terms": "Payment terms",
+  "supplier": "Supplier",
+  "suppliers_code": "Supplier's code",
+  "deliver_to": "Deliver to",
+  "reference": "Reference",
+  "expected_date": "Expected date",
+  "include_tax_in_cost": "Include tax in the cost",
+  "activity_tax_rate": "Tax rate",
+  "purchase_prices_include_tax": "Purchase prices include tax",
+  "tax_name": "Tax name",
+  "activity_rates_of_categories": "Rates of categories",
+  "activity_prices_include_tax": "Prices include tax",
+  "activity_country": "Country",
+  "currency": "Currency",
+  "language_for_customers": "Language for customers",
+  "time_zone": "Time zone",
+  "date_format": "Date format",
+  "time_format": "Time format",
+  "activity_days_to_return": "Days to return",
+  "activity_customers_can_ask_on_website": "Customers can ask on the website",
+  "quantity": "Quantity",
+  "activity_costs_and_discounts": "Costs and discounts",
+  "activity_empty": "empty",
+  "activity_yes": "yes",
+  "activity_no": "no",
+  "activity_label_added_name": "{label}: added {name}",
+  "activity_label_removed_name": "{label}: removed {name}",
+  "activity_label_about_edited": "{label}{about}: edited",
+
+  "enter_name": "Enter a name.",
+  "enter_up_to_100_characters": "Enter up to 100 characters.",
+
+  "saved_name": "Saved {name}.",
+  "categories_edit_category": "Edit category",
+  "add_category": "Add category",
+
+  "categories_enter_name_for_group": "Enter a name for the group.",
+  "categories_theres_already_group": "There's already a group with this name.",
+
+  "created_name": "Created {name}.",
+  "collections_add_collection": "Add collection",
+  "create_and_select": "Create and select",
+  "collections_last_part_of_collections_web": "The last part of the collection's web address.",
+  "collections_products_in_collection": "Products in the collection",
+  "collections_to_add_products_by_conditions": "To add products by conditions, open the collection's page after you create it.",
+
+  "collections_matches_every_condition": "Matches every condition",
+  "collections_matches_at_least_one_condition": "Matches at least one condition",
+  "product_name": "Product name",
+  "spec": "Spec",
+  "collections_contains": "contains",
+  "collections_is": "is",
+  "collections_is_more_than": "is more than",
+  "collections_is_less_than": "is less than",
+  "enter_value": "Enter a value.",
+  "enter_up_to_200_characters": "Enter up to 200 characters.",
+
+  "collections_search_products": "Search products",
+
+  "colors_saved_color": "Saved the color {name}.",
+  "colors_edit_color": "Edit color",
+  "colors_add_color": "Add color",
+  "colors_of": "Color of {name}",
+  "colors_values_of_options": "Values of options with this name get the color.",
+  "colors_saved_right_away_and_used": "Saved right away, and used by every product with the value {name}.",
+  "colors_first_color": "First color",
+  "color": "Color",
+  "colors_second_color": "Second color",
+  "colors_two_colors": "Two colors",
+
+  "customers_paste_from_message": "Paste from a message",
+  "customers_ward": "Ward",
+  "customers_phone_number_for_delivery": "Phone number for the delivery",
+  "country": "Country",
+
+  "customers_apartment_floor": "Apartment, floor",
+  "customers_city": "City",
+  "customers_state": "State",
+  "customers_postcode": "Postcode",
+  "customers_state_or_province": "State or province",
+  "customers_province": "Province",
+  "customers_prefecture": "Prefecture",
+  "customers_county": "County",
+  "customers_city_or_district": "City or district",
+  "customers_emirate": "Emirate",
+  "customers_area": "Area",
+  "customers_district": "District",
+  "customers_suburb": "Suburb",
+  "customers_neighborhood_colonia": "Neighborhood (colonia)",
+  "customers_neighborhood_bairro": "Neighborhood (bairro)",
+  "customers_zip_code": "ZIP code",
+  "customers_province_or_city": "Province or city",
+  "province": "Province",
+
+  "customers_add_customer": "Add customer",
+
+  "edit_group": "Edit group",
+  "add_group": "Add group",
+  "customers_orders_needed_to_join": "Orders needed to join by itself",
+  "customers_leave_it_empty": "Leave it empty if you only add customers by hand on their pages.",
+  "noun_group": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "group", "countPlural=other": "groups" }
+    }
+  ],
+
+  "customers_no_groups_yet": "No groups yet.",
+  "customers_create_group": "Create group",
+
+  "customers_no_account": "No account",
+  "customers_has_account": "Has an account",
+  "customers_blocked": "Blocked",
+  "customer": "Customer",
+  "enter_up_to_30_characters": "Enter up to 30 characters.",
+  "customers_enter_phone_number_such_as": "Enter a phone number, such as {example}.",
+  "choose_from_list": "Choose a {name} from the list.",
+  "customers_enter_it_like": "Enter it like {example}.",
+  "customers_enter_street_address": "Enter the street address.",
+  "customers_choose_name": "Choose the {name}.",
+  "customers_enter_name": "Enter the {name}.",
+  "enter_valid_email_address": "Enter a valid email address.",
+  "enter_up_to_80_characters": "Enter up to 80 characters.",
+
+  "customers_name": "name",
+  "customers_phone_number": "phone number",
+  "customers_street_address": "street address",
+  "customers_ward_inline": "ward",
+  "customers_province_or_city_inline": "province or city",
+  "recipient": "Recipient",
+  "customers_fill_in_address": "Fill in the address",
+  "customers_message_from_customer": "Message from the customer",
+  "customers_paste_example": "Nguyễn Thị Lan 0901234567, 12 Lê Lợi, phường Sài Gòn, TP.HCM",
+  "customers_not_recognized": "Not recognized: {parts}. You can fill in the rest by hand.",
+
+  "from_to": "{from} to {to}",
+
+  "today": "Today",
+  "dashboard_7_days": "7 days",
+  "dashboard_30_days": "30 days",
+  "dashboard_90_days": "90 days",
+  "this_month": "This month",
+  "dashboard_this_quarter": "This quarter",
+  "dashboard_last_quarter": "Last quarter",
+  "dashboard_this_year": "This year",
+  "dashboard_custom_dates": "Custom dates",
+  "dashboard_compared_with_period_before": "Compared with the period before",
+  "dashboard_compared_with_last_year": "Compared with last year",
+  "sales_channel": "Sales channel",
+  "all_channels": "All channels",
+  "dashboard_period": "Period",
+  "date": "Date",
+  "dashboard_compare_with": "Compare with",
+  "collections_compare": "Compare",
+
+  "discounts_amount_off_orders": "Amount off orders",
+  "discounts_amount_off_products": "Amount off products",
+  "discounts_buy_x_get_y": "Buy X get Y",
+  "discounts_free_shipping": "Free shipping",
+  "discounts_code": "Code",
+  "automatic": "Automatic",
+  "discounts_percentage": "Percentage",
+  "amount": "Amount",
+  "discounts_running": "Running",
+  "discounts_scheduled": "Scheduled",
+  "discounts_ended": "Ended",
+  "discounts_buy_x_get_y_free": "Buy X get Y free",
+  "discounts_buy_x_get_off_y": "Buy X get {amount} off Y",
+  "discounts_off_orders": "{amount} off orders",
+  "discounts_off_products": "{amount} off products",
+  "discounts_choose_when_it_starts": "Choose when it starts.",
+  "discounts_enter_percentage_up_to_100": "Enter a percentage up to 100.",
+  "discounts_add_at_least_one_code": "Add at least one code.",
+  "discounts_code_has_spaces": "A code can't have spaces: \"{code}\". Write each code on its own line.",
+  "enter_quantity": "Enter a quantity.",
+  "discounts_choose_products": "Choose products.",
+  "discounts_it_has_to_end": "It has to end after it starts.",
+
+  "inventory_goods_received": "Goods received",
+  "stock_count": "Stock count",
+  "inventory_damaged": "Damaged",
+  "inventory_lost_or_missing": "Lost or missing",
+  "inventory_promotion_or_gift": "Promotion or gift",
+  "other": "Other",
+  "inventory_waiting_for_check": "Waiting for a check",
+  "inventory_safety_stock": "Safety stock",
+  "inventory_kept_for_customer": "Kept for a customer",
+  "inventory_first_stock": "First stock",
+  "reports_opening_stock": "Opening stock",
+  "inventory_ordered": "Ordered",
+  "inventory_shipped": "Shipped",
+  "order_cancelled": "Order cancelled",
+  "inventory_order_edited": "Order edited",
+  "inventory_put_back_in_stock": "Put back in stock",
+  "inventory_kept_for_exchange": "Kept for an exchange",
+  "inventory_no_longer_kept_for_exchange": "No longer kept for an exchange",
+  "inventory_stock_tracking_turned_on_again": "Stock tracking turned on again",
+  "inventory_transfer_sent": "Transfer sent",
+  "inventory_transfer_received": "Transfer received",
+  "inventory_transfer_cancelled": "Transfer cancelled",
+  "enter_number": "Enter a number.",
+  "inventory_enter_whole_number": "Enter a whole number.",
+  "inventory_enter_0_or_more": "Enter 0 or more.",
+  "inventory_enter_up_to_1000": "Enter up to 1,000.",
+
+  "cancelled": "Cancelled",
+
+  "product": "Product",
+  "orders_enter_up_to_500_characters": "Enter up to 500 characters.",
+  "add_at_least_one_product": "Add at least one product.",
+  "orders_enter_up_to_1000_characters": "Enter up to 1,000 characters.",
+  "orders_delivery_address_inline": "delivery address",
+  "orders_phone_number_or_email": "phone number or email",
+  "orders_shipping_method_inline": "shipping method",
+
+  "orders_latest_orders": "Latest orders",
+  "orders_no_orders_yet": "No orders yet.",
+
+  "orders_not_cancelled": "Not cancelled",
+  "orders_open": "Open",
+  "archived": "Archived",
+  "to_ship": "To ship",
+  "orders_to_collect": "To collect",
+  "orders_to_refund": "To refund",
+  "orders_being_returned": "Being returned",
+  "orders_return_requests_to_approve": "Return requests to approve",
+  "orders_requested_by_customer": "Requested by the customer",
+  "orders_closed": "Closed",
+  "orders_declined": "Declined",
+  "orders_unpaid": "Unpaid",
+  "orders_partly_paid": "Partly paid",
+  "orders_paid": "Paid",
+  "orders_partly_refunded": "Partly refunded",
+  "orders_refunded": "Refunded",
+  "orders_nothing_to_pay": "Nothing to pay",
+  "orders_not_shipped": "Not shipped",
+  "reports_not_delivered": "Not delivered",
+  "orders_partly_shipped": "Partly shipped",
+  "orders_shipped": "Shipped",
+  "no_shipping_needed": "No shipping needed",
+  "orders_on_its_way": "On its way",
+  "orders_delivered": "Delivered",
+  "orders_refused": "Refused",
+  "orders_return_requested": "Return requested",
+  "orders_returned": "Returned",
+  "orders_cash": "Cash",
+  "orders_bank_transfer": "Bank transfer",
+  "orders_cash_on_delivery_cod": "Cash on delivery (COD)",
+  "orders_card": "Card",
+  "orders_failed": "failed",
+  "orders_online_test": "Online (test)",
+  "orders_payment_overdue": "Payment overdue",
+  "orders_changed_their_mind": "Changed their mind",
+  "orders_out_of_stock": "Out of stock",
+  "orders_suspected_fraud": "Suspected fraud",
+  "orders_payment_failed": "Payment failed",
+  "orders_our_mistake": "Our mistake",
+  "orders_too_small": "Too small",
+  "orders_too_big": "Too big",
+  "orders_not_as_described": "Not as described",
+  "orders_wrong_product_sent": "Wrong product sent",
+  "orders_damaged_or_faulty": "Damaged or faulty",
+  "refused_by_customer": "Refused by the customer",
+  "orders_from_channel": ", from {channel}",
+  "orders_created_by_staff": ", created by {staff}",
+  "orders_customer_placed_order": "Customer placed the order",
+  "orders_staff_created_order": "Staff created the order",
+  "orders_payment_received": "Payment received",
+  "orders_on_its_way_again": "On its way again",
+  "orders_delivered_to_customer": "Delivered to the customer",
+  "orders_products_removed": "Products removed",
+  "orders_added": "Added",
+  "orders_contact_or_address_changed": "Contact or address changed",
+  "orders_tracking_changed": "Tracking changed",
+  "orders_return_created": "Return created",
+  "orders_return_approved": "Return approved",
+  "orders_return_declined": "Return declined",
+  "orders_returned_items_received": "Returned items received",
+  "orders_return_closed": "Return closed",
+  "orders_exchange_items_changed": "Exchange items changed",
+  "orders_exchange_items_are_ready": "Exchange items are ready to ship",
+  "orders_refund_didnt_reach_customer": "The refund didn't reach the customer and has to be made again",
+  "orders_email_sent": "Email sent",
+  "orders_email_not_sent": "Email not sent",
+  "orders_about_order": "about the order",
+  "orders_about_parcel": "about the parcel",
+  "orders_about_approved_return": "about the approved return",
+  "orders_about_declined_return": "about the declined return",
+  "orders_couldnt_send_email_to": "Couldn't send the email {about} to {to}",
+  "orders_sent_email_to": "Sent the email {about} to {to}",
+  "orders_this_code_doesnt_exist": "This code doesn't exist.",
+  "orders_this_discount_hasnt_started_yet": "This discount hasn't started yet.",
+  "orders_this_discount_has_ended": "This discount has ended.",
+  "orders_this_discount_has_been_used": "This discount has been used up.",
+  "orders_this_customer_has_already_used": "This customer has already used it.",
+  "orders_this_customer_isnt_in_group": "This customer isn't in a group it's for.",
+  "orders_it_doesnt_apply_to_any": "It doesn't apply to any of the products.",
+  "orders_doesnt_reach_minimum_yet": "The order doesn't reach the minimum yet.",
+  "orders_choose_shipping_method_first": "Choose a shipping method first.",
+  "orders_this_shipping_method_costs_more": "This shipping method costs more than the discount covers.",
+  "orders_theres_nothing_left_to_discount": "There's nothing left to discount.",
+  "orders_another_discount_takes_off_more": "Another discount takes off more and can't be combined with it.",
+  "orders_draft": "Draft",
+  "abandoned_carts": "Abandoned carts",
+
+  "payments_enter_up_to_1000_characters": "Enter up to 1000 characters.",
+  "payments_only_digits_and_letters_without": "Only digits and letters without accents, up to 19 characters.",
+  "payments_tell_customers_where_to_send": "Tell customers where to send the money.",
+  "payments_choose_receiving_bank": "Choose the receiving bank.",
+  "payments_enter_receiving_account_number": "Enter the receiving account number.",
+
+  "price_lists_original_price": "Original price",
+  "price_lists_cheaper": "Cheaper",
+  "price_lists_more_expensive": "More expensive",
+  "price_lists_group_on_channel": "{group} on {channel}",
+  "price_lists_all_customers_on": "All customers on {channel}",
+  "price_lists_all_customers": "All customers",
+  "price_lists_enter_percentage_such_as_10": "Enter a percentage, such as -10.",
+  "price_lists_enter_100_to_1000": "Enter -100 to 1,000.",
+  "enter_from_to": "Enter {min} to {max}.",
+  "price_lists_this_quantity_already_has_price": "This quantity already has a price.",
+
+  "products_draft": "Draft",
+  "products_active": "Active",
+  "products_text_buttons": "Text buttons",
+  "products_dropdown_list": "Dropdown list",
+  "products_color_swatches": "Color swatches",
+  "products_image_swatches": "Image swatches",
+  "products_enter_up_to_64_characters": "Enter up to 64 characters.",
+  "products_enter_whole_grams": "Enter whole grams.",
+  "products_enter_up_to_2000_characters": "Enter up to 2,000 characters.",
+  "products_only_lowercase_letters_without_accents": "Only lowercase letters without accents, digits and single hyphens.",
+  "products_text_is_too_long": "The text is too long.",
+  "products_each_spec_needs_name": "Each spec needs a name of its own.",
+  "products_enter_up_to_50_characters": "Enter up to 50 characters.",
+  "products_needs_at_least": "A product needs at least one variant.",
+
+  "products_what_customers_choose_such_as_color": "What customers choose, such as Color or Size. Only needed in the product's first row. Leave it empty if the product has no options.",
+  "products_what_this_rows_variant": "What this row's variant is, such as Black or M.",
+  "products_required_rows_with_same_name": "Required. Rows with the same name are variants of one product. Left empty: another variant of the product in the row above.",
+  "products_choose_from_list_or_type": "Choose from the list, or type the name of a new category. Only needed in the product's first row.",
+  "products_each_variants_own_code_different": "Each variant's own code, different from all others. Can be left empty.",
+  "products_required_selling_price_such_as": "Required. The selling price, such as {example}.",
+  "products_old_price_shown_crossed_out": "The old price, shown crossed out next to the price. Can be left empty.",
+  "products_customers_dont_see_it": "Customers don't see it. Can be left empty.",
+  "products_how_many_you_have": "How many you have. Empty means 0.",
+  "products_in_grams": "In grams. Can be left empty.",
+  "products_customers_read_it_on_products": "Customers read it on the product's page. Press Alt + Enter for a new line. Only needed in the product's first row.",
+  "products_crew_neck_t_shirt": "Crew neck T-shirt",
+  "products_tops": "Tops",
+  "products_black": "Black",
+  "products_cotton_soft_and_light": "Cotton, soft and light.",
+  "products_white": "White",
+  "products_canvas_tote_bag": "Canvas tote bag",
+  "products_bags": "Bags",
+  "products_example": "Example",
+  "products_how_to_fill_it_in": "How to fill it in",
+  "file_has_two_columns_called": "The file has two columns called “{name}”. Remove one of them.",
+  "file_has_no_column": "The file has no column “{name}” in its first row. Please use the template.",
+  "products_first_sheet_of_file": "The first sheet of the file has no products yet. Start filling it in from the second row.",
+  "products_file_has_more_than_5000": "The file has more than 5,000 rows. Split it into several files, with all rows of a product in the same one.",
+
+  "purchase_orders_latest_purchase_orders": "Latest purchase orders",
+  "purchase_orders_no_purchase_orders_yet": "No purchase orders yet.",
+  "purchase_order": "Purchase order",
+  "suppliers_purchase_orders": "Purchase orders",
+  "created": "Created",
+  "received": "Received",
+
+  "draft": "Draft",
+  "ordered": "Ordered",
+  "purchase_orders_partly_received": "Partly received",
+  "purchase_orders_import_duty": "Import duty",
+  "purchase_orders_insurance": "Insurance",
+  "purchase_orders_other_costs": "Other costs",
+  "discount": "Discount",
+  "enter_0_to_100": "Enter 0 to 100.",
+  "enter_up_to_characters": "Enter up to {max} characters.",
+  "purchase_orders_choose_supplier": "Choose a supplier.",
+  "purchase_orders_choose_where_goods_arrive": "Choose where the goods arrive.",
+
+  "vietnamese": "Vietnamese",
+  "regional_english": "English",
+  "pm": "PM",
+  "regional_mexico_city": "Mexico City",
+  "regional_paris_berlin_prague_warsaw": "Paris, Berlin, Prague, Warsaw",
+  "regional_moscow_istanbul": "Moscow, Istanbul",
+  "regional_sao_paulo_rio_de_janeiro": "São Paulo, Rio de Janeiro",
+  "regional_universal_time_utc": "Universal time (UTC)",
+  "regional_hanoi_ho_chi_minh_city": "Hanoi, Ho Chi Minh City",
+  "regional_bangkok_phnom_penh_vientiane": "Bangkok, Phnom Penh, Vientiane",
+  "regional_beijing_shanghai_hong_kong": "Beijing, Shanghai, Hong Kong",
+  "regional_taipei": "Taipei",
+  "regional_noumea": "Nouméa",
+
+  "reports_period_before": "Period before: {amount}",
+
+  "reports_view_by": "View by",
+
+  "day": "Day",
+  "reports_week": "Week",
+  "month": "Month",
+  "option_values": "Variant",
+  "channel": "Channel",
+  "region": "Region",
+  "staff_member": "Staff member",
+  "reports_no_category": "No category",
+  "reports_no_channel": "No channel",
+  "reports_no_delivery_address": "No delivery address",
+  "reports_deleted_customer": "Deleted customer",
+  "reports_ordered_by_customer": "Ordered by the customer",
+
+  "returns_enter_0_to_days": "Enter 0 to {max} days.",
+
+  "roles_enter_up_to_300_characters": "Enter up to 300 characters.",
+
+  "shipping_one_price": "One price",
+  "shipping_by_weight": "By weight",
+  "shipping_by_order_value": "By order value",
+  "shipping_everywhere_else": "Everywhere else",
+  "shipping_no_places_yet": "No places yet",
+  "shipping_no_price_yet": "no price yet",
+  "shipping_off": "(off)",
+  "shipping_enter_at_least_shortest_time": "Enter at least the shortest time.",
+  "shipping_enter_price_or_0": "Enter a price, or 0 if it's free.",
+  "shipping_enter_where_this_price_starts": "Enter where this price starts.",
+
+  "specs_choose_one_value": "Choose one value",
+  "specs_choose_several_values": "Choose several values",
+  "specs_free_text": "Free text",
+  "specs_enter_up_to_20_characters": "Enter up to 20 characters.",
+
+  "yes": "Yes",
+  "no": "No",
+  "specs_none_of_files_columns": "None of the file's columns has the name of a spec.",
+  "specs_file_has_no_rows": "The file has no rows to read.",
+  "specs_file_has_more_than_10000": "The file has more than 10,000 rows. Split it into several files.",
+
+  "specs_edit_spec": "Edit spec",
+  "add_spec": "Add spec",
+  "specs_products_have_this_spec": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} product has this spec and will change too.",
+        "countPlural=other": "{count} products have this spec and will change too."
+      }
+    }
+  ],
+  "material": "Material",
+  "specs_customers_can_filter": "Customers can filter by this spec",
+  "specs_shown_in_websites_filters_once": "Shown in the website's filters once a product has it filled in.",
+  "specs_values": "Values",
+  "specs_order_of_values": "Order of the values",
+  "specs_new_value": "New value",
+  "specs_add_value_then_press_enter": "Add a value, then press Enter",
+
+  "specs_find_or_create_such": "Find or create, such as: Material",
+
+  "suppliers_pay_on_delivery": "Pay on delivery",
+  "suppliers_pay_when_invoice_arrives": "Pay when the invoice arrives",
+  "suppliers_pay_in_advance": "Pay in advance",
+  "suppliers_within_7_days": "Within 7 days",
+  "suppliers_within_15_days": "Within 15 days",
+  "suppliers_within_30_days": "Within 30 days",
+  "suppliers_within_45_days": "Within 45 days",
+  "suppliers_within_60_days": "Within 60 days",
+  "suppliers_not_agreed_yet": "Not agreed yet",
+  "suppliers_enter_suppliers_name": "Enter the supplier's name.",
+
+  "suppliers_add_supplier": "Add supplier",
+
+  "taxes_enter_name_of_tax": "Enter the name of the tax.",
+  "taxes_enter_tax_rate_above_0": "Enter a tax rate above 0, up to 100.",
+  "taxes_choose_category": "Choose a category.",
+  "taxes_this_category_is_already_above": "This category is already above.",
+  "taxes_in_its_usually_included": "In {place} it's usually {taxName} {rate}%, included in the prices.",
+  "taxes_in_its_added_when_order": "In {place} it's {taxName}, added when the order is placed. The rate depends on the place, so enter the one where you are.",
+  "taxes_shops_in_dont_charge_tax": "Shops in {place} don't charge tax on sales.",
+
+  "transfers_in_transit": "In transit",
+  "transfers_deleted_product": "Deleted product",
+  "choose_location": "Choose a location.",
+  "transfers_choose_another_location": "Choose another location than the one it leaves from.",
+
+  "users_enter_at_least_2_characters": "Enter at least 2 characters.",
+  "users_choose_role_sentence": "Choose a role.",
+  "users_active": "Active",
+  "users_invited": "Invited",
+  "users_turned_off": "Turned off",
+
+  "your_session_has_ended": "Your session has ended. Please sign in again.",
+  "you_dont_have_permission": "You don't have permission to do this.",
+  "not_found": "Not found.",
+  "too_many_requests": "Too many requests. Wait a moment and try again.",
+  "server_took_too_long": "The server took too long to answer. Please try again.",
+  "server_had_problem": "The server had a problem. Please try again in a few minutes.",
+  "request_failed_code": "The request failed (code {status}).",
+  "couldnt_reach_server": "Couldn't reach the server. Check your connection and try again.",
+  "server_sent_something_unexpected": "The server sent something unexpected ({method} {path}).",
+
+  "couldnt_reach_server_so_youre": "Couldn't reach the server, so you're still signed in.",
+  "couldnt_sign_out": "Couldn't sign out. Please try again.",
+
+  "see_orders": "See orders",
+  "create_and_edit_orders": "Create and edit orders",
+  "record_payments": "Record payments",
+  "ship_orders": "Ship orders",
+  "handle_returns_and_exchanges": "Handle returns and exchanges",
+  "cancel_orders_remove_items": "Cancel orders, remove items",
+  "refund": "Refund",
+  "see_customers": "See customers",
+  "add_and_edit_customers": "Add and edit customers",
+  "delete_customers": "Delete customers",
+  "see_products_and_collections": "See products and collections",
+  "add_and_edit_products_collections": "Add and edit products, collections, categories and colors",
+  "delete_products_variants_still": "Delete products, variants still in stock, collections, categories and colors",
+  "inventory_group": "Inventory",
+  "see_stock": "See stock",
+  "count_and_adjust_stock": "Count and adjust stock",
+  "transfer_and_receive_stock": "Transfer and receive stock",
+  "see_purchase_orders_purchase_prices": "See purchase orders, purchase prices and suppliers",
+  "create_and_edit_purchase_orders": "Create and edit purchase orders and suppliers",
+  "discounts_and_price_lists": "Discounts and price lists",
+  "see_discounts_and_price_lists": "See discounts and price lists",
+  "add_edit_and_delete_discounts": "Add, edit and delete discounts and price lists",
+  "see_reports_and_sales_figures": "See reports and the sales figures on the overview",
+  "sensitive_data": "Sensitive data",
+  "see_cost_and_profit": "See the cost and profit of orders, and change costs with permission to edit products",
+  "see_customers_full_phone_numbers": "See customers' full phone numbers, emails and addresses, and notes on orders",
+  "export_lists_to_files": "Export lists to files",
+  "settings": "Settings",
+  "edit_sales_channels_shipping_locations": "Edit sales channels, shipping, locations, tax and customer groups",
+  "change_how_customers_pay": "Change how customers pay and the receiving account",
+
+  "yesterday": "Yesterday",
+  "last_7_days": "Last 7 days",
+  "last_30_days": "Last 30 days",
+
+  "just_now": "just now",
+  "no_change": "No change",
+  "new": "New",
+  "points": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "{count} point", "countPlural=other": "{count} points" }
+    }
+  ],
+
+  "vn": "vnđ",
+  "dong_sign": "đ",
+  "enter_amount": "Enter an amount.",
+  "enter_amount_such_as": "Enter an amount, such as {example}.",
+  "enter_whole_number_or_more": "Enter a whole number, {min} or more.",
+
+  "couldnt_read_this_file_save": "Couldn't read this file. Save it as .xlsx from Excel or Google Sheets.",
+  "couldnt_read_this_file": "Couldn't read this file. Save it as .xlsx and try again.",
+
+  "am": "AM",
+
+  "your_browser_cant_read": "Your browser can't read this image file.",
+  "this_browser_cant_work": "This browser can't work with images.",
+  "image_is_too_large": "The image is too large. Please make it smaller first.",
+
+  "something_went_wrong_sentence": "Something went wrong.",
+
+  "values_to_choose_from": "Values to choose from",
+
+  "something_on_this_page": "Something on this page no longer exists. What you see is out of date.",
+  "couldnt_refresh_page": "Couldn't refresh the page: {error} What you see may be out of date.",
+
+  "layout_search_orders_products_customers": "Search orders, products, customers",
+  "layout_pages": "Pages",
+  "layout_order_number_tracking_number_phone": "Order number, tracking number, phone, name, product",
+  "layout_searching": "Searching…",
+  "layout_nothing_found_for": "Nothing found for “{q}”.",
+
+  "layout_expand_menu": "Expand the menu",
+  "layout_collapse_menu": "Collapse the menu",
+  "sign_out": "Sign out",
+  "layout_account_of": "Account of {name}",
+  "main": "Main",
+  "layout_orders_to_ship": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} order to ship",
+        "countPlural=other": "{count} orders to ship"
+      }
+    }
+  ],
+
+  "activity_rows": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "{count} row", "countPlural=other": "{count} rows" }
+    }
+  ],
+  "activity_and_more_changes": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "and {count} more change",
+        "countPlural=other": "and {count} more changes"
+      }
+    }
+  ],
+  "activity_what_was_done": "What was done",
+  "details": "Details",
+  "when": "When",
+  "activity_show_more_changes": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Show {count} more change",
+        "countPlural=other": "Show {count} more changes"
+      }
+    }
+  ],
+
+  "noun_action": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "action", "countPlural=other": "actions" }
+    }
+  ],
+
+  "activity_who_added_changed_deleted": "Who added, changed, deleted or exported something. Orders and stock have their history on the page of each order and each stock item.",
+  "activity_product_customer_role": "Product, customer, role...",
+  "activity_all_staff": "All staff",
+  "activity_action": "Action",
+  "activity_all_actions": "All actions",
+  "activity_where": "Where",
+  "activity_everywhere": "Everywhere",
+
+  "categories_what_kind_of_product": "What kind of product it is and which specs it has. Collections can choose products by category.",
+  "categories_specs": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "{count} spec", "countPlural=other": "{count} specs" }
+    }
+  ],
+  "categories_none_yet": "None yet",
+  "categories_spec_template_of": "Spec template of {name}: {count}",
+  "categories_products_in": [
+    {
+      "declarations": ["input count", "input name", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} product in {name}",
+        "countPlural=other": "{count} products in {name}"
+      }
+    }
+  ],
+  "categories_products_stay_without_category": "The products stay, without a category.",
+
+  "categories_category_not_found": "Category not found",
+  "categories_theres_no_category": "There's no category with this ID. It may have been deleted.",
+  "all_categories": "All categories",
+  "categories_spec_template": "Spec template: {name}",
+  "categories_when_you_add_product": "When you add a product to this category, the form starts with the boxes below. Customers see them in this order on the website.",
+  "categories_saved_spec_template_of": "Saved the spec template of {name}.",
+
+  "categories_save_template": "Save template",
+  "categories_this_category_has_no_template": "This category has no template yet",
+  "categories_start_from_ready_made": "Start from a ready-made one and change it, or make each group yourself.",
+  "categories_order_of_groups": "Order of the groups",
+  "categories_group_without_name": "group without a name",
+  "categories_use_ready_made_template": "Use a ready-made template",
+  "categories_name_template": "{name} template",
+  "categories_copy_from_category": "Copy from the category {name}",
+  "categories_group_name": "Group name",
+  "categories_material_fit": "Material & fit",
+  "categories_order_in": "Order in {name}",
+
+  "channels_where_you_sell": "Where you sell. Each product's page says which channels it's on.",
+  "noun_channel": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "channel", "countPlural=other": "channels" }
+    }
+  ],
+  "channels_active_products": "Active products",
+  "channels_products_on": [
+    {
+      "declarations": ["input count", "input name", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} product on {name}",
+        "countPlural=other": "{count} products on {name}"
+      }
+    }
+  ],
+  "channels_this_channels_price_list": "This channel's price list no longer applies. A channel with orders can't be deleted.",
+  "channels_add_every_active_product_to": "Add every active product to {name}",
+  "channels_products_for_sale_on": [
+    {
+      "declarations": ["input count", "input name", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} product for sale on {name}.",
+        "countPlural=other": "{count} products for sale on {name}."
+      }
+    }
+  ],
+  "channels_add_all": "Add all",
+  "channels_edit_channel": "Edit channel",
+  "channels_add_channel": "Add channel",
+
+  "collection": "Collection",
+  "collections_how_products_are_chosen": "How products are chosen",
+  "collections_by_conditions": "By conditions",
+  "collections_by_hand": "By hand",
+
+  "collections_not_found": "Collection not found",
+  "collections_theres_no_collection": "There's no collection with this ID. It may have been deleted.",
+  "collections_all_collections": "All collections",
+  "collections_its_products_stay": "Its products stay. This can't be undone.",
+
+  "collections_products_that_match_conditions": "Products that match the conditions are added automatically, new ones too.",
+  "collections_product_belongs_to_this_collection": "A product belongs to this collection when it",
+  "collections_property": "Property",
+  "value": "Value",
+  "choose": "Choose",
+  "collections_choose_category": "Choose a category.",
+  "collections_remove_this_condition": "Remove this condition",
+  "collections_add_condition": "Add condition",
+  "collections_always_add": "Always add",
+  "collections_never_add": "Never add",
+  "collections_products": "Products ({count})",
+  "collections_updated_when_you_save": "Updated when you save.",
+  "collections_no_products_yet": "No products yet.",
+  "collections_only_first_products_are_listed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Only the first {count} product is listed.",
+        "countPlural=other": "Only the first {count} products are listed."
+      }
+    }
+  ],
+  "collections_order_of_products": "Order of the products",
+  "collections_move_up": "Move {name} up",
+  "collections_move_down": "Move {name} down",
+
+  "collections_create_collection": "Create collection",
+
+  "colors_shared_by_all_products": "Colors shared by all products: options shown as swatches take the color with the name of the value.",
+  "colors_option_values_with_this_name": "Option values with this name will be shown as text.",
+
+  "customer_groups_discount_can": "A discount can be for one group only.",
+  "customer_groups_joins_automatically": "Joins automatically",
+  "customer_groups_after_first_order": "After the first order",
+  "customer_groups_after_orders": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "After {count} order",
+        "countPlural=other": "After {count} orders"
+      }
+    }
+  ],
+  "customer_groups_added_by_hand": "Added by hand",
+  "customer_groups_customers_in_it_stay": "The customers in it stay. A group with a discount can't be deleted.",
+
+  "contact": "Contact",
+  "paid": "Paid",
+
+  "name_email_or_phone_number": "Name, email or phone number",
+  "customers_groups": "Groups",
+  "customers_all_groups": "All groups",
+
+  "customers_not_found": "Customer not found",
+  "customers_theres_no_customer": "There's no customer with this ID. They may have been deleted.",
+  "customers_all_customers": "All customers",
+  "customers_customer_since_date_count_orders_amount_paid": [
+    {
+      "declarations": [
+        "input date",
+        "input count",
+        "input amount",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Customer since {date}. {count} order, {amount} paid.",
+        "countPlural=other": "Customer since {date}. {count} orders, {amount} paid."
+      }
+    }
+  ],
+  "customers_their_orders_stay": "Their orders stay but no longer belong to a customer. This can't be undone.",
+
+  "customers_new_orders_start_with_default": "New orders start with the default address.",
+  "customers_default_address": "Default address",
+  "customers_address_number": "Address {number}",
+  "customers_make_it_default": "Make it the default",
+  "customers_add_address": "Add address",
+  "customers_agrees_to_marketing": "Agrees to marketing",
+  "customers_groups_with_number_of_orders": "Groups with a number of orders also include every customer who has reached it.",
+
+  "customers_create_customer": "Create customer",
+
+  "noun_order_brought_to_customer": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "order brought to the customer",
+        "countPlural=other": "orders brought to the customer"
+      }
+    }
+  ],
+  "dashboard_returns_and_exchanges": "Returns and exchanges",
+  "noun_delivered_order": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "delivered order", "countPlural=other": "delivered orders" }
+    }
+  ],
+  "dashboard_of_them_exchanged": ", {count} of them exchanged",
+  "not_sold_for_60_days": "Not sold for 60 days",
+  "dashboard_items_in_stock": "Items in stock",
+  "dashboard_cost_of_whats_in_stock": "Cost of what's in stock: {amount}",
+  "dashboard_variants": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "{count} variant", "countPlural=other": "{count} variants" }
+    }
+  ],
+  "dashboard_no_noun_yet": "No {noun} yet",
+  "dashboard_count_of_total": "{count} of {total} {noun}",
+  "dashboard_share_before": "{share} before",
+
+  "dashboard_sales": "Sales",
+  "dashboard_profit": "Profit",
+  "dashboard_nothing_sold_in_this_period": "Nothing sold in this period yet.",
+  "dashboard_there_are_no_costs": "There are no costs to work out the profit yet.",
+  "dashboard_sold": "{count} sold",
+
+  "gross_sales": "Gross sales",
+  "dashboard_returned_or_removed_from_orders": "Returned or removed from orders",
+  "net_sales": "Net sales",
+  "dashboard_orders_without_cost_left_out": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} order without a cost left out",
+        "countPlural=other": "{count} orders without a cost left out"
+      }
+    }
+  ],
+  "gross_profit": "Gross profit",
+  "dashboard_of_net_sales": "{share} of net sales",
+  "dashboard_shipping_fees": "Shipping fees",
+  "dashboard_other_refunds": "Other refunds",
+  "dashboard_total_customers_pay": "Total customers pay",
+  "dashboard_net_sales_shipping_fees": "Net sales, shipping fees and tax",
+
+  "dashboard_unknown_channel": "Unknown channel",
+  "dashboard_share_count_orders": [
+    {
+      "declarations": ["input share", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{share}, {count} order",
+        "countPlural=other": "{share}, {count} orders"
+      }
+    }
+  ],
+
+  "dashboard_orders_to_ship": "Orders to ship",
+  "dashboard_from_or_earlier": "{count} from {date} or earlier",
+  "dashboard_orders_to_collect_payment_for": "Orders to collect payment for",
+  "dashboard_count_delivered_amount": "{count} delivered: {amount}",
+  "dashboard_customers_to_refund": "Customers to refund",
+  "dashboard_orders_being_returned": "Orders being returned",
+  "dashboard_to_approve": "{count} to approve",
+  "dashboard_refused": "{count} refused",
+  "dashboard_low_or_out_of_stock": "Low or out of stock",
+  "to_do": "To do",
+  "inventory_what_to_do": "What to do",
+
+  "dashboard_how_sales_are_going": "How sales are going",
+  "compared_with": "{days}, compared with {before}",
+  "dashboard_by_sales_channel": "By sales channel",
+  "dashboard_keep_eye_on": "Keep an eye on",
+  "dashboard_what_sales_are_made_of": "What sales are made of",
+  "dashboard_best_sellers": "Best sellers",
+  "dashboard_sort_by": "Sort by",
+  "dashboard_orders": "Orders",
+  "dashboard_00_to_00": "{from}:00 to {to}:00",
+  "dashboard_hour": "Hour",
+  "dashboard_title_by_unit": "{title} by {unit}",
+  "dashboard_chart": "Chart",
+  "this_period": "This period",
+  "last_year": "Last year",
+  "previous_period": "Previous period",
+  "name_count_orders": [
+    {
+      "declarations": ["input name", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{name}, {count} order",
+        "countPlural=other": "{name}, {count} orders"
+      }
+    }
+  ],
+  "dashboard_compared_with_last_year_inline": "compared with last year",
+  "dashboard_compared_with_period_before_inline": "compared with the period before",
+  "dashboard_average_order_value": "Average order value",
+  "dashboard_returning_customers": "Returning customers",
+  "dashboard_of_customers": [
+    {
+      "declarations": ["input count", "input total", "local totalPlural = total: plural"],
+      "selectors": ["totalPlural"],
+      "match": {
+        "totalPlural=one": "{count} of {total} customer",
+        "totalPlural=other": "{count} of {total} customers"
+      }
+    }
+  ],
+  "dashboard_loading_overview": "Loading the overview",
+
+  "discounts_dates": "Dates",
+  "discounts_from_date": "From {date}",
+  "discounts_used": "Used",
+
+  "discounts_add_discount": "Add discount",
+  "discounts_name_or_code": "Name or code",
+  "discounts_code_or_automatic": "Code or automatic",
+
+  "discounts_discount": "Discount",
+  "discounts_not_found": "Discount not found",
+  "discounts_theres_no_discount": "There's no discount with this ID. It may have been deleted.",
+  "discounts_all_discounts": "All discounts",
+  "discounts_used_in_orders": [
+    {
+      "declarations": ["input discount", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{discount}. Used in {count} order.",
+        "countPlural=other": "{discount}. Used in {count} orders."
+      }
+    }
+  ],
+  "discounts_used_in_orders_cant": "A discount used in orders can't be deleted; end it instead.",
+  "discounts_ended_name": "Ended {name}.",
+  "discounts_end_now": "End now",
+
+  "discounts_customers_see_this_name": "Customers see this name on their order.",
+  "discounts_on_what_they_get": "Discount on what they get",
+  "discounts_percentage_off": "Percentage off",
+  "discounts_amount_off": "Amount off",
+  "discounts_enter_100_to_give": "Enter 100 to give it for free.",
+  "discounts_codes_one_per_line": "Discount codes, one per line",
+  "discounts_what_customers_buy": "What customers buy",
+  "discounts_quantity_to_buy": "Quantity to buy",
+  "discounts_any_product": "Any product",
+  "discounts_what_customers_get": "What customers get",
+  "discounts_quantity_they_get": "Quantity they get",
+  "discounts_leave_it_empty": "Leave it empty for no limit.",
+  "discounts_if_this_is_off_amount": "If this is off, the amount is only taken off once per order.",
+  "discounts_leave_it_empty_if_you_dont": "Leave it empty if you don't need it.",
+  "discounts_minimum_number_of_items": "Minimum number of items",
+  "discounts_only_covers_shipping_fees_up": "Only covers shipping fees up to",
+  "discounts_leave_it_empty_if_it_has_no_end": "Leave it empty if it has no end.",
+  "discounts_combines_with": "Combines with",
+  "discounts_product_discounts": "Product discounts",
+  "discounts_order_discounts": "Order discounts",
+  "discounts_without_group_every_customer": "Without a group, every customer can use it.",
+  "variant": "Variant",
+  "discounts_products_and_collections": "Products and collections",
+  "discounts_search_products_variants_or_collections": "Search products, variants or collections",
+
+  "discounts_create_discount": "Create discount",
+
+  "drafts_no_name_yet": "No name yet",
+  "channel_short": "Channel",
+  "drafts_last_changed": "Last changed",
+  "subtotal": "Subtotal",
+
+  "drafts_and_carts": "Drafts and carts",
+  "noun_abandoned_cart": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "abandoned cart", "countPlural=other": "abandoned carts" }
+    }
+  ],
+
+  "drafts_orders_that_staff_started": "Orders that staff started and can still finish.",
+  "drafts_customers_who_left_something": "Customers who left something in their cart and how to reach them.",
+  "create_order": "Create order",
+  "drafts_what_to_show": "What to show",
+
+  "available": "Available",
+  "lasts": "Lasts",
+  "days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "{count} day", "countPlural=other": "{count} days" }
+    }
+  ],
+  "in_stock": "In stock",
+  "incoming": "Incoming",
+
+  "noun_item": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "item", "countPlural=other": "items" }
+    }
+  ],
+
+  "inventory_every_variant_with_its_stock": "Every variant with its stock tracked.",
+  "product_or_sku": "Product or SKU",
+  "location": "Location",
+  "inventory_all_locations": "All locations",
+  "inventory_runs_out_within_14_days": "Runs out within 14 days",
+  "inventory_slow_stock": "Slow stock",
+
+  "inventory_item": "Item",
+  "inventory_item_not_found": "Item not found",
+  "inventory_theres_no_item": "There's no item with this ID. The product may have been deleted.",
+  "set_aside": "Set aside",
+  "inventory_time": "Time",
+  "inventory_what_happened": "What happened",
+  "inventory_who_did_it": "Who did it",
+  "inventory_kind_of_stock": "Kind of stock",
+  "change": "Change",
+  "inventory_balance": "Balance",
+  "inventory_view_product": "View product",
+  "inventory_adjust_stock": "Adjust stock",
+  "inventory_stock_by_location": "Stock by location",
+  "inventory_history": "History",
+  "inventory_no_changes_yet": "No changes yet.",
+  "inventory_stock_history": "Stock history",
+
+  "inventory_enter_how_many_to_add": "Enter how many to add, or -3 to take away 3.",
+  "inventory_updated_stock": "Updated the stock.",
+  "inventory_adjust": "Adjust",
+  "inventory_add_or_take_away": "Add or take away",
+  "inventory_10_or_3": "10 or -3",
+  "inventory_available_now_afterwards": "Available: {available} now, {after} afterwards.",
+  "reason": "Reason",
+
+  "inventory_set_aside_not_for_sale": "Set aside, not for sale",
+  "inventory_put_back_for_sale": "Put back for sale",
+  "inventory_set_aside": "Set aside",
+  "inventory_put_up_for_sale": "Put up for sale",
+  "inventory_set_items_aside": "Set the items aside.",
+  "inventory_put_items_back_for_sale": "Put the items back for sale.",
+  "inventory_for_sale_here": "{count} for sale here.",
+  "inventory_set_aside_here": "{count} set aside here.",
+
+  "inventory_enter_what_you_counted": "Enter what you counted. Empty boxes keep their stock.",
+  "inventory_no_locations_yet": "No locations yet",
+  "inventory_add_location_to_have_somewhere": "Add a location to have somewhere to keep stock.",
+  "inventory_enter_0_to_1000000": "Enter 0 to 1,000,000.",
+  "inventory_updated_stock_of_items": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Updated the stock of {count} item.",
+        "countPlural=other": "Updated the stock of {count} items."
+      }
+    }
+  ],
+  "inventory_items_not_updated": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} item not updated:",
+        "countPlural=other": "{count} items not updated:"
+      }
+    }
+  ],
+  "no_items": "No items",
+  "inventory_nothing_matches_this_search": "Nothing matches this search.",
+  "inventory_items_counted_differ_from_system": [
+    {
+      "declarations": [
+        "input count",
+        "input changed",
+        "local countPlural = count: plural",
+        "local changedPlural = changed: plural"
+      ],
+      "selectors": ["countPlural", "changedPlural"],
+      "match": {
+        "countPlural=one, changedPlural=one": "{count} item counted, {changed} differs from the system.",
+        "countPlural=one, changedPlural=other": "{count} item counted, {changed} differ from the system.",
+        "countPlural=other, changedPlural=one": "{count} items counted, {changed} differs from the system.",
+        "countPlural=other, changedPlural=other": "{count} items counted, {changed} differ from the system."
+      }
+    }
+  ],
+  "inventory_update_stock": "Update stock",
+  "inventory_stock": "Stock",
+  "inventory_stock_in_system": "Stock in the system",
+  "inventory_counted": "Counted",
+  "inventory_matches": "matches",
+  "inventory_over": "over",
+  "inventory_short": "short",
+  "inventory_quantity_counted": "Quantity counted",
+
+  "locations_warehouses_and_shops_with_stock": "Warehouses and shops with stock. An order ships from the first one that has everything.",
+  "locations_pickup": "Pickup",
+  "locations_priority": "Priority",
+  "locations_only_location_that_has_never": "Only a location that has never had stock can be deleted.",
+  "locations_edit_location": "Edit location",
+  "locations_add_location": "Add location",
+  "locations_lower_numbers_ship_first": "Lower numbers ship first.",
+  "locations_customers_can_pick_up_orders": "Customers can pick up orders here",
+
+  "orders_not_done": [
+    {
+      "declarations": ["input count", "input error", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} order not done. For example: {error}",
+        "countPlural=other": "{count} orders not done. For example: {error}"
+      }
+    }
+  ],
+  "noun_order_short": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "order", "countPlural=other": "orders" }
+    }
+  ],
+  "orders_ship_count": "Ship ({count})",
+  "orders_were_orders_delivered_to_customers": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Were {count} order delivered to the customers?",
+        "countPlural=other": "Were {count} orders delivered to the customers?"
+      }
+    }
+  ],
+  "orders_marked_orders_as_delivered": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Marked {count} order as delivered.",
+        "countPlural=other": "Marked {count} orders as delivered."
+      }
+    }
+  ],
+  "orders_mark_as_delivered_count": "Mark as delivered ({count})",
+  "orders_record_payment_count": "Record payment ({count})",
+  "orders_print_packing_slips": "Print packing slips",
+  "orders_archive_orders": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Archive {count} order?",
+        "countPlural=other": "Archive {count} orders?"
+      }
+    }
+  ],
+  "orders_archived_orders": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Archived {count} order.",
+        "countPlural=other": "Archived {count} orders."
+      }
+    }
+  ],
+  "orders_archive_count": "Archive ({count})",
+  "orders_are_not_done": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} order is not done, for the reasons below.",
+        "countPlural=other": "{count} orders are not done, for the reasons below."
+      }
+    }
+  ],
+  "orders_ship_orders": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Ship {count} order",
+        "countPlural=other": "Ship {count} orders"
+      }
+    }
+  ],
+  "orders_mark_as_shipped": "Mark as shipped",
+  "orders_shipped_orders": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Shipped {count} order.",
+        "countPlural=other": "Shipped {count} orders."
+      }
+    }
+  ],
+  "orders_ships_everything_thats_left": "Ships everything that's left in each order. You can leave tracking numbers empty and fill them in later.",
+  "orders_carrier": "Carrier",
+  "orders_tracking_number_of": "Tracking number of {number}, {customer}",
+  "orders_record_payment_of_orders": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Record payment of {count} order",
+        "countPlural=other": "Record payment of {count} orders"
+      }
+    }
+  ],
+  "orders_amount_received": "{amount} received",
+  "orders_recorded_payment_of_orders": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Recorded the payment of {count} order.",
+        "countPlural=other": "Recorded the payment of {count} orders."
+      }
+    }
+  ],
+  "orders_recorded_orders": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Recorded {count} order.",
+        "countPlural=other": "Recorded {count} orders."
+      }
+    }
+  ],
+  "orders_for_money_you_have_received_in_full": "For money you have received in full outside this system. Customers aren't charged.",
+  "paid_by": "Paid by",
+
+  "order": "Order",
+  "orders_payment": "Payment",
+  "delivery": "Delivery",
+  "orders_returns": "Returns",
+  "orders_created_by": "Created by",
+
+  "orders_above": "Order above",
+  "orders_below": "Order below",
+  "orders_open_order": "Open the order",
+  "orders_still_to_collect": "Still to collect",
+  "orders_to_refund_to_customer": "To refund to the customer",
+  "orders_parcels": "Parcels",
+  "orders_no_name": "No name",
+
+  "orders_see_products_of": [
+    {
+      "declarations": ["input count", "input number", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "See {count} product of {number}",
+        "countPlural=other": "See {count} products of {number}"
+      }
+    }
+  ],
+  "orders_products_in": "Products in {number}",
+
+  "orders_no_id": "no. {id}",
+
+  "up_to": "up to {price}",
+  "orders_from": "from {from}",
+  "orders_shipping": "Shipping",
+  "orders_delivery": "Delivery",
+  "ordered_on": "Ordered on",
+  "orders_by_what_they_need": "Orders by what they need",
+  "orders_name_phone_order_tracking": "Name, phone, order, tracking",
+
+  "orders_not_found": "Order not found",
+  "orders_theres_no_order": "There's no order with this ID.",
+  "orders_all_orders": "All orders",
+  "orders_record_payment": "Record payment",
+  "orders_ship": "Ship",
+  "orders_give_to_customer": "Give to the customer",
+  "orders_name_from_location": "{name} from {location}",
+  "orders_receive_return": "Receive return {name}",
+  "orders_return_or_exchange": "Return or exchange",
+  "add_products": "Add products",
+  "orders_remove_products": "Remove products",
+  "orders_moved_back_to_open_orders": "Moved back to the open orders.",
+  "orders_archived": "Archived.",
+  "more_actions": "More actions",
+  "orders_unarchive": "Unarchive",
+  "orders_archive": "Archive",
+  "orders_cancel_order": "Cancel order",
+  "orders_previous_order": "Previous order",
+  "orders_next_order": "Next order",
+  "orders_shipping_name": "Shipping: {name}",
+  "orders_includes_tax": "Includes tax: {tax}",
+  "orders_after_changes": "After the changes",
+  "refunded": "Refunded",
+  "orders_waiting_for_old_items": "Waiting for the old items",
+  "orders_new_items_were_sent_first": "The new items were sent first. Only collect this if the customer doesn't send the old ones back.",
+  "orders_profit_of_order": "Profit of the order",
+  "goods": "Goods",
+  "orders_incomplete": "Incomplete",
+  "orders_gross_profit": "Gross profit ({share}%)",
+  "orders_some_products_have_no_cost": "Some products have no cost. Enter it on the product's page to see this order's profit.",
+  "orders_goods_after_discounts_returns": "Goods after discounts, returns and {tax}. Shipping fees aren't included.",
+  "orders_goods_after_discounts_and_returns": "Goods after discounts and returns. Shipping fees and tax aren't included.",
+  "orders_edit_contact_addresses_and_note": "Edit contact, addresses and note",
+  "orders_deliver_to": "Deliver to",
+  "orders_billing_address": "Billing address",
+
+  "orders_saved_changes": "Saved the changes.",
+  "orders_only_for_this_order": "Only for this order. Prices don't change.",
+  "orders_delivery_address": "Delivery address",
+  "orders_different_billing_address": "Different billing address",
+
+  "orders_recorded_payment_of": "Recorded a payment of {amount}.",
+  "orders_for_money_you_have_received": "For money you have received outside this system. The customer isn't charged.",
+  "orders_amount_still_to_collect": "{amount} still to collect.",
+  "orders_ship_from": "Ship from {location}",
+  "orders_hand_over_at": "Hand over at {location}",
+  "orders_ship_of_items": [
+    {
+      "declarations": ["input count", "input total", "local totalPlural = total: plural"],
+      "selectors": ["totalPlural"],
+      "match": {
+        "totalPlural=one": "Ship {count} of {total} item",
+        "totalPlural=other": "Ship {count} of {total} items"
+      }
+    }
+  ],
+  "orders_mark_as_done": "Mark as done",
+  "orders_marked_as_shipped": "Marked as shipped.",
+  "orders_marked_as_done": "Marked as done.",
+  "orders_tracking_number": "Tracking number",
+  "orders_added_products": "Added the products.",
+  "orders_at_this_customers_prices_today": "At this customer's prices today, without discounts. The total goes up, and what isn't paid yet is shown under Payment.",
+  "name_or_sku": "Name or SKU",
+  "left": ", {count} left",
+  "orders_tracking_of": "Tracking of {name}",
+  "orders_saved_tracking": "Saved the tracking.",
+  "orders_approve_name": "Approve {name}?",
+  "orders_approve": "Approve",
+  "orders_approved_name": "Approved {name}.",
+  "orders_new_items_are_kept": "The new items are kept for the customer right away. When the old ones arrive, press Receive to send them.",
+  "orders_when_items_arrive_press_receive": "When the items arrive, press Receive to refund the customer.",
+  "orders_customers_can_see_return": "Customers can see the return and its postage on their order's page.",
+  "orders_return_postage_customer_pays": "Return postage the customer pays",
+  "orders_taken_off_refund": "Taken off the refund.",
+  "orders_decline_name": "Decline {name}?",
+  "decline": "Decline",
+  "orders_declined_name": "Declined {name}.",
+  "orders_customers_can_read_this_reason": "Customers can read this reason on their order's page.",
+  "orders_only_for_your_own_records": "Only for your own records. Customers don't get it.",
+  "orders_removed_products": "Removed the products.",
+  "orders_only_products_that_havent_shipped": "Only products that haven't shipped can be removed. The total goes down, and if the customer has already paid, you have to refund the difference.",
+  "orders_put_products_back_in_stock": "Put the products back in stock",
+  "orders_turn_this_off_if_theyre": "Turn this off if they're damaged or lost.",
+  "orders_cancel_order_number": "Cancel order {number}?",
+  "orders_cancelled_order": "Cancelled order {number}.",
+  "orders_customer_has_paid_through": "The customer has paid through {gateway}. After cancelling, press Refund to give it back.",
+  "orders_customer_has_already_paid": "The customer has already paid. Give the money back yourself, then press Refund to record it.",
+  "this_cant_be_undone": "This can't be undone.",
+  "orders_test_gateway": "Test gateway",
+  "orders_record_refund": "Record refund",
+  "orders_refund_through": "Refund through {gateway}",
+  "orders_refunded_to_customer": "Refunded {amount} to the customer.",
+  "orders_recorded_refund_of": "Recorded a refund of {amount}.",
+  "orders_sends_money_back_as_soon": "{gateway} sends the money back as soon as you press. It reaches the customer's card in about 5 to 10 working days.",
+  "orders_for_money_you_have_given": "For money you have given back outside this system. The system doesn't send any money.",
+  "orders_customer_paid_through": "The customer paid {amount} through {gateway}. The rest is yours to give back.",
+  "orders_you_need_to_refund": "You need to refund {amount} to the customer.",
+  "orders_you_dont_owe_customer_anything": "You don't owe the customer anything. This is something extra for them.",
+  "orders_i_have_given_it_back": "I have given it back in another way",
+  "orders_for_example_in_cash": "For example in cash. {gateway} then doesn't send any money.",
+  "orders_dont_refund_other": "Don't refund the other {amount}",
+
+  "orders_amount_each": "{amount} each",
+  "orders_amount_off": ", {amount} off",
+  "orders_out_of_stock_sentence": "Out of stock.",
+  "orders_not_enough_stock": "Not enough stock: a single location only has {count}.",
+  "orders_add_note_for": "Add a note for {name}",
+  "orders_add_note": "Add a note",
+  "quantity_of": "Quantity of {name}",
+  "orders_note_for": "Note for {name}",
+  "orders_for_example": "For example: the name to engrave",
+
+  "orders_to_ship_from": "To ship from {location}",
+  "orders_to_be_picked_up_at": "To be picked up at {location}",
+  "orders_to_hand_over": "To hand over",
+  "orders_parcel_name": "Parcel {name}",
+  "orders_removed_from_order": "Removed from the order",
+  "orders_no_cost_yet": "No cost yet",
+  "cost_amount": "Cost {amount}",
+  "orders_count_returned": "{count} returned",
+
+  "orders_mark_as_delivered": "Mark as delivered",
+  "actions_for": "Actions for {name}",
+  "orders_mark_as_refused": "Mark as refused",
+  "orders_back_to_on_its_way": "Back to on its way",
+  "orders_edit_tracking": "Edit tracking",
+  "orders_did_customer_refuse": "Did the customer refuse {name}?",
+  "orders_this_opens_return_for_whole": "This opens a return for the whole parcel. When it arrives, press Receive return to put the items back in stock.",
+  "orders_once_everything_in_order": "Once everything in the order is back, the customer owes nothing, not even shipping.",
+
+  "orders_payment_link": "Payment link",
+  "orders_copy_link": "Copy link",
+  "orders_copied_payment_link": "Copied the payment link.",
+  "orders_couldnt_copy_it": "Couldn't copy it. Select the address and copy it yourself.",
+  "orders_send_this_link_to_customer": "Send this link to the customer to collect {amount}. The order updates itself once they pay.",
+  "orders_this_is_test_gateway": "This is a test gateway. No real money is moved.",
+
+  "orders_closed_name": "Closed {name}.",
+  "orders_exchange_name": "Exchange {name}",
+  "orders_return_name": "Return {name}",
+  "orders_stop_waiting_for_items": "Stop waiting for items",
+  "receive": "Receive",
+  "orders_sent_from_website_on": "Sent from the website on {time}",
+  "orders_restocking_fee_amount": "Restocking fee {amount}",
+  "orders_received": "{count}/{total} received",
+  "orders_declined_reason": "Declined: {reason}",
+  "orders_stop_waiting_for_more_items": "Stop waiting for more items of {name}?",
+  "orders_customer_wont_get_new_items": "The customer won't get the new items, and those kept for them are for sale again. If you still want to exchange them, press Send new items first.",
+  "orders_customer_has_already_received_new": "The customer has already received the new items, so they have to pay {amount} for the old ones they didn't send back.",
+  "orders_customer_keeps_what_they_havent": "The customer keeps what they haven't sent back. The order's amounts don't change.",
+  "orders_new_items": "New items",
+  "orders_new_items_are_now_ready": "The new items are now ready to ship.",
+  "orders_send_new_items_first": "Send new items first",
+  "orders_edit_new_items": "Edit new items",
+  "orders_add_new_items": "Add new items",
+  "name_times_quantity": "{name} × {quantity}",
+  "orders_at_price_customer_paid": "At the price the customer paid",
+  "orders_at_todays_price": "At today's price",
+  "orders_another_off": "another {amount} off",
+  "orders_customer_pays_after_exchange": "Customer pays after the exchange",
+  "orders_refund_after_exchange": "Refund after the exchange",
+  "orders_even_exchange": "Even exchange",
+  "orders_customer_gets_their_money_back": "The customer gets their money back.",
+  "orders_added_to_order_see_under": "Added to the order, see under Products.",
+  "orders_not_kept_yet": "Not kept yet. They're kept once you approve.",
+  "orders_not_sent": "Not sent.",
+  "orders_kept_at_sent_once_all": "Kept at {places}, sent once all old items are back.",
+
+  "products_out_of_stock": ", out of stock",
+  "orders_save_request": "Save request",
+  "orders_create_exchange": "Create exchange",
+  "orders_create_return": "Create return",
+  "orders_recorded_request": "Recorded the request.",
+  "orders_created_exchange": "Created the exchange.",
+  "orders_created_return": "Created the return.",
+  "orders_time_to_return_this_parcel": "The time to return this parcel ended on {date}. You can still create a return.",
+  "orders_new_items_are_kept_for_customer": "The new items are kept for the customer right away. Money and stock only change once you receive the old ones.",
+  "orders_exchange_for": "Exchange for",
+  "orders_no_exchange_refund": "No exchange, refund",
+  "orders_extra_discount_on_new_items": "Extra discount on the new items",
+  "orders_for_example_when_shop_covers": "For example when the shop covers the difference.",
+  "orders_restocking_fee": "Restocking fee",
+  "orders_for_all_of_these_products": "For all of these products together, taken off the refund.",
+  "orders_exchange_for_another_product": "Exchange for another product",
+  "orders_only_request_for_now": "Only a request for now",
+  "orders_staff_approve_or_decline": "Staff approve or decline it before the customer sends anything back. The new items aren't kept yet.",
+  "orders_once_everything_is_back": "Once everything is back",
+  "orders_another_of_same": "Another of the same",
+  "orders_title_same": "{title} (the same)",
+  "orders_extra_discount": "Extra discount",
+  "orders_new_items_of": "New items of {name}",
+  "orders_saved_new_items": "Saved the new items.",
+  "orders_same_product_keeps_price_customer": "The same product keeps the price the customer paid, with only the difference between the two variants. Other products are at today's price. Remove them all if the customer only wants their money back.",
+  "orders_receive_items_of": "Receive items of {name}",
+  "orders_receive_and_refund": "Receive and refund",
+  "orders_receive_and_record_refund": "Receive and record refund",
+  "orders_received_items_new_ones_are_ready": "Received the items. The new ones are ready to ship.",
+  "orders_received_items": "Received the items.",
+  "orders_put_back_in_stock": "Put back in stock",
+  "orders_received_at": "Received at",
+  "orders_send_new_items_now": "Send the new items now",
+  "orders_if_this_is_off_new": "If this is off, the new items wait until the customer has sent everything back.",
+  "orders_after_receiving": "After receiving",
+  "orders_refund_amount_through_gateway": "Refund {amount} through {gateway}",
+  "orders_given_back_to_customer": "{amount} given back to the customer",
+  "orders_sends_money_back_as_soon_as_you_press": "{gateway} sends the money back as soon as you press. To give it back in another way, leave this off and press Refund on the order's page afterwards.",
+  "orders_also_records_money": "Also records the money you have given back outside this system. The system doesn't send any money.",
+  "orders_working_out_amounts": "Working out the amounts",
+  "returned_items": "Returned items",
+  "orders_items_still_to_come_back": "Items still to come back",
+  "orders_owed_to_customer_from_before": "Owed to the customer from before",
+  "orders_owed_by_customer_from_before": "Owed by the customer from before",
+  "orders_customer_pays": "Customer pays",
+  "orders_nobody_has_to_pay": "Nobody has to pay",
+
+  "orders_draft_not_found": "Draft not found",
+  "orders_it_may_have_been_placed": "It may have been placed as an order or deleted.",
+  "orders_created_order": "Created order {number}.",
+  "orders_couldnt_load_addresses": "Couldn't load the addresses: {error}",
+  "orders_abandoned_cart": "Abandoned cart",
+  "orders_customer_put_these": "The customer put these in their cart but hasn't ordered.",
+  "orders_for_orders_by_phone": "For orders by phone, by message or in the shop.",
+  "orders_create_order_from_this_cart": "Create an order from this cart",
+  "orders_this_draft": "this draft",
+  "orders_uses_this_channels_prices": "Uses this channel's prices, and only products for sale there can be ordered.",
+  "none": "None",
+  "orders_no_location_has_all": "No location has all of these products. Transfer stock first, or make several orders.",
+  "orders_existing_customer_optional": "Existing customer (optional)",
+  "orders_how_they_get_it": "How they get it",
+  "orders_delivery_to_address": "Delivery",
+  "orders_customer_picks_up_at": "Customer picks up at {name}",
+  "orders_saved_address": "Saved address",
+  "orders_another_address": "Another address",
+  "orders_no_billing_address": "No billing address",
+  "orders_same_as_delivery_address": "Same as the delivery address",
+  "orders_shipping_and_payment": "Shipping and payment",
+  "orders_customer_pays_by": "Customer pays by",
+  "orders_discount_code": "Discount code",
+  "place_order": "Place order",
+  "orders_still_needed_to_place_order": "Still needed to place the order: {parts}.",
+  "orders_saved_you_can_continue_later": "Saved. You can continue later under",
+  "orders_nothing_in_order_needs_shipping": "Nothing in the order needs shipping.",
+  "orders_add_products_to_see_shipping": "Add products to see the shipping methods.",
+  "orders_no_shipping_method_reaches": "No shipping method reaches this address. Check the address or the shipping settings.",
+  "orders_enter_delivery_address_to_see": "Enter the delivery address to see the shipping methods.",
+  "orders_shipping_method": "Shipping method",
+  "orders_free": "Free",
+  "orders_discounts": "Discounts",
+  "orders_not_chosen": "Not chosen",
+
+  "payments_no_payment_gateway_connected_yet": "No payment gateway connected yet. Whoever runs the server adds the shop's Stripe account to the .env file, under PAYMENT_GATEWAY.",
+  "payments_connected_to_test_gateway": "Connected to the test gateway: no real money is moved.",
+  "payments_customers_pay_by_card": "Customers pay by card or wallet on {gateway}'s page. The order records the payment by itself.",
+  "payments_saved_payment_settings": "Saved the payment settings.",
+  "payments_how_customers_can_pay": "How customers can pay when they order on the website. For orders created by staff you can still record every kind of payment.",
+  "payments_ways_to_pay": "Ways to pay",
+  "payments_at_least_one_is_needed": "At least one is needed, so the only one that's on can't be turned off.",
+  "payments_customers_pay_courier_in_cash": "Customers pay the courier in cash.",
+  "payments_customers_scan_qr_code": "Customers scan a QR code that has the amount and the reference. When the money arrives, record it on the order's page.",
+  "payments_customers_follow_your_instructions": "Customers follow your instructions. When the money arrives, record it on the order's page.",
+  "payments_bank_account": "Bank account",
+  "payments_used_to_make_vietqr_code": "Used to make the VietQR code. Check it carefully: customers send money straight to this account.",
+  "payments_customers_read": "Customers read this on their order's page, with the amount and the order number to use as the reference.",
+  "payments_bank": "Bank",
+  "payments_search_banks": "Search banks",
+  "payments_account_number": "Account number",
+  "payments_note_for_customers": "Note for customers",
+  "payments_optional_shown_right_below_account": "Optional. Shown right below the account number.",
+  "payments_write_it_in_your_customers": "Write it in your customers' language: the bank, the account number and the name on it, or a PayNow number or IBAN.",
+
+  "price_lists_nobody_yet": "Nobody yet",
+  "price_lists_prices": "Prices",
+
+  "price_lists_other_prices_for_some_customers": "Other prices for some customers or sales channels, such as wholesale prices.",
+  "price_lists_add_price_list": "Add price list",
+
+  "price_lists_price_list": "Price list",
+  "price_lists_price_list_not_found": "Price list not found",
+  "price_lists_theres_no_price_list": "There's no price list with this ID. It may have been deleted.",
+  "price_lists_all_price_lists": "All price lists",
+  "price_lists_customers_go_back_to_original": "Customers go back to the original prices. Orders already placed keep theirs.",
+
+  "price_lists_from_quantity": "From quantity",
+  "price_lists_change_every_price_by": "Change every price by (%)",
+  "price_lists_percentage_hint": "-10 takes 10% off every price. 0 keeps the original prices.",
+  "price_lists_who_its_for": "Who it's for",
+  "price_lists_when_several_price_lists_fit": "When several price lists fit a customer, the one with the lowest priority number is used. Orders created by staff without a channel have none.",
+  "price_lists_nobody_yet_sentence": "Nobody yet.",
+  "price_lists_priority": "Priority",
+  "price_lists_remove_this_customer_group": "Remove this customer group",
+  "price_lists_add_who_its_for": "Add who it's for",
+  "price_lists_prices_of_single_products": "Prices of single products",
+  "price_lists_these_replace_percentage": "These replace the percentage. Add the same variant again for another price at a higher quantity.",
+  "quick_entry": "Quick entry",
+  "price_lists_quick_entry_of_prices": "Quick entry of prices",
+  "remove": "Remove",
+
+  "price_lists_create_price_list": "Create price list",
+
+  "products_updated_products": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Updated {count} product.",
+        "countPlural=other": "Updated {count} products."
+      }
+    }
+  ],
+  "products_change_status": "Change status",
+  "products_change_category": "Change category",
+  "products_change_products_to": [
+    {
+      "declarations": ["input count", "input status", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Change {count} product to {status}?",
+        "countPlural=other": "Change {count} products to {status}?"
+      }
+    }
+  ],
+  "products_change_category_of_products": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Change the category of {count} product",
+        "countPlural=other": "Change the category of {count} products"
+      }
+    }
+  ],
+  "products_choose_category": "Choose a category",
+  "products_no_category": "No category",
+  "products_sell_on_this_channel": "Sell on this channel",
+  "products_stop_selling_on_this_channel": "Stop selling on this channel",
+  "products_sales_channels_of_products": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Sales channels of {count} product",
+        "countPlural=other": "Sales channels of {count} products"
+      }
+    }
+  ],
+  "products_choose_channels": "Choose channels",
+  "products_for_sale_from_now": "For sale from now on, also products with a later date. Other channels stay as they are.",
+  "products_other_channels_stay_as_they": "Other channels stay as they are.",
+
+  "products_not_tracked": "Not tracked",
+  "products_lowest_price": "Lowest price",
+  "products_highest_price": "Highest price",
+
+  "products_ts01_black_m": "TS01-BLACK-M",
+  "products_ts01_black_l": "TS01-BLACK-L",
+  "products_ts01_white_m": "TS01-WHITE-M",
+  "products_ts01_white_l": "TS01-WHITE-L",
+  "products_tb01": "TB01",
+  "filename_new_products": "new-products.xlsx",
+  "products_added_products": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Added {count} product.",
+        "countPlural=other": "Added {count} products."
+      }
+    }
+  ],
+  "products_import_products_from_excel": "Import products from Excel",
+  "products_add_products": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Add {count} product",
+        "countPlural=other": "Add {count} products"
+      }
+    }
+  ],
+  "products_1_download_template": "1. Download the template",
+  "products_each_row_is_variant_such": "Each row is a variant, such as a black T-shirt in size M. Rows with the same name are one product. The file has an Example sheet and a How to fill it in sheet.",
+  "products_download_template": "Download template",
+  "products_3_check_before_adding": "3. Check before adding",
+  "products_ignores_columns_that_arent": "Ignores columns that aren't in the template: {names}.",
+  "products_create_new_categories": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Create {count} new category",
+        "countPlural=other": "Create {count} new categories"
+      }
+    }
+  ],
+  "products_check_names_for_typos": "Check the names for typos. While this is off, products in these categories are added without a category.",
+  "products_customers_dont_see_drafts": "Customers don't see drafts. You can add images before you sell them.",
+  "products_add_stock_to": "Add the stock to",
+  "products_no_channels_yet": "No channels yet.",
+  "products_adds_products_with_variants_and_stock": [
+    {
+      "declarations": [
+        "input products",
+        "input variants",
+        "input stock",
+        "local productsPlural = products: plural",
+        "local variantsPlural = variants: plural"
+      ],
+      "selectors": ["productsPlural", "variantsPlural"],
+      "match": {
+        "productsPlural=one, variantsPlural=one": "Adds {products} product with {variants} variant and a stock of {stock}.",
+        "productsPlural=one, variantsPlural=other": "Adds {products} product with {variants} variants and a stock of {stock}.",
+        "productsPlural=other, variantsPlural=one": "Adds {products} products with {variants} variant and a stock of {stock}.",
+        "productsPlural=other, variantsPlural=other": "Adds {products} products with {variants} variants and a stock of {stock}."
+      }
+    }
+  ],
+  "products_adds_products_with_variants": [
+    {
+      "declarations": [
+        "input products",
+        "input variants",
+        "local productsPlural = products: plural",
+        "local variantsPlural = variants: plural"
+      ],
+      "selectors": ["productsPlural", "variantsPlural"],
+      "match": {
+        "productsPlural=one, variantsPlural=one": "Adds {products} product with {variants} variant.",
+        "productsPlural=one, variantsPlural=other": "Adds {products} product with {variants} variants.",
+        "productsPlural=other, variantsPlural=one": "Adds {products} products with {variants} variant.",
+        "productsPlural=other, variantsPlural=other": "Adds {products} products with {variants} variants."
+      }
+    }
+  ],
+  "products_there_are_no_products": "There are no products to add.",
+  "products_skips_products_with_mistakes": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Skips {count} product with mistakes.",
+        "countPlural=other": "Skips {count} products with mistakes."
+      }
+    }
+  ],
+  "products_skips_products_shop_already_has": [
+    {
+      "declarations": ["input count", "input names", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Skips {count} product the shop already has: {names}",
+        "countPlural=other": "Skips {count} products the shop already has: {names}"
+      }
+    }
+  ],
+  "products_and_more_products": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "and {count} more product",
+        "countPlural=other": "and {count} more products"
+      }
+    }
+  ],
+  "products_to_add": "Products to add",
+
+  "products_2_choose_filled_in_file": "2. Choose the filled in file",
+  "products_file_is_too_large": "The file is larger than 10 MB. Split it into several files.",
+  "products_only_xlsx_files": "Only .xlsx files can be read. Save it as one from Excel or Google Sheets.",
+  "products_choose_file": "Choose file",
+  "products_choose_another_file": "Choose another file",
+  "products_or_drop_xlsx_file_here": "or drop an .xlsx file here",
+  "products_mistakes": "Mistakes",
+  "products_row_line": "Row {line}",
+  "noun_mistake": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "mistake", "countPlural=other": "mistakes" }
+    }
+  ],
+  "products_showing_first_of": "Showing the first {count} {noun} of {total}.",
+
+  "filename_specs": "specs-{date}.xlsx",
+  "products_import_specs_from_excel": "Import specs from Excel",
+  "products_shop_has_no_specs_yet": "The shop has no specs yet. Add some first.",
+  "products_open_specs_page": "Open the Specs page",
+  "products_save_products": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Save {count} product",
+        "countPlural=other": "Save {count} products"
+      }
+    }
+  ],
+  "products_updated_specs_of_products": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Updated the specs of {count} product.",
+        "countPlural=other": "Updated the specs of {count} products."
+      }
+    }
+  ],
+  "products_each_row_is_product": "Each row is a product and each column a spec, already filled in with what you have. Separate several values with semicolons, such as Cotton; Linen.",
+  "products_in_category": "Products in the category",
+  "products_3_check_before_saving": "3. Check before saving",
+  "products_ignores_columns_that_arent_in_list": "Ignores columns that aren't in the list of specs: {names}.",
+  "products_changes_cells_of_products": [
+    {
+      "declarations": [
+        "input count",
+        "input products",
+        "local countPlural = count: plural",
+        "local productsPlural = products: plural"
+      ],
+      "selectors": ["countPlural", "productsPlural"],
+      "match": {
+        "countPlural=one, productsPlural=one": "Changes {count} cell of {products} product.",
+        "countPlural=one, productsPlural=other": "Changes {count} cell of {products} products.",
+        "countPlural=other, productsPlural=one": "Changes {count} cells of {products} product.",
+        "countPlural=other, productsPlural=other": "Changes {count} cells of {products} products."
+      }
+    }
+  ],
+  "products_nothing_differs_from_specs": "Nothing differs from the specs you have.",
+  "products_skips_mistakes": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Skips {count} mistake.",
+        "countPlural=other": "Skips {count} mistakes."
+      }
+    }
+  ],
+  "products_add_new_values_to_list": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Add {count} new value to the list",
+        "countPlural=other": "Add {count} new values to the list"
+      }
+    }
+  ],
+  "products_check_values_for_typos": "Check the values for typos. While this is off, cells with new values are skipped.",
+  "products_empty_cells_delete_spec": "Empty cells delete the spec",
+  "products_while_this_is_off_empty": "While this is off, empty cells keep what's there now.",
+  "products_changes": "Changes",
+  "products_now": "Now",
+  "products_after": "After",
+  "products_empty": "Empty",
+
+  "products_import_from_excel": "Import from Excel",
+  "products_new_product": "New product",
+  "products_specs_of_products": "Specs of products",
+  "products_all_sales_channels": "All sales channels",
+
+  "product_not_found": "Product not found",
+  "theres_no_product": "There's no product with this ID. It may have been deleted.",
+  "products_all_products": "All products",
+  "products_orders_keep_what_was_bought": "Orders keep what was bought. This can't be undone; to only hide the product, archive it instead.",
+
+  "products_set_start_date_on": "Set a start date on {name}",
+  "products_set_start_date": "Set a start date",
+  "products_for_sale_on_from": "For sale on {name} from",
+  "products_leave_empty": "Leave empty: for sale now.",
+
+  "products_customers_will_see": "Customers will see",
+  "products_doesnt_sell_this_one": "Doesn't sell this one",
+  "products_no_price_yet": "No price yet",
+  "products_not_sold": "{name} (not sold)",
+  "products_name_not_sold": "{name}, not sold",
+
+  "products_image_of": "Image {number} of {total}",
+  "products_main_image": ", main image",
+  "products_previous_image": "Previous image",
+  "products_next_image": "Next image",
+  "products_image_description": "Image description",
+  "products_for_people_who_cant_see": "For people who can't see the image and for search engines.",
+  "products_white_t_shirt_front": "White T-shirt, front",
+  "products_remove_image": "Remove image",
+  "products_make_it_main_image": "Make it the main image",
+  "products_done": "Done",
+
+  "products_can_have_up": "A product can have up to {max} images.",
+  "products_only_one_image": "Only one image can be added at a time.",
+  "products_isnt_image": "{name} isn't an image.",
+  "products_uploading_images": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Uploading {count} image.",
+        "countPlural=other": "Uploading {count} images."
+      }
+    }
+  ],
+  "products_try_again": "Try {name} again",
+  "products_uploading": "Uploading",
+  "products_waiting": "Waiting",
+
+  "products_image_number_alt": "image {number}, {alt}",
+  "products_image_number_inline": "image {number}",
+  "products_add_images": "Add images",
+  "products_or_drop_several_images_here": "or drop several images here at once",
+  "products_order_of_images": "Order of the images",
+  "products_view_name": "View {name}",
+  "products_view_and_describe": "View and describe",
+  "products_move_earlier": "Move earlier",
+  "products_move_later": "Move later",
+  "products_no_description_yet": "No description yet",
+  "products_all_images_used": "All {max} images used",
+  "products_removed_name": "Removed {name}.",
+  "products_count_images": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "{count} image", "countPlural=other": "{count} images" }
+    }
+  ],
+  "products_variants_with_this_image_will": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} variant with this image will now use the main one.",
+        "countPlural=other": "{count} variants with this image will now use the main one."
+      }
+    }
+  ],
+
+  "products_order_of_options": "Order of the options",
+  "products_remove_option_name": "Remove the option {name}?",
+  "products_variants_that_only_differ": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Variants that only differ in this option become one. {count} variant will be deleted with its stock when you save the product.",
+        "countPlural=other": "Variants that only differ in this option become one. {count} variants will be deleted with their stock when you save the product."
+      }
+    }
+  ],
+  "products_remove_and_merge": "Remove and merge",
+  "products_drag_option": "Drag the option {name}",
+  "products_option_name": "Option name",
+  "products_remove_option": "Remove the option {name}",
+  "products_shown_as": "Shown as",
+  "products_order_of_values_of": "Order of the values of {name}",
+  "products_new_value_for": "New value for {name}",
+  "products_add_value": "Add value",
+  "products_uses_images_chosen_for_variants": "Uses the images chosen for the variants in the table below. Values without an image are shown as text.",
+  "products_press_plus_sign_to_choose": "Press the plus sign to choose a color. Values without a color are shown as text.",
+  "products_change_color_of": "Change the color of {name}",
+  "products_choose_color_for": "Choose a color for {name}",
+  "products_add_option": "Add option",
+  "products_new_option": "New option",
+  "products_size": "Size",
+  "products_theres_already_option": "There's already an option with this name.",
+  "products_values_separated_by_commas": "The values, separated by commas",
+  "products_can_have_up_to_variants_this_makes": "A product can have up to {max} variants, this makes {total}.",
+  "products_add": "Add",
+  "products_will_have_variants": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The product will have {count} variant.",
+        "countPlural=other": "The product will have {count} variants."
+      }
+    }
+  ],
+
+  "products_can_have_up_to_variants": "A product can have up to {max} variants.",
+  "products_last_part_of_products_web": "The last part of the product's web address.",
+  "products_visibility": "Visibility",
+  "products_only_active_products": "Only active products can be sold.",
+  "products_images": "Images",
+  "products_first_image_is_main": "The first image is the main one, shown in lists.",
+  "options": "Options",
+  "products_what_customers_choose_such": "What customers choose, such as size or color. Each combination is a variant.",
+  "products_prices_and_stock": "Prices and stock",
+  "products_select_several_variants_to_edit": "Select several variants to edit or remove them together.",
+  "products_check_boxes_marked_in_red": "Check the boxes marked in red.",
+  "products_customers_see_these_in_table": "Customers see these in a table on the product's page. Collections can choose products by specs too.",
+  "products_only_this_product_has_them": "Only this product has them.",
+  "products_remove_this_spec": "Remove this spec",
+  "products_add_spec_for_this_product": "Add a spec for this product only",
+  "products_images_are_still_uploading": "Images are still uploading. You can save when they're done.",
+
+  "bold": "Bold",
+  "italic": "Italic",
+  "heading": "Heading",
+  "subheading": "Subheading",
+  "bullets": "Bullets",
+  "numbers": "Numbers",
+  "formatting_for": "Formatting for {label}",
+  "remove_link": "Remove link",
+  "link": "Link",
+  "web_address": "Web address",
+  "enter_address_such_as_https": "Enter an address, such as https://example.com.",
+  "add_link": "Add link",
+
+  "products_choose_category_to_see_boxes": "Choose a category to see the boxes to fill in. Each category has its own template.",
+  "products_category_has_no_spec_template": "The category {name} has no spec template yet.",
+  "products_make_template": "Make a template",
+  "products_boxes_still_to_fill": [
+    {
+      "declarations": ["input count", "input names", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} box still to fill in: {names}. You can save anyway.",
+        "countPlural=other": "{count} boxes still to fill in: {names}. You can save anyway."
+      }
+    }
+  ],
+  "products_other_specs": "Other specs",
+  "products_not_in_categorys_template": "Not in the category's template.",
+  "products_add_another_spec": "Add another spec",
+  "noun_value": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "value", "countPlural=other": "values" }
+    }
+  ],
+  "products_not_filled_in": "Not filled in",
+
+  "products_edit_variants": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Edit {count} variant",
+        "countPlural=other": "Edit {count} variants"
+      }
+    }
+  ],
+  "products_variant_name": "Variant {name}",
+  "products_several_values": "Several values",
+
+  "products_mixed": "Mixed",
+  "products_same_as_main_image": "Same as the main image",
+  "products_upload_new_image": "Upload new image",
+  "products_image_number": "Image {number}",
+
+  "products_quick_entry_of_variants": "Quick entry of variants",
+
+  "products_variants_selected": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} variant selected",
+        "countPlural=other": "{count} variants selected"
+      }
+    }
+  ],
+  "products_edit_selected": "Edit selected",
+  "products_choose_image": "Choose image",
+  "products_remove_selected": "Remove selected",
+  "products_clear_selection": "Clear selection",
+  "products_group_by": "Group by",
+  "products_dont_group": "Don't group",
+  "products_select_all_variants": "Select all variants",
+  "products_image_of_name": "Image of {name}",
+  "products_image_for_variants": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Image for {count} variant",
+        "countPlural=other": "Image for {count} variants"
+      }
+    }
+  ],
+  "products_select_group": "Select the group {name}",
+  "products_image_of_whole_group": "Image of the whole group",
+  "products_image_of_group": "Image of the group {name}",
+  "products_price_of_whole_group": "Price of the whole group",
+  "products_edit_group": "Edit the group {name}",
+  "products_price_of_whole_group_name": "Price of the whole group {name}",
+  "products_image_name": "Image, {name}",
+  "products_price_name": "Price, {name}",
+  "products_compare_at_price": "Compare-at price, {name}",
+  "products_cost_name": "Cost, {name}",
+  "products_stock_name": "Stock, {name}",
+  "products_details_of": "Details of {name}",
+  "products_stock_not_tracked": "Stock not tracked",
+  "products_sold_when_out_of_stock": "Sold when out of stock",
+  "no_tax": "No tax",
+  "products_saving_deletes_variants": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Saving deletes {count} variant",
+        "countPlural=other": "Saving deletes {count} variants"
+      }
+    }
+  ],
+  "products_with_still_in_stock": ", with {count} still in stock",
+  "products_your_role_cant_delete_variants": "Your role can't delete variants that are still in stock.",
+  "products_combinations_arent_sold": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} combination isn't sold.",
+        "countPlural=other": "{count} combinations aren't sold."
+      }
+    }
+  ],
+  "products_add_again": "Add again",
+  "products_all_combinations": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "All {count} combination",
+        "countPlural=other": "All {count} combinations"
+      }
+    }
+  ],
+  "products_variants": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "{count} variant:", "countPlural=other": "{count} variants:" }
+    }
+  ],
+  "products_available_not_counting_what": "{count} available, not counting what was sold while tracking was off.",
+  "products_stock_on_record": "The stock on record is {count}, not counting what was sold while tracking was off.",
+  "products_count_stock_to_get_right": "Count the stock to get the right number.",
+  "products_count_stock_after_saving": "Count the stock after saving.",
+
+  "products_add_product": "Add product",
+  "products_create_product": "Create product",
+
+  "expected": "Expected",
+
+  "noun_purchase_order_short": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "purchase order", "countPlural=other": "purchase orders" }
+    }
+  ],
+
+  "purchase_orders_goods_bought_from_suppliers": "Goods bought from suppliers. Once ordered, they count as incoming until you receive them.",
+  "create_purchase_order": "Create purchase order",
+  "purchase_orders_number_reference_or_supplier": "Number, reference or supplier",
+  "purchase_orders_all_suppliers": "All suppliers",
+
+  "purchase_orders_purchase_order_not_found": "Purchase order not found",
+  "purchase_orders_theres_no_purchase_order": "There's no purchase order with this ID. It may have been deleted.",
+  "purchase_orders_all_purchase_orders": "All purchase orders",
+  "purchase_orders_not_ordered_yet": "Not ordered yet, so it doesn't count as incoming.",
+  "this_draft_will_be_lost": "This draft will be lost. This can't be undone.",
+  "purchase_orders_ordered_name": "Ordered {name}.",
+  "purchase_orders_saved_draft": "Saved the draft {name}.",
+  "purchase_orders_suppliers_code": "Supplier's: {code}",
+  "purchase_orders_ordered": "Ordered",
+  "rejected": "{count} rejected",
+  "count_cancelled": "{count} cancelled",
+  "purchase_orders_purchase_price": "Purchase price",
+  "purchase_orders_landed_cost": "Landed cost",
+  "purchase_orders_line_total": "Total",
+  "purchase_orders_from_to": "From {supplier} to {to}",
+  "purchase_orders_order_again": "Order again",
+  "purchase_orders_see_transfer": "See the transfer",
+  "purchase_orders_included_in_purchase_prices": "Included in the purchase prices",
+  "purchase_orders_added_to_cost": "Added to the cost",
+  "purchase_orders_ordered_on": "Ordered on",
+  "purchase_orders_created_by": "Created by",
+  "purchase_orders_goods_items": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Goods ({count} item)",
+        "countPlural=other": "Goods ({count} items)"
+      }
+    }
+  ],
+  "purchase_orders_grand_total": "Total",
+  "purchase_orders_includes_tax": "Includes {tax}",
+
+  "purchase_orders_suppliers_code_name": "Supplier's code, {name}",
+  "purchase_orders_items_will_count_as_incoming": [
+    {
+      "declarations": ["input count", "input to", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} item will count as incoming at {to}. Products, quantities and prices can't be changed after that.",
+        "countPlural=other": "{count} items will count as incoming at {to}. Products, quantities and prices can't be changed after that."
+      }
+    }
+  ],
+  "purchase_orders_name_sku_or_suppliers_code": "Name, SKU or supplier's code",
+  "count_left": "{count} left",
+  "purchase_orders_incoming": ", {count} incoming",
+  "purchase_orders_quick_entry_of_quantities": "Quick entry of quantities and prices",
+  "purchase_orders_suppliers_code_short": "Supplier's code",
+  "purchase_orders_costs_and_total": "Costs and total",
+  "purchase_orders_costs_and_discounts_of_whole": "Costs and discounts of the whole order are split over the cost of each product by value.",
+  "purchase_orders_remove_this_line": "Remove this line",
+  "purchase_orders_add_cost_or_discount": "Add a cost or discount",
+  "purchase_orders_purchase_prices_include": "Purchase prices include {tax}",
+  "purchase_orders_if_this_is_off": "If this is off, {tax} is added to the goods.",
+  "purchase_orders_include_in_cost": "Include {tax} in the cost",
+  "purchase_orders_turn_this_on_if_shop": "Turn this on if the shop can't deduct or reclaim the {tax} it paid.",
+  "purchase_orders_find_or_add": "Find or add",
+  "purchase_orders_suppliers_order_or_invoice_number": "The supplier's order or invoice number.",
+  "save_draft": "Save draft",
+  "purchase_orders_place_this_purchase_order": "Place this purchase order?",
+
+  "purchase_orders_copied_from": "Copied from {name}.",
+
+  "regional_saved_settings": "Saved the settings.",
+  "regional_prices_you_entered_keep": "The prices you entered keep their numbers and aren't converted: {before} becomes {after}.",
+  "regional_new_currency_has_no_cents": "The new currency has no cents, so prices are rounded: {before} becomes {after}.",
+  "regional_used_in_admin_excel_files": "Used in the admin, Excel files, emails and the website, whichever country a device is in.",
+  "regional_shop_is_in": "The shop is in",
+  "regional_choosing_country_also_changes_language": "Choosing the country also changes the language, time zone and formats below.",
+  "regional_choosing_country_also_changes_currency": "Choosing the country also changes the currency, language, time zone, date format and time format.",
+  "regional_there_are_orders_or_purchase": "There are orders or purchase orders already, so this can't be changed any more.",
+  "regional_this_cant_be_changed": "This can't be changed after the first order.",
+  "regional_prices_will_look_like": "Prices will look like {price}.",
+  "regional_check_your_prices_after_saving": "Check your prices after saving.",
+  "regional_after_saving_check_pages": "After saving, check the pages",
+  "regional_and": "and",
+  "language": "Language",
+  "regional_website_opens": "The website opens in it, and customers can switch to another one. Emails are in the language of the customer, and packing slips always in this one. Names of products, categories and shipping methods show as you typed them, unless they have a translation. Staff who haven't chosen a language see the panel in it too, from the next time they open it.",
+  "regional_shops_time_zone": "The shop's time zone",
+  "regional_decides_when_day_starts": "Decides when a day starts in reports and filters, and what the times you enter for discounts mean.",
+  "regional_after_saving_old_reports": "After saving, old reports are split by the days of the new time zone too. Discounts and products with a start date still start at the same moment as before, so they will show another time.",
+  "regional_how_its_shown": "How it's shown",
+  "regional_its_now_in_shop": "It's now {now} in the shop.",
+  "regional_boxes_for_dates_have_order": "Boxes for dates have the order {order} and use the 24-hour clock.",
+  "regional_month_day_year": "month, day, year",
+  "regional_day_month_year": "day, month, year",
+
+  "reports_orders": "Orders",
+  "reports_returned_removed": "Returned, removed",
+  "reports_returns": "Returns",
+  "reports_change": "Change",
+  "reports_sales_in_period_before": "Sales in the period before",
+  "reports_orders_without_cost": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} order without a cost",
+        "countPlural=other": "{count} orders without a cost"
+      }
+    }
+  ],
+  "reports_margin": "Margin",
+
+  "reports_all_locations": "All locations",
+  "reports_all_categories": "All categories",
+
+  "reports_customers": "Customers",
+  "reports_new_customers": "New customers",
+  "reports_return_rate": "Return rate",
+  "reports_first_orders": "First orders",
+  "reports_repeat_orders": "Repeat orders",
+  "reports_sales_to_new_customers": "Sales to new customers",
+  "reports_sales_to_returning_customers": "Sales to returning customers",
+  "reports_net_sales_by": "Net sales by {unit}",
+  "reports_split_by": "Split by",
+  "reports_returning_customers": "Returning customers",
+  "reports_new_customers_placed_their_first": "New customers placed their first order in the period, returning customers had bought before this order. Someone who bought for the first time and again in the same period is counted in both columns, so the two can add up to more than the number of customers. Sales are split by order, so nothing is counted twice. Cancelled orders aren't included.",
+  "reports_orders_of_deleted_customers": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} order of deleted customers is only in the net sales.",
+        "countPlural=other": "{count} orders of deleted customers are only in the net sales."
+      }
+    }
+  ],
+
+  "reports_each_code": "Each code",
+  "reports_discount": "Discount",
+  "reports_off_goods": "Off the goods",
+  "reports_off_shipping": "Off shipping",
+  "reports_discounted": "Discounted",
+  "reports_average_per_order": "Average per order",
+  "reports_of_orders": [
+    {
+      "declarations": ["input count", "input total", "local totalPlural = total: plural"],
+      "selectors": ["totalPlural"],
+      "match": {
+        "totalPlural=one": "{count} of {total} order",
+        "totalPlural=other": "{count} of {total} orders"
+      }
+    }
+  ],
+  "reports_had_discount": "had a discount ({share}).",
+  "noun_code": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "code", "countPlural=other": "codes" }
+    }
+  ],
+  "noun_discount_program": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "discount", "countPlural=other": "discounts" }
+    }
+  ],
+  "reports_no_discount_has_been_used": "No discount has been used yet",
+  "reports_no_order_had_discount": "No order had a discount in this period with these filters.",
+  "reports_by_day_of_order_without": "By the day of the order, without cancelled ones. The discounted amount is what customers see on their order. Net sales are those of the orders with the discount, after discounts and returns, without {tax} and shipping fees. An order with two discounts is in both rows but only counted once in the total.",
+
+  "sales": "Sales",
+  "reports_by_day_product_category_channel": "By day, product, category, channel, region, customer and staff member.",
+  "reports_how_many_orders_are_cancelled": "How many orders are cancelled, refused or returned, why, and for which products and regions.",
+  "reports_how_many_orders_each_code": "How many orders each code has, how much it took off and the sales it brought.",
+  "reports_number_of_customers_and_sales": "The number of customers and the sales of each group, month by month.",
+  "reports_money_and_tax": "Money and tax",
+  "reports_what_came_in_and_went": "What came in and went back each day, by way to pay.",
+  "reports_who_still_owes_what": "Who still owes what, for how many days, and which orders were delivered without the money coming in.",
+  "reports_sales_and_by_month": "Sales and {tax} by month, with every document for your accountant.",
+  "reports_opening_stock_in_out": "Opening stock, in, out and closing stock of each item at each location, and what's left in value.",
+  "reports_low_and_slow_stock": "Low and slow stock",
+  "reports_how_many_days_it_still": "How many days it still lasts, what nobody has bought for long, and how much money sits in stock.",
+
+  "reports_time": "Time",
+  "reports_way_to_pay": "Way to pay",
+  "reports_each_payment_and_refund": "Each payment and refund",
+  "reports_all_ways_to_pay": "All ways to pay",
+  "reports_by_day_money_was_recorded": "By the day the money was recorded on the order, not the day of the order. This is what customers paid, including {tax} and shipping fees, so it isn't the same as net sales.",
+  "reports_no_payments_yet": "No payments yet",
+  "reports_no_payment_or_refund": "No payment or refund in this period with these filters.",
+  "reports_times": "Times",
+  "reports_received": "Received",
+  "reports_net_received": "Net received",
+  "reports_net_received_in_period_before": "Net received in the period before",
+  "reports_net_received_by": "Net received by {unit}",
+  "reports_refund": "Refund",
+  "reports_payment": "Payment",
+  "reports_transaction_number": "Transaction number",
+  "noun_payment_or_refund": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "payment or refund",
+        "countPlural=other": "payments and refunds"
+      }
+    }
+  ],
+
+  "reports_orders_placed": "Orders placed {days}",
+  "reports_share_name": "Share {name}",
+  "noun_variant": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "variant", "countPlural=other": "variants" }
+    }
+  ],
+  "noun_region": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "region", "countPlural=other": "regions" }
+    }
+  ],
+  "noun_sales_channel_short": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "channel", "countPlural=other": "channels" }
+    }
+  ],
+  "reports_no_orders_yet": "No orders yet",
+  "reports_no_orders_in_this_period": "No orders in this period with these filters.",
+  "reports_placed": "Placed",
+  "reports_refused": "Refused",
+  "reports_returned_or_exchanged": "Returned or exchanged",
+  "reports_exchanged": "Exchanged",
+  "reports_most_common_reason": "Most common reason",
+  "reports_cancelled_goods": "Cancelled goods",
+  "reports_by_day_of_order_like_overview": "By the day of the order, like the Overview. The share cancelled is of the orders placed, the share refused of those brought to the customer, the share returned or exchanged of those delivered, and the share exchanged of those returned or exchanged. An order with several products counts for each of them. Goods don't include {tax}. Returned goods count once they're back, including items removed from an order before shipping; what customers get in an exchange is part of the sales.",
+  "reports_cancelled": "Cancelled",
+  "reports_refused_parcel": "Refused",
+  "reports_returned_for_refund": "Returned for a refund",
+  "reports_items": "Items",
+  "reports_share_within_kind": "Share within the kind",
+  "reports_reasons_for_returns_and_cancellations": "Reasons for returns and cancellations",
+  "reports_no_order_was_cancelled": "No order was cancelled or returned",
+  "reports_no_order_was_cancelled_refused": "No order was cancelled, refused or returned in this period with these filters.",
+  "reports_by_day_of_order": "By the day of the order. Requests to return or exchange count as soon as they're recorded, before the items are back, except those declined or cancelled.",
+
+  "reports_nothing_sold_yet": "Nothing sold yet",
+  "reports_by_day_of_order_like": "By the day of the order, like the Overview: returns are taken off the day the customer ordered. Net sales don't include {tax}, shipping fees or cancelled orders.",
+  "reports_order_counts_for_staff_member": "An order counts for the staff member who placed it.",
+  "reports_orders_have_products_without_cost": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} order has products without a cost, so it isn't in the cost and gross profit.",
+        "countPlural=other": "{count} orders have products without a cost, so they aren't in the cost and gross profit."
+      }
+    }
+  ],
+
+  "reports_active_products_that_are_out": "Active products that are out of stock, or will be within 14 days if they sell like in the last 30 days.",
+  "reports_items_on_hand_that_nobody": "Items on hand that nobody ordered in the last 60 days, and that weren't restocked either.",
+  "reports_every_item_with_its_stock": "Every item with its stock tracked, except archived products.",
+  "reports_running_low": "Running low",
+  "reports_slow": "Slow",
+  "reports_sold_in_30_days": "Sold in 30 days",
+  "reports_lasts_days": "Lasts (days)",
+  "reports_last_ordered": "Last ordered",
+  "reports_never_ordered": "Never ordered",
+  "reports_cost_of_stock": "Cost of stock",
+  "reports_as_of_now": "As of now",
+  "reports_cost_of_stock_colon": "Cost of the stock:",
+  "reports_without_items": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": ", without {count} item that has no cost",
+        "countPlural=other": ", without {count} items that have no cost"
+      }
+    }
+  ],
+  "reports_no_items_in_this_group": "No items in this group with these filters.",
+
+  "reports_in": "In",
+  "reports_out": "Out",
+  "reports_closing_stock": "Closing stock",
+  "reports_bought": "Bought",
+  "reports_returned": "Returned",
+  "reports_shipped": "Shipped",
+  "reports_adjusted": "Adjusted",
+  "reports_closing_value": "Closing value",
+  "reports_no_items": "No items",
+  "reports_no_item_was_in_stock": "No item was in stock or moved in or out in this period with these filters.",
+  "reports_stock_is_whats_physically_there": "Stock is what's physically there, including what waits to ship and what's set aside. Items on their way between two locations belong to neither until they're received. Turn on the columns Bought, Returned, Shipped, Transferred and Adjusted to see why items moved.",
+  "reports_value_uses_cost_at_end": "The value uses the cost at the end of the period. Receiving a purchase order works out the average cost again.",
+  "reports_items_have_no_cost": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} item has no cost and isn't in the value.",
+        "countPlural=other": "{count} items have no cost and aren't in the value."
+      }
+    }
+  ],
+
+  "reports_by_month": "By month",
+  "reports_by_day": "By day",
+  "reports_each_document": "Each document",
+  "reports_sales_count_on_day_goods": "Sales count on the day the goods ship, whether or not the customer has paid. Returns are taken off on the day the shop gets them back, so past months never change by themselves. Shipping fees count with the first parcel. Orders that haven't shipped or were cancelled aren't in the ledger.",
+  "reports_other_refunds_is_money_given": "Other refunds is money given back besides the goods, such as compensation or shipping fees; a negative amount is a fee the shop kept. The {tax} in it isn't split out, so ask your accountant before you file.",
+  "reports_shipping_fees": "Shipping fees",
+  "reports_sales_before_tax": "Sales before {tax}",
+  "reports_other_refunds": "Other refunds",
+  "reports_total_with_tax": "Total with {tax}",
+  "reports_no_sales_yet": "No sales yet",
+  "reports_no_parcel_was_shipped": "No parcel was shipped or returned in this period.",
+  "reports_documents": "Documents",
+  "reports_goods_shipped": "Goods shipped",
+  "reports_return_received": "Return received",
+  "reports_document_number": "Document number",
+  "reports_description": "Description",
+  "noun_document": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "document", "countPlural=other": "documents" }
+    }
+  ],
+
+  "reports_delivered_not_paid": "Delivered, not paid",
+  "reports_over_7_days": "Over 7 days",
+  "reports_over_30_days": "Over 30 days",
+  "reports_today": "today",
+  "reports_days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "{count} day", "countPlural=other": "{count} days" }
+    }
+  ],
+  "reports_delivered_date": "Delivered {date}",
+  "reports_delivered": "Delivered",
+  "reports_days_waiting": "Days waiting",
+  "reports_ways_to_pay": "Ways to pay",
+  "reports_order_value": "Order value",
+  "reports_owed": "Owed",
+  "reports_no_orders": "No orders",
+  "reports_no_order_in_this_group": "No order in this group still has money to come in.",
+
+  "return_policy_saved_return_settings": "Saved the return settings.",
+  "return_policy_what_shop_promises_customers": "What the shop promises customers. Staff can still create a return or exchange when the time is over.",
+  "return_policy_time_limit": "Time limit",
+  "return_policy_days_customers_have_to_return": "Days customers have to return something",
+  "return_policy_from_day_customer_gets": "From the day the customer gets it. Leave it empty if the shop doesn't take returns.",
+  "return_policy_website_doesnt_mention_returns": "The website doesn't mention returns.",
+  "return_policy_something_delivered_today": "Something delivered today can be returned until the end of {date}.",
+  "return_policy_website": "Website",
+  "return_policy_customers_can_ask_for_return": "Customers can ask for a return on their order's page",
+  "return_policy_within_time_above_customers_choose": "Within the time above, customers choose what to return and why, and get their money back or another variant. You approve or decline each request on the order's page.",
+  "return_policy_customers_can_only_ask": "Customers can only ask when there's a number of days.",
+
+  "roles_each_role_is_list": "Each role is a list of what it may do. Each staff member has one role.",
+  "roles_add_role": "Add role",
+  "roles_permissions": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} permission",
+        "countPlural=other": "{count} permissions"
+      }
+    }
+  ],
+  "roles_staff_members_with_role": [
+    {
+      "declarations": ["input count", "input name", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} staff member with the role {name}",
+        "countPlural=other": "{count} staff members with the role {name}"
+      }
+    }
+  ],
+
+  "roles_not_found": "Role not found",
+  "roles_theres_no_role": "There's no role with this ID. It may have been deleted.",
+  "all_roles": "All roles",
+  "roles_staff_members_have_this_role": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} staff member has this role.",
+        "countPlural=other": "{count} staff members have this role."
+      }
+    }
+  ],
+  "roles_no_staff_member": "No staff member has this role yet.",
+  "roles_changes_apply_to_them": "Changes apply to them as soon as you save.",
+  "roles_duplicate": "Duplicate",
+  "roles_this_role_can_do_everything": "This role can do everything, and is the only one that can manage staff and roles. It can't be edited or deleted.",
+
+  "information": "Information",
+  "roles_shown_when_choosing_role": "Shown when choosing a role for a staff member.",
+  "roles_what_it_may_do": "What it may do",
+  "roles_permissions_that_go_together": "Permissions that go together are selected for you: to refund, you have to see orders.",
+
+  "roles_starts_with_permissions_of": "Starts with the permissions of {name}.",
+  "roles_create_role": "Create role",
+
+  "shipping_where_you_deliver_and_what": "Where you deliver and what it costs.",
+  "shipping_add_zone": "Add zone",
+  "shipping_no_shipping_zones_yet": "No shipping zones yet",
+  "shipping_without_zone_orders_that_need": "Without a zone, orders that need shipping can't be placed.",
+  "shipping_zones": "Shipping zones",
+  "shipping_zone": "Zone",
+  "shipping_places": "Places",
+  "shipping_methods": "Methods",
+
+  "shipping_zone_not_found": "Zone not found",
+  "shipping_theres_no_zone": "There's no zone with this ID. It may have been deleted.",
+  "shipping_all_zones": "All zones",
+  "shipping_customers_there_can_no_longer": "Customers there can no longer order with delivery, unless another zone covers them.",
+
+  "shipping_where_these_shipping_methods_apply": "Where these shipping methods apply. More specific places go first.",
+  "shipping_whole_country": "Whole country",
+  "shipping_remove_this_place": "Remove this place",
+  "shipping_add_place": "Add place",
+  "shipping_add_shipping_method": "Add shipping method",
+  "shipping_new_shipping_method": "New shipping method",
+  "shipping_remove_method": "Remove method",
+  "shipping_from_weight_g": "From weight (g)",
+  "shipping_from_value": "From value",
+  "shipping_fee": "Shipping fee",
+  "shipping_leave_empty_if_you_dont": "Leave empty if you don't deliver.",
+  "shipping_remove_this_price": "Remove this price",
+  "shipping_add_price": "Add price",
+  "shipping_value_of_goods_after_discounts": "Value of the goods after discounts.",
+  "shipping_fastest_delivery_days": "Fastest delivery (days)",
+  "shipping_slowest_delivery_days": "Slowest delivery (days)",
+  "shipping_customers_can_choose_this_method": "Customers can choose this method",
+
+  "shipping_create_zone": "Create zone",
+
+  "specs_customers_read_these_to_get": "Customers read these to get to know the product, such as its material or origin. The templates of categories use them.",
+  "specs_filter": "Filter",
+  "specs_also_disappears_from_templates": "The spec also disappears from the templates of categories. It can't be deleted while products use it.",
+
+  "suppliers_no_longer_used": "No longer used",
+  "suppliers_added": "Added",
+
+  "suppliers_name_contact_person_phone_number": "Name, contact person, phone number or email",
+
+  "suppliers_not_found": "Supplier not found",
+  "suppliers_theres_no_supplier": "There's no supplier with this ID. It may have been deleted.",
+  "suppliers_all_suppliers": "All suppliers",
+
+  "suppliers_buying": "Buying",
+  "suppliers_filled_in_on_new_purchase": "Filled in on new purchase orders.",
+  "suppliers_turn_this_off_to_hide": "Turn this off to hide it when you create a purchase order.",
+
+  "added_name": "Added {name}.",
+
+  "taxes_prices_include_tax": "Prices include tax",
+  "taxes_customers_pay_price_you_list": "Customers pay the price you list. The tax is worked out from prices and shipping fees.",
+  "taxes_prices_dont_include_tax": "Prices don't include tax",
+  "taxes_tax_is_added_to_goods": "Tax is added to the goods when the order is placed. Shipping fees aren't taxed.",
+  "taxes_orders_have_no_line": "Orders have no line for tax.",
+  "taxes_saved_tax_settings": "Saved the tax settings.",
+  "taxes_applies_to_new_orders": "Applies to new orders. Changing it doesn't change the prices you entered.",
+  "taxes_prices": "Prices",
+  "taxes_customers_see_this_name": "Customers see this name in their cart, order and emails.",
+  "taxes_tax_rate": "Tax rate (%)",
+  "taxes_fill_it_in": "Fill it in",
+  "taxes_for_example_for_product": "For example, for a product at {price} the customer pays {total}",
+  "taxes_of_it_tax": ", {amount} of it tax",
+  "taxes_rates_by_category": "Rates by category",
+  "taxes_for_goods_with_another_rate": "For goods with another rate, such as food or books. Categories that aren't here use the general rate.",
+  "taxes_search_categories": "Search categories",
+  "taxes_remove_this_category": "Remove this category",
+  "taxes_purchasing": "Purchasing",
+  "taxes_new_purchase_orders_start": "New purchase orders start with these. You can still change them on each one.",
+  "taxes_turn_this_on_if_suppliers": "Turn this on if suppliers quote prices with tax.",
+  "taxes_turn_this_on_if_shop": "Turn this on if the shop can't deduct or reclaim the tax it paid to suppliers.",
+
+  "transfers_transfer": "Transfer",
+  "transfers_from": "From",
+  "transfers_to": "To",
+  "transfers_sent": "Sent",
+
+  "noun_transfer_document": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "transfer", "countPlural=other": "transfers" }
+    }
+  ],
+
+  "transfers_goods_on_their_way": "Goods on their way from suppliers or between locations.",
+  "transfers_create_transfer": "Create transfer",
+  "transfers_reference_location_or_supplier": "Reference, location or supplier",
+
+  "transfers_not_found": "Transfer not found",
+  "transfers_theres_no_transfer": "There's no transfer with this ID.",
+  "transfers_all_transfers": "All transfers",
+  "transfers_transfer_id": "Transfer #{id}",
+  "transfers_nothing_has_left_yet": "Nothing has left yet, and it doesn't count as incoming.",
+  "transfers_transfer_id_inline": "transfer #{id}",
+  "transfers_start_transfer": "Start transfer",
+  "transfers_saved_draft_of_transfer": "Saved the draft of transfer #{id}.",
+  "transfers_is_on_its_way": "Transfer #{id} is on its way.",
+  "transfers_cancelled": "Cancelled",
+  "transfers_from_to": "From {from} to {to}",
+  "transfers_supplier": "supplier",
+  "transfers_cancel_rest": "Cancel the rest",
+  "transfers_cancel_transfer": "Cancel transfer",
+  "transfers_times_received": "Times received",
+  "transfers_received": "{count} received",
+  "transfers_cost_before_after": "Cost {before} → {after}",
+  "transfers_cancel_rest_question": "Cancel the rest?",
+  "transfers_cancel_this_transfer": "Cancel this transfer?",
+  "transfers_what_hasnt_arrived_no_longer": "What hasn't arrived no longer counts as incoming. This can't be undone.",
+  "transfers_what_hasnt_arrived_goes_back": "What hasn't arrived goes back into stock at {from}. This can't be undone.",
+  "transfers_cancelled_rest": "Cancelled the rest.",
+  "transfers_cancelled_transfer": "Cancelled the transfer.",
+
+  "transfers_receive_at": "Receive at {to}",
+  "transfers_receive_of_items": [
+    {
+      "declarations": ["input count", "input total", "local totalPlural = total: plural"],
+      "selectors": ["totalPlural"],
+      "match": {
+        "totalPlural=one": "Receive {count} of {total} item",
+        "totalPlural=other": "Receive {count} of {total} items"
+      }
+    }
+  ],
+  "transfers_added_to_stock_at": "Added to the stock at {to}.",
+  "transfers_recorded_rejected_items": "Recorded the rejected items.",
+  "transfers_if_something_is_missing_enter": "If something is missing, enter what you received. The rest stays on its way.",
+  "transfers_some_are_damaged_or_wrong_name": "Some are damaged or wrong, {name}",
+  "transfers_some_are_damaged_or_wrong": "Some are damaged or wrong",
+  "transfers_more_than": "More than is on its way.",
+  "transfers_for_example": "For example: broken, wrong color",
+  "transfers_items_more_than_on_transfer": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} item more than on the transfer",
+        "countPlural=other": "{count} items more than on the transfer"
+      }
+    }
+  ],
+  "transfers_extra_ones_go_into_stock": "The extra ones go into stock too, at the same purchase price.",
+
+  "transfers_not_recorded": "Not recorded",
+  "transfers_invoice_or_tracking_number": "Invoice or tracking number.",
+
+  "transfers_it_counts_as_incoming_until": "It counts as incoming until you receive it. Goods from another location leave it right away.",
+  "transfers_created_transfer": "Created transfer #{id}.",
+
+  "users_everyone_who_can_sign": "Everyone who can sign in here. Each person has a role, which decides what they may do.",
+  "users_add_staff_member": "Add staff member",
+  "users_name_or_email": "Name or email",
+
+  "users_changing_email_gives_account": "Changing the email gives the account to whoever has the new one. The person using it now is signed out.",
+  "users_saved_changes_to": "Saved the changes to {name}.",
+
+  "users_id": "User ID",
+
+  "users_staff_member_not_found": "Staff member not found",
+  "users_theres_no_staff_member": "There's no staff member with this ID. They may have been deleted.",
+  "users_all_staff": "All staff",
+  "users_sections": "Sections",
+  "users_they_lose_access_right_away": "They lose access right away. This can't be undone.",
+
+  "users_choose_role": "Choose a role",
+
+  "users_they_can_now_sign": "They can now sign in with this email address. The system doesn't send an email, so please let them know.",
+  "users_adding": "Adding",
+
+  "skip_to_content": "Skip to the content",
+  "open_menu": "Open the menu",
+  "close_menu": "Close the menu",
+
+  "login_couldnt_sign_in": "Couldn't sign in. Please try again.",
+  "login_this_account_doesnt_have_access": "This account doesn't have access yet. Ask an admin to add your email address.",
+  "login_sign_in": "Sign in",
+  "login_sign_in_to_continue": "Sign in to continue to the page you want.",
+  "login_sign_in_with_your_work": "Sign in with your work account.",
+  "login_signing_in": "Signing in",
+  "login_continue_signing_in": "Continue signing in",
+
+  "products_option_1": "Option 1",
+  "products_option_2": "Option 2",
+  "products_option_3": "Option 3",
+  "products_value_1": "Value 1",
+  "products_value_2": "Value 2",
+  "products_value_3": "Value 3",
+  "specs_product_code": "Product code",
+
+  "filename_staff": "staff",
+  "filename_price_lists": "price-lists",
+  "filename_orders": "orders",
+  "filename_customers": "customers",
+  "filename_discounts": "discounts",
+  "filename_purchase_orders": "purchase-orders",
+  "filename_inventory": "inventory",
+  "filename_drafts": "drafts",
+  "filename_products": "products",
+  "filename_suppliers": "suppliers",
+  "filename_transfers": "transfers",
+  "filename_collections": "collections",
+  "filename_new_and_returning_customers": "new-and-returning-customers",
+  "filename_unpaid_orders": "unpaid-orders",
+  "filename_payments_received": "payments-received",
+  "filename_payments_and_refunds": "payments-and-refunds",
+  "filename_sales_and_tax": "sales-and-tax",
+  "filename_sales_ledger": "sales-ledger",
+  "filename_stock_movements": "stock-movements",
+  "filename_sales": "sales",
+  "filename_discount_results": "discount-results",
+  "filename_returns_and_cancellations": "returns-and-cancellations",
+  "filename_reasons_for_returns": "reasons-for-returns",
+  "filename_low_stock": "low-stock",
+  "filename_slow_stock": "slow-stock",
+  "filename_stock_health": "stock-health",
+
+  "translations": "Translations",
+  "noun_translation": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "translation", "countPlural=other": "translations" }
+    }
+  ],
+  "translated_name": "Translated name",
+  "activity_translated_description": "Translated description",
+  "translations_not_finished": "Not finished",
+  "translations_original_changed": "Original changed",
+  "translations_translated": "Translated",
+  "translations_same_in_every_language": "Same in every language",
+  "translations_fill_in_common_names": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Fill in {count} common name",
+        "countPlural=other": "Fill in {count} common names"
+      }
+    }
+  ],
+  "translations_translate_into": "Translate into",
+  "translations_what_customers_read_on_website": "What customers read on the {language} website. Where there is no translation, they see the original.",
+  "translations_what_to_translate": "What to translate",
+  "noun_name": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "name", "countPlural=other": "names" }
+    }
+  ],
+  "translations_nothing_to_translate_here": "Nothing to translate here",
+  "translations_every_name_that_matches_search": "Every name that matches the search and the filter is translated, or there are no names yet.",
+  "translations_saved_translations": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Saved {count} translation.",
+        "countPlural=other": "Saved {count} translations."
+      }
+    }
+  ],
+  "translations_all_translations": "All translations",
+  "translations_language_translation": "{language} translation",
+  "translations_edit_original": "Edit the original",
+  "translations_saved_translation_of": "Saved the translation of {name}.",
+  "translations_name_and_description": "Name and description",
+  "translations_original_name": "Original name",
+  "translations_language_name": "{language} name",
+  "translations_original_name_has_changed_since": "The original name has changed since.",
+  "translations_original_description": "Original description",
+  "translations_language_description": "{language} description",
+  "translations_copy_original_to_translate_it": "Copy the original to translate it",
+  "translations_original_description_has_changed_since": "The original description has changed since.",
+  "translations_other_names_on_product_page": "Other names on the product page",
+  "translations_products_share_categories_options": "Products share categories, options and specs: a change here goes for every product with that name.",
+  "translations_is_still_right": "The translation is still right",
+  "translations_save_translation": "Save translation",
+  "products_your_role_cant_export_files": "Your role can't export files. Ask someone who can to download the template.",
+  "orders_customers_language": "Customer's language",
+  "orders_for_this_orders_emails": "For this order's emails and payment page.",
+  "orders_customer_sees_payment_page_in": "The customer sees the payment page in {language}."
+}

@@ -21,7 +21,7 @@ import { ProductForm } from './-components/product-form'
 import { withSeen } from '../../../lib/crud/seen'
 import { loadQuery } from '../../../lib/route-loading'
 import { idParam } from '../../../lib/routing'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/products_/$productId')({
   params: idParam('productId'),
@@ -37,14 +37,14 @@ export const Route = createFileRoute('/_app/products_/$productId')({
     return product
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.title ?? t('Sản phẩm // one'), t('Sản phẩm')) }],
+    meta: [{ title: pageTitle(loaderData?.title ?? m.product(), m.products()) }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy sản phẩm')}
-      description={t('Không có sản phẩm nào với mã này. Có thể nó đã bị xóa.')}
-      action={<ButtonLink to="/products">{t('Tất cả sản phẩm')}</ButtonLink>}
+      title={m.product_not_found()}
+      description={m.theres_no_product()}
+      action={<ButtonLink to="/products">{m.products_all_products()}</ButtonLink>}
     />
   ),
   component: ProductPage,
@@ -59,7 +59,7 @@ function ProductPage() {
   return (
     <div key={product.id} className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/products">{t('Tất cả sản phẩm')}</BackLink>}
+        back={<BackLink to="/products">{m.products_all_products()}</BackLink>}
         title={product.title}
         badges={
           <Badge tone={productStatusTones[product.status]}>
@@ -69,14 +69,12 @@ function ProductPage() {
         actions={
           <>
             <ButtonLink to="/translations/$productId" params={{ productId: product.id }}>
-              {t('Bản dịch')}
+              {m.translations()}
             </ButtonLink>
             <DeleteButton
               needs="products.delete"
               name={product.title}
-              description={t(
-                'Đơn hàng vẫn giữ thông tin đã mua. Không thể hoàn tác thao tác này; nếu chỉ muốn ẩn, hãy lưu trữ sản phẩm.',
-              )}
+              description={m.products_orders_keep_what_was_bought()}
               mutation={productsResource.mutations.remove(product.id)}
               queryKey={productQuery.queryKey}
               leave={() => navigate({ to: '/products', ignoreBlocker: true })}
@@ -87,14 +85,14 @@ function ProductPage() {
       <ProductForm
         values={toProductForm(product)}
         record={product}
-        submitLabel={t('Lưu thay đổi')}
+        submitLabel={m.save_changes()}
         saving={save.isPending}
         error={save.error}
         onSubmit={(_values, changes, reset, opened) =>
           save.mutate(withSeen(changes, opened), {
             onSuccess: (saved) => {
               reset(toProductForm(saved))
-              toast.success(t('Đã lưu {name}.', { name: saved.title }))
+              toast.success(m.saved_name({ name: saved.title }))
             },
           })
         }

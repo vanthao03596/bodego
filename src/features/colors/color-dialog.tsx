@@ -8,7 +8,7 @@ import { toast } from '../../components/toaster'
 import { useZodForm } from '../../lib/use-zod-form'
 import { colorFormSchema, colorsResource } from './api'
 import type { Color } from './api'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 interface ColorDialogProps {
   /** The color to edit, or null for a new one. */
@@ -25,7 +25,7 @@ export function ColorDialog({ color, value, onClose }: ColorDialogProps) {
   const done = {
     onSuccess: (saved: Color) => {
       onClose()
-      toast.success(t('Đã lưu màu {name}.', { name: saved.name }))
+      toast.success(m.colors_saved_color({ name: saved.name }))
     },
   }
   const {
@@ -52,11 +52,11 @@ export function ColorDialog({ color, value, onClose }: ColorDialogProps) {
       title={
         value === undefined
           ? color
-            ? t('Sửa màu')
-            : t('Thêm màu')
-          : t('Màu của {name}', { name: value })
+            ? m.colors_edit_color()
+            : m.colors_add_color()
+          : m.colors_of({ name: value })
       }
-      submitLabel={t('Lưu')}
+      submitLabel={m.save()}
       pending={save.isPending}
       error={save.error}
       disabled={!isDirty}
@@ -65,22 +65,26 @@ export function ColorDialog({ color, value, onClose }: ColorDialogProps) {
     >
       {value === undefined ? (
         <TextField
-          label={t('Tên')}
+          label={m.name()}
           autoComplete="off"
-          hint={t('Giá trị phân loại có tên này sẽ nhận màu.')}
+          hint={m.colors_values_of_options()}
           error={errors.name?.message}
           {...register('name')}
         />
       ) : (
         <p className="text-sm text-muted-foreground">
-          {t('Lưu ngay và dùng chung cho mọi sản phẩm có giá trị {name}.', { name: value })}
+          {m.colors_saved_right_away_and_used({ name: value })}
         </p>
       )}
       <div className={two ? 'grid gap-4 sm:grid-cols-2' : undefined}>
-        <FormColorField control={control} name="hex" label={two ? t('Màu thứ nhất') : t('Màu')} />
-        {two && <FormColorField control={control} name="hex2" label={t('Màu thứ hai')} />}
+        <FormColorField
+          control={control}
+          name="hex"
+          label={two ? m.colors_first_color() : m.color()}
+        />
+        {two && <FormColorField control={control} name="hex2" label={m.colors_second_color()} />}
       </div>
-      <FormCheckboxField control={control} name="two" label={t('Phối hai màu')} />
+      <FormCheckboxField control={control} name="two" label={m.colors_two_colors()} />
     </FormDialog>
   )
 }

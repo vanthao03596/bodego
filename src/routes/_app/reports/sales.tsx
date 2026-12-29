@@ -35,12 +35,12 @@ import { UnitSegments } from '../../../features/reports/unit-segments'
 import { usePermissions } from '../../../lib/auth/auth'
 import { allows } from '../../../lib/auth/session'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { formatCount, formatDayShort, taxName } from '../../../lib/format'
+import { counted, formatDayShort, taxName } from '../../../lib/format'
 import { formatMoney, formatMoneyCompact } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { CategoryFilter } from './-components/category-filter'
 import { salesColumns } from './-components/sales-columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const LIST = 'report-sales'
 
@@ -74,19 +74,19 @@ export const Route = createFileRoute('/_app/reports/sales')({
     deferQuery(queryClient, allCategoriesQuery)
     await loadQuery(queryClient, reportQueryOptions)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Bán hàng và lãi gộp')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.sales_and_gross_profit()) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: SalesReportPage,
 })
 
 const subjectNouns = {
-  product: t('sản phẩm // noun'),
-  variant: t('phân loại // noun'),
-  category: t('danh mục // noun'),
-  channel: t('kênh bán // noun'),
-  city: t('khu vực // noun'),
-  customer: t('khách hàng // noun'),
-  staff: t('nhân viên // noun'),
+  product: m.noun_product,
+  variant: m.noun_variant,
+  category: m.noun_category,
+  channel: m.noun_sales_channel_short,
+  city: m.noun_region,
+  customer: m.noun_customer,
+  staff: m.noun_staff_member,
 }
 function SalesReportPage() {
   const { reportQueryOptions } = Route.useRouteContext()
@@ -105,8 +105,8 @@ function SalesReportPage() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Bán hàng và lãi gộp')}
-        description={t('{days}, so với {before}', {
+        title={m.sales_and_gross_profit()}
+        description={m.compared_with({
           days: daysText(from, to),
           before: daysText(previousFrom, previousTo),
         })}
@@ -115,7 +115,7 @@ function SalesReportPage() {
             <ExportButton
               list={LIST}
               columns={columns}
-              name={t('ban-hang')}
+              name={m.filename_sales()}
               rows={salesReport.export}
             />
           )
@@ -129,7 +129,7 @@ function SalesReportPage() {
             selected={isUnit(by)}
             resetScroll={false}
           >
-            {t('Thời gian')}
+            {m.reports_time()}
           </ViewLink>
           {salesSubjects.map(
             (subject) =>
@@ -159,27 +159,24 @@ function SalesReportPage() {
       <ListResults
         list={LIST}
         data={report}
-        caption={t('Bán hàng và lãi gộp')}
-        noun={isUnit(by) ? '' : subjectNouns[by]}
+        caption={m.sales_and_gross_profit()}
+        noun={isUnit(by) ? undefined : subjectNouns[by]}
         columns={columns}
         sort={{ sort, dir }}
         summary={{ ...everything, ...totals }}
         paged={!isUnit(by)}
         empty={
           <EmptyState
-            title={t('Chưa bán được gì')}
-            description={t('Không có đơn hàng nào trong thời gian này với bộ lọc đang chọn.')}
+            title={m.reports_nothing_sold_yet()}
+            description={m.reports_no_orders_in_this_period()}
           />
         }
       />
       <p className="max-w-prose text-sm text-muted-foreground">
-        {t(
-          'Tính theo ngày đặt đơn, như trang Tổng quan: hàng trả được trừ vào ngày khách đặt. Doanh thu thuần chưa gồm {tax} và phí giao, và không tính đơn đã hủy.',
-          { tax: taxName() },
-        )}
-        {by === 'staff' && ` ${t('Đơn được tính cho nhân viên bấm đặt đơn.')}`}
+        {m.reports_by_day_of_order_like({ tax: taxName() })}
+        {by === 'staff' && ` ${m.reports_order_counts_for_staff_member()}`}
         {Boolean(totals.unknownCost) &&
-          ` ${t('{count} đơn có sản phẩm thiếu giá vốn nên không nằm trong giá vốn và lãi gộp.', { count: formatCount(totals.unknownCost ?? 0) })}`}
+          ` ${m.reports_orders_have_products_without_cost({ count: counted(totals.unknownCost ?? 0) })}`}
       </p>
     </div>
   )
@@ -193,21 +190,21 @@ interface SalesChartProps {
 
 function SalesChart({ by, report, ordersOf }: SalesChartProps) {
   const { compare } = Route.useSearch()
-  const title = t('Doanh thu thuần theo {unit}', { unit: subjectHeaders[by].toLowerCase() })
+  const title = m.reports_net_sales_by({ unit: subjectHeaders[by].toLowerCase() })
   return (
     <Card>
       <CardHeader title={title} actions={<UnitSegments />} />
       <ColumnChart
         title={title}
         series={{
-          value: t('Kỳ này'),
-          previous: compare === 'year' ? t('Năm trước') : t('Kỳ trước'),
+          value: m.this_period(),
+          previous: compare === 'year' ? m.last_year() : m.previous_period(),
         }}
         data={report.items.map((row) => ({
           key: row.id,
-          label: t('{name}, {count} đơn hàng', {
+          label: m.name_count_orders({
             name: stepName(by, row.from ?? '', row.to ?? ''),
-            count: formatCount(row.orders),
+            count: counted(row.orders),
           }),
           axisLabel: formatDayShort(row.from ?? ''),
           value: row.sales,

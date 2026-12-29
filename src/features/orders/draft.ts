@@ -16,19 +16,19 @@ import type { Draft } from './api'
 import { variantName } from '../products/model'
 import { gateways } from './model'
 import type { Order, Quote, SavedDraft } from './model'
-import { languages, t } from '../../lib/text'
+import { languages, m } from '../../lib/text'
 
 /**
  * Among a line's properties, the one that staff type here. Orders are stored
  * with this name, so it isn't translated; `propertyLabel` is what people see.
  */
 const noteProperty = 'Note'
-export const propertyLabel = (name: string) => (name === noteProperty ? t('Ghi chú') : name)
+export const propertyLabel = (name: string) => (name === noteProperty ? m.note() : name)
 
 /** What a line of an order is called, with what the customer asked for. */
 export function lineName(order: Order, lineId: number) {
   const line = order.lines.find(({ id }) => id === lineId)
-  if (!line) return t('Sản phẩm // one')
+  if (!line) return m.product()
   // Two of the same product can differ in what the customer asked for.
   const wishes = Object.entries(line.properties ?? {}).map(
     ([key, value]) => `${propertyLabel(key)}: ${String(value)}`,
@@ -48,15 +48,15 @@ const draftFields = z
           imageId: z.string().nullable(),
           label: z.string(),
           /** What the customer asked for, such as a name to engrave. */
-          note: z.string().trim().max(500, t('Nhập tối đa 500 ký tự.')),
+          note: z.string().trim().max(500, m.orders_enter_up_to_500_characters()),
           /** Anything else a customer's cart says about it. */
           properties: z.record(z.string(), z.unknown()).nullable(),
-          quantity: wholeField(1, 100_000, t('Nhập số lượng.')),
+          quantity: wholeField(1, 100_000, m.enter_quantity()),
         }),
       )
-      .min(1, t('Thêm ít nhất một sản phẩm.')),
+      .min(1, m.add_at_least_one_product()),
     customer: z.object({ id: z.number(), name: z.string() }).nullable(),
-    email: z.union([z.literal(''), z.email(t('Nhập địa chỉ email hợp lệ.'))]),
+    email: z.union([z.literal(''), z.email(m.enter_valid_email_address())]),
     phone: phoneFormSchema,
     language: z.enum(languages),
     channelId: z.number().nullable(),
@@ -68,7 +68,7 @@ const draftFields = z
     codes: z.string(),
     shippingMethodId: z.number().nullable(),
     paymentMethod: z.enum(gateways),
-    note: z.string().trim().max(1000, t('Nhập tối đa 1.000 ký tự.')),
+    note: z.string().trim().max(1000, m.orders_enter_up_to_1000_characters()),
   })
   .transform(({ customer, address, sameBilling, billing, codes, lines, ...rest }): Draft => ({
     ...rest,
@@ -98,7 +98,7 @@ export const draftFormSchema = z
 
 const missingAddress = (address: Draft['address']) =>
   address === null
-    ? [t('địa chỉ giao hàng')]
+    ? [m.orders_delivery_address_inline()]
     : missingFromAddress(address).map((part) => lowerFirst(partLabel(address.country, part)))
 
 /** What the API would refuse to place the order without. */
@@ -106,9 +106,9 @@ export function missingFromDraft(draft: Draft, quote: Quote) {
   const delivered =
     draft.pickupLocationId === null && (quote.needsShipping || draft.shippingMethodId !== null)
   return [
-    ...(draft.phone || draft.email ? [] : [t('số điện thoại hoặc email')]),
+    ...(draft.phone || draft.email ? [] : [m.orders_phone_number_or_email()]),
     ...(delivered ? missingAddress(draft.address) : []),
-    ...(delivered && draft.shippingMethodId === null ? [t('phương thức vận chuyển')] : []),
+    ...(delivered && draft.shippingMethodId === null ? [m.orders_shipping_method_inline()] : []),
   ]
 }
 

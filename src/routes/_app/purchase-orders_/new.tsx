@@ -14,7 +14,7 @@ import { taxSettingsQuery } from '../../../features/taxes/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { useOnceKey } from '../../../lib/use-once-key'
 import { PurchaseOrderForm } from './-components/purchase-order-form'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const id = z.number().int().positive().optional().catch(undefined)
 
@@ -31,7 +31,7 @@ export const Route = createFileRoute('/_app/purchase-orders_/new')({
     ])
     return copied
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Tạo đơn nhập'), t('Đơn nhập hàng')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.create_purchase_order(), m.purchase_orders()) }] }),
   pendingComponent: RecordPending,
   component: NewPurchaseOrderPage,
 })
@@ -50,9 +50,9 @@ function NewPurchaseOrderPage() {
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/purchase-orders">{t('Tất cả đơn nhập')}</BackLink>}
-        title={t('Tạo đơn nhập')}
-        description={copied && t('Chép từ {name}.', { name: copied.name })}
+        back={<BackLink to="/purchase-orders">{m.purchase_orders_all_purchase_orders()}</BackLink>}
+        title={m.create_purchase_order()}
+        description={copied && m.purchase_orders_copied_from({ name: copied.name })}
       />
       <PurchaseOrderForm
         // Another start is another form.
@@ -80,8 +80,8 @@ function NewPurchaseOrderPage() {
               onSuccess: async (saved) => {
                 toast.success(
                   values.place
-                    ? t('Đã đặt {name}.', { name: saved.name })
-                    : t('Đã lưu nháp {name}.', { name: saved.name }),
+                    ? m.purchase_orders_ordered_name({ name: saved.name })
+                    : m.purchase_orders_saved_draft({ name: saved.name }),
                 )
                 await navigate({
                   to: '/purchase-orders/$orderId',

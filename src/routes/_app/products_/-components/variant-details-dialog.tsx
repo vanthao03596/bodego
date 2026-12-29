@@ -4,23 +4,23 @@ import { FormDialog } from '../../../../components/form-dialog'
 import { CheckboxField, TextField } from '../../../../components/form-fields'
 import { NumberField } from '../../../../components/number-input'
 import { useCan } from '../../../../lib/auth/auth'
-import { formatCount } from '../../../../lib/format'
+import { counted } from '../../../../lib/format'
 import { variantFormSchema } from '../../../../features/products/model'
 import type { VariantForm } from '../../../../features/products/model'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 const texts = [
-  ['price', t('Giá')],
-  ['compareAtPrice', t('Giá so sánh')],
-  ['unitCost', t('Giá vốn')],
-  ['weightG', t('Cân nặng (g)')],
+  ['price', m.price()],
+  ['compareAtPrice', m.compare_at_price()],
+  ['unitCost', m.cost()],
+  ['weightG', m.weight_g()],
   ['sku', 'SKU'],
 ] as const
 const flags = [
-  ['tracked', t('Theo dõi tồn kho')],
-  ['oversell', t('Bán khi hết hàng')],
-  ['requiresShipping', t('Cần giao hàng')],
-  ['taxable', t('Tính thuế')],
+  ['tracked', m.track_stock()],
+  ['oversell', m.sell_when_out_of_stock()],
+  ['requiresShipping', m.needs_shipping()],
+  ['taxable', m.taxable()],
 ] as const
 type TextKey = (typeof texts)[number][0]
 type Flag = (typeof flags)[number][0]
@@ -62,10 +62,10 @@ export function VariantDetailsDialog({
     <FormDialog
       title={
         several
-          ? t('Sửa {count} biến thể', { count: formatCount(variants.length) })
-          : t('Biến thể {name}', { name: variants[0].optionValues.join(' / ') })
+          ? m.products_edit_variants({ count: counted(variants.length) })
+          : m.products_variant_name({ name: variants[0].optionValues.join(' / ') })
       }
-      submitLabel={t('Áp dụng')}
+      submitLabel={m.apply()}
       wide
       pending={false}
       error={null}
@@ -88,7 +88,7 @@ export function VariantDetailsDialog({
           .map(([field, label]) => {
             const props = {
               label,
-              placeholder: shared(field) === undefined ? t('Nhiều giá trị') : undefined,
+              placeholder: shared(field) === undefined ? m.products_several_values() : undefined,
               error: errorOf(field),
               value: changes[field] ?? shared(field) ?? '',
               onValueChange: (text: string) => edit(field, text),

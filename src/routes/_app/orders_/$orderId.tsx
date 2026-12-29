@@ -52,21 +52,21 @@ import { idParam } from '../../../lib/routing'
 import { errorMessage } from '../../../lib/utils'
 import { languageLabels } from '../../../features/regional/api'
 import { shopRegion } from '../../../lib/region'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/orders_/$orderId')({
   params: idParam('orderId'),
   context: ({ params }) => ({ orderQuery: ordersResource.queries.detail(params.orderId) }),
   loader: ({ context }) => loadQuery(context.queryClient, context.orderQuery),
   head: ({ loaderData }) => ({
-    meta: [{ title: pageTitle(loaderData?.number ?? t('Đơn hàng // one'), t('Đơn hàng')) }],
+    meta: [{ title: pageTitle(loaderData?.number ?? m.order(), m.orders()) }],
   }),
   pendingComponent: RecordPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy đơn hàng')}
-      description={t('Không có đơn hàng nào với mã này.')}
-      action={<ButtonLink to="/orders">{t('Tất cả đơn hàng')}</ButtonLink>}
+      title={m.orders_not_found()}
+      description={m.orders_theres_no_order()}
+      action={<ButtonLink to="/orders">{m.orders_all_orders()}</ButtonLink>}
     />
   ),
   component: OrderPage,
@@ -84,17 +84,17 @@ function orderSteps(order: Order) {
   const cancelled = order.cancelledAt !== null
   const pay: Array<Step> =
     order.balance < 0
-      ? [{ label: t('Ghi nhận thanh toán'), open: { name: 'pay' }, needs: 'orders.pay' }]
+      ? [{ label: m.orders_record_payment(), open: { name: 'pay' }, needs: 'orders.pay' }]
       : []
   const refund: Array<Step> =
     order.paid > order.refunded
-      ? [{ label: t('Hoàn tiền'), open: { name: 'refund' }, needs: 'orders.refund' }]
+      ? [{ label: m.refund(), open: { name: 'refund' }, needs: 'orders.refund' }]
       : []
   const waiting = cancelled ? [] : unshipped(order)
   const ship = waiting.map(({ id, deliveryMethod, location }): Step => {
-    const label = deliveryMethod === 'shipping' ? t('Giao hàng // a button') : t('Giao cho khách')
+    const label = deliveryMethod === 'shipping' ? m.orders_ship() : m.orders_give_to_customer()
     return {
-      label: waiting.length > 1 ? t('{name} từ {location}', { name: label, location }) : label,
+      label: waiting.length > 1 ? m.orders_name_from_location({ name: label, location }) : label,
       open: { name: 'ship', id },
       needs: 'orders.ship',
     }
@@ -102,7 +102,7 @@ function orderSteps(order: Order) {
   const receive = order.returns
     .filter(({ status }) => status === 'open')
     .map(({ id, name }): Step => ({
-      label: t('Nhận hàng trả {name}', { name }),
+      label: m.orders_receive_return({ name }),
       open: { name: 'receive', id },
       needs: 'orders.return',
     }))
@@ -127,7 +127,7 @@ function orderSteps(order: Order) {
     ...(canReturn
       ? [
           {
-            label: t('Trả hoặc đổi hàng'),
+            label: m.orders_return_or_exchange(),
             open: { name: 'return' },
             needs: 'orders.return',
           } satisfies Step,
@@ -135,13 +135,11 @@ function orderSteps(order: Order) {
       : []),
     ...(cancelled
       ? []
-      : [
-          { label: t('Thêm sản phẩm'), open: { name: 'add' }, needs: 'orders.edit' } satisfies Step,
-        ]),
+      : [{ label: m.add_products(), open: { name: 'add' }, needs: 'orders.edit' } satisfies Step]),
     ...(ship.length > 0
       ? [
           {
-            label: t('Bớt sản phẩm'),
+            label: m.orders_remove_products(),
             open: { name: 'remove' },
             needs: 'orders.cancel',
           } satisfies Step,
@@ -174,7 +172,8 @@ function OrderActions({ order, onOpen }: { order: Order; onOpen: (open: Open) =>
     archive.mutate(
       { archived: !archived },
       {
-        onSuccess: () => toast.success(archived ? t('Đã đưa về đơn đang mở.') : t('Đã lưu trữ.')),
+        onSuccess: () =>
+          toast.success(archived ? m.orders_moved_back_to_open_orders() : m.orders_archived()),
         onError: (error) => toast.error(errorMessage(error)),
       },
     )
@@ -182,7 +181,7 @@ function OrderActions({ order, onOpen }: { order: Order; onOpen: (open: Open) =>
   return (
     <>
       <Menu>
-        <MenuTrigger>{t('Thao tác khác')}</MenuTrigger>
+        <MenuTrigger>{m.more_actions()}</MenuTrigger>
         <MenuContent>
           {more.map(({ label, open }) => (
             <MenuItem key={label} value={label} onSelect={() => onOpen(open)}>
@@ -190,18 +189,18 @@ function OrderActions({ order, onOpen }: { order: Order; onOpen: (open: Open) =>
             </MenuItem>
           ))}
           <MenuItem value="print" onSelect={() => setPrinting(true)}>
-            {t('In phiếu giao hàng')}
+            {m.orders_print_packing_slips()}
           </MenuItem>
           {can('orders.edit') && !cancelled && !finished && (archived || !unshipped) && (
             <MenuItem value="archive" onSelect={toggleArchived}>
-              {archived ? t('Bỏ lưu trữ') : t('Lưu trữ')}
+              {archived ? m.orders_unarchive() : m.orders_archive()}
             </MenuItem>
           )}
           {can('orders.cancel') && !cancelled && order.fulfillments.length === 0 && (
             <>
               <MenuSeparator />
               <MenuItem value="cancel" destructive onSelect={() => onOpen({ name: 'cancel' })}>
-                {t('Hủy đơn')}
+                {m.orders_cancel_order()}
               </MenuItem>
             </>
           )}
@@ -214,7 +213,7 @@ function OrderActions({ order, onOpen }: { order: Order; onOpen: (open: Open) =>
       )}
       {finished && (
         <Button variant="primary" disabled={archive.isPending} onClick={toggleArchived}>
-          {t('Lưu trữ')}
+          {m.orders_archive()}
         </Button>
       )}
       {printing && <PackingSlips orders={[order]} onDone={() => setPrinting(false)} />}
@@ -237,7 +236,7 @@ function Siblings({ id }: { id: number }) {
           size="sm"
         >
           <ChevronLeftIcon />
-          {t('Đơn trước')}
+          {m.orders_previous_order()}
         </ButtonLink>
       )}
       {next !== undefined && (
@@ -248,7 +247,7 @@ function Siblings({ id }: { id: number }) {
           variant="ghost"
           size="sm"
         >
-          {t('Đơn tiếp theo')}
+          {m.orders_next_order()}
           <ChevronRightIcon />
         </ButtonLink>
       )}
@@ -274,12 +273,12 @@ function OrderPage() {
   return (
     <div key={order.id} className="max-w-record space-y-page">
       <RecordHeader
-        back={<BackLink to="/orders">{t('Tất cả đơn hàng')}</BackLink>}
+        back={<BackLink to="/orders">{m.orders_all_orders()}</BackLink>}
         title={order.number}
         badges={
           <span className="flex flex-wrap gap-1.5">
-            {cancelled && <Badge tone="red">{t('Đã hủy')}</Badge>}
-            {!cancelled && order.closedAt && <Badge>{t('Đã lưu trữ')}</Badge>}
+            {cancelled && <Badge tone="red">{m.cancelled()}</Badge>}
+            {!cancelled && order.closedAt && <Badge>{m.archived()}</Badge>}
             <FinancialBadge status={order.financialStatus} />
             <FulfillmentBadge order={order} />
             <ReturnBadge status={order.returnStatus} />
@@ -354,9 +353,9 @@ function PaymentCard({ order }: { order: Order }) {
   const transactions = order.transactions.filter(({ status }) => status !== 'pending')
   return (
     <Card>
-      <CardHeader title={t('Thanh toán')} />
+      <CardHeader title={m.orders_payment()} />
       <Rows>
-        <Row label={t('Tạm tính')} value={formatMoney(order.subtotal)} />
+        <Row label={m.subtotal()} value={formatMoney(order.subtotal)} />
         {order.discounts.map((discount, index) => (
           <Row
             key={index}
@@ -369,21 +368,21 @@ function PaymentCard({ order }: { order: Order }) {
           />
         ))}
         <Row
-          label={shipping ? t('Vận chuyển: {name}', { name: shipping }) : t('Vận chuyển')}
+          label={shipping ? m.orders_shipping_name({ name: shipping }) : m.shipping()}
           value={formatMoney(order.shippingTotal)}
         />
         {order.taxTotal > 0 && !order.taxIncluded && (
-          <Row label={t('Thuế')} value={formatMoney(order.taxTotal)} />
+          <Row label={m.tax()} value={formatMoney(order.taxTotal)} />
         )}
-        <Row label={t('Tổng cộng')} value={formatMoney(order.total)} strong />
+        <Row label={m.total()} value={formatMoney(order.total)} strong />
         {order.taxTotal > 0 && order.taxIncluded && (
           <Row
-            label={t('Trong đó thuế {tax}', { tax: taxName() })}
+            label={m.orders_includes_tax({ tax: taxName() })}
             value={formatMoney(order.taxTotal)}
           />
         )}
         {order.currentTotal !== order.total && (
-          <Row label={t('Sau thay đổi')} value={formatMoney(order.currentTotal)} strong />
+          <Row label={m.orders_after_changes()} value={formatMoney(order.currentTotal)} strong />
         )}
         <div className="my-1 border-t border-divider" />
         {transactions.map((transaction) => (
@@ -391,9 +390,9 @@ function PaymentCard({ order }: { order: Order }) {
             key={transaction.id}
             label={
               <>
-                {transaction.kind === 'refund' ? t('Đã hoàn') : t('Đã trả')}
+                {transaction.kind === 'refund' ? m.refunded() : m.paid()}
                 {transaction.status !== 'success' &&
-                  ` (${transaction.status === 'failure' ? t('thất bại') : transaction.status})`}
+                  ` (${transaction.status === 'failure' ? m.orders_failed() : transaction.status})`}
                 <span className="block text-muted-foreground">
                   {gatewayName(transaction.gateway)}, {formatDate(transaction.createdAt)}
                 </span>
@@ -408,9 +407,9 @@ function PaymentCard({ order }: { order: Order }) {
           <Row
             label={
               <>
-                {t('Chờ hàng cũ về')}
+                {m.orders_waiting_for_old_items()}
                 <span className="block text-muted-foreground">
-                  {t('Hàng đổi được gửi trước. Chỉ thu phần này nếu khách không gửi hàng cũ về.')}
+                  {m.orders_new_items_were_sent_first()}
                 </span>
               </>
             }
@@ -418,10 +417,10 @@ function PaymentCard({ order }: { order: Order }) {
           />
         )}
         {order.balance < 0 && (
-          <Row label={t('Còn phải thu')} value={formatMoney(-order.balance)} strong />
+          <Row label={m.orders_still_to_collect()} value={formatMoney(-order.balance)} strong />
         )}
         {order.balance > 0 && (
-          <Row label={t('Cần hoàn cho khách')} value={formatMoney(order.balance)} strong />
+          <Row label={m.orders_to_refund_to_customer()} value={formatMoney(order.balance)} strong />
         )}
         {can('orders.pay') && order.balance < 0 && <PaymentLinkButton order={order} />}
       </Rows>
@@ -438,27 +437,23 @@ function ProfitCard({
   const share = cost !== null && goods > 0 && Math.round(((goods - cost) / goods) * 100)
   return (
     <Card>
-      <CardHeader title={t('Lãi của đơn')} />
+      <CardHeader title={m.orders_profit_of_order()} />
       <Rows>
-        <Row label={t('Tiền hàng')} value={formatMoney(goods)} />
-        <Row label={t('Giá vốn')} value={cost === null ? t('Chưa đủ') : formatMoney(-cost)} />
+        <Row label={m.goods()} value={formatMoney(goods)} />
+        <Row label={m.cost()} value={cost === null ? m.orders_incomplete() : formatMoney(-cost)} />
         {cost !== null && (
           <Row
-            label={share === false ? t('Lãi gộp') : t('Lãi gộp ({share}%)', { share })}
+            label={share === false ? m.gross_profit() : m.orders_gross_profit({ share })}
             value={formatMoney(goods - cost)}
             strong
           />
         )}
         <p className="text-muted-foreground">
           {cost === null
-            ? t(
-                'Có sản phẩm chưa có giá vốn. Nhập giá vốn ở trang sản phẩm thì đơn này sẽ tính được lãi.',
-              )
+            ? m.orders_some_products_have_no_cost()
             : taxIncluded
-              ? t('Tiền hàng đã trừ giảm giá, hàng trả và {tax}. Chưa tính phí giao.', {
-                  tax: taxName(),
-                })
-              : t('Tiền hàng đã trừ giảm giá và hàng trả. Chưa tính phí giao và thuế.')}
+              ? m.orders_goods_after_discounts_returns({ tax: taxName() })
+              : m.orders_goods_after_discounts_and_returns()}
         </p>
       </Rows>
     </Card>
@@ -483,17 +478,17 @@ function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) 
   return (
     <Card>
       <CardHeader
-        title={t('Khách hàng // one')}
+        title={m.customer()}
         actions={
           onEdit && (
             <Button
               size="sm"
               variant="ghost"
               className="flush-r"
-              aria-label={t('Sửa liên hệ, địa chỉ và ghi chú')}
+              aria-label={m.orders_edit_contact_addresses_and_note()}
               onClick={onEdit}
             >
-              {t('Sửa')}
+              {m.edit()}
             </Button>
           )
         }
@@ -501,7 +496,7 @@ function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) 
       <div className="space-y-4 px-card pt-3 pb-card text-sm break-words">
         <div>
           {order.customerId === null ? (
-            <p className="font-medium">{order.customerName || t('Không có tên')}</p>
+            <p className="font-medium">{order.customerName || m.orders_no_name()}</p>
           ) : (
             <AreaLink
               needs="customers.view"
@@ -517,23 +512,23 @@ function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) 
         </div>
         {order.language !== shopRegion().region.language && (
           <div>
-            <h3 className="text-muted-foreground">{t('Ngôn ngữ của khách')}</h3>
+            <h3 className="text-muted-foreground">{m.orders_customers_language()}</h3>
             <p>{languageLabels[order.language]}</p>
           </div>
         )}
         {order.shippingAddress && (
-          <AddressBlock title={t('Giao đến')} address={order.shippingAddress} />
+          <AddressBlock title={m.orders_deliver_to()} address={order.shippingAddress} />
         )}
-        {billing && <AddressBlock title={t('Địa chỉ thanh toán')} address={billing} />}
+        {billing && <AddressBlock title={m.orders_billing_address()} address={billing} />}
         {order.note && (
           <div>
-            <h3 className="text-muted-foreground">{t('Ghi chú')}</h3>
+            <h3 className="text-muted-foreground">{m.note()}</h3>
             <p className="whitespace-pre-wrap">{order.note}</p>
           </div>
         )}
         {order.cancelledAt && (
           <div>
-            <h3 className="text-muted-foreground">{t('Đã hủy')}</h3>
+            <h3 className="text-muted-foreground">{m.cancelled()}</h3>
             <p>
               {formatDateTime(order.cancelledAt)}
               {order.cancelReason && `: ${cancelReasonName(order.cancelReason)}`}
@@ -548,7 +543,7 @@ function CustomerCard({ order, onEdit }: { order: Order; onEdit?: () => void }) 
 function Timeline({ order }: { order: Order }) {
   return (
     <Card>
-      <CardHeader title={t('Nhật ký')} />
+      <CardHeader title={m.activity_log()} />
       <ol className="grid gap-3 px-card pt-3 pb-card text-sm">
         {order.events.map((event) => (
           <li key={event.id}>

@@ -4,7 +4,7 @@ import type { ZodType } from 'zod'
 import { FormDialog } from '../form-dialog'
 import { Sheet, sheetCells } from './index'
 import type { SheetColumn } from './index'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 /** Checks a cell like the form does. One that's still empty is the form's to point out. */
 export const errorOf = (field: ZodType) => (text: string) =>
@@ -37,7 +37,7 @@ export function SheetDialog<TRow>({
   return (
     <FormDialog
       title={title}
-      submitLabel={t('Áp dụng')}
+      submitLabel={m.apply()}
       wide="table"
       keepOnEscape={cells !== before}
       pending={false}

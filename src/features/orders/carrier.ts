@@ -1,6 +1,6 @@
-import { appConfig } from '../../config/app'
+import { storagePrefix } from '../../config/storage'
 
-const KEY = `${appConfig.storagePrefix}.carrier`
+const KEY = `${storagePrefix}.carrier`
 
 /** Who took the last parcel that was shipped from this browser: usually the next one too. */
 export const lastCarrier = () => localStorage.getItem(KEY) ?? ''

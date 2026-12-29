@@ -9,9 +9,9 @@ import { Quantities, ScanField, useQuantities } from '../../../../components/qua
 import { transferActions } from '../../../../features/transfers/api'
 import { transferLineName } from '../../../../features/transfers/model'
 import type { Transfer } from '../../../../features/transfers/model'
-import { formatCount } from '../../../../lib/format'
+import { counted } from '../../../../lib/format'
 import { useOnceKey } from '../../../../lib/use-once-key'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 interface Refusal {
   quantity: string
@@ -55,14 +55,14 @@ export function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClo
 
   return (
     <FormDialog
-      title={t('Nhận tại {to}', { to: transfer.to })}
+      title={m.transfers_receive_at({ to: transfer.to })}
       submitLabel={
         quantities.counting
-          ? t('Nhận {count}/{total} món', {
-              count: formatCount(quantities.count),
-              total: formatCount(quantities.total),
+          ? m.transfers_receive_of_items({
+              count: counted(quantities.count),
+              total: counted(quantities.total),
             })
-          : t('Nhận hàng')
+          : m.receive()
       }
       wide
       pending={receive.isPending}
@@ -76,16 +76,14 @@ export function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClo
           closeWith(
             onClose,
             quantities.count > 0
-              ? t('Đã nhập kho tại {to}.', { to: transfer.to })
-              : t('Đã ghi nhận hàng bị từ chối.'),
+              ? m.transfers_added_to_stock_at({ to: transfer.to })
+              : m.transfers_recorded_rejected_items(),
           ),
         )
       }
       onClose={onClose}
     >
-      <p className="text-sm text-muted-foreground">
-        {t('Nếu còn thiếu, hãy nhập số đã nhận. Phần còn lại vẫn đang chuyển.')}
-      </p>
+      <p className="text-sm text-muted-foreground">{m.transfers_if_something_is_missing_enter()}</p>
       <ScanField quantities={quantities} />
       <Quantities
         quantities={quantities}
@@ -99,25 +97,25 @@ export function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClo
                 size="sm"
                 variant="ghost"
                 className="flush-l justify-self-start text-muted-foreground"
-                aria-label={t('Có hàng hỏng hoặc sai, {name}', { name: label })}
+                aria-label={m.transfers_some_are_damaged_or_wrong_name({ name: label })}
                 onClick={() => change({ quantity: '1', note: '' })}
               >
-                {t('Có hàng hỏng hoặc sai')}
+                {m.transfers_some_are_damaged_or_wrong()}
               </Button>
             )
           }
           return (
             <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-3 rounded-md bg-muted p-3">
               <NumberField
-                label={t('Từ chối')}
+                label={m.decline()}
                 value={refusal.quantity}
                 onValueChange={(quantity) => change({ quantity })}
-                error={refused.get(id) === undefined ? t('Quá số đang về.') : undefined}
+                error={refused.get(id) === undefined ? m.transfers_more_than() : undefined}
               />
               <TextField
-                label={t('Lý do')}
+                label={m.reason()}
                 autoComplete="off"
-                placeholder={t('Ví dụ: vỡ, sai màu')}
+                placeholder={m.transfers_for_example()}
                 maxLength={200}
                 value={refusal.note}
                 onValueChange={(note) => change({ note })}
@@ -128,8 +126,8 @@ export function ReceiveDialog({ transfer, onClose }: { transfer: Transfer; onClo
       />
       {quantities.extra > 0 && (
         <CheckboxField
-          label={t('Nhận dư {count} món so với phiếu', { count: formatCount(quantities.extra) })}
-          hint={t('Hàng dư cũng vào kho, với cùng giá nhập.')}
+          label={m.transfers_items_more_than_on_transfer({ count: counted(quantities.extra) })}
+          hint={m.transfers_extra_ones_go_into_stock()}
           checked={agreed === quantities.extra}
           onCheckedChange={(checked) => setAgreed(checked ? quantities.extra : 0)}
         />

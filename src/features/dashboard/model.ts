@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { formatDay } from '../../lib/format'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const dashboardRanges = [
   'today',
@@ -43,7 +43,7 @@ export const periodSearch = {
 
 /** "28/11/2026 đến 27/12/2026" */
 export const daysText = (from: string, to: string) =>
-  from === to ? formatDay(from) : t('{from} đến {to}', { from: formatDay(from), to: formatDay(to) })
+  from === to ? formatDay(from) : m.from_to({ from: formatDay(from), to: formatDay(to) })
 
 export const dashboardMetrics = ['sales', 'profit', 'orders'] as const
 export type DashboardMetric = (typeof dashboardMetrics)[number]

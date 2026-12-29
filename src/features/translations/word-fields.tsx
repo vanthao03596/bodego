@@ -1,6 +1,6 @@
 import { Button } from '../../components/button'
 import { TextField, TextareaField } from '../../components/form-fields'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 import type { Word } from './api'
 
 /** More than this doesn't fit on one line. */
@@ -25,7 +25,7 @@ export function WordFields({ words, valueOf, onValueChange, disabled }: WordFiel
           value: valueOf(word),
           disabled,
           maxLength: 5000,
-          placeholder: word.same ? t('Không cần dịch') : undefined,
+          placeholder: word.same ? m.translations_same_in_every_language() : undefined,
         }
         return word.name.length > LONG ? (
           <TextareaField
@@ -56,7 +56,7 @@ export function FillSuggested({ words, valueOf, onValueChange, disabled }: WordF
         for (const word of known) onValueChange(word, word.suggested)
       }}
     >
-      {t('Điền sẵn {count} tên thông dụng', { count: known.length })}
+      {m.translations_fill_in_common_names({ count: known.length })}
     </Button>
   )
 }

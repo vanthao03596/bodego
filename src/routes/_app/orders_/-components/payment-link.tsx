@@ -11,7 +11,7 @@ import { gatewayQuery, makePaymentLink } from '../../../../features/orders/api'
 import type { Order } from '../../../../features/orders/model'
 import { languageInText } from '../../../../features/regional/api'
 import { shopRegion } from '../../../../lib/region'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 /** Gets the address where the customer can pay online. Not there when the shop has no gateway. */
 export function PaymentLinkButton({ order }: { order: Order }) {
@@ -32,44 +32,37 @@ export function PaymentLinkButton({ order }: { order: Order }) {
           })
         }
       >
-        {t('Link thanh toán')}
+        {m.orders_payment_link()}
       </Button>
       {url && (
         <FormDialog
-          title={t('Link thanh toán')}
-          submitLabel={t('Sao chép link')}
-          cancelLabel={t('Đóng')}
+          title={m.orders_payment_link()}
+          submitLabel={m.orders_copy_link()}
+          cancelLabel={m.close()}
           pending={false}
           error={null}
           onSubmit={() => {
             navigator.clipboard.writeText(url).then(
               () => {
                 setUrl(null)
-                toast.success(t('Đã sao chép link thanh toán.'))
+                toast.success(m.orders_copied_payment_link())
               },
-              () => toast.error(t('Không sao chép được. Hãy chọn địa chỉ rồi tự sao chép.')),
+              () => toast.error(m.orders_couldnt_copy_it()),
             )
           }}
           onClose={() => setUrl(null)}
         >
           <p className="text-sm text-muted-foreground">
-            {t(
-              'Gửi link này cho khách để thu {amount}. Khi khách trả tiền, đơn hàng tự cập nhật.',
-              { amount: formatMoney(-order.balance) },
-            )}
+            {m.orders_send_this_link_to_customer({ amount: formatMoney(-order.balance) })}
             {order.language !== shopRegion().region.language &&
-              ` ${t('Khách thấy trang thanh toán bằng {language}.', { language: languageInText(order.language) })}`}
+              ` ${m.orders_customer_sees_payment_page_in({ language: languageInText(order.language) })}`}
           </p>
           <TextField
-            label={t('Địa chỉ')}
+            label={m.address()}
             readOnly
             value={url}
             onFocus={(event) => event.target.select()}
-            hint={
-              gateway.name === 'fake'
-                ? t('Đây là cổng thanh toán thử, không có tiền thật được chuyển.')
-                : undefined
-            }
+            hint={gateway.name === 'fake' ? m.orders_this_is_test_gateway() : undefined}
           />
         </FormDialog>
       )}

@@ -4,10 +4,10 @@ import type { LinkProps } from '@tanstack/react-router'
 import { Card, CardHeader } from '../../../../components/ui'
 import type { DashboardTodo } from '../../../../features/dashboard/model'
 import type { OrderNeed } from '../../../../features/orders/model'
-import { formatCount, formatDayShort } from '../../../../lib/format'
+import { counted, formatCount, formatDayShort } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 /** What's waiting right now, whatever the period below. */
 export function Todo({ todo: { orders, stock } }: { todo: DashboardTodo }) {
@@ -15,14 +15,14 @@ export function Todo({ todo: { orders, stock } }: { todo: DashboardTodo }) {
   if (orders) {
     items.push(
       {
-        label: t('Đơn chờ giao'),
+        label: m.dashboard_orders_to_ship(),
         count: orders.toShip,
         link: needing('shipping'),
         urgent: [
           {
             count: orders.lateToShip,
-            text: t('{count} đơn từ {date} về trước', {
-              count: formatCount(orders.lateToShip),
+            text: m.dashboard_from_or_earlier({
+              count: counted(orders.lateToShip),
               date: formatDayShort(orders.lateUntil),
             }),
             link: { to: '/orders', search: { needs: 'shipping', to: orders.lateUntil } },
@@ -30,15 +30,15 @@ export function Todo({ todo: { orders, stock } }: { todo: DashboardTodo }) {
         ],
       },
       {
-        label: t('Đơn chờ thu tiền'),
+        label: m.dashboard_orders_to_collect_payment_for(),
         count: orders.unpaid,
         amount: orders.unpaidAmount,
         link: needing('payment'),
         urgent: [
           {
             count: orders.deliveredUnpaid,
-            text: t('{count} đơn đã giao: {amount}', {
-              count: formatCount(orders.deliveredUnpaid),
+            text: m.dashboard_count_delivered_amount({
+              count: counted(orders.deliveredUnpaid),
               amount: formatMoney(orders.deliveredUnpaidAmount),
             }),
             link: { to: '/orders', search: { needs: 'payment', delivery: 'delivered' } },
@@ -46,34 +46,30 @@ export function Todo({ todo: { orders, stock } }: { todo: DashboardTodo }) {
         ],
       },
       {
-        label: t('Khách chờ hoàn tiền'),
+        label: m.dashboard_customers_to_refund(),
         count: orders.owed,
         amount: orders.owedAmount,
         link: needing('refund'),
       },
       {
-        label: t('Đơn đang trả hàng'),
+        label: m.dashboard_orders_being_returned(),
         count: orders.openReturns,
         link: needing('return'),
         urgent: [
           {
             count: orders.askedReturns,
-            text: t('{count} đơn chờ duyệt', {
-              count: formatCount(orders.askedReturns),
-            }),
+            text: m.dashboard_to_approve({ count: counted(orders.askedReturns) }),
             link: needing('answer'),
           },
           {
             count: orders.refusedReturns,
-            text: t('{count} đơn khách không nhận', {
-              count: formatCount(orders.refusedReturns),
-            }),
+            text: m.dashboard_refused({ count: counted(orders.refusedReturns) }),
             link: { to: '/orders', search: { needs: 'return', delivery: 'refused' } },
           },
         ],
       },
       {
-        label: t('Giỏ hàng bỏ dở'),
+        label: m.abandoned_carts(),
         count: orders.abandonedCarts,
         amount: orders.abandonedAmount,
         link: { to: '/drafts', search: { kind: 'abandoned' } },
@@ -82,7 +78,7 @@ export function Todo({ todo: { orders, stock } }: { todo: DashboardTodo }) {
   }
   if (stock) {
     items.push({
-      label: t('Sắp hết hoặc hết hàng'),
+      label: m.dashboard_low_or_out_of_stock(),
       count: stock.low,
       link: { to: '/inventory', search: { low: 'true' } },
     })
@@ -90,7 +86,7 @@ export function Todo({ todo: { orders, stock } }: { todo: DashboardTodo }) {
   if (items.length === 0) return null
   return (
     <Card>
-      <CardHeader title={t('Việc cần làm')} />
+      <CardHeader title={m.to_do()} />
       <ul className="grid px-2 pt-2 pb-2 lg:auto-cols-fr lg:grid-flow-col lg:pt-1 lg:pb-3">
         {items.map((item) => (
           <TodoItem key={item.label} {...item} />

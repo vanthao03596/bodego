@@ -10,7 +10,7 @@ import { errorMessage } from '../../lib/utils'
 import { ordersResource } from './api'
 import { OrderStatus } from './badges'
 import type { OrderRow } from './model'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 interface LatestOrdersProps {
   /** Without it, those of everyone. */
@@ -32,19 +32,19 @@ export function LatestOrders({ customerId, channelId, count }: LatestOrdersProps
   )
   return (
     <section className="space-y-3">
-      <h2 className="text-base font-semibold">{t('Đơn hàng gần đây')}</h2>
+      <h2 className="text-base font-semibold">{m.orders_latest_orders()}</h2>
       {data ? (
         data.items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('Chưa có đơn hàng nào.')}</p>
+          <p className="text-sm text-muted-foreground">{m.orders_no_orders_yet()}</p>
         ) : (
           <DataTable
-            caption={t('Đơn hàng gần đây')}
+            caption={m.orders_latest_orders()}
             rows={data.items}
             rowKey={(order) => order.id}
             columns={[
               {
                 id: 'number',
-                header: t('Đơn hàng // one'),
+                header: m.order(),
                 cell: (order) => (
                   <RowLink to="/orders/$orderId" params={{ orderId: order.id }}>
                     {order.number}
@@ -56,7 +56,7 @@ export function LatestOrders({ customerId, channelId, count }: LatestOrdersProps
                     {
                       id: 'customer',
                       phone: 'plain' as const,
-                      header: t('Khách hàng // one'),
+                      header: m.customer(),
                       cell: (order: OrderRow) => order.customer,
                     },
                   ]
@@ -64,19 +64,19 @@ export function LatestOrders({ customerId, channelId, count }: LatestOrdersProps
               {
                 id: 'date',
                 phone: 'plain',
-                header: t('Ngày'),
+                header: m.date(),
                 cell: (order) => formatDate(order.createdAt),
               },
               {
                 id: 'status',
                 phone: 'plain',
-                header: t('Trạng thái'),
+                header: m.status(),
                 cell: (order) => <OrderStatus order={order} />,
               },
               {
                 id: 'total',
                 phone: 'aside',
-                header: t('Tổng cộng'),
+                header: m.total(),
                 align: 'right',
                 cell: (order) => formatMoney(order.total),
               },
@@ -87,7 +87,7 @@ export function LatestOrders({ customerId, channelId, count }: LatestOrdersProps
         <div role="alert" className="text-sm text-danger">
           <p>{errorMessage(error)}</p>
           <Button className="mt-2" onClick={() => void refetch()}>
-            {t('Thử lại')}
+            {m.try_again()}
           </Button>
         </div>
       ) : (

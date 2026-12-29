@@ -9,7 +9,7 @@ import { formatMoney } from '../../lib/money'
 import { errorMessage } from '../../lib/utils'
 import { purchaseOrdersResource } from './api'
 import { purchaseStatusLabels, purchaseStatusTones } from './model'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 /** The latest orders from a supplier. Loads after the page around it. */
 export function LatestPurchaseOrders({ supplierId, count }: { supplierId: number; count: number }) {
@@ -23,19 +23,21 @@ export function LatestPurchaseOrders({ supplierId, count }: { supplierId: number
   )
   return (
     <section className="space-y-3">
-      <h2 className="text-base font-semibold">{t('Đơn nhập gần đây')}</h2>
+      <h2 className="text-base font-semibold">{m.purchase_orders_latest_purchase_orders()}</h2>
       {data ? (
         data.items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('Chưa có đơn nhập nào.')}</p>
+          <p className="text-sm text-muted-foreground">
+            {m.purchase_orders_no_purchase_orders_yet()}
+          </p>
         ) : (
           <DataTable
-            caption={t('Đơn nhập gần đây')}
+            caption={m.purchase_orders_latest_purchase_orders()}
             rows={data.items}
             rowKey={(order) => order.id}
             columns={[
               {
                 id: 'name',
-                header: t('Đơn nhập'),
+                header: m.purchase_order(),
                 cell: ({ id, name }) => (
                   <RowLink to="/purchase-orders/$orderId" params={{ orderId: id }}>
                     {name}
@@ -45,20 +47,20 @@ export function LatestPurchaseOrders({ supplierId, count }: { supplierId: number
               {
                 id: 'date',
                 phone: 'plain',
-                header: t('Ngày tạo'),
+                header: m.created(),
                 cell: ({ createdAt }) => formatDate(createdAt),
               },
               {
                 id: 'status',
                 phone: 'plain',
-                header: t('Trạng thái'),
+                header: m.status(),
                 cell: ({ status }) => (
                   <Badge tone={purchaseStatusTones[status]}>{purchaseStatusLabels[status]}</Badge>
                 ),
               },
               {
                 id: 'received',
-                header: t('Đã nhận'),
+                header: m.received(),
                 align: 'right',
                 cell: ({ received, quantity }) =>
                   `${formatCount(received)}/${formatCount(quantity)}`,
@@ -66,7 +68,7 @@ export function LatestPurchaseOrders({ supplierId, count }: { supplierId: number
               {
                 id: 'total',
                 phone: 'aside',
-                header: t('Tổng cộng'),
+                header: m.total(),
                 align: 'right',
                 cell: ({ total }) => formatMoney(total),
               },
@@ -77,7 +79,7 @@ export function LatestPurchaseOrders({ supplierId, count }: { supplierId: number
         <div role="alert" className="text-sm text-danger">
           <p>{errorMessage(error)}</p>
           <Button className="mt-2" onClick={() => void refetch()}>
-            {t('Thử lại')}
+            {m.try_again()}
           </Button>
         </div>
       ) : (

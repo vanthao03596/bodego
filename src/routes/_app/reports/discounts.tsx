@@ -19,9 +19,9 @@ import type { DiscountRow, DiscountSortKey } from '../../../features/reports/mod
 import { ReportTabs } from '../../../features/reports/report-tabs'
 import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { formatCount, formatShare, taxName } from '../../../lib/format'
+import { counted, formatShare, taxName } from '../../../lib/format'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const LIST = 'report-discounts'
 
@@ -45,14 +45,14 @@ export const Route = createFileRoute('/_app/reports/discounts')({
     deferQuery(queryClient, allChannelsQuery)
     await loadQuery(queryClient, discountReport.query(query))
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Hiệu quả khuyến mãi')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.discount_results()) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: DiscountsReportPage,
 })
 
 const tabs = [
-  { by: 'code', label: t('Từng mã') },
-  { by: 'discount', label: t('Chương trình') },
+  { by: 'code', label: m.reports_each_code() },
+  { by: 'discount', label: m.reports_discount() },
 ] as const
 
 const average = ({ sales, orders }: DiscountRow) =>
@@ -66,21 +66,20 @@ function DiscountsReportPage() {
   const can = usePermissions()
   const canExport = useCanExport()
 
-  const name = ({ id, code, title }: DiscountRow) =>
-    id === TOTAL ? t('Tổng cộng') : (code ?? title)
+  const name = ({ id, code, title }: DiscountRow) => (id === TOTAL ? m.total() : (code ?? title))
   const columns: Array<ListColumn<DiscountRow, DiscountSortKey>> = [
     {
       id: 'name',
-      header: by === 'code' ? t('Mã') : t('Chương trình'),
+      header: by === 'code' ? m.code() : m.reports_discount(),
       sortKey: by === 'code' ? 'code' : 'title',
       className: 'min-w-40',
       value:
         by === 'code'
-          ? { [t('Mã')]: ({ code }) => code, [t('Chương trình')]: ({ title }) => title }
+          ? { [m.code()]: ({ code }) => code, [m.reports_discount()]: ({ title }) => title }
           : ({ title }) => title,
       cell: (row) => {
         const { discountId, code, title, automatic } = row
-        const details = [code && title, automatic && row.id !== TOTAL && t('Tự động')]
+        const details = [code && title, automatic && row.id !== TOTAL && m.automatic()]
         return (
           <>
             {discountId !== null && can('discounts.view') ? (
@@ -95,34 +94,34 @@ function DiscountsReportPage() {
         )
       },
     },
-    countColumn('orders', t('Đơn'), ({ orders }) => orders, { sortKey: 'orders' }),
-    moneyColumn('products', t('Giảm tiền hàng'), ({ products }) => products, {
+    countColumn('orders', m.reports_orders(), ({ orders }) => orders, { sortKey: 'orders' }),
+    moneyColumn('products', m.reports_off_goods(), ({ products }) => products, {
       sortKey: 'products',
       startsHidden: true,
     }),
-    moneyColumn('shipping', t('Giảm phí giao'), ({ shipping }) => shipping, {
+    moneyColumn('shipping', m.reports_off_shipping(), ({ shipping }) => shipping, {
       sortKey: 'shipping',
       startsHidden: true,
     }),
-    moneyColumn('amount', t('Đã giảm'), ({ amount }) => amount, { sortKey: 'amount' }),
-    moneyColumn('sales', t('Doanh thu thuần'), ({ sales }) => sales, {
+    moneyColumn('amount', m.reports_discounted(), ({ amount }) => amount, { sortKey: 'amount' }),
+    moneyColumn('sales', m.net_sales(), ({ sales }) => sales, {
       sortKey: 'sales',
       phone: 'aside',
     }),
-    moneyColumn('average', t('Trung bình mỗi đơn'), average),
+    moneyColumn('average', m.reports_average_per_order(), average),
   ]
 
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Hiệu quả khuyến mãi')}
+        title={m.discount_results()}
         description={daysText(report.from, report.to)}
         actions={
           canExport && (
             <ExportButton
               list={LIST}
               columns={columns}
-              name={t('hieu-qua-khuyen-mai')}
+              name={m.filename_discount_results()}
               rows={discountReport.export}
             />
           )
@@ -149,20 +148,17 @@ function DiscountsReportPage() {
         {allOrders > 0 && (
           <p className="text-sm">
             <strong className="font-semibold tabular-nums">
-              {t('{count} trong {total} đơn', {
-                count: formatCount(totals.orders),
-                total: formatCount(allOrders),
-              })}
+              {m.reports_of_orders({ count: counted(totals.orders), total: counted(allOrders) })}
             </strong>{' '}
-            {t('có khuyến mãi ({share}).', { share: formatShare(totals.orders / allOrders) })}
+            {m.reports_had_discount({ share: formatShare(totals.orders / allOrders) })}
           </p>
         )}
       </div>
       <ListResults
         list={LIST}
         data={report}
-        caption={t('Hiệu quả khuyến mãi')}
-        noun={by === 'code' ? t('mã // noun') : t('chương trình // noun')}
+        caption={m.discount_results()}
+        noun={by === 'code' ? m.noun_code : m.noun_discount_program}
         columns={columns}
         sort={{ sort, dir }}
         summary={{
@@ -175,18 +171,13 @@ function DiscountsReportPage() {
         }}
         empty={
           <EmptyState
-            title={t('Chưa có khuyến mãi nào được dùng')}
-            description={t(
-              'Không có đơn hàng nào được giảm giá trong thời gian này với bộ lọc đang chọn.',
-            )}
+            title={m.reports_no_discount_has_been_used()}
+            description={m.reports_no_order_had_discount()}
           />
         }
       />
       <p className="max-w-prose text-sm text-muted-foreground">
-        {t(
-          'Tính theo ngày đặt đơn, không tính đơn đã hủy. Số đã giảm là số khách thấy trên đơn. Doanh thu thuần là của các đơn có khuyến mãi đó, sau giảm giá và hàng trả, chưa gồm {tax} và phí giao. Đơn dùng hai khuyến mãi nằm ở cả hai dòng, nhưng chỉ tính một lần trong tổng cộng.',
-          { tax: taxName() },
-        )}
+        {m.reports_by_day_of_order_without({ tax: taxName() })}
       </p>
     </div>
   )

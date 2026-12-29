@@ -22,10 +22,10 @@ import { ReportTabs } from '../../../features/reports/report-tabs'
 import { usePermissions } from '../../../lib/auth/auth'
 import { allows } from '../../../lib/auth/session'
 import { createListSearch } from '../../../lib/crud/list-search'
-import { formatCount } from '../../../lib/format'
+import { counted } from '../../../lib/format'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { StockFilters } from './-components/stock-filters'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 const LIST = 'report-stock'
 /** Items count from 1. */
@@ -65,7 +65,7 @@ export const Route = createFileRoute('/_app/reports/stock')({
     deferQuery(queryClient, allCategoriesQuery)
     await loadQuery(queryClient, reportQueryOptions)
   },
-  head: () => ({ meta: [{ title: pageTitle(t('Xuất nhập tồn')) }] }),
+  head: () => ({ meta: [{ title: pageTitle(m.stock_movements()) }] }),
   pendingComponent: () => <ListSkeleton />,
   component: StockReportPage,
 })
@@ -82,36 +82,40 @@ function StockReportPage() {
   const columns: Array<ListColumn<StockRow, StockSortKey>> = [
     {
       id: 'name',
-      header: by === 'item' ? t('Sản phẩm // one') : t('Địa điểm // one'),
+      header: by === 'item' ? m.product() : m.location(),
       sortKey: 'name',
       className: 'min-w-40',
       value:
         by === 'item'
           ? {
-              [t('Sản phẩm // one')]: ({ name }) => name,
-              [t('Phân loại')]: ({ variant }) => ownVariant(variant),
+              [m.product()]: ({ name }) => name,
+              [m.option_values()]: ({ variant }) => ownVariant(variant),
               SKU: ({ sku }) => sku,
             }
           : ({ name }) => name,
       cell: (row) => <StockName row={row} by={by} />,
     },
-    sortedCount('opening', t('Tồn đầu kỳ'), ({ opening }) => opening),
-    sortedCount('in', t('Nhập'), (row) => row.in),
-    sortedCount('out', t('Xuất'), ({ out }) => out),
-    sortedCount('closing', t('Tồn cuối kỳ'), ({ closing }) => closing, { phone: 'aside' }),
+    sortedCount('opening', m.reports_opening_stock(), ({ opening }) => opening),
+    sortedCount('in', m.reports_in(), (row) => row.in),
+    sortedCount('out', m.reports_out(), ({ out }) => out),
+    sortedCount('closing', m.reports_closing_stock(), ({ closing }) => closing, { phone: 'aside' }),
     // Why it came and went, for those who ask.
-    sortedCount('received', t('Mua vào'), ({ received }) => received, { startsHidden: true }),
-    sortedCount('returned', t('Khách trả'), ({ returned }) => returned, { startsHidden: true }),
-    sortedCount('shipped', t('Giao khách'), ({ shipped }) => shipped, { startsHidden: true }),
-    sortedCount('transferred', t('Chuyển kho'), ({ transferred }) => transferred, {
+    sortedCount('received', m.reports_bought(), ({ received }) => received, { startsHidden: true }),
+    sortedCount('returned', m.reports_returned(), ({ returned }) => returned, {
       startsHidden: true,
     }),
-    sortedCount('adjusted', t('Điều chỉnh'), ({ adjusted }) => adjusted, { startsHidden: true }),
+    sortedCount('shipped', m.reports_shipped(), ({ shipped }) => shipped, { startsHidden: true }),
+    sortedCount('transferred', m.transfers(), ({ transferred }) => transferred, {
+      startsHidden: true,
+    }),
+    sortedCount('adjusted', m.reports_adjusted(), ({ adjusted }) => adjusted, {
+      startsHidden: true,
+    }),
     ...(can('costs.view')
       ? [
           moneyColumn<StockRow, StockSortKey>(
             'value',
-            t('Giá trị cuối kỳ'),
+            m.reports_closing_value(),
             // Not known is not the same as worth nothing.
             ({ id, value, unknownCost }) =>
               by === 'item' && id !== TOTAL && unknownCost ? null : value,
@@ -124,14 +128,14 @@ function StockReportPage() {
   return (
     <div className="space-y-page">
       <PageHeader
-        title={t('Xuất nhập tồn')}
+        title={m.stock_movements()}
         description={daysText(report.from, report.to)}
         actions={
           canExport && (
             <ExportButton
               list={LIST}
               columns={columns}
-              name={t('xuat-nhap-ton')}
+              name={m.filename_stock_movements()}
               rows={stockReport.export}
             />
           )
@@ -146,7 +150,7 @@ function StockReportPage() {
               selected={by === 'item'}
               resetScroll={false}
             >
-              {t('Sản phẩm // one')}
+              {m.product()}
             </ViewLink>
             <ViewLink
               to="."
@@ -154,7 +158,7 @@ function StockReportPage() {
               selected={by === 'location'}
               resetScroll={false}
             >
-              {t('Địa điểm // one')}
+              {m.location()}
             </ViewLink>
           </ReportTabs>
         )}
@@ -168,28 +172,20 @@ function StockReportPage() {
       <ListResults
         list={LIST}
         data={report}
-        caption={t('Xuất nhập tồn')}
-        noun={by === 'item' ? t('mặt hàng // noun') : t('địa điểm // noun')}
+        caption={m.stock_movements()}
+        noun={by === 'item' ? m.noun_item : m.noun_location}
         columns={columns}
         sort={{ sort, dir }}
         summary={{ ...totals, id: TOTAL, name: '', variant: null, sku: null }}
         empty={
-          <EmptyState
-            title={t('Không có hàng nào')}
-            description={t(
-              'Không có mặt hàng nào còn tồn hay ra vào kho trong thời gian này với bộ lọc đang chọn.',
-            )}
-          />
+          <EmptyState title={m.reports_no_items()} description={m.reports_no_item_was_in_stock()} />
         }
       />
       <p className="max-w-prose text-sm text-muted-foreground">
-        {t(
-          'Tồn là hàng đang nằm trong kho, kể cả hàng chờ giao và hàng để riêng. Hàng đang trên đường giữa hai địa điểm không thuộc bên nào cho đến khi nhận. Bật thêm cột Mua vào, Khách trả, Giao khách, Chuyển kho và Điều chỉnh để xem vì sao hàng ra vào.',
-        )}
-        {totals.value !== null &&
-          ` ${t('Giá trị tính theo giá vốn vào cuối kỳ. Khi nhận hàng từ đơn nhập, giá vốn được tính lại theo bình quân.')}`}
+        {m.reports_stock_is_whats_physically_there()}
+        {totals.value !== null && ` ${m.reports_value_uses_cost_at_end()}`}
         {Boolean(totals.unknownCost) &&
-          ` ${t('{count} mặt hàng chưa có giá vốn nên không nằm trong giá trị.', { count: formatCount(totals.unknownCost ?? 0) })}`}
+          ` ${m.reports_items_have_no_cost({ count: counted(totals.unknownCost ?? 0) })}`}
       </p>
     </div>
   )
@@ -198,7 +194,7 @@ function StockReportPage() {
 /** Opens the history of an item, or the items of a location. */
 function StockName({ row, by }: { row: StockRow; by: 'item' | 'location' }) {
   const shown = Route.useSearch()
-  if (row.id === TOTAL) return t('Tổng cộng')
+  if (row.id === TOTAL) return m.total()
   if (by === 'location') {
     return (
       <RowLink to="/reports/stock" search={{ ...shown, by: 'item', locationId: row.id, page: 1 }}>

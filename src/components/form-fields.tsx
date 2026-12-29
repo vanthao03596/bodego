@@ -19,7 +19,7 @@ import type { Control, FieldPath, FieldPathByValue, FieldValues } from 'react-ho
 
 import { cn, errorMessage } from '../lib/utils'
 import { Input } from './input'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 export interface FieldProps {
   label: string
@@ -330,7 +330,7 @@ export const ErrorText = ({ children }: { children: string | undefined }) =>
 export function FormError({ error, className }: { error: unknown; className?: string }) {
   return (
     <p role="alert" className={cn('text-sm text-danger', className)}>
-      {t('Không lưu được: {error}', { error: errorMessage(error) })}
+      {m.couldnt_save({ error: errorMessage(error) })}
     </p>
   )
 }

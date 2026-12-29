@@ -9,12 +9,12 @@ import {
 import { formatCount, formatDate } from '../../../../lib/format'
 import type { DiscountRow, DiscountSortKey } from '../../../../features/discounts/model'
 import type { ListColumn } from '../../../../components/list'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<DiscountRow, DiscountSortKey>> = [
   {
     id: 'title',
-    header: t('Tên'),
+    header: m.name(),
     sortKey: 'title',
     value: ({ title }) => title,
     cell: (discount) => (
@@ -26,7 +26,7 @@ export const columns: Array<ListColumn<DiscountRow, DiscountSortKey>> = [
   {
     id: 'status',
     phone: 'aside',
-    header: t('Trạng thái'),
+    header: m.status(),
     value: ({ status }) => discountStatusLabels[status],
     cell: ({ status }) => (
       <Badge tone={discountStatusTones[status]}>{discountStatusLabels[status]}</Badge>
@@ -35,39 +35,36 @@ export const columns: Array<ListColumn<DiscountRow, DiscountSortKey>> = [
   {
     id: 'value',
     phone: 'plain',
-    header: t('Mức giảm'),
+    header: m.amount_off(),
     value: describeDiscount,
     cell: describeDiscount,
   },
   {
     id: 'method',
     phone: 'plain',
-    header: t('Cách áp dụng'),
+    header: m.how_its_applied(),
     value: ({ method }) => discountMethodLabels[method],
     cell: ({ method }) => discountMethodLabels[method],
   },
   {
     id: 'startsAt',
     phone: 'plain',
-    header: t('Thời gian // of a discount'),
+    header: m.discounts_dates(),
     sortKey: 'startsAt',
     sortFirst: 'desc',
     className: 'whitespace-nowrap text-muted-foreground',
     value: {
-      [t('Bắt đầu')]: ({ startsAt }) => new Date(startsAt),
-      [t('Kết thúc')]: ({ endsAt }) => endsAt && new Date(endsAt),
+      [m.start()]: ({ startsAt }) => new Date(startsAt),
+      [m.end()]: ({ endsAt }) => endsAt && new Date(endsAt),
     },
     cell: ({ startsAt, endsAt }) =>
       endsAt
-        ? t('{from} đến {to}', {
-            from: formatDate(startsAt),
-            to: formatDate(endsAt),
-          })
-        : t('Từ {date}', { date: formatDate(startsAt) }),
+        ? m.from_to({ from: formatDate(startsAt), to: formatDate(endsAt) })
+        : m.discounts_from_date({ date: formatDate(startsAt) }),
   },
   {
     id: 'usedCount',
-    header: t('Đã dùng'),
+    header: m.discounts_used(),
     sortKey: 'usedCount',
     sortFirst: 'desc',
     align: 'right',

@@ -5,14 +5,14 @@ import { TextareaField } from '../../components/form-fields'
 import type { AddressForm } from './model'
 import { parseAddress } from './vietnam'
 import type { ParsedAddress, Units } from './vietnam'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 const labels: Record<ParsedAddress['missing'][number], string> = {
-  name: t('tên'),
-  phone: t('số điện thoại'),
-  address1: t('số nhà, đường'),
-  ward: t('phường, xã'),
-  city: t('tỉnh, thành phố'),
+  name: m.customers_name(),
+  phone: m.customers_phone_number(),
+  address1: m.customers_street_address(),
+  ward: m.customers_ward_inline(),
+  city: m.customers_province_or_city_inline(),
 }
 
 /** Fills in an address from the message a customer sent. */
@@ -29,17 +29,17 @@ export function PasteDialog({
   const { address, missing } = parseAddress(units, text)
   const empty = !text.trim()
   const rows = [
-    [t('Người nhận'), [address.last_name, address.first_name].filter(Boolean).join(' ')],
-    [t('Số điện thoại'), address.phone],
-    [t('Địa chỉ'), address.address1],
-    [t('Phường, xã'), address.ward],
-    [t('Tỉnh, thành phố'), address.city],
+    [m.recipient(), [address.last_name, address.first_name].filter(Boolean).join(' ')],
+    [m.phone_number(), address.phone],
+    [m.address(), address.address1],
+    [m.customers_ward(), address.ward],
+    [m.customers_province_or_city(), address.city],
   ]
 
   return (
     <FormDialog
-      title={t('Dán từ tin nhắn')}
-      submitLabel={t('Điền địa chỉ')}
+      title={m.customers_paste_from_message()}
+      submitLabel={m.customers_fill_in_address()}
       wide
       pending={false}
       error={null}
@@ -51,8 +51,8 @@ export function PasteDialog({
       onClose={onClose}
     >
       <TextareaField
-        label={t('Tin nhắn của khách')}
-        placeholder={t('Nguyễn Thị Lan 0901234567, 12 Lê Lợi, phường Sài Gòn, TP.HCM')}
+        label={m.customers_message_from_customer()}
+        placeholder={m.customers_paste_example()}
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
@@ -68,9 +68,7 @@ export function PasteDialog({
           </dl>
           {missing.length > 0 && (
             <p className="text-warning">
-              {t('Chưa nhận ra {parts}. Bạn có thể điền tay sau.', {
-                parts: missing.map((key) => labels[key]).join('; '),
-              })}
+              {m.customers_not_recognized({ parts: missing.map((key) => labels[key]).join('; ') })}
             </p>
           )}
         </div>

@@ -9,15 +9,15 @@ import { formatCount, formatDayLong, fromLocalInput } from '../../../../lib/form
 import type { TransferRow, TransferSortKey } from '../../../../features/transfers/model'
 import { createdColumn } from '../../../../components/list'
 import type { ListColumn } from '../../../../components/list'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export const columns: Array<ListColumn<TransferRow, TransferSortKey>> = [
   {
     id: 'id',
-    header: t('Phiếu chuyển'),
+    header: m.transfers_transfer(),
     value: {
-      [t('Phiếu chuyển')]: ({ id }) => `#${id}`,
-      [t('Mã tham chiếu')]: ({ reference }) => reference,
+      [m.transfers_transfer()]: ({ id }) => `#${id}`,
+      [m.reference()]: ({ reference }) => reference,
     },
     cell: ({ id, reference }) => (
       <>
@@ -30,15 +30,15 @@ export const columns: Array<ListColumn<TransferRow, TransferSortKey>> = [
   },
   {
     id: 'from',
-    header: t('Từ'),
+    header: m.transfers_from(),
     value: originOf,
     cell: originOf,
   },
-  { id: 'to', header: t('Đến'), value: ({ to }) => to, cell: ({ to }) => to },
+  { id: 'to', header: m.transfers_to(), value: ({ to }) => to, cell: ({ to }) => to },
   {
     id: 'status',
     phone: 'aside',
-    header: t('Trạng thái'),
+    header: m.status(),
     value: ({ status }) => transferStatusLabels[status],
     cell: ({ status }) => (
       <Badge tone={transferStatusTones[status]}>{transferStatusLabels[status]}</Badge>
@@ -46,21 +46,21 @@ export const columns: Array<ListColumn<TransferRow, TransferSortKey>> = [
   },
   {
     id: 'received',
-    header: t('Đã nhận'),
+    header: m.received(),
     align: 'right',
     value: {
-      [t('Đã nhận')]: ({ received }) => received,
-      [t('Đã gửi')]: ({ quantity }) => quantity,
+      [m.received()]: ({ received }) => received,
+      [m.transfers_sent()]: ({ quantity }) => quantity,
     },
     cell: ({ received, quantity }) => `${formatCount(received)}/${formatCount(quantity)}`,
   },
   {
     id: 'expectedOn',
-    header: t('Dự kiến'),
+    header: m.expected(),
     sortKey: 'expectedOn',
     className: 'whitespace-nowrap',
     value: ({ expectedOn }) => expectedOn && fromLocalInput(expectedOn),
     cell: ({ expectedOn }) => expectedOn && formatDayLong(expectedOn),
   },
-  createdColumn(t('Ngày tạo')),
+  createdColumn(m.created()),
 ]

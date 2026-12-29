@@ -6,7 +6,7 @@ import { ListSkeleton } from '../../../components/ui'
 import { activityResource } from '../../../features/activity/api'
 import { loadQuery } from '../../../lib/route-loading'
 import { columns } from './-components/columns'
-import { t } from '../../../lib/text'
+import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/activity/')({
   loaderDeps: ({ search }) => search,
@@ -26,8 +26,8 @@ function ActivityResults() {
     <ListResults
       list="activity"
       data={data}
-      caption={t('Nhật ký')}
-      noun={t('việc // noun')}
+      caption={m.activity_log()}
+      noun={m.noun_action}
       columns={columns}
       sort={{ sort, dir }}
     />

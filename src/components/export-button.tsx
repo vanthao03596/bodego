@@ -4,7 +4,7 @@ import { useSearch } from '@tanstack/react-router'
 import type { Page, QueryParams } from '../lib/api/types'
 import { useCan } from '../lib/auth/auth'
 import { download } from '../lib/download'
-import { formatCount, today } from '../lib/format'
+import { counted, today } from '../lib/format'
 import { useColumns, viewSearch } from '../lib/list-settings'
 import { useIsPhone } from '../lib/use-is-phone'
 import { errorMessage } from '../lib/utils'
@@ -13,7 +13,7 @@ import { DownloadIcon } from './icons'
 import type { ListColumn } from './list'
 import { toast } from './toaster'
 import { BusyLabel } from './ui'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 /** For who may export, but not on a phone, which has no room for the button and little use. */
 export function useCanExport() {
@@ -53,20 +53,15 @@ export function ExportButton<TRow>({ list, columns, name, rows }: ExportButtonPr
     },
     onSuccess: ({ items: saved, total }) => {
       if (total > saved.length) {
-        toast.error(
-          t('File chỉ có {count} dòng đầu trong {total} dòng. Hãy lọc bớt rồi xuất từng phần.', {
-            count: formatCount(saved.length),
-            total: formatCount(total),
-          }),
-        )
-      } else toast.success(t('Đã xuất {count} dòng.', { count: formatCount(saved.length) }))
+        toast.error(m.file_only_has_first({ count: counted(saved.length), total: counted(total) }))
+      } else toast.success(m.exported_rows({ count: counted(saved.length) }))
     },
     onError: (error) => toast.error(errorMessage(error)),
   })
   return (
     <Button disabled={save.isPending} onClick={() => save.mutate()}>
       <DownloadIcon />
-      <BusyLabel busy={save.isPending}>{t('Xuất file')}</BusyLabel>
+      <BusyLabel busy={save.isPending}>{m.export()}</BusyLabel>
     </Button>
   )
 }

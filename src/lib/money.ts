@@ -1,9 +1,9 @@
 import { z } from 'zod'
 
-import { formatCount, wholeDigits } from './format'
+import { counted, wholeDigits } from './format'
 import { moneyWriter, shopRegion } from './region'
 import type { Region } from './region'
-import { t } from './text'
+import { m } from './text'
 
 /*
  * The API sends every amount as a whole number of the currency's smallest unit: 150000 is 150.000 ₫
@@ -43,7 +43,7 @@ function bareAmount(text: string) {
   const names = [
     numbers.symbol,
     region.currency,
-    ...(region.currency === 'VND' ? [t('vnđ'), t('đ')] : []),
+    ...(region.currency === 'VND' ? [m.vn(), m.dong_sign()] : []),
   ]
   const bare = text.trim()
   const small = bare.toLowerCase()
@@ -85,9 +85,7 @@ export function tidyMoney(text: string) {
 
 /** What to say about a text that is no amount. */
 export const amountProblem = () =>
-  moneyDigits() === 0
-    ? t('Nhập số tiền.')
-    : t('Nhập số tiền, ví dụ {example}.', { example: moneyText(123_450) })
+  moneyDigits() === 0 ? m.enter_amount() : m.enter_amount_such_as({ example: moneyText(123_450) })
 
 /** Form text to a number: null when empty, NaN never gets through. */
 export const optionalMoney = z.string().transform((text, context) => {
@@ -109,7 +107,7 @@ export const optionalWhole = (min = 1) =>
     if (text.trim() === '') return null
     const value = Number(text)
     if (!Number.isInteger(value) || value < min || value > 1_000_000_000) {
-      context.addIssue({ code: 'custom', message: t('Nhập số nguyên từ {min} trở lên.', { min }) })
+      context.addIssue({ code: 'custom', message: m.enter_whole_number_or_more({ min }) })
     }
     return value
   })
@@ -119,10 +117,10 @@ export const wholeField = (min: number, max: number, message?: string) =>
   z.string().transform((text, context) => {
     const value = Number(text)
     if (!Number.isInteger(value) || value < min || value > max) {
-      const range = { min, max: formatCount(max) }
+      const range = { min, max: counted(max) }
       context.addIssue({
         code: 'custom',
-        message: message ?? t('Nhập từ {min} đến {max}.', range),
+        message: message ?? m.enter_from_to(range),
       })
     }
     return value

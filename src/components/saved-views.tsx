@@ -21,7 +21,7 @@ import { TextField } from './form-fields'
 import { MoreIcon } from './icons'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from './menu'
 import { toast } from './toaster'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
 
 /** Beside the filters: saves them as a tab, or into the open one if that is the person's own. */
 export function SaveView({ list, filtered }: { list: string; filtered: boolean }) {
@@ -43,19 +43,18 @@ export function SaveView({ list, filtered }: { list: string; filtered: boolean }
             update.mutate(
               { search: viewSearch(search) },
               {
-                onSuccess: () =>
-                  toast.success(t('Đã lưu thay đổi vào tab {name}.', { name: open.name })),
+                onSuccess: () => toast.success(m.saved_changes_to_tab({ name: open.name })),
                 onError: (error) => toast.error(errorMessage(error)),
               },
             )
           }
         >
-          {t('Lưu thay đổi')}
+          {m.save_changes()}
         </Button>
       )}
       {changed && (
         <Button variant="ghost" onClick={() => setNaming(true)}>
-          {open ? t('Lưu thành tab mới') : t('Lưu thành tab')}
+          {open ? m.save_as_new_tab() : m.save_as_tab()}
         </Button>
       )}
       {naming && <NewViewDialog list={list} search={search} onClose={() => setNaming(false)} />}
@@ -64,7 +63,7 @@ export function SaveView({ list, filtered }: { list: string; filtered: boolean }
 }
 
 const nameSchema = z.object({
-  name: z.string().trim().min(1, t('Nhập tên tab.')).max(40, t('Tên tab dài tối đa 40 ký tự.')),
+  name: z.string().trim().min(1, m.enter_name_for_tab()).max(40, m.tabs_name_can_have_up()),
 })
 
 function NewViewDialog({
@@ -80,8 +79,8 @@ function NewViewDialog({
   const create = useMutation(createView())
   return (
     <NameDialog
-      title={t('Lưu bộ lọc thành tab')}
-      hint={t('Chỉ bạn thấy tab này, trên mọi thiết bị bạn đăng nhập.')}
+      title={m.save_filters_as_tab()}
+      hint={m.only_you_see_this_tab()}
       name=""
       pending={create.isPending}
       error={create.error}
@@ -91,7 +90,7 @@ function NewViewDialog({
           {
             onSuccess: (view) => {
               onClose()
-              toast.success(t('Đã lưu tab {name}.', { name: view.name }))
+              toast.success(m.saved_tab({ name: view.name }))
               void navigate({
                 to: '.',
                 search: (prev) => ({ ...prev, view: view.id }),
@@ -111,13 +110,11 @@ function RenameDialog({ view, onClose }: { view: SavedView; onClose: () => void 
   const update = useMutation(updateView(view.id))
   return (
     <NameDialog
-      title={t('Đổi tên tab')}
+      title={m.rename_tab()}
       name={view.name}
       pending={update.isPending}
       error={update.error}
-      onSave={(name) =>
-        update.mutate({ name }, closeWith(onClose, t('Đã đổi tên tab thành {name}.', { name })))
-      }
+      onSave={(name) => update.mutate({ name }, closeWith(onClose, m.renamed_tab_to({ name })))}
       onClose={onClose}
     />
   )
@@ -147,7 +144,7 @@ function NameDialog({ title, hint, name, pending, error, onSave, onClose }: Name
   return (
     <FormDialog
       title={title}
-      submitLabel={t('Lưu')}
+      submitLabel={m.save()}
       pending={pending}
       error={error}
       disabled={!isDirty}
@@ -155,7 +152,7 @@ function NameDialog({ title, hint, name, pending, error, onSave, onClose }: Name
       onClose={onClose}
     >
       <TextField
-        label={t('Tên tab')}
+        label={m.tab_name()}
         hint={hint}
         autoComplete="off"
         error={errors.name?.message}
@@ -172,19 +169,15 @@ export function ViewMenu({ view }: { view: SavedView }) {
   return (
     <>
       <Menu>
-        <MenuTrigger
-          variant="ghost"
-          size="sm"
-          aria-label={t('Tùy chọn của tab {name}', { name: view.name })}
-        >
+        <MenuTrigger variant="ghost" size="sm" aria-label={m.options_of_tab({ name: view.name })}>
           <MoreIcon />
         </MenuTrigger>
         <MenuContent>
           <MenuItem value="rename" onSelect={() => setDialog('rename')}>
-            {t('Đổi tên')}
+            {m.rename()}
           </MenuItem>
           <MenuItem value="delete" onSelect={() => setDialog('delete')}>
-            {t('Xóa tab')}
+            {m.delete_tab()}
           </MenuItem>
         </MenuContent>
       </Menu>
@@ -199,9 +192,9 @@ function DeleteDialog({ view, onClose }: { view: SavedView; onClose: () => void 
   const remove = useMutation(deleteView(view.id))
   return (
     <ConfirmDialog
-      title={t('Xóa tab {name}?', { name: view.name })}
-      description={t('Chỉ tab bị xóa. Dữ liệu trong danh sách vẫn còn.')}
-      confirmLabel={t('Xóa tab')}
+      title={m.delete_tab_name({ name: view.name })}
+      description={m.only_tab_is_deleted()}
+      confirmLabel={m.delete_tab()}
       pending={remove.isPending}
       error={remove.error ? errorMessage(remove.error) : undefined}
       onCancel={onClose}
@@ -209,7 +202,7 @@ function DeleteDialog({ view, onClose }: { view: SavedView; onClose: () => void 
         // This tab, and this dialog with it, is gone before `mutate`'s own callbacks would run.
         void remove.mutateAsync().then(
           () => {
-            toast.success(t('Đã xóa tab {name}.', { name: view.name }))
+            toast.success(m.deleted_tab({ name: view.name }))
             return navigate({
               to: '.',
               search: ({ sort, dir, pageSize }) => ({ sort, dir, pageSize }),

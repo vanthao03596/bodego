@@ -2,9 +2,10 @@ import { Link } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
 
 import type { DashboardSummary, DashboardTodo, Rate } from '../../../../features/dashboard/model'
-import { formatCount, formatShare } from '../../../../lib/format'
+import { counted, formatShare } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
+import type { Noun } from '../../../../lib/text'
 
 const share = ({ count, of }: Rate, period: 'current' | 'previous') =>
   of[period] === 0 ? null : count[period] / of[period]
@@ -22,29 +23,29 @@ export function Attention({ summary, stock, refusedLink }: AttentionProps) {
   return (
     <ul className="divide-y divide-divider px-card pt-1 pb-2 text-sm">
       <RateRow
-        label={t('Khách không nhận hàng')}
+        label={m.refused_by_customer()}
         rate={refused}
-        noun={t('đơn đã giao tới // noun')}
+        noun={m.noun_order_brought_to_customer}
         link={refusedLink}
       />
       <RateRow
-        label={t('Khách trả hoặc đổi hàng')}
+        label={m.dashboard_returns_and_exchanges()}
         rate={returned}
-        noun={t('đơn đã nhận // noun')}
+        noun={m.noun_delivered_order}
         more={
           exchanged.count.current > 0 &&
-          t(', {count} đơn là đổi hàng', { count: formatCount(exchanged.count.current) })
+          m.dashboard_of_them_exchanged({ count: counted(exchanged.count.current) })
         }
       />
       {stock && (
         <Row
-          label={t('60 ngày không ai mua')}
+          label={m.not_sold_for_60_days()}
           hint={
             stock.idleValue === null || stock.idle === 0
-              ? t('Hàng còn trong kho')
-              : t('Vốn còn trong kho: {amount}', { amount: formatMoney(stock.idleValue) })
+              ? m.dashboard_items_in_stock()
+              : m.dashboard_cost_of_whats_in_stock({ amount: formatMoney(stock.idleValue) })
           }
-          value={t('{count} biến thể', { count: formatCount(stock.idle) })}
+          value={m.dashboard_variants({ count: counted(stock.idle) })}
           link={{ to: '/inventory', search: { idle: 'true' } }}
         />
       )}
@@ -58,7 +59,7 @@ function RateRow({
   noun,
   more,
   link,
-}: Pick<RowProps, 'label' | 'link'> & { rate: Rate; noun: string; more?: string | false }) {
+}: Pick<RowProps, 'label' | 'link'> & { rate: Rate; noun: Noun; more?: string | false }) {
   const now = share(rate, 'current')
   const before = share(rate, 'previous')
   return (
@@ -66,15 +67,17 @@ function RateRow({
       label={label}
       hint={
         now === null
-          ? t('Chưa có {noun}', { noun })
-          : t('{count} trong {total} {noun}', {
-              count: formatCount(rate.count.current),
-              total: formatCount(rate.of.current),
-              noun,
+          ? m.dashboard_no_noun_yet({ noun: noun({ count: 2 }) })
+          : m.dashboard_count_of_total({
+              count: counted(rate.count.current),
+              total: counted(rate.of.current),
+              noun: noun({ count: rate.of.current }),
             }) + (more || '')
       }
       value={now === null ? '–' : formatShare(now)}
-      before={before === null ? undefined : t('trước đó {share}', { share: formatShare(before) })}
+      before={
+        before === null ? undefined : m.dashboard_share_before({ share: formatShare(before) })
+      }
       link={link}
     />
   )

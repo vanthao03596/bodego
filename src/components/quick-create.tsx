@@ -2,12 +2,13 @@ import { ComboboxCreate } from '@ui-sdk/react/combobox'
 import type { ReactNode } from 'react'
 
 import { PlusIcon } from './icons'
-import { t } from '../lib/text'
+import { m } from '../lib/text'
+import type { Noun } from '../lib/text'
 
 /** Lets a picker make the record that a search didn't find, in a dialog over the page. */
 export interface QuickCreate<T> {
   /** What one of these is called, e.g. "danh mục". */
-  noun: string
+  noun: Noun
   dialog: (props: QuickCreateDialogProps<T>) => ReactNode
 }
 
@@ -27,13 +28,7 @@ export function CreateDialog<T>({
 }
 
 /** The option of a picker that opens the dialog. */
-export function CreateOption({
-  noun,
-  onCreate,
-}: {
-  noun: string
-  onCreate: (text: string) => void
-}) {
+export function CreateOption({ noun, onCreate }: { noun: Noun; onCreate: (text: string) => void }) {
   return (
     <ComboboxCreate
       // Without braces it would return, and a promise would keep the list open.
@@ -45,7 +40,7 @@ export function CreateOption({
         <>
           <PlusIcon />
           <span className="min-w-0 truncate">
-            {t('Tạo {noun} “{query}”', { noun, query: query.trim() })}
+            {m.create_noun({ noun: noun({ count: 1 }), query: query.trim() })}
           </span>
         </>
       )}

@@ -11,7 +11,7 @@ import { usersResource } from '../../../../features/users/api'
 import { RoleBadge, UserStatusBadge } from '../../../../features/users/badges'
 import { loadQuery } from '../../../../lib/route-loading'
 import { idParam } from '../../../../lib/routing'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 /*
  * `users_` (trailing underscore) un-nests this route from the list layout: the
@@ -35,9 +35,9 @@ export const Route = createFileRoute('/_app/users_/$userId')({
       {
         title: pageTitle(
           match.status === 'notFound'
-            ? t('Không tìm thấy nhân viên')
-            : (match.status === 'success' && loaderData?.name) || t('Nhân viên // one'),
-          t('Nhân viên'),
+            ? m.users_staff_member_not_found()
+            : (match.status === 'success' && loaderData?.name) || m.staff_member(),
+          m.staff(),
         ),
       },
     ],
@@ -45,9 +45,9 @@ export const Route = createFileRoute('/_app/users_/$userId')({
   pendingComponent: UserPending,
   notFoundComponent: () => (
     <NotFoundPanel
-      title={t('Không tìm thấy nhân viên')}
-      description={t('Không có nhân viên nào với mã này. Có thể đã bị xóa.')}
-      action={<ButtonLink to="/users">{t('Tất cả nhân viên')}</ButtonLink>}
+      title={m.users_staff_member_not_found()}
+      description={m.users_theres_no_staff_member()}
+      action={<ButtonLink to="/users">{m.users_all_staff()}</ButtonLink>}
     />
   ),
   component: UserLayout,
@@ -61,7 +61,7 @@ function UserLayout() {
   return (
     <div className="max-w-2xl space-y-page">
       <div className="space-y-4">
-        <BackButton fallback={<BackLink to="/users">{t('Tất cả nhân viên')}</BackLink>} />
+        <BackButton fallback={<BackLink to="/users">{m.users_all_staff()}</BackLink>} />
 
         <div className="flex flex-wrap items-center gap-4">
           <Avatar name={user.name} size="lg" />
@@ -75,7 +75,7 @@ function UserLayout() {
             <DeleteButton
               needs="admin"
               name={user.name}
-              description={t('Người này mất quyền truy cập ngay. Không thể hoàn tác thao tác này.')}
+              description={m.users_they_lose_access_right_away()}
               mutation={usersResource.mutations.remove(user.id)}
               queryKey={userQueryOptions.queryKey}
               leave={() => navigate({ to: '/users', ignoreBlocker: true })}
@@ -85,12 +85,12 @@ function UserLayout() {
       </div>
 
       {/* Each tab is a nested route, so the active tab is part of the URL too. */}
-      <Tabs label={t('Các mục')}>
+      <Tabs label={m.users_sections()}>
         <TabLink to="/users/$userId" params={{ userId: user.id }} activeOptions={{ exact: true }}>
-          {t('Tổng quan')}
+          {m.overview()}
         </TabLink>
         <TabLink to="/users/$userId/edit" params={{ userId: user.id }}>
-          {t('Sửa')}
+          {m.edit()}
         </TabLink>
       </Tabs>
 
@@ -101,7 +101,7 @@ function UserLayout() {
 
 function UserPending() {
   return (
-    <div className="max-w-2xl space-y-page" role="status" aria-label={t('Đang tải')}>
+    <div className="max-w-2xl space-y-page" role="status" aria-label={m.loading()}>
       <Skeleton className="h-control-sm w-20" />
       <div className="flex items-center gap-4">
         <Skeleton className="size-14 rounded-full" />

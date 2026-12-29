@@ -8,7 +8,7 @@ import { formatCountry, formatCurrency, lowerFirst } from '../../lib/format'
 import { loadPhoneNumbers } from '../../lib/phone'
 import { applyRegion, dateFormats, timeFormats } from '../../lib/region'
 import type { DateFormat, Region, TimeFormat } from '../../lib/region'
-import { language as own, languages, t } from '../../lib/text'
+import { language as own, languages, m } from '../../lib/text'
 import type { Language } from '../../lib/text'
 
 /** What the form asks for. */
@@ -79,8 +79,8 @@ export const currencyOptions = (countries: ReadonlyArray<Country>) =>
     .sort(byLabel)
 
 export const languageLabels: Record<Language, string> = {
-  vi: t('Tiếng Việt'),
-  en: t('Tiếng Anh'),
+  vi: m.vietnamese(),
+  en: m.regional_english(),
 }
 export const languageOptions = languages.map((value) => ({ value, label: languageLabels[value] }))
 /** Inside a sentence: "tiếng Anh", but "English". */
@@ -95,7 +95,7 @@ export const dateFormatLabels: Record<DateFormat, string> = {
 }
 export const timeFormatLabels: Record<TimeFormat, string> = {
   '24h': '14:30',
-  '12h': `2:30 ${t('CH')}`,
+  '12h': `2:30 ${m.pm()}`,
 }
 
 /** A city or two for every time that a clock can show, by names that everyone's software knows. */
@@ -106,18 +106,18 @@ const zones: Record<string, string> = {
   'America/Phoenix': 'Arizona',
   'America/Denver': 'Denver',
   'America/Chicago': 'Chicago, Houston, Dallas',
-  'America/Mexico_City': t('Thành phố Mexico'),
+  'America/Mexico_City': m.regional_mexico_city(),
   'America/New_York': 'New York, Washington, Toronto',
   'America/Halifax': 'Halifax',
   'America/St_Johns': 'Newfoundland',
-  'America/Sao_Paulo': t('São Paulo, Rio de Janeiro'),
+  'America/Sao_Paulo': m.regional_sao_paulo_rio_de_janeiro(),
   'Atlantic/Azores': 'Azores',
-  UTC: t('Giờ quốc tế (UTC)'),
+  UTC: m.regional_universal_time_utc(),
   'Europe/London': 'London, Dublin',
-  'Europe/Paris': t('Paris, Berlin, Praha, Warszawa'),
+  'Europe/Paris': m.regional_paris_berlin_prague_warsaw(),
   'Europe/Athens': 'Athens, Helsinki, Kyiv',
   'Africa/Cairo': 'Cairo',
-  'Europe/Moscow': t('Moskva, Istanbul'),
+  'Europe/Moscow': m.regional_moscow_istanbul(),
   'Asia/Tehran': 'Tehran',
   'Asia/Dubai': 'Dubai, Abu Dhabi',
   'Asia/Kabul': 'Kabul',
@@ -126,12 +126,12 @@ const zones: Record<string, string> = {
   'Asia/Kathmandu': 'Kathmandu',
   'Asia/Dhaka': 'Dhaka',
   'Asia/Yangon': 'Yangon',
-  'Asia/Ho_Chi_Minh': t('Hà Nội, TP. Hồ Chí Minh'),
-  'Asia/Bangkok': t('Bangkok, Phnom Penh, Viêng Chăn'),
+  'Asia/Ho_Chi_Minh': m.regional_hanoi_ho_chi_minh_city(),
+  'Asia/Bangkok': m.regional_bangkok_phnom_penh_vientiane(),
   'Asia/Jakarta': 'Jakarta',
   'Asia/Singapore': 'Singapore, Kuala Lumpur, Manila',
-  'Asia/Shanghai': t('Bắc Kinh, Thượng Hải, Hồng Kông'),
-  'Asia/Taipei': t('Đài Bắc'),
+  'Asia/Shanghai': m.regional_beijing_shanghai_hong_kong(),
+  'Asia/Taipei': m.regional_taipei(),
   'Australia/Perth': 'Perth',
   'Asia/Seoul': 'Seoul',
   'Asia/Tokyo': 'Tokyo, Osaka',
@@ -139,7 +139,7 @@ const zones: Record<string, string> = {
   'Australia/Adelaide': 'Adelaide',
   'Australia/Brisbane': 'Brisbane',
   'Australia/Sydney': 'Sydney, Melbourne',
-  'Pacific/Noumea': t('Nouméa'),
+  'Pacific/Noumea': m.regional_noumea(),
   'Pacific/Auckland': 'Auckland',
   'Pacific/Apia': 'Apia',
 }

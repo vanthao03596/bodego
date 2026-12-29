@@ -6,7 +6,7 @@ import { percentText, rateOf } from '../../lib/numbers'
 import { applyRegion } from '../../lib/region'
 import { regionQuery } from '../regional/api'
 import type { Country } from '../regional/api'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 const taxSettingsSchema = z.object({
   /** What customers and staff read, such as VAT. */
@@ -43,18 +43,18 @@ export const taxFormSchema = z
     if (mode === 'none') return
     const wrong = (path: Array<string | number>, message: string) =>
       context.addIssue({ code: 'custom', path, message })
-    if (taxName === '') wrong(['taxName'], t('Nhập tên thuế.'))
-    if (taxName.length > 30) wrong(['taxName'], t('Nhập tối đa 30 ký tự.'))
+    if (taxName === '') wrong(['taxName'], m.taxes_enter_name_of_tax())
+    if (taxName.length > 30) wrong(['taxName'], m.enter_up_to_30_characters())
     const bps = rateOf(rate)
-    if (bps <= 0 || bps > 10_000) wrong(['rate'], t('Nhập thuế suất lớn hơn 0 và không quá 100.'))
+    if (bps <= 0 || bps > 10_000) wrong(['rate'], m.taxes_enter_tax_rate_above_0())
     categoryRates.forEach((one, index) => {
       const at = (field: string) => ['categoryRates', index, field]
-      if (one.category === null) wrong(at('category'), t('Chọn danh mục.'))
+      if (one.category === null) wrong(at('category'), m.taxes_choose_category())
       else if (categoryRates.findIndex(({ category }) => category === one.category) < index) {
-        wrong(at('category'), t('Danh mục này đã có ở trên.'))
+        wrong(at('category'), m.taxes_this_category_is_already_above())
       }
       if (one.rate === '' || rateOf(one.rate) > 10_000) {
-        wrong(at('rate'), t('Nhập từ 0 đến 100.'))
+        wrong(at('rate'), m.enter_0_to_100())
       }
     })
   })
@@ -98,26 +98,19 @@ function usualTaxIn({ code, taxName, taxRateBps, taxIncluded }: Country): UsualT
   if (taxName !== '' && taxRateBps !== null) {
     const rate = percentText(taxRateBps)
     return {
-      text: t('Ở {place} thường là {taxName} {rate}%, tính sẵn trong giá.', {
-        place,
-        taxName,
-        rate,
-      }),
+      text: m.taxes_in_its_usually_included({ place, taxName, rate }),
       values: { mode, taxName, rate },
     }
   }
   if (taxName !== '') {
     return {
-      text: t(
-        'Ở {place} là {taxName}, cộng thêm khi đặt đơn. Mỗi nơi một mức, nên hãy nhập mức ở chỗ bạn.',
-        { place, taxName },
-      ),
+      text: m.taxes_in_its_added_when_order({ place, taxName }),
       values: { mode, taxName },
     }
   }
   if (taxRateBps === null) return undefined
   return {
-    text: t('Cửa hàng ở {place} không thu thuế khi bán.', { place }),
+    text: m.taxes_shops_in_dont_charge_tax({ place }),
     values: { mode: 'none' },
   }
 }

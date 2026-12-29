@@ -1,6 +1,6 @@
 import { createChange, createReorder, definePrimitive } from '@ui-sdk/core'
 import type { ChangeDetails, ReorderDraft, ReorderMessage, ReorderOrientation } from '@ui-sdk/core'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 type SortReason = 'drag' | 'move-key' | 'imperative'
 
@@ -20,17 +20,12 @@ interface SortableState {
 }
 
 const say = ({ type, label, position, total }: ReorderMessage) => {
-  const place = t('vị trí {position} trên {total}', { position, total })
+  const place = m.position_of({ position, total })
   if (type === 'grab') {
-    return t(
-      'Đã nhấc {label}, {place}. Dùng phím mũi tên để chuyển, Space để đặt xuống, Escape để hủy.',
-      { label, place },
-    )
+    return m.picked_up({ label, place })
   }
   if (type === 'move') return `${label}, ${place}`
-  return type === 'drop'
-    ? t('Đã đặt {label}, {place}', { label, place })
-    : t('Đã hủy, {label} về {place}', { label, place })
+  return type === 'drop' ? m.put_at({ label, place }) : m.cancelled_is_back_at({ label, place })
 }
 
 /** Items to put in order by dragging, or with the keyboard on their grip. */

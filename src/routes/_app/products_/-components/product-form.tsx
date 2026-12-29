@@ -37,7 +37,7 @@ import { SpecFields, SpecGroupTitle } from './spec-fields'
 import { SingleVariant } from './single-variant'
 import type { VariantChanges } from './variant-details-dialog'
 import { RemovedVariants, ResumedTracking, VariantTable } from './variant-table'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export function ProductForm({
   values,
@@ -108,7 +108,7 @@ export function ProductForm({
     const before = { options: getValues('options'), variants: getValues('variants'), removed }
     const state = next(before)
     if (state.variants.length > Math.max(MAX_VARIANTS, before.variants.length)) {
-      toast.error(t('Mỗi sản phẩm có tối đa {max} biến thể.', { max: MAX_VARIANTS }))
+      toast.error(m.products_can_have_up_to_variants({ max: MAX_VARIANTS }))
       return
     }
     setValue('options', state.options, { shouldDirty: true })
@@ -138,9 +138,9 @@ export function ProductForm({
     <form onSubmit={submit} noValidate>
       <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-page">
         <div className="grid items-start gap-page lg:grid-cols-aside">
-          <FormSection title={t('Sản phẩm // one')}>
+          <FormSection title={m.product()}>
             <TextField
-              label={t('Tên')}
+              label={m.name()}
               autoComplete="off"
               error={errors.title?.message}
               {...register('title', {
@@ -153,9 +153,9 @@ export function ProductForm({
               })}
             />
             <TextField
-              label={t('Đường dẫn')}
+              label={m.address_on_website()}
               autoComplete="off"
-              hint={t('Phần cuối trong địa chỉ web của sản phẩm.')}
+              hint={m.products_last_part_of_products_web()}
               error={errors.handle?.message}
               {...register('handle')}
             />
@@ -164,7 +164,7 @@ export function ProductForm({
               name="description"
               render={({ field, fieldState }) => (
                 <RichTextField
-                  label={t('Mô tả')}
+                  label={m.description()}
                   value={field.value}
                   onValueChange={field.onChange}
                   onBlur={field.onBlur}
@@ -174,12 +174,12 @@ export function ProductForm({
               )}
             />
           </FormSection>
-          <FormSection title={t('Hiển thị')}>
+          <FormSection title={m.products_visibility()}>
             <FormChoiceField
-              label={t('Trạng thái')}
+              label={m.status()}
               options={productStatuses}
               labels={productStatusLabels}
-              hint={t('Chỉ bán được sản phẩm đang bán.')}
+              hint={m.products_only_active_products()}
               control={control}
               name="status"
             />
@@ -188,8 +188,8 @@ export function ProductForm({
               name="categoryId"
               render={({ field: { onChange, ...field } }) => (
                 <RecordPicker
-                  label={t('Danh mục // one')}
-                  emptyLabel={t('Không có')}
+                  label={m.category()}
+                  emptyLabel={m.none()}
                   options={categories.items}
                   create={createCategory}
                   onValueChange={onChange}
@@ -213,10 +213,7 @@ export function ProductForm({
           </FormSection>
         </div>
 
-        <FormSection
-          title={t('Hình ảnh')}
-          description={t('Ảnh đầu tiên là ảnh chính, hiện trong danh sách.')}
-        >
+        <FormSection title={m.products_images()} description={m.products_first_image_is_main()}>
           <Controller
             control={control}
             name="images"
@@ -240,12 +237,7 @@ export function ProductForm({
           />
         </FormSection>
 
-        <FormSection
-          title={t('Phân loại // of a product')}
-          description={t(
-            'Những gì khách chọn, như kích cỡ hoặc màu. Mỗi cách kết hợp là một biến thể.',
-          )}
-        >
+        <FormSection title={m.options()} description={m.products_what_customers_choose_such()}>
           <ErrorText>{errors.options?.message ?? errors.options?.root?.message}</ErrorText>
           <div
             className={
@@ -262,7 +254,7 @@ export function ProductForm({
                 errorOf={(index) =>
                   errors.options?.[index]?.name?.message ??
                   (options.findIndex(({ name }) => name === options[index].name) < index
-                    ? t('Đã có phân loại tên này.')
+                    ? m.products_theres_already_option()
                     : undefined)
                 }
                 change={change}
@@ -276,16 +268,16 @@ export function ProductForm({
         </FormSection>
 
         <FormSection
-          title={options.length === 0 ? t('Giá và tồn kho') : t('Biến thể')}
+          title={options.length === 0 ? m.products_prices_and_stock() : m.variants()}
           description={
-            options.length > 0 && canEdit && t('Chọn nhiều biến thể để sửa hoặc bỏ cùng lúc.')
+            options.length > 0 && canEdit && m.products_select_several_variants_to_edit()
           }
         >
           {errors.variants && (
             <p role="alert" className="text-sm text-danger">
               {errors.variants.root?.message ??
                 errors.variants.message ??
-                t('Kiểm tra lại các ô báo đỏ.')}
+                m.products_check_boxes_marked_in_red()}
             </p>
           )}
           {options.length === 0 && variants.fields.length === 1 ? (
@@ -325,12 +317,7 @@ export function ProductForm({
           />
         </FormSection>
 
-        <FormSection
-          title={t('Thông số')}
-          description={t(
-            'Khách đọc trong bảng thông số trên trang sản phẩm. Bộ sưu tập cũng có thể chọn sản phẩm theo thông số.',
-          )}
-        >
+        <FormSection title={m.specs()} description={m.products_customers_see_these_in_table()}>
           <Controller
             control={control}
             name="specs"
@@ -348,25 +335,28 @@ export function ProductForm({
           />
           <ErrorText>{errors.specs?.message}</ErrorText>
           {attributes.fields.length > 0 && (
-            <div role="group" aria-label={t('Thông số riêng')} className="grid gap-3">
-              <SpecGroupTitle title={t('Thông số riêng')} description={t('Chỉ sản phẩm này có.')} />
+            <div role="group" aria-label={m.its_own_specs()} className="grid gap-3">
+              <SpecGroupTitle
+                title={m.its_own_specs()}
+                description={m.products_only_this_product_has_them()}
+              />
               {attributes.fields.map((field, index) => (
                 <div key={field.id} className="flex items-end gap-3">
                   <TextField
-                    label={t('Tên')}
+                    label={m.name()}
                     autoComplete="off"
                     className="min-w-0 flex-1"
                     {...register(`attributes.${index}.name`)}
                   />
                   <TextField
-                    label={t('Giá trị')}
+                    label={m.value()}
                     autoComplete="off"
                     className="min-w-0 flex-1"
                     {...register(`attributes.${index}.value`)}
                   />
                   <Button
                     variant="ghost"
-                    aria-label={t('Bỏ thông số riêng này')}
+                    aria-label={m.products_remove_this_spec()}
                     onClick={() => attributes.remove(index)}
                   >
                     <CloseIcon />
@@ -383,7 +373,7 @@ export function ProductForm({
               onClick={() => attributes.append({ name: '', value: '' })}
             >
               <PlusIcon />
-              {t('Thêm thông số riêng cho sản phẩm này')}
+              {m.products_add_spec_for_this_product()}
             </Button>
           )}
         </FormSection>
@@ -392,7 +382,7 @@ export function ProductForm({
         needs="products.edit"
         dirty={isDirty}
         saving={saving}
-        waiting={uploading > 0 && t('Đang tải ảnh lên, xong mới lưu được.')}
+        waiting={uploading > 0 && m.products_images_are_still_uploading()}
         error={error}
         submitLabel={submitLabel}
         onDiscard={() => {

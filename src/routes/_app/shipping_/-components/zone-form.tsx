@@ -25,7 +25,7 @@ import {
   zoneFormSchema,
 } from '../../../../features/shipping/model'
 import type { Zone, ZoneForm as Values, ZoneInput } from '../../../../features/shipping/model'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export function ZoneForm({
   values,
@@ -52,13 +52,11 @@ export function ZoneForm({
     <form onSubmit={submit} noValidate>
       <fieldset disabled={saving || !canEdit} className="min-w-0 space-y-page">
         <FormSection
-          title={t('Khu vực')}
-          description={t(
-            'Nơi áp dụng các phương thức vận chuyển này. Nơi cụ thể hơn được ưu tiên.',
-          )}
+          title={m.shipping_zone()}
+          description={m.shipping_where_these_shipping_methods_apply()}
         >
           <TextField
-            label={t('Tên')}
+            label={m.name()}
             autoComplete="off"
             className="sm:max-w-sm"
             error={errors.name?.message}
@@ -77,9 +75,12 @@ export function ZoneForm({
                   name={`regions.${index}.country`}
                   render={({ field: { onChange, ...field } }) => (
                     <SelectField
-                      label={t('Quốc gia')}
+                      label={m.country()}
                       className="min-w-0 flex-1"
-                      options={[{ value: '*', label: t('Mọi nơi khác') }, ...countryOptions()]}
+                      options={[
+                        { value: '*', label: m.shipping_everywhere_else() },
+                        ...countryOptions(),
+                      ]}
                       onValueChange={(next) => {
                         onChange(next)
                         setValue(`regions.${index}.city`, '')
@@ -95,7 +96,7 @@ export function ZoneForm({
                     render={({ field: { onChange, ...field } }) => (
                       <PlaceField
                         country={country}
-                        placeholder={t('Cả nước')}
+                        placeholder={m.shipping_whole_country()}
                         className="min-w-0 flex-1"
                         onValueChange={onChange}
                         error={errors.regions?.[index]?.city?.message}
@@ -109,7 +110,7 @@ export function ZoneForm({
                 <Button
                   variant="ghost"
                   className="mt-label"
-                  aria-label={t('Bỏ nơi này')}
+                  aria-label={m.shipping_remove_this_place()}
                   onClick={() => regions.remove(index)}
                 >
                   <CloseIcon />
@@ -123,7 +124,7 @@ export function ZoneForm({
             onClick={() => regions.append({ country: shopCountry(), city: '' })}
           >
             <PlusIcon />
-            {t('Thêm nơi')}
+            {m.shipping_add_place()}
           </Button>
         </FormSection>
 
@@ -139,7 +140,7 @@ export function ZoneForm({
         ))}
         <Button onClick={() => methods.append(blankMethod)}>
           <PlusIcon />
-          {t('Thêm phương thức vận chuyển')}
+          {m.shipping_add_shipping_method()}
         </Button>
       </fieldset>
       <FormFooter
@@ -174,22 +175,22 @@ function MethodSection({
 
   return (
     <FormSection
-      title={name || t('Phương thức vận chuyển mới')}
+      title={name || m.shipping_new_shipping_method()}
       actions={
         <Button variant="ghost" size="sm" className="flush-r" onClick={onRemove}>
-          {t('Bỏ phương thức')}
+          {m.shipping_remove_method()}
         </Button>
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
-          label={t('Tên')}
+          label={m.name()}
           autoComplete="off"
           error={errors?.name?.message}
           {...register(`${method}.name`)}
         />
         <FormChoiceField
-          label={t('Cách tính phí')}
+          label={m.how_fee_is_set()}
           options={rateBases}
           labels={rateBasisLabels}
           control={control}
@@ -200,7 +201,7 @@ function MethodSection({
         <div key={rate.key} className="flex items-start gap-3">
           {basis !== 'flat' && (
             <FormNumberField
-              label={basis === 'weight' ? t('Từ cân nặng (g)') : t('Từ giá trị')}
+              label={basis === 'weight' ? m.shipping_from_weight_g() : m.shipping_from_value()}
               className="w-40"
               // The first step always starts at zero.
               readOnly={step === 0}
@@ -210,9 +211,9 @@ function MethodSection({
             />
           )}
           <FormNumberField
-            label={t('Phí vận chuyển')}
+            label={m.shipping_fee()}
             className="w-48"
-            hint={step > 0 ? t('Để trống nếu không giao.') : undefined}
+            hint={step > 0 ? m.shipping_leave_empty_if_you_dont() : undefined}
             control={control}
             name={`${method}.rates.${step}.price`}
             kind="money"
@@ -221,7 +222,7 @@ function MethodSection({
             <Button
               variant="ghost"
               className="mt-label"
-              aria-label={t('Bỏ giá này')}
+              aria-label={m.shipping_remove_this_price()}
               onClick={() => rates.remove(step)}
             >
               <CloseIcon />
@@ -235,30 +236,30 @@ function MethodSection({
           onClick={() => rates.append({ fromValue: '', price: '' })}
         >
           <PlusIcon />
-          {t('Thêm giá')}
+          {m.shipping_add_price()}
         </Button>
       )}
       <div className="grid gap-4 sm:grid-cols-3">
         <FormNumberField
-          label={t('Miễn phí từ')}
-          hint={t('Giá trị hàng sau khuyến mãi.')}
+          label={m.free_from()}
+          hint={m.shipping_value_of_goods_after_discounts()}
           control={control}
           name={`${method}.freeFrom`}
           kind="money"
         />
         <FormNumberField
-          label={t('Giao nhanh nhất (ngày)')}
+          label={m.shipping_fastest_delivery_days()}
           control={control}
           name={`${method}.minDays`}
         />
         <FormNumberField
-          label={t('Giao chậm nhất (ngày)')}
+          label={m.shipping_slowest_delivery_days()}
           control={control}
           name={`${method}.maxDays`}
         />
       </div>
       <FormCheckboxField
-        label={t('Cho khách chọn phương thức này')}
+        label={m.shipping_customers_can_choose_this_method()}
         control={control}
         name={`${method}.active`}
       />

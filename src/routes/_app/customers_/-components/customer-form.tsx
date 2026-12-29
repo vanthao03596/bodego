@@ -21,7 +21,7 @@ import type {
   CustomerInput,
 } from '../../../../features/customers/model'
 import { nameFields } from '../../../../features/customers/name-fields'
-import { t } from '../../../../lib/text'
+import { m } from '../../../../lib/text'
 
 export function CustomerForm({
   values,
@@ -51,7 +51,7 @@ export function CustomerForm({
         className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
       >
         <div className="min-w-0 space-y-page">
-          <FormSection title={t('Liên hệ')}>
+          <FormSection title={m.contact()}>
             <div className="grid gap-4 sm:grid-cols-2">
               {nameFields().map(({ part, label }) => (
                 <TextField
@@ -70,7 +70,7 @@ export function CustomerForm({
                 {...register('email')}
               />
               <TextField
-                label={t('Số điện thoại')}
+                label={m.phone_number()}
                 type="tel"
                 autoComplete="off"
                 error={errors.phone?.message}
@@ -78,10 +78,15 @@ export function CustomerForm({
               />
             </div>
           </FormSection>
-          <FormSection title={t('Địa chỉ')} description={t('Đơn mới dùng sẵn địa chỉ mặc định.')}>
+          <FormSection
+            title={m.address()}
+            description={m.customers_new_orders_start_with_default()}
+          >
             {addresses.fields.map((address, index) => {
               const name =
-                index === 0 ? t('Địa chỉ mặc định') : t('Địa chỉ {number}', { number: index + 1 })
+                index === 0
+                  ? m.customers_default_address()
+                  : m.customers_address_number({ number: index + 1 })
               return (
                 <fieldset
                   key={address.key}
@@ -92,14 +97,14 @@ export function CustomerForm({
                     <p className="flex-1 text-sm font-medium">{name}</p>
                     {index > 0 && (
                       <Button size="sm" variant="ghost" onClick={() => addresses.move(index, 0)}>
-                        {t('Đặt làm mặc định')}
+                        {m.customers_make_it_default()}
                       </Button>
                     )}
                     {addresses.fields.length > 1 && (
                       <Button
                         size="sm"
                         variant="ghost"
-                        aria-label={t('Bỏ {name}', { name: name.toLowerCase() })}
+                        aria-label={m.remove_name({ name: name.toLowerCase() })}
                         onClick={() => addresses.remove(index)}
                       >
                         <CloseIcon />
@@ -126,34 +131,38 @@ export function CustomerForm({
               onClick={() => addresses.append(toAddressForm(null))}
             >
               <PlusIcon />
-              {t('Thêm địa chỉ')}
+              {m.customers_add_address()}
             </Button>
           </FormSection>
         </div>
         <div className="min-w-0 space-y-page">
-          <FormSection title={t('Tài khoản')}>
+          <FormSection title={m.account()}>
             <FormChoiceField
-              label={t('Trạng thái')}
+              label={m.status()}
               options={customerStates}
               labels={customerStateLabels}
               control={control}
               name="state"
             />
             <FormCheckboxField
-              label={t('Đồng ý nhận quảng cáo')}
+              label={m.customers_agrees_to_marketing()}
               control={control}
               name="acceptsMarketing"
             />
           </FormSection>
           <FormSection
-            title={t('Nhóm')}
-            description={t('Nhóm có đặt số đơn sẽ gồm cả những khách đã đạt số đơn đó.')}
+            title={m.customers_groups()}
+            description={m.customers_groups_with_number_of_orders()}
           >
             <Controller
               control={control}
               name="groupIds"
               render={({ field }) => (
-                <GroupsField label={t('Nhóm')} value={field.value} onValueChange={field.onChange} />
+                <GroupsField
+                  label={m.customers_groups()}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                />
               )}
             />
           </FormSection>

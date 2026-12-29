@@ -14,8 +14,8 @@ import {
 } from '@ui-sdk/core'
 import type { CellRange, ChangeDetails, GridCell } from '@ui-sdk/core'
 
-import { formatCount } from '../../lib/format'
-import { t } from '../../lib/text'
+import { counted } from '../../lib/format'
+import { m } from '../../lib/text'
 
 /** The texts of a sheet: its rows, and in each one the cells. */
 export type Cells = ReadonlyArray<ReadonlyArray<string>>
@@ -91,9 +91,9 @@ export const sheet = definePrimitive({
       rows,
       cols,
       message: ({ top, left, bottom, right }) =>
-        t('Đã chọn {rows} hàng, {columns} cột', {
-          rows: formatCount(bottom - top + 1),
-          columns: formatCount(right - left + 1),
+        m.rows_columns_selected({
+          rows: counted(bottom - top + 1),
+          columns: counted(right - left + 1),
         }),
     })
 
@@ -134,7 +134,7 @@ export const sheet = definePrimitive({
       const value = history[reason]()
       if (value) show(value, reason, event)
       else return
-      announce(reason === 'undo' ? t('Đã hoàn tác') : t('Đã làm lại'))
+      announce(reason === 'undo' ? m.undone() : m.redone())
     }
 
     const edit = createInlineEdit<SheetState>(context, {

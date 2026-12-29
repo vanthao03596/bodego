@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { t } from '../../lib/text'
+import { m } from '../../lib/text'
 
 export const userStatuses = ['active', 'invited', 'disabled'] as const
 export type UserStatus = (typeof userStatuses)[number]
@@ -22,20 +22,20 @@ export type User = z.infer<typeof userSchema>
 
 /** What create sends. The form validates with it too. */
 export const userInputSchema = z.object({
-  name: z.string().trim().min(2, t('Nhập ít nhất 2 ký tự.')).max(80, t('Nhập tối đa 80 ký tự.')),
-  email: z
+  name: z
     .string()
     .trim()
-    .toLowerCase()
-    .pipe(z.email(t('Nhập địa chỉ email hợp lệ.'))),
-  roleId: z.number().int().positive(t('Chọn vai trò.')),
+    .min(2, m.users_enter_at_least_2_characters())
+    .max(80, m.enter_up_to_80_characters()),
+  email: z.string().trim().toLowerCase().pipe(z.email(m.enter_valid_email_address())),
+  roleId: z.number().int().positive(m.users_choose_role_sentence()),
   status: z.enum(userStatuses),
 })
 export type UserInput = z.output<typeof userInputSchema>
 export type UserFormValues = z.input<typeof userInputSchema>
 
 export const userStatusLabels: Record<UserStatus, string> = {
-  active: t('Đang hoạt động'),
-  invited: t('Đã mời'),
-  disabled: t('Đã tắt'),
+  active: m.users_active(),
+  invited: m.users_invited(),
+  disabled: m.users_turned_off(),
 }
