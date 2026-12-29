@@ -87,6 +87,40 @@ beforeEach(() => {
   api.on['GET /v1/suppliers'] = () => page([supplier])
 })
 
+describe('locations', () => {
+  const save = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Lưu' }))
+
+  it('are added, in an order', async () => {
+    const user = userEvent.setup()
+    api.on['POST /v1/locations'] = (body) => ({ id: 3, ...(body as object) })
+    await openApp('/locations')
+    await user.click(await button('Thêm địa điểm'))
+    await user.type(screen.getByLabelText('Tên'), 'Kho Hà Nội')
+    await save(user)
+    await screen.findByText('Đã lưu Kho Hà Nội.')
+    expect(posted()).toEqual([{ name: 'Kho Hà Nội', priority: 100, pickup: false }])
+  })
+
+  it('can change place in that order', async () => {
+    const user = userEvent.setup()
+    api.on['PATCH /v1/locations/2'] = (body) => ({
+      id: 2,
+      name: 'Shop',
+      priority: 2,
+      pickup: true,
+      ...(body as object),
+    })
+    await openApp('/locations')
+    await user.click(await button('Sửa Shop'))
+    await user.clear(screen.getByLabelText('Thứ tự'))
+    await user.type(screen.getByLabelText('Thứ tự'), '0')
+    await save(user)
+    await screen.findByText('Đã lưu Shop.')
+    expect(api.requests.find(({ method }) => method === 'PATCH')?.body).toEqual({ priority: 0 })
+  })
+})
+
 describe('transfers', () => {
   it('order goods from a supplier and receive a part', async () => {
     const user = userEvent.setup()

@@ -146,3 +146,4 @@ export const locationInputSchema = z.object({
     ),
   pickup: z.boolean(),
 })
+export type LocationInput = z.output<typeof locationInputSchema>

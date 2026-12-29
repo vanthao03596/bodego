@@ -2,14 +2,8 @@ import { mutationOptions } from '@tanstack/react-query'
 
 import { http } from '../../lib/api/http'
 import { createResource } from '../../lib/crud/resource'
-import {
-  inventoryItemSchema,
-  locationInputSchema,
-  locationSchema,
-  stockCountsSchema,
-  stockRowSchema,
-} from './model'
-import type { AdjustmentReason, InventoryItem, StockRow } from './model'
+import { inventoryItemSchema, locationSchema, stockCountsSchema, stockRowSchema } from './model'
+import type { AdjustmentReason, InventoryItem, Location, LocationInput, StockRow } from './model'
 
 export const inventoryResource = createResource<InventoryItem, never, never, StockRow>({
   key: 'inventory',
@@ -43,11 +37,10 @@ export const countStock = () =>
       inventoryResource.invalidate(client),
   })
 
-export const locationsResource = createResource({
+export const locationsResource = createResource<Location, LocationInput, Partial<LocationInput>>({
   key: 'locations',
   path: '/locations',
   schema: locationSchema,
-  input: { create: locationInputSchema, update: locationInputSchema.partial() },
 })
 
 /** For choosing a location: a shop has a handful of them. */
