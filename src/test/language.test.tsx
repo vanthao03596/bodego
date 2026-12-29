@@ -22,6 +22,30 @@ describe('the language of the panel', () => {
     expect(document.body.textContent).not.toMatch(/Nhân viên|Đơn hàng/)
   })
 
+  it('says "the" before a country that has it', async () => {
+    api.signedIn = { ...staff(7, 'Grace', 'editor'), language: 'en' }
+    const regional = api.on['GET /v1/regional-settings'] as () => object
+    api.on['GET /v1/regional-settings'] = () => ({ ...regional(), country: 'US' })
+    api.on['GET /v1/countries'] = () => [
+      {
+        ...regional(),
+        code: 'US',
+        taxName: 'Sales tax',
+        taxRateBps: null,
+        taxIncluded: false,
+      },
+    ]
+    api.on['GET /v1/categories'] = () => ({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 100,
+      pageCount: 1,
+    })
+    await openApp('/taxes', 'en')
+    expect(await screen.findByText(/^In the US it's Sales tax, added when/)).toBeTruthy()
+  })
+
   it('is chosen in the menu of the account', async () => {
     const user = userEvent.setup()
     await openApp('/users')

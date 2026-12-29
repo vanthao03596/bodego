@@ -5,11 +5,12 @@ package country
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
 
-// Country is what a shop in it starts with. Staff can choose another currency, language, time zone or date format.
+// Country is what a shop in it starts with. Staff can choose others.
 type Country struct {
 	Code           string `json:"code" doc:"ISO 3166-1, such as VN."`
 	Currency       string `json:"currency" doc:"ISO 4217, such as VND."`
@@ -18,6 +19,7 @@ type Country struct {
 	Language       string `json:"language" doc:"What a shop there talks to its customers in, of the ones it can choose."`
 	Timezone       string `json:"timezone" doc:"Where most people live, if there are several."`
 	DateFormat     string `json:"dateFormat"`
+	TimeFormat     string `json:"timeFormat" enum:"24h,12h"`
 	TaxName        string `json:"taxName" doc:"What people there call the tax on what they buy. Empty where shops charge none, or it isn't that simple."`
 	TaxRateBps     *int32 `json:"taxRateBps" doc:"What most goods are taxed at. Null where it differs from place to place."`
 	TaxIncluded    bool   `json:"taxIncluded" doc:"Whether shops there show prices with the tax in them."`
@@ -94,6 +96,10 @@ func init() {
 	for i := range All {
 		c := &All[i]
 		c.CurrencyDigits, c.Language, c.TaxIncluded = Digits(c.Currency), "en", true
+		c.TimeFormat = "24h"
+		if strings.Contains("AE AU CA CY GR HK KH KR MX MY NZ PH SG TW US", c.Code) {
+			c.TimeFormat = "12h"
+		}
 		if rate, ok := vat[c.Code]; ok {
 			c.TaxName, c.TaxRateBps = "VAT", &rate
 		}

@@ -218,12 +218,16 @@ func TestOrderDiscounts(t *testing.T) {
 
 // Giá đã gồm thuế: khách trả đúng giá, thuế = tiền × thuế suất / (1 + thuế suất).
 func TestTaxIncluded(t *testing.T) {
-	for _, c := range []struct{ amount, bps, want int64 }{
-		{459_000, 1000, 41_727}, {110_000, 1000, 10_000}, {108_000, 800, 8_000}, {100_000, 0, 0},
+	for _, c := range []struct {
+		amount int64
+		bps    float64
+		want   int64
+	}{
+		{459_000, 1000, 41_727}, {110_000, 1000, 10_000}, {108_000, 800, 8_000}, {100_000, 0, 0}, {100_000, 887.5, 8_152},
 		{5, 1000, 0}, {6, 1000, 1}, {5_500, 1000, 500}, {1 << 60, 1000, 104_811_045_873_349_725}, {1 << 60, 10_000, 1 << 59},
 	} {
 		if got := included(c.amount, c.bps); got != c.want {
-			t.Errorf("thuế trong %d với %d: %d, đúng ra %d", c.amount, c.bps, got, c.want)
+			t.Errorf("thuế trong %d với %g: %d, đúng ra %d", c.amount, c.bps, got, c.want)
 		}
 	}
 	in := Input{Lines: []Line{line(1, 1, 1, 459_000)}, ShippingMethodID: express, TaxIncluded: true}
@@ -257,6 +261,9 @@ func TestTaxPerLine(t *testing.T) {
 	check("hàng tặng", 0, included(30_000, 1900))
 	in.TaxIncluded, in.Lines[0].Taxable, in.Lines[0].TaxRateBps, in.Lines[1].UnitPrice = false, true, 700, 300_000
 	check("thuế cộng thêm", 7_000+57_000, 0)
+	// 8,875% của New York: $104.91 chịu $9.31, còn 8,88% thì thành $9.32.
+	in.Lines[0].UnitPrice, in.Lines[0].TaxRateBps, in.Lines[1].UnitPrice = 10_491, 887.5, 0
+	check("thuế suất lẻ", 931, 0)
 }
 
 func TestSpreadIsExact(t *testing.T) {
@@ -363,7 +370,7 @@ func randomInput(r *rand.Rand, discounts int) Input {
 	for i := range 1 + r.IntN(5) {
 		in.Lines = append(in.Lines, Line{ID: int64(i + 1), VariantID: int64(r.IntN(6)), ProductID: int64(r.IntN(4)), CollectionIDs: []int64{int64(r.IntN(3))},
 			Quantity: 1 + r.Int64N(7), UnitPrice: r.Int64N(200000), Taxable: r.IntN(5) > 0,
-			TaxRateBps: []int64{0, 700, 1000, 1900}[r.IntN(4)], RequiresShipping: r.IntN(5) > 0})
+			TaxRateBps: []float64{0, 700, 887.5, 1900}[r.IntN(4)], RequiresShipping: r.IntN(5) > 0})
 	}
 	targets := func() Targets {
 		switch r.IntN(4) {

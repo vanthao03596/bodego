@@ -136,7 +136,7 @@ const PurchaseLine = memo(function PurchaseLine({
         [
           ['quantity', t('Số lượng'), 'whole', 'md:w-20', quantityError],
           ['unitCost', t('Giá nhập'), 'money', 'md:w-28', costError],
-          ['taxRate', `${taxName()} (%)`, 'percent', 'md:w-16', taxError],
+          ['taxRate', `${taxName()} (%)`, 'rate', 'md:w-16', taxError],
         ] as const
       ).map(([field, heading, kind, width, error]) => (
         <td key={field} data-heading={heading} className="py-1.5 pr-3">

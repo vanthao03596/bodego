@@ -56,6 +56,8 @@ const typed: Array<[Options, string, string, string]> = [
   // A dot groups thousands in Vietnamese: this isn't 125.
   [{ kind: 'percent' }, '12.5', '12,5', '12,5'],
   [{ kind: 'percent', negative: true }, '-12.5', '-12,5', '-12,5'],
+  [{ kind: 'percent' }, '8.875', '8,88', '8,88'],
+  [{ kind: 'rate' }, '8.875', '8,875', '8,875'],
 ]
 test.each(typed)('%o: typing %s shows %s', async (props, keys, shown, text) => {
   const { user, box, seen } = setup(props)
@@ -172,6 +174,7 @@ test.each([
   [singapore, { kind: 'money' }, '1.234,50', '1,234.50', 1234.5],
   [singapore, { kind: 'money' }, ',5', '0.50', 0.5],
   [singapore, { kind: 'percent' }, '12,5', '12.5', 12.5],
+  [singapore, { kind: 'rate' }, '8,875', '8.875', 8.875],
   [singapore, {}, '1200', '1,200', 1200],
   [germany, { kind: 'money' }, '1234,5', '1.234,50', 1234.5],
   [germany, { kind: 'money' }, '12.50', '12,50', 12.5],

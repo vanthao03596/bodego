@@ -65,7 +65,7 @@ type Line struct {
 	SupplierSKU     string  `json:"supplierSku" doc:"What the supplier calls it."`
 	Quantity        int64   `json:"quantity"`
 	UnitCost        int64   `json:"unitCost" doc:"With VAT if the order has taxIncluded."`
-	TaxRateBps      int32   `json:"taxRateBps" doc:"1000 is 10%."`
+	TaxRateBps      float64 `json:"taxRateBps" doc:"1000 is 10%, and 887.5 is 8.875%."`
 	Subtotal        int64   `json:"subtotal"`
 	LandedUnitCost  int64   `json:"landedUnitCost" doc:"What a unit costs the shop: with its share of the charges, by value. This goes into the cost of the product when it arrives."`
 	Received        int64   `json:"received"`
@@ -81,11 +81,11 @@ type Charge struct {
 
 // LineFields are the parts of a Line that can be entered.
 type LineFields struct {
-	InventoryItemID int64  `json:"inventoryItemId" minimum:"1"`
-	SupplierSKU     string `json:"supplierSku" maxLength:"100" required:"false"`
-	Quantity        int64  `json:"quantity" minimum:"1" maximum:"1000000"`
-	UnitCost        int64  `json:"unitCost" minimum:"0" maximum:"1000000000000"`
-	TaxRateBps      int32  `json:"taxRateBps" minimum:"0" maximum:"10000" required:"false"`
+	InventoryItemID int64   `json:"inventoryItemId" minimum:"1"`
+	SupplierSKU     string  `json:"supplierSku" maxLength:"100" required:"false"`
+	Quantity        int64   `json:"quantity" minimum:"1" maximum:"1000000"`
+	UnitCost        int64   `json:"unitCost" minimum:"0" maximum:"1000000000000"`
+	TaxRateBps      float64 `json:"taxRateBps" minimum:"0" maximum:"10000" required:"false"`
 }
 
 // OrderFields are the parts of an Order that can be edited.
@@ -112,16 +112,16 @@ type NewOrder struct {
 
 // Item is a product that can be ordered, with how it was bought before.
 type Item struct {
-	ID           int64  `json:"id" doc:"The inventory item."`
-	ProductTitle string `json:"productTitle"`
-	VariantTitle string `json:"variantTitle"`
-	SKU          string `json:"sku"`
-	OnHand       int64  `json:"onHand"`
-	Incoming     int64  `json:"incoming"`
-	SupplierSKU  string `json:"supplierSku" doc:"What this supplier calls it."`
-	UnitCost     *int64 `json:"unitCost" doc:"What this supplier asked for it the last time. If it never sold it, what it costs the shop now."`
-	TaxRateBps   *int32 `json:"taxRateBps" doc:"Null when this supplier never sold it."`
-	TaxIncluded  *bool  `json:"taxIncluded" doc:"Whether unitCost is with VAT. Null when this supplier never sold it."`
+	ID           int64    `json:"id" doc:"The inventory item."`
+	ProductTitle string   `json:"productTitle"`
+	VariantTitle string   `json:"variantTitle"`
+	SKU          string   `json:"sku"`
+	OnHand       int64    `json:"onHand"`
+	Incoming     int64    `json:"incoming"`
+	SupplierSKU  string   `json:"supplierSku" doc:"What this supplier calls it."`
+	UnitCost     *int64   `json:"unitCost" doc:"What this supplier asked for it the last time. If it never sold it, what it costs the shop now."`
+	TaxRateBps   *float64 `json:"taxRateBps" doc:"Null when this supplier never sold it."`
+	TaxIncluded  *bool    `json:"taxIncluded" doc:"Whether unitCost is with VAT. Null when this supplier never sold it."`
 }
 
 const orderColumns = `o.id, '#PO' || o.id AS name, s.name AS supplier, l.name AS "to", o.reference, t.status, to_char(o.expected_on, 'YYYY-MM-DD') AS expected_on,

@@ -87,6 +87,7 @@ function RegionalPage() {
     setValue('language', usual.language, { shouldDirty: true })
     setValue('timezone', usual.timezone, { shouldDirty: true })
     setValue('dateFormat', usual.dateFormat, { shouldDirty: true })
+    setValue('timeFormat', usual.timeFormat, { shouldDirty: true })
   }
   type Style = Pick<typeof settings, 'locale' | 'currency' | 'currencyDigits'>
   const price = (style: Style, value = 150_000) => moneyWriter(style).format(value)
@@ -122,8 +123,8 @@ function RegionalPage() {
                 label={t('Cửa hàng ở')}
                 hint={
                   settings.currencyFixed
-                    ? t('Chọn nước thì ngôn ngữ, múi giờ và kiểu ngày bên dưới đổi theo.')
-                    : t('Chọn nước thì tiền tệ, ngôn ngữ, múi giờ và kiểu ngày đổi theo.')
+                    ? t('Chọn nước thì ngôn ngữ, múi giờ, kiểu ngày và giờ bên dưới đổi theo.')
+                    : t('Chọn nước thì tiền tệ, ngôn ngữ, múi giờ, kiểu ngày và giờ đổi theo.')
                 }
                 options={countryOptions(countries)}
                 value={country}

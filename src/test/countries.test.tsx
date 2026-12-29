@@ -169,3 +169,18 @@ it('has no places to compare in Singapore', async () => {
   await screen.findByRole('checkbox', { name: 'Ngày' })
   expect(screen.queryByRole('checkbox', { name: /Tỉnh|Thành phố|Bang/ })).toBeNull()
 })
+
+it('writes the phones of drafts the way people there do', async () => {
+  shopIn('US')
+  const draft = { id: 'd1', draft: true, channel: null, itemCount: 1, subtotal: 100 }
+  const phone = '+14155552671'
+  api.on['GET /v1/draft-orders'] = () =>
+    page([
+      { ...draft, customer: 'Mary', contact: phone, updatedAt: '2026-12-01T00:00:00Z' },
+      { ...draft, id: 'd2', customer: phone, contact: phone, updatedAt: '2026-12-01T00:00:00Z' },
+    ])
+  await openApp('/drafts')
+  const row = await screen.findByRole('row', { name: /Mary/ })
+  expect(row.textContent).toContain('(415) 555-2671')
+  expect(screen.getByRole('link', { name: '(415) 555-2671' })).toBeDefined()
+})

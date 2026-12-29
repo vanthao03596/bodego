@@ -11,6 +11,7 @@ import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form'
 
 import {
   boxValue,
+  digitsOf,
   isMisplaced,
   numberFormat,
   numberOf,
@@ -32,7 +33,10 @@ const largest = (kind: NumberKind) => 1e15 / (kind === 'money' ? 10 ** moneyDigi
 const separator = /[.,'’\s]/
 
 export interface NumberInputProps {
-  /** `money` groups and rounds as the shop's currency does, `percent` has up to two decimals. */
+  /**
+   * `money` groups and rounds as the shop's currency does, `percent` has up to two decimals, and
+   * `rate`, for tax, up to four.
+   */
   kind?: NumberKind
   /** Lets a minus be typed. */
   negative?: boolean
@@ -89,7 +93,7 @@ export function NumberInput({
   // With cents both "12.50" and "12,50" can be read, only not by the box.
   const meant = wrong ? numberOf(kind, misplaced) : null
 
-  const step = kind === 'percent' ? 0.01 : kind === 'money' ? 10 ** -moneyDigits() : 1
+  const step = 10 ** -digitsOf(kind)
   const isWrong = () => separated.current && isMisplaced(kind, typedText.current)
   const typed = () => {
     const next = isWrong() ? typedText.current : null

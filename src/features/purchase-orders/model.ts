@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { BadgeTone } from '../../components/ui'
 import { formatCount } from '../../lib/format'
 import { moneyText, optionalMoney, parseMoney, requiredMoney } from '../../lib/money'
-import { numberOf, percentText } from '../../lib/numbers'
+import { numberOf, percentText, rateOf } from '../../lib/numbers'
 import { variantName } from '../products/model'
 import { paymentTerms, paymentTermsField } from '../suppliers/model'
 import { t } from '../../lib/text'
@@ -90,7 +90,7 @@ export const purchaseOrderSchema = purchaseRowSchema.extend({
       /** With VAT if the order has `taxIncluded`. */
       unitCost: z.number().int(),
       /** Hundredths of a percent. */
-      taxRateBps: z.number().int(),
+      taxRateBps: z.number(),
       subtotal: z.number().int(),
       /** With its share of the charges. */
       landedUnitCost: z.number().int(),
@@ -116,7 +116,7 @@ export const purchaseItemSchema = z.object({
   supplierSku: z.string(),
   unitCost: z.number().int().nullable(),
   /** Null when this supplier never sold it. */
-  taxRateBps: z.number().int().nullable(),
+  taxRateBps: z.number().nullable(),
   /** Whether `unitCost` is with VAT. Null when this supplier never sold it. */
   taxIncluded: z.boolean().nullable(),
 })
@@ -132,11 +132,11 @@ export const quantityField = z.string().transform((text, context) => {
 export const costField = requiredMoney
 /** "8" to 800. Empty is no VAT. */
 export const taxField = z.string().transform((text, context) => {
-  const rate = text.trim() === '' ? 0 : (numberOf('percent', text) ?? NaN)
+  const rate = text.trim() === '' ? 0 : (numberOf('rate', text) ?? NaN)
   if (!(rate >= 0 && rate <= 100)) {
     context.addIssue({ code: 'custom', message: t('Nhập từ 0 đến 100.') })
   }
-  return Math.round(rate * 100)
+  return rateOf(text)
 })
 
 const text = (max: number) =>
@@ -244,7 +244,7 @@ type LineTexts = Pick<PurchaseForm['lines'][number], 'quantity' | 'unitCost' | '
 /** What a line costs so far, counting as the API does. Something that's no number yet counts as zero. */
 export function lineTotals({ quantity, unitCost, taxRate }: LineTexts, taxIncluded: boolean) {
   const goods = (parseMoney(unitCost) || 0) * (Number(quantity) || 0)
-  const taxRateBps = Math.round((numberOf('percent', taxRate) ?? 0) * 100)
+  const taxRateBps = rateOf(taxRate)
   return {
     goods,
     tax: Math.round((goods * taxRateBps) / (10_000 + (taxIncluded ? taxRateBps : 0))),

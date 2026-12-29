@@ -152,7 +152,7 @@ function TaxesPage() {
                   label={t('Thuế suất (%)')}
                   control={control}
                   name="rate"
-                  kind="percent"
+                  kind="rate"
                   error={errors.rate?.message}
                 />
               </div>
@@ -213,7 +213,7 @@ function TaxesPage() {
                       className="w-28 shrink-0"
                       control={control}
                       name={`categoryRates.${index}.rate`}
-                      kind="percent"
+                      kind="rate"
                       error={problems?.rate?.message}
                     />
                     <Button

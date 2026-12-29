@@ -352,13 +352,13 @@ func TestTaxOfCategory(t *testing.T) {
 	s.exec(t, `UPDATE tax_setting SET name = 'GST', rate_bps = 1900`)
 	s.exec(t, `INSERT INTO category (id, name) OVERRIDING SYSTEM VALUE VALUES (70, 'Sách')`)
 	s.exec(t, `UPDATE product SET category_id = 70 WHERE id = 2`)
-	s.exec(t, `INSERT INTO tax_category_rate VALUES (70, 700)`)
-	s.exec(t, `UPDATE product_variant SET price = 107000, oversell = true WHERE product_id = 2`)
+	s.exec(t, `INSERT INTO tax_category_rate VALUES (70, 887.5)`)
+	s.exec(t, `UPDATE product_variant SET price = 108875, oversell = true WHERE product_id = 2`)
 	s.exec(t, `UPDATE product_variant SET price = 119000 WHERE product_id = 1`)
 	book := get[int64](t, s, `SELECT min(id) FROM product_variant WHERE product_id = 2`)
 	taxes := func(order int64, want string) {
 		t.Helper()
-		if got := s.row(t, `SELECT string_agg(concat_ws(' ', x.title, x.rate_bps, x.amount), ', ' ORDER BY l.id) FROM tax_line x JOIN order_line l ON l.id = x.order_line_id WHERE l.order_id = $1`, order); got != want {
+		if got := s.row(t, `SELECT string_agg(concat_ws(' ', x.title, x.rate_bps::float, x.amount), ', ' ORDER BY l.id) FROM tax_line x JOIN order_line l ON l.id = x.order_line_id WHERE l.order_id = $1`, order); got != want {
 			t.Errorf("thuế của đơn: %s, đúng ra %s", got, want)
 		}
 	}
@@ -366,10 +366,10 @@ func TestTaxOfCategory(t *testing.T) {
 	o := s.sell(t, 1, 1)
 	taxes(o.order, "GST 1900 19000")
 	must[int64](t)(s.AddItem(ctx, s.key(t), o.order, book, 2, 0))
-	taxes(o.order, "GST 1900 19000, GST 700 14000")
+	taxes(o.order, "GST 1900 19000, GST 887.5 17750")
 	ret := must[int64](t)(s.CreateReturn(ctx, s.key(t), o.back(1, ExchangeItem{VariantID: book, Quantity: 1}), 0))
 	must[int64](t)(s.ProcessReturn(ctx, s.key(t), Receipt{ReturnID: ret, LocationID: 1}, 0))
-	taxes(o.order, "GST 1900 19000, GST 700 14000, GST 700 7000")
+	taxes(o.order, "GST 1900 19000, GST 887.5 17750, GST 887.5 8875")
 	s.checkBooks(t)
 
 	s.exec(t, `UPDATE tax_setting SET rate_bps = 0`)

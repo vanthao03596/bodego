@@ -25,6 +25,7 @@ const singapore = {
   language: 'en',
   timezone: 'Asia/Singapore',
   dateFormat: 'dd/MM/yyyy',
+  timeFormat: '12h',
   taxName: 'GST',
 }
 const start = ({ country, ...usual }: typeof singapore, taxRateBps: number | null) => ({
@@ -59,7 +60,7 @@ afterAll(() => vi.resetModules())
 const field = (name: string) => screen.getByRole('combobox', { name })
 
 describe('The country', () => {
-  it('fills in the currency, the time zone and the date format', async () => {
+  it('fills in the currency, the time zone and the formats', async () => {
     const user = userEvent.setup()
     api.on['PATCH /v1/regional-settings'] = () => ({ ...vietnam, ...singapore })
     await openApp('/regional')
@@ -83,7 +84,14 @@ describe('The country', () => {
       currency: 'SGD',
       language: 'en',
       timezone: 'Asia/Singapore',
-      seen: { country: 'VN', currency: 'VND', language: 'vi', timezone: 'Asia/Ho_Chi_Minh' },
+      timeFormat: '12h',
+      seen: {
+        country: 'VN',
+        currency: 'VND',
+        language: 'vi',
+        timezone: 'Asia/Ho_Chi_Minh',
+        timeFormat: '24h',
+      },
     })
   })
 

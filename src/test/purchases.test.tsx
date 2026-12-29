@@ -126,6 +126,8 @@ describe('A purchase order', () => {
     expect(box('Giá nhập, Bag').value).toBe('80.000')
     // Nobody knows the rate of the cap: as the line above it.
     expect(box('VAT (%), Cap').value).toBe('8')
+    await user.clear(box('VAT (%), Cap'))
+    await user.type(box('VAT (%), Cap'), '8,875')
     await user.clear(box('Số lượng, Bag'))
     await user.type(box('Số lượng, Bag'), '10')
     await user.click(await button('Đặt hàng'))
@@ -133,8 +135,8 @@ describe('A purchase order', () => {
     await user.type(box('Giá nhập, Cap'), '50000')
     await user.click(await button('Thêm chi phí hoặc giảm giá'))
     await user.type(box('Số tiền'), '50000')
-    // 800.000 + 50.000, with 8% of it, and the shipping.
-    expect(screen.getByText('Tổng cộng').nextSibling?.textContent).toMatch(/^968\.000/)
+    // 800.000 with 8%, 50.000 with 8,875% and the shipping.
+    expect(screen.getByText('Tổng cộng').nextSibling?.textContent).toMatch(/^968\.438/)
 
     await user.click(await button('Đặt hàng'))
     const dialog = within(await screen.findByRole('alertdialog', { name: 'Đặt đơn nhập này?' }))
@@ -162,7 +164,13 @@ describe('A purchase order', () => {
             unitCost: 80_000,
             taxRateBps: 800,
           },
-          { inventoryItemId: 10, supplierSku: '', quantity: 1, unitCost: 50_000, taxRateBps: 800 },
+          {
+            inventoryItemId: 10,
+            supplierSku: '',
+            quantity: 1,
+            unitCost: 50_000,
+            taxRateBps: 887.5,
+          },
         ],
         charges: [{ kind: 'shipping', amount: 50_000 }],
       },

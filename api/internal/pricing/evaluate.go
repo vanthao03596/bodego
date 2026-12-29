@@ -1,6 +1,7 @@
 package pricing
 
 import (
+	"math"
 	"math/bits"
 	"slices"
 	"sort"
@@ -46,7 +47,7 @@ func (c *calc) evaluate(set uint64) (*evaluation, error) {
 		case c.in.TaxIncluded:
 			e.tax[i] = included(left[i], l.TaxRateBps)
 		default:
-			e.tax[i] = percent(left[i], l.TaxRateBps)
+			e.tax[i] = added(left[i], l.TaxRateBps)
 		}
 	}
 	if c.in.TaxIncluded {
@@ -314,7 +315,8 @@ func (c *calc) applyShipping(set uint64, e *evaluation) error {
 // shippingTax là thuế nằm trong phí ship: mỗi thuế suất chịu một phần phí, theo giá trị hàng có thuế suất đó.
 // Hàng không chịu thuế thì không kéo phí ship theo.
 func (c *calc) shippingTax(fee int64, goods []int64) (tax int64) {
-	var rates, values []int64
+	var rates []float64
+	var values []int64
 	for i, l := range c.in.Lines {
 		if !l.Taxable {
 			continue
@@ -403,19 +405,25 @@ func shares(amount int64, base []int64) []int64 {
 }
 
 // percent tính amount × bps / 10000, làm tròn nửa lên.
-func percent(amount, bps int64) int64 {
-	hi, lo := bits.Mul64(uint64(amount), uint64(bps))
-	lo, carry := bits.Add64(lo, 5000, 0)
-	q, _ := bits.Div64(hi+carry, lo, 10000)
-	return int64(q)
+func percent(amount, bps int64) int64 { return part(amount, bps, 10_000) }
+
+// Thuế suất có thể lẻ tới 1/100 bps, như 8,875% ở New York, nên ở đây nó được đếm theo phần triệu.
+func perMillion(bps float64) int64 { return int64(math.Round(bps * 100)) }
+
+// added tính phần thuế cộng thêm vào amount.
+func added(amount int64, bps float64) int64 { return part(amount, perMillion(bps), 1_000_000) }
+
+// included tính phần thuế nằm trong amount: amount × thuế suất / (1 + thuế suất).
+func included(amount int64, bps float64) int64 {
+	rate := perMillion(bps)
+	return part(amount, rate, 1_000_000+rate)
 }
 
-// included tính phần thuế nằm trong amount: amount × bps / (10000 + bps), làm tròn nửa lên.
-func included(amount, bps int64) int64 {
-	hi, lo := bits.Mul64(uint64(amount), uint64(bps))
-	of := uint64(10000 + bps)
-	lo, carry := bits.Add64(lo, of/2, 0)
-	q, _ := bits.Div64(hi+carry, lo, of)
+// part tính amount × rate / of, làm tròn nửa lên. Số trung gian dài 128 bit nên không tràn.
+func part(amount, rate, of int64) int64 {
+	hi, lo := bits.Mul64(uint64(amount), uint64(rate))
+	lo, carry := bits.Add64(lo, uint64(of)/2, 0)
+	q, _ := bits.Div64(hi+carry, lo, uint64(of))
 	return int64(q)
 }
 
