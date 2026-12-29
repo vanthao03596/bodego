@@ -4,6 +4,7 @@ import {
   keepPreviousData,
   skipToken,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
   useSuspenseQuery,
@@ -43,7 +44,7 @@ import {
 } from '../../../features/customers/model'
 import type { AddressForm, Customer } from '../../../features/customers/model'
 import { allLocationsQuery } from '../../../features/inventory/api'
-import { draftQuote, draftsResource, placeDraft } from '../../../features/orders/api'
+import { deleteDraft, draftQuote, draftsResource, placeDraft } from '../../../features/orders/api'
 import type { Draft } from '../../../features/orders/api'
 import {
   blankDraft,
@@ -119,6 +120,12 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
   const place = useMutation(placeDraft(draftId))
   // Stays locked after it's placed, until the navigation away unmounts the form.
   const saving = place.isPending || place.isSuccess
+  // No more prices from then on, also when the window gets the focus again.
+  const deletion = deleteDraft(draftId)
+  const deleting = useMutationState({
+    filters: { mutationKey: deletion.mutationKey },
+    select: ({ state }) => state.status === 'pending' || state.status === 'success',
+  }).includes(true)
 
   const {
     register,
@@ -164,7 +171,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
     isFetching,
   } = useQuery({
     ...(settled ? draftQuote(draftId, settled) : { queryKey: ['draft-order'], queryFn: skipToken }),
-    enabled: !saving && started && canEdit,
+    enabled: !saving && !deleting && started && canEdit,
     placeholderData: keepPreviousData,
   })
   const priced =
@@ -325,7 +332,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   needs="orders.edit"
                   name={t('đơn nháp này')}
                   description={t('Không thể hoàn tác thao tác này.')}
-                  mutation={draftsResource.mutations.remove(saved.id)}
+                  mutation={deletion}
                   queryKey={draftsResource.keys.detail(saved.id)}
                   leave={() => navigate({ to: '/drafts', replace: true, ignoreBlocker: true })}
                 />
