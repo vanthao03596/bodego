@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 )
 
@@ -48,19 +49,11 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	return err
 }
 
-// CleanupSchedule runs the cleanup every minute, so that orders are cancelled at the
-// time that their customers were told.
-func CleanupSchedule() *river.PeriodicJob {
-	return river.NewPeriodicJob(river.PeriodicInterval(time.Minute),
-		func() (river.JobArgs, *river.InsertOpts) { return CleanupArgs{}, nil },
-		&river.PeriodicJobOpts{RunOnStart: true})
-}
-
 // cancelUnpaid cancels orders that were to be paid before shipping and weren't. One that can't be
 // cancelled is logged and left for the next run: it isn't an error, because River would retry this
 // job for weeks, next to the new one of every minute.
 func cancelUnpaid(ctx context.Context, pool *pgxpool.Pool, after time.Duration) (n int, err error) {
-	rows, err := pool.Query(ctx, `
+	orders, err := rest.Rows[struct{ ID int64 }](ctx, pool, `
 		SELECT o.id FROM orders o
 		WHERE o.created_at < now() - $1::interval AND `+store.AwaitsPayment+`
 		-- Someone may be paying right now, or have paid without the shop knowing. The job payment_check finds out within an hour or so.
@@ -69,21 +62,17 @@ func cancelUnpaid(ctx context.Context, pool *pgxpool.Pool, after time.Duration) 
 	if err != nil {
 		return 0, err
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-	if err != nil {
-		return 0, err
-	}
-	for _, id := range ids {
+	for _, o := range orders {
 		cancelled := false
 		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 			// Looks again now that it's locked: it may have been paid or shipped meanwhile.
 			tag, err := tx.Exec(ctx, `SELECT 1 FROM orders WHERE id = $1 AND financial_status = 'pending' AND fulfillment_status IN ('unfulfilled', 'not_required')
-				AND cancelled_at IS NULL FOR UPDATE`, id)
+				AND cancelled_at IS NULL FOR UPDATE`, o.ID)
 			if err != nil || tag.RowsAffected() == 0 {
 				return err
 			}
 			cancelled = true
-			_, err = tx.Exec(ctx, `SELECT cancel_order($1, 'unpaid')`, id)
+			_, err = tx.Exec(ctx, `SELECT cancel_order($1, 'unpaid')`, o.ID)
 			return err
 		})
 		if err != nil {
@@ -91,7 +80,7 @@ func cancelUnpaid(ctx context.Context, pool *pgxpool.Pool, after time.Duration) 
 			if pingErr := pool.Ping(ctx); pingErr != nil {
 				return n, err
 			}
-			slog.ErrorContext(ctx, "unpaid order not cancelled", "order", id, "err", err)
+			slog.ErrorContext(ctx, "unpaid order not cancelled", "order", o.ID, "err", err)
 		} else if cancelled {
 			n++
 		}

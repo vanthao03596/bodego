@@ -12,12 +12,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/pricing"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
 )
-
-// maxTotal is what a purchase order can cost: numbers above it lose digits in JavaScript.
-const maxTotal = 1_000_000_000_000_000
 
 // OrderRow is a purchase order in the list.
 type OrderRow struct {
@@ -226,7 +224,7 @@ func saveParts(ctx context.Context, tx pgx.Tx, id int64, in OrderFields) error {
 	switch {
 	case goods+charges < 0:
 		return rest.Invalid("charges", "Tiền giảm không được lớn hơn tiền hàng cộng các chi phí.")
-	case total > maxTotal:
+	case total > pricing.MaxMoney:
 		return rest.Invalid("lines", "Tổng tiền quá lớn. Kiểm tra lại số lượng và giá nhập.")
 	case lost != nil && (in.Lines != nil || in.Place):
 		return rest.Invalid("lines", fmt.Sprintf("%s: đã bị xóa hoặc không theo dõi tồn kho. Hãy bỏ khỏi đơn.", *lost))

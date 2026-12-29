@@ -73,8 +73,6 @@ func registerCategories(api huma.API, pool *pgxpool.Pool) {
 		if used {
 			return nil, rest.Conflict("Có bộ sưu tập chọn sản phẩm theo danh mục này. Hãy sửa bộ sưu tập đó trước.")
 		}
-		return activity.Delete(ctx, pool, "categories", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM category WHERE id = $1`, in.ID))
-		}, read)
+		return activity.DeleteRow(ctx, pool, "categories", "category", in.ID, read)
 	}, auth.Needs(auth.ProductsDelete))
 }

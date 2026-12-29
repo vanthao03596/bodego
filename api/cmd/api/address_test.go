@@ -21,9 +21,7 @@ func TestAddressesInAnotherCountry(t *testing.T) {
 	}
 	staff.want(422, "POST", "/v1/shipping-zones", zone("Bavaria", "Bavaria", 1))
 	staff.want(201, "POST", "/v1/shipping-zones", zone("All", "*", 900))
-	if made := staff.want(201, "POST", "/v1/shipping-zones", zone("West", "California", 400)); !strings.Contains(made.body, `"city":"CA"`) {
-		t.Errorf("the zone: %s", made.body)
-	}
+	staff.says(201, "POST", "/v1/shipping-zones", zone("West", "California", 400), `"city":"CA"`)
 	staff.want(422, "POST", "/v1/shipping-zones", zone("Again", "ca", 1))
 
 	// What can't be right is said while the customer is still typing, and isn't kept.
@@ -55,9 +53,7 @@ func TestAddressesInAnotherCountry(t *testing.T) {
 	}
 	const mary = `{"name":"Mary Ann Smith","note":"","phone":"4155552671","email":"mary@example.com","address1":"1 Market St","address2":"Apt 4","ward":"none","city":"San Francisco","state":"CA","postcode":"94105"}`
 	for without, says := range map[string]string{"CA": "Chọn bang", "94105": "mã bưu chính", "San Francisco": "thành phố", "1 Market St": "tên đường"} {
-		if res := visitor.want(422, "POST", path+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, strings.Replace(mary, without, " ", 1), c.Total)); !strings.Contains(res.body, says) {
-			t.Errorf("without %s: %s", without, res.body)
-		}
+		visitor.says(422, "POST", path+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, strings.Replace(mary, without, " ", 1), c.Total), says)
 	}
 	var o, found storeOrder
 	visitor.want(200, "POST", path+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, mary, c.Total)).decode(t, &o)
@@ -74,7 +70,6 @@ func TestAddressesInAnotherCountry(t *testing.T) {
 	type row struct {
 		ID         int64
 		Name, City string
-		Customer   string
 	}
 	list := func(b *browser, path string) []row {
 		t.Helper()
@@ -146,9 +141,7 @@ func TestDraftForSingapore(t *testing.T) {
 	}
 	method := fmt.Sprint(q.ShippingOptions[0].MethodID)
 	staff.want(200, "PUT", path, body("8123 4567", `"address1":"1 Raffles Place"`, method)).decode(t, &q)
-	if res := staff.want(422, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total)); !strings.Contains(res.body, "Nhập đủ địa chỉ") {
-		t.Errorf("without a postal code: %s", res.body)
-	}
+	staff.says(422, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total), "Nhập đủ địa chỉ")
 	staff.want(200, "PUT", path, body("8123 4567", `"address1":"1 Raffles Place","postcode":"048616"`, method)).decode(t, &q)
 	var o orderDetail
 	staff.want(201, "POST", path+"/place", fmt.Sprintf(`{"total":%d}`, q.Total)).decode(t, &o)

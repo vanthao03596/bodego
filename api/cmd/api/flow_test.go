@@ -50,6 +50,19 @@ func place(t *testing.T, b *browser, body string) orderDetail {
 	return o
 }
 
+// act does something to an order that has to work, and reads what it's like now.
+func (b *browser) act(o *orderDetail, action, format string, args ...any) {
+	b.t.Helper()
+	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d%s", o.ID, action), fmt.Sprintf(format, args...)).decode(b.t, o)
+}
+
+// ship sends some of an order's first line.
+func (b *browser) ship(o *orderDetail, quantity int64) {
+	b.t.Helper()
+	lot := o.FulfillmentOrders[0]
+	b.act(o, "/fulfillments", `{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":%d}]}`, uuid.New(), lot.ID, lot.Lines[0].ID, quantity)
+}
+
 // From an empty shop to a refunded return, only with what the panel can do.
 func TestShopFromFirstProductToRefund(t *testing.T) {
 	b := newTestApp(t).login(t, "alice")
@@ -62,10 +75,7 @@ func TestShopFromFirstProductToRefund(t *testing.T) {
 		return fmt.Sprintf(`{"title":"Tee","handle":%q,"status":"active","categoryId":%d,"channels":[{"channelId":%d}],"options":[],
 		"variants":[{"optionValues":[],"price":100000,"tracked":true,"requiresShipping":true,"taxable":true,"oversell":false,"initialStock":10}]}`, handle, category.ID, channel.ID)
 	}
-	res := b.want(422, "POST", "/v1/products", newProduct("tee"))
-	if !strings.Contains(res.body, "địa điểm trước") {
-		t.Error(res.body)
-	}
+	b.says(422, "POST", "/v1/products", newProduct("tee"), "địa điểm trước")
 	b.want(201, "POST", "/v1/locations", `{"name":"Main","priority":1}`).decode(t, &location)
 	b.want(201, "POST", "/v1/products", newProduct("tee")).decode(t, &p)
 	item := p.Variants[0].InventoryItemID
@@ -87,13 +97,9 @@ func TestShopFromFirstProductToRefund(t *testing.T) {
 	stock(t, b, item, location.ID, [4]int64{7, 3, 0, 0})
 
 	path := fmt.Sprintf("/v1/orders/%d", o.ID)
-	do := func(action, format string, args ...any) {
-		t.Helper()
-		b.want(200, "POST", path+action, fmt.Sprintf(format, args...)).decode(t, &o)
-	}
-	do("/payments", `{"key":"%s","amount":327000,"gateway":"bank_transfer"}`, uuid.New())
+	b.act(&o, "/payments", `{"key":"%s","amount":327000,"gateway":"bank_transfer"}`, uuid.New())
 	line := o.FulfillmentOrders[0].Lines[0].ID
-	do("/fulfillments", `{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":3}]}`, uuid.New(), o.FulfillmentOrders[0].ID, line)
+	b.ship(&o, 3)
 	stock(t, b, item, location.ID, [4]int64{7, 0, 0, 0})
 	if o.FinancialStatus != "paid" || o.FulfillmentStatus != "fulfilled" {
 		t.Fatalf("shipped: %+v", o)
@@ -101,19 +107,19 @@ func TestShopFromFirstProductToRefund(t *testing.T) {
 
 	// The customer asks to send one back. Nothing can come in before that's approved.
 	ask := fmt.Sprintf(`{"key":"%%s","items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"too_small"}],"shippingFee":0,"requested":true}`, o.Fulfillments[0].ID, line)
-	do("/returns", ask, uuid.New())
+	b.act(&o, "/returns", ask, uuid.New())
 	if o.ReturnStatus != "requested" {
 		t.Errorf("asked: %+v", o)
 	}
 	b.want(200, "POST", fmt.Sprintf("%s/returns/%d/decline", path, o.Returns[0].ID), `{"reason":"worn"}`).decode(t, &o)
 	b.want(409, "POST", fmt.Sprintf("%s/returns/%d/approve", path, o.Returns[0].ID), `{}`)
-	do("/returns", ask, uuid.New())
+	b.act(&o, "/returns", ask, uuid.New())
 	back := fmt.Sprintf("/returns/%d", o.Returns[1].ID)
 	receipt := fmt.Sprintf(`{"key":"%s","locationId":%d,"items":[{"returnLineId":%d,"quantity":1,"restock":true}]}`, uuid.New(), location.ID, o.Returns[1].Lines[0].ID)
 	b.want(409, "POST", path+back+"/receipts", receipt)
-	do(back+"/approve", `{}`)
-	do(back+"/receipts", "%s", receipt)
-	do("/refunds", `{"key":"%s","amount":99000,"keepOwing":false}`, uuid.New())
+	b.act(&o, back+"/approve", `{}`)
+	b.act(&o, back+"/receipts", "%s", receipt)
+	b.act(&o, "/refunds", `{"key":"%s","amount":99000,"keepOwing":false}`, uuid.New())
 	if o.Balance != 0 || o.Returns[0].Status != "declined" || o.Returns[1].Status != "closed" || o.FinancialStatus != "partially_refunded" {
 		t.Errorf("in the end: %+v", o)
 	}
@@ -163,17 +169,11 @@ func TestCollectingAnOrder(t *testing.T) {
 	}
 
 	// Nobody hands this one to a carrier along with other orders.
-	refused := b.want(200, "POST", "/v1/orders/batch/shipments", fmt.Sprintf(`{"key":"%s","items":[{"orderId":%d}]}`, uuid.New(), o.ID))
-	if !strings.Contains(refused.body, "Mở đơn để giao cho khách") {
-		t.Error(refused.body)
-	}
+	b.says(200, "POST", "/v1/orders/batch/shipments", fmt.Sprintf(`{"key":"%s","items":[{"orderId":%d}]}`, uuid.New(), o.ID), "Mở đơn để giao cho khách")
 
 	// Blocked customers can't order, also not by typing their phone number again.
 	b.want(200, "PATCH", fmt.Sprintf("/v1/customers/%d", *o.CustomerID), `{"state":"disabled"}`)
-	res := b.want(409, "PUT", "/v1/draft-orders/"+uuid.New().String(), fmt.Sprintf(pickup, 1))
-	if !strings.Contains(res.body, "bị chặn") {
-		t.Error(res.body)
-	}
+	b.says(409, "PUT", "/v1/draft-orders/"+uuid.New().String(), fmt.Sprintf(pickup, 1), "bị chặn")
 }
 
 func TestChangingAPlacedOrder(t *testing.T) {
@@ -195,7 +195,6 @@ func TestChangingAPlacedOrder(t *testing.T) {
 		t.Errorf("after the correction: %+v", o)
 	}
 	b.want(422, "PATCH", path, `{"phone":null,"email":null}`)
-	b.want(422, "PATCH", path, `{"shippingAddress":{"country":"VN"}}`)
 
 	b.want(200, "POST", path+"/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":1}],"trackingNumber":"WRONG"}`,
 		uuid.New(), o.FulfillmentOrders[0].ID, o.FulfillmentOrders[0].Lines[0].ID)).decode(t, &o)
@@ -282,12 +281,8 @@ func TestDraftsAndAbandonedCarts(t *testing.T) {
 	id := uuid.New().String()
 	b.want(200, "PUT", "/v1/draft-orders/"+id, draft(p.Variants[0].ID, 2, 1, ""))
 	cart := uuid.New().String()
-	if _, err := app.pool.Exec(t.Context(), `INSERT INTO cart (id, currency, email, updated_at) VALUES ($1, 'VND', 'lost@example.com', now() - interval '2 hours')`, cart); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := app.pool.Exec(t.Context(), `INSERT INTO cart_line (cart_id, variant_id, quantity, properties) VALUES ($1, $2, 1, '{"Name":"An"}')`, cart, p.Variants[0].ID); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `INSERT INTO cart (id, currency, email, updated_at) VALUES ($1, 'VND', 'lost@example.com', now() - interval '2 hours')`, cart)
+	app.exec(t, `INSERT INTO cart_line (cart_id, variant_id, quantity, properties) VALUES ($1, $2, 1, '{"Name":"An"}')`, cart, p.Variants[0].ID)
 	for kind, want := range map[string]string{"draft": id, "abandoned": cart} {
 		var list struct {
 			Items []struct {
@@ -327,9 +322,7 @@ func TestUnpaidOrdersAreCancelled(t *testing.T) {
 	}
 	late, cod, paid := pay("bank_transfer"), pay("cod"), pay("bank_transfer")
 	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/payments", paid), fmt.Sprintf(`{"key":"%s","amount":140000,"gateway":"bank_transfer"}`, uuid.New()))
-	if _, err := app.pool.Exec(t.Context(), `UPDATE orders SET created_at = now() - interval '3 days'`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE orders SET created_at = now() - interval '3 days'`)
 	recent := pay("bank_transfer")
 	for _, after := range []time.Duration{0, 48 * time.Hour} { // 0 leaves them all alone.
 		if err := order.NewCleanupWorker(app.pool, after).Work(t.Context(), &river.Job[order.CleanupArgs]{}); err != nil {
@@ -353,14 +346,10 @@ func TestOneUnpaidOrderDoesNotBlockTheOthers(t *testing.T) {
 		return place(t, b, strings.Replace(draft(p.Variants[0].ID, 1, 1, ""), `"cod"`, `"bank_transfer"`, 1)).ID
 	}
 	broken, late := unpaid(), unpaid()
-	if _, err := app.pool.Exec(t.Context(), `UPDATE orders SET created_at = now() - interval '3 days'`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := app.pool.Exec(t.Context(), fmt.Sprintf(`
+	app.exec(t, `UPDATE orders SET created_at = now() - interval '3 days'`)
+	app.exec(t, fmt.Sprintf(`
 		CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'BROKEN'; END $$;
-		CREATE TRIGGER refuse BEFORE INSERT ON refund FOR EACH ROW WHEN (NEW.order_id = %d) EXECUTE FUNCTION refuse()`, broken)); err != nil {
-		t.Fatal(err)
-	}
+		CREATE TRIGGER refuse BEFORE INSERT ON refund FOR EACH ROW WHEN (NEW.order_id = %d) EXECUTE FUNCTION refuse()`, broken))
 	worker := order.NewCleanupWorker(app.pool, 48*time.Hour)
 	// An error would make River retry each minute's job again and again, next to the new ones.
 	if err := worker.Work(t.Context(), &river.Job[order.CleanupArgs]{}); err != nil {

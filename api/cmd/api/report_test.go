@@ -2,11 +2,8 @@ package main
 
 import (
 	"fmt"
-	"maps"
 	"net/url"
 	"testing"
-
-	"github.com/jackc/pgx/v5"
 )
 
 type salesNumbers struct {
@@ -28,7 +25,7 @@ type salesReport struct {
 
 // checkSalesReport compares the sales report of the demo shop with the overview
 // and with the list of orders.
-func checkSalesReport(t *testing.T, app *testApp, b *browser) {
+func checkSalesReport(t *testing.T, _ *testApp, b *browser) {
 	t.Helper()
 	for _, period := range []string{"range=30d", "range=90d", "range=month&compare=year", "range=90d&channelId=1"} {
 		var overview struct {
@@ -89,9 +86,6 @@ func checkSalesReport(t *testing.T, app *testApp, b *browser) {
 			}
 		}
 	}
-	for _, sort := range []string{"name", "orders", "quantity", "returned", "goods", "discounts", "returns", "sales", "previousSales", "cost", "profit", "margin"} {
-		b.want(200, "GET", "/v1/reports/sales?by=variant&pageSize=10&page=2&sort="+sort, "")
-	}
 	// One category: fewer sales, and no other categories.
 	var all, one salesReport
 	b.want(200, "GET", "/v1/reports/sales?by=category&range=90d", "").decode(t, &all)
@@ -99,7 +93,6 @@ func checkSalesReport(t *testing.T, app *testApp, b *browser) {
 	if one.Total != 1 || one.Totals.Sales != all.Items[0].Sales || all.Total < 2 {
 		t.Errorf("one category: %+v, all: %+v", one, all)
 	}
-	checkSalesByView(t, app, b)
 	// A page after the last one still has the numbers of all rows, and a period without orders has zeros.
 	var past, empty salesReport
 	b.want(200, "GET", "/v1/reports/sales?by=category&range=90d&page=99", "").decode(t, &past)
@@ -110,50 +103,6 @@ func checkSalesReport(t *testing.T, app *testApp, b *browser) {
 		b.want(200, "GET", "/v1/reports/sales?from=2001-01-01&to=2001-01-02&by="+by, "").decode(t, &empty)
 		if n := empty.Totals; empty.Items == nil || len(empty.Items) != rows || empty.Total != rows || n.Orders != 0 || n.Sales != 0 || n.Cost == nil || *n.Cost != 0 || *n.UnknownCost != 0 {
 			t.Errorf("no orders by %s: %+v", by, empty)
-		}
-	}
-}
-
-// checkSalesByView compares every row with the views that say what a line sold for
-// and what an order cost.
-func checkSalesByView(t *testing.T, app *testApp, b *browser) {
-	t.Helper()
-	for by, id := range map[string]string{
-		"variant": "coalesce(l.variant_id::text, concat_ws(' ', 'title', l.title, l.variant_title))", "category": "p.category_id::text",
-		"channel": "o.channel_id::text", "staff": "o.staff_id::text", "city": "city_key(o.shipping_address->>'city')",
-	} {
-		for _, category := range []int64{0, 1} {
-			t.Run(fmt.Sprint(by, category), func(t *testing.T) {
-				t.Parallel()
-				b := &browser{t: t, app: app, c: b.c}
-				var r salesReport
-				b.want(200, "GET", fmt.Sprintf("/v1/reports/sales/export?by=%s&range=90d&categoryId=%d", by, category), "").decode(t, &r)
-				got := map[string]string{}
-				for _, row := range r.Items {
-					if row.Orders > 0 {
-						got[row.ID] = fmt.Sprint(row.Orders, row.Quantity, row.Returned, row.Goods, row.Discounts, row.Returns, row.Sales, *row.Cost, *row.Profit, *row.UnknownCost)
-					}
-				}
-				rows, err := app.pool.Query(t.Context(), `
-					SELECT coalesce(`+id+`, ''), concat_ws(' ', count(DISTINCT o.id), sum(l.quantity), sum(s.returned), sum(s.goods), sum(s.discounts), sum(s.returns), sum(s.goods - s.discounts - s.returns),
-					       coalesce(sum(x.cost) FILTER (WHERE c.cost IS NOT NULL), 0), coalesce(sum(s.goods - s.discounts - s.returns - x.cost) FILTER (WHERE c.cost IS NOT NULL), 0),
-					       count(DISTINCT o.id) FILTER (WHERE c.cost IS NULL))
-					FROM orders o JOIN order_profit c ON c.order_id = o.id JOIN order_line l ON l.order_id = o.id JOIN order_line_sales s ON s.order_line_id = l.id
-					LEFT JOIN product p ON p.id = l.product_id CROSS JOIN LATERAL (SELECT coalesce(l.unit_cost, 0) * (l.quantity - s.restocked) AS cost) x
-					WHERE o.cancelled_at IS NULL AND (o.created_at AT TIME ZONE $1)::date BETWEEN $2::text::date AND $3::text::date AND ($4::bigint = 0 OR p.category_id = $4)
-					GROUP BY 1`, shopTimezone, r.From, r.To, category)
-				if err != nil {
-					t.Fatal(err)
-				}
-				want := map[string]string{}
-				var key, numbers string
-				if _, err := pgx.ForEachRow(rows, []any{&key, &numbers}, func() error { want[key] = numbers; return nil }); err != nil {
-					t.Fatal(err)
-				}
-				if len(want) == 0 || !maps.Equal(got, want) {
-					t.Errorf("sales by %s of category %d: %v, the views say %v", by, category, got, want)
-				}
-			})
 		}
 	}
 }

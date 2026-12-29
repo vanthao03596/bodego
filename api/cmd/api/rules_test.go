@@ -68,11 +68,7 @@ func TestAddedItemFollowsThePriceRules(t *testing.T) {
 	added := func(o orderDetail, quantity int64) int64 {
 		t.Helper()
 		b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/items", o.ID), fmt.Sprintf(`{"key":"%s","variantId":%d,"quantity":%d}`, uuid.New(), variant, quantity))
-		var price int64
-		if err := b.app.pool.QueryRow(t.Context(), `SELECT unit_price FROM order_line WHERE order_id = $1 ORDER BY id DESC LIMIT 1`, o.ID).Scan(&price); err != nil {
-			t.Fatal(err)
-		}
-		return price
+		return get[int64](t, b.app, `SELECT unit_price FROM order_line WHERE order_id = $1 ORDER BY id DESC LIMIT 1`, o.ID)
 	}
 	check := func(what string, got, want int64) {
 		t.Helper()
@@ -105,17 +101,12 @@ func TestTrackingTurnedOffAndOnAgain(t *testing.T) {
 		b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), fmt.Sprintf(`{"options":[{"name":"Size","values":["M"]}],
 			"variants":[{"id":%d,"optionValues":["M"],"price":100000,"sku":"TEE-M","tracked":%t,"requiresShipping":true,"taxable":true,"oversell":false,"weightG":200}]}`, variant, on))
 	}
-	ship := func(o orderDetail, quantity int64) {
-		t.Helper()
-		b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/fulfillments", o.ID), fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":%d}]}`,
-			uuid.New(), o.FulfillmentOrders[0].ID, o.FulfillmentOrders[0].Lines[0].ID, quantity))
-	}
 
 	// Shipped while it's off: nothing stays reserved.
 	o := place(t, b, draft(variant, 2, 1, ""))
 	stock(t, b, item, location.ID, [4]int64{8, 2, 0, 0})
 	track(false)
-	ship(o, 2)
+	b.ship(&o, 2)
 	track(true)
 	stock(t, b, item, location.ID, [4]int64{8, 0, 0, 0})
 
@@ -130,7 +121,7 @@ func TestTrackingTurnedOffAndOnAgain(t *testing.T) {
 	}
 	track(true) // Saved again without a change.
 	stock(t, b, item, location.ID, [4]int64{4, 4, 0, 0})
-	ship(shipped, 3)
+	b.ship(&shipped, 3)
 	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/cancel", cancelled.ID), `{"reason":"customer","restock":true}`)
 	stock(t, b, item, location.ID, [4]int64{5, 0, 0, 0})
 }
@@ -231,10 +222,7 @@ func TestOnePlaceIsInOneZone(t *testing.T) {
 	place := func(city string) string { return fmt.Sprintf(`{"country":"VN","city":%q}`, city) }
 	var south, north ref
 	b.want(201, "POST", "/v1/shipping-zones", zone("Nam", place("TP.HCM"))).decode(t, &south)
-	res := b.want(422, "POST", "/v1/shipping-zones", zone("Bắc", place("Hà Nội")+","+place("Hồ Chí Minh")))
-	if !strings.Contains(res.body, "Hồ Chí Minh đã thuộc khu vực Nam, ghi là TP.HCM.") {
-		t.Error(res.body)
-	}
+	b.says(422, "POST", "/v1/shipping-zones", zone("Bắc", place("Hà Nội")+","+place("Hồ Chí Minh")), "Hồ Chí Minh đã thuộc khu vực Nam, ghi là TP.HCM.")
 	b.want(422, "POST", "/v1/shipping-zones", zone("Bắc", place("TP.HCM")))
 	b.want(201, "POST", "/v1/shipping-zones", zone("Bắc", place("Hà Nội"))).decode(t, &north)
 	b.want(422, "PATCH", fmt.Sprintf("/v1/shipping-zones/%d", north.ID), `{"regions":[`+place("Sài Gòn")+`]}`)

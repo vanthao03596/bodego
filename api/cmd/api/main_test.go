@@ -52,10 +52,8 @@ func newTestApp(t *testing.T, change ...func(*config.Config)) *testApp {
 	a := &testApp{pool: pgtest.New(t), idp: fakeidp.New(t)}
 	a.taxes(t, 1000, false) // Easier to add up than what a new shop starts with.
 	// Every way to pay, in any currency. A new shop only starts with cash on delivery.
-	if _, err := a.pool.Exec(t.Context(), `UPDATE payment_setting SET bank_transfer = true, online = true, bank_bin = '970436', bank_name = 'Vietcombank', bank_account = '0123456789',
-		bank_holder = 'SHOP', transfer_guide = 'DBS 123-456789-0'`); err != nil {
-		t.Fatal(err)
-	}
+	a.exec(t, `UPDATE payment_setting SET bank_transfer = true, online = true, bank_bin = '970436', bank_name = 'Vietcombank', bank_account = '0123456789',
+		bank_holder = 'SHOP', transfer_guide = 'DBS 123-456789-0'`)
 	srv := httptest.NewUnstartedServer(nil)
 	a.url = "http://" + srv.Listener.Addr().String()
 	cfg := config.Config{
@@ -80,9 +78,22 @@ func newTestApp(t *testing.T, change ...func(*config.Config)) *testApp {
 // taxes sets the tax on sales, and whether prices include it.
 func (a *testApp) taxes(t *testing.T, rateBps int, included bool) {
 	t.Helper()
-	if _, err := a.pool.Exec(t.Context(), `UPDATE tax_setting SET rate_bps = $1, sales_included = $2`, rateBps, included); err != nil {
+	a.exec(t, `UPDATE tax_setting SET rate_bps = $1, sales_included = $2`, rateBps, included)
+}
+
+func (a *testApp) exec(t *testing.T, sql string, args ...any) {
+	t.Helper()
+	if _, err := a.pool.Exec(t.Context(), sql, args...); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func get[T any](t *testing.T, a *testApp, sql string, args ...any) (v T) {
+	t.Helper()
+	if err := a.pool.QueryRow(t.Context(), sql, args...).Scan(&v); err != nil {
+		t.Fatal(err)
+	}
+	return v
 }
 
 // startJobs runs the background jobs, such as sending emails, until the test ends.
@@ -172,6 +183,14 @@ func (b *browser) want(status int, method, path, body string, header ...string) 
 	return got
 }
 
+// says is want for an answer that has this text in it.
+func (b *browser) says(status int, method, path, body, text string) {
+	b.t.Helper()
+	if got := b.want(status, method, path, body); !strings.Contains(got.body, text) {
+		b.t.Errorf("%s %s: %s, want it to say %q", method, path, got.body, text)
+	}
+}
+
 // wantLoginError checks that a login ends on the login page with this error.
 func (b *browser) wantLoginError(path, code string) {
 	b.t.Helper()
@@ -198,16 +217,14 @@ func TestLoginAndLogout(t *testing.T) {
 	}
 
 	// The database must not contain anything usable as a cookie.
-	var hashLen int
-	if err := app.pool.QueryRow(t.Context(), "SELECT length(token_hash) FROM sessions").Scan(&hashLen); err != nil || hashLen != 32 {
-		t.Errorf("token_hash length = %d, err = %v", hashLen, err)
+	if hashLen := get[int](t, app, "SELECT length(token_hash) FROM sessions"); hashLen != 32 {
+		t.Errorf("token_hash length = %d", hashLen)
 	}
 
 	b.want(204, "POST", "/auth/logout", "")
 	b.want(401, "GET", "/v1/me", "")
-	var sessions int
-	if err := app.pool.QueryRow(t.Context(), "SELECT count(*) FROM sessions").Scan(&sessions); err != nil || sessions != 0 {
-		t.Errorf("sessions after logout = %d, err = %v", sessions, err)
+	if sessions := get[int](t, app, "SELECT count(*) FROM sessions"); sessions != 0 {
+		t.Errorf("sessions after logout = %d", sessions)
 	}
 }
 
@@ -256,34 +273,37 @@ func TestCallbackRejectsForgedState(t *testing.T) {
 func TestExpiredSession(t *testing.T) {
 	app := newTestApp(t)
 	b := app.login(t, "alice")
-	if _, err := app.pool.Exec(t.Context(), "UPDATE sessions SET expires_at = now()"); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, "UPDATE sessions SET expires_at = now()")
 	b.want(401, "GET", "/v1/me", "")
 }
 
-func TestEveryAPIRouteNeedsLogin(t *testing.T) {
-	app := newTestApp(t)
-	b := app.browser(t)
+// eachRoute calls check for every route of the panel. address is the path with a 1 for each part that differs.
+func (b *browser) eachRoute(check func(method, path, address string)) {
+	b.t.Helper()
 	var spec struct {
 		Paths map[string]map[string]any
 	}
-	b.want(200, "GET", "/openapi.json", "").decode(t, &spec)
+	b.want(200, "GET", "/openapi.json", "").decode(b.t, &spec)
 	if len(spec.Paths) == 0 {
-		t.Fatal("no paths in the OpenAPI document")
+		b.t.Fatal("no paths in the OpenAPI document")
 	}
 	for path, ops := range spec.Paths {
 		if strings.HasPrefix(path, "/v1/store/") {
 			continue // For the shop's customers.
 		}
-		if path == "/v1/language" {
-			continue // For the login page.
-		}
 		for method := range ops {
-			path := regexp.MustCompile(`\{\w+\}`).ReplaceAllString(path, "1")
-			b.want(401, strings.ToUpper(method), path, "")
+			check(strings.ToUpper(method), path, regexp.MustCompile(`\{\w+\}`).ReplaceAllString(path, "1"))
 		}
 	}
+}
+
+func TestEveryAPIRouteNeedsLogin(t *testing.T) {
+	b := newTestApp(t).browser(t)
+	b.eachRoute(func(method, path, address string) {
+		if path != "/v1/language" { // For the login page.
+			b.want(401, method, address, "")
+		}
+	})
 }
 
 func TestCrossOriginWritesAreBlocked(t *testing.T) {
@@ -368,10 +388,8 @@ func (a *testApp) staff(t *testing.T, name string, permissions ...string) *brows
 	if permissions == nil {
 		permissions = []string{}
 	}
-	if _, err := a.pool.Exec(t.Context(), `WITH r AS (INSERT INTO staff_role (name, permissions) VALUES ($1, $2) RETURNING id)
-		INSERT INTO users (name, email, role_id, status) SELECT $1, $1 || '@example.com', id, 'invited' FROM r`, name, permissions); err != nil {
-		t.Fatal(err)
-	}
+	a.exec(t, `WITH r AS (INSERT INTO staff_role (name, permissions) VALUES ($1, $2) RETURNING id)
+		INSERT INTO users (name, email, role_id, status) SELECT $1, $1 || '@example.com', id, 'invited' FROM r`, name, permissions)
 	return a.login(t, name)
 }
 
@@ -422,9 +440,7 @@ func TestPermissions(t *testing.T) {
 	seller.want(403, "POST", "/v1/orders/batch/shipments", `{`+key+`,"items":[{"orderId":99}]}`)
 
 	// A change to a role counts from the next request on.
-	if _, err := app.pool.Exec(t.Context(), `UPDATE staff_role SET permissions = '{customers.view}' WHERE name = 'seller'`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE staff_role SET permissions = '{customers.view}' WHERE name = 'seller'`)
 	seller.want(403, "GET", "/v1/orders", "")
 	seller.want(200, "GET", "/v1/customers", "")
 
@@ -522,17 +538,13 @@ func TestContactsAreMasked(t *testing.T) {
 	address := `{"first_name":"Mai","last_name":"Lê","phone":"0912 345 678","address1":"12 Hàng Bông","city":"Hà Nội"}`
 	alice.want(201, "POST", "/v1/customers", `{"firstName":"Mai","lastName":"Lê","email":"mai@example.com","phone":"0901234567","addresses":[`+address+`]}`)
 	alice.want(201, "POST", "/v1/customers", `{"phone":"0987654321"}`)
-	if _, err := app.pool.Exec(t.Context(), `INSERT INTO orders (number, currency, subtotal, email, phone, shipping_address, billing_address)
-		VALUES ('#1', 'VND', 0, 'mai@example.com', '+84901234567', $1::jsonb, $1::jsonb)`, address); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := app.pool.Exec(t.Context(), `WITH p AS (INSERT INTO product (title, handle, status) VALUES ('Áo', 'ao', 'active') RETURNING id),
+	app.exec(t, `INSERT INTO orders (number, currency, subtotal, email, phone, shipping_address, billing_address)
+		VALUES ('#1', 'VND', 0, 'mai@example.com', '+84901234567', $1::jsonb, $1::jsonb)`, address)
+	app.exec(t, `WITH p AS (INSERT INTO product (title, handle, status) VALUES ('Áo', 'ao', 'active') RETURNING id),
 		i AS (INSERT INTO inventory_item (sku) VALUES ('A') RETURNING id),
 		v AS (INSERT INTO product_variant (product_id, inventory_item_id, title, position, price) SELECT p.id, i.id, 'Default Title', 1, 100 FROM p, i RETURNING id),
 		c AS (INSERT INTO cart (id, currency, email, phone, shipping_address, billing_address, draft) VALUES ('6d6b0a5c-6d0e-4a0b-9a35-222222222222', 'VND', 'mai@example.com', '+84901234567', $1::jsonb, $1::jsonb, true) RETURNING id)
-		INSERT INTO cart_line (cart_id, variant_id, quantity) SELECT c.id, v.id, 1 FROM c, v`, address); err != nil {
-		t.Fatal(err)
-	}
+		INSERT INTO cart_line (cart_id, variant_id, quantity) SELECT c.id, v.id, 1 FROM c, v`, address)
 
 	viewer := app.staff(t, "looker", "orders.view", "customers.view", "export")
 	secrets := []string{"mai@example", "901234567", "345 678", "Hàng Bông", "987654321"}
@@ -618,9 +630,7 @@ func TestExport(t *testing.T) {
 	app := newTestApp(t)
 	alice := app.login(t, "alice")
 	for i := range 101 {
-		if _, err := app.pool.Exec(t.Context(), `INSERT INTO customer (first_name) VALUES ($1)`, fmt.Sprintf("Mai %d", i)); err != nil {
-			t.Fatal(err)
-		}
+		app.exec(t, `INSERT INTO customer (first_name) VALUES ($1)`, fmt.Sprintf("Mai %d", i))
 	}
 	bob := app.staff(t, "bob", "customers.view", "export")
 	var page struct {
@@ -637,10 +647,7 @@ func TestExport(t *testing.T) {
 	app.staff(t, "carol", "customers.view").want(403, "GET", "/v1/customers/export", "")
 	alice.want(200, "GET", "/v1/users/export", "")
 
-	var log string
-	if err := app.pool.QueryRow(t.Context(), `SELECT string_agg(actor || ' ' || action || ' ' || subject || ' ' || (details->>'rows'), ', ' ORDER BY id) FROM activity`).Scan(&log); err != nil {
-		t.Fatal(err)
-	}
+	log := get[string](t, app, `SELECT string_agg(actor || ' ' || action || ' ' || subject || ' ' || (details->>'rows'), ', ' ORDER BY id) FROM activity`)
 	if want := "bob export customers 101, alice export users 3"; log != want {
 		t.Errorf("logged %q, want %q", log, want)
 	}
@@ -735,22 +742,12 @@ func TestRoleWithoutPermissions(t *testing.T) {
 	app := newTestApp(t)
 	app.login(t, "alice")
 	b := app.staff(t, "nobody")
-	var spec struct {
-		Paths map[string]map[string]any
-	}
-	b.want(200, "GET", "/openapi.json", "").decode(t, &spec)
 	open := []string{}
-	for path, ops := range spec.Paths {
-		if strings.HasPrefix(path, "/v1/store/") {
-			continue // For the shop's customers.
+	b.eachRoute(func(method, path, address string) {
+		if b.do(method, address, "").status != http.StatusForbidden {
+			open = append(open, method+" "+path)
 		}
-		for method := range ops {
-			address := regexp.MustCompile(`\{\w+\}`).ReplaceAllString(path, "1")
-			if b.do(strings.ToUpper(method), address, "").status != http.StatusForbidden {
-				open = append(open, strings.ToUpper(method)+" "+path)
-			}
-		}
-	}
+	})
 	slices.Sort(open)
 	want := []string{
 		"DELETE /v1/list-columns/{list}", "DELETE /v1/saved-views/{id}",

@@ -183,16 +183,10 @@ func (s *productSheet) readKeys(ctx context.Context, tx pgx.Tx) error {
 	}
 	slices.Sort(texts)
 	s.keys = map[string]textKey{}
-	rows, err := tx.Query(ctx, `SELECT t, color_key(t), search_text(t) FROM unnest($1::text[]) t`, slices.Compact(texts))
-	if err != nil {
-		return err
+	keys, err := rest.Rows[struct{ Text, Same, Plain string }](ctx, tx, `SELECT t AS text, color_key(t) AS same, search_text(t) AS plain FROM unnest($1::text[]) t`, slices.Compact(texts))
+	for _, key := range keys {
+		s.keys[key.Text] = textKey{key.Same, key.Plain}
 	}
-	var text string
-	var key textKey
-	_, err = pgx.ForEachRow(rows, []any{&text, &key.same, &key.plain}, func() error {
-		s.keys[text] = key
-		return nil
-	})
 	return err
 }
 
@@ -226,17 +220,13 @@ func (s *productSheet) leaveOutExisting(ctx context.Context, tx pgx.Tx, products
 		keys[i] = s.keys[p.title].same
 	}
 	const key = `color_key(regexp_replace(title, '\s+', ' ', 'g'))`
-	rows, err := tx.Query(ctx, `SELECT DISTINCT `+key+` FROM product WHERE `+key+` = ANY ($1)`, keys)
-	if err != nil {
-		return nil, err
-	}
-	found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	found, err := rest.Rows[struct{ Key string }](ctx, tx, `SELECT DISTINCT `+key+` AS key FROM product WHERE `+key+` = ANY ($1)`, keys)
 	if err != nil {
 		return nil, err
 	}
 	there := map[string]bool{}
-	for _, k := range found {
-		there[k] = true
+	for _, product := range found {
+		there[product.Key] = true
 	}
 	return slices.DeleteFunc(products, func(p *newProduct) bool {
 		if p.title == "" || !there[s.keys[p.title].same] {
@@ -453,18 +443,14 @@ func (s *productSheet) checkSKUs(ctx context.Context, tx pgx.Tx, products []*new
 			lines[r.SKU], skus = r.Line, append(skus, r.SKU)
 		}
 	}
-	rows, err := tx.Query(ctx, `SELECT i.sku, coalesce(p.title, '') FROM inventory_item i LEFT JOIN product_variant v ON v.inventory_item_id = i.id
+	found, err := rest.Rows[struct{ SKU, Title string }](ctx, tx, `SELECT i.sku, coalesce(p.title, '') AS title FROM inventory_item i LEFT JOIN product_variant v ON v.inventory_item_id = i.id
 		LEFT JOIN product p ON p.id = v.product_id WHERE i.sku = ANY ($1)`, skus)
 	if err != nil {
 		return err
 	}
 	used := map[string]string{}
-	var sku, title string
-	if _, err := pgx.ForEachRow(rows, []any{&sku, &title}, func() error {
-		used[sku] = title
-		return nil
-	}); err != nil {
-		return err
+	for _, item := range found {
+		used[item.SKU] = item.Title
 	}
 	for _, p := range products {
 		for _, r := range p.rows {
@@ -489,17 +475,15 @@ type sheetCategory struct {
 // readCategories finds the categories by how their names compare.
 func (s *productSheet) readCategories(ctx context.Context, tx pgx.Tx, products []*newProduct) (map[string]*sheetCategory, error) {
 	categories := map[string]*sheetCategory{}
-	rows, err := tx.Query(ctx, `SELECT id, name, color_key(name) FROM category`)
+	found, err := rest.Rows[struct {
+		ID        int64
+		Name, Key string
+	}](ctx, tx, `SELECT id, name, color_key(name) AS key FROM category`)
 	if err != nil {
 		return nil, err
 	}
-	var id int64
-	var name, key string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &name, &key}, func() error {
-		categories[key] = &sheetCategory{id, name}
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, c := range found {
+		categories[c.Key] = &sheetCategory{c.ID, c.Name}
 	}
 	for _, p := range products {
 		if key := s.keys[p.category].same; key != "" && categories[key] == nil {
@@ -556,20 +540,18 @@ func (s *productSheet) save(ctx context.Context, tx pgx.Tx, products []*newProdu
 			categoryIDs[i] = &c.id
 		}
 	}
-	rows, err := tx.Query(ctx, `INSERT INTO product (title, handle, description, category_id, status)
+	added, err := rest.Rows[struct {
+		Handle string
+		ID     int64
+	}](ctx, tx, `INSERT INTO product (title, handle, description, category_id, status)
 		SELECT t.title, t.handle, t.description, t.category_id, $5 FROM unnest($1::text[], $2::text[], $3::text[], $4::bigint[]) WITH ORDINALITY
 		AS t (title, handle, description, category_id, place) ORDER BY t.place RETURNING handle, id`, titles, handles, descriptions, categoryIDs, s.Status)
 	if err != nil {
 		return err
 	}
 	idOf := map[string]int64{}
-	var handle string
-	var id int64
-	if _, err := pgx.ForEachRow(rows, []any{&handle, &id}, func() error {
-		idOf[handle] = id
-		return nil
-	}); err != nil {
-		return err
+	for _, product := range added {
+		idOf[product.Handle] = product.ID
 	}
 	ids, parts := make([]int64, len(products)), make([]productParts, len(products))
 	for i, p := range products {
@@ -598,17 +580,13 @@ func (s *productSheet) chooseHandles(ctx context.Context, tx pgx.Tx, products []
 	for i, p := range products {
 		handles[i] = p.handle
 	}
-	rows, err := tx.Query(ctx, `SELECT handle FROM product WHERE handle = ANY ($1) OR regexp_replace(handle, '-[0-9]+$', '') = ANY ($1)`, handles)
-	if err != nil {
-		return err
-	}
-	found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	found, err := rest.Rows[struct{ Handle string }](ctx, tx, `SELECT handle FROM product WHERE handle = ANY ($1) OR regexp_replace(handle, '-[0-9]+$', '') = ANY ($1)`, handles)
 	if err != nil {
 		return err
 	}
 	taken := map[string]bool{}
-	for _, handle := range found {
-		taken[handle] = true
+	for _, product := range found {
+		taken[product.Handle] = true
 	}
 	for _, p := range products {
 		base := p.handle

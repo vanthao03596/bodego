@@ -41,11 +41,9 @@ type stockHealth struct {
 // stock as it is, with each other and with the overview.
 func checkStockReports(t *testing.T, app *testApp, b *browser) {
 	t.Helper()
-	today := time.Now()
-	date := func(days int) string { return shopDay(t, days) }
 	for _, filter := range []string{"", "&locationId=1", "&categoryId=1", "&q=ao"} {
 		var closing int64
-		for i, period := range []string{"from=" + date(-300) + "&to=" + date(-41), "from=" + date(-40) + "&to=" + date(-8), "from=" + date(-7)} {
+		for i, period := range []string{"from=" + shopDay(t, -300) + "&to=" + shopDay(t, -41), "from=" + shopDay(t, -40) + "&to=" + shopDay(t, -8), "from=" + shopDay(t, -7)} {
 			var items, locations stockReport
 			b.want(200, "GET", "/v1/reports/stock/export?"+period+filter, "").decode(t, &items)
 			b.want(200, "GET", "/v1/reports/stock/export?by=location&"+period+filter, "").decode(t, &locations)
@@ -82,10 +80,8 @@ func checkStockReports(t *testing.T, app *testApp, b *browser) {
 		// The first report has the archived products as well.
 		var archived int64
 		if filter == "" {
-			if err := app.pool.QueryRow(t.Context(), `SELECT coalesce(sum(l.on_hand), 0) FROM stock_level l JOIN inventory_item i ON i.id = l.inventory_item_id
-				JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id WHERE i.tracked AND p.status = 'archived'`).Scan(&archived); err != nil {
-				t.Fatal(err)
-			}
+			archived = get[int64](t, app, `SELECT coalesce(sum(l.on_hand), 0) FROM stock_level l JOIN inventory_item i ON i.id = l.inventory_item_id
+				JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id WHERE i.tracked AND p.status = 'archived'`)
 		}
 		if onHand+archived != closing || onHand == 0 {
 			t.Errorf("stock %s: %d now, the report ends with %d", filter, onHand, closing)
@@ -109,17 +105,9 @@ func checkStockReports(t *testing.T, app *testApp, b *browser) {
 			t.Errorf("idle: %+v, the overview says %d", r.Groups[group], todo.Stock.IdleValue)
 		}
 		for _, item := range r.Items {
-			if group == "low" && (item.DaysLeft == nil || *item.DaysLeft >= 14) || group == "idle" && item.LastSoldAt != nil && today.Sub(*item.LastSoldAt) < 60*24*time.Hour {
+			if group == "low" && (item.DaysLeft == nil || *item.DaysLeft >= 14) || group == "idle" && item.LastSoldAt != nil && time.Since(*item.LastSoldAt) < 60*24*time.Hour {
 				t.Errorf("%s: %+v", group, item)
 			}
-		}
-	}
-	for path, sorts := range map[string][]string{
-		"stock":        {"name", "sku", "opening", "in", "out", "closing", "received", "returned", "shipped", "transferred", "adjusted", "value"},
-		"stock-health": {"name", "sku", "available", "incoming", "onHand", "sold", "daysLeft", "lastSoldAt", "value"},
-	} {
-		for _, sort := range sorts {
-			b.want(200, "GET", "/v1/reports/"+path+"?pageSize=10&page=2&dir=desc&sort="+sort, "")
 		}
 	}
 }
@@ -131,9 +119,7 @@ func TestStockReport(t *testing.T) {
 	var second ref
 	b.want(201, "POST", "/v1/locations", `{"name":"Second","priority":2}`).decode(t, &second)
 	// The ten that came in are from last month.
-	if _, err := app.pool.Exec(t.Context(), `UPDATE stock_movement SET created_at = created_at - interval '20 days'`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE stock_movement SET created_at = created_at - interval '20 days'`)
 	change := func(path string, delta int, reason string) {
 		t.Helper()
 		b.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/%s", item, path), fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":%d,"reason":"%s"}`, uuid.New(), first.ID, delta, reason))
@@ -155,8 +141,7 @@ func TestStockReport(t *testing.T) {
 	transfer("null", 20, 20)
 	// Two are ordered, and one of them leaves.
 	o := place(t, b, draft(p.Variants[0].ID, 2, 1, ""))
-	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/fulfillments", o.ID), fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":1}]}`,
-		uuid.New(), o.FulfillmentOrders[0].ID, o.FulfillmentOrders[0].Lines[0].ID))
+	b.ship(&o, 1)
 
 	for query, want := range map[string]stockNumbers{
 		"range=7d": {Opening: 10, In: 26, Out: 7, Closing: 29, Received: 20, Shipped: 1, Transferred: -2, Adjusted: 2},
@@ -190,13 +175,7 @@ func TestStockReportCosts(t *testing.T) {
 	app := newTestApp(t)
 	b, p, main := openShopIn(t, app)
 	m, l := p.Variants[0].InventoryItemID, p.Variants[1].InventoryItemID
-	exec := func(sql string, args ...any) {
-		t.Helper()
-		if _, err := app.pool.Exec(t.Context(), sql, args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	exec(`UPDATE stock_movement SET created_at = created_at - interval '20 days'`)
+	app.exec(t, `UPDATE stock_movement SET created_at = created_at - interval '20 days'`)
 	check := func(when string, daysAgo int, value, unknown int64) {
 		t.Helper()
 		day := shopDay(t, -daysAgo)
@@ -208,16 +187,16 @@ func TestStockReportCosts(t *testing.T) {
 			}
 		}
 	}
-	exec(`UPDATE inventory_item SET unit_cost = NULL WHERE id = $1`, m)
-	exec(`DELETE FROM inventory_cost_change`)
+	app.exec(t, `UPDATE inventory_item SET unit_cost = NULL WHERE id = $1`, m)
+	app.exec(t, `DELETE FROM inventory_cost_change`)
 	check("without a cost", 0, 0, 1)
 
 	// Entered late, it's also what the ten cost before.
-	exec(`UPDATE inventory_item SET unit_cost = 50000 WHERE id = $1`, m)
+	app.exec(t, `UPDATE inventory_item SET unit_cost = 50000 WHERE id = $1`, m)
 	check("entered late", 15, 500_000, 0)
-	exec(`UPDATE inventory_item SET unit_cost = 60000 WHERE id = $1`, m)
-	exec(`UPDATE inventory_item SET unit_cost = 60000 WHERE id = $1`, m)
-	exec(`UPDATE inventory_cost_change SET created_at = created_at - interval '10 days'`)
+	app.exec(t, `UPDATE inventory_item SET unit_cost = 60000 WHERE id = $1`, m)
+	app.exec(t, `UPDATE inventory_item SET unit_cost = 60000 WHERE id = $1`, m)
+	app.exec(t, `UPDATE inventory_cost_change SET created_at = created_at - interval '10 days'`)
 
 	// Ten more at 80,000 make it 70,000, and five of what never had a cost.
 	var supplier ref

@@ -6,11 +6,9 @@ export type InventorySortKey = (typeof inventorySortKeys)[number]
 
 export const stockRowSchema = z.object({
   id: z.number().int(),
-  productId: z.number().int(),
   productTitle: z.string(),
   variantTitle: z.string(),
   sku: z.string(),
-  oversell: z.boolean(),
   available: z.number().int(),
   committed: z.number().int(),
   onHand: z.number().int(),
@@ -30,7 +28,6 @@ export const inventoryItemSchema = z.object({
   productTitle: z.string(),
   variantTitle: z.string(),
   sku: z.string(),
-  tracked: z.boolean(),
   levels: z.array(
     z.object({
       locationId: z.number().int(),

@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	telemetry.SetupLogs(os.Stdout, slog.LevelInfo)
+	telemetry.SetupLogs(slog.LevelInfo)
 	if err := run(); err != nil {
 		slog.Error("migration failed", "err", err)
 		os.Exit(1)

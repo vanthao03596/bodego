@@ -22,9 +22,7 @@ type paying struct {
 
 func TestPaymentSettings(t *testing.T) {
 	staff, visitor, p := openWebsite(t)
-	if _, err := staff.app.pool.Exec(t.Context(), `DELETE FROM payment_setting; INSERT INTO payment_setting DEFAULT VALUES`); err != nil {
-		t.Fatal(err)
-	}
+	staff.app.exec(t, `DELETE FROM payment_setting; INSERT INTO payment_setting DEFAULT VALUES`)
 	const path = "/v1/payment-settings"
 	offers := func(want ...string) {
 		t.Helper()
@@ -36,18 +34,14 @@ func TestPaymentSettings(t *testing.T) {
 	}
 	refuses := func(body, field string) {
 		t.Helper()
-		if res := staff.want(422, "PATCH", path, body); !strings.Contains(res.body, "body."+field) {
-			t.Errorf("%s: %s", body, res.body)
-		}
+		staff.says(422, "PATCH", path, body, "body."+field)
 	}
 	offers("cod") // A new shop.
 	refuses(`{"bankTransfer":true}`, "bankBin")
 	refuses(`{"bankTransfer":true,"bankBin":"970436"}`, "bankAccount")
 	refuses(`{"bankTransfer":true,"bankBin":"970436","bankAccount":"01 23/45"}`, "bankAccount")
 	refuses(`{"bankBin":"9704"}`, "bankBin")
-	if res := staff.want(409, "PATCH", path, `{"cod":false}`); !strings.Contains(res.body, "ít nhất một") {
-		t.Errorf("no way to pay: %s", res.body)
-	}
+	staff.says(409, "PATCH", path, `{"cod":false}`, "ít nhất một")
 	var c storeCart
 	visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, p.Variants[0].ID)).decode(t, &c)
 	order := fmt.Sprintf(`{"details":%s,"paymentMethod":"bank_transfer","total":%d}`, receiver, c.Total)
@@ -78,9 +72,7 @@ func TestPaymentSettings(t *testing.T) {
 	}
 
 	// VietQR is for đồng. Everyone else writes down where the money goes.
-	if _, err := app.pool.Exec(t.Context(), `UPDATE regional_setting SET country = 'SG', currency = 'SGD'`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE regional_setting SET country = 'SG', currency = 'SGD'`)
 	offers("cod", "online")
 	refuses(`{"cod":true}`, "transferGuide")
 	staff.want(200, "PATCH", path, `{"transferGuide":"PayNow UEN 201912345K\nDBS 123-456789-0"}`)
@@ -93,9 +85,7 @@ func TestPaymentSettings(t *testing.T) {
 
 func TestNoGateway(t *testing.T) {
 	staff, visitor, p := openWebsite(t, func(c *config.Config) { c.PaymentGateway = "" })
-	if res := staff.want(422, "PATCH", "/v1/payment-settings", `{"online":true}`); !strings.Contains(res.body, "body.online") {
-		t.Errorf("online without a gateway: %s", res.body)
-	}
+	staff.says(422, "PATCH", "/v1/payment-settings", `{"online":true}`, "body.online")
 	staff.want(200, "PATCH", "/v1/payment-settings", `{"online":false}`)
 	path, _ := buy(t, visitor, p.Variants[0].ID, 1, "", "cod")
 	var page struct{ URL string }
@@ -226,18 +216,14 @@ func TestStripeTakesDays(t *testing.T) {
 	// Stripe is down.
 	staff.want(200, "POST", "/v1/orders/1/items", fmt.Sprintf(`{"key":"%s","variantId":%d,"quantity":1}`, uuid.New(), p.Variants[0].ID))
 	stripe.Break(true)
-	if res := visitor.want(409, "POST", path+"/payment", ""); !strings.Contains(res.body, "Chưa mở được trang thanh toán") {
-		t.Errorf("without Stripe: %s", res.body)
-	}
+	visitor.says(409, "POST", path+"/payment", "", "Chưa mở được trang thanh toán")
 	stripe.Break(false)
 
 	// The customer pays and closes the window, and the report gets lost. The shop asks by itself.
 	stripe.End("expired")
 	start()
 	stripe.End("paid")
-	if _, err := app.pool.Exec(t.Context(), `UPDATE payment_attempt SET check_at = now() - interval '1 minute' WHERE state = 'open'`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE payment_attempt SET check_at = now() - interval '1 minute' WHERE state = 'open'`)
 	app.startJobs(t)
 	for start := time.Now(); !o.Paid; time.Sleep(20 * time.Millisecond) {
 		visitor.want(200, "GET", path, "").decode(t, &o)
@@ -245,9 +231,8 @@ func TestStripeTakesDays(t *testing.T) {
 			t.Fatal("nobody noticed the payment")
 		}
 	}
-	var open int
-	if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM payment_attempt WHERE state IN ('open', 'processing')`).Scan(&open); err != nil || open != 0 {
-		t.Errorf("%d attempts are still open: %v", open, err)
+	if open := get[int](t, app, `SELECT count(*) FROM payment_attempt WHERE state IN ('open', 'processing')`); open != 0 {
+		t.Errorf("%d attempts are still open", open)
 	}
 }
 

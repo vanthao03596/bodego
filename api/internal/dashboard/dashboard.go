@@ -4,7 +4,6 @@ package dashboard
 import (
 	"context"
 	"net/http"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -90,21 +89,19 @@ type Profit struct {
 
 // Summary is how the period went.
 type Summary struct {
-	From         string         `json:"from" format:"date"`
-	To           string         `json:"to" format:"date" doc:"Included. Never after today."`
-	PreviousFrom string         `json:"previousFrom" format:"date"`
-	PreviousTo   string         `json:"previousTo" format:"date"`
-	Sales        Comparison     `json:"sales" doc:"Net: products after discounts and returns, without shipping and tax. Cancelled orders don't count."`
-	Orders       Comparison     `json:"orders"`
-	Profit       *Profit        `json:"profit" doc:"Null for people who may not see costs."`
-	Returning    Rate           `json:"returning" doc:"Of the customers who ordered, those who had before."`
-	Refused      Rate           `json:"refused" doc:"Of the orders whose parcels reached the customer, those with one that was refused."`
-	Returned     Rate           `json:"returned" doc:"Of the orders that were delivered, those with something sent back."`
-	Exchanged    Rate           `json:"exchanged" doc:"Of those with something sent back, the ones that got other products for it."`
-	Breakdown    Breakdown      `json:"breakdown"`
-	Points       []Point        `json:"points" nullable:"false"`
-	BestSellers  []BestSeller   `json:"bestSellers" nullable:"false" doc:"The top five by sales, by quantity and by profit, together."`
-	Channels     []ChannelSales `json:"channels" nullable:"false" doc:"All of them, also when the rest is of one."`
+	Days
+	PreviousDays
+	Sales       Comparison     `json:"sales" doc:"Net: products after discounts and returns, without shipping and tax. Cancelled orders don't count."`
+	Orders      Comparison     `json:"orders"`
+	Profit      *Profit        `json:"profit" doc:"Null for people who may not see costs."`
+	Returning   Rate           `json:"returning" doc:"Of the customers who ordered, those who had before."`
+	Refused     Rate           `json:"refused" doc:"Of the orders whose parcels reached the customer, those with one that was refused."`
+	Returned    Rate           `json:"returned" doc:"Of the orders that were delivered, those with something sent back."`
+	Exchanged   Rate           `json:"exchanged" doc:"Of those with something sent back, the ones that got other products for it."`
+	Breakdown   Breakdown      `json:"breakdown"`
+	Points      []Point        `json:"points" nullable:"false"`
+	BestSellers []BestSeller   `json:"bestSellers" nullable:"false" doc:"The top five by sales, by quantity and by profit, together."`
+	Channels    []ChannelSales `json:"channels" nullable:"false" doc:"All of them, also when the rest is of one."`
 }
 
 // Register adds the dashboard routes. Days start at midnight in the shop's
@@ -163,10 +160,7 @@ const orders = `(
 	WHERE o.created_at >= $3 AND o.created_at < $4 AND o.cancelled_at IS NULL AND ($6::bigint = 0 OR o.channel_id = $6)) o`
 
 func read(ctx context.Context, db rest.DB, p period, channel int64) (Summary, error) {
-	s := Summary{
-		From: p.first.Format(time.DateOnly), To: p.last.Format(time.DateOnly),
-		PreviousFrom: p.previousFirst.Format(time.DateOnly), PreviousTo: p.previousLast.Format(time.DateOnly),
-	}
+	s := Summary{Days: p.days(), PreviousDays: p.previousDays()}
 	costs := auth.Can(ctx, auth.CostsView)
 	args := []any{p.first, nextDay(p.last), p.previousFirst, nextDay(p.previousLast), p.previousUntil, channel}
 

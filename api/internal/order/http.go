@@ -190,6 +190,12 @@ type returnChange[T any] struct {
 	Body     T
 }
 
+type parcelChange[T any] struct {
+	ID            int64 `path:"id" minimum:"1"`
+	FulfillmentID int64 `path:"fulfillmentId" minimum:"1"`
+	Body          T
+}
+
 // Counts says how many orders wait for something. Each number is the total of the list with that filter.
 type Counts struct {
 	Shipping  int64 `json:"shipping"`
@@ -416,11 +422,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			}, read)
 		}, auth.Needs(auth.OrdersEdit))
 	rest.Handle(api, http.MethodPatch, "/v1/orders/{id}/fulfillments/{fulfillmentId}", "Correct a parcel's tracking",
-		func(ctx context.Context, in *struct {
-			ID            int64 `path:"id" minimum:"1"`
-			FulfillmentID int64 `path:"fulfillmentId" minimum:"1"`
-			Body          Tracking
-		}) (*rest.Output[Order], error) {
+		func(ctx context.Context, in *parcelChange[Tracking]) (*rest.Output[Order], error) {
 			return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) {
 				var name string
 				if err := tx.QueryRow(ctx, `UPDATE fulfillment SET carrier = nullif($3, ''), tracking_number = nullif($4, '') WHERE id = $1 AND order_id = $2 RETURNING name`,
@@ -433,11 +435,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			}, read)
 		}, auth.Needs(auth.OrdersShip))
 	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/fulfillments/{fulfillmentId}/delivery", "Say what became of a parcel; refusing it starts a return",
-		func(ctx context.Context, in *struct {
-			ID            int64 `path:"id" minimum:"1"`
-			FulfillmentID int64 `path:"fulfillmentId" minimum:"1"`
-			Body          Delivery
-		}) (*rest.Output[Order], error) {
+		func(ctx context.Context, in *parcelChange[Delivery]) (*rest.Output[Order], error) {
 			if err := h.belongs(ctx, `SELECT 1 FROM fulfillment WHERE id = $1 AND order_id = $2`, in.FulfillmentID, in.ID); err != nil {
 				return nil, err
 			}
@@ -590,16 +588,7 @@ func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
 	if err := customer.TidyAddresses(ctx, tx, in.ShippingAddress, in.BillingAddress); err != nil {
 		return err
 	}
-	for _, f := range []*rest.Field[string]{&in.Email, &in.Phone, &in.Note} {
-		f.Value = strings.TrimSpace(f.Value)
-		f.Null = f.Null || f.Value == ""
-	}
-	in.Email.Value = strings.ToLower(in.Email.Value)
-	if !in.Email.Null && in.Email.Sent && !customer.ValidEmail(in.Email.Value) {
-		return rest.Invalid("email", "Nhập địa chỉ email hợp lệ.")
-	}
-	var err error
-	if in.Phone.Value, err = customer.NormalizePhone(ctx, tx, in.Phone.Value); err != nil {
+	if err := customer.TidyContact(ctx, tx, &in.Email, &in.Phone, &in.Note); err != nil {
 		return err
 	}
 	var c rest.Columns
@@ -630,6 +619,6 @@ func saveDetails(ctx context.Context, tx pgx.Tx, id int64, in Details) error {
 	case in.ShippingAddress != nil && delivered && !in.ShippingAddress.Complete():
 		return &store.OrderError{Code: "ADDRESS_REQUIRED"}
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO order_event (order_id, type, actor_id) VALUES ($1, 'order_details_changed', $2)`, id, auth.User(ctx).ID)
+	_, err := tx.Exec(ctx, `INSERT INTO order_event (order_id, type, actor_id) VALUES ($1, 'order_details_changed', $2)`, id, auth.User(ctx).ID)
 	return err
 }

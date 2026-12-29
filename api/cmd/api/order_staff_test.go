@@ -42,9 +42,7 @@ func TestSalesByStaff(t *testing.T) {
 	// A customer's own order is nobody's, even if staff send it again.
 	cart := uuid.New().String()
 	alice.want(200, "PUT", "/v1/draft-orders/"+cart, body)
-	if _, err := app.pool.Exec(t.Context(), `UPDATE cart SET draft = false WHERE id = $1`, cart); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE cart SET draft = false WHERE id = $1`, cart)
 	if _, _, err := (&store.Store{DB: app.pool}).Checkout(t.Context(), cart, q.Total); err != nil {
 		t.Fatal(err)
 	}
@@ -98,10 +96,7 @@ func TestSalesByStaff(t *testing.T) {
 func names(r salesReport) map[string]string {
 	all := map[string]string{}
 	for _, row := range r.Items {
-		all[row.ID] = ""
-		if row.Name != nil {
-			all[row.ID] = *row.Name
-		}
+		all[row.ID] = value(row.Name)
 	}
 	return all
 }

@@ -52,9 +52,7 @@ func registerChannels(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/channels/{id}", "Delete an unused sales channel", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.Delete(ctx, pool, "channels", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM channel WHERE id = $1`, in.ID))
-		}, read)
+		return activity.DeleteRow(ctx, pool, "channels", "channel", in.ID, read)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPost, "/v1/channels/{id}/publish-all", "Sell every active product on a channel", func(ctx context.Context, in *rest.ID) (*rest.Output[Channel], error) {
 		var channel Channel

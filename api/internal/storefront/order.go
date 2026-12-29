@@ -178,7 +178,7 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 		  CASE WHEN `+payment.ChoseOnline+` THEN 'online' ELSE coalesce((SELECT payment_method FROM cart WHERE id = o.cart_id), '') END AS payment_method, `+payment.IsProcessing+` AS processing,
 		  b.balance >= 0 AND b.paid > 0 AS paid, greatest(0, -b.balance) AS due,
 		  CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS pay_by, coalesce(o.email, '') AS email, coalesce(o.shipping_address, '{}') AS ship_to,
-		  (SELECT coalesce(json_agg(json_build_object('productId', coalesce(l.product_id, 0), 'title', l.title, 'variantTitle', CASE WHEN l.variant_title = 'Default Title' THEN '' ELSE coalesce(l.variant_title, '') END,
+		  (SELECT coalesce(json_agg(json_build_object('productId', coalesce(l.product_id, 0), 'title', l.title, 'variantTitle', coalesce(l.variant_title, ''),
 		     'quantity', l.quantity, 'returned', x.returned, 'removed', x.removed, 'unitPrice', l.unit_price,
 		     'imageId', coalesce(v.image_id, (SELECT image_id FROM product_image WHERE product_id = l.product_id ORDER BY position LIMIT 1))) ORDER BY l.id), '[]')
 		   FROM order_line l LEFT JOIN product_variant v ON v.id = l.variant_id

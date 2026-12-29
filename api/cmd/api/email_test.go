@@ -135,9 +135,7 @@ func TestCustomersHearAboutTheirOrder(t *testing.T) {
 	says(t, server.Next(t), "buyer@example.com", "Đã nhận đơn "+entered.Number, website+"/tra-cuu-don?ma="+entered.Number[1:], "!/don-hang/")
 	_, unpaid := buy(t, visitor, p.Variants[0].ID, 1, to, "bank_transfer")
 	says(t, server.Next(t), to, "Đơn "+unpaid.Number+" đang chờ chuyển khoản", "Bạn chuyển khoản 140.000 ₫", "Mã QR", "Hãy chuyển trước", "!nhận khoảng")
-	if _, err := app.pool.Exec(t.Context(), `UPDATE regional_setting SET currency = 'SGD'`); err != nil { // No QR codes there.
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE regional_setting SET currency = 'SGD'`) // No QR codes there.
 	staff.want(200, "PATCH", "/v1/payment-settings", `{"transferGuide":"PayNow"}`)
 	_, unpaid = buy(t, visitor, p.Variants[0].ID, 1, to, "bank_transfer")
 	says(t, server.Next(t), to, "Đơn "+unpaid.Number+" đang chờ chuyển khoản", "Trang đơn hàng có cách chuyển", "!Mã QR")
@@ -155,10 +153,7 @@ func TestEmailsThatDontArrive(t *testing.T) {
 	}
 	work := func(attempt int) error { // The newest job.
 		t.Helper()
-		var args []byte
-		if err := app.pool.QueryRow(t.Context(), `SELECT args FROM river_job WHERE kind = 'order_email' ORDER BY id DESC LIMIT 1`).Scan(&args); err != nil {
-			t.Fatal(err)
-		}
+		args := get[[]byte](t, app, `SELECT args FROM river_job WHERE kind = 'order_email' ORDER BY id DESC LIMIT 1`)
 		job := river.Job[email.Args]{JobRow: &rivertype.JobRow{Attempt: attempt, MaxAttempts: 12}}
 		if err := json.Unmarshal(args, &job.Args); err != nil {
 			t.Fatal(err)
@@ -167,12 +162,8 @@ func TestEmailsThatDontArrive(t *testing.T) {
 	}
 	noted := func(want string) {
 		t.Helper()
-		var got string
-		if err := app.pool.QueryRow(t.Context(), `SELECT coalesce(string_agg(type || ' ' || (payload->>'to'), ', ' ORDER BY id), '') FROM order_event
-			WHERE order_id = (SELECT max(id) FROM orders) AND type LIKE 'order_email%'`).Scan(&got); err != nil {
-			t.Fatal(err)
-		}
-		if got != want {
+		if got := get[string](t, app, `SELECT coalesce(string_agg(type || ' ' || (payload->>'to'), ', ' ORDER BY id), '') FROM order_event
+			WHERE order_id = (SELECT max(id) FROM orders) AND type LIKE 'order_email%'`); got != want {
 			t.Errorf("the order says %q, want %q", got, want)
 		}
 	}
@@ -199,21 +190,16 @@ func TestEmailsThatDontArrive(t *testing.T) {
 
 	// Cancelled before the email went out.
 	buy(t, visitor, p.Variants[0].ID, 1, "an@example.com", "cod")
-	if _, err := app.pool.Exec(t.Context(), `SELECT cancel_order(max(id)) FROM orders`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `SELECT cancel_order(max(id)) FROM orders`)
 	if err := work(1); err != nil {
 		t.Error(err)
 	}
 	server.None(t)
 
 	// Nobody has to leave an address, but one with a mistake is worth a question.
-	count := func() (n int) {
+	count := func() int {
 		t.Helper()
-		if err := app.pool.QueryRow(t.Context(), `SELECT count(*) FROM river_job WHERE kind = 'order_email'`).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		return n
+		return get[int](t, app, `SELECT count(*) FROM river_job WHERE kind = 'order_email'`)
 	}
 	before := count()
 	buy(t, visitor, p.Variants[0].ID, 1, " ", "cod")
@@ -224,9 +210,7 @@ func TestEmailsThatDontArrive(t *testing.T) {
 	visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, p.Variants[0].ID)).decode(t, &c)
 	wrong := strings.Replace(receiver, "{", `{"email":"an@gmail",`, 1)
 	visitor.want(200, "PUT", "/v1/store/carts/"+c.ID+"/details", wrong) // Still being typed.
-	if res := visitor.want(422, "POST", "/v1/store/carts/"+c.ID+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, wrong, c.Total)); !strings.Contains(res.body, "body.email") {
-		t.Error(res.body)
-	}
+	visitor.says(422, "POST", "/v1/store/carts/"+c.ID+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, wrong, c.Total), "body.email")
 }
 
 // Someone who ordered with only a phone number is the same customer when they add an email address.
@@ -240,14 +224,9 @@ func TestCustomersAreFoundByEmailAndPhone(t *testing.T) {
 		{"binh@example.com", "0901234567", "binh@example.com0907654321"}, // Sent to someone else.
 		{"", "0907654321", "binh@example.com0907654321"},
 	} {
-		var c storeCart
-		visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, p.Variants[0].ID)).decode(t, &c)
 		details := strings.Replace(strings.Replace(receiver, "{", fmt.Sprintf(`{"email":%q,`, order.email), 1), "0901 234 567", order.phone, 1)
-		visitor.want(200, "POST", "/v1/store/carts/"+c.ID+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, details, c.Total))
-		var id int64
-		if err := staff.app.pool.QueryRow(t.Context(), `SELECT customer_id FROM orders ORDER BY id DESC LIMIT 1`).Scan(&id); err != nil {
-			t.Fatal(err)
-		}
+		buyFor(t, visitor, p.Variants[0].ID, 1, details, "cod")
+		id := get[int64](t, staff.app, `SELECT customer_id FROM orders ORDER BY id DESC LIMIT 1`)
 		if order.same == "" {
 			customers[order.email+order.phone] = id
 		} else if id != customers[order.same] {
@@ -257,13 +236,11 @@ func TestCustomersAreFoundByEmailAndPhone(t *testing.T) {
 	// Without a mail server nobody is promised an email.
 	var shop struct{ Emails bool }
 	visitor.want(200, "GET", "/v1/store/shop", "").decode(t, &shop)
-	var jobs int
-	if err := staff.app.pool.QueryRow(t.Context(), `SELECT count(*) FROM river_job WHERE kind = 'order_email'`).Scan(&jobs); err != nil || jobs > 0 || shop.Emails {
-		t.Errorf("without a mail server: %d emails, %+v, %v", jobs, shop, err)
+	if jobs := get[int](t, staff.app, `SELECT count(*) FROM river_job WHERE kind = 'order_email'`); jobs > 0 || shop.Emails {
+		t.Errorf("without a mail server: %d emails, %+v", jobs, shop)
 	}
 	// What an order says doesn't change a customer that is there already.
-	var email *string
-	if err := staff.app.pool.QueryRow(t.Context(), `SELECT email FROM customer WHERE phone = '+84901234567'`).Scan(&email); err != nil || email != nil {
-		t.Errorf("email %v, %v", email, err)
+	if email := get[*string](t, staff.app, `SELECT email FROM customer WHERE phone = '+84901234567'`); email != nil {
+		t.Errorf("email %q", *email)
 	}
 }

@@ -29,7 +29,7 @@ const (
 var derived = map[string]bool{
 	"id": true, "available": true, "inventoryItemId": true, "optionValues": true, "basePrice": true, "productTitle": true,
 	"orderCount": true, "spent": true, "memberCount": true, "productCount": true, "usedCount": true, "lastLoginAt": true,
-	"rebuiltAt": true, "products": true, "total": true, "roleId": true, "admin": true,
+	"products": true, "total": true, "roleId": true, "admin": true,
 	"supplierId": true, "toLocationId": true, "transferId": true, "productId": true, "orderedAt": true, "goods": true, "tax": true,
 	"bankBin": true, "currencyFixed": true, "currencyDigits": true, "locale": true,
 	"subtotal": true, "landedUnitCost": true, "received": true, "rejected": true, "cancelled": true,
@@ -50,15 +50,12 @@ func compare(subject string, before, after map[string]any) Details {
 		}
 	}
 	if subject == "customers" {
-		// The default one is also in the list of addresses.
-		changes = slices.DeleteFunc(changes, func(c Change) bool { return c.Field == "address" })
 		// The log outlives a customer who asked to be forgotten.
 		for i, c := range changes {
 			if c.Field != "state" {
 				changes[i] = Change{Field: c.Field, Kind: "edited"}
 			}
 		}
-		changes = slices.CompactFunc(changes, func(a, b Change) bool { return a.Kind == "edited" && b.Kind == "edited" && a.Field == b.Field })
 	}
 	if subject == "purchase-orders" {
 		// Adds up what the lines say.
@@ -69,15 +66,9 @@ func compare(subject string, before, after map[string]any) Details {
 }
 
 func compareFields(before, after map[string]any, item string) []Change {
-	all := maps.Clone(after)
-	if all == nil {
-		all = map[string]any{}
-	}
-	for field := range before {
-		if _, ok := all[field]; !ok {
-			all[field] = nil
-		}
-	}
+	all := map[string]any{}
+	maps.Copy(all, before)
+	maps.Copy(all, after)
 	var changes []Change
 	for _, field := range slices.Sorted(maps.Keys(all)) {
 		from, to := before[field], after[field]

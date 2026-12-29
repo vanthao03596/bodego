@@ -50,9 +50,7 @@ func TestColors(t *testing.T) {
 	b.want(201, "POST", "/v1/products", fmt.Sprintf(colorful, `,"display":"color"`))
 	b.want(422, "POST", "/v1/colors", `{"name":"Lạ","hex":"red"}`)
 	// "Đỏ" is in the list already. Here in capitals, with its accents as separate characters.
-	if res := b.want(409, "POST", "/v1/colors", `{"name":"ĐO\u0309","hex":"#000000"}`); !strings.Contains(res.body, `"location":"body.name"`) {
-		t.Error(res.body)
-	}
+	b.says(409, "POST", "/v1/colors", `{"name":"ĐO\u0309","hex":"#000000"}`, `"location":"body.name"`)
 
 	var color struct {
 		ID   int64

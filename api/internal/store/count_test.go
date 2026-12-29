@@ -46,9 +46,6 @@ func TestCountEachOnItsOwn(t *testing.T) {
 		{key(6), id[4], 10, 0}, // cùng món cùng khoá
 		{key(7), id[4], 0, 4},
 	}
-	levels := func() string {
-		return s.row(t, `SELECT string_agg(on_hand::text, ',' ORDER BY inventory_item_id) FROM stock_level WHERE inventory_item_id = ANY ($1)`, id)
-	}
 	for range 2 {
 		errs := s.CountStock(ctx, 1, "correction", counts, 1)
 		if code(errs[5]) == "" || !strings.Contains(code(errs[5]), "22P02") {
@@ -57,7 +54,7 @@ func TestCountEachOnItsOwn(t *testing.T) {
 		if got := codes(append(slices.Clone(errs[:5]), errs[6:]...)); got != ",STOCK_CHANGED,QUANTITY_INVALID,ITEM_NOT_TRACKED,ITEM_NOT_TRACKED,,," {
 			t.Errorf("kết quả: %s", got)
 		}
-		if got := levels(); got != "7,10,10,10,4" {
+		if got := s.row(t, `SELECT string_agg(on_hand::text, ',' ORDER BY inventory_item_id) FROM stock_level WHERE inventory_item_id = ANY ($1)`, id); got != "7,10,10,10,4" {
 			t.Errorf("tồn: %s", got)
 		}
 	}

@@ -73,8 +73,6 @@ type Card struct {
 	ImageAlt       string     `json:"imageAlt"`
 	Colors         []Swatch   `json:"colors" nullable:"false"`
 	SoldOut        bool       `json:"soldOut"`
-	Sold           int64      `json:"-"`
-	Since          time.Time  `json:"-"`
 }
 
 // Facet is an option or a spec to filter by.
@@ -203,7 +201,7 @@ const cards = `
 	           WHERE o.cancelled_at IS NULL AND o.created_at > now() - interval '60 days' GROUP BY l.product_id) n ON n.product_id = p.id
 	WHERE p.status = 'active' AND v.price IS NOT NULL`
 
-const cardColumns = `id, handle, title, price, compare_at_price, ranges, image_id, image_alt, colors, sold_out, sold, since`
+const cardColumns = `id, handle, title, price, compare_at_price, ranges, image_id, image_alt, colors, sold_out`
 
 var sorts = map[string]string{
 	"popular":    "sold_out, sold DESC, id",

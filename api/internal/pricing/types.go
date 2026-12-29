@@ -4,8 +4,6 @@
 // Mọi số tiền là int64 theo đơn vị nhỏ nhất (VND: 1 = 1đ). Tỷ lệ tính theo bps: 1000 = 10%.
 package pricing
 
-import "errors"
-
 type Class string
 
 const (
@@ -53,10 +51,9 @@ type Targets struct {
 }
 
 type Discount struct {
-	ID    int64
-	Title string
-	Code  string // rỗng = chương trình tự động
-	Kind  Kind
+	ID   int64
+	Code string // rỗng = chương trình tự động
+	Kind Kind
 
 	ValueType ValueType
 	Value     int64
@@ -96,7 +93,7 @@ type ShippingOption struct {
 }
 
 // ShippingFunc trả về các cách giao khi tiền hàng sau giảm giá (chưa thuế) bằng merchandise.
-type ShippingFunc func(merchandise int64) ([]ShippingOption, error)
+type ShippingFunc func(merchandise int64) []ShippingOption
 
 type Input struct {
 	Lines            []Line
@@ -106,10 +103,6 @@ type Input struct {
 	// Phí ship chịu thuế như hàng đi cùng: hàng có nhiều thuế suất thì chia theo giá trị.
 	// false: thuế cộng thêm vào tiền hàng; phí ship không tính thuế.
 	TaxIncluded bool
-	// LowestTotal = true thì chọn cách cho tổng tiền thấp nhất.
-	// Mặc định (false) làm như Shopify: khi không cộng dồn được, giảm giá hàng luôn thắng
-	// giảm phí ship, kể cả khi khách phải trả nhiều hơn.
-	LowestTotal bool
 }
 
 // Reason là lý do một mã chưa có tác dụng.
@@ -132,7 +125,6 @@ const (
 type CodeStatus struct {
 	Code    string `json:"code"`
 	Applied bool   `json:"applied"`
-	Saving  int64  `json:"saving"`
 	Reason  Reason `json:"reason,omitempty"`
 }
 
@@ -178,5 +170,3 @@ type Result struct {
 	// Khi đó Quote chỉ để hiển thị tạm, chưa đặt hàng được.
 	NeedsShipping bool `json:"needs_shipping"`
 }
-
-var ErrInvalidInput = errors.New("pricing: dữ liệu giỏ không hợp lệ")

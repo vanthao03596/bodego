@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,7 +29,7 @@ func TestWeb(t *testing.T) {
 		"/v1/nothing":  {404, "", ""},
 		"/../web.go":   {400, "", ""},
 	} {
-		w := get(http.HandlerFunc(Web(dir).ServeHTTP), path)
+		w := get(Web(dir), path)
 		if w.Code != want.status || !strings.Contains(w.Body.String(), want.body) || w.Header().Get("Cache-Control") != want.cache {
 			t.Errorf("%s: %d %q %q", path, w.Code, w.Body, w.Header().Get("Cache-Control"))
 		}

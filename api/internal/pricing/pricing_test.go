@@ -2,7 +2,6 @@ package pricing
 
 import (
 	"math/rand/v2"
-	"reflect"
 	"slices"
 	"testing"
 )
@@ -22,25 +21,23 @@ func line(id, product, qty, price int64) Line {
 	return l
 }
 
-func ptr[T any](v T) *T { return &v }
-
 var (
-	auto10 = Discount{ID: 2, Title: "Auto 10% order", Kind: AmountOffOrder, ValueType: Percentage, Value: 1000, MinSubtotal: 200000,
+	auto10 = Discount{ID: 2, Kind: AmountOffOrder, ValueType: Percentage, Value: 1000, MinSubtotal: 200000,
 		CombinesProduct: true, CombinesShipping: true}
 	buy2get1 = Discount{ID: 1, Code: "BUY2GET1", Kind: BuyXGetY, ValueType: Percentage, Value: 10000,
 		Buys: Targets{VariantIDs: []int64{tee}}, Gets: Targets{ProductIDs: []int64{hihi}}, BuysQuantity: 2, GetsQuantity: 1,
 		CombinesOrder: true, CombinesShipping: true}
 	vip15 = Discount{ID: 3, Code: "VIP15", Kind: AmountOffProducts, ValueType: Fixed, Value: 15000,
 		Gets: Targets{CollectionIDs: []int64{testCollection}}}
-	freeship = Discount{ID: 4, Code: "FREESHIP", Kind: FreeShipping, ValueType: Percentage, Value: 10000, MaxShippingPrice: ptr[int64](50000)}
+	freeship = Discount{ID: 4, Code: "FREESHIP", Kind: FreeShipping, ValueType: Percentage, Value: 10000, MaxShippingPrice: new(int64(50000))}
 )
 
-func ship(merchandise int64) ([]ShippingOption, error) {
+func ship(merchandise int64) []ShippingOption {
 	fast := int64(30000)
 	if merchandise >= 500000 {
 		fast = 0
 	}
-	return []ShippingOption{{MethodID: standard, Name: "Standard"}, {MethodID: express, Name: "Giao nhanh", Price: fast}}, nil
+	return []ShippingOption{{MethodID: standard, Name: "Standard"}, {MethodID: express, Name: "Giao nhanh", Price: fast}}
 }
 
 func calculate(t *testing.T, in Input) *Result {
@@ -92,25 +89,13 @@ func TestShopifyNumbers(t *testing.T) {
 	}
 }
 
-func TestLowestTotalOption(t *testing.T) {
-	r := calculate(t, Input{Lines: []Line{line(1, tee, 1, 150000)}, Discounts: []Discount{vip15, freeship}, ShippingMethodID: express, LowestTotal: true})
-	want := []CodeStatus{{Code: "VIP15", Reason: ReasonBetterChosen}, {Code: "FREESHIP", Applied: true, Saving: 30000}}
-	if r.Quote.Total != 165000 || !reflect.DeepEqual(r.Codes, want) {
-		t.Errorf("tổng %d, mã %+v", r.Quote.Total, r.Codes)
-	}
-}
-
-// Giảm một ít tiền hàng có thể làm mất miễn phí ship. Mặc định vẫn áp mã; LowestTotal thì bỏ mã.
+// Giảm một ít tiền hàng có thể làm mất miễn phí ship. Vẫn áp mã, như Shopify.
 func TestDiscountThatRaisesTheTotal(t *testing.T) {
 	small := Discount{ID: 9, Code: "GIAM1K", Kind: AmountOffOrder, ValueType: Fixed, Value: 1000}
 	// 500.000đ được miễn phí ship; trừ 1.000đ sẽ mất 30.000đ phí ship
 	in := Input{Lines: []Line{line(1, tee, 1, 500000)}, Discounts: []Discount{small}, ShippingMethodID: express}
 	if r := calculate(t, in); r.Quote.Total != 578900 || !r.Codes[0].Applied {
-		t.Errorf("mặc định: tổng %d, mã %+v", r.Quote.Total, r.Codes)
-	}
-	in.LowestTotal = true
-	if r := calculate(t, in); r.Quote.Total != 550000 || r.Codes[0].Reason != ReasonBetterChosen {
-		t.Errorf("LowestTotal: tổng %d, mã %+v", r.Quote.Total, r.Codes)
+		t.Errorf("tổng %d, mã %+v", r.Quote.Total, r.Codes)
 	}
 }
 
@@ -121,7 +106,7 @@ func TestReasons(t *testing.T) {
 	big := auto10
 	big.Code = "GIAM10"
 	tight := freeship
-	tight.MaxShippingPrice = ptr[int64](29999)
+	tight.MaxShippingPrice = new(int64(29999))
 	cases := []struct {
 		name   string
 		lines  []Line
@@ -366,7 +351,7 @@ func checkInvariants(t *testing.T, in Input, r *Result) {
 
 func randomInput(r *rand.Rand, discounts int) Input {
 	coin := func() bool { return r.IntN(2) == 0 }
-	in := Input{TaxIncluded: coin(), ShippingMethodID: int64(r.IntN(3)), LowestTotal: coin()}
+	in := Input{TaxIncluded: coin(), ShippingMethodID: int64(r.IntN(3))}
 	for i := range 1 + r.IntN(5) {
 		in.Lines = append(in.Lines, Line{ID: int64(i + 1), VariantID: int64(r.IntN(6)), ProductID: int64(r.IntN(4)), CollectionIDs: []int64{int64(r.IntN(3))},
 			Quantity: 1 + r.Int64N(7), UnitPrice: r.Int64N(200000), Taxable: r.IntN(5) > 0,
@@ -395,7 +380,7 @@ func randomInput(r *rand.Rand, discounts int) Input {
 			d.MinSubtotal, d.MinQuantity = r.Int64N(400000), r.Int64N(6)
 		}
 		if d.Kind == FreeShipping && coin() {
-			d.MaxShippingPrice = ptr(r.Int64N(60000))
+			d.MaxShippingPrice = new(r.Int64N(60000))
 		}
 		in.Discounts = append(in.Discounts, d)
 	}
@@ -405,22 +390,13 @@ func randomInput(r *rand.Rand, discounts int) Input {
 func TestRandomCartsKeepInvariants(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	for range 30000 {
-		in := randomInput(r, r.IntN(9))
-		res := calculate(t, in)
-		if !in.LowestTotal {
-			continue
-		}
-		none := in
-		none.Discounts = nil
-		if base := calculate(t, none); res.Quote.Total > base.Quote.Total {
-			t.Fatalf("dùng mã mà tổng tăng từ %d lên %d", base.Quote.Total, res.Quote.Total)
-		}
+		calculate(t, randomInput(r, r.IntN(9)))
 	}
 }
 
 // So với cách thử hết mọi nhóm mã dùng chung được, viết theo lối thẳng tuột nhất.
 func bruteForce(c *calc) *evaluation {
-	best, _ := c.evaluate(0)
+	best := c.evaluate(0)
 	n := len(c.in.Discounts)
 next:
 	for set := uint64(1); set < 1<<n; set++ {
@@ -431,7 +407,7 @@ next:
 				}
 			}
 		}
-		if e, _ := c.evaluate(set); c.better(e, best) {
+		if e := c.evaluate(set); c.better(e, best) {
 			best = e
 		}
 	}
@@ -449,14 +425,11 @@ func TestSearch(t *testing.T) {
 		var best *evaluation
 		for _, limit := range []int{exact, -1} {
 			exactLimit = limit
-			c := &calc{in: in, ship: ship, shipMemo: map[int64][]ShippingOption{}, memo: map[uint64]*evaluation{}}
+			c := &calc{in: in, ship: ship, memo: map[uint64]*evaluation{}}
 			if err := c.prepare(); err != nil {
 				t.Fatal(err)
 			}
-			got, err := c.search()
-			if err != nil {
-				t.Fatal(err)
-			}
+			got := c.search()
 			if best == nil {
 				best = bruteForce(c)
 			}

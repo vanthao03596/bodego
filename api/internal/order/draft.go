@@ -111,9 +111,6 @@ func registerDrafts(api huma.API, h handlers) {
 		}, rest.Created, auth.Needs(auth.OrdersEdit))
 }
 
-// maxTotal is as much as one order can cost. JavaScript can count a few times further.
-const maxTotal = 1_000_000_000_000_000
-
 // saveDraft replaces the cart's contents and returns the codes that don't exist.
 func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown []string, err error) {
 	if err := customer.TidyAddresses(ctx, h.pool, in.Address, in.BillingAddress); err != nil {
@@ -160,14 +157,14 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 		for _, line := range in.Lines {
 			if _, err := tx.Exec(ctx, `INSERT INTO cart_line (cart_id, variant_id, quantity, properties) VALUES ($1, $2, $3, coalesce($4::jsonb, '{}'))
 				ON CONFLICT (cart_id, variant_id, properties_hash) DO UPDATE SET quantity = cart_line.quantity + EXCLUDED.quantity`,
-				id, line.VariantID, line.Quantity, properties(line.Properties)); err != nil {
+				id, line.VariantID, line.Quantity, line.Properties); err != nil {
 				return err
 			}
 		}
 		// Before it's saved: the list of drafts couldn't show it either.
 		var tooMuch bool
 		if err := tx.QueryRow(ctx, `SELECT coalesce(sum(l.quantity * variant_price(l.variant_id, l.quantity, c.currency, c.channel_id, c.customer_id)::numeric), 0) > $2
-			FROM cart_line l JOIN cart c ON c.id = l.cart_id WHERE c.id = $1`, id, maxTotal).Scan(&tooMuch); err != nil {
+			FROM cart_line l JOIN cart c ON c.id = l.cart_id WHERE c.id = $1`, id, pricing.MaxMoney).Scan(&tooMuch); err != nil {
 			return err
 		}
 		if tooMuch {
@@ -221,12 +218,4 @@ func (h handlers) quote(ctx context.Context, cart string, res *pricing.Result, u
 	var err error
 	out.InStock, err = h.shop.InStock(ctx, cart)
 	return out, err
-}
-
-// properties makes "none" NULL instead of the JSON value null.
-func properties(p map[string]any) any {
-	if len(p) == 0 {
-		return nil
-	}
-	return p
 }

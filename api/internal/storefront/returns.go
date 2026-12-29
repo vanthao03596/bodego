@@ -77,9 +77,6 @@ type lookupReturn struct {
 	ReturnRequest
 }
 
-// variantTitle leaves out the name that a product without options has.
-const variantTitle = `CASE WHEN x.variant_title = 'Default Title' THEN '' ELSE coalesce(x.variant_title, '') END`
-
 // addReturns fills in what came back of an order and what still can.
 func (s *service) addReturns(ctx context.Context, o *Order) (err error) {
 	// A parcel that the customer refused comes back by itself, so it isn't something they asked for.
@@ -89,16 +86,16 @@ func (s *service) addReturns(ctx context.Context, o *Order) (err error) {
 		       i.items, coalesce(e.exchange, '[]') AS exchange, r.exchange_sent_at IS NOT NULL AS exchange_sent
 		FROM order_return r
 		CROSS JOIN LATERAL (
-		  SELECT json_agg(json_build_object('productId', coalesce(x.product_id, 0), 'title', x.title, 'variantTitle', `+variantTitle+`, 'quantity', l.quantity) ORDER BY l.id) AS items, bool_and(l.reason = 'refused') AS refused
+		  SELECT json_agg(json_build_object('productId', coalesce(x.product_id, 0), 'title', x.title, 'variantTitle', coalesce(x.variant_title, ''), 'quantity', l.quantity) ORDER BY l.id) AS items, bool_and(l.reason = 'refused') AS refused
 		  FROM return_line l JOIN fulfillment_order_line f ON f.id = l.fulfillment_order_line_id JOIN order_line x ON x.id = f.order_line_id WHERE l.return_id = r.id) i
 		CROSS JOIN LATERAL (
-		  SELECT json_agg(json_build_object('productId', coalesce(x.product_id, 0), 'title', x.title, 'variantTitle', `+variantTitle+`, 'quantity', x.quantity) ORDER BY x.id) AS exchange
+		  SELECT json_agg(json_build_object('productId', coalesce(x.product_id, 0), 'title', x.title, 'variantTitle', coalesce(x.variant_title, ''), 'quantity', x.quantity) ORDER BY x.id) AS exchange
 		  FROM exchange_line x WHERE x.return_id = r.id) e
 		WHERE r.order_id = $1 AND r.status <> 'cancelled' AND NOT i.refused ORDER BY r.id`, o.ID); err != nil {
 		return err
 	}
 	if o.Returnable, err = rest.Rows[Returnable](ctx, s.pool, `
-		SELECT f.id AS parcel_id, r.fulfillment_order_line_id AS line_id, coalesce(x.product_id, 0) AS product_id, x.title, `+variantTitle+` AS variant_title, r.returnable AS quantity, u.until,
+		SELECT f.id AS parcel_id, r.fulfillment_order_line_id AS line_id, coalesce(x.product_id, 0) AS product_id, x.title, coalesce(x.variant_title, '') AS variant_title, r.returnable AS quantity, u.until,
 		       coalesce((SELECT image_id FROM product_variant WHERE id = x.variant_id), (SELECT image_id FROM product_image WHERE product_id = x.product_id ORDER BY position LIMIT 1)) AS image_id,
 		       (SELECT coalesce(json_agg(json_build_object('variantId', v.id, 'title', CASE WHEN v.title = 'Default Title' THEN '' ELSE v.title END, 'same', v.id = x.variant_id,
 		          'soldOut', coalesce(v.available, 1) = 0, 'difference', v.price - p.price) ORDER BY v.position, v.id), '[]')

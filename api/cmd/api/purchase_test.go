@@ -13,14 +13,8 @@ type purchaseOrder struct {
 	ID, SupplierID, Goods, Tax, Total       int64
 	Quantity, Received, Rejected, Cancelled int64
 	Name, Status, Reference                 string
-	ExpectedOn                              *string
 	TransferID                              *int64
-	Lines                                   []purchaseLine
-	Charges                                 []struct{ Amount int64 }
-}
-
-type purchaseLine struct {
-	ID, InventoryItemID, Quantity, UnitCost, LandedUnitCost, Received int64
+	Lines                                   []struct{ ID, LandedUnitCost int64 }
 }
 
 type arrival struct {
@@ -55,11 +49,7 @@ func TestPurchaseOrder(t *testing.T) {
 	app := newTestApp(t)
 	b, p, main := openShopIn(t, app)
 	m, l := p.Variants[0].InventoryItemID, p.Variants[1].InventoryItemID
-	var supplier struct {
-		ref
-		PaymentTerms string
-		OrderCount   int
-	}
+	var supplier ref
 	b.want(201, "POST", "/v1/suppliers", `{"name":" Tân Bình ","phone":"028 3811","paymentTerms":"net30"}`).decode(t, &supplier)
 	b.want(409, "POST", "/v1/suppliers", `{"name":"TÂN BÌNH"}`)
 	b.want(422, "POST", "/v1/suppliers", `{"name":" "}`)
@@ -127,9 +117,7 @@ func TestPurchaseOrder(t *testing.T) {
 			res.decode(t, &tr)
 		}
 	}
-	if _, err := app.pool.Exec(t.Context(), `UPDATE inventory_item SET unit_cost = 60000 WHERE id = $1`, m); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE inventory_item SET unit_cost = 60000 WHERE id = $1`, m)
 	receive(422, false, fmt.Sprintf(`{"lineId":%d,"quantity":0}`, tr.Lines[0].ID))
 	receive(200, false, fmt.Sprintf(`{"lineId":%d,"quantity":6,"rejected":2,"note":"torn"}`, tr.Lines[0].ID))
 	stock(t, b, m, main.ID, [4]int64{16, 0, 0, 2})
@@ -160,10 +148,9 @@ func TestPurchaseOrder(t *testing.T) {
 	// The next order starts with what this supplier asked for.
 	var items struct {
 		Items []struct {
-			ID, OnHand  int64
-			SupplierSKU string
-			UnitCost    *int64
-			TaxRateBps  *float64
+			ID, OnHand int64
+			UnitCost   *int64
+			TaxRateBps *float64
 		}
 	}
 	b.want(200, "GET", fmt.Sprintf("/v1/purchase-items?supplierId=%d&q=tb-1", supplier.ID), "").decode(t, &items)
@@ -179,16 +166,11 @@ func TestPurchaseOrder(t *testing.T) {
 	b.want(201, "POST", "/v1/purchase-orders", keyed(header+lines(1, 1, 1))).decode(t, &o)
 	b.want(204, "DELETE", fmt.Sprintf("/v1/products/%d", p.ID), "")
 	path = fmt.Sprintf("/v1/purchase-orders/%d", o.ID)
-	if res := b.want(422, "PATCH", path, `{"place":true}`); !strings.Contains(res.body, "Tee, M; Tee, L") {
-		t.Error(res.body)
-	}
+	b.says(422, "PATCH", path, `{"place":true}`, "Tee, M; Tee, L")
 	b.want(200, "PATCH", path, `{"note":"later"}`)
 	b.want(422, "PATCH", path, "{"+lines(1, 1, 1)+"}")
 
-	var list struct {
-		Total int
-		Items []purchaseOrder
-	}
+	var list struct{ Total int }
 	for query, want := range map[string]int{"": 2, "?status=received": 1, "?status=received&status=draft": 2, "?q=" + url.QueryEscape(strings.ToLower(name)): 1, "?q=tan+binh": 2, "?q=hd-2": 1, "?supplierId=99": 0} {
 		b.want(200, "GET", "/v1/purchase-orders"+query, "").decode(t, &list)
 		if list.Total != want {
@@ -225,45 +207,42 @@ func TestDraftTransfer(t *testing.T) {
 	b.want(201, "POST", "/v1/locations", `{"name":"Second","priority":2}`).decode(t, &second)
 	b.want(201, "POST", "/v1/suppliers", `{"name":"S"}`).decode(t, &supplier)
 	item := p.Variants[0].InventoryItemID
-	body := func(rest string, quantity int) string {
-		return fmt.Sprintf(`{"key":"%s","toLocationId":%d,"items":[{"inventoryItemId":%d,"quantity":%d}],%s}`, uuid.New(), second.ID, item, quantity, rest)
-	}
-	edit := func(rest string, quantity int) string {
-		return "{" + strings.SplitN(body(rest, quantity), ",", 2)[1] // No key.
+	fields := func(rest string, quantity int) string {
+		return fmt.Sprintf(`"toLocationId":%d,"items":[{"inventoryItemId":%d,"quantity":%d}],%s`, second.ID, item, quantity, rest)
 	}
 	from := fmt.Sprintf(`"fromLocationId":%d,`, main.ID)
-	b.want(422, "POST", "/v1/transfers", body(from+fmt.Sprintf(`"supplierId":%d`, supplier.ID), 1))
+	b.want(422, "POST", "/v1/transfers", keyed(fields(from+fmt.Sprintf(`"supplierId":%d`, supplier.ID), 1)))
 
 	var tr arrival
-	b.want(201, "POST", "/v1/transfers", body(from+`"draft":true`, 50)).decode(t, &tr)
+	b.want(201, "POST", "/v1/transfers", keyed(fields(from+`"draft":true`, 50))).decode(t, &tr)
 	path := fmt.Sprintf("/v1/transfers/%d", tr.ID)
 	stock(t, b, item, main.ID, [4]int64{10, 0, 0, 0})
 	b.want(409, "POST", path+"/cancel", "")
 	b.want(409, "POST", path+"/receive", fmt.Sprintf(`{"key":"%s","items":[{"lineId":%d,"quantity":1}]}`, uuid.New(), tr.Lines[0].ID))
-	b.want(409, "PATCH", path, edit(from+`"reference":"T"`, 11)) // Not enough, so nothing is saved.
+	b.want(409, "PATCH", path, "{"+fields(from+`"reference":"T"`, 11)+"}") // Not enough, so nothing is saved.
 	b.want(200, "GET", path, "").decode(t, &tr)
 	if tr.Status != "draft" || tr.Reference != "" || tr.Quantity != 50 {
 		t.Errorf("after a refusal: %+v", tr)
 	}
-	b.want(200, "PATCH", path, edit(from+`"draft":true,"reference":"T"`, 4))
+	b.want(200, "PATCH", path, "{"+fields(from+`"draft":true,"reference":"T"`, 4)+"}")
 	stock(t, b, item, main.ID, [4]int64{10, 0, 0, 0})
 
 	// Someone else saves while it's open here.
 	seen := `,"seen":` + opened(t, b, path, "reference", "lines")
-	b.want(200, "PATCH", path, edit(from+`"draft":true,"reference":"T"`, 8))
-	b.want(409, "PATCH", path, edit(from+`"reference":"T"`+seen, 4))
+	b.want(200, "PATCH", path, "{"+fields(from+`"draft":true,"reference":"T"`, 8)+"}")
+	b.want(409, "PATCH", path, "{"+fields(from+`"reference":"T"`+seen, 4)+"}")
 	b.want(200, "GET", path, "").decode(t, &tr)
 	if tr.Status != "draft" || tr.Quantity != 8 {
 		t.Errorf("after someone else saved: %+v", tr)
 	}
 
-	b.want(200, "PATCH", path, edit(from+`"reference":"T","seen":`+opened(t, b, path, "reference", "lines"), 4)).decode(t, &tr)
+	b.want(200, "PATCH", path, "{"+fields(from+`"reference":"T","seen":`+opened(t, b, path, "reference", "lines"), 4)+"}").decode(t, &tr)
 	if tr.Status != "in_transit" || tr.Lines[0].Remaining != 4 {
 		t.Errorf("sent: %+v", tr)
 	}
 	stock(t, b, item, main.ID, [4]int64{6, 0, 0, 0})
 	stock(t, b, item, second.ID, [4]int64{0, 0, 0, 4})
-	b.want(409, "PATCH", path, edit(from+`"draft":true`, 1))
+	b.want(409, "PATCH", path, "{"+fields(from+`"draft":true`, 1)+"}")
 	b.want(409, "DELETE", path, "")
 
 	// Between locations nothing can be extra: it would have to come off the other one's stock.
@@ -278,13 +257,13 @@ func TestDraftTransfer(t *testing.T) {
 	stock(t, b, item, second.ID, [4]int64{3, 0, 0, 0})
 	stock(t, b, item, main.ID, [4]int64{6, 0, 0, 0})
 
-	b.want(201, "POST", "/v1/transfers", body(fmt.Sprintf(`"draft":true,"supplierId":%d`, supplier.ID), 5)).decode(t, &tr)
+	b.want(201, "POST", "/v1/transfers", keyed(fields(fmt.Sprintf(`"draft":true,"supplierId":%d`, supplier.ID), 5))).decode(t, &tr)
 	path = fmt.Sprintf("/v1/transfers/%d", tr.ID)
 	b.want(409, "DELETE", fmt.Sprintf("/v1/suppliers/%d", supplier.ID), "")
 	b.want(204, "DELETE", path, "")
 	b.want(404, "GET", path, "")
 	b.want(404, "DELETE", path, "")
-	b.want(404, "PATCH", path, edit(`"draft":true`, 1))
+	b.want(404, "PATCH", path, "{"+fields(`"draft":true`, 1)+"}")
 	b.want(204, "DELETE", fmt.Sprintf("/v1/suppliers/%d", supplier.ID), "")
 }
 

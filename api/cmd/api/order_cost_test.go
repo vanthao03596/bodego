@@ -8,7 +8,6 @@ import (
 )
 
 type costedOrder struct {
-	orderDetail
 	Profit *struct {
 		Goods int64
 		Cost  *int64
@@ -78,8 +77,7 @@ func TestOrdersKeepTheirCost(t *testing.T) {
 	check("with one back in stock and one lost", o.ID, 200_000, 140_000)
 
 	// The last of the first three is shipped and comes back.
-	b.want(200, "POST", path+"/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":1}]}`,
-		uuid.New(), o.FulfillmentOrders[0].ID, o.FulfillmentOrders[0].Lines[0].ID)).decode(t, &o)
+	b.ship(&o, 1)
 	b.want(200, "POST", path+"/returns", fmt.Sprintf(`{"key":"%s","shippingFee":0,"items":[{"fulfillmentId":%d,"fulfillmentOrderLineId":%d,"quantity":1,"reason":"other"}]}`,
 		uuid.New(), o.Fulfillments[0].ID, o.FulfillmentOrders[0].Lines[0].ID)).decode(t, &o)
 	b.want(200, "POST", fmt.Sprintf("%s/returns/%d/receipts", path, o.Returns[0].ID), fmt.Sprintf(`{"key":"%s","locationId":%d,"items":[{"returnLineId":%d,"quantity":1,"restock":true}]}`,
@@ -93,9 +91,7 @@ func TestOrdersKeepTheirCost(t *testing.T) {
 func TestOrderCostsAreHidden(t *testing.T) {
 	app := newTestApp(t)
 	b, p, _ := openShopIn(t, app)
-	if _, err := app.pool.Exec(t.Context(), `UPDATE inventory_item SET unit_cost = 41234`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE inventory_item SET unit_cost = 41234`)
 	o := place(t, b, draft(p.Variants[0].ID, 1, 1, ""))
 	paths := []string{fmt.Sprintf("/v1/orders/%d", o.ID), "/v1/orders", "/v1/orders/export"}
 	seller := app.staff(t, "seller", "orders.view", "products.view", "export")

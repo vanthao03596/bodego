@@ -389,9 +389,6 @@ func (d *shop) unfinished(ctx context.Context) error {
 	if err := d.ids(ctx, &items, `SELECT s.inventory_item_id FROM stock_level s WHERE s.location_id = $1 AND s.available >= 20 ORDER BY 1 LIMIT 5`, d.location); err != nil {
 		return err
 	}
-	if len(items) < 5 {
-		return nil
-	}
 	var second int64
 	if err := d.id(ctx, &second, `SELECT id FROM location WHERE id <> $1 LIMIT 1`, d.location); err != nil {
 		return err

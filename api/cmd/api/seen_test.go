@@ -43,10 +43,7 @@ func TestSavingDoesNotUndoSomeoneElsesWork(t *testing.T) {
 	seen = opened(t, b, path, "options", "variants")
 
 	b.want(200, "PATCH", path, "{"+variants(250000, `,{"optionValues":["XL"],"price":250000,"tracked":true,"requiresShipping":true,"taxable":true,"oversell":false,"initialStock":50}`)+"}")
-	res := b.want(409, "PATCH", path, "{"+variants(100000, "")+`,"seen":`+seen+"}")
-	if !strings.Contains(res.body, `"location":"body.seen"`) {
-		t.Error(res.body)
-	}
+	b.says(409, "PATCH", path, "{"+variants(100000, "")+`,"seen":`+seen+"}", `"location":"body.seen"`)
 	var after productDetail
 	// Another field is still free to change.
 	b.want(200, "PATCH", path, `{"title":"Tee 2","seen":`+title+"}").decode(t, &after)

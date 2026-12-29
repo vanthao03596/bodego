@@ -24,7 +24,6 @@ import (
 type ProductRow struct {
 	ID           int64      `json:"id"`
 	Title        string     `json:"title"`
-	Handle       string     `json:"handle"`
 	Status       string     `json:"status" enum:"draft,active,archived"`
 	Category     *string    `json:"category"`
 	VariantCount int64      `json:"variantCount"`
@@ -173,7 +172,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 	}
 	activity.List(api, pool, "/v1/products", "List products", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[ProductRow]], error) {
 		return rest.Reply(rest.Find[ProductRow](ctx, pool, in.ListQuery, rest.List{
-			SQL: `SELECT p.id, p.title, p.handle, p.status, (SELECT name FROM category WHERE id = p.category_id) AS category,
+			SQL: `SELECT p.id, p.title, p.status, (SELECT name FROM category WHERE id = p.category_id) AS category,
 				(SELECT count(*) FROM product_variant v WHERE v.product_id = p.id) AS variant_count,
 				(SELECT min(price) FROM product_variant v WHERE v.product_id = p.id) AS min_price,
 				(SELECT max(price) FROM product_variant v WHERE v.product_id = p.id) AS max_price,
@@ -197,7 +196,6 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 		ProductID    int64      `json:"productId"`
 		ProductTitle string     `json:"productTitle"`
 		Title        string     `json:"title"`
-		SKU          string     `json:"sku"`
 		Price        int64      `json:"price"`
 		Tracked      bool       `json:"tracked"`
 		Available    int64      `json:"available"`
@@ -211,7 +209,7 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 	}
 	rest.Handle(api, http.MethodGet, "/v1/variants", "Search the variants on sale", func(ctx context.Context, in *variantInput) (*rest.Output[rest.Page[variantRow]], error) {
 		return rest.Reply(rest.Find[variantRow](ctx, pool, in.ListQuery, rest.List{
-			SQL: `SELECT v.id, p.id AS product_id, p.title AS product_title, v.title, coalesce(i.sku, '') AS sku, v.price, i.tracked,
+			SQL: `SELECT v.id, p.id AS product_id, p.title AS product_title, v.title, v.price, i.tracked,
 				(SELECT coalesce(sum(s.available), 0)::bigint FROM stock_level s WHERE s.inventory_item_id = i.id) AS available,
 				coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1)) AS image_id,
 				variant_color(v.id) AS color

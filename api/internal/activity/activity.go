@@ -123,6 +123,13 @@ func Delete[T any](ctx context.Context, pool *pgxpool.Pool, subject string, id i
 	})
 }
 
+// DeleteRow is Delete for a record that goes with its row in table.
+func DeleteRow[T any](ctx context.Context, pool *pgxpool.Pool, subject, table string, id int64, read reader[T]) (*struct{}, error) {
+	return Delete(ctx, pool, subject, id, func(tx pgx.Tx) error {
+		return rest.Changed(tx.Exec(ctx, "DELETE FROM "+table+" WHERE id = $1", id))
+	}, read)
+}
+
 // Changed logs how a record differs from before, which is nil for a new one.
 // Saving without changing anything leaves no entry.
 func Changed(ctx context.Context, tx pgx.Tx, subject string, id int64, before, after any) error {
@@ -140,13 +147,9 @@ func Changed(ctx context.Context, tx pgx.Tx, subject string, id int64, before, a
 // ChangedAll is Changed for several records that were there before, in the
 // order of ids.
 func ChangedAll[T any](ctx context.Context, tx pgx.Tx, subject string, ids []int64, before, after []T) error {
-	shop, err := country.OfShop(ctx, tx)
-	if err != nil {
-		return err
-	}
 	batch := &pgx.Batch{}
 	for i, id := range ids {
-		e, err := entryFor(shop, subject, id, before[i], after[i])
+		e, err := entryFor("", subject, id, before[i], after[i]) // Only customers have a name that depends on the shop.
 		if err != nil {
 			return err
 		}

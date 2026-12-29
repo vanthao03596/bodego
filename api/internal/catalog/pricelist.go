@@ -125,9 +125,7 @@ func registerPriceLists(api huma.API, pool *pgxpool.Pool) {
 		}, readPriceList)
 	}, auth.Needs(auth.DiscountsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/price-lists/{id}", "Delete a price list", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.Delete(ctx, pool, "price-lists", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM price_list WHERE id = $1`, in.ID))
-		}, readPriceList)
+		return activity.DeleteRow(ctx, pool, "price-lists", "price_list", in.ID, readPriceList)
 	}, auth.Needs(auth.DiscountsEdit))
 }
 

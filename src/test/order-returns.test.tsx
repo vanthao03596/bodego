@@ -46,8 +46,6 @@ describe('returns and exchanges', () => {
       variantTitle: 'L',
       sku: null,
       quantity: 2,
-      unitPrice: 160_000,
-      discount: 0,
       extraDiscount: 0,
       total: 320_000,
       keepsPrice: true,

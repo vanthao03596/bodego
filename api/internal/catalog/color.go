@@ -20,10 +20,9 @@ type Paint struct {
 
 // Color is what the option values with its name look like, in all products.
 type Color struct {
-	ID   int64   `json:"id"`
-	Name string  `json:"name"`
-	Hex  string  `json:"hex"`
-	Hex2 *string `json:"hex2" doc:"The other half of a two-colored one."`
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Paint
 }
 
 // ColorFields are the parts of a color that can be edited.
@@ -64,8 +63,6 @@ func registerColors(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, auth.Needs(auth.ProductsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/colors/{id}", "Delete a color; values with its name show as text", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.Delete(ctx, pool, "colors", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM color WHERE id = $1`, in.ID))
-		}, read)
+		return activity.DeleteRow(ctx, pool, "colors", "color", in.ID, read)
 	}, auth.Needs(auth.ProductsDelete))
 }

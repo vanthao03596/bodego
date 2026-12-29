@@ -102,9 +102,7 @@ func TestReadSeveralOrders(t *testing.T) {
 	b, p, _ := openShopIn(t, app)
 	first, second, last := placeOrder(t, b, p.Variants[0].ID, 2), placeOrder(t, b, p.Variants[0].ID, 1), placeOrder(t, b, p.Variants[0].ID, 1)
 	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/cancel", last.ID), `{"reason":"customer","restock":true}`)
-	if _, err := app.pool.Exec(t.Context(), `UPDATE order_line SET unit_cost = 40, properties = '{"Gọi": "0901234567"}'`); err != nil {
-		t.Fatal(err)
-	}
+	app.exec(t, `UPDATE order_line SET unit_cost = 40, properties = '{"Gọi": "0901234567"}'`)
 	path, lot := fmt.Sprintf("/v1/orders/%d", first.ID), first.FulfillmentOrders[0]
 	b.want(200, "POST", path+"/payments", fmt.Sprintf(`{"key":"%s","amount":1000,"gateway":"cash"}`, uuid.New()))
 	b.want(200, "POST", path+"/fulfillments", fmt.Sprintf(`{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":2}],"carrier":"GHN","trackingNumber":"G1"}`,
@@ -139,7 +137,6 @@ func TestReadSeveralOrders(t *testing.T) {
 		for i, id := range asked {
 			var one map[string]any
 			who.b.want(200, "GET", fmt.Sprintf("/v1/orders/%d", id), "").decode(t, &one)
-			delete(one, "$schema")
 			if !reflect.DeepEqual(got.Items[i], one) {
 				t.Errorf("%s, order %d:\n%v\nalone:\n%v", who.name, id, got.Items[i], one)
 			}

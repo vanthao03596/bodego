@@ -105,9 +105,8 @@ type product struct {
 	ImageID      *uuid.UUID
 }
 
-// title is the SQL for what an order_line or an exchange_line "l" is called. A product without options has no name for
-// its only variant.
-const title = `coalesce(l.product_id, 0) AS product_id, l.title, CASE WHEN l.variant_title = 'Default Title' THEN '' ELSE coalesce(l.variant_title, '') END AS variant_title`
+// title is the SQL for what an order_line or an exchange_line "l" is called.
+const title = `coalesce(l.product_id, 0) AS product_id, l.title, coalesce(l.variant_title, '') AS variant_title`
 
 // translate puts the names that staff gave to products, and to a way to deliver, into the customer's language.
 func (w *Worker) translate(ctx context.Context, n news, delivery *string, lists ...[]product) error {
@@ -204,7 +203,6 @@ func (w *Worker) writePlaced(ctx context.Context, n news) (*letter, error) {
 	if deadline != "" {
 		l.Text = append(l.Text, deadline)
 	}
-	l.Title = l.Subject
 
 	l.Sums = append(l.Sums, row{Name: say("Tiền hàng"), Value: n.money(o.Subtotal)})
 	if o.DiscountTotal > 0 {
@@ -273,7 +271,6 @@ func (w *Worker) writeShipped(ctx context.Context, n news) (*letter, error) {
 	} else if p.Part {
 		l.Subject = say("Một phần đơn %s đang trên đường tới bạn", n.Number)
 	}
-	l.Title = l.Subject
 	sent := say("Shop vừa gửi hàng cho bạn.")
 	if p.More {
 		sent += " " + say("Những món còn lại được gửi sau, shop sẽ báo bạn lúc đó.")
@@ -353,7 +350,6 @@ func (w *Worker) writeReturn(ctx context.Context, n news) (*letter, error) {
 			l.Facts = append(l.Facts, row{Name: say("Phí gửi trả bạn chịu"), Value: n.money(r.ShippingFee)})
 		}
 	}
-	l.Title = l.Subject
 	if swap {
 		l.Lists = append(l.Lists, list{Title: say("Đổi lấy"), Items: w.list(n, instead, false)})
 	}

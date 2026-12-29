@@ -187,9 +187,9 @@ func TestReturnInParts(t *testing.T) {
 		t.Errorf("thiếu kho: %v", err)
 	}
 	// Nhận 2 món: một món còn tốt, một món hỏng. Trừ phí 10.000 + 20.000 một lần.
-	parts := []ReceivedItem{{ReturnLineID: rl, Quantity: 1, Restock: true, LocationID: 1}, {ReturnLineID: rl, Quantity: 1}}
-	must[int64](t)(s.ProcessReturn(ctx, key(5), Receipt{ReturnID: ret, Items: parts}, 0))
-	must[int64](t)(s.ProcessReturn(ctx, key(5), Receipt{ReturnID: ret, Items: parts}, 0)) // bấm lại
+	parts := []ReceivedItem{{ReturnLineID: rl, Quantity: 1, Restock: true}, {ReturnLineID: rl, Quantity: 1}}
+	must[int64](t)(s.ProcessReturn(ctx, key(5), Receipt{ReturnID: ret, LocationID: 1, Items: parts}, 0))
+	must[int64](t)(s.ProcessReturn(ctx, key(5), Receipt{ReturnID: ret, LocationID: 1, Items: parts}, 0)) // bấm lại
 	if got := s.row(t, `SELECT concat_ws(' ', current_total, balance) FROM order_balance WHERE order_id = $1`, order); got != "178500 267000" {
 		t.Errorf("sau đợt 1: %s", got)
 	}
@@ -499,8 +499,8 @@ func TestRandomOperationsConcurrently(t *testing.T) {
 }
 
 func (s *Store) randomOperation(ctx context.Context, r *rand.Rand, order int64) (string, error) {
-	ids := func(sql string) []int64 {
-		rows, _ := s.DB.Query(ctx, sql, order)
+	ids := func(sql string, args ...any) []int64 {
+		rows, _ := s.DB.Query(ctx, sql, args...)
 		v, _ := pgx.CollectRows(rows, pgx.RowTo[int64])
 		return v
 	}
@@ -515,7 +515,7 @@ func (s *Store) randomOperation(ctx context.Context, r *rand.Rand, order int64) 
 		if r.IntN(3) == 0 {
 			return nil
 		}
-		return []Item{{pick(ids(`SELECT l.id FROM fulfillment_order_line l JOIN fulfillment_order f ON f.id = l.fulfillment_order_id WHERE f.order_id = $1`)), qty()}}
+		return []Item{{pick(ids(`SELECT l.id FROM fulfillment_order_line l JOIN fulfillment_order f ON f.id = l.fulfillment_order_id WHERE f.order_id = $1`, order)), qty()}}
 	}
 	exchange := func() (items []ExchangeItem) {
 		for _, v := range r.Perm(3)[:r.IntN(3)] {
@@ -525,18 +525,18 @@ func (s *Store) randomOperation(ctx context.Context, r *rand.Rand, order int64) 
 	}
 	switch r.IntN(24) { // những việc với hàng đổi chọn phiếu của mọi đơn, vì mỗi đơn có ít phiếu
 	case 20:
-		return "đưa hàng đổi vào đơn", s.SendExchange(ctx, pick(ids(`SELECT id FROM order_return WHERE status = 'open' AND $1 > 0`)), 0)
+		return "đưa hàng đổi vào đơn", s.SendExchange(ctx, pick(ids(`SELECT id FROM order_return WHERE status = 'open'`)), 0)
 	case 21, 22:
-		return "đổi món khác", s.ChangeExchange(ctx, pick(ids(`SELECT id FROM order_return WHERE status IN ('open', 'requested') AND $1 > 0`)), exchange(), 0)
+		return "đổi món khác", s.ChangeExchange(ctx, pick(ids(`SELECT id FROM order_return WHERE status IN ('open', 'requested')`)), exchange(), 0)
 	case 23:
-		asked := pick(ids(`SELECT id FROM order_return WHERE status = 'requested' AND $1 > 0`))
+		asked := pick(ids(`SELECT id FROM order_return WHERE status = 'requested'`))
 		if r.IntN(3) == 0 {
 			return "trả lời yêu cầu", s.DeclineReturn(ctx, asked, "", 0)
 		}
 		fee := int64(r.IntN(3)) * 10_000
 		return "trả lời yêu cầu", s.ApproveReturn(ctx, asked, &fee, 0)
 	case 0, 1, 2, 3:
-		_, err := s.Fulfill(ctx, uuid.New().String(), Shipment{FulfillmentOrderID: pick(ids(`SELECT id FROM fulfillment_order WHERE order_id = $1`)), Items: lines()}, 0)
+		_, err := s.Fulfill(ctx, uuid.New().String(), Shipment{FulfillmentOrderID: pick(ids(`SELECT id FROM fulfillment_order WHERE order_id = $1`, order)), Items: lines()}, 0)
 		return "giao", err
 	case 4, 5:
 		items := lines()
@@ -548,31 +548,28 @@ func (s *Store) randomOperation(ctx context.Context, r *rand.Rand, order int64) 
 	case 6:
 		return "huỷ", s.Cancel(ctx, order, "customer", r.IntN(4) > 0, 0)
 	case 7, 8, 9:
-		f := pick(ids(`SELECT id FROM fulfillment WHERE order_id = $1`))
-		l := pick(ids(`SELECT DISTINCT l.fulfillment_order_line_id FROM fulfillment_line l JOIN fulfillment f ON f.id = l.fulfillment_id WHERE f.order_id = $1`))
+		f := pick(ids(`SELECT id FROM fulfillment WHERE order_id = $1`, order))
+		l := pick(ids(`SELECT DISTINCT l.fulfillment_order_line_id FROM fulfillment_line l JOIN fulfillment f ON f.id = l.fulfillment_id WHERE f.order_id = $1`, order))
 		_, err := s.CreateReturn(ctx, uuid.New().String(), NewReturn{
 			OrderID: order, Items: []ReturnItem{{FulfillmentID: f, FulfillmentOrderLineID: l, Quantity: qty(), Reason: "x", RestockingFee: int64(r.IntN(3)) * 7000}},
 			ShippingFee: int64(r.IntN(2)) * 9000, Exchange: exchange(), Requested: r.IntN(3) == 0,
 		}, 0)
 		return "tạo phiếu trả", err
 	case 10, 11, 12:
-		ret := ids(`SELECT id FROM order_return WHERE order_id = $1 AND status = 'open'`)
-		id := pick(ret)
+		id := pick(ids(`SELECT id FROM order_return WHERE order_id = $1 AND status = 'open'`, order))
 		var items []ReceivedItem
 		if r.IntN(2) == 0 {
-			rows, _ := s.DB.Query(ctx, `SELECT id FROM return_line WHERE return_id = $1`, id)
-			v, _ := pgx.CollectRows(rows, pgx.RowTo[int64])
-			items = []ReceivedItem{{ReturnLineID: pick(v), Quantity: 1, Restock: r.IntN(3) > 0}}
+			items = []ReceivedItem{{ReturnLineID: pick(ids(`SELECT id FROM return_line WHERE return_id = $1`, id)), Quantity: 1, Restock: r.IntN(3) > 0}}
 		}
 		_, err := s.ProcessReturn(ctx, uuid.New().String(), Receipt{ReturnID: id, LocationID: int64(1 + r.IntN(2)), Items: items, SendExchange: r.IntN(3) == 0}, 0)
 		return "nhận hàng trả", err
 	case 13:
-		return "đóng phiếu", s.CloseReturn(ctx, pick(ids(`SELECT id FROM order_return WHERE order_id = $1 AND status = 'open'`)), 0)
+		return "đóng phiếu", s.CloseReturn(ctx, pick(ids(`SELECT id FROM order_return WHERE order_id = $1 AND status = 'open'`, order)), 0)
 	case 14, 15, 16:
-		_, err := s.MarkAsPaid(ctx, ManualPayment{OrderID: order, Key: uuid.New().String(), Amount: slices.Max([]int64{0, int64(r.IntN(300000)) - 100000})})
+		_, err := s.MarkAsPaid(ctx, ManualPayment{OrderID: order, Key: uuid.New().String(), Amount: max(0, int64(r.IntN(300000))-100000)})
 		return "thu tiền", err
 	default:
-		_, err := s.RefundPayment(ctx, uuid.New().String(), Refund{OrderID: order, Amount: slices.Max([]int64{0, int64(r.IntN(200000)) - 100000}), KeepOwing: r.IntN(2) == 0}, 0)
+		_, err := s.RefundPayment(ctx, uuid.New().String(), Refund{OrderID: order, Amount: max(0, int64(r.IntN(200000))-100000), KeepOwing: r.IntN(2) == 0}, 0)
 		return "trả tiền", err
 	}
 }

@@ -10,11 +10,10 @@ import { button, choose, fakeApi, openApp, page, staff } from './app'
 
 const names = { productId: 1, productTitle: 'Bag', variantTitle: 'Default Title', sku: 'BAG' }
 const level = { available: 8, committed: 0, unavailable: 2, onHand: 10, incoming: 0 }
-const row: StockRow = { id: 9, ...names, ...level, oversell: false, sold: 4 }
+const row: StockRow = { id: 9, ...names, ...level, sold: 4 }
 const item: InventoryItem = {
   id: 9,
   ...names,
-  tracked: true,
   levels: [{ locationId: 1, location: 'Warehouse', ...level }],
   movements: [],
 }

@@ -203,8 +203,6 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/shipping-zones/{id}", "Delete a shipping zone", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.Delete(ctx, pool, "shipping-zones", in.ID, func(tx pgx.Tx) error {
-			return rest.Changed(tx.Exec(ctx, `DELETE FROM shipping_zone WHERE id = $1`, in.ID))
-		}, read)
+		return activity.DeleteRow(ctx, pool, "shipping-zones", "shipping_zone", in.ID, read)
 	}, auth.Needs(auth.SettingsEdit))
 }

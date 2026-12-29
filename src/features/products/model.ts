@@ -29,7 +29,6 @@ export type ProductSortKey = (typeof productSortKeys)[number]
 export const productRowSchema = z.object({
   id: z.number().int(),
   title: z.string(),
-  handle: z.string(),
   status: z.enum(productStatuses),
   category: z.string().nullable(),
   variantCount: z.number().int(),
@@ -87,7 +86,6 @@ export const productSchema = z.object({
   variants: z.array(
     z.object({
       id: z.number().int(),
-      title: z.string(),
       /** One of the product's images. */
       imageId: z.string().nullable(),
       optionValues: z.array(z.string()),
@@ -116,7 +114,6 @@ export const variantRowSchema = z.object({
   productId: z.number().int(),
   productTitle: z.string(),
   title: z.string(),
-  sku: z.string(),
   price: z.number().int(),
   tracked: z.boolean(),
   available: z.number().int(),

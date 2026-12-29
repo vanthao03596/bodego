@@ -13,7 +13,7 @@ import (
 func TestAmountsAreComplete(t *testing.T) {
 	later := []string{
 		"discount_allocation", "discount_application", "exchange_line", "order_line", "order_return", "order_shipping_line", "orders",
-		"payment_attempt", "payment_transaction", "purchase_order_charge", "purchase_order_line", "refund", "refund_line", "return_line", "tax_line",
+		"payment_attempt", "payment_transaction", "purchase_order_charge", "purchase_order_line", "refund", "refund_line", "return_line", "supplier_item", "tax_line",
 	}
 	columns, err := rest.Rows[struct{ Name string }](t.Context(), pgtest.New(t), `
 		SELECT c.table_name || '.' || c.column_name AS name FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)

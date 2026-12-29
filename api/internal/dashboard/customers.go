@@ -19,8 +19,7 @@ type BuyerNumbers struct {
 	FirstSales   int64 `json:"firstSales" doc:"Of the first orders, after discounts and returns, without tax and delivery."`
 	RepeatSales  int64 `json:"repeatSales"`
 	OtherOrders  int64 `json:"otherOrders" doc:"Orders of customers who were deleted."`
-	OtherSales   int64 `json:"otherSales"`
-	Sales        int64 `json:"sales" doc:"firstSales + repeatSales + otherSales"`
+	Sales        int64 `json:"sales" doc:"firstSales + repeatSales, and those of otherOrders."`
 }
 
 // BuyerRow is a step of time.
@@ -47,8 +46,7 @@ func registerBuyers(api huma.API, pool *pgxpool.Pool) {
 	const numbers = `count(DISTINCT customer_id) AS buyers, count(DISTINCT customer_id) FILTER (WHERE NOT again) AS new, count(DISTINCT customer_id) FILTER (WHERE again) AS returning,
 		count(*) FILTER (WHERE NOT again AND customer_id IS NOT NULL) AS first_orders, count(*) FILTER (WHERE again) AS repeat_orders,
 		coalesce(sum(goods) FILTER (WHERE NOT again AND customer_id IS NOT NULL), 0)::bigint AS first_sales, coalesce(sum(goods) FILTER (WHERE again), 0)::bigint AS repeat_sales,
-		count(*) FILTER (WHERE customer_id IS NULL) AS other_orders, coalesce(sum(goods) FILTER (WHERE customer_id IS NULL), 0)::bigint AS other_sales,
-		coalesce(sum(goods), 0)::bigint AS sales
+		count(*) FILTER (WHERE customer_id IS NULL) AS other_orders, coalesce(sum(goods), 0)::bigint AS sales
 		FROM (SELECT o.customer_id, o.created_at, s.goods, EXISTS (SELECT 1 FROM orders e WHERE e.customer_id = o.customer_id AND e.created_at < o.created_at AND e.cancelled_at IS NULL) AS again
 			FROM orders o JOIN order_profit s ON s.order_id = o.id
 			WHERE o.created_at >= $1 AND o.created_at < $2 AND o.cancelled_at IS NULL AND ($3::bigint = 0 OR o.channel_id = $3)) t`

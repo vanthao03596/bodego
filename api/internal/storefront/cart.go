@@ -418,13 +418,8 @@ func (s *service) quote(ctx context.Context, id string) (*pricing.Result, error)
 	if err != nil || !res.NeedsShipping || len(res.ShippingOptions) == 0 {
 		return res, err
 	}
-	best := res.ShippingOptions[0]
-	for _, option := range res.ShippingOptions {
-		if option.Price < best.Price {
-			best = option
-		}
-	}
-	if _, err := s.pool.Exec(ctx, `UPDATE cart SET shipping_method_id = $2 WHERE id = $1 AND status = 'active'`, id, best.MethodID); err != nil {
+	cheapest := res.ShippingOptions[0] // They are sorted by price.
+	if _, err := s.pool.Exec(ctx, `UPDATE cart SET shipping_method_id = $2 WHERE id = $1 AND status = 'active'`, id, cheapest.MethodID); err != nil {
 		return nil, err
 	}
 	return s.shop.Quote(ctx, id)
@@ -483,7 +478,9 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 		return out, err
 	}
 	out.NeedsShipping = res.NeedsShipping || len(res.ShippingOptions) > 0
+	var methods []int64
 	for _, o := range res.ShippingOptions {
+		methods = append(methods, o.MethodID)
 		out.Shipping = append(out.Shipping, CartShip{ID: o.MethodID, Name: o.Name, Price: o.Price, MinDays: o.MinDays, MaxDays: o.MaxDays})
 	}
 	type price struct{ unit, discount int64 }
@@ -512,7 +509,7 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 		out.Count += line.Quantity
 	}
 	if err := s.pool.QueryRow(ctx, `SELECT coalesce(shipping_method_id, 0), (SELECT free_from FROM shipping_method WHERE id = shipping_method_id AND id = ANY ($2)) FROM cart WHERE id = $1`,
-		id, methods(res)).Scan(&out.ShippingID, &out.FreeFrom); err != nil {
+		id, methods).Scan(&out.ShippingID, &out.FreeFrom); err != nil {
 		return out, err
 	}
 	if res.NeedsShipping {
@@ -533,14 +530,6 @@ func (s *service) read(ctx context.Context, id string) (Cart, error) {
 		names.Word("delivery", &out.Shipping[i].Name)
 	}
 	return out, names.Apply(ctx, s.pool)
-}
-
-func methods(res *pricing.Result) []int64 {
-	ids := []int64{}
-	for _, option := range res.ShippingOptions {
-		ids = append(ids, option.MethodID)
-	}
-	return ids
 }
 
 // notice says what the shop changed in the cart, one sentence after the other.

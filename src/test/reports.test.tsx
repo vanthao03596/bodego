@@ -489,7 +489,6 @@ describe('the report on discounts', () => {
       to: '2026-12-02',
       totals: { ...used, orders: 3 },
       allOrders: 6,
-      allSales: 900_000,
     })
     await openApp('/reports/discounts')
     expect(await screen.findByText('3 trong 6 đơn')).toBeTruthy()
@@ -513,7 +512,6 @@ describe('the report on customers', () => {
       firstSales: 300_000,
       repeatSales: 250_000,
       otherOrders: 1,
-      otherSales: 50_000,
       sales: 600_000,
     }
     let range: string | null = null

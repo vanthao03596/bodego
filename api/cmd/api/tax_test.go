@@ -9,9 +9,9 @@ import (
 
 type taxedOrder struct {
 	orderDetail
-	TaxTotal, CurrentTotal int64
-	TaxIncluded            bool
-	Profit                 *struct{ Goods int64 }
+	TaxTotal    int64
+	TaxIncluded bool
+	Profit      *struct{ Goods int64 }
 }
 
 // Prices include VAT: customers pay the price, and the shop's numbers leave the VAT out.

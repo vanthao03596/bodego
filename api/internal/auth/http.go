@@ -148,11 +148,7 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 		State: rand.Text(), Nonce: rand.Text(), Verifier: oauth2.GenerateVerifier(),
 		Redirect: localPath(r.URL.Query().Get("redirect")),
 	}
-	raw, err := json.Marshal(f)
-	if err != nil {
-		httpapi.WriteProblem(w, http.StatusInternalServerError, "")
-		return
-	}
+	raw, _ := json.Marshal(f) // Only texts, so it can't fail.
 	s.setCookie(w, "login", base64.RawURLEncoding.EncodeToString(raw), flowTTL)
 	http.Redirect(w, r, s.oauth.AuthCodeURL(f.State, oidc.Nonce(f.Nonce), oauth2.S256ChallengeOption(f.Verifier)), http.StatusFound)
 }

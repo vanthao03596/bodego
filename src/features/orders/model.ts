@@ -103,7 +103,6 @@ export const orderSchema = z.object({
   /** Null: the same as the delivery address. */
   billingAddress: addressSchema.nullable(),
   subtotal: z.number().int(),
-  discountTotal: z.number().int(),
   shippingTotal: z.number().int(),
   taxTotal: z.number().int(),
   /** The tax is part of the prices, and not added to them. */
@@ -138,14 +137,10 @@ export const orderSchema = z.object({
       quantity: z.number().int(),
       removed: z.number().int(),
       returned: z.number().int(),
-      discount: z.number().int(),
-      tax: z.number().int(),
       properties: z.record(z.string(), z.unknown()).nullable(),
     }),
   ),
-  shippingLines: z.array(
-    z.object({ title: z.string(), price: z.number().int(), discount: z.number().int() }),
-  ),
+  shippingLines: z.array(z.object({ title: z.string() })),
   discounts: z.array(
     z.object({ title: z.string(), code: z.string().nullable(), amount: z.number().int() }),
   ),
@@ -155,12 +150,10 @@ export const orderSchema = z.object({
       locationId: z.number().int(),
       location: z.string(),
       deliveryMethod: z.string(),
-      status: z.string(),
       lines: z.array(
         z.object({
           id: z.number().int(),
           lineId: z.number().int(),
-          quantity: z.number().int(),
           remaining: z.number().int(),
         }),
       ),
@@ -174,7 +167,6 @@ export const orderSchema = z.object({
       trackingNumber: z.string().nullable(),
       createdAt: z.string(),
       deliveryStatus: z.string(),
-      deliveryChangedAt: z.string().nullable(),
       /** The first moment too late for a return. Null without such a promise, or before it arrives. */
       returnUntil: z.string().nullable(),
       lines: z.array(
@@ -197,7 +189,6 @@ export const orderSchema = z.object({
       declineReason: z.string().nullable(),
       shippingFee: z.number().int(),
       createdAt: z.string(),
-      closedAt: z.string().nullable(),
       /** What still has to come back is worth, after the fees. */
       value: z.number().int(),
       /** When what the customer gets instead became part of the order. */
@@ -224,9 +215,7 @@ export const orderSchema = z.object({
           variantTitle: z.string().nullable(),
           sku: z.string().nullable(),
           quantity: z.number().int(),
-          unitPrice: z.number().int(),
-          discount: z.number().int(),
-          /** The part of the discount that staff gave for this exchange. */
+          /** What staff took off for this exchange. */
           extraDiscount: z.number().int(),
           total: z.number().int(),
           /** The price of the product it replaces, and not today's. */

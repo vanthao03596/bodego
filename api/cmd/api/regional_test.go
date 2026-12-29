@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"uuid"
 
@@ -15,9 +14,7 @@ func TestTimezone(t *testing.T) {
 	b, visitor, p := openWebsite(t)
 	order := placeOrder(t, b, p.Variants[0].ID, 1)
 	// 3 in the morning of the 11th in Vietnam, and still the 10th in London.
-	if _, err := b.app.pool.Exec(t.Context(), `UPDATE orders SET created_at = '2026-12-10T20:00:00Z' WHERE id = $1`, order.ID); err != nil {
-		t.Fatal(err)
-	}
+	b.app.exec(t, `UPDATE orders SET created_at = '2026-12-10T20:00:00Z' WHERE id = $1`, order.ID)
 	on := func(day string, want int) {
 		t.Helper()
 		days := "from=" + day + "&to=" + day
@@ -51,15 +48,12 @@ func TestTimezone(t *testing.T) {
 // A shop chooses where it is and what it sells in before its first order.
 func TestCountry(t *testing.T) {
 	b, visitor, p := openWebsite(t)
-	pool := b.app.pool
-	if _, err := pool.Exec(t.Context(), `
+	b.app.exec(t, `
 		UPDATE inventory_item SET unit_cost = 40000;
 		INSERT INTO collection (title, handle) VALUES ('Cheap', 'cheap');
 		INSERT INTO collection_condition (collection_id, field, relation, value) SELECT id, 'price', 'lt', '150000' FROM collection;
 		INSERT INTO shipping_method (zone_id, name, rate_basis, free_from) SELECT id, 'By amount', 'subtotal', 900000 FROM shipping_zone;
-		INSERT INTO shipping_rate SELECT id, v, 20000 FROM shipping_method, unnest(ARRAY[0, 5000, 500000]) v WHERE name = 'By amount'`); err != nil {
-		t.Fatal(err)
-	}
+		INSERT INTO shipping_rate SELECT id, v, 20000 FROM shipping_method, unnest(ARRAY[0, 5000, 500000]) v WHERE name = 'By amount'`)
 	b.want(201, "POST", "/v1/price-lists", `{"name":"All","adjustmentBps":0,"assignments":[],"prices":[]}`)
 	b.want(201, "POST", "/v1/discounts", `{"title":"Less","method":"code","codes":["LESS"],"kind":"amount_off_order","valueType":"fixed","value":10000,"startsAt":"2026-01-01T00:00:00Z","minSubtotal":50000}`)
 	b.want(201, "POST", "/v1/discounts", `{"title":"Tenth","method":"code","codes":["TENTH"],"kind":"amount_off_order","valueType":"percentage","value":1000,"startsAt":"2026-01-01T00:00:00Z"}`)
@@ -99,10 +93,7 @@ func TestCountry(t *testing.T) {
 		"900000.00": `SELECT free_from FROM shipping_method WHERE name = 'By amount'`,
 		"505000.00": `SELECT sum(from_value) FROM shipping_rate`,
 	} {
-		var cents int64
-		if err := pool.QueryRow(t.Context(), sql).Scan(&cents); err != nil {
-			t.Fatal(err)
-		}
+		cents := get[int64](t, b.app, sql)
 		if got := fmt.Sprintf("%d.%02d", cents/100, cents%100); got != what {
 			t.Errorf("%s: %s, want %s", sql, got, what)
 		}
@@ -125,15 +116,13 @@ func TestCountry(t *testing.T) {
 			t.Errorf("entry %d from the last is in %+v, want %s", i, e, code)
 		}
 	}
-	var noted int
-	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM inventory_cost_change`).Scan(&noted); err != nil || noted != 0 {
-		t.Errorf("%d changes of cost, %v", noted, err)
+	if noted := get[int](t, b.app, `SELECT count(*) FROM inventory_cost_change`); noted != 0 {
+		t.Errorf("%d changes of cost", noted)
 	}
 
 	b.want(201, "POST", "/v1/shipping-zones", `{"name":"SG","regions":[{"country":"SG","city":"*"}],
 		"methods":[{"name":"Local","active":true,"rateBasis":"flat","freeFrom":null,"minDays":1,"maxDays":1,"rates":[{"fromValue":0,"price":400}]}]}`)
 	var cart struct {
-		ID       string
 		Shipping []struct {
 			Name  string
 			Price int64
@@ -144,15 +133,9 @@ func TestCountry(t *testing.T) {
 		t.Errorf("delivery in Singapore: %+v", cart.Shipping)
 	}
 	// Without cents two steps for the price of delivery would become one.
-	if _, err := pool.Exec(t.Context(), `INSERT INTO shipping_rate SELECT id, v, 0 FROM shipping_method, unnest(ARRAY[60000020, 60000040]) v WHERE name = 'By amount'`); err != nil {
-		t.Fatal(err)
-	}
-	if refused := b.want(422, "PATCH", "/v1/regional-settings", `{"currency":"JPY"}`); !strings.Contains(refused.body, "hai mức chỉ khác nhau phần lẻ") {
-		t.Errorf("two steps: %s", refused.body)
-	}
-	if _, err := pool.Exec(t.Context(), `DELETE FROM shipping_rate WHERE from_value = 60000040`); err != nil {
-		t.Fatal(err)
-	}
+	b.app.exec(t, `INSERT INTO shipping_rate SELECT id, v, 0 FROM shipping_method, unnest(ARRAY[60000020, 60000040]) v WHERE name = 'By amount'`)
+	b.says(422, "PATCH", "/v1/regional-settings", `{"currency":"JPY"}`, "hai mức chỉ khác nhau phần lẻ")
+	b.app.exec(t, `DELETE FROM shipping_rate WHERE from_value = 60000040`)
 	// Nothing is sold yet, so the shop can still think better of it, and end up in Singapore again. The cart goes along.
 	for _, c := range append(countries, countries[1]) {
 		b.want(200, "PATCH", "/v1/regional-settings", fmt.Sprintf(`{"country":%q,"currency":%q,"timezone":%q,"dateFormat":%q}`, c.Code, c.Currency, c.Timezone, c.DateFormat))
@@ -171,10 +154,7 @@ func TestCountry(t *testing.T) {
 	if order.Currency != "SGD" || order.ShippingAddress.Country != "SG" || order.Total != placed.Total || order.Total != 11_000_400 {
 		t.Errorf("order: %+v, on the website %d", order, placed.Total)
 	}
-	tooMuch := b.want(422, "POST", path+"/payments", fmt.Sprintf(`{"key":"%s","amount":99999999,"gateway":"cash"}`, uuid.New()))
-	if !strings.Contains(tooMuch.body, "Khách chỉ còn nợ $110,004.00.") {
-		t.Errorf("too much: %s", tooMuch.body)
-	}
+	b.says(422, "POST", path+"/payments", fmt.Sprintf(`{"key":"%s","amount":99999999,"gateway":"cash"}`, uuid.New()), "Khách chỉ còn nợ $110,004.00.")
 
 	// From the first order on another currency would change what customers paid.
 	b.want(200, "GET", "/v1/regional-settings", "").decode(t, &now)

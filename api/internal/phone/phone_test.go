@@ -1,7 +1,6 @@
 package phone
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/vanthao03596/bodego/api/internal/country"
@@ -58,13 +57,10 @@ func TestExamples(t *testing.T) {
 func TestMask(t *testing.T) {
 	for stored, want := range map[string]string{
 		"+84901234567": "09••••4567", "0901234567": "09••••4567", "+842438251234": "02••••1234",
-		"+6581234567": "+65 ••••4567", "+14155552671": "+1 ••••2671", "+3581234567": "+358 ••••", "12": Dots, "": Dots,
+		"+6581234567": "+65 ••••4567", "+14155552671": "+1 ••••2671",
+		"+3581234567": Dots, "12": Dots, "": Dots, // Too short to show any of it.
 	} {
-		got := Mask(stored)
-		if strings.HasPrefix(stored, "+358") {
-			want = Dots // Too short to show any of it.
-		}
-		if got != want {
+		if got := Mask(stored); got != want {
 			t.Errorf("Mask(%q) = %q, want %q", stored, got, want)
 		}
 	}
@@ -80,7 +76,7 @@ func TestFind(t *testing.T) {
 		{"Nam", "VN", "", false}, {"", "VN", "", false}, {"0", "VN", "", false}, {"#1001", "VN", "", false},
 	} {
 		got := Find(test.text, test.country)
-		if got.Part != test.part || len(got.Whole) > 0 != test.whole {
+		if got.Part != test.part || (got.Whole != "") != test.whole {
 			t.Errorf("Find(%q, %s) = %+v", test.text, test.country, got)
 		}
 	}

@@ -34,7 +34,6 @@ type DiscountReport struct {
 	Days
 	Total     DiscountNumbers `json:"totals"`
 	AllOrders int64           `json:"allOrders" doc:"Also those without a discount."`
-	AllSales  int64           `json:"allSales"`
 	rest.Page[DiscountRow]
 }
 
@@ -45,8 +44,6 @@ func registerDiscounts(api huma.API, pool *pgxpool.Pool) {
 		By        string `query:"by" enum:"code,discount" default:"code" doc:"What a row is."`
 		ChannelID int64  `query:"channelId" minimum:"0"`
 	}
-	const from = ` FROM orders o JOIN order_profit s ON s.order_id = o.id
-		WHERE o.created_at >= @first AND o.created_at < @until AND o.cancelled_at IS NULL AND (@channel = 0 OR o.channel_id = @channel)`
 	// One discount of one order. A product that keeps its price in an exchange has the discount of the one it replaces, which
 	// was given only once.
 	const used = `(SELECT o.id AS order_id, s.goods, a.discount_id, a.title, a.code, g.products, g.shipping
@@ -63,7 +60,8 @@ func registerDiscounts(api huma.API, pool *pgxpool.Pool) {
 		}
 		r := DiscountReport{Days: p.days()}
 		args := pgx.NamedArgs{"first": p.first, "until": nextDay(p.last), "channel": in.ChannelID, "by": in.By}
-		if err := pool.QueryRow(ctx, `SELECT count(*), coalesce(sum(s.goods), 0)::bigint`+from, args).Scan(&r.AllOrders, &r.AllSales); err != nil {
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM orders o
+			WHERE o.created_at >= @first AND o.created_at < @until AND o.cancelled_at IS NULL AND (@channel = 0 OR o.channel_id = @channel)`, args).Scan(&r.AllOrders); err != nil {
 			return r, err
 		}
 		if r.Total, err = rest.Row[DiscountNumbers](ctx, pool, `

@@ -129,7 +129,6 @@ var descriptionPolicy = func() *bluemonday.Policy {
 	p.AllowElements("p", "br", "strong", "em", "u", "s", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "hr")
 	p.AllowAttrs("href").OnElements("a")
 	p.AllowURLSchemes("http", "https", "mailto", "tel")
-	p.RequireParseableURLs(true)
 	p.RequireNoFollowOnLinks(true)
 	return p
 }()
@@ -164,11 +163,4 @@ func (w *ImageCleanupWorker) Work(ctx context.Context, _ *river.Job[ImageCleanup
 		slog.InfoContext(ctx, "deleted unused images", "count", tag.RowsAffected())
 	}
 	return err
-}
-
-// ImageCleanupSchedule runs the cleanup every hour.
-func ImageCleanupSchedule() *river.PeriodicJob {
-	return river.NewPeriodicJob(river.PeriodicInterval(time.Hour),
-		func() (river.JobArgs, *river.InsertOpts) { return ImageCleanupArgs{}, nil },
-		&river.PeriodicJobOpts{RunOnStart: true})
 }
