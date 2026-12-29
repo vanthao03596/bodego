@@ -57,6 +57,15 @@ export const bankOptions = Object.entries<[string, string]>(banks)
   .map(([bin, [name, full]]) => ({ id: Number(bin), name: `${name} (${full})` }))
   .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
 
+/** The number of a bank that another service names its own way, such as "MB Bank". Empty if it isn't clear. */
+export function bankNumber(name: string) {
+  const short = (text: string) => text.toLowerCase().replaceAll(/bank|[^a-z]/g, '')
+  const found = Object.entries<[string, string]>(banks).filter(
+    ([, [one]]) => short(one) === short(name),
+  )
+  return found.length === 1 ? found[0][0] : ''
+}
+
 /** What customers read. */
 export const bankName = (bin: string) =>
   (banks as Record<string, [string, string] | undefined>)[bin]?.[0] ?? ''

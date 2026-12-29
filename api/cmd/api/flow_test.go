@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -314,6 +315,9 @@ func TestDraftsAndAbandonedCarts(t *testing.T) {
 	b.want(404, "GET", "/v1/draft-orders/"+id, "")
 }
 
+// noCatchUp is for a shop whose staff record transfers by hand.
+func noCatchUp(context.Context) error { return nil }
+
 func TestUnpaidOrdersAreCancelled(t *testing.T) {
 	app := newTestApp(t)
 	b, p, location := openShopIn(t, app)
@@ -325,7 +329,7 @@ func TestUnpaidOrdersAreCancelled(t *testing.T) {
 	app.exec(t, `UPDATE orders SET created_at = now() - interval '3 days'`)
 	recent := pay("bank_transfer")
 	for _, after := range []time.Duration{0, 48 * time.Hour} { // 0 leaves them all alone.
-		if err := order.NewCleanupWorker(app.pool, after).Work(t.Context(), &river.Job[order.CleanupArgs]{}); err != nil {
+		if err := order.NewCleanupWorker(app.pool, after, noCatchUp).Work(t.Context(), &river.Job[order.CleanupArgs]{}); err != nil {
 			t.Fatal(err)
 		}
 		for id, cancelled := range map[int64]bool{late: after > 0, cod: false, paid: false, recent: false} {
@@ -350,7 +354,7 @@ func TestOneUnpaidOrderDoesNotBlockTheOthers(t *testing.T) {
 	app.exec(t, fmt.Sprintf(`
 		CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'BROKEN'; END $$;
 		CREATE TRIGGER refuse BEFORE INSERT ON refund FOR EACH ROW WHEN (NEW.order_id = %d) EXECUTE FUNCTION refuse()`, broken))
-	worker := order.NewCleanupWorker(app.pool, 48*time.Hour)
+	worker := order.NewCleanupWorker(app.pool, 48*time.Hour, noCatchUp)
 	// An error would make River retry each minute's job again and again, next to the new ones.
 	if err := worker.Work(t.Context(), &river.Job[order.CleanupArgs]{}); err != nil {
 		t.Errorf("cleanup: %v", err)

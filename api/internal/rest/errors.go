@@ -111,6 +111,8 @@ var business = map[string]explanation{
 	"PRICE_CHANGED":               {409, msg.PriceChanged()},
 	"SHIPPING_CHANGED":            {409, msg.ShippingFeeChanged()},
 	"DISCOUNT_UNAVAILABLE":        {409, msg.DiscountUnavailable()},
+	"BANK_TRANSFER_NOT_FOUND":     {404, msg.NotFound()},
+	"BANK_TRANSFER_MATCHED":       {409, msg.BankTransferHasOrder()},
 	"OUT_OF_STOCK":                {409, msg.NoLocationHasEnough()},
 }
 

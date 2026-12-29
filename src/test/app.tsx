@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { onTestFinished, vi } from 'vitest'
 
+import type { BankConnection } from '../features/payments/connection'
 import type { User } from '../features/users/model'
 import type { Role } from '../features/roles/api'
 import { permissionGroups } from '../lib/auth/permissions'
@@ -70,6 +71,22 @@ export const vietnam = {
   dateFormat: 'dd/MM/yyyy',
   timeFormat: '24h',
   taxName: 'VAT',
+}
+
+/** What confirms bank transfers, in a shop that hasn't connected it. */
+export const noConnection: BankConnection = {
+  available: true,
+  reportTo: 'https://admin.example/payments/apipay',
+  connected: false,
+  automatic: false,
+  key: '',
+  test: false,
+  bank: '',
+  account: '',
+  holder: '',
+  reports: false,
+  problem: '',
+  checkedAt: null,
 }
 
 /** A list as the API sends it, all on one page. */
@@ -182,6 +199,7 @@ export function fakeApi() {
         bankHolder: '',
         transferGuide: '',
       }),
+      'GET /v1/bank-connection': () => noConnection,
       'GET /v1/return-settings': () => ({ days: 0, online: true }),
       'GET /v1/regional-settings': () => vietnam,
       'GET /v1/list-settings': () => ({ views: [], columns: [] }),

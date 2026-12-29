@@ -41,6 +41,13 @@ test('every message is shown somewhere', () => {
   expect(keys.filter((key) => !used.has(`m.${key}`))).toEqual([])
 })
 
+// The API looks for this in the transfers that arrive: `orderCode` in api/internal/payment/transfers.go.
+test('a transfer says which order it is for, in every language', () => {
+  for (const locale of locales) {
+    expect(m.transfer_reference({ number: '1042' }, { locale })).toMatch(/^(DH|Order) ?1042$/)
+  }
+})
+
 test('the website has every language that a shop can choose', () => {
   const files = readdirSync('../api/internal/text/messages')
   expect(locales).toEqual(expect.arrayContaining(files.map((name) => name.slice(0, -5))))

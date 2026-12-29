@@ -3,6 +3,7 @@ import { linkOptions } from '@tanstack/react-router'
 
 import {
   ActivityIcon,
+  BankTransfersIcon,
   ChannelsIcon,
   GlobeIcon,
   CategoriesIcon,
@@ -58,6 +59,12 @@ const homeNavigation = linkOptions([
 const ordersNavigation = linkOptions([
   { to: '/orders', label: m.orders(), icon: OrdersIcon, needs: 'orders.view' },
   { to: '/drafts', label: m.drafts(), icon: DraftsIcon, needs: 'orders.view' },
+  {
+    to: '/bank-transfers',
+    label: m.bank_transfers(),
+    icon: BankTransfersIcon,
+    needs: 'orders.view',
+  },
 ])
 
 const productsNavigation = linkOptions([

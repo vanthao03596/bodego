@@ -3,6 +3,7 @@ package config
 
 import (
 	"cmp"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -27,8 +28,11 @@ type Config struct {
 	WebDir           string
 	PaymentGateway   string // Empty turns online payments off.
 	Stripe           Stripe
-	Shop             Shop
-	Email            Email
+	// Encrypts the keys that admins enter in the panel. Empty: they can't.
+	SecretsKey []byte
+	ApipayURL  string // Empty for the real one.
+	Shop       Shop
+	Email      Email
 }
 
 // Shop holds the settings of the shop itself.
@@ -84,6 +88,7 @@ func Load(getenv func(string) string) (Config, error) {
 		WebDir:           getenv("WEB_DIR"),
 		PaymentGateway:   getenv("PAYMENT_GATEWAY"),
 		Stripe:           Stripe{SecretKey: getenv("STRIPE_SECRET_KEY"), WebhookSecret: getenv("STRIPE_WEBHOOK_SECRET"), APIURL: getenv("STRIPE_API_URL")},
+		ApipayURL:        getenv("APIPAY_API_URL"),
 		Shop: Shop{
 			WebChannel: cmp.Or(getenv("SHOP_WEB_CHANNEL"), "Website"),
 			WebURL:     strings.TrimRight(getenv("SHOP_WEB_URL"), "/"),
@@ -102,10 +107,16 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.PaymentGateway == "stripe" {
 		errs = append(errs, cfg.Stripe.check()...)
 	}
+	if cfg.ApipayURL != "" && !isWebAddress(cfg.ApipayURL) {
+		errs = append(errs, errors.New("APIPAY_API_URL must look like http://localhost:12112"))
+	}
 	if cfg.Email.Host != "" {
 		errs = append(errs, cfg.loadEmail(getenv)...)
 	}
 	var err error
+	if cfg.SecretsKey, err = base64.StdEncoding.DecodeString(getenv("SECRETS_KEY")); err != nil || len(cfg.SecretsKey)%32 != 0 || len(cfg.SecretsKey) > 32 {
+		errs = append(errs, errors.New("SECRETS_KEY must be 32 random bytes in base64: openssl rand -base64 32"))
+	}
 	if cfg.SessionTTL, err = time.ParseDuration(cmp.Or(getenv("SESSION_TTL"), "168h")); err != nil || cfg.SessionTTL <= 0 {
 		errs = append(errs, errors.New("SESSION_TTL must be a positive duration such as 168h"))
 	}

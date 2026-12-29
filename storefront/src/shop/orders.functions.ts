@@ -20,7 +20,8 @@ export const getOrder = createServerFn()
     const { transfer: to, due: amount } = order
     if (!to) return { order }
     // Banks drop signs like #.
-    // In the shop's language, as in its emails: staff look for it on the bank statement.
+    // In the shop's language, as in its emails: staff look for it on the bank statement. The API finds the order
+    // by it when the transfer arrives (`orderCode` in api/internal/payment/transfers.go).
     const number = order.number.replaceAll(/\W/g, '')
     const note = m.transfer_reference({ number }, { locale: shopLanguage() })
     const code = to.bankBin && transferCode({ ...to, bin: to.bankBin, amount, note })
