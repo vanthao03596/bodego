@@ -124,17 +124,16 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
   const scrolled = useRef(0)
   useLayoutEffect(() => {
     if (scrolled.current === scrolls || chosen === null) return
-    const block = document.querySelector(`[data-block="${chosen}"]`)
-    if (!block) return
     const atOnce = scrolled.current === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches
-    scrolled.current = scrolls
-    const { top, bottom } = block.getBoundingClientRect()
-    if (top >= HEADER && bottom <= window.innerHeight) return
-    window.scrollTo({
-      top: window.scrollY + top - HEADER - 40,
-      behavior: atOnce ? 'instant' : 'smooth',
-    })
+    if (bringIntoView(chosen, atOnce ? 'instant' : 'smooth')) scrolled.current = scrolls
   }, [scrolls, chosen])
+  // As wide as another device now, everything is elsewhere.
+  useEffect(() => {
+    if (chosen === null) return
+    const onResize = () => bringIntoView(chosen, 'instant')
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [chosen])
 
   return (
     <main className={homeLook}>
@@ -193,3 +192,14 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
 
 /** The website's own header stays at the top and covers what is under it. */
 const HEADER = 72
+
+/** Scrolls to a block that isn't all visible. False if there is none like it. */
+function bringIntoView(id: number, behavior: 'instant' | 'smooth') {
+  const block = document.querySelector(`[data-block="${id}"]`)
+  if (!block) return false
+  const { top, bottom } = block.getBoundingClientRect()
+  if (top < HEADER || bottom > window.innerHeight) {
+    window.scrollTo({ top: window.scrollY + top - HEADER - 40, behavior })
+  }
+  return true
+}

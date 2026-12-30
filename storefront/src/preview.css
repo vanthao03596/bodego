@@ -71,6 +71,25 @@
 .edited-add:focus-visible {
   opacity: 1;
 }
+/* The dots below several banners are in the gap: they are above what is clicked there, the frame
+   goes around them, and the button is below. */
+.edited
+  :is(
+    [data-slot='carousel-indicator'],
+    [data-slot='carousel-next'],
+    [data-slot='carousel-previous']
+  ) {
+  position: relative;
+  z-index: 1;
+}
+.edited:has([data-slot='carousel-indicator']) {
+  & > .edited-frame {
+    bottom: -0.75rem;
+  }
+  & > .edited-add {
+    bottom: -2rem;
+  }
+}
 /* Nothing on it leads anywhere. */
 .edited a,
 .edited button:not(.edited-add) {
@@ -82,5 +101,13 @@
   }
   .edited-add {
     bottom: -1.75rem;
+  }
+  .edited:has([data-slot='carousel-indicator']) {
+    & > .edited-frame {
+      bottom: -1.75rem;
+    }
+    & > .edited-add {
+      bottom: -3.25rem;
+    }
   }
 }

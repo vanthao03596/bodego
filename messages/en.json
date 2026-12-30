@@ -3725,7 +3725,7 @@
   "website_logo": "Logo",
   "website_logo_hint": "Best as a PNG with a transparent background, at least 160 pixels high. Without one, the website writes the shop's name.",
   "website_colors": "Colors",
-  "website_own_colors": "Choose your own",
+  "website_own_colors": "Custom",
   "website_brand_color": "Main color",
   "website_ground_color": "Background",
   "website_ground_too_dark": "Choose a lighter background, so that the text on it is easy to read.",

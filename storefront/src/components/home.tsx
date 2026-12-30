@@ -117,7 +117,7 @@ function Products({ block }: { block: Block }) {
   return (
     <section className="shell">
       <div className="mb-3 flex items-baseline justify-between gap-3 md:mb-5">
-        <h2 className="heading text-[1.75rem] md:text-[2.125rem]">{title}</h2>
+        <h2 className="heading min-w-0 text-[1.75rem] md:text-[2.125rem]">{title}</h2>
         <Link
           {...all}
           className="flex min-h-11 pressable items-center text-[0.9375rem] font-medium whitespace-nowrap underline underline-offset-4"
@@ -155,7 +155,7 @@ function Band({ title, all, cards }: BandProps) {
         <h2 className="heading min-w-0 text-[1.75rem] md:text-[clamp(2rem,3.8vw,3.25rem)]">
           {title}
         </h2>
-        <ButtonLink look="light" {...all}>
+        <ButtonLink look="light" className="shrink-0 whitespace-nowrap" {...all}>
           {m.home_see_all()}
         </ButtonLink>
       </div>

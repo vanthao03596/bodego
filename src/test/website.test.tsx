@@ -156,7 +156,7 @@ describe('The home page', () => {
 
   it('has banners, which need an image, a title and somewhere to lead', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 }) // ui-sdk's file input takes none
-    api.on['POST /v1/images'] = () => stored('new-image')
+    api.on['POST /v1/images'] = () => problem(422, 'Tệp này không phải là ảnh.')
     await openApp('/website')
     await openBlock(user, /^Banner/)
     await user.click(await button('Thêm banner'))
@@ -165,7 +165,11 @@ describe('The home page', () => {
     screen.getByText('Chọn ảnh cho banner.')
 
     await upload(user)
+    await screen.findByText('Tệp này không phải là ảnh.')
+    api.on['POST /v1/images'] = () => stored('new-image')
+    await upload(user)
     await screen.findByRole('button', { name: 'Đổi ảnh' })
+    expect(screen.queryByText('Tệp này không phải là ảnh.')).toBeNull()
     await user.type(screen.getByRole('textbox', { name: 'Tiêu đề' }), 'Mùa mới')
     const link = screen.getByRole('combobox', { name: 'Bấm vào thì mở' })
     await user.click(link)

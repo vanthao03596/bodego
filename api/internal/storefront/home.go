@@ -135,7 +135,8 @@ func (s *service) fill(ctx context.Context, m market, blocks []Block, collection
 	args := m.args()
 	args["blocks"], args["most"], args["places"], args["newest"] = at, most, places, newest
 	const place = `CASE WHEN w.newest THEN by_age ELSE by_sales END`
-	rows, err := rest.Rows[row](ctx, s.pool, `WITH everything AS (
+	// MATERIALIZED: Postgres would work out all products again for each block.
+	rows, err := rest.Rows[row](ctx, s.pool, `WITH everything AS MATERIALIZED (
 		  SELECT *, row_number() OVER (ORDER BY `+sorts["newest"]+`) AS by_age, row_number() OVER (ORDER BY `+sorts["popular"]+`) AS by_sales FROM (`+cards+`) t)
 		SELECT w.block, total, lowest, `+cardColumns+`
 		FROM unnest(@blocks::int[], @most::int[], @places::bigint[], @newest::bool[]) w (block, most, place, newest)

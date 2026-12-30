@@ -51,13 +51,14 @@ export function WebsiteImageField({
   const [uploading, setUploading] = useState(false)
   const [picking, setPicking] = useState(false)
   const upload = async (file: File) => {
+    toast.dismiss(id)
     setUploading(true)
     onUploading(true)
     try {
       onValueChange((await uploadImage(file)).id)
       void refreshImages(client)
     } catch (cause) {
-      toast.error(errorMessage(cause))
+      toast.error(errorMessage(cause), id)
     }
     setUploading(false)
     onUploading(false)
@@ -72,7 +73,7 @@ export function WebsiteImageField({
         // The file goes straight to the server, so this holds none itself.
         value={[]}
         disabled={disabled || uploading}
-        onReject={([{ file }]) => toast.error(m.products_isnt_image({ name: file.name }))}
+        onReject={([{ file }]) => toast.error(m.products_isnt_image({ name: file.name }), id)}
         onValueChange={([file]) => void upload(file)}
         className="max-w-none gap-2"
       >
