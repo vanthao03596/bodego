@@ -1,10 +1,18 @@
 import { Button } from '../../components/button'
 import { TextField, TextareaField } from '../../components/form-fields'
 import { m } from '../../lib/text'
+import { cn } from '../../lib/utils'
 import type { Word } from './api'
 
-/** More than this doesn't fit on one line. */
-const LONG = 60
+/** Letters that fit on one line. */
+const LINE = 60
+const MOST_ROWS = 12
+/** About as many as the original takes up. */
+const rowsOf = (name: string) =>
+  Math.min(
+    name.split('\n').reduce((rows, line) => rows + Math.max(1, Math.ceil(line.length / LINE)), 0),
+    MOST_ROWS,
+  )
 
 interface WordFieldsProps {
   words: ReadonlyArray<Word>
@@ -18,20 +26,23 @@ export function WordFields({ words, valueOf, onValueChange, disabled }: WordFiel
   return (
     <div className="grid gap-3">
       {words.map((word) => {
+        const rows = rowsOf(word.name)
         const props = {
           label: word.of ? `${word.name} (${word.of})` : word.name,
-          className:
-            'grid gap-1 sm:grid-cols-2 sm:items-center sm:gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]',
+          className: cn(
+            'grid gap-1 whitespace-pre-line sm:grid-cols-2 sm:gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]',
+            rows > 1 ? 'sm:items-start' : 'sm:items-center',
+          ),
           value: valueOf(word),
           disabled,
           maxLength: 5000,
           placeholder: word.same ? m.translations_same_in_every_language() : undefined,
         }
-        return word.name.length > LONG ? (
+        return rows > 1 ? (
           <TextareaField
             key={word.id}
             {...props}
-            rows={2}
+            rows={rows}
             onChange={(event) => onValueChange(word, event.target.value)}
           />
         ) : (

@@ -10,6 +10,7 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from '@ui-sdk/react/combobox'
+import { useRef } from 'react'
 
 import { m } from '../lib/text'
 import { errorMessage } from '../lib/utils'
@@ -43,6 +44,7 @@ export function GroupPicker<T extends GroupOption>({
   placeholder: string
   disabled: boolean
 }) {
+  const input = useRef<HTMLInputElement>(null)
   const all = groups.flatMap(({ items }) => items)
   return (
     <LabelledField {...field}>
@@ -63,12 +65,16 @@ export function GroupPicker<T extends GroupOption>({
         }}
         onOpenChange={(open, { reason }) => {
           if (!open) onSearch(null)
-          else if (reason !== 'input-change') onSearch('')
+          else if (reason !== 'input-change') {
+            onSearch('')
+            // What is typed now takes the place of what was chosen, instead of going after it.
+            input.current?.select()
+          }
         }}
         disabled={disabled}
       >
         <div className="relative items-center">
-          <ComboboxInput placeholder={placeholder} className="pr-9" />
+          <ComboboxInput ref={input} placeholder={placeholder} className="pr-9" />
           <ComboboxTrigger aria-label={m.open_list()} />
         </div>
         <ComboboxContent className="max-h-[min(22rem,var(--available-height))]">
