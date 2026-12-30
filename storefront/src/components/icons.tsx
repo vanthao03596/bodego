@@ -38,6 +38,7 @@ export const GlobeIcon = icon(
 )
 export const BagIcon = icon(<path d="M5 8h14l1 12H4L5 8ZM8.5 8V7a3.5 3.5 0 0 1 7 0v1" />)
 export const BackIcon = icon(<path d="m14.5 5-7 7 7 7" />)
+export const ChevronIcon = icon(<path d="m6 9 6 6 6-6" />)
 export const CloseIcon = icon(<path d="m6 6 12 12M18 6 6 18" />)
 export const FilterIcon = icon(
   <>
@@ -64,4 +65,11 @@ export const CashIcon = icon(
   </>,
 )
 export const CopyIcon = icon(<path d="M9 9h11v11H9zM15 9V4H4v11h5" />)
+export const PhotoIcon = icon(
+  <>
+    <path d="M3.5 5h17v14h-17z" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="m4 17 5-4 3 2.5 4-4.5 4.5 5" />
+  </>,
+)
 export const ChatIcon = icon(<path d="M4 5h16v11h-9l-4 4v-4H4z" />)

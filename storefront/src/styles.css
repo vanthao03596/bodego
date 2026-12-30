@@ -79,6 +79,11 @@
   --radius-button: var(--button-radius);
 }
 
+@theme {
+  /* Tailwind's own starts too slowly to answer a finger. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
 @layer base {
   html {
     scroll-padding-block: 5rem 6rem;
@@ -140,16 +145,61 @@
   color: var(--ui-foreground);
 }
 
+/* What is tapped gives way under the finger. Small things need a smaller `--pressed` to show it. */
+@utility pressable {
+  transition-property: scale, background-color, border-color, color, outline-color, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out);
+  &:active:not(:disabled, [data-disabled], [data-pending]) {
+    scale: var(--pressed, 0.97);
+    @media (prefers-reduced-motion: reduce) {
+      scale: 1;
+    }
+  }
+}
+
 /* A row that scrolls sideways to the edges of the screen, without a scrollbar. */
 @utility strip {
   /* Holds what is only for screen readers, which would widen the page otherwise. */
   position: relative;
   display: flex;
   overflow-x: auto;
+  /* The end of the row must not become the browser's way back. */
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
   margin-inline: -1rem;
   padding-inline: 1rem;
   scroll-padding-inline: 1rem;
+}
+
+/* See `components/progress.tsx`. */
+@utility progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--ui-primary);
+  transform-origin: left;
+  opacity: 0;
+  pointer-events: none;
+  /* Once the page is there it jumps to the end, and fades. */
+  transition: opacity 200ms var(--ease-out);
+  &[data-loading] {
+    opacity: 1;
+    transition: opacity 0s 150ms;
+    animation: progress 10s var(--ease-out) 150ms both;
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+@keyframes progress {
+  from {
+    scale: 0 1;
+  }
+  to {
+    scale: 0.9 1;
+  }
 }
 
 /*
@@ -161,6 +211,20 @@
     auto-fit,
     minmax(min(100%, max(var(--least), var(--letters) * 1ch + var(--room))), 1fr)
   );
+}
+
+/*
+ * Fields below each other. An error of one line fits between two of them, so that nothing below
+ * moves away from a finger when it appears.
+ */
+@utility fields {
+  gap: 2rem 0.75rem;
+  & [data-slot='field-error'] {
+    /* It's there from the start, and empty. */
+    min-height: 1.125rem;
+    line-height: 1.125rem;
+    margin-block: -0.125rem -1.375rem;
+  }
 }
 
 /* A product's description, which the shop writes in the admin panel. */
@@ -219,6 +283,46 @@
     max-width: none;
   }
 
+  /*
+   * What opens grows out of what was tapped. A list to type in stays instant, since it opens under
+   * a key, and the drawer brings its own motion.
+   */
+  :is([data-slot='select-content'], [data-slot='menu-content']) {
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity 150ms var(--ease-out),
+      scale 150ms var(--ease-out);
+    &:is([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+      @media (prefers-reduced-motion: no-preference) {
+        scale: 0.96;
+      }
+    }
+    &[data-ending-style] {
+      transition-duration: 100ms;
+    }
+  }
+  :is([data-slot='accordion-panel'], [data-slot='collapsible-panel']) {
+    /* The content brings the room around it: a panel can't close further than its own padding. */
+    padding: 0;
+    height: var(--accordion-panel-height, var(--collapsible-panel-height));
+    overflow-y: clip;
+    transition: height 200ms var(--ease-out);
+    &:is([data-starting-style], [data-ending-style]) {
+      height: 0;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  /*
+   * While it leaves, the page behind it can be used already. On phones ui-sdk puts the opposite on the
+   * element itself.
+   */
+  [data-slot='drawer-viewport'][data-closed] {
+    pointer-events: none !important;
+  }
   [data-slot='drawer-content'] {
     gap: 0;
     padding: 0;

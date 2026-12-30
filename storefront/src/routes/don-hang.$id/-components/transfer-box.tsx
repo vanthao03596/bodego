@@ -1,5 +1,5 @@
 import { ParaglideMessage } from '@inlang/paraglide-js-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { encode } from 'uqr'
 
 import { Button, iconLook } from '../../../components/button'
@@ -92,8 +92,18 @@ function Code({ transfer }: { transfer: Transfer }) {
   )
 }
 
+/** Two icons in the same place, of which one shows. */
+const swap = 'absolute transition-[opacity,scale] duration-150 ease-out'
+const away = 'opacity-0 motion-safe:scale-50'
+
 function Line({ name, value, copy }: { name: string; value: string; copy?: string }) {
-  const [copied, setCopied] = useState(false)
+  /** When it was last copied, so that a second time says so for as long as the first. */
+  const [copied, setCopied] = useState<number>()
+  useEffect(() => {
+    if (copied === undefined) return undefined
+    const timer = setTimeout(() => setCopied(undefined), 2000)
+    return () => clearTimeout(timer)
+  }, [copied])
   const what = withinSentence(name)
   return (
     <div className="relative flex min-h-14 flex-col justify-center py-1.5">
@@ -106,12 +116,12 @@ function Line({ name, value, copy }: { name: string; value: string; copy?: strin
             aria-label={copied ? m.transfer_copied({ what }) : m.transfer_copy({ what })}
             onClick={async () => {
               await navigator.clipboard.writeText(copy)
-              setCopied(true)
-              setTimeout(() => setCopied(false), 2000)
+              setCopied(performance.now())
             }}
             className={`${iconLook} absolute top-1/2 right-0 -translate-y-1/2 text-primary`}
           >
-            {copied ? <CheckIcon width={20} height={20} /> : <CopyIcon width={20} height={20} />}
+            <CopyIcon width={20} height={20} className={`${swap} ${copied ? away : ''}`} />
+            <CheckIcon width={20} height={20} className={`${swap} ${copied ? '' : away}`} />
           </button>
         )}
       </dd>

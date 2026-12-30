@@ -77,7 +77,7 @@ function LookupPage() {
       <h1 className="text-3xl">{m.track_order()}</h1>
       <form
         noValidate
-        className="flex flex-col gap-3.5"
+        className="fields flex flex-col"
         onSubmit={(event) => {
           event.preventDefault()
           void find()

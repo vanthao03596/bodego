@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
       !testing && tanstackStart(),
       !testing &&
         nitro({
+          // The server sends the styles and the code as they are otherwise, five times as big.
+          compressPublicAssets: { gzip: true, brotli: true },
           routeRules: {
             '/**': {
               headers: {

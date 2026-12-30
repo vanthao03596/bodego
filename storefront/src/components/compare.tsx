@@ -63,7 +63,7 @@ export function CompareBar() {
   return (
     <section
       aria-label={m.compare_chosen()}
-      className="sticky bottom-0 z-10 border-t border-border bg-background pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
+      className="sticky bottom-0 z-10 border-t border-border bg-background pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] transition-[translate] duration-200 ease-out motion-safe:starting:translate-y-full"
     >
       <div className="shell flex items-center gap-3">
         <ul className="flex min-w-0 flex-1 gap-2">

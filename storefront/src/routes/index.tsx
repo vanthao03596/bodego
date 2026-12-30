@@ -48,7 +48,7 @@ function Home() {
                   params={{ slug: place.slug }}
                   className="group flex flex-col gap-2.5 rounded-md"
                 >
-                  <span className="block aspect-square overflow-hidden rounded-md bg-tile *:object-top">
+                  <span className="block aspect-square overflow-hidden rounded-md bg-tile transition-[scale] duration-150 ease-out *:object-top motion-safe:group-active:scale-[0.985]">
                     <Photo id={place.imageId} alt="" />
                   </span>
                   <span className="heading text-xl group-hover:underline md:text-[1.375rem]">
@@ -66,7 +66,7 @@ function Home() {
             <h2 className="heading text-[1.75rem] md:text-[2.125rem]">{m.home_popular()}</h2>
             <Link
               to="/san-pham"
-              className="flex min-h-11 items-center text-[0.9375rem] font-medium whitespace-nowrap underline underline-offset-4"
+              className="flex min-h-11 pressable items-center text-[0.9375rem] font-medium whitespace-nowrap underline underline-offset-4"
             >
               {m.home_see_all()}
             </Link>

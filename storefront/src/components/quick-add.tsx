@@ -149,7 +149,7 @@ export function QuickAddButton({ title, busy, ...props }: QuickAddButtonProps) {
     <Button
       aria-label={m.card_quick_add({ title })}
       // With a mouse it waits until somebody points at the card. A finger can't do that.
-      className="absolute right-1 bottom-1 z-10 col-[1/2] row-[1/2] size-11 border-0 bg-transparent p-0 text-ink transition-opacity duration-150 [--ui-ring:var(--ui-primary)] hover:bg-transparent [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/card:opacity-100 [@media(hover:hover)]:group-hover/card:opacity-100"
+      className="absolute right-1 bottom-1 z-10 col-[1/2] row-[1/2] size-11 pressable border-0 bg-transparent p-0 text-ink [--pressed:0.9] [--ui-ring:var(--ui-primary)] hover:bg-transparent [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/card:opacity-100 [@media(hover:hover)]:group-hover/card:opacity-100"
       {...props}
     >
       <span
@@ -194,7 +194,7 @@ export function QuickAddStrip({ strip, onPick, onClose }: QuickAddStripProps) {
       ref={self}
       role="group"
       aria-labelledby={id}
-      className="absolute inset-x-0 bottom-0 z-10 col-[1/2] row-[1/2] max-h-full overflow-y-auto overscroll-contain rounded-md border border-ink/15 bg-background p-1.5 pt-0 text-ink transition-[translate,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] [--ui-ring:var(--ui-primary)] motion-reduce:transition-none starting:translate-y-6 starting:opacity-0"
+      className="absolute inset-x-0 bottom-0 z-10 col-[1/2] row-[1/2] max-h-full overflow-y-auto overscroll-contain rounded-md border border-ink/15 bg-background p-1.5 pt-0 text-ink transition-[translate,opacity] duration-200 ease-out [--ui-ring:var(--ui-primary)] motion-reduce:transition-none starting:translate-y-6 starting:opacity-0"
     >
       <p
         id={id}
@@ -217,7 +217,7 @@ export function QuickAddStrip({ strip, onPick, onClose }: QuickAddStripProps) {
             onClose()
             setOpen(true)
           }}
-          className="min-h-11 px-1.5 text-[0.9375rem] font-medium text-primary underline underline-offset-4"
+          className="min-h-11 pressable px-1.5 text-[0.9375rem] font-medium text-primary underline underline-offset-4"
         >
           {m.card_see_cart()}
         </button>
@@ -226,7 +226,7 @@ export function QuickAddStrip({ strip, onPick, onClose }: QuickAddStripProps) {
         type="button"
         aria-label={m.card_close()}
         onClick={onClose}
-        className="absolute top-0 right-0 flex h-10 w-10 items-center justify-center rounded-md"
+        className="absolute top-0 right-0 flex h-10 w-10 pressable items-center justify-center rounded-md [--pressed:0.9]"
       >
         <CloseIcon {...small} />
       </button>
@@ -265,7 +265,7 @@ function Values({
             title={label}
             disabled={sold}
             onClick={() => onPick(index, name)}
-            className={`relative h-auto min-h-11 min-w-0 overflow-hidden rounded-sm border-0 bg-tile px-1 py-1 leading-tight font-medium text-balance wrap-anywhere whitespace-normal text-ink transition-[background-color,scale] duration-150 hover:bg-ink/15 active:scale-[0.97] data-disabled:bg-transparent data-disabled:text-ink/70 data-disabled:opacity-100 data-pending:bg-primary data-pending:text-primary-foreground motion-reduce:active:scale-100 ${inPhotos ? 'text-xs' : 'text-[0.9375rem]'}`}
+            className={`relative h-auto min-h-11 min-w-0 pressable overflow-hidden rounded-sm border-0 bg-tile px-1 py-1 leading-tight font-medium text-balance wrap-anywhere whitespace-normal text-ink hover:bg-ink/15 data-disabled:bg-transparent data-disabled:text-ink/70 data-disabled:opacity-100 data-pending:bg-primary data-pending:text-primary-foreground ${inPhotos ? 'text-xs' : 'text-[0.9375rem]'}`}
           >
             {photo ? (
               <span className="aspect-4/5 w-full">

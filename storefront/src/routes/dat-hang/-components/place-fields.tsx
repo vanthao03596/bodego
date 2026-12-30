@@ -43,7 +43,7 @@ export function PlaceFields({ city, ward, cityError, wardError, onChange }: Plac
         : undefined
   return (
     // Whoever goes on typing may have a connection again.
-    <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-3" onFocus={retry} onInput={retry}>
+    <div className="fields grid sm:grid-cols-2" onFocus={retry} onInput={retry}>
       <PlaceField
         name="city"
         label={m.address_province()}

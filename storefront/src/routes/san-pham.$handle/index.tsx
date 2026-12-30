@@ -20,6 +20,7 @@ import { strong } from '../../components/strong'
 import { beforeStop } from '../../lib/dates'
 import { howLong, percentOff, withinSentence } from '../../lib/format'
 import { moneyOf } from '../../lib/money'
+import { gently } from '../../lib/motion'
 import { payBy } from '../../lib/payment'
 import { publicPath } from '../../lib/addresses'
 import { pageHead } from '../../lib/head'
@@ -82,7 +83,10 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
   const { add, setOpen } = useCart()
   const router = useRouter()
   const [choices, setChoices] = useState(() => firstChoices(product, asked, color))
-  const [problem, setProblem] = useState<string>()
+  /** Whether to say that an option has to be chosen first. */
+  const [reminded, setReminded] = useState(false)
+  /** Why the shop didn't put it into the cart. */
+  const [refusal, setRefusal] = useState<string>()
   const options = useRef<HTMLDivElement>(null)
 
   const variant = findVariant(product, choices)
@@ -97,23 +101,24 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
   const from = !variant && Math.max(...prices) > price
 
   const pick = (option: number, value: string) => {
-    setProblem(undefined)
+    setReminded(false)
+    setRefusal(undefined)
     setChoices((now) => choose(product, now, option, value))
   }
   const buy = async () => {
     if (!variant) {
-      // The bar at the bottom of a phone is far from the sizes: go there.
+      // The bar at the bottom of a phone can be far from the sizes: go there.
       const group = options.current?.children[missing]
-      group?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      group?.scrollIntoView({ block: 'nearest', behavior: gently() })
       group?.querySelector<HTMLElement>('[role="radio"], button')?.focus({ preventScroll: true })
-      setProblem(m.product_choose_first({ option: withinSentence(product.options[missing].label) }))
+      setReminded(true)
       return
     }
-    const refusal = await add(variant.id, 1)
-    setProblem(refusal?.message)
-    if (!refusal) setOpen(true)
+    const refused = await add(variant.id, 1)
+    setRefusal(refused?.message)
+    if (!refused) setOpen(true)
     // Something was sold in the meantime: show what is left.
-    else if (refusal.status === 409) await router.invalidate()
+    else if (refused.status === 409) await router.invalidate()
   }
   const label = soldOut
     ? m.sold_out()
@@ -125,6 +130,21 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
       {label}
     </Button>
   )
+  const alert = (text: string, className = '') => (
+    <p role="alert" className={`text-sm font-medium text-sale ${className}`}>
+      {text}
+    </p>
+  )
+  const few = variant && variant.available > 0 && variant.available <= 3 && (
+    <p className="text-sm font-medium text-sale">{m.product_left({ count: variant.available })}</p>
+  )
+  const noteOn = (option: number) => {
+    if (reminded && option === missing) {
+      const { label: name } = product.options[option]
+      return alert(m.product_choose_first({ option: withinSentence(name) }))
+    }
+    return option === product.options.length - 1 && few
+  }
   const way = shop.deliveries.at(0)
   const when = way && arrival(way)
 
@@ -193,22 +213,17 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
                     product={product}
                     choices={choices}
                     index={index}
+                    note={noteOn(index)}
                     onPick={(value) => pick(index, value)}
                   />
                 ))}
               </div>
             )}
-            {variant && variant.available > 0 && variant.available <= 3 && (
-              <p className="text-sm font-medium text-sale">
-                {m.product_left({ count: variant.available })}
-              </p>
-            )}
-            {problem && (
-              <p role="alert" className="text-sm font-medium text-sale">
-                {problem}
-              </p>
-            )}
-            <div className="hidden md:grid">{buyButton('')}</div>
+            {product.options.length === 0 && few}
+            <div className="hidden gap-2 md:grid">
+              {buyButton('')}
+              {refusal && alert(refusal)}
+            </div>
             <div className="flex flex-wrap gap-2">
               <CompareToggle
                 product={{ ...product, imageId: product.images.at(0)?.id ?? null }}
@@ -299,6 +314,8 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
         aria-label={m.product_buy()}
         className="sticky bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:hidden"
       >
+        {/* Above the button: the bar grows upwards and the button stays under the thumb. */}
+        {refusal && alert(refusal, 'basis-full')}
         <p className="shrink-0 text-lg font-medium">{formatMoney(price)}</p>
         {buyButton('min-w-40 flex-1')}
       </section>
@@ -321,7 +338,9 @@ function Fold({ value, title, children }: { value: string; title: string; childr
       <AccordionHeader aria-level={2}>
         <AccordionTrigger className="min-h-13 text-base font-medium">{title}</AccordionTrigger>
       </AccordionHeader>
-      <AccordionPanel className="pb-4 text-base">{children}</AccordionPanel>
+      <AccordionPanel>
+        <div className="pb-4 text-base">{children}</div>
+      </AccordionPanel>
     </AccordionItem>
   )
 }

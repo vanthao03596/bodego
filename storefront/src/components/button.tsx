@@ -3,7 +3,7 @@ import { createLink } from '@tanstack/react-router'
 import type { ComponentProps } from 'react'
 
 const base =
-  'inline-flex min-h-control items-center justify-center gap-2 rounded-button px-6 py-1.5 text-center text-base font-medium transition-[background-color,scale] duration-150 active:scale-[0.98] motion-reduce:active:scale-100'
+  'inline-flex min-h-control items-center justify-center gap-2 rounded-button px-6 py-1.5 text-center text-base font-medium text-balance whitespace-normal pressable'
 const looks = {
   solid: `${base} h-auto border-0 bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--ui-primary),black_12%)] disabled:bg-border disabled:text-muted-foreground data-disabled:bg-border data-disabled:text-muted-foreground data-disabled:opacity-100`,
   outline: `${base} h-auto border border-current bg-transparent text-foreground hover:bg-foreground/6`,
@@ -39,4 +39,4 @@ export const ButtonLink = createLink(LookLink)
 
 /** A square button or link with only an icon. */
 export const iconLook =
-  'inline-flex size-[44px] shrink-0 items-center justify-center rounded-button border-0 bg-transparent p-0 text-foreground transition-colors hover:bg-foreground/8 active:bg-foreground/15'
+  'inline-flex size-[44px] shrink-0 items-center justify-center rounded-button border-0 bg-transparent p-0 text-foreground pressable [--pressed:0.92] hover:bg-foreground/8 active:bg-foreground/15'

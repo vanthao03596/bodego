@@ -96,7 +96,7 @@ function OrderPage() {
         ) : (
           <div className="flex flex-col items-start gap-3">
             {fresh && (
-              <span className="flex size-13 items-center justify-center rounded-full bg-primary-subtle text-primary">
+              <span className="flex size-13 items-center justify-center rounded-full bg-primary-subtle text-primary transition-[opacity,scale] duration-300 ease-out starting:opacity-0 motion-safe:starting:scale-75">
                 <CheckIcon width={28} height={28} strokeWidth={2.4} />
               </span>
             )}

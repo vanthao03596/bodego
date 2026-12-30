@@ -10,13 +10,14 @@ import type { ReactNode } from 'react'
 import { Button, ButtonLink, iconLook } from '../../components/button'
 import { Totals, worksOut } from '../../components/cart-drawer'
 import { useCart } from '../../components/cart-provider'
-import { nameLook } from '../../components/header'
+import { ShopName } from '../../components/header'
 import { BackIcon } from '../../components/icons'
 import { Photo } from '../../components/photo'
 import { Message } from '../../components/problem-page'
 import { addressFields, addressProblem, findState } from '../../lib/address'
 import type { AddressField, Part } from '../../lib/address'
 import { emailProblem, phoneProblem } from '../../lib/format'
+import { gently } from '../../lib/motion'
 import { pageHead } from '../../lib/head'
 import { sameQuantities, withAsked } from '../../lib/line-changes'
 import type { Asked } from '../../lib/line-changes'
@@ -61,9 +62,7 @@ function CheckoutPage() {
           <Link to="/san-pham" aria-label={m.checkout_back()} className={`${iconLook} -ml-2.5`}>
             <BackIcon />
           </Link>
-          <Link to="/" className={`${nameLook} text-center`}>
-            {site.name}
-          </Link>
+          <ShopName name={site.name} />
         </div>
       </header>
       {shown && shown.lines.length > 0 ? (
@@ -197,7 +196,7 @@ function Checkout({ cart }: { cart: Cart }) {
   }, [])
 
   useEffect(() => {
-    if (problem) alert.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    if (problem) alert.current?.scrollIntoView({ block: 'center', behavior: gently() })
   }, [problem])
 
   const focus = (name: Name) =>
@@ -263,7 +262,9 @@ function Checkout({ cart }: { cart: Cart }) {
             {formatMoney(cart.total)}
           </span>
         </CollapsibleTrigger>
-        <CollapsiblePanel className="px-4 pb-5">{items}</CollapsiblePanel>
+        <CollapsiblePanel>
+          <div className="px-4 pb-5">{items}</div>
+        </CollapsiblePanel>
       </Collapsible>
       <main className="shell grid max-w-6xl pt-6 pb-10 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:gap-14 md:pt-10">
         <form
@@ -470,7 +471,7 @@ function Step({ title, id, children }: { title: string; id?: string; children: R
       <h2 id={id} className="text-lg font-medium">
         {title}
       </h2>
-      {children}
+      <div className="fields flex flex-col">{children}</div>
     </section>
   )
 }
@@ -487,7 +488,7 @@ function ChoiceCard({
   price?: string
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-md border border-input p-3.5 transition-colors has-data-checked:border-primary has-data-checked:bg-primary-subtle has-data-checked:ring-1 has-data-checked:ring-primary">
+    <label className="flex pressable cursor-pointer items-start gap-3 rounded-md border border-input p-3.5 [--pressed:0.99] has-data-checked:border-primary has-data-checked:bg-primary-subtle has-data-checked:ring-1 has-data-checked:ring-primary">
       <Radio value={value} className="mt-0.5 size-5">
         <RadioIndicator />
       </Radio>
@@ -513,7 +514,7 @@ function Items({ cart, asked }: { cart: Cart; asked: Asked }) {
             <Photo id={line.imageId} alt="" />
           </div>
           <div className="min-w-0 text-sm">
-            <p className="font-medium break-words">{line.title}</p>
+            <p className="line-clamp-3 font-medium">{line.title}</p>
             <p className="text-muted-foreground">
               {[line.variantTitle, m.quantity({ count: asked.get(line.id) ?? line.quantity })]
                 .filter(Boolean)

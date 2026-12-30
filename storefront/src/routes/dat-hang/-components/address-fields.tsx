@@ -31,7 +31,7 @@ interface AddressFieldsProps {
 /** An address in any country but Vietnam, with its parts in the order people there write them. */
 export function AddressFields({ fields, typedIn, onState }: AddressFieldsProps) {
   return (
-    <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-x-3">
+    <div className="fields grid sm:grid-cols-2">
       {fields.map((field) => {
         const { name, label, optional } = field
         const className = field.narrow ? undefined : 'sm:col-span-2'

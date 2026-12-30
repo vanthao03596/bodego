@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { PhotoIcon } from './icons'
+
 interface PhotoProps {
   id: string | null
   alt: string
@@ -11,11 +13,19 @@ interface PhotoProps {
   small?: boolean
 }
 
-/** A product photo that fills the box around it. Without one the box stays a plain tile. */
+/** A product photo that fills the box around it, or a quiet sign that there is none. */
 export function Photo({ id, alt, first, fade = false, small }: PhotoProps) {
   const [broken, setBroken] = useState<string>()
   const [ready, setReady] = useState(!fade)
-  if (!id || broken === id) return null
+  if (!id || broken === id) {
+    // Over another photo, that one is better than a sign.
+    if (fade) return null
+    return (
+      <span className="@container flex size-full items-center justify-center text-ink opacity-25">
+        <PhotoIcon width="clamp(1rem, 24cqw, 3rem)" height="auto" strokeWidth={1.2} />
+      </span>
+    )
+  }
   return (
     <img
       src={`/images/${id}${small ? '?size=thumb' : ''}`}

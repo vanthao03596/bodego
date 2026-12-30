@@ -216,14 +216,20 @@ function Price({ product: { variants } }: { product: Compared }) {
   if (variants.every(({ available }) => available === 0)) {
     return (
       <p className="font-medium">
-        {formatMoney(price)} <span className="block text-sm font-normal">{m.sold_out()}</span>
+        <Amount>{formatMoney(price)}</Amount>{' '}
+        <span className="block text-sm font-normal">{m.sold_out()}</span>
       </p>
     )
   }
   return (
     <p className="font-medium">
       {Math.max(...prices) > price && <span className="font-normal">{m.from()} </span>}
-      {formatMoney(price)}
+      <Amount>{formatMoney(price)}</Amount>
     </p>
   )
 }
+
+/** A third of a phone has room for a hundred million, but not in the size of the text. */
+const Amount = ({ children }: { children: string }) => (
+  <span className="whitespace-nowrap max-md:text-[0.9375rem]">{children}</span>
+)

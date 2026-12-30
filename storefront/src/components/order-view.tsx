@@ -29,7 +29,7 @@ export function OrderItems({ order }: { order: Order }) {
               <Photo id={line.imageId} alt="" />
             </div>
             <div className="min-w-0 text-sm">
-              <p className="font-medium break-words">{line.title}</p>
+              <p className="line-clamp-3 font-medium">{line.title}</p>
               <p className="text-muted-foreground">
                 {[
                   line.variantTitle,
