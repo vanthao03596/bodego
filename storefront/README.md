@@ -58,8 +58,10 @@ the shipping zones.
   bank account: the page changes when staff record the payment.
 - For cards and wallets the customer goes to the payment provider's page, right after ordering or later
   from the page of the order (`-components/pay-online.tsx`), and comes back to that.
-- A card in a list shows the colors of the product's first option that is a color, each with the photo of its
-  first variant that has one. A color changes the photo and asks for the size at the foot of it, one option
+- An option is shown the way staff chose in the admin panel: buttons, a list, colors or photos. A color that isn't
+  in the panel's list of colors and a value without a photo show their name instead.
+- A card in a list shows the colors of the product's first option that is a color, or else the small photos of
+  the first that is shown as photos. A color has the photo of its first variant with one. A color changes the photo and asks for the size at the foot of it, one option
   after the other, and the last answer goes into the cart (`components/quick-add.tsx`). The plus asks the same
   where there are no colors, and adds a product that comes in one variant only. The sizes and their stock are
   asked for with the first tap. A list that is filtered by a color opens its cards on it, and

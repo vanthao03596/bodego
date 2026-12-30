@@ -1,3 +1,4 @@
+import { optionValue } from './format'
 import type { Product, Variant } from './shop'
 
 /** One value per option, in the order of the options. Undefined until the customer chooses. */
@@ -36,9 +37,11 @@ export const canBuy = ({ variants }: Choosable, choices: Choices) =>
       ),
   )
 
-/** The one that a product's card in a list shows. */
-const colorOption = ({ options }: Choosable) =>
-  options.findIndex(({ display }) => display === 'color')
+/** The one that a product's card in a list shows, as the API chooses it. */
+const colorOption = ({ options }: Choosable) => {
+  const color = options.findIndex(({ display }) => display === 'color')
+  return color < 0 ? options.findIndex(({ display }) => display === 'image') : color
+}
 
 /** Chooses a value, and drops later choices that are sold out with it. */
 export function choose(product: Choosable, choices: Choices, option: number, value: string) {
@@ -107,6 +110,18 @@ const isLook = ({ display }: Product['options'][number]) =>
 /** Only the color that is chosen, without the size. */
 const lookOf = ({ options }: Pictured, choices: Choices): Choices =>
   choices.map((choice, index) => (isLook(options[index]) ? choice : undefined))
+
+/** What is chosen of that, such as "màu Đỏ, họa tiết Kẻ ngang". */
+export const describeLook = ({ options }: Pick<Product, 'options'>, choices: Choices) =>
+  options
+    .flatMap((option, index) =>
+      isLook(option)
+        ? option.values
+            .filter(({ name }) => name === choices[index])
+            .map(({ label }) => optionValue(option.label, label))
+        : [],
+    )
+    .join(', ')
 
 /** Whether other colors have photos and the chosen one doesn't. */
 export const lacksPhotos = (product: Pictured, choices: Choices) => {

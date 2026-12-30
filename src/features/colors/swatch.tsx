@@ -10,7 +10,8 @@ export function Swatch({ color, className = 'size-4' }: { color: Paint; classNam
       className={cn('inline-block shrink-0 rounded-full border border-input', className)}
       style={{
         background: color.hex2
-          ? `linear-gradient(135deg, ${color.hex} 50%, ${color.hex2} 50%)`
+          ? // Under the border too, where the gradient would start over.
+            `linear-gradient(135deg, ${color.hex} 50%, ${color.hex2} 50%) border-box`
           : color.hex,
       }}
     />

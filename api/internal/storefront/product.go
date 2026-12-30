@@ -69,19 +69,26 @@ type Color struct {
 	SoldOut     bool       `json:"soldOut"`
 }
 
+// ColorOption is the option that the colors of a card are the values of.
+type ColorOption struct {
+	Label   string `json:"label" doc:"In the language of the page."`
+	Display string `json:"display" enum:"color,image" doc:"Whether customers know a value by its color or by its photo."`
+}
+
 // Card is a product in a list.
 type Card struct {
-	ID             int64      `json:"id"`
-	Handle         string     `json:"handle"`
-	Title          string     `json:"title"`
-	Price          int64      `json:"price" doc:"Of the cheapest variant."`
-	CompareAtPrice *int64     `json:"compareAtPrice"`
-	Ranges         bool       `json:"ranges" doc:"Whether other variants cost more."`
-	ImageID        *uuid.UUID `json:"imageId"`
-	NextImageID    *uuid.UUID `json:"nextImageId" doc:"Another one of the same, for a product without colors: with them it could show the wrong one."`
-	ImageAlt       string     `json:"imageAlt"`
-	Colors         []Color    `json:"colors" nullable:"false" doc:"The values of its first option that is a color."`
-	SoldOut        bool       `json:"soldOut"`
+	ID             int64        `json:"id"`
+	Handle         string       `json:"handle"`
+	Title          string       `json:"title"`
+	Price          int64        `json:"price" doc:"Of the cheapest variant."`
+	CompareAtPrice *int64       `json:"compareAtPrice"`
+	Ranges         bool         `json:"ranges" doc:"Whether other variants cost more."`
+	ImageID        *uuid.UUID   `json:"imageId"`
+	NextImageID    *uuid.UUID   `json:"nextImageId" doc:"Another one of the same, for a product without colors: with them it could show the wrong one."`
+	ImageAlt       string       `json:"imageAlt"`
+	ColorOption    *ColorOption `json:"colorOption" doc:"Its first option that is a color, or else the first that is shown as photos."`
+	Colors         []Color      `json:"colors" nullable:"false" doc:"The values of that option."`
+	SoldOut        bool         `json:"soldOut"`
 }
 
 // Facet is an option or a spec to filter by.
@@ -89,7 +96,7 @@ type Facet struct {
 	Name    string   `json:"name" doc:"The same in every language."`
 	Label   string   `json:"label" doc:"In the language of the page."`
 	Spec    bool     `json:"spec" doc:"It describes the products, and isn't chosen when buying."`
-	Display string   `json:"display" enum:"buttons,color,boolean" doc:"The values of a boolean are yes and no, in every language."`
+	Display string   `json:"display" enum:"buttons,color,image,boolean" doc:"The values of a boolean are yes and no, in every language."`
 	Values  []Swatch `json:"values" nullable:"false"`
 	Useful  bool     `json:"useful" doc:"Whether choosing narrows the list down. A single value doesn't, unless it's a yes: the other products don't have it."`
 }
@@ -207,15 +214,20 @@ const cards = `
 	           WHERE o.cancelled_at IS NULL AND o.created_at > now() - interval '60 days' GROUP BY l.product_id) n ON n.product_id = p.id
 	WHERE p.status = 'active' AND v.price IS NOT NULL`
 
+// colorOption is the option of "card" that the card shows the values of.
+const colorOption = `SELECT id, name, display FROM product_option WHERE product_id = card.id AND display IN ('color', 'image')
+	ORDER BY display = 'image', position, id LIMIT 1`
+
 // cardColumns are what a Card needs of "card", which has the products of cards. The colors are only looked up here,
 // for the products that are shown.
 const cardColumns = `card.id, handle, title, price, compare_at_price, ranges, image_id, image_alt, sold_out,
 	(SELECT m.image_id FROM product_image m WHERE m.product_id = card.id AND m.image_id <> card.image_id
-	   AND NOT EXISTS (SELECT 1 FROM product_option WHERE product_id = card.id AND display = 'color')
+	   AND NOT EXISTS (` + colorOption + `)
 	   AND NOT EXISTS (SELECT 1 FROM product_variant v WHERE v.product_id = card.id AND m.image_id = ANY (v.image_ids))
 	 ORDER BY m.position LIMIT 1) AS next_image_id,
+	(SELECT json_build_object('label', name, 'display', display) FROM (` + colorOption + `) o) AS color_option,
 	(SELECT coalesce(json_agg(json_build_object('name', x.name, 'label', x.name, 'hex', k.hex, 'hex2', k.hex2, 'imageId', s.image_id, 'nextImageId', s.next_image_id, 'soldOut', s.available IS NOT TRUE) ORDER BY x.position, x.id), '[]')
-	 FROM (SELECT id FROM product_option WHERE product_id = card.id AND display = 'color' ORDER BY position, id LIMIT 1) o
+	 FROM (` + colorOption + `) o
 	 JOIN product_option_value x ON x.option_id = o.id
 	 LEFT JOIN color k ON color_key(k.name) = color_key(x.name)
 	 LEFT JOIN (SELECT y.option_value_id, (array_agg(v.image_id ORDER BY v.position, v.id) FILTER (WHERE v.image_id IS NOT NULL))[1] AS image_id,
@@ -348,14 +360,15 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	}
 	all := `WITH card AS (SELECT * FROM (` + cards + `) t` + where + `)`
 	if out.Facets, err = rest.Rows[Facet](ctx, s.pool, all+`
-		SELECT name, name AS label, bool_and(spec) AS spec, CASE WHEN bool_or(display = 'color') THEN 'color' WHEN count(yes) > 0 THEN 'boolean' ELSE 'buttons' END AS display,
+		SELECT name, name AS label, bool_and(spec) AS spec, coalesce(min(display), CASE WHEN count(yes) > 0 THEN 'boolean' ELSE 'buttons' END) AS display,
 		       json_agg(json_build_object('name', value, 'label', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values, count(*) > 1 OR bool_or(yes) IS TRUE AS useful
 		FROM (SELECT name, value, avg(rank) AS rank,
 		             -- 29, 30, 31 come from fewer products than S, M, L and would end up between them.
-		             CASE WHEN value ~ '^[0-9]{1,6}$' THEN value::int ELSE 0 END AS size, min(position) AS position, max(display) FILTER (WHERE display = 'color') AS display, min(hex) AS hex, min(hex2) AS hex2, bool_and(spec) AS spec, bool_or(yes) AS yes
+		             CASE WHEN value ~ '^[0-9]{1,6}$' THEN value::int ELSE 0 END AS size, min(position) AS position, min(display) FILTER (WHERE display IN ('color', 'image')) AS display, min(hex) AS hex, min(hex2) AS hex2, bool_and(spec) AS spec, bool_or(yes) AS yes
 		      FROM (SELECT o.name, x.name AS value, x.position AS rank, o.position, o.display, k.hex, k.hex2, false AS spec, NULL::boolean AS yes
 		            FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id
-		            LEFT JOIN color k ON o.display = 'color' AND color_key(k.name) = color_key(x.name)
+		            -- Other products can show the same option as colors.
+		            LEFT JOIN color k ON color_key(k.name) = color_key(x.name)
 		            UNION ALL
 		            SELECT s.name, s.value, s.rank, 1000 + coalesce(t.position, 1000), NULL, NULL, NULL, true, s.yes
 		            FROM card JOIN (`+specValues+`) s ON s.product_id = card.id LEFT JOIN category_spec t ON t.category_id = card.category_id AND t.spec_id = s.spec_id) l

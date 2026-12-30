@@ -28,6 +28,7 @@ import { useDates, useMoney, useShop } from '../../lib/use-shop'
 import {
   canBuy,
   choose,
+  describeLook,
   findVariant,
   firstChoices,
   hasSeveralPhotos,
@@ -86,11 +87,6 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
 
   const variant = findVariant(product, choices)
   const missing = product.options.findIndex((_, index) => choices[index] === undefined)
-  const inColor = product.options
-    .flatMap(({ display, values }, index) =>
-      display === 'color' ? values.filter(({ name }) => name === choices[index]) : [],
-    )
-    .at(0)?.label
   // Everything is gone, or every size of the chosen color is.
   const soldOut = !canBuy(product, choices)
   const prices = product.variants.map((one) => one.price)
@@ -156,7 +152,10 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
             title={product.title}
             images={photosOf(product, choices)}
             several={hasSeveralPhotos(product)}
-            note={inColor && lacksPhotos(product, choices) && m.card_no_photo({ color: inColor })}
+            note={
+              lacksPhotos(product, choices) &&
+              m.card_no_photo({ what: describeLook(product, choices) })
+            }
           />
           <div className="shell flex flex-col gap-6 pt-5 md:sticky md:top-24 md:px-0 md:pt-0">
             <div>
