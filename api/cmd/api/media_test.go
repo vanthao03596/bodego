@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -436,6 +437,32 @@ func TestImagesMoveBetweenPlaces(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func TestDeletedWhileItsSmallCopyIsMade(t *testing.T) {
+	bucket := s3test.New(t)
+	arrives, letIn, stored := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "-preview") {
+			close(arrives)
+			<-letIn
+			defer close(stored)
+		}
+		bucket.ServeHTTP(w, r)
+	}))
+	t.Cleanup(slow.Close)
+	app := newTestApp(t, func(cfg *config.Config) {
+		cfg.Images = config.Images{Store: "s3", S3: config.S3{Endpoint: slow.URL, Region: "us-east-1", Bucket: s3test.Bucket, AccessKeyID: s3test.KeyID, SecretAccessKey: s3test.Secret}}
+	})
+	app.startJobs(t)
+	b := app.login(t, "alice")
+	image := b.addImage("A", 0, photo(t, 500, 300, 1))
+	<-arrives
+	b.want(200, "POST", "/v1/images/delete", fmt.Sprintf(`{"ids":%s}`, idList(image.ID)))
+	until(t, "deleting the image", func() bool { return len(bucket.Files()) == 0 })
+	close(letIn)
+	<-stored
+	until(t, "deleting the copy that came later", func() bool { return len(bucket.Files()) == 0 })
 }
 
 func TestPlaceForImagesIsDown(t *testing.T) {
