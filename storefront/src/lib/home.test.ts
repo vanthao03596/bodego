@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+
+import { categoriesOf, collectionOf, isEmpty } from './home'
+import { toPreviewSchema } from './preview'
+import type { Block, Place, Shop } from './shop'
+
+const place = (id: number, slug: string): Place => ({ id, slug, title: slug, imageId: null })
+const shop = {
+  categories: [place(1, 'ao'), place(2, 'quan')],
+  collections: [place(7, 'linen'), place(8, 'giam-gia')],
+  deliveries: [],
+  returnDays: 0,
+  paymentMethods: [],
+} as unknown as Shop
+const block = (changes: Partial<Block>): Block => ({
+  id: 1,
+  type: 'products',
+  banners: [],
+  categoryIds: [],
+  collectionId: null,
+  title: '',
+  source: 'popular',
+  look: 'grid',
+  count: 8,
+  shelf: null,
+  ...changes,
+})
+
+describe('The blocks of the home page', () => {
+  it('finds the collection that a block is about', () => {
+    expect(collectionOf(block({ type: 'collection' }), shop)?.slug).toBe('linen')
+    expect(collectionOf(block({ type: 'collection', collectionId: 8 }), shop)?.slug).toBe(
+      'giam-gia',
+    )
+    expect(collectionOf(block({ collectionId: 8 }), shop)).toBeUndefined()
+    expect(collectionOf(block({ source: 'collection', collectionId: 8 }), shop)?.slug).toBe(
+      'giam-gia',
+    )
+  })
+
+  it('shows the categories in the order of the menu, and all of them if none is chosen', () => {
+    const slugs = (categoryIds: Array<number>) =>
+      categoriesOf(block({ type: 'categories', categoryIds }), shop).map(({ slug }) => slug)
+    expect(slugs([])).toEqual(['ao', 'quan'])
+    expect(slugs([2, 1])).toEqual(['ao', 'quan'])
+    // One without products on sale isn't in the menu either.
+    expect(slugs([2, 3])).toEqual(['quan'])
+  })
+
+  it('leaves out what has nothing to show', () => {
+    const shelf = { place: null, total: 0, from: null, items: [] }
+    expect(isEmpty(block({ type: 'banner' }), shop)).toBe(true)
+    expect(isEmpty(block({ type: 'promises' }), shop)).toBe(true)
+    expect(isEmpty(block({ type: 'promises' }), { ...shop, returnDays: 7 })).toBe(false)
+    expect(isEmpty(block({ type: 'categories', categoryIds: [3] }), shop)).toBe(true)
+    expect(isEmpty(block({ type: 'collection', collectionId: 9 }), shop)).toBe(true)
+    expect(isEmpty(block({ shelf }), shop)).toBe(true)
+    // Its products are still on their way.
+    expect(isEmpty(block({}), shop)).toBe(false)
+  })
+})
+
+describe('What the panel tells the preview', () => {
+  const { shelf: _shelf, ...products } = block({})
+  const names = { banner: '', collection: '', categories: '', products: '', promises: '' }
+  const message = {
+    from: 'panel',
+    look: { logo: null, brandColor: '#2b3a63', groundColor: '#f3f1ec', fonts: 'modern' },
+    blocks: [products],
+    chosen: null,
+    over: null,
+    slide: 0,
+    scrolls: 0,
+    scale: 0.7,
+    canAdd: true,
+    texts: { names, add: '', nothing: '', start: '' },
+  }
+  it('is only heard in full', () => {
+    const heard = (changes: object) => toPreviewSchema.safeParse({ ...message, ...changes }).success
+    expect(heard({})).toBe(true)
+    expect(heard({ from: 'elsewhere' })).toBe(false)
+    expect(heard({ blocks: [{ ...products, type: 'script' }] })).toBe(false)
+    // It goes into the styles of the page.
+    expect(heard({ look: { ...message.look, brandColor: 'red}body{display:none' } })).toBe(false)
+  })
+})

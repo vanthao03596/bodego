@@ -365,3 +365,39 @@ export const ReportsIcon = (props: IconProps) => (
     <path d="M4 20h16M7 20v-7M12 20V5M17 20v-10" />
   </Icon>
 )
+
+export const EyeOffIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 4l16 16M10 5.3a9.6 9.6 0 0 1 2-.3c5.5 0 9.5 7 9.5 7a16 16 0 0 1-2.8 3.6M6.4 6.9A15.7 15.7 0 0 0 2.5 12s3.5 7 9.5 7a9.5 9.5 0 0 0 4.6-1.2M10 10.2a2.7 2.7 0 0 0 3.8 3.8" />
+  </Icon>
+)
+
+export const UndoIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+  </Icon>
+)
+
+export const RedoIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />
+  </Icon>
+)
+
+export const ComputerIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M3 5h18v11H3zM8 20h8M12 16v4" />
+  </Icon>
+)
+
+export const PhoneIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M7 3h10v18H7zM11 18h2" />
+  </Icon>
+)
+
+export const ExternalIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </Icon>
+)

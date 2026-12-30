@@ -207,6 +207,9 @@ func ChooseBank() *text.Message { return text.New("choose_bank") }
 // ChooseBannerLink: Chọn trang mà banner dẫn tới.
 func ChooseBannerLink() *text.Message { return text.New("choose_banner_link") }
 
+// ChooseBlockCollection: Chọn bộ sưu tập cho khối sản phẩm.
+func ChooseBlockCollection() *text.Message { return text.New("choose_block_collection") }
+
 // ChooseCarrierWard: Chọn phường, xã theo danh sách của {carrier}.
 func ChooseCarrierWard(carrier any) *text.Message {
 	return text.New("choose_carrier_ward", "carrier", carrier)

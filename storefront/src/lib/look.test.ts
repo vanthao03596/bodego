@@ -11,7 +11,6 @@ const start: Look = {
   brandColor: '#2b3a63',
   groundColor: '#f3f1ec',
   fonts: 'modern',
-  banners: [],
 }
 
 describe('The look that the shop chose', () => {

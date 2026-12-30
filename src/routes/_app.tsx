@@ -31,6 +31,7 @@ import type { SessionUser } from '../lib/auth/session'
 import { listSettingsQuery } from '../lib/list-settings'
 import { startWithRegion } from '../lib/region'
 import { loadQuery } from '../lib/route-loading'
+import { useWholeScreen } from '../lib/routing'
 import { useIsPhone } from '../lib/use-is-phone'
 import { cn } from '../lib/utils'
 import { m } from '../lib/text'
@@ -69,6 +70,7 @@ function AppShell({ user }: { user: SessionUser }) {
   // Keeps up with changes that someone else makes, for the next page: see `src/router.tsx`.
   useQuery(regionQuery)
   const phone = useIsPhone()
+  const wholeScreen = useWholeScreen()
   const navigate = useNavigate()
   // Someone else signed in: what was still waiting isn't theirs.
   useEffect(() => clearUploads, [])
@@ -78,6 +80,7 @@ function AppShell({ user }: { user: SessionUser }) {
     rememberSidebarCollapsed(!collapsed)
   }
 
+  if (wholeScreen) return <Outlet />
   return (
     <div
       className={cn(

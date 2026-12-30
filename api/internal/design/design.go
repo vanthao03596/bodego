@@ -1,4 +1,4 @@
-// Package design manages what the shop's website looks like: its logo, colors and fonts, and the banners of its home page.
+// Package design manages what the shop's website looks like: its logo, colors and fonts, and the blocks of its home page.
 package design
 
 import (
@@ -6,7 +6,6 @@ import (
 	"math"
 	"net/http"
 	"strconv"
-	"strings"
 	"uuid"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -24,34 +23,8 @@ type Settings struct {
 	BrandColor  string     `json:"brandColor" doc:"Of buttons, bars and links."`
 	GroundColor string     `json:"groundColor" doc:"Behind everything. The website mixes every other color from these two."`
 	Fonts       string     `json:"fonts" doc:"A pair of fonts, for headings and for text."`
-	Banners     []Banner   `json:"banners" nullable:"false" doc:"At the top of the home page, in this order. Customers go through several one by one."`
+	Blocks      []Block    `json:"blocks" nullable:"false" doc:"Of the home page, from top to bottom."`
 	WebURL      string     `json:"webUrl" doc:"Where the website is. Empty if the shop has none yet."`
-}
-
-// Banner is a large picture that leads somewhere.
-type Banner struct {
-	ID int64 `json:"id"`
-	BannerFields
-	LinkTitle string `json:"linkTitle" doc:"What the category, collection or product is called."`
-}
-
-// BannerFields are the parts of a banner that can be edited.
-type BannerFields struct {
-	Visible      bool       `json:"visible"`
-	Layout       string     `json:"layout" enum:"split,picture" doc:"split: the texts are beside the image. picture: they are in it already."`
-	ImageID      uuid.UUID  `json:"imageId"`
-	PhoneImageID *uuid.UUID `json:"phoneImageId" doc:"A taller one for phones. Null: the same."`
-	Title        string     `json:"title" minLength:"1" maxLength:"100" doc:"Of a picture: what it says, for people who can't see it."`
-	Body         string     `json:"body" maxLength:"300"`
-	Button       string     `json:"button" maxLength:"40" doc:"Empty: the website has a word for it."`
-	Link         string     `json:"link" enum:"none,all,newest,category,collection,product" doc:"Where it leads. all and newest are lists of all products."`
-	LinkID       *int64     `json:"linkId" doc:"Of the category, collection or product. Null once that is deleted: the banner leads nowhere then."`
-}
-
-// SavedBanner is a banner as the panel sends it. One without an ID is new.
-type SavedBanner struct {
-	ID int64 `json:"id" minimum:"0" required:"false"`
-	BannerFields
 }
 
 // Fields are the parts of Settings that can be edited.
@@ -60,7 +33,7 @@ type Fields struct {
 	BrandColor  rest.Field[string]    `json:"brandColor,omitzero" pattern:"^#[0-9a-f]{6}$"`
 	GroundColor rest.Field[string]    `json:"groundColor,omitzero" pattern:"^#[0-9a-f]{6}$" doc:"A light one: the text on it is dark."`
 	Fonts       rest.Field[string]    `json:"fonts,omitzero" enum:"modern,plain,classic,elegant,soft"`
-	Banners     *[]SavedBanner        `json:"banners,omitempty" maxItems:"6" doc:"All of them."`
+	Blocks      *[]SavedBlock         `json:"blocks,omitempty" maxItems:"20" doc:"All of them."`
 	Seen        rest.Seen             `json:"seen,omitempty"`
 }
 
@@ -101,47 +74,8 @@ func tooClose(brand, ground string) bool {
 
 func reader(webURL string) func(context.Context, rest.DB, int64) (Settings, error) {
 	return func(ctx context.Context, db rest.DB, id int64) (Settings, error) {
-		return rest.Row[Settings](ctx, db, `SELECT logo_image_id, brand_color, ground_color, fonts, $2::text AS web_url,
-			(SELECT coalesce(json_agg(json_build_object('id', b.id, 'visible', b.visible, 'layout', b.layout, 'imageId', b.image_id, 'phoneImageId', b.phone_image_id,
-			   'title', b.title, 'body', b.body, 'button', b.button, 'link', b.link, 'linkId', coalesce(b.category_id, b.collection_id, b.product_id),
-			   'linkTitle', coalesce(c.name, l.title, p.title, '')) ORDER BY b.position), '[]')
-			 FROM website_banner b LEFT JOIN category c ON c.id = b.category_id LEFT JOIN collection l ON l.id = b.collection_id LEFT JOIN product p ON p.id = b.product_id) AS banners
-			FROM website_setting WHERE id = $1`, id, webURL)
+		return rest.Row[Settings](ctx, db, `SELECT logo_image_id, brand_color, ground_color, fonts, $2::text AS web_url, `+blocks+` AS blocks FROM website_setting WHERE id = $1`, id, webURL)
 	}
-}
-
-// saveBanners keeps the ones that were there, so that the log says what changed about them.
-func saveBanners(ctx context.Context, tx pgx.Tx, banners []SavedBanner) error {
-	kept := []int64{}
-	for _, b := range banners {
-		kept = append(kept, b.ID)
-	}
-	if _, err := tx.Exec(ctx, `DELETE FROM website_banner WHERE id <> ALL ($1)`, kept); err != nil {
-		return err
-	}
-	for i, b := range banners {
-		var to *int64
-		if b.Link == "category" || b.Link == "collection" || b.Link == "product" {
-			if to = b.LinkID; to == nil {
-				return rest.Invalid("banners", msg.ChooseBannerLink())
-			}
-		}
-		title := strings.TrimSpace(b.Title)
-		if title == "" {
-			return rest.Invalid("banners", msg.CantBeEmpty())
-		}
-		values := []any{b.ID, i, b.Visible, b.Layout, b.ImageID, b.PhoneImageID, title, strings.TrimSpace(b.Body), strings.TrimSpace(b.Button), b.Link, to}
-		const links = `CASE WHEN $10 = 'category' THEN $11::bigint END, CASE WHEN $10 = 'collection' THEN $11 END, CASE WHEN $10 = 'product' THEN $11 END`
-		const columns = `(position, visible, layout, image_id, phone_image_id, title, body, button, link, category_id, collection_id, product_id)`
-		sql := `UPDATE website_banner SET ` + columns + ` = ($2, $3, $4, $5, $6, $7, $8, $9, $10, ` + links + `) WHERE id = $1`
-		if b.ID == 0 {
-			sql = `INSERT INTO website_banner ` + columns + ` SELECT $2, $3, $4, $5, $6, $7, $8, $9, $10, ` + links + ` WHERE $1 = 0`
-		}
-		if err := rest.Changed(tx.Exec(ctx, sql, values...)); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // Register adds the routes for what the website looks like. Its images are in the library: see package media. webURL
@@ -156,8 +90,8 @@ func Register(api huma.API, pool *pgxpool.Pool, webURL string) {
 			return nil, rest.Invalid("groundColor", msg.GroundColorTooDark())
 		}
 		return activity.Update(ctx, pool, "website-settings", "website_setting", only, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
-			if in.Body.Banners != nil {
-				if err := saveBanners(ctx, tx, *in.Body.Banners); err != nil {
+			if in.Body.Blocks != nil {
+				if err := saveBlocks(ctx, tx, *in.Body.Blocks); err != nil {
 					return 0, err
 				}
 			}

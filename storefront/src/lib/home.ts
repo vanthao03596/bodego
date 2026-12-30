@@ -1,27 +1,33 @@
-import type { Site } from '../server/env.server'
-import type { Banner, Listing, Place, Shop } from './shop'
+import type { Block, Place, Shop } from './shop'
 
-/** What the home page shows besides the shop's menu. */
-export interface HomeData {
-  /** As they are now: the menu's `shop` is as old as the tab. */
-  banners: Array<Banner>
-  popular: Listing
-  newest: Listing
-  hero?: {
-    place: Place
-    /** The best sellers of the collection. */
-    products: Listing
-    /** What the cheapest of all its products costs. */
-    from?: number
-  }
+/** The collection that a block is about, as it is now, or else as the menu knows it. */
+export function collectionOf(block: Block, { collections }: Shop): Place | undefined {
+  const { type, source, collectionId, shelf } = block
+  if (shelf) return shelf.place ?? undefined
+  if (type === 'products' && source !== 'collection') return undefined
+  if (type === 'collection' && collectionId === null) return collections.at(0)
+  return collections.find(({ id }) => id === collectionId)
 }
 
-/** How many of each. */
-export const POPULAR = 8
-export const NEWEST = 3
+/** The categories of a block in the order of the menu, only the ones with something on sale. */
+export const categoriesOf = ({ categoryIds }: Block, { categories }: Shop) =>
+  categoryIds.length > 0 ? categories.filter(({ id }) => categoryIds.includes(id)) : categories
 
-/** The collection at the top, if there are no banners: the one that the shop named, or else its first. */
-export const heroOf = ({ site, shop }: { site: Site; shop: Shop }) =>
-  shop.look.banners.length > 0
-    ? undefined
-    : (shop.collections.find((one) => one.slug === site.hero) ?? shop.collections.at(0))
+/** Whether there's nothing to show. Customers don't see such a block. */
+export function isEmpty(block: Block, shop: Shop) {
+  const { type, source, shelf } = block
+  switch (type) {
+    case 'banner':
+      return block.banners.length === 0
+    case 'categories':
+      return categoriesOf(block, shop).length === 0
+    case 'collection':
+    case 'products':
+      if (shelf) return shelf.items.length === 0
+      return (type === 'collection' || source === 'collection') && !collectionOf(block, shop)
+    case 'promises':
+      return (
+        shop.deliveries.length === 0 && shop.returnDays === 0 && shop.paymentMethods.length === 0
+      )
+  }
+}

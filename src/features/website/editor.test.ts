@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+
+import { changesOf, open, step } from './editor'
+import { checkWebsite, newBlock, toWebsiteForm } from './model'
+import type { BlockForm, WebsiteSettings } from './model'
+
+type Block = WebsiteSettings['blocks'][number]
+const block = (id: number, title: string, changes: Partial<Block> = {}): Block => ({
+  id,
+  type: 'products',
+  visible: true,
+  collectionId: null,
+  collectionTitle: '',
+  title,
+  source: 'popular',
+  look: 'grid',
+  count: 8,
+  categories: [],
+  banners: [],
+  ...changes,
+})
+const settings: WebsiteSettings = {
+  logoImageId: null,
+  brandColor: '#2b3a63',
+  groundColor: '#f3f1ec',
+  fonts: 'modern',
+  blocks: [block(1, 'Một'), block(2, 'Hai')],
+  webUrl: '',
+}
+
+type History = ReturnType<typeof open>
+const change = (
+  history: History,
+  edit: (blocks: Array<BlockForm>) => Array<BlockForm>,
+  { field, at = 0 }: { field?: string; at?: number } = {},
+) =>
+  step(history, {
+    type: 'change',
+    change: (page) => ({ ...page, blocks: edit(page.blocks) }),
+    field,
+    at,
+  })
+const write = (history: History, title: string, at: number) =>
+  change(history, ([first, ...rest]) => [{ ...first, title }, ...rest], { field: '1 title', at })
+const titles = ({ now }: History) => now.blocks.map(({ title }) => title)
+const sentOf = (history: History) => {
+  const { input } = checkWebsite(history.now)
+  if (!input) throw new Error('It should be possible to save this.')
+  return changesOf(history, input)
+}
+/** Saves it the way the API does: what is new gets an id. */
+const save = (history: History, first: number) => {
+  let id = first
+  const { blocks = [] } = sentOf(history)
+  const record = {
+    ...settings,
+    blocks: blocks.map((one) => block(one.id || id++, one.title)),
+  }
+  return step(history, { type: 'saved', record, sent: history.now })
+}
+
+describe('The steps of the home page', () => {
+  it('takes back what was typed in one go, and brings it back', () => {
+    let history = open(settings)
+    history = write(history, 'M', 0)
+    history = write(history, 'Mới', 500)
+    history = write(history, 'Mới nhất', 5000)
+    expect(history.past).toHaveLength(2)
+    history = step(history, { type: 'undo' })
+    expect(titles(history)).toEqual(['Mới', 'Hai'])
+    history = step(history, { type: 'undo' })
+    expect(titles(history)).toEqual(['Một', 'Hai'])
+    history = step(history, { type: 'redo' })
+    expect(titles(history)).toEqual(['Mới', 'Hai'])
+    // Going another way from here: what came after is gone.
+    history = write(history, 'Khác', 9000)
+    expect(history.future).toEqual([])
+  })
+
+  it('has no step for what changes nothing', () => {
+    const history = open(settings)
+    expect(change(history, (blocks) => blocks.map((one) => ({ ...one })))).toBe(history)
+  })
+
+  it('knows a block that was added by its new id once it is saved', () => {
+    let history = open(settings)
+    history = change(history, (blocks) => [...blocks, { ...newBlock('products'), title: 'Ba' }])
+    expect(sentOf(history).blocks?.map(({ id }) => id)).toEqual([1, 2, 0])
+    history = save(history, 3)
+    expect(history.now).toEqual(history.saved)
+    history = change(history, (blocks) => blocks.toReversed())
+    expect(sentOf(history).blocks?.map(({ id }) => id)).toEqual([3, 2, 1])
+  })
+
+  it('adds a block anew that was deleted, saved and brought back', () => {
+    let history = open(settings)
+    history = change(history, (blocks) => blocks.slice(1))
+    history = save(history, 3)
+    history = step(history, { type: 'undo' })
+    expect(titles(history)).toEqual(['Một', 'Hai'])
+    expect(sentOf(history).blocks?.map(({ id }) => id)).toEqual([0, 2])
+    expect(save(history, 3).now).toEqual(save(history, 3).saved)
+  })
+
+  it('keeps what was changed while it was being saved', () => {
+    const sent = write(open(settings), 'Đã gửi', 0)
+    const later = write(sent, 'Viết tiếp', 5000)
+    const history = step(later, {
+      type: 'saved',
+      record: { ...settings, blocks: [block(1, 'Đã gửi'), block(2, 'Hai')] },
+      sent: sent.now,
+    })
+    expect(titles(history)).toEqual(['Viết tiếp', 'Hai'])
+    expect(history.saved.blocks[0].title).toBe('Đã gửi')
+  })
+
+  it('sends only what differs', () => {
+    const history = step(open(settings), {
+      type: 'change',
+      change: (page) => ({ ...page, fonts: 'soft' }),
+      at: 0,
+    })
+    expect(sentOf(history)).toEqual({ fonts: 'soft' })
+  })
+})
+
+describe('What can be saved', () => {
+  const problemsOf = (blocks: Array<Block>) =>
+    checkWebsite(toWebsiteForm({ ...settings, blocks })).problems.map(({ field }) => field)
+
+  it('needs what each kind of block is about', () => {
+    expect(problemsOf([block(1, '', { source: 'collection' })])).toEqual(['collection'])
+    expect(problemsOf([block(1, '', { type: 'collection' })])).toEqual([])
+    // An empty one can wait, as long as customers don't see it.
+    expect(problemsOf([block(1, '', { type: 'banner' })])).toEqual(['banners'])
+    expect(problemsOf([block(1, '', { type: 'banner', visible: false })])).toEqual([])
+  })
+})

@@ -15,6 +15,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SoSanhRouteImport } from './routes/so-sanh'
 import { Route as TimKiemRouteImport } from './routes/tim-kiem'
 import { Route as TraCuuDonRouteImport } from './routes/tra-cuu-don'
+import { Route as XemTruocRouteImport } from './routes/xem-truoc'
 import { Route as BoSuuTapHandleRouteImport } from './routes/bo-suu-tap.$handle'
 import { Route as ChinhSachPageRouteImport } from './routes/chinh-sach.$page'
 import { Route as DanhMucSlugRouteImport } from './routes/danh-muc.$slug'
@@ -52,6 +53,11 @@ const TimKiemRoute = TimKiemRouteImport.update({
 const TraCuuDonRoute = TraCuuDonRouteImport.update({
   id: '/tra-cuu-don',
   path: '/tra-cuu-don',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const XemTruocRoute = XemTruocRouteImport.update({
+  id: '/xem-truoc',
+  path: '/xem-truoc',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BoSuuTapHandleRoute = BoSuuTapHandleRouteImport.update({
@@ -102,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/so-sanh': typeof SoSanhRoute
   '/tim-kiem': typeof TimKiemRoute
   '/tra-cuu-don': typeof TraCuuDonRoute
+  '/xem-truoc': typeof XemTruocRoute
   '/bo-suu-tap/$handle': typeof BoSuuTapHandleRoute
   '/chinh-sach/$page': typeof ChinhSachPageRoute
   '/danh-muc/$slug': typeof DanhMucSlugRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByTo {
   '/so-sanh': typeof SoSanhRoute
   '/tim-kiem': typeof TimKiemRoute
   '/tra-cuu-don': typeof TraCuuDonRoute
+  '/xem-truoc': typeof XemTruocRoute
   '/bo-suu-tap/$handle': typeof BoSuuTapHandleRoute
   '/chinh-sach/$page': typeof ChinhSachPageRoute
   '/danh-muc/$slug': typeof DanhMucSlugRoute
@@ -135,6 +143,7 @@ export interface FileRoutesById {
   '/so-sanh': typeof SoSanhRoute
   '/tim-kiem': typeof TimKiemRoute
   '/tra-cuu-don': typeof TraCuuDonRoute
+  '/xem-truoc': typeof XemTruocRoute
   '/bo-suu-tap/$handle': typeof BoSuuTapHandleRoute
   '/chinh-sach/$page': typeof ChinhSachPageRoute
   '/danh-muc/$slug': typeof DanhMucSlugRoute
@@ -153,6 +162,7 @@ export interface FileRouteTypes {
     | '/so-sanh'
     | '/tim-kiem'
     | '/tra-cuu-don'
+    | '/xem-truoc'
     | '/bo-suu-tap/$handle'
     | '/chinh-sach/$page'
     | '/danh-muc/$slug'
@@ -169,6 +179,7 @@ export interface FileRouteTypes {
     | '/so-sanh'
     | '/tim-kiem'
     | '/tra-cuu-don'
+    | '/xem-truoc'
     | '/bo-suu-tap/$handle'
     | '/chinh-sach/$page'
     | '/danh-muc/$slug'
@@ -185,6 +196,7 @@ export interface FileRouteTypes {
     | '/so-sanh'
     | '/tim-kiem'
     | '/tra-cuu-don'
+    | '/xem-truoc'
     | '/bo-suu-tap/$handle'
     | '/chinh-sach/$page'
     | '/danh-muc/$slug'
@@ -202,6 +214,7 @@ export interface RootRouteChildren {
   SoSanhRoute: typeof SoSanhRoute
   TimKiemRoute: typeof TimKiemRoute
   TraCuuDonRoute: typeof TraCuuDonRoute
+  XemTruocRoute: typeof XemTruocRoute
   BoSuuTapHandleRoute: typeof BoSuuTapHandleRoute
   ChinhSachPageRoute: typeof ChinhSachPageRoute
   DanhMucSlugRoute: typeof DanhMucSlugRoute
@@ -254,6 +267,13 @@ declare module '@tanstack/react-router' {
       path: '/tra-cuu-don'
       fullPath: '/tra-cuu-don'
       preLoaderRoute: typeof TraCuuDonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/xem-truoc': {
+      id: '/xem-truoc'
+      path: '/xem-truoc'
+      fullPath: '/xem-truoc'
+      preLoaderRoute: typeof XemTruocRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bo-suu-tap/$handle': {
@@ -322,6 +342,7 @@ const rootRouteChildren: RootRouteChildren = {
   SoSanhRoute: SoSanhRoute,
   TimKiemRoute: TimKiemRoute,
   TraCuuDonRoute: TraCuuDonRoute,
+  XemTruocRoute: XemTruocRoute,
   BoSuuTapHandleRoute: BoSuuTapHandleRoute,
   ChinhSachPageRoute: ChinhSachPageRoute,
   DanhMucSlugRoute: DanhMucSlugRoute,

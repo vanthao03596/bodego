@@ -190,6 +190,10 @@
     color-scheme: light dark;
     /* Pages keep their width whether or not they are long enough to scroll. */
     scrollbar-gutter: stable;
+
+    &:has([data-whole-screen]) {
+      scrollbar-gutter: auto;
+    }
   }
 
   main > * {

@@ -22,10 +22,12 @@ export const Route = createRootRoute({
   },
   // The menu hardly changes, and `CartProvider` keeps the cart from here on.
   staleTime: Infinity,
-  head: ({ loaderData }) => {
+  head: ({ loaderData, matches }) => {
     const site = loaderData?.site
     const look = loaderData?.shop.look
-    const own = look && lookStyles(look)
+    const routes: Array<string> = matches.map(({ routeId }) => routeId)
+    // The preview has the look that staff are trying.
+    const own = look && !routes.includes('/xem-truoc') && lookStyles(look)
     return {
       meta: [
         { charSet: 'utf-8' },
@@ -70,6 +72,14 @@ function Document({ children }: { children: ReactNode }) {
 function Layout() {
   const { shop, site, cart } = Route.useLoaderData()
   const { path, skeleton } = useNextPage()
+  // It brings a header and a footer of its own.
+  if (path === '/xem-truoc') {
+    return (
+      <CartProvider initial={null}>
+        <Outlet />
+      </CartProvider>
+    )
+  }
   // While ordering, nothing else asks for attention.
   const ordering = path === '/dat-hang'
   return (

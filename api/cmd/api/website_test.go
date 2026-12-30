@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/png"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -23,21 +25,64 @@ type websiteLook struct {
 		Width, Height int
 	}
 	BrandColor, GroundColor, Fonts string
-	Banners                        []websiteBanner
+}
+
+type websiteBlock struct {
+	ID                        int64
+	Type, Title, Source, Look string
+	Visible                   bool
+	Count                     int
+	CollectionID              *int64
+	CollectionTitle           string
+	CategoryIDs               []int64
+	Categories                []struct{ Label string }
+	Banners                   []websiteBanner
+	Shelf                     *struct {
+		Place *struct{ Slug, Title string }
+		Total int
+		From  *int64
+		Items []struct{ Handle, Title string }
+	}
 }
 
 // look is what customers get.
-func (b *browser) look(header ...string) websiteLook {
+func (b *browser) look() websiteLook {
 	b.t.Helper()
 	var shop struct{ Look websiteLook }
-	b.want(200, "GET", "/v1/store/shop", "", header...).decode(b.t, &shop)
+	b.want(200, "GET", "/v1/store/shop", "").decode(b.t, &shop)
 	return shop.Look
 }
 
-func (b *browser) saveLook(body string) (saved struct{ Banners []websiteBanner }) {
+// home is what customers get. The menu says the same without the products, to have something to show meanwhile.
+func (b *browser) home(header ...string) []websiteBlock {
+	b.t.Helper()
+	var page struct{ Blocks []websiteBlock }
+	b.want(200, "GET", "/v1/store/home", "", header...).decode(b.t, &page)
+	var shop struct{ Home []websiteBlock }
+	b.want(200, "GET", "/v1/store/shop", "", header...).decode(b.t, &shop)
+	for i, block := range page.Blocks {
+		block.Shelf = nil
+		if i >= len(shop.Home) || !reflect.DeepEqual(shop.Home[i], block) {
+			b.t.Errorf("the menu has another home page: %+v, want %+v", shop.Home, page.Blocks)
+		}
+	}
+	return page.Blocks
+}
+
+func (b *browser) saveLook(body string) (saved struct{ Blocks []websiteBlock }) {
 	b.t.Helper()
 	b.want(200, "PATCH", "/v1/website-settings", body).decode(b.t, &saved)
 	return saved
+}
+
+// block is one as the panel sends it.
+func block(id int64, kind, more string) string {
+	fields := map[string]any{"id": id, "type": kind, "visible": true, "collectionId": nil, "title": "", "source": "popular", "look": "grid", "count": 8, "categoryIds": []int64{}, "banners": []any{}}
+	if err := json.Unmarshal([]byte("{"+more+"}"), &fields); err != nil {
+		panic(err)
+	}
+	out, _ := json.Marshal(fields)
+	return string(out)
 }
 
 func titles(banners []websiteBanner) (all []string) {
@@ -58,7 +103,7 @@ func pictureOf(t *testing.T, width, height int) string {
 
 func TestWebsiteLook(t *testing.T) {
 	admin, visitor, _ := openWebsite(t)
-	if got := visitor.look(); got.Logo != nil || got.BrandColor != "#2b3a63" || got.GroundColor != "#f3f1ec" || got.Fonts != "modern" || len(got.Banners) != 0 {
+	if got := visitor.look(); got.Logo != nil || got.BrandColor != "#2b3a63" || got.GroundColor != "#f3f1ec" || got.Fonts != "modern" {
 		t.Errorf("before anyone changed it: %+v", got)
 	}
 
@@ -89,17 +134,26 @@ func TestWebsiteBanners(t *testing.T) {
 		return fmt.Sprintf(`{"id":%d,"visible":true,"layout":"split","imageId":%q,"phoneImageId":%q,"title":%q,"body":"","button":"",%s}`, id, picture, phone, title, more)
 	}
 
-	saved := staff.saveLook(`{"banners":[` + strings.Join([]string{
+	save := func(id int64, banners ...string) []websiteBanner {
+		t.Helper()
+		return staff.saveLook(`{"blocks":[` + block(id, "banner", `"banners":[`+strings.Join(banners, ",")+`]`) + `]}`).Blocks[0].Banners
+	}
+	refuse := func(status int, banners string) {
+		t.Helper()
+		staff.want(status, "PATCH", "/v1/website-settings", `{"blocks":[`+block(0, "banner", `"banners":[`+banners+`]`)+`]}`)
+	}
+
+	saved := save(0,
 		banner(0, "Hàng mới", `"link":"newest","linkId":null`), banner(0, "Áo hè", fmt.Sprintf(`"link":"category","linkId":%d`, category.ID)),
 		banner(0, "Áo thun", fmt.Sprintf(`"link":"product","linkId":%d`, p.ID)), banner(0, "Bộ trống", fmt.Sprintf(`"link":"collection","linkId":%d`, collection.ID)),
-	}, ",") + `]}`).Banners
+	)
 	if saved[1].LinkTitle != "Áo" || saved[1].LinkID == nil || *saved[1].LinkID != category.ID || saved[0].LinkID != nil {
 		t.Errorf("saved: %+v", saved)
 	}
 	links := func(want string) {
 		t.Helper()
 		var got []string
-		for _, b := range visitor.look().Banners {
+		for _, b := range visitor.home()[0].Banners {
 			got = append(got, strings.TrimSuffix(b.Link+":"+b.Slug, ":"))
 		}
 		if fmt.Sprint(got) != want {
@@ -113,7 +167,8 @@ func TestWebsiteBanners(t *testing.T) {
 
 	// In another order, with one hidden and one gone. The rest are still the same ones.
 	hidden := strings.Replace(banner(saved[1].ID, "Áo hè", `"link":"all","linkId":null`), "true", "false", 1)
-	again := staff.saveLook(fmt.Sprintf(`{"banners":[%s,%s,%s]}`, banner(saved[2].ID, " Áo thun ", fmt.Sprintf(`"link":"product","linkId":%d`, p.ID)), hidden, banner(saved[0].ID, "Hàng mới", `"link":"newest","linkId":null`))).Banners
+	id := visitor.home()[0].ID
+	again := save(id, banner(saved[2].ID, " Áo thun ", fmt.Sprintf(`"link":"product","linkId":%d`, p.ID)), hidden, banner(saved[0].ID, "Hàng mới", `"link":"newest","linkId":null`))
 	if got := titles(again); !slices.Equal(got, []string{"Áo thun", "Áo hè", "Hàng mới"}) || again[0].ID != saved[2].ID || again[2].ID != saved[0].ID {
 		t.Errorf("again: %+v", again)
 	}
@@ -126,20 +181,110 @@ func TestWebsiteBanners(t *testing.T) {
 	}
 
 	for _, wrong := range []string{banner(0, "", `"link":"all","linkId":null`), banner(0, " ", `"link":"all","linkId":null`), banner(0, "A", `"link":"category","linkId":null`), banner(0, "A", `"link":"home","linkId":null`)} {
-		staff.want(422, "PATCH", "/v1/website-settings", `{"banners":[`+wrong+`]}`)
+		refuse(422, wrong)
 	}
-	staff.want(404, "PATCH", "/v1/website-settings", `{"banners":[`+banner(999, "A", `"link":"all","linkId":null`)+`]}`)
-	staff.want(422, "PATCH", "/v1/website-settings", `{"banners":[`+strings.TrimSuffix(strings.Repeat(banner(0, "A", `"link":"all","linkId":null`)+",", 7), ",")+`]}`)
+	refuse(404, banner(saved[0].ID, "Of another block", `"link":"all","linkId":null`))
+	refuse(422, strings.TrimSuffix(strings.Repeat(banner(0, "A", `"link":"all","linkId":null`)+",", 7), ","))
 
 	// Its texts have translations like everything that customers read, by who may change them.
 	word := `{"language":"en","words":[{"kind":"banner","name":"Hàng mới","text":"New in"}]}`
 	staff.app.staff(t, "translator", "products.view", "products.edit").says(403, "PUT", "/v1/translations/words", word, "giao diện trang bán hàng")
 	staff.want(204, "PUT", "/v1/translations/words", word)
-	if got := titles(visitor.look("Accept-Language", "en").Banners); !slices.Equal(got, []string{"Áo thun", "New in"}) {
+	if got := titles(visitor.home("Accept-Language", "en")[0].Banners); !slices.Equal(got, []string{"Áo thun", "New in"}) {
 		t.Errorf("in English: %q", got)
 	}
 
 	// What a banner leads to can be deleted.
 	staff.want(204, "DELETE", fmt.Sprintf("/v1/products/%d", p.ID), "")
 	links("[none newest]")
+}
+
+func TestWebsiteBlocks(t *testing.T) {
+	staff, visitor, tee := openWebsite(t)
+	var category, empty ref
+	staff.want(201, "POST", "/v1/categories", `{"name":"Áo"}`).decode(t, &category)
+	staff.want(201, "POST", "/v1/categories", `{"name":"Mũ"}`).decode(t, &empty)
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", tee.ID), fmt.Sprintf(`{"categoryId":%d}`, category.ID))
+	var polo productDetail
+	staff.want(201, "POST", "/v1/products", `{"title":"Polo","handle":"polo","status":"active","options":[],"variants":[{"optionValues":[],"price":250000,"tracked":false,"requiresShipping":true,"taxable":true,"oversell":false}]}`).decode(t, &polo)
+	var website struct{ Items []ref }
+	staff.want(200, "GET", "/v1/channels", "").decode(t, &website)
+	for _, channel := range website.Items {
+		staff.want(200, "POST", fmt.Sprintf("/v1/channels/%d/publish-all", channel.ID), "")
+	}
+	collection := func(title, handle string, products ...int64) (made ref) {
+		t.Helper()
+		ids, _ := json.Marshal(products)
+		staff.want(201, "POST", "/v1/collections", fmt.Sprintf(`{"title":%q,"handle":%q,"includedIds":%s}`, title, handle, ids)).decode(t, &made)
+		return made
+	}
+	first, second := collection("Cả hai", "ca-hai", tee.ID, polo.ID), collection("Chỉ polo", "chi-polo", polo.ID)
+
+	// Every shop starts with the same page.
+	var kinds []string
+	start := visitor.home()
+	for _, b := range start {
+		kinds = append(kinds, b.Type)
+	}
+	if want := []string{"collection", "categories", "products", "products", "promises"}; !slices.Equal(kinds, want) {
+		t.Fatalf("the page starts with %v, want %v", kinds, want)
+	}
+	if hero := start[0].Shelf; hero.Place == nil || hero.Place.Slug != "ca-hai" || hero.Total != 2 || *hero.From != 100_000 || len(hero.Items) != 2 {
+		t.Errorf("the first collection: %+v", hero)
+	}
+	if popular, newest := start[2], start[3]; popular.Look != "grid" || popular.Count != 8 || popular.Shelf.Total != 2 || newest.Source != "newest" || newest.Count != 3 || newest.Shelf.Items[0].Handle != "polo" {
+		t.Errorf("products: %+v, %+v", popular, newest)
+	}
+
+	ofSecond := fmt.Sprintf(`"source":"collection","collectionId":%d,"title":" Áo có cổ ","count":4`, second.ID)
+	saved := staff.saveLook(`{"blocks":[` + strings.Join([]string{
+		block(start[4].ID, "promises", ""), block(0, "products", ofSecond), block(start[2].ID, "products", `"visible":false`),
+		block(0, "categories", fmt.Sprintf(`"categoryIds":[%d,%d]`, empty.ID, category.ID)), block(0, "collection", fmt.Sprintf(`"collectionId":%d`, second.ID)),
+	}, ",") + `]}`).Blocks
+	if len(saved) != 5 || saved[0].ID != start[4].ID || saved[1].Title != "Áo có cổ" || saved[1].CollectionTitle != "Chỉ polo" || saved[2].Visible || fmt.Sprint(saved[3].Categories) != "[{Mũ} {Áo}]" {
+		t.Errorf("saved: %+v", saved)
+	}
+	page := visitor.home()
+	if len(page) != 4 || page[0].Type != "promises" || page[1].Shelf.Place.Slug != "chi-polo" || page[1].Shelf.Total != 1 || page[1].Shelf.Items[0].Handle != "polo" || !slices.Equal(page[2].CategoryIDs, []int64{empty.ID, category.ID}) || page[3].Shelf.Total != 1 {
+		t.Errorf("the page: %+v", page)
+	}
+	log := staff.want(200, "GET", "/v1/activity", "").body
+	for _, change := range []string{`{"field":"blocks","item":"Áo có cổ","kind":"added"}`, `{"field":"blocks","item":"collection","kind":"removed"}`, `{"field":"visible","item":"products","kind":"changed","from":true,"to":false}`} {
+		if !strings.Contains(log, change) {
+			t.Errorf("the log lacks %s: %s", change, log)
+		}
+	}
+
+	// Its titles have translations, like those of banners.
+	staff.want(204, "PUT", "/v1/translations/words", `{"language":"en","words":[{"kind":"banner","name":"Áo có cổ","text":"With a collar"},{"kind":"collection","name":"Chỉ polo","text":"Polos"}]}`)
+	if english := visitor.home("Accept-Language", "en"); english[1].Title != "With a collar" || english[1].Shelf.Place.Title != "Polos" {
+		t.Errorf("in English: %+v", english[1])
+	}
+
+	staff.want(409, "PATCH", "/v1/website-settings", `{"blocks":[],"seen":{"blocks":[]}}`)
+	for _, wrong := range []string{
+		block(0, "products", `"source":"collection"`), block(0, "products", `"count":5`), block(0, "hero", ""), block(0, "products", `"title":"`+strings.Repeat("a", 101)+`"`),
+		strings.TrimSuffix(strings.Repeat(block(0, "promises", "")+",", 21), ","),
+	} {
+		staff.want(422, "PATCH", "/v1/website-settings", `{"blocks":[`+wrong+`]}`)
+	}
+	staff.want(404, "PATCH", "/v1/website-settings", `{"blocks":[`+block(saved[0].ID, "products", "")+`]}`)
+	staff.want(409, "PATCH", "/v1/website-settings", `{"blocks":[`+block(0, "categories", `"categoryIds":[999]`)+`]}`)
+
+	// What a block is about can be deleted. A collection makes way for the first one.
+	staff.want(204, "DELETE", fmt.Sprintf("/v1/collections/%d", second.ID), "")
+	page = visitor.home()
+	if page[1].Shelf.Place != nil || page[1].Shelf.Total != 0 || page[3].Shelf.Place.Slug != "ca-hai" {
+		t.Errorf("without the collection: %+v", page)
+	}
+	staff.want(204, "DELETE", fmt.Sprintf("/v1/collections/%d", first.ID), "")
+	if page = visitor.home(); page[3].Shelf.Place != nil || len(page[3].Shelf.Items) != 0 {
+		t.Errorf("without any collection: %+v", page[3].Shelf)
+	}
+
+	// An empty page is fine too.
+	staff.saveLook(`{"blocks":[]}`)
+	if page = visitor.home(); len(page) != 0 {
+		t.Errorf("an empty page: %+v", page)
+	}
 }

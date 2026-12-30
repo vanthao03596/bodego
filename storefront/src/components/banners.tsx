@@ -14,22 +14,34 @@ import type { Banner } from '../lib/shop'
 import { m } from '../paraglide/messages'
 import { ButtonLink, iconLook } from './button'
 import { ChevronIcon } from './icons'
+import { Photo } from './photo'
 
 /** A bit wider than the rest of the page. */
 export const panel = 'mx-auto w-[calc(100%-1rem)] max-w-[92rem] md:w-[calc(100%-2rem)]'
 
+/** Which banner is shown, from 1. Without it, the banners keep that themselves. */
+export interface Paging {
+  page?: number
+  onPageChange?: (page: number) => void
+}
+interface BannersProps extends Paging {
+  banners: Array<Banner>
+  /** At the top of the page, so the first photo shouldn't wait. */
+  first: boolean
+}
+
 /**
- * The banners at the top of the home page. Customers swipe or click through several: they never
+ * A block of banners on the home page. Customers swipe or click through several: they never
  * move by themselves, so nobody loses what they are reading.
  */
-export function Banners({ banners }: { banners: Array<Banner> }) {
+export function Banners({ banners, first, ...paging }: BannersProps) {
   // As wide on phones too if there are only wide pictures, or else as high as a phone's.
   const wide = banners.every(({ layout, phoneImageId }) => layout === 'picture' && !phoneImageId)
   const frame = `h-full ${wide ? 'aspect-12/5' : 'min-h-[calc((100vw-1rem)*5/4)]'} md:aspect-auto md:min-h-[min(38.5rem,calc((100vw-2rem)*5/12))]`
   if (banners.length === 1) {
     return (
       <section aria-label={m.home_banners()} className={panel}>
-        <Slide banner={banners[0]} frame={frame} first />
+        <Slide banner={banners[0]} frame={frame} first={first} />
       </section>
     )
   }
@@ -39,6 +51,7 @@ export function Banners({ banners }: { banners: Array<Banner> }) {
       aria-label={m.home_banners()}
       aria-roledescription={m.home_banners_role()}
       className={`${panel} block`}
+      {...paging}
     >
       <CarouselViewport className="rounded-lg">
         <CarouselContent className="gap-2">
@@ -49,7 +62,7 @@ export function Banners({ banners }: { banners: Array<Banner> }) {
               aria-roledescription={m.home_banner_role()}
               aria-label={m.home_banner_place({ page: index + 1, count: banners.length })}
             >
-              <Slide banner={banner} frame={frame} first={index === 0} />
+              <Slide banner={banner} frame={frame} first={first && index === 0} />
             </CarouselItem>
           ))}
         </CarouselContent>
@@ -117,6 +130,14 @@ function Slide({ banner, frame, first }: { banner: Banner; frame: string; first:
 
 function Picture({ banner, alt, first }: { banner: Banner; alt: string; first: boolean }) {
   const { layout, imageId, phoneImageId } = banner
+  // Only while staff are making it.
+  if (!imageId) {
+    return (
+      <span className="absolute inset-0">
+        <Photo id={null} alt="" />
+      </span>
+    )
+  }
   // On a phone a wide picture with texts in it is shown whole: cutting it would cut them.
   const fit = layout === 'picture' && !phoneImageId ? 'max-md:object-contain' : ''
   return (

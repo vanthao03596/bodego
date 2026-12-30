@@ -23,6 +23,24 @@ func translateSwatches(names *translation.Names, kind string, list []Swatch) {
 	}
 }
 
+func translateBlocks(names *translation.Names, list []Block) {
+	for i := range list {
+		names.Word("banner", &list[i].Title)
+		for j := range list[i].Banners {
+			b := &list[i].Banners[j]
+			names.Word("banner", &b.Title)
+			names.Word("banner", &b.Body)
+			names.Word("banner", &b.Button)
+		}
+		if shelf := list[i].Shelf; shelf != nil {
+			if shelf.Place != nil {
+				names.Word("collection", &shelf.Place.Title)
+			}
+			translateCards(names, shelf.Items)
+		}
+	}
+}
+
 func translateCards(names *translation.Names, list []Card) {
 	if names == nil {
 		return

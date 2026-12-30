@@ -23,7 +23,7 @@ export function pageSkeleton(
 
   switch (routeId) {
     case '/':
-      return <Home />
+      return <Home blocks={shop.home} />
     case '/san-pham/$handle/':
       return <ProductSkeleton handle={params.handle} known={state.product} color={search.mau} />
     case '/san-pham/':

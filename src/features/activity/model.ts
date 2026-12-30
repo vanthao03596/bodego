@@ -26,7 +26,14 @@ import { languageLabels } from '../regional/api'
 import { specTypeLabels } from '../specs/api'
 import { paymentTermsLabels } from '../suppliers/model'
 import { userStatusLabels } from '../users/model'
-import { bannerLayoutLabels, fontPairLabels, linkKindLabels } from '../website/model'
+import {
+  bannerLayoutLabels,
+  blockTypeLabels,
+  fontPairLabels,
+  linkKindLabels,
+  productLookLabels,
+  productSourceLabels,
+} from '../website/model'
 import { m } from '../../lib/text'
 
 export const activityActions = ['create', 'update', 'delete', 'publish', 'export'] as const
@@ -279,6 +286,13 @@ const fieldLabels: Record<string, string> = {
   groundColor: m.website_ground_color(),
   fonts: m.website_fonts(),
   banners: m.website_banners(),
+  blocks: m.website_blocks(),
+  collectionTitle: m.website_link_collection(),
+  'website-settings.title': m.website_title(),
+  'website-settings.source': m.website_products_from(),
+  'website-settings.look': m.website_products_look(),
+  'website-settings.count': m.website_products_count(),
+  'website-settings.categories': m.categories(),
   visible: m.website_visible(),
   layout: m.website_layout(),
   phoneImageId: m.website_phone_image(),
@@ -310,6 +324,8 @@ const valueLabels: Record<string, Record<string, string>> = {
   fonts: fontPairLabels,
   layout: bannerLayoutLabels,
   link: linkKindLabels,
+  source: productSourceLabels,
+  look: productLookLabels,
 }
 
 /** Of subjects whose statuses have the same names as others. */
@@ -346,8 +362,13 @@ function valueText(entry: Entry, field: string, value: ActivityChange['from']) {
   return labels?.[value] ?? value
 }
 
+/** A block of the home page without a title goes by its kind. */
+const itemName = ({ subject }: Entry, item: string) =>
+  (subject === 'website-settings' && (blockTypeLabels as Record<string, string>)[item]) || item
+
 /** One line for a change: "Giá (Đỏ / M): 100.000 ₫ → 120.000 ₫". */
-export function changeText(entry: Entry, { field, item = '', kind, from, to }: ActivityChange) {
+export function changeText(entry: Entry, { field, kind, from, to, ...change }: ActivityChange) {
+  const item = itemName(entry, change.item ?? '')
   const label = fieldLabels[`${entry.subject}.${field}`] ?? fieldLabels[field] ?? field
   if (kind === 'added' || kind === 'removed') {
     const name = field === 'permissions' ? (permissionLabels[item] ?? item) : item

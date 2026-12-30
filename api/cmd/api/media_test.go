@@ -212,7 +212,8 @@ func TestReplaceImage(t *testing.T) {
 		{"id":%d,"optionValues":["M"],"price":1,"sku":"M","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false,"imageIds":[%q,%q]},
 		{"id":%d,"optionValues":["L"],"price":1,"sku":"L","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false}]}`,
 		other.ID, old.ID, p.Variants[0].ID, old.ID, other.ID, p.Variants[1].ID))
-	b.saveLook(fmt.Sprintf(`{"logoImageId":%q,"banners":[{"visible":true,"layout":"split","imageId":%q,"phoneImageId":%q,"title":"Hè","body":"","button":"","link":"none","linkId":null}]}`, old.ID, old.ID, old.ID))
+	banner := fmt.Sprintf(`"banners":[{"visible":true,"layout":"split","imageId":%q,"phoneImageId":%q,"title":"Hè","body":"","button":"","link":"none","linkId":null}]`, old.ID, old.ID)
+	b.saveLook(fmt.Sprintf(`{"logoImageId":%q,"blocks":[%s]}`, old.ID, block(0, "banner", banner)))
 	if one := b.image(old.ID); one.Uses != 3 || len(one.UsedBy) != 3 {
 		t.Errorf("shown at: %+v", one)
 	}

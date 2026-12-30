@@ -24,13 +24,16 @@ function shadeOf(hex: string) {
   })
 }
 
-/** A color in a form, as a hex code in small letters. */
-export function FormColorField<
-  TValues extends FieldValues,
-  TName extends FieldPathByValue<TValues, string>,
-  TOutput,
->({ control, name, label }: FormFieldProps<TValues, TName, TOutput> & { label: string }) {
-  const { field } = useController({ control, name })
+/** A color as a hex code in small letters. */
+export function ColorField({
+  label,
+  value,
+  onValueChange,
+}: {
+  label: string
+  value: string
+  onValueChange: (hex: string) => void
+}) {
   return (
     <div className="grid content-start gap-1.5">
       <span aria-hidden="true" className="text-sm font-medium">
@@ -39,24 +42,33 @@ export function FormColorField<
       <ColorPicker
         aria-label={label}
         className="w-full"
-        value={field.value}
+        value={value}
         // Without the last two of a code with eight digits, which make it see-through.
-        onValueChange={(hex) => field.onChange(hex.slice(0, 7).toLowerCase())}
+        onValueChange={(hex) => onValueChange(hex.slice(0, 7).toLowerCase())}
       >
         <ColorPickerArea className="h-32">
           <ColorPickerAreaThumb
             aria-label={m.saturation_and_brightness({ label })}
-            aria-valuetext={shadeOf(field.value)}
+            aria-valuetext={shadeOf(value)}
           />
         </ColorPickerArea>
         <ColorPickerSlider channel="hue" className="[background:var(--color-slider-spectrum)]">
           <ColorPickerSliderThumb aria-label={m.label_hue({ label })} />
         </ColorPickerSlider>
         <div className="flex items-center gap-2">
-          <ColorPickerSwatch aria-label={field.value} />
+          <ColorPickerSwatch aria-label={value} />
           <ColorPickerInput aria-label={m.label_color_code({ label })} />
         </div>
       </ColorPicker>
     </div>
   )
+}
+
+export function FormColorField<
+  TValues extends FieldValues,
+  TName extends FieldPathByValue<TValues, string>,
+  TOutput,
+>({ control, name, label }: FormFieldProps<TValues, TName, TOutput> & { label: string }) {
+  const { field } = useController({ control, name })
+  return <ColorField label={label} value={field.value} onValueChange={field.onChange} />
 }

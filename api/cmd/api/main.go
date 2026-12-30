@@ -212,7 +212,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	inventory.Register(api, pool, shop)
 	purchasing.Register(api, pool, shop)
 	storefront.Register(api, pool, shop, payments, storefront.Config{
-		Channel: cfg.Shop.WebChannel, WebURL: cfg.Shop.WebURL, PayWithin: cfg.Shop.CancelUnpaidAfter, Emails: emails,
+		Channel: cfg.Shop.WebChannel, WebURL: cfg.Shop.WebURL, PanelURL: cfg.BaseURL, PayWithin: cfg.Shop.CancelUnpaidAfter, Emails: emails,
 	})
 	customer.Register(api, pool)
 	discount.Register(api, pool)
