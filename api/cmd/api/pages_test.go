@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -223,4 +225,22 @@ func TestWebsitePageWords(t *testing.T) {
 	if got := visitor.opens("gioi-thieu", "Accept-Language", "vi"); got.Title != "Giới thiệu" {
 		t.Errorf("in Vietnamese: %+v", got)
 	}
+}
+
+func TestWebsitePagesAtOnce(t *testing.T) {
+	staff, _, _ := openWebsite(t)
+	if _, err := staff.app.pool.Exec(t.Context(), `INSERT INTO website_page (title, handle) SELECT 'Old', 'old-' || i FROM generate_series(1, 97) i`); err != nil {
+		t.Fatal(err)
+	}
+	var wait sync.WaitGroup
+	statuses := make([]int, 6)
+	for i := range statuses {
+		wait.Go(func() { statuses[i] = staff.do("POST", pages, `{"title":"Bảng size"}`).status })
+	}
+	wait.Wait()
+	slices.Sort(statuses)
+	if want := []int{201, 201, 201, 409, 409, 409}; !slices.Equal(statuses, want) {
+		t.Errorf("the last three places: %v", statuses)
+	}
+	staff.says(200, "GET", pages+"?q=bang-size-3", "", `"total":1`)
 }

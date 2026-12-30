@@ -253,7 +253,7 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
     }
     toast.error(
       m.couldnt_save({ error: field ? wrong[String(field)] : errorMessage(error) }),
-      ABOUT,
+      field ? WRONG : ABOUT,
     )
   }
   /** Shows what is in the way, if anything is. */

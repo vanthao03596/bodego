@@ -150,6 +150,10 @@ func addPage(ctx context.Context, tx pgx.Tx, in PageFields) (id int64, err error
 	if next.Title == "" {
 		return 0, rest.Invalid("title", msg.CantBeEmpty())
 	}
+	// One at a time, so that nobody gets an address, or the last place, that someone else has just taken.
+	if _, err := tx.Exec(ctx, `LOCK TABLE website_page IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		return 0, err
+	}
 	var there int
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM website_page`).Scan(&there); err != nil {
 		return 0, err

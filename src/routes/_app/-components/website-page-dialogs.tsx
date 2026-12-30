@@ -26,7 +26,8 @@ export function HidePageDialog({ page: { id, title }, onClose, onDone }: Props) 
         hide.mutate(undefined, {
           onSuccess: () => {
             onClose()
-            toast.success(m.website_page_hidden_now({ name: title }))
+            // In place of what the editor said last.
+            toast.success(m.website_page_hidden_now({ name: title }), 'website')
             onDone?.()
           },
         })

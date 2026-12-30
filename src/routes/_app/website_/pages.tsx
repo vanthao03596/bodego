@@ -78,8 +78,13 @@ function PagesPage() {
             {
               id: 'title',
               header: m.website_page_name(),
+              className: 'min-w-48',
               cell: ({ id, title }) => (
-                <RowLink to="/website/pages/$pageId" params={{ pageId: id }}>
+                <RowLink
+                  to="/website/pages/$pageId"
+                  params={{ pageId: id }}
+                  className="wrap-anywhere"
+                >
                   {title}
                 </RowLink>
               ),
@@ -88,19 +93,19 @@ function PagesPage() {
               id: 'handle',
               phone: 'plain',
               header: m.address_on_website(),
-              className: 'text-muted-foreground',
+              className: 'min-w-48 text-muted-foreground',
               cell: ({ handle, visible }) =>
                 visible && webUrl ? (
                   <a
                     href={new URL(pagePath(handle), webUrl).href}
                     target="_blank"
                     rel="noreferrer"
-                    className="break-all hover:underline"
+                    className="wrap-anywhere hover:underline"
                   >
                     {pagePath(handle)}
                   </a>
                 ) : (
-                  <span className="break-all">{pagePath(handle)}</span>
+                  <span className="wrap-anywhere">{pagePath(handle)}</span>
                 ),
             },
             {

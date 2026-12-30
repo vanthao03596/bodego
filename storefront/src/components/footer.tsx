@@ -50,7 +50,7 @@ export function Footer({ site, pages }: FooterProps) {
               </Link>
             </li>
             {pages.map(({ handle, title }) => (
-              <li key={handle}>
+              <li key={handle} className="max-w-64">
                 <Link to="/trang/$handle" params={{ handle }} className={item}>
                   {title}
                 </Link>
