@@ -41,6 +41,7 @@ type websiteBlock struct {
 	Categories                []struct{ Label string }
 	Banners                   []websiteBanner
 	Image                     *websiteImage
+	ImageID                   *string
 	Side, Body, Button        string
 	Link, LinkTitle, Slug     string
 	LinkID                    *int64
@@ -194,7 +195,6 @@ func TestWebsiteBanners(t *testing.T) {
 	for _, wrong := range []string{banner(0, "", `"link":"all","linkId":null`), banner(0, " ", `"link":"all","linkId":null`), banner(0, "A", `"link":"category","linkId":null`), banner(0, "A", `"link":"home","linkId":null`)} {
 		refuse(422, wrong)
 	}
-	refuse(404, banner(saved[0].ID, "Of another block", `"link":"all","linkId":null`))
 	refuse(422, strings.TrimSuffix(strings.Repeat(banner(0, "A", `"link":"all","linkId":null`)+",", 7), ","))
 
 	// Its texts have translations like everything that customers read, by who may change them.
@@ -355,7 +355,6 @@ func TestWebsiteBlocks(t *testing.T) {
 		staff.want(422, "PATCH", "/v1/website-settings", `{"blocks":[`+wrong+`]}`)
 	}
 	staff.says(422, "PATCH", "/v1/website-settings", `{"blocks":[`+block(0, "products", `"title":"a\u0000b"`)+`]}`, "ký tự ẩn")
-	staff.want(404, "PATCH", "/v1/website-settings", `{"blocks":[`+block(saved[0].ID, "products", "")+`]}`)
 	staff.want(409, "PATCH", "/v1/website-settings", `{"blocks":[`+block(0, "categories", `"categoryIds":[999]`)+`]}`)
 
 	// What a block is about can be deleted. The block is hidden then, instead of showing something that nobody chose.
@@ -380,5 +379,137 @@ func TestWebsiteBlocks(t *testing.T) {
 	staff.saveLook(`{"blocks":[]}`)
 	if page = visitor.home(); len(page) != 0 {
 		t.Errorf("an empty page: %+v", page)
+	}
+}
+
+func TestWebsiteDraft(t *testing.T) {
+	staff, visitor, p := openWebsite(t)
+	type page struct {
+		BrandColor string
+		Blocks     []websiteBlock
+		Draft      *struct{ SavedAt, SavedBy string }
+	}
+	type version struct {
+		ID                       int64
+		PublishedAt, PublishedBy string
+	}
+	send := func(who *browser, path, body string) (saved page) {
+		t.Helper()
+		who.want(200, "PATCH", path, body).decode(t, &saved)
+		return saved
+	}
+	open := func() (now page) {
+		t.Helper()
+		staff.want(200, "GET", "/v1/website-settings", "").decode(t, &now)
+		return now
+	}
+	versions := func() (all []version) {
+		t.Helper()
+		staff.want(200, "GET", "/v1/website-versions", "").decode(t, &all)
+		return all
+	}
+	old := func(id int64) (look page) {
+		t.Helper()
+		staff.want(200, "GET", fmt.Sprintf("/v1/website-versions/%d", id), "").decode(t, &look)
+		return look
+	}
+	const live, draft = "/v1/website-settings", "/v1/website-draft"
+	start := open()
+	if all := versions(); start.Draft != nil || len(all) != 1 || all[0] != (version{}) || !reflect.DeepEqual(old(0), page{start.BrandColor, start.Blocks, nil}) {
+		t.Fatalf("a shop starts with %+v, %+v", start, all)
+	}
+
+	// Customers see nothing of a draft, and it doesn't have to be finished.
+	var category, collection ref
+	staff.want(201, "POST", "/v1/categories", `{"name":"Áo"}`).decode(t, &category)
+	staff.want(201, "POST", "/v1/collections", `{"title":"Hè","handle":"he"}`).decode(t, &collection)
+	image, other := staff.upload(pictureOf(t, 12, 9)), staff.upload(pictureOf(t, 9, 12))
+	unfinished := block(0, "banner", `"banners":[{"id":0,"visible":true,"layout":"split","imageId":null,"phoneImageId":null,"title":" ","body":"","button":"","link":"product","linkId":null}]`)
+	words := block(0, "text", fmt.Sprintf(`"title":" Tết ","link":"collection","linkId":%d`, collection.ID))
+	parts := strings.Join([]string{
+		unfinished, words, block(start.Blocks[4].ID, "promises", ""), block(0, "picture", fmt.Sprintf(`"title":"Xưởng","imageId":%q,"link":"product","linkId":%d`, image, p.ID)),
+		block(0, "categories", fmt.Sprintf(`"categoryIds":[%d]`, category.ID)), block(0, "collection", fmt.Sprintf(`"collectionId":%d`, collection.ID)),
+	}, ",")
+	designer := staff.app.staff(t, "designer", "settings.edit")
+	staff.app.staff(t, "writer", "products.edit").want(403, "PATCH", draft, `{"fonts":"soft"}`)
+	saved := send(designer, draft, `{"blocks":[`+parts+`]}`)
+	if b := saved.Blocks; saved.Draft == nil || saved.Draft.SavedBy == "" || b[0].ID != 0 || b[0].Banners[0].Title != "" || b[1].Title != "Tết" || b[1].LinkTitle != "Hè" || b[2].ID != start.Blocks[4].ID || b[3].LinkTitle != "Tee" || b[4].Categories[0].Label != "Áo" {
+		t.Errorf("the draft: %+v", saved)
+	}
+	if got := open(); !reflect.DeepEqual(got, saved) {
+		t.Errorf("someone else gets %+v, want %+v", got, saved)
+	}
+	if got := visitor.home(); len(got) != 5 || got[0].Type != "collection" || len(versions()) != 1 {
+		t.Errorf("customers see the draft: %+v", got)
+	}
+	staff.want(409, "PATCH", draft, `{"blocks":[],"seen":{"blocks":[]}}`)
+	staff.says(422, "PATCH", live, `{}`, "Chọn ảnh cho banner")
+	staff.says(422, "PATCH", draft, `{"blocks":[`+block(0, "text", `"title":"a\u0000b"`)+`]}`, "ký tự ẩn")
+	staff.want(422, "PATCH", draft, `{"fonts":null}`)
+
+	// An image in it can't be deleted, but be replaced.
+	staff.says(200, "GET", "/v1/images/"+image, "", `"usedBy":[{"kind":"draft"`)
+	staff.says(200, "POST", "/v1/images/delete", fmt.Sprintf(`{"ids":[%q]}`, image), `"count":0`)
+	var replaced struct{ ID string }
+	staff.want(200, "POST", "/v1/images/"+image+"/replace", pictureOf(t, 30, 30), "Content-Type", "application/octet-stream").decode(t, &replaced)
+	staff.says(200, "GET", "/v1/images/"+replaced.ID, "", `"uses":1`)
+	if got := open().Blocks[3].ImageID; got == nil || *got != replaced.ID {
+		t.Errorf("the draft shows %v, want the new image", got)
+	}
+
+	// What it's about can be renamed or deleted meanwhile.
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"title":"Áo thun"}`)
+	staff.want(204, "DELETE", fmt.Sprintf("/v1/collections/%d", collection.ID), "")
+	staff.want(204, "DELETE", fmt.Sprintf("/v1/categories/%d", category.ID), "")
+	if b := open().Blocks; b[1].LinkID != nil || b[1].LinkTitle != "" || b[1].Link != "collection" || b[3].LinkTitle != "Áo thun" || b[4].Visible || len(b[4].Categories) != 0 || b[5].Visible || b[5].CollectionID != nil {
+		t.Errorf("after the changes: %+v", b)
+	}
+
+	// Two people can work on different parts of it. Publishing takes all of it.
+	send(staff, draft, `{"brandColor":"#7a3b2e"}`)
+	send(designer, draft, `{"blocks":[`+block(0, "picture", fmt.Sprintf(`"title":"Mới","imageId":%q`, other))+","+block(start.Blocks[4].ID, "promises", "")+`]}`)
+	published := send(staff, live, `{}`)
+	home := visitor.home()
+	if published.Draft != nil || published.BrandColor != "#7a3b2e" || visitor.look().BrandColor != "#7a3b2e" || len(home) != 2 || home[0].Title != "Mới" || home[0].ID == 0 || home[1].ID != start.Blocks[4].ID {
+		t.Errorf("published: %+v, customers see %+v", published, home)
+	}
+	all := versions()
+	if len(all) != 2 || all[0].PublishedBy == "" || all[0].PublishedAt == "" || all[1].PublishedBy != "" || all[1].PublishedAt != "" {
+		t.Fatalf("versions: %+v", all)
+	}
+	if got := old(all[1].ID); !reflect.DeepEqual(got, page{start.BrandColor, start.Blocks, nil}) {
+		t.Errorf("the first version: %+v, want %+v", got, start)
+	}
+	if log := staff.want(200, "GET", "/v1/activity?subject=website-settings", "").body; strings.Count(log, `"subject":"website-settings"`) != 1 {
+		t.Errorf("only what customers see belongs in the log: %s", log)
+	}
+	send(staff, live, `{}`) // Nothing new.
+	if got := versions(); !reflect.DeepEqual(got, all) {
+		t.Errorf("versions: %+v, want %+v", got, all)
+	}
+
+	// Back to the first version: the block that is still there is the same one.
+	first := strings.Join([]string{block(start.Blocks[0].ID, "collection", ""), block(start.Blocks[4].ID, "promises", "")}, ",")
+	again := send(staff, live, `{"blocks":[`+first+`]}`).Blocks
+	if again[0].ID == 0 || again[0].Type != "collection" || again[1].ID != start.Blocks[4].ID || len(visitor.home()) != 2 {
+		t.Errorf("back again: %+v", again)
+	}
+	staff.says(200, "POST", "/v1/images/delete", fmt.Sprintf(`{"ids":[%q]}`, other), `"count":1`)
+	if got := old(versions()[1].ID).Blocks; got[0].Title != "Mới" || got[0].ImageID != nil {
+		t.Errorf("a version without its image: %+v", got)
+	}
+	staff.want(404, "GET", "/v1/website-versions/999", "")
+
+	// A draft can be thrown away, unless someone has saved another one meanwhile.
+	mine := send(staff, draft, `{"fonts":"soft"}`)
+	theirs := send(designer, draft, `{"fonts":"classic"}`)
+	staff.want(409, "DELETE", draft+"?savedAt="+mine.Draft.SavedAt, "")
+	staff.want(204, "DELETE", draft+"?savedAt="+theirs.Draft.SavedAt, "")
+	if got := open(); got.Draft != nil || !reflect.DeepEqual(got.Blocks, again) {
+		t.Errorf("without the draft: %+v", got)
+	}
+	send(staff, draft, `{"fonts":"soft"}`)
+	if got := send(staff, draft, `{"fonts":"modern"}`); got.Draft != nil {
+		t.Errorf("a draft without a difference: %+v", got)
 	}
 }

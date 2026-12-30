@@ -110,7 +110,7 @@ function Preview() {
 }
 
 function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
-  const { chosen, over, slide, scrolls, canAdd, texts } = state
+  const { chosen, over, slide, scrolls, canAdd, still, texts } = state
   const blocks = useShelves(state.blocks, shop)
   // Which banner each block shows, from 1. The panel says so, and the arrows below them work too.
   const [pages, setPages] = useState<Record<number, number>>({})
@@ -161,9 +161,11 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
               }}
             />
           )}
-          <span className="edited-frame">
-            <span className="edited-name">{texts.names[block.type]}</span>
-          </span>
+          {!still && (
+            <span className="edited-frame">
+              <span className="edited-name">{texts.names[block.type]}</span>
+            </span>
+          )}
           {canAdd && (
             <button
               type="button"

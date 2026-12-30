@@ -182,6 +182,7 @@ export function FileDetails({ image, folders, canEdit, onAct, plain = false }: F
 
 function websitePlace({ kind, title }: MediaUse) {
   if (kind === 'logo') return m.media_logo_of_website()
+  if (kind === 'draft') return m.media_draft_of_website()
   if (kind === 'block') {
     return title ? m.media_block_of_website({ title }) : m.media_block_without_title()
   }

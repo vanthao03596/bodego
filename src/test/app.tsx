@@ -207,6 +207,7 @@ export function fakeApi() {
         groundColor: '#f3f1ec',
         fonts: 'modern',
         blocks: [],
+        draft: null,
         webUrl: '',
       }),
       'GET /v1/regional-settings': () => vietnam,

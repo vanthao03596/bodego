@@ -68,6 +68,8 @@ export interface ToPreview {
   scale: number
   /** Not for people who may only look, nor once there are as many as there can be. */
   canAdd: boolean
+  /** Only to look at: nothing in it can be chosen. */
+  still: boolean
   /** What only staff see, in their language. */
   texts: { names: Record<BlockType, string>; add: string; nothing: string; start: string }
 }

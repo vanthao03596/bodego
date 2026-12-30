@@ -12,7 +12,7 @@ import (
 
 // Block is a part of the home page.
 type Block struct {
-	ID int64 `json:"id"`
+	ID int64 `json:"id" doc:"0 for one that has only been in a draft."`
 	BlockFields
 	CollectionTitle string          `json:"collectionTitle"`
 	Categories      []BlockCategory `json:"categories" nullable:"false" doc:"Of categories: the ones to show. Empty: all of them."`
@@ -29,7 +29,7 @@ type BlockFields struct {
 	Source       string     `json:"source" enum:"popular,newest,collection" doc:"Of products: where they come from."`
 	Look         string     `json:"look" enum:"grid,band" doc:"Of products. band: three of them, on the brand's color."`
 	Count        int        `json:"count" enum:"4,8,12" doc:"Of products in a grid: how many."`
-	ImageID      *uuid.UUID `json:"imageId" doc:"Of picture, which can't be without one."`
+	ImageID      *uuid.UUID `json:"imageId" doc:"Of picture. Null only in a draft."`
 	Side         string     `json:"side" enum:"left,right" doc:"Of picture: where the image is, on a wide screen."`
 	Body         string     `json:"body" maxLength:"1000" doc:"Of picture and text."`
 	Button       string     `json:"button" maxLength:"40" doc:"Of picture and text. Empty: the website has a word for it."`
@@ -43,7 +43,7 @@ type BlockCategory struct {
 	Label string `json:"label"`
 }
 
-// SavedBlock is a block as the panel sends it. One without an ID is new.
+// SavedBlock is a block as the panel sends it. One without an ID is new, and so is one whose ID isn't there anymore.
 type SavedBlock struct {
 	ID int64 `json:"id" minimum:"0" required:"false"`
 	BlockFields
@@ -53,7 +53,7 @@ type SavedBlock struct {
 
 // Banner is a large picture that leads somewhere.
 type Banner struct {
-	ID int64 `json:"id"`
+	ID int64 `json:"id" doc:"0 for one that has only been in a draft."`
 	BannerFields
 	LinkTitle string `json:"linkTitle" doc:"What the category, collection or product is called."`
 }
@@ -62,9 +62,9 @@ type Banner struct {
 type BannerFields struct {
 	Visible      bool       `json:"visible"`
 	Layout       string     `json:"layout" enum:"split,picture" doc:"split: the texts are beside the image. picture: they are in it already."`
-	ImageID      uuid.UUID  `json:"imageId"`
+	ImageID      *uuid.UUID `json:"imageId" doc:"Null only in a draft."`
 	PhoneImageID *uuid.UUID `json:"phoneImageId" doc:"A taller one for phones. Null: the same."`
-	Title        string     `json:"title" minLength:"1" maxLength:"100" doc:"Of a picture: what it says, for people who can't see it."`
+	Title        string     `json:"title" maxLength:"100" doc:"Empty only in a draft. Of a picture: what it says, for people who can't see it."`
 	Body         string     `json:"body" maxLength:"300"`
 	Button       string     `json:"button" maxLength:"40" doc:"Empty: the website has a word for it."`
 	Link         string     `json:"link" enum:"none,all,newest,category,collection,product" doc:"Where it leads. all and newest are lists of all products."`
@@ -90,56 +90,81 @@ const blocks = `(SELECT coalesce(json_agg(json_build_object('id', w.id, 'type', 
 	     FROM website_banner b LEFT JOIN category c ON c.id = b.category_id LEFT JOIN collection l ON l.id = b.collection_id LEFT JOIN product p ON p.id = b.product_id WHERE b.block_id = w.id)
 	 ) ORDER BY w.position), '[]') FROM website_block w)`
 
-// saveBlocks keeps the ones that were there, so that the log says what changed about them.
-func saveBlocks(ctx context.Context, tx pgx.Tx, list []SavedBlock) error {
+// blocksOf are the ones that the panel sent, still without the names of what they're about.
+func blocksOf(sent []SavedBlock) []Block {
+	list := make([]Block, len(sent))
+	for i, b := range sent {
+		b.Title, b.Body, b.Button = strings.TrimSpace(b.Title), strings.TrimSpace(b.Body), strings.TrimSpace(b.Button)
+		if !pointsAtOne(b.Link) {
+			b.LinkID = nil
+		}
+		list[i] = Block{ID: b.ID, BlockFields: b.BlockFields, Categories: []BlockCategory{}, Banners: make([]Banner, len(b.Banners))}
+		for _, id := range b.CategoryIDs {
+			list[i].Categories = append(list[i].Categories, BlockCategory{ID: id})
+		}
+		for j, x := range b.Banners {
+			x.Title, x.Body, x.Button = strings.TrimSpace(x.Title), strings.TrimSpace(x.Body), strings.TrimSpace(x.Button)
+			if !pointsAtOne(x.Link) {
+				x.LinkID = nil
+			}
+			list[i].Banners[j] = Banner{ID: x.ID, BannerFields: x.BannerFields}
+		}
+	}
+	return list
+}
+
+// saveBlocks keeps the ones that are there already, so that the log says what changed about them.
+func saveBlocks(ctx context.Context, tx pgx.Tx, list []Block) error {
 	kept := []int64{}
-	for _, b := range list {
-		kept = append(kept, b.ID)
-	}
-	if _, err := tx.Exec(ctx, `DELETE FROM website_block WHERE id <> ALL ($1)`, kept); err != nil {
-		return err
-	}
 	for i, b := range list {
-		title, body := strings.TrimSpace(b.Title), strings.TrimSpace(b.Body)
 		switch {
 		case b.Type == "products" && b.Source == "collection" && b.CollectionID == nil:
 			return rest.Invalid("blocks", msg.ChooseBlockCollection())
 		case b.Type == "picture" && b.ImageID == nil:
 			return rest.Invalid("blocks", msg.ChooseBlockImage())
-		case (b.Type == "picture" || b.Type == "text") && title == "" && body == "":
+		case (b.Type == "picture" || b.Type == "text") && b.Title == "" && b.Body == "":
 			return rest.Invalid("blocks", msg.EnterTitleOrText())
 		}
 		to, err := targetOf(b.Link, b.LinkID)
 		if err != nil {
 			return err
 		}
-		id := b.ID
-		values := []any{id, b.Type, i, b.Visible, b.CollectionID, title, b.Source, b.Look, b.Count, b.ImageID, b.Side, body, strings.TrimSpace(b.Button), b.Link, to.category, to.collection, to.product}
+		var id int64
 		const columns = `(position, visible, collection_id, title, source, look, count, image_id, side, body, button, link, link_category_id, link_collection_id, link_product_id, type)`
 		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $2`
-		sql := `UPDATE website_block SET ` + columns + ` = (` + placed + `) WHERE id = $1 AND type = $2 RETURNING id`
-		if id == 0 {
-			sql = `INSERT INTO website_block ` + columns + ` SELECT ` + placed + ` WHERE $1 = 0 RETURNING id`
-		}
-		if err := tx.QueryRow(ctx, sql, values...).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `WITH there AS (UPDATE website_block SET `+columns+` = (`+placed+`) WHERE id = $1 AND type = $2 RETURNING id),
+			  added AS (INSERT INTO website_block `+columns+` SELECT `+placed+` WHERE NOT EXISTS (SELECT 1 FROM there) RETURNING id)
+			SELECT id FROM there UNION ALL SELECT id FROM added`,
+			b.ID, b.Type, i, b.Visible, b.CollectionID, b.Title, b.Source, b.Look, b.Count, b.ImageID, b.Side, b.Body, b.Button, b.Link, to.category, to.collection, to.product).Scan(&id); err != nil {
 			return err
+		}
+		kept = append(kept, id)
+		categories := make([]int64, len(b.Categories))
+		for j, c := range b.Categories {
+			categories[j] = c.ID
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM website_block_category WHERE block_id = $1`, id); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO website_block_category (block_id, category_id, position)
-			SELECT $1, id, min(n) FROM unnest($2::bigint[]) WITH ORDINALITY x (id, n) GROUP BY id`, id, b.CategoryIDs); err != nil {
+			SELECT $1, id, min(n) FROM unnest($2::bigint[]) WITH ORDINALITY x (id, n) GROUP BY id`, id, categories); err != nil {
 			return err
 		}
 		if err := saveBanners(ctx, tx, id, b.Banners); err != nil {
 			return err
 		}
 	}
-	return nil
+	_, err := tx.Exec(ctx, `DELETE FROM website_block WHERE id <> ALL ($1)`, kept)
+	return err
 }
 
 // target is what a link leads to: one of them, or none.
 type target struct{ category, collection, product *int64 }
+
+// pointsAtOne tells links to one of many from links to a list of all products.
+func pointsAtOne(link string) bool {
+	return link == "category" || link == "collection" || link == "product"
+}
 
 func targetOf(link string, id *int64) (to target, err error) {
 	switch link {
@@ -158,32 +183,30 @@ func targetOf(link string, id *int64) (to target, err error) {
 	return to, nil
 }
 
-func saveBanners(ctx context.Context, tx pgx.Tx, block int64, banners []SavedBanner) error {
+func saveBanners(ctx context.Context, tx pgx.Tx, block int64, banners []Banner) error {
 	kept := []int64{}
-	for _, b := range banners {
-		kept = append(kept, b.ID)
-	}
-	if _, err := tx.Exec(ctx, `DELETE FROM website_banner WHERE block_id = $1 AND id <> ALL ($2)`, block, kept); err != nil {
-		return err
-	}
 	for i, b := range banners {
+		switch {
+		case b.ImageID == nil:
+			return rest.Invalid("blocks", msg.ChooseBannerImage())
+		case b.Title == "":
+			return rest.Invalid("blocks", msg.CantBeEmpty())
+		}
 		to, err := targetOf(b.Link, b.LinkID)
 		if err != nil {
 			return err
 		}
-		title := strings.TrimSpace(b.Title)
-		if title == "" {
-			return rest.Invalid("blocks", msg.CantBeEmpty())
-		}
-		values := []any{b.ID, i, b.Visible, b.Layout, b.ImageID, b.PhoneImageID, title, strings.TrimSpace(b.Body), strings.TrimSpace(b.Button), b.Link, to.category, to.collection, to.product, block}
+		var id int64
 		const columns = `(position, visible, layout, image_id, phone_image_id, title, body, button, link, category_id, collection_id, product_id, block_id)`
-		sql := `UPDATE website_banner SET ` + columns + ` = ($2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) WHERE id = $1 AND block_id = $14`
-		if b.ID == 0 {
-			sql = `INSERT INTO website_banner ` + columns + ` SELECT $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14 WHERE $1 = 0`
-		}
-		if err := rest.Changed(tx.Exec(ctx, sql, values...)); err != nil {
+		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $2`
+		if err := tx.QueryRow(ctx, `WITH there AS (UPDATE website_banner SET `+columns+` = (`+placed+`) WHERE id = $1 AND block_id = $2 RETURNING id),
+			  added AS (INSERT INTO website_banner `+columns+` SELECT `+placed+` WHERE NOT EXISTS (SELECT 1 FROM there) RETURNING id)
+			SELECT id FROM there UNION ALL SELECT id FROM added`,
+			b.ID, block, i, b.Visible, b.Layout, b.ImageID, b.PhoneImageID, b.Title, b.Body, b.Button, b.Link, to.category, to.collection, to.product).Scan(&id); err != nil {
 			return err
 		}
+		kept = append(kept, id)
 	}
-	return nil
+	_, err := tx.Exec(ctx, `DELETE FROM website_banner WHERE block_id = $1 AND id <> ALL ($2)`, block, kept)
+	return err
 }

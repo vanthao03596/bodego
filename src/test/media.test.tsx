@@ -277,7 +277,7 @@ describe('choosing from the library', () => {
     await user.click(within(dialog).getByRole('option', { name: 'Cốc' }))
     await within(dialog).findByText('Đã chọn 1 ảnh')
     await user.click(within(dialog).getByRole('button', { name: 'Dùng ảnh này' }))
-    await user.click(await button('Lưu'))
+    await user.click(await button('Đăng'))
     await waitFor(() => expect(api.sent('PATCH')).toMatchObject([{ logoImageId: 'c' }]))
   })
 })

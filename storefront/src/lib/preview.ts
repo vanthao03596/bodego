@@ -17,6 +17,7 @@ export const toPreviewSchema = z.object({
   scrolls: z.number(),
   scale: z.number().positive(),
   canAdd: z.boolean(),
+  still: z.boolean().default(false),
   texts: z.object({
     names: z.record(z.enum(blockTypes), z.string()),
     add: z.string(),

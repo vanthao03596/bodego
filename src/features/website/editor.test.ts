@@ -32,6 +32,7 @@ const settings: WebsiteSettings = {
   groundColor: '#f3f1ec',
   fonts: 'modern',
   blocks: [block(1, 'Một'), block(2, 'Hai')],
+  draft: null,
   webUrl: '',
 }
 
@@ -50,18 +51,15 @@ const change = (
 const write = (history: History, title: string, at: number) =>
   change(history, ([first, ...rest]) => [{ ...first, title }, ...rest], { field: '1 title', at })
 const titles = ({ now }: History) => now.blocks.map(({ title }) => title)
-const sentOf = (history: History) => {
-  const { input } = checkWebsite(history.now)
-  if (!input) throw new Error('It should be possible to save this.')
-  return changesOf(history, input)
-}
-/** Saves it the way the API does: what is new gets an id. */
+const sentOf = changesOf
+/** Publishes it the way the API does: what isn't there yet, or anymore, gets a new id. */
 const save = (history: History, first: number) => {
   let id = first
   const { blocks = [] } = sentOf(history)
+  const there = new Set(history.record.blocks.map((one) => one.id))
   const record = {
     ...settings,
-    blocks: blocks.map((one) => block(one.id || id++, one.title)),
+    blocks: blocks.map((one) => block(there.has(one.id) ? one.id : id++, one.title)),
   }
   return step(history, { type: 'saved', record, sent: history.now })
 }
@@ -105,8 +103,10 @@ describe('The steps of the home page', () => {
     history = save(history, 3)
     history = step(history, { type: 'undo' })
     expect(titles(history)).toEqual(['Một', 'Hai'])
-    expect(sentOf(history).blocks?.map(({ id }) => id)).toEqual([0, 2])
-    expect(save(history, 3).now).toEqual(save(history, 3).saved)
+    history = save(history, 3)
+    expect(history.now).toEqual(history.saved)
+    history = change(history, (blocks) => blocks.toReversed())
+    expect(sentOf(history).blocks?.map(({ id }) => id)).toEqual([2, 3])
   })
 
   it('keeps what was changed while it was being saved', () => {
@@ -121,6 +121,47 @@ describe('The steps of the home page', () => {
     expect(history.saved.blocks[0].title).toBe('Đã gửi')
   })
 
+  it('tells the new blocks of a draft apart, and goes on with them once they are published', () => {
+    const record = { ...settings, blocks: [block(1, 'Một'), block(0, 'Ba'), block(0, 'Bốn')] }
+    const draft = open(record)
+    const ids = draft.now.blocks.map(({ id }) => id)
+    expect(new Set(ids).size).toBe(3)
+    const published = { ...record, blocks: [block(1, 'Một'), block(8, 'Ba'), block(9, 'Bốn')] }
+    let history = write(draft, 'Một!', 0)
+    history = step(history, { type: 'undo' })
+    history = step(history, { type: 'saved', record: published, sent: history.now })
+    expect(history.now.blocks.map(({ id }) => id)).toEqual(ids)
+    expect(history.future).toHaveLength(1)
+    history = change(history, (blocks) => blocks.toReversed())
+    expect(sentOf(history).blocks?.map(({ id }) => id)).toEqual([9, 8, 1])
+  })
+
+  it('takes what someone else changed, and forgets the steps that would undo it', () => {
+    let history = open(settings)
+    history = step(history, {
+      type: 'change',
+      change: (page) => ({ ...page, fonts: 'soft' }),
+      at: 0,
+    })
+    const record = { ...settings, fonts: 'soft' as const, blocks: [block(7, 'Của người khác')] }
+    history = step(history, { type: 'saved', record, sent: history.now })
+    expect(titles(history)).toEqual(['Của người khác'])
+    expect(history).toMatchObject({ past: [], now: { fonts: 'soft' } })
+    expect(sentOf(history)).toEqual({})
+  })
+
+  it('brings a draft back that was thrown away', () => {
+    let history = open({ ...settings, blocks: [block(1, 'Nháp'), block(0, 'Mới')] })
+    history = step(history, { type: 'discarded', record: settings })
+    expect(titles(history)).toEqual(['Một', 'Hai'])
+    expect(sentOf(history)).toEqual({})
+    history = step(history, { type: 'undo' })
+    expect(sentOf(history).blocks?.map(({ id, title }) => [id, title])).toEqual([
+      [1, 'Nháp'],
+      [0, 'Mới'],
+    ])
+  })
+
   it('sends only what differs', () => {
     const history = step(open(settings), {
       type: 'change',
@@ -133,7 +174,7 @@ describe('The steps of the home page', () => {
 
 describe('What can be saved', () => {
   const problemsOf = (blocks: Array<Block>) =>
-    checkWebsite(toWebsiteForm({ ...settings, blocks })).problems.map(({ field }) => field)
+    checkWebsite(toWebsiteForm({ ...settings, blocks })).map(({ field }) => field)
 
   it('needs what each kind of block is about', () => {
     expect(problemsOf([block(1, '', { source: 'collection' })])).toEqual(['collection'])
