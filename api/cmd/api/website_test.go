@@ -25,6 +25,7 @@ type websiteLook struct {
 		Width, Height int
 	}
 	BrandColor, GroundColor, Fonts string
+	Banners                        []websiteBanner
 }
 
 type websiteBlock struct {
@@ -161,6 +162,9 @@ func TestWebsiteBanners(t *testing.T) {
 		}
 	}
 	links("[newest category:ao product:tee none]") // Nobody can buy anything in the collection.
+	if old := visitor.look().Banners; !reflect.DeepEqual(old, visitor.home()[0].Banners) {
+		t.Errorf("a website from before the blocks gets %+v", old)
+	}
 	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"status":"draft"}`)
 	links("[newest none none none]")
 	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"status":"active"}`)
@@ -268,18 +272,26 @@ func TestWebsiteBlocks(t *testing.T) {
 	} {
 		staff.want(422, "PATCH", "/v1/website-settings", `{"blocks":[`+wrong+`]}`)
 	}
+	staff.says(422, "PATCH", "/v1/website-settings", `{"blocks":[`+block(0, "products", `"title":"a\u0000b"`)+`]}`, "ký tự ẩn")
 	staff.want(404, "PATCH", "/v1/website-settings", `{"blocks":[`+block(saved[0].ID, "products", "")+`]}`)
 	staff.want(409, "PATCH", "/v1/website-settings", `{"blocks":[`+block(0, "categories", `"categoryIds":[999]`)+`]}`)
 
-	// What a block is about can be deleted. A collection makes way for the first one.
-	staff.want(204, "DELETE", fmt.Sprintf("/v1/collections/%d", second.ID), "")
-	page = visitor.home()
-	if page[1].Shelf.Place != nil || page[1].Shelf.Total != 0 || page[3].Shelf.Place.Slug != "ca-hai" {
-		t.Errorf("without the collection: %+v", page)
+	// What a block is about can be deleted. The block is hidden then, instead of showing something that nobody chose.
+	staff.want(204, "DELETE", fmt.Sprintf("/v1/categories/%d", empty.ID), "")
+	if page = visitor.home(); len(page) != 4 || !slices.Equal(page[2].CategoryIDs, []int64{category.ID}) {
+		t.Errorf("without one of two categories: %+v", page)
 	}
+	staff.want(204, "DELETE", fmt.Sprintf("/v1/categories/%d", category.ID), "")
+	staff.want(204, "DELETE", fmt.Sprintf("/v1/collections/%d", second.ID), "")
+	if page = visitor.home(); len(page) != 2 || page[1].Type != "products" || page[1].Shelf.Place != nil || page[1].Shelf.Total != 0 {
+		t.Errorf("without the collection and the categories: %+v", page)
+	}
+
+	// The first collection is a choice too, and it can be another one later.
+	staff.saveLook(`{"blocks":[` + block(0, "collection", "") + `]}`)
 	staff.want(204, "DELETE", fmt.Sprintf("/v1/collections/%d", first.ID), "")
-	if page = visitor.home(); page[3].Shelf.Place != nil || len(page[3].Shelf.Items) != 0 {
-		t.Errorf("without any collection: %+v", page[3].Shelf)
+	if page = visitor.home(); len(page) != 1 || page[0].Shelf.Place != nil || len(page[0].Shelf.Items) != 0 {
+		t.Errorf("without any collection: %+v", page)
 	}
 
 	// An empty page is fine too.

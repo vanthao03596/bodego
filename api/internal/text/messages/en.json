@@ -161,6 +161,7 @@
   "already_exists": "This is the same as something that is already there.",
   "linked_data_is_gone_or_in_use": "Something that this depends on no longer exists, or is still in use.",
   "values_dont_fit_together": "Some of the values don't go together. Check them and try again.",
+  "text_has_hidden_character": "The text has a hidden character that can't be saved. Type it instead of pasting.",
   "already_sent_with_other_values": "This was already sent with other values. Close the dialog and try again.",
 
   "invalid_property": "This property isn't valid.",

@@ -198,6 +198,8 @@ func translatePostgres(err *pgconn.PgError) error {
 		return Invalid(camel(err.ColumnName), msg.CantBeEmpty())
 	case "23514", "22003": // check_violation, numeric_value_out_of_range
 		return Refuse(http.StatusUnprocessableEntity, msg.ValuesDontFitTogether())
+	case "22021", "22P05": // character_not_in_repertoire, untranslatable_character: Postgres keeps no NUL
+		return Refuse(http.StatusUnprocessableEntity, msg.TextHasHiddenCharacter())
 	}
 	return err
 }

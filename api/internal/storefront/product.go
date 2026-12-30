@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"uuid"
@@ -39,6 +40,8 @@ type Look struct {
 	BrandColor  string `json:"brandColor" doc:"Of buttons, bars and links, such as #2b3a63."`
 	GroundColor string `json:"groundColor" doc:"Behind everything: a light one."`
 	Fonts       string `json:"fonts" enum:"modern,plain,classic,elegant,soft"`
+	// Only for a website from before the blocks, which fails without them until it is replaced.
+	Banners []Banner `json:"banners" db:"-" nullable:"false" deprecated:"true" doc:"Of the first block of banners. The blocks have all of them."`
 }
 
 // Logo is an image, at /images/{id}, with its size in pixels.
@@ -340,6 +343,10 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 		return out, err
 	}
 	translateBlocks(names, out.Home)
+	out.Look.Banners = []Banner{}
+	if i := slices.IndexFunc(out.Home, func(b Block) bool { return len(b.Banners) > 0 }); i >= 0 {
+		out.Look.Banners = out.Home[i].Banners
+	}
 	for i := range out.Categories {
 		names.Word("category", &out.Categories[i].Title)
 	}

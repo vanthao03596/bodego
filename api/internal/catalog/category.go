@@ -74,6 +74,13 @@ func registerCategories(api huma.API, pool *pgxpool.Pool) {
 		if used {
 			return nil, rest.Conflict(msg.CategoryHasCollection())
 		}
-		return activity.DeleteRow(ctx, pool, "categories", "category", in.ID, read)
+		return activity.Delete(ctx, pool, "categories", in.ID, func(tx pgx.Tx) error {
+			// A block of the home page that has only this one would show all of them.
+			if _, err := tx.Exec(ctx, `UPDATE website_block w SET visible = false
+				WHERE (SELECT array_agg(category_id) FROM website_block_category WHERE block_id = w.id) = ARRAY[$1::bigint]`, in.ID); err != nil {
+				return err
+			}
+			return rest.Changed(tx.Exec(ctx, `DELETE FROM category WHERE id = $1`, in.ID))
+		}, read)
 	}, auth.Needs(auth.ProductsDelete))
 }
