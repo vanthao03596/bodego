@@ -85,7 +85,6 @@ export function PreviewFrame({
             ref={frame}
             title="Trang chủ, xem trước"
             src="preview.html"
-            sandbox="allow-scripts"
             className="block origin-top-left border-0"
             style={{
               width,
