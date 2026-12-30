@@ -1,4 +1,4 @@
-package catalog
+package media
 
 import (
 	"bytes"
@@ -64,7 +64,7 @@ func withOrientation(photo []byte, value byte) []byte {
 	return append(append(append([]byte{}, photo[:2]...), exif...), photo[2:]...)
 }
 
-func TestMakeThumb(t *testing.T) {
+func TestMakeSmall(t *testing.T) {
 	green, glass := color.NRGBA{0, 200, 0, 255}, color.NRGBA{0, 200, 0, 100}
 	for name, c := range map[string]struct {
 		data   []byte
@@ -77,11 +77,19 @@ func TestMakeThumb(t *testing.T) {
 		"upright, noted":  {withOrientation(asJPEG(t, stripes(1200, 600, green)), 1), "jpeg", 255},
 		"the largest one": {asPNG(t, withPalette(8000, 500, green)), "jpeg", 255},
 	} {
-		thumb, _ := makeThumb(t.Context(), c.data)
+		thumb, preview, _ := makeSmall(t.Context(), c.data)
 		img, format, err := image.Decode(bytes.NewReader(thumb))
 		if err != nil || format != c.format || img.Bounds() != image.Rect(0, 0, thumbSide, thumbSide) {
 			t.Errorf("%s: %s, %v", name, format, err)
 			continue
+		}
+		whole, _, err := image.Decode(bytes.NewReader(preview))
+		if err != nil || max(whole.Bounds().Dx(), whole.Bounds().Dy()) != previewSide || whole.Bounds().Dx() == whole.Bounds().Dy() {
+			t.Errorf("%s: preview %v", name, err)
+			continue
+		}
+		if r, g, _, _ := whole.At(2, 2).RGBA(); r < g { // Red, outside of the square.
+			t.Errorf("%s: the preview has only the middle", name)
 		}
 		for _, at := range []image.Point{{2, 2}, {60, 60}, {117, 117}} {
 			r, g, b, a := img.At(at.X, at.Y).RGBA()
@@ -105,8 +113,8 @@ func TestMakeThumb(t *testing.T) {
 		"turned photo":    withOrientation(asJPEG(t, stripes(1200, 600, green)), 6),
 		"part of a GIF":   animation.Bytes(),
 	} {
-		if thumb, _ := makeThumb(t.Context(), data); len(thumb) > 0 {
-			t.Errorf("%s: %d bytes, want the image itself", name, len(thumb))
+		if thumb, preview, _ := makeSmall(t.Context(), data); len(thumb)+len(preview) > 0 {
+			t.Errorf("%s: %d and %d bytes, want the image itself", name, len(thumb), len(preview))
 		}
 	}
 }
@@ -121,13 +129,13 @@ func slowPhoto() []byte {
 	return append(append(photo, strings.Repeat(pass, 100_000)...), "\xff\xd9"...)
 }
 
-func TestThumbOfHostileFile(t *testing.T) {
-	t.Parallel() // It waits until makeThumb gives up.
+func TestSmallCopiesOfHostileFile(t *testing.T) {
+	t.Parallel() // It waits until makeSmall gives up.
 	start := time.Now()
-	if thumb, err := makeThumb(t.Context(), slowPhoto()); !errors.Is(err, context.DeadlineExceeded) || thumb != nil {
+	if thumb, _, err := makeSmall(t.Context(), slowPhoto()); !errors.Is(err, context.DeadlineExceeded) || thumb != nil {
 		t.Errorf("slow photo: %d bytes, %v", len(thumb), err)
 	}
-	if took := time.Since(start); took > 3*maxThumbTime { // Room for a busy machine.
+	if took := time.Since(start); took > 3*maxPreviewTime { // Room for a busy machine.
 		t.Errorf("slow photo took %v", took)
 	}
 
@@ -136,7 +144,7 @@ func TestThumbOfHostileFile(t *testing.T) {
 	}, func(io.Reader) (image.Config, error) {
 		return image.Config{Width: 200, Height: 200}, nil
 	})
-	if thumb, err := makeThumb(t.Context(), []byte("mistake")); err == nil || thumb != nil {
+	if thumb, _, err := makeSmall(t.Context(), []byte("mistake")); err == nil || thumb != nil {
 		t.Errorf("panic in a decoder: %d bytes, %v", len(thumb), err)
 	}
 }

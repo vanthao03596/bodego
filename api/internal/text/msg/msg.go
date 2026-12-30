@@ -87,6 +87,9 @@ func CantSortBy(field any) *text.Message { return text.New("cant_sort_by", "fiel
 // CantSortByColumn: Không sắp xếp được theo cột này.
 func CantSortByColumn() *text.Message { return text.New("cant_sort_by_column") }
 
+// CantStoreImage: Chưa lưu được ảnh vì nơi lưu ảnh đang không trả lời. Hãy thử lại sau ít phút.
+func CantStoreImage() *text.Message { return text.New("cant_store_image") }
+
 // CarrierCantCancel: {carrier} không cho hủy vận đơn này nữa. Trạng thái của kiện hàng sẽ được cập nhật sau ít phút.
 func CarrierCantCancel(carrier any) *text.Message {
 	return text.New("carrier_cant_cancel", "carrier", carrier)
@@ -606,6 +609,18 @@ func ExchangeAlreadySent() *text.Message { return text.New("exchange_already_sen
 
 // ExchangeDiscountTooBig: Tiền giảm lớn hơn giá của món đổi.
 func ExchangeDiscountTooBig() *text.Message { return text.New("exchange_discount_too_big") }
+
+// FolderIntoItself: Không thể chuyển thư mục vào chính nó hoặc vào thư mục con của nó.
+func FolderIntoItself() *text.Message { return text.New("folder_into_itself") }
+
+// FolderIsGone: Thư mục này không còn nữa. Hãy chọn thư mục khác.
+func FolderIsGone() *text.Message { return text.New("folder_is_gone") }
+
+// FolderNameTaken: Ở đây đã có thư mục tên này.
+func FolderNameTaken() *text.Message { return text.New("folder_name_taken") }
+
+// FoldersTooDeep: Thư mục chỉ lồng nhau được tối đa {max} cấp.
+func FoldersTooDeep(max any) *text.Message { return text.New("folders_too_deep", "max", max) }
 
 // GatewayDidntAnswer: Chưa hoàn được tiền vì cổng thanh toán không trả lời. Hãy thử lại với đúng số tiền này sau ít phút.
 func GatewayDidntAnswer() *text.Message { return text.New("gateway_didnt_answer") }

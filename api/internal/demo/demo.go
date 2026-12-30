@@ -131,6 +131,9 @@ func (d *shop) settings(ctx context.Context) error {
 }
 
 func (d *shop) products(ctx context.Context) error {
+	if err := d.exec(ctx, `INSERT INTO image_folder (name) VALUES ('Ảnh sản phẩm')`); err != nil {
+		return err
+	}
 	for n, p := range products {
 		var id int64
 		if err := d.id(ctx, &id, `INSERT INTO product (title, handle, status, description, category_id)
@@ -232,7 +235,7 @@ func (d *shop) pictures(ctx context.Context, id int64, p product) error {
 			if err != nil {
 				return err
 			}
-			if err := d.exec(ctx, `WITH i AS (INSERT INTO image (content_type, data) VALUES ('image/png', $2) RETURNING id)
+			if err := d.exec(ctx, `WITH i AS (INSERT INTO image (content_type, data, size, name, folder_id) VALUES ('image/png', $2, octet_length($2), $3, (SELECT id FROM image_folder)) RETURNING id)
 				INSERT INTO product_image (product_id, image_id, alt, position) SELECT $1, i.id, $3, $4 FROM i`,
 				id, data, alt, 2*i+j+1); err != nil {
 				return err

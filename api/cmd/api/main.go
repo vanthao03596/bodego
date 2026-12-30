@@ -32,6 +32,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/httpapi"
 	"github.com/vanthao03596/bodego/api/internal/inventory"
 	"github.com/vanthao03596/bodego/api/internal/listing"
+	"github.com/vanthao03596/bodego/api/internal/media"
 	"github.com/vanthao03596/bodego/api/internal/order"
 	"github.com/vanthao03596/bodego/api/internal/payment"
 	"github.com/vanthao03596/bodego/api/internal/postgres"
@@ -121,12 +122,20 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	}
 	payments := payment.New(pool, shop, gateway, cfg.BaseURL, secrets, cfg.ApipayURL)
 	deliveries := carrier.New(pool, shop, cfg.BaseURL, secrets, ghn.Company(cfg.GHNURL), ghtk.Company(cfg.GHTKURL))
+	files, err := media.Open(pool, media.Config{Store: cfg.Images.Store, Dir: cfg.Images.Dir, S3: media.S3(cfg.Images.S3)})
+	if err != nil {
+		return nil, nil, fmt.Errorf("IMAGES_STORE: %w", err)
+	}
+	if err := files.Check(ctx); err != nil { // The rest works without it, and it may come back.
+		slog.ErrorContext(ctx, "images can't be stored", "store", cfg.Images.Store, "err", err)
+	}
 
 	workers := river.NewWorkers()
 	river.AddWorker(workers, auth.NewCleanupWorker(pool))
 	river.AddWorker(workers, catalog.NewRebuildWorker(pool))
-	river.AddWorker(workers, catalog.NewImageCleanupWorker(pool))
-	river.AddWorker(workers, catalog.NewThumbsWorker(pool))
+	river.AddWorker(workers, media.NewPreviewsWorker(files))
+	river.AddWorker(workers, media.NewMoveWorker(files))
+	river.AddWorker(workers, media.NewDeleteFilesWorker(files))
 	river.AddWorker(workers, order.NewCleanupWorker(pool, cfg.Shop.CancelUnpaidAfter, payments.CatchUp))
 	river.AddWorker(workers, payment.NewCheckWorker(payments))
 	river.AddWorker(workers, payment.NewTransferWorker(payments))
@@ -134,7 +143,8 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	river.AddWorker(workers, carrier.NewCheckWorker(deliveries))
 	queues := map[string]river.QueueConfig{
 		river.QueueDefault:  {MaxWorkers: 10},
-		catalog.ThumbsQueue: {MaxWorkers: 1}, // Unpacking a photo takes much memory.
+		media.PreviewsQueue: {MaxWorkers: 1}, // Unpacking a photo takes much memory.
+		media.FilesQueue:    {MaxWorkers: 1},
 	}
 	emails := cfg.Email.Host != ""
 	if emails {
@@ -154,8 +164,8 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 		Workers: workers,
 		PeriodicJobs: []*river.PeriodicJob{
 			every(time.Hour, auth.CleanupArgs{}),
-			every(time.Hour, catalog.ImageCleanupArgs{}),
-			every(10*time.Minute, catalog.ThumbsArgs{}), // For images from before there were small ones, and those that the previous version took in during a release.
+			every(10*time.Minute, media.PreviewsArgs{}), // For images from before there were small ones, and those that the previous version took in during a release.
+			every(10*time.Minute, media.MoveArgs{}),     // For images from before the settings changed.
 			every(time.Minute, order.CleanupArgs{}),     // So that orders are cancelled at the time that their customers were told.
 			every(time.Minute, payment.CheckArgs{}),
 			every(time.Minute, payment.TransferArgs{}),
@@ -195,7 +205,8 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	}
 	dashboard.Register(api, pool)
 	order.Register(api, pool, shop)
-	catalog.Register(mux, api, pool, jobs)
+	catalog.Register(api, pool, jobs)
+	media.Register(mux, api, files, jobs)
 	payments.Register(mux, api)
 	deliveries.Register(mux, api)
 	inventory.Register(api, pool, shop)

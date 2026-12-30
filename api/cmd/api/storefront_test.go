@@ -1,10 +1,7 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
-	"image"
-	"image/png"
 	"strings"
 	"testing"
 	"time"
@@ -242,11 +239,7 @@ func TestStorefrontStockAndSales(t *testing.T) {
 
 func TestStorefrontColors(t *testing.T) {
 	staff, visitor, _ := openWebsite(t)
-	var picture bytes.Buffer
-	if err := png.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
-		t.Fatal(err)
-	}
-	front, black, back, label := staff.upload(picture.String()), staff.upload(picture.String()), staff.upload(picture.String()), staff.upload(picture.String())
+	front, black, back, label := staff.upload(pictureOf(t, 1, 1)), staff.upload(pictureOf(t, 1, 2)), staff.upload(pictureOf(t, 1, 3)), staff.upload(pictureOf(t, 1, 4))
 	variant := func(size, color, rest string) string {
 		return fmt.Sprintf(`{"optionValues":[%q,%q,"Đỏ"],"price":1,"oversell":false,"requiresShipping":true,"taxable":true,%s}`, size, color, rest)
 	}

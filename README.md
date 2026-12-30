@@ -65,7 +65,7 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 
 - **Orders**: enter and change them, ship in parts, print packing slips, take payments, refund,
   return and exchange
-- **Products**: variants, color swatches, collections that fill themselves, specs per category,
+- **Products**: variants, color swatches, a library of images, collections that fill themselves, specs per category,
   scheduled publishing, import from Excel
 - **Prices**: discount codes and automatic discounts, buy X get Y, free shipping, price lists per
   sales channel or customer group
@@ -110,7 +110,8 @@ flowchart LR
 | [`api/`](api)               | The API, and all the shop rules | Go, Huma (REST and OpenAPI), Postgres 19, River for background jobs   |
 
 - **Postgres holds everything**: images, background jobs and sessions too. There is no Redis, queue or
-  file storage to run, and one backup has it all.
+  file storage to run, and one backup has it all. A shop with many images can keep them in a folder or
+  in S3 instead.
 - **Money and stock move in one place**: SQL functions that do all of it or nothing. A request that is
   sent twice counts once.
 - **Sign-in is any OpenID Connect provider**, such as Google, Microsoft Entra or Keycloak. No passwords
