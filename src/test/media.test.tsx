@@ -227,17 +227,25 @@ describe('choosing from the library', () => {
     api.on['GET /v1/products/1'] = () => bag
     api.on['PATCH /v1/products/1'] = (body) => ({ ...bag, ...(body as object) })
     await openApp('/products/1')
-    const shown = (n: number) => `<img src="/images/${id(n)}" alt="">`
+    const shown = (n: number) => `<figure><img src="/images/${id(n)}" alt=""></figure>`
 
     await user.click(await button('Chèn ảnh'))
     const dialog = await screen.findByRole('dialog', { name: 'Chèn ảnh vào mô tả' })
     await user.click(await within(dialog).findByRole('option', { name: 'Bảng size' }))
     await user.click(within(dialog).getByRole('button', { name: 'Thêm ảnh đã chọn' }))
+    // The new image is selected, with its caption below it and its tools over it.
+    await user.type(await screen.findByRole('textbox', { name: 'Chú thích ảnh' }), 'Rộng áo')
+    await user.keyboard('{Home}Đo ')
+    const tools = screen.getByRole('toolbar', { name: 'Chỉnh ảnh' })
+    await user.click(within(tools).getByRole('button', { name: 'Căn trái' }))
+    await user.click(within(tools).getByRole('button', { name: 'Mô tả ảnh' }))
+    await user.type(await screen.findByLabelText('Mô tả ảnh', { selector: 'input' }), 'Bảng{Enter}')
     await user.click(await button('Lưu thay đổi'))
     await waitFor(() =>
       expect(api.sent('PATCH', '/v1/products/1')).toEqual([
         expect.objectContaining({
-          description: `${shown(1)}<p>Made of <strong>canvas</strong>.</p>`,
+          // An image as wide as the text gets smaller, to stand on one side.
+          description: `<figure data-align="left" data-width="50"><img src="/images/${id(1)}" alt="Bảng"><figcaption>Đo Rộng áo</figcaption></figure><p>Made of <strong>canvas</strong>.</p>`,
         }),
       ]),
     )

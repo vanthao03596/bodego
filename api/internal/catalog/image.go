@@ -45,6 +45,10 @@ var descriptionPolicy = func() *bluemonday.Policy {
 	p.AllowRelativeURLs(true)
 	p.AllowAttrs("src").Matching(regexp.MustCompile(`^/images/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)).OnElements("img")
 	p.AllowAttrs("alt").OnElements("img")
+	// Its caption, and how it stands in the text. The stylesheets of the panel and the website know these values.
+	p.AllowElements("figure", "figcaption")
+	p.AllowAttrs("data-align").Matching(regexp.MustCompile(`^(left|right)$`)).OnElements("figure")
+	p.AllowAttrs("data-width").Matching(regexp.MustCompile(`^(25|50|75)$`)).OnElements("figure")
 	return p
 }()
 

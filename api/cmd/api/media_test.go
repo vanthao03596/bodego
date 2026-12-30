@@ -275,7 +275,11 @@ func TestImagesInDescriptions(t *testing.T) {
 	if got := describe(path, "description", strings.Replace("<p>Soft</p>"+tag(front.ID)+odd, "<img ", `<img onerror="x()" style="width:1px" `, 1)); got != want {
 		t.Errorf("saved %s\nwant  %s", got, want)
 	}
-	describe(english, "translatedDescription", "<p>Weich</p>"+tag(label.ID))
+	odd = `<figure data-align="left" data-width="50" data-x="1" onclick="x()">` + tag(label.ID) + `<figcaption style="top:0">Etikett</figcaption></figure><figure data-align="top" data-width="5000"></figure>`
+	want = `<figure data-align="left" data-width="50">` + tag(label.ID) + `<figcaption>Etikett</figcaption></figure><figure></figure>`
+	if got := describe(english, "translatedDescription", odd); got != want {
+		t.Errorf("saved %s\nwant  %s", got, want)
+	}
 	if one := b.image(front.ID); one.Uses != 1 || len(one.UsedBy) != 1 || one.UsedBy[0].Kind != "description" || one.UsedBy[0].Title != "Áo lụa" {
 		t.Errorf("shown at: %+v", one)
 	}
@@ -291,7 +295,7 @@ func TestImagesInDescriptions(t *testing.T) {
 		}
 	}
 	reads("vi", `<p>Soft</p><img loading="lazy" width="30" height="20" src="/images/`+front.ID+`" alt="A &lt;b&gt;">z`)
-	reads("en", `<p>Weich</p><img loading="lazy" width="40" height="40" src="/images/`+label.ID+`" alt="A &lt;b&gt;">`)
+	reads("en", strings.Replace(want, "<img", `<img loading="lazy" width="40" height="40"`, 1))
 
 	// Another one takes its place, which is no reason to look at the translation again.
 	var now mediaImage

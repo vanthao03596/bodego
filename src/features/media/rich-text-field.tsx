@@ -11,7 +11,8 @@ import { TextField } from '../../components/form-fields'
 import { toast } from '../../components/toaster'
 import { m } from '../../lib/text'
 import { cn } from '../../lib/utils'
-import { describeImage, hasOtherImages, imageAlt, ImageNode, insertImages } from './image-node'
+import { hasOtherImages, ImageNode, insertImages } from './image-node'
+import { Editable } from './image-view'
 import { MediaPicker } from './picker'
 
 /** How many images can be inserted at once. */
@@ -106,6 +107,8 @@ export function RichTextField({
     },
     onCreate: ({ editor: current }) => {
       written.current = htmlOf(current)
+      // Adds the empty paragraph at the end now, not in the middle of the first tap: that one would be lost.
+      current.view.dispatch(current.state.tr.setMeta('addToHistory', false))
     },
     onUpdate: ({ editor: current }) => {
       const html = htmlOf(current)
@@ -139,7 +142,9 @@ export function RichTextField({
         )}
       >
         {!disabled && <Toolbar editor={editor} label={label} onImage={() => setPicking([])} />}
-        <EditorContent editor={editor} />
+        <Editable value={!disabled}>
+          <EditorContent editor={editor} />
+        </Editable>
       </div>
       {error && (
         <p role="alert" className="text-[0.8125rem] text-danger">
@@ -169,7 +174,7 @@ function Toolbar({
   label: string
   onImage: () => void
 }) {
-  const [asking, setAsking] = useState<'link' | 'image'>()
+  const [asking, setAsking] = useState(false)
   const active = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -183,8 +188,7 @@ function Toolbar({
       // A link needs text to be on.
       canLink:
         current.isActive('link') ||
-        (!current.state.selection.empty && imageAlt(current) === undefined),
-      alt: imageAlt(current),
+        (!current.state.selection.empty && !current.isActive(ImageNode.name)),
     }),
   })
   const run = () => editor.chain().focus()
@@ -216,40 +220,23 @@ function Toolbar({
         <ToolButton
           pressed={active.link}
           disabled={!active.canLink}
-          onPressedChange={() => (active.link ? run().unsetLink().run() : setAsking('link'))}
+          onPressedChange={() => (active.link ? run().unsetLink().run() : setAsking(true))}
         >
           {active.link ? m.remove_link() : m.link()}
         </ToolButton>
-        <ToolbarButton
-          onMouseDown={keepSelection}
-          onClick={() => (active.alt === undefined ? onImage() : setAsking('image'))}
-        >
-          {active.alt === undefined ? m.insert_image() : m.edit_image()}
+        <ToolbarButton onMouseDown={keepSelection} onClick={onImage}>
+          {m.insert_image()}
         </ToolbarButton>
       </UiToolbar>
-      {asking === 'link' && (
+      {asking && (
         <LinkForm
           onCancel={() => {
-            setAsking(undefined)
+            setAsking(false)
             run().run()
           }}
           onApply={(href) => {
-            setAsking(undefined)
+            setAsking(false)
             run().setLink({ href }).run()
-          }}
-        />
-      )}
-      {asking === 'image' && active.alt !== undefined && (
-        <ImageForm
-          alt={active.alt}
-          onAltChange={(alt) => describeImage(editor, alt)}
-          onRemove={() => {
-            setAsking(undefined) // The next image may be selected now.
-            run().deleteSelection().run()
-          }}
-          onClose={() => {
-            setAsking(undefined)
-            run().run()
           }}
         />
       )}
@@ -316,45 +303,6 @@ function LinkForm({
       <Button variant="ghost" className="mt-label" onClick={onCancel}>
         {m.cancel()}
       </Button>
-    </div>
-  )
-}
-
-function ImageForm({
-  alt,
-  onAltChange,
-  onRemove,
-  onClose,
-}: {
-  alt: string
-  onAltChange: (alt: string) => void
-  onRemove: () => void
-  onClose: () => void
-}) {
-  return (
-    <div className="flex flex-wrap items-start gap-2 p-2">
-      <TextField
-        label={m.products_image_description()}
-        hint={m.products_for_people_who_cant_see()}
-        placeholder={m.products_white_t_shirt_front()}
-        autoComplete="off"
-        maxLength={200}
-        ref={focus}
-        className="min-w-full flex-1 sm:min-w-48"
-        value={alt}
-        onChange={(event) => onAltChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== 'Escape') return
-          event.preventDefault() // Doesn't submit the form around it.
-          onClose()
-        }}
-      />
-      <div className="flex gap-2 sm:mt-label">
-        <Button onClick={onClose}>{m.products_done()}</Button>
-        <Button variant="ghost" className="text-danger" onClick={onRemove}>
-          {m.products_remove_image()}
-        </Button>
-      </div>
     </div>
   )
 }

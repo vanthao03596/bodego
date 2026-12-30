@@ -233,9 +233,77 @@
       @apply text-link underline;
     }
     img {
-      @apply max-h-72 max-w-full rounded-md;
-      &.ProseMirror-selectednode {
-        @apply outline-2 outline-offset-2 outline-ring;
+      @apply mx-auto max-w-full rounded-md;
+    }
+    /* As wide as the image, so that the caption stays below it. The website does the same in `prose`. */
+    figure {
+      width: fit-content;
+      max-width: 100%;
+      margin-inline: auto;
+      text-align: center;
+      img {
+        display: inline-block;
+        vertical-align: middle;
+      }
+      &[data-align='left'] {
+        margin-left: 0;
+        text-align: left;
+      }
+      &[data-align='right'] {
+        margin-right: 0;
+        text-align: right;
+      }
+      &[data-width='25'] {
+        max-width: max(25%, min(7rem, 100%));
+      }
+      &[data-width='50'] {
+        max-width: max(50%, min(7rem, 100%));
+      }
+      &[data-width='75'] {
+        max-width: 75%;
+      }
+      figcaption {
+        @apply mt-1 w-0 min-w-[max(100%,7rem)] text-[0.8125rem] text-muted-foreground;
+      }
+      /* Its line is always there: the text below doesn't jump when an image is selected. */
+      figcaption textarea {
+        @apply block field-sizing-content w-full resize-none scroll-mt-16 scroll-mb-20 rounded-sm outline-none focus:bg-muted;
+        text-align: inherit;
+        &::placeholder {
+          opacity: 0;
+        }
+      }
+      &:hover textarea::placeholder,
+      &.ProseMirror-selectednode textarea::placeholder {
+        opacity: 1;
+      }
+    }
+    &:focus-within .ProseMirror-selectednode img {
+      @apply outline-2 outline-offset-2 outline-ring;
+    }
+    /* Over the image, above a small one, and in sight while a tall one is. Unseen without the focus. */
+    .image-tools {
+      @apply pointer-events-none absolute -inset-x-2 bottom-0 z-5 flex items-start justify-center md:inset-x-2;
+      top: min(0.5rem, 100% - var(--control-height) - 3.5rem);
+      [data-align='left'] & {
+        justify-content: start;
+      }
+      [data-align='right'] & {
+        justify-content: end;
+      }
+      [data-slot='toolbar'] {
+        @apply pointer-events-auto sticky top-16 w-max max-w-none shrink-0 flex-nowrap bg-surface shadow-md md:top-14;
+      }
+      /* All in one row on a phone. */
+      [data-slot='toolbar'] button {
+        @apply max-md:min-w-9 max-md:px-1.5;
+      }
+    }
+    /* Still there for a popup to give the focus back to. While that is open, `:focus-within` doesn't match here. */
+    &:not(:focus-within) .image-tools:not(:has([aria-expanded='true'])) {
+      opacity: 0;
+      [data-slot='toolbar'] {
+        pointer-events: none;
       }
     }
     .ProseMirror-gapcursor::after {
