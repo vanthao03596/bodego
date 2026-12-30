@@ -1,7 +1,15 @@
 import { expect, test } from 'vitest'
 
 import type { Product } from './shop'
-import { canChoose, choose, findVariant, firstChoices, photoOf } from './variants'
+import {
+  canBuy,
+  canChoose,
+  cardChoices,
+  choose,
+  findVariant,
+  firstChoices,
+  photoOf,
+} from './variants'
 
 const swatch = (name: string) => ({ name, label: name, hex: null, hex2: null })
 const variant = (id: number, optionValues: Array<string>, available: number) => ({
@@ -30,6 +38,30 @@ test('opens on a color that can be bought and leaves the size to the customer', 
   expect(firstChoices(shirt)).toEqual(['Be', undefined])
   expect(firstChoices(shirt, 3)).toEqual(['Be', 'M'])
   expect(firstChoices(shirt, 1)).toEqual(['Be', undefined])
+})
+
+test('opens on the color of the card that was tapped', () => {
+  expect(firstChoices(shirt, undefined, 'Đỏ')).toEqual(['Đỏ', undefined])
+  expect(firstChoices(shirt, undefined, 'Tím')).toEqual(['Be', undefined])
+  // The size is not a color, whatever it is called.
+  expect(firstChoices(shirt, undefined, 'M')).toEqual(['Be', undefined])
+})
+
+test('a card asks for the size that is left of its color', () => {
+  const choices = cardChoices(shirt, 'Be')
+  expect(choices).toEqual(['Be', undefined])
+  expect(canBuy(shirt, choices)).toBe(true)
+  expect(canBuy(shirt, ['Be', 'L'])).toBe(false)
+  expect(canBuy(shirt, cardChoices(shirt, 'Đỏ'))).toBe(false)
+  // Also when the shop has put the size first, and it doesn't ask what has one answer.
+  const [color, size] = shirt.options
+  const turned = {
+    options: [size, { ...color, values: [swatch('Be')] }, { ...size, values: [swatch('Dài')] }],
+    variants: [variant(5, ['M', 'Be', 'Dài'], 1), variant(6, ['L', 'Be', 'Dài'], 0)],
+  }
+  expect(cardChoices(turned, 'Be')).toEqual([undefined, 'Be', 'Dài'])
+  expect(canBuy(turned, ['L', 'Be', 'Dài'])).toBe(false)
+  expect(findVariant(turned, ['M', 'Be', 'Dài'])?.id).toBe(5)
 })
 
 test('a size that is sold out in the new color is no longer chosen', () => {

@@ -22,6 +22,7 @@ const pairs = [
   ['/', '/'],
   ['/san-pham', '/products'],
   ['/san-pham/ao-thun?v=3', '/products/ao-thun?v=3'],
+  ['/san-pham/ao-thun?mau=mau', '/products/ao-thun?color=mau'],
   // The shop named these. They stay as they are, also when they look like a page.
   ['/san-pham/tim-kiem', '/products/tim-kiem'],
   [

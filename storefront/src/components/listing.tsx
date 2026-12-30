@@ -61,6 +61,11 @@ export function Listing({ title, products, search, places, children }: ListingPr
     return choose(others.length < choices.length ? others : [...choices, choice])
   }
   const facets = products.facets.filter(({ useful }) => useful)
+  const colors = products.facets.filter(({ display }) => display === 'color')
+  // Of the products that are shown, and not of the ones that are on their way.
+  const chosenColors = readChoices(search.loc)
+    .filter((choice) => colors.some(({ name }) => name === choice.name))
+    .map(({ value }) => value)
   const filters = <Filters facets={facets} choices={choices} onToggle={toggle} />
   const left = products.total - products.items.length
 
@@ -178,7 +183,13 @@ export function Listing({ title, products, search, places, children }: ListingPr
             >
               {products.items.map((product, index) => (
                 <li key={product.id}>
-                  <ProductCard product={product} first={index < 2} />
+                  <ProductCard
+                    // Another filter counts for more than what was tapped before.
+                    key={chosenColors.join('~')}
+                    product={product}
+                    first={index < 2}
+                    colors={chosenColors}
+                  />
                 </li>
               ))}
             </ul>

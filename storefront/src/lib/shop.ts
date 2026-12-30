@@ -17,6 +17,10 @@ const swatch = z.object({
 })
 export type Swatch = z.infer<typeof swatch>
 
+/** A color that a product in a list comes in. */
+const color = swatch.extend({ imageId, soldOut: z.boolean() })
+export type Color = z.infer<typeof color>
+
 const place = z.object({ slug: z.string(), title: z.string(), imageId })
 export type Place = z.infer<typeof place>
 
@@ -73,7 +77,7 @@ const card = z.object({
   ranges: z.boolean(),
   imageId,
   imageAlt: z.string(),
-  colors: z.array(swatch),
+  colors: z.array(color),
   soldOut: z.boolean(),
 })
 export type Card = z.infer<typeof card>

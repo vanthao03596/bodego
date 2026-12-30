@@ -21,7 +21,7 @@ const vi = {
     'dieu-kien': 'dieu-kien',
   },
   /** What comes after the question mark. */
-  params: { loc: 'loc', sap: 'sap', trang: 'trang', sp: 'sp', ma: 'ma' },
+  params: { loc: 'loc', sap: 'sap', trang: 'trang', sp: 'sp', ma: 'ma', mau: 'mau' },
   sorts: {
     'ban-chay': 'ban-chay',
     moi: 'moi',
@@ -50,7 +50,14 @@ export const words: Record<Locale, typeof vi> = {
       'bao-mat': 'privacy',
       'dieu-kien': 'terms',
     },
-    params: { loc: 'filter', sap: 'sort', trang: 'page', sp: 'products', ma: 'number' },
+    params: {
+      loc: 'filter',
+      sap: 'sort',
+      trang: 'page',
+      sp: 'products',
+      ma: 'number',
+      mau: 'color',
+    },
     sorts: {
       'ban-chay': 'popular',
       moi: 'newest',
