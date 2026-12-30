@@ -7,7 +7,10 @@ import { allPagesQuery } from '../../../features/website/api'
 import { pageStateLabels, pageStateOf } from '../../../features/website/model'
 import { m } from '../../../lib/text'
 
-/** The name of the page that is open, and the way to the others. */
+/**
+ * The name of the page that is open, and the way to the others. They take its place in the history:
+ * whoever leaves the editor goes back to where they came from.
+ */
 export function PageSwitcher({
   title,
   pageId,
@@ -24,13 +27,13 @@ export function PageSwitcher({
         variant="ghost"
         size="sm"
         aria-label={m.website_switch_page({ name: title })}
-        className="-ml-2 max-w-full justify-start font-semibold"
+        className="-ml-2 max-w-full justify-start px-2 font-semibold pointer-coarse:-my-2 pointer-coarse:px-2"
       >
         <span className="truncate">{title}</span>
         <ChevronDownIcon className="shrink-0" />
       </MenuTrigger>
       <MenuContent align="start" className="max-h-[70dvh] max-w-80 overflow-y-auto">
-        <MenuItem onSelect={() => void navigate({ to: '/website' })}>
+        <MenuItem onSelect={() => void navigate({ to: '/website', replace: true })}>
           <Current shown={pageId === undefined} />
           {m.website_home()}
         </MenuItem>
@@ -41,7 +44,11 @@ export function PageSwitcher({
             <MenuItem
               key={page.id}
               onSelect={() =>
-                void navigate({ to: '/website/pages/$pageId', params: { pageId: page.id } })
+                void navigate({
+                  to: '/website/pages/$pageId',
+                  params: { pageId: page.id },
+                  replace: true,
+                })
               }
             >
               <Current shown={page.id === pageId} />

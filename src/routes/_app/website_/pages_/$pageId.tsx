@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 
-import { NotFoundPanel } from '../../../../components/boundaries'
+import { FullScreenMessage } from '../../../../components/boundaries'
 import { ButtonLink } from '../../../../components/links'
 import { MenuItem, MenuSeparator } from '../../../../components/menu'
 import { pageTitle } from '../../../../config/app'
@@ -19,7 +19,8 @@ import { useCan } from '../../../../lib/auth/auth'
 import { loadQuery } from '../../../../lib/route-loading'
 import { idParam } from '../../../../lib/routing'
 import { m } from '../../../../lib/text'
-import { WebsiteEditor, WebsiteSkeleton } from '../../-components/website-editor'
+import { WebsiteEditor } from '../../-components/website-editor'
+import { WebsiteError, WebsiteSkeleton } from '../../-components/website-skeleton'
 import { PageDetailsSettings } from '../../-components/website-page-details'
 import { DeletePageDialog, HidePageDialog } from '../../-components/website-page-dialogs'
 
@@ -39,12 +40,13 @@ export const Route = createFileRoute('/_app/website_/pages_/$pageId')({
   }),
   pendingComponent: () => <WebsiteSkeleton />,
   notFoundComponent: () => (
-    <NotFoundPanel
+    <FullScreenMessage
       title={m.website_page_not_found()}
       description={m.website_page_not_found_hint()}
       action={<ButtonLink to="/website/pages">{m.website_pages()}</ButtonLink>}
     />
   ),
+  errorComponent: WebsiteError,
   component: OwnPageEditor,
 })
 

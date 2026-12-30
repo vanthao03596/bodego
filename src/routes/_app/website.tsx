@@ -11,7 +11,8 @@ import { websiteApi, websiteSettingsQuery } from '../../features/website/api'
 import { checkWebsite, toPreviewLook } from '../../features/website/model'
 import { loadQuery } from '../../lib/route-loading'
 import { m } from '../../lib/text'
-import { WebsiteEditor, WebsiteSkeleton } from './-components/website-editor'
+import { WebsiteEditor } from './-components/website-editor'
+import { WebsiteError, WebsiteSkeleton } from './-components/website-skeleton'
 import { LookSettings } from './-components/website-look'
 
 export const Route = createFileRoute('/_app/website')({
@@ -21,6 +22,7 @@ export const Route = createFileRoute('/_app/website')({
   },
   head: () => ({ meta: [{ title: pageTitle(m.website()) }] }),
   pendingComponent: () => <WebsiteSkeleton title={m.website_home()} />,
+  errorComponent: WebsiteError,
   component: WebsitePage,
 })
 
