@@ -79,10 +79,10 @@ type Stored struct {
 // Chosen is what the panel has to know about images that it hasn't loaded, to choose all of them.
 type Chosen struct {
 	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
 	Size      int       `json:"size"`
 	Uses      int       `json:"uses"`
-	Name      string    `json:"-"` // This and the next are to sort by.
-	CreatedAt time.Time `json:"-"`
+	CreatedAt time.Time `json:"-"` // To sort by.
 }
 
 const uses = `((SELECT count(*) FROM product_image m WHERE m.image_id = i.id) + (SELECT count(*) FROM website_setting w WHERE w.logo_image_id = i.id)

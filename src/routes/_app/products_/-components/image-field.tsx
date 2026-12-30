@@ -11,12 +11,21 @@ import {
   MenuTrigger,
 } from '../../../../components/menu'
 import { Grip, GripArea, Sortable } from '../../../../components/sortable'
+import { toast } from '../../../../components/toaster'
 import { counted } from '../../../../lib/format'
 import { cn } from '../../../../lib/utils'
 import { imageUrl } from '../../../../features/products/model'
 import type { ProductImage } from '../../../../features/products/model'
+import { MediaPicker } from '../../../../features/media/picker'
 import { ImageDialog } from './image-dialog'
-import { AddImage, aroundImages, ImageDropzone, MAX_IMAGES, UploadTile } from './image-dropzone'
+import {
+  AddImage,
+  aroundImages,
+  FromLibrary,
+  ImageDropzone,
+  MAX_IMAGES,
+  UploadTile,
+} from './image-dropzone'
 import { useImageUploads } from './use-image-uploads'
 import { m } from '../../../../lib/text'
 
@@ -45,6 +54,12 @@ const nameOf = (image: ProductImage, index: number) =>
     ? m.products_image_number_alt({ number: index + 1, alt: image.alt })
     : m.products_image_number_inline({ number: index + 1 })
 
+/** A product has each image once. */
+export const withImages = (
+  images: ReadonlyArray<ProductImage>,
+  added: ReadonlyArray<ProductImage>,
+) => [...images, ...added.filter(({ id }) => !images.some((image) => image.id === id))]
+
 /** On top of a photo it needs a background of its own. For fingers it's larger, and below the photo. */
 const onPhoto =
   'pointer-events-auto border-border bg-surface pointer-coarse:border-transparent pointer-coarse:bg-transparent'
@@ -61,8 +76,10 @@ export function ImageField({
   error,
 }: ImageFieldProps) {
   const [shown, setShown] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
   const { uploads, add, retry, dismiss } = useImageUploads({
-    onImage: (image) => onValueChange((images) => [...images, image]),
+    // The library can have had it already, and so can the product.
+    onImage: (image) => onValueChange((images) => withImages(images, [image])),
     onUploading,
   })
   const room = MAX_IMAGES - value.length - uploads.length
@@ -92,7 +109,10 @@ export function ImageField({
       >
         {value.length + uploads.length === 0 ? (
           <>
-            <AddImage>{m.products_add_images()}</AddImage>
+            <div className="flex flex-wrap justify-center gap-2">
+              <AddImage>{m.products_add_images()}</AddImage>
+              <FromLibrary disabled={disabled} onClick={() => setPicking(true)} />
+            </div>
             <span className="pointer-coarse:hidden">
               {m.products_or_drop_several_images_here()}
             </span>
@@ -131,7 +151,7 @@ export function ImageField({
                           )}
                         >
                           <img
-                            src={imageUrl(image.id)}
+                            src={`${imageUrl(image.id)}?size=preview`}
                             alt=""
                             draggable={false}
                             className="size-full object-contain"
@@ -206,6 +226,11 @@ export function ImageField({
                   : m.products_all_images_used({ max: MAX_IMAGES })}
               </AddImage>
             </div>
+            {room > 0 && (
+              <div>
+                <FromLibrary tile disabled={disabled} onClick={() => setPicking(true)} />
+              </div>
+            )}
           </div>
         )}
       </ImageDropzone>
@@ -237,6 +262,22 @@ export function ImageField({
           </div>
         )}
       </div>
+      {picking && (
+        <MediaPicker
+          title={m.media_choose_for_product()}
+          max={room}
+          onPick={(ids) => {
+            const added = withImages(
+              value,
+              ids.map((id) => ({ id, alt: '' })),
+            )
+            const twice = value.length + ids.length - added.length
+            if (twice > 0) toast.error(m.media_some_there_already({ count: counted(twice) }))
+            onValueChange((images) => withImages(images, added.slice(value.length)))
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
       {shownIndex >= 0 && (
         <ImageDialog
           images={value}

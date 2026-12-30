@@ -8,59 +8,82 @@ import {
 import { useState } from 'react'
 
 import { Button } from '../../components/button'
+import { counted } from '../../lib/format'
+import { m } from '../../lib/text'
+import { imageUrl } from '../products/model'
 import { Library } from './library'
-import type { LibraryData } from './library'
+import { firstView } from './model'
+
+/** As many of the chosen ones as fit beside the buttons. */
+const MAX_SHOWN = 8
 
 interface MediaPickerProps {
-  data: LibraryData
   title: string
-  single?: boolean
-  onPick: (ids: Array<string>) => void
+  /** How many can be chosen: with 1, another one takes its place. */
+  max?: number
+  onPick: (ids: ReadonlyArray<string>) => void
   onClose: () => void
 }
 
 /** The library in a dialog, wherever something needs an image. */
-export function MediaPicker({ data, title, single = false, onPick, onClose }: MediaPickerProps) {
-  const [selected, setSelected] = useState<Array<string>>([])
+export function MediaPicker({ title, max = 1, onPick, onClose }: MediaPickerProps) {
+  const [view, setView] = useState(firstView)
+  const [selected, setSelected] = useState<ReadonlyArray<string>>([])
+  const tooMany = selected.length > max
   return (
     <Dialog open onOpenChange={onClose} closeOnOutsidePress={false}>
       <DialogBackdrop />
       <DialogContent
         container={document.body}
         className="flex h-[min(46rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-0 overflow-hidden p-0"
+        // It can stand in a form, which a search would submit.
+        onSubmit={(event) => event.stopPropagation()}
       >
         <DialogTitle className="border-b border-border px-5 py-3.5">{title}</DialogTitle>
         <div className="min-h-0 flex-1">
           <Library
-            data={data}
+            view={view}
+            onViewChange={setView}
             selected={selected}
             onSelectedChange={setSelected}
             picking
-            single={single}
+            single={max === 1}
           />
         </div>
         <footer className="flex items-center gap-2 border-t border-border px-4 py-3">
-          <p role="status" className="text-sm whitespace-nowrap text-muted-foreground">
-            {selected.length > 0 ? `Đã chọn ${selected.length} ảnh` : 'Chưa chọn ảnh nào'}
+          <p
+            role="status"
+            className={
+              tooMany ? 'text-sm text-danger' : 'text-sm whitespace-nowrap text-muted-foreground'
+            }
+          >
+            {tooMany
+              ? m.media_room_for({ count: counted(max) })
+              : selected.length > 0
+                ? m.media_selected({ count: counted(selected.length) })
+                : m.media_none_selected()}
           </p>
           <div className="mr-auto flex min-w-0 items-center gap-1.5 overflow-hidden max-sm:invisible">
             {/* They can be in other folders than the one on screen. */}
-            {selected.slice(-8).map((id) => (
+            {selected.slice(-MAX_SHOWN).map((id) => (
               <img
                 key={id}
-                src={data.files.find((file) => file.id === id)?.url}
+                src={`${imageUrl(id)}?size=thumb`}
                 alt=""
-                className="size-8 shrink-0 rounded-sm border border-border bg-muted object-contain"
+                className="size-8 shrink-0 rounded-sm border border-border bg-muted object-cover"
               />
             ))}
           </div>
-          <DialogClose>Hủy</DialogClose>
+          <DialogClose>{m.cancel()}</DialogClose>
           <Button
             variant="primary"
-            disabled={selected.length === 0}
-            onClick={() => onPick(selected)}
+            disabled={selected.length === 0 || tooMany}
+            onClick={() => {
+              onPick(selected)
+              onClose()
+            }}
           >
-            {single || selected.length === 0 ? 'Dùng ảnh này' : `Thêm ${selected.length} ảnh`}
+            {max === 1 ? m.media_use_image() : m.media_add_images()}
           </Button>
         </footer>
       </DialogContent>

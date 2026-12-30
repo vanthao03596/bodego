@@ -1,17 +1,19 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { FileInput, FileInputDropzone, FileInputTrigger } from '@ui-sdk/react/file-input'
 import { useId, useState } from 'react'
 
 import { Button } from '../../../components/button'
 import { ErrorText } from '../../../components/form-fields'
-import { PlusIcon } from '../../../components/icons'
+import { ImagesIcon, PlusIcon } from '../../../components/icons'
 import { toast } from '../../../components/toaster'
 import { Spinner } from '../../../components/ui'
+import { refreshImages, uploadImage } from '../../../features/media/api'
+import { MediaPicker } from '../../../features/media/picker'
 import { imageUrl } from '../../../features/products/model'
-import { uploadWebsiteImage } from '../../../features/website/api'
 import { m } from '../../../lib/text'
 import { cn, errorMessage } from '../../../lib/utils'
 
-/** One image, by its id: to upload, change and take away. It's uploaded before the form is saved. */
+/** One image, by its id: to upload or choose from the library, change and take away. It's uploaded before the form is saved. */
 export function WebsiteImageField({
   label,
   hint,
@@ -37,12 +39,15 @@ export function WebsiteImageField({
   className: string
 }) {
   const id = useId()
+  const client = useQueryClient()
   const [uploading, setUploading] = useState(false)
+  const [picking, setPicking] = useState(false)
   const upload = async (file: File) => {
     setUploading(true)
     onUploading(true)
     try {
-      onValueChange((await uploadWebsiteImage(file)).id)
+      onValueChange((await uploadImage(file)).id)
+      void refreshImages(client)
     } catch (cause) {
       toast.error(errorMessage(cause))
     }
@@ -86,10 +91,16 @@ export function WebsiteImageField({
             </span>
           ) : (
             value === null && (
-              <FileInputTrigger className="mt-0! bg-surface" aria-describedby={`${id}-hint`}>
-                <PlusIcon />
-                {m.website_upload()}
-              </FileInputTrigger>
+              <div className="flex flex-wrap justify-center gap-2 p-2">
+                <FileInputTrigger className="mt-0! bg-surface" aria-describedby={`${id}-hint`}>
+                  <PlusIcon />
+                  {m.website_upload()}
+                </FileInputTrigger>
+                <Button className="bg-surface" disabled={disabled} onClick={() => setPicking(true)}>
+                  <ImagesIcon />
+                  {m.media_from_library()}
+                </Button>
+              </div>
             )
           )}
         </FileInputDropzone>
@@ -98,12 +109,22 @@ export function WebsiteImageField({
             <FileInputTrigger className="mt-0! bg-surface">
               {m.website_change_image()}
             </FileInputTrigger>
+            <Button disabled={uploading} onClick={() => setPicking(true)}>
+              {m.media_from_library()}
+            </Button>
             <Button variant="ghost" disabled={uploading} onClick={() => onValueChange(null)}>
               {m.website_remove_image()}
             </Button>
           </div>
         )}
       </FileInput>
+      {picking && (
+        <MediaPicker
+          title={label}
+          onPick={([chosen]) => onValueChange(chosen)}
+          onClose={() => setPicking(false)}
+        />
+      )}
       {error ? (
         <ErrorText>{error}</ErrorText>
       ) : (

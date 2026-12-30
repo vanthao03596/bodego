@@ -6,6 +6,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@ui-sdk/react/dialog'
+import { useState } from 'react'
 import { useWatch } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
@@ -13,7 +14,15 @@ import { PlusIcon } from '../../../../components/icons'
 import { cn } from '../../../../lib/utils'
 import { imageUrl } from '../../../../features/products/model'
 import type { ProductImage } from '../../../../features/products/model'
-import { AddImage, aroundImages, ImageDropzone, MAX_IMAGES, UploadTile } from './image-dropzone'
+import { MediaPicker } from '../../../../features/media/picker'
+import {
+  AddImage,
+  aroundImages,
+  FromLibrary,
+  ImageDropzone,
+  MAX_IMAGES,
+  UploadTile,
+} from './image-dropzone'
 import { useImageUploads } from './use-image-uploads'
 import type { FormControl } from './variant-table'
 import { m } from '../../../../lib/text'
@@ -63,7 +72,12 @@ export function VariantImageButton({
       ) : count === 0 ? (
         <PlusIcon />
       ) : (
-        <img src={imageUrl(chosen[0])} alt="" loading="lazy" className="size-full object-cover" />
+        <img
+          src={`${imageUrl(chosen[0])}?size=thumb`}
+          alt=""
+          loading="lazy"
+          className="size-full object-cover"
+        />
       )}
       {count > 1 && (
         <span className="absolute right-0 bottom-0 rounded-tl-sm bg-caption px-1 text-xs leading-4 text-caption-foreground tabular-nums">
@@ -94,11 +108,14 @@ export function VariantImageDialog({
 }) {
   const { images } = variants
   const chosen = useSharedImages(variants)
+  const [picking, setPicking] = useState(false)
+  /** For the product too, which may have had them already. */
+  const take = (added: ReadonlyArray<ProductImage>) => {
+    added.forEach(onImage)
+    onPick((ids) => [...new Set([...ids, ...added.map(({ id }) => id)])])
+  }
   const { uploads, busy, add, retry, dismiss } = useImageUploads({
-    onImage: (image) => {
-      onImage(image)
-      onPick((ids) => [...ids, image.id])
-    },
+    onImage: (image) => take([image]),
     onUploading,
   })
   const room = MAX_IMAGES - images.length - uploads.length
@@ -124,7 +141,7 @@ export function VariantImageDialog({
               <span className="grid aspect-square w-full place-items-center overflow-hidden rounded-sm bg-muted">
                 {images.length > 0 && (
                   <img
-                    src={imageUrl(images[0].id)}
+                    src={`${imageUrl(images[0].id)}?size=preview`}
                     alt=""
                     className="size-full object-cover opacity-40"
                   />
@@ -146,6 +163,7 @@ export function VariantImageDialog({
                 ? m.products_upload_new_image()
                 : m.products_all_images_used({ max: MAX_IMAGES })}
             </AddImage>
+            {room > 0 && <FromLibrary tile disabled={false} onClick={() => setPicking(true)} />}
             {images.map(({ id, alt }, index) => {
               const place = (chosen?.indexOf(id) ?? -1) + 1
               return (
@@ -161,7 +179,7 @@ export function VariantImageDialog({
                   className={cn(tile, 'relative')}
                 >
                   <img
-                    src={imageUrl(id)}
+                    src={`${imageUrl(id)}?size=preview`}
                     alt=""
                     className="aspect-square w-full rounded-sm object-cover"
                   />
@@ -186,6 +204,14 @@ export function VariantImageDialog({
             {m.products_done()}
           </DialogClose>
         </div>
+        {picking && (
+          <MediaPicker
+            title={title}
+            max={room}
+            onPick={(ids) => take(ids.map((id) => ({ id, alt: '' })))}
+            onClose={() => setPicking(false)}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

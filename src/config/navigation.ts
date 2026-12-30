@@ -14,6 +14,7 @@ import {
   DiscountsIcon,
   DraftsIcon,
   GroupsIcon,
+  ImagesIcon,
   InventoryIcon,
   LocationsIcon,
   OrdersIcon,
@@ -70,6 +71,13 @@ const ordersNavigation = linkOptions([
 
 const productsNavigation = linkOptions([
   { to: '/products', label: m.products(), icon: ProductsIcon, needs: 'products.view' },
+  {
+    to: '/media',
+    label: m.media_library(),
+    icon: ImagesIcon,
+    // Products and the website have the same images.
+    needs: ['products.view', 'settings.edit'],
+  },
   { to: '/collections', label: m.collections(), icon: CollectionsIcon, needs: 'products.view' },
   { to: '/categories', label: m.categories(), icon: CategoriesIcon, needs: 'products.view' },
   { to: '/specs', label: m.specs(), icon: SpecsIcon, needs: 'products.view' },
@@ -159,11 +167,7 @@ export function navigationFor(user: SessionUser) {
     discountsNavigation,
     allows(user, 'reports.view') ? reportsNavigation : [],
   ]
-    .map((pages) =>
-      pages.filter(
-        (page) => !('needs' in page) || [page.needs].flat().some((needs) => allows(user, needs)),
-      ),
-    )
+    .map((pages) => pages.filter((page) => !('needs' in page) || allows(user, page.needs)))
     .filter((pages) => pages.length > 0)
   const settings = [
     ...settingsNavigation,

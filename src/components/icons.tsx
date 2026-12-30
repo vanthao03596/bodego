@@ -198,6 +198,12 @@ export const ProductsIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const ImagesIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM21 16l-5-5-9 9M8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />
+  </Icon>
+)
+
 export const CollectionsIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />

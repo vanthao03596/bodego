@@ -1,5 +1,5 @@
 import { noop, useQuery } from '@tanstack/react-query'
-import { Outlet, createFileRoute, redirect } from '@tanstack/react-router'
+import { Outlet, createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import {
   Drawer,
   DrawerBackdrop,
@@ -8,7 +8,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@ui-sdk/react/drawer'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { CloseIcon, MenuIcon } from '../components/icons'
 import { buttonLook } from '../components/styles'
@@ -22,6 +22,9 @@ import {
   rememberSidebarCollapsed,
   sidebarCollapsed,
 } from './_app/-components/sidebar'
+import { firstView } from '../features/media/model'
+import { UploadTray } from '../features/media/upload-tray'
+import { clearUploads } from '../features/media/uploads'
 import { regionQuery } from '../features/regional/api'
 import { useSessionUser } from '../lib/auth/auth'
 import type { SessionUser } from '../lib/auth/session'
@@ -66,6 +69,9 @@ function AppShell({ user }: { user: SessionUser }) {
   // Keeps up with changes that someone else makes, for the next page: see `src/router.tsx`.
   useQuery(regionQuery)
   const phone = useIsPhone()
+  const navigate = useNavigate()
+  // Someone else signed in: what was still waiting isn't theirs.
+  useEffect(() => clearUploads, [])
   const [collapsed, setCollapsed] = useState(sidebarCollapsed)
   const toggle = () => {
     setCollapsed(!collapsed)
@@ -93,6 +99,11 @@ function AppShell({ user }: { user: SessionUser }) {
           <Outlet />
         </main>
       </div>
+      <UploadTray
+        // Above the bars at the end of a page.
+        className="fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))]"
+        onShow={({ id }) => navigate({ to: '/media', search: { ...firstView, image: id } })}
+      />
     </div>
   )
 }

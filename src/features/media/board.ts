@@ -10,7 +10,6 @@ import {
   dragThreshold,
   live,
   sourceOf,
-  spatialMove,
 } from '@ui-sdk/core'
 import type { ChangeDetails, DragPreview, LassoDraft } from '@ui-sdk/core'
 
@@ -19,6 +18,15 @@ type SelectReason = 'item-press' | 'list-navigation' | 'lasso' | 'escape-key' | 
 interface BoardOptions {
   /** The keys of the selected files. */
   value: Array<string>
+  /** The keys of all files, on screen or not. Asked for when a press or a key needs it. */
+  order: () => ReadonlyArray<string>
+  /** How many are in a row. */
+  columns: number
+  /** How many rows are on screen, for Page Up and Page Down. */
+  rows: () => number
+  /** Scrolls to a file that isn't rendered. The focus follows once it is. */
+  onReveal?: (key: string) => void
+  onSelectAll?: () => void
   onValueChange?: (value: Array<string>, details: ChangeDetails<SelectReason>) => void
   /** Only one can be selected. */
   single?: boolean
@@ -40,11 +48,55 @@ interface BoardState {
   single: boolean
 }
 
+const sets = new WeakMap<ReadonlyArray<string>, Set<string>>()
+/** Thousands can be selected, and every file on screen asks. */
+function isIn(value: ReadonlyArray<string>, key: string) {
+  let set = sets.get(value)
+  if (!set) sets.set(value, (set = new Set(value)))
+  return set.has(key)
+}
+
+/** Where a key leads from the file at `at`, or nowhere. */
+function step(event: KeyboardEvent, at: number, count: number, columns: number, rows: number) {
+  const last = count - 1
+  const below = (by: number) => {
+    const to = at + by * columns
+    // Past the end, the last row is as far as it goes.
+    if (to > last) return Math.floor(at / columns) < Math.floor(last / columns) ? last : at
+    return to < 0 ? at % columns : to
+  }
+  switch (event.key) {
+    case 'ArrowLeft':
+      return Math.max(0, at - 1)
+    case 'ArrowRight':
+      return Math.min(last, at + 1)
+    case 'ArrowUp':
+      return at < columns ? at : at - columns
+    case 'ArrowDown':
+      return below(1)
+    case 'PageUp':
+      return below(-rows)
+    case 'PageDown':
+      return below(rows)
+    case 'Home':
+      return 0
+    case 'End':
+      return last
+    default:
+      return undefined
+  }
+}
+
 /** Files to select as on a desktop, and folders to drop them into. */
 export const board = definePrimitive({
   name: 'media-board',
   options: {
     value: 'value',
+    order: 'action',
+    columns: 'number',
+    rows: 'action',
+    onReveal: 'callback',
+    onSelectAll: 'callback',
     onValueChange: 'callback',
     single: 'boolean',
     picking: 'boolean',
@@ -70,12 +122,18 @@ export const board = definePrimitive({
     const roving = createRovingFocus<BoardState, { value: string }>(context, {
       slot: 'file',
       key: 'focused',
-      move: spatialMove(),
+      move: (event, { from }) => {
+        const { order, columns, rows } = options()
+        const keys = order()
+        const to = step(event, keys.indexOf(from.key), keys.length, columns, rows())
+        return to === undefined ? undefined : keys[to]
+      },
+      reveal: (key) => options().onReveal?.(key),
     })
     const selection = createSelection(context, {
       key: 'value',
       set: (value, details) => change('value', value, details),
-      order: () => roving.items().map(({ key }) => key),
+      order: () => options().order(),
       multiple: () => !options().single,
     })
     const lasso = createLasso(context, {
@@ -126,7 +184,7 @@ export const board = definePrimitive({
           change('value', [], { reason: 'escape-key', event })
         } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
           event.preventDefault()
-          selection.toggleAll({ reason: 'list-navigation', event })
+          if (!options().single) options().onSelectAll?.()
         } else {
           const moved = roving.keydown(event, el)
           if (moved?.shift)
@@ -192,8 +250,7 @@ export const board = definePrimitive({
       attrs: (state) => ({ 'aria-multiselectable': state.single ? undefined : 'true' }),
       on: {
         pointerdown: (event, { el, api }) => {
-          if (event.target === el && event.pointerType !== 'touch')
-            api.lasso.pointerdown(event, el!)
+          if (event.target === el && event.pointerType !== 'touch') api.lasso.pointerdown(event, el)
         },
         click: (event, { el, api }) => {
           if (event.target === el && !event.shiftKey) api.clear(event)
@@ -210,9 +267,9 @@ export const board = definePrimitive({
       press: { none: 'A click also says which keys were held.' },
       props: { value: 'string' },
       attrs: (state, part) => ({
-        'aria-selected': String(state.value.includes(part.key)),
+        'aria-selected': String(isIn(state.value, part.key)),
         tabindex: part.api.roving.tabIndex(state, part),
-        'data-selected': state.value.includes(part.key) ? '' : undefined,
+        'data-selected': isIn(state.value, part.key) ? '' : undefined,
         'data-selecting': state.value.length > 0 ? '' : undefined,
         'data-carried': state.carried.includes(part.key) ? '' : undefined,
       }),

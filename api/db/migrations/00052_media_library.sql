@@ -6,9 +6,9 @@
 CREATE TABLE image_folder (
   id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   parent_id bigint REFERENCES image_folder,       -- null: at the top
-  name      text NOT NULL CHECK (name <> ''),
-  CONSTRAINT image_folder_name_key UNIQUE NULLS NOT DISTINCT (parent_id, name)
+  name      text NOT NULL CHECK (name <> '')
 );
+CREATE UNIQUE INDEX image_folder_name_key ON image_folder (parent_id, lower(name)) NULLS NOT DISTINCT;
 
 ALTER TABLE image
   ADD COLUMN name       text NOT NULL DEFAULT '',

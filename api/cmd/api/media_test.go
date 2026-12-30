@@ -156,7 +156,7 @@ func TestImageFolders(t *testing.T) {
 	middle := b.addFolder("B", fmt.Sprint(top))
 	low := b.addFolder("C", fmt.Sprint(middle))
 	path := func(id int64) string { return fmt.Sprintf("/v1/image-folders/%d", id) }
-	b.says(409, "POST", "/v1/image-folders", `{"name":"A"}`, "Ở đây đã có thư mục tên này")
+	b.says(409, "POST", "/v1/image-folders", `{"name":"a"}`, "Ở đây đã có thư mục tên này")
 	b.want(422, "POST", "/v1/image-folders", `{"name":" "}`)
 	b.says(409, "POST", "/v1/image-folders", `{"name":"X","parentId":999}`, "không còn nữa")
 	b.says(422, "PATCH", path(top), fmt.Sprintf(`{"parentId":%d}`, low), "vào chính nó")

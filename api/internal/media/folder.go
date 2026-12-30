@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -108,7 +109,7 @@ func removeFolder(ctx context.Context, tx pgx.Tx, id int64) error {
 		name := one.Name
 		for n := 2; ; n++ {
 			var taken bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM image_folder WHERE parent_id IS NOT DISTINCT FROM $1 AND name = $2 AND id <> $3)`, folder.ParentID, name, id).Scan(&taken); err != nil {
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM image_folder WHERE parent_id IS NOT DISTINCT FROM $1 AND lower(name) = lower($2) AND id <> $3)`, folder.ParentID, name, id).Scan(&taken); err != nil {
 				return err
 			}
 			if !taken {
@@ -117,7 +118,7 @@ func removeFolder(ctx context.Context, tx pgx.Tx, id int64) error {
 			name = fmt.Sprintf("%s (%d)", one.Name, n)
 		}
 		// The folder that goes may have that name itself.
-		if name == folder.Name {
+		if strings.EqualFold(name, folder.Name) {
 			if _, err := tx.Exec(ctx, `UPDATE image_folder SET name = name || ' ' || id WHERE id = $1`, id); err != nil {
 				return err
 			}

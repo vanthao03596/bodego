@@ -235,7 +235,7 @@ func (d *shop) pictures(ctx context.Context, id int64, p product) error {
 			if err != nil {
 				return err
 			}
-			if err := d.exec(ctx, `WITH i AS (INSERT INTO image (content_type, data, size, name, folder_id) VALUES ('image/png', $2, octet_length($2), $3, (SELECT id FROM image_folder)) RETURNING id)
+			if err := d.exec(ctx, `WITH i AS (INSERT INTO image (content_type, data, size, name, folder_id) VALUES ('image/png', $2::bytea, octet_length($2::bytea), $3, (SELECT id FROM image_folder)) RETURNING id)
 				INSERT INTO product_image (product_id, image_id, alt, position) SELECT $1, i.id, $3, $4 FROM i`,
 				id, data, alt, 2*i+j+1); err != nil {
 				return err

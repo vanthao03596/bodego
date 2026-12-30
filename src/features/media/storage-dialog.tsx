@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Dialog,
   DialogBackdrop,
@@ -6,67 +7,105 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@ui-sdk/react/dialog'
-import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
 
+import { Button } from '../../components/button'
+import { AlertIcon } from '../../components/icons'
 import { buttonLook } from '../../components/styles'
-import type { LibraryData } from './library'
+import { BusyLabel, Spinner } from '../../components/ui'
+import { counted } from '../../lib/format'
+import { m } from '../../lib/text'
+import { cn, errorMessage } from '../../lib/utils'
+import { storageQuery } from './api'
+import { ServerIcon } from './icons'
 import { formatSize } from './model'
-import type { Storage } from './model'
+import type { Folders, Storage } from './model'
 
-export const storageName: Record<Storage, string> = {
-  s3: 'S3',
-  local: 'ổ đĩa của server',
+const names: Record<Storage['store'], string> = {
+  database: m.media_store_database(),
+  local: m.media_store_local(),
+  s3: m.media_store_s3(),
+}
+const about: Record<Storage['store'], string> = {
+  database: m.media_store_database_about(),
+  local: m.media_store_local_about(),
+  s3: m.media_store_s3_about(),
 }
 
-const about: Record<Storage, [title: string, text: string]> = {
-  s3: [
-    'S3',
-    'Amazon S3 hoặc dịch vụ tương thích: Cloudflare R2, MinIO… Hợp khi có nhiều ảnh hoặc chạy nhiều server.',
-  ],
-  local: [
-    'Ổ đĩa của server',
-    'Ảnh nằm trong một thư mục trên chính server chạy cửa hàng. Không cần dịch vụ ngoài, nhớ sao lưu thư mục đó.',
-  ],
+/** In the corner of the library: where the images are, and whether something is wrong there. */
+export function StorageButton({ data, onClick }: { data: Folders; onClick: () => void }) {
+  const { data: storage } = useQuery(storageQuery)
+  const broken = storage && !storage.works
+  return (
+    <Button
+      variant="ghost"
+      className="h-auto w-full justify-start gap-2.5 px-2 py-1.5 text-left"
+      onClick={onClick}
+    >
+      {broken ? (
+        <AlertIcon className="size-4 shrink-0 text-danger" />
+      ) : (
+        <ServerIcon className="size-4 shrink-0" />
+      )}
+      <span className="grid min-w-0 text-xs font-normal">
+        <span className={cn('truncate', broken && 'text-danger')}>
+          {broken
+            ? m.media_storage_broken_short()
+            : storage
+              ? names[storage.store]
+              : m.media_storage()}
+        </span>
+        <span className="truncate text-muted-foreground tabular-nums">
+          {m.media_count_and_size({ count: counted(data.count), size: formatSize(data.size) })}
+        </span>
+      </span>
+    </Button>
+  )
 }
 
-export function StorageDialog({ data, onClose }: { data: LibraryData; onClose: () => void }) {
-  const size = data.files.reduce((sum, file) => sum + file.size, 0)
+/** Where the files are. The server's settings say so, and nothing of them can be changed here. */
+export function StorageDialog({ data, onClose }: { data: Folders; onClose: () => void }) {
+  const client = useQueryClient()
+  const { data: storage, error, isFetching } = useQuery(storageQuery)
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogBackdrop />
       <DialogContent container={document.body} className="max-w-lg sm:w-full">
-        <DialogTitle>Nơi lưu ảnh</DialogTitle>
+        <DialogTitle>{m.media_storage()}</DialogTitle>
         <DialogDescription>
-          {data.files.length} ảnh, {formatSize(size)}. Khi đổi nơi lưu, ảnh cũ tự chuyển sang và
-          liên kết của ảnh giữ nguyên.
+          {m.media_count_and_size({ count: counted(data.count), size: formatSize(data.size) })}
         </DialogDescription>
-        <RadioGroup
-          aria-label="Nơi lưu ảnh"
-          value={data.storage}
-          onValueChange={(next) => data.onStorageChange(next as Storage)}
-          className="grid gap-2"
-        >
-          {(['s3', 'local'] as const).map((value) => (
-            <label
-              key={value}
-              className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 text-sm has-data-checked:border-primary has-data-checked:bg-primary-subtle"
-            >
-              <Radio value={value} className="mt-0.5 shrink-0">
-                <RadioIndicator />
-              </Radio>
-              <span className="grid gap-0.5">
-                <span className="font-medium">{about[value][0]}</span>
-                <span className="text-muted-foreground">{about[value][1]}</span>
-              </span>
-            </label>
-          ))}
-        </RadioGroup>
-        <p className="text-sm text-muted-foreground">
-          Ở bản thật, người cài đặt server chọn nơi lưu và điền khóa S3 trong file cấu hình, nên
-          khóa không bao giờ hiện trên trang quản trị.
-        </p>
-        <div className="flex justify-end">
-          <DialogClose {...buttonLook({ variant: 'primary' })}>Xong</DialogClose>
+        {!storage && (error ? <p role="alert">{errorMessage(error)}</p> : <Spinner />)}
+        {storage && (
+          <div className="grid gap-3 text-sm">
+            <div className="flex items-start gap-3 rounded-md border border-border p-3">
+              <ServerIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <div className="grid min-w-0 gap-0.5">
+                <p className="font-medium">{names[storage.store]}</p>
+                {storage.where && <p className="font-mono text-xs break-all">{storage.where}</p>}
+                <p className="text-muted-foreground">{about[storage.store]}</p>
+              </div>
+            </div>
+            {!storage.works && (
+              <p role="alert" className="text-danger">
+                {m.media_storage_broken()}
+              </p>
+            )}
+            {storage.waiting > storage.stuck && (
+              <p>{m.media_storage_moving({ count: counted(storage.waiting - storage.stuck) })}</p>
+            )}
+            {storage.stuck > 0 && (
+              <p role="alert" className="text-danger">
+                {m.media_storage_stuck({ count: counted(storage.stuck) })}
+              </p>
+            )}
+            <p className="text-muted-foreground">{m.media_storage_change()}</p>
+          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button disabled={isFetching} onClick={() => client.invalidateQueries(storageQuery)}>
+            <BusyLabel busy={isFetching}>{m.media_storage_check()}</BusyLabel>
+          </Button>
+          <DialogClose {...buttonLook({ variant: 'primary' })}>{m.close()}</DialogClose>
         </div>
       </DialogContent>
     </Dialog>

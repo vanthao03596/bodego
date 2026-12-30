@@ -7,6 +7,7 @@ import type { ButtonStyleProps } from './styles'
 export {
   Menu,
   MenuContent,
+  MenuContextTrigger,
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
