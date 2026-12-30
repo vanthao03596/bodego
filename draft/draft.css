@@ -1,0 +1,13 @@
+@import '../src/styles.css';
+
+/* The draft's page never scrolls. */
+html {
+  scrollbar-gutter: auto !important;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
