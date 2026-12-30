@@ -207,8 +207,11 @@
 /* Tailwind takes the look off headings and lists; text that people write gets it back. */
 @layer components {
   .rich-text {
-    & > * + * {
-      margin-top: 0.625rem;
+    &,
+    li {
+      & > * + * {
+        margin-top: 0.625rem;
+      }
     }
     h2 {
       @apply text-lg font-semibold;
@@ -228,6 +231,15 @@
     }
     a {
       @apply text-link underline;
+    }
+    img {
+      @apply max-h-72 max-w-full rounded-md;
+      &.ProseMirror-selectednode {
+        @apply outline-2 outline-offset-2 outline-ring;
+      }
+    }
+    .ProseMirror-gapcursor::after {
+      border-color: currentColor;
     }
   }
 }

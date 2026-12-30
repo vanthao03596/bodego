@@ -66,7 +66,7 @@ import { ReplaceDialog } from './replace-dialog'
 import { StorageButton, StorageDialog } from './storage-dialog'
 import { ImageRow } from './tiles'
 import { UploadTray } from './upload-tray'
-import { addUploads } from './uploads'
+import { addUploads, withUploaded } from './uploads'
 import { PADDING, useRows, useShownPages, useShownRows } from './use-rows'
 import type { Rows } from './use-rows'
 import { MAX_ZIP, readImage } from './zip'
@@ -365,7 +365,7 @@ function Loaded({
           onUploaded: picking
             ? (image) => {
                 known.set(image.id, image)
-                onSelectedChange((ids) => (single ? [image.id] : [...new Set([...ids, image.id])]))
+                onSelectedChange((ids) => (single ? [image.id] : withUploaded(ids, image.id)))
               }
             : undefined,
         })

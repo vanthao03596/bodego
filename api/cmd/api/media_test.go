@@ -255,6 +255,67 @@ func TestReplaceImage(t *testing.T) {
 	b.says(200, "GET", "/v1/activity?subject=images", "", `"title":"Mặt trước"`)
 }
 
+func TestImagesInDescriptions(t *testing.T) {
+	b, visitor, p := openTranslated(t)
+	path := fmt.Sprintf("/v1/products/%d", p.ID)
+	english := path + "/translations/en"
+	front, label, spare := b.addImage("Front", 0, pictureOf(t, 30, 20)), b.addImage("Label", 0, pictureOf(t, 40, 40)), b.addImage("Spare", 0, pictureOf(t, 2, 2))
+	tag := func(id string) string { return `<img src="/images/` + id + `" alt="A &lt;b&gt;">` }
+	// describe saves a description, and returns what is left of it.
+	describe := func(path, field, html string) string {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{field: html})
+		var out map[string]any
+		b.want(200, "PATCH", path, string(body)).decode(t, &out)
+		return out[field].(string)
+	}
+
+	odd := `<img src="https://example.com/a.png" alt="x"><img src="/v1/me"><img src="/images/` + front.ID + `/../x"><img alt="y"><img src="data:image/png;base64,AA=="><a href="/images/x">z</a>`
+	want := "<p>Soft</p>" + tag(front.ID) + "z"
+	if got := describe(path, "description", strings.Replace("<p>Soft</p>"+tag(front.ID)+odd, "<img ", `<img onerror="x()" style="width:1px" `, 1)); got != want {
+		t.Errorf("saved %s\nwant  %s", got, want)
+	}
+	describe(english, "translatedDescription", "<p>Weich</p>"+tag(label.ID))
+	if one := b.image(front.ID); one.Uses != 1 || len(one.UsedBy) != 1 || one.UsedBy[0].Kind != "description" || one.UsedBy[0].Title != "Áo lụa" {
+		t.Errorf("shown at: %+v", one)
+	}
+	b.says(200, "POST", "/v1/images/delete", fmt.Sprintf(`{"ids":%s}`, idList(front.ID, label.ID, spare.ID)), `"count":1`)
+	b.says(409, "PATCH", path, fmt.Sprintf(`{"description":%q}`, `<img src="/images/`+spare.ID+`">`), "không còn nữa")
+
+	reads := func(language, want string) {
+		t.Helper()
+		var got struct{ Description string }
+		visitor.want(200, "GET", "/v1/store/products/tee", "", "Accept-Language", language).decode(t, &got)
+		if got.Description != want {
+			t.Errorf("in %s: %s\nwant %s", language, got.Description, want)
+		}
+	}
+	reads("vi", `<p>Soft</p><img loading="lazy" width="30" height="20" src="/images/`+front.ID+`" alt="A &lt;b&gt;">z`)
+	reads("en", `<p>Weich</p><img loading="lazy" width="40" height="40" src="/images/`+label.ID+`" alt="A &lt;b&gt;">`)
+
+	// Another one takes its place, which is no reason to look at the translation again.
+	var now mediaImage
+	b.want(200, "POST", "/v1/images/"+front.ID+"/replace", pictureOf(t, 50, 10), "Content-Type", "image/png").decode(t, &now)
+	reads("vi", `<p>Soft</p><img loading="lazy" width="50" height="10" src="/images/`+now.ID+`" alt="A &lt;b&gt;">z`)
+	b.says(200, "GET", english, "", `"descriptionOutdated":false`)
+	if now.Uses != 1 {
+		t.Errorf("after replacing: %+v", now)
+	}
+
+	// The same one in both stays until neither shows it.
+	describe(english, "translatedDescription", tag(now.ID)+tag(now.ID))
+	describe(path, "description", "<p>Soft</p>")
+	if one, other := b.image(now.ID), b.image(label.ID); one.Uses != 1 || other.Uses != 0 {
+		t.Errorf("only in English: %+v, %+v", one, other)
+	}
+	b.want(200, "PATCH", path, `{"title":"Áo"}`)
+	if one := b.image(now.ID); one.Uses != 1 {
+		t.Errorf("after another title: %+v", one)
+	}
+	describe(english, "translatedDescription", "")
+	b.says(200, "POST", "/v1/images/delete", fmt.Sprintf(`{"ids":%s}`, idList(now.ID, label.ID)), `"count":2`)
+}
+
 func TestImagePermissions(t *testing.T) {
 	app := newTestApp(t)
 	image := app.login(t, "alice").addImage("A", 0, pictureOf(t, 2, 2))

@@ -25,7 +25,8 @@ export type MediaImage = z.infer<typeof mediaImageSchema>
 export type Chosen = Pick<MediaImage, 'id' | 'name' | 'size' | 'uses'>
 
 const mediaUseSchema = z.object({
-  kind: z.enum(['product', 'logo', 'banner']),
+  /** `description`: the one of a product. */
+  kind: z.enum(['product', 'description', 'logo', 'banner']),
   /** Of the product. */
   id: z.number().int(),
   /** Of the product or the banner. */

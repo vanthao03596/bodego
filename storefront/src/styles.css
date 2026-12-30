@@ -281,7 +281,8 @@
 
 /* A product's description, which the shop writes in the admin panel. */
 @utility prose {
-  & > * + * {
+  & > * + *,
+  & li > * + * {
     margin-top: 0.75rem;
   }
   & ul {
@@ -298,6 +299,11 @@
   }
   & :is(h2, h3) {
     font-weight: 500;
+  }
+  & img {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--ui-radius);
   }
 }
 
