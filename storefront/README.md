@@ -67,6 +67,9 @@ the shipping zones.
 - Under a mouse, the photo of a card makes way for the second one that staff chose for the variants of that
   color. Without colors it's the product's second photo, unless that is of some variants only. It's loaded
   when the mouse first gets there, so phones never do.
+- A product's page shows the photos of the chosen color, in the order that staff chose, and then the ones that
+  belong to no variant, such as a size chart (`photosOf` in `src/lib/variants.ts`). For a color without photos
+  it shows them all, and says so.
 - Customers can compare up to three products at `/so-sanh?sp=ao-thun~ao-polo`. What they chose is kept in
   their browser (`src/lib/use-compared.ts`), and the address has it too, so it can be shared.
 - What only one page uses is in that route's `-components` folder.

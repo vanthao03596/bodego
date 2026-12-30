@@ -8,7 +8,10 @@ import {
   choose,
   findVariant,
   firstChoices,
+  hasSeveralPhotos,
+  lacksPhotos,
   photoOf,
+  photosOf,
 } from './variants'
 
 const swatch = (name: string) => ({ name, label: name, hex: null, hex2: null })
@@ -18,7 +21,7 @@ const variant = (id: number, optionValues: Array<string>, available: number) => 
   available,
   price: 100,
   compareAtPrice: null,
-  imageId: `photo-${optionValues[0]}`,
+  imageIds: [`photo-${optionValues[0]}`],
 })
 
 const shirt: Pick<Product, 'options' | 'variants'> = {
@@ -75,6 +78,39 @@ test('a size that is sold out in the new color is no longer chosen', () => {
 test('shows the photo of the color before a size is chosen', () => {
   expect(photoOf(shirt, ['Đỏ', undefined])).toBe('photo-Đỏ')
   expect(photoOf(shirt, [undefined, undefined])).toBeNull()
+})
+
+test('shows the photos of the chosen color, and those that are of none', () => {
+  const [red, , beige, large] = shirt.variants
+  const pictured = (...lists: Array<Array<string>>) => ({
+    options: shirt.options,
+    images: ['red', 'sizes', 'beige', 'back', 'long'].map((id) => ({ id, alt: '' })),
+    variants: [red, beige, large].map((one, index) => ({ ...one, imageIds: lists[index] })),
+  })
+  const ids = (product: ReturnType<typeof pictured>, ...choices: Array<string | undefined>) =>
+    photosOf(product, choices).map(({ id }) => id)
+
+  const all = pictured(['red'], ['back', 'beige'], ['long'])
+  expect(ids(all, 'Đỏ', undefined)).toEqual(['red', 'sizes'])
+  // Staff chose the order. A size with its own photo only puts that first.
+  expect(ids(all, 'Be', undefined)).toEqual(['back', 'beige', 'long', 'sizes'])
+  expect(ids(all, 'Be', 'L')).toEqual(['long', 'sizes', 'beige', 'back'])
+  expect(ids(all, undefined, undefined)).toHaveLength(5)
+
+  // Nothing to tell the colors apart by.
+  expect(ids(pictured([], [], []), 'Be', undefined)).toHaveLength(5)
+  expect(lacksPhotos(pictured([], [], []), ['Be', undefined])).toBe(false)
+  // Another color is better than nothing, as long as the page says so.
+  expect(ids(pictured(['red'], [], []), 'Be', undefined)).toHaveLength(5)
+  expect(lacksPhotos(pictured(['red'], [], []), ['Be', undefined])).toBe(true)
+  expect(lacksPhotos(pictured(['red'], [], []), ['Đỏ', undefined])).toBe(false)
+})
+
+test('one photo for each color is nothing to go through', () => {
+  const images = ['photo-Đỏ', 'photo-Be'].map((id) => ({ id, alt: '' }))
+  expect(hasSeveralPhotos({ ...shirt, images })).toBe(false)
+  expect(hasSeveralPhotos({ ...shirt, images: [...images, { id: 'sizes', alt: '' }] })).toBe(true)
+  expect(hasSeveralPhotos({ options: [], variants: [variant(9, [], 1)], images })).toBe(true)
 })
 
 test('a product without options has one variant', () => {

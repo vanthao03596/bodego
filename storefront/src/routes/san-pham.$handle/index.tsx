@@ -25,7 +25,15 @@ import { publicPath } from '../../lib/addresses'
 import { pageHead } from '../../lib/head'
 import type { Product, Shop } from '../../lib/shop'
 import { useDates, useMoney, useShop } from '../../lib/use-shop'
-import { canBuy, choose, findVariant, firstChoices, photoOf } from '../../lib/variants'
+import {
+  canBuy,
+  choose,
+  findVariant,
+  firstChoices,
+  hasSeveralPhotos,
+  lacksPhotos,
+  photosOf,
+} from '../../lib/variants'
 import { m } from '../../paraglide/messages'
 import { getProduct } from '../../shop/products.functions'
 import { Gallery } from './-components/gallery'
@@ -78,6 +86,11 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
 
   const variant = findVariant(product, choices)
   const missing = product.options.findIndex((_, index) => choices[index] === undefined)
+  const inColor = product.options
+    .flatMap(({ display, values }, index) =>
+      display === 'color' ? values.filter(({ name }) => name === choices[index]) : [],
+    )
+    .at(0)?.label
   // Everything is gone, or every size of the chosen color is.
   const soldOut = !canBuy(product, choices)
   const prices = product.variants.map((one) => one.price)
@@ -141,8 +154,9 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
         <div className="md:shell md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] md:items-start md:gap-10">
           <Gallery
             title={product.title}
-            images={product.images}
-            active={photoOf(product, choices)}
+            images={photosOf(product, choices)}
+            several={hasSeveralPhotos(product)}
+            note={inColor && lacksPhotos(product, choices) && m.card_no_photo({ color: inColor })}
           />
           <div className="shell flex flex-col gap-6 pt-5 md:sticky md:top-24 md:px-0 md:pt-0">
             <div>

@@ -86,12 +86,68 @@ export const findVariant = ({ variants }: Choosable, choices: Choices) =>
   variants.find((variant) => variant.optionValues.every((own, index) => own === choices[index]))
 
 /** The photo of what is chosen so far. */
-export const photoOf = ({ variants }: Choosable, choices: Choices) =>
-  variants.find(
-    (variant) =>
-      variant.imageId &&
-      choices.some((choice) => choice !== undefined) &&
-      variant.optionValues.every(
-        (own, index) => choices[index] === undefined || choices[index] === own,
-      ),
-  )?.imageId ?? null
+export const photoOf = (product: Choosable, choices: Choices) =>
+  chosenPhotos(product, choices).at(0) ?? null
+
+const chosenPhotos = ({ variants }: Choosable, choices: Choices) =>
+  choices.some((choice) => choice !== undefined)
+    ? variants
+        .filter(({ optionValues }) =>
+          optionValues.every((own, i) => choices[i] === undefined || choices[i] === own),
+        )
+        .flatMap(({ imageIds }) => imageIds)
+    : []
+
+type Pictured = Pick<Product, 'images' | 'options' | 'variants'>
+
+/** Another value of it looks different. Another size doesn't. */
+const isLook = ({ display }: Product['options'][number]) =>
+  display === 'color' || display === 'image'
+
+/** Only the color that is chosen, without the size. */
+const lookOf = ({ options }: Pictured, choices: Choices): Choices =>
+  choices.map((choice, index) => (isLook(options[index]) ? choice : undefined))
+
+/** Whether other colors have photos and the chosen one doesn't. */
+export const lacksPhotos = (product: Pictured, choices: Choices) => {
+  const look = lookOf(product, choices)
+  return (
+    look.some((choice) => choice !== undefined) &&
+    chosenPhotos(product, look).length === 0 &&
+    product.variants.some(({ imageIds }) => imageIds.length > 0)
+  )
+}
+
+/**
+ * The photos to look at: of what is chosen first, and none that are only of another color. The ones
+ * that belong to no variant, such as a size chart, are for every color. A color without photos has
+ * the ones of the others.
+ */
+export function photosOf(product: Pictured, choices: Choices) {
+  const { images, variants } = product
+  if (lacksPhotos(product, choices)) return images
+  const look = lookOf(product, choices)
+  const own = new Set(chosenPhotos(product, look))
+  const others = new Set(
+    look.some((choice) => choice !== undefined) ? variants.flatMap(({ imageIds }) => imageIds) : [],
+  )
+  const first = [...new Set(chosenPhotos(product, choices))]
+  return [
+    ...first.flatMap((id) => images.filter((image) => image.id === id)),
+    ...images.filter(({ id }) => !first.includes(id) && (own.has(id) || !others.has(id))),
+  ]
+}
+
+/** Whether any color has several photos to go through. */
+export function hasSeveralPhotos(product: Pictured) {
+  const looks = product.options.flatMap((option, index) =>
+    isLook(option)
+      ? option.values.map(({ name }) =>
+          product.options.map((_, i) => (i === index ? name : undefined)),
+        )
+      : [],
+  )
+  return looks.length === 0
+    ? product.images.length > 1
+    : looks.some((choices) => photosOf(product, choices).length > 1)
+}

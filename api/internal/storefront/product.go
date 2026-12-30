@@ -119,12 +119,12 @@ type Option struct {
 
 // Variant is one combination of option values.
 type Variant struct {
-	ID             int64      `json:"id"`
-	OptionValues   []string   `json:"optionValues" nullable:"false" doc:"Their names, in the order of options."`
-	Price          int64      `json:"price"`
-	CompareAtPrice *int64     `json:"compareAtPrice"`
-	ImageID        *uuid.UUID `json:"imageId"`
-	Available      int64      `json:"available" doc:"The most one order can have, up to 10. 0 when sold out."`
+	ID             int64       `json:"id"`
+	OptionValues   []string    `json:"optionValues" nullable:"false" doc:"Their names, in the order of options."`
+	Price          int64       `json:"price"`
+	CompareAtPrice *int64      `json:"compareAtPrice"`
+	ImageIDs       []uuid.UUID `json:"imageIds" nullable:"false" doc:"Of the product's images, the ones of this variant."`
+	Available      int64       `json:"available" doc:"The most one order can have, up to 10. 0 when sold out."`
 }
 
 // SpecGroup is a part of the table of specs.
@@ -410,10 +410,10 @@ func (s *service) product(ctx context.Context, handle string) (Product, error) {
 		     FROM product_option_value x LEFT JOIN color k ON o.display = 'color' AND color_key(k.name) = color_key(x.name) WHERE x.option_id = o.id)) ORDER BY o.position, o.id), '[]')
 		   FROM product_option o WHERE o.product_id = p.id) AS options,
 		  (SELECT json_agg(json_build_object('id', v.id, 'price', v.price, 'compareAtPrice', CASE WHEN v.compare_at_price > v.price THEN v.compare_at_price END,
-		     'imageId', v.image_id, 'available', least(v.available, @most), 'optionValues', (
+		     'imageIds', v.image_ids, 'available', least(v.available, @most), 'optionValues', (
 		       SELECT coalesce(json_agg(x.name ORDER BY o.position, o.id), '[]') FROM variant_option_value y JOIN product_option o ON o.id = y.option_id
 		       JOIN product_option_value x ON x.id = y.option_value_id WHERE y.variant_id = v.id)) ORDER BY v.position, v.id)
-		   FROM (SELECT v.id, v.position, v.compare_at_price, v.image_id, variant_price(v.id, 1, @currency, @channel, NULL) AS price, `+available+` AS available
+		   FROM (SELECT v.id, v.position, v.compare_at_price, v.image_ids, variant_price(v.id, 1, @currency, @channel, NULL) AS price, `+available+` AS available
 		         FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE v.product_id = p.id) v WHERE v.price IS NOT NULL) AS variants,
 		  `+specGroups+` AS specs
 		FROM product p LEFT JOIN `+categories+` c ON c.id = p.category_id

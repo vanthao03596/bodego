@@ -265,6 +265,10 @@ func TestStorefrontColors(t *testing.T) {
 	if got := visitor.want(200, "GET", "/v1/store/products?q=cap", "").body; !strings.Contains(got, want) {
 		t.Errorf("in a list: %s", got)
 	}
+	want = `"imageIds":["` + black + `","` + back + `"]`
+	if got := visitor.want(200, "GET", "/v1/store/products/cap", "").body; strings.Count(got, want) != 1 || strings.Count(got, `"imageIds":[]`) != 3 {
+		t.Errorf("on its page: %s", got)
+	}
 
 	// Without colors it's the next one that isn't of some variants only.
 	staff.want(201, "POST", "/v1/products", fmt.Sprintf(`{"title":"Scarf","handle":"scarf","status":"active","images":[{"id":"%s"},{"id":"%s"},{"id":"%s"},{"id":"%s"}],"options":[{"name":"Size","values":["S","L"]}],"variants":[
