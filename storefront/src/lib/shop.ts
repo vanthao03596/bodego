@@ -82,6 +82,9 @@ const card = z.object({
   colorOption: z.object({ label: z.string(), display: z.enum(['color', 'image']) }).nullable(),
   colors: z.array(color),
   soldOut: z.boolean(),
+  /** How many there are, for the skeleton of its page. */
+  photos: z.number(),
+  options: z.number(),
 })
 export type Card = z.infer<typeof card>
 

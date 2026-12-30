@@ -52,6 +52,7 @@
   "tax_included": "Đã gồm {name}",
   "total": "Tổng cộng",
   "layout_skip": "Tới nội dung chính",
+  "layout_loading": "Đang tải trang…",
   "layout_offer": "Ưu đãi",
   "layout_free_from": "Miễn phí ship cho đơn từ {amount}",
   "layout_categories": "Danh mục",

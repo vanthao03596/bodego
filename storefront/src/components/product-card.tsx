@@ -6,6 +6,7 @@ import { optionValue, percentOff } from '../lib/format'
 import type { Card, Color, Swatch } from '../lib/shop'
 import { useMoney } from '../lib/use-shop'
 import { m } from '../paraglide/messages'
+import { Bar } from './bar'
 import { CardCompare } from './compare'
 import { ChangingPhoto, Photo } from './photo'
 import { QuickAddButton, QuickAddStrip, stripTitle, useQuickAdd } from './quick-add'
@@ -97,7 +98,7 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
       >
         <div
           ref={box}
-          className="relative aspect-4/5 overflow-hidden rounded-md bg-tile transition-[scale] duration-150 ease-out motion-safe:group-has-[h3_a:active]/card:scale-[0.985]"
+          className={`${look.photo} relative overflow-hidden transition-[scale] duration-150 ease-out motion-safe:group-has-[h3_a:active]/card:scale-[0.985]`}
         >
           <ChangingPhoto
             id={photo}
@@ -132,19 +133,20 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
             </span>
           )}
         </div>
-        <div className="mt-3 flex flex-col gap-1">
-          <h3 className="line-clamp-3 text-[0.9375rem] leading-snug">
+        <div className={look.texts}>
+          <h3 className={`${look.title} line-clamp-3`}>
             {/* All of the card leads to the product, except for its buttons. */}
             <Link
               to="/san-pham/$handle"
               params={{ handle: product.handle }}
               search={{ mau: color === obvious ? undefined : color?.name }}
+              state={{ product }}
               className="after:absolute after:inset-0 after:rounded-md hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-(--ui-ring)"
             >
               {product.title}
             </Link>
           </h3>
-          <p className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem]">
+          <p className={`${look.price} flex flex-wrap items-baseline gap-x-2`}>
             <span className={`font-medium whitespace-nowrap ${before ? 'text-reduced' : ''}`}>
               {product.ranges && <span className="font-normal">{m.from()} </span>}
               {formatMoney(price)}
@@ -186,6 +188,39 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
         </p>
       </div>
       <CardCompare product={product} />
+    </div>
+  )
+}
+
+/** Shared with the place that is kept for a card. */
+const look = {
+  photo: 'aspect-4/5 rounded-md bg-tile',
+  texts: 'mt-3 flex flex-col gap-1',
+  title: 'text-[0.9375rem] leading-snug',
+  price: 'text-[0.9375rem]',
+}
+
+/** Keeps the place of a card whose product is on its way. Most have a line of colors. */
+export function CardSkeleton() {
+  return (
+    <div inert className="flex min-w-0 flex-col gap-2">
+      <div className="grid grid-cols-1">
+        <div className={look.photo} />
+        <div className={look.texts}>
+          <p className={look.title}>
+            <Bar className="w-4/5" />
+          </p>
+          <p className={look.price}>
+            <Bar className="w-2/5" />
+          </p>
+        </div>
+        <div className="flex h-11 items-center gap-[1.125rem]">
+          {Array.from({ length: 3 }, (_, index) => (
+            <Bar key={index} className="size-[1.375rem] rounded-full" />
+          ))}
+        </div>
+      </div>
+      <CardCompare product={{ handle: '', title: '', imageId: null }} />
     </div>
   )
 }

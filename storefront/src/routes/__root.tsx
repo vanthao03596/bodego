@@ -1,10 +1,4 @@
-import {
-  HeadContent,
-  Outlet,
-  Scripts,
-  createRootRoute,
-  useRouterState,
-} from '@tanstack/react-router'
+import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import { CartDrawer } from '../components/cart-drawer'
@@ -12,6 +6,7 @@ import { CartProvider } from '../components/cart-provider'
 import { CompareBar } from '../components/compare'
 import { Footer } from '../components/footer'
 import { Header } from '../components/header'
+import { useNextPage } from '../components/next-page'
 import { shopLanguage } from '../lib/language'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
@@ -70,8 +65,9 @@ function Document({ children }: { children: ReactNode }) {
 
 function Layout() {
   const { shop, site, cart } = Route.useLoaderData()
+  const { path, skeleton } = useNextPage()
   // While ordering, nothing else asks for attention.
-  const ordering = useRouterState({ select: (state) => state.location.pathname === '/dat-hang' })
+  const ordering = path === '/dat-hang'
   return (
     <CartProvider initial={cart}>
       <div className="flex min-h-dvh flex-col">
@@ -83,9 +79,16 @@ function Layout() {
         </a>
         {!ordering && <Header shop={shop} site={site} />}
         <div id="noi-dung" className="flex flex-1 flex-col">
-          <Outlet />
+          {/* Underneath, the page before stays as it was, for who goes back. */}
+          <div className={skeleton ? 'hidden' : 'contents'}>
+            <Outlet />
+          </div>
+          {skeleton}
+          <p role="status" className="sr-only">
+            {skeleton && m.layout_loading()}
+          </p>
         </div>
-        <CompareBar />
+        <CompareBar path={path} />
         {!ordering && <Footer site={site} />}
       </div>
       <CartDrawer />

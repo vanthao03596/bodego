@@ -275,7 +275,7 @@ func TestStorefrontColors(t *testing.T) {
 		{"optionValues":["S"],"price":1,"tracked":false,"oversell":false,"requiresShipping":true,"taxable":true},
 		{"optionValues":["L"],"price":1,"tracked":false,"oversell":false,"requiresShipping":true,"taxable":true,"imageIds":["%s"]}]}`, front, black, label, back, black))
 	staff.want(200, "POST", "/v1/channels/1/publish-all", "")
-	want = `"imageId":"` + front + `","nextImageId":"` + label + `","imageAlt":"","colorOption":null,"colors":[]`
+	want = `"imageId":"` + front + `","nextImageId":"` + label + `","imageAlt":"","colorOption":null,"colors":[],"soldOut":false,"photos":4,"options":1`
 	if got := visitor.want(200, "GET", "/v1/store/products?q=scarf", "").body; !strings.Contains(got, want) {
 		t.Errorf("without colors: %s", got)
 	}

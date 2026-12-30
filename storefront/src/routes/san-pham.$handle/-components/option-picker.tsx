@@ -20,13 +20,16 @@ import type { Choices } from '../../../lib/variants'
 import { m } from '../../../paraglide/messages'
 
 interface OptionPickerProps {
-  product: Product
+  product: Pick<Product, 'options' | 'variants'>
   choices: Choices
   index: number
   /** Beside the name of the option, where it moves nothing when it appears. */
   note?: ReactNode
   onPick: (value: string) => void
 }
+
+/** Values in words, such as sizes. */
+export const textValues = 'grid text-columns gap-2 text-base [--least:3.5rem] [--room:2rem]'
 
 /** Chooses one value, shown the way staff set it up: buttons, colors, photos or a list. */
 export function OptionPicker({ product, choices, index, note, onPick }: OptionPickerProps) {
@@ -100,7 +103,7 @@ export function OptionPicker({ product, choices, index, note, onPick }: OptionPi
             ? '-ml-1.5 flex-row flex-wrap gap-0'
             : isImage
               ? 'flex-row flex-wrap gap-2'
-              : 'grid text-columns gap-2 text-base [--least:3.5rem] [--room:2rem]'
+              : textValues
         }
         // A single size isn't as wide as the page.
         style={
