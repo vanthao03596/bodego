@@ -129,7 +129,8 @@ export const productSchema = z.object({
       optionValues: z.array(z.string()),
       price: money,
       compareAtPrice: money.nullable(),
-      imageId,
+      /** Of the product's images, the ones of this variant. */
+      imageIds: z.array(z.string()),
       available: z.number(),
     }),
   ),
