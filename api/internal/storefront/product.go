@@ -61,6 +61,13 @@ type Swatch struct {
 	Hex2  *string `json:"hex2" doc:"The other half of a two-colored one."`
 }
 
+// Color is one that a product comes in.
+type Color struct {
+	Swatch
+	ImageID *uuid.UUID `json:"imageId" doc:"Of the first variant in it that has one."`
+	SoldOut bool       `json:"soldOut"`
+}
+
 // Card is a product in a list.
 type Card struct {
 	ID             int64      `json:"id"`
@@ -71,7 +78,7 @@ type Card struct {
 	Ranges         bool       `json:"ranges" doc:"Whether other variants cost more."`
 	ImageID        *uuid.UUID `json:"imageId"`
 	ImageAlt       string     `json:"imageAlt"`
-	Colors         []Swatch   `json:"colors" nullable:"false"`
+	Colors         []Color    `json:"colors" nullable:"false" doc:"The values of its first option that is a color."`
 	SoldOut        bool       `json:"soldOut"`
 }
 
@@ -181,9 +188,6 @@ const available = `CASE WHEN i.tracked AND NOT v.oversell THEN
 // which takes far less work than looking them up for each product.
 const cards = `
 	SELECT p.id, p.handle, p.title, p.category_id, v.price, CASE WHEN v.compare_at > v.price THEN v.compare_at END AS compare_at_price, v.ranges, m.image_id, coalesce(m.alt, '') AS image_alt,
-	       (SELECT coalesce(json_agg(json_build_object('name', x.name, 'label', x.name, 'hex', k.hex, 'hex2', k.hex2) ORDER BY o.position, x.position, x.id), '[]')
-	        FROM product_option o JOIN product_option_value x ON x.option_id = o.id JOIN color k ON color_key(k.name) = color_key(x.name)
-	        WHERE o.product_id = p.id AND o.display = 'color') AS colors,
 	       v.sold_out, b.publish_at AS since,
 	       coalesce(n.sold, 0) AS sold
 	FROM product p
@@ -201,7 +205,16 @@ const cards = `
 	           WHERE o.cancelled_at IS NULL AND o.created_at > now() - interval '60 days' GROUP BY l.product_id) n ON n.product_id = p.id
 	WHERE p.status = 'active' AND v.price IS NOT NULL`
 
-const cardColumns = `id, handle, title, price, compare_at_price, ranges, image_id, image_alt, colors, sold_out`
+// cardColumns are what a Card needs of "card", which has the products of cards. The colors are only looked up here,
+// for the products that are shown.
+const cardColumns = `card.id, handle, title, price, compare_at_price, ranges, image_id, image_alt, sold_out,
+	(SELECT coalesce(json_agg(json_build_object('name', x.name, 'label', x.name, 'hex', k.hex, 'hex2', k.hex2, 'imageId', s.image_id, 'soldOut', s.available IS NOT TRUE) ORDER BY x.position, x.id), '[]')
+	 FROM (SELECT id FROM product_option WHERE product_id = card.id AND display = 'color' ORDER BY position, id LIMIT 1) o
+	 JOIN product_option_value x ON x.option_id = o.id
+	 LEFT JOIN color k ON color_key(k.name) = color_key(x.name)
+	 LEFT JOIN (SELECT y.option_value_id, (array_agg(v.image_id ORDER BY v.position, v.id) FILTER (WHERE v.image_id IS NOT NULL))[1] AS image_id, bool_or(coalesce(` + available + `, 1) > 0) AS available
+	            FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id JOIN variant_option_value y ON y.variant_id = v.id
+	            WHERE v.product_id = card.id GROUP BY y.option_value_id) s ON s.option_value_id = x.id) AS colors`
 
 var sorts = map[string]string{
 	"popular":    "sold_out, sold DESC, id",
@@ -406,7 +419,7 @@ func (s *service) product(ctx context.Context, handle string) (Product, error) {
 	out.Related, err = rest.Rows[Card](ctx, s.pool, `
 		SELECT `+cardColumns+` FROM (
 		  SELECT *, row_number() OVER (PARTITION BY category_id ORDER BY sold DESC, id) AS place FROM (`+cards+`) t
-		  WHERE NOT sold_out AND id <> @id AND category_id IS DISTINCT FROM (SELECT category_id FROM product WHERE id = @id)) t
+		  WHERE NOT sold_out AND id <> @id AND category_id IS DISTINCT FROM (SELECT category_id FROM product WHERE id = @id)) card
 		ORDER BY place, sold DESC, id LIMIT 4`, args)
 	if err != nil {
 		return out, err

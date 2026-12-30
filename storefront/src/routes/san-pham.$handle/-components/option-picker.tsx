@@ -11,6 +11,7 @@ import { useId } from 'react'
 
 import { Photo } from '../../../components/photo'
 import { Dot } from '../../../components/product-card'
+import { Strike } from '../../../components/strike'
 import { withinSentence } from '../../../lib/format'
 import type { Product } from '../../../lib/shop'
 import { canChoose, photoOf } from '../../../lib/variants'
@@ -139,11 +140,3 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
     </div>
   )
 }
-
-/** A line across what is sold out. */
-const Strike = ({ className }: { className: string }) => (
-  <span
-    aria-hidden="true"
-    className={`absolute bg-[linear-gradient(to_top_right,transparent_calc(50%-1px),var(--ui-input)_calc(50%-1px),var(--ui-input)_calc(50%+1px),transparent_calc(50%+1px))] ${className}`}
-  />
-)

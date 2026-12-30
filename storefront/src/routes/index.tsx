@@ -104,7 +104,7 @@ function Newest({ products }: { products: Listing['items'] }) {
         </ButtonLink>
       </div>
       {/* On a phone the next one looks around the corner. */}
-      <ul className="strip snap-x gap-3 md:mx-0 md:grid md:flex-[2.2] md:grid-cols-3 md:gap-4 md:px-0">
+      <ul className="strip snap-x gap-3 md:mx-0 md:grid md:flex-[2.2] md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0">
         {products.map((product) => (
           <li key={product.id} className="w-40 shrink-0 snap-start md:w-auto">
             <ProductCard product={product} />

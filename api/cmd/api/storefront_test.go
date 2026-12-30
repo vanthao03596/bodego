@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"image"
+	"image/png"
 	"strings"
 	"testing"
 	"time"
@@ -235,6 +238,32 @@ func TestStorefrontStockAndSales(t *testing.T) {
 	check("sold too long ago", "tee hat")
 	staff.app.exec(t, `UPDATE orders SET created_at = now(), cancelled_at = now() WHERE id = $1`, first.ID)
 	check("cancelled", "tee hat")
+}
+
+func TestStorefrontColors(t *testing.T) {
+	staff, visitor, _ := openWebsite(t)
+	var picture bytes.Buffer
+	if err := png.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	front, black := staff.upload(picture.String()), staff.upload(picture.String())
+	variant := func(size, color, rest string) string {
+		return fmt.Sprintf(`{"optionValues":[%q,%q,"Đỏ"],"price":1,"oversell":false,"requiresShipping":true,"taxable":true,%s}`, size, color, rest)
+	}
+	staff.want(201, "POST", "/v1/products", fmt.Sprintf(`{"title":"Cap","handle":"cap","status":"active","images":[{"id":"%s"},{"id":"%s"}],"variants":[%s],"options":[
+		{"name":"Size","values":["M","L"]},{"name":"Màu","display":"color","values":["Đen","Trắng","Của tôi"]},{"name":"Viền","display":"color","values":["Đỏ"]}]}`, front, black,
+		strings.Join([]string{
+			variant("M", "Đen", `"tracked":true`), variant("L", "Đen", `"tracked":false,"imageId":"`+black+`"`),
+			variant("M", "Trắng", `"tracked":true`), variant("M", "Của tôi", `"tracked":false`),
+		}, ",")))
+	staff.want(200, "POST", "/v1/channels/1/publish-all", "")
+	// Not the second option, but also a color that the shop has no swatch for.
+	want := `"colors":[{"name":"Đen","label":"Đen","hex":"#1a1a1a","hex2":null,"imageId":"` + black + `","soldOut":false},` +
+		`{"name":"Trắng","label":"Trắng","hex":"#ffffff","hex2":null,"imageId":null,"soldOut":true},` +
+		`{"name":"Của tôi","label":"Của tôi","hex":null,"hex2":null,"imageId":null,"soldOut":false}]`
+	if got := visitor.want(200, "GET", "/v1/store/products?q=cap", "").body; !strings.Contains(got, want) {
+		t.Errorf("in a list: %s", got)
+	}
 }
 
 func TestStorefrontOrder(t *testing.T) {

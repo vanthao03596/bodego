@@ -5,11 +5,14 @@ interface PhotoProps {
   alt: string
   /** The photo that people see first, which shouldn't wait for the others. */
   first?: boolean
+  /** Appears softly once it has arrived. */
+  fade?: boolean
 }
 
 /** A product photo that fills the box around it. Without one the box stays a plain tile. */
-export function Photo({ id, alt, first }: PhotoProps) {
+export function Photo({ id, alt, first, fade = false }: PhotoProps) {
   const [broken, setBroken] = useState<string>()
+  const [ready, setReady] = useState(!fade)
   if (!id || broken === id) return null
   return (
     <img
@@ -20,8 +23,28 @@ export function Photo({ id, alt, first }: PhotoProps) {
       loading={first ? 'eager' : 'lazy'}
       fetchPriority={first ? 'high' : 'auto'}
       decoding="async"
+      onLoad={() => setReady(true)}
       onError={() => setBroken(id)}
-      className="size-full object-cover"
+      className={`size-full object-cover transition-opacity duration-200 motion-reduce:transition-none ${ready ? '' : 'opacity-0'}`}
     />
   )
+}
+
+/**
+ * A photo that can change. The new one goes on top of the ones before it, so that nobody sees an
+ * empty tile while it is on its way.
+ */
+export function ChangingPhoto({ id, alt, first }: Omit<PhotoProps, 'fade'>) {
+  const [ids, setIds] = useState([id])
+  if (ids.at(-1) !== id) setIds([...ids.filter((one) => one !== id), id])
+  return ids.map((one) => (
+    <div key={one} className="absolute inset-0">
+      <Photo
+        id={one}
+        alt={one === id ? alt : ''}
+        first={first || ids.length > 1}
+        fade={ids.length > 1}
+      />
+    </div>
+  ))
 }

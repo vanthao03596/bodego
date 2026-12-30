@@ -25,7 +25,7 @@ import { publicPath } from '../../lib/addresses'
 import { pageHead } from '../../lib/head'
 import type { Product, Shop } from '../../lib/shop'
 import { useDates, useMoney, useShop } from '../../lib/use-shop'
-import { choose, findVariant, firstChoices, photoOf } from '../../lib/variants'
+import { canBuy, choose, findVariant, firstChoices, photoOf } from '../../lib/variants'
 import { m } from '../../paraglide/messages'
 import { getProduct } from '../../shop/products.functions'
 import { Gallery } from './-components/gallery'
@@ -33,8 +33,12 @@ import { OptionPicker } from './-components/option-picker'
 import { SpecTable } from './-components/spec-table'
 
 export const Route = createFileRoute('/san-pham/$handle/')({
-  // The variant to show, for links from the cart.
-  validateSearch: z.object({ v: z.number().int().optional().catch(undefined) }),
+  validateSearch: z.object({
+    /** The variant to show, for links from the cart. */
+    v: z.number().int().optional().catch(undefined),
+    /** The color to show, for links from a card. One that is called 501 arrives as a number. */
+    mau: z.coerce.string().max(200).optional().catch(undefined),
+  }),
   loader: ({ params }) => getProduct({ data: { handle: params.handle } }),
   head: ({ matches, loaderData: product, params }) => {
     const image = product?.images.at(0)
@@ -57,29 +61,25 @@ const plainText = (html: string) =>
 
 function ProductPage() {
   const product = Route.useLoaderData()
-  const { v } = Route.useSearch()
+  const { v, mau } = Route.useSearch()
   // Another product, or another variant from the cart, starts the choices over.
-  return <Details key={`${product.id}-${v}`} product={product} asked={v} />
+  return <Details key={`${product.id}-${v}-${mau}`} product={product} asked={v} color={mau} />
 }
 
-function Details({ product, asked }: { product: Product; asked?: number }) {
+function Details({ product, asked, color }: { product: Product; asked?: number; color?: string }) {
   const { shop, site } = useShop()
   const { arrival } = useDates()
   const { formatMoney, formatFee, formatDelivery } = useMoney()
   const { add, setOpen } = useCart()
   const router = useRouter()
-  const [choices, setChoices] = useState(() => firstChoices(product, asked))
+  const [choices, setChoices] = useState(() => firstChoices(product, asked, color))
   const [problem, setProblem] = useState<string>()
   const options = useRef<HTMLDivElement>(null)
 
   const variant = findVariant(product, choices)
   const missing = product.options.findIndex((_, index) => choices[index] === undefined)
   // Everything is gone, or every size of the chosen color is.
-  const soldOut = product.variants.every(
-    (one) =>
-      one.available === 0 ||
-      choices.some((choice, index) => choice !== undefined && choice !== one.optionValues[index]),
-  )
+  const soldOut = !canBuy(product, choices)
   const prices = product.variants.map((one) => one.price)
   const price = variant?.price ?? Math.min(...prices)
   const before = variant

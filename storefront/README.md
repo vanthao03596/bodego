@@ -58,6 +58,12 @@ the shipping zones.
   bank account: the page changes when staff record the payment.
 - For cards and wallets the customer goes to the payment provider's page, right after ordering or later
   from the page of the order (`-components/pay-online.tsx`), and comes back to that.
+- A card in a list shows the colors of the product's first option that is a color, each with the photo of its
+  first variant that has one. A color changes the photo and asks for the size at the foot of it, one option
+  after the other, and the last answer goes into the cart (`components/quick-add.tsx`). The plus asks the same
+  where there are no colors, and adds a product that comes in one variant only. The sizes and their stock are
+  asked for with the first tap. A list that is filtered by a color opens its cards on it, and
+  `/san-pham/ao-thun?mau=Đen` opens the product's page on one.
 - Customers can compare up to three products at `/so-sanh?sp=ao-thun~ao-polo`. What they chose is kept in
   their browser (`src/lib/use-compared.ts`), and the address has it too, so it can be shared.
 - What only one page uses is in that route's `-components` folder.

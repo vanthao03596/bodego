@@ -30,7 +30,9 @@ func translateCards(names *translation.Names, list []Card) {
 	for i := range list {
 		card := &list[i]
 		names.Product(card.ID, &card.Title)
-		translateSwatches(names, "option", card.Colors)
+		for j := range card.Colors {
+			names.Word("option", &card.Colors[j].Label)
+		}
 		card.ImageAlt = "" // The website says the title instead.
 	}
 }
