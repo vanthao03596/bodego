@@ -203,6 +203,11 @@ export function UseList({ uses, total }: { uses: ReadonlyArray<MediaUse>; total:
               <ProductsIcon className="mt-0.5 size-4 shrink-0" />
               {use.kind === 'product' ? use.title : m.media_description_of({ title: use.title })}
             </Link>
+          ) : use.kind === 'page' ? (
+            <Link to="/website/pages/$pageId" params={{ pageId: use.id }} className={look}>
+              <GlobeIcon className="mt-0.5 size-4 shrink-0" />
+              {m.media_page_of_website({ title: use.title })}
+            </Link>
           ) : (
             <Link to="/website" className={look}>
               <GlobeIcon className="mt-0.5 size-4 shrink-0" />

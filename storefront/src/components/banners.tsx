@@ -31,7 +31,7 @@ interface BannersProps extends Paging {
 }
 
 /**
- * A block of banners on the home page. Customers swipe or click through several: they never
+ * A block of banners. Customers swipe or click through several: they never
  * move by themselves, so nobody loses what they are reading.
  */
 export function Banners({ banners, first, ...paging }: BannersProps) {
@@ -169,6 +169,8 @@ export function linkOf({ link, slug }: Pick<Banner, 'link' | 'slug'>) {
       return linkOptions({ to: '/bo-suu-tap/$handle', params: { handle: slug } })
     case 'product':
       return linkOptions({ to: '/san-pham/$handle', params: { handle: slug } })
+    case 'page':
+      return linkOptions({ to: '/trang/$handle', params: { handle: slug } })
     case 'none':
       return undefined
   }

@@ -1,11 +1,11 @@
-// Package design manages what the shop's website looks like: its logo, colors and fonts, and the blocks of its home page.
+// Package design manages what the shop's website looks like: its logo, colors and fonts, the blocks of its home page,
+// and pages of the shop's own.
 package design
 
 import (
 	"context"
 	"math"
 	"net/http"
-	"reflect"
 	"strconv"
 	"time"
 	"uuid"
@@ -116,42 +116,34 @@ type service struct {
 	webURL string
 }
 
-// live is what customers see.
-func live(ctx context.Context, db rest.DB) (Look, error) {
-	return rest.Row[Look](ctx, db, `SELECT logo_image_id, brand_color, ground_color, fonts, `+blocks+` AS blocks FROM website_setting WHERE id = $1`, only)
+// look is what the website looks like, with its home page.
+var look = document[Look]{
+	table: "website_setting",
+	live: func(ctx context.Context, db rest.DB, id int64) (Look, error) {
+		return rest.Row[Look](ctx, db, `SELECT logo_image_id, brand_color, ground_color, fonts, `+blocksWhere("w.page_id IS NULL")+` AS blocks FROM website_setting WHERE id = $1`, id)
+	},
+	store: func(ctx context.Context, tx pgx.Tx, id int64, next Look) error {
+		if _, err := tx.Exec(ctx, `UPDATE website_setting SET logo_image_id = $2, brand_color = $3, ground_color = $4, fonts = $5 WHERE id = $1`,
+			id, next.LogoImageID, next.BrandColor, next.GroundColor, next.Fonts); err != nil {
+			return err
+		}
+		return saveBlocks(ctx, tx, nil, next.Blocks)
+	},
+	parts: func(l *Look) parts { return parts{&l.Blocks, []**uuid.UUID{&l.LogoImageID}} },
 }
 
-func (s *service) read(ctx context.Context, db rest.DB, id int64) (out Settings, err error) {
-	out.WebURL = s.webURL
-	var draft *Look
-	var at *time.Time
-	var by string
-	if err := db.QueryRow(ctx, `SELECT draft, draft_at, draft_by FROM website_setting WHERE id = $1`, id).Scan(&draft, &at, &by); err != nil {
-		return out, err
-	}
-	if draft == nil {
-		out.Look, err = live(ctx, db)
-		return out, err
-	}
-	out.Look, out.Draft = *draft, &Draft{*at, by}
-	return out, renew(ctx, db, &out.Look)
+func (s *service) read(ctx context.Context, db rest.DB, id int64) (Settings, error) {
+	now, draft, err := look.read(ctx, db, id)
+	return Settings{now, draft, s.webURL}, err
 }
 
-// change is what staff go on from, with their changes. Nobody else can save meanwhile.
-func (s *service) change(ctx context.Context, tx pgx.Tx, in Fields) (Look, error) {
-	if err := activity.Unchanged(ctx, tx, "website_setting", only, in.Seen, s.read); err != nil {
-		return Look{}, err
-	}
-	now, err := s.read(ctx, tx, only)
-	if err != nil {
-		return Look{}, err
-	}
-	return now.with(in)
+func change(ctx context.Context, tx pgx.Tx, in Fields) (Look, error) {
+	return look.change(ctx, tx, only, in.Seen, func(now Look) (Look, error) { return now.with(in) })
 }
 
 // publish shows the draft with the changes to customers, and keeps what they saw until then.
-func (s *service) publish(ctx context.Context, tx pgx.Tx, in Fields) error {
-	next, err := s.change(ctx, tx, in)
+func publish(ctx context.Context, tx pgx.Tx, in Fields) error {
+	next, err := change(ctx, tx, in)
 	if err != nil {
 		return err
 	}
@@ -161,28 +153,24 @@ func (s *service) publish(ctx context.Context, tx pgx.Tx, in Fields) error {
 	if tooClose(next.BrandColor, next.GroundColor) {
 		return rest.Invalid("brandColor", msg.BrandColorTooClose())
 	}
-	before, err := live(ctx, tx)
+	before, after, err := look.publish(ctx, tx, only, next)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE website_setting SET logo_image_id = $2, brand_color = $3, ground_color = $4, fonts = $5 WHERE id = $1`,
-		only, next.LogoImageID, next.BrandColor, next.GroundColor, next.Fonts); err != nil {
-		return err
-	}
-	if err := saveBlocks(ctx, tx, next.Blocks); err != nil {
-		return err
-	}
-	if err := dropDraft(ctx, tx); err != nil {
-		return err
-	}
-	after, err := live(ctx, tx)
-	if err != nil || reflect.DeepEqual(before, after) {
-		return err
-	}
-	if err := keepVersion(ctx, tx, before); err != nil {
-		return err
-	}
 	return activity.Changed(ctx, tx, "website-settings", only, before, after)
+}
+
+func saveDraft(ctx context.Context, tx pgx.Tx, in Fields) error {
+	next, err := change(ctx, tx, in)
+	if err != nil {
+		return err
+	}
+	return look.saveDraft(ctx, tx, only, next)
+}
+
+// Discard is which draft to throw away. Exported, for Huma to look into it.
+type Discard struct {
+	SavedAt time.Time `query:"savedAt" required:"true" doc:"Of the draft that was open. A newer one stays, and the answer is a 409."`
 }
 
 // Register adds the routes for what the website looks like. Its images are in the library: see package media. webURL
@@ -198,18 +186,16 @@ func Register(api huma.API, pool *pgxpool.Pool, webURL string) {
 	rest.Handle(api, http.MethodGet, "/v1/website-settings", "Get what the website looks like, or the draft of that", func(ctx context.Context, _ *struct{}) (*rest.Output[Settings], error) {
 		return rest.Reply(s.read(ctx, pool, only))
 	}, auth.Everyone)
-	rest.Handle(api, http.MethodPatch, "/v1/website-settings", "Change what customers see, together with what is in the draft", save(s.publish), edit)
-	rest.Handle(api, http.MethodPatch, "/v1/website-draft", "Change the draft of what the website looks like", save(s.saveDraft), edit)
-	type discard struct {
-		SavedAt time.Time `query:"savedAt" required:"true" doc:"Of the draft that was open. A newer one stays, and the answer is a 409."`
-	}
-	rest.Handle(api, http.MethodDelete, "/v1/website-draft", "Throw the draft away", func(ctx context.Context, in *discard) (*struct{}, error) {
-		return nil, s.discard(ctx, in.SavedAt)
+	rest.Handle(api, http.MethodPatch, "/v1/website-settings", "Change what customers see, together with what is in the draft", save(publish), edit)
+	rest.Handle(api, http.MethodPatch, "/v1/website-draft", "Change the draft of what the website looks like", save(saveDraft), edit)
+	rest.Handle(api, http.MethodDelete, "/v1/website-draft", "Throw the draft away", func(ctx context.Context, in *Discard) (*struct{}, error) {
+		return nil, look.discard(ctx, pool, only, in.SavedAt)
 	}, edit)
 	rest.Handle(api, http.MethodGet, "/v1/website-versions", "List what the website looked like before, the newest first", func(ctx context.Context, _ *struct{}) (*rest.Output[[]Version], error) {
-		return rest.Reply(versions(ctx, pool))
+		return rest.Reply(look.versions(ctx, pool, only))
 	}, auth.Everyone)
 	rest.Handle(api, http.MethodGet, "/v1/website-versions/{id}", "Get what the website looked like", func(ctx context.Context, in *versionID) (*rest.Output[Look], error) {
-		return rest.Reply(version(ctx, pool, in.ID))
+		return rest.Reply(look.version(ctx, pool, only, in.ID))
 	}, auth.Everyone)
+	s.registerPages(api)
 }

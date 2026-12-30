@@ -19,7 +19,7 @@ export function WebsiteBar({
   children,
 }: {
   back: ReactNode
-  title: string
+  title: ReactNode
   status: string
   /** None on a phone, which only shows its own width. */
   device: Device | undefined

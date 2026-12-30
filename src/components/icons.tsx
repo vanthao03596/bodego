@@ -39,6 +39,12 @@ export const ChevronLeftIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const ChevronDownIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M6 9l6 6 6-6" />
+  </Icon>
+)
+
 export const ChevronRightIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M9 18l6-6-6-6" />
@@ -280,6 +286,12 @@ export const ReturnsIcon = (props: IconProps) => (
 export const WebsiteIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM3 9.5h18M7 13h5M7 16h3M16 13h1.5v3H16z" />
+  </Icon>
+)
+
+export const PagesIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M6 3h8l4 4v13a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1zM14 3v4h4M8.500 12h7M8.500 16h5" />
   </Icon>
 )
 

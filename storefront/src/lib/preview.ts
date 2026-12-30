@@ -10,6 +10,7 @@ const id = z.number().int()
 export const toPreviewSchema = z.object({
   from: z.literal('panel'),
   look: lookSchema.extend({ logo: z.uuid().nullable() }),
+  title: z.string().nullable().default(null),
   blocks: z.array(blockSchema.omit({ shelf: true })),
   chosen: id.nullable(),
   over: id.nullable(),

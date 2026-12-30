@@ -3,12 +3,12 @@ import { useState } from 'react'
 
 import { ColorField } from '../../../components/color-field'
 import { ErrorText } from '../../../components/form-fields'
-import type { WebsiteEditor } from '../../../features/website/editor'
 import { fontPairs, fontTokens, luminance, tooClose } from '../../../features/website/look'
 import type { FontPair } from '../../../features/website/look'
 import { LIGHT_ENOUGH, fontPairLabels, palettes } from '../../../features/website/model'
-import type { WebsiteForm } from '../../../features/website/model'
+import type { WebsiteLook } from '../../../features/website/model'
 import { m } from '../../../lib/text'
+import type { DetailsProps } from './website-editor'
 import { WebsiteImageField } from './website-image'
 
 const OWN = 'own'
@@ -17,16 +17,11 @@ const tile =
 
 /** The logo, colors and fonts of the whole website, not only of its home page. */
 export function LookSettings({
-  look,
+  page: look,
   onChange,
   onUploading,
   readOnly,
-}: {
-  look: Omit<WebsiteForm, 'blocks'>
-  onChange: WebsiteEditor['setLook']
-  onUploading: (uploading: boolean) => void
-  readOnly: boolean
-}) {
+}: DetailsProps<WebsiteLook>) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 p-4">
       <WebsiteImageField
@@ -40,7 +35,7 @@ export function LookSettings({
         background={look.groundColor}
         className="h-24 w-full"
       />
-      <Colors look={look} onChange={onChange} readOnly={readOnly} />
+      <Colors page={look} onChange={onChange} readOnly={readOnly} />
       <section className="grid gap-2.5">
         <h2 className="text-sm font-semibold">{m.website_fonts()}</h2>
         <RadioGroup<FontPair>
@@ -78,10 +73,10 @@ export function LookSettings({
 
 /** Ready pairs of colors, or two of the shop's own. The website mixes the others from them. */
 function Colors({
-  look,
+  page: look,
   onChange,
   readOnly,
-}: Pick<Parameters<typeof LookSettings>[0], 'look' | 'onChange' | 'readOnly'>) {
+}: Pick<DetailsProps<WebsiteLook>, 'page' | 'onChange' | 'readOnly'>) {
   const { brandColor, groundColor } = look
   const ready = palettes.findIndex(
     (palette) => palette.brandColor === brandColor && palette.groundColor === groundColor,

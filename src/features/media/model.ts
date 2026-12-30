@@ -26,10 +26,10 @@ export type Chosen = Pick<MediaImage, 'id' | 'name' | 'size' | 'uses'>
 
 const mediaUseSchema = z.object({
   /** `description`: the one of a product. */
-  kind: z.enum(['product', 'description', 'logo', 'banner', 'block', 'draft']),
-  /** Of the product. */
+  kind: z.enum(['product', 'description', 'logo', 'banner', 'block', 'draft', 'page']),
+  /** Of the product, or of the page of the shop's own. */
   id: z.number().int(),
-  /** Of the product, the banner or the block. */
+  /** Of the product, the page, the banner or the block. */
   title: z.string(),
 })
 export type MediaUse = z.infer<typeof mediaUseSchema>

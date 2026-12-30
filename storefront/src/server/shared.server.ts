@@ -10,7 +10,7 @@ import { api } from './api.server'
 const keepFor = 10_000
 /**
  * At most this many answers of at most this many characters: 50 MB, and usually far less. The home
- * page can be longer, because there's one for every language, and everybody opens it.
+ * page and the shop's own can be longer, because there are only so many, and everybody opens them.
  */
 const keepMost = 500
 const keepLength = 50_000
@@ -21,6 +21,7 @@ type PublicPath =
   | '/home'
   | '/panel'
   | '/address-form'
+  | `/pages/${string}`
   | `/products/${string}`
   | `/products?${string}`
 
@@ -49,7 +50,8 @@ async function ask(key: string, path: PublicPath, schema: z.ZodType) {
   const until = performance.now() + keepFor
   try {
     const text = JSON.stringify(await api(path, schema))
-    if (text.length <= keepLength || path === '/home') keep(key, text, until)
+    const isOwn = path === '/home' || path.startsWith('/pages/')
+    if (text.length <= keepLength || isOwn) keep(key, text, until)
     return text
   } finally {
     underway.delete(key)

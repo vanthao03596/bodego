@@ -2,7 +2,7 @@ import { Link, linkOptions } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 
 import { categoriesOf, collectionOf, isEmpty } from '../lib/home'
-import type { Block, Card, Place, Shelf } from '../lib/shop'
+import type { Block, Card, Page, Place, Shelf } from '../lib/shop'
 import { useMoney, useShop } from '../lib/use-shop'
 import { m } from '../paraglide/messages'
 import { Banners, panel } from './banners'
@@ -16,19 +16,41 @@ import { PictureWords, Words } from './words'
 
 export const homeLook = 'flex flex-col gap-9 pb-10 md:gap-14 md:pb-14'
 
-/** The blocks that staff put together. Until their products have arrived, there are bars in their place. */
 export function Home({ blocks }: { blocks: Array<Block> }) {
-  const { shop, site } = useShop()
   return (
     <main className={homeLook}>
-      <h1 className="sr-only">{site.name}</h1>
-      {blocks
-        .filter((block) => !isEmpty(block, shop))
-        .map((block, index) => (
-          <HomeBlock key={block.id} block={block} first={index === 0} />
-        ))}
+      <h1 className="sr-only">{useShop().site.name}</h1>
+      <Blocks blocks={blocks} />
     </main>
   )
+}
+
+/** A page of the shop's own. */
+export function OwnPage({ page: { title, showTitle, blocks } }: { page: Page }) {
+  return (
+    <main className={homeLook}>
+      {showTitle ? <PageTitle>{title}</PageTitle> : <h1 className="sr-only">{title}</h1>}
+      <Blocks blocks={blocks} below={showTitle} />
+    </main>
+  )
+}
+
+export function PageTitle({ children }: { children: string }) {
+  return (
+    <h1 className="shell -mb-3 pt-5 text-[2.125rem] text-balance md:-mb-5 md:pt-8 md:text-[clamp(2.75rem,4.2vw,3.5rem)]">
+      {children}
+    </h1>
+  )
+}
+
+/** What staff put together. Until their products have arrived, there are bars in their place. */
+function Blocks({ blocks, below }: { blocks: Array<Block>; below?: boolean }) {
+  const { shop } = useShop()
+  return blocks
+    .filter((block) => !isEmpty(block, shop))
+    .map((block, index) => (
+      <HomeBlock key={block.id} block={block} first={index === 0} below={below} />
+    ))
 }
 
 interface HomeBlockProps {
@@ -36,6 +58,8 @@ interface HomeBlockProps {
   block: Block
   /** At the top, so its photos shouldn't wait. */
   first: boolean
+  /** The title of the page is above it. */
+  below?: boolean
   /** Of its banners, for who wants to go through them from outside. */
   paging?: Paging
 }
@@ -44,7 +68,7 @@ export function HomeBlock(props: HomeBlockProps) {
   const { type, look } = props.block
   const isPanel =
     type === 'banner' || type === 'collection' || (type === 'products' && look === 'band')
-  if (!props.first || isPanel) return <Content {...props} />
+  if (!props.first || props.below || isPanel) return <Content {...props} />
   // The header leaves no room for it, as it's right above a panel otherwise.
   return (
     <div className="pt-6 md:pt-8">

@@ -33,6 +33,7 @@ const pairs = [
   ['/so-sanh?sp=ao-thun~ao-polo', '/compare?products=ao-thun~ao-polo'],
   ['/tra-cuu-don?ma=1142#top', '/track-order?number=1142#top'],
   ['/chinh-sach/doi-tra', '/policies/returns'],
+  ['/trang/giao-hang', '/pages/giao-hang'],
   ['/images/1?size=thumb', '/images/1?size=thumb'],
 ]
 

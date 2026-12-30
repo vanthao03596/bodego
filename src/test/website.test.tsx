@@ -2,50 +2,16 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { WebsiteInput, WebsiteSettings } from '../features/website/model'
+import type { ContentInput, WebsiteLook, WebsiteSettings } from '../features/website/model'
 import type { FromPreview, ToPreview } from '../features/website/preview'
 import { button, choose, fakeApi, openApp, page, problem, staff } from './app'
 import { stored } from './media'
+import { banner, block } from './website'
 
 // jsdom can't decode or draw images.
 vi.mock('../lib/resize-image', () => ({ resizeImage: async (file: Blob) => file }))
 
-type Block = WebsiteSettings['blocks'][number]
-type Banner = Block['banners'][number]
-const banner: Banner = {
-  id: 4,
-  visible: true,
-  layout: 'split',
-  imageId: 'old-image',
-  phoneImageId: null,
-  title: 'Linen cho ngày nắng',
-  body: '',
-  button: '',
-  link: 'category',
-  linkId: 2,
-  linkTitle: 'Áo',
-}
-const block = (id: number, type: Block['type'], changes: Partial<Block> = {}): Block => ({
-  id,
-  type,
-  visible: true,
-  collectionId: null,
-  collectionTitle: '',
-  title: '',
-  source: 'popular',
-  look: 'grid',
-  count: 8,
-  categories: [],
-  banners: [],
-  imageId: null,
-  side: 'left',
-  body: '',
-  button: '',
-  link: 'none',
-  linkId: null,
-  linkTitle: '',
-  ...changes,
-})
+type WebsiteInput = ContentInput<WebsiteLook>
 const settings: WebsiteSettings = {
   logoImageId: null,
   brandColor: '#2b3a63',
@@ -95,6 +61,7 @@ beforeEach(() => {
   api.on['GET /v1/collections'] = () =>
     page([{ id: 9, title: 'Đồ linen', handle: 'do-linen', productCount: 3, conditionCount: 0 }])
   api.on['GET /v1/products'] = () => page([])
+  api.on['GET /v1/website-pages'] = () => page([])
 })
 const saved = () => api.sent('PATCH').at(-1) as WebsiteInput & { seen: WebsiteSettings }
 const rows = () =>
@@ -350,7 +317,7 @@ describe('The home page', () => {
 
   it('is shown by the website itself, which says what was clicked', async () => {
     await openApp('/website')
-    const frame = await screen.findByTitle<HTMLIFrameElement>('Trang chủ, xem trước')
+    const frame = await screen.findByTitle<HTMLIFrameElement>('Trang bán hàng, xem trước')
     expect(frame.src).toBe('https://shop.example/xem-truoc')
     const website = frame.contentWindow as Window
     const heard = vi.spyOn(website, 'postMessage').mockImplementation(() => {})

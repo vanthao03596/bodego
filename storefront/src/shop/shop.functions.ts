@@ -1,6 +1,8 @@
 import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
 
-import { addressFormSchema, homeSchema, panelSchema, shopSchema } from '../lib/shop'
+import { addressFormSchema, homeSchema, pageSchema, panelSchema, shopSchema } from '../lib/shop'
+import { orNotFound } from '../server/api.server'
 import { readSite } from '../server/env.server'
 import { shared } from '../server/shared.server'
 
@@ -10,6 +12,13 @@ export const getShop = createServerFn().handler(async () => {
 })
 
 export const getHome = createServerFn().handler(() => shared('/home', homeSchema))
+
+/** One of the shop's own. Its handle is another one if it was asked for by an old address. */
+export const getPage = createServerFn()
+  .validator(z.object({ handle: z.string().min(1).max(200) }))
+  .handler(({ data }) =>
+    orNotFound(shared(`/pages/${encodeURIComponent(data.handle)}`, pageSchema)),
+  )
 
 /** Where staff edit the home page, as an origin: the only page that may show it in a frame. */
 export const getPanel = createServerFn().handler(async () => {

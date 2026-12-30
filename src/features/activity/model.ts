@@ -75,6 +75,7 @@ const subjects = {
   'regional-settings': m.noun_country_and_dates,
   'return-settings': m.noun_return_settings,
   'website-settings': m.noun_website_settings,
+  'website-pages': m.noun_website_page,
   suppliers: m.noun_supplier,
   'purchase-orders': m.noun_purchase_order,
   // Only exported: they have a history of their own.
@@ -294,6 +295,8 @@ const fieldLabels: Record<string, string> = {
   'website-settings.look': m.website_products_look(),
   'website-settings.count': m.website_products_count(),
   'website-settings.categories': m.categories(),
+  showTitle: m.website_show_title(),
+  inFooter: m.website_page_in_footer(),
   visible: m.website_visible(),
   layout: m.website_layout(),
   phoneImageId: m.website_phone_image(),
@@ -365,9 +368,9 @@ function valueText(entry: Entry, field: string, value: ActivityChange['from']) {
   return labels?.[value] ?? value
 }
 
-/** A block of the home page without a title goes by its kind. */
+/** A block without a title goes by its kind. */
 const itemName = ({ subject }: Entry, item: string) =>
-  (subject === 'website-settings' && (blockTypeLabels as Record<string, string>)[item]) || item
+  (subject.startsWith('website-') && (blockTypeLabels as Record<string, string>)[item]) || item
 
 /** One line for a change: "Giá (Đỏ / M): 100.000 ₫ → 120.000 ₫". */
 export function changeText(entry: Entry, { field, kind, from, to, ...change }: ActivityChange) {
