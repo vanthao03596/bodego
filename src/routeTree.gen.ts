@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
+import { Route as SignedInRouteImport } from './routes/signed-in'
 import { Route as AppActivityRouteRouteImport } from './routes/_app/activity/route'
 import { Route as AppBankTransfersRouteRouteImport } from './routes/_app/bank-transfers/route'
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
@@ -116,6 +117,11 @@ const LoginRoute = LoginRouteImport.update({
 const LogoutRoute = LogoutRouteImport.update({
   id: '/logout',
   path: '/logout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignedInRoute = SignedInRouteImport.update({
+  id: '/signed-in',
+  path: '/signed-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppActivityRouteRoute = AppActivityRouteRouteImport.update({
@@ -552,6 +558,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/signed-in': typeof SignedInRoute
   '/activity': typeof AppActivityRouteRouteWithChildren
   '/bank-transfers': typeof AppBankTransfersRouteRouteWithChildren
   '/collections': typeof AppCollectionsRouteRouteWithChildren
@@ -642,6 +649,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/signed-in': typeof SignedInRoute
   '/dashboard': typeof AppDashboardRouteRoute
   '/categories': typeof AppCategoriesRoute
   '/channels': typeof AppChannelsRoute
@@ -718,6 +726,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/signed-in': typeof SignedInRoute
   '/_app/activity': typeof AppActivityRouteRouteWithChildren
   '/_app/bank-transfers': typeof AppBankTransfersRouteRouteWithChildren
   '/_app/collections': typeof AppCollectionsRouteRouteWithChildren
@@ -810,6 +819,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/logout'
+    | '/signed-in'
     | '/activity'
     | '/bank-transfers'
     | '/collections'
@@ -900,6 +910,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/logout'
+    | '/signed-in'
     | '/dashboard'
     | '/categories'
     | '/channels'
@@ -975,6 +986,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/logout'
+    | '/signed-in'
     | '/_app/activity'
     | '/_app/bank-transfers'
     | '/_app/collections'
@@ -1067,6 +1079,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
+  SignedInRoute: typeof SignedInRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1097,6 +1110,13 @@ declare module '@tanstack/react-router' {
       path: '/logout'
       fullPath: '/logout'
       preLoaderRoute: typeof LogoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signed-in': {
+      id: '/signed-in'
+      path: '/signed-in'
+      fullPath: '/signed-in'
+      preLoaderRoute: typeof SignedInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/activity': {
@@ -2032,6 +2052,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
+  SignedInRoute: SignedInRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

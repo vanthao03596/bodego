@@ -1,9 +1,9 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 import { ApiError } from '../api/errors'
 import { http } from '../api/http'
 import type { Permission } from './permissions'
-import { SESSION_KEY, allows, session, sessionUserSchema } from './session'
+import { SESSION_KEY, SIGNED_OUT, allows, session, sessionUserSchema } from './session'
 import type { Needs } from './session'
 import { m, readIn, startIn } from '../text'
 import type { Language } from '../text'
@@ -22,7 +22,7 @@ async function fetchUser() {
     session.set(await http.get('/me', sessionUserSchema, { public: true }))
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error
-    session.set(null)
+    session.end()
   }
 }
 
@@ -48,7 +48,7 @@ export const auth = {
       throw new ApiError(m.couldnt_reach_server_so_youre(), 0)
     }
     if (!response.ok) throw new ApiError(m.couldnt_sign_out(), response.status)
-    session.set(null)
+    session.set(null, SIGNED_OUT)
   },
   /** Their own language, on every device. The page loads again in it. */
   async speak(language: Language) {
@@ -56,7 +56,10 @@ export const auth = {
     await readIn(language)
   },
   /** The API said the session is over. */
-  expire: () => session.set(null),
+  expire: () => session.end(),
+  hasExpired: session.hasEnded,
+  /** Leaves the unsaved work that an ended session has kept on the page. */
+  giveUp: () => session.set(null),
   /** Their role may have changed: the API refused something that the panel offered. */
   refresh: () => void fetchUser().catch(() => {}),
   subscribe: session.subscribe,
@@ -69,12 +72,25 @@ export type Auth = typeof auth
 // when the whole storage was cleared.
 window.addEventListener('storage', (event) => {
   if (event.key !== SESSION_KEY && event.key !== null) return
+  if (event.newValue === SIGNED_OUT) {
+    session.set(null, SIGNED_OUT)
+    return
+  }
   // If this fails, the next request finds out.
   fetchUser().catch(() => {})
 })
 
 export function useSessionUser() {
   return useSyncExternalStore(session.subscribe, auth.getUser)
+}
+
+export function useSessionExpired() {
+  return useSyncExternalStore(session.subscribe, auth.hasExpired)
+}
+
+/** While `unsaved`, the page stays when the session ends, and asks to sign in again beside it. */
+export function useKeptWork(unsaved: boolean) {
+  useEffect(() => (unsaved ? session.hold() : undefined), [unsaved])
 }
 
 /** Tells what the signed-in person may do. The API checks it again. */

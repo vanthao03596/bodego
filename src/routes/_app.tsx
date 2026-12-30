@@ -11,6 +11,7 @@ import {
 import { useEffect, useState } from 'react'
 
 import { CloseIcon, MenuIcon } from '../components/icons'
+import { SessionEnded } from '../components/session-ended'
 import { buttonLook } from '../components/styles'
 import { appConfig } from '../config/app'
 import { AccountMenu } from './_app/-components/account-menu'
@@ -26,7 +27,7 @@ import { firstView } from '../features/media/model'
 import { UploadTray } from '../features/media/upload-tray'
 import { clearUploads } from '../features/media/uploads'
 import { regionQuery } from '../features/regional/api'
-import { useSessionUser } from '../lib/auth/auth'
+import { useSessionExpired, useSessionUser } from '../lib/auth/auth'
 import type { SessionUser } from '../lib/auth/session'
 import { listSettingsQuery } from '../lib/list-settings'
 import { startWithRegion } from '../lib/region'
@@ -58,12 +59,18 @@ export const Route = createFileRoute('/_app')({
 
 function AppLayout() {
   const user = useSessionUser()
+  const expired = useSessionExpired()
 
   // Signed out: the guard above is already on its way to the login page.
   if (!user) return null
   // The key starts the pages over when someone else signs in from another tab,
   // so nothing the previous user loaded or typed carries over.
-  return <AppShell key={user.id} user={user} />
+  return (
+    <>
+      <AppShell key={user.id} user={user} />
+      {expired && <SessionEnded name={user.name} />}
+    </>
+  )
 }
 
 function AppShell({ user }: { user: SessionUser }) {

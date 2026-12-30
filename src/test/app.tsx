@@ -307,7 +307,7 @@ export function changeSessionInAnotherTab(
   user: SessionUser | null,
 ) {
   api.signedIn = user
-  if (user) localStorage.setItem(SESSION_KEY, String(user.id))
-  else localStorage.removeItem(SESSION_KEY)
-  window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEY }))
+  const newValue = user ? String(user.id) : 'signed-out'
+  localStorage.setItem(SESSION_KEY, newValue)
+  window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEY, newValue }))
 }

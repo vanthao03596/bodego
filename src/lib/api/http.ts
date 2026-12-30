@@ -68,8 +68,8 @@ function toApiError(data: unknown, status: number) {
     const field = /^body\.(\w+)/.exec(location)?.[1]
     if (field) fieldErrors[field] ??= message
   }
-  // The API's own checks come with one general message for all fields.
-  const general = detail === 'validation failed' ? undefined : detail
+  // The API's own checks come with one general message for all fields, and its 401 is for programs.
+  const general = detail === 'validation failed' || status === 401 ? undefined : detail
   const [first] = Object.entries(fieldErrors)
   return new ApiError(
     general ??

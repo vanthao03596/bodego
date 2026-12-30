@@ -821,6 +821,9 @@
   "users_invited": "Đã mời",
   "users_turned_off": "Đã tắt",
 
+  "session_ended": "Phiên đăng nhập đã hết",
+  "session_ended_unsaved": "Những gì bạn chưa lưu vẫn còn trên trang này. Đăng nhập lại bằng tài khoản {name} ở tab mới, rồi quay lại đây để lưu.",
+  "session_ended_sign_in": "Đăng nhập lại",
   "your_session_has_ended": "Phiên đăng nhập đã hết. Hãy đăng nhập lại.",
   "you_dont_have_permission": "Bạn không có quyền làm việc này.",
   "not_found": "Không tìm thấy.",
@@ -2276,6 +2279,9 @@
   "login_sign_in_with_your_work": "Đăng nhập bằng tài khoản công việc.",
   "login_signing_in": "Đang đăng nhập",
   "login_continue_signing_in": "Tiếp tục đăng nhập",
+  "signed_in": "Bạn đã đăng nhập lại",
+  "signed_in_go_back": "Đóng tab này và quay lại trang bạn đang sửa để lưu.",
+  "signed_in_home": "Mở trang chủ ở đây",
 
   "products_option_1": "Phân loại 1",
   "products_option_2": "Phân loại 2",

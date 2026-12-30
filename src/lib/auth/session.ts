@@ -35,24 +35,49 @@ export const allows = (user: SessionUser | null, needs: Needs) =>
 
 /** Holds the id of the signed-in user, only to tell other tabs that it changed. */
 export const SESSION_KEY = `${storagePrefix}.user`
+/** It holds this after someone signed out themselves, which leaves nothing on screen anywhere. */
+export const SIGNED_OUT = 'signed-out'
 
 let current: SessionUser | null = null
+let ended = false
+/** How many parts of the page have something that isn't saved. */
+let held = 0
 const listeners = new Set<() => void>()
+
+/** Tells the other tabs, and everything that listens in this one. */
+function tell(id: string | null) {
+  try {
+    if (localStorage.getItem(SESSION_KEY) !== id) {
+      if (id) localStorage.setItem(SESSION_KEY, id)
+      else localStorage.removeItem(SESSION_KEY)
+    }
+  } catch {
+    // Without storage, other tabs find out at their next request.
+  }
+  listeners.forEach((listener) => listener())
+}
 
 export const session = {
   get: () => current,
-  set(next: SessionUser | null) {
+  set(next: SessionUser | null, told = next && String(next.id)) {
     current = next
-    try {
-      const id = next && String(next.id)
-      if (localStorage.getItem(SESSION_KEY) !== id) {
-        if (id) localStorage.setItem(SESSION_KEY, id)
-        else localStorage.removeItem(SESSION_KEY)
-      }
-    } catch {
-      // Without storage, other tabs find out at their next request.
+    ended = false
+    tell(told)
+  },
+  /** It's over. Whoever has unsaved work on the page keeps it there until they are signed in again. */
+  end() {
+    if (!current || held === 0) return session.set(null)
+    ended = true
+    tell(null)
+  },
+  hasEnded: () => ended,
+  /** Something isn't saved, until the function that it returns is called. */
+  hold() {
+    held++
+    return () => {
+      held--
+      if (ended && held === 0) session.set(null)
     }
-    listeners.forEach((listener) => listener())
   },
   subscribe: (listener: () => void) => {
     listeners.add(listener)

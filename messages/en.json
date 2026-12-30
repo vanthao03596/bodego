@@ -1036,6 +1036,9 @@
   "users_invited": "Invited",
   "users_turned_off": "Turned off",
 
+  "session_ended": "Your session has ended",
+  "session_ended_unsaved": "What you haven't saved is still on this page. Sign in again as {name} in a new tab, then come back here to save it.",
+  "session_ended_sign_in": "Sign in again",
   "your_session_has_ended": "Your session has ended. Please sign in again.",
   "you_dont_have_permission": "You don't have permission to do this.",
   "not_found": "Not found.",
@@ -3310,6 +3313,9 @@
   "login_sign_in_with_your_work": "Sign in with your work account.",
   "login_signing_in": "Signing in",
   "login_continue_signing_in": "Continue signing in",
+  "signed_in": "You're signed in again",
+  "signed_in_go_back": "Close this tab and go back to the page you were editing to save it.",
+  "signed_in_home": "Open the home page here",
 
   "products_option_1": "Option 1",
   "products_option_2": "Option 2",

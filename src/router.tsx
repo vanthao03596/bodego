@@ -92,17 +92,21 @@ router.subscribe('onBeforeLoad', ({ pathChanged }) => {
 // about the same user again changes nothing on screen.
 let userId: number | null | undefined
 let permissions: string | undefined
+let expired = false
 auth.subscribe(() => {
   const user = auth.getUser()
   const nextUserId = user?.id ?? null
   const before = permissions
   permissions = user?.permissions.toSorted().join()
+  const back = expired && !auth.hasExpired()
+  expired = auth.hasExpired()
   // The first time is a guard finding out who is signed in; nothing to undo yet.
   const first = userId === undefined
   if (first) userId = nextUserId
   if (nextUserId === userId) {
-    // With another role, the API hides or shows other parts of the same records.
-    if (!first && permissions !== before) void queryClient.invalidateQueries()
+    // With another role, the API hides or shows other parts of the same records. After an ended
+    // session, what was asked for in between is missing.
+    if (!first && (permissions !== before || back)) void queryClient.invalidateQueries()
     return
   }
   userId = nextUserId
