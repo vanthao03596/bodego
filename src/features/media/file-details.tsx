@@ -180,6 +180,14 @@ export function FileDetails({ image, folders, canEdit, onAct, plain = false }: F
   )
 }
 
+function websitePlace({ kind, title }: MediaUse) {
+  if (kind === 'logo') return m.media_logo_of_website()
+  if (kind === 'block') {
+    return title ? m.media_block_of_website({ title }) : m.media_block_without_title()
+  }
+  return title ? m.media_banner_of_website({ title }) : m.media_banner_without_title()
+}
+
 /** Each place once, with a link to it. */
 export function UseList({ uses, total }: { uses: ReadonlyArray<MediaUse>; total: number }) {
   // Nobody has to see the website twice, for a banner on a computer and on a phone.
@@ -187,21 +195,17 @@ export function UseList({ uses, total }: { uses: ReadonlyArray<MediaUse>; total:
   const look = 'flex items-start gap-2 text-link hover:underline'
   return (
     <ul className="-m-1 grid max-h-52 gap-1.5 overflow-y-auto p-1 text-sm">
-      {[...places].map(([key, { kind, id, title }]) => (
+      {[...places].map(([key, use]) => (
         <li key={key}>
-          {kind === 'product' || kind === 'description' ? (
-            <Link to="/products/$productId" params={{ productId: id }} className={look}>
+          {use.kind === 'product' || use.kind === 'description' ? (
+            <Link to="/products/$productId" params={{ productId: use.id }} className={look}>
               <ProductsIcon className="mt-0.5 size-4 shrink-0" />
-              {kind === 'product' ? title : m.media_description_of({ title })}
+              {use.kind === 'product' ? use.title : m.media_description_of({ title: use.title })}
             </Link>
           ) : (
             <Link to="/website" className={look}>
               <GlobeIcon className="mt-0.5 size-4 shrink-0" />
-              {kind === 'logo'
-                ? m.media_logo_of_website()
-                : title
-                  ? m.media_banner_of_website({ title })
-                  : m.media_banner_without_title()}
+              {websitePlace(use)}
             </Link>
           )}
         </li>

@@ -411,8 +411,11 @@
   "tax_category_is_wrong": "Một danh mục đã bị xóa hoặc có hai mức thuế. Tải lại trang rồi thử lại.",
   "ground_color_too_dark": "Chọn màu nền nhạt hơn để chữ trên nền dễ đọc.",
   "brand_color_too_close": "Chọn màu chính khác màu nền rõ hơn, để khách thấy được nút bấm.",
-  "choose_banner_link": "Chọn trang mà banner dẫn tới.",
+  "choose_link": "Chọn trang để dẫn tới.",
   "choose_block_collection": "Chọn bộ sưu tập cho khối sản phẩm.",
+  "choose_block_image": "Chọn ảnh cho khối.",
+  "enter_title_or_text": "Nhập tiêu đề hoặc nội dung.",
+  "chosen_is_gone": "Danh mục, bộ sưu tập hoặc sản phẩm vừa chọn không còn nữa. Chọn mục khác.",
 
   "country_not_supported": "Chưa dùng được cho nước này.",
   "currency_not_supported": "Chưa dùng được tiền tệ này.",

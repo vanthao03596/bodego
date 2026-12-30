@@ -31,6 +31,7 @@ import {
   blockTypeLabels,
   fontPairLabels,
   linkKindLabels,
+  pictureSideLabels,
   productLookLabels,
   productSourceLabels,
 } from '../website/model'
@@ -296,7 +297,8 @@ const fieldLabels: Record<string, string> = {
   visible: m.website_visible(),
   layout: m.website_layout(),
   phoneImageId: m.website_phone_image(),
-  body: m.description(),
+  side: m.website_side(),
+  body: m.website_body(),
   button: m.website_button(),
   link: m.website_link(),
   linkTitle: m.website_leads_to(),
@@ -326,6 +328,7 @@ const valueLabels: Record<string, Record<string, string>> = {
   link: linkKindLabels,
   source: productSourceLabels,
   look: productLookLabels,
+  side: pictureSideLabels,
 }
 
 /** Of subjects whose statuses have the same names as others. */

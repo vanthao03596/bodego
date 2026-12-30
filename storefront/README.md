@@ -110,10 +110,10 @@ language and goes into addresses and requests, and `label` is the one to show.
 
 ## Home page
 
-It's a list of blocks (`website_block` in the database): banners, a collection, categories, products
-and what the shop promises. `GET /v1/store/home` has all of them with their products in one answer, and
-`components/home.tsx` draws each. A block with nothing to show, such as a collection without products
-on sale, is left out.
+It's a list of blocks (`website_block` in the database): banners, a collection, categories, products,
+an image with texts, texts alone and what the shop promises. `GET /v1/store/home` has all of them with
+their products in one answer, and `components/home.tsx` draws each. A block with nothing to show, such
+as a collection without products on sale, is left out, and so is a kind that only a newer website has.
 
 Staff see the real page while they edit it: the panel shows `/xem-truoc` in a frame and sends it the
 whole page at every change (`postMessage`), before anything is saved. `../src/features/website/preview.ts`
@@ -126,7 +126,10 @@ To add a kind of block:
    and to `api/internal/storefront/home.go` if it needs more than what staff chose.
 2. Add it to `blockTypes` in `preview.ts`. The compiler then shows what is missing in the panel: its
    name, its picture, its settings and its line in the list.
-3. Draw it in `components/home.tsx`, and say in `src/lib/home.ts` when it's empty.
+3. Add it to `blockSchema` in `src/lib/shop.ts`, draw it in `components/home.tsx`, and say in
+   `src/lib/home.ts` when it's empty.
+4. If staff write texts in it, translate them: `words` in `api/internal/catalog/translation.go` and
+   `translateBlocks` in `api/internal/storefront/translate.go`.
 
 If it shows images, the media library has to know as well: see `api/README.md`.
 

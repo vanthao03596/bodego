@@ -36,16 +36,16 @@ type Delivery struct {
 
 // Look is what staff chose for the website.
 type Look struct {
-	Logo        *Logo  `json:"logo" doc:"Null: the website writes the shop's name."`
-	BrandColor  string `json:"brandColor" doc:"Of buttons, bars and links, such as #2b3a63."`
-	GroundColor string `json:"groundColor" doc:"Behind everything: a light one."`
-	Fonts       string `json:"fonts" enum:"modern,plain,classic,elegant,soft"`
+	Logo        *Picture `json:"logo" doc:"Null: the website writes the shop's name."`
+	BrandColor  string   `json:"brandColor" doc:"Of buttons, bars and links, such as #2b3a63."`
+	GroundColor string   `json:"groundColor" doc:"Behind everything: a light one."`
+	Fonts       string   `json:"fonts" enum:"modern,plain,classic,elegant,soft"`
 	// Only for a website from before the blocks, which fails without them until it is replaced.
 	Banners []Banner `json:"banners" db:"-" nullable:"false" deprecated:"true" doc:"Of the first block of banners. The blocks have all of them."`
 }
 
-// Logo is an image, at /images/{id}, with its size in pixels.
-type Logo struct {
+// Picture is an image, at /images/{id}, with its size in pixels.
+type Picture struct {
 	ID     uuid.UUID `json:"id"`
 	Width  *int      `json:"width"`
 	Height *int      `json:"height"`

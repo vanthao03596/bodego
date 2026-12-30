@@ -8,7 +8,15 @@ import type { Colors, FontPair } from './look'
 /** The website's page for this: `storefront/src/routes/xem-truoc.tsx`. */
 export const previewPath = '/xem-truoc'
 
-export const blockTypes = ['banner', 'collection', 'categories', 'products', 'promises'] as const
+export const blockTypes = [
+  'banner',
+  'collection',
+  'categories',
+  'products',
+  'picture',
+  'text',
+  'promises',
+] as const
 export type BlockType = (typeof blockTypes)[number]
 
 export type LinkKind = 'none' | 'all' | 'newest' | 'category' | 'collection' | 'product'
@@ -34,6 +42,13 @@ export interface PreviewBlock {
   source: 'popular' | 'newest' | 'collection'
   look: 'grid' | 'band'
   count: number
+  /** Of a picture with texts. Null until staff have chosen one. */
+  image: { id: string; width: number | null; height: number | null } | null
+  side: 'left' | 'right'
+  body: string
+  button: string
+  link: LinkKind
+  slug: string
 }
 
 /** The panel sends all of this at every change. */

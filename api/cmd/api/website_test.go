@@ -19,11 +19,13 @@ type websiteBanner struct {
 	LinkID                       *int64
 }
 
+type websiteImage struct {
+	ID            string
+	Width, Height int
+}
+
 type websiteLook struct {
-	Logo *struct {
-		ID            string
-		Width, Height int
-	}
+	Logo                           *websiteImage
 	BrandColor, GroundColor, Fonts string
 	Banners                        []websiteBanner
 }
@@ -38,6 +40,10 @@ type websiteBlock struct {
 	CategoryIDs               []int64
 	Categories                []struct{ Label string }
 	Banners                   []websiteBanner
+	Image                     *websiteImage
+	Side, Body, Button        string
+	Link, LinkTitle, Slug     string
+	LinkID                    *int64
 	Shelf                     *struct {
 		Place *struct{ Slug, Title string }
 		Total int
@@ -78,7 +84,8 @@ func (b *browser) saveLook(body string) (saved struct{ Blocks []websiteBlock }) 
 
 // block is one as the panel sends it.
 func block(id int64, kind, more string) string {
-	fields := map[string]any{"id": id, "type": kind, "visible": true, "collectionId": nil, "title": "", "source": "popular", "look": "grid", "count": 8, "categoryIds": []int64{}, "banners": []any{}}
+	fields := map[string]any{"id": id, "type": kind, "visible": true, "collectionId": nil, "title": "", "source": "popular", "look": "grid", "count": 8, "categoryIds": []int64{}, "banners": []any{},
+		"imageId": nil, "side": "left", "body": "", "button": "", "link": "none", "linkId": nil}
 	if err := json.Unmarshal([]byte("{"+more+"}"), &fields); err != nil {
 		panic(err)
 	}
@@ -201,6 +208,81 @@ func TestWebsiteBanners(t *testing.T) {
 	// What a banner leads to can be deleted.
 	staff.want(204, "DELETE", fmt.Sprintf("/v1/products/%d", p.ID), "")
 	links("[none newest]")
+}
+
+func TestWebsiteWords(t *testing.T) {
+	staff, visitor, p := openWebsite(t)
+	var category, collection ref
+	staff.want(201, "POST", "/v1/categories", `{"name":"Áo"}`).decode(t, &category)
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), fmt.Sprintf(`{"categoryId":%d}`, category.ID))
+	staff.want(201, "POST", "/v1/collections", fmt.Sprintf(`{"title":"Hè","handle":"he","includedIds":[%d]}`, p.ID)).decode(t, &collection)
+	image := fmt.Sprintf(`"imageId":%q,`, staff.upload(pictureOf(t, 12, 9)))
+	save := func(blocks ...string) []websiteBlock {
+		t.Helper()
+		return staff.saveLook(`{"blocks":[` + strings.Join(blocks, ",") + `]}`).Blocks
+	}
+	to := func(kind string, id int64) string { return fmt.Sprintf(`,"link":%q,"linkId":%d`, kind, id) }
+	links := func(want string) {
+		t.Helper()
+		var got []string
+		for _, b := range visitor.home() {
+			got = append(got, strings.TrimSuffix(b.Link+":"+b.Slug, ":"))
+		}
+		if fmt.Sprint(got) != want {
+			t.Errorf("the buttons lead to %v, want %s", got, want)
+		}
+	}
+
+	saved := save(
+		block(0, "picture", image+`"side":"right","title":" Xưởng may ","body":" Từ 1998.\n\nỞ Nam Định. ","button":"Đọc tiếp"`+to("product", p.ID)),
+		block(0, "text", `"body":"Nghỉ lễ đến mùng 5."`), block(0, "text", `"title":"Hè"`+to("collection", collection.ID)), block(0, "text", `"title":"Áo"`+to("category", category.ID)),
+	)
+	if got := saved[0]; got.Title != "Xưởng may" || got.Body != "Từ 1998.\n\nỞ Nam Định." || got.LinkTitle != "Tee" || *got.LinkID != p.ID || saved[2].LinkTitle != "Hè" || saved[3].LinkTitle != "Áo" || saved[1].LinkID != nil {
+		t.Errorf("saved: %+v", saved)
+	}
+	page := visitor.home()
+	if got := page[0]; got.Side != "right" || got.Image == nil || got.Image.Width != 12 || got.Image.Height != 9 || got.Button != "Đọc tiếp" || page[1].Image != nil {
+		t.Errorf("the page: %+v", page)
+	}
+	links("[product:tee none collection:he category:ao]")
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"status":"draft"}`)
+	links("[none none none none]") // Nobody can buy anything there.
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"status":"active"}`)
+
+	staff.want(204, "PUT", "/v1/translations/words", `{"language":"en","words":[{"kind":"banner","name":"Xưởng may","text":"Our workshop"},{"kind":"banner","name":"Từ 1998.\n\nỞ Nam Định.","text":"Since 1998."},{"kind":"banner","name":"Đọc tiếp","text":"Read on"}]}`)
+	if got := visitor.home("Accept-Language", "en")[0]; got.Title != "Our workshop" || got.Body != "Since 1998." || got.Button != "Read on" {
+		t.Errorf("in English: %+v", got)
+	}
+	staff.says(200, "GET", "/v1/translations/words?language=en&kind=banner", "", "Nghỉ lễ đến mùng 5.")
+
+	staff.want(200, "PATCH", "/v1/website-settings", `{"blocks":[`+block(saved[0].ID, "picture", image+`"title":"Xưởng may","body":"Từ 1998."`)+`]}`)
+	log := staff.want(200, "GET", "/v1/activity", "").body
+	for _, change := range []string{`{"field":"side","item":"Xưởng may","kind":"changed","from":"right","to":"left"}`, `{"field":"linkTitle","item":"Xưởng may","kind":"changed","from":"Tee","to":""}`} {
+		if !strings.Contains(log, change) {
+			t.Errorf("the log lacks %s: %s", change, log)
+		}
+	}
+
+	refuse := func(status int, wrong, says string) {
+		t.Helper()
+		staff.says(status, "PATCH", "/v1/website-settings", `{"blocks":[`+wrong+`]}`, says)
+	}
+	refuse(422, block(0, "picture", `"title":"A"`), "Chọn ảnh")
+	refuse(422, block(0, "picture", image+`"title":" ","body":"\n"`), "Nhập tiêu đề hoặc nội dung")
+	refuse(422, block(0, "text", ""), "Nhập tiêu đề hoặc nội dung")
+	refuse(422, block(0, "text", `"title":"A","link":"product"`), "Chọn trang")
+	refuse(422, block(0, "text", `"title":"A","side":"top"`), "")
+	refuse(422, block(0, "text", `"body":"`+strings.Repeat("ộ", 1001)+`"`), "")
+	refuse(409, block(0, "picture", `"title":"A","imageId":"6f1a0f9e-6b3f-4b7e-9d53-0d3b1f0f3c11"`), "ảnh không còn")
+	refuse(409, block(0, "text", `"title":"A"`+to("product", 999)), "vừa chọn không còn")
+
+	// What a button leads to can be deleted. The texts stay.
+	save(block(0, "text", `"title":"Tee"`+to("product", p.ID)), block(0, "text", `"title":"Hè"`+to("collection", collection.ID)), block(0, "text", `"title":"Áo"`+to("category", category.ID)))
+	staff.want(204, "DELETE", fmt.Sprintf("/v1/collections/%d", collection.ID), "")
+	links("[product:tee none category:ao]")
+	staff.want(204, "DELETE", fmt.Sprintf("/v1/products/%d", p.ID), "")
+	staff.want(204, "DELETE", fmt.Sprintf("/v1/categories/%d", category.ID), "")
+	links("[none none none]")
 }
 
 func TestWebsiteBlocks(t *testing.T) {

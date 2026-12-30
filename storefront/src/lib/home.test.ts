@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
+import { blockTypes } from '../../../src/features/website/preview'
 import { categoriesOf, collectionOf, isEmpty } from './home'
 import { toPreviewSchema } from './preview'
+import { blocksSchema } from './shop'
 import type { Block, Place, Shop } from './shop'
 
 const place = (id: number, slug: string): Place => ({ id, slug, title: slug, imageId: null })
@@ -22,6 +24,12 @@ const block = (changes: Partial<Block>): Block => ({
   source: 'popular',
   look: 'grid',
   count: 8,
+  image: null,
+  side: 'left',
+  body: '',
+  button: '',
+  link: 'none',
+  slug: '',
   shelf: null,
   ...changes,
 })
@@ -60,9 +68,15 @@ describe('The blocks of the home page', () => {
   })
 })
 
+it('shows the page without a kind of block that only a newer website has', () => {
+  const blocks = [block({ id: 1 }), { id: 2, type: 'video', url: 'x' }, block({ id: 3 })]
+  expect(blocksSchema.parse(blocks).map(({ id }) => id)).toEqual([1, 3])
+  expect(blocksSchema.safeParse([{ id: 1, type: 'text' }]).success).toBe(false)
+})
+
 describe('What the panel tells the preview', () => {
   const { shelf: _shelf, ...products } = block({})
-  const names = { banner: '', collection: '', categories: '', products: '', promises: '' }
+  const names = Object.fromEntries(blockTypes.map((type) => [type, '']))
   const message = {
     from: 'panel',
     look: { logo: null, brandColor: '#2b3a63', groundColor: '#f3f1ec', fonts: 'modern' },

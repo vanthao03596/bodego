@@ -16,18 +16,25 @@ type Block struct {
 	BlockFields
 	CollectionTitle string          `json:"collectionTitle"`
 	Categories      []BlockCategory `json:"categories" nullable:"false" doc:"Of categories: the ones to show. Empty: all of them."`
+	LinkTitle       string          `json:"linkTitle" doc:"What the category, collection or product that the button leads to is called."`
 	Banners         []Banner        `json:"banners" nullable:"false" doc:"Of banner. Customers go through several one by one."`
 }
 
 // BlockFields are the parts of a block that can be edited. Which of them count depends on its type.
 type BlockFields struct {
-	Type         string `json:"type" enum:"banner,collection,categories,products,promises"`
-	Visible      bool   `json:"visible"`
-	CollectionID *int64 `json:"collectionId" doc:"Of collection: null for the first one of the shop. Of products: the one that they're in, null once it's deleted."`
-	Title        string `json:"title" maxLength:"100" doc:"Of products. Empty: the website has words for it."`
-	Source       string `json:"source" enum:"popular,newest,collection" doc:"Of products: where they come from."`
-	Look         string `json:"look" enum:"grid,band" doc:"Of products. band: three of them, on the brand's color."`
-	Count        int    `json:"count" enum:"4,8,12" doc:"Of products in a grid: how many."`
+	Type         string     `json:"type" enum:"banner,collection,categories,products,promises,picture,text"`
+	Visible      bool       `json:"visible"`
+	CollectionID *int64     `json:"collectionId" doc:"Of collection: null for the first one of the shop. Of products: the one that they're in, null once it's deleted."`
+	Title        string     `json:"title" maxLength:"100" doc:"Of products, empty: the website has words for it. A picture or a text has a title, a body or both."`
+	Source       string     `json:"source" enum:"popular,newest,collection" doc:"Of products: where they come from."`
+	Look         string     `json:"look" enum:"grid,band" doc:"Of products. band: three of them, on the brand's color."`
+	Count        int        `json:"count" enum:"4,8,12" doc:"Of products in a grid: how many."`
+	ImageID      *uuid.UUID `json:"imageId" doc:"Of picture, which can't be without one."`
+	Side         string     `json:"side" enum:"left,right" doc:"Of picture: where the image is, on a wide screen."`
+	Body         string     `json:"body" maxLength:"1000" doc:"Of picture and text."`
+	Button       string     `json:"button" maxLength:"40" doc:"Of picture and text. Empty: the website has a word for it."`
+	Link         string     `json:"link" enum:"none,all,newest,category,collection,product" doc:"Of picture and text: where the button leads. none: there is no button."`
+	LinkID       *int64     `json:"linkId" doc:"Of the category, collection or product. Null once that is deleted: there is no button then."`
 }
 
 // BlockCategory is a category that a block shows.
@@ -72,6 +79,8 @@ type SavedBanner struct {
 
 // blocks are all of them, as JSON.
 const blocks = `(SELECT coalesce(json_agg(json_build_object('id', w.id, 'type', w.type, 'visible', w.visible, 'title', w.title, 'source', w.source, 'look', w.look, 'count', w.count,
+	   'imageId', w.image_id, 'side', w.side, 'body', w.body, 'button', w.button, 'link', w.link, 'linkId', coalesce(w.link_category_id, w.link_collection_id, w.link_product_id),
+	   'linkTitle', coalesce((SELECT name FROM category WHERE id = w.link_category_id), (SELECT title FROM collection WHERE id = w.link_collection_id), (SELECT title FROM product WHERE id = w.link_product_id), ''),
 	   'collectionId', w.collection_id, 'collectionTitle', coalesce((SELECT title FROM collection WHERE id = w.collection_id), ''),
 	   'categories', (SELECT coalesce(json_agg(json_build_object('id', c.id, 'label', c.name) ORDER BY x.position), '[]')
 	     FROM website_block_category x JOIN category c ON c.id = x.category_id WHERE x.block_id = w.id),
@@ -91,14 +100,26 @@ func saveBlocks(ctx context.Context, tx pgx.Tx, list []SavedBlock) error {
 		return err
 	}
 	for i, b := range list {
-		if b.Type == "products" && b.Source == "collection" && b.CollectionID == nil {
+		title, body := strings.TrimSpace(b.Title), strings.TrimSpace(b.Body)
+		switch {
+		case b.Type == "products" && b.Source == "collection" && b.CollectionID == nil:
 			return rest.Invalid("blocks", msg.ChooseBlockCollection())
+		case b.Type == "picture" && b.ImageID == nil:
+			return rest.Invalid("blocks", msg.ChooseBlockImage())
+		case (b.Type == "picture" || b.Type == "text") && title == "" && body == "":
+			return rest.Invalid("blocks", msg.EnterTitleOrText())
+		}
+		to, err := targetOf(b.Link, b.LinkID)
+		if err != nil {
+			return err
 		}
 		id := b.ID
-		values := []any{id, i, b.Type, b.Visible, b.CollectionID, strings.TrimSpace(b.Title), b.Source, b.Look, b.Count}
-		sql := `UPDATE website_block SET position = $2, visible = $4, collection_id = $5, title = $6, source = $7, look = $8, count = $9 WHERE id = $1 AND type = $3 RETURNING id`
+		values := []any{id, b.Type, i, b.Visible, b.CollectionID, title, b.Source, b.Look, b.Count, b.ImageID, b.Side, body, strings.TrimSpace(b.Button), b.Link, to.category, to.collection, to.product}
+		const columns = `(position, visible, collection_id, title, source, look, count, image_id, side, body, button, link, link_category_id, link_collection_id, link_product_id, type)`
+		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $2`
+		sql := `UPDATE website_block SET ` + columns + ` = (` + placed + `) WHERE id = $1 AND type = $2 RETURNING id`
 		if id == 0 {
-			sql = `INSERT INTO website_block (position, type, visible, collection_id, title, source, look, count) SELECT $2, $3, $4, $5, $6, $7, $8, $9 WHERE $1 = 0 RETURNING id`
+			sql = `INSERT INTO website_block ` + columns + ` SELECT ` + placed + ` WHERE $1 = 0 RETURNING id`
 		}
 		if err := tx.QueryRow(ctx, sql, values...).Scan(&id); err != nil {
 			return err
@@ -117,6 +138,26 @@ func saveBlocks(ctx context.Context, tx pgx.Tx, list []SavedBlock) error {
 	return nil
 }
 
+// target is what a link leads to: one of them, or none.
+type target struct{ category, collection, product *int64 }
+
+func targetOf(link string, id *int64) (to target, err error) {
+	switch link {
+	case "category":
+		to.category = id
+	case "collection":
+		to.collection = id
+	case "product":
+		to.product = id
+	default:
+		return to, nil
+	}
+	if id == nil {
+		return to, rest.Invalid("blocks", msg.ChooseLink())
+	}
+	return to, nil
+}
+
 func saveBanners(ctx context.Context, tx pgx.Tx, block int64, banners []SavedBanner) error {
 	kept := []int64{}
 	for _, b := range banners {
@@ -126,22 +167,19 @@ func saveBanners(ctx context.Context, tx pgx.Tx, block int64, banners []SavedBan
 		return err
 	}
 	for i, b := range banners {
-		var to *int64
-		if b.Link == "category" || b.Link == "collection" || b.Link == "product" {
-			if to = b.LinkID; to == nil {
-				return rest.Invalid("blocks", msg.ChooseBannerLink())
-			}
+		to, err := targetOf(b.Link, b.LinkID)
+		if err != nil {
+			return err
 		}
 		title := strings.TrimSpace(b.Title)
 		if title == "" {
 			return rest.Invalid("blocks", msg.CantBeEmpty())
 		}
-		values := []any{b.ID, i, b.Visible, b.Layout, b.ImageID, b.PhoneImageID, title, strings.TrimSpace(b.Body), strings.TrimSpace(b.Button), b.Link, to, block}
-		const links = `CASE WHEN $10 = 'category' THEN $11::bigint END, CASE WHEN $10 = 'collection' THEN $11 END, CASE WHEN $10 = 'product' THEN $11 END`
+		values := []any{b.ID, i, b.Visible, b.Layout, b.ImageID, b.PhoneImageID, title, strings.TrimSpace(b.Body), strings.TrimSpace(b.Button), b.Link, to.category, to.collection, to.product, block}
 		const columns = `(position, visible, layout, image_id, phone_image_id, title, body, button, link, category_id, collection_id, product_id, block_id)`
-		sql := `UPDATE website_banner SET ` + columns + ` = ($2, $3, $4, $5, $6, $7, $8, $9, $10, ` + links + `, $12) WHERE id = $1 AND block_id = $12`
+		sql := `UPDATE website_banner SET ` + columns + ` = ($2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) WHERE id = $1 AND block_id = $14`
 		if b.ID == 0 {
-			sql = `INSERT INTO website_banner ` + columns + ` SELECT $2, $3, $4, $5, $6, $7, $8, $9, $10, ` + links + `, $12 WHERE $1 = 0`
+			sql = `INSERT INTO website_banner ` + columns + ` SELECT $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14 WHERE $1 = 0`
 		}
 		if err := rest.Changed(tx.Exec(ctx, sql, values...)); err != nil {
 			return err

@@ -37,6 +37,13 @@ const block = (id: number, type: Block['type'], changes: Partial<Block> = {}): B
   count: 8,
   categories: [],
   banners: [],
+  imageId: null,
+  side: 'left',
+  body: '',
+  button: '',
+  link: 'none',
+  linkId: null,
+  linkTitle: '',
   ...changes,
 })
 const settings: WebsiteSettings = {
@@ -213,6 +220,66 @@ describe('The home page', () => {
     await waitFor(() =>
       expect(saved().blocks).toMatchObject([{ visible: false, banners: [] }, { id: 0 }]),
     )
+  })
+
+  it('tells a story with an image and texts, and says something short with texts alone', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    api.on['POST /v1/images'] = () => stored('workshop')
+    now = { ...settings, blocks: [] }
+    const add = async (name: RegExp) => {
+      await user.click(await screen.findByRole('button', { name: /^Thêm khối/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Thêm khối' })
+      await user.click(within(dialog).getByRole('button', { name }))
+    }
+    await openApp('/website')
+    await add(/^Ảnh kèm chữ/)
+    await save(user)
+    await screen.findByText('Chọn ảnh cho khối này.')
+    screen.getByText('Nhập tiêu đề hoặc nội dung.')
+    await upload(user)
+    await screen.findByRole('button', { name: 'Đổi ảnh' })
+    await user.type(screen.getByRole('textbox', { name: 'Tiêu đề' }), 'Xưởng may')
+    await user.click(screen.getByRole('radio', { name: 'Phải' }))
+    // Without a place to lead to, there is no button to write on.
+    expect(screen.queryByRole('textbox', { name: 'Chữ trên nút' })).toBeNull()
+    const link = screen.getByRole('combobox', { name: 'Nút dẫn tới' })
+    expect(link).toHaveProperty('value', 'Không có nút')
+    await user.click(link)
+    // It takes the place of what was chosen.
+    await user.keyboard('linen')
+    expect(link).toHaveProperty('value', 'linen')
+    await user.click(await screen.findByRole('option', { name: 'Đồ linen' }))
+    await user.type(screen.getByRole('textbox', { name: 'Chữ trên nút' }), 'Đọc tiếp')
+
+    await user.click(screen.getByRole('button', { name: 'Về danh sách khối' }))
+    await add(/^Đoạn chữ/)
+    // What was missing is there now, and nobody has tried to save the new one.
+    expect(screen.queryByText('Nhập tiêu đề hoặc nội dung.')).toBeNull()
+    const body = screen.getByRole('textbox', { name: 'Nội dung' })
+    // Nothing is cut off without a word.
+    fireEvent.change(body, { target: { value: 'a'.repeat(1001) } })
+    await save(user)
+    await screen.findByText('Nhập tối đa 1.000 ký tự.')
+    fireEvent.change(body, { target: { value: 'Nghỉ lễ đến mùng 5.\nHẹn gặp lại!' } })
+    await save(user)
+    await waitFor(() => expect(api.sent('PATCH')).toHaveLength(1))
+    expect(saved().blocks).toMatchObject([
+      {
+        type: 'picture',
+        imageId: 'workshop',
+        side: 'right',
+        title: 'Xưởng may',
+        button: 'Đọc tiếp',
+        link: 'collection',
+        linkId: 9,
+      },
+      { type: 'text', title: '', body: 'Nghỉ lễ đến mùng 5.\nHẹn gặp lại!', link: 'none' },
+    ])
+    await user.click(screen.getByRole('button', { name: 'Về danh sách khối' }))
+    expect(rows()).toEqual([
+      expect.stringContaining('Xưởng may'),
+      expect.stringContaining('Nghỉ lễ đến mùng 5.'),
+    ])
   })
 
   it('puts an image where it was meant to go, even if that moves while it uploads', async () => {

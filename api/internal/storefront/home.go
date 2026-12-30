@@ -16,14 +16,20 @@ type Home struct {
 // Block is a part of the home page. Which of its fields count depends on its type.
 type Block struct {
 	ID           int64    `json:"id"`
-	Type         string   `json:"type" enum:"banner,collection,categories,products,promises"`
+	Type         string   `json:"type" enum:"banner,collection,categories,products,promises,picture,text"`
 	Banners      []Banner `json:"banners" nullable:"false"`
 	CategoryIDs  []int64  `json:"categoryIds" nullable:"false" doc:"The ones to show, in this order. Empty: all of them."`
 	CollectionID *int64   `json:"collectionId" doc:"Of collection: null for the first one."`
-	Title        string   `json:"title" doc:"Of products. Empty: the website says it its own way."`
+	Title        string   `json:"title" doc:"Of products, empty: the website says it its own way."`
 	Source       string   `json:"source" enum:"popular,newest,collection" doc:"Of products: where they come from."`
 	Look         string   `json:"look" enum:"grid,band"`
 	Count        int      `json:"count" doc:"How many products there can be."`
+	Image        *Picture `json:"image" doc:"Of picture."`
+	Side         string   `json:"side" enum:"left,right" doc:"Of picture: where the image is, on a wide screen."`
+	Body         string   `json:"body" doc:"Of picture and text."`
+	Button       string   `json:"button" doc:"Empty: the website says it its own way."`
+	Link         string   `json:"link" enum:"none,all,newest,category,collection,product" doc:"Of picture and text: where the button leads. none, and no button, also if that isn't on sale now."`
+	Slug         string   `json:"slug" doc:"Of the category, collection or product."`
 	Shelf        *Shelf   `json:"shelf" db:"-" doc:"Of collection and products. Null if this isn't the answer of /home."`
 }
 
@@ -57,6 +63,19 @@ const (
 	ofCollection = 2 // Photos of a collection.
 )
 
+// slugOf is the address of the category, collection or product that a row leads to, if customers can buy anything there.
+// before is how the names of its columns start.
+func slugOf(row, before string) string {
+	column := row + "." + before
+	return `CASE ` + row + `.link
+		WHEN 'category' THEN (SELECT slug FROM ` + categories + ` c WHERE c.id = ` + column + `category_id AND EXISTS (SELECT 1 FROM card WHERE category_id = c.id))
+		WHEN 'collection' THEN (SELECT handle FROM collection c WHERE c.id = ` + column + `collection_id AND EXISTS (SELECT 1 FROM card JOIN collection_product y ON y.product_id = card.id WHERE y.collection_id = c.id))
+		WHEN 'product' THEN (SELECT handle FROM card WHERE card.id = ` + column + `product_id) END`
+}
+
+// linkOf is none for one that would lead nowhere.
+const linkOf = `CASE WHEN link IN ('none', 'all', 'newest') OR slug IS NOT NULL THEN link ELSE 'none' END`
+
 // blocks are the visible ones, without their products, and without the links to what customers can't buy.
 func (s *service) blocks(ctx context.Context, m market) ([]Block, error) {
 	args := m.args()
@@ -65,13 +84,11 @@ func (s *service) blocks(ctx context.Context, m market) ([]Block, error) {
 		SELECT w.id, w.type, w.collection_id, w.title, w.source, w.look, CASE WHEN w.type = 'collection' THEN @photos WHEN w.look = 'band' THEN @band ELSE w.count END AS count,
 		ARRAY(SELECT category_id FROM website_block_category WHERE block_id = w.id ORDER BY position) AS category_ids,
 		(SELECT coalesce(json_agg(json_build_object('layout', b.layout, 'imageId', b.image_id, 'phoneImageId', b.phone_image_id, 'title', b.title, 'body', b.body, 'button', b.button,
-		   'link', CASE WHEN b.link IN ('none', 'all', 'newest') OR b.slug IS NOT NULL THEN b.link ELSE 'none' END, 'slug', coalesce(b.slug, '')) ORDER BY b.position), '[]')
-		 FROM (SELECT *, CASE link
-		         WHEN 'category' THEN (SELECT slug FROM `+categories+` c WHERE c.id = x.category_id AND EXISTS (SELECT 1 FROM card WHERE category_id = c.id))
-		         WHEN 'collection' THEN (SELECT handle FROM collection c WHERE c.id = x.collection_id AND EXISTS (SELECT 1 FROM card JOIN collection_product y ON y.product_id = card.id WHERE y.collection_id = c.id))
-		         WHEN 'product' THEN (SELECT handle FROM card WHERE card.id = x.product_id) END AS slug
-		       FROM website_banner x WHERE block_id = w.id AND visible) b) AS banners
-		FROM website_block w WHERE visible ORDER BY position`, args)
+		   'link', `+linkOf+`, 'slug', coalesce(slug, '')) ORDER BY b.position), '[]')
+		 FROM (SELECT *, `+slugOf("x", "")+` AS slug FROM website_banner x WHERE block_id = w.id AND visible) b) AS banners,
+		(SELECT json_build_object('id', i.id, 'width', i.width, 'height', i.height) FROM image i WHERE i.id = w.image_id) AS image,
+		w.side, w.body, w.button, `+linkOf+` AS link, coalesce(slug, '') AS slug
+		FROM (SELECT *, `+slugOf("x", "link_")+` AS slug FROM website_block x WHERE visible) w ORDER BY position`, args)
 }
 
 // home has everything that the page shows, so that the website asks only once.

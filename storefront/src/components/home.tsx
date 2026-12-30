@@ -12,6 +12,7 @@ import { ButtonLink } from './button'
 import { Photo } from './photo'
 import { CardSkeleton, ProductCard, cardGrid } from './product-card'
 import { Promises } from './promises'
+import { PictureWords, Words } from './words'
 
 export const homeLook = 'flex flex-col gap-9 pb-10 md:gap-14 md:pb-14'
 
@@ -67,6 +68,10 @@ function Content({ block, first, paging }: HomeBlockProps) {
       return <Products block={block} />
     case 'promises':
       return <Promises shop={shop} />
+    case 'picture':
+      return <PictureWords block={block} first={first} />
+    case 'text':
+      return <Words block={block} />
   }
 }
 

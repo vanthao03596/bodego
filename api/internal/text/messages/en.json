@@ -456,8 +456,11 @@
   "tax_category_is_wrong": "A category was deleted, or has two tax rates. Reload the page and try again.",
   "ground_color_too_dark": "Choose a lighter background, so that the text on it is easy to read.",
   "brand_color_too_close": "Choose a main color that differs more from the background, so that customers can see the buttons.",
-  "choose_banner_link": "Choose where the banner leads.",
+  "choose_link": "Choose where it leads.",
   "choose_block_collection": "Choose the collection of the products.",
+  "choose_block_image": "Choose an image for the block.",
+  "enter_title_or_text": "Enter a title or a text.",
+  "chosen_is_gone": "The category, collection or product that you chose no longer exists. Choose another one.",
 
   "country_not_supported": "This country isn't supported yet.",
   "currency_not_supported": "This currency isn't supported yet.",

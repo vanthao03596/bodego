@@ -42,6 +42,13 @@ beforeEach(() => {
   api.on['PUT /v1/translations/words'] = () => undefined
 })
 
+it('has room for the paragraphs of a text', async () => {
+  words = [word('banner', 'Chào bạn.\n\nShop mở cửa từ 8 giờ.'), word('banner', 'Xưởng may')]
+  await openApp('/translations?kind=banner')
+  expect((await box('Chào bạn. Shop mở cửa từ 8 giờ.')).tagName).toBe('TEXTAREA')
+  expect((await box('Xưởng may')).tagName).toBe('INPUT')
+})
+
 it('translates names, with the common ones filled in', async () => {
   const user = userEvent.setup()
   await openApp('/translations?kind=option')
