@@ -2,6 +2,7 @@ import { mutationOptions, queryOptions } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 
+import { ApiError } from '../../lib/api/errors'
 import { http } from '../../lib/api/http'
 import type { QueryParams } from '../../lib/api/types'
 import { pageSchema } from '../../lib/api/types'
@@ -63,10 +64,13 @@ export const allImagesQuery = (view: LibraryView) =>
       http.get('/images/all', chosenSchema, { query: queryOf(view), signal }),
   })
 
+export const isGone = (error: unknown) => error instanceof ApiError && error.status === 404
+
 export const imageQuery = (id: string) =>
   queryOptions({
     queryKey: [...keys.all, 'detail', id] as const,
     queryFn: ({ signal }) => http.get(`/images/${id}`, mediaDetailSchema, { signal }),
+    retry: (failures, error) => !isGone(error) && failures < 3,
   })
 
 export const foldersQuery = queryOptions({
@@ -81,10 +85,16 @@ export const storageQuery = queryOptions({
   staleTime: 300_000,
 })
 
-/** Loads what is on screen again, and drops the rest until someone opens it. */
-export function refreshImages(client: QueryClient) {
+/**
+ * Loads what is on screen again, and drops the rest until someone opens it. `gone` are images that
+ * can still be on screen for a moment, but not be loaded anymore.
+ */
+export function refreshImages(client: QueryClient, gone: ReadonlyArray<string> = []) {
   client.removeQueries({ queryKey: keys.lists, type: 'inactive' })
-  return client.invalidateQueries({ queryKey: keys.all })
+  return client.invalidateQueries({
+    queryKey: keys.all,
+    predicate: ({ queryKey }) => !gone.includes(String(queryKey[2])),
+  })
 }
 
 /** In hexadecimal, or nothing where the browser doesn't offer it: only over HTTPS. */
@@ -135,8 +145,8 @@ export const replaceImage = (id: string) =>
       http.post(`/images/${id}/replace`, mediaImageSchema, { body: await small(file) }),
     // Products and the website have the new ID now too.
     onSuccess: async (_image, _file, _onMutateResult, { client }) => {
-      client.removeQueries({ queryKey: keys.lists, type: 'inactive' })
-      await client.invalidateQueries()
+      await client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] !== keys.all[0] })
+      await refreshImages(client, [id])
     },
   })
 
@@ -161,7 +171,7 @@ export const moveImages = () =>
 export const deleteImages = () =>
   mutationOptions({
     mutationFn: (body: Many) => http.post('/images/delete', countSchema, { body }),
-    onSuccess: (_result, _body, _onMutateResult, { client }) => refreshImages(client),
+    onSuccess: (_result, { ids }, _onMutateResult, { client }) => refreshImages(client, ids),
   })
 
 type FolderFields = Partial<Pick<Folder, 'name' | 'parentId'>>
@@ -184,5 +194,8 @@ export const changeFolder = (id: number) =>
 export const deleteFolder = () =>
   mutationOptions({
     mutationFn: (id: number) => http.delete(`/image-folders/${id}`),
-    onSuccess: (_data, _id, _onMutateResult, { client }) => refreshImages(client),
+    onSuccess: (_data, _id, _onMutateResult, { client }) => {
+      // Not waited for: the page has to leave the folder before it misses it.
+      void refreshImages(client)
+    },
   })

@@ -288,11 +288,11 @@ export const board = definePrimitive({
       bind: (el, part) => part.api.roving.bind(el, part),
     }),
     /** Takes files that are dropped on it. */
-    folder: slot<{ value: string }>({
-      props: { value: 'string' },
-      attrs: (state, { key }) => ({
-        'data-folder': key,
-        'data-over': state.over === key ? '' : undefined,
+    folder: slot<{ id?: string; value: string }>({
+      props: { id: 'string', value: 'string' },
+      attrs: (state, { props }) => ({
+        'data-folder': props.value,
+        'data-over': state.over === props.value ? '' : undefined,
       }),
     }),
   }),

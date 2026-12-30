@@ -186,7 +186,7 @@ export function UseList({ uses, total }: { uses: ReadonlyArray<MediaUse>; total:
   const places = new Map(uses.map((use) => [`${use.kind} ${use.id} ${use.title}`, use]))
   const look = 'flex items-start gap-2 text-link hover:underline'
   return (
-    <ul className="grid max-h-52 gap-1.5 overflow-y-auto text-sm">
+    <ul className="-m-1 grid max-h-52 gap-1.5 overflow-y-auto p-1 text-sm">
       {[...places].map(([key, { kind, id, title }]) => (
         <li key={key}>
           {kind === 'product' ? (

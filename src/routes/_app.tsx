@@ -100,8 +100,8 @@ function AppShell({ user }: { user: SessionUser }) {
         </main>
       </div>
       <UploadTray
-        // Above the bars at the end of a page.
-        className="fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))]"
+        // Above the bars at the end of a page. The library in a dialog has one of its own.
+        className="fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] [body:has([data-media-picker])_&]:hidden"
         onShow={({ id }) => navigate({ to: '/media', search: { ...firstView, image: id } })}
       />
     </div>

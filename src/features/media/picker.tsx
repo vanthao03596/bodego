@@ -35,6 +35,7 @@ export function MediaPicker({ title, max = 1, onPick, onClose }: MediaPickerProp
       <DialogBackdrop />
       <DialogContent
         container={document.body}
+        data-media-picker
         className="flex h-[min(46rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-0 overflow-hidden p-0"
         // It can stand in a form, which a search would submit.
         onSubmit={(event) => event.stopPropagation()}
@@ -54,7 +55,9 @@ export function MediaPicker({ title, max = 1, onPick, onClose }: MediaPickerProp
           <p
             role="status"
             className={
-              tooMany ? 'text-sm text-danger' : 'text-sm whitespace-nowrap text-muted-foreground'
+              tooMany
+                ? 'text-sm text-danger'
+                : 'min-w-0 text-sm text-muted-foreground sm:whitespace-nowrap'
             }
           >
             {tooMany
@@ -63,7 +66,7 @@ export function MediaPicker({ title, max = 1, onPick, onClose }: MediaPickerProp
                 ? m.media_selected({ count: counted(selected.length) })
                 : m.media_none_selected()}
           </p>
-          <div className="mr-auto flex min-w-0 items-center gap-1.5 overflow-hidden max-sm:invisible">
+          <div className="mr-auto flex min-w-0 items-center gap-1.5 overflow-hidden max-sm:[&>*]:hidden">
             {/* They can be in other folders than the one on screen. */}
             {selected.slice(-MAX_SHOWN).map((id) => (
               <img
@@ -74,9 +77,10 @@ export function MediaPicker({ title, max = 1, onPick, onClose }: MediaPickerProp
               />
             ))}
           </div>
-          <DialogClose>{m.cancel()}</DialogClose>
+          <DialogClose className="shrink-0">{m.cancel()}</DialogClose>
           <Button
             variant="primary"
+            className="shrink-0"
             disabled={selected.length === 0 || tooMany}
             onClick={() => {
               onPick(selected)

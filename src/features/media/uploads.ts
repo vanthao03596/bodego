@@ -73,6 +73,11 @@ async function run(client: QueryClient) {
       }
     } catch (cause) {
       const status = cause instanceof ApiError ? cause.status : undefined
+      if (status === 409 && folderId !== null) {
+        // Someone deleted the folder meanwhile. The image is still welcome.
+        change(key, { state: 'waiting', folderId: null })
+        continue
+      }
       const failed = {
         state: 'failed',
         error: errorMessage(cause),

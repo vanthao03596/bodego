@@ -3915,6 +3915,9 @@
       }
     }
   ],
+  "media_folder_is_gone": "This folder was just deleted.",
+  "media_couldnt_open": "Couldn't open this image. Try again later.",
+  "media_image_is_gone": "This image was just deleted.",
   "media_image_is_in_use": "This image is in use",
   "media_images_are_in_use": "These images are in use",
   "media_take_out_of": "Take it out of these places before you delete it:",

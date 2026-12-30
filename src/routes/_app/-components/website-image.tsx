@@ -141,7 +141,7 @@ export function WebsiteImageField({
       </FileInput>
       {picking && (
         <MediaPicker
-          title={label}
+          title={m.media_choose_image()}
           onPick={([chosen]) => onValueChange(chosen)}
           onClose={() => setPicking(false)}
         />

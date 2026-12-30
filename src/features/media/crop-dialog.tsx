@@ -122,8 +122,14 @@ export function CropDialog({
           onCropChange={setCrop}
           className="max-w-none"
         >
-          <ImageCropperViewport className="aspect-auto h-[min(50dvh,26rem)] p-4">
-            <ImageCropperImage alt={nameOf(image)} />
+          <ImageCropperViewport className="aspect-auto h-[min(50dvh,26rem)] p-4 max-sm:h-[min(36dvh,26rem)]">
+            <ImageCropperImage
+              alt={nameOf(image)}
+              onError={() => {
+                toast.error(m.media_couldnt_open())
+                onClose()
+              }}
+            />
             <ImageCropperSelection>
               <ImageCropperGrid />
             </ImageCropperSelection>

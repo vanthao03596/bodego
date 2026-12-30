@@ -12,7 +12,7 @@ import {
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from '@ui-sdk/react/segmented-control'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { Button } from '../../components/button'
@@ -45,6 +45,7 @@ import {
   foldersQuery,
   imageQuery,
   imagesQuery,
+  isGone,
   MAX_CHOSEN,
   moveImages,
   PAGE,
@@ -124,6 +125,18 @@ export function Library(props: LibraryProps) {
   if (next.data && waiting) setView(wanted)
   const error = folders.error ?? next.error
   const ready = next.data !== undefined || (waiting && !next.error)
+  const lost =
+    folders.isSuccess &&
+    !folders.isFetching &&
+    typeof wanted.place === 'number' &&
+    !folders.data.folders.some(({ id }) => id === wanted.place)
+  const leave = useEffectEvent(() => {
+    toast.error(m.media_folder_is_gone())
+    props.onViewChange({ ...wanted, place: 'all' })
+  })
+  useEffect(() => {
+    if (lost) leave()
+  }, [lost])
   if (folders.data && ready)
     return (
       <Loaded {...props} folders={folders.data} view={view} wanted={wanted} waiting={waiting} />
@@ -208,6 +221,16 @@ function Loaded({
   const shown = [...pages.values()].flat().find(({ id }) => id === shownId)
   const detail = useQuery({ ...imageQuery(shownId ?? ''), enabled: shownId !== undefined })
   const one = shown ?? (detail.data?.id === shownId ? detail.data : undefined)
+  const gone = isGone(detail.error)
+  const letGo = useEffectEvent(() => {
+    toast.error(m.media_image_is_gone())
+    onSelectedChange([])
+    if (open !== undefined) onOpenChange?.(undefined, true)
+  })
+  useEffect(() => {
+    // Someone else deleted it, or a link leads to one from before.
+    if (gone) letGo()
+  }, [gone])
 
   useLayoutEffect(() => {
     scroller.current?.scrollTo(0, 0)
@@ -338,7 +361,8 @@ function Loaded({
       accept="image/*"
       value={[]}
       disabled={!canEdit}
-      onValueChange={(files) =>
+      onValueChange={(files, details) => {
+        details.cancel()
         addUploads(client, files, {
           folderId: folder?.id ?? null,
           // Whoever uploads while choosing wants that one.
@@ -349,7 +373,7 @@ function Loaded({
               }
             : undefined,
         })
-      }
+      }}
       onReject={(rejected) => {
         if (rejected.length > 3)
           toast.error(m.media_not_images({ count: counted(rejected.length) }))
@@ -450,7 +474,11 @@ function Loaded({
                   rememberLook(next)
                   setLook(next)
                 }}
-                className="h-control shrink-0 [&_[data-slot=segmented-control-item]]:h-full [&_[data-slot=segmented-control-item]]:px-2"
+                // In the dialog on a phone, the search needs the room.
+                className={cn(
+                  picking && '@max-md/files:hidden',
+                  'h-control shrink-0 [&_[data-slot=segmented-control-item]]:h-full [&_[data-slot=segmented-control-item]]:px-2',
+                )}
               >
                 <SegmentedControlIndicator />
                 {looks.map((value) => (
@@ -493,7 +521,7 @@ function Loaded({
 
           <FileInputDropzone
             pasteTarget="document"
-            className="group/drop relative flex min-h-0 flex-1 flex-col items-stretch justify-start gap-0 rounded-none border-0 bg-transparent p-0 text-start text-foreground"
+            className="group/drop relative flex min-h-0 flex-1 flex-col items-stretch justify-start gap-0 rounded-none border-0 bg-transparent p-0 text-start text-foreground data-disabled:opacity-100"
           >
             <Menu onAction={(action) => act(action as Action)}>
               <MenuContextTrigger
@@ -524,6 +552,8 @@ function Loaded({
                       {inside.map((one) => (
                         <li key={one.id}>
                           <parts.Folder
+                            // The tree has one with this value too.
+                            id={`folder-${one.id}`}
                             value={String(one.id)}
                             className="block rounded-md data-over:outline-2 data-over:outline-ring"
                           >
@@ -813,11 +843,15 @@ function SelectedBar({
       role="group"
       aria-label={m.media_chosen_images()}
       className={cn(
-        'absolute inset-x-3 bottom-3 z-10 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 rounded-lg border border-border-strong bg-surface p-2 pl-4 shadow-lg',
+        'absolute inset-x-3 bottom-3 z-10 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 rounded-lg border border-border-strong bg-surface p-2 pl-4 shadow-lg @max-lg/files:w-full @max-lg/files:pl-2 @max-lg/files:[&>button:not(:last-child)]:order-1 @max-lg/files:[&>button:not(:last-child)]:grow @max-lg/files:[&>p]:pl-2',
         className,
       )}
     >
-      <p role="status" className="mr-2 text-sm font-medium whitespace-nowrap">
+      {/* On a phone the buttons have a line of their own. */}
+      <p
+        role="status"
+        className="mr-2 text-sm font-medium whitespace-nowrap @max-lg/files:grow @max-lg/files:basis-[calc(100%-5rem)]"
+      >
         {m.media_selected({ count: counted(count) })}
       </p>
       {canShow && <Button onClick={() => onAct('show')}>{m.media_details()}</Button>}
