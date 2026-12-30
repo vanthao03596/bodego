@@ -1,12 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import type { PointerEvent } from 'react'
 
 import { percentOff } from '../lib/format'
 import type { Card, Color, Swatch } from '../lib/shop'
 import { useMoney } from '../lib/use-shop'
 import { m } from '../paraglide/messages'
 import { CardCompare } from './compare'
-import { ChangingPhoto } from './photo'
+import { ChangingPhoto, Photo } from './photo'
 import { QuickAddButton, QuickAddStrip, stripTitle, useQuickAdd } from './quick-add'
 import { Strike } from './strike'
 
@@ -19,7 +20,7 @@ interface ProductCardProps {
 
 /**
  * A product in a list. A color changes the photo and asks for the size at the foot of it, and a size
- * goes into the cart at once.
+ * goes into the cart at once. Under a mouse the photo makes way for the next one of the same color.
  */
 export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
   const { formatMoney } = useMoney()
@@ -68,14 +69,33 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
     }
   }, [active])
 
+  // Undefined until the mouse first gets there, which is soon enough to load the other photo.
+  const [over, setOver] = useState<boolean>()
+  const box = useRef<HTMLDivElement>(null)
+  // The link lies over all of the card, so the photo itself never hears of the mouse.
+  const onMouse = ({ pointerType, clientY }: PointerEvent) => {
+    const bottom = box.current?.getBoundingClientRect().bottom ?? 0
+    const now = pointerType === 'mouse' && clientY < bottom
+    if (now !== (over ?? false)) setOver(now)
+  }
+  // The photo of a size or of another color isn't the one that comes before it.
+  const own = color ?? product
+  const next = photo === own.imageId ? own.nextImageId : null
+
   // The page chooses this one by itself, and then its address stays short.
   const obvious = product.colors.find(({ soldOut }) => !soldOut) ?? product.colors.at(0)
   const off = before ? percentOff(price, before) : 0
   const badge = product.soldOut ? m.sold_out() : off > 0 && `-${off}%`
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div ref={self} className="group/card relative isolate grid grid-cols-1">
-        <div className="relative aspect-4/5 overflow-hidden rounded-md bg-tile">
+      <div
+        ref={self}
+        onPointerEnter={onMouse}
+        onPointerMove={onMouse}
+        onPointerLeave={() => over && setOver(false)}
+        className="group/card relative isolate grid grid-cols-1"
+      >
+        <div ref={box} className="relative aspect-4/5 overflow-hidden rounded-md bg-tile">
           <ChangingPhoto
             id={photo}
             alt={
@@ -85,6 +105,13 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
             }
             first={first}
           />
+          {next && over !== undefined && (
+            <div
+              className={`absolute inset-0 transition-opacity duration-200 ease-[ease] motion-reduce:transition-none ${over && !active ? 'delay-75' : 'opacity-0'}`}
+            >
+              <Photo key={next} id={next} alt="" fade />
+            </div>
+          )}
           {badge && (
             <span
               className={`absolute top-2 left-2 rounded-button bg-background px-2.5 py-0.5 text-sm font-medium md:top-2.5 md:left-2.5 ${product.soldOut ? 'text-ink' : 'text-sale'}`}

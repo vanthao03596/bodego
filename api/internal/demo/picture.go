@@ -39,8 +39,8 @@ func shape(title string) string {
 	return "shirt"
 }
 
-// picture draws a product, so the demo shop needs no photos.
-func picture(title, paint string) ([]byte, error) {
+// picture draws a product, so the demo shop needs no photos. From closer by it shows less of it.
+func picture(title, paint string, closer float64) ([]byte, error) {
 	const size, samples = 480, 3
 	fill, ok := paints[paint]
 	if !ok {
@@ -61,7 +61,7 @@ func picture(title, paint string) ([]byte, error) {
 	var crossed []int // By the line through one row of samples.
 	var at [size * samples]float64
 	for i := range at {
-		at[i] = (float64(i/samples) + (float64(i%samples)+.5)/samples) * 100 / size
+		at[i] = 50 + ((float64(i/samples)+(float64(i%samples)+.5)/samples)*100/size-50)/closer
 	}
 	for y := range size {
 		pixels := img.Pix[y*img.Stride:][:size]

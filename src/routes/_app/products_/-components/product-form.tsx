@@ -76,12 +76,11 @@ export function ProductForm({
       const kept = new Set(output.images.map(({ id }) => id))
       output = {
         ...output,
-        variants: output.variants.map((variant) => {
-          // Without options the product's images are the variant's. The API refuses removed ones.
-          const has =
-            output.options.length > 0 && variant.imageId !== null && kept.has(variant.imageId)
-          return has ? variant : { ...variant, imageId: null }
-        }),
+        // Without options the product's images are the variant's. The API refuses removed ones.
+        variants: output.variants.map((variant) => ({
+          ...variant,
+          imageIds: output.options.length > 0 ? variant.imageIds.filter((id) => kept.has(id)) : [],
+        })),
       }
       // They describe each other, so the API takes both or neither.
       if ('options' in changes || 'variants' in changes) {
@@ -224,10 +223,14 @@ export function ProductForm({
                 onValueChange={(next) => field.onChange(next(getValues('images')))}
                 removed={removedImages}
                 onRemovedChange={setRemovedImages}
-                usesOf={(id) =>
+                lostBy={(id) =>
                   options.length === 0
                     ? 0
-                    : getValues('variants').filter(({ imageId }) => imageId === id).length
+                    : getValues('variants').filter(
+                        ({ imageIds }) =>
+                          imageIds.includes(id) &&
+                          !field.value.some((image) => imageIds.includes(image.id)),
+                      ).length
                 }
                 onUploading={onUploading}
                 disabled={saving || !canEdit}
@@ -301,6 +304,7 @@ export function ProductForm({
               change={change}
               onFill={fill}
               images={images}
+              getImages={() => getValues('images')}
               onImage={(image) =>
                 setValue('images', [...getValues('images'), image], { shouldDirty: true })
               }

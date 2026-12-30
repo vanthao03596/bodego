@@ -64,6 +64,9 @@ the shipping zones.
   where there are no colors, and adds a product that comes in one variant only. The sizes and their stock are
   asked for with the first tap. A list that is filtered by a color opens its cards on it, and
   `/san-pham/ao-thun?mau=Đen` opens the product's page on one.
+- Under a mouse, the photo of a card makes way for the second one that staff chose for the variants of that
+  color. Without colors it's the product's second photo, unless that is of some variants only. It's loaded
+  when the mouse first gets there, so phones never do.
 - Customers can compare up to three products at `/so-sanh?sp=ao-thun~ao-polo`. What they chose is kept in
   their browser (`src/lib/use-compared.ts`), and the address has it too, so it can be shared.
 - What only one page uses is in that route's `-components` folder.

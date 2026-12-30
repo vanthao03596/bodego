@@ -246,23 +246,34 @@ func TestStorefrontColors(t *testing.T) {
 	if err := png.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
 		t.Fatal(err)
 	}
-	front, black := staff.upload(picture.String()), staff.upload(picture.String())
+	front, black, back, label := staff.upload(picture.String()), staff.upload(picture.String()), staff.upload(picture.String()), staff.upload(picture.String())
 	variant := func(size, color, rest string) string {
 		return fmt.Sprintf(`{"optionValues":[%q,%q,"Đỏ"],"price":1,"oversell":false,"requiresShipping":true,"taxable":true,%s}`, size, color, rest)
 	}
-	staff.want(201, "POST", "/v1/products", fmt.Sprintf(`{"title":"Cap","handle":"cap","status":"active","images":[{"id":"%s"},{"id":"%s"}],"variants":[%s],"options":[
-		{"name":"Size","values":["M","L"]},{"name":"Màu","display":"color","values":["Đen","Trắng","Của tôi"]},{"name":"Viền","display":"color","values":["Đỏ"]}]}`, front, black,
+	staff.want(201, "POST", "/v1/products", fmt.Sprintf(`{"title":"Cap","handle":"cap","status":"active","images":[{"id":"%s"},{"id":"%s"},{"id":"%s"}],"variants":[%s],"options":[
+		{"name":"Size","values":["M","L"]},{"name":"Màu","display":"color","values":["Đen","Trắng","Của tôi"]},{"name":"Viền","display":"color","values":["Đỏ"]}]}`, front, back, black,
 		strings.Join([]string{
-			variant("M", "Đen", `"tracked":true`), variant("L", "Đen", `"tracked":false,"imageId":"`+black+`"`),
+			variant("M", "Đen", `"tracked":true`), variant("L", "Đen", `"tracked":false,"imageIds":["`+black+`","`+back+`"]`),
 			variant("M", "Trắng", `"tracked":true`), variant("M", "Của tôi", `"tracked":false`),
 		}, ",")))
 	staff.want(200, "POST", "/v1/channels/1/publish-all", "")
 	// Not the second option, but also a color that the shop has no swatch for.
-	want := `"colors":[{"name":"Đen","label":"Đen","hex":"#1a1a1a","hex2":null,"imageId":"` + black + `","soldOut":false},` +
-		`{"name":"Trắng","label":"Trắng","hex":"#ffffff","hex2":null,"imageId":null,"soldOut":true},` +
-		`{"name":"Của tôi","label":"Của tôi","hex":null,"hex2":null,"imageId":null,"soldOut":false}]`
+	// The product's own second photo can be of any color.
+	want := `"nextImageId":null,"imageAlt":"","colors":[{"name":"Đen","label":"Đen","hex":"#1a1a1a","hex2":null,"imageId":"` + black + `","nextImageId":"` + back + `","soldOut":false},` +
+		`{"name":"Trắng","label":"Trắng","hex":"#ffffff","hex2":null,"imageId":null,"nextImageId":null,"soldOut":true},` +
+		`{"name":"Của tôi","label":"Của tôi","hex":null,"hex2":null,"imageId":null,"nextImageId":null,"soldOut":false}]`
 	if got := visitor.want(200, "GET", "/v1/store/products?q=cap", "").body; !strings.Contains(got, want) {
 		t.Errorf("in a list: %s", got)
+	}
+
+	// Without colors it's the next one that isn't of some variants only.
+	staff.want(201, "POST", "/v1/products", fmt.Sprintf(`{"title":"Scarf","handle":"scarf","status":"active","images":[{"id":"%s"},{"id":"%s"},{"id":"%s"},{"id":"%s"}],"options":[{"name":"Size","values":["S","L"]}],"variants":[
+		{"optionValues":["S"],"price":1,"tracked":false,"oversell":false,"requiresShipping":true,"taxable":true},
+		{"optionValues":["L"],"price":1,"tracked":false,"oversell":false,"requiresShipping":true,"taxable":true,"imageIds":["%s"]}]}`, front, black, label, back, black))
+	staff.want(200, "POST", "/v1/channels/1/publish-all", "")
+	want = `"imageId":"` + front + `","nextImageId":"` + label + `"`
+	if got := visitor.want(200, "GET", "/v1/store/products?q=scarf", "").body; !strings.Contains(got, want) {
+		t.Errorf("without colors: %s", got)
 	}
 }
 

@@ -164,6 +164,7 @@ const fieldLabels: Record<string, string> = {
   description: m.description(),
   images: m.activity_images(),
   imageId: m.image(),
+  imageIds: m.activity_images(),
   categoryId: m.category(),
   attributes: m.its_own_specs(),
   specs: m.specs(),

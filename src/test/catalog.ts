@@ -8,7 +8,7 @@ import { button, fakeApi, page, staff } from './app'
 export const website: Channel = { id: 1, name: 'Website', productCount: 0 }
 export const variant = {
   id: 5,
-  imageId: null,
+  imageIds: [],
   optionValues: [],
   price: 100_000,
   compareAtPrice: null,

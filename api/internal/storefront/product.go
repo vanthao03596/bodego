@@ -64,8 +64,9 @@ type Swatch struct {
 // Color is one that a product comes in.
 type Color struct {
 	Swatch
-	ImageID *uuid.UUID `json:"imageId" doc:"Of the first variant in it that has one."`
-	SoldOut bool       `json:"soldOut"`
+	ImageID     *uuid.UUID `json:"imageId" doc:"Of the first variant in it that has one."`
+	NextImageID *uuid.UUID `json:"nextImageId" doc:"The one after that, if the variant has several."`
+	SoldOut     bool       `json:"soldOut"`
 }
 
 // Card is a product in a list.
@@ -77,6 +78,7 @@ type Card struct {
 	CompareAtPrice *int64     `json:"compareAtPrice"`
 	Ranges         bool       `json:"ranges" doc:"Whether other variants cost more."`
 	ImageID        *uuid.UUID `json:"imageId"`
+	NextImageID    *uuid.UUID `json:"nextImageId" doc:"Another one of the same, for a product without colors: with them it could show the wrong one."`
 	ImageAlt       string     `json:"imageAlt"`
 	Colors         []Color    `json:"colors" nullable:"false" doc:"The values of its first option that is a color."`
 	SoldOut        bool       `json:"soldOut"`
@@ -208,11 +210,16 @@ const cards = `
 // cardColumns are what a Card needs of "card", which has the products of cards. The colors are only looked up here,
 // for the products that are shown.
 const cardColumns = `card.id, handle, title, price, compare_at_price, ranges, image_id, image_alt, sold_out,
-	(SELECT coalesce(json_agg(json_build_object('name', x.name, 'label', x.name, 'hex', k.hex, 'hex2', k.hex2, 'imageId', s.image_id, 'soldOut', s.available IS NOT TRUE) ORDER BY x.position, x.id), '[]')
+	(SELECT m.image_id FROM product_image m WHERE m.product_id = card.id AND m.image_id <> card.image_id
+	   AND NOT EXISTS (SELECT 1 FROM product_option WHERE product_id = card.id AND display = 'color')
+	   AND NOT EXISTS (SELECT 1 FROM product_variant v WHERE v.product_id = card.id AND m.image_id = ANY (v.image_ids))
+	 ORDER BY m.position LIMIT 1) AS next_image_id,
+	(SELECT coalesce(json_agg(json_build_object('name', x.name, 'label', x.name, 'hex', k.hex, 'hex2', k.hex2, 'imageId', s.image_id, 'nextImageId', s.next_image_id, 'soldOut', s.available IS NOT TRUE) ORDER BY x.position, x.id), '[]')
 	 FROM (SELECT id FROM product_option WHERE product_id = card.id AND display = 'color' ORDER BY position, id LIMIT 1) o
 	 JOIN product_option_value x ON x.option_id = o.id
 	 LEFT JOIN color k ON color_key(k.name) = color_key(x.name)
-	 LEFT JOIN (SELECT y.option_value_id, (array_agg(v.image_id ORDER BY v.position, v.id) FILTER (WHERE v.image_id IS NOT NULL))[1] AS image_id, bool_or(coalesce(` + available + `, 1) > 0) AS available
+	 LEFT JOIN (SELECT y.option_value_id, (array_agg(v.image_id ORDER BY v.position, v.id) FILTER (WHERE v.image_id IS NOT NULL))[1] AS image_id,
+	                   (array_agg(v.image_ids[2] ORDER BY v.position, v.id) FILTER (WHERE v.image_id IS NOT NULL))[1] AS next_image_id, bool_or(coalesce(` + available + `, 1) > 0) AS available
 	            FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id JOIN variant_option_value y ON y.variant_id = v.id
 	            WHERE v.product_id = card.id GROUP BY y.option_value_id) s ON s.option_value_id = x.id) AS colors`
 

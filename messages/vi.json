@@ -1685,7 +1685,6 @@
   "products_done": "Xong",
 
   "products_can_have_up": "Mỗi sản phẩm có tối đa {max} ảnh.",
-  "products_only_one_image": "Chỉ thêm được từng ảnh một.",
   "products_isnt_image": "{name} không phải là ảnh.",
   "products_uploading_images": "Đang tải lên {count} ảnh.",
   "products_try_again": "Thử lại {name}",
@@ -1779,6 +1778,8 @@
   "products_same_as_main_image": "Theo ảnh chính",
   "products_upload_new_image": "Tải ảnh mới",
   "products_image_number": "Ảnh {number}",
+  "products_image_place": "Ảnh thứ {place} của biến thể",
+  "products_choose_several_images": "Chọn được nhiều ảnh, theo thứ tự bạn bấm. Ảnh thứ hai hiện khi khách rê chuột vào sản phẩm trên web.",
 
   "products_quick_entry_of_variants": "Nhập nhanh biến thể",
 

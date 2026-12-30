@@ -224,25 +224,28 @@ func (d *shop) specs(ctx context.Context, id int64, p product) error {
 		FROM spec WHERE name IN ('Thành phần', 'Hướng dẫn sử dụng và bảo quản')`, id, "100% "+strings.ToLower(p.material))
 }
 
-// pictures adds one image for each color.
+// pictures adds two images for each color: all of the product, and from closer by.
 func (d *shop) pictures(ctx context.Context, id int64, p product) error {
 	for i, paint := range orNone(p.colors) {
-		data, err := picture(p.title, paint)
-		if err != nil {
-			return err
-		}
-		if err := d.exec(ctx, `WITH i AS (INSERT INTO image (content_type, data) VALUES ('image/png', $2) RETURNING id)
-			INSERT INTO product_image (product_id, image_id, alt, position) SELECT $1, i.id, $3, $4 FROM i`,
-			id, data, pictureOf(p, paint), i+1); err != nil {
-			return err
+		for j, alt := range picturesOf(p, paint) {
+			data, err := picture(p.title, paint, float64(j+1))
+			if err != nil {
+				return err
+			}
+			if err := d.exec(ctx, `WITH i AS (INSERT INTO image (content_type, data) VALUES ('image/png', $2) RETURNING id)
+				INSERT INTO product_image (product_id, image_id, alt, position) SELECT $1, i.id, $3, $4 FROM i`,
+				id, data, alt, 2*i+j+1); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
-// pictureOf is what the picture of a product in this color shows.
-func pictureOf(p product, color string) string {
-	return strings.Trim(p.title+", "+strings.ToLower(color), " ,")
+// picturesOf is what the pictures of a product in this color show.
+func picturesOf(p product, color string) []string {
+	all := strings.Trim(p.title+", "+strings.ToLower(color), " ,")
+	return []string{all, all + ", cận cảnh"}
 }
 
 func orNone(values []string) []string {
@@ -261,9 +264,9 @@ func (d *shop) variant(ctx context.Context, productID int64, p product, position
 	if err := d.id(ctx, &item, `INSERT INTO inventory_item (sku, unit_cost, weight_g) VALUES ($1, $2, $3) RETURNING id`, sku, p.price*45/100, p.weight); err != nil {
 		return err
 	}
-	if err := d.id(ctx, &variant, `INSERT INTO product_variant (product_id, inventory_item_id, title, position, price, compare_at_price, image_id)
-		VALUES ($1, $2, $3, $4, $5, nullif($6::bigint, 0), (SELECT image_id FROM product_image WHERE product_id = $1 AND alt = $7)) RETURNING id`,
-		productID, item, title, position, p.price, p.compareAt, pictureOf(p, color)); err != nil {
+	if err := d.id(ctx, &variant, `INSERT INTO product_variant (product_id, inventory_item_id, title, position, price, compare_at_price, image_ids)
+		VALUES ($1, $2, $3, $4, $5, nullif($6::bigint, 0), ARRAY(SELECT image_id FROM product_image WHERE product_id = $1 AND alt = ANY ($7) ORDER BY position)) RETURNING id`,
+		productID, item, title, position, p.price, p.compareAt, picturesOf(p, color)); err != nil {
 		return err
 	}
 	if err := d.exec(ctx, `INSERT INTO variant_option_value (product_id, variant_id, option_id, option_value_id)

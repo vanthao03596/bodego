@@ -14,7 +14,6 @@ export const MAX_IMAGES = 30
 /** Takes images dropped or pasted anywhere on its children, or chosen with an `AddImage` in it. */
 export function ImageDropzone({
   room,
-  multiple = false,
   disabled,
   onFiles,
   className,
@@ -22,7 +21,6 @@ export function ImageDropzone({
 }: {
   /** How many more the product can have. */
   room: number
-  multiple?: boolean
   disabled: boolean
   onFiles: (files: Array<File>) => void
   className?: string
@@ -30,17 +28,15 @@ export function ImageDropzone({
 }) {
   return (
     <FileInput
-      multiple={multiple}
+      multiple
       accept="image/*"
       // The files go straight to the server, so this holds none itself.
       value={[]}
       disabled={disabled || room <= 0}
-      maxFiles={multiple ? room : 1}
+      maxFiles={room}
       onReject={(rejected) => {
         if (rejected.some(({ reasons }) => reasons.includes('too-many-files')))
-          toast.error(
-            multiple ? m.products_can_have_up({ max: MAX_IMAGES }) : m.products_only_one_image(),
-          )
+          toast.error(m.products_can_have_up({ max: MAX_IMAGES }))
         for (const { file, reasons } of rejected)
           if (reasons.includes('file-type')) toast.error(m.products_isnt_image({ name: file.name }))
       }}

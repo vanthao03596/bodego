@@ -2432,7 +2432,6 @@
   "products_done": "Done",
 
   "products_can_have_up": "A product can have up to {max} images.",
-  "products_only_one_image": "Only one image can be added at a time.",
   "products_isnt_image": "{name} isn't an image.",
   "products_uploading_images": [
     {
@@ -2592,6 +2591,8 @@
   "products_same_as_main_image": "Same as the main image",
   "products_upload_new_image": "Upload new image",
   "products_image_number": "Image {number}",
+  "products_image_place": "Number {place} of the variant",
+  "products_choose_several_images": "You can choose several, in the order you press them. The second one shows when a customer's mouse is over the product on the website.",
 
   "products_quick_entry_of_variants": "Quick entry of variants",
 

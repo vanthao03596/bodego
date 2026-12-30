@@ -42,7 +42,7 @@ import type {
 import type { ChangeVariants } from './option-editor'
 import { VariantDetailsDialog } from './variant-details-dialog'
 import type { VariantChanges } from './variant-details-dialog'
-import { sharedImage, VariantImageButton, VariantImageDialog } from './variant-image'
+import { sharedImages, VariantImageButton, VariantImageDialog } from './variant-image'
 import { VariantSheetDialog } from './variant-sheet-dialog'
 import { m } from '../../../../lib/text'
 
@@ -73,6 +73,7 @@ interface VariantTableProps extends FormParts {
   change: ChangeVariants
   onFill: (indexes: ReadonlyArray<number>, changes: VariantChanges) => void
   images: ReadonlyArray<ProductImage>
+  getImages: () => ReadonlyArray<ProductImage>
   /** Adds an image to the product. */
   onImage: (image: ProductImage) => void
   onUploading: (uploading: boolean) => void
@@ -88,6 +89,7 @@ export function VariantTable({
   change,
   onFill,
   images,
+  getImages,
   onImage,
   onUploading,
   ...form
@@ -293,12 +295,14 @@ export function VariantTable({
               ? m.products_image_of_name({ name: nameOf(fields[picturing[0]].optionValues) })
               : m.products_image_for_variants({ count: counted(picturing.length) })
           }
+          control={form.control}
           images={images}
-          current={sharedImage(
-            images,
-            picturing.map((index) => getVariants()[index].imageId),
-          )}
-          onPick={(imageId) => onFill(picturing, { imageId })}
+          indexes={picturing}
+          // From the form, not from this render: uploads finish later.
+          onPick={(change) => {
+            const lists = picturing.map((index) => getVariants()[index].imageIds)
+            onFill(picturing, { imageIds: change(sharedImages(getImages(), lists) ?? []) })
+          }}
           onImage={onImage}
           onUploading={onUploading}
           onClose={() => setPicturing(null)}
