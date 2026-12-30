@@ -8,6 +8,21 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/be-vietnam-pro':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/lora':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/nunito':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/playfair-display':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/wix-madefor-display':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@hookform/resolvers':
         specifier: ^7.0.29
         version: 7.0.29(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)
@@ -322,6 +337,21 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+
+  '@fontsource/be-vietnam-pro@6.0.1':
+    resolution: {integrity: sha512-zczhIthSqXH4LzhvlMn4V+VqVTTfGJlkiaJlGZWFzyPTV7RI43gHRzK6gPiI6Vvie93Veh6d6fx5bewI+gQ3Vg==}
+
+  '@fontsource/lora@6.0.1':
+    resolution: {integrity: sha512-2d6tqOPnzYKLmcR5EI85WL/dIgwV4fB2Had3R1BAK7Icx1xGpJqOvmBaRKRSFOxjpk9sDCbQ/nFlIb5b3p9gVw==}
+
+  '@fontsource/nunito@6.0.1':
+    resolution: {integrity: sha512-5D4RC7q7+OjaExrKQX+QHCONxd/clJL95Cn24QywTG/QoR2AHO47dMFqRVSjPOt2O0qvCxM/kByemwqiKgyJpg==}
+
+  '@fontsource/playfair-display@6.0.1':
+    resolution: {integrity: sha512-b9NukeclWtjI3IFRP2PzdzPEcoDRDZ89rGXztc+Pk9CzZ1xiHt0O3rrs2kYUolBdo6Bk5xPMt0inNowTOUeXIQ==}
+
+  '@fontsource/wix-madefor-display@6.0.1':
+    resolution: {integrity: sha512-Sgm8jy30+xQ9fW9PPp/vugw3dhCFrmySz+OW7mmOLuZMzXKPJWJ/p8d/XN7/Ipz5y66suQqjVax6OBlh6v/avA==}
 
   '@hookform/resolvers@7.0.29':
     resolution: {integrity: sha512-KEN4TeWiDHMLP/cQpMFgzV5RtR2zbzanbhQJufNsB9Dmp/RlgfEt4Jr6y/T+TpZniV3ovsScsEBzOzhI0VIH7w==}
@@ -2986,6 +3016,16 @@ snapshots:
       '@floating-ui/utils': 0.2.13
 
   '@floating-ui/utils@0.2.13': {}
+
+  '@fontsource/be-vietnam-pro@6.0.1': {}
+
+  '@fontsource/lora@6.0.1': {}
+
+  '@fontsource/nunito@6.0.1': {}
+
+  '@fontsource/playfair-display@6.0.1': {}
+
+  '@fontsource/wix-madefor-display@6.0.1': {}
 
   '@hookform/resolvers@7.0.29(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)':
     dependencies:

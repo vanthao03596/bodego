@@ -271,6 +271,12 @@ export const ReturnsIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const WebsiteIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM3 9.5h18M7 13h5M7 16h3M16 13h1.5v3H16z" />
+  </Icon>
+)
+
 export const GlobeIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c-5 5.500-5 12.500 0 18 5-5.500 5-12.500 0-18z" />

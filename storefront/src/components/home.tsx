@@ -6,6 +6,7 @@ import type { HomeData } from '../lib/home'
 import type { Listing, Place } from '../lib/shop'
 import { useMoney, useShop } from '../lib/use-shop'
 import { m } from '../paraglide/messages'
+import { Banners, panel } from './banners'
 import { Bar } from './bar'
 import { ButtonLink } from './button'
 import { Photo } from './photo'
@@ -19,6 +20,7 @@ export function Home({ data }: { data?: HomeData }) {
   return (
     <main className="flex flex-col gap-9 pb-10 md:gap-14 md:pb-14">
       {place ? <Hero place={place} data={data?.hero} /> : <h1 className="sr-only">{site.name}</h1>}
+      {shop.look.banners.length > 0 && <Banners banners={shop.look.banners} />}
       {shop.categories.length > 0 && (
         <nav aria-label={m.home_categories()} className="shell">
           <ul className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-4 md:gap-x-4">
@@ -71,14 +73,10 @@ const cards = (products: Listing['items'] | undefined, count: number) =>
     ? products.map((product) => <ProductCard key={product.id} product={product} />)
     : Array.from({ length: count }, (_, index) => <CardSkeleton key={index} />)
 
-/** A bit wider than the rest of the page. */
-const panel =
-  'mx-auto w-[calc(100%-1rem)] max-w-[92rem] overflow-hidden rounded-lg md:w-[calc(100%-2rem)]'
-
 function Newest({ products }: { products?: Listing['items'] }) {
   return (
     <section
-      className={`${panel} on-brand bg-(image:--band-image) bg-cover bg-center p-4 md:flex md:items-center md:gap-10 md:p-12`}
+      className={`${panel} overflow-hidden rounded-lg on-brand bg-(image:--band-image) bg-cover bg-center p-4 md:flex md:items-center md:gap-10 md:p-12`}
     >
       <div className="mb-4 flex items-center justify-between gap-4 md:mb-0 md:flex-1 md:flex-col md:items-start md:gap-5">
         <h2 className="heading text-[1.75rem] md:text-[clamp(2rem,3.8vw,3.25rem)]">
@@ -119,7 +117,7 @@ function Hero({ place, data }: { place: Place; data?: HomeData['hero'] }) {
     : [undefined, undefined]
   return (
     <section
-      className={`${panel} flex flex-col bg-hero [--photo:clamp(16rem,32vw,33.5rem)] md:min-h-[calc(var(--photo)*5/4)] md:flex-row-reverse`}
+      className={`${panel} flex flex-col overflow-hidden rounded-lg bg-hero [--photo:clamp(16rem,32vw,33.5rem)] md:min-h-[calc(var(--photo)*5/4)] md:flex-row-reverse`}
     >
       <div className="flex shrink-0">
         {photos.map((photo, index) => (

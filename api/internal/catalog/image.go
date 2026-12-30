@@ -40,25 +40,30 @@ func registerImages(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *
 	type stored struct {
 		ID uuid.UUID `json:"id"`
 	}
-	rest.Handle(api, http.MethodPost, "/v1/images", "Upload an image", func(ctx context.Context, in *upload) (*rest.Output[stored], error) {
+	save := func(ctx context.Context, in *upload) (*rest.Output[stored], error) {
 		// What the bytes are counts, not what the request says they are.
 		kind := http.DetectContentType(in.RawBody)
 		if !slices.Contains(imageTypes, kind) {
 			return nil, rest.Refuse(http.StatusUnsupportedMediaType, msg.WrongImageType())
 		}
 		var out stored
+		width, height := measure(in.RawBody)
 		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-			if err := tx.QueryRow(ctx, `INSERT INTO image (content_type, data) VALUES ($1, $2) RETURNING id`, kind, in.RawBody).Scan(&out.ID); err != nil {
+			if err := tx.QueryRow(ctx, `INSERT INTO image (content_type, data, width, height) VALUES ($1, $2, nullif($3, 0), nullif($4, 0)) RETURNING id`, kind, in.RawBody, width, height).Scan(&out.ID); err != nil {
 				return err
 			}
 			_, err := jobs.InsertTx(ctx, tx, ThumbsArgs{}, nil)
 			return err
 		})
 		return rest.Reply(out, err)
-	}, rest.Created, func(op *huma.Operation) {
+	}
+	limits := func(op *huma.Operation) {
 		op.MaxBodyBytes = maxImageBytes
 		op.BodyReadTimeout = 14 * time.Second // Just under the server's own limit.
-	}, auth.Needs(auth.ProductsEdit))
+	}
+	rest.Handle(api, http.MethodPost, "/v1/images", "Upload an image", save, rest.Created, limits, auth.Needs(auth.ProductsEdit))
+	// The same, for who may change the website but not the products.
+	rest.Handle(api, http.MethodPost, "/v1/website/images", "Upload an image for the website", save, rest.Created, limits, auth.Needs(auth.SettingsEdit))
 
 	// Public, because the shop's customers see these too. The random ID is the
 	// only way to find one, and its content never changes. With ?size=thumb it's
@@ -138,7 +143,7 @@ var descriptionPolicy = func() *bluemonday.Policy {
 // the shop's website.
 func cleanHTML(html string) string { return descriptionPolicy.Sanitize(html) }
 
-// ImageCleanupArgs is the job that deletes images no product uses.
+// ImageCleanupArgs is the job that deletes images that nothing uses.
 type ImageCleanupArgs struct{}
 
 // Kind names the job in the queue.
@@ -159,7 +164,9 @@ func NewImageCleanupWorker(pool *pgxpool.Pool) *ImageCleanupWorker {
 // form that someone is still filling in.
 func (w *ImageCleanupWorker) Work(ctx context.Context, _ *river.Job[ImageCleanupArgs]) error {
 	tag, err := w.pool.Exec(ctx, `DELETE FROM image i WHERE created_at < now() - interval '1 day'
-		AND NOT EXISTS (SELECT 1 FROM product_image p WHERE p.image_id = i.id)`)
+		AND NOT EXISTS (SELECT 1 FROM product_image p WHERE p.image_id = i.id)
+		AND NOT EXISTS (SELECT 1 FROM website_setting w WHERE w.logo_image_id = i.id)
+		AND NOT EXISTS (SELECT 1 FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id))`)
 	if err == nil && tag.RowsAffected() > 0 {
 		slog.InfoContext(ctx, "deleted unused images", "count", tag.RowsAffected())
 	}

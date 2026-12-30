@@ -31,6 +31,7 @@ import {
   TransfersIcon,
   TranslationsIcon,
   UsersIcon,
+  WebsiteIcon,
 } from '../components/icons'
 import { allows } from '../lib/auth/session'
 import type { SessionUser } from '../lib/auth/session'
@@ -129,6 +130,7 @@ const reportsNavigation = linkOptions([
 
 const settingsNavigation = linkOptions([
   { to: '/channels', label: m.sales_channels(), icon: ChannelsIcon },
+  { to: '/website', label: m.website(), icon: WebsiteIcon },
   { to: '/shipping', label: m.shipping(), icon: ShippingIcon },
   { to: '/locations', label: m.locations(), icon: LocationsIcon },
   { to: '/payments', label: m.payments(), icon: PaymentsIcon },

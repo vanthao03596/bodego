@@ -66,6 +66,9 @@ var inUse = map[string]*text.Message{
 	"exchange_line_location_id_fkey":        msg.LocationShipsExchanges(),
 	"product_category_id_fkey":              msg.CategoryIsGone(),
 	"users_role_id_fkey":                    msg.RoleIsGoneOrInUse(),
+	"website_setting_logo_image_id_fkey":    msg.ImageIsGone(),
+	"website_banner_image_id_fkey":          msg.ImageIsGone(),
+	"website_banner_phone_image_id_fkey":    msg.ImageIsGone(),
 }
 
 type explanation struct {

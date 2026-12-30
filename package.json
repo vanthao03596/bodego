@@ -17,6 +17,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/be-vietnam-pro": "^6.0.1",
+    "@fontsource/lora": "^6.0.1",
+    "@fontsource/nunito": "^6.0.1",
+    "@fontsource/playfair-display": "^6.0.1",
+    "@fontsource/wix-madefor-display": "^6.0.1",
     "@hookform/resolvers": "^7.0.29",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.9",

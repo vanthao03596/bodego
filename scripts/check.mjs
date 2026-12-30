@@ -20,7 +20,11 @@ const DAY = 24 * 60 * 60 * 1000
 // What the checks read. Each list is one search, so that one can leave out what another adds.
 const countries = ['api/internal/address/countries.json']
 const apiTexts = ['api/internal/text/messages', 'api/project.inlang']
-const forStorefront = ['src/features/customers/vietnam-units.json', ...apiTexts]
+const forStorefront = [
+  'src/features/customers/vietnam-units.json',
+  'src/features/website/look.ts',
+  ...apiTexts,
+]
 const notCode = [':!*.md', ':!.github']
 const allOfPanel = ['.', ':!api', ':!storefront', ':!.agents', ':!.claude']
 const panel = [[...allOfPanel, ...notCode], countries]

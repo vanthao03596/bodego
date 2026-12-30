@@ -2,6 +2,16 @@
 @import '@fontsource/be-vietnam-pro/500.css';
 @import '@fontsource/wix-madefor-display/500.css';
 @import '@fontsource/wix-madefor-display/600.css';
+/* For the other pairs of fonts that the shop can choose. A browser only loads what a page shows. */
+@import '@fontsource/be-vietnam-pro/600.css';
+@import '@fontsource/lora/500.css';
+@import '@fontsource/lora/600.css';
+@import '@fontsource/playfair-display/500.css';
+@import '@fontsource/playfair-display/600.css';
+@import '@fontsource/nunito/400.css';
+@import '@fontsource/nunito/500.css';
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/700.css';
 @import '@ui-sdk/core/layer.css';
 @import 'tailwindcss' source('./');
 @import '@ui-sdk/core/web.css' layer(components);
@@ -10,6 +20,9 @@
  * The theme: undyed linen and indigo. To change how the shop looks, change this block and nothing
  * else: ui-sdk's parts read the `--ui-*` tokens, and the classes (`bg-tile`,
  * `text-muted-foreground`...) come from it too.
+ *
+ * It's what a new shop starts with. Once staff choose other colors or fonts in the panel,
+ * `lib/look.ts` puts its own values of these tokens in the page.
  */
 :root {
   color-scheme: light;
@@ -17,6 +30,10 @@
   /* The brand: buttons, links, what is chosen, focus rings, the footer. White text on it needs 4.5:1. */
   --ui-primary: #2b3a63;
   --ui-primary-foreground: var(--color-white);
+  /* The same as a text or a line on the background, where a light color has to be darker. */
+  --primary-text: var(--ui-primary);
+  /* How much the quieter text on the brand's color has of the other text there. */
+  --on-brand-muted: 80%;
   /* A chosen card. */
   --primary-subtle: #dde1ea;
   /* The top of the home page, beside its photos. */
@@ -30,17 +47,16 @@
   --tile: #e4e0d7;
   --sale: #8f3d2c;
 
-  /* `theme-color` in `routes/__root.tsx` is the same as this. */
   --ui-background: #f3f1ec;
   --ui-foreground: var(--ink);
   --ui-muted: #e9e6de;
   --ui-muted-foreground: #5b5f6e;
   --ui-border: #d6d1c5;
   --ui-input: #7f7b6e;
-  --ui-ring: var(--ui-primary);
-  --ui-ring-border: var(--ui-primary);
+  --ui-ring: var(--primary-text);
+  --ui-ring-border: var(--primary-text);
   --ui-destructive: var(--sale);
-  --ui-overlay: rgb(28 35 56 / 0.5);
+  --ui-overlay: color-mix(in srgb, var(--ink) 50%, transparent);
 
   /* Corners of photos, fields and boxes. Use a unit, also for 0px. */
   --ui-radius: 0.875rem;
@@ -51,6 +67,7 @@
   --ui-font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
   /* The shop's name and the titles. */
   --font-heading: 'Wix Madefor Display', var(--ui-font-sans);
+  --heading-weight: 500;
 
   /* Heights of buttons, fields and what is tapped. */
   --control-height: 3rem;
@@ -67,6 +84,9 @@
   --color-primary: var(--ui-primary);
   --color-primary-foreground: var(--ui-primary-foreground);
   --color-primary-subtle: var(--primary-subtle);
+  --text-color-primary: var(--primary-text);
+  --border-color-primary: var(--primary-text);
+  --outline-color-primary: var(--primary-text);
   --color-hero: var(--hero);
   --color-ink: var(--ink);
   --color-tile: var(--tile);
@@ -115,7 +135,7 @@
   h1,
   .heading {
     font-family: var(--font-heading);
-    font-weight: 500;
+    font-weight: var(--heading-weight);
     line-height: 1.15;
     letter-spacing: -0.02em;
     /* The hook of "ỉ" reaches into the space after it. */
@@ -137,7 +157,11 @@
 /* A part of the page in the brand's color. What is inside uses the same classes as elsewhere. */
 @utility on-brand {
   --ui-foreground: var(--ui-primary-foreground);
-  --ui-muted-foreground: color-mix(in oklab, var(--ui-primary-foreground) 80%, var(--ui-primary));
+  --ui-muted-foreground: color-mix(
+    in oklab,
+    var(--ui-primary-foreground) var(--on-brand-muted),
+    var(--ui-primary)
+  );
   --ui-border: color-mix(in oklab, var(--ui-primary-foreground) 25%, var(--ui-primary));
   --ui-ring: var(--ui-primary-foreground);
   --reduced: var(--ui-primary-foreground);
@@ -178,7 +202,7 @@
   inset-inline: 0;
   bottom: 0;
   height: 2px;
-  background: var(--ui-primary);
+  background: var(--primary-text);
   transform-origin: left;
   opacity: 0;
   pointer-events: none;
@@ -269,7 +293,7 @@
     padding-inline-start: 1.25rem;
   }
   & a {
-    color: var(--ui-primary);
+    color: var(--primary-text);
     text-decoration: underline;
   }
   & :is(h2, h3) {

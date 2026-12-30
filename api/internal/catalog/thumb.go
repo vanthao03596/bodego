@@ -161,6 +161,15 @@ func turned(data []byte) bool {
 	return false
 }
 
+// measure is how large an image is in pixels, or zero if that is hard to say.
+func measure(data []byte) (width, height int) {
+	size, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || turned(data) {
+		return 0, 0
+	}
+	return size.Width, size.Height
+}
+
 // fullRange corrects the colors of a WebP photo. Its brightness goes from 16 to
 // 235 and its colors from 16 to 240, but package image takes both as 0 to 255,
 // which makes black and white gray.

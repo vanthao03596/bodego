@@ -30,7 +30,7 @@ var derived = map[string]bool{
 	"id": true, "available": true, "inventoryItemId": true, "optionValues": true, "basePrice": true, "productTitle": true,
 	"orderCount": true, "spent": true, "memberCount": true, "productCount": true, "usedCount": true, "lastLoginAt": true,
 	"products": true, "total": true, "roleId": true, "admin": true,
-	"supplierId": true, "toLocationId": true, "transferId": true, "productId": true, "orderedAt": true, "goods": true, "tax": true,
+	"supplierId": true, "toLocationId": true, "transferId": true, "productId": true, "linkId": true, "orderedAt": true, "goods": true, "tax": true,
 	"bankBin": true, "currencyFixed": true, "currencyDigits": true, "locale": true,
 	"subtotal": true, "landedUnitCost": true, "received": true, "rejected": true, "cancelled": true,
 	"orderId": true, "titleOutdated": true, "descriptionOutdated": true, "suggested": true, "checkedAt": true, "problem": true,

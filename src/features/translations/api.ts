@@ -19,7 +19,7 @@ export const otherLanguages = () =>
 export const translateInto = (asked: Language | undefined) =>
   otherLanguages().find((language) => language === asked) ?? otherLanguages()[0]
 
-export const wordKinds = ['category', 'collection', 'option', 'spec', 'delivery'] as const
+export const wordKinds = ['category', 'collection', 'option', 'spec', 'delivery', 'banner'] as const
 export type WordKind = (typeof wordKinds)[number]
 export const translationKinds = ['product', ...wordKinds] as const
 export type TranslationKind = (typeof translationKinds)[number]
@@ -30,6 +30,7 @@ export const translationKindLabels: Record<TranslationKind, string> = {
   option: m.options(),
   spec: m.specs(),
   delivery: m.ways_to_ship(),
+  banner: m.website_banners(),
 }
 
 const wordSchema = z.object({

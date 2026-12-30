@@ -26,6 +26,7 @@ import { languageLabels } from '../regional/api'
 import { specTypeLabels } from '../specs/api'
 import { paymentTermsLabels } from '../suppliers/model'
 import { userStatusLabels } from '../users/model'
+import { bannerLayoutLabels, fontPairLabels, linkKindLabels } from '../website/model'
 import { m } from '../../lib/text'
 
 export const activityActions = ['create', 'update', 'delete', 'publish', 'export'] as const
@@ -63,6 +64,7 @@ const subjects = {
   'bank-transfers': m.noun_bank_transfer,
   'regional-settings': m.noun_country_and_dates,
   'return-settings': m.noun_return_settings,
+  'website-settings': m.noun_website_settings,
   suppliers: m.noun_supplier,
   'purchase-orders': m.noun_purchase_order,
   // Only exported: they have a history of their own.
@@ -268,6 +270,18 @@ const fieldLabels: Record<string, string> = {
   timeFormat: m.time_format(),
   days: m.activity_days_to_return(),
   online: m.activity_customers_can_ask_on_website(),
+  logoImageId: m.website_logo(),
+  brandColor: m.website_brand_color(),
+  groundColor: m.website_ground_color(),
+  fonts: m.website_fonts(),
+  banners: m.website_banners(),
+  visible: m.website_visible(),
+  layout: m.website_layout(),
+  phoneImageId: m.website_phone_image(),
+  body: m.description(),
+  button: m.website_button(),
+  link: m.website_link(),
+  linkTitle: m.website_leads_to(),
   quantity: m.quantity(),
   lines: m.products(),
   charges: m.activity_costs_and_discounts(),
@@ -289,6 +303,9 @@ const valueLabels: Record<string, Record<string, string>> = {
   rateBasis: rateBasisLabels,
   paymentTerms: paymentTermsLabels,
   language: languageLabels,
+  fonts: fontPairLabels,
+  layout: bannerLayoutLabels,
+  link: linkKindLabels,
 }
 
 /** Of subjects whose statuses have the same names as others. */
