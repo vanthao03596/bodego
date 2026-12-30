@@ -2,7 +2,9 @@ package storefront
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 	"uuid"
@@ -488,5 +490,39 @@ func (s *service) product(ctx context.Context, handle string) (Product, error) {
 		return out, err
 	}
 	translateProduct(names, &out)
-	return out, names.Apply(ctx, s.pool)
+	if err := names.Apply(ctx, s.pool); err != nil {
+		return out, err
+	}
+	out.Description, err = s.measured(ctx, out.Description)
+	return out, err
+}
+
+var describedImage = regexp.MustCompile(`<img [^>]*src="/images/([0-9a-f-]{36})"`)
+
+// measured says how large the images in a description are, for a browser to keep their place while they load. Another
+// image can take the place of one, so the description itself doesn't know.
+func (s *service) measured(ctx context.Context, html string) (string, error) {
+	found := describedImage.FindAllStringSubmatch(html, -1)
+	if found == nil {
+		return html, nil
+	}
+	ids := make([]string, len(found))
+	for i, image := range found {
+		ids[i] = image[1]
+	}
+	images, err := rest.Rows[struct {
+		ID            string
+		Width, Height int
+	}](ctx, s.pool, `SELECT id::text, width, height FROM image WHERE id = ANY ($1::uuid[]) AND width > 0`, ids)
+	if err != nil {
+		return html, err
+	}
+	sizes := make(map[string]string, len(images))
+	for _, image := range images {
+		sizes[image.ID] = fmt.Sprintf(` width="%d" height="%d"`, image.Width, image.Height)
+	}
+	return describedImage.ReplaceAllStringFunc(html, func(tag string) string {
+		id := describedImage.FindStringSubmatch(tag)[1]
+		return `<img loading="lazy"` + sizes[id] + strings.TrimPrefix(tag, "<img")
+	}), nil
 }

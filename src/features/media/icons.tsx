@@ -89,3 +89,18 @@ export const ServerIcon = (props: Props) => (
     <path d="M7 7.5h.01M7 16.5h.01" />
   </Icon>
 )
+export const AlignLeftIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M4 5h16M4 19h16M4 9h8v6H4z" />
+  </Icon>
+)
+export const AlignCenterIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M4 5h16M4 19h16M8 9h8v6H8z" />
+  </Icon>
+)
+export const AlignRightIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M4 5h16M4 19h16M12 9h8v6h-8z" />
+  </Icon>
+)

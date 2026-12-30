@@ -189,10 +189,10 @@ export function UseList({ uses, total }: { uses: ReadonlyArray<MediaUse>; total:
     <ul className="-m-1 grid max-h-52 gap-1.5 overflow-y-auto p-1 text-sm">
       {[...places].map(([key, { kind, id, title }]) => (
         <li key={key}>
-          {kind === 'product' ? (
+          {kind === 'product' || kind === 'description' ? (
             <Link to="/products/$productId" params={{ productId: id }} className={look}>
               <ProductsIcon className="mt-0.5 size-4 shrink-0" />
-              {title}
+              {kind === 'product' ? title : m.media_description_of({ title })}
             </Link>
           ) : (
             <Link to="/website" className={look}>

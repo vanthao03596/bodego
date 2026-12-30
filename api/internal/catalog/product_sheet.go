@@ -560,6 +560,9 @@ func (s *productSheet) save(ctx context.Context, tx pgx.Tx, products []*newProdu
 		SELECT c, p, now() FROM unnest($1::bigint[]) c CROSS JOIN unnest($2::bigint[]) p`, s.ChannelIDs, ids); err != nil {
 		return err
 	}
+	if err := saveDescribed(ctx, tx, ids...); err != nil {
+		return err
+	}
 	if err := writeVariants(ctx, tx, s.LocationID, parts...); err != nil {
 		return err
 	}

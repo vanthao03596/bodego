@@ -2548,6 +2548,18 @@
   "web_address": "Web address",
   "enter_address_such_as_https": "Enter an address, such as https://example.com.",
   "add_link": "Add link",
+  "insert_image": "Insert image",
+  "insert_images": "Insert images",
+  "write_caption": "Write a caption",
+  "caption": "Caption",
+  "image_caption": "Image caption",
+  "image_tools": "Edit image",
+  "align_image": "Align image",
+  "align_left": "Align left",
+  "align_center": "Align center",
+  "align_right": "Align right",
+  "image_width": "Image width: {width}%",
+  "images_left_out": "The images in what you pasted are on another website, so they were left out. Save them to your computer, then drag them here.",
 
   "products_choose_category_to_see_boxes": "Choose a category to see the boxes to fill in. Each category has its own template.",
   "products_category_has_no_spec_template": "The category {name} has no spec template yet.",
@@ -3916,6 +3928,7 @@
       }
     }
   ],
+  "media_description_of": "Description of {title}",
   "media_logo_of_website": "Logo of the website",
   "media_banner_of_website": "Banner “{title}”",
   "media_banner_without_title": "Untitled banner",

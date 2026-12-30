@@ -53,6 +53,7 @@ var inUse = map[string]*text.Message{
 	"orders_channel_id_fkey":                  msg.ChannelInUse(),
 	"cart_channel_id_fkey":                    msg.ChannelInUse(),
 	"product_image_image_id_fkey":             msg.ImageIsGone(),
+	"description_image_image_id_fkey":         msg.ImageIsGone(),
 	"product_variant_image_fkey":              msg.VariantImageNotOfProduct(),
 	"fulfillment_order_location_id_fkey":      msg.LocationShipsOrders(),
 	"cart_pickup_location_id_fkey":            msg.LocationHasPickups(),

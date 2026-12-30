@@ -58,7 +58,7 @@ type ID struct {
 
 // Use is a place that shows an image.
 type Use struct {
-	Kind  string `json:"kind" enum:"product,logo,banner"`
+	Kind  string `json:"kind" enum:"product,description,logo,banner" doc:"description: the one of a product."`
 	ID    int64  `json:"id" doc:"Of the product."`
 	Title string `json:"title" doc:"Of the product or banner."`
 }
@@ -85,11 +85,11 @@ type Chosen struct {
 	CreatedAt time.Time `json:"-"` // To sort by.
 }
 
-const uses = `((SELECT count(*) FROM product_image m WHERE m.image_id = i.id) + (SELECT count(*) FROM website_setting w WHERE w.logo_image_id = i.id)
-	+ (SELECT count(*) FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id)))`
+const uses = `((SELECT count(*) FROM product_image m WHERE m.image_id = i.id) + (SELECT count(*) FROM description_image d WHERE d.image_id = i.id)
+	+ (SELECT count(*) FROM website_setting w WHERE w.logo_image_id = i.id) + (SELECT count(*) FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id)))`
 
-const unused = `NOT EXISTS (SELECT 1 FROM product_image m WHERE m.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM website_setting w WHERE w.logo_image_id = i.id)
-	AND NOT EXISTS (SELECT 1 FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id))`
+const unused = `NOT EXISTS (SELECT 1 FROM product_image m WHERE m.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM description_image d WHERE d.image_id = i.id)
+	AND NOT EXISTS (SELECT 1 FROM website_setting w WHERE w.logo_image_id = i.id) AND NOT EXISTS (SELECT 1 FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id))`
 
 const columns = `i.id, i.name, i.folder_id, i.content_type, i.size, coalesce(i.width, 0) AS width, coalesce(i.height, 0) AS height, i.created_at, ` + uses + ` AS uses`
 
@@ -140,6 +140,7 @@ func detail(ctx context.Context, db rest.DB, id uuid.UUID) (out Detail, err erro
 		SELECT 1 AS place, 'logo' AS kind, 0::bigint AS id, '' AS title FROM website_setting WHERE logo_image_id = $1
 		UNION ALL SELECT 2, 'banner', 0, title FROM website_banner WHERE $1 IN (image_id, phone_image_id)
 		UNION ALL SELECT 3, 'product', p.id, p.title FROM product_image m JOIN product p ON p.id = m.product_id WHERE m.image_id = $1
+		UNION ALL SELECT 4, 'description', p.id, p.title FROM description_image m JOIN product p ON p.id = m.product_id WHERE m.image_id = $1
 		) x ORDER BY place, `+rest.ByText("title")+`, id LIMIT $2`, id, maxUses)
 	return out, err
 }
@@ -246,6 +247,12 @@ func (l *Library) replace(ctx context.Context, old uuid.UUID, data []byte) (out 
 			// The variants first: they find the image through the product.
 			`UPDATE product_variant SET image_ids = array_replace(image_ids, $1, $2) WHERE product_id IN (SELECT product_id FROM product_image WHERE image_id = $1) AND $1 = ANY (image_ids)`,
 			`UPDATE product_image SET image_id = $2 WHERE image_id = $1`,
+			// The translations first: one that was up to date with the original still is.
+			`UPDATE product_translation t SET description = replace(t.description, '/images/' || $1::uuid, '/images/' || $2::uuid),
+			   description_from = CASE t.description_from WHEN md5(p.description) THEN md5(replace(p.description, '/images/' || $1::uuid, '/images/' || $2::uuid)) ELSE t.description_from END
+			 FROM product p WHERE p.id = t.product_id AND p.id IN (SELECT product_id FROM description_image WHERE image_id = $1)`,
+			`UPDATE product SET description = replace(description, '/images/' || $1::uuid, '/images/' || $2::uuid) WHERE id IN (SELECT product_id FROM description_image WHERE image_id = $1)`,
+			`UPDATE description_image SET image_id = $2 WHERE image_id = $1`,
 			`UPDATE website_setting SET logo_image_id = $2 WHERE logo_image_id = $1`,
 			`UPDATE website_banner SET image_id = $2 WHERE image_id = $1`,
 			`UPDATE website_banner SET phone_image_id = $2 WHERE phone_image_id = $1`,

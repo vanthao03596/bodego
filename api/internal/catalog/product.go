@@ -94,7 +94,7 @@ type ProductFields struct {
 	Title       rest.Field[string]            `json:"title,omitzero" minLength:"1" maxLength:"200"`
 	Handle      rest.Field[string]            `json:"handle,omitzero" pattern:"^[a-z0-9]+(-[a-z0-9]+)*$" maxLength:"200"`
 	Status      rest.Field[string]            `json:"status,omitzero" enum:"draft,active,archived"`
-	Description rest.Field[string]            `json:"description,omitzero" maxLength:"50000" doc:"HTML. Anything but simple formatting is taken out."`
+	Description rest.Field[string]            `json:"description,omitzero" maxLength:"50000" doc:"HTML. Anything but simple formatting and images of the library is taken out."`
 	Images      *[]ProductImage               `json:"images,omitempty" maxItems:"30" doc:"In order; the first one is the main image."`
 	Specs       *[]ProductSpecFields          `json:"specs,omitempty" maxItems:"200" doc:"All of them. They don't have to be in the template of the category."`
 	Attributes  rest.Field[map[string]string] `json:"attributes,omitzero"`
@@ -282,6 +282,11 @@ func productColumns(in ProductFields) *rest.Columns {
 }
 
 func saveProductParts(ctx context.Context, tx pgx.Tx, id int64, in ProductFields) error {
+	if in.Description.Sent {
+		if err := saveDescribed(ctx, tx, id); err != nil {
+			return err
+		}
+	}
 	if in.Channels != nil {
 		if err := savePublications(ctx, tx, id, *in.Channels); err != nil {
 			return err
