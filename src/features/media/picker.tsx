@@ -5,7 +5,9 @@ import {
   DialogContent,
   DialogTitle,
 } from '@ui-sdk/react/dialog'
-import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import type { ComponentProps } from 'react'
 
 import { Button } from '../../components/button'
 import { counted } from '../../lib/format'
@@ -13,6 +15,7 @@ import { m } from '../../lib/text'
 import { imageUrl } from '../products/model'
 import { Library } from './library'
 import { firstView } from './model'
+import { addUploads, withUploaded } from './uploads'
 
 /** As many of the chosen ones as fit beside the buttons. */
 const MAX_SHOWN = 8
@@ -21,21 +24,43 @@ interface MediaPickerProps {
   title: string
   /** How many can be chosen: with 1, another one takes its place. */
   max?: number
+  /** To upload at once, and choose. */
+  files?: ReadonlyArray<File>
   onPick: (ids: ReadonlyArray<string>) => void
   onClose: () => void
+  finalFocus?: ComponentProps<typeof DialogContent>['finalFocus']
 }
 
 /** The library in a dialog, wherever something needs an image. */
-export function MediaPicker({ title, max = 1, onPick, onClose }: MediaPickerProps) {
+export function MediaPicker({
+  title,
+  max = 1,
+  files,
+  onPick,
+  onClose,
+  finalFocus,
+}: MediaPickerProps) {
+  const client = useQueryClient()
   const [view, setView] = useState(firstView)
   const [selected, setSelected] = useState<ReadonlyArray<string>>([])
   const tooMany = selected.length > max
+  const uploaded = useRef(false)
+  const upload = useEffectEvent(() => {
+    if (uploaded.current || !files?.length) return
+    uploaded.current = true // React's strict mode runs effects twice.
+    addUploads(client, files, {
+      folderId: null,
+      onUploaded: ({ id }) => setSelected((ids) => withUploaded(ids, id)),
+    })
+  })
+  useEffect(() => upload(), [])
   return (
     <Dialog open onOpenChange={onClose} closeOnOutsidePress={false}>
       <DialogBackdrop />
       <DialogContent
         container={document.body}
         data-media-picker
+        finalFocus={finalFocus}
         className="flex h-[min(46rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-0 overflow-hidden p-0"
         // It can stand in a form, which a search would submit.
         onSubmit={(event) => event.stopPropagation()}

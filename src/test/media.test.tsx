@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,7 +7,12 @@ import { bag } from './catalog'
 import { fakeLibrary, image } from './media'
 
 // jsdom can't decode or draw images.
-vi.mock('../lib/resize-image', () => ({ resizeImage: async (file: Blob) => file }))
+vi.mock('../lib/resize-image', () => ({
+  resizeImage: async (file: File) => {
+    if (file.name === 'slow.png') await new Promise((done) => setTimeout(done, 100))
+    return file
+  },
+}))
 
 let api: ReturnType<typeof fakeApi>
 let library: ReturnType<typeof fakeLibrary>
@@ -207,6 +212,58 @@ describe('choosing from the library', () => {
         }),
       ]),
     )
+  })
+
+  it('puts images into the description of a product, also pasted files', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    library.images = [image(id(1), { name: 'Bảng size' }), ...library.images]
+    api.on['POST /v1/images'] = (_body, query) => {
+      const name = query.get('name')!
+      const added = image(id(name === 'slow' ? 2 : 3), { name })
+      library.images = [added, ...library.images]
+      return { ...added, existing: false }
+    }
+    api.on['GET /v1/categories'] = () => page([])
+    api.on['GET /v1/products/1'] = () => bag
+    api.on['PATCH /v1/products/1'] = (body) => ({ ...bag, ...(body as object) })
+    await openApp('/products/1')
+    const shown = (n: number) => `<figure><img src="/images/${id(n)}" alt=""></figure>`
+
+    await user.click(await button('Chèn ảnh'))
+    const dialog = await screen.findByRole('dialog', { name: 'Chèn ảnh vào mô tả' })
+    await user.click(await within(dialog).findByRole('option', { name: 'Bảng size' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Thêm ảnh đã chọn' }))
+    // The new image is selected, with its caption below it and its tools over it.
+    await user.type(await screen.findByRole('textbox', { name: 'Chú thích ảnh' }), 'Rộng áo')
+    await user.keyboard('{Home}Đo ')
+    const tools = screen.getByRole('toolbar', { name: 'Chỉnh ảnh' })
+    await user.click(within(tools).getByRole('button', { name: 'Căn trái' }))
+    await user.click(within(tools).getByRole('button', { name: 'Mô tả ảnh' }))
+    await user.type(await screen.findByLabelText('Mô tả ảnh', { selector: 'input' }), 'Bảng{Enter}')
+    await user.click(await button('Lưu thay đổi'))
+    await waitFor(() =>
+      expect(api.sent('PATCH', '/v1/products/1')).toEqual([
+        expect.objectContaining({
+          // An image as wide as the text gets smaller, to stand on one side.
+          description: `<figure data-align="left" data-width="50"><img src="/images/${id(1)}" alt="Bảng"><figcaption>Đo Rộng áo</figcaption></figure><p>Made of <strong>canvas</strong>.</p>`,
+        }),
+      ]),
+    )
+
+    const files = ['slow.png', 'fast.png'].map(
+      (name) => new File([name], name, { type: 'image/png' }),
+    )
+    fireEvent.paste(await screen.findByRole('textbox', { name: 'Mô tả' }), {
+      clipboardData: { files, getData: () => '' },
+    })
+    await screen.findByText('Đã chọn 2 ảnh')
+    await user.click(await button('Thêm ảnh đã chọn'))
+    await user.click(await button('Lưu thay đổi'))
+    await waitFor(() => expect(api.sent('PATCH', '/v1/products/1')).toHaveLength(2))
+    // In the order of the files, not of their arrival.
+    expect(api.sent('PATCH', '/v1/products/1').at(-1)).toMatchObject({
+      description: expect.stringContaining(`${shown(2)}${shown(3)}`),
+    })
   })
 
   it('gives the website one logo', async () => {

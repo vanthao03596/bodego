@@ -49,7 +49,7 @@ type ProductTranslation struct {
 // ProductTranslationFields are the parts to translate. Sending one again says that it's still right.
 type ProductTranslationFields struct {
 	TranslatedTitle       rest.Field[string] `json:"translatedTitle,omitzero" maxLength:"200"`
-	TranslatedDescription rest.Field[string] `json:"translatedDescription,omitzero" maxLength:"50000" doc:"HTML. Anything but simple formatting is taken out."`
+	TranslatedDescription rest.Field[string] `json:"translatedDescription,omitzero" maxLength:"50000" doc:"HTML. Anything but simple formatting and images of the library is taken out."`
 	Words                 []WordFields       `json:"words,omitempty" maxItems:"500"`
 	Seen                  rest.Seen          `json:"seen,omitempty"`
 }
@@ -229,6 +229,11 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 				if _, err := tx.Exec(ctx, `INSERT INTO product_translation (product_id, language, `+field+`, `+field+`_from) SELECT id, $2, $3, md5(`+field+`) FROM product WHERE id = $1
 					ON CONFLICT (product_id, language) DO UPDATE SET `+field+` = excluded.`+field+`, `+field+`_from = excluded.`+field+`_from`,
 					in.ID.ID, in.Language, strings.TrimSpace(value.Value)); err != nil {
+					return 0, err
+				}
+			}
+			if clean.Sent {
+				if err := saveDescribed(ctx, tx, in.ID.ID); err != nil {
 					return 0, err
 				}
 			}

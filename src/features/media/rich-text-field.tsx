@@ -1,14 +1,22 @@
+import { Selection } from '@tiptap/pm/state'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Toggle } from '@ui-sdk/react/toggle'
-import { Toolbar as UiToolbar } from '@ui-sdk/react/toolbar'
+import { ToolbarButton, Toolbar as UiToolbar } from '@ui-sdk/react/toolbar'
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { cn } from '../lib/utils'
-import { Button } from './button'
-import { TextField } from './form-fields'
-import { m } from '../lib/text'
+import { Button } from '../../components/button'
+import { TextField } from '../../components/form-fields'
+import { toast } from '../../components/toaster'
+import { m } from '../../lib/text'
+import { cn } from '../../lib/utils'
+import { hasOtherImages, ImageNode, insertImages } from './image-node'
+import { Editable } from './image-view'
+import { MediaPicker } from './picker'
+
+/** How many images can be inserted at once. */
+const MAX_IMAGES = 20
 
 interface RichTextFieldProps {
   label: string
@@ -32,11 +40,22 @@ const extensions = [
       HTMLAttributes: { rel: 'nofollow', target: null },
     },
   }),
+  ImageNode,
 ]
 
-const htmlOf = (editor: Editor) => (editor.isEmpty ? '' : editor.getHTML())
+/** Without the empty paragraph that the editor keeps at the end, to go on writing below a list or an image. */
+const htmlOf = (editor: Editor) =>
+  editor.isEmpty ? '' : editor.getHTML().replace(/(<p><\/p>)+$/, '')
 
-/** Text with headings, lists and links, edited the way it will look. */
+/** The images among files that are dropped or pasted. Says which ones aren't. */
+function imagesIn({ files }: DataTransfer) {
+  const all = [...files]
+  const other = all.find(({ type }) => !type.startsWith('image/'))
+  if (other) toast.error(m.products_isnt_image({ name: other.name }))
+  return all.filter(({ type }) => type.startsWith('image/'))
+}
+
+/** Text with headings, lists, links and images of the library, edited the way it will look. */
 export function RichTextField({
   label,
   value,
@@ -48,6 +67,10 @@ export function RichTextField({
   const labelId = useId()
   /** The value this editor shows. The API may write the same text in another way. */
   const shown = useRef(value)
+  /** The same in this editor's way. Only another text is a change: a click alone can update the editor. */
+  const written = useRef('')
+  /** The library is open, to upload these files or to choose from it. */
+  const [picking, setPicking] = useState<ReadonlyArray<File>>()
   const editor = useEditor({
     extensions,
     content: value,
@@ -59,10 +82,39 @@ export function RichTextField({
         'aria-labelledby': labelId,
         class: 'rich-text min-h-32 px-3 py-2 text-sm outline-none',
       },
+      transformPastedHTML: (html) => {
+        if (hasOtherImages(html)) toast.error(m.images_left_out())
+        return html
+      },
+      handlePaste: (_view, { clipboardData: data }) => {
+        // Word and Excel add a picture of the text that was copied.
+        if (!data || data.files.length === 0 || data.getData('text/plain')) return false
+        const images = imagesIn(data)
+        if (images.length > 0) setPicking(images)
+        return true
+      },
+      handleDrop: (view, { dataTransfer: data, clientX, clientY }, _slice, moved) => {
+        if (!data || data.files.length === 0 || moved) return false
+        const images = imagesIn(data)
+        const place = view.posAtCoords({ left: clientX, top: clientY })
+        if (place && images.length > 0) {
+          const { doc, tr } = view.state
+          view.dispatch(tr.setSelection(Selection.near(doc.resolve(place.pos))))
+          setPicking(images)
+        }
+        return true
+      },
+    },
+    onCreate: ({ editor: current }) => {
+      written.current = htmlOf(current)
+      // Adds the empty paragraph at the end now, not in the middle of the first tap: that one would be lost.
+      current.view.dispatch(current.state.tr.setMeta('addToHistory', false))
     },
     onUpdate: ({ editor: current }) => {
-      shown.current = htmlOf(current)
-      onValueChange(shown.current)
+      const html = htmlOf(current)
+      if (html === written.current) return
+      written.current = shown.current = html
+      onValueChange(html)
     },
     onBlur,
   })
@@ -75,6 +127,7 @@ export function RichTextField({
     if (value === shown.current) return
     shown.current = value
     editor.commands.setContent(value, { emitUpdate: false })
+    written.current = htmlOf(editor)
   }, [editor, value])
 
   return (
@@ -88,20 +141,40 @@ export function RichTextField({
           error && 'border-danger',
         )}
       >
-        {!disabled && <Toolbar editor={editor} label={label} />}
-        <EditorContent editor={editor} />
+        {!disabled && <Toolbar editor={editor} label={label} onImage={() => setPicking([])} />}
+        <Editable value={!disabled}>
+          <EditorContent editor={editor} />
+        </Editable>
       </div>
       {error && (
         <p role="alert" className="text-[0.8125rem] text-danger">
           {error}
         </p>
       )}
+      {picking && (
+        <MediaPicker
+          title={m.insert_images()}
+          max={MAX_IMAGES}
+          files={picking}
+          onPick={(ids) => insertImages(editor, ids)}
+          onClose={() => setPicking(undefined)}
+          finalFocus={() => editor.view.dom}
+        />
+      )}
     </div>
   )
 }
 
-function Toolbar({ editor, label }: { editor: Editor; label: string }) {
-  const [linking, setLinking] = useState(false)
+function Toolbar({
+  editor,
+  label,
+  onImage,
+}: {
+  editor: Editor
+  label: string
+  onImage: () => void
+}) {
+  const [asking, setAsking] = useState(false)
   const active = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -113,7 +186,9 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
       numbers: current.isActive('orderedList'),
       link: current.isActive('link'),
       // A link needs text to be on.
-      canLink: !current.state.selection.empty || current.isActive('link'),
+      canLink:
+        current.isActive('link') ||
+        (!current.state.selection.empty && !current.isActive(ImageNode.name)),
     }),
   })
   const run = () => editor.chain().focus()
@@ -135,7 +210,7 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
   ]
 
   return (
-    <div className="border-b border-border p-1">
+    <div className="rounded-t-md border-b border-border bg-surface p-1 md:sticky md:top-0 md:z-10">
       <UiToolbar aria-label={m.formatting_for({ label })} className="border-0 p-0">
         {tools.map(({ name, on, press }) => (
           <ToolButton key={name} pressed={on} onPressedChange={press}>
@@ -145,19 +220,22 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
         <ToolButton
           pressed={active.link}
           disabled={!active.canLink}
-          onPressedChange={() => (active.link ? run().unsetLink().run() : setLinking(true))}
+          onPressedChange={() => (active.link ? run().unsetLink().run() : setAsking(true))}
         >
           {active.link ? m.remove_link() : m.link()}
         </ToolButton>
+        <ToolbarButton onMouseDown={keepSelection} onClick={onImage}>
+          {m.insert_image()}
+        </ToolbarButton>
       </UiToolbar>
-      {linking && (
+      {asking && (
         <LinkForm
           onCancel={() => {
-            setLinking(false)
+            setAsking(false)
             run().run()
           }}
           onApply={(href) => {
-            setLinking(false)
+            setAsking(false)
             run().setLink({ href }).run()
           }}
         />
@@ -166,15 +244,12 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
   )
 }
 
-function ToolButton(props: React.ComponentProps<typeof Toggle>) {
-  return (
-    <Toggle
-      // Keeps the selection in the text.
-      onMouseDown={(event) => event.preventDefault()}
-      {...props}
-    />
-  )
-}
+/** Pressing a button of the toolbar leaves the selection in the text. */
+const keepSelection = (event: React.MouseEvent) => event.preventDefault()
+
+const ToolButton = (props: React.ComponentProps<typeof Toggle>) => (
+  <Toggle onMouseDown={keepSelection} {...props} />
+)
 
 /** "shop.vn/sale" to "https://shop.vn/sale"; undefined if it can't be a link. */
 export function toLink(text: string) {

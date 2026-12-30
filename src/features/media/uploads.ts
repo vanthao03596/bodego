@@ -116,6 +116,16 @@ export function addUploads(
   for (let started = 0; started < AT_ONCE; started++) void run(client)
 }
 
+/** The chosen images with one that has arrived, in the order of the files and not of their arrival. */
+export function withUploaded(ids: ReadonlyArray<string>, id: string) {
+  const chosen = new Set([...ids, id])
+  const arrived = new Set(uploads.flatMap(({ image }) => image?.id ?? []))
+  return [
+    ...[...chosen].filter((one) => !arrived.has(one)),
+    ...[...arrived].filter((one) => chosen.has(one)),
+  ]
+}
+
 export function retryUploads(client: QueryClient) {
   set(
     uploads.map((upload) =>
