@@ -40,7 +40,7 @@ export function MediaPicker({ title, max = 1, onPick, onClose }: MediaPickerProp
         // It can stand in a form, which a search would submit.
         onSubmit={(event) => event.stopPropagation()}
       >
-        <DialogTitle className="border-b border-border px-5 py-3.5">{title}</DialogTitle>
+        <DialogTitle className="border-b border-border px-card py-3.5">{title}</DialogTitle>
         <div className="min-h-0 flex-1">
           <Library
             view={view}

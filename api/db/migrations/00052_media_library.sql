@@ -13,7 +13,7 @@ CREATE UNIQUE INDEX image_folder_name_key ON image_folder (parent_id, lower(name
 ALTER TABLE image
   ADD COLUMN name       text NOT NULL DEFAULT '',
   ADD COLUMN folder_id  bigint REFERENCES image_folder,  -- null: in none
-  ADD COLUMN created_by bigint REFERENCES users ON DELETE SET NULL,
+  ADD COLUMN staff_id   bigint REFERENCES users ON DELETE SET NULL,
   ADD COLUMN size       integer NOT NULL DEFAULT 0,      -- in bytes
   -- SHA-256, to notice the same image again: of the file, and of the one it was made from. Browsers make another file from
   -- the same photo.
@@ -52,6 +52,6 @@ CREATE INDEX ON image_link (image_id);
 -- +goose Down
 ALTER TABLE image ALTER COLUMN data SET NOT NULL;  -- Fails while files are elsewhere: move them back first.
 DROP TABLE image_link;
-ALTER TABLE image DROP COLUMN name, DROP COLUMN folder_id, DROP COLUMN created_by, DROP COLUMN size, DROP COLUMN hash, DROP COLUMN source_hash, DROP COLUMN store,
+ALTER TABLE image DROP COLUMN name, DROP COLUMN folder_id, DROP COLUMN staff_id, DROP COLUMN size, DROP COLUMN hash, DROP COLUMN source_hash, DROP COLUMN store,
   DROP COLUMN has_preview, DROP COLUMN preview;
 DROP TABLE image_folder;

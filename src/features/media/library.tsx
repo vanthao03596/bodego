@@ -559,7 +559,7 @@ function Loaded({
                           >
                             <Button
                               onClick={() => go(one.id)}
-                              className="h-11 w-full justify-start gap-2.5 border-border bg-surface px-3 font-medium"
+                              className="h-touch w-full justify-start gap-2.5 border-border bg-surface px-3 font-medium"
                             >
                               <FolderIcon className="size-5 shrink-0 text-link" />
                               <span className="truncate">{one.name}</span>
@@ -926,7 +926,7 @@ function Several({
 }) {
   if (count === 0)
     return (
-      <div className="grid gap-3 p-5 text-sm text-muted-foreground">
+      <div className="grid gap-3 p-card text-sm text-muted-foreground">
         <p className="font-medium text-foreground">{m.media_choose_to_see()}</p>
         <ul className="grid gap-2">
           <li>{m.media_tip_rectangle()}</li>
@@ -942,7 +942,7 @@ function Several({
     )
   const unused = images.filter(({ uses }) => uses === 0).length
   return (
-    <div className="grid gap-4 p-5">
+    <div className="grid gap-4 p-card">
       <div className="grid grid-cols-3 gap-2">
         {images.slice(0, 9).map(({ id }) => (
           <img

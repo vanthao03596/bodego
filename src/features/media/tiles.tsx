@@ -104,7 +104,7 @@ const Mark = ({ className }: { className?: string }) => (
   <span
     data-mark
     aria-hidden="true"
-    className={cn('grid size-8 place-items-center pointer-coarse:size-11', className)}
+    className={cn('grid size-8 place-items-center pointer-coarse:size-touch', className)}
   >
     <span className="grid size-5 place-items-center rounded-sm border border-input bg-surface text-transparent group-data-lassoed/file:border-primary group-data-selected/file:border-primary group-data-selected/file:bg-primary group-data-selected/file:text-primary-foreground">
       <CheckIcon className="size-3.5" />

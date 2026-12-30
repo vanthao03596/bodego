@@ -74,7 +74,7 @@ export function FileDetails({ image, folders, canEdit, onAct, plain = false }: F
     ],
   ]
   return (
-    <div className="grid content-start gap-5 p-5">
+    <div className="grid content-start gap-5 p-card">
       {!plain && (
         <Button
           aria-label={m.media_view_large()}

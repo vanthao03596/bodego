@@ -133,7 +133,7 @@ func detail(ctx context.Context, db rest.DB, id uuid.UUID) (out Detail, err erro
 	if out.Image, err = read(ctx, db, id); err != nil {
 		return out, err
 	}
-	if err := db.QueryRow(ctx, `SELECT coalesce(u.name, '') FROM image i LEFT JOIN users u ON u.id = i.created_by WHERE i.id = $1`, id).Scan(&out.CreatedBy); err != nil {
+	if err := db.QueryRow(ctx, `SELECT coalesce(u.name, '') FROM image i LEFT JOIN users u ON u.id = i.staff_id WHERE i.id = $1`, id).Scan(&out.CreatedBy); err != nil {
 		return out, err
 	}
 	out.UsedBy, err = rest.Rows[Use](ctx, db, `SELECT kind, id, title FROM (
@@ -175,7 +175,7 @@ func (l *Library) store(ctx context.Context, f file, row func(tx pgx.Tx, id uuid
 	}
 	width, height := measure(f.data)
 	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO image (id, content_type, data, store, size, hash, width, height, created_by) VALUES ($1, $2, $3, $4, $5, $6, nullif($7, 0), nullif($8, 0), $9)`,
+		if _, err := tx.Exec(ctx, `INSERT INTO image (id, content_type, data, store, size, hash, width, height, staff_id) VALUES ($1, $2, $3, $4, $5, $6, nullif($7, 0), nullif($8, 0), $9)`,
 			id, f.kind, data, l.files.store, len(f.data), f.hash[:], width, height, auth.User(ctx).ID); err != nil {
 			return err
 		}
