@@ -7,7 +7,7 @@ import { m } from '../../../paraglide/messages'
 
 interface GalleryProps {
   title: string
-  /** Of the chosen color. */
+  /** Of the chosen color. One without an id is still on its way. */
   images: Product['images']
   /** Whether any color has more than one, which keeps the place for them all. */
   several: boolean
@@ -69,11 +69,13 @@ export function Gallery({ title, images, several, note }: GalleryProps) {
             key={index}
             className={`relative shrink-0 snap-start overflow-hidden rounded-md bg-tile ${size} ${index === 0 || (index === images.length - 1 && index % 2 === 1) ? 'md:col-span-2 md:aspect-square' : ''}`}
           >
-            <ChangingPhoto
-              id={image.id}
-              alt={image.alt || m.product_photo({ title, number: index + 1 })}
-              first={index === 0}
-            />
+            {image.id && (
+              <ChangingPhoto
+                id={image.id}
+                alt={image.alt || m.product_photo({ title, number: index + 1 })}
+                first={index === 0}
+              />
+            )}
             {index === 0 && note && (
               <p className="absolute inset-x-2 top-2 mx-auto w-fit rounded-sm bg-ink px-3 py-1 text-center text-sm text-white">
                 {note}
@@ -96,7 +98,7 @@ export function Gallery({ title, images, several, note }: GalleryProps) {
                 onClick={() => show(index, gently())}
                 className="relative block h-18 w-15 pressable overflow-hidden rounded-sm border-2 border-transparent bg-tile [--pressed:0.95] aria-[current=true]:border-primary"
               >
-                <ChangingPhoto id={image.id} alt="" />
+                {image.id && <ChangingPhoto id={image.id} alt="" />}
               </button>
             </li>
           ))}

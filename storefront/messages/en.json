@@ -81,6 +81,7 @@
   "tax_included": "Includes {name}",
   "total": "Total",
   "layout_skip": "Skip to the content",
+  "layout_loading": "Loading the page…",
   "layout_offer": "Offer",
   "layout_free_from": "Free delivery on orders from {amount}",
   "layout_categories": "Categories",

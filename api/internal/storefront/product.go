@@ -89,6 +89,8 @@ type Card struct {
 	ColorOption    *ColorOption `json:"colorOption" doc:"Its first option that is a color, or else the first that is shown as photos."`
 	Colors         []Color      `json:"colors" nullable:"false" doc:"The values of that option."`
 	SoldOut        bool         `json:"soldOut"`
+	Photos         int          `json:"photos" doc:"How many it has. With the options, it tells what its page will look like."`
+	Options        int          `json:"options" doc:"How many options there are to choose from."`
 }
 
 // Facet is an option or a spec to filter by.
@@ -225,6 +227,8 @@ const cardColumns = `card.id, handle, title, price, compare_at_price, ranges, im
 	   AND NOT EXISTS (` + colorOption + `)
 	   AND NOT EXISTS (SELECT 1 FROM product_variant v WHERE v.product_id = card.id AND m.image_id = ANY (v.image_ids))
 	 ORDER BY m.position LIMIT 1) AS next_image_id,
+	(SELECT count(*) FROM product_image WHERE product_id = card.id) AS photos,
+	(SELECT count(*) FROM product_option WHERE product_id = card.id) AS options,
 	(SELECT json_build_object('label', name, 'display', display) FROM (` + colorOption + `) o) AS color_option,
 	(SELECT coalesce(json_agg(json_build_object('name', x.name, 'label', x.name, 'hex', k.hex, 'hex2', k.hex2, 'imageId', s.image_id, 'nextImageId', s.next_image_id, 'soldOut', s.available IS NOT TRUE) ORDER BY x.position, x.id), '[]')
 	 FROM (` + colorOption + `) o

@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import { Link, useHydrated, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
   Accordion,
   AccordionHeader,
@@ -16,6 +16,7 @@ import {
   DrawerTrigger,
 } from '@ui-sdk/react/drawer'
 import { Select, SelectContent, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
+import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
 import { PAGE_SIZE, askedSearch, readChoices, writeChoices } from '../lib/listing-search'
@@ -23,17 +24,19 @@ import type { Choice, ListingSearch, Sort } from '../lib/listing-search'
 import { choiceText, valueText } from '../lib/facets'
 import type { Facet, Listing as Products, Place } from '../lib/shop'
 import { m } from '../paraglide/messages'
+import { Bar } from './bar'
 import { Button, ButtonLink, buttonLook, iconLook } from './button'
 import { CloseIcon, FilterIcon } from './icons'
-import { Dot, ProductCard, cardGrid, narrowCardGrid } from './product-card'
+import { CardSkeleton, Dot, ProductCard, cardGrid, narrowCardGrid } from './product-card'
 import { useSheetSide } from './use-sheet-side'
 
 const pill =
   'inline-flex h-11 shrink-0 items-center rounded-button px-4.5 text-[0.9375rem] font-medium whitespace-nowrap pressable'
 
 interface ListingProps {
-  title: string
-  products: Products
+  title: ReactNode
+  /** Undefined while they are on their way. Then it's the same page with bars in their place. */
+  products?: Products
   search: ListingSearch
   /** The categories to switch between. */
   places?: Array<Place>
@@ -60,63 +63,43 @@ export function Listing({ title, products, search, places, children }: ListingPr
     const others = choices.filter((one) => !same(one, choice))
     return choose(others.length < choices.length ? others : [...choices, choice])
   }
-  const facets = products.facets.filter(({ useful }) => useful)
-  const colors = products.facets.filter(({ display }) => display === 'color' || display === 'image')
+  const pending = !products
+  const { items, total, facets: all } = products ?? nothing
+  const facets = all.filter(({ useful }) => useful)
+  const colors = all.filter(({ display }) => display === 'color' || display === 'image')
   // Of the products that are shown, and not of the ones that are on their way.
   const chosenColors = readChoices(search.loc)
     .filter((choice) => colors.some(({ name }) => name === choice.name))
     .map(({ value }) => value)
-  const filters = <Filters facets={facets} choices={choices} onToggle={toggle} />
-  const left = products.total - products.items.length
+  const filters = pending ? (
+    <FiltersSkeleton />
+  ) : (
+    <Filters facets={facets} choices={choices} onToggle={toggle} />
+  )
+  // Nearly every list has some.
+  const filtered = pending || facets.length > 0
+  const left = total - items.length
   // Nothing to sort or to narrow down.
-  const none = products.total === 0 && choices.length === 0
+  const none = !pending && total === 0 && choices.length === 0
+  const count = pending ? <Bar className="w-24" /> : m.products({ count: total })
 
   return (
     <main className="shell flex flex-col gap-4 pt-5 pb-14 md:gap-6 md:pt-8 md:pb-16">
       <h1 className="text-[2.125rem] md:text-[clamp(2.75rem,4.2vw,3.5rem)]">{title}</h1>
       {children}
       <div className="flex min-w-0 flex-col gap-4 md:flex-row md:flex-wrap md:items-center md:justify-between">
-        {places && places.length > 1 && (
-          <nav aria-label={m.listing_categories()} className="min-w-0">
-            <ul className="strip gap-2 md:mx-0 md:flex-wrap md:px-0">
-              <li className="shrink-0">
-                <Link
-                  to="/san-pham"
-                  activeOptions={{ exact: true, includeSearch: false }}
-                  className={pill}
-                  activeProps={{ className: 'bg-ink text-white' }}
-                  inactiveProps={{ className: 'bg-tile hover:bg-border' }}
-                >
-                  {m.listing_all()}
-                </Link>
-              </li>
-              {places.map((place) => (
-                <li key={place.slug} className="shrink-0">
-                  <Link
-                    to="/danh-muc/$slug"
-                    params={{ slug: place.slug }}
-                    activeOptions={{ includeSearch: false }}
-                    className={pill}
-                    activeProps={{ className: 'bg-ink text-white' }}
-                    inactiveProps={{ className: 'bg-tile hover:bg-border' }}
-                  >
-                    {place.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
+        {places && places.length > 1 && <Places places={places} />}
         <div
+          inert={pending}
           className={`items-center justify-between gap-6 border-y border-border py-1 md:ml-auto md:border-0 md:py-0 ${none ? 'hidden' : 'flex'}`}
         >
-          {facets.length > 0 && (
-            <FilterDrawer total={products.total} count={choices.length} loading={loading}>
+          {filtered && (
+            <FilterDrawer total={total} count={choices.length} loading={loading}>
               {filters}
             </FilterDrawer>
           )}
           <p role="status" className="hidden text-sm text-muted-foreground md:block">
-            {m.products({ count: products.total })}
+            {count}
           </p>
           <Select
             items={Object.entries(sortNames).map(([value, label]) => ({ value, label: label() }))}
@@ -136,31 +119,32 @@ export function Listing({ title, products, search, places, children }: ListingPr
         </div>
       </div>
       <div
+        inert={pending}
         className={
-          facets.length > 0
+          filtered
             ? 'md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:gap-10'
             : ''
         }
       >
-        {facets.length > 0 && (
+        {filtered && (
           <aside aria-label={m.listing_filters()} className="hidden md:block">
             {filters}
           </aside>
         )}
         <div className="flex min-w-0 flex-col gap-4">
-          {choices.length > 0 && (
+          {!pending && choices.length > 0 && (
             <ul className="flex flex-wrap items-center gap-2">
               {choices.map((choice) => (
                 <li key={`${choice.name}:${choice.value}`}>
                   <button
                     type="button"
                     aria-label={m.listing_remove_filter({
-                      choice: choiceText(products.facets, choice),
+                      choice: choiceText(all, choice),
                     })}
                     onClick={() => toggle(choice)}
                     className="inline-flex h-11 pressable items-center gap-2 rounded-button bg-primary-subtle px-4 text-sm font-medium"
                   >
-                    {choiceText(products.facets, choice)}
+                    {choiceText(all, choice)}
                     <CloseIcon width={16} height={16} />
                   </button>
                 </li>
@@ -176,18 +160,20 @@ export function Listing({ title, products, search, places, children }: ListingPr
               </li>
             </ul>
           )}
-          {!none && (
-            <p className="text-sm text-muted-foreground md:hidden">
-              {m.products({ count: products.total })}
-            </p>
-          )}
+          {!none && <p className="text-sm text-muted-foreground md:hidden">{count}</p>}
           <h2 className="sr-only">{m.listing_heading()}</h2>
-          {products.items.length > 0 ? (
+          {pending || items.length > 0 ? (
             <ul
-              className={`${facets.length > 0 ? narrowCardGrid : cardGrid} transition-opacity data-loading:opacity-60`}
-              data-loading={loading || undefined}
+              className={`${filtered ? narrowCardGrid : cardGrid} transition-opacity data-loading:opacity-60`}
+              data-loading={(loading && !pending) || undefined}
             >
-              {products.items.map((product, index) => (
+              {pending &&
+                Array.from({ length: PLACES }, (_, index) => (
+                  <li key={index}>
+                    <CardSkeleton />
+                  </li>
+                ))}
+              {items.map((product, index) => (
                 <li key={product.id}>
                   <ProductCard
                     // Another filter counts for more than what was tapped before.
@@ -227,6 +213,69 @@ export function Listing({ title, products, search, places, children }: ListingPr
         </div>
       </div>
     </main>
+  )
+}
+
+const nothing: Pick<Products, 'items' | 'total' | 'facets'> = { items: [], total: 0, facets: [] }
+
+/** How many cards fill a screen until the products have arrived. */
+const PLACES = 6
+
+/** How far the row of categories was swiped. The next page has a row of its own, which stays there. */
+let scrolled = 0
+
+/** The categories to switch between. */
+function Places({ places }: { places: Array<Place> }) {
+  const row = useRef<HTMLUListElement>(null)
+  /** Whether it came with the first page. That is on the screen already, where nothing should move. */
+  const served = useRef(!useHydrated())
+  useLayoutEffect(() => {
+    const list = row.current
+    if (!list || served.current) return
+    list.scrollLeft = scrolled
+    const here = list.querySelector<HTMLElement>('[data-status="active"]')
+    if (!here) return
+    const end = here.offsetLeft + here.offsetWidth
+    if (here.offsetLeft < list.scrollLeft || end > list.scrollLeft + list.clientWidth) {
+      list.scrollLeft = here.offsetLeft - Number.parseFloat(getComputedStyle(list).paddingLeft)
+    }
+  }, [])
+  return (
+    <nav aria-label={m.listing_categories()} className="min-w-0">
+      <ul
+        ref={row}
+        onScroll={(event) => {
+          scrolled = event.currentTarget.scrollLeft
+        }}
+        className="strip gap-2 md:mx-0 md:flex-wrap md:px-0"
+      >
+        <li className="shrink-0">
+          <Link
+            to="/san-pham"
+            activeOptions={{ exact: true, includeSearch: false }}
+            className={pill}
+            activeProps={{ className: 'bg-ink text-white' }}
+            inactiveProps={{ className: 'bg-tile hover:bg-border' }}
+          >
+            {m.listing_all()}
+          </Link>
+        </li>
+        {places.map((place) => (
+          <li key={place.slug} className="shrink-0">
+            <Link
+              to="/danh-muc/$slug"
+              params={{ slug: place.slug }}
+              activeOptions={{ includeSearch: false }}
+              className={pill}
+              activeProps={{ className: 'bg-ink text-white' }}
+              inactiveProps={{ className: 'bg-tile hover:bg-border' }}
+            >
+              {place.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   )
 }
 
@@ -289,6 +338,30 @@ function Filters({ facets, choices, onToggle }: FiltersProps) {
           ))}
         </Accordion>
       )}
+    </div>
+  )
+}
+
+/** Keeps the place of the filters. */
+function FiltersSkeleton() {
+  return (
+    <div className="flex flex-col">
+      {['w-10', 'w-16', 'w-14'].map((name) => (
+        <div key={name} className="border-t border-border pt-4 pb-3">
+          <p className="mb-1.5 font-medium">
+            <Bar className={name} />
+          </p>
+          {['w-20', 'w-14', 'w-24'].map((value) => (
+            <p
+              key={value}
+              className="flex min-h-11 items-center gap-2.5 text-[0.9375rem] md:min-h-10"
+            >
+              <Bar className="size-[1.125rem]" />
+              <Bar className={value} />
+            </p>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }

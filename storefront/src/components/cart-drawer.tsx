@@ -124,6 +124,7 @@ function Line({ line }: { line: CartLine }) {
         to="/san-pham/$handle"
         params={{ handle: line.handle }}
         search={{ v: line.variantId }}
+        state={{ product: line }}
         onClick={() => setOpen(false)}
         tabIndex={-1}
         aria-hidden="true"
@@ -138,6 +139,7 @@ function Line({ line }: { line: CartLine }) {
               to="/san-pham/$handle"
               params={{ handle: line.handle }}
               search={{ v: line.variantId }}
+              state={{ product: line }}
               onClick={() => setOpen(false)}
               className="line-clamp-3 font-medium hover:underline"
             >

@@ -136,7 +136,17 @@ the drawers, which ui-sdk moves itself.
   reminder to choose a size is beside the word "Size", a refusal is next to the button, and an error of
   one line fits between two fields that are in `fields`.
 - While the next page is on its way, a line moves along the bottom of the header
-  (`components/progress.tsx`).
+  (`components/progress.tsx`). After 0.3 s its skeleton takes over (`components/next-page.tsx`), and the
+  page before waits underneath for who goes back.
+- A skeleton is the page itself with its values missing, never a drawing of it. The home page and the
+  lists are the same components without their data, and the page of a product shares its frame
+  (`-components/frame.tsx`). What is known shows at once: headings, categories, what the shop promises,
+  and of a product all that its card said, which the link passes on as `state`. Only what is on its way
+  is a `Bar`, in the line where the text comes. What isn't known is never made up, such as a count of 0.
+- After a change to one of those pages, hold back its data in the browser and compare: nothing but bars
+  may differ from the page that arrives. A new page gets a skeleton in `components/page-skeleton.tsx`,
+  unless it hardly has to wait.
+- Filters, sorting and more products keep the old products on the screen, a bit paler.
 - Lists and menus grow out of what opened them, in 150 ms, and folds open in 200 ms. Fields to type in
   open their list at once.
 - For people who asked their device for less motion, things fade or change at once. Scroll with

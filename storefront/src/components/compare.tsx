@@ -1,4 +1,3 @@
-import { useLocation } from '@tanstack/react-router'
 import { Toggle } from '@ui-sdk/react/toggle'
 
 import { MOST, writeHandles } from '../lib/compare'
@@ -53,10 +52,9 @@ export function CardCompare({ product }: { product: Chosen }) {
   return <CompareToggle product={product} className="min-h-11 w-auto self-start px-3 text-sm" />
 }
 
-/** What was chosen so far, at the bottom of the pages with lists. */
-export function CompareBar() {
+/** What was chosen so far, at the bottom of the pages with lists. `path` is the page's. */
+export function CompareBar({ path }: { path: string }) {
   const { chosen, setChosen } = useCompared()
-  const path = useLocation({ select: ({ pathname }) => pathname })
   // The product page has its own button, and a bar to buy at the bottom.
   const elsewhere = /^\/(so-sanh|dat-hang|don-hang|san-pham\/.)/.test(path)
   if (chosen.length === 0 || elsewhere) return null

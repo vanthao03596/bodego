@@ -202,6 +202,34 @@
   }
 }
 
+/* See `components/bar.tsx`. In the color of the text, so that it shows on every ground. */
+@utility bar {
+  display: inline-block;
+  max-width: 100%;
+  height: 0.7em;
+  border-radius: 0.25rem;
+  background: color-mix(in oklab, currentcolor 14%, transparent);
+  vertical-align: middle;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: bar 900ms ease-in-out infinite alternate;
+  }
+}
+/* The same behind a text that nobody sees, which takes as many lines as that needs. */
+@utility bar-lines {
+  background: linear-gradient(color-mix(in oklab, currentcolor 14%, transparent) 0 0) center / 100%
+    0.7em no-repeat;
+  -webkit-text-fill-color: transparent;
+  user-select: none;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: bar 900ms ease-in-out infinite alternate;
+  }
+}
+@keyframes bar {
+  to {
+    opacity: 0.5;
+  }
+}
+
 /*
  * Equal columns for the values of an option. Each has room for `--letters` letters (see `lettersOf`)
  * and `--room` around them, and isn't narrower than `--least`.

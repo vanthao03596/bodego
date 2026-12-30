@@ -119,6 +119,7 @@ function ComparePage() {
                   <Link
                     to="/san-pham/$handle"
                     params={{ handle }}
+                    state={{ product: { title, imageId: images.at(0)?.id ?? null } }}
                     aria-label={title}
                     className="block aspect-4/5 max-h-72 w-full overflow-hidden rounded-md bg-tile"
                   >
@@ -150,6 +151,9 @@ function ComparePage() {
                   <Link
                     to="/san-pham/$handle"
                     params={{ handle: product.handle }}
+                    state={{
+                      product: { title: product.title, imageId: product.images.at(0)?.id ?? null },
+                    }}
                     className="line-clamp-2 text-sm leading-snug hover:underline md:text-base"
                   >
                     {product.title}
