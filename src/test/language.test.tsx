@@ -19,7 +19,7 @@ describe('the language of the panel', () => {
     await openApp('/users', 'en')
     await screen.findByRole('heading', { name: 'Staff' })
     expect(await screen.findByRole('link', { name: 'Orders' })).toBeTruthy()
-    expect(document.body.textContent).not.toMatch(/Nhân viên|Đơn hàng/)
+    expect(screen.queryAllByText(/Nhân viên|Đơn hàng/)).toEqual([])
   })
 
   it('says "the" before a country that has it', async () => {

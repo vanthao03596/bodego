@@ -1,4 +1,15 @@
-import { notFound } from '@tanstack/react-router'
+import { notFound, useMatches } from '@tanstack/react-router'
+
+declare module '@tanstack/react-router' {
+  interface StaticDataRouteOption {
+    /** The page has the whole screen to itself, without the menu. */
+    wholeScreen?: boolean
+  }
+}
+
+/** Whether the page on screen is one that has it to itself. */
+export const useWholeScreen = () =>
+  useMatches({ select: (matches) => matches.some(({ staticData }) => staticData.wholeScreen) })
 
 /**
  * The `params` of a route with a numeric record id. Anything that isn't a positive integer

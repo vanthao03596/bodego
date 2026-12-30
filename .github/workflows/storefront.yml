@@ -6,6 +6,7 @@ on:
       - storefront/**
       - src/features/customers/vietnam-units.json
       - src/features/website/look.ts
+      - src/features/website/preview.ts
       - api/internal/address/countries.json
       - api/internal/text/messages/*.json
       - .github/workflows/storefront.yml

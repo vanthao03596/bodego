@@ -22,10 +22,10 @@ export type Swatch = z.infer<typeof swatch>
 const productColor = swatch.extend({ imageId, nextImageId: imageId, soldOut: z.boolean() })
 export type Color = z.infer<typeof productColor>
 
-const place = z.object({ slug: z.string(), title: z.string(), imageId })
+const place = z.object({ id, slug: z.string(), title: z.string(), imageId })
 export type Place = z.infer<typeof place>
 
-const banner = z.object({
+export const bannerSchema = z.object({
   /** The texts are beside the image, or in it already: then the title says what it shows. */
   layout: z.enum(['split', 'picture']),
   imageId: z.string(),
@@ -38,13 +38,13 @@ const banner = z.object({
   link: z.enum(['none', 'all', 'newest', 'category', 'collection', 'product']),
   slug: z.string(),
 })
-export type Banner = z.infer<typeof banner>
+export type Banner = z.infer<typeof bannerSchema>
 
 /** It ends up in a stylesheet, so nothing else gets through. */
 const color = z.string().regex(/^#[0-9a-f]{6}$/)
 
 /** What staff chose in the panel: see `look.ts`. */
-const look = z.object({
+export const lookSchema = z.object({
   /** With its size in pixels, if that's known. Null: the shop's name in letters. */
   logo: z
     .object({ id: z.string(), width: z.number().nullable(), height: z.number().nullable() })
@@ -52,9 +52,65 @@ const look = z.object({
   brandColor: color,
   groundColor: color,
   fonts: z.enum(fontPairs),
-  banners: z.array(banner),
 })
-export type Look = z.infer<typeof look>
+export type Look = z.infer<typeof lookSchema>
+
+const card = z.object({
+  id,
+  handle: z.string(),
+  title: z.string(),
+  price: money,
+  compareAtPrice: money.nullable(),
+  ranges: z.boolean(),
+  imageId,
+  nextImageId: imageId,
+  imageAlt: z.string(),
+  /** What the colors are the values of. As photos, they can also be patterns or models. */
+  colorOption: z.object({ label: z.string(), display: z.enum(['color', 'image']) }).nullable(),
+  colors: z.array(productColor),
+  soldOut: z.boolean(),
+  /** How many there are, for the skeleton of its page. */
+  photos: z.number(),
+  options: z.number(),
+})
+export type Card = z.infer<typeof card>
+
+/** What a block of the home page shows of the products it's about. */
+const shelf = z.object({
+  /** The collection, if they are from one that has any on sale. */
+  place: place.nullable(),
+  /** How many there are, also the ones that aren't shown. */
+  total: z.number(),
+  /** What the cheapest of all costs. */
+  from: money.nullable(),
+  items: z.array(card),
+})
+export type Shelf = z.infer<typeof shelf>
+
+/** A part of the home page. Which of its fields count depends on its type: see `components/home.tsx`. */
+export const blockSchema = z.object({
+  id,
+  type: z.enum(['banner', 'collection', 'categories', 'products', 'promises']),
+  banners: z.array(bannerSchema),
+  /** The ones to show. None: all of them. */
+  categoryIds: z.array(id),
+  /** Of a block about a collection, null is the shop's first one. */
+  collectionId: id.nullable(),
+  /** Of products. Empty: `home_popular` and such. */
+  title: z.string(),
+  source: z.enum(['popular', 'newest', 'collection']),
+  /** Rows of cards, or three of them on the brand's color. */
+  look: z.enum(['grid', 'band']),
+  /** How many products there can be. */
+  count: z.number(),
+  /** Null until it's known: only the home page's own answer has it. */
+  shelf: shelf.nullable(),
+})
+export type Block = z.infer<typeof blockSchema>
+
+export const homeSchema = z.object({ blocks: z.array(blockSchema) })
+
+export const panelSchema = z.object({ url: z.string() })
 
 export const shopSchema = z.object({
   /** ISO 3166-1. It delivers there, and phone numbers without a country code are from there. */
@@ -97,29 +153,11 @@ export const shopSchema = z.object({
       maxDays: z.number().nullable(),
     }),
   ),
-  look,
+  look: lookSchema,
+  /** The home page without its products, to have something to show meanwhile. */
+  home: z.array(blockSchema),
 })
 export type Shop = z.infer<typeof shopSchema>
-
-const card = z.object({
-  id,
-  handle: z.string(),
-  title: z.string(),
-  price: money,
-  compareAtPrice: money.nullable(),
-  ranges: z.boolean(),
-  imageId,
-  nextImageId: imageId,
-  imageAlt: z.string(),
-  /** What the colors are the values of. As photos, they can also be patterns or models. */
-  colorOption: z.object({ label: z.string(), display: z.enum(['color', 'image']) }).nullable(),
-  colors: z.array(productColor),
-  soldOut: z.boolean(),
-  /** How many there are, for the skeleton of its page. */
-  photos: z.number(),
-  options: z.number(),
-})
-export type Card = z.infer<typeof card>
 
 export const listingSchema = z.object({
   title: z.string(),

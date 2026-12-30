@@ -1,114 +1,185 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { WebsiteSettings } from '../features/website/model'
-import { button, choose, fakeApi, openApp, page, staff } from './app'
+import type { WebsiteInput, WebsiteSettings } from '../features/website/model'
+import type { FromPreview, ToPreview } from '../features/website/preview'
+import { button, choose, fakeApi, openApp, page, problem, staff } from './app'
 import { stored } from './media'
 
 // jsdom can't decode or draw images.
 vi.mock('../lib/resize-image', () => ({ resizeImage: async (file: Blob) => file }))
 
-const banner = {
+type Block = WebsiteSettings['blocks'][number]
+type Banner = Block['banners'][number]
+const banner: Banner = {
   id: 4,
   visible: true,
-  layout: 'split' as const,
+  layout: 'split',
   imageId: 'old-image',
   phoneImageId: null,
   title: 'Linen cho ngày nắng',
   body: '',
   button: '',
-  link: 'category' as const,
+  link: 'category',
   linkId: 2,
   linkTitle: 'Áo',
 }
+const block = (id: number, type: Block['type'], changes: Partial<Block> = {}): Block => ({
+  id,
+  type,
+  visible: true,
+  collectionId: null,
+  collectionTitle: '',
+  title: '',
+  source: 'popular',
+  look: 'grid',
+  count: 8,
+  categories: [],
+  banners: [],
+  ...changes,
+})
 const settings: WebsiteSettings = {
   logoImageId: null,
   brandColor: '#2b3a63',
   groundColor: '#f3f1ec',
   fonts: 'modern',
-  banners: [banner],
+  blocks: [block(1, 'banner', { banners: [banner] }), block(2, 'products'), block(3, 'promises')],
   webUrl: 'https://shop.example',
 }
 
 let api: ReturnType<typeof fakeApi>
+let now: WebsiteSettings
 beforeEach(() => {
   api = fakeApi()
   api.signedIn = staff(7, 'Grace', 'editor')
-  let now = settings
+  now = settings
   api.on['GET /v1/website-settings'] = () => now
   api.on['PATCH /v1/website-settings'] = (body) => {
-    const {
-      seen: _seen,
-      banners = now.banners,
-      ...changes
-    } = body as Partial<WebsiteSettings> & { seen: unknown }
-    now = {
-      ...now,
-      ...changes,
-      banners: banners.map((one, index) => ({ ...one, id: one.id || 10 + index, linkTitle: 'Áo' })),
+    const { seen: _seen, blocks, ...changes } = body as Partial<WebsiteInput> & { seen: unknown }
+    now = { ...now, ...changes }
+    if (blocks) {
+      let id = 10
+      now.blocks = blocks.map(({ categoryIds: _categoryIds, banners, ...one }) => ({
+        ...block(one.id || id++, one.type),
+        ...one,
+        id: one.id || id++,
+        banners: banners.map((each) => ({
+          ...each,
+          id: each.id || id++,
+          imageId: each.imageId ?? '',
+          linkTitle: 'Áo',
+        })),
+      }))
     }
     return now
   }
+  api.on['GET /v1/categories'] = () =>
+    page([
+      { id: 2, name: 'Áo', groups: [], productCount: 3 },
+      { id: 5, name: 'Quần', groups: [], productCount: 1 },
+    ])
+  api.on['GET /v1/collections'] = () =>
+    page([{ id: 9, title: 'Đồ linen', handle: 'do-linen', productCount: 3, conditionCount: 0 }])
+  api.on['GET /v1/products'] = () => page([])
 })
-const saved = () => api.sent('PATCH').at(-1) as WebsiteSettings
+const saved = () => api.sent('PATCH').at(-1) as WebsiteInput & { seen: WebsiteSettings }
+const rows = () =>
+  within(screen.getByRole('list', { name: 'Thứ tự các khối' }))
+    .getAllByRole('button')
+    .filter(({ id }) => id.startsWith('website-block-'))
+    .map(({ textContent }) => textContent)
+const openBlock = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) =>
+  user.click(await screen.findByRole('button', { name }))
+const save = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole('button', { name: 'Lưu' }))
+const upload = async (user: ReturnType<typeof userEvent.setup>) => {
+  const input = screen.getAllByRole('group', { name: 'Ảnh' })[0].querySelector('input')
+  await user.upload(input as HTMLInputElement, new File(['x'], 'a.png', { type: 'image/png' }))
+}
 
-describe('The look of the website', () => {
-  it('takes ready colors, or mixes others from light grounds only', async () => {
+describe('The home page', () => {
+  it('is put together from blocks, with every step to take back', async () => {
     const user = userEvent.setup()
     await openApp('/website')
-    await user.click(await screen.findByRole('radio', { name: 'Rêu' }))
-    await user.click(screen.getByRole('radio', { name: /^Cổ điển/ }))
-    const save = screen.getByRole('button', { name: 'Lưu thay đổi' })
-    await user.click(save)
-    await screen.findByText(/^Đã lưu\. Khách thấy/)
-    expect(saved()).toMatchObject({
-      brandColor: '#3f4a2f',
-      groundColor: '#f2f1e8',
-      fonts: 'classic',
-      seen: { brandColor: '#2b3a63', fonts: 'modern' },
-    })
-    // Someone else may be changing the banners meanwhile.
-    expect(saved()).not.toHaveProperty('banners')
+    await user.click(await button('Thao tác với Sản phẩm'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Thêm khối phía trên' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm khối' })
+    await user.click(within(dialog).getByRole('button', { name: /^Sản phẩm/ }))
+    await user.type(await screen.findByRole('textbox', { name: 'Tiêu đề' }), 'Mặc mát')
+    await choose(user, screen.getByRole('combobox', { name: 'Lấy sản phẩm từ' }), 'Một bộ sưu tập')
+    await save(user)
+    await screen.findByText('Chọn một bộ sưu tập.')
+    expect(api.sent('PATCH')).toEqual([])
 
-    await user.click(screen.getByRole('radio', { name: 'Tự chọn' }))
-    const ground = screen.getByRole('textbox', { name: /Màu nền/ })
-    await user.clear(ground)
-    await user.type(ground, '#333333{Enter}')
-    await user.click(save)
-    await screen.findByText('Chọn màu nền nhạt hơn để chữ trên nền dễ đọc.')
-    await user.clear(ground)
-    await user.type(ground, '#3f4a30ff{Enter}')
-    await screen.findByText(/^Chọn màu chính khác màu nền rõ hơn/)
-    expect(api.sent('PATCH')).toHaveLength(1)
+    await user.click(screen.getByRole('combobox', { name: 'Bộ sưu tập' }))
+    await user.click(await screen.findByRole('option', { name: 'Đồ linen' }))
+    expect(screen.queryByText('Chọn một bộ sưu tập.')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Về danh sách khối' }))
+    await user.click(screen.getByRole('button', { name: 'Ẩn Cam kết' }))
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+    await screen.findByText(/^Đã lưu\. Khách thấy/)
+    expect(saved().blocks).toMatchObject([
+      { id: 1, type: 'banner', banners: [{ id: 4, linkId: 2 }] },
+      { id: 0, type: 'products', title: 'Mặc mát', source: 'collection', collectionId: 9 },
+      { id: 2, type: 'products' },
+      { id: 3, type: 'promises', visible: false },
+    ])
+    // Someone else may be changing the colors meanwhile.
+    expect(Object.keys(saved().seen)).toEqual(['blocks'])
+
+    await user.click(screen.getByRole('button', { name: 'Hoàn tác' }))
+    screen.getByRole('button', { name: 'Ẩn Cam kết' })
+    const undo = screen.getByRole<HTMLButtonElement>('button', { name: 'Hoàn tác' })
+    while (!undo.disabled) await user.click(undo)
+    expect(rows()).toHaveLength(3)
+    await save(user)
+    await waitFor(() => expect(saved().blocks.map(({ id }) => id)).toEqual([1, 2, 3]))
+  })
+
+  it('shows the categories that were chosen, or all', async () => {
+    const user = userEvent.setup()
+    now = { ...settings, blocks: [block(6, 'categories')] }
+    await openApp('/website')
+    await openBlock(user, /^Danh mục.*Tất cả/)
+    const some = screen.getByRole('radio', { name: /^Chọn riêng/ })
+    await waitFor(() => expect(some).toHaveProperty('disabled', false))
+    await user.click(some)
+    await user.click(screen.getByRole('checkbox', { name: 'Áo' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Quần' }))
+    await save(user)
+    await screen.findByText('Chọn ít nhất một danh mục.')
+    await user.click(screen.getByRole('checkbox', { name: 'Quần' }))
+    await save(user)
+    await waitFor(() => expect(saved().blocks).toMatchObject([{ id: 6, categoryIds: [5] }]))
   })
 
   it('has banners, which need an image, a title and somewhere to lead', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 }) // ui-sdk's file input takes none
-    api.on['POST /v1/images'] = () => stored('new-image')
-    api.on['GET /v1/collections'] = () =>
-      page([{ id: 9, title: 'Đồ linen', handle: 'do-linen', productCount: 3, conditionCount: 0 }])
+    api.on['POST /v1/images'] = () => problem(422, 'Tệp này không phải là ảnh.')
     await openApp('/website')
+    await openBlock(user, /^Banner/)
     await user.click(await button('Thêm banner'))
-    await choose(user, screen.getByRole('combobox', { name: 'Bấm vào thì mở' }), 'Bộ sưu tập')
-    const save = screen.getByRole('button', { name: 'Lưu thay đổi' })
-    await user.click(save)
-    await screen.findByText('Nhập tiêu đề của banner.')
-    screen.getByText('Thêm ảnh cho banner.')
-    screen.getByText('Chọn một mục trong danh sách.')
+    await save(user)
+    await screen.findByText('Nhập tiêu đề.')
+    screen.getByText('Chọn ảnh cho banner.')
 
-    const image = screen.getAllByRole('group', { name: 'Ảnh' })[0]
-    const input = image.querySelector('input[type=file]')
-    await user.upload(input as HTMLInputElement, new File(['x'], 'a.png', { type: 'image/png' }))
-    await within(image).findByRole('button', { name: 'Đổi ảnh' })
+    await upload(user)
+    await screen.findByText('Tệp này không phải là ảnh.')
+    api.on['POST /v1/images'] = () => stored('new-image')
+    await upload(user)
+    await screen.findByRole('button', { name: 'Đổi ảnh' })
+    expect(screen.queryByText('Tệp này không phải là ảnh.')).toBeNull()
     await user.type(screen.getByRole('textbox', { name: 'Tiêu đề' }), 'Mùa mới')
-    await user.click(screen.getByRole('combobox', { name: 'Bộ sưu tập' }))
+    const link = screen.getByRole('combobox', { name: 'Bấm vào thì mở' })
+    await user.click(link)
     await user.click(await screen.findByRole('option', { name: 'Đồ linen' }))
-    await user.click(save)
+    expect(link).toHaveProperty('value', 'Đồ linen')
+    await save(user)
     await waitFor(() => expect(api.sent('PATCH')).toHaveLength(1))
-    const { id, linkTitle: _, ...old } = banner
-    expect(saved().banners).toEqual([
-      { id, ...old },
+    const { linkTitle: _linkTitle, ...old } = banner
+    expect(saved().blocks[0].banners).toEqual([
+      old,
       expect.objectContaining({
         id: 0,
         title: 'Mùa mới',
@@ -121,63 +192,158 @@ describe('The look of the website', () => {
 
   it('says when what a banner led to is gone, and lets it be deleted', async () => {
     const user = userEvent.setup()
-    api.on['GET /v1/website-settings'] = () => ({
-      ...settings,
-      banners: [{ ...banner, linkId: null, linkTitle: '' }],
-    })
+    const lost = { ...banner, linkId: null, linkTitle: '' }
+    now = { ...settings, blocks: [block(1, 'banner', { banners: [lost] })] }
     await openApp('/website')
-    await user.click(await screen.findByRole('radio', { name: 'Than' }))
-    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
-    // It opens by itself: the button to save is far below.
+    await user.click(await screen.findByRole('button', { name: 'Ẩn Banner' }))
+    await user.click(screen.getByRole('button', { name: 'Hiện Banner' }))
+    await user.click(screen.getByRole('button', { name: 'Thêm khối' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm khối' })
+    await user.click(within(dialog).getByRole('button', { name: /^Cam kết/ }))
+    await save(user)
+    // It opens by itself, at the field that is wrong.
     await screen.findByText('Chọn một mục trong danh sách.')
-    expect(document.activeElement?.textContent).toMatch(/^Linen cho ngày nắng.*Chưa đủ/)
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Bấm vào thì mở' })),
+    )
     await user.click(screen.getByRole('button', { name: 'Xóa banner' }))
-    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
-    await waitFor(() => expect(saved().banners).toEqual([]))
+    await screen.findByText('Thêm ít nhất một banner, hoặc ẩn khối này.')
+    await user.click(screen.getAllByRole('button', { name: 'Ẩn Banner' })[0])
+    await save(user)
+    await waitFor(() =>
+      expect(saved().blocks).toMatchObject([{ visible: false, banners: [] }, { id: 0 }]),
+    )
   })
 
   it('puts an image where it was meant to go, even if that moves while it uploads', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 })
-    const three = ['Một', 'Hai', 'Ba'].map((title, index) => ({ ...banner, id: index + 1, title }))
-    api.on['GET /v1/website-settings'] = () => ({ ...settings, banners: three })
+    const banners = ['Một', 'Hai', 'Ba'].map((title, index) => ({
+      ...banner,
+      id: index + 1,
+      title,
+    }))
+    now = { ...settings, blocks: [block(1, 'banner', { banners })] }
     const uploads: Array<(done: unknown) => void> = []
     api.on['POST /v1/images'] = () => new Promise((done) => uploads.push(done))
     await openApp('/website')
-    const change = async (title: string) => {
-      await user.click(await screen.findByRole('button', { name: new RegExp(`^${title}`) }))
-      const input = screen.getAllByRole('group', { name: 'Ảnh' })[0].querySelector('input')
-      await user.upload(input as HTMLInputElement, new File(['x'], 'a.png', { type: 'image/png' }))
-    }
-    await change('Hai')
-    await change('Một')
+    await openBlock(user, /^Banner/)
+    await openBlock(user, /^Hai/)
+    await upload(user)
+    await openBlock(user, /^Một/)
+    await upload(user)
     await user.click(screen.getByRole('button', { name: 'Xóa banner' }))
     await waitFor(() => expect(uploads).toHaveLength(2))
+    screen.getByText('Đợi ảnh tải lên xong.')
     uploads[0](stored('for-two'))
     uploads[1](stored('for-one'))
-    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Lưu thay đổi' })
-    await waitFor(() => expect(save.disabled).toBe(false))
-    await user.click(save)
+    await waitFor(() => expect(screen.queryByText('Đợi ảnh tải lên xong.')).toBeNull())
+    await save(user)
     await waitFor(() =>
-      expect(saved().banners.map(({ title, imageId }) => [title, imageId])).toEqual([
+      expect(saved().blocks[0].banners.map(({ title, imageId }) => [title, imageId])).toEqual([
         ['Hai', 'for-two'],
         ['Ba', 'old-image'],
       ]),
     )
   })
 
+  it('takes ready colors, or mixes others from light grounds only', async () => {
+    const user = userEvent.setup()
+    await openApp('/website')
+    await user.click(await screen.findByRole('tab', { name: 'Màu, font, logo' }))
+    await user.click(screen.getByRole('radio', { name: 'Rêu' }))
+    await user.click(screen.getByRole('radio', { name: /^Cổ điển/ }))
+    await save(user)
+    await screen.findByText(/^Đã lưu\. Khách thấy/)
+    expect(saved()).toEqual({
+      brandColor: '#3f4a2f',
+      groundColor: '#f2f1e8',
+      fonts: 'classic',
+      seen: { brandColor: '#2b3a63', groundColor: '#f3f1ec', fonts: 'modern' },
+    })
+
+    await user.click(screen.getByRole('radio', { name: 'Tự chọn' }))
+    const ground = screen.getByRole('textbox', { name: /Màu nền/ })
+    await user.clear(ground)
+    await user.type(ground, '#333333{Enter}')
+    await screen.findByText('Chọn màu nền nhạt hơn để chữ trên nền dễ đọc.')
+    await save(user)
+    await screen.findByText(/^Màu này làm trang khó đọc/)
+    await user.clear(ground)
+    await user.type(ground, '#3f4a30ff{Enter}')
+    await screen.findByText(/^Chọn màu chính khác màu nền rõ hơn/)
+    expect(api.sent('PATCH')).toHaveLength(1)
+  })
+
+  it('is shown by the website itself, which says what was clicked', async () => {
+    await openApp('/website')
+    const frame = await screen.findByTitle<HTMLIFrameElement>('Trang chủ, xem trước')
+    expect(frame.src).toBe('https://shop.example/xem-truoc')
+    const website = frame.contentWindow as Window
+    const heard = vi.spyOn(website, 'postMessage').mockImplementation(() => {})
+    const shown = () => heard.mock.lastCall?.[0] as unknown as ToPreview
+    const says = (data: FromPreview, origin = 'https://shop.example') => {
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', { data, origin, source: website }))
+      })
+    }
+    says({ from: 'preview', type: 'ready' })
+    await waitFor(() => expect(heard).toHaveBeenCalled())
+    expect(heard.mock.lastCall?.[1]).toBe('https://shop.example')
+    expect(shown().blocks).toMatchObject([
+      { id: 1, banners: [{ title: 'Linen cho ngày nắng', imageId: 'old-image' }] },
+      { id: 2, categoryIds: [] },
+      { id: 3 },
+    ])
+
+    says({ from: 'preview', type: 'choose', block: 2 }, 'https://elsewhere.example')
+    expect(screen.queryByRole('heading', { name: 'Sản phẩm' })).toBeNull()
+    says({ from: 'preview', type: 'choose', block: 2 })
+    screen.getByRole('heading', { name: 'Sản phẩm' })
+    says({ from: 'preview', type: 'add', after: 1 })
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm khối' })
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Danh mục/ }))
+    await waitFor(() =>
+      expect(shown().blocks.map(({ type }) => type)).toEqual([
+        'banner',
+        'categories',
+        'products',
+        'promises',
+      ]),
+    )
+    says({ from: 'preview', type: 'key', key: 'save' })
+    await waitFor(() => expect(saved().blocks).toHaveLength(4))
+  })
+
+  it('keeps the changes when someone else saved first, until they are given up', async () => {
+    const user = userEvent.setup()
+    await openApp('/website')
+    await user.click(await screen.findByRole('button', { name: 'Ẩn Cam kết' }))
+    api.on['PATCH /v1/website-settings'] = () => {
+      now = { ...settings, blocks: [block(8, 'collection')] }
+      return problem(409, 'Người khác vừa sửa.', { seen: 'Người khác vừa sửa.' })
+    }
+    await save(user)
+    await screen.findByRole('alertdialog', { name: 'Có người vừa lưu bản khác' })
+    await user.click(screen.getByRole('button', { name: 'Sửa tiếp' }))
+    screen.getByRole('button', { name: 'Hiện Cam kết' })
+    await save(user)
+    await user.click(await screen.findByRole('button', { name: 'Bỏ thay đổi, xem bản mới' }))
+    await waitFor(() => expect(rows()).toEqual([expect.stringMatching(/^Bộ sưu tập nổi bật/)]))
+    screen.getByText('Đã lưu')
+  })
+
   it('is only shown to people who may not change it', async () => {
     api.signedIn = staff(8, 'Heidi', 'viewer')
     await openApp('/website')
-    await screen.findByText('Linen cho ngày nắng', { selector: 'button *' })
-    await userEvent.click(screen.getByRole('button', { name: /^Linen cho ngày nắng/ }))
-    expect(screen.getByRole('textbox', { name: 'Tiêu đề' }).closest('fieldset')).toHaveProperty(
-      'disabled',
-      true,
-    )
-    expect(screen.queryByRole('button', { name: 'Thêm banner' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Lưu thay đổi' })).toBeNull()
-    expect(
-      screen.getByRole<HTMLInputElement>('radio', { name: 'Rêu' }).closest('fieldset'),
-    ).toHaveProperty('disabled', true)
+    await screen.findByText('Chỉ xem, không sửa được')
+    await userEvent.click(screen.getByRole('button', { name: /^Banner/ }))
+    expect(screen.getByRole('textbox', { name: 'Tiêu đề' })).toHaveProperty('disabled', true)
+    for (const name of ['Lưu', 'Thêm khối', 'Thêm banner', 'Xóa banner', 'Ẩn Banner']) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Về danh sách khối' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Màu, font, logo' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Rêu' }))
+    expect(screen.getByRole('radio', { name: 'Chàm' })).toHaveProperty('ariaChecked', 'true')
   })
 })

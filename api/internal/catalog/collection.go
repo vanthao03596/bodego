@@ -108,7 +108,13 @@ func registerCollections(api huma.API, pool *pgxpool.Pool) {
 		}, readCollection)
 	}, auth.Needs(auth.ProductsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/collections/{id}", "Delete a collection", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.DeleteRow(ctx, pool, "collections", "collection", in.ID, readCollection)
+		return activity.Delete(ctx, pool, "collections", in.ID, func(tx pgx.Tx) error {
+			// The home page would show another collection in its place.
+			if _, err := tx.Exec(ctx, `UPDATE website_block SET visible = false WHERE type = 'collection' AND collection_id = $1`, in.ID); err != nil {
+				return err
+			}
+			return rest.Changed(tx.Exec(ctx, `DELETE FROM collection WHERE id = $1`, in.ID))
+		}, readCollection)
 	}, auth.Needs(auth.ProductsDelete))
 }
 

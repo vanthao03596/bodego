@@ -14,7 +14,8 @@ function details(entry: Activity) {
   const { changes = [], more = 0, rows } = entry.details
   return [
     ...(rows === undefined ? [] : [m.activity_rows({ count: counted(rows) })]),
-    ...changes.map((change) => changeText(entry, change)),
+    // Two blocks of the home page with the same name can have changed in the same way.
+    ...new Set(changes.map((change) => changeText(entry, change))),
     ...(more > 0 ? [m.activity_and_more_changes({ count: counted(more) })] : []),
   ]
 }

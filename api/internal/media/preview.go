@@ -119,13 +119,19 @@ func (w *PreviewsWorker) next(ctx context.Context) (found bool, err error) {
 			return true, errors.Join(err, again())
 		}
 	}
-	tag, err := pool.Exec(ctx, `UPDATE image SET thumb = $3, has_preview = $4, preview = CASE WHEN store = 'database' AND $4 THEN $5::bytea END,
-		size = $6, hash = $7, width = nullif($8, 0), height = nullif($9, 0) WHERE id = $1 AND store = $2`,
-		id, store, thumb, len(preview) > 0, preview, len(data), hash[:], width, height)
-	if err == nil && tag.RowsAffected() == 0 { // Moved meanwhile, without the preview.
-		err = again()
-	}
-	return true, err
+	return true, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE image SET thumb = $3, has_preview = $4, preview = CASE WHEN store = 'database' AND $4 THEN $5::bytea END,
+			size = $6, hash = $7, width = nullif($8, 0), height = nullif($9, 0) WHERE id = $1 AND store = $2`,
+			id, store, thumb, len(preview) > 0, preview, len(data), hash[:], width, height)
+		if err != nil || tag.RowsAffected() > 0 {
+			return err
+		}
+		// Moved or deleted meanwhile, without the preview: its file may have come after the others there were deleted.
+		if _, err := tx.Exec(ctx, `UPDATE image SET has_preview = NULL WHERE id = $1`, id); err != nil || len(preview) == 0 {
+			return err
+		}
+		return deleteFiles(ctx, tx, river.ClientFromContext[pgx.Tx](ctx), store, id)
+	})
 }
 
 // timedReader stops an image.Decode that takes too long: some files make it do

@@ -1,0 +1,113 @@
+/* What only staff see on the page for editing: which block is which. --k undoes the scale of the
+   frame, so that it's always as large as the rest of the panel. */
+.edited {
+  --edit: #1d4ed8;
+  position: relative;
+}
+/* The gap below a block belongs to it, so that the button doesn't go away on the way to it. */
+.edited::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 2.25rem;
+}
+.edited-frame,
+.edited-add {
+  position: absolute;
+  z-index: 15;
+  opacity: 0;
+}
+.edited-frame {
+  inset: calc(-5px * var(--k)) 0;
+  border: calc(2px * var(--k)) solid var(--edit);
+  border-radius: calc(3px * var(--k));
+  pointer-events: none;
+}
+.edited-name {
+  position: absolute;
+  bottom: 100%;
+  left: calc(-2px * var(--k));
+  padding: calc(3px * var(--k)) calc(8px * var(--k));
+  border-radius: calc(4px * var(--k)) calc(4px * var(--k)) 0 0;
+  background: var(--edit);
+  color: #fff;
+  font:
+    500 calc(12px * var(--k)) / 1.4 'Be Vietnam Pro',
+    sans-serif;
+  white-space: nowrap;
+}
+/* The website's header is right above the first one. */
+.edited:first-child > .edited-frame {
+  top: 0;
+}
+.edited:first-child .edited-name {
+  top: calc(-2px * var(--k));
+  bottom: auto;
+  border-radius: 0 0 calc(4px * var(--k)) 0;
+}
+.edited:hover > .edited-frame,
+.edited[data-over] > .edited-frame {
+  opacity: 0.55;
+}
+.edited[data-chosen] > .edited-frame {
+  opacity: 1;
+}
+.edited-add {
+  z-index: 16;
+  bottom: -1.125rem;
+  left: 50%;
+  width: calc(28px * var(--k));
+  height: calc(28px * var(--k));
+  translate: -50% 50%;
+  border-radius: 99px;
+  background: var(--edit);
+  color: #fff;
+  font:
+    400 calc(20px * var(--k)) / 1 'Be Vietnam Pro',
+    sans-serif;
+}
+.edited:hover > .edited-add,
+.edited[data-chosen] > .edited-add,
+.edited-add:focus-visible {
+  opacity: 1;
+}
+/* The dots below several banners are in the gap: they are above what is clicked there, the frame
+   goes around them, and the button is below. */
+.edited
+  :is(
+    [data-slot='carousel-indicator'],
+    [data-slot='carousel-next'],
+    [data-slot='carousel-previous']
+  ) {
+  position: relative;
+  z-index: 1;
+}
+.edited:has([data-slot='carousel-indicator']) {
+  & > .edited-frame {
+    bottom: -0.75rem;
+  }
+  & > .edited-add {
+    bottom: -2rem;
+  }
+}
+/* Nothing on it leads anywhere. */
+.edited a,
+.edited button:not(.edited-add) {
+  cursor: default;
+}
+@media (width >= 48rem) {
+  .edited::after {
+    height: 3.5rem;
+  }
+  .edited-add {
+    bottom: -1.75rem;
+  }
+  .edited:has([data-slot='carousel-indicator']) {
+    & > .edited-frame {
+      bottom: -1.75rem;
+    }
+    & > .edited-add {
+      bottom: -3.25rem;
+    }
+  }
+}

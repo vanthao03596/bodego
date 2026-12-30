@@ -8,12 +8,21 @@ import { api } from './api.server'
  * that sold out, shows up on the website. The cart and the order are never late.
  */
 const keepFor = 10_000
-/** At most this many answers of at most this many characters: 50 MB, and usually far less. */
+/**
+ * At most this many answers of at most this many characters: 50 MB, and usually far less. The home
+ * page can be longer, because there's one for every language, and everybody opens it.
+ */
 const keepMost = 500
 const keepLength = 50_000
 
 /** What is the same for every visitor. A cart or an order doesn't fit here. */
-type PublicPath = '/shop' | '/address-form' | `/products/${string}` | `/products?${string}`
+type PublicPath =
+  | '/shop'
+  | '/home'
+  | '/panel'
+  | '/address-form'
+  | `/products/${string}`
+  | `/products?${string}`
 
 /** By language and path. As text, so that every visitor gets a copy of their own. The oldest comes first. */
 const kept = new Map<string, { text: string; until: number }>()
@@ -40,7 +49,7 @@ async function ask(key: string, path: PublicPath, schema: z.ZodType) {
   const until = performance.now() + keepFor
   try {
     const text = JSON.stringify(await api(path, schema))
-    if (text.length <= keepLength) keep(key, text, until)
+    if (text.length <= keepLength || path === '/home') keep(key, text, until)
     return text
   } finally {
     underway.delete(key)

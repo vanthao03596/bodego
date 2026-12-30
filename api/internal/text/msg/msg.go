@@ -207,6 +207,9 @@ func ChooseBank() *text.Message { return text.New("choose_bank") }
 // ChooseBannerLink: Chọn trang mà banner dẫn tới.
 func ChooseBannerLink() *text.Message { return text.New("choose_banner_link") }
 
+// ChooseBlockCollection: Chọn bộ sưu tập cho khối sản phẩm.
+func ChooseBlockCollection() *text.Message { return text.New("choose_block_collection") }
+
 // ChooseCarrierWard: Chọn phường, xã theo danh sách của {carrier}.
 func ChooseCarrierWard(carrier any) *text.Message {
 	return text.New("choose_carrier_ward", "carrier", carrier)
@@ -1265,6 +1268,9 @@ func SupplierNameTaken() *text.Message { return text.New("supplier_name_taken") 
 
 // TaxCategoryIsWrong: Một danh mục đã bị xóa hoặc có hai mức thuế. Tải lại trang rồi thử lại.
 func TaxCategoryIsWrong() *text.Message { return text.New("tax_category_is_wrong") }
+
+// TextHasHiddenCharacter: Nội dung có ký tự ẩn không lưu được. Gõ lại thay vì dán.
+func TextHasHiddenCharacter() *text.Message { return text.New("text_has_hidden_character") }
 
 // TimezoneDoesntExist: Không có múi giờ này.
 func TimezoneDoesntExist() *text.Message { return text.New("timezone_doesnt_exist") }

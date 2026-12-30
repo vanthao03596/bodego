@@ -1,0 +1,151 @@
+package storefront
+
+import (
+	"context"
+	"slices"
+	"uuid"
+
+	"github.com/vanthao03596/bodego/api/internal/rest"
+)
+
+// Home is the first page.
+type Home struct {
+	Blocks []Block `json:"blocks" nullable:"false" doc:"From top to bottom, without the hidden ones."`
+}
+
+// Block is a part of the home page. Which of its fields count depends on its type.
+type Block struct {
+	ID           int64    `json:"id"`
+	Type         string   `json:"type" enum:"banner,collection,categories,products,promises"`
+	Banners      []Banner `json:"banners" nullable:"false"`
+	CategoryIDs  []int64  `json:"categoryIds" nullable:"false" doc:"The ones to show, in this order. Empty: all of them."`
+	CollectionID *int64   `json:"collectionId" doc:"Of collection: null for the first one."`
+	Title        string   `json:"title" doc:"Of products. Empty: the website says it its own way."`
+	Source       string   `json:"source" enum:"popular,newest,collection" doc:"Of products: where they come from."`
+	Look         string   `json:"look" enum:"grid,band"`
+	Count        int      `json:"count" doc:"How many products there can be."`
+	Shelf        *Shelf   `json:"shelf" db:"-" doc:"Of collection and products. Null if this isn't the answer of /home."`
+}
+
+// Banner is a large picture that leads somewhere.
+type Banner struct {
+	Layout       string     `json:"layout" enum:"split,picture" doc:"split: the texts are beside the image. picture: they are in it already, and the title says what it shows."`
+	ImageID      uuid.UUID  `json:"imageId"`
+	PhoneImageID *uuid.UUID `json:"phoneImageId" doc:"For phones, if that's another one."`
+	Title        string     `json:"title"`
+	Body         string     `json:"body"`
+	Button       string     `json:"button" doc:"Empty: the website says it its own way."`
+	Link         string     `json:"link" enum:"none,all,newest,category,collection,product" doc:"none also if what it led to isn't on sale now."`
+	Slug         string     `json:"slug" doc:"Of the category, collection or product."`
+}
+
+// Shelf is what a block shows of the products it's about.
+type Shelf struct {
+	Place *Place `json:"place" doc:"The collection, if they are from one that has any on sale."`
+	Total int    `json:"total" doc:"How many there are, also the ones that aren't shown."`
+	From  *int64 `json:"from" doc:"What the cheapest of all costs."`
+	Items []Card `json:"items" nullable:"false"`
+}
+
+// Panel is where staff edit the home page.
+type Panel struct {
+	URL string `json:"url" doc:"Only a page from there may show the website's preview in a frame."`
+}
+
+const (
+	inBand       = 3 // Products in a band.
+	ofCollection = 2 // Photos of a collection.
+)
+
+// blocks are the visible ones, without their products, and without the links to what customers can't buy.
+func (s *service) blocks(ctx context.Context, m market) ([]Block, error) {
+	args := m.args()
+	args["photos"], args["band"] = ofCollection, inBand
+	return rest.Rows[Block](ctx, s.pool, `WITH card AS (`+cards+`)
+		SELECT w.id, w.type, w.collection_id, w.title, w.source, w.look, CASE WHEN w.type = 'collection' THEN @photos WHEN w.look = 'band' THEN @band ELSE w.count END AS count,
+		ARRAY(SELECT category_id FROM website_block_category WHERE block_id = w.id ORDER BY position) AS category_ids,
+		(SELECT coalesce(json_agg(json_build_object('layout', b.layout, 'imageId', b.image_id, 'phoneImageId', b.phone_image_id, 'title', b.title, 'body', b.body, 'button', b.button,
+		   'link', CASE WHEN b.link IN ('none', 'all', 'newest') OR b.slug IS NOT NULL THEN b.link ELSE 'none' END, 'slug', coalesce(b.slug, '')) ORDER BY b.position), '[]')
+		 FROM (SELECT *, CASE link
+		         WHEN 'category' THEN (SELECT slug FROM `+categories+` c WHERE c.id = x.category_id AND EXISTS (SELECT 1 FROM card WHERE category_id = c.id))
+		         WHEN 'collection' THEN (SELECT handle FROM collection c WHERE c.id = x.collection_id AND EXISTS (SELECT 1 FROM card JOIN collection_product y ON y.product_id = card.id WHERE y.collection_id = c.id))
+		         WHEN 'product' THEN (SELECT handle FROM card WHERE card.id = x.product_id) END AS slug
+		       FROM website_banner x WHERE block_id = w.id AND visible) b) AS banners
+		FROM website_block w WHERE visible ORDER BY position`, args)
+}
+
+// home has everything that the page shows, so that the website asks only once.
+func (s *service) home(ctx context.Context) (Home, error) {
+	out := Home{}
+	m, err := s.market(ctx)
+	if err != nil {
+		return out, err
+	}
+	if out.Blocks, err = s.blocks(ctx, m); err != nil {
+		return out, err
+	}
+	collections, err := s.collections(ctx, m)
+	if err != nil {
+		return out, err
+	}
+	if err := s.fill(ctx, m, out.Blocks, collections); err != nil {
+		return out, err
+	}
+	names, err := s.names(ctx)
+	if err != nil {
+		return out, err
+	}
+	translateBlocks(names, out.Blocks)
+	return out, names.Apply(ctx, s.pool)
+}
+
+// fill gives the blocks their products, with one query for all of them.
+func (s *service) fill(ctx context.Context, m market, blocks []Block, collections []Place) error {
+	var at, most []int
+	var places []int64
+	var newest []bool
+	for i := range blocks {
+		b := &blocks[i]
+		if b.Type != "collection" && b.Type != "products" {
+			continue
+		}
+		b.Shelf = &Shelf{Items: []Card{}}
+		var from Place
+		if b.Type == "collection" || b.Source == "collection" {
+			found := slices.IndexFunc(collections, func(c Place) bool {
+				return b.CollectionID != nil && *b.CollectionID == c.ID || b.CollectionID == nil && b.Type == "collection"
+			})
+			if found < 0 {
+				continue
+			}
+			from = collections[found]
+			b.Shelf.Place = &from
+		}
+		at, most, places = append(at, i), append(most, b.Count), append(places, from.ID)
+		newest = append(newest, b.Type == "products" && b.Source == "newest")
+	}
+	if len(at) == 0 {
+		return nil
+	}
+	type row struct {
+		Block, Total int
+		Lowest       int64
+		Card
+	}
+	args := m.args()
+	args["blocks"], args["most"], args["places"], args["newest"] = at, most, places, newest
+	const place = `CASE WHEN w.newest THEN by_age ELSE by_sales END`
+	// MATERIALIZED: Postgres would work out all products again for each block.
+	rows, err := rest.Rows[row](ctx, s.pool, `WITH everything AS MATERIALIZED (
+		  SELECT *, row_number() OVER (ORDER BY `+sorts["newest"]+`) AS by_age, row_number() OVER (ORDER BY `+sorts["popular"]+`) AS by_sales FROM (`+cards+`) t)
+		SELECT w.block, total, lowest, `+cardColumns+`
+		FROM unnest(@blocks::int[], @most::int[], @places::bigint[], @newest::bool[]) w (block, most, place, newest)
+		CROSS JOIN LATERAL (SELECT *, count(*) OVER () AS total, min(price) OVER () AS lowest FROM everything
+		  WHERE w.place = 0 OR id IN (SELECT product_id FROM collection_product WHERE collection_id = w.place) ORDER BY `+place+` LIMIT w.most) card
+		ORDER BY w.block, `+place, args)
+	for _, r := range rows {
+		shelf := blocks[r.Block].Shelf
+		shelf.Total, shelf.From, shelf.Items = r.Total, new(r.Lowest), append(shelf.Items, r.Card)
+	}
+	return err
+}

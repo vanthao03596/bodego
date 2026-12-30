@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"uuid"
@@ -18,6 +19,7 @@ import (
 
 // Place is somewhere products are listed: a category or a collection.
 type Place struct {
+	ID      int64      `json:"id"`
 	Slug    string     `json:"slug"`
 	Title   string     `json:"title"`
 	ImageID *uuid.UUID `json:"imageId" doc:"Of the product in it that sells best."`
@@ -34,11 +36,12 @@ type Delivery struct {
 
 // Look is what staff chose for the website.
 type Look struct {
-	Logo        *Logo    `json:"logo" doc:"Null: the website writes the shop's name."`
-	BrandColor  string   `json:"brandColor" doc:"Of buttons, bars and links, such as #2b3a63."`
-	GroundColor string   `json:"groundColor" doc:"Behind everything: a light one."`
-	Fonts       string   `json:"fonts" enum:"modern,plain,classic,elegant,soft"`
-	Banners     []Banner `json:"banners" nullable:"false" doc:"At the top of the home page."`
+	Logo        *Logo  `json:"logo" doc:"Null: the website writes the shop's name."`
+	BrandColor  string `json:"brandColor" doc:"Of buttons, bars and links, such as #2b3a63."`
+	GroundColor string `json:"groundColor" doc:"Behind everything: a light one."`
+	Fonts       string `json:"fonts" enum:"modern,plain,classic,elegant,soft"`
+	// Only for a website from before the blocks, which fails without them until it is replaced.
+	Banners []Banner `json:"banners" db:"-" nullable:"false" deprecated:"true" doc:"Of the first block of banners. The blocks have all of them."`
 }
 
 // Logo is an image, at /images/{id}, with its size in pixels.
@@ -46,18 +49,6 @@ type Logo struct {
 	ID     uuid.UUID `json:"id"`
 	Width  *int      `json:"width"`
 	Height *int      `json:"height"`
-}
-
-// Banner is a large picture that leads somewhere.
-type Banner struct {
-	Layout       string     `json:"layout" enum:"split,picture" doc:"split: the texts are beside the image. picture: they are in it already, and the title says what it shows."`
-	ImageID      uuid.UUID  `json:"imageId"`
-	PhoneImageID *uuid.UUID `json:"phoneImageId" doc:"For phones, if that's another one."`
-	Title        string     `json:"title"`
-	Body         string     `json:"body"`
-	Button       string     `json:"button" doc:"Empty: the website says it its own way."`
-	Link         string     `json:"link" enum:"none,all,newest,category,collection,product" doc:"none also if what it led to isn't on sale now."`
-	Slug         string     `json:"slug" doc:"Of the category, collection or product."`
 }
 
 // Shop is what every page shows, such as the menu.
@@ -82,6 +73,7 @@ type Shop struct {
 	Collections    []Place       `json:"collections" nullable:"false"`
 	Deliveries     []Delivery    `json:"deliveries" nullable:"false" doc:"Within its country, the cheapest first."`
 	Look           Look          `json:"look"`
+	Home           []Block       `json:"home" nullable:"false" doc:"What the home page has, without its products."`
 }
 
 // Swatch is a value of an option, with what it looks like if it's a color.
@@ -277,19 +269,6 @@ var sorts = map[string]string{
 	"price-desc": "price DESC, id",
 }
 
-// lookOfShop has the visible banners, without the links to what customers can't buy.
-const lookOfShop = `WITH card AS (` + cards + `)
-	SELECT brand_color, ground_color, fonts,
-	(SELECT json_build_object('id', id, 'width', width, 'height', height) FROM image WHERE id = logo_image_id) AS logo,
-	(SELECT coalesce(json_agg(json_build_object('layout', b.layout, 'imageId', b.image_id, 'phoneImageId', b.phone_image_id, 'title', b.title, 'body', b.body, 'button', b.button,
-	   'link', CASE WHEN b.link IN ('none', 'all', 'newest') OR b.slug IS NOT NULL THEN b.link ELSE 'none' END, 'slug', coalesce(b.slug, '')) ORDER BY b.position), '[]')
-	 FROM (SELECT *, CASE link
-	         WHEN 'category' THEN (SELECT slug FROM ` + categories + ` c WHERE c.id = w.category_id AND EXISTS (SELECT 1 FROM card WHERE category_id = c.id))
-	         WHEN 'collection' THEN (SELECT handle FROM collection c WHERE c.id = w.collection_id AND EXISTS (SELECT 1 FROM card JOIN collection_product x ON x.product_id = card.id WHERE x.collection_id = c.id))
-	         WHEN 'product' THEN (SELECT handle FROM card WHERE card.id = w.product_id) END AS slug
-	       FROM website_banner w WHERE visible) b) AS banners
-	FROM website_setting`
-
 type listInput struct {
 	Q          string   `query:"q" maxLength:"100"`
 	Category   string   `query:"category" maxLength:"200"`
@@ -303,6 +282,12 @@ type listInput struct {
 func (s *service) registerProducts(api huma.API) {
 	handle(s, api, http.MethodGet, "/shop", "Get the menu and the prices of delivery", func(ctx context.Context, _ *struct{}) (*rest.Output[Shop], error) {
 		return rest.Reply(s.menu(ctx))
+	})
+	handle(s, api, http.MethodGet, "/home", "Get the home page", func(ctx context.Context, _ *struct{}) (*rest.Output[Home], error) {
+		return rest.Reply(s.home(ctx))
+	})
+	handle(s, api, http.MethodGet, "/panel", "Get the address of the admin panel", func(context.Context, *struct{}) (*rest.Output[Panel], error) {
+		return &rest.Output[Panel]{Body: Panel{s.PanelURL}}, nil
 	})
 	handle(s, api, http.MethodGet, "/products", "List what is on sale", func(ctx context.Context, in *listInput) (*rest.Output[Listing], error) {
 		return rest.Reply(s.list(ctx, *in))
@@ -329,15 +314,12 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 	}
 	here, _ := country.Get(out.Country)
 	out.Language, out.Locale, out.Currency, out.CurrencyDigits = m.language, here.Locale, m.currency, country.Digits(m.currency)
-	args := pgx.NamedArgs{"channel": m.channel, "currency": m.currency}
 	if out.Categories, err = rest.Rows[Place](ctx, s.pool, `WITH card AS (`+cards+`)
-		SELECT c.slug, c.name AS title, (SELECT image_id FROM card WHERE category_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
-		FROM `+categories+` c WHERE EXISTS (SELECT 1 FROM card WHERE category_id = c.id) ORDER BY c.id`, args); err != nil {
+		SELECT c.id, c.slug, c.name AS title, (SELECT image_id FROM card WHERE category_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
+		FROM `+categories+` c WHERE EXISTS (SELECT 1 FROM card WHERE category_id = c.id) ORDER BY c.id`, m.args()); err != nil {
 		return out, err
 	}
-	if out.Collections, err = rest.Rows[Place](ctx, s.pool, `WITH card AS (`+cards+`)
-		SELECT c.handle AS slug, c.title, (SELECT image_id FROM card JOIN collection_product x ON x.product_id = card.id WHERE x.collection_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
-		FROM collection c WHERE EXISTS (SELECT 1 FROM card JOIN collection_product x ON x.product_id = card.id WHERE x.collection_id = c.id) ORDER BY c.id`, args); err != nil {
+	if out.Collections, err = s.collections(ctx, m); err != nil {
 		return out, err
 	}
 	// The zone that covers all of the shop's country. One with only some cities says little about the rest.
@@ -349,18 +331,21 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 	if err != nil {
 		return out, err
 	}
-	if out.Look, err = rest.Row[Look](ctx, s.pool, lookOfShop, args); err != nil {
+	if out.Look, err = rest.Row[Look](ctx, s.pool, `SELECT brand_color, ground_color, fonts,
+		(SELECT json_build_object('id', id, 'width', width, 'height', height) FROM image WHERE id = logo_image_id) AS logo FROM website_setting`); err != nil {
+		return out, err
+	}
+	if out.Home, err = s.blocks(ctx, m); err != nil {
 		return out, err
 	}
 	names, err := s.names(ctx)
 	if err != nil {
 		return out, err
 	}
-	for i := range out.Look.Banners {
-		b := &out.Look.Banners[i]
-		names.Word("banner", &b.Title)
-		names.Word("banner", &b.Body)
-		names.Word("banner", &b.Button)
+	translateBlocks(names, out.Home)
+	out.Look.Banners = []Banner{}
+	if i := slices.IndexFunc(out.Home, func(b Block) bool { return len(b.Banners) > 0 }); i >= 0 {
+		out.Look.Banners = out.Home[i].Banners
 	}
 	for i := range out.Categories {
 		names.Word("category", &out.Categories[i].Title)
@@ -372,6 +357,12 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 		names.Word("delivery", &out.Deliveries[i].Name)
 	}
 	return out, names.Apply(ctx, s.pool)
+}
+
+func (s *service) collections(ctx context.Context, m market) ([]Place, error) {
+	return rest.Rows[Place](ctx, s.pool, `WITH card AS (`+cards+`)
+		SELECT c.id, c.handle AS slug, c.title, (SELECT image_id FROM card JOIN collection_product x ON x.product_id = card.id WHERE x.collection_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
+		FROM collection c WHERE EXISTS (SELECT 1 FROM card JOIN collection_product x ON x.product_id = card.id WHERE x.collection_id = c.id) ORDER BY c.id`, m.args())
 }
 
 func (s *service) list(ctx context.Context, in listInput) (Listing, error) {

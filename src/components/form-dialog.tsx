@@ -7,6 +7,7 @@ import {
 } from '@ui-sdk/react/dialog'
 import type { ReactNode, SyntheticEvent } from 'react'
 
+import { useKeptWork } from '../lib/auth/auth'
 import { cn, errorMessage } from '../lib/utils'
 import { Button } from './button'
 import { toast } from './toaster'
@@ -61,6 +62,7 @@ export function FormDialog({
   onClose,
   children,
 }: FormDialogProps) {
+  useKeptWork(true)
   return (
     <Dialog
       open

@@ -21,8 +21,8 @@ environment; `Dockerfile` builds an image from the root of the repository.
 
 The website is a sales channel in the admin panel, called "Website" unless `SHOP_WEB_CHANNEL` of the
 API says otherwise. A product shows up when it is active and published on that channel, at that
-channel's prices. Categories become the menu. Staff choose the banners at the top of the home page
-under Trang bán hàng; while there are none, `SHOP_HERO` picks a collection for that place. The table of specs on a product's page follows the template of its category, and
+channel's prices. Categories become the menu. Staff put the home page together from blocks
+under Trang bán hàng. The table of specs on a product's page follows the template of its category, and
 staff choose under Thông số which of them customers can filter by. Delivery and its prices come from
 the shipping zones.
 
@@ -108,14 +108,36 @@ the API sends it in the language of the page. Where a translation is missing, cu
 original. Options, specs and filters have two names: `name` is the shop's, is the same in every
 language and goes into addresses and requests, and `label` is the one to show.
 
+## Home page
+
+It's a list of blocks (`website_block` in the database): banners, a collection, categories, products
+and what the shop promises. `GET /v1/store/home` has all of them with their products in one answer, and
+`components/home.tsx` draws each. A block with nothing to show, such as a collection without products
+on sale, is left out.
+
+Staff see the real page while they edit it: the panel shows `/xem-truoc` in a frame and sends it the
+whole page at every change (`postMessage`), before anything is saved. `../src/features/website/preview.ts`
+has what the two tell each other. The page only listens to the panel, whose address comes from the API
+(`BASE_URL`), and only the panel can put it in a frame. All other pages can't be in a frame at all.
+
+To add a kind of block:
+
+1. Allow its name and add its columns in a migration, then teach it to `api/internal/design/blocks.go`,
+   and to `api/internal/storefront/home.go` if it needs more than what staff chose.
+2. Add it to `blockTypes` in `preview.ts`. The compiler then shows what is missing in the panel: its
+   name, its picture, its settings and its line in the list.
+3. Draw it in `components/home.tsx`, and say in `src/lib/home.ts` when it's empty.
+
+If it shows images, the media library has to know as well: see `api/README.md`.
+
 ## Theme
 
-Staff choose the logo, two colors, the fonts and the banners under Trang bán hàng in the admin panel,
+Staff choose the logo, two colors and the fonts under Trang bán hàng in the admin panel,
 and customers see a change within 10 seconds. Until they do, the website looks the way the block at the
 top of `src/styles.css` says, which also has the corners and the height of the controls.
 
 - `../src/features/website/look.ts` makes all other colors out of those two, so that texts stay easy to
-  read on them, and has the pairs of fonts. The panel's preview uses it too. `src/lib/look.ts` puts the
+  read on them, and has the pairs of fonts. The panel uses it too. `src/lib/look.ts` puts the
   result into the page, over the tokens in `src/styles.css`. A new token with a color has to be added
   to both.
 - To add a pair of fonts, add it to `look.ts`, import its weights in `src/styles.css` and in the
@@ -171,7 +193,8 @@ the drawers, which ui-sdk moves itself.
 
 - Fill in `.env`: the address of the site (search engines are kept out without it), who runs the
   shop.
-- Choose the logo, colors, fonts and banners under Trang bán hàng in the admin panel.
+- Put the home page together and choose the logo, colors and fonts under Trang bán hàng in the admin
+  panel.
 - Choose under Thanh toán in the admin panel how customers can pay, and enter the bank account.
 - Set under Đổi trả in the admin panel how many days customers have to return something, and whether
   they can ask for it on the page of their order.

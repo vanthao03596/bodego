@@ -128,7 +128,7 @@ describe('signing out', () => {
 
     await signInHeading()
     expect(router.state.location.href).toBe('/login')
-    expect(localStorage.getItem(SESSION_KEY)).toBeNull()
+    expect(localStorage.getItem(SESSION_KEY)).toBe('signed-out')
     expect(queryClient.getQueryCache().getAll()).toEqual([])
   })
 
@@ -155,7 +155,7 @@ describe('signing out', () => {
     await user.click(await button('Bỏ thay đổi'))
 
     await signInHeading()
-    expect(localStorage.getItem(SESSION_KEY)).toBeNull()
+    expect(localStorage.getItem(SESSION_KEY)).toBe('signed-out')
   })
 })
 
@@ -200,6 +200,51 @@ describe('an expired session', () => {
     await signInHeading()
     expect(localStorage.getItem(SESSION_KEY)).toBeNull()
   })
+
+  const endWhileSaving = async () => {
+    const user = userEvent.setup()
+    const app = await openApp('/users/1/edit')
+    await user.type(await nameField(), ' Jr')
+    api.signedIn = null
+    await user.click(await button('Lưu thay đổi'))
+    return { user, app, dialog: await screen.findByRole('alertdialog', { name: /đã hết/ }) }
+  }
+
+  it('leaves unsaved changes on the page, to save after signing in beside it', async () => {
+    const { user, dialog } = await endWhileSaving()
+    // The API's own words are for programs.
+    expect(document.body.textContent).not.toContain('sign in first')
+    const link = within(dialog).getByRole<HTMLAnchorElement>('link', { name: /^Đăng nhập lại/ })
+    expect(new URL(link.href).searchParams.get('redirect')).toBe('/signed-in')
+    expect(link.target).toBe('_blank')
+    await user.keyboard('{Escape}') // Nothing else can be done here meanwhile.
+    screen.getByRole('alertdialog')
+
+    act(() => changeSessionInAnotherTab(api, grace))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect((await nameField()).value).toBe('Ann Lee Jr')
+    await user.click(await button('Lưu thay đổi'))
+    await screen.findByRole('heading', { name: 'Ann Lee Jr' })
+  })
+
+  it('lets go of unsaved changes that nobody wants', async () => {
+    const { user, app } = await endWhileSaving()
+    await user.click(await button('Bỏ thay đổi'))
+    await signInHeading()
+    expect(app.router.state.location.search).toEqual({ redirect: '/users/1/edit' })
+  })
+
+  it('leaves them there too when another tab finds out first', async () => {
+    const user = userEvent.setup()
+    await openApp('/users/1/edit')
+    await user.type(await nameField(), ' Jr')
+    api.signedIn = null
+    localStorage.removeItem(SESSION_KEY)
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEY })))
+    await screen.findByRole('alertdialog', { name: /đã hết/ })
+    expect((await nameField()).value).toBe('Ann Lee Jr')
+  })
 })
 
 describe('another tab', () => {
@@ -211,6 +256,15 @@ describe('another tab', () => {
 
     await signInHeading()
     expect(router.state.location.search).toEqual({ redirect: '/users' })
+  })
+
+  it('signing out leaves nothing here, not even unsaved changes', async () => {
+    const user = userEvent.setup()
+    await openApp('/users/1/edit')
+    await user.type(await nameField(), ' Jr')
+    act(() => changeSessionInAnotherTab(api, null))
+    await signInHeading()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
   it('signing in signs this one in', async () => {

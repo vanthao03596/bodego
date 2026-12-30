@@ -9,8 +9,6 @@ export interface Site {
   name: string
   description: string
   url: string
-  /** The collection at the top of the home page. */
-  hero: string
   phone: string
   /** The address of a chat with the shop. */
   zalo: string
@@ -26,7 +24,6 @@ export function readSite(): Site {
     name: read('SHOP_NAME') || m.unnamed_shop(),
     description: read('SHOP_DESCRIPTION'),
     url: read('SHOP_URL').replace(/\/+$/, ''),
-    hero: read('SHOP_HERO'),
     phone: read('SHOP_PHONE'),
     zalo: zalo && `https://zalo.me/${zalo}`,
     email: read('SHOP_EMAIL'),

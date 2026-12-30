@@ -1,12 +1,20 @@
 import { createServerFn } from '@tanstack/react-start'
 
-import { addressFormSchema, shopSchema } from '../lib/shop'
+import { addressFormSchema, homeSchema, panelSchema, shopSchema } from '../lib/shop'
 import { readSite } from '../server/env.server'
 import { shared } from '../server/shared.server'
 
 /** What every page needs: the shop's details, its menu and what delivery costs. */
 export const getShop = createServerFn().handler(async () => {
   return { site: readSite(), shop: await shared('/shop', shopSchema) }
+})
+
+export const getHome = createServerFn().handler(() => shared('/home', homeSchema))
+
+/** Where staff edit the home page, as an origin: the only page that may show it in a frame. */
+export const getPanel = createServerFn().handler(async () => {
+  const { url } = await shared('/panel', panelSchema)
+  return new URL(url).origin
 })
 
 /** What the checkout asks for in the shop's country. */

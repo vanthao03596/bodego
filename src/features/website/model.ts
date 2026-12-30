@@ -1,8 +1,45 @@
 import { z } from 'zod'
 
+import { counted } from '../../lib/format'
 import { m } from '../../lib/text'
 import { fontPairs, luminance, tooClose } from './look'
 import type { Colors, FontPair } from './look'
+import { blockTypes } from './preview'
+import type { BlockType, LinkKind, PreviewBlock } from './preview'
+
+export type { BlockType, LinkKind }
+export { blockTypes }
+
+export const blockTypeLabels: Record<BlockType, string> = {
+  banner: m.website_block_banner(),
+  collection: m.website_block_collection(),
+  categories: m.website_block_categories(),
+  products: m.website_block_products(),
+  promises: m.website_block_promises(),
+}
+export const blockTypeHints: Record<BlockType, string> = {
+  banner: m.website_block_banner_hint(),
+  collection: m.website_block_collection_hint(),
+  categories: m.website_block_categories_hint(),
+  products: m.website_block_products_hint(),
+  promises: m.website_block_promises_hint(),
+}
+
+export const productSources = ['popular', 'newest', 'collection'] as const
+export type ProductSource = (typeof productSources)[number]
+export const productSourceLabels: Record<ProductSource, string> = {
+  popular: m.website_source_popular(),
+  newest: m.website_source_newest(),
+  collection: m.website_source_collection(),
+}
+
+export const productLooks = ['grid', 'band'] as const
+export type ProductLook = (typeof productLooks)[number]
+export const productLookLabels: Record<ProductLook, string> = {
+  grid: m.website_look_grid(),
+  band: m.website_look_band(),
+}
+export const productCounts = [4, 8, 12] as const
 
 export const bannerLayouts = ['split', 'picture'] as const
 export type BannerLayout = (typeof bannerLayouts)[number]
@@ -11,8 +48,7 @@ export const bannerLayoutLabels: Record<BannerLayout, string> = {
   picture: m.website_layout_picture(),
 }
 
-export const linkKinds = ['all', 'newest', 'category', 'collection', 'product', 'none'] as const
-export type LinkKind = (typeof linkKinds)[number]
+const linkKinds = ['none', 'all', 'newest', 'category', 'collection', 'product'] as const
 export const linkKindLabels: Record<LinkKind, string> = {
   all: m.website_link_all(),
   newest: m.website_link_newest(),
@@ -58,23 +94,44 @@ const bannerSchema = z.object({
   linkTitle: z.string(),
 })
 
+const blockSchema = z.object({
+  id: z.number().int(),
+  type: z.enum(blockTypes),
+  visible: z.boolean(),
+  /** Of a block about a collection, null is the first one of the shop. */
+  collectionId: z.number().int().nullable(),
+  collectionTitle: z.string(),
+  title: z.string(),
+  source: z.enum(productSources),
+  look: z.enum(productLooks),
+  count: z.number().int(),
+  /** The ones to show. None: all of them. */
+  categories: z.array(z.object({ id: z.number().int(), label: z.string() })),
+  banners: z.array(bannerSchema),
+})
+
 export const websiteSettingsSchema = z.object({
   logoImageId: z.string().nullable(),
   brandColor: z.string(),
   groundColor: z.string(),
   fonts: z.enum(fontPairs),
-  banners: z.array(bannerSchema),
+  blocks: z.array(blockSchema),
   /** Empty if the shop has no website yet. */
   webUrl: z.string(),
 })
 export type WebsiteSettings = z.infer<typeof websiteSettingsSchema>
 
 /** As many as the API takes. */
+export const MAX_BLOCKS = 20
 export const MAX_BANNERS = 6
+
+const chosenSchema = z.object({ id: z.number(), title: z.string() })
+/** A category, a collection or a product that staff chose. */
+export type Chosen = z.infer<typeof chosenSchema>
 
 const bannerFormSchema = z
   .object({
-    /** Below 0 until it's saved. */
+    /** Below 0 for one that was added here. */
     id: z.number(),
     visible: z.boolean(),
     layout: z.enum(bannerLayouts),
@@ -84,7 +141,7 @@ const bannerFormSchema = z
     body: z.string().trim().max(300),
     button: z.string().trim().max(40),
     link: z.enum(linkKinds),
-    target: z.object({ id: z.number(), title: z.string() }).nullable(),
+    target: chosenSchema.nullable(),
   })
   .refine(({ imageId }) => imageId !== null, { path: ['imageId'], error: m.website_add_image() })
   .refine(({ link, target }) => !pointsAtOne(link) || target !== null, {
@@ -93,38 +150,115 @@ const bannerFormSchema = z
   })
   .transform(({ target, ...banner }) => ({
     ...banner,
-    id: Math.max(banner.id, 0),
     linkId: pointsAtOne(banner.link) && target ? target.id : null,
   }))
 export type BannerForm = z.input<typeof bannerFormSchema>
 
-export const websiteFormSchema = z
+const blockFormSchema = z
+  .object({
+    /** Below 0 for one that was added here. */
+    id: z.number(),
+    type: z.enum(blockTypes),
+    visible: z.boolean(),
+    collection: chosenSchema.nullable(),
+    title: z.string().trim().max(100),
+    source: z.enum(productSources),
+    look: z.enum(productLooks),
+    count: z.number(),
+    /** Null: all of them. */
+    categories: z.array(chosenSchema).nullable(),
+    banners: z.array(bannerFormSchema),
+  })
+  .refine(
+    ({ type, source, collection }) =>
+      type !== 'products' || source !== 'collection' || collection !== null,
+    { path: ['collection'], error: m.website_choose_collection() },
+  )
+  .refine(({ type, categories }) => type !== 'categories' || categories?.length !== 0, {
+    path: ['categories'],
+    error: m.website_choose_categories(),
+  })
+  .refine(({ type, visible, banners }) => type !== 'banner' || !visible || banners.length > 0, {
+    path: ['banners'],
+    error: m.website_add_first_banner(),
+  })
+  .transform(({ collection, categories, ...block }) => ({
+    ...block,
+    collectionId: collection?.id ?? null,
+    categoryIds: categories?.map(({ id }) => id) ?? [],
+  }))
+export type BlockForm = z.input<typeof blockFormSchema>
+
+/** How light the ground has to be. The API refuses a darker one too. */
+export const LIGHT_ENOUGH = 0.7
+
+const websiteFormSchema = z
   .object({
     logoImageId: z.string().nullable(),
     brandColor: z.string(),
-    // The API refuses a darker one too.
-    groundColor: z.string().refine((color) => luminance(color) >= 0.7, m.website_ground_too_dark()),
+    groundColor: z
+      .string()
+      .refine((color) => luminance(color) >= LIGHT_ENOUGH, m.website_ground_too_dark()),
     fonts: z.enum(fontPairs),
-    banners: z.array(bannerFormSchema),
+    blocks: z.array(blockFormSchema),
   })
   .refine((colors) => !tooClose(colors), {
     path: ['brandColor'],
     error: m.website_brand_too_close(),
   })
+/** The look and the home page while they are edited. */
 export type WebsiteForm = z.input<typeof websiteFormSchema>
 export type WebsiteInput = z.output<typeof websiteFormSchema>
 
 export const toWebsiteForm = ({
   webUrl: _webUrl,
-  banners,
-  ...settings
+  blocks,
+  ...look
 }: WebsiteSettings): WebsiteForm => ({
-  ...settings,
-  banners: banners.map(({ linkId, linkTitle, ...banner }) => ({
-    ...banner,
-    target: linkId === null ? null : { id: linkId, title: linkTitle },
+  ...look,
+  blocks: blocks.map(({ collectionId, collectionTitle, categories, banners, ...block }) => ({
+    ...block,
+    collection: collectionId === null ? null : { id: collectionId, title: collectionTitle },
+    categories:
+      categories.length > 0 ? categories.map(({ id, label }) => ({ id, title: label })) : null,
+    banners: banners.map(({ linkId, linkTitle, ...banner }) => ({
+      ...banner,
+      target: linkId === null ? null : { id: linkId, title: linkTitle },
+    })),
   })),
 })
+
+/** Something that has to be mended before the page can be saved. */
+export interface Problem {
+  /** The id of the block that it's in, or nothing for the look of the whole website. */
+  block?: number
+  banner?: number
+  field: string
+  message: string
+}
+
+/** What to send to the API, or what is wrong with it. */
+export function checkWebsite(
+  form: WebsiteForm,
+): { input: WebsiteInput; problems: [] } | { input?: undefined; problems: Array<Problem> } {
+  const checked = websiteFormSchema.safeParse(form)
+  if (checked.success) return { input: checked.data, problems: [] }
+  return {
+    problems: checked.error.issues.map(({ path, message }) => {
+      const [part, index, field, place, inside] = path
+      if (part !== 'blocks') return { field: String(part), message }
+      const block = form.blocks[Number(index)]
+      return inside === undefined
+        ? { block: block.id, field: String(field), message }
+        : {
+            block: block.id,
+            banner: block.banners[Number(place)].id,
+            field: String(inside),
+            message,
+          }
+    }),
+  }
+}
 
 let added = 0
 export const newBanner = (): BannerForm => ({
@@ -138,4 +272,94 @@ export const newBanner = (): BannerForm => ({
   button: '',
   link: 'all',
   target: null,
+})
+export const newBlock = (type: BlockType): BlockForm => ({
+  id: --added,
+  type,
+  visible: true,
+  collection: null,
+  title: '',
+  source: 'popular',
+  look: 'grid',
+  count: 8,
+  categories: null,
+  banners: type === 'banner' ? [newBanner()] : [],
+})
+export const copyBlock = (block: BlockForm): BlockForm => ({
+  ...block,
+  id: --added,
+  banners: block.banners.map((banner) => ({ ...banner, id: --added })),
+})
+
+/** What a banner opens, in words. */
+export const linkText = ({ link, target }: Pick<BannerForm, 'link' | 'target'>) =>
+  pointsAtOne(link)
+    ? `${linkKindLabels[link]}: ${target?.title ?? m.website_no_target()}`
+    : linkKindLabels[link]
+
+/** What tells a block from the others of its type. */
+export function blockSummary({ type, banners, collection, ...block }: BlockForm) {
+  switch (type) {
+    case 'banner': {
+      const first = banners.at(0)
+      if (!first) return m.website_no_banners()
+      const title = first.title || m.website_untitled()
+      return banners.length > 1
+        ? m.website_banners_and_first({ count: counted(banners.length), title })
+        : title
+    }
+    case 'collection':
+      return collection?.title ?? m.website_first_collection()
+    case 'categories':
+      return block.categories
+        ? m.website_some_categories({ count: counted(block.categories.length) })
+        : m.website_all_categories()
+    case 'products': {
+      const from =
+        block.source === 'collection'
+          ? (collection?.title ?? m.website_no_target())
+          : productSourceLabels[block.source]
+      return block.title || from
+    }
+    case 'promises':
+      return m.website_block_promises_summary()
+  }
+}
+
+/** The block as the website draws it. */
+export const toPreviewBlock = ({
+  id,
+  type,
+  title,
+  source,
+  look,
+  count,
+  collection,
+  categories,
+  banners,
+}: BlockForm): PreviewBlock => ({
+  id,
+  type,
+  title: title.trim(),
+  source,
+  look,
+  // As the API counts them: two photos of a collection, and three products in a band.
+  count: type === 'collection' ? 2 : look === 'band' ? 3 : count,
+  collectionId: collection?.id ?? null,
+  // None at all means every one of them, which isn't what staff see in the list.
+  categoryIds: categories?.length === 0 ? [0] : (categories?.map((one) => one.id) ?? []),
+  banners: banners
+    .filter((banner) => banner.visible)
+    .map(({ layout, imageId, phoneImageId, link, target, ...banner }) => ({
+      layout,
+      imageId: imageId ?? '',
+      phoneImageId,
+      title: banner.title.trim() || m.website_title(),
+      body: banner.body.trim(),
+      button: banner.button.trim(),
+      // It leads nowhere yet: the button is there once something is chosen.
+      link: pointsAtOne(link) && !target ? 'none' : link,
+      // Nobody can follow it in the preview, so any will do.
+      slug: 'x',
+    })),
 })

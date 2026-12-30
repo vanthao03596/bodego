@@ -27,6 +27,7 @@ import (
 type Config struct {
 	Channel   string        // The name of the sales channel that it is.
 	WebURL    string        // Its address, where customers get back to after paying online.
+	PanelURL  string        // The address of the admin panel, which shows the home page while staff edit it.
 	PayWithin time.Duration // Orders to be paid in advance are cancelled after this. 0 = never.
 	Emails    bool          // Whether customers with an email address hear about their order.
 }
@@ -71,6 +72,11 @@ type market struct {
 	channel  int64 // The website.
 	currency string
 	language text.Language
+}
+
+// args are what cards needs.
+func (m market) args() pgx.NamedArgs {
+	return pgx.NamedArgs{"channel": m.channel, "currency": m.currency}
 }
 
 // market reads it. Without a channel nothing is on sale.

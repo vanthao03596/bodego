@@ -1,203 +1,169 @@
-import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from '@ui-sdk/react/segmented-control'
-import { useState } from 'react'
-import type { CSSProperties } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 
-import { SearchIcon } from '../../../components/icons'
-import { Card, CardHeader } from '../../../components/ui'
-import { imageUrl } from '../../../features/products/model'
-import { colorTokens, fontTokens } from '../../../features/website/look'
-import type { BannerForm, WebsiteForm } from '../../../features/website/model'
+import { Button } from '../../../components/button'
+import { Spinner } from '../../../components/ui'
+import { blockTypeLabels } from '../../../features/website/model'
+import { previewPath } from '../../../features/website/preview'
+import type { FromPreview, ToPreview } from '../../../features/website/preview'
 import { m } from '../../../lib/text'
+import { cn } from '../../../lib/utils'
 
-type Device = 'phone' | 'computer'
+export type Device = 'computer' | 'phone'
+const widths: Record<Device, number> = { computer: 1280, phone: 390 }
+/** The edge of the drawn phone. */
+const RIM = 6
+/** How long the website may take to answer, in milliseconds. */
+const PATIENCE = 10_000
 
-/** The top of the home page, small. Everything in it is in `em`: 1 is 16 pixels of the website. */
-const widths: Record<Device, number> = { phone: 375 / 16, computer: 1440 / 16 }
-const heading: CSSProperties = {
-  fontFamily: 'var(--font-heading)',
-  fontWeight: 'var(--heading-weight)',
-  letterSpacing: '-0.02em',
+const texts: ToPreview['texts'] = {
+  names: blockTypeLabels,
+  add: m.website_add_here(),
+  nothing: m.website_nothing_to_show(),
+  start: m.website_add_first_block(),
 }
 
-/** What customers will see, before it's saved. `open` is the banner that is being edited. */
-export function WebsitePreview({ look, open }: { look: WebsiteForm; open: number | null }) {
-  const [device, setDevice] = useState<Device>('phone')
-  const phone = device === 'phone'
-  const visible = look.banners.filter((banner) => banner.visible)
-  const edited = open === null ? undefined : look.banners.at(open)
-  const banner = edited ?? visible.at(0)
-  const place = banner && visible.indexOf(banner)
+type Shown = Omit<ToPreview, 'from' | 'scale' | 'texts'>
+
+/** The website itself, as wide as on that device, and as small as it has to be to fit. */
+export function WebsitePreview({
+  webUrl,
+  device,
+  onMessage,
+  ...shown
+}: Shown & {
+  /** Empty if the shop has no website yet. */
+  webUrl: string
+  device: Device
+  onMessage: (message: FromPreview) => void
+}) {
+  /** Counts up to load the page once more. */
+  const [tries, setTries] = useState(0)
+  if (!webUrl) return <Message>{m.website_no_address()}</Message>
   return (
-    <Card className="overflow-hidden">
-      <CardHeader
-        title={m.website_preview()}
-        actions={
-          <SegmentedControl
-            aria-label={m.website_preview_on()}
-            value={device}
-            onValueChange={(next) => setDevice(next as Device)}
-          >
-            <SegmentedControlIndicator />
-            <SegmentedControlItem value="phone">{m.website_preview_phone()}</SegmentedControlItem>
-            <SegmentedControlItem value="computer">
-              {m.website_preview_computer()}
-            </SegmentedControlItem>
-          </SegmentedControl>
-        }
-      />
-      <div className="p-card">
-        <div
-          aria-hidden="true"
-          className={`@container mx-auto overflow-hidden rounded-md border border-border-strong ${phone ? 'aspect-9/17 max-w-72' : 'aspect-4/3'}`}
-        >
-          <div
-            className="min-h-full leading-normal"
-            style={{
-              ...colorTokens(look),
-              ...fontTokens(look.fonts),
-              fontSize: `calc(100cqw / ${widths[device]})`,
-              fontFamily: 'var(--ui-font-sans)',
-              color: 'var(--ink)',
-              background: 'var(--ui-background)',
-            }}
-          >
-            <p
-              className="py-[0.5em] text-center"
-              style={{ background: 'var(--ui-primary)', color: 'var(--ui-primary-foreground)' }}
-            >
-              {m.website_sample_offer()}
-            </p>
-            <div
-              className={`grid items-center ${phone ? 'h-[3.5em] grid-cols-[5.5em_1fr_5.5em] px-[1em]' : 'h-[4.5em] grid-cols-[1fr_16em_1fr] px-[2.5em]'}`}
-            >
-              <span>{phone ? '☰' : m.categories()}</span>
-              <span className="flex min-w-0 justify-center">
-                {look.logoImageId ? (
-                  <img
-                    src={imageUrl(look.logoImageId)}
-                    alt=""
-                    className={`max-w-full object-contain ${phone ? 'h-[2.5em]' : 'h-[3.25em]'}`}
-                  />
-                ) : (
-                  <span
-                    className={phone ? 'text-[1.3125em]' : 'text-[1.625em]'}
-                    style={{ ...heading, fontWeight: 600 }}
-                  >
-                    {m.website_sample_shop()}
-                  </span>
-                )}
-              </span>
-              <SearchIcon className="size-[1.4em] justify-self-end" />
-            </div>
-            <Banner banner={banner} phone={phone} />
-            {visible.length > 1 && (
-              <span className="flex justify-center gap-[0.75em] pt-[1em]">
-                {visible.map((_, index) => (
-                  <span
-                    key={index}
-                    className="h-[0.5em] rounded-full"
-                    style={
-                      index === place
-                        ? { width: '1.25em', background: 'var(--primary-text)' }
-                        : { width: '0.5em', background: 'var(--ui-input)' }
-                    }
-                  />
-                ))}
-              </span>
-            )}
-            <div
-              className={`grid gap-[1em] pt-[1.75em] ${phone ? 'grid-cols-2 px-[1em]' : 'grid-cols-4 px-[2.5em]'}`}
-            >
-              {Array.from({ length: phone ? 2 : 4 }, (_, index) => (
-                <span key={index} className="grid gap-[0.6em]">
-                  <span
-                    className="aspect-square rounded-[0.875em]"
-                    style={{ background: 'var(--tile)' }}
-                  />
-                  <span className="text-[1.25em] leading-tight" style={heading}>
-                    {m.category()}
-                  </span>
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-        <p className="mt-3 text-xs text-muted-foreground">{m.website_preview_hint()}</p>
-      </div>
-    </Card>
+    <Frame
+      key={tries}
+      page={new URL(previewPath, webUrl)}
+      device={device}
+      onMessage={onMessage}
+      onRetry={() => setTries(tries + 1)}
+      shown={shown}
+    />
   )
 }
 
-/** Without one, the home page starts with a collection. */
-function Banner({ banner, phone }: { banner: BannerForm | undefined; phone: boolean }) {
-  const frame = `overflow-hidden rounded-[1.3em] ${phone ? 'mx-[0.5em]' : 'mx-[1em]'}`
-  const image = phone ? (banner?.phoneImageId ?? banner?.imageId) : banner?.imageId
-  if (banner?.layout === 'picture') {
-    const whole = phone && !banner.phoneImageId
-    return (
-      <div
-        className={`${frame} ${phone ? 'aspect-4/5' : 'aspect-12/5'}`}
-        style={{ background: 'var(--tile)' }}
-      >
-        {image && (
-          <img
-            src={imageUrl(image)}
-            alt=""
-            className={`size-full ${whole ? 'object-contain' : 'object-cover'}`}
-          />
-        )}
-      </div>
+function Frame({
+  page,
+  device,
+  onMessage,
+  onRetry,
+  shown,
+}: {
+  page: URL
+  device: Device
+  onMessage: (message: FromPreview) => void
+  onRetry: () => void
+  shown: Shown
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [room, setRoom] = useState({ width: 0, height: 0 })
+  const [answer, setAnswer] = useState<'waiting' | 'late' | 'ready'>('waiting')
+  const phone = device === 'phone'
+  const width = widths[device]
+  const rim = phone ? RIM : 0
+  const scale = room.width > 0 ? Math.min(1, (room.width - 2 * rim) / width) : 1
+
+  useLayoutEffect(() => {
+    const at = box.current
+    if (!at) return undefined
+    const observer = new ResizeObserver(() =>
+      setRoom({ width: at.clientWidth, height: at.clientHeight }),
     )
-  }
-  const button = banner && banner.link !== 'none' && (banner.button || m.website_button_default())
+    observer.observe(at)
+    return () => observer.disconnect()
+  }, [])
+
+  const { origin } = page
+  const send = useEffectEvent(() => {
+    const message: ToPreview = { from: 'panel', scale, texts, ...shown }
+    frame.current?.contentWindow?.postMessage(message, origin)
+  })
+  const hear = useEffectEvent((event: MessageEvent<FromPreview | undefined>) => {
+    if (event.source !== frame.current?.contentWindow || event.origin !== origin) return
+    if (event.data?.from !== 'preview') return
+    if (event.data.type === 'ready') {
+      setAnswer('ready')
+      send()
+    } else onMessage(event.data)
+  })
+  useEffect(() => {
+    const listen = (event: MessageEvent<FromPreview | undefined>) => hear(event)
+    window.addEventListener('message', listen)
+    const timer = setTimeout(() => setAnswer((now) => (now === 'waiting' ? 'late' : now)), PATIENCE)
+    return () => {
+      window.removeEventListener('message', listen)
+      clearTimeout(timer)
+    }
+  }, [])
+  const { look, blocks, chosen, over, slide, scrolls, canAdd } = shown
+  useEffect(() => {
+    if (answer === 'ready') send()
+  }, [answer, look, blocks, chosen, over, slide, scrolls, canAdd, scale])
+
   return (
-    <div
-      className={`${frame} flex ${phone ? 'min-h-[28em] flex-col' : 'aspect-12/5 flex-row-reverse'}`}
-      style={{ background: 'var(--hero)' }}
-    >
-      <div
-        className={`relative ${phone ? 'min-h-[14em] flex-1' : 'w-3/5'}`}
-        style={{ background: 'var(--tile)' }}
-      >
-        {image && (
-          <img src={imageUrl(image)} alt="" className="absolute inset-0 size-full object-cover" />
+    <div className={cn('size-full', phone ? 'p-3 sm:py-5' : 'sm:p-4')}>
+      <div ref={box} className="relative size-full">
+        <div
+          className={cn(
+            'mx-auto h-full overflow-hidden border-border-strong bg-surface',
+            phone
+              ? 'box-border rounded-[1.75rem] border-[6px]'
+              : 'sm:rounded-lg sm:shadow-sm sm:ring-1 sm:ring-border-strong',
+          )}
+          style={{ width: phone ? width * scale + 2 * RIM : undefined }}
+        >
+          <iframe
+            ref={frame}
+            title={m.website_preview_of_home()}
+            src={page.href}
+            sandbox="allow-scripts allow-same-origin"
+            className={cn('block origin-top-left border-0', answer !== 'ready' && 'invisible')}
+            style={{
+              width,
+              height: Math.max(0, room.height - 2 * rim) / scale,
+              transform: `scale(${scale})`,
+            }}
+          />
+        </div>
+        {answer !== 'ready' && (
+          <div className="absolute inset-0">
+            {answer === 'waiting' ? (
+              <div
+                role="status"
+                aria-label={m.loading()}
+                className="grid size-full place-items-center"
+              >
+                <Spinner className="size-5 text-muted-foreground" />
+              </div>
+            ) : (
+              <Message action={<Button onClick={onRetry}>{m.try_again()}</Button>}>
+                {m.website_no_answer({ url: origin })}
+              </Message>
+            )}
+          </div>
         )}
       </div>
-      <div
-        className={`flex flex-col items-start gap-[0.75em] ${phone ? 'p-[1.25em]' : 'w-2/5 justify-end p-[3em]'}`}
-        style={
-          phone
-            ? { background: 'var(--ui-primary)', color: 'var(--ui-primary-foreground)' }
-            : undefined
-        }
-      >
-        <span
-          className={`leading-[1.05] wrap-anywhere ${phone ? 'text-[2em]' : 'text-[3.5em]'}`}
-          style={heading}
-        >
-          {banner ? banner.title || m.website_title() : m.collection()}
-        </span>
-        {banner?.body && (
-          <span className={`whitespace-pre-line ${phone ? '' : 'text-[1.125em]'}`}>
-            {banner.body}
-          </span>
-        )}
-        {button !== false && (
-          <span
-            className="rounded-full px-[1.5em] py-[0.75em] font-medium"
-            style={
-              phone
-                ? { background: 'var(--ui-background)', color: 'var(--ink)' }
-                : { background: 'var(--ui-primary)', color: 'var(--ui-primary-foreground)' }
-            }
-          >
-            {button ?? m.website_button_default()}
-          </span>
-        )}
+    </div>
+  )
+}
+
+function Message({ children, action }: { children: string; action?: ReactNode }) {
+  return (
+    <div className="grid size-full place-items-center p-6">
+      <div role="status" className="grid max-w-sm justify-items-center gap-4 text-center text-sm">
+        <p className="text-muted-foreground">{children}</p>
+        {action}
       </div>
     </div>
   )

@@ -96,4 +96,8 @@ test('a huge answer is shared by who is waiting, but not kept', async () => {
   expect(fetched).toHaveBeenCalledTimes(1)
   await shared('/products/ao', schema)
   expect(fetched).toHaveBeenCalledTimes(2)
+  // Everybody opens the home page, so that one is worth its place.
+  await shared('/home', schema)
+  await shared('/home', schema)
+  expect(fetched).toHaveBeenCalledTimes(3)
 })
