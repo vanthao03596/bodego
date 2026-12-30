@@ -101,7 +101,8 @@ const bannerSchema = z.object({
   id: z.number().int(),
   visible: z.boolean(),
   layout: z.enum(bannerLayouts),
-  imageId: z.string(),
+  /** Null in a draft that isn't finished, or once the image is deleted. */
+  imageId: z.string().nullable(),
   phoneImageId: z.string().nullable(),
   title: z.string(),
   body: z.string(),
@@ -110,6 +111,7 @@ const bannerSchema = z.object({
 })
 
 const blockSchema = z.object({
+  /** 0 for one that has only been in a draft. */
   id: z.number().int(),
   type: z.enum(blockTypes),
   visible: z.boolean(),
@@ -130,16 +132,35 @@ const blockSchema = z.object({
   ...linkSchema.shape,
 })
 
-export const websiteSettingsSchema = z.object({
+/** Everything that staff choose: what customers see, a draft, or an older version. */
+export const websiteLookSchema = z.object({
   logoImageId: z.string().nullable(),
   brandColor: z.string(),
   groundColor: z.string(),
   fonts: z.enum(fontPairs),
   blocks: z.array(blockSchema),
+})
+export type WebsiteLook = z.infer<typeof websiteLookSchema>
+
+/** What staff go on from: their draft, or what customers see. */
+export const websiteSettingsSchema = websiteLookSchema.extend({
+  /** Null: customers see all of this. */
+  draft: z.object({ savedAt: z.string(), savedBy: z.string() }).nullable(),
   /** Empty if the shop has no website yet. */
   webUrl: z.string(),
 })
 export type WebsiteSettings = z.infer<typeof websiteSettingsSchema>
+
+export const websiteVersionsSchema = z.array(
+  z.object({
+    /** 0 is what customers see now. */
+    id: z.number().int(),
+    /** Null for the page that every shop starts with. */
+    publishedAt: z.string().nullable(),
+    publishedBy: z.string(),
+  }),
+)
+export type WebsiteVersion = z.infer<typeof websiteVersionsSchema>[number]
 
 /** As many as the API takes. */
 export const MAX_BLOCKS = 20
@@ -154,8 +175,6 @@ const linkFormSchema = z.object({ link: z.enum(linkKinds), target: chosenSchema.
 export type LinkForm = z.input<typeof linkFormSchema>
 const hasTarget = ({ link, target }: LinkForm) => !pointsAtOne(link) || target !== null
 const noTarget = { path: ['target'], error: m.website_choose_target() }
-const idOfTarget = (link: LinkKind, target: Chosen | null) =>
-  pointsAtOne(link) && target ? target.id : null
 
 const bannerFormSchema = z
   .object({
@@ -172,10 +191,6 @@ const bannerFormSchema = z
   })
   .refine(({ imageId }) => imageId !== null, { path: ['imageId'], error: m.website_add_image() })
   .refine(hasTarget, noTarget)
-  .transform(({ target, ...banner }) => ({
-    ...banner,
-    linkId: idOfTarget(banner.link, target),
-  }))
 export type BannerForm = z.input<typeof bannerFormSchema>
 
 /** The kinds of blocks whose texts are all staff's own. */
@@ -226,12 +241,6 @@ const blockFormSchema = z
     error: m.website_enter_words(),
   })
   .refine(hasTarget, noTarget)
-  .transform(({ collection, categories, target, ...block }) => ({
-    ...block,
-    linkId: idOfTarget(block.link, target),
-    collectionId: collection?.id ?? null,
-    categoryIds: categories?.map(({ id }) => id) ?? [],
-  }))
 export type BlockForm = z.input<typeof blockFormSchema>
 
 /** How light the ground has to be. The API refuses a darker one too. */
@@ -253,7 +262,6 @@ const websiteFormSchema = z
   })
 /** The look and the home page while they are edited. */
 export type WebsiteForm = z.input<typeof websiteFormSchema>
-export type WebsiteInput = z.output<typeof websiteFormSchema>
 
 const toChosen = (id: number | null, title: string): Chosen | null =>
   id === null ? null : { id, title }
@@ -262,56 +270,85 @@ const withTarget = <T extends z.infer<typeof linkSchema>>({ linkId, linkTitle, .
   target: toChosen(linkId, linkTitle),
 })
 
+let added = 0
+/** For a block or banner that the API has no id for. */
+const newId = () => --added
+
 export const toWebsiteForm = ({
-  webUrl: _webUrl,
+  logoImageId,
+  brandColor,
+  groundColor,
+  fonts,
   blocks,
-  ...look
-}: WebsiteSettings): WebsiteForm => ({
-  ...look,
+}: WebsiteLook): WebsiteForm => ({
+  logoImageId,
+  brandColor,
+  groundColor,
+  fonts,
   blocks: blocks.map(({ collectionId, collectionTitle, categories, banners, ...block }) => ({
     ...withTarget(block),
+    id: block.id || newId(),
     collection: toChosen(collectionId, collectionTitle),
     categories:
       categories.length > 0 ? categories.map(({ id, label }) => ({ id, title: label })) : null,
-    banners: banners.map(withTarget),
+    banners: banners.map((banner) => ({ ...withTarget(banner), id: banner.id || newId() })),
   })),
 })
 
-/** Something that has to be mended before the page can be saved. */
+const toWords = <T extends LinkForm & Record<'title' | 'body' | 'button', string>>({
+  target,
+  ...rest
+}: T) => ({
+  ...rest,
+  title: rest.title.trim(),
+  body: rest.body.trim(),
+  button: rest.button.trim(),
+  linkId: pointsAtOne(rest.link) && target ? target.id : null,
+})
+/** What the API gets, whether it's finished or not. */
+export const toWebsiteInput = ({ blocks, ...look }: WebsiteForm) => ({
+  ...look,
+  blocks: blocks.map(({ collection, categories, banners, ...block }) => ({
+    ...toWords(block),
+    collectionId: collection?.id ?? null,
+    categoryIds: categories?.map(({ id }) => id) ?? [],
+    banners: banners.map((banner) => toWords(banner)),
+  })),
+})
+export type WebsiteInput = ReturnType<typeof toWebsiteInput>
+
+/** Something that has to be mended before customers can see the page. */
 export interface Problem {
   /** The id of the block that it's in, or nothing for the look of the whole website. */
   block?: number
   banner?: number
   field: string
   message: string
+  /** Not even a draft can be saved with it. */
+  always: boolean
 }
 
-/** What to send to the API, or what is wrong with it. */
-export function checkWebsite(
-  form: WebsiteForm,
-): { input: WebsiteInput; problems: [] } | { input?: undefined; problems: Array<Problem> } {
-  const checked = websiteFormSchema.safeParse(form)
-  if (checked.success) return { input: checked.data, problems: [] }
-  return {
-    problems: checked.error.issues.map(({ path, message }) => {
-      const [part, index, field, place, inside] = path
-      if (part !== 'blocks') return { field: String(part), message }
-      const block = form.blocks[Number(index)]
-      return inside === undefined
-        ? { block: block.id, field: String(field), message }
-        : {
-            block: block.id,
-            banner: block.banners[Number(place)].id,
-            field: String(inside),
-            message,
-          }
-    }),
-  }
+export function checkWebsite(form: WebsiteForm): Array<Problem> {
+  const { error } = websiteFormSchema.safeParse(form)
+  return (error?.issues ?? []).map(({ code, path, message }) => {
+    const [part, index, field, place, inside] = path
+    // No categories at all would come back as all of them.
+    const problem = { message, always: code === 'too_big' || field === 'categories' }
+    if (part !== 'blocks') return { ...problem, field: String(part) }
+    const block = form.blocks[Number(index)]
+    return inside === undefined
+      ? { ...problem, block: block.id, field: String(field) }
+      : {
+          ...problem,
+          block: block.id,
+          banner: block.banners[Number(place)].id,
+          field: String(inside),
+        }
+  })
 }
 
-let added = 0
 export const newBanner = (): BannerForm => ({
-  id: --added,
+  id: newId(),
   visible: true,
   layout: 'split',
   imageId: null,
@@ -323,7 +360,7 @@ export const newBanner = (): BannerForm => ({
   target: null,
 })
 export const newBlock = (type: BlockType): BlockForm => ({
-  id: --added,
+  id: newId(),
   type,
   visible: true,
   collection: null,
@@ -342,8 +379,8 @@ export const newBlock = (type: BlockType): BlockForm => ({
 })
 export const copyBlock = (block: BlockForm): BlockForm => ({
   ...block,
-  id: --added,
-  banners: block.banners.map((banner) => ({ ...banner, id: --added })),
+  id: newId(),
+  banners: block.banners.map((banner) => ({ ...banner, id: newId() })),
 })
 
 /** What a banner opens, in words. */

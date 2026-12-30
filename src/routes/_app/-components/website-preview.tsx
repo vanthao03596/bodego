@@ -106,10 +106,10 @@ function Frame({
       clearTimeout(timer)
     }
   }, [])
-  const { look, blocks, chosen, over, slide, scrolls, canAdd } = shown
+  const { look, blocks, chosen, over, slide, scrolls, canAdd, still } = shown
   useEffect(() => {
     if (answer === 'ready') send()
-  }, [answer, look, blocks, chosen, over, slide, scrolls, canAdd, scale])
+  }, [answer, look, blocks, chosen, over, slide, scrolls, canAdd, still, scale])
 
   return (
     <div className={cn('size-full', phone ? 'p-3 sm:py-5' : 'sm:p-4')}>

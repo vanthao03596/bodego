@@ -52,6 +52,7 @@ const settings: WebsiteSettings = {
   groundColor: '#f3f1ec',
   fonts: 'modern',
   blocks: [block(1, 'banner', { banners: [banner] }), block(2, 'products'), block(3, 'promises')],
+  draft: null,
   webUrl: 'https://shop.example',
 }
 
@@ -62,23 +63,28 @@ beforeEach(() => {
   api.signedIn = staff(7, 'Grace', 'editor')
   now = settings
   api.on['GET /v1/website-settings'] = () => now
-  api.on['PATCH /v1/website-settings'] = (body) => {
+  const store = (body: unknown, idOf: (id: number) => number) => {
     const { seen: _seen, blocks, ...changes } = body as Partial<WebsiteInput> & { seen: unknown }
     now = { ...now, ...changes }
     if (blocks) {
-      let id = 10
       now.blocks = blocks.map(({ categoryIds: _categoryIds, banners, ...one }) => ({
-        ...block(one.id || id++, one.type),
+        ...block(one.id, one.type),
         ...one,
-        id: one.id || id++,
-        banners: banners.map((each) => ({
-          ...each,
-          id: each.id || id++,
-          imageId: each.imageId ?? '',
-          linkTitle: 'Áo',
-        })),
+        id: idOf(one.id),
+        banners: banners.map((each) => ({ ...each, id: idOf(each.id), linkTitle: 'Áo' })),
       }))
     }
+    return now
+  }
+  let id = 10
+  api.on['PATCH /v1/website-settings'] = (body) => {
+    store(body, (known) => known || id++)
+    now = { ...now, draft: null }
+    return now
+  }
+  api.on['PATCH /v1/website-draft'] = (body) => {
+    store(body, (known) => known)
+    now = { ...now, draft: { savedAt: '2026-12-30T07:05:00Z', savedBy: 'Grace' } }
     return now
   }
   api.on['GET /v1/categories'] = () =>
@@ -98,8 +104,8 @@ const rows = () =>
     .map(({ textContent }) => textContent)
 const openBlock = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) =>
   user.click(await screen.findByRole('button', { name }))
-const save = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole('button', { name: 'Lưu' }))
+const publish = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole('button', { name: 'Đăng' }))
 const upload = async (user: ReturnType<typeof userEvent.setup>) => {
   const input = screen.getAllByRole('group', { name: 'Ảnh' })[0].querySelector('input')
   await user.upload(input as HTMLInputElement, new File(['x'], 'a.png', { type: 'image/png' }))
@@ -115,7 +121,7 @@ describe('The home page', () => {
     await user.click(within(dialog).getByRole('button', { name: /^Sản phẩm/ }))
     await user.type(await screen.findByRole('textbox', { name: 'Tiêu đề' }), 'Mặc mát')
     await choose(user, screen.getByRole('combobox', { name: 'Lấy sản phẩm từ' }), 'Một bộ sưu tập')
-    await save(user)
+    await publish(user)
     await screen.findByText('Chọn một bộ sưu tập.')
     expect(api.sent('PATCH')).toEqual([])
 
@@ -124,23 +130,24 @@ describe('The home page', () => {
     expect(screen.queryByText('Chọn một bộ sưu tập.')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Về danh sách khối' }))
     await user.click(screen.getByRole('button', { name: 'Ẩn Cam kết' }))
-    fireEvent.keyDown(window, { key: 's', ctrlKey: true })
-    await screen.findByText(/^Đã lưu\. Khách thấy/)
+    await publish(user)
+    await screen.findByText(/^Đã đăng/)
     expect(saved().blocks).toMatchObject([
       { id: 1, type: 'banner', banners: [{ id: 4, linkId: 2 }] },
       { id: 0, type: 'products', title: 'Mặc mát', source: 'collection', collectionId: 9 },
       { id: 2, type: 'products' },
       { id: 3, type: 'promises', visible: false },
     ])
-    // Someone else may be changing the colors meanwhile.
-    expect(Object.keys(saved().seen)).toEqual(['blocks'])
+    // The colors that were on screen are published with it.
+    const { webUrl: _webUrl, draft: _draft, ...seen } = settings
+    expect(saved().seen).toEqual(seen)
 
     await user.click(screen.getByRole('button', { name: 'Hoàn tác' }))
     screen.getByRole('button', { name: 'Ẩn Cam kết' })
     const undo = screen.getByRole<HTMLButtonElement>('button', { name: 'Hoàn tác' })
     while (!undo.disabled) await user.click(undo)
     expect(rows()).toHaveLength(3)
-    await save(user)
+    await publish(user)
     await waitFor(() => expect(saved().blocks.map(({ id }) => id)).toEqual([1, 2, 3]))
   })
 
@@ -154,10 +161,10 @@ describe('The home page', () => {
     await user.click(some)
     await user.click(screen.getByRole('checkbox', { name: 'Áo' }))
     await user.click(screen.getByRole('checkbox', { name: 'Quần' }))
-    await save(user)
+    await publish(user)
     await screen.findByText('Chọn ít nhất một danh mục.')
     await user.click(screen.getByRole('checkbox', { name: 'Quần' }))
-    await save(user)
+    await publish(user)
     await waitFor(() => expect(saved().blocks).toMatchObject([{ id: 6, categoryIds: [5] }]))
   })
 
@@ -167,7 +174,7 @@ describe('The home page', () => {
     await openApp('/website')
     await openBlock(user, /^Banner/)
     await user.click(await button('Thêm banner'))
-    await save(user)
+    await publish(user)
     await screen.findByText('Nhập tiêu đề.')
     screen.getByText('Chọn ảnh cho banner.')
 
@@ -182,7 +189,7 @@ describe('The home page', () => {
     await user.click(link)
     await user.click(await screen.findByRole('option', { name: 'Đồ linen' }))
     expect(link).toHaveProperty('value', 'Đồ linen')
-    await save(user)
+    await publish(user)
     await waitFor(() => expect(api.sent('PATCH')).toHaveLength(1))
     const { linkTitle: _linkTitle, ...old } = banner
     expect(saved().blocks[0].banners).toEqual([
@@ -207,7 +214,7 @@ describe('The home page', () => {
     await user.click(screen.getByRole('button', { name: 'Thêm khối' }))
     const dialog = await screen.findByRole('dialog', { name: 'Thêm khối' })
     await user.click(within(dialog).getByRole('button', { name: /^Cam kết/ }))
-    await save(user)
+    await publish(user)
     // It opens by itself, at the field that is wrong.
     await screen.findByText('Chọn một mục trong danh sách.')
     await waitFor(() =>
@@ -216,7 +223,7 @@ describe('The home page', () => {
     await user.click(screen.getByRole('button', { name: 'Xóa banner' }))
     await screen.findByText('Thêm ít nhất một banner, hoặc ẩn khối này.')
     await user.click(screen.getAllByRole('button', { name: 'Ẩn Banner' })[0])
-    await save(user)
+    await publish(user)
     await waitFor(() =>
       expect(saved().blocks).toMatchObject([{ visible: false, banners: [] }, { id: 0 }]),
     )
@@ -233,7 +240,7 @@ describe('The home page', () => {
     }
     await openApp('/website')
     await add(/^Ảnh kèm chữ/)
-    await save(user)
+    await publish(user)
     await screen.findByText('Chọn ảnh cho khối này.')
     screen.getByText('Nhập tiêu đề hoặc nội dung.')
     await upload(user)
@@ -258,10 +265,10 @@ describe('The home page', () => {
     const body = screen.getByRole('textbox', { name: 'Nội dung' })
     // Nothing is cut off without a word.
     fireEvent.change(body, { target: { value: 'a'.repeat(1001) } })
-    await save(user)
+    await publish(user)
     await screen.findByText('Nhập tối đa 1.000 ký tự.')
     fireEvent.change(body, { target: { value: 'Nghỉ lễ đến mùng 5.\nHẹn gặp lại!' } })
-    await save(user)
+    await publish(user)
     await waitFor(() => expect(api.sent('PATCH')).toHaveLength(1))
     expect(saved().blocks).toMatchObject([
       {
@@ -304,7 +311,7 @@ describe('The home page', () => {
     uploads[0](stored('for-two'))
     uploads[1](stored('for-one'))
     await waitFor(() => expect(screen.queryByText('Đợi ảnh tải lên xong.')).toBeNull())
-    await save(user)
+    await publish(user)
     await waitFor(() =>
       expect(saved().blocks[0].banners.map(({ title, imageId }) => [title, imageId])).toEqual([
         ['Hai', 'for-two'],
@@ -319,13 +326,13 @@ describe('The home page', () => {
     await user.click(await screen.findByRole('tab', { name: 'Màu, font, logo' }))
     await user.click(screen.getByRole('radio', { name: 'Rêu' }))
     await user.click(screen.getByRole('radio', { name: /^Cổ điển/ }))
-    await save(user)
-    await screen.findByText(/^Đã lưu\. Khách thấy/)
+    await publish(user)
+    await screen.findByText(/^Đã đăng/)
     expect(saved()).toEqual({
       brandColor: '#3f4a2f',
       groundColor: '#f2f1e8',
       fonts: 'classic',
-      seen: { brandColor: '#2b3a63', groundColor: '#f3f1ec', fonts: 'modern' },
+      seen: expect.objectContaining({ brandColor: '#2b3a63', blocks: settings.blocks }),
     })
 
     await user.click(screen.getByRole('radio', { name: 'Tự chọn' }))
@@ -333,7 +340,7 @@ describe('The home page', () => {
     await user.clear(ground)
     await user.type(ground, '#333333{Enter}')
     await screen.findByText('Chọn màu nền nhạt hơn để chữ trên nền dễ đọc.')
-    await save(user)
+    await publish(user)
     await screen.findByText(/^Màu này làm trang khó đọc/)
     await user.clear(ground)
     await user.type(ground, '#3f4a30ff{Enter}')
@@ -389,14 +396,118 @@ describe('The home page', () => {
       now = { ...settings, blocks: [block(8, 'collection')] }
       return problem(409, 'Người khác vừa sửa.', { seen: 'Người khác vừa sửa.' })
     }
-    await save(user)
+    await publish(user)
     await screen.findByRole('alertdialog', { name: 'Có người vừa lưu bản khác' })
     await user.click(screen.getByRole('button', { name: 'Sửa tiếp' }))
     screen.getByRole('button', { name: 'Hiện Cam kết' })
-    await save(user)
+    await publish(user)
     await user.click(await screen.findByRole('button', { name: 'Bỏ thay đổi, xem bản mới' }))
     await waitFor(() => expect(rows()).toEqual([expect.stringMatching(/^Bộ sưu tập nổi bật/)]))
-    screen.getByText('Đã lưu')
+    screen.getByText('Khách đang thấy bản này')
+  })
+
+  it('can wait as a draft, finished or not, until someone publishes it', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    api.on['POST /v1/images'] = () => stored('workshop')
+    await openApp('/website')
+    const draft = await button('Lưu nháp')
+    expect(draft).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: 'Đăng' })).toHaveProperty('disabled', true)
+    await user.click(screen.getByRole('button', { name: 'Thêm khối' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm khối' })
+    await user.click(within(dialog).getByRole('button', { name: /^Ảnh kèm chữ/ }))
+    const body = await screen.findByRole('textbox', { name: 'Nội dung' })
+    fireEvent.change(body, { target: { value: 'a'.repeat(1001) } })
+    await user.click(draft)
+    await screen.findByText('Nhập tối đa 1.000 ký tự.')
+    fireEvent.change(body, { target: { value: 'Từ 1998.' } })
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+    await screen.findByText('Đã lưu nháp. Khách chưa thấy.')
+    await screen.findByText(/^Bản nháp, khách chưa thấy\. Grace lưu/)
+    expect(api.sent('PATCH')).toHaveLength(1)
+    // Someone else may be changing the colors of the same draft.
+    expect(Object.keys(saved().seen)).toEqual(['blocks'])
+    expect(saved().blocks.at(-1)).toMatchObject({ id: 0, imageId: null, body: 'Từ 1998.' })
+
+    await publish(user)
+    await screen.findByText('Chọn ảnh cho khối này.')
+    await upload(user)
+    await screen.findByRole('button', { name: 'Đổi ảnh' })
+    await publish(user)
+    await screen.findByText(/^Đã đăng/)
+    screen.getByText('Khách đang thấy bản này')
+    expect(saved().blocks.at(-1)).toMatchObject({ id: 0, imageId: 'workshop' })
+    // The settings of the block stay open while it gets its id.
+    screen.getByRole('textbox', { name: 'Nội dung' })
+  })
+
+  it('can go back from a draft to what customers see', async () => {
+    const user = userEvent.setup()
+    now = {
+      ...settings,
+      blocks: [block(0, 'text', { title: 'Nháp' }), block(0, 'text', { title: 'Nháp nữa' })],
+      draft: { savedAt: '2026-12-30T07:05:00Z', savedBy: 'Heidi' },
+    }
+    api.on['DELETE /v1/website-draft'] = () => {
+      now = settings
+      return null
+    }
+    await openApp('/website')
+    await screen.findByText(/Heidi lưu/)
+    await user.click(screen.getByRole('button', { name: 'Thao tác khác' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Bỏ bản nháp' }))
+    await screen.findByRole('alertdialog', { name: 'Bỏ bản nháp?' })
+    await user.click(screen.getByRole('button', { name: 'Bỏ bản nháp' }))
+    await screen.findByText('Đã bỏ bản nháp.')
+    expect(rows()).toHaveLength(3)
+    screen.getByText('Khách đang thấy bản này')
+    await user.click(screen.getByRole('button', { name: 'Hoàn tác' }))
+    expect(rows()).toEqual([expect.stringContaining('Nháp'), expect.stringContaining('Nháp nữa')])
+    screen.getByText('Có thay đổi chưa lưu')
+  })
+
+  it('has what customers saw before, to look at and to bring back', async () => {
+    const user = userEvent.setup()
+    const old = [block(30, 'picture', { title: 'Tết 2026' }), block(3, 'promises')]
+    api.on['GET /v1/website-versions'] = () => [
+      { id: 0, publishedAt: '2026-12-30T07:05:00Z', publishedBy: 'Grace' },
+      { id: 12, publishedAt: '2026-02-01T02:30:00Z', publishedBy: 'Heidi' },
+      { id: 11, publishedAt: null, publishedBy: '' },
+    ]
+    const { draft: _draft, webUrl: _webUrl, ...live } = settings
+    api.on['GET /v1/website-versions/0'] = () => live
+    api.on['GET /v1/website-versions/12'] = () => ({ ...live, fonts: 'soft', blocks: old })
+    await openApp('/website')
+    await user.click(await button('Thao tác khác'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Các bản đã đăng' }))
+    const list = await screen.findByRole('list', { name: 'Các bản đã đăng' })
+    const versions = within(list).getAllByRole('button')
+    expect(versions.map(({ textContent }) => textContent)).toEqual([
+      expect.stringMatching(/Grace.*Khách đang thấy$/),
+      expect.stringMatching(/Heidi$/),
+      'Bản đầu tiên',
+    ])
+    // It's what is in the editor already.
+    const restore = screen.getByRole('button', { name: 'Khôi phục' })
+    expect(restore).toHaveProperty('disabled', true)
+    await user.click(versions[1])
+    await screen.findByText(/^Đang xem: .*2026/)
+    await waitFor(() => expect(restore).toHaveProperty('disabled', false))
+    await user.click(restore)
+
+    // Its image was deleted since.
+    await screen.findByText(/^Bản này dùng ảnh hoặc trang đã bị xóa/)
+    expect(rows()).toEqual([
+      expect.stringContaining('Tết 2026'),
+      expect.stringContaining('Cam kết'),
+    ])
+    screen.getByText('Thiếu')
+    await user.click(screen.getByRole('button', { name: 'Ẩn Ảnh kèm chữ' }))
+    await user.click(screen.getByRole('button', { name: 'Thao tác với Ảnh kèm chữ' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Xóa' }))
+    await publish(user)
+    await screen.findByText(/^Đã đăng/)
+    expect(saved()).toMatchObject({ fonts: 'soft', blocks: [{ id: 3, type: 'promises' }] })
   })
 
   it('is only shown to people who may not change it', async () => {
@@ -405,7 +516,14 @@ describe('The home page', () => {
     await screen.findByText('Chỉ xem, không sửa được')
     await userEvent.click(screen.getByRole('button', { name: /^Banner/ }))
     expect(screen.getByRole('textbox', { name: 'Tiêu đề' })).toHaveProperty('disabled', true)
-    for (const name of ['Lưu', 'Thêm khối', 'Thêm banner', 'Xóa banner', 'Ẩn Banner']) {
+    for (const name of [
+      'Lưu nháp',
+      'Đăng',
+      'Thêm khối',
+      'Thêm banner',
+      'Xóa banner',
+      'Ẩn Banner',
+    ]) {
       expect(screen.queryByRole('button', { name })).toBeNull()
     }
     await userEvent.click(screen.getByRole('button', { name: 'Về danh sách khối' }))

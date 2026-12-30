@@ -204,6 +204,9 @@ func ChooseAnotherLocation() *text.Message { return text.New("choose_another_loc
 // ChooseBank: Chọn ngân hàng nhận tiền.
 func ChooseBank() *text.Message { return text.New("choose_bank") }
 
+// ChooseBannerImage: Chọn ảnh cho banner.
+func ChooseBannerImage() *text.Message { return text.New("choose_banner_image") }
+
 // ChooseBlockCollection: Chọn bộ sưu tập cho khối sản phẩm.
 func ChooseBlockCollection() *text.Message { return text.New("choose_block_collection") }
 

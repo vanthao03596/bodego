@@ -120,10 +120,16 @@ whole page at every change (`postMessage`), before anything is saved. `../src/fe
 has what the two tell each other. The page only listens to the panel, whose address comes from the API
 (`BASE_URL`), and only the panel can put it in a frame. All other pages can't be in a frame at all.
 
+What customers see is in the tables, and only publishing writes there. The draft (one for the whole shop)
+and the last 100 pages that customers saw are kept as JSON, the way the API answers them, and only the
+panel reads those: see `api/internal/design/versions.go`. They can be older than the code, so a new field
+of a block needs a value for them in `renew` there.
+
 To add a kind of block:
 
 1. Allow its name and add its columns in a migration, then teach it to `api/internal/design/blocks.go`,
-   and to `api/internal/storefront/home.go` if it needs more than what staff chose.
+   and to `api/internal/storefront/home.go` if it needs more than what staff chose. If it leads
+   somewhere or shows an image, add it to `links` and `images` in `versions.go`.
 2. Add it to `blockTypes` in `preview.ts`. The compiler then shows what is missing in the panel: its
    name, its picture, its settings and its line in the list.
 3. Add it to `blockSchema` in `src/lib/shop.ts`, draw it in `components/home.tsx`, and say in
@@ -136,7 +142,7 @@ If it shows images, the media library has to know as well: see `api/README.md`.
 ## Theme
 
 Staff choose the logo, two colors and the fonts under Trang bán hàng in the admin panel,
-and customers see a change within 10 seconds. Until they do, the website looks the way the block at the
+and customers see it within 10 seconds of publishing. Until they do, the website looks the way the block at the
 top of `src/styles.css` says, which also has the corners and the height of the controls.
 
 - `../src/features/website/look.ts` makes all other colors out of those two, so that texts stay easy to

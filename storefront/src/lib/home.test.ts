@@ -87,6 +87,7 @@ describe('What the panel tells the preview', () => {
     scrolls: 0,
     scale: 0.7,
     canAdd: true,
+    still: false,
     texts: { names, add: '', nothing: '', start: '' },
   }
   it('is only heard in full', () => {

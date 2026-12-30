@@ -5,7 +5,9 @@ import (
 	"context"
 	"math"
 	"net/http"
+	"reflect"
 	"strconv"
+	"time"
 	"uuid"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -17,17 +19,29 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
-// Settings are what customers see within seconds.
-type Settings struct {
+// Look is everything that staff choose: what customers see, a draft, or an older version.
+type Look struct {
 	LogoImageID *uuid.UUID `json:"logoImageId" doc:"Null: the website writes the shop's name."`
 	BrandColor  string     `json:"brandColor" doc:"Of buttons, bars and links."`
 	GroundColor string     `json:"groundColor" doc:"Behind everything. The website mixes every other color from these two."`
 	Fonts       string     `json:"fonts" doc:"A pair of fonts, for headings and for text."`
 	Blocks      []Block    `json:"blocks" nullable:"false" doc:"Of the home page, from top to bottom."`
-	WebURL      string     `json:"webUrl" doc:"Where the website is. Empty if the shop has none yet."`
 }
 
-// Fields are the parts of Settings that can be edited.
+// Settings are what staff go on from: their draft, or what customers see.
+type Settings struct {
+	Look
+	Draft  *Draft `json:"draft" doc:"Null: customers see all of this."`
+	WebURL string `json:"webUrl" doc:"Where the website is. Empty if the shop has none yet."`
+}
+
+// Draft says who left the draft.
+type Draft struct {
+	SavedAt time.Time `json:"savedAt"`
+	SavedBy string    `json:"savedBy"`
+}
+
+// Fields are the parts of a Look that were edited.
 type Fields struct {
 	LogoImageID rest.Field[uuid.UUID] `json:"logoImageId,omitzero"`
 	BrandColor  rest.Field[string]    `json:"brandColor,omitzero" pattern:"^#[0-9a-f]{6}$"`
@@ -72,45 +86,130 @@ func tooClose(brand, ground string) bool {
 	return true
 }
 
-func reader(webURL string) func(context.Context, rest.DB, int64) (Settings, error) {
-	return func(ctx context.Context, db rest.DB, id int64) (Settings, error) {
-		return rest.Row[Settings](ctx, db, `SELECT logo_image_id, brand_color, ground_color, fonts, $2::text AS web_url, `+blocks+` AS blocks FROM website_setting WHERE id = $1`, id, webURL)
+// with is the look after the changes.
+func (l Look) with(in Fields) (Look, error) {
+	for _, f := range []struct {
+		name string
+		sent rest.Field[string]
+		to   *string
+	}{{"brandColor", in.BrandColor, &l.BrandColor}, {"groundColor", in.GroundColor, &l.GroundColor}, {"fonts", in.Fonts, &l.Fonts}} {
+		if f.sent.Null {
+			return l, rest.Invalid(f.name, msg.CantBeEmpty())
+		}
+		if f.sent.Sent {
+			*f.to = f.sent.Value
+		}
 	}
+	if logo := in.LogoImageID; logo.Null {
+		l.LogoImageID = nil
+	} else if logo.Sent {
+		l.LogoImageID = &logo.Value
+	}
+	if in.Blocks != nil {
+		l.Blocks = blocksOf(*in.Blocks)
+	}
+	return l, nil
+}
+
+type service struct {
+	pool   *pgxpool.Pool
+	webURL string
+}
+
+// live is what customers see.
+func live(ctx context.Context, db rest.DB) (Look, error) {
+	return rest.Row[Look](ctx, db, `SELECT logo_image_id, brand_color, ground_color, fonts, `+blocks+` AS blocks FROM website_setting WHERE id = $1`, only)
+}
+
+func (s *service) read(ctx context.Context, db rest.DB, id int64) (out Settings, err error) {
+	out.WebURL = s.webURL
+	var draft *Look
+	var at *time.Time
+	var by string
+	if err := db.QueryRow(ctx, `SELECT draft, draft_at, draft_by FROM website_setting WHERE id = $1`, id).Scan(&draft, &at, &by); err != nil {
+		return out, err
+	}
+	if draft == nil {
+		out.Look, err = live(ctx, db)
+		return out, err
+	}
+	out.Look, out.Draft = *draft, &Draft{*at, by}
+	return out, renew(ctx, db, &out.Look)
+}
+
+// change is what staff go on from, with their changes. Nobody else can save meanwhile.
+func (s *service) change(ctx context.Context, tx pgx.Tx, in Fields) (Look, error) {
+	if err := activity.Unchanged(ctx, tx, "website_setting", only, in.Seen, s.read); err != nil {
+		return Look{}, err
+	}
+	now, err := s.read(ctx, tx, only)
+	if err != nil {
+		return Look{}, err
+	}
+	return now.with(in)
+}
+
+// publish shows the draft with the changes to customers, and keeps what they saw until then.
+func (s *service) publish(ctx context.Context, tx pgx.Tx, in Fields) error {
+	next, err := s.change(ctx, tx, in)
+	if err != nil {
+		return err
+	}
+	if light(next.GroundColor) < minLight {
+		return rest.Invalid("groundColor", msg.GroundColorTooDark())
+	}
+	if tooClose(next.BrandColor, next.GroundColor) {
+		return rest.Invalid("brandColor", msg.BrandColorTooClose())
+	}
+	before, err := live(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE website_setting SET logo_image_id = $2, brand_color = $3, ground_color = $4, fonts = $5 WHERE id = $1`,
+		only, next.LogoImageID, next.BrandColor, next.GroundColor, next.Fonts); err != nil {
+		return err
+	}
+	if err := saveBlocks(ctx, tx, next.Blocks); err != nil {
+		return err
+	}
+	if err := dropDraft(ctx, tx); err != nil {
+		return err
+	}
+	after, err := live(ctx, tx)
+	if err != nil || reflect.DeepEqual(before, after) {
+		return err
+	}
+	if err := keepVersion(ctx, tx, before); err != nil {
+		return err
+	}
+	return activity.Changed(ctx, tx, "website-settings", only, before, after)
 }
 
 // Register adds the routes for what the website looks like. Its images are in the library: see package media. webURL
 // is where the website is.
 func Register(api huma.API, pool *pgxpool.Pool, webURL string) {
-	read := reader(webURL)
-	rest.Handle(api, http.MethodGet, "/v1/website-settings", "Get what the website looks like", func(ctx context.Context, _ *struct{}) (*rest.Output[Settings], error) {
-		return rest.Reply(read(ctx, pool, only))
-	}, auth.Everyone)
-	rest.Handle(api, http.MethodPatch, "/v1/website-settings", "Change what the website looks like", func(ctx context.Context, in *rest.Input[Fields]) (*rest.Output[Settings], error) {
-		if ground := in.Body.GroundColor; ground.Sent && !ground.Null && light(ground.Value) < minLight {
-			return nil, rest.Invalid("groundColor", msg.GroundColorTooDark())
+	s := &service{pool, webURL}
+	edit := auth.Needs(auth.SettingsEdit)
+	save := func(write func(context.Context, pgx.Tx, Fields) error) func(context.Context, *rest.Input[Fields]) (*rest.Output[Settings], error) {
+		return func(ctx context.Context, in *rest.Input[Fields]) (*rest.Output[Settings], error) {
+			return rest.Save(ctx, pool, func(tx pgx.Tx) (int64, error) { return only, write(ctx, tx, in.Body) }, s.read)
 		}
-		return activity.Update(ctx, pool, "website-settings", "website_setting", only, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
-			if in.Body.Blocks != nil {
-				if err := saveBlocks(ctx, tx, *in.Body.Blocks); err != nil {
-					return 0, err
-				}
-			}
-			var c rest.Columns
-			c.Add("logo_image_id", in.Body.LogoImageID)
-			c.Add("brand_color", in.Body.BrandColor)
-			c.Add("ground_color", in.Body.GroundColor)
-			c.Add("fonts", in.Body.Fonts)
-			if err := c.Update(ctx, tx, "website_setting", only); err != nil {
-				return 0, err
-			}
-			var brand, ground string
-			if err := tx.QueryRow(ctx, `SELECT brand_color, ground_color FROM website_setting WHERE id = $1`, only).Scan(&brand, &ground); err != nil {
-				return 0, err
-			}
-			if tooClose(brand, ground) {
-				return 0, rest.Invalid("brandColor", msg.BrandColorTooClose())
-			}
-			return only, nil
-		}, read)
-	}, auth.Needs(auth.SettingsEdit))
+	}
+	rest.Handle(api, http.MethodGet, "/v1/website-settings", "Get what the website looks like, or the draft of that", func(ctx context.Context, _ *struct{}) (*rest.Output[Settings], error) {
+		return rest.Reply(s.read(ctx, pool, only))
+	}, auth.Everyone)
+	rest.Handle(api, http.MethodPatch, "/v1/website-settings", "Change what customers see, together with what is in the draft", save(s.publish), edit)
+	rest.Handle(api, http.MethodPatch, "/v1/website-draft", "Change the draft of what the website looks like", save(s.saveDraft), edit)
+	type discard struct {
+		SavedAt time.Time `query:"savedAt" required:"true" doc:"Of the draft that was open. A newer one stays, and the answer is a 409."`
+	}
+	rest.Handle(api, http.MethodDelete, "/v1/website-draft", "Throw the draft away", func(ctx context.Context, in *discard) (*struct{}, error) {
+		return nil, s.discard(ctx, in.SavedAt)
+	}, edit)
+	rest.Handle(api, http.MethodGet, "/v1/website-versions", "List what the website looked like before, the newest first", func(ctx context.Context, _ *struct{}) (*rest.Output[[]Version], error) {
+		return rest.Reply(versions(ctx, pool))
+	}, auth.Everyone)
+	rest.Handle(api, http.MethodGet, "/v1/website-versions/{id}", "Get what the website looked like", func(ctx context.Context, in *versionID) (*rest.Output[Look], error) {
+		return rest.Reply(version(ctx, pool, in.ID))
+	}, auth.Everyone)
 }

@@ -3,13 +3,8 @@ import '@fontsource/lora/500.css'
 import '@fontsource/nunito/700.css'
 import '@fontsource/playfair-display/500.css'
 import '@fontsource/wix-madefor-display/500.css'
-import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useCanGoBack, useRouter } from '@tanstack/react-router'
-import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from '@ui-sdk/react/segmented-control'
 import { Tabs, TabsList, TabsTab } from '@ui-sdk/react/tabs'
 import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react'
 
@@ -18,19 +13,26 @@ import { ConfirmDialog } from '../../components/confirm-dialog'
 import {
   ArrowLeftIcon,
   ChevronLeftIcon,
-  ComputerIcon,
   ExternalIcon,
-  PhoneIcon,
+  MoreIcon,
   RedoIcon,
   UndoIcon,
 } from '../../components/icons'
 import { ButtonAnchor } from '../../components/links'
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../components/menu'
 import { toast } from '../../components/toaster'
 import { BusyLabel, Skeleton } from '../../components/ui'
 import { UnsavedChangesGuard } from '../../components/unsaved-changes-guard'
 import { pageTitle } from '../../config/app'
-import { saveWebsiteSettings, websiteSettingsQuery } from '../../features/website/api'
-import { changesOf, useWebsiteEditor } from '../../features/website/editor'
+import {
+  discardWebsiteDraft,
+  publishWebsite,
+  saveWebsiteDraft,
+  websiteSettingsQuery,
+  websiteVersionQuery,
+  websiteVersionsQuery,
+} from '../../features/website/api'
+import { changesOf, looksSame, seenOf, useWebsiteEditor } from '../../features/website/editor'
 import {
   MAX_BLOCKS,
   blockTypeLabels,
@@ -38,23 +40,27 @@ import {
   copyBlock,
   newBlock,
   toPreviewBlock,
+  toWebsiteForm,
 } from '../../features/website/model'
-import type { Problem } from '../../features/website/model'
+import type { Problem, WebsiteForm, WebsiteSettings } from '../../features/website/model'
 import { shortcutOf } from '../../features/website/preview'
 import type { FromPreview, ShortcutKey } from '../../features/website/preview'
 import { useCan } from '../../lib/auth/auth'
 import { isOutdated, withSeen } from '../../lib/crud/seen'
+import { formatDateTime } from '../../lib/format'
 import { loadQuery } from '../../lib/route-loading'
 import { m } from '../../lib/text'
 import { useIsPhone } from '../../lib/use-is-phone'
 import { cn, errorMessage } from '../../lib/utils'
 import { AddBlockDialog } from './-components/website-add-block'
+import { WebsiteBar } from './-components/website-bar'
 import { BlockSettings } from './-components/website-block-settings'
 import { BlockList, BlockMenu, VisibleButton, blockButtonId } from './-components/website-blocks'
 import type { BlockActions } from './-components/website-blocks'
 import { LookSettings } from './-components/website-look'
 import { WebsitePreview } from './-components/website-preview'
 import type { Device } from './-components/website-preview'
+import { VersionList, versionName } from './-components/website-versions'
 
 export const Route = createFileRoute('/_app/website')({
   staticData: { wholeScreen: true },
@@ -68,6 +74,7 @@ export const Route = createFileRoute('/_app/website')({
 
 const side = 'w-full shrink-0 overflow-y-auto scroll-pt-16 border-border bg-surface md:w-85'
 const settingsId = 'website-settings'
+const menuId = 'website-menu'
 /** The last message about the page takes the place of the ones before. */
 const ABOUT = 'website'
 const WRONG = 'website-wrong'
@@ -100,7 +107,11 @@ function WebsitePage() {
   const canEdit = useCan('settings.edit')
   const editor = useWebsiteEditor(settings)
   const { page, dirty, setBlocks } = editor
-  const save = useMutation(saveWebsiteSettings)
+  const { draft } = editor.history.record
+  const publish = useMutation(publishWebsite)
+  const saveDraft = useMutation(saveWebsiteDraft)
+  const discard = useMutation(discardWebsiteDraft)
+  const busy = publish.isPending || saveDraft.isPending || discard.isPending
   const phone = useIsPhone()
   const wide = useIsWide()
   const [uploads, setUploads] = useState(0)
@@ -115,12 +126,15 @@ function WebsitePage() {
   /** The place of the block that is being added. */
   const [adding, setAdding] = useState<number | null>(null)
   const [conflict, setConflict] = useState(false)
-  /** Someone tried to save: what is wrong shows from then on, until all of it is right. */
+  const [discarding, setDiscarding] = useState(false)
+  /** What customers saw before, while someone looks at that instead of editing. */
+  const [version, setVersion] = useState<number | null>(null)
+  /** Someone tried to publish: what is wrong shows from then on, until all of it is right. */
   const [checked, setChecked] = useState(false)
 
   const index = page.blocks.findIndex(({ id }) => id === chosen)
   const block = index < 0 ? undefined : page.blocks[index]
-  const problems = checked ? checkWebsite(page).problems : []
+  const problems = checked ? checkWebsite(page) : []
   if (checked && problems.length === 0) setChecked(false)
   useEffect(() => (checked ? () => toast.dismiss(WRONG) : undefined), [checked])
   const full = page.blocks.length >= MAX_BLOCKS
@@ -176,29 +190,71 @@ function WebsitePage() {
       toast.error(m.website_look_unreadable(), WRONG)
     }
   }
-  const canSave = canEdit && dirty && uploads === 0 && !save.isPending
-  const submit = () => {
-    if (!canSave) return
-    const { input, problems: wrong } = checkWebsite(page)
-    setChecked(!input)
-    if (!input) {
-      showProblem(wrong[0])
-      return
-    }
-    save.mutate(withSeen(changesOf(editor.history, input), editor.history.record), {
-      onSuccess: (saved) => {
-        editor.onSaved(saved, page)
-        toast.success(m.website_saved(), ABOUT)
-      },
-      onError: (error) => {
-        if (isOutdated(error)) setConflict(true)
-        else toast.error(m.couldnt_save({ error: errorMessage(error) }), ABOUT)
-      },
+  const ready = canEdit && uploads === 0 && !busy
+  const canSaveDraft = ready && dirty
+  const canPublish = ready && (dirty || draft !== null)
+  const onSaved = (message: string) => (saved: WebsiteSettings) => {
+    editor.onSaved(saved, page)
+    toast.success(message, ABOUT)
+  }
+  const onError = (error: Error) => {
+    if (isOutdated(error)) setConflict(true)
+    else toast.error(m.couldnt_save({ error: errorMessage(error) }), ABOUT)
+  }
+  /** Shows what is in the way, if anything is. */
+  const passes = (wrong: Array<Problem>) => {
+    setChecked(wrong.length > 0)
+    if (wrong.length > 0) showProblem(wrong[0])
+    return wrong.length === 0
+  }
+  const submitDraft = () => {
+    if (!canSaveDraft || !passes(checkWebsite(page).filter(({ always }) => always))) return
+    saveDraft.mutate(withSeen(changesOf(editor.history), editor.history.record), {
+      onSuccess: onSaved(m.website_draft_saved()),
+      onError,
     })
+  }
+  const submit = () => {
+    if (!canPublish || !passes(checkWebsite(page))) return
+    // Nobody publishes what someone else has put into the draft without seeing it.
+    publish.mutate(
+      { ...changesOf(editor.history), seen: seenOf(editor.history) },
+      { onSuccess: onSaved(m.website_published()), onError },
+    )
+  }
+
+  const looksBack = version !== null
+  const { data: versions } = useQuery({ ...websiteVersionsQuery, enabled: looksBack })
+  const { data: older, isPlaceholderData: loadsOlder } = useQuery({
+    ...websiteVersionQuery(version ?? 0),
+    enabled: looksBack,
+    placeholderData: keepPreviousData,
+  })
+  const olderPage = useMemo(() => older && toWebsiteForm(older), [older])
+  const shownPage = looksBack && olderPage ? olderPage : page
+  const nameOfVersion = versions
+    ?.filter(({ id }) => id === version)
+    .map(versionName)
+    .join('')
+  const closeVersions = () => {
+    setVersion(null)
+    setLooking(false)
+    goTo(() => document.getElementById(menuId))
+  }
+  const restore = (restored: WebsiteForm) => {
+    const incomplete = checkWebsite(restored).length > 0
+    editor.restore(restored)
+    closeVersions()
+    setChosen(null)
+    setTab('blocks')
+    setChecked(incomplete)
+    if (incomplete) toast.error(m.website_restored_incomplete(), WRONG)
+    else toast.success(m.website_restored(), ABOUT)
   }
 
   const press = (key: ShortcutKey) => {
-    if (key === 'save') submit()
+    if (version !== null) return
+    if (key === 'save') submitDraft()
     else if (canEdit) editor[key]()
   }
   const onKey = useEffectEvent((event: KeyboardEvent) => {
@@ -216,6 +272,7 @@ function WebsitePage() {
   }, [])
 
   const onMessage = (message: FromPreview) => {
+    if (version !== null) return
     if (message.type === 'key') press(message.key)
     else if (message.type === 'add') {
       if (!canEdit || full) return
@@ -231,12 +288,29 @@ function WebsitePage() {
     }
   }
 
-  const { blocks, logoImageId, brandColor, groundColor, fonts } = page
+  const { blocks, logoImageId, brandColor, groundColor, fonts } = shownPage
   const look = useMemo(
     () => ({ logo: logoImageId, brandColor, groundColor, fonts }),
     [logoImageId, brandColor, groundColor, fonts],
   )
   const shown = useMemo(() => blocks.filter(({ visible }) => visible).map(toPreviewBlock), [blocks])
+  const status = !canEdit
+    ? draft
+      ? m.website_view_only_draft()
+      : m.website_view_only()
+    : uploads > 0
+      ? m.website_uploading()
+      : dirty
+        ? phone
+          ? m.website_unsaved_short()
+          : m.website_unsaved()
+        : draft
+          ? phone
+            ? m.website_draft()
+            : m.website_draft_of({ name: draft.savedBy, time: formatDateTime(draft.savedAt) })
+          : phone
+            ? m.website_live_short()
+            : m.website_no_changes()
   const slides = block?.banners.filter(({ visible }) => visible) ?? []
 
   const replaces = tab === 'blocks' && !wide && block !== undefined
@@ -294,40 +368,41 @@ function WebsitePage() {
 
   return (
     <div data-whole-screen className="flex h-dvh flex-col">
-      <header className="flex min-h-14 items-center gap-2 border-b border-border bg-surface px-2 pt-[env(safe-area-inset-top)] sm:px-3">
-        <ExitButton />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-sm font-semibold">{m.website_home()}</h1>
-          <p role="status" className="truncate text-xs text-muted-foreground">
-            {!canEdit
-              ? m.website_view_only()
-              : uploads > 0
-                ? m.website_uploading()
-                : dirty
-                  ? m.website_unsaved()
-                  : m.website_no_changes()}
-          </p>
-        </div>
-        {!phone && (
-          <SegmentedControl<Device>
-            aria-label={m.website_preview_on()}
-            value={device}
-            onValueChange={(next) => next && setDevice(next)}
-          >
-            <SegmentedControlIndicator />
-            {(
-              [
-                ['computer', m.website_preview_computer(), <ComputerIcon key="" />],
-                ['phone', m.website_preview_phone(), <PhoneIcon key="" />],
-              ] as const
-            ).map(([value, label, icon]) => (
-              <SegmentedControlItem key={value} value={value} aria-label={label} title={label}>
-                {icon}
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
-        )}
-        <div className="flex flex-1 items-center justify-end gap-1 max-sm:flex-none">
+      {looksBack ? (
+        <WebsiteBar
+          back={
+            <Button
+              variant="ghost"
+              aria-label={m.website_back_to_editing()}
+              title={m.website_back_to_editing()}
+              onClick={closeVersions}
+            >
+              <ArrowLeftIcon />
+            </Button>
+          }
+          title={m.website_versions()}
+          status={nameOfVersion ? m.website_looking_at({ version: nameOfVersion }) : m.loading()}
+          device={phone ? undefined : device}
+          onDevice={setDevice}
+        >
+          {canEdit && (
+            <Button
+              variant="primary"
+              disabled={!olderPage || loadsOlder || looksSame(olderPage, page)}
+              onClick={() => olderPage && restore(olderPage)}
+            >
+              {m.website_restore()}
+            </Button>
+          )}
+        </WebsiteBar>
+      ) : (
+        <WebsiteBar
+          back={<ExitButton />}
+          title={m.website_home()}
+          status={status}
+          device={phone ? undefined : device}
+          onDevice={setDevice}
+        >
           {settings.webUrl && !phone && (
             <ButtonAnchor
               variant="ghost"
@@ -360,19 +435,74 @@ function WebsitePage() {
               >
                 <RedoIcon />
               </Button>
-              <Button variant="primary" disabled={!canSave} onClick={submit} className="ml-1">
-                <BusyLabel busy={save.isPending}>{m.save()}</BusyLabel>
+            </>
+          )}
+          <Menu>
+            <MenuTrigger id={menuId} variant="ghost" aria-label={m.website_more()}>
+              <MoreIcon />
+            </MenuTrigger>
+            <MenuContent align="end">
+              {phone && canEdit && (
+                <MenuItem disabled={!canSaveDraft} onSelect={submitDraft}>
+                  {m.save_draft()}
+                </MenuItem>
+              )}
+              <MenuItem
+                onSelect={() => {
+                  setVersion(0)
+                  setLooking(false)
+                }}
+              >
+                {m.website_versions()}
+              </MenuItem>
+              {canEdit && draft && (
+                <>
+                  <MenuSeparator />
+                  <MenuItem
+                    disabled={!ready}
+                    onSelect={() => setDiscarding(true)}
+                    className="text-danger"
+                  >
+                    {m.website_discard_draft()}
+                  </MenuItem>
+                </>
+              )}
+            </MenuContent>
+          </Menu>
+          {canEdit && (
+            <>
+              {!phone && (
+                <Button
+                  disabled={!canSaveDraft}
+                  title={`${m.save_draft()} (Ctrl+S)`}
+                  onClick={submitDraft}
+                  className="ml-1"
+                >
+                  <BusyLabel busy={saveDraft.isPending}>{m.save_draft()}</BusyLabel>
+                </Button>
+              )}
+              <Button variant="primary" disabled={!canPublish} onClick={submit} className="ml-1">
+                <BusyLabel busy={publish.isPending}>{m.website_publish()}</BusyLabel>
               </Button>
             </>
           )}
-        </div>
-      </header>
+        </WebsiteBar>
+      )}
       <div className="flex min-h-0 flex-1">
         <aside
           aria-label={m.website_what_to_edit()}
           className={cn(side, 'md:border-r', phone && looking && 'hidden')}
         >
-          <div className={cn(replaces && 'hidden')}>
+          {looksBack && (
+            <VersionList
+              chosen={version}
+              onChoose={(next) => {
+                setVersion(next)
+                setLooking(true)
+              }}
+            />
+          )}
+          <div className={cn((replaces || looksBack) && 'hidden')}>
             <Tabs
               value={tab}
               onValueChange={(next) => setTab(next === 'look' ? 'look' : 'blocks')}
@@ -385,7 +515,7 @@ function WebsitePage() {
             </Tabs>
             {tab === 'blocks' ? (
               <BlockList
-                blocks={blocks}
+                blocks={page.blocks}
                 chosen={chosen}
                 incomplete={new Set(problems.flatMap((one) => one.block ?? []))}
                 onChoose={(id) => {
@@ -406,7 +536,7 @@ function WebsitePage() {
               />
             )}
           </div>
-          {replaces && blockSettings}
+          {replaces && !looksBack && blockSettings}
         </aside>
         <main
           className={cn('min-w-0 flex-1 bg-canvas *:max-w-none', phone && !looking && 'hidden')}
@@ -416,18 +546,19 @@ function WebsitePage() {
             device={phone ? 'phone' : device}
             look={look}
             blocks={shown}
-            chosen={tab === 'blocks' ? chosen : null}
-            over={over}
+            chosen={tab === 'blocks' && !looksBack ? chosen : null}
+            over={looksBack ? null : over}
             slide={Math.max(
               0,
               slides.findIndex(({ id }) => id === banner),
             )}
             scrolls={scrolls}
-            canAdd={canEdit && !full}
+            canAdd={canEdit && !full && !looksBack}
+            still={looksBack}
             onMessage={onMessage}
           />
         </main>
-        {wide && tab === 'blocks' && (
+        {wide && tab === 'blocks' && !looksBack && (
           <aside aria-label={m.website_block_settings()} className={cn(side, 'border-l')}>
             {blockSettings ?? (
               <p className="p-6 text-sm text-muted-foreground">{m.website_choose_block()}</p>
@@ -441,7 +572,7 @@ function WebsitePage() {
           className="grid grid-cols-2 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
         >
           {[
-            { label: m.edit(), preview: false },
+            { label: looksBack ? m.website_versions() : m.edit(), preview: false },
             { label: m.website_preview(), preview: true },
           ].map(({ label, preview }) => (
             <button
@@ -473,6 +604,26 @@ function WebsitePage() {
           onClose={() => setAdding(null)}
         />
       )}
+      {discarding && draft && (
+        <ConfirmDialog
+          title={m.website_discard_draft_question()}
+          description={m.website_discard_draft_hint()}
+          confirmLabel={m.website_discard_draft()}
+          cancelLabel={m.keep_editing()}
+          onConfirm={() => {
+            setDiscarding(false)
+            discard.mutate(draft.savedAt, {
+              onSuccess: (live) => {
+                editor.onDiscarded(live)
+                setChecked(false)
+                toast.success(m.website_draft_discarded(), ABOUT)
+              },
+              onError,
+            })
+          }}
+          onCancel={() => setDiscarding(false)}
+        />
+      )}
       {conflict && (
         <ConfirmDialog
           title={m.website_conflict()}
@@ -488,7 +639,7 @@ function WebsitePage() {
           onCancel={() => setConflict(false)}
         />
       )}
-      <UnsavedChangesGuard dirty={dirty || uploads > 0} saving={save.isPending} />
+      <UnsavedChangesGuard dirty={dirty || uploads > 0} saving={busy} />
     </div>
   )
 }
