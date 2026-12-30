@@ -6,6 +6,7 @@ import {
   canChoose,
   cardChoices,
   choose,
+  describeLook,
   findVariant,
   firstChoices,
   hasSeveralPhotos,
@@ -116,4 +117,14 @@ test('one photo for each color is nothing to go through', () => {
 test('a product without options has one variant', () => {
   const bag = { options: [], variants: [variant(9, [], 10)] }
   expect(findVariant(bag, firstChoices(bag))?.id).toBe(9)
+})
+
+test('photos stand in for colors, unless the product has both', () => {
+  const [color, size] = shirt.options
+  const pattern = { ...color, name: 'Họa tiết', label: 'Họa tiết', display: 'image' as const }
+  const scarf = { ...shirt, options: [size, pattern] }
+  expect(cardChoices(scarf, 'Be')).toEqual([undefined, 'Be'])
+  const both = [pattern, { ...color, label: 'Màu' }]
+  expect(cardChoices({ ...shirt, options: both }, 'Be')).toEqual([undefined, 'Be'])
+  expect(describeLook({ options: [...both, size] }, ['Đỏ', 'Be', 'M'])).toBe('họa tiết Đỏ, màu Be')
 })

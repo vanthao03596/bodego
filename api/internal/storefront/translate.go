@@ -30,6 +30,9 @@ func translateCards(names *translation.Names, list []Card) {
 	for i := range list {
 		card := &list[i]
 		names.Product(card.ID, &card.Title)
+		if card.ColorOption != nil {
+			names.Word("option", &card.ColorOption.Label)
+		}
 		for j := range card.Colors {
 			names.Word("option", &card.Colors[j].Label)
 		}

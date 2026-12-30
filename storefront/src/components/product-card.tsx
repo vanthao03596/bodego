@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 
-import { percentOff } from '../lib/format'
+import { optionValue, percentOff } from '../lib/format'
 import type { Card, Color, Swatch } from '../lib/shop'
 import { useMoney } from '../lib/use-shop'
 import { m } from '../paraglide/messages'
@@ -123,7 +123,9 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
             <span
               className={`absolute inset-x-2 rounded-sm bg-ink px-2 py-1 text-center text-[0.8125rem] leading-snug text-white ${badge ? 'top-11' : 'top-2'}`}
             >
-              {m.card_no_photo({ color: color.label })}
+              {m.card_no_photo({
+                what: optionValue(product.colorOption?.label ?? '', color.label),
+              })}
             </span>
           )}
         </div>
@@ -192,13 +194,20 @@ interface ColorsProps {
   onPick: (color: Color) => void
 }
 
+/** On a phone half of the fourth one shows, so that people know there are more. */
+const photoButton = 'min-w-11 p-1 pointer-coarse:min-w-[min(28%,3.25rem)]'
+
 /** The colors a product comes in. On a phone, the ones that don't fit are a swipe away. */
 function Colors({ product, shown, onPick }: ColorsProps) {
+  const inPhotos = product.colorOption?.display === 'image'
   return (
     <div
       role="group"
-      aria-label={m.card_colors({ title: product.title })}
-      className="relative z-10 -ml-[0.5625rem] flex [scrollbar-width:none] overflow-x-auto mask-r-from-[calc(100%-0.5625rem)] pointer-fine:flex-wrap"
+      aria-label={m.card_colors({
+        option: product.colorOption?.label ?? '',
+        title: product.title,
+      })}
+      className={`relative z-10 flex [scrollbar-width:none] overflow-x-auto pointer-fine:flex-wrap ${inPhotos ? 'mt-1.5 -ml-1 mask-r-from-[calc(100%-0.25rem)]' : '-ml-[0.5625rem] mask-r-from-[calc(100%-0.5625rem)]'}`}
     >
       {product.colors.map((color) => (
         <button
@@ -208,33 +217,57 @@ function Colors({ product, shown, onPick }: ColorsProps) {
           aria-label={color.soldOut ? `${color.label}, ${m.product_sold_out()}` : color.label}
           title={color.label}
           onClick={() => onPick(color)}
-          className="flex h-11 w-10 shrink-0 items-center justify-center rounded-sm focus-visible:-outline-offset-2"
+          className={`flex max-w-full shrink-0 justify-center rounded-sm focus-visible:-outline-offset-2 ${inPhotos ? photoButton : 'h-11 items-center px-[0.5625rem]'}`}
         >
-          <span
-            className={`relative flex size-[1.375rem] items-center justify-center rounded-full outline-2 outline-offset-2 transition-[outline-color] ${color === shown ? 'outline-(--ui-ring)' : 'outline-transparent'}`}
-          >
-            <Dot color={color} className="size-full" />
-            {color.hex === null && (
-              <span aria-hidden="true" className="absolute text-[0.6875rem]">
-                {color.label.slice(0, 2)}
-              </span>
-            )}
-            {color.soldOut && <Strike className="inset-0 rounded-full" />}
-          </span>
+          <Look color={color} inPhotos={inPhotos} chosen={color === shown} />
         </button>
       ))}
     </div>
   )
 }
 
+/** What tells a color from the others: its photo, a dot, or its name if the shop has given neither. */
+function Look({ color, inPhotos, chosen }: { color: Color; inPhotos: boolean; chosen: boolean }) {
+  const ring = `relative outline-2 outline-offset-2 transition-[outline-color] ${chosen ? 'outline-(--ui-ring)' : 'outline-transparent'}`
+  if (inPhotos && color.imageId) {
+    return (
+      <span className={`${ring} aspect-square w-full overflow-hidden rounded-sm bg-tile`}>
+        <span className="absolute inset-0">
+          <Photo id={color.imageId} alt="" small />
+        </span>
+        {color.soldOut && <Strike edged className="inset-0" />}
+      </span>
+    )
+  }
+  if (!inPhotos && color.hex) {
+    return (
+      <span className={`${ring} flex size-[1.375rem] rounded-full`}>
+        <Dot color={color} className="size-full" />
+        {color.soldOut && <Strike edged className="inset-0 rounded-full" />}
+      </span>
+    )
+  }
+  return (
+    <span
+      className={`${ring} flex min-w-0 items-center overflow-hidden text-xs ${inPhotos ? 'justify-center rounded-sm bg-tile px-2 text-ink' : 'h-[1.375rem] rounded-full border border-foreground/35 px-2'}`}
+    >
+      <span className="truncate">{color.label}</span>
+      {color.soldOut && <Strike className="inset-0" />}
+    </span>
+  )
+}
+
 export function Dot({ color, className = '' }: { color: Swatch; className?: string }) {
-  const one = color.hex ?? 'transparent'
+  const { hex, hex2 } = color
   return (
     <span
       aria-hidden="true"
-      className={`shrink-0 rounded-full border border-foreground/35 ${className}`}
+      className={`shrink-0 rounded-full border border-foreground/35 ${hex ? '' : 'border-dashed'} ${className}`}
       style={{
-        background: color.hex2 ? `linear-gradient(135deg, ${one} 50%, ${color.hex2} 50%)` : one,
+        // Under the border too, where a gradient would start over.
+        background: hex2
+          ? `linear-gradient(135deg, ${hex} 50%, ${hex2} 50%) border-box`
+          : (hex ?? undefined),
       }}
     />
   )

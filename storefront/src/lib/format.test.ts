@@ -1,6 +1,14 @@
 import { expect, test } from 'vitest'
 
-import { emailProblem, formatMinutes, howLong, percentOff, phoneProblem } from './format'
+import {
+  emailProblem,
+  formatMinutes,
+  howLong,
+  lettersOf,
+  optionValue,
+  percentOff,
+  phoneProblem,
+} from './format'
 
 test('how much less something costs', () => {
   expect(percentOff(459_000, 549_000)).toBe(16)
@@ -42,4 +50,20 @@ test('email addresses', () => {
   ]) {
     expect(emailProblem(wrong)).toBe('Email này chưa đúng. Sửa lại hoặc để trống.')
   }
+})
+
+test('a value with its option', () => {
+  expect(optionValue('Màu', 'Đỏ gạch')).toBe('màu Đỏ gạch')
+})
+
+test('room for the values of an option', () => {
+  const room = (...labels: Array<string>) =>
+    lettersOf(
+      labels.map((label) => ({ label })),
+      14,
+    )
+  expect(room('S', '2XL')).toEqual({ '--letters': 3 })
+  expect(room('Tay ngắn', 'Tay dài có nút cài ở cổ tay')).toEqual({ '--letters': 14 })
+  // Only between words can it go on in a second line.
+  expect(room('Wasserabweisend grau')).toEqual({ '--letters': 15 })
 })

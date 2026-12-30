@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import type { Days } from './dates'
@@ -24,6 +26,23 @@ export const formatMinutes = (minutes: number) =>
 /** How a name such as "Mã ZIP" or "Postcode" is written inside of a sentence. "ZIP code" stays. */
 export const withinSentence = (name: string) =>
   name.replace(/^\p{Lu}(?=\p{Ll}|\s|$)/u, (letter) => letter.toLowerCase())
+
+/** "màu Đỏ", from "Màu" and "Đỏ". */
+export const optionValue = (option: string, value: string) => `${withinSentence(option)} ${value}`
+
+/**
+ * How many letters the class `text-columns` makes room for. A longer value goes on in a second line,
+ * where a word still fits.
+ */
+export function lettersOf(values: ReadonlyArray<{ label: string }>, most: number) {
+  const longest = (texts: Array<string>) => Math.max(0, ...texts.map((text) => text.length))
+  const labels = values.map(({ label }) => label)
+  const letters = Math.max(
+    Math.min(longest(labels), most),
+    longest(labels.flatMap((label) => label.split(/\s/))),
+  )
+  return { '--letters': letters } as CSSProperties
+}
 
 /** "Singapore", from SG. */
 export const formatCountry = (code: string) =>

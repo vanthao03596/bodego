@@ -61,7 +61,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
     return choose(others.length < choices.length ? others : [...choices, choice])
   }
   const facets = products.facets.filter(({ useful }) => useful)
-  const colors = products.facets.filter(({ display }) => display === 'color')
+  const colors = products.facets.filter(({ display }) => display === 'color' || display === 'image')
   // Of the products that are shown, and not of the ones that are on their way.
   const chosenColors = readChoices(search.loc)
     .filter((choice) => colors.some(({ name }) => name === choice.name))

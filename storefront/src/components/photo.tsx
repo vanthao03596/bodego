@@ -7,19 +7,21 @@ interface PhotoProps {
   first?: boolean
   /** Lies on top of another one, and appears softly once it has arrived. */
   fade?: boolean
+  /** Only the middle square, for boxes of up to 40 pixels. */
+  small?: boolean
 }
 
 /** A product photo that fills the box around it. Without one the box stays a plain tile. */
-export function Photo({ id, alt, first, fade = false }: PhotoProps) {
+export function Photo({ id, alt, first, fade = false, small }: PhotoProps) {
   const [broken, setBroken] = useState<string>()
   const [ready, setReady] = useState(!fade)
   if (!id || broken === id) return null
   return (
     <img
-      src={`/images/${id}`}
+      src={`/images/${id}${small ? '?size=thumb' : ''}`}
       alt={alt}
-      width={600}
-      height={750}
+      width={small ? 120 : 600}
+      height={small ? 120 : 750}
       loading={first ? 'eager' : 'lazy'}
       fetchPriority={first ? 'high' : 'auto'}
       decoding="async"
@@ -34,7 +36,7 @@ export function Photo({ id, alt, first, fade = false }: PhotoProps) {
  * A photo that can change. The new one goes on top of the ones before it, so that nobody sees an
  * empty tile while it is on its way.
  */
-export function ChangingPhoto({ id, alt, first }: Omit<PhotoProps, 'fade'>) {
+export function ChangingPhoto({ id, alt, first }: Omit<PhotoProps, 'fade' | 'small'>) {
   const [ids, setIds] = useState([id])
   if (ids.at(-1) !== id) setIds([...ids.filter((one) => one !== id), id])
   return ids.map((one) => (

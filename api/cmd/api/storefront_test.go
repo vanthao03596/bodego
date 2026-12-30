@@ -259,7 +259,7 @@ func TestStorefrontColors(t *testing.T) {
 	staff.want(200, "POST", "/v1/channels/1/publish-all", "")
 	// Not the second option, but also a color that the shop has no swatch for.
 	// The product's own second photo can be of any color.
-	want := `"nextImageId":null,"imageAlt":"","colors":[{"name":"Đen","label":"Đen","hex":"#1a1a1a","hex2":null,"imageId":"` + black + `","nextImageId":"` + back + `","soldOut":false},` +
+	want := `"nextImageId":null,"imageAlt":"","colorOption":{"label":"Màu","display":"color"},"colors":[{"name":"Đen","label":"Đen","hex":"#1a1a1a","hex2":null,"imageId":"` + black + `","nextImageId":"` + back + `","soldOut":false},` +
 		`{"name":"Trắng","label":"Trắng","hex":"#ffffff","hex2":null,"imageId":null,"nextImageId":null,"soldOut":true},` +
 		`{"name":"Của tôi","label":"Của tôi","hex":null,"hex2":null,"imageId":null,"nextImageId":null,"soldOut":false}]`
 	if got := visitor.want(200, "GET", "/v1/store/products?q=cap", "").body; !strings.Contains(got, want) {
@@ -275,9 +275,27 @@ func TestStorefrontColors(t *testing.T) {
 		{"optionValues":["S"],"price":1,"tracked":false,"oversell":false,"requiresShipping":true,"taxable":true},
 		{"optionValues":["L"],"price":1,"tracked":false,"oversell":false,"requiresShipping":true,"taxable":true,"imageIds":["%s"]}]}`, front, black, label, back, black))
 	staff.want(200, "POST", "/v1/channels/1/publish-all", "")
-	want = `"imageId":"` + front + `","nextImageId":"` + label + `"`
+	want = `"imageId":"` + front + `","nextImageId":"` + label + `","imageAlt":"","colorOption":null,"colors":[]`
 	if got := visitor.want(200, "GET", "/v1/store/products?q=scarf", "").body; !strings.Contains(got, want) {
 		t.Errorf("without colors: %s", got)
+	}
+
+	// What is shown as photos does as well, unless there is a color. The same option can have both kinds in a list.
+	staff.want(201, "POST", "/v1/products", fmt.Sprintf(`{"title":"Glove","handle":"glove","status":"active","images":[{"id":"%s"},{"id":"%s"}],"options":[{"name":"Màu","display":"image","values":["Tím"]}],"variants":[
+		{"optionValues":["Tím"],"price":1,"tracked":false,"oversell":false,"requiresShipping":true,"taxable":true,"imageIds":["%s"]}]}`, front, black, black))
+	staff.want(201, "POST", "/v1/products", `{"title":"Sock","handle":"sock","status":"active","options":[{"name":"Kiểu","display":"image","values":["Sọc"]},{"name":"Viền","display":"color","values":["Đỏ"]}],"variants":[
+		{"optionValues":["Sọc","Đỏ"],"price":1,"tracked":false,"oversell":false,"requiresShipping":true,"taxable":true}]}`)
+	staff.want(200, "POST", "/v1/channels/1/publish-all", "")
+	want = `"nextImageId":null,"imageAlt":"","colorOption":{"label":"Màu","display":"image"},"colors":[{"name":"Tím","label":"Tím","hex":"#7d3fa8","hex2":null,"imageId":"` + black + `"`
+	if got := visitor.want(200, "GET", "/v1/store/products?q=glove", "").body; !strings.Contains(got, want) || !strings.Contains(got, `"spec":false,"display":"image"`) {
+		t.Errorf("in photos: %s", got)
+	}
+	if got := visitor.want(200, "GET", "/v1/store/products?q=sock", "").body; !strings.Contains(got, `"colorOption":{"label":"Viền","display":"color"},"colors":[{"name":"Đỏ"`) {
+		t.Errorf("photos and a color: %s", got)
+	}
+	got := visitor.want(200, "GET", "/v1/store/products", "").body
+	if !strings.Contains(got, `"label":"Màu","spec":false,"display":"color"`) || strings.Count(got, `{"name":"Tím","label":"Tím","hex":"#7d3fa8"`) != 2 {
+		t.Errorf("both kinds: %s", got)
 	}
 }
 

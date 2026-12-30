@@ -152,6 +152,17 @@
   scroll-padding-inline: 1rem;
 }
 
+/*
+ * Equal columns for the values of an option. Each has room for `--letters` letters (see `lettersOf`)
+ * and `--room` around them, and isn't narrower than `--least`.
+ */
+@utility text-columns {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(var(--least), var(--letters) * 1ch + var(--room))), 1fr)
+  );
+}
+
 /* A product's description, which the shop writes in the admin panel. */
 @utility prose {
   & > * + * {

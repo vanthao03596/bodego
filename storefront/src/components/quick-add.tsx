@@ -1,9 +1,9 @@
 import { isNotFound } from '@tanstack/react-router'
 import { Button } from '@ui-sdk/react/button'
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
-import type { ComponentProps, CSSProperties } from 'react'
+import type { ComponentProps } from 'react'
 
-import { withinSentence } from '../lib/format'
+import { lettersOf, withinSentence } from '../lib/format'
 import type { Card, Product } from '../lib/shop'
 import { canBuy, cardChoices, findVariant, photoOf } from '../lib/variants'
 import type { Choices } from '../lib/variants'
@@ -26,7 +26,7 @@ const tooSoon = 300
 /** What the strip at the foot of a card's photo is about. */
 type Strip =
   | { about: 'choice'; product: Product; choices: Choices; picked: Array<string> }
-  | { about: 'color'; color: string }
+  | { about: 'color'; option: string; color: string }
   | { about: 'added'; what: string }
   | { about: 'problem'; message: string }
 
@@ -81,7 +81,9 @@ export function useQuickAdd(card: Card, onPhoto: (id: string) => void) {
       if (!canBuy(product, choices)) {
         const label = card.colors.find(({ name }) => name === color)?.label
         setStrip(
-          label ? { about: 'color', color: label } : { about: 'problem', message: m.sold_out() },
+          label && card.colorOption
+            ? { about: 'color', option: card.colorOption.label, color: label }
+            : { about: 'problem', message: m.sold_out() },
         )
       } else if (choices.includes(undefined)) {
         ask({ about: 'choice', product, choices, picked: [] })
@@ -204,7 +206,9 @@ export function QuickAddStrip({ strip, onPick, onClose }: QuickAddStripProps) {
         <Values product={strip.product} choices={strip.choices} onPick={onPick} />
       )}
       {strip.about === 'color' && (
-        <p className="px-1.5 pb-2 text-sm text-ink/75">{m.card_other_color()}</p>
+        <p className="px-1.5 pb-2 text-sm text-ink/75">
+          {m.card_other_color({ option: withinSentence(strip.option) })}
+        </p>
       )}
       {strip.about === 'added' && (
         <button
@@ -242,16 +246,18 @@ function Values({
 }) {
   const index = choices.indexOf(undefined)
   const { values, display } = product.options[index]
-  const longest = Math.max(...values.map(({ label }) => label.length))
+  const photos = values.map(({ name }) =>
+    display === 'image' ? photoOf(product, choices.with(index, name)) : null,
+  )
+  const inPhotos = photos.some(Boolean)
   return (
     <div
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(2.1875rem,var(--longest)*0.55rem+0.75rem)),1fr))] gap-1"
-      style={{ '--longest': Math.min(longest, 12) } as CSSProperties}
+      className={`grid gap-1 text-[0.9375rem] ${inPhotos ? 'grid-cols-[repeat(auto-fill,minmax(max(2.75rem,22%),1fr))]' : 'text-columns [--least:2.1875rem] [--room:0.75rem]'}`}
+      style={lettersOf(values, 12)}
     >
-      {values.map(({ name, label }) => {
-        const now = choices.with(index, name)
-        const sold = !canBuy(product, now)
-        const photo = display === 'image' && photoOf(product, now)
+      {values.map(({ name, label }, at) => {
+        const sold = !canBuy(product, choices.with(index, name))
+        const photo = photos[at]
         return (
           <Button
             key={name}
@@ -259,7 +265,7 @@ function Values({
             title={label}
             disabled={sold}
             onClick={() => onPick(index, name)}
-            className="relative h-auto min-h-11 min-w-0 overflow-hidden rounded-sm border-0 bg-tile px-1 py-1 text-[0.9375rem] leading-tight font-medium whitespace-normal text-ink transition-[background-color,scale] duration-150 hover:bg-ink/15 active:scale-[0.97] data-disabled:bg-transparent data-disabled:text-ink/70 data-disabled:opacity-100 data-pending:bg-primary data-pending:text-primary-foreground motion-reduce:active:scale-100"
+            className={`relative h-auto min-h-11 min-w-0 overflow-hidden rounded-sm border-0 bg-tile px-1 py-1 leading-tight font-medium text-balance wrap-anywhere whitespace-normal text-ink transition-[background-color,scale] duration-150 hover:bg-ink/15 active:scale-[0.97] data-disabled:bg-transparent data-disabled:text-ink/70 data-disabled:opacity-100 data-pending:bg-primary data-pending:text-primary-foreground motion-reduce:active:scale-100 ${inPhotos ? 'text-xs' : 'text-[0.9375rem]'}`}
           >
             {photo ? (
               <span className="aspect-4/5 w-full">
@@ -268,7 +274,7 @@ function Values({
             ) : (
               label
             )}
-            {sold && <Strike className="inset-0" />}
+            {sold && <Strike edged={!!photo} className="inset-0" />}
           </Button>
         )
       })}

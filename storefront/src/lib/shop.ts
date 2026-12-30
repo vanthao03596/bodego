@@ -78,6 +78,8 @@ const card = z.object({
   imageId,
   nextImageId: imageId,
   imageAlt: z.string(),
+  /** What the colors are the values of. As photos, they can also be patterns or models. */
+  colorOption: z.object({ label: z.string(), display: z.enum(['color', 'image']) }).nullable(),
   colors: z.array(color),
   soldOut: z.boolean(),
 })
@@ -97,7 +99,7 @@ export const listingSchema = z.object({
       spec: z.boolean(),
       /** Choosing one of its values can leave products out. */
       useful: z.boolean(),
-      display: z.enum(['buttons', 'color', 'boolean']),
+      display: z.enum(['buttons', 'color', 'image', 'boolean']),
       values: z.array(swatch),
     }),
   ),
