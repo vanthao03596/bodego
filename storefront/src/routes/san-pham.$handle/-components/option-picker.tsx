@@ -35,7 +35,7 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
       {option.label}
       {chosen && option.display !== 'dropdown' && (
         <>
-          : <strong className="font-semibold">{chosen.label}</strong>
+          : <strong className="font-medium">{chosen.label}</strong>
         </>
       )}
     </p>
@@ -80,7 +80,7 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
         onValueChange={(value) => {
           if (value !== null) onPick(value)
         }}
-        className={`flex-row flex-wrap ${isColor ? '-ml-1.5 gap-1' : 'gap-2'}`}
+        className={`flex-row flex-wrap ${isColor ? '-ml-1 gap-1.5' : 'gap-2'}`}
       >
         {option.values.map((value) => {
           const sold = !available(value.name)
@@ -92,11 +92,11 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
                 value={value.name}
                 aria-label={name}
                 title={value.label}
-                className="relative size-11 rounded-full border-0 bg-transparent"
+                className="relative size-12 rounded-full border-0 bg-transparent"
               >
                 <Dot
                   color={value}
-                  className="size-8 outline-2 outline-offset-2 outline-transparent transition-[outline-color] in-data-checked:outline-ink"
+                  className="size-9 outline-2 outline-offset-3 outline-transparent transition-[outline-color] in-data-checked:outline-primary"
                 />
                 {value.hex === null && (
                   <span aria-hidden="true" className="absolute text-xs text-foreground">
@@ -114,10 +114,10 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
               aria-label={name}
               // Sold-out colors and photos can still be looked at. A size has nothing to show.
               disabled={sold && !isImage}
-              className={`relative overflow-hidden rounded-md border-gray-400 bg-background text-base font-semibold text-foreground transition-colors data-disabled:border-border data-disabled:text-gray-500 data-disabled:opacity-100 ${
+              className={`relative overflow-hidden rounded-md border-0 bg-tile text-base font-medium text-foreground transition-colors data-disabled:text-muted-foreground data-disabled:opacity-100 ${
                 isImage
-                  ? 'h-20 w-16 bg-tile data-checked:border-2 data-checked:border-ink'
-                  : 'h-control w-auto min-w-14 px-4 hover:border-ink data-checked:border-ink data-checked:bg-ink data-checked:text-white'
+                  ? 'h-20 w-16 outline-2 outline-offset-2 outline-transparent data-checked:outline-primary'
+                  : 'h-control w-auto max-w-40 min-w-14 flex-1 px-4 hover:bg-border data-checked:bg-primary data-checked:text-primary-foreground'
               }`}
             >
               {isImage ? (
@@ -144,6 +144,6 @@ export function OptionPicker({ product, choices, index, onPick }: OptionPickerPr
 const Strike = ({ className }: { className: string }) => (
   <span
     aria-hidden="true"
-    className={`absolute bg-[linear-gradient(to_top_right,transparent_calc(50%-1px),var(--color-gray-400)_calc(50%-1px),var(--color-gray-400)_calc(50%+1px),transparent_calc(50%+1px))] ${className}`}
+    className={`absolute bg-[linear-gradient(to_top_right,transparent_calc(50%-1px),var(--ui-input)_calc(50%-1px),var(--ui-input)_calc(50%+1px),transparent_calc(50%+1px))] ${className}`}
   />
 )

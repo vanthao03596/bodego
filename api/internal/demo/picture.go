@@ -46,7 +46,7 @@ func picture(title, paint string) ([]byte, error) {
 	if !ok {
 		fill = color.RGBA{96, 128, 160, 255}
 	}
-	back := color.RGBA{226, 230, 236, 255}
+	back := color.RGBA{228, 224, 215, 255}
 	outline := shapes[shape(title)]
 	// The share of a pixel inside the outline gives smooth edges. There are few, so the
 	// picture is a palette of them: much quicker to write than a color for every pixel.

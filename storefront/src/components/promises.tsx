@@ -14,7 +14,7 @@ export function Promises({ shop }: { shop: Shop }) {
   const ways = shop.paymentMethods
   const cash = ways.includes('cod')
   return (
-    <ul className="shell grid gap-x-8 gap-y-5 md:grid-cols-3">
+    <ul className="shell grid gap-x-10 gap-y-5 md:grid-cols-3">
       {way && (
         <Point
           icon={<TruckIcon width={24} height={24} />}
@@ -58,7 +58,7 @@ function Point({ icon, title, children }: { icon: ReactNode; title: string; chil
     <li className="flex gap-3.5">
       <span className="text-primary">{icon}</span>
       <div>
-        <p className="font-semibold">{title}</p>
+        <p className="font-medium">{title}</p>
         <p className="text-sm text-muted-foreground">{children}</p>
       </div>
     </li>

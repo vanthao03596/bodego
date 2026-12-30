@@ -47,7 +47,7 @@ export function TransferBox({ transfer, payBy }: { transfer: Transfer; payBy: st
           className="mt-2 size-2.5 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
         />
         <span>
-          <strong className="font-semibold">{m.transfer_waiting()}</strong>{' '}
+          <strong className="font-medium">{m.transfer_waiting()}</strong>{' '}
           {m.transfer_waiting_hint()}
           {payBy && (
             <span className="mt-1 block">
@@ -98,7 +98,7 @@ function Line({ name, value, copy }: { name: string; value: string; copy?: strin
   return (
     <div className="relative flex min-h-14 flex-col justify-center py-1.5">
       <dt className="text-sm text-muted-foreground">{name}</dt>
-      <dd className={`font-semibold break-words ${copy ? 'pr-13' : ''}`}>
+      <dd className={`font-medium break-words ${copy ? 'pr-13' : ''}`}>
         {value}
         {copy && (
           <button

@@ -22,7 +22,7 @@ export function SpecTable({ groups }: { groups: ReadonlyArray<SpecGroup> }) {
         {groups.map(({ name, specs }) => (
           <section key={name} hidden={!specs.some(shows)}>
             {(name || groups.length > 1) && (
-              <h3 className="mb-1 text-sm font-semibold">{name || m.other_specs()}</h3>
+              <h3 className="mb-1 text-sm font-medium">{name || m.other_specs()}</h3>
             )}
             <dl>
               {specs.map((spec, index) => (

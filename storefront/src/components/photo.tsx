@@ -16,7 +16,7 @@ export function Photo({ id, alt, first }: PhotoProps) {
       src={`/images/${id}`}
       alt={alt}
       width={600}
-      height={720}
+      height={750}
       loading={first ? 'eager' : 'lazy'}
       fetchPriority={first ? 'high' : 'auto'}
       decoding="async"

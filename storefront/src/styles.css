@@ -1,47 +1,56 @@
 @import '@fontsource/be-vietnam-pro/400.css';
-@import '@fontsource/be-vietnam-pro/600.css';
-@import '@fontsource/be-vietnam-pro/800.css';
+@import '@fontsource/be-vietnam-pro/500.css';
+@import '@fontsource/wix-madefor-display/500.css';
+@import '@fontsource/wix-madefor-display/600.css';
 @import '@ui-sdk/core/layer.css';
 @import 'tailwindcss' source('./');
 @import '@ui-sdk/core/web.css' layer(components);
 
 /*
- * The theme. To change how the shop looks, change this block and nothing else: ui-sdk's parts read
- * the `--ui-*` tokens, and the classes (`bg-tile`, `text-muted-foreground`...) come from it too.
+ * The theme: undyed linen and indigo. To change how the shop looks, change this block and nothing
+ * else: ui-sdk's parts read the `--ui-*` tokens, and the classes (`bg-tile`,
+ * `text-muted-foreground`...) come from it too.
  */
 :root {
   color-scheme: light;
 
-  /* The brand: buttons, links, what is chosen, focus rings. White text on it needs 4.5:1. */
-  --ui-primary: var(--color-blue-600);
+  /* The brand: buttons, links, what is chosen, focus rings, the footer. White text on it needs 4.5:1. */
+  --ui-primary: #2b3a63;
   --ui-primary-foreground: var(--color-white);
   /* A chosen card. */
-  --primary-subtle: color-mix(in oklab, var(--ui-primary) 6%, white);
-  /* The top of the home page. */
-  --hero: color-mix(in oklab, var(--ui-primary) 22%, white);
+  --primary-subtle: #dde1ea;
+  /* The top of the home page, beside its photos. */
+  --hero: #d8d3c7;
+  /* Behind the newest products, on top of the brand's color. `none` leaves it plain. */
+  --band-image: url('./assets/fabric.webp');
 
-  /* The bar at the top, chosen filters and sizes. */
-  --ink: var(--color-gray-900);
-  /* Behind photos and in boxes. */
-  --tile: #f1f4f8;
-  --sale: #b42318;
+  /* Text, and the chosen category. */
+  --ink: #1c2338;
+  /* Behind photos, in boxes, and what can be chosen. */
+  --tile: #e4e0d7;
+  --sale: #8f3d2c;
 
-  --ui-background: var(--color-white);
+  /* `theme-color` in `routes/__root.tsx` is the same as this. */
+  --ui-background: #f3f1ec;
   --ui-foreground: var(--ink);
-  --ui-muted: var(--color-gray-100);
-  --ui-muted-foreground: var(--color-gray-600);
-  --ui-border: var(--color-gray-200);
-  --ui-input: var(--color-gray-500);
+  --ui-muted: #e9e6de;
+  --ui-muted-foreground: #5b5f6e;
+  --ui-border: #d6d1c5;
+  --ui-input: #7f7b6e;
   --ui-ring: var(--ui-primary);
   --ui-ring-border: var(--ui-primary);
   --ui-destructive: var(--sale);
-  --ui-overlay: rgb(17 24 39 / 0.5);
+  --ui-overlay: rgb(28 35 56 / 0.5);
 
-  /* Corners of buttons, fields and photos. Use a unit, also for 0px. */
-  --ui-radius: 0.5rem;
+  /* Corners of photos, fields and boxes. Use a unit, also for 0px. */
+  --ui-radius: 0.875rem;
+  /* Corners of buttons. The same as above makes them match the fields. */
+  --button-radius: 999px;
   --ui-font-size: 1rem;
   --ui-line-height: 1.5;
   --ui-font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+  /* The shop's name and the titles. */
+  --font-heading: 'Wix Madefor Display', var(--ui-font-sans);
 
   /* Heights of buttons, fields and what is tapped. */
   --control-height: 3rem;
@@ -54,6 +63,7 @@
   --color-muted: var(--ui-muted);
   --color-muted-foreground: var(--ui-muted-foreground);
   --color-border: var(--ui-border);
+  --color-input: var(--ui-input);
   --color-primary: var(--ui-primary);
   --color-primary-foreground: var(--ui-primary-foreground);
   --color-primary-subtle: var(--primary-subtle);
@@ -61,10 +71,12 @@
   --color-ink: var(--ink);
   --color-tile: var(--tile);
   --color-sale: var(--sale);
+  --color-reduced: var(--reduced, var(--sale));
   --spacing-control: var(--control-height);
   --radius-md: var(--ui-radius);
   --radius-sm: calc(var(--ui-radius) * 2 / 3);
   --radius-lg: calc(var(--ui-radius) * 3 / 2);
+  --radius-button: var(--button-radius);
 }
 
 @layer base {
@@ -94,17 +106,38 @@
   h3 {
     text-wrap: balance;
   }
+  /* Titles of pages and of their big parts. Small ones are in the font of the text. */
+  h1,
+  .heading {
+    font-family: var(--font-heading);
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    /* The hook of "ỉ" reaches into the space after it. */
+    word-spacing: 0.06em;
+  }
 }
 
 /* The page's width and its margins, which keep clear of a phone's notch. */
 @utility shell {
   width: 100%;
-  max-width: 75rem;
+  max-width: 90rem;
   margin-inline: auto;
   padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
   @media (width >= 48rem) {
-    padding-inline: 1.5rem;
+    padding-inline: clamp(1.5rem, 3vw, 2.5rem);
   }
+}
+
+/* A part of the page in the brand's color. What is inside uses the same classes as elsewhere. */
+@utility on-brand {
+  --ui-foreground: var(--ui-primary-foreground);
+  --ui-muted-foreground: color-mix(in oklab, var(--ui-primary-foreground) 80%, var(--ui-primary));
+  --ui-border: color-mix(in oklab, var(--ui-primary-foreground) 25%, var(--ui-primary));
+  --ui-ring: var(--ui-primary-foreground);
+  --reduced: var(--ui-primary-foreground);
+  background-color: var(--ui-primary);
+  color: var(--ui-foreground);
 }
 
 /* A row that scrolls sideways to the edges of the screen, without a scrollbar. */
@@ -137,7 +170,7 @@
     text-decoration: underline;
   }
   & :is(h2, h3) {
-    font-weight: 600;
+    font-weight: 500;
   }
 }
 
@@ -165,7 +198,7 @@
   }
   [data-slot='field-label'] {
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 500;
   }
   [data-slot='field-error'] {
     font-size: 0.875rem;
@@ -182,7 +215,7 @@
     &[data-side='bottom'] {
       max-width: none;
       max-height: 90dvh;
-      border-radius: 1rem 1rem 0 0;
+      border-radius: calc(var(--ui-radius) * 3 / 2) calc(var(--ui-radius) * 3 / 2) 0 0;
     }
     &[data-side='right'] {
       width: 27.5rem;

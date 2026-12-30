@@ -36,7 +36,7 @@ export const Route = createRootRoute({
           content:
             'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content',
         },
-        { name: 'theme-color', content: '#ffffff' },
+        { name: 'theme-color', content: '#f3f1ec' },
         { title: site?.name },
         ...(site?.description
           ? [

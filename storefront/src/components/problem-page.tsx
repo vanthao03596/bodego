@@ -31,7 +31,7 @@ export function Message({
 }) {
   return (
     <main className="shell flex flex-col items-start gap-3 py-16">
-      <h1 className="text-2xl font-extrabold">{title}</h1>
+      <h1 className="text-3xl">{title}</h1>
       <p className="mb-3 text-muted-foreground">{text}</p>
       {children}
     </main>

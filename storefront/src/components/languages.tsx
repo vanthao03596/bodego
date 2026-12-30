@@ -53,7 +53,7 @@ export function LanguageLinks({ className = '' }: { className?: string }) {
           <li key={link.lang}>
             <a
               {...link}
-              className="flex min-h-11 items-center hover:underline aria-[current]:font-semibold"
+              className="flex min-h-11 items-center hover:underline aria-[current]:font-medium"
             >
               {link.children}
             </a>

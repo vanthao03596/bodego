@@ -28,7 +28,7 @@ export function CartDrawer() {
       <DrawerBackdrop />
       <DrawerContent initialFocus="content" className="outline-none">
         <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 md:px-6">
-          <DrawerTitle className="text-xl font-extrabold">
+          <DrawerTitle className="heading text-2xl">
             {m.cart_title()}
             {cart && cart.count > 0 && ` (${cart.count})`}
           </DrawerTitle>
@@ -91,7 +91,7 @@ function FreeShipping({ cart }: { cart: Cart }) {
   const left = untilFree(cart, cart.freeFrom)
   return (
     <div className="rounded-md bg-primary-subtle p-3 text-sm">
-      <p className="font-semibold">
+      <p className="font-medium">
         {left > 0 ? m.cart_until_free({ amount: formatMoney(left) }) : m.cart_is_free()}
       </p>
       <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/10">
@@ -127,7 +127,7 @@ function Line({ line }: { line: CartLine }) {
         onClick={() => setOpen(false)}
         tabIndex={-1}
         aria-hidden="true"
-        className="aspect-[5/6] overflow-hidden rounded-md bg-tile"
+        className="aspect-4/5 overflow-hidden rounded-md bg-tile"
       >
         <Photo id={line.imageId} alt="" />
       </Link>
@@ -139,7 +139,7 @@ function Line({ line }: { line: CartLine }) {
               params={{ handle: line.handle }}
               search={{ v: line.variantId }}
               onClick={() => setOpen(false)}
-              className="font-semibold break-words hover:underline"
+              className="font-medium break-words hover:underline"
             >
               {line.title}
             </Link>
@@ -148,7 +148,7 @@ function Line({ line }: { line: CartLine }) {
             )}
           </div>
           <div className={`shrink-0 text-right ${worksOut}`} data-busy={busy || undefined}>
-            <p className="font-semibold">
+            <p className="font-medium">
               {formatMoney(line.unitPrice * line.quantity - line.discount)}
             </p>
             {line.discount > 0 && (
@@ -162,7 +162,7 @@ function Line({ line }: { line: CartLine }) {
           <div
             role="group"
             aria-label={m.cart_quantity_of({ title: line.title })}
-            className="flex items-center rounded-md border border-gray-400"
+            className="flex items-center rounded-button border border-input"
           >
             <button
               type="button"
@@ -173,7 +173,7 @@ function Line({ line }: { line: CartLine }) {
             >
               <MinusIcon width={18} height={18} />
             </button>
-            <span aria-live="polite" className="min-w-8 text-center font-semibold tabular-nums">
+            <span aria-live="polite" className="min-w-8 text-center font-medium tabular-nums">
               {quantity}
             </span>
             <button
@@ -211,7 +211,7 @@ function Line({ line }: { line: CartLine }) {
 export const worksOut = 'transition-opacity data-busy:opacity-60'
 
 const stepLook =
-  'inline-flex size-11 items-center justify-center rounded-md transition-colors hover:bg-muted active:bg-border disabled:text-gray-400 disabled:hover:bg-transparent'
+  'inline-flex size-11 items-center justify-center rounded-button transition-colors hover:bg-foreground/8 active:bg-foreground/15 disabled:text-input disabled:hover:bg-transparent'
 
 export function Totals({ cart, label }: { cart: Cart; label: string }) {
   const { formatMoney, formatFee } = useMoney()
@@ -251,7 +251,7 @@ export function TaxIncluded({ of }: { of: Pick<Cart, 'taxTotal' | 'taxIncluded'>
 
 export function Row({ name, value, strong }: { name: string; value: string; strong?: boolean }) {
   return (
-    <div className={`flex justify-between gap-3 ${strong ? 'pt-1 text-lg font-semibold' : ''}`}>
+    <div className={`flex justify-between gap-3 ${strong ? 'pt-1 text-lg font-medium' : ''}`}>
       <dt>{name}</dt>
       <dd className="shrink-0 tabular-nums">{value}</dd>
     </div>

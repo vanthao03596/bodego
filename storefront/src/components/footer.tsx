@@ -8,10 +8,10 @@ import { LanguageLinks } from './languages'
 export function Footer({ site }: { site: Site }) {
   const item = 'flex min-h-11 items-center hover:underline'
   return (
-    <footer className="mt-auto bg-tile pt-6 pb-[calc(2rem+env(safe-area-inset-bottom,0px))]">
+    <footer className="mt-auto on-brand pt-8 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:pt-10">
       <div className="shell flex flex-wrap justify-between gap-x-12 gap-y-4">
         <div className="flex max-w-xs flex-col gap-2 text-sm text-muted-foreground">
-          <p className="text-lg font-extrabold text-foreground">{site.name}</p>
+          <p className="heading text-[1.75rem] text-foreground md:text-[2rem]">{site.name}</p>
           {site.business && <p>{site.business}</p>}
           {site.taxCode && (
             <p>

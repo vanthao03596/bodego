@@ -96,8 +96,19 @@ language and goes into addresses and requests, and `label` is the one to show.
 
 ## Theme
 
-The block at the top of `src/styles.css` has the colors, corners, font and height of the controls.
-Change it there and nowhere else. The logo is the shop's name, in `components/header.tsx`.
+The block at the top of `src/styles.css` has the colors, corners, fonts and height of the controls.
+Change it there, and nowhere else but `theme-color` in `src/routes/__root.tsx`, which is the color of
+the page. The logo is the shop's name, in `components/header.tsx`.
+
+- Linen (`--ui-background`), a darker tile behind photos, and one brand color, indigo. The brand color
+  is for the bar at the top, buttons, what is chosen, the newest products and the footer.
+- A part of the page in the brand's color gets `on-brand`. What is inside keeps its usual classes:
+  `on-brand` turns their colors around.
+- Titles of pages and of their big parts are `h1` or have the class `heading`, which is in Wix Madefor
+  Display. Everything else is in Be Vietnam Pro. Another font needs Vietnamese letters: import its
+  weights at the top of the file.
+- Photos are 4:5, so upload them like that. The home page's categories show the upper part of one.
+- `src/assets/fabric.webp` is behind the newest products. `--band-image: none` takes it away.
 
 ## Before it opens
 

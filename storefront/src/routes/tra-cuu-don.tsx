@@ -74,7 +74,7 @@ function LookupPage() {
 
   return (
     <main className="shell flex max-w-2xl flex-col gap-7 pt-7 pb-12 md:pt-12">
-      <h1 className="text-3xl font-extrabold">{m.track_order()}</h1>
+      <h1 className="text-3xl">{m.track_order()}</h1>
       <form
         noValidate
         className="flex flex-col gap-3.5"
@@ -110,7 +110,7 @@ function LookupPage() {
         </Button>
         {/* Lets Enter send the form: the button above keeps itself busy. */}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
-        <p role="alert" className="font-semibold text-sale empty:hidden">
+        <p role="alert" className="font-medium text-sale empty:hidden">
           {problem}
         </p>
       </form>
@@ -126,7 +126,7 @@ function Found({ order, ask }: ComponentProps<typeof OrderReturns>) {
   return (
     <section className="flex flex-col gap-6 border-t border-border pt-7" aria-live="polite">
       <div>
-        <h2 className="text-xl font-extrabold">{orderStateText(order)}</h2>
+        <h2 className="heading text-2xl">{orderStateText(order)}</h2>
         {when && (state === 'inTransit' || state === 'preparing') && (
           <p className="text-muted-foreground">{m.arrives({ when })}</p>
         )}

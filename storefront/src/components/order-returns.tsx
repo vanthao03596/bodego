@@ -39,7 +39,7 @@ export function OrderReturns({ order, ask }: OrderReturnsProps) {
   }
   return (
     <section className="flex flex-col gap-4">
-      <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
+      <h2 ref={heading} tabIndex={-1} className="text-lg font-medium outline-none">
         {m.returns_title()}
       </h2>
       {returns.length > 0 && (
@@ -108,7 +108,7 @@ function Asked({ record }: { record: OrderReturn }) {
   const { name, at, items, exchange, shippingFee, status } = record
   return (
     <li className="rounded-md border border-border p-4 text-sm">
-      <p className="text-base font-semibold">
+      <p className="text-base font-medium">
         {exchange.length > 0 ? m.returns_exchange_name({ name }) : m.returns_return_name({ name })}
       </p>
       <p className="text-muted-foreground">{formatMoment(at)}</p>
@@ -189,7 +189,7 @@ function RequestForm({
           />
         )
       })}
-      <p role="alert" className="font-semibold text-sale empty:hidden">
+      <p role="alert" className="font-medium text-sale empty:hidden">
         {problem}
       </p>
       <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -222,11 +222,11 @@ function Item({ item, choice, only, problems, onChange }: ItemProps) {
   const { title, variantTitle, imageId, quantity } = item
   const about = (
     <>
-      <span className="block aspect-[5/6] w-14 shrink-0 overflow-hidden rounded-sm bg-tile">
+      <span className="block aspect-4/5 w-14 shrink-0 overflow-hidden rounded-sm bg-tile">
         <Photo id={imageId} alt="" />
       </span>
       <span className="min-w-0 text-sm">
-        <span className="block font-semibold break-words">{title}</span>
+        <span className="block font-medium break-words">{title}</span>
         <span className="block text-muted-foreground">{variantTitle}</span>
       </span>
     </>
