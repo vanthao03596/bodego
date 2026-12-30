@@ -5,7 +5,6 @@ import { http } from '../../lib/api/http'
 import { pageSchema } from '../../lib/api/types'
 import { fetchAll } from '../../lib/crud/fetch-all'
 import { createResource } from '../../lib/crud/resource'
-import { resizeImage } from '../../lib/resize-image'
 import { productRowSchema, productSchema, variantRowSchema } from './model'
 import type { Product, ProductInput, ProductRow, ProductStatus } from './model'
 
@@ -112,12 +111,6 @@ export const importProducts = () =>
     onSuccess: (_result, _sheet, _onMutateResult, { client }) =>
       productsResource.invalidate(client),
   })
-
-/** Stores an image, made smaller first. One that nothing saved uses is deleted after a day. */
-export async function uploadImage(file: File, path = '/images') {
-  const body = await resizeImage(file)
-  return http.post(path, z.object({ id: z.string() }), { body })
-}
 
 const variantPageSchema = pageSchema(variantRowSchema)
 

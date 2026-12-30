@@ -3659,5 +3659,421 @@
   "website_preview_hint": "Customers don't see it until you save. The categories here are examples.",
   "noun_website_settings": [
     { "declarations": ["input count"], "match": { "count=*": "website design" } }
-  ]
+  ],
+
+  "media_library": "Media library",
+  "media_all": "All images",
+  "media_loose": "Not in a folder",
+  "media_unused": "Not used anywhere",
+  "media_unnamed": "Unnamed image",
+  "media_images": "Images",
+  "media_details": "Details",
+  "media_path": "Path",
+  "media_upload": "Upload images",
+  "media_look": "Layout",
+  "media_large_images": "Large images",
+  "media_small_images": "Small images",
+  "media_as_list": "List",
+  "media_newest": "Newest",
+  "media_oldest": "Oldest",
+  "media_by_name": "Name A-Z",
+  "media_largest": "Largest file",
+  "media_sort_by": "Sort: {sort}",
+  "media_search_by_name": "Search by name",
+  "media_search_in": "Search in {name}",
+  "media_selected": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} image selected",
+        "countPlural=other": "{count} images selected"
+      }
+    }
+  ],
+  "media_none_selected": "No images selected",
+  "media_chosen_images": "Selected images",
+  "media_choose_all": "Select all",
+  "media_choose_first": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Select the first {count} image",
+        "countPlural=other": "Select the first {count} images"
+      }
+    }
+  ],
+  "media_choose_up_to": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "You can select up to {count} image at a time.",
+        "countPlural=other": "You can select up to {count} images at a time."
+      }
+    }
+  ],
+  "media_count_and_size": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} image, {size}",
+        "countPlural=other": "{count} images, {size}"
+      }
+    }
+  ],
+  "media_of_them_in_use": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} image is in use",
+        "countPlural=other": "{count} images are in use"
+      }
+    }
+  ],
+  "media_unused_about": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} image, {size}, isn't in any product or on the website.",
+        "countPlural=other": "{count} images, {size}, aren't in any product or on the website."
+      }
+    }
+  ],
+  "media_unused_found": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} match isn't in any product or on the website.",
+        "countPlural=other": "{count} matches aren't in any product or on the website."
+      }
+    }
+  ],
+  "media_in_use": "In use",
+  "media_not_in_use": "Not used",
+  "media_nothing_found": "No images match",
+  "media_all_in_use": "Every image is in use",
+  "media_all_in_folders": "Every image is in a folder",
+  "media_no_images": "No images yet",
+  "media_only_folders": "The images are in the folders above",
+  "media_empty_folder": "This folder is empty",
+  "media_how_to_upload": "Drag images here, paste them with Ctrl+V, or press Upload images.",
+  "media_how_to_upload_touch": "Use the upload button above to add images.",
+  "media_drop_here": "Drop to upload to the library",
+  "media_drop_into": "Drop to upload to “{name}”",
+  "media_not_images": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} file isn't an image and was skipped.",
+        "countPlural=other": "{count} files aren't images and were skipped."
+      }
+    }
+  ],
+  "media_choose_to_see": "Select an image to see its details",
+  "media_tip_rectangle": "Draw a rectangle around images to select them, or hold Shift and click the last one.",
+  "media_tip_drag": "Drag images to a folder on the left.",
+  "media_tip_menu": "Press ⋯ on an image, or right-click it, to crop, replace, rename or delete it.",
+  "media_tip_upload": "Drag images in from your computer, or paste them with Ctrl+V.",
+  "media_folder": "Folder",
+  "media_folders": "Folders",
+  "media_folder_name": "Folder name",
+  "media_new_folder": "New folder",
+  "media_create_folder": "Create folder",
+  "media_add_folder_inside": "New folder inside",
+  "media_rename": "Rename",
+  "media_rename_folder": "Rename folder",
+  "media_rename_image": "Rename image",
+  "media_move_folder": "Move to another folder…",
+  "media_move_folder_name": "Move the folder “{name}”",
+  "media_top_level": "Top level, not inside a folder",
+  "media_delete_folder": "Delete folder",
+  "media_delete_folder_name": "Delete the folder “{name}”?",
+  "media_delete_folder_keeps": "The images and folders inside aren't deleted. They move up one level.",
+  "media_in_no_folder": "None",
+  "media_into_no_folder": "Not in a folder",
+  "media_move_images": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Move {count} image to a folder",
+        "countPlural=other": "Move {count} images to a folder"
+      }
+    }
+  ],
+  "media_move_here": "Move",
+  "media_move_menu": "Move to a folder…",
+  "media_move_to_folder": "Move",
+  "media_moved": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Moved {count} image.",
+        "countPlural=other": "Moved {count} images."
+      }
+    }
+  ],
+  "media_name": "Image name",
+  "media_dimensions": "Dimensions",
+  "media_file_size": "File size",
+  "media_uploaded": "Uploaded",
+  "media_used_in": "Used in",
+  "media_used_nowhere": "Not used anywhere.",
+  "media_take_out_first": "Take it out of these places before you delete it.",
+  "media_more_places": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "and {count} more place",
+        "countPlural=other": "and {count} more places"
+      }
+    }
+  ],
+  "media_logo_of_website": "Logo of the website",
+  "media_banner_of_website": "Banner “{title}”",
+  "media_banner_without_title": "Untitled banner",
+  "media_view_large": "View large",
+  "media_previous": "Previous image",
+  "media_next": "Next image",
+  "media_link": "Link",
+  "media_copy_link": "Copy link",
+  "media_link_copied": "Link copied.",
+  "media_browser_wont_copy": "The browser didn't allow copying.",
+  "media_download": "Download",
+  "media_downloading": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Putting {count} image into one file",
+        "countPlural=other": "Putting {count} images into one file"
+      }
+    }
+  ],
+  "media_progress": "{done} / {total}",
+  "media_zip_name": "images",
+  "media_zip_too_large": "These images are over 1 GB. Select fewer of them.",
+  "media_delete_image": "Delete image",
+  "media_delete_name": "Delete “{name}”?",
+  "media_delete_images": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Delete {count} image?",
+        "countPlural=other": "Delete {count} images?"
+      }
+    }
+  ],
+  "media_delete_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Delete {count} image",
+        "countPlural=other": "Delete {count} images"
+      }
+    }
+  ],
+  "media_delete_cant_be_undone": "This can't be undone. It isn't used anywhere, but links you shared will stop working.",
+  "media_delete_keeps_used": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "This can't be undone. {count} image that a product or the website uses will stay.",
+        "countPlural=other": "This can't be undone. {count} images that a product or the website uses will stay."
+      }
+    }
+  ],
+  "media_deleted": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Deleted {count} image.",
+        "countPlural=other": "Deleted {count} images."
+      }
+    }
+  ],
+  "media_not_deleted": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} image wasn't deleted. Someone just started using it, or had deleted it already.",
+        "countPlural=other": "{count} images weren't deleted. Someone just started using them, or had deleted them already."
+      }
+    }
+  ],
+  "media_folder_is_gone": "This folder was just deleted.",
+  "media_couldnt_open": "Couldn't open this image. Try again later.",
+  "media_image_is_gone": "This image was just deleted.",
+  "media_image_is_in_use": "This image is in use",
+  "media_images_are_in_use": "These images are in use",
+  "media_take_out_of": "Take it out of these places before you delete it:",
+  "media_take_out_before": "Take them out of the products or the website before you delete them. Select one to see where it's used.",
+  "media_crop_and_turn": "Crop",
+  "media_crop_menu": "Crop, rotate, flip…",
+  "media_crop_title": "Crop and rotate",
+  "media_crop_area": "Area to keep",
+  "media_ratio": "Aspect ratio",
+  "media_ratio_free": "Free",
+  "media_ratio_square": "Square",
+  "media_ratio_banner": "Banner",
+  "media_turn": "Rotate",
+  "media_flip": "Flip",
+  "media_save_as_new": "Save as new image",
+  "media_saved_as_new": "Saved as a new image.",
+  "media_cropped_name": "{name} (cropped)",
+  "media_replace_original": "Replace original",
+  "media_replacing_changes": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The image is used in {count} place. “Replace original” changes it there.",
+        "countPlural=other": "The image is used in {count} places. “Replace original” changes it in all of them."
+      }
+    }
+  ],
+  "media_replace": "Replace",
+  "media_replace_menu": "Replace with another…",
+  "media_replace_name": "Replace “{name}”",
+  "media_replaced": "Image replaced.",
+  "media_replace_keeps": "The name and folder stay the same. Old links open the new image.",
+  "media_replace_shows_in": "The name and folder stay the same. Old links open the new image. It shows right away in:",
+  "media_image_now": "Current image",
+  "media_new_image": "New image",
+  "media_choose_image": "Choose image",
+  "media_choose_another": "Choose another",
+  "media_choose_drop_or_paste": "Choose, drop or paste",
+  "media_other_shape": "The two images have different shapes, so fixed frames may crop the new one differently.",
+  "media_uploads": "Uploads",
+  "media_uploading": "Uploading images: {done} / {total}",
+  "media_uploads_done": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Uploaded {count} image",
+        "countPlural=other": "Uploaded {count} images"
+      }
+    }
+  ],
+  "media_uploads_failed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} image didn't upload",
+        "countPlural=other": "{count} images didn't upload"
+      }
+    }
+  ],
+  "media_all_there_already": "Already in the library",
+  "media_there_already": "Already in the library: {name}",
+  "media_more_failed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "and {count} more that didn't upload",
+        "countPlural=other": "and {count} more that didn't upload"
+      }
+    }
+  ],
+  "media_more_there_already": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "and {count} more that was there already",
+        "countPlural=other": "and {count} more that were there already"
+      }
+    }
+  ],
+  "media_stop": "Stop",
+  "media_show": "View",
+  "media_show_name": "View {name}",
+  "media_storage": "Image storage",
+  "media_store_database": "Database",
+  "media_store_local": "Server disk",
+  "media_store_s3": "S3",
+  "media_store_database_about": "Images are kept with orders and products, so one backup covers everything. From a few thousand images on, a disk or S3 keeps the database smaller.",
+  "media_store_local_about": "Images are in a folder on the server that runs the shop. Remember to back it up.",
+  "media_store_s3_about": "Images are on Amazon S3 or a compatible service. Good for many images or several servers.",
+  "media_storage_change": "Whoever runs the server chooses this in its configuration. After a change, existing images move by themselves and links stay the same.",
+  "media_storage_moving": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Moving {count} image here. It still shows in the meantime.",
+        "countPlural=other": "Moving {count} images here. They still show in the meantime."
+      }
+    }
+  ],
+  "media_storage_stuck": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} image is still in the old place, which the server has no settings for anymore. Add them back so that it can move.",
+        "countPlural=other": "{count} images are still in the old place, which the server has no settings for anymore. Add them back so that they can move."
+      }
+    }
+  ],
+  "media_storage_broken": "The server can't write here, so uploads don't work. Tell whoever runs the server.",
+  "media_storage_broken_short": "Can't write to the image storage",
+  "media_storage_check": "Check again",
+  "media_from_library": "Choose from library",
+  "media_choose_for_product": "Choose images for the product",
+  "media_use_image": "Use this image",
+  "media_add_images": "Add selected images",
+  "media_room_for": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Room for only {count} more image.",
+        "countPlural=other": "Room for only {count} more images."
+      }
+    }
+  ],
+  "media_some_there_already": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} image is in the product already and wasn't added again.",
+        "countPlural=other": "{count} images are in the product already and weren't added again."
+      }
+    }
+  ],
+  "noun_image": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "image", "countPlural=other": "images" }
+    }
+  ],
+  "noun_image_folder": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "image folder", "countPlural=other": "image folders" }
+    }
+  ],
+  "activity_image_file": "Image file",
+  "activity_folder_above": "Folder above"
 }

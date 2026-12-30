@@ -149,7 +149,7 @@ func hideCosts(ctx context.Context, p *Product) {
 }
 
 // Register adds the product and collection routes.
-func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) {
+func Register(api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) {
 	// Prices, titles, specs and attributes decide which collections a product is in.
 	refresh := func(ctx context.Context, tx pgx.Tx, products ...int64) error {
 		_, err := jobs.InsertTx(ctx, tx, RebuildArgs{ProductIDs: products}, nil)
@@ -162,7 +162,6 @@ func Register(mux *http.ServeMux, api huma.API, pool *pgxpool.Pool, jobs *river.
 	registerSpecs(api, pool, refresh)
 	registerTranslations(api, pool)
 	registerPriceLists(api, pool)
-	registerImages(mux, api, pool, jobs)
 
 	type listInput struct {
 		rest.ListQuery

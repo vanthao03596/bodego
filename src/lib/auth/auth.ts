@@ -4,6 +4,7 @@ import { ApiError } from '../api/errors'
 import { http } from '../api/http'
 import type { Permission } from './permissions'
 import { SESSION_KEY, allows, session, sessionUserSchema } from './session'
+import type { Needs } from './session'
 import { m, readIn, startIn } from '../text'
 import type { Language } from '../text'
 
@@ -82,6 +83,6 @@ export function usePermissions() {
   return (permission: Permission) => allows(user, permission)
 }
 
-export function useCan(needs: Permission | 'admin') {
+export function useCan(needs: Needs) {
   return allows(useSessionUser(), needs)
 }

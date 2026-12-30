@@ -22,9 +22,16 @@ export const sessionUserSchema = z.object({
 })
 export type SessionUser = z.infer<typeof sessionUserSchema>
 
-/** 'admin' is for managing staff and roles, which no permission gives. */
-export const allows = (user: SessionUser | null, needs: Permission | 'admin') =>
-  user !== null && (needs === 'admin' ? user.admin : user.permissions.includes(needs))
+/**
+ * 'admin' is for managing staff and roles, which no permission gives. Of several permissions, any one
+ * is enough.
+ */
+export type Needs = Permission | 'admin' | ReadonlyArray<Permission>
+export const allows = (user: SessionUser | null, needs: Needs) =>
+  user !== null &&
+  (needs === 'admin'
+    ? user.admin
+    : [needs].flat().some((permission) => user.permissions.includes(permission)))
 
 /** Holds the id of the signed-in user, only to tell other tabs that it changed. */
 export const SESSION_KEY = `${storagePrefix}.user`

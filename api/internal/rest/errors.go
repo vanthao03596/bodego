@@ -42,6 +42,7 @@ var taken = map[string]struct {
 	"staff_role_name_key":              {"name", msg.RoleNameTaken()},
 	"supplier_name_key":                {"name", msg.SupplierNameTaken()},
 	"users_email_key":                  {"email", msg.StaffEmailTaken()},
+	"image_folder_name_key":            {"name", msg.FolderNameTaken()},
 }
 
 // inUse explains the foreign keys that stop a delete.
@@ -69,6 +70,8 @@ var inUse = map[string]*text.Message{
 	"website_setting_logo_image_id_fkey":    msg.ImageIsGone(),
 	"website_banner_image_id_fkey":          msg.ImageIsGone(),
 	"website_banner_phone_image_id_fkey":    msg.ImageIsGone(),
+	"image_folder_id_fkey":                  msg.FolderIsGone(),
+	"image_folder_parent_id_fkey":           msg.FolderIsGone(),
 }
 
 type explanation struct {

@@ -1,21 +1,13 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
-	"image"
-	"image/png"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 	"uuid"
-
-	"github.com/riverqueue/river"
-	"github.com/vanthao03596/bodego/api/internal/catalog"
 )
 
 func TestSearchIgnoresAccents(t *testing.T) {
@@ -68,13 +60,10 @@ func (b *browser) upload(picture string) string {
 func TestProductDescriptionAndImages(t *testing.T) {
 	b, p, _ := openShop(t)
 	path := fmt.Sprintf("/v1/products/%d", p.ID)
-	var picture bytes.Buffer
-	if err := png.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
-		t.Fatal(err)
-	}
-	front, back, unused := b.upload(picture.String()), b.upload(picture.String()), b.upload(picture.String())
+	picture := pictureOf(t, 2, 1)
+	front, back := b.upload(pictureOf(t, 1, 1)), b.upload(picture)
 	b.want(415, "POST", "/v1/images", "<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>", "Content-Type", "image/png")
-	b.want(413, "POST", "/v1/images", picture.String()+strings.Repeat("x", 5<<20), "Content-Type", "image/png")
+	b.want(413, "POST", "/v1/images", picture+strings.Repeat("x", 5<<20), "Content-Type", "image/png")
 
 	var saved struct {
 		Description string
@@ -100,103 +89,17 @@ func TestProductDescriptionAndImages(t *testing.T) {
 	// Customers see images without logging in.
 	visitor := b.app.browser(t)
 	got := visitor.want(200, "GET", "/images/"+back, "")
-	if got.body != picture.String() || got.header.Get("Content-Type") != "image/png" || !strings.Contains(got.header.Get("Cache-Control"), "immutable") {
+	if got.body != picture || got.header.Get("Content-Type") != "image/png" || !strings.Contains(got.header.Get("Cache-Control"), "immutable") {
 		t.Errorf("image: %v", got.header)
 	}
 	visitor.want(404, "GET", "/images/nope", "")
-
-	// The cleanup leaves images in use, and new ones, alone.
-	clean := func() {
-		if err := catalog.NewImageCleanupWorker(b.app.pool).Work(t.Context(), &river.Job[catalog.ImageCleanupArgs]{}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	clean()
-	visitor.want(200, "GET", "/images/"+unused, "")
-	b.app.exec(t, `UPDATE image SET created_at = now() - interval '2 days'`)
-	clean()
-	visitor.want(404, "GET", "/images/"+unused, "")
-	visitor.want(200, "GET", "/images/"+front, "")
 	b.want(204, "DELETE", path, "")
-}
-
-func TestImageThumbs(t *testing.T) {
-	b, _, _ := openShop(t)
-	count := func(sql string) int { return get[int](t, b.app, sql) }
-	var photo bytes.Buffer
-	img := image.NewGray(image.Rect(0, 0, 600, 400))
-	for i := range img.Pix {
-		img.Pix[i] = uint8(i * i / 7)
-	}
-	if err := png.Encode(&photo, img); err != nil {
-		t.Fatal(err)
-	}
-	good, broken := b.upload(photo.String()), b.upload(photo.String()[:photo.Len()/2])
-
-	// Until the job has run, the image itself stands in. Asking for the small one
-	// makes nothing: anyone can do that.
-	visitor := b.app.browser(t)
-	small := "/images/" + good + "?size=thumb"
-	if full := visitor.want(200, "GET", small, ""); full.body != photo.String() || full.header.Get("Cache-Control") != "public, max-age=60" {
-		t.Errorf("before the job: %d bytes, %v", len(full.body), full.header)
-	}
-	if left := count(`SELECT count(*) FROM image WHERE thumb IS NULL`); left != 2 {
-		t.Errorf("%d images without a thumbnail, want 2", left)
-	}
-	if queued := count(`SELECT count(*) FROM river_job WHERE kind = 'image_thumbs' AND queue = 'thumbs'`); queued != 2 {
-		t.Errorf("%d jobs, want one for each upload", queued)
-	}
-
-	// Jobs of two servers don't get in each other's way.
-	var wg sync.WaitGroup
-	for range 2 {
-		wg.Go(func() {
-			if err := catalog.NewThumbsWorker(b.app.pool).Work(t.Context(), &river.Job[catalog.ThumbsArgs]{}); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	wg.Wait()
-	got := visitor.want(200, "GET", small, "")
-	size, format, err := image.DecodeConfig(strings.NewReader(got.body))
-	if err != nil || format != "jpeg" || size.Width != 120 || size.Height != 120 {
-		t.Errorf("thumbnail: %v %s %v", size, format, err)
-	}
-	if got.header.Get("Content-Type") != "image/jpeg" || !strings.Contains(got.header.Get("Cache-Control"), "immutable") {
-		t.Errorf("thumbnail: %v", got.header)
-	}
-
-	// The image itself stays as it is, and stands in for what can't be read.
-	if full := visitor.want(200, "GET", "/images/"+good, ""); full.body != photo.String() {
-		t.Error("the image changed")
-	}
-	if full := visitor.want(200, "GET", "/images/"+broken+"?size=thumb", ""); full.body != photo.String()[:photo.Len()/2] || full.header.Get("Content-Type") != "image/png" {
-		t.Errorf("broken image: %d bytes, %v", len(full.body), full.header)
-	}
-	if left := count(`SELECT count(*) FROM image WHERE thumb IS NULL`); left != 0 {
-		t.Errorf("%d images are tried again", left)
-	}
-	visitor.want(404, "GET", "/images/6f1a0f9e-6b3f-4b7e-9d53-0d3b1f0f3c11?size=thumb", "")
-	visitor.want(404, "GET", "/images/nope?size=thumb", "")
-
-	// The real queue does it too, shortly after the upload.
-	b.app.startJobs(t)
-	b.upload(photo.String())
-	for start := time.Now(); count(`SELECT count(*) FROM image WHERE length(thumb) > 0`) != 2; time.Sleep(50 * time.Millisecond) {
-		if time.Since(start) > 20*time.Second {
-			t.Fatal("the queue made no thumbnail")
-		}
-	}
 }
 
 func TestVariantImages(t *testing.T) {
 	b, p, _ := openShop(t)
 	path := fmt.Sprintf("/v1/products/%d", p.ID)
-	var picture bytes.Buffer
-	if err := png.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
-		t.Fatal(err)
-	}
-	front, large, back, other := b.upload(picture.String()), b.upload(picture.String()), b.upload(picture.String()), b.upload(picture.String())
+	front, large, back, other := b.upload(pictureOf(t, 1, 1)), b.upload(pictureOf(t, 1, 2)), b.upload(pictureOf(t, 1, 3)), b.upload(pictureOf(t, 1, 4))
 	type detail struct{ Variants []struct{ ImageIDs []string } }
 	images := func(d detail) string {
 		if len(d.Variants) != 2 || len(d.Variants[0].ImageIDs) != 0 {

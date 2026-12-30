@@ -51,6 +51,8 @@ const subjects = {
   categories: m.noun_category,
   specs: m.noun_spec,
   colors: m.noun_color,
+  images: m.noun_image,
+  'image-folders': m.noun_image_folder,
   translations: m.noun_translation,
   channels: m.noun_sales_channel,
   'customer-groups': m.noun_customer_group,
@@ -158,6 +160,8 @@ const fieldLabels: Record<string, string> = {
   // Returns have one of this name too.
   'payment-settings.online': m.online_payment(),
   title: m.name(),
+  'images.file': m.activity_image_file(),
+  'image-folders.parentId': m.activity_folder_above(),
   name: m.name(),
   translatedTitle: m.translated_name(),
   translatedDescription: m.activity_translated_description(),

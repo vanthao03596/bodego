@@ -2,7 +2,7 @@ import { FileInput, FileInputDropzone, FileInputTrigger } from '@ui-sdk/react/fi
 import type { ReactNode } from 'react'
 
 import { Button } from '../../../../components/button'
-import { AlertIcon, CloseIcon, PlusIcon } from '../../../../components/icons'
+import { AlertIcon, CloseIcon, ImagesIcon, PlusIcon } from '../../../../components/icons'
 import { toast } from '../../../../components/toaster'
 import { Spinner } from '../../../../components/ui'
 import { cn } from '../../../../lib/utils'
@@ -62,19 +62,34 @@ export function ImageDropzone({
 export const aroundImages =
   '-m-2 block border-transparent p-2 text-start text-foreground data-dragging:border-input'
 
+const tileLook =
+  'aspect-square h-auto w-full flex-col border-dashed px-1 text-center whitespace-normal'
+
 /** Opens the file picker. A tile the size of the images beside it, or a button. */
 export function AddImage({ tile = false, children }: { tile?: boolean; children: ReactNode }) {
   return (
-    <FileInputTrigger
-      className={
-        tile
-          ? 'aspect-square h-auto w-full flex-col border-dashed px-1 text-center whitespace-normal'
-          : 'mt-0! bg-surface'
-      }
-    >
+    <FileInputTrigger className={tile ? tileLook : 'mt-0! bg-surface'}>
       <PlusIcon />
       {children}
     </FileInputTrigger>
+  )
+}
+
+/** Opens the media library, in the same two looks. */
+export function FromLibrary({
+  tile = false,
+  disabled,
+  onClick,
+}: {
+  tile?: boolean
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <Button disabled={disabled} onClick={onClick} className={tile ? tileLook : 'bg-surface'}>
+      <ImagesIcon />
+      {m.media_from_library()}
+    </Button>
   )
 }
 

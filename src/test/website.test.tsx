@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { WebsiteSettings } from '../features/website/model'
 import { button, choose, fakeApi, openApp, page, staff } from './app'
+import { stored } from './media'
 
 // jsdom can't decode or draw images.
 vi.mock('../lib/resize-image', () => ({ resizeImage: async (file: Blob) => file }))
@@ -84,7 +85,7 @@ describe('The look of the website', () => {
 
   it('has banners, which need an image, a title and somewhere to lead', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 }) // ui-sdk's file input takes none
-    api.on['POST /v1/website/images'] = () => ({ id: 'new-image' })
+    api.on['POST /v1/images'] = () => stored('new-image')
     api.on['GET /v1/collections'] = () =>
       page([{ id: 9, title: 'Đồ linen', handle: 'do-linen', productCount: 3, conditionCount: 0 }])
     await openApp('/website')
@@ -139,8 +140,8 @@ describe('The look of the website', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     const three = ['Một', 'Hai', 'Ba'].map((title, index) => ({ ...banner, id: index + 1, title }))
     api.on['GET /v1/website-settings'] = () => ({ ...settings, banners: three })
-    const uploads: Array<(done: { id: string }) => void> = []
-    api.on['POST /v1/website/images'] = () => new Promise((done) => uploads.push(done))
+    const uploads: Array<(done: unknown) => void> = []
+    api.on['POST /v1/images'] = () => new Promise((done) => uploads.push(done))
     await openApp('/website')
     const change = async (title: string) => {
       await user.click(await screen.findByRole('button', { name: new RegExp(`^${title}`) }))
@@ -151,8 +152,8 @@ describe('The look of the website', () => {
     await change('Một')
     await user.click(screen.getByRole('button', { name: 'Xóa banner' }))
     await waitFor(() => expect(uploads).toHaveLength(2))
-    uploads[0]({ id: 'for-two' })
-    uploads[1]({ id: 'for-one' })
+    uploads[0](stored('for-two'))
+    uploads[1](stored('for-one'))
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Lưu thay đổi' })
     await waitFor(() => expect(save.disabled).toBe(false))
     await user.click(save)

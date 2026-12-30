@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 
 import { errorMessage } from '../../../../lib/utils'
-import { uploadImage } from '../../../../features/products/api'
+import { refreshImages, uploadImage } from '../../../../features/media/api'
 import type { ProductImage } from '../../../../features/products/model'
 
 export interface ImageUpload {
@@ -19,6 +20,7 @@ export function useImageUploads({
   onImage: (image: ProductImage) => void
   onUploading: (uploading: boolean) => void
 }) {
+  const client = useQueryClient()
   const [uploads, setUploads] = useState<ReadonlyArray<ImageUpload>>([])
   const queue = useRef<Array<ImageUpload>>([])
   const running = useRef(false)
@@ -51,6 +53,7 @@ export function useImageUploads({
     }
     running.current = false
     onUploading(false)
+    void refreshImages(client)
   }
 
   return {

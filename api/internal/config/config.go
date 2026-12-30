@@ -35,6 +35,19 @@ type Config struct {
 	ApipayURL  string
 	Shop       Shop
 	Email      Email
+	Images     Images
+}
+
+// Images says where the files of images are.
+type Images struct {
+	Store string // database, local or s3.
+	Dir   string // For local.
+	S3    S3
+}
+
+// S3 is a bucket at Amazon, or at a service that works the same.
+type S3 struct {
+	Endpoint, Region, Bucket, AccessKeyID, SecretAccessKey string
 }
 
 // Shop holds the settings of the shop itself.
@@ -98,6 +111,10 @@ func Load(getenv func(string) string) (Config, error) {
 			WebURL:     strings.TrimRight(getenv("SHOP_WEB_URL"), "/"),
 		},
 		Email: Email{Host: getenv("SMTP_HOST"), Username: getenv("SMTP_USERNAME"), Password: getenv("SMTP_PASSWORD")},
+		Images: Images{Store: cmp.Or(getenv("IMAGES_STORE"), "database"), Dir: getenv("IMAGES_DIR"), S3: S3{
+			Endpoint: strings.TrimRight(getenv("S3_ENDPOINT"), "/"), Region: cmp.Or(getenv("S3_REGION"), "us-east-1"), Bucket: getenv("S3_BUCKET"),
+			AccessKeyID: getenv("S3_ACCESS_KEY_ID"), SecretAccessKey: getenv("S3_SECRET_ACCESS_KEY"),
+		}},
 	}
 	if cfg.BaseURL != "" && !isWebAddress(cfg.BaseURL) {
 		errs = append(errs, errors.New("BASE_URL must look like https://api.example.com"))
@@ -122,6 +139,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.Email.Host != "" {
 		errs = append(errs, cfg.loadEmail(getenv)...)
 	}
+	errs = append(errs, cfg.Images.check()...)
 	var err error
 	if cfg.SecretsKey, err = base64.StdEncoding.DecodeString(getenv("SECRETS_KEY")); err != nil || len(cfg.SecretsKey)%32 != 0 || len(cfg.SecretsKey) > 32 {
 		errs = append(errs, errors.New("SECRETS_KEY must be 32 random bytes in base64: openssl rand -base64 32"))
@@ -153,6 +171,32 @@ func (s Stripe) check() (errs []error) {
 	}
 	if s.APIURL != "" && !isWebAddress(s.APIURL) {
 		errs = append(errs, errors.New("STRIPE_API_URL must look like http://localhost:12111"))
+	}
+	return errs
+}
+
+// check also looks at a place that files are only moved out of.
+func (i Images) check() (errs []error) {
+	switch i.Store {
+	case "database":
+	case "local":
+		if i.Dir == "" {
+			errs = append(errs, errors.New("IMAGES_DIR is required with IMAGES_STORE=local"))
+		}
+	case "s3":
+		if i.S3.Bucket == "" {
+			errs = append(errs, errors.New("S3_BUCKET is required with IMAGES_STORE=s3"))
+		}
+	default:
+		errs = append(errs, errors.New("IMAGES_STORE must be database, local or s3"))
+	}
+	if i.S3.Bucket != "" {
+		if u, err := url.Parse(i.S3.Endpoint); err != nil || !isWebAddress(i.S3.Endpoint) || u.Path != "" {
+			errs = append(errs, errors.New("S3_ENDPOINT must be the address of the service without the bucket, like https://s3.ap-southeast-1.amazonaws.com"))
+		}
+		if i.S3.AccessKeyID == "" || i.S3.SecretAccessKey == "" {
+			errs = append(errs, errors.New("S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required with S3_BUCKET"))
+		}
 	}
 	return errs
 }

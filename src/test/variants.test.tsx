@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from '../features/products/model'
 import { button, choose, openApp, problem } from './app'
 import { act, bag, catalogApi, fill, sized, variant } from './catalog'
+import { stored } from './media'
 
 // jsdom can't decode or draw images.
 vi.mock('../lib/resize-image', () => ({ resizeImage: async (file: Blob) => file }))
@@ -169,7 +170,7 @@ describe('the variants of a product', () => {
   it('can use images that are uploaded for them', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 }) // ui-sdk's file input takes none
     let uploaded = 0
-    api.on['POST /v1/images'] = () => ({ id: `new${++uploaded}` })
+    api.on['POST /v1/images'] = () => stored(`new${++uploaded}`)
     await openApp('/products/1')
     await user.click(await button('Ảnh Red / M'))
     const dialog = await screen.findByRole('dialog', { name: 'Ảnh của Red / M' })

@@ -13,8 +13,11 @@ export const Route = createFileRoute('/images/$id')({
         const thumb = new URL(request.url).searchParams.get('size') === 'thumb'
         const image = await fetch(`${apiUrl()}/images/${params.id}${thumb ? '?size=thumb' : ''}`, {
           signal: request.signal,
+          redirect: 'manual',
         })
-        if (!image.ok) {
+        // Another photo took its place, and may be replaced as well: this address isn't its own.
+        const to = image.headers.get('location')
+        if (!image.ok && !to) {
           return new Response(null, { status: image.status === 404 ? 404 : 502 })
         }
         const headers = new Headers()
@@ -23,11 +26,12 @@ export const Route = createFileRoute('/images/$id')({
           'content-length',
           'cache-control',
           'content-security-policy',
+          'location',
         ]) {
           const value = image.headers.get(name)
           if (value) headers.set(name, value)
         }
-        return new Response(image.body, { headers })
+        return new Response(image.body, { status: image.status, headers })
       },
     },
   },

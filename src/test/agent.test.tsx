@@ -4,6 +4,7 @@ import { beforeEach, expect, it } from 'vitest'
 
 import { fakeApi, openApp, page, staff } from './app'
 import { bag, variant } from './catalog'
+import { fakeLibrary, image } from './media'
 
 /*
  * ui-sdk lets an AI agent read and use its parts by name. This keeps the shared
@@ -93,4 +94,22 @@ it('an agent can find every control of the variants, and set a price', async () 
   })
   expect(priced).toMatchObject({ ok: true })
   expect(screen.getByLabelText('Giá, Large')).toHaveProperty('value', '120.000')
+})
+
+it('an agent can find every control of the media library, and choose an image', async () => {
+  fakeLibrary(api, {
+    images: [image('a', { name: 'Áo' }), image('b', { name: 'Balo' })],
+    folders: [{ id: 1, parentId: null, name: 'Mùa hè' }],
+  })
+  await openApp('/media')
+  await screen.findByRole('option', { name: 'Áo' })
+  const controls = agent.snapshot().filter(({ offPage }) => !offPage)
+  // The one without a name is the menu of the right mouse button, which each image has a button for too.
+  expect(controls.filter(({ label }) => !label)).toMatchObject([{ component: 'menu' }])
+  const board = controls.find(({ label }) => label === 'Thư viện ảnh')
+  expect(board).toMatchObject({ items: [{ label: 'Áo' }, { label: 'Balo' }] })
+  expect(
+    await agent.act({ steps: [{ ref: 'Thư viện ảnh', action: 'setValue', args: [['Balo']] }] }),
+  ).toMatchObject({ ok: true })
+  await screen.findByRole('button', { name: 'Thay ảnh' })
 })

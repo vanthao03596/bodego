@@ -146,9 +146,15 @@ const (
 )
 
 // Needs limits an operation to people whose role has this permission. Every
-// operation says who may use it: with Needs, AdminOnly, Everyone or Public.
+// operation says who may use it: with Needs, NeedsOne, AdminOnly, Everyone or Public.
 func Needs(what Permission) func(*huma.Operation) {
 	return func(op *huma.Operation) { setAccess(op, what) }
+}
+
+// NeedsOne is Needs for what belongs to several parts of the panel: one of the
+// permissions is enough.
+func NeedsOne(of ...Permission) func(*huma.Operation) {
+	return func(op *huma.Operation) { setAccess(op, of) }
 }
 
 // AdminOnly limits an operation to admins.
@@ -170,10 +176,17 @@ func allowed(p Person, op *huma.Operation) bool {
 	switch access := op.Metadata[accessKey].(type) {
 	case Permission:
 		return p.Can(access)
+	case []Permission:
+		return slices.ContainsFunc(access, p.Can)
 	case special:
 		return access == everyone || p.IsAdmin
 	}
 	return false
+}
+
+func known(what Permission) bool {
+	_, ok := needs[what]
+	return ok
 }
 
 // CheckAccess fails when an operation doesn't say who may use it. Call it after
@@ -188,10 +201,17 @@ func CheckAccess(api huma.API) error {
 			if op == nil || isPublic(op) {
 				continue
 			}
-			what, isPermission := op.Metadata[accessKey].(Permission)
-			_, known := needs[what]
-			if _, isSpecial := op.Metadata[accessKey].(special); !isSpecial && (!isPermission || !known) {
-				errs = append(errs, fmt.Errorf("%s %s doesn't say who may use it: pass auth.Needs, auth.AdminOnly or auth.Everyone", method, path))
+			says := false
+			switch access := op.Metadata[accessKey].(type) {
+			case Permission:
+				says = known(access)
+			case []Permission:
+				says = len(access) > 0 && !slices.ContainsFunc(access, func(one Permission) bool { return !known(one) })
+			case special:
+				says = true
+			}
+			if !says {
+				errs = append(errs, fmt.Errorf("%s %s doesn't say who may use it: pass auth.Needs, auth.NeedsOne, auth.AdminOnly or auth.Everyone", method, path))
 			}
 		}
 	}

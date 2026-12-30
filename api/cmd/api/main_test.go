@@ -54,12 +54,26 @@ func newTestApp(t *testing.T, change ...func(*config.Config)) *testApp {
 	// Every way to pay, in any currency. A new shop only starts with cash on delivery.
 	a.exec(t, `UPDATE payment_setting SET bank_transfer = true, online = true, bank_bin = '970436', bank_name = 'Vietcombank', bank_account = '0123456789',
 		bank_holder = 'SHOP', transfer_guide = 'DBS 123-456789-0'`)
+	a.start(t, change...)
+	return a
+}
+
+// restarted is the same shop after its server got other settings.
+func (a *testApp) restarted(t *testing.T, change ...func(*config.Config)) *testApp {
+	t.Helper()
+	b := &testApp{pool: a.pool, idp: a.idp}
+	b.start(t, change...)
+	return b
+}
+
+func (a *testApp) start(t *testing.T, change ...func(*config.Config)) {
+	t.Helper()
 	srv := httptest.NewUnstartedServer(nil)
 	a.url = "http://" + srv.Listener.Addr().String()
 	cfg := config.Config{
 		BaseURL: a.url, OIDCIssuer: a.idp.URL, OIDCClientID: fakeidp.ClientID, OIDCClientSecret: fakeidp.ClientSecret,
 		FirstAdminEmail: "alice@example.com", SessionTTL: time.Hour, PaymentGateway: "fake",
-		Shop: config.Shop{WebChannel: "Website", WebURL: "https://shop.example"},
+		Shop: config.Shop{WebChannel: "Website", WebURL: "https://shop.example"}, Images: config.Images{Store: "database"},
 	}
 	for _, f := range change {
 		f(&cfg)
@@ -72,7 +86,6 @@ func newTestApp(t *testing.T, change ...func(*config.Config)) *testApp {
 	srv.Config.Handler = handler
 	srv.Start()
 	t.Cleanup(srv.Close)
-	return a
 }
 
 // taxes sets the tax on sales, and whether prices include it.

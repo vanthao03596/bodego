@@ -17,7 +17,7 @@ import { createCategory } from '../../../../features/categories/category-dialog'
 import { allChannelsQuery } from '../../../../features/channels/api'
 import { ChannelField } from './channel-field'
 import { CustomerPreview } from './customer-preview'
-import { ImageField } from './image-field'
+import { ImageField, withImages } from './image-field'
 import type { RemovedImage } from './image-field'
 import {
   productFormSchema,
@@ -306,7 +306,7 @@ export function ProductForm({
               images={images}
               getImages={() => getValues('images')}
               onImage={(image) =>
-                setValue('images', [...getValues('images'), image], { shouldDirty: true })
+                setValue('images', withImages(getValues('images'), [image]), { shouldDirty: true })
               }
               onUploading={onUploading}
             />

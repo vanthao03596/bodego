@@ -8,9 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/riverqueue/river"
-	"github.com/vanthao03596/bodego/api/internal/catalog"
 )
 
 type websiteBanner struct {
@@ -68,8 +65,7 @@ func TestWebsiteLook(t *testing.T) {
 	// Whoever designs the website needs nothing else, not even to upload a logo.
 	designer := admin.app.staff(t, "designer", "settings.edit")
 	var logo struct{ ID string }
-	designer.want(201, "POST", "/v1/website/images", pictureOf(t, 300, 80), "Content-Type", "image/png").decode(t, &logo)
-	designer.want(403, "POST", "/v1/images", pictureOf(t, 1, 1), "Content-Type", "image/png")
+	designer.want(201, "POST", "/v1/images", pictureOf(t, 300, 80), "Content-Type", "image/png").decode(t, &logo)
 	admin.app.staff(t, "writer", "products.edit").want(403, "PATCH", "/v1/website-settings", `{"fonts":"soft"}`)
 	designer.saveLook(fmt.Sprintf(`{"logoImageId":%q,"brandColor":"#7a3b2e","groundColor":"#ffffff","fonts":"classic"}`, logo.ID))
 	if got := visitor.look(); got.Logo == nil || got.Logo.ID != logo.ID || got.Logo.Width != 300 || got.Logo.Height != 80 || got.BrandColor != "#7a3b2e" || got.GroundColor != "#ffffff" || got.Fonts != "classic" {
@@ -143,15 +139,7 @@ func TestWebsiteBanners(t *testing.T) {
 		t.Errorf("in English: %q", got)
 	}
 
-	// The cleanup knows about them, and what a banner leads to can be deleted.
-	unused := staff.upload(pictureOf(t, 2, 2))
-	staff.app.exec(t, `UPDATE image SET created_at = now() - interval '2 days'`)
-	if err := catalog.NewImageCleanupWorker(staff.app.pool).Work(t.Context(), &river.Job[catalog.ImageCleanupArgs]{}); err != nil {
-		t.Fatal(err)
-	}
-	visitor.want(404, "GET", "/images/"+unused, "")
-	visitor.want(200, "GET", "/images/"+picture, "")
-	visitor.want(200, "GET", "/images/"+phone, "")
+	// What a banner leads to can be deleted.
 	staff.want(204, "DELETE", fmt.Sprintf("/v1/products/%d", p.ID), "")
 	links("[none newest]")
 }

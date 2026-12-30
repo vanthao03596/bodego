@@ -144,7 +144,7 @@ func saveBanners(ctx context.Context, tx pgx.Tx, banners []SavedBanner) error {
 	return nil
 }
 
-// Register adds the routes for what the website looks like. Images for it are uploaded to /v1/website/images. webURL
+// Register adds the routes for what the website looks like. Its images are in the library: see package media. webURL
 // is where the website is.
 func Register(api huma.API, pool *pgxpool.Pool, webURL string) {
 	read := reader(webURL)

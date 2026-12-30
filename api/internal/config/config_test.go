@@ -1,6 +1,7 @@
 package config
 
 import (
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -117,5 +118,32 @@ func TestPaymentSettings(t *testing.T) {
 		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestImages(t *testing.T) {
+	s3 := map[string]string{"IMAGES_STORE": "s3", "S3_ENDPOINT": "https://s3.ap-southeast-1.amazonaws.com/", "S3_BUCKET": "shop", "S3_ACCESS_KEY_ID": "id", "S3_SECRET_ACCESS_KEY": "key"}
+	for name, c := range map[string]struct {
+		set   map[string]string // After those of s3, if it has any.
+		wrong string
+	}{
+		"s3":                    {map[string]string{"S3_REGION": "ap-southeast-1"}, ""},
+		"only moved out of":     {map[string]string{"IMAGES_STORE": "local", "IMAGES_DIR": "/data"}, ""},
+		"no folder":             {map[string]string{"IMAGES_STORE": "local"}, "IMAGES_DIR"},
+		"no bucket":             {map[string]string{"S3_BUCKET": ""}, "S3_BUCKET"},
+		"no key":                {map[string]string{"S3_SECRET_ACCESS_KEY": ""}, "S3_SECRET_ACCESS_KEY"},
+		"bucket in the address": {map[string]string{"S3_ENDPOINT": "https://s3.example.com/shop"}, "S3_ENDPOINT"},
+		"no address":            {map[string]string{"S3_ENDPOINT": "s3.example.com"}, "S3_ENDPOINT"},
+		"unknown":               {map[string]string{"IMAGES_STORE": "ftp"}, "IMAGES_STORE"},
+	} {
+		kv := valid()
+		maps.Copy(kv, s3)
+		maps.Copy(kv, c.set)
+		if _, err := Load(env(kv)); (err == nil) != (c.wrong == "") || err != nil && !strings.Contains(err.Error(), c.wrong) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if cfg, err := Load(env(valid())); err != nil || cfg.Images.Store != "database" {
+		t.Errorf("without settings: %+v, %v", cfg.Images, err)
 	}
 }
