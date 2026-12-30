@@ -87,6 +87,18 @@ func light(hex string) float64 {
 	return sum
 }
 
+// tooClose tells if a button in the brand's color would be lost on the ground. The panel says so too, in look.ts.
+func tooClose(brand, ground string) bool {
+	for i := 1; i < 7; i += 2 {
+		a, _ := strconv.ParseInt(brand[i:i+2], 16, 0)
+		b, _ := strconv.ParseInt(ground[i:i+2], 16, 0)
+		if a-b >= 24 || b-a >= 24 {
+			return false
+		}
+	}
+	return true
+}
+
 func reader(webURL string) func(context.Context, rest.DB, int64) (Settings, error) {
 	return func(ctx context.Context, db rest.DB, id int64) (Settings, error) {
 		return rest.Row[Settings](ctx, db, `SELECT logo_image_id, brand_color, ground_color, fonts, $2::text AS web_url,
@@ -154,7 +166,17 @@ func Register(api huma.API, pool *pgxpool.Pool, webURL string) {
 			c.Add("brand_color", in.Body.BrandColor)
 			c.Add("ground_color", in.Body.GroundColor)
 			c.Add("fonts", in.Body.Fonts)
-			return only, c.Update(ctx, tx, "website_setting", only)
+			if err := c.Update(ctx, tx, "website_setting", only); err != nil {
+				return 0, err
+			}
+			var brand, ground string
+			if err := tx.QueryRow(ctx, `SELECT brand_color, ground_color FROM website_setting WHERE id = $1`, only).Scan(&brand, &ground); err != nil {
+				return 0, err
+			}
+			if tooClose(brand, ground) {
+				return 0, rest.Invalid("brandColor", msg.BrandColorTooClose())
+			}
+			return only, nil
 		}, read)
 	}, auth.Needs(auth.SettingsEdit))
 }

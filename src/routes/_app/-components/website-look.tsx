@@ -6,7 +6,7 @@ import type { Control } from 'react-hook-form'
 import { FormColorField } from '../../../components/color-field'
 import { ErrorText } from '../../../components/form-fields'
 import { FormSection } from '../../../components/record'
-import { fontPairs, fontTokens } from '../../../features/website/look'
+import { fontPairs, fontTokens, tooClose } from '../../../features/website/look'
 import type { FontPair } from '../../../features/website/look'
 import { fontPairLabels, palettes } from '../../../features/website/model'
 import type { WebsiteForm, WebsiteInput } from '../../../features/website/model'
@@ -15,6 +15,8 @@ import { m } from '../../../lib/text'
 type FormControl = Control<WebsiteForm, unknown, WebsiteInput>
 
 const OWN = 'own'
+/** Where the shop's own colors start, to go there from elsewhere. */
+export const ownColorsId = `colors-${OWN}`
 const grid = 'grid gap-2 sm:grid-cols-2 xl:grid-cols-3'
 const tile =
   'flex cursor-pointer items-center gap-3 rounded-md border border-border-strong bg-surface p-3 text-sm font-medium has-data-checked:border-primary has-data-checked:bg-primary-subtle'
@@ -70,7 +72,13 @@ export function ColorSection({ control }: { control: FormControl }) {
       </RadioGroup>
       {chosen === OWN && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormColorField control={control} name="brandColor" label={m.website_brand_color()} />
+          <div className="grid content-start gap-1.5">
+            <FormColorField control={control} name="brandColor" label={m.website_brand_color()} />
+            {/* Right away, because either of the two colors can mend it. */}
+            {tooClose({ brandColor: brand.value, groundColor: ground.field.value }) && (
+              <ErrorText>{m.website_brand_too_close()}</ErrorText>
+            )}
+          </div>
           <div className="grid content-start gap-1.5">
             <FormColorField control={control} name="groundColor" label={m.website_ground_color()} />
             <ErrorText>{ground.fieldState.error?.message}</ErrorText>

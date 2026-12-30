@@ -40,7 +40,8 @@ export function FormColorField<
         aria-label={label}
         className="w-full"
         value={field.value}
-        onValueChange={(hex) => field.onChange(hex.toLowerCase())}
+        // Without the last two of a code with eight digits, which make it see-through.
+        onValueChange={(hex) => field.onChange(hex.slice(0, 7).toLowerCase())}
       >
         <ColorPickerArea className="h-32">
           <ColorPickerAreaThumb

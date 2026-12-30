@@ -4,5 +4,5 @@ import type { WebsiteInput, WebsiteSettings } from './model'
 
 export const { query: websiteSettingsQuery, save: saveWebsiteSettings } = createSettings<
   WebsiteSettings,
-  WebsiteInput
+  Partial<WebsiteInput>
 >('website-settings', websiteSettingsSchema)

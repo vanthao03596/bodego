@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { m } from '../../lib/text'
-import { fontPairs, luminance } from './look'
+import { fontPairs, luminance, tooClose } from './look'
 import type { Colors, FontPair } from './look'
 
 export const bannerLayouts = ['split', 'picture'] as const
@@ -74,7 +74,7 @@ export const MAX_BANNERS = 6
 
 const bannerFormSchema = z
   .object({
-    /** 0 until it's saved. */
+    /** Below 0 until it's saved. */
     id: z.number(),
     visible: z.boolean(),
     layout: z.enum(bannerLayouts),
@@ -93,18 +93,24 @@ const bannerFormSchema = z
   })
   .transform(({ target, ...banner }) => ({
     ...banner,
+    id: Math.max(banner.id, 0),
     linkId: pointsAtOne(banner.link) && target ? target.id : null,
   }))
 export type BannerForm = z.input<typeof bannerFormSchema>
 
-export const websiteFormSchema = z.object({
-  logoImageId: z.string().nullable(),
-  brandColor: z.string(),
-  // The API refuses a darker one too.
-  groundColor: z.string().refine((color) => luminance(color) >= 0.7, m.website_ground_too_dark()),
-  fonts: z.enum(fontPairs),
-  banners: z.array(bannerFormSchema),
-})
+export const websiteFormSchema = z
+  .object({
+    logoImageId: z.string().nullable(),
+    brandColor: z.string(),
+    // The API refuses a darker one too.
+    groundColor: z.string().refine((color) => luminance(color) >= 0.7, m.website_ground_too_dark()),
+    fonts: z.enum(fontPairs),
+    banners: z.array(bannerFormSchema),
+  })
+  .refine((colors) => !tooClose(colors), {
+    path: ['brandColor'],
+    error: m.website_brand_too_close(),
+  })
 export type WebsiteForm = z.input<typeof websiteFormSchema>
 export type WebsiteInput = z.output<typeof websiteFormSchema>
 
@@ -120,8 +126,9 @@ export const toWebsiteForm = ({
   })),
 })
 
-export const newBanner: BannerForm = {
-  id: 0,
+let added = 0
+export const newBanner = (): BannerForm => ({
+  id: --added,
   visible: true,
   layout: 'split',
   imageId: null,
@@ -131,4 +138,4 @@ export const newBanner: BannerForm = {
   button: '',
   link: 'all',
   target: null,
-}
+})
