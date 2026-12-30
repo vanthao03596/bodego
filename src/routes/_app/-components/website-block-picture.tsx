@@ -56,6 +56,24 @@ const shapes: Record<BlockType, ReactNode> = {
       {columns.map((x) => card(x, 44, 23, 17))}
     </>
   ),
+  picture: (
+    <>
+      <rect x="8" y="14" width="50" height="44" rx="4" className={soft} />
+      <path d="M14 52 l12 -18 l10 12 l6 -7 l11 13z" className="fill-surface" />
+      {line(66, 25, 38, strong, 5)}
+      {line(66, 35, 44)}
+      {line(66, 41, 40)}
+      {line(66, 47, 26)}
+    </>
+  ),
+  text: (
+    <>
+      {line(36, 20, 48, strong, 5)}
+      {line(24, 31, 72)}
+      {line(28, 37, 64)}
+      <rect x="49" y="46" width="22" height="8" rx="4" className={brand} />
+    </>
+  ),
   promises: [10, 46, 82].map((x) => (
     <g key={x}>
       <circle cx={x + 5} cy="33" r="5" className={brand} />

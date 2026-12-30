@@ -204,16 +204,19 @@ func ChooseAnotherLocation() *text.Message { return text.New("choose_another_loc
 // ChooseBank: Chọn ngân hàng nhận tiền.
 func ChooseBank() *text.Message { return text.New("choose_bank") }
 
-// ChooseBannerLink: Chọn trang mà banner dẫn tới.
-func ChooseBannerLink() *text.Message { return text.New("choose_banner_link") }
-
 // ChooseBlockCollection: Chọn bộ sưu tập cho khối sản phẩm.
 func ChooseBlockCollection() *text.Message { return text.New("choose_block_collection") }
+
+// ChooseBlockImage: Chọn ảnh cho khối.
+func ChooseBlockImage() *text.Message { return text.New("choose_block_image") }
 
 // ChooseCarrierWard: Chọn phường, xã theo danh sách của {carrier}.
 func ChooseCarrierWard(carrier any) *text.Message {
 	return text.New("choose_carrier_ward", "carrier", carrier)
 }
+
+// ChooseLink: Chọn trang để dẫn tới.
+func ChooseLink() *text.Message { return text.New("choose_link") }
 
 // ChoosePickups: Chọn nơi {carrier} lấy hàng cho từng địa điểm.
 func ChoosePickups(carrier any) *text.Message { return text.New("choose_pickups", "carrier", carrier) }
@@ -241,6 +244,9 @@ func ChooseStateFromList() *text.Message { return text.New("choose_state_from_li
 
 // ChooseWard: Chọn phường, xã.
 func ChooseWard() *text.Message { return text.New("choose_ward") }
+
+// ChosenIsGone: Danh mục, bộ sưu tập hoặc sản phẩm vừa chọn không còn nữa. Chọn mục khác.
+func ChosenIsGone() *text.Message { return text.New("chosen_is_gone") }
 
 // CodeAlreadyUsed: Bạn đã dùng mã này rồi.
 func CodeAlreadyUsed() *text.Message { return text.New("code_already_used") }
@@ -598,6 +604,9 @@ func EnterStreetAddress() *text.Message { return text.New("enter_street_address"
 
 // EnterSupplierName: Nhập tên nhà cung cấp.
 func EnterSupplierName() *text.Message { return text.New("enter_supplier_name") }
+
+// EnterTitleOrText: Nhập tiêu đề hoặc nội dung.
+func EnterTitleOrText() *text.Message { return text.New("enter_title_or_text") }
 
 // EnterTransferGuide: Viết cho khách biết chuyển tiền vào đâu.
 func EnterTransferGuide() *text.Message { return text.New("enter_transfer_guide") }

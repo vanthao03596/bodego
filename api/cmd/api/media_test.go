@@ -214,8 +214,9 @@ func TestReplaceImage(t *testing.T) {
 		{"id":%d,"optionValues":["L"],"price":1,"sku":"L","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false}]}`,
 		other.ID, old.ID, p.Variants[0].ID, old.ID, other.ID, p.Variants[1].ID))
 	banner := fmt.Sprintf(`"banners":[{"visible":true,"layout":"split","imageId":%q,"phoneImageId":%q,"title":"Hè","body":"","button":"","link":"none","linkId":null}]`, old.ID, old.ID)
-	b.saveLook(fmt.Sprintf(`{"logoImageId":%q,"blocks":[%s]}`, old.ID, block(0, "banner", banner)))
-	if one := b.image(old.ID); one.Uses != 3 || len(one.UsedBy) != 3 {
+	beside := fmt.Sprintf(`"imageId":%q,"title":"Xưởng may"`, old.ID)
+	b.saveLook(fmt.Sprintf(`{"logoImageId":%q,"blocks":[%s,%s]}`, old.ID, block(0, "banner", banner), block(0, "picture", beside)))
+	if one := b.image(old.ID); one.Uses != 4 || len(one.UsedBy) != 4 {
 		t.Errorf("shown at: %+v", one)
 	}
 	b.says(200, "POST", "/v1/images/delete", fmt.Sprintf(`{"ids":%s}`, idList(old.ID)), `"count":0`)
@@ -226,7 +227,7 @@ func TestReplaceImage(t *testing.T) {
 		return out
 	}
 	now := replace(old.ID, pictureOf(t, 5, 4))
-	if now.ID == old.ID || now.Name != "Mặt trước" || *now.FolderID != folder || now.Width != 5 || now.Uses != 3 {
+	if now.ID == old.ID || now.Name != "Mặt trước" || *now.FolderID != folder || now.Width != 5 || now.Uses != 4 {
 		t.Errorf("replaced: %+v", now)
 	}
 	var product struct {
@@ -239,6 +240,9 @@ func TestReplaceImage(t *testing.T) {
 	}
 	if got := visitor.look(); got.Logo.ID != now.ID || got.Logo.Width != 5 {
 		t.Errorf("the website: %+v", got)
+	}
+	if got := visitor.home()[1].Image; got.ID != now.ID || got.Width != 5 {
+		t.Errorf("beside texts: %+v", got)
 	}
 
 	// Addresses that went out still lead there, also after the next one.

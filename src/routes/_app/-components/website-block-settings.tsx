@@ -3,21 +3,30 @@ import { Link } from '@tanstack/react-router'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
 import { useId } from 'react'
 
-import { CheckboxGroup, ChoiceField, ErrorText, TextField } from '../../../components/form-fields'
+import {
+  CheckboxGroup,
+  ChoiceField,
+  ErrorText,
+  TextField,
+  TextareaField,
+} from '../../../components/form-fields'
 import { allCategoriesQuery } from '../../../features/categories/api'
 import {
+  pictureSideLabels,
+  pictureSides,
   productCounts,
   productLookLabels,
   productLooks,
   productSourceLabels,
   productSources,
 } from '../../../features/website/model'
-import type { Chosen } from '../../../features/website/model'
+import type { BlockForm, Chosen } from '../../../features/website/model'
 import { formatCount } from '../../../lib/format'
 import { m } from '../../../lib/text'
 import { BannerSettings } from './website-banners'
 import type { SettingsProps } from './website-banners'
-import { Choice, CollectionField } from './website-fields'
+import { Choice, CollectionField, LinkField } from './website-fields'
+import { WebsiteImageField } from './website-image'
 
 /** Everything that can be changed about one block. */
 export function BlockSettings({
@@ -46,6 +55,15 @@ export function BlockSettings({
       return <CategorySettings {...props} />
     case 'products':
       return <ProductSettings {...props} />
+    case 'picture':
+      return (
+        <>
+          <PictureSettings {...props} />
+          <WordSettings {...props} />
+        </>
+      )
+    case 'text':
+      return <WordSettings {...props} />
     case 'promises':
       return <PromiseSettings />
   }
@@ -159,6 +177,76 @@ function ProductSettings({ block, editor, problems, readOnly }: SettingsProps) {
           value={String(count)}
           onValueChange={(next) => set({ count: Number(next) })}
           disabled={readOnly}
+        />
+      )}
+    </>
+  )
+}
+
+function PictureSettings({ block, editor, problems, onUploading, readOnly }: SettingsProps) {
+  return (
+    <>
+      <WebsiteImageField
+        label={m.image()}
+        hint={m.website_picture_size()}
+        error={problems.find(({ field }) => field === 'imageId')?.message}
+        value={block.imageId}
+        onValueChange={(imageId) => editor.setBlock(block.id, { imageId })}
+        onUploading={onUploading}
+        readOnly={readOnly}
+        disabled={readOnly}
+        className="aspect-4/3 max-h-44 w-full"
+      />
+      <Choice
+        label={m.website_side()}
+        hint={m.website_side_hint()}
+        options={pictureSides.map((value) => ({ value, label: pictureSideLabels[value] }))}
+        value={block.side}
+        onValueChange={(side) => editor.setBlock(block.id, { side })}
+        disabled={readOnly}
+      />
+    </>
+  )
+}
+
+function WordSettings({ block, editor, problems, readOnly }: SettingsProps) {
+  const { title, body, button, link } = block
+  const wrong = (field: keyof BlockForm) => problems.find((one) => one.field === field)?.message
+  return (
+    <>
+      <TextField
+        label={m.website_title()}
+        error={wrong('title')}
+        value={title}
+        maxLength={100}
+        autoComplete="off"
+        disabled={readOnly}
+        onChange={({ target }) => editor.setBlock(block.id, { title: target.value }, 'title')}
+      />
+      <TextareaField
+        label={m.website_body()}
+        error={wrong('body')}
+        rows={5}
+        value={body}
+        disabled={readOnly}
+        onChange={({ target }) => editor.setBlock(block.id, { body: target.value }, 'body')}
+      />
+      <LinkField
+        ofButton
+        value={block}
+        onValueChange={(next) => editor.setBlock(block.id, next)}
+        error={wrong('target')}
+        disabled={readOnly}
+      />
+      {link !== 'none' && (
+        <TextField
+          label={m.website_button()}
+          placeholder={m.website_button_default()}
+          value={button}
+          maxLength={40}
+          autoComplete="off"
+          disabled={readOnly}
+          onChange={({ target }) => editor.setBlock(block.id, { button: target.value }, 'button')}
         />
       )}
     </>

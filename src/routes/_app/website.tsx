@@ -70,6 +70,7 @@ const side = 'w-full shrink-0 overflow-y-auto scroll-pt-16 border-border bg-surf
 const settingsId = 'website-settings'
 /** The last message about the page takes the place of the ones before. */
 const ABOUT = 'website'
+const WRONG = 'website-wrong'
 
 /** Room for the list and the settings beside each other. */
 const wideQuery = () => window.matchMedia?.('(width >= 90rem)')
@@ -114,16 +115,14 @@ function WebsitePage() {
   /** The place of the block that is being added. */
   const [adding, setAdding] = useState<number | null>(null)
   const [conflict, setConflict] = useState(false)
-  /** Someone tried to save: what is wrong shows from then on, until it is right. */
+  /** Someone tried to save: what is wrong shows from then on, until all of it is right. */
   const [checked, setChecked] = useState(false)
 
   const index = page.blocks.findIndex(({ id }) => id === chosen)
   const block = index < 0 ? undefined : page.blocks[index]
   const problems = checked ? checkWebsite(page).problems : []
-  const mended = checked && problems.length === 0
-  useEffect(() => {
-    if (mended) toast.dismiss(ABOUT)
-  }, [mended])
+  if (checked && problems.length === 0) setChecked(false)
+  useEffect(() => (checked ? () => toast.dismiss(WRONG) : undefined), [checked])
   const full = page.blocks.length >= MAX_BLOCKS
   const onUploading = (uploading: boolean) => setUploads((count) => count + (uploading ? 1 : -1))
 
@@ -170,11 +169,11 @@ function WebsitePage() {
     const wrong = page.blocks.find((one) => one.id === id)
     if (wrong) {
       openAndScroll(wrong.id, page.blocks, at)
-      toast.error(m.website_name_incomplete({ name: blockTypeLabels[wrong.type] }), ABOUT)
+      toast.error(m.website_name_incomplete({ name: blockTypeLabels[wrong.type] }), WRONG)
       goTo(wrongField)
     } else {
       setTab('look')
-      toast.error(m.website_look_unreadable(), ABOUT)
+      toast.error(m.website_look_unreadable(), WRONG)
     }
   }
   const canSave = canEdit && dirty && uploads === 0 && !save.isPending

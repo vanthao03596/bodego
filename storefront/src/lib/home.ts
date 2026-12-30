@@ -25,6 +25,10 @@ export function isEmpty(block: Block, shop: Shop) {
     case 'products':
       if (shelf) return shelf.items.length === 0
       return (type === 'collection' || source === 'collection') && !collectionOf(block, shop)
+    // It can't be saved without anything in it.
+    case 'picture':
+    case 'text':
+      return false
     case 'promises':
       return (
         shop.deliveries.length === 0 && shop.returnDays === 0 && shop.paymentMethods.length === 0

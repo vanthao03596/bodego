@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { changesOf, open, step } from './editor'
-import { checkWebsite, newBlock, toWebsiteForm } from './model'
+import { checkWebsite, newBlock, toPreviewBlock, toWebsiteForm } from './model'
 import type { BlockForm, WebsiteSettings } from './model'
 
 type Block = WebsiteSettings['blocks'][number]
@@ -17,6 +17,13 @@ const block = (id: number, title: string, changes: Partial<Block> = {}): Block =
   count: 8,
   categories: [],
   banners: [],
+  imageId: null,
+  side: 'left',
+  body: '',
+  button: '',
+  link: 'none',
+  linkId: null,
+  linkTitle: '',
   ...changes,
 })
 const settings: WebsiteSettings = {
@@ -134,5 +141,26 @@ describe('What can be saved', () => {
     // An empty one can wait, as long as customers don't see it.
     expect(problemsOf([block(1, '', { type: 'banner' })])).toEqual(['banners'])
     expect(problemsOf([block(1, '', { type: 'banner', visible: false })])).toEqual([])
+    expect(problemsOf([block(1, ' ', { type: 'picture', body: '\n' })])).toEqual([
+      'imageId',
+      'title',
+    ])
+    expect(problemsOf([block(1, '', { type: 'text', body: 'Chào bạn' })])).toEqual([])
+    // Someone deleted the product that the button led to.
+    expect(problemsOf([block(1, 'Chào', { type: 'text', link: 'product' })])).toEqual(['target'])
+  })
+})
+
+describe('What the preview draws', () => {
+  it('has something to click on, and a button once it leads somewhere', () => {
+    const text = newBlock('text')
+    expect(toPreviewBlock(text)).toMatchObject({ title: 'Tiêu đề', body: '', link: 'none' })
+    expect(toPreviewBlock({ ...text, body: ' Chào bạn ' })).toMatchObject({
+      title: '',
+      body: 'Chào bạn',
+    })
+    const target = { id: 5, title: 'Áo' }
+    expect(toPreviewBlock({ ...text, link: 'category' }).link).toBe('none')
+    expect(toPreviewBlock({ ...text, link: 'category', target }).link).toBe('category')
   })
 })

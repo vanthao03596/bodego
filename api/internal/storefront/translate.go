@@ -26,6 +26,8 @@ func translateSwatches(names *translation.Names, kind string, list []Swatch) {
 func translateBlocks(names *translation.Names, list []Block) {
 	for i := range list {
 		names.Word("banner", &list[i].Title)
+		names.Word("banner", &list[i].Body)
+		names.Word("banner", &list[i].Button)
 		for j := range list[i].Banners {
 			b := &list[i].Banners[j]
 			names.Word("banner", &b.Title)

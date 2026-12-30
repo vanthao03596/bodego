@@ -22,6 +22,19 @@ export type Swatch = z.infer<typeof swatch>
 const productColor = swatch.extend({ imageId, nextImageId: imageId, soldOut: z.boolean() })
 export type Color = z.infer<typeof productColor>
 
+/** An image with its size in pixels, if that's known. */
+const picture = z.object({
+  id: z.string(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+})
+
+/** Where something leads. The slug is empty for all but the last three. */
+const link = {
+  link: z.enum(['none', 'all', 'newest', 'category', 'collection', 'product']),
+  slug: z.string(),
+}
+
 const place = z.object({ id, slug: z.string(), title: z.string(), imageId })
 export type Place = z.infer<typeof place>
 
@@ -35,8 +48,7 @@ export const bannerSchema = z.object({
   body: z.string(),
   /** Empty: `home_banner_button`. */
   button: z.string(),
-  link: z.enum(['none', 'all', 'newest', 'category', 'collection', 'product']),
-  slug: z.string(),
+  ...link,
 })
 export type Banner = z.infer<typeof bannerSchema>
 
@@ -45,10 +57,8 @@ const color = z.string().regex(/^#[0-9a-f]{6}$/)
 
 /** What staff chose in the panel: see `look.ts`. */
 export const lookSchema = z.object({
-  /** With its size in pixels, if that's known. Null: the shop's name in letters. */
-  logo: z
-    .object({ id: z.string(), width: z.number().nullable(), height: z.number().nullable() })
-    .nullable(),
+  /** Null: the shop's name in letters. */
+  logo: picture.nullable(),
   brandColor: color,
   groundColor: color,
   fonts: z.enum(fontPairs),
@@ -90,25 +100,41 @@ export type Shelf = z.infer<typeof shelf>
 /** A part of the home page. Which of its fields count depends on its type: see `components/home.tsx`. */
 export const blockSchema = z.object({
   id,
-  type: z.enum(['banner', 'collection', 'categories', 'products', 'promises']),
+  type: z.enum(['banner', 'collection', 'categories', 'products', 'promises', 'picture', 'text']),
   banners: z.array(bannerSchema),
   /** The ones to show. None: all of them. */
   categoryIds: z.array(id),
   /** Of a block about a collection, null is the shop's first one. */
   collectionId: id.nullable(),
-  /** Of products. Empty: `home_popular` and such. */
+  /** Of products, empty: `home_popular` and such. */
   title: z.string(),
   source: z.enum(['popular', 'newest', 'collection']),
   /** Rows of cards, or three of them on the brand's color. */
   look: z.enum(['grid', 'band']),
   /** How many products there can be. */
   count: z.number(),
+  /** Of a picture with texts, on this side of them. Null only while staff are choosing it. */
+  image: picture.nullable(),
+  side: z.enum(['left', 'right']),
+  body: z.string(),
+  /** Empty: `home_banner_button`. */
+  button: z.string(),
+  ...link,
   /** Null until it's known: only the home page's own answer has it. */
   shelf: shelf.nullable(),
 })
 export type Block = z.infer<typeof blockSchema>
 
-export const homeSchema = z.object({ blocks: z.array(blockSchema) })
+/** Without the kinds that this website doesn't have yet: the API is always replaced first. */
+export const blocksSchema = z.preprocess(
+  (blocks) =>
+    Array.isArray(blocks)
+      ? blocks.filter((block) => blockSchema.shape.type.safeParse(block?.type).success)
+      : blocks,
+  z.array(blockSchema),
+)
+
+export const homeSchema = z.object({ blocks: blocksSchema })
 
 export const panelSchema = z.object({ url: z.string() })
 
@@ -155,7 +181,7 @@ export const shopSchema = z.object({
   ),
   look: lookSchema,
   /** The home page without its products, to have something to show meanwhile. */
-  home: z.array(blockSchema),
+  home: blocksSchema,
 })
 export type Shop = z.infer<typeof shopSchema>
 

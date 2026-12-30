@@ -58,9 +58,9 @@ type ID struct {
 
 // Use is a place that shows an image.
 type Use struct {
-	Kind  string `json:"kind" enum:"product,description,logo,banner" doc:"description: the one of a product."`
+	Kind  string `json:"kind" enum:"product,description,logo,banner,block" doc:"description: the one of a product. block: of the home page."`
 	ID    int64  `json:"id" doc:"Of the product."`
-	Title string `json:"title" doc:"Of the product or banner."`
+	Title string `json:"title" doc:"Of the product, banner or block."`
 }
 
 // Detail says more about one image.
@@ -86,10 +86,12 @@ type Chosen struct {
 }
 
 const uses = `((SELECT count(*) FROM product_image m WHERE m.image_id = i.id) + (SELECT count(*) FROM description_image d WHERE d.image_id = i.id)
-	+ (SELECT count(*) FROM website_setting w WHERE w.logo_image_id = i.id) + (SELECT count(*) FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id)))`
+	+ (SELECT count(*) FROM website_setting w WHERE w.logo_image_id = i.id) + (SELECT count(*) FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id))
+	+ (SELECT count(*) FROM website_block b WHERE b.image_id = i.id))`
 
 const unused = `NOT EXISTS (SELECT 1 FROM product_image m WHERE m.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM description_image d WHERE d.image_id = i.id)
-	AND NOT EXISTS (SELECT 1 FROM website_setting w WHERE w.logo_image_id = i.id) AND NOT EXISTS (SELECT 1 FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id))`
+	AND NOT EXISTS (SELECT 1 FROM website_setting w WHERE w.logo_image_id = i.id) AND NOT EXISTS (SELECT 1 FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id))
+	AND NOT EXISTS (SELECT 1 FROM website_block b WHERE b.image_id = i.id)`
 
 const columns = `i.id, i.name, i.folder_id, i.content_type, i.size, coalesce(i.width, 0) AS width, coalesce(i.height, 0) AS height, i.created_at, ` + uses + ` AS uses`
 
@@ -139,6 +141,7 @@ func detail(ctx context.Context, db rest.DB, id uuid.UUID) (out Detail, err erro
 	out.UsedBy, err = rest.Rows[Use](ctx, db, `SELECT kind, id, title FROM (
 		SELECT 1 AS place, 'logo' AS kind, 0::bigint AS id, '' AS title FROM website_setting WHERE logo_image_id = $1
 		UNION ALL SELECT 2, 'banner', 0, title FROM website_banner WHERE $1 IN (image_id, phone_image_id)
+		UNION ALL SELECT 2, 'block', 0, title FROM website_block WHERE image_id = $1
 		UNION ALL SELECT 3, 'product', p.id, p.title FROM product_image m JOIN product p ON p.id = m.product_id WHERE m.image_id = $1
 		UNION ALL SELECT 4, 'description', p.id, p.title FROM description_image m JOIN product p ON p.id = m.product_id WHERE m.image_id = $1
 		) x ORDER BY place, `+rest.ByText("title")+`, id LIMIT $2`, id, maxUses)
@@ -256,6 +259,7 @@ func (l *Library) replace(ctx context.Context, old uuid.UUID, data []byte) (out 
 			`UPDATE website_setting SET logo_image_id = $2 WHERE logo_image_id = $1`,
 			`UPDATE website_banner SET image_id = $2 WHERE image_id = $1`,
 			`UPDATE website_banner SET phone_image_id = $2 WHERE phone_image_id = $1`,
+			`UPDATE website_block SET image_id = $2 WHERE image_id = $1`,
 			`UPDATE image_link SET image_id = $2 WHERE image_id = $1`,
 			`INSERT INTO image_link (old_id, image_id) VALUES ($1, $2)`,
 		} {

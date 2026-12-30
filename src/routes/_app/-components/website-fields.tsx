@@ -12,7 +12,7 @@ import { categoriesResource } from '../../../features/categories/api'
 import { collectionsResource } from '../../../features/collections/api'
 import { productsResource } from '../../../features/products/api'
 import { linkKindLabels, pointsAtOne } from '../../../features/website/model'
-import type { BannerForm, Chosen, LinkKind } from '../../../features/website/model'
+import type { Chosen, LinkForm, LinkKind } from '../../../features/website/model'
 import { useCan } from '../../../lib/auth/auth'
 import { m } from '../../../lib/text'
 import { plain } from '../../../lib/utils'
@@ -72,32 +72,29 @@ function useSearch(text: string | null) {
   return { q, params, shared }
 }
 
-interface Link extends GroupOption, Pick<BannerForm, 'link' | 'target'> {}
+interface Link extends GroupOption, LinkForm {}
 
-const toLink = (link: LinkKind, target: Chosen | null = null): Link => ({
-  key: `${link} ${target?.id ?? ''}`,
-  label:
-    target?.title ??
-    (pointsAtOne(link)
-      ? `${linkKindLabels[link]}: ${m.website_no_target()}`
-      : linkKindLabels[link]),
-  link,
-  target,
-})
-const fixedLinks = (['none', 'all', 'newest'] as const).map((link) => toLink(link))
-
-/** One box for every place that a banner can lead to. */
+/** One box for every place that a banner or a button can lead to. */
 export function LinkField({
   value,
   onValueChange,
+  ofButton = false,
   error,
   disabled,
 }: {
-  value: Pick<BannerForm, 'link' | 'target'>
-  onValueChange: (value: Pick<BannerForm, 'link' | 'target'>) => void
+  value: LinkForm
+  onValueChange: (value: LinkForm) => void
+  /** Nothing else can be clicked, so without a place there is no button. */
+  ofButton?: boolean
   error?: string
   disabled: boolean
 }) {
+  const toLink = (link: LinkKind, target: Chosen | null = null): Link => {
+    const kind = ofButton && link === 'none' ? m.website_no_button() : linkKindLabels[link]
+    const chosen = pointsAtOne(link) ? `${kind}: ${m.website_no_target()}` : kind
+    return { key: `${link} ${target?.id ?? ''}`, label: target?.title ?? chosen, link, target }
+  }
+  const fixedLinks = (['none', 'all', 'newest'] as const).map((link) => toLink(link))
   const [text, setText] = useState<string | null>(null)
   const { q, params, shared } = useSearch(text)
   const seesProducts = useCan('products.view')
@@ -108,8 +105,14 @@ export function LinkField({
   const searches = seesProducts ? [categories, collections, products] : [categories]
   return (
     <GroupPicker
-      label={m.website_link()}
-      hint={pointsAtOne(value.link) ? m.website_target_hint() : undefined}
+      label={ofButton ? m.website_button_link() : m.website_link()}
+      hint={
+        pointsAtOne(value.link)
+          ? ofButton
+            ? m.website_button_hint()
+            : m.website_target_hint()
+          : undefined
+      }
       error={error}
       placeholder={m.website_find_target()}
       value={toLink(value.link, value.target)}

@@ -157,7 +157,7 @@ function Picture({ banner, alt, first }: { banner: Banner; alt: string; first: b
 }
 
 /** Nothing for one that leads nowhere, or to what isn't on sale anymore. */
-function linkOf({ link, slug }: Banner) {
+export function linkOf({ link, slug }: Pick<Banner, 'link' | 'slug'>) {
   switch (link) {
     case 'all':
       return linkOptions({ to: '/san-pham' })
