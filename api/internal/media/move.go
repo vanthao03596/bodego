@@ -61,6 +61,22 @@ type movable struct {
 func (w *MoveWorker) Work(ctx context.Context, job *river.Job[MoveArgs]) error {
 	at := job.Args
 	var moved, failed atomic.Int64
+	old := map[string][]uuid.UUID{}
+	// Together, because each job waits a moment for its turn. If the server crashes before this, files are left
+	// that nothing shows.
+	defer func() {
+		ctx := context.WithoutCancel(ctx)
+		if err := pgx.BeginFunc(ctx, w.files.pool, func(tx pgx.Tx) error {
+			for store, ids := range old {
+				if err := deleteFiles(ctx, tx, river.ClientFromContext[pgx.Tx](ctx), store, ids...); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			slog.ErrorContext(ctx, "delete the files of images that were moved", "err", err)
+		}
+	}()
 	for start := time.Now(); ; {
 		rows, err := w.files.pool.Query(ctx, `SELECT id, store, content_type, coalesce(has_preview, false) AS has_preview, created_at FROM image
 			WHERE store = ANY ($1) AND ($2::timestamptz IS NULL OR (created_at, id) < ($2, $3)) ORDER BY created_at DESC, id DESC LIMIT 32`,
@@ -74,9 +90,11 @@ func (w *MoveWorker) Work(ctx context.Context, job *river.Job[MoveArgs]) error {
 		}
 		var group errgroup.Group
 		group.SetLimit(filesAtOnce)
-		for _, one := range images {
+		done := make([]bool, len(images))
+		for i, one := range images {
 			group.Go(func() error {
-				if err := w.move(ctx, one); err != nil {
+				var err error
+				if done[i], err = w.move(ctx, one); err != nil {
 					failed.Add(1)
 					slog.WarnContext(ctx, "move the file of an image", "id", one.ID, "from", one.Store, "to", w.files.store, "err", err)
 				} else {
@@ -86,6 +104,11 @@ func (w *MoveWorker) Work(ctx context.Context, job *river.Job[MoveArgs]) error {
 			})
 		}
 		_ = group.Wait()
+		for i, one := range images {
+			if done[i] {
+				old[one.Store] = append(old[one.Store], one.ID)
+			}
+		}
 		if len(images) == 0 || failed.Load() >= filesAtOnce { // Probably none can be moved now.
 			break
 		}
@@ -102,10 +125,10 @@ func (w *MoveWorker) Work(ctx context.Context, job *river.Job[MoveArgs]) error {
 	return nil
 }
 
-func (w *MoveWorker) move(ctx context.Context, one movable) error {
+// move reports whether the file is in the new place now, so that the old one can go.
+func (w *MoveWorker) move(ctx context.Context, one movable) (done bool, err error) {
 	f := w.files
 	var data, preview []byte
-	var err error
 	if one.Store == inDatabase {
 		err = f.pool.QueryRow(ctx, `SELECT data, preview FROM image WHERE id = $1 AND store = $2`, one.ID, one.Store).Scan(&data, &preview)
 	} else {
@@ -115,39 +138,39 @@ func (w *MoveWorker) move(ctx context.Context, one movable) error {
 		}
 	}
 	if errors.Is(err, pgx.ErrNoRows) { // Deleted, or moved by another server.
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	if to := f.places[f.store]; to != nil {
 		if err := to.put(ctx, one.ID.String(), one.ContentType, data); err != nil {
-			return err
+			return false, err
 		}
 		if one.HasPreview {
 			if err := to.put(ctx, previewOf(one.ID), http.DetectContentType(preview), preview); err != nil {
-				return err
+				return false, err
 			}
 		}
 		data, preview = nil, nil
 	}
-	return pgx.BeginFunc(ctx, f.pool, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, f.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE image SET store = $3, data = $4, preview = $5 WHERE id = $1 AND store = $2 AND coalesce(has_preview, false) = $6`,
 			one.ID, one.Store, f.store, data, preview, one.HasPreview)
 		if err != nil {
 			return err
 		}
-		from := one.Store
-		if tag.RowsAffected() == 0 {
-			// If its preview was made meanwhile, it's for the next round. If it was deleted, the copy goes too.
-			var there bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM image WHERE id = $1)`, one.ID).Scan(&there); err != nil || there {
-				return err
-			}
-			from = f.store
+		if done = tag.RowsAffected() > 0; done {
+			return nil
 		}
-		return deleteFiles(ctx, tx, river.ClientFromContext[pgx.Tx](ctx), from, one.ID)
+		// If its preview was made meanwhile, it's for the next round. If it was deleted, the copy goes too.
+		var there bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM image WHERE id = $1)`, one.ID).Scan(&there); err != nil || there {
+			return err
+		}
+		return deleteFiles(ctx, tx, river.ClientFromContext[pgx.Tx](ctx), f.store, one.ID)
 	})
+	return done && err == nil, err
 }
 
 // DeleteFilesArgs is the job that deletes the files of images that are gone from a place.

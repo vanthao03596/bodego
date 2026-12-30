@@ -80,6 +80,7 @@ describe('the media library', () => {
     await user.click(within(sure).getByRole('button', { name: 'Xóa 2 ảnh' }))
     await screen.findByText('Đã xóa 2 ảnh.')
     await files('Áo')
+    expect(library.images.map(({ id }) => id)).toEqual(['a'])
   })
 
   it("doesn't delete what is in use, and says where that is", async () => {
