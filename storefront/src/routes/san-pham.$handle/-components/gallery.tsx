@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { ChangingPhoto } from '../../../components/photo'
+import { ChangingPhoto, Photo } from '../../../components/photo'
+import { gently } from '../../../lib/motion'
 import type { Product } from '../../../lib/shop'
 import { m } from '../../../paraglide/messages'
 
@@ -38,7 +39,13 @@ export function Gallery({ title, images, several, note }: GalleryProps) {
     show(0, 'instant')
   }, [main])
 
-  if (images.length === 0) return <div className="mx-2 aspect-square rounded-md bg-tile md:mx-0" />
+  if (images.length === 0) {
+    return (
+      <div className="mx-2 aspect-square rounded-md bg-tile md:mx-0">
+        <Photo id={null} alt="" />
+      </div>
+    )
+  }
   // One photo alone is wider, and as high as when there are several.
   const size =
     images.length > 1
@@ -54,7 +61,7 @@ export function Gallery({ title, images, several, note }: GalleryProps) {
           const last = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1
           setSeen(last ? images.length - 1 : Math.round(list.scrollLeft / step(list)))
         }}
-        className="flex snap-x snap-mandatory scroll-px-2 [scrollbar-width:none] gap-2 overflow-x-auto px-2 md:grid md:grid-cols-2 md:gap-3 md:overflow-visible md:px-0"
+        className="flex snap-x snap-mandatory scroll-px-2 [scrollbar-width:none] gap-2 overflow-x-auto overscroll-x-contain px-2 md:grid md:grid-cols-2 md:gap-3 md:overflow-visible md:px-0"
       >
         {images.map((image, index) => (
           <li
@@ -78,7 +85,7 @@ export function Gallery({ title, images, several, note }: GalleryProps) {
       {several && (
         <ul
           aria-label={m.product_thumbnails()}
-          className="flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 pt-2.5 md:hidden"
+          className="flex [scrollbar-width:none] gap-2 overflow-x-auto overscroll-x-contain px-4 pt-2.5 md:hidden"
         >
           {images.map((image, index) => (
             <li key={index} className="shrink-0">
@@ -86,8 +93,8 @@ export function Gallery({ title, images, several, note }: GalleryProps) {
                 type="button"
                 aria-label={m.product_show_photo({ number: index + 1 })}
                 aria-current={index === seen}
-                onClick={() => show(index, 'smooth')}
-                className="relative block h-18 w-15 overflow-hidden rounded-sm border-2 border-transparent bg-tile aria-[current=true]:border-primary"
+                onClick={() => show(index, gently())}
+                className="relative block h-18 w-15 pressable overflow-hidden rounded-sm border-2 border-transparent bg-tile [--pressed:0.95] aria-[current=true]:border-primary"
               >
                 <ChangingPhoto id={image.id} alt="" />
               </button>

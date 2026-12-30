@@ -123,6 +123,25 @@ the page. The logo is the shop's name, in `components/header.tsx`.
   weights at the top of the file.
 - Photos are 4:5, so upload them like that. The home page's categories show the upper part of one.
 - `src/assets/fabric.webp` is behind the newest products. `--band-image: none` takes it away.
+- A product or a category without a photo shows a small sign of one on the tile.
+
+## Touch and motion
+
+Most customers are on a phone, some on a slow connection. What moves is in `src/styles.css`, except for
+the drawers, which ui-sdk moves itself.
+
+- What is tapped gets `pressable`: it gives way under the finger. Something small needs a smaller
+  `--pressed` to show it. Photos that are links do the same with `group-active`.
+- Nothing may move away from a finger. What appears after a tap goes where there is room already: the
+  reminder to choose a size is beside the word "Size", a refusal is next to the button, and an error of
+  one line fits between two fields that are in `fields`.
+- While the next page is on its way, a line moves along the bottom of the header
+  (`components/progress.tsx`).
+- Lists and menus grow out of what opened them, in 150 ms, and folds open in 200 ms. Fields to type in
+  open their list at once.
+- For people who asked their device for less motion, things fade or change at once. Scroll with
+  `gently()` from `src/lib/motion.ts`.
+- On a wide screen the header shows the categories that fit, and "Thêm" opens the menu with all of them.
 
 ## Before it opens
 

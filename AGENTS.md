@@ -32,7 +32,8 @@ nothing to install. Before changing routes, loaders or server functions, read th
 - `storefront/node_modules/.pnpm/node_modules/@tanstack/router-core/skills/`
 
 What the design skills below say about staff doesn't hold there: its visitors are customers, most of
-them on phones.
+them on phones. How the pages answer a tap and what may move is under "Touch and motion" in
+`storefront/README.md`.
 
 ## Design skills
 

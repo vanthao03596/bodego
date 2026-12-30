@@ -95,7 +95,10 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
         onPointerLeave={() => over && setOver(false)}
         className="group/card relative isolate grid grid-cols-1"
       >
-        <div ref={box} className="relative aspect-4/5 overflow-hidden rounded-md bg-tile">
+        <div
+          ref={box}
+          className="relative aspect-4/5 overflow-hidden rounded-md bg-tile transition-[scale] duration-150 ease-out motion-safe:group-has-[h3_a:active]/card:scale-[0.985]"
+        >
           <ChangingPhoto
             id={photo}
             alt={
@@ -130,7 +133,7 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
           )}
         </div>
         <div className="mt-3 flex flex-col gap-1">
-          <h3 className="text-[0.9375rem] leading-snug">
+          <h3 className="line-clamp-3 text-[0.9375rem] leading-snug">
             {/* All of the card leads to the product, except for its buttons. */}
             <Link
               to="/san-pham/$handle"
@@ -142,12 +145,12 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
             </Link>
           </h3>
           <p className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem]">
-            <span className={`font-medium ${before ? 'text-reduced' : ''}`}>
+            <span className={`font-medium whitespace-nowrap ${before ? 'text-reduced' : ''}`}>
               {product.ranges && <span className="font-normal">{m.from()} </span>}
               {formatMoney(price)}
             </span>
             {before && (
-              <s className="text-sm text-muted-foreground">
+              <s className="text-sm whitespace-nowrap text-muted-foreground">
                 <span className="sr-only">{m.price_before()} </span>
                 {formatMoney(before)}
               </s>
@@ -207,7 +210,7 @@ function Colors({ product, shown, onPick }: ColorsProps) {
         option: product.colorOption?.label ?? '',
         title: product.title,
       })}
-      className={`relative z-10 flex [scrollbar-width:none] overflow-x-auto pointer-fine:flex-wrap ${inPhotos ? 'mt-1.5 -ml-1 mask-r-from-[calc(100%-0.25rem)]' : '-ml-[0.5625rem] mask-r-from-[calc(100%-0.5625rem)]'}`}
+      className={`relative z-10 flex [scrollbar-width:none] overflow-x-auto overscroll-x-contain pointer-fine:flex-wrap ${inPhotos ? 'mt-1.5 -ml-1 mask-r-from-[calc(100%-0.25rem)]' : '-ml-[0.5625rem] mask-r-from-[calc(100%-0.5625rem)]'}`}
     >
       {product.colors.map((color) => (
         <button
@@ -217,7 +220,7 @@ function Colors({ product, shown, onPick }: ColorsProps) {
           aria-label={color.soldOut ? `${color.label}, ${m.product_sold_out()}` : color.label}
           title={color.label}
           onClick={() => onPick(color)}
-          className={`flex max-w-full shrink-0 justify-center rounded-sm focus-visible:-outline-offset-2 ${inPhotos ? photoButton : 'h-11 items-center px-[0.5625rem]'}`}
+          className={`flex max-w-full shrink-0 pressable justify-center rounded-sm [--pressed:0.9] focus-visible:-outline-offset-2 ${inPhotos ? photoButton : 'h-11 items-center px-[0.5625rem]'}`}
         >
           <Look color={color} inPhotos={inPhotos} chosen={color === shown} />
         </button>

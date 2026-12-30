@@ -139,7 +139,7 @@ function Line({ line }: { line: CartLine }) {
               params={{ handle: line.handle }}
               search={{ v: line.variantId }}
               onClick={() => setOpen(false)}
-              className="font-medium break-words hover:underline"
+              className="line-clamp-3 font-medium hover:underline"
             >
               {line.title}
             </Link>
@@ -147,7 +147,10 @@ function Line({ line }: { line: CartLine }) {
               <p className="text-sm text-muted-foreground">{line.variantTitle}</p>
             )}
           </div>
-          <div className={`shrink-0 text-right ${worksOut}`} data-busy={busy || undefined}>
+          <div
+            className={`shrink-0 text-right whitespace-nowrap tabular-nums ${worksOut}`}
+            data-busy={busy || undefined}
+          >
             <p className="font-medium">
               {formatMoney(line.unitPrice * line.quantity - line.discount)}
             </p>
@@ -191,7 +194,7 @@ function Line({ line }: { line: CartLine }) {
             disabled={leaving}
             aria-label={m.cart_remove_line({ title: line.title })}
             onClick={() => change(0)}
-            className="min-h-11 px-1 text-sm text-muted-foreground underline hover:text-foreground"
+            className="min-h-11 pressable px-1 text-sm text-muted-foreground underline hover:text-foreground"
           >
             {m.cart_remove()}
           </button>
@@ -211,7 +214,7 @@ function Line({ line }: { line: CartLine }) {
 export const worksOut = 'transition-opacity data-busy:opacity-60'
 
 const stepLook =
-  'inline-flex size-11 items-center justify-center rounded-button transition-colors hover:bg-foreground/8 active:bg-foreground/15 disabled:text-input disabled:hover:bg-transparent'
+  'inline-flex size-11 items-center justify-center rounded-button pressable [--pressed:0.9] hover:bg-foreground/8 active:bg-foreground/15 disabled:text-input disabled:hover:bg-transparent'
 
 export function Totals({ cart, label }: { cart: Cart; label: string }) {
   const { formatMoney, formatFee } = useMoney()
@@ -253,7 +256,7 @@ export function Row({ name, value, strong }: { name: string; value: string; stro
   return (
     <div className={`flex justify-between gap-3 ${strong ? 'pt-1 text-lg font-medium' : ''}`}>
       <dt>{name}</dt>
-      <dd className="shrink-0 tabular-nums">{value}</dd>
+      <dd className="shrink-0 whitespace-nowrap tabular-nums">{value}</dd>
     </div>
   )
 }

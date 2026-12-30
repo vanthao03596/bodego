@@ -30,7 +30,7 @@ export function TextField({
         {label} {optional && <Optional />}
       </FieldLabel>
       <Input {...input} />
-      {hint && !error && <FieldDescription>{hint}</FieldDescription>}
+      {hint && <FieldDescription>{hint}</FieldDescription>}
       <FieldError match>{error}</FieldError>
     </Field>
   )

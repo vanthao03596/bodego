@@ -29,7 +29,7 @@ import { Dot, ProductCard, cardGrid, narrowCardGrid } from './product-card'
 import { useSheetSide } from './use-sheet-side'
 
 const pill =
-  'inline-flex h-11 shrink-0 items-center rounded-button px-4.5 text-[0.9375rem] font-medium whitespace-nowrap transition-colors'
+  'inline-flex h-11 shrink-0 items-center rounded-button px-4.5 text-[0.9375rem] font-medium whitespace-nowrap pressable'
 
 interface ListingProps {
   title: string
@@ -68,6 +68,8 @@ export function Listing({ title, products, search, places, children }: ListingPr
     .map(({ value }) => value)
   const filters = <Filters facets={facets} choices={choices} onToggle={toggle} />
   const left = products.total - products.items.length
+  // Nothing to sort or to narrow down.
+  const none = products.total === 0 && choices.length === 0
 
   return (
     <main className="shell flex flex-col gap-4 pt-5 pb-14 md:gap-6 md:pt-8 md:pb-16">
@@ -105,7 +107,9 @@ export function Listing({ title, products, search, places, children }: ListingPr
             </ul>
           </nav>
         )}
-        <div className="flex items-center justify-between gap-6 border-y border-border py-1 md:ml-auto md:border-0 md:py-0">
+        <div
+          className={`items-center justify-between gap-6 border-y border-border py-1 md:ml-auto md:border-0 md:py-0 ${none ? 'hidden' : 'flex'}`}
+        >
           {facets.length > 0 && (
             <FilterDrawer total={products.total} count={choices.length} loading={loading}>
               {filters}
@@ -154,7 +158,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
                       choice: choiceText(products.facets, choice),
                     })}
                     onClick={() => toggle(choice)}
-                    className="inline-flex h-11 items-center gap-2 rounded-button bg-primary-subtle px-4 text-sm font-medium"
+                    className="inline-flex h-11 pressable items-center gap-2 rounded-button bg-primary-subtle px-4 text-sm font-medium"
                   >
                     {choiceText(products.facets, choice)}
                     <CloseIcon width={16} height={16} />
@@ -165,16 +169,18 @@ export function Listing({ title, products, search, places, children }: ListingPr
                 <button
                   type="button"
                   onClick={() => choose([])}
-                  className="h-11 px-2 text-sm font-medium text-primary"
+                  className="h-11 pressable px-2 text-sm font-medium text-primary"
                 >
                   {m.listing_clear_filters()}
                 </button>
               </li>
             </ul>
           )}
-          <p className="text-sm text-muted-foreground md:hidden">
-            {m.products({ count: products.total })}
-          </p>
+          {!none && (
+            <p className="text-sm text-muted-foreground md:hidden">
+              {m.products({ count: products.total })}
+            </p>
+          )}
           <h2 className="sr-only">{m.listing_heading()}</h2>
           {products.items.length > 0 ? (
             <ul
@@ -195,7 +201,7 @@ export function Listing({ title, products, search, places, children }: ListingPr
             </ul>
           ) : (
             <div className="flex flex-col items-start gap-4 py-8">
-              <p>{m.listing_nothing()}</p>
+              <p role="status">{m.listing_nothing()}</p>
               {readChoices(search.loc).length > 0 ? (
                 <Button look="outline" onClick={() => choose([])}>
                   {m.listing_clear_filters()}
@@ -274,8 +280,8 @@ function Filters({ facets, choices, onToggle }: FiltersProps) {
                   {facet.label}
                 </AccordionTrigger>
               </AccordionHeader>
-              <AccordionPanel className="pb-3">
-                <div role="group" aria-label={facet.label}>
+              <AccordionPanel>
+                <div role="group" aria-label={facet.label} className="pb-3">
                   <FacetValues facet={facet} choices={choices} onToggle={onToggle} />
                 </div>
               </AccordionPanel>
@@ -332,7 +338,7 @@ function FilterDrawer({
   const side = useSheetSide('right')
   return (
     <Drawer side={side}>
-      <DrawerTrigger className="inline-flex h-11 items-center gap-2.5 border-0 bg-transparent px-0 text-[0.9375rem] font-medium md:hidden">
+      <DrawerTrigger className="inline-flex h-11 pressable items-center gap-2.5 border-0 bg-transparent px-0 text-[0.9375rem] font-medium md:hidden">
         <FilterIcon width={20} height={20} />
         {count > 0 ? m.listing_open_filters_count({ count }) : m.listing_open_filters()}
       </DrawerTrigger>
