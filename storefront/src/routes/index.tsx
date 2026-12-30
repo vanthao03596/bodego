@@ -9,7 +9,8 @@ import { getProducts } from '../shop/products.functions'
 
 export const Route = createFileRoute('/')({
   loader: async (): Promise<HomeData> => {
-    const place = heroOf(await getShop())
+    const about = await getShop()
+    const place = heroOf(about)
     const [popular, newest, hero, cheapest] = await Promise.all([
       getProducts({ data: { pageSize: POPULAR } }),
       getProducts({ data: { sort: 'newest', pageSize: NEWEST } }),
@@ -17,7 +18,12 @@ export const Route = createFileRoute('/')({
       place && getProducts({ data: { collection: place.slug, sort: 'price', pageSize: 1 } }),
     ])
     const from = cheapest?.items.at(0)?.price
-    return { popular, newest, hero: place && hero && { place, products: hero, from } }
+    return {
+      banners: about.shop.look.banners,
+      popular,
+      newest,
+      hero: place && hero && { place, products: hero, from },
+    }
   },
   head: ({ matches }) => pageHead(matches, { title: undefined, path: '/' }),
   component: HomePage,

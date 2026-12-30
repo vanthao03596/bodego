@@ -1,5 +1,7 @@
 import { FileInput, FileInputDropzone, FileInputTrigger } from '@ui-sdk/react/file-input'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import type { Ref } from 'react'
+import { flushSync } from 'react-dom'
 
 import { Button } from '../../../components/button'
 import { ErrorText } from '../../../components/form-fields'
@@ -19,7 +21,9 @@ export function WebsiteImageField({
   value,
   onValueChange,
   onUploading,
-  disabled = false,
+  readOnly,
+  disabled,
+  buttonRef,
   background,
   className,
 }: {
@@ -30,13 +34,17 @@ export function WebsiteImageField({
   onValueChange: (id: string | null) => void
   /** Saving has to wait until it's `false` again. */
   onUploading: (uploading: boolean) => void
-  disabled?: boolean
+  readOnly: boolean
+  disabled: boolean
+  /** To go to the field from elsewhere. */
+  buttonRef?: Ref<HTMLButtonElement>
   /** The color that customers see behind it, for one that is see-through. */
   background?: string
   /** The size of the box. */
   className: string
 }) {
   const id = useId()
+  const box = useRef<HTMLDivElement>(null)
   const [uploading, setUploading] = useState(false)
   const upload = async (file: File) => {
     setUploading(true)
@@ -50,7 +58,7 @@ export function WebsiteImageField({
     onUploading(false)
   }
   return (
-    <div role="group" aria-labelledby={id} className="grid content-start gap-1.5">
+    <div ref={box} role="group" aria-labelledby={id} className="grid content-start gap-1.5">
       <span id={id} className="text-sm font-medium">
         {label}
       </span>
@@ -85,27 +93,42 @@ export function WebsiteImageField({
               {m.products_uploading()}
             </span>
           ) : (
-            value === null && (
-              <FileInputTrigger className="mt-0! bg-surface" aria-describedby={`${id}-hint`}>
+            value === null &&
+            !readOnly && (
+              <FileInputTrigger
+                ref={buttonRef}
+                className="mt-0! bg-surface"
+                aria-describedby={`${id}-hint`}
+              >
                 <PlusIcon />
                 {m.website_upload()}
               </FileInputTrigger>
             )
           )}
         </FileInputDropzone>
-        {value !== null && !disabled && (
+        {value !== null && !readOnly && (
           <div className="flex flex-wrap gap-2">
             <FileInputTrigger className="mt-0! bg-surface">
               {m.website_change_image()}
             </FileInputTrigger>
-            <Button variant="ghost" disabled={uploading} onClick={() => onValueChange(null)}>
+            <Button
+              variant="ghost"
+              disabled={uploading}
+              onClick={() => {
+                flushSync(() => onValueChange(null))
+                // This button is gone now, and with it the place of who uses the keyboard.
+                box.current?.querySelector('button')?.focus()
+              }}
+            >
               {m.website_remove_image()}
             </Button>
           </div>
         )}
       </FileInput>
       {error ? (
-        <ErrorText>{error}</ErrorText>
+        <div id={`${id}-hint`}>
+          <ErrorText>{error}</ErrorText>
+        </div>
       ) : (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint}

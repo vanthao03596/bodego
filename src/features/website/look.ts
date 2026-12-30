@@ -48,6 +48,12 @@ export function contrast(one: string, other: string) {
   return (light + 0.05) / (dark + 0.05)
 }
 
+/** Whether a button in the brand's color would be lost on the ground. The API refuses that too. */
+export const tooClose = ({ brandColor, groundColor }: Colors) => {
+  const ground = channels(groundColor)
+  return channels(brandColor).every((one, i) => Math.abs(one - ground[i]) < 24)
+}
+
 /** The color itself, or as much darker as it takes to stand out on `ground`. */
 function readable(color: string, ground: string, ratio: number) {
   for (let share = 0; share < 1; share += 0.05) {

@@ -17,10 +17,11 @@ import { Promises } from './promises'
 export function Home({ data }: { data?: HomeData }) {
   const { shop, site } = useShop()
   const place = data ? data.hero?.place : heroOf({ shop, site })
+  const { banners } = data ?? shop.look
   return (
     <main className="flex flex-col gap-9 pb-10 md:gap-14 md:pb-14">
       {place ? <Hero place={place} data={data?.hero} /> : <h1 className="sr-only">{site.name}</h1>}
-      {shop.look.banners.length > 0 && <Banners banners={shop.look.banners} />}
+      {banners.length > 0 && <Banners banners={banners} />}
       {shop.categories.length > 0 && (
         <nav aria-label={m.home_categories()} className="shell">
           <ul className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-4 md:gap-x-4">

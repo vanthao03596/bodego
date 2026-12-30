@@ -75,6 +75,9 @@ func AutomaticDiscountHasCode() *text.Message { return text.New("automatic_disco
 // BankTransferHasOrder: Khoản chuyển khoản này đã được ghi cho một đơn hàng rồi.
 func BankTransferHasOrder() *text.Message { return text.New("bank_transfer_has_order") }
 
+// BrandColorTooClose: Chọn màu chính khác màu nền rõ hơn, để khách thấy được nút bấm.
+func BrandColorTooClose() *text.Message { return text.New("brand_color_too_close") }
+
 // CantBeEmpty: Không được để trống.
 func CantBeEmpty() *text.Message { return text.New("cant_be_empty") }
 

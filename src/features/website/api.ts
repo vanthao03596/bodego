@@ -5,7 +5,7 @@ import type { WebsiteInput, WebsiteSettings } from './model'
 
 export const { query: websiteSettingsQuery, save: saveWebsiteSettings } = createSettings<
   WebsiteSettings,
-  WebsiteInput
+  Partial<WebsiteInput>
 >('website-settings', websiteSettingsSchema)
 
 /** For the logo and the banners. It takes the permission to change settings, not products. */

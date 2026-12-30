@@ -1,5 +1,5 @@
 -- What the shop's website looks like: its logo, two colors, its fonts, and the banners at the top of the home page.
--- The website mixes every other color from the two. How it does that, and the fonts, are in storefront/src/lib/look.ts.
+-- The website mixes every other color from the two. How it does that, and the fonts, are in src/features/website/look.ts.
 
 -- +goose Up
 -- In pixels, so that a page can leave room for an image. Null for one from before this, or that can't be read.

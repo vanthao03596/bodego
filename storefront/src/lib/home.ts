@@ -1,8 +1,10 @@
 import type { Site } from '../server/env.server'
-import type { Listing, Place, Shop } from './shop'
+import type { Banner, Listing, Place, Shop } from './shop'
 
 /** What the home page shows besides the shop's menu. */
 export interface HomeData {
+  /** As they are now: the menu's `shop` is as old as the tab. */
+  banners: Array<Banner>
   popular: Listing
   newest: Listing
   hero?: {

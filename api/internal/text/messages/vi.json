@@ -404,6 +404,7 @@
   "account_number_is_wrong": "Số tài khoản chỉ có chữ số hoặc chữ không dấu, tối đa 19 ký tự.",
   "tax_category_is_wrong": "Một danh mục đã bị xóa hoặc có hai mức thuế. Tải lại trang rồi thử lại.",
   "ground_color_too_dark": "Chọn màu nền nhạt hơn để chữ trên nền dễ đọc.",
+  "brand_color_too_close": "Chọn màu chính khác màu nền rõ hơn, để khách thấy được nút bấm.",
   "choose_banner_link": "Chọn trang mà banner dẫn tới.",
 
   "country_not_supported": "Chưa dùng được cho nước này.",

@@ -1,5 +1,7 @@
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
+import { useRef } from 'react'
 import type { ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Controller, useController, useFieldArray, useFormState, useWatch } from 'react-hook-form'
 import type { Control } from 'react-hook-form'
 
@@ -35,6 +37,7 @@ import type {
   WebsiteForm,
   WebsiteInput,
 } from '../../../features/website/model'
+import { counted } from '../../../lib/format'
 import { m } from '../../../lib/text'
 import { cn } from '../../../lib/utils'
 import { WebsiteImageField } from './website-image'
@@ -44,16 +47,28 @@ type FormControl = Control<WebsiteForm, unknown, WebsiteInput>
 interface Shared {
   control: FormControl
   onUploading: (uploading: boolean) => void
+  /** Changes an image of the banner with this id, which may take until it's uploaded. */
+  onImage: (id: number, field: 'imageId' | 'phoneImageId', image: string | null) => void
+  readOnly: boolean
   disabled: boolean
 }
 
 /** The banners of the home page, in order. One of them can be open, and the preview shows that one. */
 export function BannerSection({
+  id,
   open,
   onOpenChange,
+  onShow,
   ...shared
-}: Shared & { open: number | null; onOpenChange: (index: number | null) => void }) {
-  const { control, disabled } = shared
+}: Shared & {
+  /** The start of the ids of the rows, which end with their place. */
+  id: string
+  open: number | null
+  onOpenChange: (index: number | null) => void
+  onShow: (index: number) => void
+}) {
+  const { control, readOnly, disabled } = shared
+  const add = useRef<HTMLButtonElement>(null)
   const { fields, append, remove, move } = useFieldArray({
     control,
     name: 'banners',
@@ -64,7 +79,10 @@ export function BannerSection({
     index < banners.length ? [{ key, index, banner: banners[index] }] : [],
   )
   return (
-    <FormSection title={m.website_banners()} description={m.website_banners_hint()}>
+    <FormSection
+      title={m.website_banners()}
+      description={m.website_banners_hint({ max: counted(MAX_BANNERS) })}
+    >
       {rows.length === 0 && (
         <p className="text-sm text-muted-foreground">{m.website_no_banners()}</p>
       )}
@@ -89,8 +107,9 @@ export function BannerSection({
         {({ banner, index }) => (
           <>
             <BannerRow
+              id={`${id}-${index}`}
               banner={banner}
-              movable={!disabled && rows.length > 1}
+              movable={!readOnly && rows.length > 1}
               open={open === index}
               onOpenChange={(opened) => onOpenChange(opened ? index : null)}
               wrong={<Problem control={control} index={index} />}
@@ -101,21 +120,23 @@ export function BannerSection({
                 index={index}
                 banner={banner}
                 onRemove={() => {
-                  onOpenChange(null)
                   remove(index)
+                  flushSync(() => onOpenChange(null))
+                  add.current?.focus()
                 }}
               />
             )}
           </>
         )}
       </Sortable>
-      {!disabled && (
+      {!readOnly && (
         <Button
+          ref={add}
           className="justify-self-start"
-          disabled={rows.length >= MAX_BANNERS}
+          disabled={disabled || rows.length >= MAX_BANNERS}
           onClick={() => {
-            append(newBanner, { shouldFocus: false })
-            onOpenChange(rows.length)
+            append(newBanner(), { shouldFocus: false })
+            onShow(rows.length)
           }}
         >
           <PlusIcon />
@@ -133,12 +154,14 @@ function Problem({ control, index }: { control: FormControl; index: number }) {
 }
 
 function BannerRow({
+  id,
   banner,
   movable,
   open,
   onOpenChange,
   wrong,
 }: {
+  id: string
   banner: BannerForm
   movable: boolean
   open: boolean
@@ -149,6 +172,7 @@ function BannerRow({
     <div className="flex items-center gap-2 p-2">
       {movable && <Grip label={m.drag_name({ name: banner.title || m.website_untitled() })} />}
       <button
+        id={id}
         type="button"
         aria-expanded={open}
         onClick={() => onOpenChange(!open)}
@@ -156,7 +180,7 @@ function BannerRow({
       >
         <span
           className={cn(
-            'aspect-12/5 w-20 shrink-0 overflow-hidden rounded-sm bg-muted',
+            'aspect-12/5 w-14 shrink-0 overflow-hidden rounded-sm bg-muted sm:w-20',
             !banner.visible && 'opacity-50',
           )}
         >
@@ -170,7 +194,7 @@ function BannerRow({
           </span>
           <span className="block truncate text-xs text-muted-foreground">
             {linkKindLabels[banner.link]}
-            {pointsAtOne(banner.link) && banner.target && `: ${banner.target.title}`}
+            {pointsAtOne(banner.link) && `: ${banner.target?.title ?? m.website_no_target()}`}
           </span>
         </span>
         {wrong}
@@ -191,6 +215,8 @@ function BannerFields({
   index,
   banner,
   onUploading,
+  onImage,
+  readOnly,
   disabled,
   onRemove,
 }: Shared & { index: number; banner: BannerForm; onRemove: () => void }) {
@@ -198,8 +224,12 @@ function BannerFields({
   const wrong = errors.banners?.[index]
   const at = `banners.${index}` as const
   const picture = banner.layout === 'picture'
+  const image = { onUploading, readOnly, disabled }
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-border-strong p-4">
+    <fieldset
+      disabled={disabled}
+      className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-border-strong p-4"
+    >
       <Controller
         control={control}
         name={`${at}.layout`}
@@ -236,15 +266,15 @@ function BannerFields({
         <Controller
           control={control}
           name={`${at}.imageId`}
-          render={({ field: { value, onChange } }) => (
+          render={({ field: { value, ref } }) => (
             <WebsiteImageField
+              {...image}
+              buttonRef={ref}
               label={m.image()}
               hint={m.website_image_size({ size: picture ? '1920 x 800' : '1500 x 1000' })}
               error={wrong?.imageId?.message}
               value={value}
-              onValueChange={onChange}
-              onUploading={onUploading}
-              disabled={disabled}
+              onValueChange={(next) => onImage(banner.id, 'imageId', next)}
               className={picture ? 'aspect-12/5' : 'aspect-3/2 max-h-40 w-full'}
             />
           )}
@@ -252,14 +282,13 @@ function BannerFields({
         <Controller
           control={control}
           name={`${at}.phoneImageId`}
-          render={({ field: { value, onChange } }) => (
+          render={({ field: { value } }) => (
             <WebsiteImageField
+              {...image}
               label={m.website_phone_image()}
               hint={picture ? m.website_phone_picture_hint() : m.website_phone_image_hint()}
               value={value}
-              onValueChange={onChange}
-              onUploading={onUploading}
-              disabled={disabled}
+              onValueChange={(next) => onImage(banner.id, 'phoneImageId', next)}
               className="h-40 w-full"
             />
           )}
@@ -294,13 +323,13 @@ function BannerFields({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <FormCheckboxField control={control} name={`${at}.visible`} label={m.website_visible()} />
-        {!disabled && (
+        {!readOnly && (
           <Button variant="danger" onClick={onRemove}>
             {m.website_delete_banner()}
           </Button>
         )}
       </div>
-    </div>
+    </fieldset>
   )
 }
 
@@ -320,6 +349,7 @@ function LinkFields({
     <>
       <ChoiceField
         label={m.website_link()}
+        hint={pointsAtOne(link.value) ? m.website_target_hint() : undefined}
         options={linkKinds}
         labels={linkKindLabels}
         onValueChange={(next) => {

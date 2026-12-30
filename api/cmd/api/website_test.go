@@ -75,7 +75,7 @@ func TestWebsiteLook(t *testing.T) {
 	if got := visitor.look(); got.Logo == nil || got.Logo.ID != logo.ID || got.Logo.Width != 300 || got.Logo.Height != 80 || got.BrandColor != "#7a3b2e" || got.GroundColor != "#ffffff" || got.Fonts != "classic" {
 		t.Errorf("after: %+v", got)
 	}
-	for _, body := range []string{`{"brandColor":"red"}`, `{"brandColor":null}`, `{"groundColor":"#2b3a63"}`, `{"groundColor":null}`, `{"fonts":"papyrus"}`} {
+	for _, body := range []string{`{"brandColor":"red"}`, `{"brandColor":null}`, `{"groundColor":"#2b3a63"}`, `{"groundColor":null}`, `{"fonts":"papyrus"}`, `{"brandColor":"#ffeeff"}`} {
 		designer.want(422, "PATCH", "/v1/website-settings", body)
 	}
 	designer.want(409, "PATCH", "/v1/website-settings", `{"logoImageId":"6f1a0f9e-6b3f-4b7e-9d53-0d3b1f0f3c11"}`)
