@@ -25,6 +25,7 @@ HTMLElement.prototype.showPopover = () => {}
 HTMLElement.prototype.hidePopover = () => {}
 Element.prototype.getAnimations = () => []
 Element.prototype.scrollIntoView = () => {}
+Element.prototype.scrollTo = () => {}
 Element.prototype.checkVisibility = () => true
 Element.prototype.getClientRects = () => [] as unknown as DOMRectList
 document.elementFromPoint = () => null

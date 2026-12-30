@@ -20,6 +20,8 @@ interface BoardOptions {
   value: Array<string>
   /** The keys of all files, on screen or not. Asked for when a press or a key needs it. */
   order: () => ReadonlyArray<string>
+  /** What is loaded, by name, for agents. */
+  items: () => Array<{ value: string; label: string }>
   /** How many are in a row. */
   columns: number
   /** How many rows are on screen, for Page Up and Page Down. */
@@ -93,6 +95,7 @@ export const board = definePrimitive({
   options: {
     value: 'value',
     order: 'action',
+    items: 'action',
     columns: 'number',
     rows: 'action',
     onReveal: 'callback',
@@ -157,6 +160,8 @@ export const board = definePrimitive({
       selection,
       lasso,
       open: (key: string) => options().onOpen?.(key),
+      setValue: (value: Array<string>) => change('value', value, { reason: 'item-press' }),
+      items: () => options().items(),
       clear: (event: Event) =>
         store.get().value.length > 0 && change('value', [], { reason: 'outside-press', event }),
       press(event: MouseEvent, key: string) {
@@ -241,7 +246,7 @@ export const board = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot({}),
+    root: slot({ role: 'group' }),
     /** The files, and the empty space around them to draw a rectangle from. */
     files: slot({
       role: 'listbox',
@@ -296,5 +301,5 @@ export const board = definePrimitive({
       }),
     }),
   }),
-  agent: { actions: [] },
+  agent: { actions: ['setValue', 'open'], closed: true, items: (api) => api.items() },
 })

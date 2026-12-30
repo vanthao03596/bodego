@@ -13,7 +13,7 @@ import {
   SegmentedControlItem,
 } from '@ui-sdk/react/segmented-control'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 
 import { Button } from '../../components/button'
 import { CloseIcon, DownloadIcon, ImagesIcon, SortIcon } from '../../components/icons'
@@ -36,6 +36,7 @@ import { useCan } from '../../lib/auth/auth'
 import { download } from '../../lib/download'
 import { counted, formatCount } from '../../lib/format'
 import { m } from '../../lib/text'
+import { useLatest } from '../../lib/use-latest'
 import { cn, errorMessage } from '../../lib/utils'
 import { imageUrl } from '../products/model'
 import { copyLink } from './actions'
@@ -58,15 +59,16 @@ import type { FolderAsk } from './folder-tree'
 import { FolderIcon, GridIcon, ListIcon, SmallGridIcon, UploadIcon } from './icons'
 import { looks, rememberedLook, rememberLook } from './look'
 import type { Look } from './look'
-import { countIn, formatSize, sorts } from './model'
-import type { Chosen, Folders, LibraryView, MediaImage, Place, Sort } from './model'
+import { countIn, formatSize, nameOf, sorts } from './model'
+import type { Chosen, Folder, Folders, LibraryView, MediaImage, Place, Sort } from './model'
 import { parts } from './parts'
 import { ReplaceDialog } from './replace-dialog'
 import { StorageButton, StorageDialog } from './storage-dialog'
 import { ImageRow } from './tiles'
 import { UploadTray } from './upload-tray'
 import { addUploads } from './uploads'
-import { PADDING, useRows } from './use-rows'
+import { PADDING, useRows, useShownPages, useShownRows } from './use-rows'
+import type { Rows } from './use-rows'
 import { MAX_ZIP, readImage } from './zip'
 
 /** Who may change the library. Products and the website share it. */
@@ -195,21 +197,13 @@ function Loaded({
   const total = first?.total ?? 0
   const list = useRows(look, total)
   const { columns, scroller } = list
-  const pagesShown = new Set(
-    list.rows.flatMap(({ index }) => {
-      const from = index * columns
-      return [from, Math.min(total, from + columns) - 1].map((at) => Math.floor(at / PAGE) + 1)
-    }),
-  )
   const loads = useQueries({
-    queries: [...pagesShown].map((page) => imagesQuery(view, page)),
+    queries: useShownPages(list, total, PAGE).map((page) => imagesQuery(view, page)),
   })
   const pages = new Map(
     loads.flatMap(({ data: page }) => (page ? [[page.page, page.items] as const] : [])),
   )
   const failed = loads.filter(({ data: page, isError }) => isError && !page)
-  const at = (index: number): MediaImage | undefined =>
-    pages.get(Math.floor(index / PAGE) + 1)?.[index % PAGE]
 
   /** What is known about the images that were on screen, or chosen without that. */
   const [known] = useState(() => new Map<string, Chosen & Partial<MediaImage>>())
@@ -345,6 +339,8 @@ function Loaded({
   const inside = view.q
     ? []
     : folders.filter(({ parentId }) => parentId === (view.place === 'all' ? null : view.place))
+  // Hundreds of folders would be too much to render again for each image that's selected.
+  const stable = useLatest({ go })
   const tree = (onGo: (place: Place) => void) => (
     <FolderTree
       data={data}
@@ -383,9 +379,13 @@ function Loaded({
       className="h-full max-w-none"
     >
       <parts.Root
+        aria-label={m.media_library()}
         value={[...selected]}
         onValueChange={choose}
         order={order}
+        items={() =>
+          [...pages.values()].flat().map((image) => ({ value: image.id, label: nameOf(image) }))
+        }
         columns={columns}
         rows={list.perPage}
         onReveal={reveal}
@@ -410,7 +410,7 @@ function Loaded({
         className="@container/library flex h-full min-h-0"
       >
         <aside className="hidden w-60 shrink-0 flex-col border-r border-border @2xl/library:flex">
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">{tree(go)}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">{tree(stable.go)}</div>
           {managing && (
             <div className="border-t border-border p-2">
               <StorageButton data={data} onClick={() => setAsk({ kind: 'storage' })} />
@@ -574,45 +574,19 @@ function Loaded({
                   )}
                   {total === 0 && <Nothing view={view} folders={inside.length} canEdit={canEdit} />}
                 </div>
-                <parts.Files
-                  ref={list.list}
-                  aria-label={m.media_images()}
-                  onFocus={(event) => {
-                    const file = event.target.closest<HTMLElement>('[data-index]')
-                    if (file) list.setFocused(Number(file.dataset.index))
-                  }}
+                <Images
+                  list={list}
+                  look={look}
+                  total={total}
+                  pages={pages}
+                  folders={folders}
+                  picking={picking}
                   onKeyDown={(event) => {
                     if (!managing || selected.length === 0) return
                     if (event.key === 'Delete') act('remove')
                     if (event.key === 'F2') act('rename')
                   }}
-                  className={cn('relative shrink-0 grow select-none', total === 0 && 'invisible')}
-                  // Below the last row there's room for the bar with what can be done.
-                  style={{ minHeight: total > 0 ? list.size + PADDING + 80 : 0 }}
-                >
-                  <parts.Lasso className="pointer-events-none absolute z-10 rounded-xs border border-primary bg-primary/10" />
-                  {list.rows.map(({ index, start }) => {
-                    const from = index * columns
-                    return (
-                      <ImageRow
-                        key={index}
-                        virtual={list.virtual}
-                        index={index}
-                        start={start}
-                        look={look}
-                        columns={columns}
-                        first={from}
-                        total={total}
-                        images={Array.from(
-                          { length: Math.max(0, Math.min(columns, total - from)) },
-                          (_, column) => at(from + column),
-                        )}
-                        folders={folders}
-                        picking={picking}
-                      />
-                    )
-                  })}
-                </parts.Files>
+                />
               </MenuContextTrigger>
               <FileMenu many={selected.length > 1} canEdit={canEdit} />
             </Menu>
@@ -750,6 +724,66 @@ function Loaded({
   )
 }
 
+/** Follows the scroll on its own: what is around it would be too much to render again each time. */
+function Images({
+  list,
+  look,
+  total,
+  pages,
+  folders,
+  picking,
+  onKeyDown,
+}: {
+  list: Rows
+  look: Look
+  total: number
+  pages: ReadonlyMap<number, ReadonlyArray<MediaImage>>
+  folders: ReadonlyArray<Folder>
+  picking: boolean
+  onKeyDown: (event: KeyboardEvent) => void
+}) {
+  const { columns, virtual } = list
+  const at = (index: number) => pages.get(Math.floor(index / PAGE) + 1)?.[index % PAGE]
+  const rows = useShownRows(list)
+  return (
+    <parts.Files
+      ref={list.list}
+      aria-label={m.media_images()}
+      onFocus={(event) => {
+        const file = event.target.closest<HTMLElement>('[data-index]')
+        if (file) list.setFocused(Number(file.dataset.index))
+      }}
+      onKeyDown={onKeyDown}
+      className={cn('relative shrink-0 grow select-none', total === 0 && 'invisible')}
+      // Below the last row there's room for the bar with what can be done.
+      style={{ minHeight: total > 0 ? virtual.size() + PADDING + 80 : 0 }}
+    >
+      <parts.Lasso className="pointer-events-none absolute z-10 rounded-xs border border-primary bg-primary/10" />
+      {rows.map(({ index, start }) => {
+        const from = index * columns
+        return (
+          <ImageRow
+            key={index}
+            virtual={virtual}
+            index={index}
+            start={start}
+            look={look}
+            columns={columns}
+            first={from}
+            total={total}
+            images={Array.from(
+              { length: Math.max(0, Math.min(columns, total - from)) },
+              (_, column) => at(from + column),
+            )}
+            folders={folders}
+            picking={picking}
+          />
+        )
+      })}
+    </parts.Files>
+  )
+}
+
 function limit(keys: ReadonlyArray<string>) {
   if (keys.length <= MAX_CHOSEN) return keys
   toast.error(m.media_choose_up_to({ count: counted(MAX_CHOSEN) }))
@@ -793,7 +827,11 @@ function Nothing({
 
 function FileMenu({ many, canEdit }: { many: boolean; canEdit: boolean }) {
   return (
-    <MenuContent container={document.body} className="whitespace-nowrap">
+    <MenuContent
+      container={document.body}
+      aria-label={m.media_chosen_images()}
+      className="whitespace-nowrap"
+    >
       {!many && (
         <>
           <MenuItem value="show">{m.media_view_large()}</MenuItem>

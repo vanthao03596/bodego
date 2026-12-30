@@ -34,7 +34,7 @@ let uploads: ReadonlyArray<Upload> = []
 let lastKey = 0
 let running = 0
 let refreshed = 0
-/** Resolves when the photo that is being made smaller is done. */
+/** Resolves when the photo that a phone makes smaller is done. */
 let preparing: Promise<unknown> = Promise.resolve()
 const listeners = new Set<() => void>()
 
@@ -45,8 +45,9 @@ function set(next: ReadonlyArray<Upload>) {
 const change = (key: number, changes: Partial<Upload>) =>
   set(uploads.map((upload) => (upload.key === key ? { ...upload, ...changes } : upload)))
 
-/** One at a time: decoding many large photos at once can crash a phone's browser. */
+/** One at a time on a phone, where decoding several large photos at once can crash the browser. */
 function prepare(file: File) {
+  if (!window.matchMedia('(pointer: coarse)').matches) return prepareImage(file)
   const ready = preparing.then(() => prepareImage(file))
   preparing = ready.catch(() => {})
   return ready

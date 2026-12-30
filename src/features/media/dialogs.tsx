@@ -16,7 +16,7 @@ import { TextField } from '../../components/form-fields'
 import { toast } from '../../components/toaster'
 import { ApiError } from '../../lib/api/errors'
 import { download } from '../../lib/download'
-import { counted, formatCount } from '../../lib/format'
+import { counted } from '../../lib/format'
 import { m } from '../../lib/text'
 import { errorMessage } from '../../lib/utils'
 import {
@@ -369,7 +369,7 @@ export function DownloadImages({ images, onClose }: Closes & { images: ReadonlyA
         <DialogTitle>{m.media_downloading({ count: counted(images.length) })}</DialogTitle>
         <Progress value={(done / images.length) * 100}>
           <ProgressLabel className="font-normal text-muted-foreground tabular-nums">
-            {m.media_progress({ done: formatCount(done), total: formatCount(images.length) })}
+            {m.media_progress({ done: counted(done), total: counted(images.length) })}
           </ProgressLabel>
           <ProgressTrack>
             <ProgressIndicator />

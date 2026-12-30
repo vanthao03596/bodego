@@ -1,5 +1,5 @@
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from '@ui-sdk/react/tree'
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { Button } from '../../components/button'
@@ -77,7 +77,7 @@ export function FolderMenu({
   )
 }
 
-export function FolderTree({
+export const FolderTree = memo(function FolderTree({
   data,
   place,
   onGo,
@@ -205,7 +205,7 @@ export function FolderTree({
       {branch(null)}
     </Tree>
   )
-}
+})
 
 /** Chooses a folder, or none. */
 export function FolderChoice({

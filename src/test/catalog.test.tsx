@@ -8,6 +8,7 @@ import type { PriceList } from '../features/price-lists/model'
 import type { Product, VariantRow } from '../features/products/model'
 import { button, choose, openApp, page, problem, staff, typeDate } from './app'
 import { act, bag, catalogApi, fill, sized, variant, website } from './catalog'
+import { stored } from './media'
 
 // jsdom can't decode or draw images.
 vi.mock('../lib/resize-image', () => ({ resizeImage: async (file: Blob) => file }))
@@ -121,7 +122,7 @@ describe('product images and description', () => {
     api.on['GET /v1/products/1'] = () => saved
     api.on['PATCH /v1/products/1'] = (body) => (saved = { ...saved, ...(body as Partial<Product>) })
     let uploads = 0
-    api.on['POST /v1/images'] = () => ({ id: `new-${++uploads}` })
+    api.on['POST /v1/images'] = () => stored(`new-${++uploads}`)
   })
 
   it('uploads, orders and removes images, and saves only them', async () => {

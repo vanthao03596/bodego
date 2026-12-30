@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 
 import { Button } from '../../components/button'
 import { AlertIcon, CloseIcon } from '../../components/icons'
-import { counted, formatCount } from '../../lib/format'
+import { counted } from '../../lib/format'
 import { m } from '../../lib/text'
 import { cn } from '../../lib/utils'
 import { imageUrl } from '../products/model'
@@ -44,7 +44,7 @@ export function UploadTray({
   const arrived = done - failed.length - existing.length
   const title =
     left > 0
-      ? m.media_uploading({ done: formatCount(done), total: formatCount(uploads.length) })
+      ? m.media_uploading({ done: counted(done), total: counted(uploads.length) })
       : failed.length > 0
         ? m.media_uploads_failed({ count: counted(failed.length) })
         : arrived > 0
