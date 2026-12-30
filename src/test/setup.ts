@@ -9,8 +9,13 @@ declare global {
 // ui-sdk's development warnings, such as a control without a name, fail the test.
 globalThis.__UI_SDK_STRICT__ = true
 
-// How long `findBy…` and `waitFor` keep looking. The default of 1 second is too short on a busy machine.
-configure({ asyncUtilTimeout: 10_000 })
+configure({
+  // How long `findBy…` and `waitFor` keep looking. The default of 1 second is too short on a busy machine.
+  asyncUtilTimeout: 10_000,
+  // ui-sdk reads messages out from a hidden element, which keeps each for seven seconds: a test
+  // that looks for a text would find it twice, or still find it after it's gone from the page.
+  defaultIgnore: 'script, style, [data-ui-sdk-announcer]',
+})
 
 afterEach(() => {
   cleanup()
