@@ -1,5 +1,0 @@
-{
-  "extends": "../tsconfig.json",
-  "include": ["./editor", "./preview", "./*.ts", "../src/vite-env.d.ts"],
-  "compilerOptions": { "noEmit": true }
-}

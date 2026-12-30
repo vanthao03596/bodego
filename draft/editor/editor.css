@@ -1,9 +1,0 @@
-@import "../../src/styles.css";
-@source '../';
-
-html {
-  scrollbar-gutter: auto;
-}
-main > * {
-  max-width: none;
-}
