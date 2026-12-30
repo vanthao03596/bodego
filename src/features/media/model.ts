@@ -29,13 +29,14 @@ export interface Upload {
   name: string
   progress: number
   error?: string
+  /** The same picture was there already. */
+  existingId?: string
 }
 
-/** What is on screen: every file, those in no folder, or one folder. */
-export type Place = 'all' | 'loose' | number
+/** What is on screen: every file, those in no folder, those shown nowhere, or one folder. */
+export type Place = 'all' | 'loose' | 'unused' | number
 
 export type Sort = 'newest' | 'oldest' | 'name' | 'size'
-export type UseFilter = '' | 'used' | 'unused'
 
 export const formatSize = (bytes: number) =>
   bytes >= 1e9

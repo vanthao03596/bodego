@@ -49,6 +49,21 @@ export const GridIcon = (props: Props) => (
     <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
   </Icon>
 )
+export const SmallGridIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z" />
+  </Icon>
+)
+export const BroomIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M20 4l-7 7M8 10l6 6M8 10c-2 .5-4 2-5 5l6 6c3-1 4.500-3 5-5M6.500 18.500l2-2" />
+  </Icon>
+)
+export const SwapIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M4 8h14M14.500 4.500 18 8l-3.500 3.500M20 16H6M9.500 12.500 6 16l3.500 3.500" />
+  </Icon>
+)
 export const ListIcon = (props: Props) => (
   <Icon {...props}>
     <path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01" />

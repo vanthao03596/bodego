@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { Button } from '../src/components/button'
@@ -46,6 +46,7 @@ function useSampleData(): LibraryData {
   const [folders, setFolders] = useState(sampleFolders)
   const [uploads, setUploads] = useState<Array<Upload>>([])
   const [storage, setStorage] = useState<Storage>('s3')
+  const uploaded = useRef(new Map<string, string>())
   const count = (ids: ReadonlyArray<unknown>) => `${ids.length} ảnh`
 
   return {
@@ -57,6 +58,16 @@ function useSampleData(): LibraryData {
     upload(added, folderId, onUploaded) {
       for (const [order, file] of added.entries()) {
         const key = next++
+        // The API compares what's in the files. Here the same name and size will do.
+        const known = uploaded.current.get(`${file.name}/${file.size}`)
+        if (known && files.some((one) => one.id === known)) {
+          setUploads((list) => [
+            ...list,
+            { key, name: file.name, progress: 100, existingId: known },
+          ])
+          onUploaded(known)
+          continue
+        }
         const id = `new-${key}`
         const url = URL.createObjectURL(file)
         setUploads((list) => [...list, { key, name: file.name, progress: 0 }])
@@ -88,6 +99,7 @@ function useSampleData(): LibraryData {
                 },
                 ...list,
               ])
+              uploaded.current.set(`${file.name}/${file.size}`, id)
               onUploaded(id)
             },
             110 + order * 25,

@@ -16,8 +16,8 @@ import {
 } from '@ui-sdk/react/segmented-control'
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from '@ui-sdk/react/tree'
 import type { TreeItemData } from '@ui-sdk/react/tree'
-import { useState } from 'react'
-import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { Dispatch, ReactNode, SetStateAction, SyntheticEvent } from 'react'
 
 import { Button } from '../../components/button'
 import { ConfirmDialog } from '../../components/confirm-dialog'
@@ -53,14 +53,17 @@ import { CropDialog } from './crop-dialog'
 import {
   FolderIcon,
   FolderPlusIcon,
+  BroomIcon,
   GridIcon,
   ImagesIcon,
   ListIcon,
   ServerIcon,
+  SmallGridIcon,
   UploadIcon,
 } from './icons'
 import { formatSize, pathTo, within } from './model'
-import type { Folder, MediaFile, Place, Sort, Storage, Upload, UseFilter } from './model'
+import type { Folder, MediaFile, Place, Sort, Storage, Upload } from './model'
+import { ReplaceDialog } from './replace-dialog'
 import { StorageDialog, storageName } from './storage-dialog'
 
 const parts = createParts(board, {
@@ -97,7 +100,9 @@ type Ask =
   | { kind: 'remove'; ids: Array<string> }
   | { kind: 'show'; id: string }
   | { kind: 'crop'; file: MediaFile }
+  | { kind: 'replace'; file: MediaFile }
   | { kind: 'storage' }
+  | { kind: 'folders' }
 
 const sorts: Record<Sort, string> = {
   newest: 'Mới nhất',
@@ -105,11 +110,7 @@ const sorts: Record<Sort, string> = {
   name: 'Tên A-Z',
   size: 'Nặng nhất',
 }
-const filters: Record<UseFilter, string> = {
-  '': 'Mọi ảnh',
-  used: 'Đang dùng',
-  unused: 'Chưa dùng ở đâu',
-}
+const places = { all: 'Tất cả ảnh', loose: 'Chưa xếp thư mục', unused: 'Chưa dùng ở đâu' }
 
 interface LibraryProps {
   data: LibraryData
@@ -131,10 +132,14 @@ export function Library({
   const [place, setPlace] = useState<Place>('all')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<Sort>('newest')
-  const [filter, setFilter] = useState<UseFilter>('')
-  const [view, setView] = useState('grid')
+  const [view, setView] = useState('large')
   const [ask, setAsk] = useState<Ask | null>(null)
   const folder = typeof place === 'number' ? folders.find(({ id }) => id === place) : undefined
+
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    list.current?.scrollTo(0, 0)
+  }, [place, search, sort, view])
 
   const go = (next: Place) => {
     setPlace(next)
@@ -150,7 +155,7 @@ export function Library({
           return false
       } else if (typeof place === 'number' && file.folderId !== place) return false
       if (place === 'loose' && file.folderId !== null) return false
-      return filter === '' || (filter === 'used') === file.uses.length > 0
+      return place !== 'unused' || file.uses.length === 0
     })
     .toSorted((a, b) =>
       sort === 'name'
@@ -171,6 +176,7 @@ export function Library({
   const act = (action: string) => {
     if (action === 'show' && one) setAsk({ kind: 'show', id: one.id })
     if (action === 'crop' && one) setAsk({ kind: 'crop', file: one })
+    if (action === 'replace' && one) setAsk({ kind: 'replace', file: one })
     if (action === 'rename' && one) setAsk({ kind: 'rename', file: one })
     if (action === 'move') setAsk({ kind: 'move', ids: selected })
     if (action === 'remove') setAsk({ kind: 'remove', ids: selected })
@@ -186,7 +192,7 @@ export function Library({
       onValueChange={(added) =>
         data.upload(added, typeof place === 'number' ? place : null, (id) => {
           // Whoever uploads while choosing wants that one.
-          if (picking) onSelectedChange((ids) => (single ? [id] : [...ids, id]))
+          if (picking) onSelectedChange((ids) => (single ? [id] : [...new Set([...ids, id])]))
         })
       }
       onReject={(rejected) =>
@@ -212,26 +218,39 @@ export function Library({
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             <FolderTree data={data} place={place} onGo={go} onAsk={picking ? undefined : setAsk} />
           </div>
-          <div className="border-t border-border p-2">
-            <Button
-              variant="ghost"
-              className="h-auto w-full justify-start gap-2.5 px-2 py-1.5 text-left"
-              onClick={() => setAsk({ kind: 'storage' })}
-            >
-              <ServerIcon className="size-4 shrink-0" />
-              <span className="grid min-w-0 text-xs font-normal">
-                <span className="truncate">Lưu trên {storageName[data.storage]}</span>
-                <span className="text-muted-foreground">
-                  {files.length} ảnh, {formatSize(files.reduce((sum, { size }) => sum + size, 0))}
+          {!picking && (
+            <div className="border-t border-border p-2">
+              <Button
+                variant="ghost"
+                className="h-auto w-full justify-start gap-2.5 px-2 py-1.5 text-left"
+                onClick={() => setAsk({ kind: 'storage' })}
+              >
+                <ServerIcon className="size-4 shrink-0" />
+                <span className="grid min-w-0 text-xs font-normal">
+                  <span className="truncate">Lưu trên {storageName[data.storage]}</span>
+                  <span className="text-muted-foreground">
+                    {files.length} ảnh, {formatSize(files.reduce((sum, { size }) => sum + size, 0))}
+                  </span>
                 </span>
-              </span>
-            </Button>
-          </div>
+              </Button>
+            </div>
+          )}
         </aside>
 
         <div className="@container/files flex min-w-0 flex-1 flex-col">
           <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-            <Crumbs folders={folders} place={place} onGo={go} />
+            <div className="flex min-w-0 items-center">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Thư mục"
+                className="flush-l mr-1 @2xl/library:hidden"
+                onClick={() => setAsk({ kind: 'folders' })}
+              >
+                <FolderIcon />
+              </Button>
+              <Crumbs folders={folders} place={place} onGo={go} />
+            </div>
             <div className="flex w-full items-center gap-2 @3xl/files:ml-auto @3xl/files:w-auto">
               <SearchInput
                 value={search}
@@ -240,28 +259,14 @@ export function Library({
                 className="min-w-0 flex-1 @3xl/files:w-48 [&_[data-slot=field-label]]:sr-only"
               />
               <Menu>
-                <MenuTrigger aria-label="Lọc và sắp xếp">
+                <MenuTrigger aria-label="Sắp xếp">
                   <SortIcon />
-                  <span className="hidden @md/files:inline">
-                    {filter ? filters[filter] : sorts[sort]}
-                  </span>
+                  <span className="hidden @md/files:inline">{sorts[sort]}</span>
                 </MenuTrigger>
                 <MenuContent align="end">
                   <MenuRadioGroup value={sort} onValueChange={(next) => setSort(next as Sort)}>
                     {Object.entries(sorts).map(([value, label]) => (
                       <MenuRadioItem key={value} value={value}>
-                        {label}
-                        <MenuItemIndicator className="ml-auto" />
-                      </MenuRadioItem>
-                    ))}
-                  </MenuRadioGroup>
-                  <MenuSeparator />
-                  <MenuRadioGroup
-                    value={filter || 'any'}
-                    onValueChange={(next) => setFilter(next === 'any' ? '' : (next as UseFilter))}
-                  >
-                    {Object.entries(filters).map(([value, label]) => (
-                      <MenuRadioItem key={value} value={value || 'any'}>
                         {label}
                         <MenuItemIndicator className="ml-auto" />
                       </MenuRadioItem>
@@ -276,8 +281,11 @@ export function Library({
                 className="h-control shrink-0 [&_[data-slot=segmented-control-item]]:h-full [&_[data-slot=segmented-control-item]]:px-2"
               >
                 <SegmentedControlIndicator />
-                <SegmentedControlItem value="grid" aria-label="Lưới">
+                <SegmentedControlItem value="large" aria-label="Ảnh lớn">
                   <GridIcon />
+                </SegmentedControlItem>
+                <SegmentedControlItem value="small" aria-label="Ảnh nhỏ">
+                  <SmallGridIcon />
                 </SegmentedControlItem>
                 <SegmentedControlItem value="list" aria-label="Danh sách">
                   <ListIcon />
@@ -293,12 +301,27 @@ export function Library({
             </div>
           </div>
 
+          {place === 'unused' && !picking && shown.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-muted px-4 py-2 text-sm">
+              <p className="mr-auto">
+                <span className="font-medium">
+                  {shown.length} ảnh, {formatSize(shown.reduce((sum, { size }) => sum + size, 0))}
+                </span>{' '}
+                không có trong sản phẩm hay trang web nào.
+              </p>
+              <Button onClick={() => onSelectedChange(shown.map(({ id }) => id))}>
+                Chọn tất cả
+              </Button>
+            </div>
+          )}
+
           <FileInputDropzone
             pasteTarget="document"
             className="group/drop relative flex min-h-0 flex-1 flex-col items-stretch justify-start gap-0 rounded-none border-0 bg-transparent p-0 text-start text-foreground"
           >
             <Menu onAction={act}>
               <MenuContextTrigger
+                ref={list}
                 className="min-h-0 flex-1 overflow-y-auto"
                 disabled={picking}
                 onContextMenu={(event) => {
@@ -340,13 +363,15 @@ export function Library({
                   <div className="grid place-items-center gap-3 px-6 py-20 text-center text-sm">
                     <ImagesIcon className="size-10 text-muted-foreground" />
                     <p className="font-medium">
-                      {search || filter
+                      {search
                         ? 'Không có ảnh nào khớp'
-                        : inside.length > 0
-                          ? 'Ảnh nằm trong các thư mục con ở trên'
-                          : 'Thư mục này chưa có ảnh'}
+                        : place === 'unused'
+                          ? 'Ảnh nào cũng đang được dùng'
+                          : inside.length > 0
+                            ? 'Ảnh nằm trong các thư mục con ở trên'
+                            : 'Thư mục này chưa có ảnh'}
                     </p>
-                    {!search && !filter && (
+                    {!search && place !== 'unused' && (
                       <p className="text-muted-foreground">
                         Kéo ảnh từ máy vào đây, dán bằng Ctrl+V, hoặc bấm Tải ảnh lên.
                       </p>
@@ -363,17 +388,20 @@ export function Library({
                   className={cn(
                     'relative select-none',
                     shown.length === 0 && 'hidden',
-                    view === 'grid'
-                      ? 'grid min-h-full grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] content-start gap-x-3 gap-y-4 p-4 pb-24 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]'
-                      : 'min-h-full p-4 pb-24',
+                    'min-h-full p-4 pb-24',
+                    view !== 'list' && 'grid content-start',
+                    view === 'large' &&
+                      'grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-3 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]',
+                    view === 'small' &&
+                      'grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-2 gap-y-3',
                   )}
                 >
                   <parts.Lasso className="pointer-events-none absolute z-10 rounded-xs border border-primary bg-primary/10" />
                   {shown.map((file) =>
-                    view === 'grid' ? (
-                      <Tile key={file.id} file={file} picking={picking} />
+                    view === 'list' ? (
+                      <Row key={file.id} file={file} folders={folders} picking={picking} />
                     ) : (
-                      <Row key={file.id} file={file} folders={folders} />
+                      <Tile key={file.id} file={file} picking={picking} small={view === 'small'} />
                     ),
                   )}
                 </parts.Files>
@@ -397,7 +425,20 @@ export function Library({
                 onClear={() => onSelectedChange([])}
               />
             )}
-            {uploads.length > 0 && <Uploads uploads={uploads} onClose={data.dismissUploads} />}
+            {uploads.length > 0 && (
+              <Uploads
+                uploads={uploads}
+                onShow={
+                  picking
+                    ? undefined
+                    : (id) => {
+                        onSelectedChange([id])
+                        setAsk({ kind: 'show', id })
+                      }
+                }
+                onClose={data.dismissUploads}
+              />
+            )}
           </FileInputDropzone>
         </div>
 
@@ -416,6 +457,25 @@ export function Library({
             )}
           </aside>
         )}
+        {ask?.kind === 'folders' && (
+          <Dialog open onOpenChange={close}>
+            <DialogBackdrop />
+            <DialogContent container={document.body}>
+              <DialogTitle>Thư mục</DialogTitle>
+              <div className="max-h-[60dvh] overflow-y-auto">
+                <FolderTree
+                  data={data}
+                  place={place}
+                  onGo={(next) => {
+                    go(next)
+                    close()
+                  }}
+                  onAsk={picking ? undefined : setAsk}
+                />
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
       </parts.Root>
 
       {shownFile && (
@@ -430,6 +490,7 @@ export function Library({
           onAct={(action) => {
             onSelectedChange([shownFile.id])
             if (action === 'crop') setAsk({ kind: 'crop', file: shownFile })
+            else if (action === 'replace') setAsk({ kind: 'replace', file: shownFile })
             else if (action === 'move') setAsk({ kind: 'move', ids: [shownFile.id] })
             else if (action === 'remove') setAsk({ kind: 'remove', ids: [shownFile.id] })
             else if (action === 'copy') copyLink(shownFile)
@@ -445,6 +506,16 @@ export function Library({
           file={ask.file}
           onSave={(blob, size, replace) => {
             data.saveCrop(ask.file, blob, size, replace)
+            close()
+          }}
+          onClose={close}
+        />
+      )}
+      {ask?.kind === 'replace' && (
+        <ReplaceDialog
+          file={ask.file}
+          onReplace={(blob, size) => {
+            data.saveCrop(ask.file, blob, size, true)
             close()
           }}
           onClose={close}
@@ -642,7 +713,7 @@ function FolderTree({
       className="max-w-none"
       value={String(place)}
       onValueChange={(next) => {
-        if (next) onGo(next === 'all' || next === 'loose' ? next : Number(next))
+        if (next) onGo(next in places ? (next as Place) : Number(next))
       }}
       expandOnPress={false}
       expanded={expanded}
@@ -652,7 +723,7 @@ function FolderTree({
         <TreeItemLabel className={labelLook}>
           <span className={dropLook}>
             <ImagesIcon className="size-4 shrink-0 text-muted-foreground" />
-            <span className="truncate">Tất cả ảnh</span>
+            <span className="truncate">{places.all}</span>
             <span className="ml-auto pr-1 text-xs font-normal text-muted-foreground tabular-nums">
               {files.length}
             </span>
@@ -665,11 +736,22 @@ function FolderTree({
             <span className="grid size-4 shrink-0 place-items-center">
               <span className="size-2.5 rounded-xs border border-dashed border-input" />
             </span>
-            <span className="truncate">Chưa xếp thư mục</span>
+            <span className="truncate">{places.loose}</span>
             <span className="ml-auto pr-1 text-xs font-normal text-muted-foreground tabular-nums">
               {count(null)}
             </span>
           </parts.Folder>
+        </TreeItemLabel>
+      </TreeItem>
+      <TreeItem value="unused">
+        <TreeItemLabel className={labelLook}>
+          <span className={dropLook}>
+            <BroomIcon className="size-4 shrink-0 text-muted-foreground" />
+            <span className="truncate">{places.unused}</span>
+            <span className="ml-auto pr-1 text-xs font-normal text-muted-foreground tabular-nums">
+              {files.filter(({ uses }) => uses.length === 0).length}
+            </span>
+          </span>
         </TreeItemLabel>
       </TreeItem>
       <div role="presentation" className="flex items-center justify-between pt-4 pb-1 pl-2">
@@ -708,9 +790,9 @@ function Crumbs({
         variant="ghost"
         size="sm"
         className={cn('flush-l', path.length === 0 && 'font-semibold')}
-        onClick={() => onGo('all')}
+        onClick={() => onGo(typeof place === 'number' ? 'all' : place)}
       >
-        {place === 'loose' ? 'Chưa xếp thư mục' : 'Tất cả ảnh'}
+        {places[typeof place === 'number' ? 'all' : place]}
       </Button>
       {path.map((folder, index) => (
         <span key={folder.id} className="flex min-w-0 items-center">
@@ -743,6 +825,38 @@ const Mark = ({ className }: { className?: string }) => (
   </span>
 )
 
+const ignore = (event: SyntheticEvent) => event.stopPropagation()
+
+/** The menu of a right click, for whoever wouldn't think of one. Keyboards have the menu key. */
+const More = ({ className }: { className?: string }) => (
+  <Button
+    variant="ghost"
+    size="sm"
+    tabIndex={-1}
+    aria-hidden="true"
+    onPointerDown={ignore}
+    onDoubleClick={ignore}
+    onClick={(event) => {
+      event.stopPropagation()
+      const { left, bottom } = event.currentTarget.getBoundingClientRect()
+      event.currentTarget.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: left,
+          clientY: bottom + 4,
+        }),
+      )
+    }}
+    className={cn(
+      'h-7! w-7! border-border bg-surface p-0! opacity-0 group-hover/file:opacity-100 pointer-coarse:hidden',
+      className,
+    )}
+  >
+    <MoreIcon />
+  </Button>
+)
+
 /** The copy that follows the pointer is small, so that the folders below it can be seen. */
 const pictureLook =
   'relative block data-drag-preview:size-16! data-drag-preview:rounded-md data-drag-preview:shadow-lg data-drag-count:after:absolute data-drag-count:after:-top-2 data-drag-count:after:-right-2 data-drag-count:after:grid data-drag-count:after:h-5 data-drag-count:after:min-w-5 data-drag-count:after:place-items-center data-drag-count:after:rounded-full data-drag-count:after:bg-primary data-drag-count:after:px-1.5 data-drag-count:after:text-xs data-drag-count:after:font-semibold data-drag-count:after:text-primary-foreground data-drag-count:after:content-[attr(data-drag-count)]'
@@ -750,7 +864,7 @@ const pictureLook =
 const fileLook =
   'group/file outline-none data-carried:opacity-40 [&:focus-visible_[data-frame]]:outline-2 [&:focus-visible_[data-frame]]:outline-offset-2'
 
-function Tile({ file, picking }: { file: MediaFile; picking: boolean }) {
+function Tile({ file, picking, small }: { file: MediaFile; picking: boolean; small: boolean }) {
   return (
     <parts.File
       value={file.id}
@@ -778,21 +892,32 @@ function Tile({ file, picking }: { file: MediaFile; picking: boolean }) {
               'opacity-0 group-hover/file:opacity-100 group-data-selecting/file:opacity-100 pointer-coarse:opacity-100',
           )}
         />
+        {!picking && <More className="absolute! top-1 right-1" />}
       </span>
       <span className="min-w-0 px-0.5">
-        <span className="block truncate text-sm" title={file.name}>
+        <span className={cn('block truncate', small ? 'text-xs' : 'text-sm')} title={file.name}>
           {file.name}
         </span>
-        <span className="block truncate text-xs text-muted-foreground tabular-nums">
-          {file.width} × {file.height}
-          {file.uses.length > 0 ? ' · Đang dùng' : ''}
-        </span>
+        {!small && (
+          <span className="block truncate text-xs text-muted-foreground tabular-nums">
+            {file.width} × {file.height}
+            {file.uses.length > 0 ? ' · Đang dùng' : ''}
+          </span>
+        )}
       </span>
     </parts.File>
   )
 }
 
-function Row({ file, folders }: { file: MediaFile; folders: ReadonlyArray<Folder> }) {
+function Row({
+  file,
+  folders,
+  picking,
+}: {
+  file: MediaFile
+  folders: ReadonlyArray<Folder>
+  picking: boolean
+}) {
   const folder = folders.find(({ id }) => id === file.folderId)
   return (
     <parts.File
@@ -801,7 +926,7 @@ function Row({ file, folders }: { file: MediaFile; folders: ReadonlyArray<Folder
       aria-label={file.name}
       className={cn(
         fileLook,
-        'grid grid-cols-[2rem_2.75rem_minmax(0,1fr)_auto] items-center gap-x-2 border-b border-divider py-1.5 text-sm hover:bg-muted data-lassoed:bg-primary-subtle data-selected:bg-primary-subtle @2xl/files:grid-cols-[2rem_2.75rem_minmax(0,2fr)_minmax(0,1fr)_7rem_5rem_6rem]',
+        'grid grid-cols-[2rem_2.75rem_minmax(0,1fr)_auto_auto] items-center gap-x-2 border-b border-divider py-1.5 text-sm hover:bg-muted data-lassoed:bg-primary-subtle data-selected:bg-primary-subtle @2xl/files:grid-cols-[2rem_2.75rem_minmax(0,2fr)_minmax(0,1fr)_7rem_5rem_6rem_2rem]',
       )}
     >
       <Mark />
@@ -825,6 +950,7 @@ function Row({ file, folders }: { file: MediaFile; folders: ReadonlyArray<Folder
       <span className="hidden pr-2 text-right text-muted-foreground @2xl/files:block">
         {file.uses.length > 0 ? 'Đang dùng' : 'Chưa dùng'}
       </span>
+      {!picking && <More className="border-transparent bg-transparent" />}
     </parts.File>
   )
 }
@@ -836,6 +962,7 @@ function FileMenu({ many }: { many: boolean }) {
         <>
           <MenuItem value="show">Xem ảnh lớn</MenuItem>
           <MenuItem value="crop">Cắt, xoay, lật…</MenuItem>
+          <MenuItem value="replace">Thay bằng ảnh khác…</MenuItem>
           <MenuItem value="rename" shortcut="F2">
             Đổi tên
           </MenuItem>
@@ -907,7 +1034,7 @@ function Several({ files }: { files: ReadonlyArray<MediaFile> }) {
         <ul className="grid gap-2">
           <li>Kéo một khung quanh nhiều ảnh để chọn cùng lúc.</li>
           <li>Kéo ảnh vào thư mục bên trái để xếp.</li>
-          <li>Bấm chuột phải để đổi tên, cắt, tải xuống hoặc xóa.</li>
+          <li>Bấm ⋯ trên ảnh, hoặc chuột phải, để cắt, thay, đổi tên hay xóa.</li>
           <li>Kéo ảnh từ máy vào, hoặc dán bằng Ctrl+V.</li>
         </ul>
       </div>
@@ -934,7 +1061,15 @@ function Several({ files }: { files: ReadonlyArray<MediaFile> }) {
   )
 }
 
-function Uploads({ uploads, onClose }: { uploads: ReadonlyArray<Upload>; onClose: () => void }) {
+function Uploads({
+  uploads,
+  onShow,
+  onClose,
+}: {
+  uploads: ReadonlyArray<Upload>
+  onShow?: (id: string) => void
+  onClose: () => void
+}) {
   const left = uploads.filter(({ progress, error }) => progress < 100 && !error).length
   return (
     <section
@@ -950,7 +1085,7 @@ function Uploads({ uploads, onClose }: { uploads: ReadonlyArray<Upload>; onClose
         </Button>
       </div>
       <ul className="max-h-48 overflow-y-auto border-t border-divider px-3 py-1">
-        {uploads.map(({ key, name, progress, error }) => (
+        {uploads.map(({ key, name, progress, error, existingId }) => (
           <li key={key} className="grid gap-1 py-1.5 text-sm">
             <span className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate">{name}</span>
@@ -962,6 +1097,22 @@ function Uploads({ uploads, onClose }: { uploads: ReadonlyArray<Upload>; onClose
                 <Spinner className="size-3.5 text-muted-foreground" />
               )}
             </span>
+            {error && <span className="text-xs text-danger">{error}</span>}
+            {existingId && (
+              <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                Đã có trong thư viện, không tải lại
+                {onShow && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="flush-r h-6!"
+                    onClick={() => onShow(existingId)}
+                  >
+                    Xem
+                  </Button>
+                )}
+              </span>
+            )}
             {progress < 100 && !error && (
               <span className="h-1 overflow-hidden rounded-full bg-muted">
                 <span

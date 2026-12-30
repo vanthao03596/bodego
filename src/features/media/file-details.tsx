@@ -20,7 +20,7 @@ import {
 } from '../../components/icons'
 import { buttonLook } from '../../components/styles'
 import { cn } from '../../lib/utils'
-import { CropIcon, FolderIcon, LinkIcon } from './icons'
+import { CropIcon, FolderIcon, LinkIcon, SwapIcon } from './icons'
 import { formatSize, pathTo, typeName } from './model'
 import type { Folder, MediaFile, MediaUse } from './model'
 
@@ -72,6 +72,10 @@ export function FileDetails({ file, folders, onAct, onRename, plain = false }: F
           <CropIcon />
           Cắt, xoay
         </Button>
+        <Button onClick={() => onAct('replace')}>
+          <SwapIcon />
+          Thay ảnh
+        </Button>
         <Button onClick={() => onAct('copy')}>
           <LinkIcon />
           Liên kết
@@ -79,10 +83,6 @@ export function FileDetails({ file, folders, onAct, onRename, plain = false }: F
         <Button onClick={() => onAct('download')}>
           <DownloadIcon />
           Tải xuống
-        </Button>
-        <Button variant="danger" onClick={() => onAct('remove')}>
-          <TrashIcon />
-          Xóa
         </Button>
       </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
@@ -113,10 +113,20 @@ export function FileDetails({ file, folders, onAct, onRename, plain = false }: F
       </dl>
       <section className="grid gap-2 border-t border-divider pt-4 text-sm">
         <h3 className="font-medium">Đang dùng ở</h3>
-        {file.uses.length === 0 && (
-          <p className="text-muted-foreground">Chưa dùng ở đâu, xóa được.</p>
+        {file.uses.length > 0 ? (
+          <>
+            <UseList uses={file.uses} />
+            <p className="text-muted-foreground">Gỡ khỏi những nơi này rồi mới xóa được ảnh.</p>
+          </>
+        ) : (
+          <>
+            <p className="text-muted-foreground">Chưa dùng ở đâu.</p>
+            <Button variant="danger" className="justify-self-start" onClick={() => onAct('remove')}>
+              <TrashIcon />
+              Xóa ảnh
+            </Button>
+          </>
         )}
-        <UseList uses={file.uses} />
       </section>
     </div>
   )

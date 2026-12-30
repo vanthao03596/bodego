@@ -40,9 +40,20 @@ export function MediaPicker({ data, title, single = false, onPick, onClose }: Me
           />
         </div>
         <footer className="flex items-center gap-2 border-t border-border px-4 py-3">
-          <p role="status" className="mr-auto text-sm text-muted-foreground">
+          <p role="status" className="text-sm whitespace-nowrap text-muted-foreground">
             {selected.length > 0 ? `Đã chọn ${selected.length} ảnh` : 'Chưa chọn ảnh nào'}
           </p>
+          <div className="mr-auto flex min-w-0 items-center gap-1.5 overflow-hidden max-sm:invisible">
+            {/* They can be in other folders than the one on screen. */}
+            {selected.slice(-8).map((id) => (
+              <img
+                key={id}
+                src={data.files.find((file) => file.id === id)?.url}
+                alt=""
+                className="size-8 shrink-0 rounded-sm border border-border bg-muted object-contain"
+              />
+            ))}
+          </div>
           <DialogClose>Hủy</DialogClose>
           <Button
             variant="primary"
