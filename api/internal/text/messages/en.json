@@ -148,6 +148,7 @@
   "role_cant_enter_stock": "Your role can't enter stock. Leave the opening quantities empty.",
   "role_cant_delete_stocked_variants": "Your role can't delete variants that are still in stock. Add the variant back, or ask someone who can delete products.",
   "role_cant_change_shipping": "Your role can't change ways to ship.",
+  "role_cant_change_website": "Your role can't change what the website looks like.",
   "role_cant_refund": "Your role can't refund money. Receive the goods first, then ask someone who can refund.",
 
   "not_found": "Not found.",
@@ -447,6 +448,9 @@
   "enter_account_number": "Enter the account number that the money goes to.",
   "account_number_is_wrong": "An account number only has digits or letters without accents, and up to 19 characters.",
   "tax_category_is_wrong": "A category was deleted, or has two tax rates. Reload the page and try again.",
+  "ground_color_too_dark": "Choose a lighter background, so that the text on it is easy to read.",
+  "brand_color_too_close": "Choose a main color that differs more from the background, so that customers can see the buttons.",
+  "choose_banner_link": "Choose where the banner leads.",
 
   "country_not_supported": "This country isn't supported yet.",
   "currency_not_supported": "This currency isn't supported yet.",

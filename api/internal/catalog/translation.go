@@ -19,7 +19,7 @@ import (
 // Word is a name or a short text in the shop's language and another one. Products share them.
 type Word struct {
 	ID        string `json:"id"`
-	Kind      string `json:"kind" enum:"category,collection,option,spec,delivery" doc:"What it names. The same word can be another one there. option and spec: also their values."`
+	Kind      string `json:"kind" enum:"category,collection,option,spec,delivery,banner" doc:"What it names. The same word can be another one there. option and spec: also their values."`
 	Name      string `json:"name" doc:"In the shop's language."`
 	Of        string `json:"of" doc:"What it is a value of, such as Size. Empty for a name."`
 	Text      string `json:"text" doc:"In the other language. Empty: customers read the name."`
@@ -29,7 +29,7 @@ type Word struct {
 
 // WordFields translates a name.
 type WordFields struct {
-	Kind string `json:"kind" enum:"category,collection,option,spec,delivery"`
+	Kind string `json:"kind" enum:"category,collection,option,spec,delivery,banner"`
 	Name string `json:"name" minLength:"1" maxLength:"5000"`
 	Text string `json:"text" maxLength:"5000" doc:"Empty takes the translation away."`
 }
@@ -65,7 +65,7 @@ type TranslatedProduct struct {
 
 // ToTranslate counts what customers still read in the shop's language.
 type ToTranslate struct {
-	Kind  string `json:"kind" enum:"product,category,collection,option,spec,delivery"`
+	Kind  string `json:"kind" enum:"product,category,collection,option,spec,delivery,banner"`
 	Count int64  `json:"count" doc:"Products that aren't done, or names without a translation."`
 }
 
@@ -79,6 +79,7 @@ const words = `(
 	UNION ALL SELECT 'category', c.name, '', p.id FROM product p JOIN category c ON c.id = p.category_id
 	UNION ALL SELECT 'collection', title, '', NULL FROM collection
 	UNION ALL SELECT 'delivery', name, '', NULL FROM shipping_method
+	UNION ALL SELECT 'banner', x, '', NULL FROM website_banner, unnest(ARRAY[title, body, button]) x WHERE x <> ''
 	UNION ALL SELECT 'option', name, '', product_id FROM product_option
 	UNION ALL SELECT 'option', v.name, o.name, o.product_id FROM product_option_value v JOIN product_option o ON o.id = v.option_id
 	UNION ALL SELECT 'spec', t.group_name, '', p.id FROM product p JOIN category_spec t ON t.category_id = p.category_id
@@ -138,7 +139,7 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 		return rest.Reply(rest.Rows[ToTranslate](ctx, pool, `
 			SELECT 'product' AS kind, count(*) FROM product p LEFT JOIN product_translation t ON t.product_id = p.id AND t.language = @language
 			WHERE p.status <> 'archived' AND `+productStates+` <> 'done'
-			UNION ALL SELECT k.kind, count(w.id) FROM unnest(ARRAY['category', 'collection', 'option', 'spec', 'delivery']) k (kind)
+			UNION ALL SELECT k.kind, count(w.id) FROM unnest(ARRAY['category', 'collection', 'option', 'spec', 'delivery', 'banner']) k (kind)
 			LEFT JOIN (`+selectWords+` GROUP BY w.kind, w.name, t.text) w ON w.kind = k.kind AND w.text = '' AND NOT w.same GROUP BY k.kind`,
 			pgx.NamedArgs{"language": in.Language}))
 	}, auth.Needs(auth.ProductsView))
@@ -164,7 +165,7 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 	rest.Handle(api, http.MethodGet, "/v1/translations/words", "List names to translate", func(ctx context.Context, in *struct {
 		rest.ListQuery
 		LanguageQuery
-		Kind string `query:"kind" required:"true" enum:"category,collection,option,spec,delivery"`
+		Kind string `query:"kind" required:"true" enum:"category,collection,option,spec,delivery,banner"`
 		Todo bool   `query:"todo" doc:"Only what isn't translated."`
 	}) (*rest.Output[rest.Page[Word]], error) {
 		shop, err := language(in.Language).check(ctx, pool)
@@ -269,9 +270,13 @@ func (l language) said(ctx context.Context, db rest.DB, list []WordFields) (tran
 }
 
 func (l language) saveWords(ctx context.Context, tx pgx.Tx, list []WordFields) error {
+	settings := auth.Can(ctx, auth.SettingsEdit)
 	for _, w := range list {
-		if w.Kind == "delivery" && !auth.Can(ctx, auth.SettingsEdit) {
+		if w.Kind == "delivery" && !settings {
 			return rest.Forbidden(msg.RoleCantChangeShipping())
+		}
+		if w.Kind == "banner" && !settings {
+			return rest.Forbidden(msg.RoleCantChangeWebsite())
 		}
 	}
 	kinds, names, texts := split(list)

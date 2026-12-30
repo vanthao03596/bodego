@@ -1,8 +1,10 @@
 import type { Site } from '../server/env.server'
-import type { Listing, Place, Shop } from './shop'
+import type { Banner, Listing, Place, Shop } from './shop'
 
 /** What the home page shows besides the shop's menu. */
 export interface HomeData {
+  /** As they are now: the menu's `shop` is as old as the tab. */
+  banners: Array<Banner>
   popular: Listing
   newest: Listing
   hero?: {
@@ -18,6 +20,8 @@ export interface HomeData {
 export const POPULAR = 8
 export const NEWEST = 3
 
-/** The collection at the top: the one that the shop named, or else its first. */
+/** The collection at the top, if there are no banners: the one that the shop named, or else its first. */
 export const heroOf = ({ site, shop }: { site: Site; shop: Shop }) =>
-  shop.collections.find((one) => one.slug === site.hero) ?? shop.collections.at(0)
+  shop.look.banners.length > 0
+    ? undefined
+    : (shop.collections.find((one) => one.slug === site.hero) ?? shop.collections.at(0))

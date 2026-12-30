@@ -95,9 +95,11 @@ export function FormFooter({
   onDiscard?: () => void
 }) {
   if (!useCan(needs)) return null
+  // Once the edits are dropped, the newer record is on screen.
+  const settled = !dirty && isOutdated(error)
   return (
     <div className="sticky bottom-0 z-10 -mx-1 mt-page flex flex-wrap items-center justify-end gap-4 border-t border-border bg-canvas/90 px-1 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
-      {error && <FormError error={error} className="min-w-0 flex-1" />}
+      {error && !settled && <FormError error={error} className="min-w-0 flex-1" />}
       {onDiscard && dirty && !saving && isOutdated(error) && (
         <Button onClick={onDiscard}>{m.discard_my_changes_and_show()}</Button>
       )}

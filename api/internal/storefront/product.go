@@ -30,6 +30,34 @@ type Delivery struct {
 	MaxDays  *int64 `json:"maxDays"`
 }
 
+// Look is what staff chose for the website.
+type Look struct {
+	Logo        *Logo    `json:"logo" doc:"Null: the website writes the shop's name."`
+	BrandColor  string   `json:"brandColor" doc:"Of buttons, bars and links, such as #2b3a63."`
+	GroundColor string   `json:"groundColor" doc:"Behind everything: a light one."`
+	Fonts       string   `json:"fonts" enum:"modern,plain,classic,elegant,soft"`
+	Banners     []Banner `json:"banners" nullable:"false" doc:"At the top of the home page."`
+}
+
+// Logo is an image, at /images/{id}, with its size in pixels.
+type Logo struct {
+	ID     uuid.UUID `json:"id"`
+	Width  *int      `json:"width"`
+	Height *int      `json:"height"`
+}
+
+// Banner is a large picture that leads somewhere.
+type Banner struct {
+	Layout       string     `json:"layout" enum:"split,picture" doc:"split: the texts are beside the image. picture: they are in it already, and the title says what it shows."`
+	ImageID      uuid.UUID  `json:"imageId"`
+	PhoneImageID *uuid.UUID `json:"phoneImageId" doc:"For phones, if that's another one."`
+	Title        string     `json:"title"`
+	Body         string     `json:"body"`
+	Button       string     `json:"button" doc:"Empty: the website says it its own way."`
+	Link         string     `json:"link" enum:"none,all,newest,category,collection,product" doc:"none also if what it led to isn't on sale now."`
+	Slug         string     `json:"slug" doc:"Of the category, collection or product."`
+}
+
 // Shop is what every page shows, such as the menu.
 type Shop struct {
 	Country        string        `json:"country" doc:"ISO 3166-1, where the shop is."`
@@ -51,6 +79,7 @@ type Shop struct {
 	Categories     []Place       `json:"categories" nullable:"false"`
 	Collections    []Place       `json:"collections" nullable:"false"`
 	Deliveries     []Delivery    `json:"deliveries" nullable:"false" doc:"Within its country, the cheapest first."`
+	Look           Look          `json:"look"`
 }
 
 // Swatch is a value of an option, with what it looks like if it's a color.
@@ -246,6 +275,19 @@ var sorts = map[string]string{
 	"price-desc": "price DESC, id",
 }
 
+// lookOfShop has the visible banners, without the links to what customers can't buy.
+const lookOfShop = `WITH card AS (` + cards + `)
+	SELECT brand_color, ground_color, fonts,
+	(SELECT json_build_object('id', id, 'width', width, 'height', height) FROM image WHERE id = logo_image_id) AS logo,
+	(SELECT coalesce(json_agg(json_build_object('layout', b.layout, 'imageId', b.image_id, 'phoneImageId', b.phone_image_id, 'title', b.title, 'body', b.body, 'button', b.button,
+	   'link', CASE WHEN b.link IN ('none', 'all', 'newest') OR b.slug IS NOT NULL THEN b.link ELSE 'none' END, 'slug', coalesce(b.slug, '')) ORDER BY b.position), '[]')
+	 FROM (SELECT *, CASE link
+	         WHEN 'category' THEN (SELECT slug FROM ` + categories + ` c WHERE c.id = w.category_id AND EXISTS (SELECT 1 FROM card WHERE category_id = c.id))
+	         WHEN 'collection' THEN (SELECT handle FROM collection c WHERE c.id = w.collection_id AND EXISTS (SELECT 1 FROM card JOIN collection_product x ON x.product_id = card.id WHERE x.collection_id = c.id))
+	         WHEN 'product' THEN (SELECT handle FROM card WHERE card.id = w.product_id) END AS slug
+	       FROM website_banner w WHERE visible) b) AS banners
+	FROM website_setting`
+
 type listInput struct {
 	Q          string   `query:"q" maxLength:"100"`
 	Category   string   `query:"category" maxLength:"200"`
@@ -305,9 +347,18 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 	if err != nil {
 		return out, err
 	}
+	if out.Look, err = rest.Row[Look](ctx, s.pool, lookOfShop, args); err != nil {
+		return out, err
+	}
 	names, err := s.names(ctx)
 	if err != nil {
 		return out, err
+	}
+	for i := range out.Look.Banners {
+		b := &out.Look.Banners[i]
+		names.Word("banner", &b.Title)
+		names.Word("banner", &b.Body)
+		names.Word("banner", &b.Button)
 	}
 	for i := range out.Categories {
 		names.Word("category", &out.Categories[i].Title)

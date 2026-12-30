@@ -24,7 +24,7 @@ func (Seen) Schema(huma.Registry) *huma.Schema {
 
 // moving changes without anyone editing the record: stock, and names and prices
 // that belong to other records.
-var moving = map[string]bool{"available": true, "basePrice": true, "productTitle": true, "label": true}
+var moving = map[string]bool{"available": true, "basePrice": true, "productTitle": true, "label": true, "linkTitle": true}
 
 // linked lists other records, sorted by what they're called: the products that were picked for a collection, and the
 // specs of a product. Someone may rename one meanwhile, or put a product on sale, without editing this record.

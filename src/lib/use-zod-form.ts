@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import { useForm } from 'react-hook-form'
-import type { FieldValues, Path } from 'react-hook-form'
+import type { FieldErrors, FieldValues, Path } from 'react-hook-form'
 import { z } from 'zod'
 
 import { ApiError } from './api/errors'
@@ -46,6 +46,8 @@ interface UseZodFormOptions<TInput extends FieldValues, TOutput, TRecord> {
     reset: (saved: NoInfer<TInput>) => void,
     opened: TRecord | undefined,
   ) => void
+  /** Runs after a submit with mistakes, to open the part of the form that they are in. */
+  onInvalid?: (errors: FieldErrors<TInput>) => void
 }
 
 /** What a form for creating and editing one kind of record takes. */
@@ -81,7 +83,14 @@ export function useZodForm<
   TInput extends FieldValues,
   TOutput extends object,
   TRecord = undefined,
->({ schema, values, record, serverError, onSubmit }: UseZodFormOptions<TInput, TOutput, TRecord>) {
+>({
+  schema,
+  values,
+  record,
+  serverError,
+  onSubmit,
+  onInvalid,
+}: UseZodFormOptions<TInput, TOutput, TRecord>) {
   const form = useForm<TInput, unknown, TOutput>({
     resolver: zodResolver(schema),
     values,
@@ -117,7 +126,7 @@ export function useZodForm<
       const dirty: Record<string, unknown> = dirtyFields
       for (const key in changes) if (!isDirty(dirty[key])) delete changes[key]
       onSubmit(output, changes, reset, opened)
-    })(event)
+    }, onInvalid)(event)
 
   return { ...form, submit, discard: () => reset(values) }
 }

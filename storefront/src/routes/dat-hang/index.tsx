@@ -50,7 +50,7 @@ export const Route = createFileRoute('/dat-hang/')({
 
 function CheckoutPage() {
   const { cart } = useCart()
-  const { site } = useShop()
+  const { shop, site } = useShop()
   // Stays while the page moves on to the order, when the cart is already gone.
   const [last, setLast] = useState(cart)
   if (cart && cart !== last) setLast(cart)
@@ -62,7 +62,7 @@ function CheckoutPage() {
           <Link to="/san-pham" aria-label={m.checkout_back()} className={`${iconLook} -ml-2.5`}>
             <BackIcon />
           </Link>
-          <ShopName name={site.name} />
+          <ShopName shop={shop} site={site} />
         </div>
       </header>
       {shown && shown.lines.length > 0 ? (

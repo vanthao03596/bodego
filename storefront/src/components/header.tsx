@@ -43,7 +43,7 @@ export function Header({ shop, site }: { shop: Shop; site: Site }) {
               <Places shop={shop} onMore={() => setMenu(true)} />
             </nav>
           </div>
-          <ShopName name={site.name} />
+          <ShopName shop={shop} site={site} />
           <div className="-mr-2.5 flex justify-end">
             <Link to="/tim-kiem" aria-label={m.layout_search()} className={iconLook}>
               <SearchIcon />
@@ -74,12 +74,34 @@ export function Header({ shop, site }: { shop: Shop; site: Site }) {
   )
 }
 
-/** The shop's name, which is its logo too, and leads home. */
-export function ShopName({ name }: { name: string }) {
+/** Leads home. */
+export function ShopName(shop: BrandProps) {
   return (
     <Link to="/" className="flex min-h-11 min-w-0 items-center justify-center text-center">
-      <Name>{name}</Name>
+      <Brand {...shop} />
     </Link>
+  )
+}
+
+interface BrandProps {
+  shop: Shop
+  site: Site
+}
+
+/** The shop's logo, or else its name. */
+function Brand({ shop, site }: BrandProps) {
+  const { logo } = shop.look
+  if (!logo) return <Name>{site.name}</Name>
+  return (
+    <img
+      src={`/images/${logo.id}`}
+      alt={site.name}
+      // As high as the header allows. A wide one gets lower instead of being cut off.
+      width={logo.width ?? undefined}
+      height={logo.height ?? undefined}
+      fetchPriority="high"
+      className="h-10 w-auto max-w-full object-contain md:h-13 md:max-w-64"
+    />
   )
 }
 
@@ -171,7 +193,7 @@ function Menu({ shop, site, open, setOpen }: MenuProps) {
       <DrawerContent initialFocus="content" className="outline-none">
         <div className="flex items-center justify-between gap-3 px-4 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-1">
           <DrawerTitle className="flex min-w-0">
-            <Name>{site.name}</Name>
+            <Brand shop={shop} site={site} />
           </DrawerTitle>
           <DrawerClose aria-label={m.layout_close_menu()} className={`${iconLook} -mr-2.5`}>
             <CloseIcon />

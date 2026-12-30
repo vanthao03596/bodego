@@ -21,8 +21,8 @@ environment; `Dockerfile` builds an image from the root of the repository.
 
 The website is a sales channel in the admin panel, called "Website" unless `SHOP_WEB_CHANNEL` of the
 API says otherwise. A product shows up when it is active and published on that channel, at that
-channel's prices. Categories become the menu, and `SHOP_HERO` picks the collection at the top of the
-home page. The table of specs on a product's page follows the template of its category, and
+channel's prices. Categories become the menu. Staff choose the banners at the top of the home page
+under Trang bán hàng; while there are none, `SHOP_HERO` picks a collection for that place. The table of specs on a product's page follows the template of its category, and
 staff choose under Thông số which of them customers can filter by. Delivery and its prices come from
 the shipping zones.
 
@@ -110,17 +110,31 @@ language and goes into addresses and requests, and `label` is the one to show.
 
 ## Theme
 
-The block at the top of `src/styles.css` has the colors, corners, fonts and height of the controls.
-Change it there, and nowhere else but `theme-color` in `src/routes/__root.tsx`, which is the color of
-the page. The logo is the shop's name, in `components/header.tsx`.
+Staff choose the logo, two colors, the fonts and the banners under Trang bán hàng in the admin panel,
+and customers see a change within 10 seconds. Until they do, the website looks the way the block at the
+top of `src/styles.css` says, which also has the corners and the height of the controls.
 
-- Linen (`--ui-background`), a darker tile behind photos, and one brand color, indigo. The brand color
-  is for the bar at the top, buttons, what is chosen, the newest products and the footer.
+- `../src/features/website/look.ts` makes all other colors out of those two, so that texts stay easy to
+  read on them, and has the pairs of fonts. The panel's preview uses it too. `src/lib/look.ts` puts the
+  result into the page, over the tokens in `src/styles.css`. A new token with a color has to be added
+  to both.
+- To add a pair of fonts, add it to `look.ts`, import its weights in `src/styles.css` and in the
+  panel's `website.tsx`, and allow its name in a migration. It needs Vietnamese letters. Browsers only
+  load the fonts that a page uses.
+- With several banners, customers swipe or click through them (`components/banners.tsx`). They don't
+  move by themselves.
+- The shop's name in place of a logo is `SHOP_NAME`.
+
+What stays the same with every choice:
+
+- A light ground (`--ui-background`, linen at first), a darker tile behind photos, and one brand color,
+  indigo at first. The brand color is for the bar at the top, buttons, what is chosen, the newest
+  products and the footer. As a text or a line on the ground it is `--primary-text`, which is darker
+  where the brand color is too light to read.
 - A part of the page in the brand's color gets `on-brand`. What is inside keeps its usual classes:
   `on-brand` turns their colors around.
-- Titles of pages and of their big parts are `h1` or have the class `heading`, which is in Wix Madefor
-  Display. Everything else is in Be Vietnam Pro. Another font needs Vietnamese letters: import its
-  weights at the top of the file.
+- Titles of pages and of their big parts are `h1` or have the class `heading`, which is in the first
+  font of the pair. Everything else is in the second.
 - Photos are 4:5, so upload them like that. The home page's categories show the upper part of one.
 - `src/assets/fabric.webp` is behind the newest products. `--band-image: none` takes it away.
 - A product or a category without a photo shows a small sign of one on the tile.
@@ -157,6 +171,7 @@ the drawers, which ui-sdk moves itself.
 
 - Fill in `.env`: the address of the site (search engines are kept out without it), who runs the
   shop.
+- Choose the logo, colors, fonts and banners under Trang bán hàng in the admin panel.
 - Choose under Thanh toán in the admin panel how customers can pay, and enter the bank account.
 - Set under Đổi trả in the admin panel how many days customers have to return something, and whether
   they can ask for it on the page of their order.

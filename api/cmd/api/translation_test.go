@@ -67,7 +67,7 @@ func TestTranslations(t *testing.T) {
 		staff.want(200, "GET", "/v1/translations/words?language=en&"+query, "").decode(t, &l)
 		return l
 	}
-	left("[{category 1} {collection 1} {delivery 1} {option 2} {product 1} {spec 8}]")
+	left("[{banner 0} {category 1} {collection 1} {delivery 1} {option 2} {product 1} {spec 8}]")
 	if got := fmt.Sprint(list("kind=option").names()); got != "[Màu Đỏ@Màu L@Màu]" {
 		t.Errorf("options: %s", got)
 	}
@@ -105,7 +105,7 @@ func TestTranslations(t *testing.T) {
 	staff.want(204, "PUT", "/v1/translations/words", `{"language":"en","words":[{"kind":"spec","name":"Vải","text":"Fabric"},{"kind":"spec","name":"Lụa tơ tằm","text":"Mulberry silk"},
 		{"kind":"spec","name":"Định lượng","text":"Weight"},{"kind":"spec","name":"gam","text":"gsm"},{"kind":"spec","name":"Có lót","text":"Lined"},{"kind":"spec","name":"Chất vải","text":"Fabrics"},
 		{"kind":"spec","name":"Số túi","text":"Pockets"},{"kind":"spec","name":"Hai túi","text":"Two"},{"kind":"collection","name":"Hàng mới","text":"New in"},{"kind":"delivery","name":"Giao hàng","text":"Standard"}]}`)
-	left("[{category 0} {collection 0} {delivery 1} {option 0} {product 0} {spec 0}]")
+	left("[{banner 0} {category 0} {collection 0} {delivery 1} {option 0} {product 0} {spec 0}]")
 
 	reads("the product", page("/products/tee"), `"title":"Silk shirt"`, "Soft and cool", `"category":"Tops"`, `"categorySlug":"ao"`, `"name":"Màu","label":"Color"`, `"name":"Đỏ","label":"Red"`,
 		`"optionValues":["Đỏ"]`, `"name":"Fabrics"`, `"name":"Fabric"`, `"values":["Mulberry silk"]`, `"unit":"gsm"`, `"name":"Pockets"`, `"values":["Two"]`)
@@ -135,10 +135,10 @@ func TestTranslations(t *testing.T) {
 	reads("an outdated product", page("/products/tee"), `"title":"Silk shirt"`)
 	reads("what they bought had another name", page(strings.TrimPrefix(order, "/v1/store")), `"title":"Áo lụa"`)
 	staff.want(200, "PATCH", path, `{"translatedTitle":"Silk shirt"}`)
-	left("[{category 0} {collection 0} {delivery 1} {option 0} {product 0} {spec 0}]")
+	left("[{banner 0} {category 0} {collection 0} {delivery 1} {option 0} {product 0} {spec 0}]")
 	staff.want(200, "PATCH", path, `{"translatedTitle":"","words":[{"kind":"option","name":"Đỏ","text":""}]}`)
 	reads("taken away", page("/products/tee"), `"title":"Áo lụa cổ tròn"`, `"label":"Đỏ"`, "Soft and cool")
-	left("[{category 0} {collection 0} {delivery 1} {option 1} {product 1} {spec 0}]")
+	left("[{banner 0} {category 0} {collection 0} {delivery 1} {option 1} {product 1} {spec 0}]")
 
 	log := staff.want(200, "GET", "/v1/activity", "").body
 	reads("the log", log, `"subject":"translations"`, `"title":"English"`, `"item":"Vải","kind":"changed","from":"","to":"Fabric"`, `"field":"translatedTitle"`, `"item":"Đỏ"`)

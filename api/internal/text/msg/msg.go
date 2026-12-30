@@ -75,6 +75,9 @@ func AutomaticDiscountHasCode() *text.Message { return text.New("automatic_disco
 // BankTransferHasOrder: Khoản chuyển khoản này đã được ghi cho một đơn hàng rồi.
 func BankTransferHasOrder() *text.Message { return text.New("bank_transfer_has_order") }
 
+// BrandColorTooClose: Chọn màu chính khác màu nền rõ hơn, để khách thấy được nút bấm.
+func BrandColorTooClose() *text.Message { return text.New("brand_color_too_close") }
+
 // CantBeEmpty: Không được để trống.
 func CantBeEmpty() *text.Message { return text.New("cant_be_empty") }
 
@@ -197,6 +200,9 @@ func ChooseAnotherLocation() *text.Message { return text.New("choose_another_loc
 
 // ChooseBank: Chọn ngân hàng nhận tiền.
 func ChooseBank() *text.Message { return text.New("choose_bank") }
+
+// ChooseBannerLink: Chọn trang mà banner dẫn tới.
+func ChooseBannerLink() *text.Message { return text.New("choose_banner_link") }
 
 // ChooseCarrierWard: Chọn phường, xã theo danh sách của {carrier}.
 func ChooseCarrierWard(carrier any) *text.Message {
@@ -615,6 +621,9 @@ func GatewayRefusedRefund(reason any) *text.Message {
 	return text.New("gateway_refused_refund", "reason", reason)
 }
 
+// GroundColorTooDark: Chọn màu nền nhạt hơn để chữ trên nền dễ đọc.
+func GroundColorTooDark() *text.Message { return text.New("ground_color_too_dark") }
+
 // ImageIsGone: Một trong các ảnh không còn nữa. Hãy tải lên lại.
 func ImageIsGone() *text.Message { return text.New("image_is_gone") }
 
@@ -970,6 +979,9 @@ func ReturnRequestOrderChanged() *text.Message { return text.New("return_request
 
 // RoleCantChangeShipping: Vai trò của bạn không được sửa cách giao hàng.
 func RoleCantChangeShipping() *text.Message { return text.New("role_cant_change_shipping") }
+
+// RoleCantChangeWebsite: Vai trò của bạn không được sửa giao diện trang bán hàng.
+func RoleCantChangeWebsite() *text.Message { return text.New("role_cant_change_website") }
 
 // RoleCantDeleteStockedVariants: Vai trò của bạn không được xóa biến thể còn hàng trong kho. Hãy thêm lại biến thể đó, hoặc nhờ người có quyền xóa sản phẩm.
 func RoleCantDeleteStockedVariants() *text.Message {

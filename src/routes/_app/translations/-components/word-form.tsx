@@ -30,7 +30,7 @@ export function WordForm({
   const refreshing = useIsRefreshing()
   const editsProducts = useCan('products.edit')
   const editsSettings = useCan('settings.edit')
-  const canEdit = editsProducts && (kind !== 'delivery' || editsSettings)
+  const canEdit = editsProducts && (editsSettings || (kind !== 'delivery' && kind !== 'banner'))
   const save = useMutation(saveWords(language))
   const [edits, setEdits] = useState<Partial<Record<string, string>>>({})
   const words = data.items
