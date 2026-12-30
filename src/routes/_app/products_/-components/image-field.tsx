@@ -31,8 +31,8 @@ interface ImageFieldProps {
   onValueChange: (change: (value: Array<ProductImage>) => Array<ProductImage>) => void
   removed: ReadonlyArray<RemovedImage>
   onRemovedChange: (removed: ReadonlyArray<RemovedImage>) => void
-  /** How many variants show this image. */
-  usesOf: (id: string) => number
+  /** How many variants had this image, and have none now. */
+  lostBy: (id: string) => number
   /** Uploads run before the form is saved, which has to wait for them. */
   onUploading: (uploading: boolean) => void
   disabled: boolean
@@ -55,7 +55,7 @@ export function ImageField({
   onValueChange,
   removed,
   onRemovedChange,
-  usesOf,
+  lostBy,
   onUploading,
   disabled,
   error,
@@ -80,12 +80,11 @@ export function ImageField({
     onValueChange((images) => images.filter(({ id }) => id !== image.id))
   }
   const last = removed.at(-1)
-  const uses = last ? usesOf(last.image.id) : 0
+  const without = last ? lostBy(last.image.id) : 0
 
   return (
     <div className="grid gap-4">
       <ImageDropzone
-        multiple
         room={room}
         disabled={disabled}
         onFiles={add}
@@ -222,7 +221,8 @@ export function ImageField({
                     ? m.products_count_images({ count: removed.length })
                     : nameOf(last.image, last.index),
               })}
-              {uses > 0 && ` ${m.products_variants_with_this_image_will({ count: counted(uses) })}`}
+              {without > 0 &&
+                ` ${m.products_variants_with_this_image_will({ count: counted(without) })}`}
             </p>
             <Button
               className="shrink-0"

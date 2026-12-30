@@ -5,7 +5,7 @@ interface PhotoProps {
   alt: string
   /** The photo that people see first, which shouldn't wait for the others. */
   first?: boolean
-  /** Appears softly once it has arrived. */
+  /** Lies on top of another one, and appears softly once it has arrived. */
   fade?: boolean
 }
 
@@ -25,7 +25,7 @@ export function Photo({ id, alt, first, fade = false }: PhotoProps) {
       decoding="async"
       onLoad={() => setReady(true)}
       onError={() => setBroken(id)}
-      className={`size-full object-cover transition-opacity duration-200 motion-reduce:transition-none ${ready ? '' : 'opacity-0'}`}
+      className={`size-full object-cover transition-opacity duration-200 motion-reduce:transition-none ${fade ? 'bg-tile' : ''} ${ready ? '' : 'opacity-0'}`}
     />
   )
 }

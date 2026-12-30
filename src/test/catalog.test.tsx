@@ -279,7 +279,7 @@ describe('how an option shows', () => {
       id: index + 1,
       sku: `H${index}`,
       price: 100_000 * (index + 1),
-      imageId: index === 0 ? null : 'bbb',
+      imageIds: index === 0 ? [] : ['bbb'],
       optionValues: [color],
     })),
   }

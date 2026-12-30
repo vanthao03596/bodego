@@ -64,12 +64,12 @@ type Option struct {
 
 // Variant is one combination of option values: the thing that is sold.
 type Variant struct {
-	ID             int64      `json:"id,omitempty" minimum:"0" doc:"Leave out for a new variant."`
-	ImageID        *uuid.UUID `json:"imageId" required:"false" doc:"One of the product's images. Without it, the product's first image stands for the variant."`
-	OptionValues   []string   `json:"optionValues" nullable:"false" doc:"One value per option, in the order of options."`
-	Price          int64      `json:"price" minimum:"0"`
-	CompareAtPrice *int64     `json:"compareAtPrice" minimum:"0" required:"false"`
-	SKU            string     `json:"sku" maxLength:"64" required:"false"`
+	ID             int64       `json:"id,omitempty" minimum:"0" doc:"Leave out for a new variant."`
+	OptionValues   []string    `json:"optionValues" nullable:"false" doc:"One value per option, in the order of options."`
+	ImageIDs       []uuid.UUID `json:"imageIds" required:"false" nullable:"false" maxItems:"30" uniqueItems:"true" doc:"Some of the product's images. The first one stands for the variant, or without any the product's first."`
+	Price          int64       `json:"price" minimum:"0"`
+	CompareAtPrice *int64      `json:"compareAtPrice" minimum:"0" required:"false"`
+	SKU            string      `json:"sku" maxLength:"64" required:"false"`
 	// Not the same as null, which clears it: a page that never showed the cost must not.
 	UnitCost         rest.Field[int64] `json:"unitCost,omitzero" minimum:"0" maximum:"1000000000000" doc:"Left out for people who may not see costs. Stays as it is when it's left out."`
 	WeightG          int32             `json:"weightG" minimum:"0" required:"false"`
@@ -112,7 +112,7 @@ const selectProduct = `
 		          (SELECT coalesce(json_agg(v.name ORDER BY v.position, v.id), '[]') FROM product_option_value v WHERE v.option_id = o.id))
 		          ORDER BY o.position, o.id), '[]') FROM product_option o WHERE o.product_id = p.id) AS options,
 		       (SELECT coalesce(json_agg(json_build_object(
-		          'id', v.id, 'imageId', v.image_id, 'title', v.title, 'price', v.price, 'compareAtPrice', v.compare_at_price, 'taxable', v.taxable,
+		          'id', v.id, 'imageIds', v.image_ids, 'title', v.title, 'price', v.price, 'compareAtPrice', v.compare_at_price, 'taxable', v.taxable,
 		          'oversell', v.oversell, 'inventoryItemId', i.id, 'sku', coalesce(i.sku, ''), 'unitCost', i.unit_cost,
 		          'weightG', i.weight_g, 'tracked', i.tracked, 'requiresShipping', i.requires_shipping,
 		          'available', (SELECT coalesce(sum(s.available), 0) FROM stock_level s WHERE s.inventory_item_id = i.id),
@@ -416,7 +416,19 @@ func saveVariants(ctx context.Context, tx pgx.Tx, productID int64, options []Opt
 		WHERE id IN (SELECT inventory_item_id FROM product_variant WHERE product_id = $1)`, productID); err != nil {
 		return err
 	}
-	return writeVariants(ctx, tx, 0, productParts{productID, options, variants})
+	if err := writeVariants(ctx, tx, 0, productParts{productID, options, variants}); err != nil {
+		return err
+	}
+	// The database only checks the first one.
+	var strange bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT unnest(image_ids) FROM product_variant WHERE product_id = $1
+		EXCEPT SELECT image_id FROM product_image WHERE product_id = $1)`, productID).Scan(&strange); err != nil {
+		return err
+	}
+	if strange {
+		return rest.Conflict(msg.VariantImageNotOfProduct())
+	}
+	return nil
 }
 
 // productParts are the options and variants of one product.
@@ -516,19 +528,19 @@ func queueVariant(ctx context.Context, batch *pgx.Batch, productID int64, positi
 		cost = &v.UnitCost.Value
 	}
 	if v.ID != 0 {
-		batch.Queue(`UPDATE product_variant SET title = $2, position = $3, price = $4, compare_at_price = $5, taxable = $6, oversell = $7, image_id = $8
+		batch.Queue(`UPDATE product_variant SET title = $2, position = $3, price = $4, compare_at_price = $5, taxable = $6, oversell = $7, image_ids = coalesce($8::uuid[], '{}')
 			WHERE id = $1 RETURNING id, inventory_item_id`,
-			v.ID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageID).QueryRow(scan(&saved.id, &saved.item))
+			v.ID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageIDs).QueryRow(scan(&saved.id, &saved.item))
 		batch.Queue(`UPDATE inventory_item SET sku = nullif($2, ''), tracked = $3, requires_shipping = $4, weight_g = $5,
 			unit_cost = CASE WHEN $6 THEN $7 ELSE unit_cost END WHERE id = (SELECT inventory_item_id FROM product_variant WHERE id = $1) RETURNING new.tracked AND NOT old.tracked`,
 			v.ID, sku, v.Tracked, v.RequiresShipping, v.WeightG, setCost, cost).QueryRow(scan(&saved.resumed))
 		return
 	}
 	batch.Queue(`WITH item AS (INSERT INTO inventory_item (sku, tracked, requires_shipping, unit_cost, weight_g) VALUES (nullif($1, ''), $2, $3, $4, $5) RETURNING id)
-		INSERT INTO product_variant (product_id, inventory_item_id, title, position, price, compare_at_price, taxable, oversell, image_id)
-		SELECT $6, id, $7, $8, $9, $10, $11, $12, $13 FROM item RETURNING id, inventory_item_id`,
+		INSERT INTO product_variant (product_id, inventory_item_id, title, position, price, compare_at_price, taxable, oversell, image_ids)
+		SELECT $6, id, $7, $8, $9, $10, $11, $12, coalesce($13::uuid[], '{}') FROM item RETURNING id, inventory_item_id`,
 		sku, v.Tracked, v.RequiresShipping, cost, v.WeightG,
-		productID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageID).QueryRow(scan(&saved.id, &saved.item))
+		productID, title, position, v.Price, v.CompareAtPrice, v.Taxable, v.Oversell, v.ImageIDs).QueryRow(scan(&saved.id, &saved.item))
 	if !v.Tracked || v.InitialStock == 0 {
 		return
 	}

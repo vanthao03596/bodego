@@ -130,46 +130,63 @@ describe('the variants of a product', () => {
     })
   })
 
-  it('get an image together, and lose it with the image', async () => {
+  it('get images together, and lose one with the image', async () => {
     const user = userEvent.setup()
     await openApp('/products/1')
     await user.click(await button('Ảnh nhóm Blue'))
     const dialog = await screen.findByRole('dialog', { name: 'Ảnh cho 2 biến thể' })
-    await user.click(within(dialog).getByRole('button', { name: 'Front' }))
+    const press = (inside: HTMLElement, name: string) =>
+      user.click(within(inside).getByRole('button', { name }))
+    // In the order of the presses, and a second press takes one out again.
+    for (const name of ['Front', 'Ảnh 2', 'Front', 'Front']) await press(dialog, name)
+    const place = (name: string) =>
+      within(dialog).getByRole('button', { name }).getAttribute('aria-description')
+    expect([place('Ảnh 2'), place('Front')]).toEqual([
+      'Ảnh thứ 1 của biến thể',
+      'Ảnh thứ 2 của biến thể',
+    ])
+    await press(dialog, 'Xong')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await button('Ảnh nhóm Blue, 2 ảnh')
     await user.click(await button('Ảnh Red / S'))
-    await user.click(
-      within(await screen.findByRole('dialog', { name: 'Ảnh của Red / S' })).getByRole('button', {
-        name: 'Ảnh 2',
-      }),
-    )
+    const other = await screen.findByRole('dialog', { name: 'Ảnh của Red / S' })
+    await press(other, 'Ảnh 2')
+    await press(other, 'Xong')
+    // The others have another image left.
     await act(user, 'ảnh 2', 'Bỏ ảnh')
     await screen.findByText(/^Đã bỏ ảnh 2. 1 biến thể đang dùng ảnh vừa bỏ/)
     expect(await saved(user)).toMatchObject({
       images: [{ id: 'aaa' }],
       variants: [
-        { id: 1, imageId: null },
-        { id: 2, imageId: null },
-        { id: 3, imageId: 'aaa' },
-        { id: 4, imageId: 'aaa' },
+        { id: 1, imageIds: [] },
+        { id: 2, imageIds: [] },
+        { id: 3, imageIds: ['aaa'] },
+        { id: 4, imageIds: ['aaa'] },
       ],
     })
   })
 
-  it('can use an image that is uploaded for them', async () => {
+  it('can use images that are uploaded for them', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 }) // ui-sdk's file input takes none
-    api.on['POST /v1/images'] = () => ({ id: 'new' })
+    let uploaded = 0
+    api.on['POST /v1/images'] = () => ({ id: `new${++uploaded}` })
     await openApp('/products/1')
     await user.click(await button('Ảnh Red / M'))
     const dialog = await screen.findByRole('dialog', { name: 'Ảnh của Red / M' })
     await user.upload(
       dialog.querySelector<HTMLInputElement>('input[type=file]')!,
-      new File(['1'], 'm.png', { type: 'image/png' }),
+      ['front.png', 'back.png'].map((name) => new File(['1'], name, { type: 'image/png' })),
     )
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await within(dialog).findByRole('button', { name: 'Ảnh 4', pressed: true })
+    await user.click(within(dialog).getByRole('button', { name: 'Xong' }))
     expect(await saved(user)).toMatchObject({
-      images: [{ id: 'aaa' }, { id: 'bbb' }, { id: 'new', alt: '' }],
-      variants: [{ imageId: null }, { imageId: 'new' }, { imageId: null }, { imageId: null }],
+      images: [{ id: 'aaa' }, { id: 'bbb' }, { id: 'new1', alt: '' }, { id: 'new2', alt: '' }],
+      variants: [
+        { imageIds: [] },
+        { imageIds: ['new1', 'new2'] },
+        { imageIds: [] },
+        { imageIds: [] },
+      ],
     })
   })
 
@@ -328,14 +345,15 @@ describe('the variants of a product', () => {
         name: 'Front',
       }),
     )
+    await user.click(await button('Xong'))
     await user.click(await button('Bỏ Green / S'))
     expect(await saved(user)).toMatchObject({
       variants: [
-        { id: 4, optionValues: ['Green', 'M'], imageId: 'aaa', weightG: 103 },
-        { id: 0, optionValues: ['Green', 'L'], imageId: null, sku: 'GL' },
-        { id: 1, optionValues: ['Red', 'S'], imageId: null, weightG: 100 },
-        { id: 2, optionValues: ['Red', 'M'], imageId: null, weightG: 555, sku: 'T2-x' },
-        { id: 0, optionValues: ['Red', 'L'], imageId: null },
+        { id: 4, optionValues: ['Green', 'M'], imageIds: ['aaa'], weightG: 103 },
+        { id: 0, optionValues: ['Green', 'L'], imageIds: [], sku: 'GL' },
+        { id: 1, optionValues: ['Red', 'S'], imageIds: [], weightG: 100 },
+        { id: 2, optionValues: ['Red', 'M'], imageIds: [], weightG: 555, sku: 'T2-x' },
+        { id: 0, optionValues: ['Red', 'L'], imageIds: [] },
       ],
     })
   })

@@ -6,7 +6,7 @@ import { SelectField } from '../../../../components/form-fields'
 import { useColorOf } from '../../../../features/colors/api'
 import { Swatch } from '../../../../features/colors/swatch'
 import { imageUrl } from '../../../../features/products/model'
-import type { ProductImage } from '../../../../features/products/model'
+import type { ProductImage, VariantForm } from '../../../../features/products/model'
 import type { Options } from '../../../../features/products/variants'
 import { formatMoney, parseMoney } from '../../../../lib/money'
 import { cn } from '../../../../lib/utils'
@@ -35,8 +35,10 @@ export function CustomerPreview({
   const find = (wanted: ReadonlyArray<string>) =>
     variants.find(({ optionValues }) => wanted.every((value, i) => optionValues[i] === value))
   const variant = find(chosen)
-  const imageOf = (imageId?: string | null) => images.find((image) => image.id === imageId)
-  const image = imageOf(variant?.imageId) ?? images[0]
+  // One that was taken out of the product is gone here too.
+  const imageOf = (one?: VariantForm) =>
+    one?.imageIds.map((id) => images.find((image) => image.id === id)).find(Boolean)
+  const image = imageOf(variant) ?? images[0]
   const price = variant ? parseMoney(variant.price) : Number.NaN
 
   return (
@@ -79,7 +81,7 @@ export function CustomerPreview({
           imageOf={(value) =>
             variants
               .filter(({ optionValues }) => optionValues[index] === value)
-              .map(({ imageId }) => imageOf(imageId))
+              .map(imageOf)
               .find(Boolean)
           }
         />

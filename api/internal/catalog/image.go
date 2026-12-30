@@ -120,8 +120,8 @@ func saveImages(ctx context.Context, tx pgx.Tx, productID int64, images []Produc
 		return err
 	}
 	// A variant can't keep an image that its product no longer has.
-	_, err := tx.Exec(ctx, `UPDATE product_variant v SET image_id = NULL WHERE product_id = $1 AND image_id IS NOT NULL
-		AND NOT EXISTS (SELECT 1 FROM product_image m WHERE m.product_id = v.product_id AND m.image_id = v.image_id)`, productID)
+	_, err := tx.Exec(ctx, `UPDATE product_variant SET image_ids = ARRAY(SELECT x FROM unnest(image_ids) WITH ORDINALITY u (x, place)
+		WHERE x IN (SELECT image_id FROM product_image WHERE product_id = $1) ORDER BY place) WHERE product_id = $1 AND image_ids <> '{}'`, productID)
 	return err
 }
 

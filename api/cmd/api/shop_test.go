@@ -341,7 +341,7 @@ func TestProductSaveFailsInOrder(t *testing.T) {
 	writer := app.staff(t, "writer", "products.view", "products.edit")
 	writer.says(403, "PATCH", path, strings.Replace(body("a", variant("S", "A", id(0)), variant("XL", "D", stock), variant("M", "C", id(1)), variant("L", "C", id(2))), `"L"]`, `"L","XL"]`, 1), "nhập tồn kho")
 	b.says(409, "PATCH", path, body("a", variant("S", "A", id(0)), variant("M", "A", id(1)), variant("L", "C", id(2))), "SKU")
-	b.says(409, "PATCH", path, body("a", variant("S", "A", id(0)), variant("M", "B", id(1)), variant("L", "C", id(2)+`,"imageId":"00000000-0000-4000-8000-000000000000"`)), "Ảnh của biến thể")
+	b.says(409, "PATCH", path, body("a", variant("S", "A", id(0)), variant("M", "B", id(1)), variant("L", "C", id(2)+`,"imageIds":["00000000-0000-4000-8000-000000000000"]`)), "Ảnh của biến thể")
 
 	// None of that changed anything. Two swap their SKU and all change places, but keep their stock.
 	var after productDetail

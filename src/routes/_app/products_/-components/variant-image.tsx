@@ -3,6 +3,7 @@ import {
   DialogBackdrop,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogTitle,
 } from '@ui-sdk/react/dialog'
 import { useWatch } from 'react-hook-form'
@@ -17,52 +18,57 @@ import { useImageUploads } from './use-image-uploads'
 import type { FormControl } from './variant-table'
 import { m } from '../../../../lib/text'
 
-/** The image that these variants share, null for none and undefined when they differ. */
-export function sharedImage(
+/** The images that these variants share, in order, and undefined when they differ. */
+export function sharedImages(
   images: ReadonlyArray<ProductImage>,
-  imageIds: ReadonlyArray<string | null>,
+  lists: ReadonlyArray<ReadonlyArray<string>>,
 ) {
   // One that was taken out of the product is gone here too.
-  const [first = null, ...others] = imageIds.map((id) =>
-    images.some((image) => image.id === id) ? id : null,
-  )
-  return others.every((id) => id === first) ? first : undefined
+  const known = new Set(images.map(({ id }) => id))
+  const [first = [], ...others] = lists.map((ids) => ids.filter((id) => known.has(id)))
+  return others.every((ids) => ids.join() === first.join()) ? first : undefined
 }
 
-/** Shows the image of one variant or a group, and opens the choice of another. */
-export function VariantImageButton({
-  control,
-  images,
-  indexes,
-  label,
-  onClick,
-}: {
+interface OfVariants {
   control: FormControl
   images: ReadonlyArray<ProductImage>
   indexes: ReadonlyArray<number>
-  label: string
-  onClick: () => void
-}) {
-  const imageIds = useWatch({
-    control,
-    name: indexes.map((index) => `variants.${index}.imageId` as const),
-  })
-  const imageId = sharedImage(images, imageIds)
+}
+
+const useSharedImages = ({ control, images, indexes }: OfVariants) =>
+  sharedImages(
+    images,
+    useWatch({ control, name: indexes.map((index) => `variants.${index}.imageIds` as const) }),
+  )
+
+/** Shows the image of one variant or a group, and opens the choice of others. */
+export function VariantImageButton({
+  label,
+  onClick,
+  ...variants
+}: OfVariants & { label: string; onClick: () => void }) {
+  const chosen = useSharedImages(variants)
+  const count = chosen?.length ?? 0
   return (
     <Button
-      aria-label={label}
+      aria-label={count > 1 ? `${label}, ${m.products_count_images({ count })}` : label}
       onClick={onClick}
       className={cn(
-        'flex size-control shrink-0 overflow-hidden p-0',
-        !imageId && 'border-dashed text-muted-foreground',
+        'relative flex size-control shrink-0 overflow-hidden p-0',
+        count === 0 && 'border-dashed text-muted-foreground',
       )}
     >
-      {imageId ? (
-        <img src={imageUrl(imageId)} alt="" loading="lazy" className="size-full object-cover" />
-      ) : imageId === undefined ? (
+      {chosen === undefined ? (
         <span className="text-xs">{m.products_mixed()}</span>
-      ) : (
+      ) : count === 0 ? (
         <PlusIcon />
+      ) : (
+        <img src={imageUrl(chosen[0])} alt="" loading="lazy" className="size-full object-cover" />
+      )}
+      {count > 1 && (
+        <span className="absolute right-0 bottom-0 rounded-tl-sm bg-caption px-1 text-xs leading-4 text-caption-foreground tabular-nums">
+          {count}
+        </span>
       )}
     </Button>
   )
@@ -71,36 +77,31 @@ export function VariantImageButton({
 const tile =
   'h-auto w-full flex-col gap-1.5 p-1.5 whitespace-normal aria-pressed:border-primary aria-pressed:outline-2 aria-pressed:outline-primary'
 
-/** Chooses one of the product's images, or adds one. A press on it is enough. */
+/** Chooses from the product's images, or adds some. They are the variant's in the order of the presses. */
 export function VariantImageDialog({
   title,
-  images,
-  current,
   onPick,
   onImage,
   onUploading,
   onClose,
-}: {
+  ...variants
+}: OfVariants & {
   title: string
-  images: ReadonlyArray<ProductImage>
-  /** Undefined when the variants have different ones. */
-  current: string | null | undefined
-  onPick: (imageId: string | null) => void
+  onPick: (change: (imageIds: ReadonlyArray<string>) => Array<string>) => void
   onImage: (image: ProductImage) => void
   onUploading: (uploading: boolean) => void
   onClose: () => void
 }) {
-  const pick = (imageId: string | null) => {
-    onPick(imageId)
-    onClose()
-  }
+  const { images } = variants
+  const chosen = useSharedImages(variants)
   const { uploads, busy, add, retry, dismiss } = useImageUploads({
     onImage: (image) => {
       onImage(image)
-      pick(image.id)
+      onPick((ids) => [...ids, image.id])
     },
     onUploading,
   })
+  const room = MAX_IMAGES - images.length - uploads.length
   return (
     <Dialog
       open
@@ -112,17 +113,12 @@ export function VariantImageDialog({
       {/* Outside the product's form, whose buttons and fields it would join. */}
       <DialogContent container={document.body} className="max-w-xl sm:w-full">
         <DialogTitle>{title}</DialogTitle>
-        <ImageDropzone
-          room={MAX_IMAGES - images.length}
-          disabled={busy}
-          onFiles={add}
-          className={aroundImages}
-        >
+        <DialogDescription>{m.products_choose_several_images()}</DialogDescription>
+        <ImageDropzone room={room} disabled={false} onFiles={add} className={aroundImages}>
           <div className="grid grid-cols-3 items-start gap-3 sm:grid-cols-4">
             <Button
-              aria-pressed={current === null}
-              disabled={busy}
-              onClick={() => pick(null)}
+              aria-pressed={chosen?.length === 0}
+              onClick={() => onPick(() => [])}
               className={tile}
             >
               <span className="grid aspect-square w-full place-items-center overflow-hidden rounded-sm bg-muted">
@@ -145,35 +141,50 @@ export function VariantImageDialog({
                 onDismiss={() => dismiss(upload.key)}
               />
             ))}
-            {!busy && (
-              <AddImage tile>
-                {images.length < MAX_IMAGES
-                  ? m.products_upload_new_image()
-                  : m.products_all_images_used({ max: MAX_IMAGES })}
-              </AddImage>
-            )}
-            {images.map((image, index) => (
-              <Button
-                key={image.id}
-                aria-pressed={current === image.id}
-                disabled={busy}
-                onClick={() => pick(image.id)}
-                className={tile}
-              >
-                <img
-                  src={imageUrl(image.id)}
-                  alt=""
-                  className="aspect-square w-full rounded-sm object-cover"
-                />
-                <span className="line-clamp-2 text-xs">
-                  {image.alt || m.products_image_number({ number: index + 1 })}
-                </span>
-              </Button>
-            ))}
+            <AddImage tile>
+              {room > 0
+                ? m.products_upload_new_image()
+                : m.products_all_images_used({ max: MAX_IMAGES })}
+            </AddImage>
+            {images.map(({ id, alt }, index) => {
+              const place = (chosen?.indexOf(id) ?? -1) + 1
+              return (
+                <Button
+                  key={id}
+                  aria-pressed={place > 0}
+                  aria-description={place > 0 ? m.products_image_place({ place }) : undefined}
+                  onClick={() =>
+                    onPick((ids) =>
+                      ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id],
+                    )
+                  }
+                  className={cn(tile, 'relative')}
+                >
+                  <img
+                    src={imageUrl(id)}
+                    alt=""
+                    className="aspect-square w-full rounded-sm object-cover"
+                  />
+                  {place > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-2.5 left-2.5 grid size-5 place-items-center rounded-full bg-primary text-xs text-primary-foreground tabular-nums"
+                    >
+                      {place}
+                    </span>
+                  )}
+                  <span className="line-clamp-2 text-xs">
+                    {alt || m.products_image_number({ number: index + 1 })}
+                  </span>
+                </Button>
+              )
+            })}
           </div>
         </ImageDropzone>
         <div className="flex justify-end">
-          <DialogClose disabled={busy}>{m.close()}</DialogClose>
+          <DialogClose data-variant="solid" disabled={busy}>
+            {m.products_done()}
+          </DialogClose>
         </div>
       </DialogContent>
     </Dialog>

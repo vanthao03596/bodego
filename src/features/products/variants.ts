@@ -29,10 +29,10 @@ const copy = (source: VariantForm, optionValues: Array<string>): VariantForm => 
 })
 
 /**
- * The image that all variants like the new one have, if it's clear that the new value has
+ * The images that all variants like the new one have, if it's clear that the new value has
  * nothing to do with it: a new size looks the same, a new color doesn't.
  */
-function imageFor(
+function imagesFor(
   variants: ReadonlyArray<VariantForm>,
   optionValues: ReadonlyArray<string>,
   index: number,
@@ -40,8 +40,8 @@ function imageFor(
   const like = variants.filter((variant) =>
     variant.optionValues.every((value, i) => i === index || value === optionValues[i]),
   )
-  const same = like.length > 1 && like.every(({ imageId }) => imageId === like[0].imageId)
-  return same ? like[0].imageId : null
+  const same = like.length > 1 && new Set(like.map(({ imageIds }) => imageIds.join())).size === 1
+  return same ? like[0].imageIds : []
 }
 
 const replaceAt = <T>(list: ReadonlyArray<T>, index: number, value: T) =>
@@ -130,8 +130,8 @@ export function addValue(state: OptionState, index: number, value: string): Opti
       ? back
       : like.map((variant) => {
           const optionValues = replaceAt(variant.optionValues, index, value)
-          const imageId = imageFor(state.variants, optionValues, index)
-          return { ...copy(variant, optionValues), imageId }
+          const imageIds = imagesFor(state.variants, optionValues, index)
+          return { ...copy(variant, optionValues), imageIds }
         })
   return {
     options,
@@ -238,11 +238,11 @@ export function restoreVariants(
       state.removed[0]
     if (!like) return []
     // The option that leaves the other one alone, if any, says what it looks like.
-    const imageId =
+    const imageIds =
       state.options
-        .map((_, index) => imageFor(state.variants, optionValues, index))
-        .find((id) => id !== null) ?? null
-    return [{ ...copy(like, optionValues), imageId }]
+        .map((_, index) => imagesFor(state.variants, optionValues, index))
+        .find((ids) => ids.length > 0) ?? []
+    return [{ ...copy(like, optionValues), imageIds }]
   })
   return {
     ...state,
