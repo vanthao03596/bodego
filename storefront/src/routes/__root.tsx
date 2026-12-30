@@ -8,6 +8,7 @@ import { Footer } from '../components/footer'
 import { Header } from '../components/header'
 import { useNextPage } from '../components/next-page'
 import { shopLanguage } from '../lib/language'
+import { lookStyles } from '../lib/look'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { getCart } from '../shop/cart.functions'
@@ -23,6 +24,8 @@ export const Route = createRootRoute({
   staleTime: Infinity,
   head: ({ loaderData }) => {
     const site = loaderData?.site
+    const look = loaderData?.shop.look
+    const own = look && lookStyles(look)
     return {
       meta: [
         { charSet: 'utf-8' },
@@ -31,7 +34,7 @@ export const Route = createRootRoute({
           content:
             'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content',
         },
-        { name: 'theme-color', content: '#f3f1ec' },
+        { name: 'theme-color', content: look?.groundColor },
         { title: site?.name },
         ...(site?.description
           ? [
@@ -43,6 +46,7 @@ export const Route = createRootRoute({
         { property: 'og:locale', content: `${getLocale()}_${loaderData?.shop.country ?? 'VN'}` },
       ],
       links: [{ rel: 'stylesheet', href: styles }],
+      styles: own ? [{ children: own }] : [],
     }
   },
   shellComponent: Document,

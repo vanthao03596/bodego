@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { fontPairs } from '../../../src/features/website/look'
 import { locales } from '../paraglide/runtime'
 
 /** What the API answers. The Go side is in `api/internal/storefront`. */
@@ -18,11 +19,42 @@ const swatch = z.object({
 export type Swatch = z.infer<typeof swatch>
 
 /** A color that a product in a list comes in. */
-const color = swatch.extend({ imageId, nextImageId: imageId, soldOut: z.boolean() })
-export type Color = z.infer<typeof color>
+const productColor = swatch.extend({ imageId, nextImageId: imageId, soldOut: z.boolean() })
+export type Color = z.infer<typeof productColor>
 
 const place = z.object({ slug: z.string(), title: z.string(), imageId })
 export type Place = z.infer<typeof place>
+
+const banner = z.object({
+  /** The texts are beside the image, or in it already: then the title says what it shows. */
+  layout: z.enum(['split', 'picture']),
+  imageId: z.string(),
+  /** For phones, if that's another one. */
+  phoneImageId: imageId,
+  title: z.string(),
+  body: z.string(),
+  /** Empty: `home_banner_button`. */
+  button: z.string(),
+  link: z.enum(['none', 'all', 'newest', 'category', 'collection', 'product']),
+  slug: z.string(),
+})
+export type Banner = z.infer<typeof banner>
+
+/** It ends up in a stylesheet, so nothing else gets through. */
+const color = z.string().regex(/^#[0-9a-f]{6}$/)
+
+/** What staff chose in the panel: see `look.ts`. */
+const look = z.object({
+  /** With its size in pixels, if that's known. Null: the shop's name in letters. */
+  logo: z
+    .object({ id: z.string(), width: z.number().nullable(), height: z.number().nullable() })
+    .nullable(),
+  brandColor: color,
+  groundColor: color,
+  fonts: z.enum(fontPairs),
+  banners: z.array(banner),
+})
+export type Look = z.infer<typeof look>
 
 export const shopSchema = z.object({
   /** ISO 3166-1. It delivers there, and phone numbers without a country code are from there. */
@@ -65,6 +97,7 @@ export const shopSchema = z.object({
       maxDays: z.number().nullable(),
     }),
   ),
+  look,
 })
 export type Shop = z.infer<typeof shopSchema>
 
@@ -80,7 +113,7 @@ const card = z.object({
   imageAlt: z.string(),
   /** What the colors are the values of. As photos, they can also be patterns or models. */
   colorOption: z.object({ label: z.string(), display: z.enum(['color', 'image']) }).nullable(),
-  colors: z.array(color),
+  colors: z.array(productColor),
   soldOut: z.boolean(),
   /** How many there are, for the skeleton of its page. */
   photos: z.number(),

@@ -14,6 +14,9 @@
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^6.0.0",
+    "@fontsource/lora": "^6.0.1",
+    "@fontsource/nunito": "^6.0.1",
+    "@fontsource/playfair-display": "^6.0.1",
     "@fontsource/wix-madefor-display": "^6.0.1",
     "@inlang/paraglide-js-react": "^1.0.5",
     "@tailwindcss/vite": "^4.3.5",

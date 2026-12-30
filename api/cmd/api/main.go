@@ -24,6 +24,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/config"
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/dashboard"
+	"github.com/vanthao03596/bodego/api/internal/design"
 	"github.com/vanthao03596/bodego/api/internal/discount"
 	"github.com/vanthao03596/bodego/api/internal/email"
 	"github.com/vanthao03596/bodego/api/internal/ghn"
@@ -208,6 +209,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	tax.Register(api, pool)
 	regional.Register(api, pool)
 	returns.Register(api, pool)
+	design.Register(api, pool, cfg.Shop.WebURL)
 	staff.Register(api, pool)
 	activity.Register(api, pool)
 	listing.Register(api, pool)

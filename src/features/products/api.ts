@@ -113,10 +113,10 @@ export const importProducts = () =>
       productsResource.invalidate(client),
   })
 
-/** Stores an image, made smaller first. One that no saved product uses is deleted after a day. */
-export async function uploadImage(file: File) {
+/** Stores an image, made smaller first. One that nothing saved uses is deleted after a day. */
+export async function uploadImage(file: File, path = '/images') {
   const body = await resizeImage(file)
-  return http.post('/images', z.object({ id: z.string() }), { body })
+  return http.post(path, z.object({ id: z.string() }), { body })
 }
 
 const variantPageSchema = pageSchema(variantRowSchema)

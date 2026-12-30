@@ -5,8 +5,9 @@ RUN npm install --global pnpm@10.28.0
 COPY storefront/package.json storefront/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY storefront/ ./
-# The provinces and wards, which the admin panel uses too.
+# The provinces and wards, and how the colors are mixed: the admin panel uses them too.
 COPY src/features/customers/vietnam-units.json /src/src/features/customers/
+COPY src/features/website/look.ts /src/src/features/website/
 RUN pnpm exec vite build
 
 FROM node:24-alpine
