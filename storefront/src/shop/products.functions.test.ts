@@ -1,4 +1,4 @@
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 
 import type { ListInput } from './products.functions'
 
@@ -15,25 +15,36 @@ vi.mock('@tanstack/react-start', () => ({
 
 const { getProducts } = await import('./products.functions')
 
-test.each<[string, ListInput]>([
-  ['/products?pageSize=8', { pageSize: 8 }],
+const asked = (one: typeof api) => one.mock.calls.map(([path]) => path)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+test.each<[string, string, ListInput]>([
+  ['/products?pageSize=8&noFacets=true', '/facets?', { pageSize: 8 }],
   [
-    '/products?category=ao-thun&sort=popular&pageSize=24',
+    '/products?category=ao-thun&sort=popular&pageSize=24&noFacets=true',
+    '/facets?category=ao-thun',
     { category: 'ao-thun', values: [], sort: 'popular', pageSize: 24 },
   ],
-])('visitors share %s', async (path, data) => {
+])('visitors share %s', async (products, facets, data) => {
   await getProducts({ data })
-  expect(shared).toHaveBeenLastCalledWith(path, expect.anything())
+  expect(asked(shared)).toEqual([products, facets])
   expect(api).not.toHaveBeenCalled()
 })
 
 test.each<[string, ListInput]>([
-  ['/products?q=%C3%A1o&pageSize=24', { q: 'áo', pageSize: 24 }],
-  ['/products?values=Size%3AM', { values: ['Size:M'] }],
-  ['/products?pageSize=48', { pageSize: 48 }],
-])('nobody shares %s', async (path, data) => {
-  shared.mockClear()
+  ['/products?values=Size%3AM&noFacets=true', { values: ['Size:M'] }],
+  ['/products?pageSize=48&noFacets=true', { pageSize: 48 }],
+])('nobody shares %s, but what it can be filtered by', async (products, data) => {
   await getProducts({ data })
-  expect(api).toHaveBeenLastCalledWith(path, expect.anything())
+  expect(asked(api)).toEqual([products])
+  expect(asked(shared)).toEqual(['/facets?'])
+})
+
+test('nobody shares a search', async () => {
+  await getProducts({ data: { q: 'áo', pageSize: 24 } })
+  expect(asked(api)).toEqual(['/products?q=%C3%A1o&pageSize=24&noFacets=true', '/facets?q=%C3%A1o'])
   expect(shared).not.toHaveBeenCalled()
 })

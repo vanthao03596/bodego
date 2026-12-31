@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { MOST } from '../lib/compare'
 import type { Compared } from '../lib/compare'
 import { PAGE_SIZE } from '../lib/listing-search'
-import { listingSchema, productSchema } from '../lib/shop'
+import { facetsSchema, listingSchema, productSchema } from '../lib/shop'
 import { api, orNotFound } from '../server/api.server'
 import { shared } from '../server/shared.server'
 
@@ -19,16 +19,29 @@ const listInput = z.object({
 })
 export type ListInput = z.infer<typeof listInput>
 
+type Value = string | number | boolean | undefined
+const queryOf = (input: Record<string, Value | Array<string>>) => {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(input)) {
+    for (const one of [value].flat()) if (one !== undefined) query.append(key, String(one))
+  }
+  return query
+}
+
 export const getProducts = createServerFn()
   .validator(listInput)
-  .handler(({ data }) => {
-    const query = new URLSearchParams()
-    for (const [key, value] of Object.entries(data)) {
-      for (const one of [value].flat()) if (one !== undefined) query.append(key, String(one))
-    }
+  .handler(async ({ data }) => {
+    const { q, category, collection, values, pageSize = 0 } = data
     // Only what many visitors open: anyone can make up endless searches, filters and page sizes.
-    const ask = data.q || data.values?.length || (data.pageSize ?? 0) > PAGE_SIZE ? api : shared
-    return orNotFound(ask(`/products?${query}`, listingSchema))
+    const ask = q || values?.length || pageSize > PAGE_SIZE ? api : shared
+    // What a list can be filtered by stays the same with every filter, order and length, so that is shared more often.
+    const [list, facets] = await orNotFound(
+      Promise.all([
+        ask(`/products?${queryOf({ ...data, noFacets: true })}`, listingSchema),
+        (q ? api : shared)(`/facets?${queryOf({ q, category, collection })}`, facetsSchema),
+      ]),
+    )
+    return { ...list, facets }
   })
 
 const handle = z.string().min(1).max(200)

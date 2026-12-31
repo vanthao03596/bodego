@@ -248,27 +248,31 @@ export const shopSchema = z.object({
 })
 export type Shop = z.infer<typeof shopSchema>
 
+/** What a list can be filtered by. */
+export const facetsSchema = z.array(
+  z.object({
+    /** As of a swatch. */
+    name: z.string(),
+    label: z.string(),
+    /** It describes the products, and isn't chosen when buying. */
+    spec: z.boolean(),
+    /** Choosing one of its values can leave products out. */
+    useful: z.boolean(),
+    display: z.enum(['buttons', 'color', 'image', 'boolean']),
+    values: z.array(swatch),
+  }),
+)
+export type Facet = z.infer<typeof facetsSchema>[number]
+
 export const listingSchema = z.object({
   title: z.string(),
   items: z.array(card),
   total: z.number(),
   pageCount: z.number(),
-  facets: z.array(
-    z.object({
-      /** As of a swatch. */
-      name: z.string(),
-      label: z.string(),
-      /** It describes the products, and isn't chosen when buying. */
-      spec: z.boolean(),
-      /** Choosing one of its values can leave products out. */
-      useful: z.boolean(),
-      display: z.enum(['buttons', 'color', 'image', 'boolean']),
-      values: z.array(swatch),
-    }),
-  ),
 })
-export type Listing = z.infer<typeof listingSchema>
-export type Facet = Listing['facets'][number]
+export type Listing = z.infer<typeof listingSchema> & { facets: Array<Facet> }
+
+export const handlesSchema = z.array(z.string())
 
 export const productSchema = z.object({
   id,

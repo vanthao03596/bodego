@@ -37,7 +37,10 @@ the shipping zones.
   doesn't go through the router, such as the sitemap, uses `publicPath`.
 - The menu, lists and product pages are the same for everybody who reads one language, so they share an answer of the API
   for up to 10 seconds (`src/server/shared.server.ts`). Searches, filters, carts and orders are always
-  asked for again.
+  asked for again. What a list can be filtered by is a request of its own (`/v1/store/facets`), because it's
+  the same whatever is chosen, so that too is shared.
+- `/sitemap.xml` has the pages of the shop and every product. With more than 5,000 products it's a list of files
+  with 5,000 each, `/sitemap.xml?file=2` (`src/lib/sitemap.ts`).
 - The cart lives in the API's database. The browser has its ID in a cookie that scripts can't read,
   and `components/cart-provider.tsx` holds what is in it. Prices, discounts, shipping and stock are
   always worked out by the API; the order is refused if the total on the screen is out of date.

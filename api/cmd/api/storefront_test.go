@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -102,6 +104,47 @@ func TestStorefrontProducts(t *testing.T) {
 	visitor.want(404, "GET", "/v1/store/products/"+all.Items[0].Handle, "")
 	if got := list(""); got.Total != 0 {
 		t.Errorf("a draft is on sale: %+v", got)
+	}
+}
+
+// The website asks for a list and for what it can be filtered by separately.
+func TestStorefrontListsInParts(t *testing.T) {
+	staff, visitor, _ := openWebsite(t)
+	staff.want(201, "POST", "/v1/products", strings.NewReplacer(`"Tee"`, `"Hat"`, `"tee"`, `"hat"`, "TEE-", "HAT-").Replace(product))
+	staff.want(200, "POST", "/v1/channels/1/publish-all", "")
+	type facet struct {
+		Name   string
+		Values []struct{ Name string }
+	}
+	type listing struct {
+		Items            []struct{ Handle string }
+		Total, PageCount int
+		Facets           []facet
+	}
+	var whole, without, after listing
+	visitor.want(200, "GET", "/v1/store/products?values=Size:M", "").decode(t, &whole)
+	visitor.want(200, "GET", "/v1/store/products?noFacets=true", "").decode(t, &without)
+	var facets []facet
+	visitor.want(200, "GET", "/v1/store/facets", "").decode(t, &facets)
+	if len(facets) != 1 || facets[0].Name != "Size" || !reflect.DeepEqual(facets, whole.Facets) {
+		t.Errorf("the facets alone: %+v, in the list: %+v", facets, whole.Facets)
+	}
+	if without.Total != 2 || len(without.Items) != 2 || len(without.Facets) != 0 {
+		t.Errorf("without facets: %+v", without)
+	}
+	visitor.want(200, "GET", "/v1/store/facets?q=khongco", "").decode(t, &facets)
+	if len(facets) != 0 {
+		t.Errorf("of a search that finds nothing: %+v", facets)
+	}
+	visitor.want(404, "GET", "/v1/store/facets?collection=khongco", "")
+	visitor.want(200, "GET", "/v1/store/products?pageSize=1&page=3", "").decode(t, &after)
+	if after.Total != 2 || after.PageCount != 2 || len(after.Items) != 0 {
+		t.Errorf("after the last page: %+v", after)
+	}
+	var handles []string
+	visitor.want(200, "GET", "/v1/store/handles", "").decode(t, &handles)
+	if slices.Sort(handles); !slices.Equal(handles, []string{"hat", "tee"}) {
+		t.Errorf("handles: %q", handles)
 	}
 }
 

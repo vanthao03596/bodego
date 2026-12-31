@@ -171,6 +171,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	river.AddWorker(workers, payment.NewTransferWorker(payments))
 	river.AddWorker(workers, carrier.NewFollowWorker(deliveries))
 	river.AddWorker(workers, carrier.NewCheckWorker(deliveries))
+	river.AddWorker(workers, storefront.NewCardsWorker(pool, cfg.Shop.WebChannel))
 	queues := map[string]river.QueueConfig{
 		river.QueueDefault:  {MaxWorkers: 10},
 		media.PreviewsQueue: {MaxWorkers: 1}, // Unpacking a photo takes much memory.
@@ -198,6 +199,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 			every(10*time.Minute, media.MoveArgs{}),     // For images from before the settings changed.
 			every(time.Minute, order.CleanupArgs{}),     // So that orders are cancelled at the time that their customers were told.
 			every(time.Minute, design.TurnArgs{}),       // For what failed, or was due while the API was down. There is a job for each time.
+			every(time.Minute, storefront.CardsArgs{}),
 			every(time.Minute, payment.CheckArgs{}),
 			every(time.Minute, payment.TransferArgs{}),
 			// One for each, so that nobody waits for a carrier that is down.
