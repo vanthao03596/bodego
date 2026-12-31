@@ -32,6 +32,10 @@ const block = (changes: Partial<Block>): Block => ({
   slug: '',
   html: null,
   images: [],
+  items: [],
+  video: '',
+  endsAt: null,
+  secondsLeft: 0,
   shelf: null,
   ...changes,
 })
@@ -66,9 +70,17 @@ describe('The blocks of the home page', () => {
     expect(isEmpty(block({ type: 'collection', collectionId: 9 }), shop)).toBe(true)
     expect(isEmpty(block({ shelf }), shop)).toBe(true)
     expect(isEmpty(block({ type: 'article', html: '' }), shop)).toBe(true)
+    expect(isEmpty(block({ type: 'questions' }), shop)).toBe(true)
+    expect(isEmpty(block({ type: 'video', video: 'https://shop.vn/a.mp4' }), shop)).toBe(true)
+    expect(isEmpty(block({ type: 'countdown' }), shop)).toBe(true)
+    expect(isEmpty(block({ type: 'countdown', secondsLeft: 1 }), shop)).toBe(false)
+    expect(isEmpty(block({ type: 'video', video: 'https://youtu.be/dQw4w9WgXcQ' }), shop)).toBe(
+      false,
+    )
     // Its products are still on their way, or its text is.
     expect(isEmpty(block({}), shop)).toBe(false)
     expect(isEmpty(block({ type: 'article', html: null }), shop)).toBe(false)
+    expect(isEmpty(block({ type: 'reviews', items: null }), shop)).toBe(false)
   })
 })
 
@@ -85,7 +97,7 @@ it('shares a page with the first picture that staff chose', () => {
 })
 
 it('shows the page without what only a newer website has', () => {
-  const blocks = [block({ id: 1 }), { id: 2, type: 'video', url: 'x' }, block({ id: 3 })]
+  const blocks = [block({ id: 1 }), { id: 2, type: 'poll', url: 'x' }, block({ id: 3 })]
   expect(blocksSchema.parse(blocks).map(({ id }) => id)).toEqual([1, 3])
   expect(blocksSchema.safeParse([{ id: 1, type: 'text' }]).success).toBe(false)
   const button = { ...block({ type: 'text' }), link: 'blog' }

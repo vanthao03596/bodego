@@ -36,9 +36,9 @@ export const Route = createFileRoute('/xem-truoc')({
   component: Preview,
 })
 
-/** The buttons that go through banners still work, on a page where nothing else does. */
+/** What goes through banners and opens questions still works, on a page where nothing else does. */
 const works =
-  '[data-slot="carousel-indicator"], [data-slot="carousel-next"], [data-slot="carousel-previous"]'
+  '[data-slot="carousel-indicator"], [data-slot="carousel-next"], [data-slot="carousel-previous"], summary'
 
 function Preview() {
   const panel = Route.useLoaderData()
@@ -115,7 +115,7 @@ function Preview() {
 function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
   const { title, chosen, over, slide, scrolls, canAdd, still, texts } = state
   const blocks = useShelves(state.blocks, shop)
-  // Which banner each block shows, from 1. The panel says so, and the arrows below them work too.
+  // Which banner, question or review each block shows, from 1. The panel says so, and the arrows below banners work too.
   const [pages, setPages] = useState<Record<number, number>>({})
   const [told, setTold] = useState('')
   const now = `${chosen} ${slide}`
@@ -172,7 +172,7 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
               first={index === 0}
               below={title !== null}
               paging={{
-                page: pages[block.id] ?? 1,
+                page: pages[block.id] ?? (block.type === 'banner' ? 1 : undefined),
                 onPageChange: (page) => setPages((all) => ({ ...all, [block.id]: page })),
               }}
             />

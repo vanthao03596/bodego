@@ -10,9 +10,13 @@ import { Banners, panel } from './banners'
 import type { Paging } from './banners'
 import { Bar } from './bar'
 import { ButtonLink } from './button'
+import { Countdown } from './countdown'
 import { Photo } from './photo'
 import { CardSkeleton, ProductCard, cardGrid } from './product-card'
 import { Promises } from './promises'
+import { Questions } from './questions'
+import { Reviews } from './reviews'
+import { VideoBlock } from './video'
 import { PictureWords, Words } from './words'
 
 export const homeLook = 'flex flex-col gap-9 pb-10 md:gap-14 md:pb-14'
@@ -44,7 +48,7 @@ export function PageTitle({ children, over }: { children: string; over?: Block }
   return (
     <h1
       // Starts where the first block does.
-      className={`${over?.type === 'article' ? articleColumn : 'shell'} -mb-3 pt-5 text-[2.125rem] text-balance md:-mb-5 md:pt-8 md:text-[clamp(2.75rem,4.2vw,3.5rem)]`}
+      className={`${over?.type === 'article' || over?.type === 'questions' ? articleColumn : 'shell'} -mb-3 pt-5 text-[2.125rem] text-balance md:-mb-5 md:pt-8 md:text-[clamp(2.75rem,4.2vw,3.5rem)]`}
     >
       {children}
     </h1>
@@ -68,14 +72,17 @@ interface HomeBlockProps {
   first: boolean
   /** The title of the page is above it. */
   below?: boolean
-  /** Of its banners, for who wants to go through them from outside. */
+  /** Of its banners, questions or reviews, for who wants to go through them from outside. */
   paging?: Paging
 }
 
 export function HomeBlock(props: HomeBlockProps) {
   const { type, look } = props.block
   const isPanel =
-    type === 'banner' || type === 'collection' || (type === 'products' && look === 'band')
+    type === 'banner' ||
+    type === 'collection' ||
+    type === 'countdown' ||
+    (type === 'products' && look === 'band')
   if (!props.first || props.below || isPanel) return <Content {...props} />
   // The header leaves no room for it, as it's right above a panel otherwise.
   return (
@@ -106,6 +113,14 @@ function Content({ block, first, paging }: HomeBlockProps) {
       return <Words block={block} />
     case 'article':
       return <Article block={block} first={first} />
+    case 'video':
+      return <VideoBlock block={block} first={first} />
+    case 'questions':
+      return <Questions block={block} open={paging?.page} />
+    case 'reviews':
+      return <Reviews block={block} shown={paging?.page} />
+    case 'countdown':
+      return <Countdown block={block} />
   }
 }
 

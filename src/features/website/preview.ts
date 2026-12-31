@@ -16,6 +16,10 @@ export const blockTypes = [
   'picture',
   'text',
   'article',
+  'video',
+  'questions',
+  'reviews',
+  'countdown',
   'promises',
 ] as const
 export type BlockType = (typeof blockTypes)[number]
@@ -49,7 +53,7 @@ export interface PreviewBlock {
   source: 'popular' | 'newest' | 'collection'
   look: 'grid' | 'band'
   count: number
-  /** Of a picture with texts. Null until staff have chosen one. */
+  /** Of a picture with texts: null until staff have chosen one. Of a video: what covers it. */
   image: PreviewImage | null
   side: 'left' | 'right'
   body: string
@@ -60,6 +64,19 @@ export interface PreviewBlock {
   html: string | null
   /** The ones in it whose size is known. */
   images: Array<PreviewImage>
+  /** Of questions and reviews. */
+  items: Array<{
+    title: string
+    body: string
+    detail: string
+    rating: number
+    imageId: string | null
+  }> | null
+  /** The address of one: see `video.ts`. */
+  video: string
+  /** Of a countdown, with how long that is from now. */
+  endsAt: string | null
+  secondsLeft: number
 }
 
 /** The panel sends all of this at every change. */
@@ -73,7 +90,7 @@ export interface ToPreview {
   chosen: number | null
   /** What the mouse is over in the list. */
   over: number | null
-  /** Which banner of the chosen block is being edited, from 0. */
+  /** Which banner, question or review of the chosen block is being edited, from 0. -1: none. */
   slide: number
   /** Counts up when the frame should scroll to the chosen block. */
   scrolls: number

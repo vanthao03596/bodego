@@ -72,4 +72,5 @@ export const PhotoIcon = icon(
     <path d="m4 17 5-4 3 2.5 4-4.5 4.5 5" />
   </>,
 )
+export const PlayIcon = icon(<path d="M8 5v14l11-7z" fill="currentColor" />)
 export const ChatIcon = icon(<path d="M4 5h16v11h-9l-4 4v-4H4z" />)
