@@ -103,7 +103,8 @@ export function RichTextToolbar({
       icon: <LinkIcon />,
       on: active.link,
       disabled: active.image,
-      press: () => {
+      press: (_pressed: boolean, details: { cancel: () => void }) => {
+        details.cancel() // It only opens the form, and is pressed for as long as the cursor is in a link.
         const { href } = editor.getAttributes('link') as { href?: string }
         setAsking(asking === undefined ? (href ?? '') : undefined)
       },
@@ -145,6 +146,7 @@ export function RichTextToolbar({
       {asking !== undefined && (
         <LinkForm
           address={asking}
+          narrow={inPage}
           onCancel={() => run().run()}
           onApply={(href, text) => {
             if (active.link || !editor.state.selection.empty) {
@@ -168,10 +170,10 @@ export function RichTextToolbar({
 /** Pressing a button of the toolbar leaves the selection in the text. */
 const keepSelection = (event: React.MouseEvent) => event.preventDefault()
 
-/** "shop.vn/sale" to "https://shop.vn/sale"; undefined if it can't be a link. */
+/** "shop.vn/sale" to "https://shop.vn/sale", "/san-pham" as it is; undefined if it can't be a link. */
 export function toLink(text: string) {
   const clean = text.trim()
-  if (/^(mailto|tel):\S+$/i.test(clean)) return clean
+  if (/^((mailto|tel):\S+|\/([^\s/\\]\S*)?)$/i.test(clean)) return clean
   const url = URL.parse(/^[a-z][a-z\d+.-]*:/i.test(clean) ? clean : `https://${clean}`)
   return url && /^https?:$/.test(url.protocol) && url.hostname.includes('.') ? url.href : undefined
 }
@@ -181,17 +183,21 @@ const focus = (input: HTMLInputElement | null) => input?.focus()
 
 function LinkForm({
   address,
+  narrow,
   onApply,
   onCancel,
   onRemove,
 }: {
   address: string
+  /** The buttons go below the address. */
+  narrow: boolean
   onApply: (href: string, text: string) => void
   onCancel: () => void
   onRemove: () => void
 }) {
   const [text, setText] = useState(address)
   const [failed, setFailed] = useState(false)
+  const button = narrow ? undefined : 'mt-label'
   const apply = () => {
     const href = toLink(text)
     if (href) onApply(href, text.trim())
@@ -204,7 +210,7 @@ function LinkForm({
         type="url"
         autoComplete="off"
         ref={focus}
-        className="min-w-48 flex-1"
+        className={narrow ? 'basis-full' : 'min-w-48 flex-1'}
         error={failed ? m.enter_address_such_as_https() : undefined}
         value={text}
         onChange={(event) => {
@@ -218,15 +224,15 @@ function LinkForm({
           else onCancel()
         }}
       />
-      <Button className="mt-label" onClick={apply}>
+      <Button className={button} onClick={apply}>
         {address ? m.change_link() : m.add_link()}
       </Button>
       {address && (
-        <Button className="mt-label" onClick={onRemove}>
+        <Button className={button} onClick={onRemove}>
           {m.remove_link()}
         </Button>
       )}
-      <Button variant="ghost" className="mt-label" onClick={onCancel}>
+      <Button variant="ghost" className={button} onClick={onCancel}>
         {m.cancel()}
       </Button>
     </div>

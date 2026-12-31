@@ -127,12 +127,14 @@ export const publicSearch = (search: string, language = getLocale()) =>
   renameSearch(search, translateTo(language))
 
 /**
- * A link that staff wrote with the website's whole address leads to the page in the reader's language.
- * Nothing if it leads to another website, or to what isn't a page.
+ * A link that staff wrote, "/san-pham" or with the website's whole address, leads to the page in the reader's
+ * language. Nothing if it leads to another website, or to what isn't a page.
  */
 export function ownPath(href: string, site: string) {
-  const url = URL.parse(href)
-  if (!url || url.origin !== URL.parse(site)?.origin) return undefined
+  // While developing, the website may not know its address.
+  const own = URL.parse(site) ?? new URL('http://shop.invalid')
+  const url = URL.parse(href, own)
+  if (url?.origin !== own.origin) return undefined
   const [, first] = split(url.pathname)[1].split('/')
   if (first && !Object.hasOwn(vi.paths, toRoute('paths', first))) return undefined
   const { pathname, search, hash } = rewrite.output({ url: rewrite.input({ url }) })

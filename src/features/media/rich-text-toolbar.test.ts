@@ -7,6 +7,8 @@ it.each([
   [' http://shop.vn ', 'http://shop.vn/'],
   ['mailto:hi@shop.vn', 'mailto:hi@shop.vn'],
   ['javascript:alert(1)', undefined],
+  ['/trang/chon-co', '/trang/chon-co'],
+  ['//shop.vn', 'https://shop.vn/'],
   ['shop', undefined],
   ['', undefined],
 ])('reads %j as a link', (text, href) => {

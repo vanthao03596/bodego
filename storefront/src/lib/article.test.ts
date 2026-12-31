@@ -37,6 +37,7 @@ describe('The links of an article', () => {
     expect(show(link('https://shop.vn/trang/chon-co?a=1&amp;b=2#ngang'))).toBe(
       '<a href="/en/pages/chon-co?a=1&amp;b=2#ngang">x</a>',
     )
+    expect(show(link('/trang/chon-co'))).toBe('<a href="/en/pages/chon-co">x</a>')
     expect(show(link('https://shop.vn/'))).toBe('<a href="/en">x</a>')
     expect(show(link('https://shop.vn/en/san-pham?sap=moi'))).toBe(
       '<a href="/en/products?sort=newest">x</a>',
@@ -45,6 +46,7 @@ describe('The links of an article', () => {
   it('stay as they are if they lead elsewhere', () => {
     for (const href of [
       'https://khac.vn/trang/a',
+      '//khac.vn/trang/a',
       'http://shop.vn/trang/a',
       'https://shop.vn/images/1',
       'mailto:a@shop.vn',
