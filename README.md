@@ -1,7 +1,7 @@
 # Bodego
 
-**Everything a shop in Vietnam needs to sell online: a website for its customers, a panel for its
-staff, and the Go API behind both.**
+**Everything a shop needs to sell online: a website for its customers, a panel for its staff, and the
+Go API behind both. Made for Vietnam first, with 50 countries to choose from.**
 
 [![CI](https://github.com/vanthao03596/bodego/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vanthao03596/bodego/actions/workflows/ci.yml)
 [![API](https://github.com/vanthao03596/bodego/actions/workflows/api.yml/badge.svg?branch=main)](https://github.com/vanthao03596/bodego/actions/workflows/api.yml)
@@ -12,9 +12,11 @@ staff, and the Go API behind both.**
 
 ![The panel's overview page: what is waiting to be done, sales and gross profit of the last 30 days](.github/images/dashboard.webp)
 
-| An order in the panel                                                                         | A product on the website                                                                          |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| ![An order with its parcel, payment, customer, profit and history](.github/images/order.webp) | ![A product with its colors, sizes, delivery date and return period](.github/images/website.webp) |
+| Putting the home page together                                                                                                            | Products on the website                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| ![The page editor: the blocks of the home page, the real website as a preview, and the settings of one block](.github/images/editor.webp) | ![A list of products with filters by color and size, and colors to choose on each card](.github/images/products.webp) |
+| **An order in the panel**                                                                                                                 | **A product on the website**                                                                                          |
+| ![An order with its parcel, payment, customer, profit and history](.github/images/order.webp)                                             | ![A product with its colors, sizes, delivery date and return period](.github/images/website.webp)                     |
 
 A bodega is the small shop on the corner, and this one runs on Go. The panel, the website and its
 emails are in Vietnamese or English, and the code and its documentation in English.
@@ -48,6 +50,9 @@ pnpm install
 pnpm dev        # http://localhost:3001
 ```
 
+The example shop is a Vietnamese one. To read it in English, press your name at the bottom of the panel's
+menu, and the globe at the top of the website.
+
 Now order something on the website, and it shows up in the panel. The email that the customer would
 get is at <http://localhost:8025>, and the API's documentation at <http://localhost:8080/docs>.
 
@@ -56,6 +61,7 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 **For customers**
 
 - Search, filters by size, color and specs, and up to three products compared side by side
+- Color and size chosen right on a product's card, and only the photos of that color on its page
 - Checkout on one page, without an account, with discount codes
 - Cash on delivery, bank transfer, or cards and digital wallets through Stripe
 - A page to follow the order, and to ask for a return or an exchange
@@ -63,10 +69,15 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 
 **For staff**
 
+- **Website**: the home page and pages of the shop's own, put together from 12 kinds of blocks such as
+  banners, products, articles, videos, questions and a countdown. The real website is the preview.
+  There are templates to start from, drafts, older versions to go back to, and versions for a sale
+  that appear and disappear at a set time. The logo, colors and fonts are chosen there too
 - **Orders**: enter and change them, ship in parts, print packing slips, take payments, refund,
   return and exchange
-- **Products**: variants, color swatches, a library of images, collections that fill themselves, specs per category,
-  scheduled publishing, import from Excel
+- **Products**: variants, color swatches, collections that fill themselves, specs per category,
+  scheduled publishing, import from Excel, translations
+- **Images**: one library with folders for products, pages and descriptions, to crop and replace them
 - **Prices**: discount codes and automatic discounts, buy X get Y, free shipping, price lists per
   sales channel or customer group
 - **Stock**: several locations, counts, transfers, suppliers and purchase orders, average cost
@@ -80,17 +91,19 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 - The 34 provinces and their wards of today, amounts in đồng, family name first
 - Bank transfers with a VietQR code that has the amount and the order in it, which confirm themselves
   once the shop connects [ApiPay](https://apipay.vn)
-- Waybills of [GHN](https://ghn.vn) and [GHTK](https://ghtk.vn) right from the order page, with labels to print and
-  a delivery status that follows by itself
+- Waybills of [GHN](https://ghn.vn) and [GHTK](https://ghtk.vn) right from the order page, with labels to
+  print and a delivery status that follows by itself
 - Search that finds "áo khoác" when someone types "ao khoac"
 
-A shop in another country can choose it in the settings: prices, the time zone and dates follow, and
-so do the parts of an address, phone numbers and the order of names. Delivery is priced by state, or
-by city where addresses have no states. Tax has the name and the rate it has there, with other rates
-for some categories, and is in the prices, on top of them, or not charged. The website is in
-the language that the shop chooses, customers can switch to another one and get their emails in it,
-and each staff member chooses the panel's. Staff translate their products, categories and options in the
-panel. See [what's missing](#not-there-yet) for that.
+**For shops in other countries**
+
+- The country is a setting: the currency, time zone and dates follow, and so do the parts of an address,
+  phone numbers and the order of names
+- Delivery is priced by state, or by city where addresses have no states
+- Tax has the name and the rate it has there, with other rates for some categories. It's in the prices,
+  on top of them, or not charged
+- The website and its emails are in Vietnamese or English, whichever the customer chooses, with the
+  shop's own translations of its products. Each staff member chooses the language of the panel
 
 ## How it's built
 
@@ -119,9 +132,10 @@ flowchart LR
 
 ### Is it for you?
 
-This is one shop's own software: one country and one currency, and changes are made in the code. If you need
-plugins, several countries or a large community, look at [Medusa](https://github.com/medusajs/medusa),
-[Saleor](https://github.com/saleor/saleor) or [Vendure](https://github.com/vendurehq/vendure).
+This is one shop's own software: one country, one currency, and no plugins. What the settings and the
+page editor don't cover is changed in the code. If you need plugins, several countries or a large
+community, look at [Medusa](https://github.com/medusajs/medusa), [Saleor](https://github.com/saleor/saleor)
+or [Vendure](https://github.com/vendurehq/vendure).
 
 ## Deploy
 
@@ -139,13 +153,16 @@ To take cards, set `PAYMENT_GATEWAY` to `stripe`. Never use `fake`, which only p
 
 ## Not there yet
 
+- A real account behind the connections to Stripe, ApiPay, GHN and GHTK: so far they were only tried with
+  stand-ins, written from what these companies document
 - Vietnamese ways to pay online such as MoMo and VNPay
   (Stripe doesn't open accounts for companies in Vietnam)
-- Delivery companies besides GHN and GHTK: staff enter the tracking numbers
+- Other delivery companies, for which staff enter the tracking numbers, and a check of the cash that
+  GHN and GHTK collect against the orders
 - Electronic invoices
-- Shops outside Vietnam: there is one tax rate for each category, wherever the customer is, which
-  isn't enough for sales tax across the US. The words are in Vietnamese and English only
-- Size charts and reviews on the website
+- Sales tax across the US: there is one rate for each category, wherever the customer is
+- More languages than Vietnamese and English
+- Reviews that customers write themselves: staff enter the ones on the website
 
 ## Contributing
 
