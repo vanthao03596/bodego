@@ -221,6 +221,9 @@ func ChooseCarrierWard(carrier any) *text.Message {
 	return text.New("choose_carrier_ward", "carrier", carrier)
 }
 
+// ChooseCountdownEnd: Chọn lúc kết thúc của đồng hồ đếm ngược.
+func ChooseCountdownEnd() *text.Message { return text.New("choose_countdown_end") }
+
 // ChooseLink: Chọn trang để dẫn tới.
 func ChooseLink() *text.Message { return text.New("choose_link") }
 
@@ -631,6 +634,12 @@ func ExchangeAlreadySent() *text.Message { return text.New("exchange_already_sen
 // ExchangeDiscountTooBig: Tiền giảm lớn hơn giá của món đổi.
 func ExchangeDiscountTooBig() *text.Message { return text.New("exchange_discount_too_big") }
 
+// FinishQuestion: Nhập cả câu hỏi và câu trả lời.
+func FinishQuestion() *text.Message { return text.New("finish_question") }
+
+// FinishReview: Nhập cả tên khách và lời khách nói.
+func FinishReview() *text.Message { return text.New("finish_review") }
+
 // FolderIntoItself: Không thể chuyển thư mục vào chính nó hoặc vào thư mục con của nó.
 func FolderIntoItself() *text.Message { return text.New("folder_into_itself") }
 
@@ -869,6 +878,9 @@ func ParcelAlreadyShipped() *text.Message { return text.New("parcel_already_ship
 
 // ParcelCameBack: Hàng của kiện này đã về cửa hàng nên không đổi được trạng thái.
 func ParcelCameBack() *text.Message { return text.New("parcel_came_back") }
+
+// PasteVideoLink: Dán link video YouTube, Vimeo hoặc TikTok.
+func PasteVideoLink() *text.Message { return text.New("paste_video_link") }
 
 // Pay: Thanh toán
 func Pay() *text.Message { return text.New("pay") }

@@ -202,6 +202,9 @@ func (p parts) pictures() []**uuid.UUID {
 		for j := range b.Banners {
 			all = append(all, &b.Banners[j].ImageID, &b.Banners[j].PhoneImageID)
 		}
+		for j := range b.Items {
+			all = append(all, &b.Items[j].ImageID)
+		}
 	}
 	return all
 }
@@ -242,6 +245,9 @@ func renew(ctx context.Context, db rest.DB, p parts) error {
 	for i := range blocks {
 		// As when it's deleted while customers see the block: it's hidden, instead of showing something that nobody chose.
 		b := &blocks[i]
+		if b.Items == nil {
+			b.Items = []Item{}
+		}
 		if b.CollectionID != nil && b.Type == "collection" {
 			_, there := names[thing{"collection", *b.CollectionID}]
 			b.Visible = b.Visible && there

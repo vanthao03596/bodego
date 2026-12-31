@@ -83,6 +83,7 @@ const words = `(
 	UNION ALL SELECT 'delivery', name, '', NULL FROM shipping_method
 	UNION ALL SELECT 'banner', x, '', NULL FROM website_banner, unnest(ARRAY[title, body, button]) x WHERE x <> ''
 	UNION ALL SELECT 'banner', x, '', NULL FROM website_block, unnest(ARRAY[title, body, button]) x WHERE x <> ''
+	UNION ALL SELECT 'banner', x, '', NULL FROM website_item i JOIN website_block b ON b.id = i.block_id, unnest(ARRAY[CASE b.type WHEN 'questions' THEN i.title END, i.body, i.detail]) x WHERE x <> ''
 	UNION ALL SELECT 'banner', x, '', NULL FROM website_page, unnest(ARRAY[title, description]) x WHERE published_at IS NOT NULL AND x <> ''
 	UNION ALL SELECT 'option', name, '', product_id FROM product_option
 	UNION ALL SELECT 'option', v.name, o.name, o.product_id FROM product_option_value v JOIN product_option o ON o.id = v.option_id

@@ -37,6 +37,14 @@ func translateBlocks(names *translation.Names, list []Block) {
 			names.Word("banner", &b.Body)
 			names.Word("banner", &b.Button)
 		}
+		for j := range list[i].Items {
+			x := &list[i].Items[j]
+			if list[i].Type == "questions" {
+				names.Word("banner", &x.Title)
+			}
+			names.Word("banner", &x.Body)
+			names.Word("banner", &x.Detail)
+		}
 		if shelf := list[i].Shelf; shelf != nil {
 			if shelf.Place != nil {
 				names.Word("collection", &shelf.Place.Title)

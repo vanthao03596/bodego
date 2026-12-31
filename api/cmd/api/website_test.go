@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 type websiteBanner struct {
@@ -30,6 +31,13 @@ type websiteLook struct {
 	Banners                        []websiteBanner
 }
 
+type websiteItem struct {
+	ID                  int64
+	Title, Body, Detail string
+	Rating              int
+	ImageID             *string
+}
+
 type websiteBlock struct {
 	ID                        int64
 	Type, Title, Source, Look string
@@ -44,6 +52,10 @@ type websiteBlock struct {
 	ImageID                   *string
 	Side, Body, Button, HTML  string
 	Images                    []websiteImage
+	Items                     []websiteItem
+	Video                     string
+	EndsAt                    *time.Time
+	SecondsLeft               int
 	Link, LinkTitle, Slug     string
 	LinkID                    *int64
 	Shelf                     *struct {
@@ -70,7 +82,10 @@ func (b *browser) home(header ...string) []websiteBlock {
 	var shop struct{ Home []websiteBlock }
 	b.want(200, "GET", "/v1/store/shop", "", header...).decode(b.t, &shop)
 	for i, block := range page.Blocks {
-		block.Shelf, block.HTML, block.Images = nil, "", []websiteImage{}
+		block.Shelf, block.HTML, block.Images, block.Items = nil, "", []websiteImage{}, nil
+		if i < len(shop.Home) {
+			block.SecondsLeft = shop.Home[i].SecondsLeft // Asked a moment later.
+		}
 		if i >= len(shop.Home) || !reflect.DeepEqual(shop.Home[i], block) {
 			b.t.Errorf("the menu has another home page: %+v, want %+v", shop.Home, page.Blocks)
 		}
@@ -87,7 +102,7 @@ func (b *browser) saveLook(body string) (saved struct{ Blocks []websiteBlock }) 
 // block is one as the panel sends it.
 func block(id int64, kind, more string) string {
 	fields := map[string]any{"id": id, "type": kind, "visible": true, "collectionId": nil, "title": "", "source": "popular", "look": "grid", "count": 8, "categoryIds": []int64{}, "banners": []any{},
-		"imageId": nil, "side": "left", "body": "", "html": "", "button": "", "link": "none", "linkId": nil}
+		"imageId": nil, "side": "left", "body": "", "html": "", "button": "", "link": "none", "linkId": nil, "items": []any{}, "video": "", "endsAt": nil}
 	if err := json.Unmarshal([]byte("{"+more+"}"), &fields); err != nil {
 		panic(err)
 	}
