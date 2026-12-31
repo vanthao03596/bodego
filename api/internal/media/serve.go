@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"slices"
+	"strconv"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -29,14 +31,17 @@ func (f *Files) serve(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteProblem(w, http.StatusNotFound, "")
 		return
 	}
-	size := r.URL.Query().Get("size")
-	kind, data, cache, err := f.sized(r.Context(), id, size)
+	thumb := r.URL.Query().Get("size") == "thumb"
+	width, _ := strconv.Atoi(r.URL.Query().Get("width"))
+	kind, data, cache, err := f.sized(r.Context(), id, thumb, width)
 	if errors.Is(err, pgx.ErrNoRows) {
 		var now uuid.UUID
 		if err = f.pool.QueryRow(r.Context(), `SELECT image_id FROM image_link WHERE old_id = $1`, id).Scan(&now); err == nil {
 			to := "/images/" + now.String()
-			if size == "thumb" || size == "preview" {
-				to += "?size=" + size
+			if thumb {
+				to += "?size=thumb"
+			} else if width > 0 {
+				to += "?width=" + strconv.Itoa(width)
 			}
 			w.Header().Set("Cache-Control", forAnHour) // Another may take the place of that one too.
 			http.Redirect(w, r, to, http.StatusFound)  //nolint:gosec // Another image, on this server.
@@ -65,36 +70,38 @@ func (f *Files) serve(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data) //nolint:gosec // Only imageTypes are stored, and these headers stop scripts.
 }
 
-// sized returns the image itself for a small copy that isn't there.
-func (f *Files) sized(ctx context.Context, id uuid.UUID, size string) (kind string, data []byte, cache string, err error) {
+// sized returns the square of an image for lists, or its smallest copy that is at least this wide. The image itself stands
+// in for one that isn't there.
+func (f *Files) sized(ctx context.Context, id uuid.UUID, thumb bool, width int) (kind string, data []byte, cache string, err error) {
 	cache = forever
-	switch size {
-	case "thumb":
-		// An empty one means that the image itself has to do.
+	if thumb {
 		if err := f.pool.QueryRow(ctx, `SELECT thumb FROM image WHERE id = $1`, id).Scan(&data); err != nil {
 			return "", nil, "", err
 		}
 		if len(data) > 0 {
 			return http.DetectContentType(data), data, forever, nil
 		}
-		if cache = forADay; data == nil { // Not made yet. The image itself stands in for a moment.
+		if cache = forADay; data == nil { // Not made yet. An empty one is being made right now, or can't be.
 			cache = forAMoment
 		}
-	case "preview":
-		var has *bool
-		if err := f.pool.QueryRow(ctx, `SELECT has_preview FROM image WHERE id = $1`, id).Scan(&has); err != nil {
+	} else if width > 0 {
+		var widths []int16
+		if err := f.pool.QueryRow(ctx, `SELECT widths FROM image WHERE id = $1`, id).Scan(&widths); err != nil {
 			return "", nil, "", err
 		}
-		if has != nil && *has {
-			if _, data, err = f.read(ctx, id, "preview", previewOf(id)); err == nil && len(data) > 0 {
-				return http.DetectContentType(data), data, forever, nil
-			}
-			slog.WarnContext(ctx, "the preview of this image is gone", "id", id, "err", err)
+		if widths == nil { // As above.
+			cache = forAMoment
+		} else if len(widths) == 0 {
+			cache = forADay
 		}
-		if cache = forADay; has == nil {
+		if i := slices.IndexFunc(widths, func(one int16) bool { return int(one) >= width }); i >= 0 {
+			if kind, data, err = f.read(ctx, id, widths[i]); err == nil && len(data) > 0 {
+				return kind, data, forever, nil
+			}
+			slog.WarnContext(ctx, "a small copy of this image is gone", "id", id, "width", widths[i], "err", err)
 			cache = forAMoment
 		}
 	}
-	kind, data, err = f.read(ctx, id, "data", id.String())
+	kind, data, err = f.read(ctx, id, 0)
 	return kind, data, cache, err
 }

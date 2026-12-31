@@ -130,7 +130,7 @@ function Line({ line }: { line: CartLine }) {
         aria-hidden="true"
         className="aspect-4/5 overflow-hidden rounded-md bg-tile"
       >
-        <Photo id={line.imageId} alt="" />
+        <Photo id={line.imageId} alt="" size="thumb" />
       </Link>
       <div className="flex min-w-0 flex-col justify-between gap-2">
         <div className="flex justify-between gap-3">

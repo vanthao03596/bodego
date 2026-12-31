@@ -9,9 +9,12 @@ export const Route = createFileRoute('/images/$id')({
     handlers: {
       GET: async ({ params, request }) => {
         if (!z.uuid().safeParse(params.id).success) return new Response(null, { status: 404 })
-        // Emails ask for the small one.
-        const thumb = new URL(request.url).searchParams.get('size') === 'thumb'
-        const image = await fetch(`${apiUrl()}/images/${params.id}${thumb ? '?size=thumb' : ''}`, {
+        const { searchParams: asked } = new URL(request.url)
+        const width = /^\d{1,4}$/.exec(asked.get('width') ?? '')
+        // Emails ask for the small square.
+        const size =
+          asked.get('size') === 'thumb' ? '?size=thumb' : width ? `?width=${width[0]}` : ''
+        const image = await fetch(`${apiUrl()}/images/${params.id}${size}`, {
           signal: request.signal,
           redirect: 'manual',
         })

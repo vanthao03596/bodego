@@ -1,8 +1,9 @@
+import { imageOf } from '../lib/images'
 import type { Block } from '../lib/shop'
 import { m } from '../paraglide/messages'
 import { linkOf } from './banners'
 import { ButtonLink } from './button'
-import { Photo } from './photo'
+import { NoPhoto } from './photo'
 
 /** An image with texts beside it, or below it on a phone. */
 export function PictureWords({ block, first }: { block: Block; first: boolean }) {
@@ -14,7 +15,7 @@ export function PictureWords({ block, first }: { block: Block; first: boolean })
       >
         {image ? (
           <img
-            src={`/images/${image.id}`}
+            {...imageOf(image.id, 'half')}
             alt=""
             width={image.width ?? undefined}
             height={image.height ?? undefined}
@@ -26,7 +27,7 @@ export function PictureWords({ block, first }: { block: Block; first: boolean })
           />
         ) : (
           <div className="aspect-4/3">
-            <Photo id={null} alt="" />
+            <NoPhoto />
           </div>
         )}
       </div>

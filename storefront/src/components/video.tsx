@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { videoOf } from '../../../src/features/website/video'
 import type { Video } from '../../../src/features/website/video'
+import { imageOf } from '../lib/images'
 import type { Block } from '../lib/shop'
 import { m } from '../paraglide/messages'
 import { PlayIcon } from './icons'
@@ -28,7 +29,7 @@ export function VideoBlock({ block, first }: { block: Block; first: boolean }) {
           <Cover
             key={image?.id ?? video.url}
             video={video}
-            pictures={image ? [`/images/${image.id}`] : video.stills}
+            pictures={image ? [imageOf(image.id, 'large')] : video.stills.map((src) => ({ src }))}
             title={title}
             first={first}
             onPlay={() => setPlaying(video.player)}
@@ -62,7 +63,7 @@ const MISSING = 120
 interface CoverProps {
   video: Video
   /** The first one that there is covers it, or else the shop's fabric. */
-  pictures: Array<string>
+  pictures: Array<{ src: string; srcSet?: string; sizes?: string }>
   title: string
   first: boolean
   onPlay: () => void
@@ -98,7 +99,7 @@ function Cover({ video, pictures, title, first, onPlay }: CoverProps) {
       {picture && (
         <img
           ref={image}
-          src={picture}
+          {...picture}
           alt=""
           loading={first ? 'eager' : 'lazy'}
           fetchPriority={first ? 'high' : 'auto'}

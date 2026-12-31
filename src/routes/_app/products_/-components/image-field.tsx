@@ -151,7 +151,7 @@ export function ImageField({
                           )}
                         >
                           <img
-                            src={`${imageUrl(image.id)}?size=preview`}
+                            src={`${imageUrl(image.id)}?width=480`}
                             alt=""
                             draggable={false}
                             className="size-full object-contain"

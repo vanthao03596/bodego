@@ -67,7 +67,7 @@ export function CompareBar({ path }: { path: string }) {
         <ul className="flex min-w-0 flex-1 gap-2">
           {chosen.map(({ handle, title, imageId }) => (
             <li key={handle} className="h-12 w-10 overflow-hidden rounded-sm bg-tile">
-              <Photo id={imageId} alt={title} />
+              <Photo id={imageId} alt={title} size="thumb" />
             </li>
           ))}
           <li className="hidden self-center text-sm text-muted-foreground sm:block">

@@ -68,7 +68,7 @@ function Review({ title, body, detail, rating, imageId }: Item) {
       <div className="flex items-center gap-3">
         {imageId && (
           <span className="size-12 shrink-0 overflow-hidden rounded-md bg-background">
-            <Photo id={imageId} alt="" small />
+            <Photo id={imageId} alt="" size="thumb" />
           </span>
         )}
         <div className="min-w-0 wrap-anywhere">

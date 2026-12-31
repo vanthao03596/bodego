@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { overwriteGetLocale } from '../paraglide/runtime'
 import type { Locale } from '../paraglide/runtime'
-import { articleHtml } from './article'
+import { articleHtml, textHtml } from './article'
+import { imageOf } from './images'
 import { setShopLanguage } from './language'
 
 const read = (page: Locale) => {
@@ -13,6 +14,8 @@ afterEach(() => read('vi'))
 
 const site = 'https://shop.vn'
 const image = { id: '6f1a0f9e-6b3f-4b7e-9d53-0d3b1f0f3c11', width: 800, height: 600 }
+const { srcSet, sizes } = imageOf(image.id, 'text')
+const files = `srcset="${srcSet}" sizes="${sizes}"`
 const show = (html: string, first = false, images = [image]) =>
   articleHtml({ html, images }, { site, first })
 
@@ -20,7 +23,7 @@ describe('The images of an article', () => {
   const picture = `<figure><img src="/images/${image.id}" alt="Xưởng"/></figure>`
   it('say how large they are, and wait until someone comes near', () => {
     expect(show(picture)).toBe(
-      `<figure><img src="/images/${image.id}" width="800" height="600" decoding="async" loading="lazy" alt="Xưởng"/></figure>`,
+      `<figure><img src="/images/${image.id}" ${files} width="800" height="600" decoding="async" loading="lazy" alt="Xưởng"/></figure>`,
     )
     // It's on the screen from the start.
     expect(show(picture, true)).not.toContain('lazy')
@@ -28,6 +31,16 @@ describe('The images of an article', () => {
     // As staff write it.
     expect(show(picture, true, [])).toBe(picture)
   })
+})
+
+it('lets the browser choose the file of an image in the description of a product', () => {
+  const tag = `<img loading="lazy" width="800" height="600" src="/images/${image.id}"`
+  expect(textHtml(`<p>A</p>${tag} alt="Xưởng"/>`, site)).toBe(
+    `<p>A</p>${tag} ${files} alt="Xưởng"/>`,
+  )
+  // Without its size, it would be shown as large as the file.
+  const unknown = `<img loading="lazy" src="/images/${image.id}" alt="width=&#34;"/>`
+  expect(textHtml(unknown, site)).toBe(unknown)
 })
 
 describe('The links of an article', () => {

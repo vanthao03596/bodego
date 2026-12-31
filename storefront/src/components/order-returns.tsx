@@ -223,7 +223,7 @@ function Item({ item, choice, only, problems, onChange }: ItemProps) {
   const about = (
     <>
       <span className="block aspect-4/5 w-14 shrink-0 overflow-hidden rounded-sm bg-tile">
-        <Photo id={imageId} alt="" />
+        <Photo id={imageId} alt="" size="thumb" />
       </span>
       <span className="min-w-0 text-sm">
         <span className="block font-medium break-words">{title}</span>

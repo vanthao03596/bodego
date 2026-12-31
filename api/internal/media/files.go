@@ -111,8 +111,14 @@ func (f *Files) Check(ctx context.Context) error {
 	return to.remove(ctx, name)
 }
 
-// previewOf is the name of the file with the small copy of an image. The image itself is a file with its ID as the name.
-func previewOf(id uuid.UUID) string { return id.String() + "-preview" }
+// fileOf is the name of the file with the copy that is this wide. The image itself is a file with its ID as the name, and
+// has the width 0 here.
+func fileOf(id uuid.UUID, width int16) string {
+	if width == 0 {
+		return id.String()
+	}
+	return fmt.Sprintf("%s-%d", id, width)
+}
 
 // errNoPlace is for files somewhere that the settings no longer say how to get at.
 var errNoPlace = errors.New("no settings for the place this file is in")

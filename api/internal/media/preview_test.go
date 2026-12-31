@@ -12,6 +12,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -70,26 +71,41 @@ func TestMakeSmall(t *testing.T) {
 		data   []byte
 		format string
 		alpha  uint32
+		widths []int16 // Smaller than the image, all of them.
 	}{
-		"wide":            {asPNG(t, stripes(1200, 600, green)), "jpeg", 255},
-		"tall":            {asJPEG(t, stripes(600, 1200, green)), "jpeg", 255},
-		"see-through":     {asPNG(t, stripes(900, 600, glass)), "png", 100},
-		"upright, noted":  {withOrientation(asJPEG(t, stripes(1200, 600, green)), 1), "jpeg", 255},
-		"the largest one": {asPNG(t, withPalette(8000, 500, green)), "jpeg", 255},
+		"wide":            {asPNG(t, stripes(1250, 600, green)), "jpeg", 255, []int16{160, 480, 800, 1200}},
+		"tall":            {asJPEG(t, stripes(600, 1200, green)), "jpeg", 255, []int16{160, 480}},
+		"see-through":     {asPNG(t, stripes(900, 600, glass)), "png", 100, []int16{160, 480, 800}},
+		"upright, noted":  {withOrientation(asJPEG(t, stripes(480, 240, green)), 1), "jpeg", 255, []int16{160}},
+		"the largest one": {asPNG(t, withPalette(8000, 500, green)), "jpeg", 255, []int16{160, 480, 800, 1200}},
 	} {
-		thumb, preview, _ := makeSmall(t.Context(), c.data)
+		thumb, copies, _ := makeSmall(t.Context(), c.data)
 		img, format, err := image.Decode(bytes.NewReader(thumb))
 		if err != nil || format != c.format || img.Bounds() != image.Rect(0, 0, thumbSide, thumbSide) {
 			t.Errorf("%s: %s, %v", name, format, err)
 			continue
 		}
-		whole, _, err := image.Decode(bytes.NewReader(preview))
-		if err != nil || max(whole.Bounds().Dx(), whole.Bounds().Dy()) != previewSide || whole.Bounds().Dx() == whole.Bounds().Dy() {
-			t.Errorf("%s: preview %v", name, err)
-			continue
+		size, _, _ := image.DecodeConfig(bytes.NewReader(c.data))
+		var widths []int16
+		for _, one := range copies {
+			widths = append(widths, one.Width)
+			whole, format, err := image.Decode(bytes.NewReader(one.Data))
+			if err != nil || format != "webp" {
+				t.Fatalf("%s: %d is %s, %v", name, one.Width, format, err)
+			}
+			width, height := int(one.Width), whole.Bounds().Dy()
+			if whole.Bounds().Dx() != width || max(height*size.Width-width*size.Height, width*size.Height-height*size.Width) > 2*size.Width {
+				t.Errorf("%s: %d is %v", name, one.Width, whole.Bounds())
+			}
+			if r, g, _, _ := whole.At(2, 2).RGBA(); r < g { // Red, outside of the square.
+				t.Errorf("%s: %d has only the middle", name, one.Width)
+			}
+			if _, _, _, a := whole.At(width/2, height/2).RGBA(); a>>8 != c.alpha {
+				t.Errorf("%s: %d is see-through by %d", name, one.Width, a>>8)
+			}
 		}
-		if r, g, _, _ := whole.At(2, 2).RGBA(); r < g { // Red, outside of the square.
-			t.Errorf("%s: the preview has only the middle", name)
+		if !slices.Equal(widths, c.widths) {
+			t.Errorf("%s: copies of %v pixels, want %v", name, widths, c.widths)
 		}
 		for _, at := range []image.Point{{2, 2}, {60, 60}, {117, 117}} {
 			r, g, b, a := img.At(at.X, at.Y).RGBA()
@@ -113,8 +129,8 @@ func TestMakeSmall(t *testing.T) {
 		"turned photo":    withOrientation(asJPEG(t, stripes(1200, 600, green)), 6),
 		"part of a GIF":   animation.Bytes(),
 	} {
-		if thumb, preview, _ := makeSmall(t.Context(), data); len(thumb)+len(preview) > 0 {
-			t.Errorf("%s: %d and %d bytes, want the image itself", name, len(thumb), len(preview))
+		if thumb, copies, _ := makeSmall(t.Context(), data); len(thumb)+len(copies) > 0 {
+			t.Errorf("%s: %d bytes and %d copies, want the image itself", name, len(thumb), len(copies))
 		}
 	}
 }
@@ -159,7 +175,6 @@ func TestWebPColors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fullRange(img)
 	if r, g, b, _ := img.At(4, 8).RGBA(); max(r, g, b)>>8 > 2 {
 		t.Errorf("black is %d %d %d", r>>8, g>>8, b>>8)
 	}

@@ -152,7 +152,7 @@ export function OptionPicker({ product, choices, index, note, onPick }: OptionPi
                   : 'h-auto min-h-control w-auto min-w-0 px-2 py-2 text-base text-balance wrap-anywhere hover:bg-border data-checked:bg-primary data-checked:text-primary-foreground'
               }`}
             >
-              {photo ? <Photo id={photo} alt="" /> : value.label}
+              {photo ? <Photo id={photo} alt="" size="thumb" /> : value.label}
               {sold && <Strike edged={!!photo} className="inset-0" />}
             </Radio>
           )

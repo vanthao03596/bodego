@@ -37,8 +37,8 @@ const (
 // imageTypes are what browsers show. SVG is left out because it can hold scripts.
 var imageTypes = []string{"image/jpeg", "image/png", "image/webp", "image/gif"}
 
-// Image is one in the library. Its file is at /images/{id}, a small copy at /images/{id}?size=preview, and a small
-// square of it for lists at /images/{id}?size=thumb.
+// Image is one in the library. Its file is at /images/{id}, a copy at least 480 pixels wide at
+// /images/{id}?width=480, and a small square of it for lists at /images/{id}?size=thumb.
 type Image struct {
 	ID          uuid.UUID `json:"id"`
 	Name        string    `json:"name" doc:"Empty for some from before images had names."`

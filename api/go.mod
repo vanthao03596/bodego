@@ -7,6 +7,7 @@ toolchain go1.27.5
 require (
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/danielgtaylor/huma/v2 v2.41.0
+	github.com/deepteams/webp v1.2.9
 	github.com/exaring/otelpgx v0.14.0
 	github.com/jackc/pgx/v5 v5.14.0
 	github.com/microcosm-cc/bluemonday v1.0.27

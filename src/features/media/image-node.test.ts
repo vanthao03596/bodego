@@ -63,7 +63,7 @@ it.each([
 it.each([
   [
     'an image without a figure, also with the shop’s own address',
-    `<p>A</p><img src="${location.origin}/images/${id(1)}?size=preview" id="b" width="25"><p>B</p>`,
+    `<p>A</p><img src="${location.origin}/images/${id(1)}?width=480" id="b" width="25"><p>B</p>`,
     `<p>A</p>${figure(1)}<p>B</p>`,
   ],
   [

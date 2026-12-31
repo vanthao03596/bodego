@@ -13,21 +13,26 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
-	"net/http"
+	"slices"
 	"time"
 	"uuid"
 
+	"github.com/deepteams/webp" // For image.Decode as well. The one of golang.org/x/image makes black and white gray.
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"golang.org/x/image/draw"
-	_ "golang.org/x/image/webp" // For image.Decode.
 )
 
+// copyWidths are how wide the copies are that a browser can choose from, in pixels: for a photo in the cart, for one of two
+// beside each other on a phone, and for one as wide as the phone, which needs two or three times that on a sharp screen.
+// For another width, images that have copies already need `widths = NULL`, and one that goes has to be deleted everywhere.
+var copyWidths = []int16{160, 480, 800, 1200}
+
 const (
+	// copyType is what the copies are. It's half the size of a JPEG that looks the same, also when it's see-through.
+	copyType = "image/webp"
 	// thumbSide is enough for the panel's 40 pixels on the sharpest screens.
 	thumbSide = 120
-	// previewSide is enough for the largest tiles of the library on most of them.
-	previewSide = 400
 	// maxPreviewSource is the largest image, in pixels, that is unpacked in memory.
 	// The panel never sends a larger one.
 	maxPreviewSource = 2000 * 2000
@@ -43,8 +48,9 @@ const (
 // at a time, and photos that wait there don't hold up other jobs.
 const PreviewsQueue = "thumbs"
 
-// PreviewsArgs is the job that makes the small copies of images: a square for lists,
-// and all of it for the library. It does so for all images that have none yet.
+// PreviewsArgs is the job that makes the small copies of images: a square for the panel's
+// lists and for emails, and all of it in several widths. It does so for all images that
+// have none yet.
 type PreviewsArgs struct{}
 
 // Kind names the job in the queue.
@@ -80,8 +86,8 @@ func (w *PreviewsWorker) next(ctx context.Context) (found bool, err error) {
 	var data []byte
 	// It counts as having no small copies from here on. So an image that takes
 	// down the whole API is tried once, not again at every start.
-	err = pool.QueryRow(ctx, `UPDATE image SET has_preview = false, thumb = coalesce(thumb, '') WHERE id = (
-		SELECT id FROM image WHERE has_preview IS NULL AND store = ANY ($1) ORDER BY created_at DESC LIMIT 1 FOR UPDATE SKIP LOCKED
+	err = pool.QueryRow(ctx, `UPDATE image SET widths = '{}', thumb = coalesce(thumb, '') WHERE id = (
+		SELECT id FROM image WHERE widths IS NULL AND store = ANY ($1) ORDER BY created_at DESC LIMIT 1 FOR UPDATE SKIP LOCKED
 		) RETURNING id, store, data`, w.files.known()).Scan(&id, &store, &data)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
@@ -90,7 +96,7 @@ func (w *PreviewsWorker) next(ctx context.Context) (found bool, err error) {
 		return false, err
 	}
 	again := func() error {
-		_, err := pool.Exec(context.WithoutCancel(ctx), `UPDATE image SET has_preview = NULL WHERE id = $1`, id)
+		_, err := pool.Exec(context.WithoutCancel(ctx), `UPDATE image SET widths = NULL WHERE id = $1`, id)
 		return err
 	}
 	if store != inDatabase {
@@ -109,25 +115,35 @@ func (w *PreviewsWorker) next(ctx context.Context) (found bool, err error) {
 
 	width, height := measure(data)
 	hash := sha256.Sum256(data)
-	thumb, preview, err := makeSmall(ctx, data)
+	thumb, copies, err := makeSmall(ctx, data)
 	if err != nil {
 		slog.WarnContext(ctx, "no small copies of this image", "id", id, "err", err)
 		thumb = []byte{}
 	}
-	if len(preview) > 0 && store != inDatabase {
-		if err := w.files.places[store].put(ctx, previewOf(id), http.DetectContentType(preview), preview); err != nil {
+	widths := []int16{}
+	for _, one := range copies {
+		widths = append(widths, one.Width)
+		if store == inDatabase {
+			continue
+		}
+		if err := w.files.places[store].put(ctx, fileOf(id, one.Width), copyType, one.Data); err != nil {
 			return true, errors.Join(err, again())
 		}
 	}
 	return true, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE image SET thumb = $3, has_preview = $4, preview = CASE WHEN store = 'database' AND $4 THEN $5::bytea END,
-			size = $6, hash = $7, width = nullif($8, 0), height = nullif($9, 0) WHERE id = $1 AND store = $2`,
-			id, store, thumb, len(preview) > 0, preview, len(data), hash[:], width, height)
-		if err != nil || tag.RowsAffected() > 0 {
+		tag, err := tx.Exec(ctx, `UPDATE image SET thumb = $3, widths = $4, size = $5, hash = $6, width = nullif($7, 0), height = nullif($8, 0)
+			WHERE id = $1 AND store = $2`, id, store, thumb, widths, len(data), hash[:], width, height)
+		if err != nil {
 			return err
 		}
-		// Moved or deleted meanwhile, without the preview: its file may have come after the others there were deleted.
-		if _, err := tx.Exec(ctx, `UPDATE image SET has_preview = NULL WHERE id = $1`, id); err != nil || len(preview) == 0 {
+		if tag.RowsAffected() > 0 {
+			if store == inDatabase {
+				return keepCopies(ctx, tx, id, copies)
+			}
+			return nil
+		}
+		// Moved or deleted meanwhile, without the copies: their files may have come after the others there were deleted.
+		if _, err := tx.Exec(ctx, `UPDATE image SET widths = NULL WHERE id = $1`, id); err != nil || len(copies) == 0 {
 			return err
 		}
 		return deleteFiles(ctx, tx, river.ClientFromContext[pgx.Tx](ctx), store, id)
@@ -148,14 +164,14 @@ func (t timedReader) Read(p []byte) (int, error) {
 	return t.r.Read(p[:min(len(p), 512)]) // A few bytes at a time, to look at the clock often.
 }
 
-// makeSmall makes the two small copies: the middle square, which is what lists
-// show, and all of the image. One is empty when the image itself should be used.
-func makeSmall(ctx context.Context, data []byte) (thumb, preview []byte, err error) {
+// makeSmall makes the small copies: the middle square, which is what lists show,
+// and all of the image. Those are missing for which the image itself should be used.
+func makeSmall(ctx context.Context, data []byte) (thumb []byte, copies []copied, err error) {
 	ctx, cancel := context.WithTimeout(ctx, maxPreviewTime)
 	defer cancel()
 	defer func() {
-		if cause := recover(); cause != nil { // A mistake in a decoder.
-			thumb, preview, err = nil, nil, fmt.Errorf("unpack image: %v", cause)
+		if cause := recover(); cause != nil { // A mistake in a decoder, or in the encoder.
+			thumb, copies, err = nil, nil, fmt.Errorf("make small copies: %v", cause)
 		}
 	}()
 	size, _, err := image.DecodeConfig(bytes.NewReader(data))
@@ -163,51 +179,57 @@ func makeSmall(ctx context.Context, data []byte) (thumb, preview []byte, err err
 		return nil, nil, err
 	}
 	if size.Width*size.Height > maxPreviewSource || turned(data) {
-		return []byte{}, []byte{}, nil
+		return []byte{}, nil, nil
 	}
-	img, format, err := image.Decode(timedReader{ctx, bytes.NewReader(data)})
+	img, _, err := image.Decode(timedReader{ctx, bytes.NewReader(data)})
 	if err != nil {
 		return nil, nil, err
 	}
 	// The first frame of an animation can be smaller than the whole picture.
 	if img.Bounds() != image.Rect(0, 0, size.Width, size.Height) {
-		return []byte{}, []byte{}, nil
-	}
-	if format == "webp" {
-		fullRange(img)
+		return []byte{}, nil, nil
 	}
 	side := min(size.Width, size.Height)
 	middle := image.Rect(0, 0, side, side).Add(image.Pt((size.Width-side)/2, (size.Height-side)/2))
-	square := min(side, thumbSide)
-	if thumb, err = shrink(img, middle, square, square, len(data)); err != nil {
-		return nil, nil, err
-	}
-	longest := max(size.Width, size.Height)
-	if longest <= previewSide {
-		return thumb, []byte{}, nil
-	}
-	preview, err = shrink(img, img.Bounds(), max(1, size.Width*previewSide/longest), max(1, size.Height*previewSide/longest), len(data))
-	return thumb, preview, err
-}
-
-// shrink is empty if the result isn't smaller than the file it's from.
-func shrink(img image.Image, from image.Rectangle, width, height, fileSize int) ([]byte, error) {
-	small := image.NewRGBA(image.Rect(0, 0, width, height))
-	draw.CatmullRom.Scale(small, small.Bounds(), img, from, draw.Src, nil)
+	square := shrink(img, middle, min(side, thumbSide), min(side, thumbSide))
 	var out bytes.Buffer
-	var err error
-	if small.Opaque() {
-		err = jpeg.Encode(&out, small, &jpeg.Options{Quality: 85})
+	if square.Opaque() { // For emails: not every mail program shows WebP.
+		err = jpeg.Encode(&out, square, &jpeg.Options{Quality: 85})
 	} else {
-		err = png.Encode(&out, small)
+		err = png.Encode(&out, square)
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if out.Len() >= fileSize {
-		return []byte{}, nil
+	thumb = []byte{}
+	if out.Len() < len(data) {
+		thumb = out.Bytes()
 	}
-	return out.Bytes(), nil
+	options := webp.DefaultOptions()
+	options.Quality = 75
+	// Above 2, it takes all processors for more than twice the work, and photos are hardly better.
+	options.Method = 2
+	// Each one is made from the one before it, which is quicker than from the image.
+	for _, width := range slices.Backward(copyWidths) {
+		if int(width) >= size.Width {
+			continue
+		}
+		img = shrink(img, img.Bounds(), int(width), max(1, size.Height*int(width)/size.Width))
+		var out bytes.Buffer
+		if err := webp.Encode(&out, img, options); err != nil {
+			return nil, nil, err
+		}
+		if out.Len() < len(data) {
+			copies = append([]copied{{width, out.Bytes()}}, copies...)
+		}
+	}
+	return thumb, copies, nil
+}
+
+func shrink(img image.Image, from image.Rectangle, width, height int) *image.RGBA {
+	small := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.CatmullRom.Scale(small, small.Bounds(), img, from, draw.Src, nil)
+	return small
 }
 
 // turned reports whether the camera noted in the file that the photo has to be
@@ -230,31 +252,4 @@ func measure(data []byte) (width, height int) {
 		return 0, 0
 	}
 	return size.Width, size.Height
-}
-
-// fullRange corrects the colors of a WebP photo. Its brightness goes from 16 to
-// 235 and its colors from 16 to 240, but package image takes both as 0 to 255,
-// which makes black and white gray.
-func fullRange(img image.Image) {
-	var photo *image.YCbCr
-	switch img := img.(type) {
-	case *image.YCbCr:
-		photo = img
-	case *image.NYCbCrA:
-		photo = &img.YCbCr
-	default: // Without loss, it's RGB.
-		return
-	}
-	stretch := func(plane []byte, from, to int) {
-		var table [256]byte
-		for i := range table {
-			table[i] = byte(min(max((i-from)*255/(to-from), 0), 255)) //nolint:gosec // Between 0 and 255.
-		}
-		for i, v := range plane {
-			plane[i] = table[v]
-		}
-	}
-	stretch(photo.Y, 16, 235)
-	stretch(photo.Cb, 16, 240)
-	stretch(photo.Cr, 16, 240)
 }

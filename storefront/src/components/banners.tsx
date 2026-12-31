@@ -10,11 +10,12 @@ import {
   CarouselViewport,
 } from '@ui-sdk/react/carousel'
 
+import { imageOf } from '../lib/images'
 import type { Banner } from '../lib/shop'
 import { m } from '../paraglide/messages'
 import { ButtonLink, iconLook } from './button'
 import { ChevronIcon } from './icons'
-import { Photo } from './photo'
+import { NoPhoto } from './photo'
 
 /** A bit wider than the rest of the page. */
 export const panel = 'mx-auto w-[calc(100%-1rem)] max-w-[92rem] md:w-[calc(100%-2rem)]'
@@ -134,17 +135,18 @@ function Picture({ banner, alt, first }: { banner: Banner; alt: string; first: b
   if (!imageId) {
     return (
       <span className="absolute inset-0">
-        <Photo id={null} alt="" />
+        <NoPhoto />
       </span>
     )
   }
   // On a phone a wide picture with texts in it is shown whole: cutting it would cut them.
   const fit = layout === 'picture' && !phoneImageId ? 'max-md:object-contain' : ''
+  const phone = phoneImageId && imageOf(phoneImageId, 'full')
   return (
     <picture>
-      {phoneImageId && <source media="(max-width: 47.99rem)" srcSet={`/images/${phoneImageId}`} />}
+      {phone && <source media="(max-width: 47.99rem)" srcSet={phone.srcSet} sizes={phone.sizes} />}
       <img
-        src={`/images/${imageId}`}
+        {...imageOf(imageId, layout === 'picture' ? 'full' : 'large')}
         alt={alt}
         loading={first ? 'eager' : 'lazy'}
         fetchPriority={first ? 'high' : 'auto'}
