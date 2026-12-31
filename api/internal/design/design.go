@@ -105,10 +105,12 @@ func (l Look) with(in Fields) (Look, error) {
 	} else if logo.Sent {
 		l.LogoImageID = &logo.Value
 	}
-	if in.Blocks != nil {
-		l.Blocks = blocksOf(*in.Blocks)
+	if in.Blocks == nil {
+		return l, nil
 	}
-	return l, nil
+	var err error
+	l.Blocks, err = blocksOf(*in.Blocks)
+	return l, err
 }
 
 type service struct {

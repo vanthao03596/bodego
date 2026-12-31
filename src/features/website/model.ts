@@ -304,7 +304,7 @@ const blockFormSchema = z
       .max(MAX_BODY, m.enter_up_to_characters({ max: counted(MAX_BODY) })),
     button: z.string().trim().max(40),
     ...linkFormSchema.shape,
-    html: z.string().max(MAX_HTML, m.products_text_is_too_long()),
+    html: z.string().max(MAX_HTML, m.website_article_too_long()),
   })
   .refine(
     ({ type, source, collection }) =>

@@ -91,10 +91,12 @@ func (p Page) with(in PageFields) (Page, error) {
 	if in.InFooter.Sent {
 		p.InFooter = in.InFooter.Value
 	}
-	if in.Blocks != nil {
-		p.Blocks = blocksOf(*in.Blocks)
+	if in.Blocks == nil {
+		return p, nil
 	}
-	return p, nil
+	var err error
+	p.Blocks, err = blocksOf(*in.Blocks)
+	return p, err
 }
 
 // freeHandle makes an address from a title, with a number if another page has it already.

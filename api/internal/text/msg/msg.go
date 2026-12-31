@@ -69,6 +69,9 @@ func ApipayKeyIsWrong() *text.Message { return text.New("apipay_key_is_wrong") }
 // ApipayNeedsAPlan: Tài khoản Apipay chưa có gói đang chạy. Vào my.apipay.vn, mục Bảng giá để bật gói.
 func ApipayNeedsAPlan() *text.Message { return text.New("apipay_needs_a_plan") }
 
+// ArticleTooLong: Bài viết quá dài. Hãy bớt chữ, hoặc tách thành hai khối.
+func ArticleTooLong() *text.Message { return text.New("article_too_long") }
+
 // AutomaticDiscountHasCode: Khuyến mãi tự động không có mã.
 func AutomaticDiscountHasCode() *text.Message { return text.New("automatic_discount_has_code") }
 

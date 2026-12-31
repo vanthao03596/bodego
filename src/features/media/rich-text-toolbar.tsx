@@ -26,11 +26,14 @@ export function RichTextToolbar({
   label,
   inPage,
   onImage,
+  children,
 }: {
   editor: Editor
   label: string
   inPage: boolean
   onImage: () => void
+  /** Stays in sight with the tools. */
+  children?: React.ReactNode
 }) {
   /** The address of the link that is being changed, empty for a new one. */
   const [asking, setAsking] = useState<string>()
@@ -157,6 +160,7 @@ export function RichTextToolbar({
           onRemove={() => run().extendMarkRange('link').unsetLink().run()}
         />
       )}
+      {children}
     </div>
   )
 }

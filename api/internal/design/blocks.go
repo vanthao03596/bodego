@@ -96,15 +96,19 @@ func blocksWhere(where string) string {
 }
 
 // blocksOf are the ones that the panel sent, still without the names of what they're about.
-func blocksOf(sent []SavedBlock) []Block {
+func blocksOf(sent []SavedBlock) ([]Block, error) {
 	list := make([]Block, len(sent))
 	for i, b := range sent {
 		b.Title, b.Body, b.Button = strings.TrimSpace(b.Title), strings.TrimSpace(b.Body), strings.TrimSpace(b.Button)
 		if !pointsAtOne(b.Link) {
 			b.LinkID = nil
 		}
-		if b.HTML = richtext.Clean(b.HTML); b.Type != "article" {
+		if b.Type != "article" {
 			b.HTML = ""
+		}
+		var err error
+		if b.HTML, err = cleanArticle("blocks", b.HTML); err != nil {
+			return nil, err
 		}
 		list[i] = Block{ID: b.ID, BlockFields: b.BlockFields, Categories: []BlockCategory{}, Banners: make([]Banner, len(b.Banners))}
 		for _, id := range b.CategoryIDs {
@@ -118,7 +122,7 @@ func blocksOf(sent []SavedBlock) []Block {
 			list[i].Banners[j] = Banner{ID: x.ID, BannerFields: x.BannerFields}
 		}
 	}
-	return list
+	return list, nil
 }
 
 // saveBlocks keeps the ones that are there already, so that the log says what changed about them.

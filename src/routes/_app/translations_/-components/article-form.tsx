@@ -13,7 +13,7 @@ import type { Language } from '../../../../lib/text'
 import { useZodForm } from '../../../../lib/use-zod-form'
 import { Original, Outdated, Pair } from './beside'
 
-const schema = z.object({ translatedHtml: z.string().max(50_000, m.products_text_is_too_long()) })
+const schema = z.object({ translatedHtml: z.string().max(50_000, m.website_article_too_long()) })
 const toForm = ({ translatedHtml }: ArticleTranslation) => ({ translatedHtml })
 
 /** The original article beside its translation. */

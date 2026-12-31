@@ -27,6 +27,7 @@ func TestArticles(t *testing.T) {
 		staff.says(422, "PATCH", "/v1/website-settings", `{"blocks":[`+article(0, html)+`]}`, "Viết nội dung cho bài viết")
 	}
 	staff.want(422, "PATCH", "/v1/website-settings", `{"blocks":[`+article(0, strings.Repeat("a", 50_001))+`]}`)
+	staff.says(422, "PATCH", "/v1/website-draft", `{"blocks":[`+article(0, strings.Repeat("&", 40_000))+`]}`, "Bài viết quá dài")
 	staff.says(409, "PATCH", "/v1/website-settings", `{"blocks":[`+article(0, showing("6f1a0f9e-6b3f-4b7e-9d53-0d3b1f0f3c11"))+`]}`, "không còn")
 	if other := staff.saveLook(`{"blocks":[` + block(saved.Blocks[0].ID, "text", fmt.Sprintf(`"title":"a","html":%q`, showing(image))) + `]}`); other.Blocks[0].HTML != "" || staff.image(image).Uses != 0 {
 		t.Errorf("a text kept an article: %+v", other)

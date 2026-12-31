@@ -3,6 +3,7 @@ package design
 import (
 	"context"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -11,6 +12,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/richtext"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 	"github.com/vanthao03596/bodego/api/internal/translation"
 )
 
@@ -49,7 +51,18 @@ const (
 	articles     = `website_block b LEFT JOIN website_page p ON p.id = b.page_id LEFT JOIN article_translation t ON t.block_id = b.id AND t.language = @language WHERE b.type = 'article'`
 
 	startLetters = 100
+	maxLetters   = 50_000
 )
+
+// cleanArticle refuses one that isn't too long before, but is with its special letters written the safe way: the
+// panel sends it back as it is.
+func cleanArticle(field, sent string) (string, error) {
+	html := richtext.Clean(sent)
+	if utf8.RuneCountInString(html) > maxLetters {
+		return "", rest.Invalid(field, msg.ArticleTooLong())
+	}
+	return html, nil
+}
 
 // saveArticleImages remembers which images the articles in these blocks show, in any language, for the library to keep them.
 func saveArticleImages(ctx context.Context, tx pgx.Tx, blocks ...int64) error {
@@ -88,7 +101,10 @@ func saveArticle(ctx context.Context, tx pgx.Tx, id int64, language text.Languag
 	if !sent.Sent {
 		return nil
 	}
-	html := richtext.Clean(sent.Value)
+	html, err := cleanArticle("translatedHtml", sent.Value)
+	if err != nil {
+		return err
+	}
 	if richtext.IsEmpty(html) {
 		if _, err := tx.Exec(ctx, `DELETE FROM article_translation WHERE block_id = $1 AND language = $2`, id, language); err != nil {
 			return err

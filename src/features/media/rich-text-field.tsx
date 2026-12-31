@@ -9,6 +9,7 @@ import { m } from '../../lib/text'
 import { cn } from '../../lib/utils'
 import { hasOtherImages, ImageNode, insertImages } from './image-node'
 import { Editable } from './image-view'
+import { tidy } from './pasted'
 import { MediaPicker } from './picker'
 import { RichTextToolbar } from './rich-text-toolbar'
 
@@ -48,10 +49,6 @@ const extensionsInPage = extensionsWith(false)
 /** Without the empty paragraph that the editor keeps at the end, to go on writing below a list or an image. */
 const htmlOf = (editor: Editor) =>
   editor.isEmpty ? '' : editor.getHTML().replace(/(<p><\/p>)+$/, '')
-
-/** Texts from elsewhere have more levels of headings. The largest one is the title of the page here. */
-const withOurHeadings = (html: string) =>
-  html.replaceAll(/<(\/?)h1\b/gi, '<$1h2').replaceAll(/<(\/?)h[4-6]\b/gi, '<$1h3')
 
 /** Changes only what differs, so that the cursor and the images stay where they are. */
 function follow(editor: Editor, value: string) {
@@ -116,7 +113,7 @@ export function RichTextField({
       },
       transformPastedHTML: (html) => {
         if (hasOtherImages(html)) toast.error(m.images_left_out())
-        return withOurHeadings(html)
+        return tidy(html)
       },
       handlePaste: (_view, { clipboardData: data }) => {
         // Word and Excel add a picture of the text that was copied.
@@ -164,6 +161,15 @@ export function RichTextField({
     given.current = { value, written: written.current }
   }, [editor, value])
 
+  const problem = error && (
+    <p
+      id={errorId}
+      role="alert"
+      className={cn('text-[0.8125rem] text-danger', inPage && 'px-2 py-1')}
+    >
+      {error}
+    </p>
+  )
   return (
     <div className="flex flex-col gap-1">
       <span id={labelId} className={inPage ? 'sr-only' : 'text-[0.8125rem] font-medium'}>
@@ -182,17 +188,16 @@ export function RichTextField({
             label={label}
             inPage={inPage}
             onImage={() => setPicking([])}
-          />
+          >
+            {/* A text that is too long would hide it below. */}
+            {inPage && problem}
+          </RichTextToolbar>
         )}
         <Editable value={!disabled}>
           <EditorContent editor={editor} />
         </Editable>
       </div>
-      {error && (
-        <p id={errorId} role="alert" className="text-[0.8125rem] text-danger">
-          {error}
-        </p>
-      )}
+      {!inPage && problem}
       {picking && (
         <MediaPicker
           title={m.insert_images()}
