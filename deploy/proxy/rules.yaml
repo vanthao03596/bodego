@@ -1,0 +1,76 @@
+# What the proxy does with each request. Traefik puts in the settings that `env` names from .env.
+http:
+  routers:
+    shop:
+      rule: 'Host(`{{ env "SHOP_DOMAIN" }}`)'
+      middlewares: [headers, search-engines, visitor, compress]
+      service: web
+    # A page can show dozens of photos at once.
+    shop-files:
+      rule: 'Host(`{{ env "SHOP_DOMAIN" }}`) && (PathPrefix(`/images/`) || PathPrefix(`/assets/`))'
+      middlewares: [headers, search-engines, files, compress]
+      service: web
+    # Ordering, looking up an order by its number and phone, trying discount codes.
+    shop-actions:
+      rule: 'Host(`{{ env "SHOP_DOMAIN" }}`) && Method(`POST`)'
+      middlewares: [headers, actions, small-body, compress]
+      service: web
+
+    panel:
+      rule: 'Host(`{{ env "PANEL_DOMAIN" }}`)'
+      middlewares: [headers, never-search, files, compress]
+      service: api
+    panel-changes:
+      rule: 'Host(`{{ env "PANEL_DOMAIN" }}`) && !Method(`GET`) && !Method(`HEAD`)'
+      middlewares: [headers, visitor, whole-body, compress]
+      service: api
+    # The website asks the API directly. This is the way around the limits above.
+    panel-store:
+      rule: 'Host(`{{ env "PANEL_DOMAIN" }}`) && PathPrefix(`/v1/store`)'
+      middlewares: [headers, never-search, actions, small-body, compress]
+      service: api
+
+  middlewares:
+    # How many requests one visitor can make: `average` a second, and `burst` at once. Many phones can
+    # share one address of their network, so these are far above what one person does.
+    visitor:
+      rateLimit: { average: 20, burst: 100 }
+    files:
+      rateLimit: { average: 200, burst: 1000 }
+    actions:
+      rateLimit: { average: 2, burst: 40 }
+
+    small-body:
+      buffering: { maxRequestBodyBytes: 1000000 }
+    # The API gives a request ten seconds, uploading included. The proxy collects it first, for a minute.
+    whole-body:
+      buffering: { maxRequestBodyBytes: 20000000 }
+
+    compress:
+      compress:
+        includedContentTypes:
+          - text/html
+          - text/css
+          - text/plain
+          - text/javascript
+          - application/javascript
+          - application/json
+          - application/problem+json
+          - application/xml
+          - image/svg+xml
+
+    headers:
+      headers: { stsSeconds: 2592000 }
+    never-search:
+      headers: { customResponseHeaders: { X-Robots-Tag: noindex } }
+    # Google and others leave the website alone until SEARCH_ENGINES is true.
+    search-engines:
+      headers:
+        customResponseHeaders:
+          X-Robots-Tag: '{{ if ne (env "SEARCH_ENGINES") "true" }}noindex{{ end }}'
+
+  services:
+    web:
+      loadBalancer: { servers: [{ url: 'http://web:3001' }] }
+    api:
+      loadBalancer: { servers: [{ url: 'http://api:8080' }] }

@@ -230,7 +230,7 @@ the drawers, which ui-sdk moves itself.
 ## Before it opens
 
 - Fill in `.env`: the address of the site (search engines are kept out without it), who runs the
-  shop.
+  shop. In `deploy/`, also set `SEARCH_ENGINES`.
 - Put the home page together and choose the logo, colors and fonts under Trang bán hàng in the admin
   panel.
 - Choose under Thanh toán in the admin panel how customers can pay, and enter the bank account.
@@ -241,6 +241,7 @@ the drawers, which ui-sdk moves itself.
 - Give the API a mail server, so that customers hear about their order: see Deploy in `api/README.md`.
 - Read and complete the shop's terms: the messages that start with `policy_`, in every language, or
   pages of the shop's own that take their place.
-- Put a proxy in front that limits how many requests one visitor can make.
+- Put a proxy in front that limits how many requests one visitor can make, as [`deploy/`](../deploy/README.md)
+  does.
 
 Not there yet: size charts, reviews, smaller versions of photos.

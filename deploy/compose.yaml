@@ -1,0 +1,126 @@
+# The whole shop on one server: see README.md. The settings are in .env, beside this file.
+name: bodego
+
+x-service: &service
+  restart: unless-stopped
+  # Docker keeps logs for ever otherwise.
+  logging:
+    options: { max-size: 10m, max-file: '5' }
+
+# A check starts a process each time, so it's only once a second while starting up.
+x-checks: &checks
+  start_period: 2m
+  start_interval: 1s
+  interval: 1m
+
+x-api: &api
+  <<: *service
+  image: ghcr.io/vanthao03596/bodego-api:${VERSION:-latest}
+  build: { context: .., dockerfile: api/Dockerfile }
+  # Everything in .env, so that each setting of ../api/.env.example can be added there.
+  env_file: .env
+  environment:
+    BASE_URL: https://${PANEL_DOMAIN:?is missing in .env}
+    SHOP_WEB_URL: https://${SHOP_DOMAIN:?is missing in .env}
+    DATABASE_URL: postgres://app:${DB_PASSWORD:?is missing in .env}@db:5432/app?sslmode=disable
+
+services:
+  # The only one that the internet can reach. It gets the certificates for https by itself.
+  proxy:
+    <<: *service
+    image: traefik:v3.8
+    command:
+      - --entrypoints.http.address=:80
+      - --entrypoints.http.http.redirections.entrypoint.to=https
+      - --entrypoints.https.address=:443
+      - --entrypoints.https.http.tls.certresolver=letsencrypt
+      - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=http
+      - --certificatesresolvers.letsencrypt.acme.storage=/certificates/acme.json
+      - --providers.file.directory=/etc/traefik/proxy
+      - --ping
+    environment: [SHOP_DOMAIN, PANEL_DOMAIN, SEARCH_ENGINES]
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./proxy:/etc/traefik/proxy:ro
+      - certificates:/certificates
+    healthcheck:
+      test: [CMD, traefik, healthcheck, --ping]
+      <<: *checks
+
+  db:
+    <<: *service
+    image: postgres:19-trixie
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    # Big reports need more than Docker's 64 MB of shared memory.
+    shm_size: 256mb
+    stop_grace_period: 1m
+    volumes: ['db:/var/lib/postgresql']
+    healthcheck:
+      test: [CMD, pg_isready, -U, app, -h, 127.0.0.1]
+      <<: *checks
+
+  # Updates the database before each new version of the API, and stops.
+  migrate:
+    <<: *api
+    entrypoint: [/app/migrate]
+    restart: 'no'
+    depends_on:
+      db: { condition: service_healthy }
+
+  # The panel and the API.
+  api:
+    <<: *api
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, /app/api, health]
+      <<: *checks
+
+  # The website for customers.
+  web:
+    <<: *service
+    image: ghcr.io/vanthao03596/bodego-web:${VERSION:-latest}
+    build: { context: .., dockerfile: storefront/Dockerfile }
+    environment:
+      SHOP_API_URL: http://api:8080
+      SHOP_URL: https://${SHOP_DOMAIN}
+      # Only its own settings: it has no use for the passwords in .env.
+      SHOP_NAME: ${SHOP_NAME:-}
+      SHOP_DESCRIPTION: ${SHOP_DESCRIPTION:-}
+      SHOP_PHONE: ${SHOP_PHONE:-}
+      SHOP_ZALO: ${SHOP_ZALO:-}
+      SHOP_EMAIL: ${SHOP_EMAIL:-}
+      SHOP_BUSINESS_NAME: ${SHOP_BUSINESS_NAME:-}
+      SHOP_TAX_CODE: ${SHOP_TAX_CODE:-}
+      SHOP_ADDRESS: ${SHOP_ADDRESS:-}
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, wget, -qO/dev/null, 'http://127.0.0.1:3001/robots.txt']
+      <<: *checks
+
+  # Copies the database to ./backups every night.
+  backup:
+    <<: *service
+    image: postgres:19-trixie
+    entrypoint: [bash, /backup.sh]
+    environment:
+      PGHOST: db
+      PGUSER: app
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    init: true
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck: # `docker compose ps` says "unhealthy" when there was no backup for a day.
+      test: [CMD-SHELL, 'find /backups -name "*.dump" -mmin -1500 | grep -q .']
+      <<: *checks
+
+volumes:
+  db:
+  certificates:

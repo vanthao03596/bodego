@@ -3,3 +3,5 @@ node_modules
 dist
 *.local
 **/project.inlang/cache
+deploy/.env
+deploy/backups

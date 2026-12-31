@@ -125,17 +125,21 @@ plugins, several countries or a large community, look at [Medusa](https://github
 
 ## Deploy
 
-There are two Docker images, both built from the root of the repository: one with the API and the
-panel, one with the website.
+[`deploy/`](deploy/README.md) puts all of it on one Linux server with Docker, 2 GB of memory and two names:
+https, the database, nightly backups and limits for visitors included.
 
 ```sh
-docker build -f api/Dockerfile -t shop-admin .
-docker build -f storefront/Dockerfile -t shop-web .
+cd deploy
+cp .env.example .env   # fill it in
+docker compose up -d --wait
 ```
 
-[Deploy](api/README.md#deploy) in the API's README has the steps and settings, and
-[Before it opens](storefront/README.md#before-it-opens) in the website's has what to fill in first.
-To take cards, set `PAYMENT_GATEWAY` to `stripe`. Never use `fake`, which only pretends, in a live shop.
+There are two Docker images, one with the API and the panel and one with the website. Each merge into `main`
+publishes them as `ghcr.io/vanthao03596/bodego-api` and `bodego-web`. To run them another way, see
+[Deploy](api/README.md#deploy) in the API's README.
+
+[Before it opens](storefront/README.md#before-it-opens) in the website's has what to fill in before customers
+come. To take cards, set `PAYMENT_GATEWAY` to `stripe`. Never use `fake`, which only pretends, in a live shop.
 
 ## Not there yet
 

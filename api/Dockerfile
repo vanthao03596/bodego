@@ -21,7 +21,7 @@ COPY api/go.mod api/go.sum ./
 RUN go mod download
 COPY api/ ./
 RUN --mount=type=cache,target=/root/.cache/go-build,from=go-cache \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/migrate
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/migrate ./cmd/demo
 
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=api /out/ /app/
