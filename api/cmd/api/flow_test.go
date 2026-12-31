@@ -316,6 +316,21 @@ func TestDraftsAndAbandonedCarts(t *testing.T) {
 }
 
 // noCatchUp is for a shop whose staff record transfers by hand.
+// A price for four counts for two and two of the same product, in the list of drafts as in the draft.
+func TestDraftListHasTheTotalOfTheDraft(t *testing.T) {
+	app := newTestApp(t)
+	b, p, _ := openShopIn(t, app)
+	m := p.Variants[0].ID
+	b.want(201, "POST", "/v1/price-lists", fmt.Sprintf(`{"name":"Bulk","adjustmentBps":0,"assignments":[{"channelId":null,"groupId":null,"priority":1}],"prices":[{"variantId":%d,"minQty":4,"price":70000}]}`, m))
+	var draft quoteBody
+	b.want(200, "PUT", "/v1/draft-orders/"+uuid.New().String(), fmt.Sprintf(`{"paymentMethod":"cod","lines":[{"variantId":%d,"quantity":2,"properties":{"note":"A"}},{"variantId":%d,"quantity":2,"properties":{"note":"B"}}]}`, m, m)).decode(t, &draft)
+	var list struct{ Items []struct{ Subtotal int64 } }
+	b.want(200, "GET", "/v1/draft-orders", "").decode(t, &list)
+	if draft.Subtotal != 280_000 || len(list.Items) != 1 || list.Items[0].Subtotal != draft.Subtotal {
+		t.Errorf("the draft says %d, the list %+v", draft.Subtotal, list.Items)
+	}
+}
+
 func noCatchUp(context.Context) error { return nil }
 
 func TestUnpaidOrdersAreCancelled(t *testing.T) {

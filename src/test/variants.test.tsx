@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act as settle, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -357,6 +357,25 @@ describe('the variants of a product', () => {
         { id: 0, optionValues: ['Red', 'L'], imageIds: [] },
       ],
     })
+  })
+
+  it('stay the ones of an open dialog while someone else removes others', async () => {
+    const user = userEvent.setup()
+    let stored = shirt
+    api.on['GET /v1/products/1'] = () => stored
+    const { queryClient } = await openApp('/products/1')
+    await user.click(await button('Chi tiết Blue / S'))
+    await screen.findByRole('dialog', { name: 'Biến thể Blue / S' })
+    const without = (gone: number) => {
+      stored = { ...stored, variants: stored.variants.filter(({ id }) => id !== gone) }
+      return settle(() => queryClient.invalidateQueries())
+    }
+    await without(1)
+    await waitFor(() => expect(screen.queryByLabelText('SKU, Red / S')).toBeNull())
+    await screen.findByRole('dialog', { name: 'Biến thể Blue / S' })
+    await without(3)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByLabelText('SKU, Blue / M')).toBeTruthy()
   })
 
   it('show what was saved, and can be edited, dropped and saved again', async () => {

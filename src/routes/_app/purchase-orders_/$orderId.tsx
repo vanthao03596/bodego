@@ -65,11 +65,15 @@ export const Route = createFileRoute('/_app/purchase-orders_/$orderId')({
 
 const back = <BackLink to="/purchase-orders">{m.purchase_orders_all_purchase_orders()}</BackLink>
 
+const useSave = (id: number) => useMutation(purchaseOrdersResource.mutations.update(id))
+
 function PurchaseOrderPage() {
   const { recordQuery } = Route.useRouteContext()
   const { data: order } = useSuspenseQuery(recordQuery)
+  // Not in DraftPage: once it's ordered that page is gone, and nothing would say that it worked.
+  const save = useSave(order.id)
   return order.status === 'draft' ? (
-    <DraftPage key={order.id} order={order} />
+    <DraftPage key={order.id} order={order} save={save} />
   ) : (
     <OrderedPage key={order.id} order={order} />
   )
@@ -79,10 +83,9 @@ const StatusBadge = ({ order: { status } }: { order: PurchaseOrder }) => (
   <Badge tone={purchaseStatusTones[status]}>{purchaseStatusLabels[status]}</Badge>
 )
 
-function DraftPage({ order }: { order: PurchaseOrder }) {
+function DraftPage({ order, save }: { order: PurchaseOrder; save: ReturnType<typeof useSave> }) {
   const { recordQuery } = Route.useRouteContext()
   const navigate = Route.useNavigate()
-  const save = useMutation(purchaseOrdersResource.mutations.update(order.id))
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader

@@ -172,13 +172,13 @@ func read(ctx context.Context, db rest.DB, p period, channel int64) (Summary, er
 		KnownSales, UnknownCost                    int64
 	}
 	steps, err := rest.Rows[sum](ctx, db, `
-		SELECT before, to_char(date_trunc($7, o.created_at AT TIME ZONE $8 + CASE WHEN before THEN make_interval(days => $9::int) ELSE interval '0' END), 'YYYY-MM-DD HH24') AS starts,
+		SELECT before, to_char(date_trunc($7, o.created_at AT TIME ZONE $8 + CASE WHEN before THEN $9::interval ELSE interval '0' END), 'YYYY-MM-DD HH24') AS starts,
 		       sum(goods)::bigint AS sales, count(*) AS orders, coalesce(sum(goods - cost), 0)::bigint AS profit,
 		       coalesce(sum(goods) FILTER (WHERE counted), 0)::bigint AS counted_sales, count(*) FILTER (WHERE counted) AS counted_orders,
 		       coalesce(sum(goods - cost) FILTER (WHERE counted), 0)::bigint AS counted_profit,
 		       coalesce(sum(goods) FILTER (WHERE cost IS NOT NULL), 0)::bigint AS known_sales, count(*) FILTER (WHERE cost IS NULL) AS unknown_cost
 		FROM `+orders+` JOIN order_profit p ON p.order_id = o.id GROUP BY 1, 2`,
-		append(args, p.unit, p.zone(), p.daysBetween())...)
+		append(args, p.unit, p.zone(), p.shift())...)
 	if err != nil {
 		return s, err
 	}

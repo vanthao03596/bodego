@@ -38,7 +38,8 @@ export function formatPhone(phone: string, country = shopCountry()) {
     : number.formatInternational()
 }
 
-const vietnamese = /^((\+|00)[1-9]\d{7,14}|0[1-9]\d{6,9})$/
+/** A mobile number, a landline with its area code, or a number of another country. */
+const vietnamese = /^((\+84|0084|0)([35789]\d{8}|2\d{9})|(\+|00)(?!84)[1-9]\d{7,14})$/
 const anywhere = /^\+?\d{5,17}$/
 
 /** Whether the API takes it. Without a country code it's a number of this country. */

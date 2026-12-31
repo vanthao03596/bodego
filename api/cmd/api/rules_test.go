@@ -214,6 +214,29 @@ func TestSoldBeforeItWasEverInStock(t *testing.T) {
 	}
 }
 
+// Two people save the places of two zones at the same moment.
+func TestZonesSavedAtOnce(t *testing.T) {
+	app := newTestApp(t)
+	b := app.login(t, "alice")
+	// Makes sure that both are in the middle of it.
+	app.exec(t, `CREATE FUNCTION slow() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.2); RETURN NULL; END $$`)
+	app.exec(t, `CREATE TRIGGER slow AFTER DELETE ON shipping_zone_region FOR EACH STATEMENT EXECUTE FUNCTION slow()`)
+	regions := []string{`"regions":[{"country":"VN","city":"*"}]`, `"regions":[{"country":"SG","city":"*"}]`}
+	var zones [2]ref
+	for i := range zones {
+		b.want(201, "POST", "/v1/shipping-zones", fmt.Sprintf(`{"name":"%d",%s,"methods":[]}`, i, regions[i])).decode(t, &zones[i])
+	}
+	results := make(chan response, 2)
+	for i, zone := range zones {
+		go func() { results <- b.do("PATCH", fmt.Sprintf("/v1/shipping-zones/%d", zone.ID), "{"+regions[i]+"}") }()
+	}
+	for range zones {
+		if got := <-results; got.status != 200 {
+			t.Errorf("%d %s", got.status, got.body)
+		}
+	}
+}
+
 func TestOnePlaceIsInOneZone(t *testing.T) {
 	b, _, _ := openShop(t)
 	zone := func(name, cities string) string {

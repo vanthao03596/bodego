@@ -134,9 +134,9 @@ func readPayments(ctx context.Context, db rest.DB, p period, by string, channel 
 	sums, err := rest.Rows[paymentSum](ctx, db, `
 		SELECT false AS before, `+startOf("t.created_at", "$7", "$8")+` AS starts, `+numbers+` t.created_at >= $1 AND t.created_at < $2 GROUP BY 2, 3
 		UNION ALL
-		SELECT true, `+startOf("(t.created_at + make_interval(days => $9::int))", "$7", "$8")+`, `+numbers+` t.created_at >= $3 AND t.created_at < $4 GROUP BY 2, 3`,
+		SELECT true, `+startOf("t.created_at", "$7", "$8 + $9::interval")+`, `+numbers+` t.created_at >= $3 AND t.created_at < $4 GROUP BY 2, 3`,
 		p.first, nextDay(p.last), p.previousFirst, p.previousUntil, channel, gateway,
-		p.unit, p.zone(), p.daysBetween())
+		p.unit, p.zone(), p.shift())
 	if err != nil {
 		return r, err
 	}

@@ -3,6 +3,8 @@ package dashboard
 import (
 	"testing"
 	"time"
+
+	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
 )
 
 func TestPeriod(t *testing.T) {
@@ -68,6 +70,57 @@ func TestPeriod(t *testing.T) {
 	for _, wrong := range []Choice{{From: "2026-12-28"}, {From: "2026-12-10", To: "2026-12-01"}, {From: "2025-12-01"}} {
 		if _, err := wrong.period(now); err == nil {
 			t.Errorf("%+v is accepted", wrong)
+		}
+	}
+}
+
+// A month is compared with the whole month before it, or the same one of the year before, though they have different lengths.
+func TestPaymentsByMonth(t *testing.T) {
+	zone, err := time.LoadLocation("Asia/Ho_Chi_Minh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool := pgtest.New(t)
+	for _, test := range []struct {
+		paid, now string
+		choice    Choice
+		want      string
+	}{
+		{"2026-10-31 12:00", "2026-12-28 12:00", Choice{Range: "last_month"}, "2026-11-01"},
+		{"2026-10-01 00:30", "2026-12-28 12:00", Choice{Range: "last_month"}, "2026-11-01"},
+		{"2025-11-30 12:00", "2026-04-10 12:00", Choice{Range: "last_quarter"}, "2026-02-01"},
+		{"2028-03-31 12:00", "2029-12-31 12:00", Choice{Range: "year"}, "2029-03-01"},
+		{"2028-12-31 11:00", "2029-12-31 12:00", Choice{Range: "year", Compare: "year"}, "2029-12-01"},
+	} {
+		at := func(text string) time.Time {
+			t.Helper()
+			moment, err := time.ParseInLocation("2006-01-02 15:04", text, zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return moment
+		}
+		if _, err := pool.Exec(t.Context(), `WITH gone AS (DELETE FROM payment_transaction),
+			o AS (INSERT INTO orders (number, currency, subtotal, created_at) VALUES ('#' || gen_random_uuid(), 'VND', 1000, $1) RETURNING id)
+			INSERT INTO payment_transaction (order_id, kind, status, gateway, amount, idempotency_key, created_at) SELECT id, 'sale', 'success', 'cash', 1000, gen_random_uuid(), $1 FROM o`, at(test.paid)); err != nil {
+			t.Fatal(err)
+		}
+		p, err := test.choice.period(at(test.now))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := readPayments(t.Context(), pool, p, "month", 0, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := ""
+		for _, row := range r.Items {
+			if row.PreviousNet == 1000 {
+				found = row.ID
+			}
+		}
+		if found != test.want {
+			t.Errorf("paid %s, seen %s: in the row %q, want %q", test.paid, test.now, found, test.want)
 		}
 	}
 }

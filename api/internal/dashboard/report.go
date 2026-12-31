@@ -42,7 +42,7 @@ func whole[T any](items []T) rest.Page[T] {
 }
 
 // startOf is the step of time that a column falls in, as step.starts has it.
-// unit and zone are the numbers of their arguments.
+// unit and zone are the numbers of their arguments. Behind the zone there can be something to add to the time there.
 func startOf(column, unit, zone string) string {
 	return `to_char(date_trunc(` + unit + `, ` + column + ` AT TIME ZONE ` + zone + `), 'YYYY-MM-DD HH24')`
 }

@@ -42,6 +42,16 @@ describe('the address of a new order', () => {
         },
       }),
     )
+    // Then they write from another number.
+    await user.click(await button('Dán từ tin nhắn'))
+    await user.click(await screen.findByLabelText('Tin nhắn của khách'))
+    await user.paste('0907654321 Hoa')
+    await user.click(await button('Điền địa chỉ'))
+    await waitFor(() =>
+      expect(lastDraft()).toMatchObject({
+        address: { first_name: 'Hoa', address1: '12 Lê Lợi', ward: 'Phường Sài Gòn' },
+      }),
+    )
   })
 
   it('gets its province from the ward', async () => {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -283,10 +282,6 @@ func (s *service) setQuantity(ctx context.Context, id string, line, quantity int
 	})
 }
 
-// vietnamese is a mobile number, or a landline with its area code. A courier can't
-// call one with a digit too many.
-var vietnamese = regexp.MustCompile(`^\+84([35789]\d{8}|2\d{9})$`)
-
 // saveDetails keeps what the customer has typed so far, and says what can't be right. To order, that and
 // anything that's missing is an error.
 func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, complete bool) ([]address.Problem, error) {
@@ -305,9 +300,6 @@ func (s *service) saveDetails(ctx context.Context, id string, in CartDetails, co
 	to := address.Address{Phone: in.Phone, Address1: in.Address1, Address2: in.Address2, Ward: in.Ward, City: in.City, State: in.State, Postcode: in.Postcode, Country: shop}
 	to.SetFullName(in.Name)
 	problems := to.Tidy(shop)
-	if strings.HasPrefix(to.Phone, "+84") && !vietnamese.MatchString(to.Phone) {
-		problems = append(problems, address.Problem{Field: "phone", Message: msg.PhoneHasWrongLength()})
-	}
 	if in.Email != "" && !customer.ValidEmail(in.Email) {
 		problems = append(problems, address.Problem{Field: "email", Message: msg.CorrectOrClearEmail()})
 	}

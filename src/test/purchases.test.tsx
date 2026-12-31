@@ -198,6 +198,9 @@ describe('A purchase order', () => {
     const user = userEvent.setup()
     let saved: PurchaseOrder = { ...order, status: 'draft', orderedAt: null, transferId: null }
     api.on['GET /v1/purchase-orders/12'] = () => saved
+    // The page of the placed one is there before this answers.
+    const suppliers = api.on['GET /v1/suppliers']({}, new URLSearchParams())
+    api.on['GET /v1/suppliers'] = () => new Promise((resolve) => setTimeout(resolve, 20, suppliers))
     api.on['PATCH /v1/purchase-orders/12'] = (body) => {
       const { reference, place } = body as { reference: string; place?: true }
       saved = { ...saved, reference, ...(place && { status: 'ordered', transferId: 3 }) }
@@ -215,6 +218,7 @@ describe('A purchase order', () => {
     // Now there's something to receive.
     const receive = await screen.findByRole('link', { name: 'Nhận hàng' })
     expect(receive.getAttribute('href')).toBe('/transfers/3?receive=true')
+    await screen.findByText('Đã đặt #PO12.')
     const [edited, placed] = api.sent('PATCH')
     expect(edited).toEqual({ reference: 'HD-12', seen: { reference: 'HD-1' } })
     // What was on screen is what is ordered.
