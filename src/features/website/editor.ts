@@ -1,7 +1,15 @@
 import { useReducer, useState } from 'react'
 
 import { toForm, toInput } from './model'
-import type { BannerForm, BlockForm, Content, ContentForm, ContentInput, Edited } from './model'
+import type {
+  BannerForm,
+  BlockForm,
+  Content,
+  ContentForm,
+  ContentInput,
+  Edited,
+  ItemForm,
+} from './model'
 
 /** Typing in one field within this time is one step to undo, in milliseconds. */
 const ONE_STEP = 1200
@@ -9,10 +17,11 @@ const ONE_STEP = 1200
 const LONGEST_STEP = 6000
 const MOST_STEPS = 100
 
-/** What the API calls the blocks and banners now, by the ids that they have here. 0: nothing yet. */
+/** What the API calls the blocks and their parts now, by the ids that they have here. 0: nothing yet. */
 interface Ids {
   blocks: ReadonlyMap<number, number>
   banners: ReadonlyMap<number, number>
+  items: ReadonlyMap<number, number>
 }
 
 interface History<T extends object> {
@@ -66,6 +75,12 @@ const idsOf = (
       banners.map(({ id }, place) => [id, there[index].banners[place].id] as const),
     ),
   ]),
+  items: new Map([
+    ...(before?.items ?? []),
+    ...here.flatMap(({ items }, index) =>
+      items.map(({ id }, place) => [id, there[index].items[place].id] as const),
+    ),
+  ]),
 })
 
 /** What was saved, with the ids that it had here: the steps to undo know it by those. */
@@ -78,6 +93,7 @@ const withIdsOf = <T>(sent: ContentForm<T>, there: ContentForm<T>): ContentForm<
       ...banner,
       id: sent.blocks[index].banners[place].id,
     })),
+    items: block.items.map((item, place) => ({ ...item, id: sent.blocks[index].items[place].id })),
   })),
 })
 
@@ -176,6 +192,7 @@ export function changesOf<T extends object>({
       ...block,
       id: idIn(ids.blocks, block.id),
       banners: block.banners.map((banner) => ({ ...banner, id: idIn(ids.banners, banner.id) })),
+      items: block.items.map((item) => ({ ...item, id: idIn(ids.items, item.id) })),
     })),
   }
   for (const field of [...fields, 'blocks' as const]) {
@@ -196,11 +213,13 @@ export interface BlockEditor {
   setBlocks: (blocks: (now: Array<BlockForm>) => Array<BlockForm>) => void
   setBlock: (id: number, changes: Partial<BlockForm>, field?: string) => void
   setBanner: (id: number, changes: Partial<BannerForm>, field?: string) => void
+  /** A question or a review. */
+  setItem: (id: number, changes: Partial<ItemForm>, field?: string) => void
 }
 
 /**
- * The page while it's edited, with every step to undo. Changes go by the id of a block or banner:
- * an image can arrive after its banner was moved, or deleted.
+ * The page while it's edited, with every step to undo. Changes go by the id of a block, or of
+ * a banner, question or review in it: an image can arrive after its banner was moved, or deleted.
  */
 export function useWebsiteEditor<T extends object>(
   record: Edited<T>,
@@ -238,6 +257,19 @@ export function useWebsiteEditor<T extends object>(
                   banners: block.banners.map((one) =>
                     one.id === id ? { ...one, ...changes } : one,
                   ),
+                }
+              : block,
+          ),
+        field && `${id} ${field}`,
+      ),
+    setItem: (id, changes, field) =>
+      setBlocks(
+        (all) =>
+          all.map((block) =>
+            block.items.some((one) => one.id === id)
+              ? {
+                  ...block,
+                  items: block.items.map((one) => (one.id === id ? { ...one, ...changes } : one)),
                 }
               : block,
           ),

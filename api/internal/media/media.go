@@ -88,12 +88,14 @@ type Chosen struct {
 const uses = `((SELECT count(*) FROM product_image m WHERE m.image_id = i.id) + (SELECT count(*) FROM description_image d WHERE d.image_id = i.id)
 	+ (SELECT count(*) FROM website_setting w WHERE w.logo_image_id = i.id) + (SELECT count(*) FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id))
 	+ (SELECT count(*) FROM website_block b WHERE b.image_id = i.id) + (SELECT count(*) FROM website_setting w WHERE i.id = ANY (w.draft_image_ids))
-	+ (SELECT count(*) FROM website_page p WHERE i.id = ANY (p.draft_image_ids)) + (SELECT count(*) FROM article_image a WHERE a.image_id = i.id))`
+	+ (SELECT count(*) FROM website_page p WHERE i.id = ANY (p.draft_image_ids)) + (SELECT count(*) FROM article_image a WHERE a.image_id = i.id)
+	+ (SELECT count(*) FROM website_item x WHERE x.image_id = i.id))`
 
 const unused = `NOT EXISTS (SELECT 1 FROM product_image m WHERE m.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM description_image d WHERE d.image_id = i.id)
 	AND NOT EXISTS (SELECT 1 FROM website_setting w WHERE w.logo_image_id = i.id) AND NOT EXISTS (SELECT 1 FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id))
 	AND NOT EXISTS (SELECT 1 FROM website_block b WHERE b.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM website_setting w WHERE i.id = ANY (w.draft_image_ids))
-	AND NOT EXISTS (SELECT 1 FROM website_page p WHERE i.id = ANY (p.draft_image_ids)) AND NOT EXISTS (SELECT 1 FROM article_image a WHERE a.image_id = i.id)`
+	AND NOT EXISTS (SELECT 1 FROM website_page p WHERE i.id = ANY (p.draft_image_ids)) AND NOT EXISTS (SELECT 1 FROM article_image a WHERE a.image_id = i.id)
+	AND NOT EXISTS (SELECT 1 FROM website_item x WHERE x.image_id = i.id)`
 
 const columns = `i.id, i.name, i.folder_id, i.content_type, i.size, coalesce(i.width, 0) AS width, coalesce(i.height, 0) AS height, i.created_at, ` + uses + ` AS uses`
 
@@ -146,6 +148,8 @@ func detail(ctx context.Context, db rest.DB, id uuid.UUID) (out Detail, err erro
 		  FROM website_banner b JOIN website_block w ON w.id = b.block_id LEFT JOIN website_page p ON p.id = w.page_id WHERE $1 IN (b.image_id, b.phone_image_id)
 		UNION ALL SELECT 2, CASE WHEN p.id IS NULL THEN 'block' ELSE 'page' END, coalesce(p.id, 0), coalesce(p.title, w.title) FROM website_block w LEFT JOIN website_page p ON p.id = w.page_id
 		  WHERE w.image_id = $1 OR w.id IN (SELECT block_id FROM article_image WHERE image_id = $1)
+		UNION ALL SELECT 2, CASE WHEN p.id IS NULL THEN 'block' ELSE 'page' END, coalesce(p.id, 0), coalesce(p.title, w.title)
+		  FROM website_item i JOIN website_block w ON w.id = i.block_id LEFT JOIN website_page p ON p.id = w.page_id WHERE i.image_id = $1
 		UNION ALL SELECT 2, 'page', id, title FROM website_page WHERE $1 = ANY (draft_image_ids)
 		UNION ALL SELECT 3, 'draft', 0, '' FROM website_setting WHERE $1 = ANY (draft_image_ids)
 		UNION ALL SELECT 4, 'product', p.id, p.title FROM product_image m JOIN product p ON p.id = m.product_id WHERE m.image_id = $1
@@ -266,6 +270,7 @@ func (l *Library) replace(ctx context.Context, old uuid.UUID, data []byte) (out 
 			`UPDATE website_banner SET image_id = $2 WHERE image_id = $1`,
 			`UPDATE website_banner SET phone_image_id = $2 WHERE phone_image_id = $1`,
 			`UPDATE website_block SET image_id = $2 WHERE image_id = $1`,
+			`UPDATE website_item SET image_id = $2 WHERE image_id = $1`,
 			`UPDATE article_translation t SET html = replace(t.html, '/images/' || $1::uuid, '/images/' || $2::uuid),
 			   html_from = CASE t.html_from WHEN md5(b.html) THEN md5(replace(b.html, '/images/' || $1::uuid, '/images/' || $2::uuid)) ELSE t.html_from END
 			 FROM website_block b WHERE b.id = t.block_id AND b.id IN (SELECT block_id FROM article_image WHERE image_id = $1)`,

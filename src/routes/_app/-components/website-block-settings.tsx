@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
-import { Suspense, lazy, useId } from 'react'
+import { Suspense, lazy, useId, useState } from 'react'
 
+import { DateField } from '../../../components/date-field'
 import {
   CheckboxGroup,
   ChoiceField,
@@ -13,6 +14,7 @@ import {
 import { Skeleton } from '../../../components/ui'
 import { allCategoriesQuery } from '../../../features/categories/api'
 import {
+  isOver,
   pictureSideLabels,
   pictureSides,
   productCounts,
@@ -20,14 +22,17 @@ import {
   productLooks,
   productSourceLabels,
   productSources,
+  wrongVideo,
 } from '../../../features/website/model'
 import type { BlockForm, Chosen } from '../../../features/website/model'
+import { videoOf } from '../../../features/website/video'
 import { formatCount } from '../../../lib/format'
 import { m } from '../../../lib/text'
 import { BannerSettings } from './website-banners'
-import type { SettingsProps } from './website-banners'
 import { Choice, CollectionField, LinkField } from './website-fields'
 import { WebsiteImageField } from './website-image'
+import { ItemsTitle, QuestionSettings, ReviewSettings } from './website-items'
+import type { SettingsProps } from './website-parts'
 
 // As large as the rest of the editor, and most pages have no article.
 const RichTextField = lazy(() =>
@@ -38,17 +43,30 @@ const RichTextField = lazy(() =>
 
 /** Everything that can be changed about one block. */
 export function BlockSettings({
-  banner,
-  onBanner,
+  part: open,
+  onPart: onOpen,
   ...props
 }: SettingsProps & {
-  /** The banner that is open, by its id. */
-  banner: number | null
-  onBanner: (id: number | null) => void
+  /** The banner, question or review that is open, by its id. */
+  part: number | null
+  onPart: (id: number | null) => void
 }) {
   switch (props.block.type) {
     case 'banner':
-      return <BannerSettings open={banner} onOpen={onBanner} {...props} />
+      return <BannerSettings {...props} open={open} onOpen={onOpen} />
+    case 'questions':
+      return <QuestionSettings {...props} open={open} onOpen={onOpen} />
+    case 'reviews':
+      return <ReviewSettings {...props} open={open} onOpen={onOpen} />
+    case 'video':
+      return <VideoSettings {...props} />
+    case 'countdown':
+      return (
+        <>
+          <EndSettings {...props} />
+          <WordSettings {...props} />
+        </>
+      )
     case 'collection':
       return (
         <CollectionField
@@ -258,6 +276,84 @@ function WordSettings({ block, editor, problems, readOnly }: SettingsProps) {
           disabled={readOnly}
           onChange={({ target }) => editor.setBlock(block.id, { button: target.value }, 'button')}
         />
+      )}
+    </>
+  )
+}
+
+function VideoSettings({ block, editor, problems, onUploading, readOnly }: SettingsProps) {
+  const { video: address, imageId } = block
+  // While someone types an address, it isn't one yet.
+  const [left, setLeft] = useState(true)
+  const video = videoOf(address)
+  const problem = problems.find(({ field }) => field === 'video')?.message
+  return (
+    <>
+      <div className="grid gap-1.5">
+        <TextField
+          label={m.website_video_link()}
+          hint={m.website_video_hint()}
+          error={problem ?? (left ? wrongVideo(address) : undefined)}
+          value={address}
+          autoComplete="off"
+          inputMode="url"
+          disabled={readOnly}
+          onFocus={() => setLeft(false)}
+          onBlur={() => setLeft(true)}
+          onChange={({ target }) =>
+            editor.setBlock(
+              block.id,
+              // The code for other websites is long, and all of it but the address means nothing here.
+              {
+                video: target.value.includes('<')
+                  ? (videoOf(target.value)?.url ?? target.value)
+                  : target.value,
+              },
+              'video',
+            )
+          }
+        />
+        {video && (
+          <a
+            href={video.url}
+            target="_blank"
+            rel="noreferrer"
+            className="justify-self-start text-sm text-link hover:underline"
+          >
+            {m.website_video_open({ site: video.site })}
+          </a>
+        )}
+      </div>
+      <ItemsTitle block={block} editor={editor} readOnly={readOnly} />
+      <WebsiteImageField
+        label={m.website_video_cover()}
+        hint={video?.stills.length ? m.website_video_cover_hint() : m.website_video_no_cover_hint()}
+        value={imageId}
+        onValueChange={(next) => editor.setBlock(block.id, { imageId: next })}
+        onUploading={onUploading}
+        readOnly={readOnly}
+        disabled={readOnly}
+        className={imageId ? 'aspect-video max-h-44 w-full' : 'w-full py-3'}
+      />
+    </>
+  )
+}
+
+/** When a countdown ends. */
+function EndSettings({ block, editor, problems, readOnly }: SettingsProps) {
+  return (
+    <>
+      <DateField
+        label={m.website_countdown_end()}
+        hint={m.website_countdown_end_hint()}
+        error={problems.find(({ field }) => field === 'endsAt')?.message}
+        pickedTime="23:59"
+        value={block.endsAt}
+        onValueChange={(endsAt) => editor.setBlock(block.id, { endsAt }, 'endsAt')}
+        disabled={readOnly}
+      />
+      {isOver(block) && (
+        <p className="rounded-md bg-muted px-3 py-2.5 text-sm">{m.website_countdown_over_hint()}</p>
       )}
     </>
   )

@@ -464,6 +464,11 @@
   "choose_banner_image": "Choose an image for the banner.",
   "enter_title_or_text": "Enter a title or a text.",
   "write_article": "Write something in the article.",
+  "paste_video_link": "Paste the link of a YouTube, Vimeo or TikTok video.",
+  "choose_countdown_end": "Choose when the countdown ends.",
+  "check_countdown_year": "Check the year in which the countdown ends.",
+  "finish_question": "Enter both the question and the answer.",
+  "finish_review": "Enter both the customer's name and what they say.",
   "article_too_long": "The article is too long. Shorten it, or split it into two blocks.",
   "chosen_is_gone": "The category, collection, product or page that you chose no longer exists. Choose another one.",
 

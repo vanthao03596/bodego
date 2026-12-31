@@ -1,3 +1,4 @@
+import { videoOf } from '../../../src/features/website/video'
 import type { Block, Place, Shop } from './shop'
 
 /** The collection that a block is about, as it is now, or else as the menu knows it. */
@@ -39,6 +40,13 @@ export function isEmpty(block: Block, shop: Shop) {
       return false
     case 'article':
       return block.html === ''
+    case 'questions':
+    case 'reviews':
+      return block.items?.length === 0
+    case 'video':
+      return !videoOf(block.video)
+    case 'countdown':
+      return block.secondsLeft <= 0
     case 'promises':
       return (
         shop.deliveries.length === 0 && shop.returnDays === 0 && shop.paymentMethods.length === 0

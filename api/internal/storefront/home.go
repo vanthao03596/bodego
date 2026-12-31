@@ -3,6 +3,7 @@ package storefront
 import (
 	"context"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/vanthao03596/bodego/api/internal/rest"
@@ -32,24 +33,28 @@ type PageLink struct {
 
 // Block is a part of the home page, or of a page of the shop's own. Which of its fields count depends on its type.
 type Block struct {
-	ID           int64     `json:"id"`
-	Type         string    `json:"type" enum:"banner,collection,categories,products,promises,picture,text,article"`
-	Banners      []Banner  `json:"banners" nullable:"false"`
-	CategoryIDs  []int64   `json:"categoryIds" nullable:"false" doc:"The ones to show, in this order. Empty: all of them."`
-	CollectionID *int64    `json:"collectionId" doc:"Of collection: null for the first one."`
-	Title        string    `json:"title" doc:"Of products, empty: the website says it its own way."`
-	Source       string    `json:"source" enum:"popular,newest,collection" doc:"Of products: where they come from."`
-	Look         string    `json:"look" enum:"grid,band"`
-	Count        int       `json:"count" doc:"How many products there can be."`
-	Image        *Picture  `json:"image" doc:"Of picture."`
-	Side         string    `json:"side" enum:"left,right" doc:"Of picture: where the image is, on a wide screen."`
-	Body         string    `json:"body" doc:"Of picture and text."`
-	Button       string    `json:"button" doc:"Empty: the website says it its own way."`
-	Link         string    `json:"link" enum:"none,all,newest,category,collection,product,page" doc:"Of picture and text: where the button leads. none, and no button, also if that isn't on sale now."`
-	Slug         string    `json:"slug" doc:"Of the category, collection, product or page."`
-	HTML         *string   `json:"html" doc:"Of article. Safe to show as is. Null in the answer of /shop."`
-	Images       []Picture `json:"images" nullable:"false" doc:"How large the ones in the article are."`
-	Shelf        *Shelf    `json:"shelf" db:"-" doc:"Of collection and products. Null in the answer of /shop."`
+	ID           int64      `json:"id"`
+	Type         string     `json:"type" enum:"banner,collection,categories,products,promises,picture,text,article,questions,video,reviews,countdown"`
+	Banners      []Banner   `json:"banners" nullable:"false"`
+	CategoryIDs  []int64    `json:"categoryIds" nullable:"false" doc:"The ones to show, in this order. Empty: all of them."`
+	CollectionID *int64     `json:"collectionId" doc:"Of collection: null for the first one."`
+	Title        string     `json:"title" doc:"Of products, empty: the website says it its own way."`
+	Source       string     `json:"source" enum:"popular,newest,collection" doc:"Of products: where they come from."`
+	Look         string     `json:"look" enum:"grid,band"`
+	Count        int        `json:"count" doc:"How many products there can be."`
+	Image        *Picture   `json:"image" doc:"Of picture. Of video: what people see before they play it, null for the video's own picture."`
+	Side         string     `json:"side" enum:"left,right" doc:"Of picture: where the image is, on a wide screen."`
+	Body         string     `json:"body" doc:"Of picture, text and countdown."`
+	Button       string     `json:"button" doc:"Empty: the website says it its own way."`
+	Link         string     `json:"link" enum:"none,all,newest,category,collection,product,page" doc:"Of picture, text and countdown: where the button leads. none, and no button, also if that isn't on sale now."`
+	Slug         string     `json:"slug" doc:"Of the category, collection, product or page."`
+	HTML         *string    `json:"html" doc:"Of article. Safe to show as is. Null in the answer of /shop."`
+	Images       []Picture  `json:"images" nullable:"false" doc:"How large the ones in the article are."`
+	Items        []Item     `json:"items" doc:"Of questions and reviews. Null in the answer of /shop."`
+	Video        string     `json:"video" doc:"Of video: its address on YouTube, Vimeo or TikTok."`
+	EndsAt       *time.Time `json:"endsAt" doc:"Of countdown. Afterwards it isn't among the blocks anymore."`
+	SecondsLeft  int        `json:"secondsLeft" doc:"Of countdown: until then, when this was answered."`
+	Shelf        *Shelf     `json:"shelf" db:"-" doc:"Of collection and products. Null in the answer of /shop."`
 }
 
 // Banner is a large picture that leads somewhere.
@@ -62,6 +67,15 @@ type Banner struct {
 	Button       string     `json:"button" doc:"Empty: the website says it its own way."`
 	Link         string     `json:"link" enum:"none,all,newest,category,collection,product,page" doc:"none also if what it led to isn't on sale now."`
 	Slug         string     `json:"slug" doc:"Of the category, collection, product or page."`
+}
+
+// Item is a question, or what a customer says.
+type Item struct {
+	Title   string     `json:"title" doc:"The question, or the customer's name."`
+	Body    string     `json:"body" doc:"The answer, or what the customer says. Plain text with line breaks."`
+	Detail  string     `json:"detail" doc:"Of a review: more about the customer, such as what they bought."`
+	Rating  int        `json:"rating" doc:"Of a review: how many of five stars. 0: none are shown."`
+	ImageID *uuid.UUID `json:"imageId" doc:"Of a review: the customer, or what they bought."`
 }
 
 // Shelf is what a block shows of the products it's about.
@@ -98,10 +112,11 @@ func slugOf(row, before string) string {
 const linkOf = `CASE WHEN link IN ('none', 'all', 'newest') OR slug IS NOT NULL THEN link ELSE 'none' END`
 
 // blocks are the visible ones of a page, 0 for the home page, without their products, and without the links to what
-// customers can't open. Articles can be long: every page of the website would carry them, so the menu goes without.
-func (s *service) blocks(ctx context.Context, m market, page int64, articles bool) ([]Block, error) {
+// customers can't open. Articles and answers can be long: every page of the website would carry them, so the menu goes
+// without.
+func (s *service) blocks(ctx context.Context, m market, page int64, whole bool) ([]Block, error) {
 	args := m.args()
-	args["photos"], args["band"], args["page"], args["articles"] = ofCollection, inBand, page, articles
+	args["photos"], args["band"], args["page"], args["whole"] = ofCollection, inBand, page, whole
 	return rest.Rows[Block](ctx, s.pool, `WITH card AS (`+cards+`)
 		SELECT w.id, w.type, w.collection_id, w.title, w.source, w.look, CASE WHEN w.type = 'collection' THEN @photos WHEN w.look = 'band' THEN @band ELSE w.count END AS count,
 		ARRAY(SELECT category_id FROM website_block_category WHERE block_id = w.id ORDER BY position) AS category_ids,
@@ -109,9 +124,12 @@ func (s *service) blocks(ctx context.Context, m market, page int64, articles boo
 		   'link', `+linkOf+`, 'slug', coalesce(slug, '')) ORDER BY b.position), '[]')
 		 FROM (SELECT *, `+slugOf("x", "")+` AS slug FROM website_banner x WHERE block_id = w.id AND visible) b) AS banners,
 		(SELECT json_build_object('id', i.id, 'width', i.width, 'height', i.height) FROM image i WHERE i.id = w.image_id) AS image,
-		(SELECT coalesce(json_agg(json_build_object('id', i.id, 'width', i.width, 'height', i.height)), '[]') FROM article_image a JOIN image i ON i.id = a.image_id WHERE a.block_id = w.id AND @articles) AS images,
-		w.side, w.body, CASE WHEN w.type = 'article' AND @articles THEN w.html END AS html, w.button, `+linkOf+` AS link, coalesce(slug, '') AS slug
-		FROM (SELECT *, `+slugOf("x", "link_")+` AS slug FROM website_block x WHERE visible AND coalesce(page_id, 0) = @page) w ORDER BY position`, args)
+		(SELECT coalesce(json_agg(json_build_object('id', i.id, 'width', i.width, 'height', i.height)), '[]') FROM article_image a JOIN image i ON i.id = a.image_id WHERE a.block_id = w.id AND @whole) AS images,
+		CASE WHEN @whole THEN (SELECT coalesce(json_agg(json_build_object('title', title, 'body', body, 'detail', detail, 'rating', rating, 'imageId', image_id) ORDER BY position), '[]')
+		  FROM website_item WHERE block_id = w.id) END AS items,
+		w.video, w.ends_at, coalesce(ceil(extract(epoch FROM w.ends_at - now())), 0)::bigint AS seconds_left,
+		w.side, w.body, CASE WHEN w.type = 'article' AND @whole THEN w.html END AS html, w.button, `+linkOf+` AS link, coalesce(slug, '') AS slug
+		FROM (SELECT *, `+slugOf("x", "link_")+` AS slug FROM website_block x WHERE visible AND coalesce(page_id, 0) = @page AND (type <> 'countdown' OR ends_at > now())) w ORDER BY position`, args)
 }
 
 // home has everything that the page shows, so that the website asks only once.

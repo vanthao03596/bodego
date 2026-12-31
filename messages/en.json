@@ -3660,6 +3660,89 @@
   "website_block_text_hint": "A welcome, a notice, a short introduction",
   "website_block_article": "Article",
   "website_block_article_hint": "Long text with headings, lists, links and images",
+  "website_block_video": "Video",
+  "website_block_video_hint": "From YouTube, TikTok or Vimeo, plays right on the page",
+  "website_video_link": "Video link",
+  "website_video_hint": "Paste a YouTube, TikTok or Vimeo link. The embed code works too.",
+  "website_video_open": "Open on {site}",
+  "website_enter_video": "Paste the link of the video.",
+  "website_unknown_video": "There's no video that we know at this link. Open the video on YouTube, TikTok or Vimeo and copy its link.",
+  "website_short_video": "TikTok's short links can't be played here. Open this link in a browser, then copy the address that looks like tiktok.com/@name/video/…",
+  "website_video_cover": "Cover image",
+  "website_video_cover_hint": "Optional. Without one, YouTube's own image is used.",
+  "website_video_no_cover_hint": "Recommended. Without one, customers see your shop's color with a play button.",
+  "website_no_video": "No video yet",
+  "website_title_optional": "Optional.",
+  "website_block_questions": "Frequently asked questions",
+  "website_block_questions_hint": "A question opens to its answer",
+  "website_questions": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} question",
+        "countPlural=other": "{count} questions"
+      }
+    }
+  ],
+  "website_questions_hint": "Up to {max} questions. Customers press one to read its answer.",
+  "website_question": "Question",
+  "website_answer": "Answer",
+  "website_no_question": "No question yet",
+  "website_no_answer_yet": "No answer yet",
+  "website_order_of_questions": "Order of the questions",
+  "website_add_question": "Add question",
+  "website_delete_question": "Delete question",
+  "website_enter_question": "Enter the question.",
+  "website_enter_answer": "Enter the answer.",
+  "website_add_first_question": "Add at least one question, or hide this block.",
+  "website_block_reviews": "Customer reviews",
+  "website_block_reviews_hint": "What customers say, with name, stars and photo",
+  "website_reviews": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} review",
+        "countPlural=other": "{count} reviews"
+      }
+    }
+  ],
+  "website_reviews_hint": "Up to {max} reviews. Only use what customers really said, and ask them before you show a name or a photo.",
+  "website_review_text": "What the customer says",
+  "website_customer_name": "Customer's name",
+  "website_review_detail": "More about the customer",
+  "website_review_detail_hint": "Optional. For example: Bought the linen shirt.",
+  "website_review_rating": "Stars",
+  "website_no_stars": "Without stars",
+  "website_stars": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} star",
+        "countPlural=other": "{count} stars"
+      }
+    }
+  ],
+  "website_review_image_hint": "Optional. The customer or what they bought, shown small and square.",
+  "website_no_customer": "No name yet",
+  "website_no_review_yet": "No words yet",
+  "website_order_of_reviews": "Order of the reviews",
+  "website_add_review": "Add review",
+  "website_delete_review": "Delete review",
+  "website_enter_customer": "Enter the customer's name.",
+  "website_enter_review": "Enter what the customer says.",
+  "website_add_first_review": "Add at least one review, or hide this block.",
+  "website_items": "Question or review",
+  "website_block_countdown": "Countdown",
+  "website_block_countdown_hint": "A clock that counts down to the end of a sale",
+  "website_countdown_end": "Ends at",
+  "website_countdown_end_hint": "In your shop's time zone. Customers don't see this block afterwards.",
+  "website_choose_end": "Choose when it ends.",
+  "website_check_year": "Check the year.",
+  "website_countdown_over": "Over",
+  "website_countdown_over_hint": "It's over, so customers don't see this block. Choose another time to show it again.",
   "website_write_article": "Write something in the article.",
   "website_block_promises": "Promises",
   "website_block_promises_hint": "Delivery, returns and payment",

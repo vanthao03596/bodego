@@ -111,7 +111,7 @@ language and goes into addresses and requests, and `label` is the one to show.
 ## Home page
 
 It's a list of blocks (`website_block` in the database): banners, a collection, categories, products,
-an image with texts, texts alone, articles and what the shop promises. `GET /v1/store/home` has all of them with
+an image with texts, texts alone, articles, videos, questions, reviews, a countdown and what the shop promises. `GET /v1/store/home` has all of them with
 their products in one answer, and `components/home.tsx` draws each. A block with nothing to show, such
 as a collection without products on sale, is left out, and so is a kind that only a newer website has.
 
@@ -132,6 +132,7 @@ To add a kind of block:
    somewhere or shows an image, add it to `links` and `images` in `versions.go`.
 2. Add it to `blockTypes` in `preview.ts`. The compiler then shows what is missing in the panel: its
    name, its picture, its settings and its line in the list.
+   One that is a list of its own, such as questions, keeps them in `website_item`: see `website-items.tsx`.
 3. Add it to `blockSchema` in `src/lib/shop.ts`, draw it in `components/home.tsx`, and say in
    `src/lib/home.ts` when it's empty.
 4. If staff write texts in it, translate them: `words` in `api/internal/catalog/translation.go` and
@@ -142,6 +143,14 @@ If it shows images, the media library has to know as well: see `api/README.md`.
 An article is HTML that the API has cleaned. `lib/article.ts` adds the size of its images, and makes links
 to this website (`SHOP_URL`) lead to the page in the language of the reader. Its look is `prose-article` in
 `src/styles.css`. It's written in the panel's rich text field, the same as descriptions of products.
+
+Of a video, the API only keeps its address. `../src/features/website/video.ts` finds out what plays it, for the
+panel and the website: another site is one more function there. That site gets no word of the customer
+before they press play, except for YouTube, which has the picture if staff chose none.
+
+A countdown starts with the seconds that the API answered, so that the server and the browser draw the
+same, and then goes by the clock of the customer's device. Once it's over it's gone from the page, and the
+API leaves it out from then on.
 
 ### Pages of the shop's own
 

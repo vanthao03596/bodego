@@ -100,6 +100,20 @@ const shelf = z.object({
 })
 export type Shelf = z.infer<typeof shelf>
 
+/** A question, or what a customer says. */
+const itemSchema = z.object({
+  /** The question, or the customer's name. */
+  title: z.string(),
+  /** The answer, or what the customer says. */
+  body: z.string(),
+  /** Of a review, such as what they bought. */
+  detail: z.string(),
+  /** Of a review: how many of five stars, or 0 for none. */
+  rating: z.number(),
+  imageId,
+})
+export type Item = z.infer<typeof itemSchema>
+
 /** A part of the home page, or of a page of the shop's own. Which of its fields count depends on its type: see `components/home.tsx`. */
 export const blockSchema = z.object({
   id,
@@ -112,6 +126,10 @@ export const blockSchema = z.object({
     'picture',
     'text',
     'article',
+    'questions',
+    'video',
+    'reviews',
+    'countdown',
   ]),
   banners: z.array(bannerSchema),
   /** The ones to show. None: all of them. */
@@ -125,7 +143,10 @@ export const blockSchema = z.object({
   look: z.enum(['grid', 'band']),
   /** How many products there can be. */
   count: z.number(),
-  /** Of a picture with texts, on this side of them. Null only while staff are choosing it. */
+  /**
+   * Of a picture with texts, on this side of them: null only while staff are choosing it. Of a
+   * video, what covers it until it plays: null for its own picture.
+   */
   image: picture.nullable(),
   side: z.enum(['left', 'right']),
   body: z.string(),
@@ -136,6 +157,13 @@ export const blockSchema = z.object({
   html: z.string().nullable(),
   /** The images in it. */
   images: z.array(picture),
+  /** Of questions and reviews. Null until they are known, like an article. */
+  items: z.array(itemSchema).nullable(),
+  /** Its address: see `src/features/website/video.ts` of the panel. */
+  video: z.string(),
+  /** Of a countdown, and how long that was when the API answered. */
+  endsAt: z.string().nullable(),
+  secondsLeft: z.number(),
   /** Null until it's known: only the page's own answer has it. */
   shelf: shelf.nullable(),
 })

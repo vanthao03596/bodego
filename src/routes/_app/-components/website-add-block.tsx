@@ -22,11 +22,11 @@ export function AddBlockDialog({
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogBackdrop />
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0 lg:max-w-5xl">
         <DialogTitle className="border-b border-border px-card py-3.5">
           {m.website_add_block()}
         </DialogTitle>
-        <ul className="grid min-h-0 flex-1 grid-cols-2 gap-3 overflow-y-auto p-4 sm:grid-cols-3 sm:p-card">
+        <ul className="grid min-h-0 flex-1 grid-cols-2 gap-3 overflow-y-auto p-4 sm:grid-cols-3 sm:p-card lg:grid-cols-4">
           {blockTypes.map((type) => (
             <li key={type} className="grid">
               <button

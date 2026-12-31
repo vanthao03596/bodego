@@ -85,6 +85,47 @@ const shapes: Record<BlockType, ReactNode> = {
       {line(28, 62, 40)}
     </>
   ),
+  video: (
+    <>
+      <rect x="20" y="11" width="80" height="50" rx="4" className={soft} />
+      <circle cx="60" cy="36" r="10" className={brand} />
+      <path d="M57 31 l8 5 l-8 5z" className="fill-surface" />
+    </>
+  ),
+  questions: (
+    <>
+      {line(28, 11, 40, strong, 5)}
+      {[24, 37, 50].map((y) => (
+        <g key={y}>
+          {line(28, y, y === 37 ? 34 : 44, strong)}
+          <path d={`M85 ${y} l3 3 l3 -3`} className="fill-none stroke-muted-foreground" />
+          <rect x="28" y={y + 7} width="64" height="1" className={soft} />
+        </g>
+      ))}
+    </>
+  ),
+  reviews: [8, 44, 80].map((x) => (
+    <g key={x}>
+      <rect x={x} y="15" width="32" height="42" rx="3" className="fill-surface" />
+      {[0, 1, 2, 3, 4].map((star) => (
+        <circle key={star} cx={x + 6 + star * 4.5} cy="22" r="1.5" className={brand} />
+      ))}
+      {line(x + 4, 28, 24)}
+      {line(x + 4, 34, 20)}
+      <circle cx={x + 7} cy="48" r="3" className={soft} />
+      {line(x + 13, 47, 13, strong, 2)}
+    </g>
+  )),
+  countdown: (
+    <>
+      <rect x="8" y="12" width="104" height="48" rx="4" className={brand} />
+      {line(38, 20, 44, 'fill-surface', 4)}
+      {[31, 46, 61, 76].map((x) => (
+        <rect key={x} x={x} y="31" width="12" height="13" rx="2" className="fill-surface" />
+      ))}
+      {line(48, 50, 24, 'fill-surface', 4)}
+    </>
+  ),
   promises: [10, 46, 82].map((x) => (
     <g key={x}>
       <circle cx={x + 5} cy="33" r="5" className={brand} />

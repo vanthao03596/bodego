@@ -56,7 +56,8 @@ export function Words({ block }: { block: Block }) {
   )
 }
 
-function Action({ block, look }: { block: Block; look?: 'outline' }) {
+/** The button of a block, if it leads anywhere. */
+export function Action({ block, look }: { block: Block; look?: 'outline' | 'light' }) {
   const target = linkOf(block)
   return (
     target && (
