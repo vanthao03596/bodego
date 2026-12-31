@@ -105,7 +105,7 @@ func slugOf(row, before string) string {
 	return `CASE ` + row + `.link
 		WHEN 'category' THEN (SELECT slug FROM ` + categories + ` c WHERE c.id = ` + column + `category_id AND EXISTS (SELECT 1 FROM card WHERE category_id = c.id))
 		WHEN 'collection' THEN (SELECT handle FROM collection c WHERE c.id = ` + column + `collection_id AND EXISTS (SELECT 1 FROM card JOIN collection_product y ON y.product_id = card.id WHERE y.collection_id = c.id))
-		WHEN 'product' THEN (SELECT handle FROM card WHERE card.id = ` + column + `product_id)
+		WHEN 'product' THEN (SELECT p.handle FROM product p WHERE p.id = ` + column + `product_id AND EXISTS (SELECT 1 FROM card WHERE id = p.id))
 		WHEN 'page' THEN (SELECT handle FROM website_page p WHERE p.id = ` + column + `page_id AND p.visible) END`
 }
 
@@ -176,7 +176,7 @@ func (s *service) ownPages(ctx context.Context, names *translation.Names, footer
 
 // filled are the blocks of a page with their products. The names in them are still to be translated.
 func (s *service) filled(ctx context.Context, names *translation.Names, page int64) ([]Block, error) {
-	m, err := s.market(ctx)
+	m, err := s.catalog(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +184,7 @@ func (s *service) filled(ctx context.Context, names *translation.Names, page int
 	if err != nil {
 		return nil, err
 	}
-	collections, err := s.collections(ctx, m)
+	collections, err := s.collections(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -230,15 +230,15 @@ func (s *service) fill(ctx context.Context, m market, blocks []Block, collection
 	}
 	args := m.args()
 	args["blocks"], args["most"], args["places"], args["newest"] = at, most, places, newest
-	const place = `CASE WHEN w.newest THEN by_age ELSE by_sales END`
-	// MATERIALIZED: Postgres would work out all products again for each block.
+	const place = `CASE WHEN newest THEN by_age ELSE by_sales END`
+	// MATERIALIZED: Postgres would sort all products again for each block.
 	rows, err := rest.Rows[row](ctx, s.pool, `WITH everything AS MATERIALIZED (
-		  SELECT *, row_number() OVER (ORDER BY `+sorts["newest"]+`) AS by_age, row_number() OVER (ORDER BY `+sorts["popular"]+`) AS by_sales FROM (`+cards+`) t)
-		SELECT w.block, total, lowest, `+cardColumns+`
-		FROM unnest(@blocks::int[], @most::int[], @places::bigint[], @newest::bool[]) w (block, most, place, newest)
+		  SELECT *, row_number() OVER (ORDER BY `+sorts["newest"]+`) AS by_age, row_number() OVER (ORDER BY `+sorts["popular"]+`) AS by_sales FROM (`+cards+`) card)
+		SELECT block, total, lowest, `+cardColumns+`
+		FROM (SELECT * FROM unnest(@blocks::int[], @most::int[], @places::bigint[], @newest::bool[]) w (block, most, place, newest)
 		CROSS JOIN LATERAL (SELECT *, count(*) OVER () AS total, min(price) OVER () AS lowest FROM everything
-		  WHERE w.place = 0 OR id IN (SELECT product_id FROM collection_product WHERE collection_id = w.place) ORDER BY `+place+` LIMIT w.most) card
-		ORDER BY w.block, `+place, args)
+		  WHERE w.place = 0 OR id IN (SELECT product_id FROM collection_product WHERE collection_id = w.place) ORDER BY `+place+` LIMIT w.most) c) card`+shown+`
+		ORDER BY block, `+place, args)
 	for _, r := range rows {
 		shelf := blocks[r.Block].Shelf
 		shelf.Total, shelf.From, shelf.Items = r.Total, new(r.Lowest), append(shelf.Items, r.Card)

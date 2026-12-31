@@ -23,6 +23,19 @@ func translateSwatches(names *translation.Names, kind string, list []Swatch) {
 	}
 }
 
+func translateFacets(names *translation.Names, list []Facet) {
+	for i := range list {
+		facet, kind := &list[i], "option"
+		if facet.Spec {
+			kind = "spec"
+		}
+		names.Word(kind, &facet.Label)
+		if facet.Display != "boolean" {
+			translateSwatches(names, kind, facet.Values)
+		}
+	}
+}
+
 func translateBlocks(names *translation.Names, list []Block) {
 	for i := range list {
 		names.Word("banner", &list[i].Title)

@@ -38,11 +38,12 @@ type service struct {
 	shop     *store.Store
 	payments *payment.Service
 	lookups  *limiter
+	cards    *catchUp
 }
 
 // Register adds the storefront's routes.
 func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, payments *payment.Service, config Config) {
-	s := &service{Config: config, pool: pool, shop: shop, payments: payments, lookups: newLimiter()}
+	s := &service{Config: config, pool: pool, shop: shop, payments: payments, lookups: newLimiter(), cards: newCatchUp()}
 	s.registerProducts(api)
 	s.registerCart(api)
 	s.registerOrders(api)
@@ -72,16 +73,20 @@ type market struct {
 	channel  int64 // The website.
 	currency string
 	language text.Language
+	filled   bool // There are cards with prices of this channel in this currency.
+	changed  bool // Some of them are out of date.
 }
 
-// args are what cards needs.
+// args are what the prices depend on.
 func (m market) args() pgx.NamedArgs {
 	return pgx.NamedArgs{"channel": m.channel, "currency": m.currency}
 }
 
 // market reads it. Without a channel nothing is on sale.
 func (s *service) market(ctx context.Context) (m market, err error) {
-	err = s.pool.QueryRow(ctx, `SELECT c.id, r.currency, r.language FROM channel c, regional_setting r WHERE c.name = $1`, s.Channel).Scan(&m.channel, &m.currency, &m.language)
+	err = s.pool.QueryRow(ctx, `SELECT c.id, r.currency, r.language, EXISTS (SELECT 1 FROM website_card_basis b WHERE b.channel_id = c.id AND b.currency = r.currency),
+		EXISTS (SELECT 1 FROM website_card_change)
+		FROM channel c, regional_setting r WHERE c.name = $1`, s.Channel).Scan(&m.channel, &m.currency, &m.language, &m.filled, &m.changed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return m, refuse(http.StatusServiceUnavailable, msg.ShopIsntOnline())
 	}

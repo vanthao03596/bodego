@@ -219,35 +219,14 @@ const specValues = `SELECT x.product_id, s.id AS spec_id, s.name, coalesce(v.nam
 const available = `CASE WHEN i.tracked AND NOT v.oversell THEN
 	greatest(0, (SELECT coalesce(max(s.available), 0) FROM stock_level s WHERE s.inventory_item_id = i.id)) END`
 
-// cards selects every product on sale on @channel. It joins the prices, totals and sales of everything,
-// which takes far less work than looking them up for each product.
-const cards = `
-	SELECT p.id, p.handle, p.title, p.category_id, v.price, CASE WHEN v.compare_at > v.price THEN v.compare_at END AS compare_at_price, v.ranges, m.image_id, coalesce(m.alt, '') AS image_alt,
-	       v.sold_out, b.publish_at AS since,
-	       coalesce(n.sold, 0) AS sold
-	FROM product p
-	JOIN product_publication b ON b.product_id = p.id AND b.channel_id = @channel AND b.publish_at <= now()
-	JOIN (
-	  SELECT x.product_id, (array_agg(x.price ORDER BY x.price, x.position, x.id))[1] AS price, (array_agg(x.compare_at_price ORDER BY x.price, x.position, x.id))[1] AS compare_at,
-	         max(x.price) > min(x.price) AS ranges, bool_and(x.available = 0) IS TRUE AS sold_out
-	  FROM (SELECT (v).product_id, (v).id, (v).position, (v).compare_at_price, price,
-	               CASE WHEN i.tracked AND NOT (v).oversell THEN greatest(0, coalesce(s.available, 0)) ELSE 1 END AS available
-	        FROM variant_prices(1, @currency, @channel, NULL) r (v, price) JOIN inventory_item i ON i.id = (v).inventory_item_id
-	        LEFT JOIN (SELECT inventory_item_id, max(available) AS available FROM stock_level GROUP BY inventory_item_id) s ON s.inventory_item_id = i.id) x
-	  GROUP BY x.product_id) v ON v.product_id = p.id
-	LEFT JOIN LATERAL (SELECT image_id, alt FROM product_image WHERE product_id = p.id ORDER BY position LIMIT 1) m ON true
-	LEFT JOIN (SELECT l.product_id, sum(l.quantity) AS sold FROM orders o JOIN order_line l ON l.order_id = o.id
-	           WHERE o.cancelled_at IS NULL AND o.created_at > now() - interval '60 days' GROUP BY l.product_id) n ON n.product_id = p.id
-	WHERE p.status = 'active' AND v.price IS NOT NULL`
-
 // colorOption is the option of "card" that the card shows the values of.
 const colorOption = `SELECT id, name, display FROM product_option WHERE product_id = card.id AND display IN ('color', 'image')
 	ORDER BY display = 'image', position, id LIMIT 1`
 
-// cardColumns are what a Card needs of "card", which has the products of cards. The colors are only looked up here,
-// for the products that are shown.
-const cardColumns = `card.id, handle, title, price, compare_at_price, ranges, image_id, image_alt, sold_out,
-	(SELECT m.image_id FROM product_image m WHERE m.product_id = card.id AND m.image_id <> card.image_id
+// cardColumns are what a Card needs of shown. Photos and colors are only looked up here, for the products that are
+// shown.
+const cardColumns = `card.id, p.handle, p.title, price, compare_at_price, ranges, photo.image_id, coalesce(photo.alt, '') AS image_alt, sold_out,
+	(SELECT m.image_id FROM product_image m WHERE m.product_id = card.id AND m.image_id <> photo.image_id
 	   AND NOT EXISTS (` + colorOption + `)
 	   AND NOT EXISTS (SELECT 1 FROM product_variant v WHERE v.product_id = card.id AND m.image_id = ANY (v.image_ids))
 	 ORDER BY m.position LIMIT 1) AS next_image_id,
@@ -263,21 +242,28 @@ const cardColumns = `card.id, handle, title, price, compare_at_price, ranges, im
 	            FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id JOIN variant_option_value y ON y.variant_id = v.id
 	            WHERE v.product_id = card.id GROUP BY y.option_value_id) s ON s.option_value_id = x.id) AS colors`
 
+// shown goes after "card", which has some of the products of cards.
+const shown = ` JOIN product p ON p.id = card.id LEFT JOIN LATERAL (SELECT image_id, alt FROM product_image WHERE product_id = card.id ORDER BY position LIMIT 1) photo ON true`
+
+// photoOf is the first one of the product with this ID.
+func photoOf(id string) string {
+	return `(SELECT image_id FROM product_image WHERE product_id = ` + id + ` ORDER BY position LIMIT 1)`
+}
+
 var sorts = map[string]string{
-	"popular":    "sold_out, sold DESC, id",
-	"newest":     "since DESC, id DESC",
-	"price":      "price, id",
-	"price-desc": "price DESC, id",
+	"popular":    "sold_out, sold DESC, card.id",
+	"newest":     "since DESC, card.id DESC",
+	"price":      "price, card.id",
+	"price-desc": "price DESC, card.id",
 }
 
 type listInput struct {
-	Q          string   `query:"q" maxLength:"100"`
-	Category   string   `query:"category" maxLength:"200"`
-	Collection string   `query:"collection" maxLength:"200"`
-	Values     []string `query:"values,explode" maxItems:"50" doc:"Chosen values of options and specs, such as \"Size:M\". One of each option or spec is enough."`
-	Sort       string   `query:"sort" enum:"popular,newest,price,price-desc" default:"popular"`
-	Page       int      `query:"page" minimum:"1" maximum:"1000" default:"1"`
-	PageSize   int      `query:"pageSize" minimum:"1" maximum:"960" default:"24"`
+	Within
+	Values   []string `query:"values,explode" maxItems:"50" doc:"Chosen values of options and specs, such as \"Size:M\". One of each option or spec is enough."`
+	Sort     string   `query:"sort" enum:"popular,newest,price,price-desc" default:"popular"`
+	Page     int      `query:"page" minimum:"1" maximum:"1000" default:"1"`
+	PageSize int      `query:"pageSize" minimum:"1" maximum:"960" default:"24"`
+	NoFacets bool     `query:"noFacets" doc:"Leaves the facets empty, for who has them from /facets."`
 }
 
 func (s *service) registerProducts(api huma.API) {
@@ -301,6 +287,12 @@ func (s *service) registerProducts(api huma.API) {
 	handle(s, api, http.MethodGet, "/products", "List what is on sale", func(ctx context.Context, in *listInput) (*rest.Output[Listing], error) {
 		return rest.Reply(s.list(ctx, *in))
 	})
+	handle(s, api, http.MethodGet, "/facets", "Get what a list can be filtered by", func(ctx context.Context, in *Within) (*rest.Output[[]Facet], error) {
+		return rest.Reply(s.filters(ctx, *in))
+	})
+	handle(s, api, http.MethodGet, "/handles", "List the handles of everything on sale", func(ctx context.Context, _ *struct{}) (*rest.Output[[]string], error) {
+		return rest.Reply(s.handles(ctx))
+	})
 	handle(s, api, http.MethodGet, "/products/{handle}", "Get a product", func(ctx context.Context, in *struct {
 		Handle string `path:"handle" maxLength:"200"`
 	}) (*rest.Output[Product], error) {
@@ -310,7 +302,7 @@ func (s *service) registerProducts(api huma.API) {
 
 func (s *service) menu(ctx context.Context) (Shop, error) {
 	out := Shop{PayWithin: int64(s.PayWithin / time.Minute), Emails: s.Emails}
-	m, err := s.market(ctx)
+	m, err := s.catalog(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -323,12 +315,13 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 	}
 	here, _ := country.Get(out.Country)
 	out.Language, out.Locale, out.Currency, out.CurrencyDigits = m.language, here.Locale, m.currency, country.Digits(m.currency)
-	if out.Categories, err = rest.Rows[Place](ctx, s.pool, `WITH card AS (`+cards+`)
-		SELECT c.id, c.slug, c.name AS title, (SELECT image_id FROM card WHERE category_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
-		FROM `+categories+` c WHERE EXISTS (SELECT 1 FROM card WHERE category_id = c.id) ORDER BY c.id`, m.args()); err != nil {
+	if out.Categories, err = rest.Rows[Place](ctx, s.pool, `
+		SELECT c.id, c.slug, c.name AS title, `+photoOf("best.id")+` AS image_id
+		FROM (SELECT DISTINCT ON (category_id) category_id, id FROM (`+cards+`) card ORDER BY category_id, sold DESC, id) best
+		JOIN `+categories+` c ON c.id = best.category_id ORDER BY c.id`); err != nil {
 		return out, err
 	}
-	if out.Collections, err = s.collections(ctx, m); err != nil {
+	if out.Collections, err = s.collections(ctx); err != nil {
 		return out, err
 	}
 	// The zone that covers all of the shop's country. One with only some cities says little about the rest.
@@ -371,106 +364,174 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 	return out, names.Apply(ctx, s.pool)
 }
 
-func (s *service) collections(ctx context.Context, m market) ([]Place, error) {
-	return rest.Rows[Place](ctx, s.pool, `WITH card AS (`+cards+`)
-		SELECT c.id, c.handle AS slug, c.title, (SELECT image_id FROM card JOIN collection_product x ON x.product_id = card.id WHERE x.collection_id = c.id ORDER BY sold DESC, id LIMIT 1) AS image_id
-		FROM collection c WHERE EXISTS (SELECT 1 FROM card JOIN collection_product x ON x.product_id = card.id WHERE x.collection_id = c.id) ORDER BY c.id`, m.args())
+// collections are the ones with something on sale.
+func (s *service) collections(ctx context.Context) ([]Place, error) {
+	return rest.Rows[Place](ctx, s.pool, `
+		SELECT c.id, c.handle AS slug, c.title, `+photoOf("best.id")+` AS image_id
+		FROM (SELECT DISTINCT ON (collection_id) collection_id, id FROM (`+cards+`) card JOIN collection_product x ON x.product_id = card.id ORDER BY collection_id, sold DESC, id) best
+		JOIN collection c ON c.id = best.collection_id ORDER BY c.id`)
 }
 
+// Within is where a list looks for products.
+type Within struct {
+	Q          string `query:"q" maxLength:"100"`
+	Category   string `query:"category" maxLength:"200"`
+	Collection string `query:"collection" maxLength:"200"`
+}
+
+// find returns the title of the category or collection, and its products as "card", for a query that begins with them.
+func (s *service) find(ctx context.Context, m market, in Within) (title, with string, args pgx.NamedArgs, err error) {
+	var place int64
+	where := ` WHERE true`
+	switch {
+	case in.Category != "":
+		// Its address with the ID goes on working when it could do without.
+		err = s.pool.QueryRow(ctx, `SELECT id, name FROM `+categories+` c WHERE $1 IN (slug, own) ORDER BY slug = $1 DESC, id LIMIT 1`, in.Category).Scan(&place, &title)
+		where += ` AND category_id = @place`
+	case in.Collection != "":
+		err = s.pool.QueryRow(ctx, `SELECT id, title FROM collection WHERE handle = $1`, in.Collection).Scan(&place, &title)
+		where += ` AND id IN (SELECT product_id FROM collection_product WHERE collection_id = @place)`
+	}
+	args = m.args()
+	args["place"], args["q"], args["language"] = place, strings.TrimSpace(in.Q), text.Asked(ctx)
+	if args["q"] != "" {
+		const words = `(SELECT search_text(@q))` // In brackets it's worked out only once.
+		where += ` AND (strpos(search, ` + words + `) > 0 OR strpos(translations ->> @language, ` + words + `) > 0)`
+	}
+	return title, `WITH card AS (SELECT * FROM (` + cards + `) t` + where + `)`, args, err
+}
+
+// facets are what the products of a place can be filtered by.
+func (s *service) facets(ctx context.Context, with string, args pgx.NamedArgs) ([]Facet, error) {
+	// Names and colors are only looked up for what is left of thousands of products.
+	return rest.Rows[Facet](ctx, s.pool, with+`
+		SELECT name, name AS label, bool_and(spec) AS spec, coalesce(min(display), CASE WHEN count(yes) > 0 THEN 'boolean' ELSE 'buttons' END) AS display,
+		       json_agg(json_build_object('name', value, 'label', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values, count(*) > 1 OR bool_or(yes) IS TRUE AS useful
+		FROM (SELECT name, value, sum(ranks) / sum(uses) AS rank,
+		             -- 29, 30, 31 come from fewer products than S, M, L and would end up between them.
+		             CASE WHEN value ~ '^[0-9]{1,6}$' THEN value::int ELSE 0 END AS size, min(position) AS position, min(display) AS display, min(hex) AS hex, min(hex2) AS hex2, bool_and(spec) AS spec, bool_or(yes) AS yes
+		      FROM (SELECT l.*, k.hex, k.hex2, false AS spec, NULL::boolean AS yes
+		            FROM (SELECT o.name, x.name AS value, sum(x.position) AS ranks, count(*) AS uses, min(o.position) AS position, min(o.display) FILTER (WHERE o.display IN ('color', 'image')) AS display
+		                  FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id GROUP BY o.name, x.name) l
+		            -- Other products can show the same option as colors.
+		            LEFT JOIN color k ON color_key(k.name) = color_key(l.value)
+		            UNION ALL
+		            SELECT s.name, coalesce(v.name, CASE WHEN l.yes THEN 'yes' ELSE 'no' END), l.uses * coalesce(v.position, CASE WHEN l.yes THEN 0 ELSE 1 END), l.uses, l.position, NULL, NULL, NULL, true, l.yes
+		            FROM (SELECT x.spec_id, x.value_id, x.yes, count(*) AS uses, min(1000 + coalesce(t.position, 1000)) AS position
+		                  FROM card JOIN product_spec x ON x.product_id = card.id LEFT JOIN category_spec t ON t.category_id = card.category_id AND t.spec_id = x.spec_id
+		                  WHERE x.spec_id IN (SELECT id FROM spec WHERE filter AND type IN ('choice', 'choices', 'boolean')) GROUP BY x.spec_id, x.value_id, x.yes) l
+		            JOIN spec s ON s.id = l.spec_id LEFT JOIN spec_value v ON v.id = l.value_id) l
+		      GROUP BY name, value) f
+		GROUP BY name ORDER BY min(position), name`, args)
+}
+
+// filters gives the facets alone, in the language of the page. They stay the same whatever is chosen.
+func (s *service) filters(ctx context.Context, in Within) ([]Facet, error) {
+	m, err := s.catalog(ctx)
+	if err != nil {
+		return nil, err
+	}
+	_, with, args, err := s.find(ctx, m, in)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.facets(ctx, with, args)
+	if err != nil {
+		return nil, err
+	}
+	names, err := s.names(ctx)
+	if err != nil {
+		return nil, err
+	}
+	translateFacets(names, out)
+	return out, names.Apply(ctx, s.pool)
+}
+
+// chosen leaves the products that have what was chosen, as "hit": a chosen value of every spec chosen from, and one
+// variant that can be bought has one of every option. Without options, it can be sold out as in the whole list.
+const chosen = `, choice AS (SELECT * FROM unnest(@names::text[], @values::text[]) c (name, value)),
+	by_spec AS (SELECT s.product_id, array_agg(DISTINCT s.name) AS names FROM card JOIN (` + specValues + ` AND s.name = ANY (@names)) s ON s.product_id = card.id
+	  JOIN choice USING (name, value) GROUP BY s.product_id),
+	by_option AS (SELECT y.product_id, y.variant_id, array_agg(DISTINCT o.name) AS names FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id
+	  JOIN choice c ON c.name = o.name AND c.value = x.name JOIN variant_option_value y ON y.product_id = o.product_id AND y.option_id = o.id AND y.option_value_id = x.id GROUP BY y.product_id, y.variant_id),
+	hit AS (SELECT * FROM card WHERE id IN (SELECT product_id FROM by_spec WHERE names @> @names::text[]) OR id IN (
+	  SELECT b.product_id FROM by_option b LEFT JOIN by_spec s ON s.product_id = b.product_id JOIN product_variant v ON v.id = b.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id
+	  WHERE b.names || coalesce(s.names, '{}') @> @names::text[] AND coalesce(` + available + `, 1) > 0))`
+
 func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
-	out := Listing{}
-	m, err := s.market(ctx)
+	out := Listing{Items: []Card{}, Facets: []Facet{}}
+	m, err := s.catalog(ctx)
 	if err != nil {
 		return out, err
 	}
-	var place int64
 	names, err := s.names(ctx)
 	if err != nil {
 		return out, err
 	}
-	where := ` WHERE (@q = '' OR strpos(search_text(title), search_text(@q)) > 0 OR EXISTS (
-		SELECT 1 FROM product_translation x WHERE x.product_id = t.id AND x.language = @language AND strpos(search_text(x.title), search_text(@q)) > 0))`
-	switch {
-	case in.Category != "":
-		// Its address with the ID goes on working when it could do without.
-		err = s.pool.QueryRow(ctx, `SELECT id, name FROM `+categories+` c WHERE $1 IN (slug, own) ORDER BY slug = $1 DESC, id LIMIT 1`, in.Category).Scan(&place, &out.Title)
-		where += ` AND category_id = @place`
-	case in.Collection != "":
-		err = s.pool.QueryRow(ctx, `SELECT id, title FROM collection WHERE handle = $1`, in.Collection).Scan(&place, &out.Title)
-		where += ` AND id IN (SELECT product_id FROM collection_product WHERE collection_id = @place)`
+	var with string
+	var args pgx.NamedArgs
+	if out.Title, with, args, err = s.find(ctx, m, in.Within); err != nil {
+		return out, err
 	}
+	if !in.NoFacets {
+		if out.Facets, err = s.facets(ctx, with, args); err != nil {
+			return out, err
+		}
+	}
+	options, values := []string{}, []string{}
+	for _, choice := range in.Values {
+		if name, value, ok := strings.Cut(choice, ":"); ok {
+			options, values = append(options, name), append(values, value)
+		}
+	}
+	from := "card"
+	if len(options) > 0 {
+		args["names"], args["values"] = options, values
+		with, from = with+chosen, "hit"
+	}
+	args["limit"], args["offset"] = in.PageSize, (in.Page-1)*in.PageSize
+	rows, err := rest.Rows[struct {
+		Total int
+		Card
+	}](ctx, s.pool, with+` SELECT total, `+cardColumns+` FROM (SELECT *, count(*) OVER () AS total FROM `+from+` card ORDER BY `+sorts[in.Sort]+` LIMIT @limit OFFSET @offset) card`+shown+
+		` ORDER BY `+sorts[in.Sort], args)
 	if err != nil {
 		return out, err
 	}
+	for _, r := range rows {
+		out.Total, out.Items = r.Total, append(out.Items, r.Card)
+	}
+	if len(rows) == 0 && in.Page > 1 { // After the last page nothing says how many there are.
+		if err := s.pool.QueryRow(ctx, with+` SELECT count(*) FROM `+from, args).Scan(&out.Total); err != nil {
+			return out, err
+		}
+	}
+	out.PageCount = (out.Total + in.PageSize - 1) / in.PageSize
 	switch {
 	case in.Category != "":
 		names.Word("category", &out.Title)
 	case in.Collection != "":
 		names.Word("collection", &out.Title)
 	}
-	options, values := []string{}, []string{}
-	for _, chosen := range in.Values {
-		if name, value, ok := strings.Cut(chosen, ":"); ok {
-			options, values = append(options, name), append(values, value)
-		}
-	}
-	args := pgx.NamedArgs{
-		"channel": m.channel, "currency": m.currency, "q": strings.TrimSpace(in.Q), "language": text.Asked(ctx), "place": place, "names": options, "values": values,
-		"limit": in.PageSize, "offset": (in.Page - 1) * in.PageSize,
-	}
-	all := `WITH card AS (SELECT * FROM (` + cards + `) t` + where + `)`
-	if out.Facets, err = rest.Rows[Facet](ctx, s.pool, all+`
-		SELECT name, name AS label, bool_and(spec) AS spec, coalesce(min(display), CASE WHEN count(yes) > 0 THEN 'boolean' ELSE 'buttons' END) AS display,
-		       json_agg(json_build_object('name', value, 'label', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values, count(*) > 1 OR bool_or(yes) IS TRUE AS useful
-		FROM (SELECT name, value, avg(rank) AS rank,
-		             -- 29, 30, 31 come from fewer products than S, M, L and would end up between them.
-		             CASE WHEN value ~ '^[0-9]{1,6}$' THEN value::int ELSE 0 END AS size, min(position) AS position, min(display) FILTER (WHERE display IN ('color', 'image')) AS display, min(hex) AS hex, min(hex2) AS hex2, bool_and(spec) AS spec, bool_or(yes) AS yes
-		      FROM (SELECT o.name, x.name AS value, x.position AS rank, o.position, o.display, k.hex, k.hex2, false AS spec, NULL::boolean AS yes
-		            FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id
-		            -- Other products can show the same option as colors.
-		            LEFT JOIN color k ON color_key(k.name) = color_key(x.name)
-		            UNION ALL
-		            SELECT s.name, s.value, s.rank, 1000 + coalesce(t.position, 1000), NULL, NULL, NULL, true, s.yes
-		            FROM card JOIN (`+specValues+`) s ON s.product_id = card.id LEFT JOIN category_spec t ON t.category_id = card.category_id AND t.spec_id = s.spec_id) l
-		      GROUP BY name, value) f
-		GROUP BY name ORDER BY min(position), name`, args); err != nil {
-		return out, err
-	}
-	// The product has a chosen value of every spec chosen from, and one variant that can be bought has
-	// one of every option. Without options, it can be sold out as in the whole list.
-	all += `, hit AS (SELECT s.product_id, array_agg(DISTINCT s.name) AS names FROM (` + specValues + `) s
-		JOIN unnest(@names::text[], @values::text[]) AS c (name, value) USING (name, value) GROUP BY s.product_id)`
-	from := ` FROM card LEFT JOIN hit ON hit.product_id = card.id WHERE (@names::text[] <@ coalesce(hit.names, '{}') OR EXISTS (
-		SELECT 1 FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id
-		WHERE v.product_id = card.id AND coalesce(` + available + `, 1) > 0 AND NOT EXISTS (
-		  SELECT 1 FROM unnest(@names::text[]) AS w (name) WHERE w.name <> ALL (coalesce(hit.names, '{}')) AND NOT EXISTS (
-		    SELECT 1 FROM variant_option_value y JOIN product_option o ON o.id = y.option_id JOIN product_option_value x ON x.id = y.option_value_id
-		    JOIN unnest(@names::text[], @values::text[]) AS c (name, value) ON c.name = o.name AND c.value = x.name
-		    WHERE y.variant_id = v.id AND o.name = w.name))))`
-	if err := s.pool.QueryRow(ctx, all+` SELECT count(*)`+from, args).Scan(&out.Total); err != nil {
-		return out, err
-	}
-	out.PageCount = (out.Total + in.PageSize - 1) / in.PageSize
-	out.Items, err = rest.Rows[Card](ctx, s.pool, all+` SELECT `+cardColumns+from+` ORDER BY `+sorts[in.Sort]+` LIMIT @limit OFFSET @offset`, args)
-	if err != nil {
-		return out, err
-	}
-	for i := range out.Facets {
-		facet, kind := &out.Facets[i], "option"
-		if facet.Spec {
-			kind = "spec"
-		}
-		names.Word(kind, &facet.Label)
-		if facet.Display != "boolean" {
-			translateSwatches(names, kind, facet.Values)
-		}
-	}
+	translateFacets(names, out.Facets)
 	translateCards(names, out.Items)
 	return out, names.Apply(ctx, s.pool)
 }
 
+// handles are for search engines, the newest first.
+func (s *service) handles(ctx context.Context) ([]string, error) {
+	if _, err := s.catalog(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT p.handle FROM (`+cards+`) card JOIN product p ON p.id = card.id ORDER BY `+sorts["newest"])
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 func (s *service) product(ctx context.Context, handle string) (Product, error) {
-	m, err := s.market(ctx)
+	m, err := s.catalog(ctx)
 	if err != nil {
 		return Product{}, err
 	}
@@ -494,13 +555,18 @@ func (s *service) product(ctx context.Context, handle string) (Product, error) {
 	if err != nil {
 		return out, err
 	}
-	// The best seller of each other category first, so that they go together.
+	// The best seller of each other category first, so that they go together. Four of each are enough, which
+	// website_card_best finds without looking at the others.
+	const best = `NOT sold_out AND id <> @id ORDER BY sold DESC, id LIMIT 4`
 	args["id"] = out.ID
 	out.Related, err = rest.Rows[Card](ctx, s.pool, `
 		SELECT `+cardColumns+` FROM (
-		  SELECT *, row_number() OVER (PARTITION BY category_id ORDER BY sold DESC, id) AS place FROM (`+cards+`) t
-		  WHERE NOT sold_out AND id <> @id AND category_id IS DISTINCT FROM (SELECT category_id FROM product WHERE id = @id)) card
-		ORDER BY place, sold DESC, id LIMIT 4`, args)
+		  SELECT *, row_number() OVER (PARTITION BY category_id ORDER BY sold DESC, id) AS place FROM (
+		    SELECT t.* FROM category c CROSS JOIN LATERAL (SELECT * FROM (`+cards+`) t WHERE category_id = c.id AND `+best+`) t
+		    UNION ALL (SELECT * FROM (`+cards+`) t WHERE category_id IS NULL AND `+best+`)) t
+		  WHERE category_id IS DISTINCT FROM (SELECT category_id FROM product WHERE id = @id)
+		  ORDER BY place, sold DESC, id LIMIT 4) card`+shown+`
+		ORDER BY place, sold DESC, card.id`, args)
 	if err != nil {
 		return out, err
 	}

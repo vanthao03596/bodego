@@ -171,6 +171,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	river.AddWorker(workers, payment.NewTransferWorker(payments))
 	river.AddWorker(workers, carrier.NewFollowWorker(deliveries))
 	river.AddWorker(workers, carrier.NewCheckWorker(deliveries))
+	river.AddWorker(workers, storefront.NewCardsWorker(pool, cfg.Shop.WebChannel))
 	queues := map[string]river.QueueConfig{
 		river.QueueDefault:  {MaxWorkers: 10},
 		media.PreviewsQueue: {MaxWorkers: 1}, // Unpacking a photo takes much memory.
@@ -194,6 +195,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 		Workers: workers,
 		PeriodicJobs: []*river.PeriodicJob{
 			every(time.Hour, auth.CleanupArgs{}),
+			every(time.Hour, storefront.CardsArgs{}),
 			every(10*time.Minute, media.PreviewsArgs{}), // For images from before there were small ones, and those that the previous version took in during a release.
 			every(10*time.Minute, media.MoveArgs{}),     // For images from before the settings changed.
 			every(time.Minute, order.CleanupArgs{}),     // So that orders are cancelled at the time that their customers were told.

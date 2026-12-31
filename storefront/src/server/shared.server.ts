@@ -24,6 +24,7 @@ type PublicPath =
   | `/pages/${string}`
   | `/products/${string}`
   | `/products?${string}`
+  | `/facets?${string}`
 
 /** By language and path. As text, so that every visitor gets a copy of their own. The oldest comes first. */
 const kept = new Map<string, { text: string; until: number }>()
