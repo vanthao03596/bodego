@@ -129,8 +129,7 @@ func TestShopFromFirstProductToRefund(t *testing.T) {
 
 func TestProductGoesOnSaleOnItsDate(t *testing.T) {
 	b, p, _ := openShop(t)
-	var channel ref
-	b.want(201, "POST", "/v1/channels", `{"name":"Website"}`).decode(t, &channel)
+	channel := ref{ID: 1}
 	path := fmt.Sprintf("/v1/products/%d", p.ID)
 	sell := func(at time.Time) {
 		b.want(200, "PATCH", path, fmt.Sprintf(`{"channels":[{"channelId":%d,"publishAt":%q}]}`, channel.ID, at.Format(time.RFC3339)))

@@ -7,7 +7,6 @@
   "yes": "Có",
   "no": "Không",
 
-  "shop_isnt_online": "Cửa hàng chưa mở bán trên website.",
   "product_no_longer_sold": "Sản phẩm này vừa ngừng bán.",
   "product_sold_out": "Sản phẩm này vừa hết hàng.",
   "product_not_in_cart": "Sản phẩm này không còn trong giỏ.",
@@ -219,6 +218,7 @@
   "customer_group_in_use": "Có khuyến mãi chỉ dành cho nhóm này. Hãy sửa khuyến mãi đó trước.",
   "location_has_stock": "Địa điểm này đã có dữ liệu tồn kho nên không xóa được.",
   "channel_in_use": "Đã có đơn hàng hoặc giỏ hàng từ kênh này nên không xóa được.",
+  "channel_of_website_stays": "Đây là kênh của website nên không xóa được. Đổi tên thì được.",
   "image_is_gone": "Một trong các ảnh không còn nữa. Hãy tải lên lại.",
   "folder_is_gone": "Thư mục này không còn nữa. Hãy chọn thư mục khác.",
   "variant_image_not_of_product": "Ảnh của biến thể phải là một trong các ảnh của sản phẩm.",

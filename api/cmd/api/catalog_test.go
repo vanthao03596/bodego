@@ -155,10 +155,14 @@ func TestChannels(t *testing.T) {
 		ID, ProductCount int64
 		Name             string
 	}
-	b.want(201, "POST", "/v1/channels", `{"name":"Website"}`).decode(t, &website)
+	website.ID = 1 // Every shop starts with it.
 	b.want(201, "POST", "/v1/channels", `{"name":"Market"}`).decode(t, &market)
 	b.want(409, "PATCH", fmt.Sprintf("/v1/channels/%d", market.ID), `{"name":"Website"}`)
 	b.want(200, "POST", fmt.Sprintf("/v1/channels/%d/publish-all", website.ID), "").decode(t, &website)
+	// Whatever staff call it, it's where the website sells, and it can't go.
+	b.want(200, "PATCH", fmt.Sprintf("/v1/channels/%d", website.ID), `{"name":"Trang bán hàng"}`)
+	b.app.browser(t).want(200, "GET", "/v1/store/products/tee", "")
+	b.says(409, "DELETE", fmt.Sprintf("/v1/channels/%d", website.ID), "", "kênh của website")
 	if website.ProductCount != 1 {
 		t.Errorf("website = %+v", website)
 	}
@@ -196,8 +200,9 @@ func TestChannels(t *testing.T) {
 	b.app.exec(t, `INSERT INTO product_publication (channel_id, product_id, publish_at) VALUES ($1, $2, now() + interval '1 hour')`, market.ID, p.ID)
 	picker(map[int64]int{0: all, website.ID: all, market.ID: 0})
 	o := placeOrder(t, b, p.Variants[0].ID, 1)
-	b.app.exec(t, `UPDATE orders SET channel_id = $1 WHERE id = $2`, website.ID, o.ID)
-	b.want(409, "DELETE", fmt.Sprintf("/v1/channels/%d", website.ID), "")
+	b.app.exec(t, `UPDATE orders SET channel_id = $1 WHERE id = $2`, market.ID, o.ID)
+	b.want(409, "DELETE", fmt.Sprintf("/v1/channels/%d", market.ID), "")
+	b.app.exec(t, `UPDATE orders SET channel_id = NULL WHERE id = $1`, o.ID)
 	b.want(204, "DELETE", fmt.Sprintf("/v1/channels/%d", market.ID), "")
 }
 

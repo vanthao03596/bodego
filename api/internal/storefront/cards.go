@@ -2,7 +2,6 @@ package storefront
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -53,20 +52,17 @@ type CardsWorker struct {
 	service *service
 }
 
-// NewCardsWorker returns a worker for the sales channel with this name.
-func NewCardsWorker(pool *pgxpool.Pool, channel string) *CardsWorker {
-	return &CardsWorker{service: &service{Config: Config{Channel: channel}, pool: pool}}
+// NewCardsWorker returns a worker for the shop's website.
+func NewCardsWorker(pool *pgxpool.Pool) *CardsWorker {
+	return &CardsWorker{service: &service{pool: pool}}
 }
 
 // Timeout is long enough for a million products.
 func (*CardsWorker) Timeout(*river.Job[CardsArgs]) time.Duration { return 5 * time.Minute }
 
-// Work does nothing when there is no such channel, or while another one is at it.
+// Work does nothing while another one is at it.
 func (w *CardsWorker) Work(ctx context.Context, _ *river.Job[CardsArgs]) error {
 	m, err := w.service.market(ctx)
-	if errors.As(err, new(refusal)) {
-		return nil
-	}
 	if err != nil {
 		return err
 	}

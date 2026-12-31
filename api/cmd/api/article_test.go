@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 func article(id int64, html string) string {
@@ -147,4 +148,32 @@ func TestArticleTranslations(t *testing.T) {
 	reads("<h2>Về shop</h2><p>Từ 1996.</p>")
 	staff.saveLook(`{"blocks":[]}`)
 	staff.want(404, "GET", at(home.Blocks[0]), "")
+}
+
+// An article can be away for a while: during a sale that is scheduled without it, or until staff restore an older version.
+func TestArticleComesBackWithItsTranslations(t *testing.T) {
+	staff, visitor, _ := openWebsite(t)
+	image := staff.upload(pictureOf(t, 12, 9))
+	home := staff.saveLook(`{"blocks":[` + article(0, "<p>Từ 1998.</p>") + `]}`)
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/website-articles/%d/translations/en", home.Blocks[0].ID), fmt.Sprintf(`{"translatedHtml":%q}`, "<p>Since 1998.</p>"+showing(image)))
+	staff.want(200, "PUT", homeNext, fmt.Sprintf(`{"blocks":[%s],"startsAt":%q,"endsAt":%q}`, words(0, "Sale 9/9"), in(time.Hour), in(2*time.Hour)))
+	staff.app.turn(t, time.Hour)
+	if home := visitor.home("Accept-Language", "en"); len(home) != 1 || home[0].Type != "text" {
+		t.Errorf("during the sale: %+v", home)
+	}
+	var now struct{ ID string }
+	staff.want(200, "POST", "/v1/images/"+image+"/replace", pictureOf(t, 30, 30), "Content-Type", "application/octet-stream").decode(t, &now)
+	staff.app.turn(t, time.Hour)
+	if got := visitor.home("Accept-Language", "en")[0].HTML; !strings.Contains(got, "<p>Since 1998.</p>") || !strings.Contains(got, now.ID) {
+		t.Errorf("after the sale: %s", got)
+	}
+
+	// Nothing waits for an article that no version has.
+	staff.app.exec(t, `DELETE FROM website_version`)
+	staff.saveLook(`{"blocks":[]}`)
+	staff.app.exec(t, `DELETE FROM website_version`)
+	staff.saveLook(`{"blocks":[` + words(0, "Mới") + `]}`)
+	if left := get[int](t, staff.app, `SELECT count(*) FROM article_translation`); left != 0 {
+		t.Errorf("%d translations left", left)
+	}
 }

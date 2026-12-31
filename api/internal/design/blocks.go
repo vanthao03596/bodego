@@ -226,13 +226,22 @@ func saveBlocks(ctx context.Context, tx pgx.Tx, page *int64, list []Block) error
 	for i, b := range list {
 		to := targetOf(b.Link, b.LinkID)
 		var id int64
-		const columns = `(position, visible, collection_id, title, source, look, count, image_id, side, body, button, link, link_category_id, link_collection_id, link_product_id, link_page_id, html, video, ends_at, page_id, type)`
+		var added bool
+		const columns = `position, visible, collection_id, title, source, look, count, image_id, side, body, button, link, link_category_id, link_collection_id, link_product_id, link_page_id, html, video, ends_at, page_id, type`
 		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $2`
-		if err := tx.QueryRow(ctx, `WITH there AS (UPDATE website_block SET `+columns+` = (`+placed+`) WHERE id = $1 AND type = $2 AND page_id IS NOT DISTINCT FROM $22 RETURNING id),
-			  added AS (INSERT INTO website_block `+columns+` SELECT `+placed+` WHERE NOT EXISTS (SELECT 1 FROM there) RETURNING id)
-			SELECT id FROM there UNION ALL SELECT id FROM added`,
-			b.ID, b.Type, i, b.Visible, b.CollectionID, b.Title, b.Source, b.Look, b.Count, b.ImageID, b.Side, b.Body, b.Button, b.Link, to.category, to.collection, to.product, to.page, b.HTML, b.Video, b.EndsAt, page).Scan(&id); err != nil {
+		// An article that was away comes back under its ID: its translations are waiting there.
+		if err := tx.QueryRow(ctx, `WITH there AS (UPDATE website_block SET (`+columns+`) = (`+placed+`) WHERE id = $1 AND type = $2 AND page_id IS NOT DISTINCT FROM $22 RETURNING id),
+			  added AS (INSERT INTO website_block (id, `+columns+`) OVERRIDING SYSTEM VALUE
+			    SELECT coalesce((SELECT block_id FROM article_translation WHERE block_id = $1 AND $2 = 'article' AND NOT EXISTS (SELECT 1 FROM website_block WHERE id = $1) LIMIT 1),
+			      nextval(pg_get_serial_sequence('website_block', 'id'))), `+placed+` WHERE NOT EXISTS (SELECT 1 FROM there) RETURNING id)
+			SELECT id, false FROM there UNION ALL SELECT id, true FROM added`,
+			b.ID, b.Type, i, b.Visible, b.CollectionID, b.Title, b.Source, b.Look, b.Count, b.ImageID, b.Side, b.Body, b.Button, b.Link, to.category, to.collection, to.product, to.page, b.HTML, b.Video, b.EndsAt, page).Scan(&id, &added); err != nil {
 			return err
+		}
+		if added && id == b.ID {
+			if err := renewTranslations(ctx, tx, id); err != nil {
+				return err
+			}
 		}
 		kept = append(kept, id)
 		categories := make([]int64, len(b.Categories))

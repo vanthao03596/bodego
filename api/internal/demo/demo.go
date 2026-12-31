@@ -103,7 +103,7 @@ func Fill(ctx context.Context, pool *pgxpool.Pool, s *store.Store) error {
 }
 
 func (d *shop) settings(ctx context.Context) error {
-	if err := d.id(ctx, &d.channel, `INSERT INTO channel (name) VALUES ('Website') RETURNING id`); err != nil {
+	if err := d.id(ctx, &d.channel, `SELECT id FROM channel WHERE website`); err != nil {
 		return err
 	}
 	if err := d.id(ctx, &d.location, `INSERT INTO location (name, priority, pickup) VALUES ('Kho TP.HCM', 1, true) RETURNING id`); err != nil {

@@ -41,6 +41,7 @@ INSERT INTO customer_group (id, name, min_orders) OVERRIDING SYSTEM VALUE VALUES
   (2, 'Khách sỉ (ví dụ thêm)',  NULL);
 
 -- 2. KÊNH BÁN VÀ GIÁ
+DELETE FROM channel;
 INSERT INTO channel (id, name) OVERRIDING SYSTEM VALUE VALUES
   (1, 'Online Store'), (2, 'Point of Sale'), (3, 'Headless');
 INSERT INTO product_publication (channel_id, product_id, publish_at) VALUES

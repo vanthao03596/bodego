@@ -29,7 +29,7 @@ func newCardShop(t *testing.T) cardShop {
 	if err := demo.Fill(t.Context(), pool, shop); err != nil {
 		t.Fatal(err)
 	}
-	s := cardShop{t, pool, &service{Config: Config{Channel: "Website"}, pool: pool, shop: shop}}
+	s := cardShop{t, pool, &service{pool: pool, shop: shop}}
 	s.recount()
 	return s
 }
@@ -43,7 +43,7 @@ func (s cardShop) exec(sql string) {
 
 func (s cardShop) recount() {
 	s.t.Helper()
-	if err := NewCardsWorker(s.pool, "Website").Work(s.t.Context(), nil); err != nil {
+	if err := NewCardsWorker(s.pool).Work(s.t.Context(), nil); err != nil {
 		s.t.Fatal(err)
 	}
 }
@@ -156,7 +156,7 @@ func TestCardsAreCountedAgain(t *testing.T) {
 	var both sync.WaitGroup
 	for range 2 {
 		both.Go(func() {
-			if err := NewCardsWorker(s.pool, "Website").Work(t.Context(), nil); err != nil {
+			if err := NewCardsWorker(s.pool).Work(t.Context(), nil); err != nil {
 				t.Error(err)
 			}
 		})
@@ -164,8 +164,5 @@ func TestCardsAreCountedAgain(t *testing.T) {
 	both.Wait()
 	if !slices.Equal(rows(), before) {
 		t.Error("cards that stay the same are written again")
-	}
-	if err := NewCardsWorker(s.pool, "Không có").Work(t.Context(), nil); err != nil {
-		t.Errorf("a shop without a website: %v", err)
 	}
 }

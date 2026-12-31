@@ -171,6 +171,9 @@ func ChannelInUse() *text.Message { return text.New("channel_in_use") }
 // ChannelNameTaken: Đã có kênh khác dùng tên này.
 func ChannelNameTaken() *text.Message { return text.New("channel_name_taken") }
 
+// ChannelOfWebsiteStays: Đây là kênh của website nên không xóa được. Đổi tên thì được.
+func ChannelOfWebsiteStays() *text.Message { return text.New("channel_of_website_stays") }
+
 // CheckCountdownYear: Xem lại năm kết thúc của đồng hồ đếm ngược.
 func CheckCountdownYear() *text.Message { return text.New("check_countdown_year") }
 
@@ -1246,9 +1249,6 @@ func ShippingRegionTaken() *text.Message { return text.New("shipping_region_take
 
 // ShippingZoneNameTaken: Đã có khu vực khác dùng tên này.
 func ShippingZoneNameTaken() *text.Message { return text.New("shipping_zone_name_taken") }
-
-// ShopIsntOnline: Cửa hàng chưa mở bán trên website.
-func ShopIsntOnline() *text.Message { return text.New("shop_isnt_online") }
 
 // SkuTaken: Một trong các SKU này đã dùng cho biến thể khác.
 func SkuTaken() *text.Message { return text.New("sku_taken") }

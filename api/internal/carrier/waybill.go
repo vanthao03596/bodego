@@ -76,17 +76,15 @@ type Options struct {
 // destination is what an order says about where it goes.
 type destination struct {
 	Number    string
-	Phone     string
 	Currency  string
-	ShipTo    address.Address
+	ShipTo    address.Address // With a phone number, if the order has one anywhere.
 	Cancelled bool
 }
 
 func (d destination) usable() bool { return d.Currency == "VND" && d.ShipTo.Country == "VN" }
 
 func (s *Service) destination(ctx context.Context, id int64) (destination, error) {
-	return rest.Row[destination](ctx, s.pool, `SELECT number, coalesce(nullif(shipping_address->>'phone', ''), phone, '') AS phone, currency, coalesce(shipping_address, '{}') AS ship_to,
-		cancelled_at IS NOT NULL AS cancelled FROM orders WHERE id = $1`, id)
+	return rest.Row[destination](ctx, s.pool, `SELECT o.number, o.currency, `+order.ShipTo+` AS ship_to, o.cancelled_at IS NOT NULL AS cancelled FROM orders o WHERE o.id = $1`, id)
 }
 
 func (s *Service) options(ctx context.Context, id int64) (Options, error) {
@@ -157,12 +155,8 @@ func (s *Service) contents(ctx context.Context, c Company, id int64, in Contents
 		WHERE fo.id = $2 AND fo.order_id = $3 GROUP BY fo.id, l.id`, c.ID, in.FulfillmentOrderID, id, lines, quantities)
 }
 
-// shipment finds out everything that a carrier needs for a waybill.
-func (s *Service) shipment(ctx context.Context, c Company, id int64, in Preview) (out Shipment, err error) {
-	to, err := s.destination(ctx, id)
-	if err != nil {
-		return out, err
-	}
+// shipment finds out everything that a carrier needs for a waybill to a destination.
+func (s *Service) shipment(ctx context.Context, c Company, id int64, to destination, in Preview) (out Shipment, err error) {
 	what, err := s.contents(ctx, c, id, in.Contents)
 	switch {
 	case err != nil:
@@ -196,7 +190,7 @@ func (s *Service) shipment(ctx context.Context, c Company, id int64, in Preview)
 	return Shipment{
 		From: *what.From, Content: strings.Join(what.Products, ", "), Parcel: in.Parcel,
 		To: Recipient{
-			Name: to.ShipTo.FullName(), Phone: strings.ReplaceAll(phone.Format(to.Phone, "VN"), " ", ""),
+			Name: to.ShipTo.FullName(), Phone: strings.ReplaceAll(phone.Format(to.ShipTo.Phone, "VN"), " ", ""),
 			Street: strings.Join(filled(to.ShipTo.Address1, to.ShipTo.Address2), ", "), Ward: ward.Name, Province: ward.Province,
 		},
 	}, nil
@@ -213,7 +207,11 @@ func filled(parts ...string) (list []string) {
 
 func (s *Service) preview(ctx context.Context, id int64, in Preview) (out Quote, err error) {
 	c := s.company(in.Carrier)
-	parcel, err := s.shipment(ctx, c, id, in)
+	to, err := s.destination(ctx, id)
+	if err != nil {
+		return out, err
+	}
+	parcel, err := s.shipment(ctx, c, id, to, in)
 	if err != nil {
 		return out, err
 	}
@@ -236,7 +234,11 @@ func (s *Service) book(ctx context.Context, id int64, in Booking) error {
 		return err
 	}
 	c := s.company(in.Carrier)
-	parcel, err := s.shipment(ctx, c, id, in.Preview)
+	to, err := s.destination(ctx, id)
+	if err != nil {
+		return err
+	}
+	parcel, err := s.shipment(ctx, c, id, to, in.Preview)
 	if err != nil {
 		return err
 	}
@@ -255,12 +257,12 @@ func (s *Service) book(ctx context.Context, id int64, in Booking) error {
 		return explain(ctx, c, err)
 	}
 	w := waybill{Code: made.Code, Carrier: c.ID, PlaceID: parcel.From.ID, Test: test, COD: in.Parcel.COD, Fee: made.Fee, ExpectedAt: made.ExpectedAt}
-	record := func(ctx context.Context, tx pgx.Tx, fulfillment int64) error {
-		return s.record(ctx, tx, id, fulfillment, c, w, in.Parcel.WardID)
+	also := func(ctx context.Context, tx pgx.Tx, fulfillment int64) error {
+		return record(ctx, tx, fulfillment, c, w, to.ShipTo, in.Parcel.WardID)
 	}
 	if in.FulfillmentID != 0 {
 		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-			if err := record(ctx, tx, in.FulfillmentID); err != nil {
+			if err := also(ctx, tx, in.FulfillmentID); err != nil {
 				return err
 			}
 			w.FulfillmentID = in.FulfillmentID
@@ -272,7 +274,7 @@ func (s *Service) book(ctx context.Context, id int64, in Booking) error {
 			items[i] = store.Item(item)
 		}
 		_, err = s.shop.Fulfill(ctx, in.Key, store.Shipment{
-			FulfillmentOrderID: in.FulfillmentOrderID, Items: items, Carrier: c.Name, TrackingNumber: made.Code, Also: record,
+			FulfillmentOrderID: in.FulfillmentOrderID, Items: items, Carrier: c.Name, TrackingNumber: made.Code, Also: also,
 		}, auth.User(ctx).ID)
 	}
 	if err != nil {
@@ -314,10 +316,10 @@ type waybill struct {
 
 // record keeps what the carrier answered. The first check comes soon: a waybill that it made for an earlier press of the same
 // button may be cancelled by now.
-func (s *Service) record(ctx context.Context, tx pgx.Tx, id, fulfillment int64, c Company, w waybill, ward int64) error {
-	if _, err := tx.Exec(ctx, `INSERT INTO waybill (code, carrier, fulfillment_id, place_id, test, status, cod, fee, expected_at, check_at)
-		VALUES ($1, $2, $3, $4, $5, 'ready_to_pick', $6, $7, $8, now() + interval '1 minute') ON CONFLICT (code) DO NOTHING`,
-		w.Code, c.ID, fulfillment, w.PlaceID, w.Test, w.COD, w.Fee, w.ExpectedAt); err != nil {
+func record(ctx context.Context, tx pgx.Tx, fulfillment int64, c Company, w waybill, to address.Address, ward int64) error {
+	if _, err := tx.Exec(ctx, `INSERT INTO waybill (code, carrier, fulfillment_id, place_id, test, status, cod, fee, expected_at, ship_to, check_at)
+		VALUES ($1, $2, $3, $4, $5, 'ready_to_pick', $6, $7, $8, $9, now() + interval '1 minute') ON CONFLICT (code) DO NOTHING`,
+		w.Code, c.ID, fulfillment, w.PlaceID, w.Test, w.COD, w.Fee, w.ExpectedAt, to); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE fulfillment SET carrier = $2, tracking_number = $3 WHERE id = $1`, fulfillment, c.Name, w.Code); err != nil {
@@ -326,11 +328,7 @@ func (s *Service) record(ctx context.Context, tx pgx.Tx, id, fulfillment int64, 
 	if ward == 0 || c.Wards == nil {
 		return nil
 	}
-	to, err := s.destination(ctx, id)
-	if err != nil {
-		return err
-	}
-	return remember(ctx, tx, to.ShipTo, ward)
+	return remember(ctx, tx, to, ward)
 }
 
 // event writes on the order what happened to a waybill. actor is 0 when the carrier did it.

@@ -74,7 +74,7 @@ func (a *testApp) start(t *testing.T, change ...func(*config.Config)) {
 	cfg := config.Config{
 		BaseURL: a.url, OIDCIssuer: a.idp.URL, OIDCClientID: fakeidp.ClientID, OIDCClientSecret: fakeidp.ClientSecret,
 		FirstAdminEmail: "alice@example.com", SessionTTL: time.Hour, PaymentGateway: "fake",
-		Shop: config.Shop{WebChannel: "Website", WebURL: "https://shop.example"}, Images: config.Images{Store: "database"},
+		Shop: config.Shop{WebURL: "https://shop.example"}, Images: config.Images{Store: "database"},
 	}
 	for _, f := range change {
 		f(&cfg)
@@ -84,7 +84,7 @@ func (a *testApp) start(t *testing.T, change ...func(*config.Config)) {
 		t.Fatal(err)
 	}
 	a.jobs = jobs
-	cards := storefront.NewCardsWorker(a.pool, cfg.Shop.WebChannel)
+	cards := storefront.NewCardsWorker(a.pool)
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Customers can wait a minute for new products in a list. Tests don't.
 		if strings.HasPrefix(r.URL.Path, "/v1/store/") {

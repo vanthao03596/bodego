@@ -614,17 +614,18 @@ describe('price lists', () => {
 })
 
 describe('sales channels', () => {
-  it('adds one, and puts all products on it', async () => {
+  it('adds one, and puts all products on it. The website keeps its own', async () => {
     const user = userEvent.setup()
     const channels = [website]
     api.on['GET /v1/channels'] = () => page(channels)
     api.on['POST /v1/channels'] = (body) => {
-      channels.push({ id: 2, productCount: 0, ...(body as { name: string }) })
+      channels.push({ id: 2, website: false, productCount: 0, ...(body as { name: string }) })
       return channels[1]
     }
     api.on['POST /v1/channels/2/publish-all'] = () =>
       (channels[1] = { ...channels[1], productCount: 13 })
     await openApp('/channels')
+    await screen.findByText('Kênh của website')
     await user.click(await button('Thêm kênh'))
     const dialog = await screen.findByRole('dialog', { name: 'Thêm kênh' })
     await user.type(within(dialog).getByLabelText('Tên'), 'Market')
@@ -632,5 +633,6 @@ describe('sales channels', () => {
     await user.click(await button('Thêm mọi sản phẩm đang bán vào Market'))
     await screen.findByText('13 sản phẩm đang bán trên Market.')
     expect(await screen.findByRole('link', { name: '13 sản phẩm trên Market' })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /^Xóa/ })).toEqual([await button('Xóa Market')])
   })
 })

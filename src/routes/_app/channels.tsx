@@ -7,7 +7,7 @@ import { FormDialog } from '../../components/form-dialog'
 import { TextField } from '../../components/form-fields'
 import { SimpleList, nameColumn } from '../../components/simple-list'
 import { toast } from '../../components/toaster'
-import { ListSkeleton } from '../../components/ui'
+import { Badge, ListSkeleton } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import {
   allChannelsQuery,
@@ -42,7 +42,15 @@ function ChannelsPage() {
       noun={m.noun_channel}
       rows={data.items}
       columns={[
-        nameColumn,
+        {
+          ...nameColumn,
+          cell: (channel) => (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <span className="font-medium">{channel.name}</span>
+              {channel.website && <Badge>{m.channels_of_the_website()}</Badge>}
+            </span>
+          ),
+        },
         {
           id: 'productCount',
           header: m.channels_active_products(),
@@ -65,6 +73,7 @@ function ChannelsPage() {
         },
       ]}
       remove={channelsResource.mutations.remove}
+      stays={({ website }) => website}
       deleteDescription={m.channels_this_channels_price_list()}
       form={(channel, onClose) => <ChannelDialog channel={channel} onClose={onClose} />}
     />

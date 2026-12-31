@@ -10,12 +10,14 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
 // Channel is a place where the shop sells, such as the website.
 type Channel struct {
 	ID           int64  `json:"id"`
 	Name         string `json:"name"`
+	Website      bool   `json:"website" doc:"The one that the shop's website sells on. Every shop has it, so it can't be deleted."`
 	ProductCount int64  `json:"productCount" doc:"Active products that are on sale there now."`
 }
 
@@ -25,7 +27,7 @@ type ChannelFields struct {
 }
 
 func registerChannels(api huma.API, pool *pgxpool.Pool) {
-	const selectChannel = `SELECT c.id, c.name, (SELECT count(*) FROM product_publication x JOIN product p ON p.id = x.product_id
+	const selectChannel = `SELECT c.id, c.name, c.website, (SELECT count(*) FROM product_publication x JOIN product p ON p.id = x.product_id
 		WHERE x.channel_id = c.id AND p.status = 'active' AND x.publish_at <= now()) AS product_count FROM channel c`
 	read := func(ctx context.Context, db rest.DB, id int64) (Channel, error) {
 		return rest.Row[Channel](ctx, db, selectChannel+` WHERE c.id = $1`, id)
@@ -52,7 +54,16 @@ func registerChannels(api huma.API, pool *pgxpool.Pool) {
 		}, read)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/channels/{id}", "Delete an unused sales channel", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.DeleteRow(ctx, pool, "channels", "channel", in.ID, read)
+		return activity.Delete(ctx, pool, "channels", in.ID, func(tx pgx.Tx) error {
+			channel, err := read(ctx, tx, in.ID)
+			if err != nil {
+				return err
+			}
+			if channel.Website {
+				return rest.Conflict(msg.ChannelOfWebsiteStays())
+			}
+			return rest.Changed(tx.Exec(ctx, `DELETE FROM channel WHERE id = $1`, in.ID))
+		}, read)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPost, "/v1/channels/{id}/publish-all", "Sell every active product on a channel", func(ctx context.Context, in *rest.ID) (*rest.Output[Channel], error) {
 		var channel Channel

@@ -109,7 +109,12 @@ type Waybill struct {
 	COD        int64      `json:"cod" doc:"What the courier collects from the customer."`
 	Fee        int64      `json:"fee" doc:"What the carrier charges the shop."`
 	ExpectedAt *time.Time `json:"expectedAt" doc:"When it should arrive."`
+	// Nobody tells the carrier.
+	AddressChanged bool `json:"addressChanged" doc:"The order's address or phone number is another one than when the waybill was made."`
 }
+
+// ShipTo is the address of an order o, with the phone number that a courier calls. Waybills keep it.
+const ShipTo = `jsonb_strip_nulls(coalesce(o.shipping_address, '{}') || jsonb_build_object('phone', coalesce(nullif(o.shipping_address->>'phone', ''), o.phone)))`
 
 // ReturnLine is one product the customer sends back.
 type ReturnLine struct {
@@ -298,9 +303,10 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		          'quantity', x.quantity, 'returnable', r.returnable) ORDER BY x.fulfillment_order_line_id)
 		        FROM fulfillment_line x JOIN returnable_line r ON r.fulfillment_id = x.fulfillment_id AND r.fulfillment_order_line_id = x.fulfillment_order_line_id
 		        WHERE x.fulfillment_id = f.id) AS lines,
-		       (SELECT json_build_object('carrier', w.carrier, 'code', w.code, 'status', w.status, 'test', w.test, 'cod', w.cod, 'fee', w.fee, 'expectedAt', w.expected_at)
+		       (SELECT json_build_object('carrier', w.carrier, 'code', w.code, 'status', w.status, 'test', w.test, 'cod', w.cod, 'fee', w.fee, 'expectedAt', w.expected_at,
+		          'addressChanged', coalesce(w.ship_to <> `+ShipTo+`, false))
 		        FROM waybill w WHERE w.fulfillment_id = f.id AND w.cancelled_at IS NULL) AS waybill
-		FROM fulfillment f WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
+		FROM fulfillment f JOIN orders o ON o.id = f.order_id WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
 		return o, err
 	}
 	if o.Returns, err = rest.Rows[Return](ctx, db, `

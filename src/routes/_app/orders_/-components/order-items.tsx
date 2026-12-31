@@ -9,7 +9,13 @@ import { Thumbnail } from '../../../../features/products/thumbnail'
 import { DeliveryBadge } from '../../../../features/orders/badges'
 import { propertyLabel } from '../../../../features/orders/draft'
 import type { Order } from '../../../../features/orders/model'
-import { companies, isStuck, trackingUrl, waybillStatus } from '../../../../features/carriers/model'
+import {
+  codTooHigh,
+  companies,
+  isStuck,
+  trackingUrl,
+  waybillStatus,
+} from '../../../../features/carriers/model'
 import { ParcelActions } from './parcel-actions'
 import { m } from '../../../../lib/text'
 
@@ -81,6 +87,9 @@ export function OrderItems({
             }
           >
             {parcel.waybill && <WaybillLine {...parcel.waybill} />}
+            {parcel.waybill && parcel.deliveryStatus === 'in_transit' && (
+              <OutOfDate order={order} waybill={parcel.waybill} />
+            )}
             <Parts order={order} parts={parcel.lines} />
           </Group>
         ))}
@@ -125,15 +134,10 @@ function ParcelDetail({
   )
 }
 
+type Waybill = NonNullable<Parcel['waybill']>
+
 /** Where its carrier says that a parcel is, and the money that goes with it. */
-function WaybillLine({
-  carrier,
-  status,
-  test,
-  cod,
-  fee,
-  expectedAt,
-}: NonNullable<Parcel['waybill']>) {
+function WaybillLine({ carrier, status, test, cod, fee, expectedAt }: Waybill) {
   const arrived = ['delivered', 'returned'].includes(status)
   return (
     <p className="pt-2 text-muted-foreground">
@@ -150,6 +154,30 @@ function WaybillLine({
         .filter((part) => part !== false && part !== null)
         .join(', ')}
     </p>
+  )
+}
+
+/** What the courier doesn't know: the order has changed since the waybill was made. */
+function OutOfDate({ order, waybill }: { order: Order; waybill: Waybill }) {
+  const carrier = companies[waybill.carrier].name
+  const money = waybill.cod > 0 && codTooHigh(order)
+  return (
+    <>
+      {money && (
+        <p className="pt-1 text-warning">
+          {money.owed > 0
+            ? m.carrier_collects_more_than_owed({
+                carrier,
+                cod: formatMoney(money.cod),
+                owed: formatMoney(money.owed),
+              })
+            : m.carrier_collects_though_paid({ carrier, cod: formatMoney(money.cod) })}
+        </p>
+      )}
+      {waybill.addressChanged && (
+        <p className="pt-1 text-warning">{m.carrier_has_the_old_address({ carrier })}</p>
+      )}
+    </>
   )
 }
 

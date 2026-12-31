@@ -115,8 +115,10 @@ func TestCountLosesConnection(t *testing.T) {
 }
 
 // Đếm kho xuôi và ngược thứ tự trong lúc khách đặt hàng và hàng chuyển kho: không ai khoá chéo ai.
+// Kho mới (số lớn hơn) được giao hàng trước: đơn và phiếu chuyển vẫn khoá cùng một thứ tự.
 func TestCountWhileSelling(t *testing.T) {
 	s, ctx := newStore(t), context.Background()
+	s.exec(t, `UPDATE location SET priority = -id`)
 	for _, item := range []int64{1, 2} {
 		must[int64](t)(s.AdjustStock(ctx, uuid.New().String(), 1, item, 1000, "", 0))
 	}
@@ -152,12 +154,9 @@ func TestCountWhileSelling(t *testing.T) {
 			}
 		})
 	}
-	// Đơn hàng và phiếu chuyển thì lần lượt: hai bên khoá theo thứ tự khác nhau, có thể chờ chéo dù không ai đếm kho.
-	var turn sync.Mutex
 	for range 2 {
 		wg.Go(func() {
 			for range 15 {
-				turn.Lock()
 				cart := s.cart(t, "x@example.com", 1, nil, [2]int64{2, 1}, [2]int64{1, 1})
 				if _, _, err := s.Checkout(ctx, cart, s.quote(t, cart).Quote.Total); err != nil {
 					t.Error(err)
@@ -166,7 +165,6 @@ func TestCountWhileSelling(t *testing.T) {
 					Items: []TransferItem{{InventoryItemID: 2, Quantity: 1}, {InventoryItemID: 1, Quantity: 1}}}, 0); err != nil {
 					t.Error(err)
 				}
-				turn.Unlock()
 			}
 		})
 	}

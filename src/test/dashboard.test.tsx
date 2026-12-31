@@ -206,7 +206,7 @@ describe('the period', () => {
   beforeEach(() => {
     api.on['GET /v1/channels'] = () =>
       page([
-        { id: 1, name: 'Website', productCount: 3 },
+        { id: 1, name: 'Website', website: true, productCount: 3 },
         { id: 2, name: 'Cửa hàng', productCount: 3 },
       ])
     api.on['GET /v1/dashboard/summary'] = (_body, query) => {

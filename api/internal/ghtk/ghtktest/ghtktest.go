@@ -193,7 +193,7 @@ func (s *Server) detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer(w, map[string]any{"order": map[string]any{
-		"label_id": b.Code, "partner_id": b.Order["id"], "status": fmt.Sprint(b.Status), "status_text": "", "deliver_date": "2027-01-06", "ship_money": 30_400,
+		"label_id": b.Code, "partner_id": b.Order["id"], "status": fmt.Sprint(b.Status), "status_text": "", "deliver_date": "2027-01-06", "ship_money": 30_400, "pick_money": b.Order["pick_money"],
 	}})
 }
 
@@ -233,6 +233,13 @@ func (s *Server) Move(code string, status int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.find(code).Status = status
+}
+
+// Collect changes what the courier takes from the customer, as the shop can on GHTK's page.
+func (s *Server) Collect(code string, amount int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.find(code).Order["pick_money"] = amount
 }
 
 // Far has GHTK deliver nowhere, or everywhere again.

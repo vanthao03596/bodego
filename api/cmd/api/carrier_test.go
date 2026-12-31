@@ -28,7 +28,7 @@ type shippedOrder struct {
 		Carrier, TrackingNumber, DeliveryStatus string
 		Waybill                                 *struct {
 			Carrier, Code, Status string
-			Test                  bool
+			Test, AddressChanged  bool
 			COD, Fee              int64
 			ExpectedAt            string
 		}
@@ -428,6 +428,39 @@ func TestGHNReports(t *testing.T) {
 	s.follow(&o) // It isn't true: anyone can send a report.
 	if o.Fulfillments[0].DeliveryStatus != "in_transit" {
 		t.Error("a report was believed")
+	}
+}
+
+// Nobody tells the carrier what staff change on the order, so the order says what the courier still has.
+func TestCourierHasWhatTheOrderSaidBefore(t *testing.T) {
+	s := openShippingShop(t)
+	s.want(200, "PUT", "/v1/carriers/ghtk", s.toGHTK(ghtktest.Key, ghtktest.ShopCode))
+	for id, collect := range map[string]func(string, int64){"ghn": s.ghn.Collect, "ghtk": s.ghtk.Collect} {
+		o := s.order("Phường Ba Đình", "Hà Nội")
+		s.want(200, "POST", o.path("/waybills"), strings.Replace(o.booking(uuid.New(), 2, ""), `"ghn"`, `"`+id+`"`, 1)).now(t, &o)
+		changed := func(what string, want bool) {
+			t.Helper()
+			s.follow(&o)
+			if w := o.Fulfillments[0].Waybill; w.AddressChanged != want {
+				t.Errorf("%s, %s: the address has changed is %t", id, what, w.AddressChanged)
+			}
+		}
+		to := func(phone, street string) {
+			t.Helper()
+			s.want(200, "PATCH", o.path(""), fmt.Sprintf(`{"shippingAddress":{"first_name":"Lan","last_name":"Nguyễn","phone":%q,"address1":%q,"ward":"Phường Ba Đình","city":"Hà Nội","country":"VN"},"note":"Giao sớm"}`, phone, street))
+		}
+		changed("at first", false)
+		to("0912345678", "5 Kim Mã")
+		changed("with a note", false)
+		to("0912345678", "7 Kim Mã")
+		changed("with another street", true)
+		to("", "5 Kim Mã")
+		changed("with the number of the order", true)
+
+		collect(o.Fulfillments[0].TrackingNumber, 0)
+		if s.follow(&o); o.Fulfillments[0].Waybill.COD != 0 {
+			t.Errorf("%s collects nothing, the order says %d", id, o.Fulfillments[0].Waybill.COD)
+		}
 	}
 }
 

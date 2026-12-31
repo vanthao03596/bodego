@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Connection, DeliveryOptions, Offer } from '../features/carriers/api'
-import { codLeft } from '../features/carriers/model'
+import { codLeft, codTooHigh } from '../features/carriers/model'
 import { lastCarrier } from '../features/orders/carrier'
 import type { Order } from '../features/orders/model'
 import { button, choose, openApp, page, problem, staff } from './app'
@@ -42,6 +42,7 @@ const waybill = {
   cod: 330_000,
   fee: 22_000,
   expectedAt: '2026-01-06T10:00:00Z',
+  addressChanged: false,
 }
 const booked: Order = {
   ...cod,
@@ -204,6 +205,7 @@ describe('Shipping with a carrier', () => {
     await openApp('/orders/1')
     const actions = await button('Thao tác với #1001-F1')
     await user.click(actions)
+    expect(screen.queryByText(/Shipper vẫn thu|đã đổi sau khi tạo/)).toBeNull()
     expect(screen.queryByRole('menuitem', { name: 'Sửa vận đơn' })).toBeNull()
     await user.click(await screen.findByRole('menuitem', { name: 'In nhãn A5' }))
     await vi.waitFor(() =>
@@ -227,6 +229,20 @@ describe('Shipping with a carrier', () => {
       ]),
     )
   })
+})
+
+it('says what the courier does not know about the order', async () => {
+  const [sent] = booked.fulfillments
+  api.on['GET /v1/orders/1'] = () => ({
+    ...booked,
+    balance: 0,
+    fulfillments: [{ ...sent, waybill: { ...waybill, addressChanged: true } }],
+  })
+  await openApp('/orders/1')
+  expect(
+    await screen.findByText(/Shipper vẫn thu 330\.000 ₫, dù khách không còn nợ gì/),
+  ).toBeTruthy()
+  expect(screen.getByText(/Địa chỉ hoặc số điện thoại đã đổi sau khi tạo vận đơn/)).toBeTruthy()
 })
 
 describe('Shipping with GHTK', () => {
@@ -326,6 +342,17 @@ it('has couriers collect what others do not bring already', () => {
       fulfillments: [sent('delivered', 100_000)],
     }),
   ).toBe(230_000)
+
+  // Too much is on its way: without what a courier has brought that isn't recorded yet.
+  const way = (balance: number, ...fulfillments: Order['fulfillments']) =>
+    codTooHigh({ ...cod, balance, fulfillments })
+  expect(way(-330_000, sent('in_transit', 330_000))).toBeNull()
+  expect(way(-30_000, sent('in_transit', 330_000))).toEqual({ cod: 330_000, owed: 30_000 })
+  expect(way(0, sent('refused', 330_000))).toBeNull()
+  expect(way(-330_000, sent('delivered', 100_000), sent('in_transit', 250_000))).toEqual({
+    cod: 250_000,
+    owed: 230_000,
+  })
 })
 
 describe('Connecting a carrier', () => {
