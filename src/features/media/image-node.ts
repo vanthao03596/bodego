@@ -6,6 +6,7 @@ import type { Editor } from '@tiptap/react'
 import { imageUrl } from '../products/model'
 import { focusCaption, ImageView, MAX_CAPTION, SIDES, WIDTHS, writeBelow } from './image-view'
 import type { ImageAttributes } from './image-view'
+import { tableIn } from './table-node'
 
 /** The id in the address of an image of the library, also with the shop's own domain. */
 function idIn(address: string) {
@@ -143,10 +144,10 @@ function captionImage(view: EditorView, event: InputEvent) {
   return true
 }
 
-/** Puts images below the paragraph with the cursor. The last one is selected, for its caption and tools. */
+/** Puts images below the paragraph or the table with the cursor. The last one is selected, for its caption and tools. */
 export function insertImages(editor: Editor, ids: ReadonlyArray<string>) {
   const { $from, $to, empty } = editor.state.selection
-  let from = $to.depth > 0 ? $to.after() : $to.pos
+  let from = tableIn(editor)?.after ?? ($to.depth > 0 ? $to.after() : $to.pos)
   let to = from
   if (empty && $from.depth === 1 && $from.parentOffset === 0) {
     // Above a paragraph that starts here, or in the place of an empty one.

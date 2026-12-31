@@ -56,3 +56,9 @@ describe('The links of an article', () => {
     }
   })
 })
+
+it('lets a wide table move sideways', () => {
+  expect(show('<p>A</p><table><tbody></tbody></table>')).toBe(
+    '<p>A</p><div class="table-box"><table><tbody></tbody></table></div>',
+  )
+})

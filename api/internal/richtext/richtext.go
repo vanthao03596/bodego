@@ -8,6 +8,8 @@ import (
 	"uuid"
 
 	"github.com/microcosm-cc/bluemonday"
+	nodes "golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 var policy = func() *bluemonday.Policy {
@@ -25,6 +27,8 @@ var policy = func() *bluemonday.Policy {
 	p.AllowElements("figure", "figcaption")
 	p.AllowAttrs("data-align").Matching(regexp.MustCompile(`^(left|right)$`)).OnElements("figure")
 	p.AllowAttrs("data-width").Matching(regexp.MustCompile(`^(25|50|75)$`)).OnElements("figure")
+	p.AllowElements("table", "tbody", "tr", "th", "td")
+	p.AllowAttrs("colspan", "rowspan").Matching(regexp.MustCompile(`^([2-9]|[1-4]\d|50)$`)).OnElements("th", "td")
 	return p
 }()
 
@@ -38,12 +42,33 @@ var (
 
 // Clean takes out everything but simple formatting and images of the library: this text ends up on the shop's website.
 func Clean(text string) string {
-	return imageTag.ReplaceAllStringFunc(policy.Sanitize(text), func(tag string) string {
+	return closed(imageTag.ReplaceAllStringFunc(policy.Sanitize(text), func(tag string) string {
 		if !imageLink.MatchString(tag) {
 			return ""
 		}
 		return tag
-	})
+	}))
+}
+
+// tablePart is any tag of a table. No other tag that is allowed begins with a "t".
+var tablePart = regexp.MustCompile(`</?t`)
+
+// closed writes a text with tables the way browsers read it. A table that isn't closed would take in the rest of the page.
+func closed(text string) string {
+	if !tablePart.MatchString(text) {
+		return text
+	}
+	all, err := nodes.ParseFragment(strings.NewReader(text), &nodes.Node{Type: nodes.ElementNode, Data: "div", DataAtom: atom.Div})
+	if err != nil {
+		return Plain(text)
+	}
+	var out strings.Builder
+	for _, one := range all {
+		if err := nodes.Render(&out, one); err != nil {
+			return Plain(text)
+		}
+	}
+	return out.String()
 }
 
 // Plain are its words on one line, without what is formatting.

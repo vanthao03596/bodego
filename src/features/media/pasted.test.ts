@@ -15,6 +15,16 @@ it('leaves out the empty lines of Google Docs, not a new line in a paragraph', (
   expect(tidy('<p>a<br>b</p><br class="x" /><br><p>c</p>')).toBe('<p>a<br>b</p><p>c</p>')
 })
 
+it('leaves only paragraphs and lists in the cells of a table', () => {
+  expect(
+    tidy(
+      '<table><tr><th><h4>Cỡ <em>áo</em></h4></th><td><table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table></td></tr></table><h4>Sau</h4>',
+    ),
+  ).toBe(
+    '<table><tbody><tr><th><p><strong>Cỡ <em>áo</em></strong></p></th><td><p>a b</p><p>c</p></td></tr></tbody></table><h3>Sau</h3>',
+  )
+})
+
 it('makes lists of the ones from Word', () => {
   const { body } = new DOMParser().parseFromString(
     tidy(

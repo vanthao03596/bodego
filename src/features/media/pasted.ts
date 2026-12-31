@@ -41,8 +41,29 @@ function fromWord(html: string) {
   return body.innerHTML
 }
 
+/** A cell has paragraphs and lists here. A heading or a table in it would tear its table apart. */
+function withPlainCells(html: string) {
+  if (!/<table\b/i.test(html)) return html
+  const { body } = new DOMParser().parseFromString(html, 'text/html')
+  for (const inner of body.querySelectorAll<HTMLTableElement>('table table')) {
+    inner.replaceWith(
+      ...[...inner.rows].map((row) => {
+        const line = document.createElement('p')
+        line.textContent = [...row.cells].map((cell) => cell.textContent.trim()).join(' ')
+        return line
+      }),
+    )
+  }
+  for (const heading of body.querySelectorAll('td :is(h2, h3), th :is(h2, h3)')) {
+    const line = document.createElement('p')
+    line.appendChild(document.createElement('strong')).append(...heading.childNodes)
+    heading.replaceWith(line)
+  }
+  return body.innerHTML
+}
+
 /** What someone copied in another program, the way this editor writes it. */
 export function tidy(html: string) {
-  const ours = withoutEmptyLines(withOurHeadings(html))
+  const ours = withPlainCells(withoutEmptyLines(withOurHeadings(html)))
   return /\bmso-|class="?Mso/i.test(ours) ? fromWord(ours) : ours
 }

@@ -12,6 +12,7 @@ import { Editable } from './image-view'
 import { tidy } from './pasted'
 import { MediaPicker } from './picker'
 import { RichTextToolbar } from './rich-text-toolbar'
+import { tableNodes } from './table-node'
 
 /** How many images can be inserted at once. */
 const MAX_IMAGES = 20
@@ -42,6 +43,7 @@ const extensionsWith = (undo: object | false) => [
     },
   }),
   ImageNode,
+  ...tableNodes,
 ]
 const extensions = extensionsWith({})
 const extensionsInPage = extensionsWith(false)
@@ -76,7 +78,7 @@ function imagesIn({ files }: DataTransfer) {
   return all.filter(({ type }) => type.startsWith('image/'))
 }
 
-/** Text with headings, lists, links and images of the library, edited the way it will look. */
+/** Text with headings, lists, links, tables and images of the library, edited the way it will look. */
 export function RichTextField({
   label,
   value,
