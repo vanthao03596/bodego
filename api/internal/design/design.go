@@ -105,10 +105,12 @@ func (l Look) with(in Fields) (Look, error) {
 	} else if logo.Sent {
 		l.LogoImageID = &logo.Value
 	}
-	if in.Blocks != nil {
-		l.Blocks = blocksOf(*in.Blocks)
+	if in.Blocks == nil {
+		return l, nil
 	}
-	return l, nil
+	var err error
+	l.Blocks, err = blocksOf(*in.Blocks)
+	return l, err
 }
 
 type service struct {
@@ -168,6 +170,9 @@ func saveDraft(ctx context.Context, tx pgx.Tx, in Fields) error {
 	return look.saveDraft(ctx, tx, only, next)
 }
 
+// large is for whole pages with everything as it was before: articles are long.
+func large(op *huma.Operation) { op.MaxBodyBytes = 8 << 20 }
+
 // Discard is which draft to throw away. Exported, for Huma to look into it.
 type Discard struct {
 	SavedAt time.Time `query:"savedAt" required:"true" doc:"Of the draft that was open. A newer one stays, and the answer is a 409."`
@@ -186,8 +191,8 @@ func Register(api huma.API, pool *pgxpool.Pool, webURL string) {
 	rest.Handle(api, http.MethodGet, "/v1/website-settings", "Get what the website looks like, or the draft of that", func(ctx context.Context, _ *struct{}) (*rest.Output[Settings], error) {
 		return rest.Reply(s.read(ctx, pool, only))
 	}, auth.Everyone)
-	rest.Handle(api, http.MethodPatch, "/v1/website-settings", "Change what customers see, together with what is in the draft", save(publish), edit)
-	rest.Handle(api, http.MethodPatch, "/v1/website-draft", "Change the draft of what the website looks like", save(saveDraft), edit)
+	rest.Handle(api, http.MethodPatch, "/v1/website-settings", "Change what customers see, together with what is in the draft", save(publish), edit, large)
+	rest.Handle(api, http.MethodPatch, "/v1/website-draft", "Change the draft of what the website looks like", save(saveDraft), edit, large)
 	rest.Handle(api, http.MethodDelete, "/v1/website-draft", "Throw the draft away", func(ctx context.Context, in *Discard) (*struct{}, error) {
 		return nil, look.discard(ctx, pool, only, in.SavedAt)
 	}, edit)
@@ -198,4 +203,5 @@ func Register(api huma.API, pool *pgxpool.Pool, webURL string) {
 		return rest.Reply(look.version(ctx, pool, only, in.ID))
 	}, auth.Everyone)
 	s.registerPages(api)
+	s.registerArticles(api)
 }

@@ -69,6 +69,9 @@ func ApipayKeyIsWrong() *text.Message { return text.New("apipay_key_is_wrong") }
 // ApipayNeedsAPlan: Tài khoản Apipay chưa có gói đang chạy. Vào my.apipay.vn, mục Bảng giá để bật gói.
 func ApipayNeedsAPlan() *text.Message { return text.New("apipay_needs_a_plan") }
 
+// ArticleTooLong: Bài viết quá dài. Hãy bớt chữ, hoặc tách thành hai khối.
+func ArticleTooLong() *text.Message { return text.New("article_too_long") }
+
 // AutomaticDiscountHasCode: Khuyến mãi tự động không có mã.
 func AutomaticDiscountHasCode() *text.Message { return text.New("automatic_discount_has_code") }
 
@@ -1360,6 +1363,9 @@ func VariantTwice() *text.Message { return text.New("variant_twice") }
 
 // VariantsChanged: Người khác vừa sửa biến thể của sản phẩm này. Tải lại trang rồi thử lại.
 func VariantsChanged() *text.Message { return text.New("variants_changed") }
+
+// WriteArticle: Viết nội dung cho bài viết.
+func WriteArticle() *text.Message { return text.New("write_article") }
 
 // WrongImageType: Dùng ảnh JPEG, PNG, WebP hoặc GIF.
 func WrongImageType() *text.Message { return text.New("wrong_image_type") }

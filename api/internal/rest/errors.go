@@ -73,6 +73,7 @@ var inUse = map[string]*text.Message{
 	"website_banner_image_id_fkey":            msg.ImageIsGone(),
 	"website_banner_phone_image_id_fkey":      msg.ImageIsGone(),
 	"website_block_image_id_fkey":             msg.ImageIsGone(),
+	"article_image_image_id_fkey":             msg.ImageIsGone(),
 	"website_banner_category_id_fkey":         msg.ChosenIsGone(),
 	"website_banner_collection_id_fkey":       msg.ChosenIsGone(),
 	"website_banner_product_id_fkey":          msg.ChosenIsGone(),

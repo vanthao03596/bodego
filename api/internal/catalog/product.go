@@ -17,6 +17,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/richtext"
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
@@ -274,7 +275,7 @@ func productColumns(in ProductFields) *rest.Columns {
 	c.Add("title", in.Title)
 	c.Add("handle", in.Handle)
 	c.Add("status", in.Status)
-	in.Description.Value = cleanHTML(in.Description.Value)
+	in.Description.Value = richtext.Clean(in.Description.Value)
 	c.Add("description", in.Description)
 	c.Add("category_id", in.CategoryID)
 	c.Add("attributes", in.Attributes)

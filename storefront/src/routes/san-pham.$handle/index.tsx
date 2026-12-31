@@ -12,6 +12,7 @@ import { gently } from '../../lib/motion'
 import { publicPath } from '../../lib/addresses'
 import { pageHead } from '../../lib/head'
 import type { Product, Shop } from '../../lib/shop'
+import { withOwnLinks } from '../../lib/article'
 import { useShop } from '../../lib/use-shop'
 import {
   canBuy,
@@ -187,7 +188,10 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
           {product.description && (
             <Fold value="mo-ta" title={m.product_description()}>
               {/* The API only keeps harmless tags. */}
-              <div className="prose" dangerouslySetInnerHTML={{ __html: product.description }} />
+              <div
+                className="prose"
+                dangerouslySetInnerHTML={{ __html: withOwnLinks(product.description, site.url) }}
+              />
             </Fold>
           )}
           {product.specs.length > 0 && (

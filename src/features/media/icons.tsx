@@ -62,6 +62,36 @@ export const ListIcon = (props: Props) => (
     <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
   </Icon>
 )
+export const NumbersIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M10 6h10M10 12h10M10 18h10M4 4.5h1V10M4 10h2M6 19.5H4c0-1.6 2-2 2-3.3S4.3 14.7 4 15.7" />
+  </Icon>
+)
+export const BoldIcon = (props: Props) => (
+  <Icon {...props}>
+    <path strokeWidth="2.25" d="M7 5h5.5a3.5 3.5 0 0 1 0 7H7zM7 12h6.5a3.5 3.5 0 0 1 0 7H7z" />
+  </Icon>
+)
+export const ItalicIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M10 5h8M6 19h8M14.5 5l-5 14" />
+  </Icon>
+)
+export const HeadingIcon = (props: Props) => (
+  <Icon {...props}>
+    <path strokeWidth="2.25" d="M5 5v14M17 5v14M5 12h12" />
+  </Icon>
+)
+export const SubheadingIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M8 9v10M16 9v10M8 14h8" />
+  </Icon>
+)
+export const AddImageIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M12 5H5a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 5 19h13a1.5 1.5 0 0 0 1.5-1.5V12M3.5 16l4.5-4.5 7 7M12.5 16l2.5-2.5 4 4M18.5 3v6M15.5 6h6" />
+  </Icon>
+)
 export const CropIcon = (props: Props) => (
   <Icon {...props}>
     <path d="M7 2v15h15M2 7h15v15" />

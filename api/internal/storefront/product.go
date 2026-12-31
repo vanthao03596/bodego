@@ -344,7 +344,7 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 		(SELECT json_build_object('id', id, 'width', width, 'height', height) FROM image WHERE id = logo_image_id) AS logo FROM website_setting`); err != nil {
 		return out, err
 	}
-	if out.Home, err = s.blocks(ctx, m, 0); err != nil {
+	if out.Home, err = s.blocks(ctx, m, 0, false); err != nil {
 		return out, err
 	}
 	names, err := s.names(ctx)

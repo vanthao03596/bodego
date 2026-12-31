@@ -21,7 +21,7 @@ export const translateInto = (asked: Language | undefined) =>
 
 export const wordKinds = ['category', 'collection', 'option', 'spec', 'delivery', 'banner'] as const
 export type WordKind = (typeof wordKinds)[number]
-export const translationKinds = ['product', ...wordKinds] as const
+export const translationKinds = ['product', ...wordKinds, 'article'] as const
 export type TranslationKind = (typeof translationKinds)[number]
 export const translationKindLabels: Record<TranslationKind, string> = {
   product: m.products(),
@@ -31,6 +31,7 @@ export const translationKindLabels: Record<TranslationKind, string> = {
   spec: m.specs(),
   delivery: m.ways_to_ship(),
   banner: m.translations_page_texts(),
+  article: m.website_block_article(),
 }
 
 const wordSchema = z.object({
@@ -81,6 +82,32 @@ const productSchema = z.object({
 })
 export type ProductTranslation = z.infer<typeof productSchema>
 
+const articleRowSchema = z.object({
+  id: z.number().int(),
+  /** Empty: it's on the home page. */
+  pageTitle: z.string(),
+  /** Its first words. */
+  title: z.string(),
+  state: z.enum(translationStates),
+})
+export type TranslatedArticle = z.infer<typeof articleRowSchema>
+/** What the page of an article is called. */
+export const pageOf = ({ pageTitle }: Pick<TranslatedArticle, 'pageTitle'>) =>
+  pageTitle || m.website_home()
+
+const articleSchema = z.object({
+  id: z.number().int(),
+  /** Null: the home page. */
+  pageId: z.number().int().nullable(),
+  pageTitle: z.string(),
+  title: z.string(),
+  html: z.string(),
+  translatedHtml: z.string(),
+  /** The original has changed since. */
+  htmlOutdated: z.boolean(),
+})
+export type ArticleTranslation = z.infer<typeof articleSchema>
+
 /** How much is left to translate, of each kind. */
 export const translationCountsQuery = (language: Language) =>
   queryOptions({
@@ -111,6 +138,16 @@ export const translatedProductsQuery = (query: ListQuery) =>
       http.get('/translations/products', pageSchema(rowSchema), { query: { ...query }, signal }),
   })
 
+export const translatedArticlesQuery = (query: ListQuery) =>
+  queryOptions({
+    queryKey: ['translations', 'articles', query],
+    queryFn: ({ signal }) =>
+      http.get('/translations/articles', pageSchema(articleRowSchema), {
+        query: { ...query },
+        signal,
+      }),
+  })
+
 export const wordsQuery = (query: ListQuery & { kind: WordKind }) =>
   queryOptions({
     queryKey: ['translations', 'words', query],
@@ -118,19 +155,28 @@ export const wordsQuery = (query: ListQuery & { kind: WordKind }) =>
       http.get('/translations/words', pageSchema(wordSchema), { query: { ...query }, signal }),
   })
 
-const productPath = (id: number, language: Language) => `/products/${id}/translations/${language}`
+async function readOne<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal) {
+  try {
+    return await http.get(path, schema, { signal })
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) throw notFound()
+    throw error
+  }
+}
 
+const productPath = (id: number, language: Language) => `/products/${id}/translations/${language}`
 export const productTranslationQuery = (id: number, language: Language) =>
   queryOptions({
     queryKey: ['translations', 'product', id, language],
-    queryFn: async ({ signal }) => {
-      try {
-        return await http.get(productPath(id, language), productSchema, { signal })
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 404) throw notFound()
-        throw error
-      }
-    },
+    queryFn: ({ signal }) => readOne(productPath(id, language), productSchema, signal),
+  })
+
+const articlePath = (id: number, language: Language) =>
+  `/website-articles/${id}/translations/${language}`
+export const articleTranslationQuery = (id: number, language: Language) =>
+  queryOptions({
+    queryKey: ['translations', 'article', id, language],
+    queryFn: ({ signal }) => readOne(articlePath(id, language), articleSchema, signal),
   })
 
 /** Everything but `except` is out of date: other products have the same words. */
@@ -146,19 +192,15 @@ export const saveWords = (language: Language) =>
     onSuccess: (_data, _words, _onMutateResult, { client }) => invalidate(client),
   })
 
-interface ProductTranslationInput {
-  translatedTitle?: string
-  translatedDescription?: string
-  words?: Array<WordInput>
-  seen?: Record<string, unknown>
-}
-
-export const saveProductTranslation = (id: number, language: Language) =>
+/** Saves one record, and shows at once what the API made of it. */
+const saveOne = <T, TInput>(
+  path: string,
+  schema: z.ZodType<T>,
+  { queryKey }: { queryKey: QueryKey },
+) =>
   mutationOptions({
-    mutationFn: (body: ProductTranslationInput) =>
-      http.patch(productPath(id, language), productSchema, { body }),
+    mutationFn: (body: TInput) => http.patch(path, schema, { body }),
     onSuccess: async (saved, _body, _onMutateResult, { client }) => {
-      const { queryKey } = productTranslationQuery(id, language)
       await client.cancelQueries({ queryKey, exact: true })
       client.setQueryData(queryKey, saved)
       await invalidate(client, queryKey)
@@ -166,3 +208,27 @@ export const saveProductTranslation = (id: number, language: Language) =>
     onError: (error, _body, _onMutateResult, { client }) =>
       isOutdated(error) ? invalidate(client) : undefined,
   })
+
+interface ProductTranslationInput {
+  translatedTitle?: string
+  translatedDescription?: string
+  words?: Array<WordInput>
+  seen?: Record<string, unknown>
+}
+export const saveProductTranslation = (id: number, language: Language) =>
+  saveOne<ProductTranslation, ProductTranslationInput>(
+    productPath(id, language),
+    productSchema,
+    productTranslationQuery(id, language),
+  )
+
+interface ArticleTranslationInput {
+  translatedHtml?: string
+  seen?: Record<string, unknown>
+}
+export const saveArticleTranslation = (id: number, language: Language) =>
+  saveOne<ArticleTranslation, ArticleTranslationInput>(
+    articlePath(id, language),
+    articleSchema,
+    articleTranslationQuery(id, language),
+  )

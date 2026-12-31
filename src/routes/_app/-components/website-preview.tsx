@@ -10,6 +10,7 @@ import { m } from '../../../lib/text'
 import { cn } from '../../../lib/utils'
 
 export type Device = 'computer' | 'phone'
+/** A computer is wider if there's room for it. */
 const widths: Record<Device, number> = { computer: 1280, phone: 390 }
 /** The edge of the drawn phone. */
 const RIM = 6
@@ -70,7 +71,7 @@ function Frame({
   const [room, setRoom] = useState({ width: 0, height: 0 })
   const [answer, setAnswer] = useState<'waiting' | 'late' | 'ready'>('waiting')
   const phone = device === 'phone'
-  const width = widths[device]
+  const width = phone ? widths.phone : Math.max(widths.computer, room.width)
   const rim = phone ? RIM : 0
   const scale = room.width > 0 ? Math.min(1, (room.width - 2 * rim) / width) : 1
 

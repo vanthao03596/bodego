@@ -74,6 +74,17 @@ const shapes: Record<BlockType, ReactNode> = {
       <rect x="49" y="46" width="22" height="8" rx="4" className={brand} />
     </>
   ),
+  article: (
+    <>
+      {line(28, 9, 42, strong, 5)}
+      {line(28, 19, 64)}
+      {line(28, 25, 60)}
+      <rect x="28" y="33" width="64" height="18" rx="3" className={soft} />
+      <path d="M38 48 l8 -10 l7 7 l5 -4 l9 7z" className="fill-surface" />
+      {line(28, 56, 64)}
+      {line(28, 62, 40)}
+    </>
+  ),
   promises: [10, 46, 82].map((x) => (
     <g key={x}>
       <circle cx={x + 5} cy="33" r="5" className={brand} />

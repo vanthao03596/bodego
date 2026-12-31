@@ -30,6 +30,8 @@ const block = (changes: Partial<Block>): Block => ({
   button: '',
   link: 'none',
   slug: '',
+  html: null,
+  images: [],
   shelf: null,
   ...changes,
 })
@@ -63,8 +65,10 @@ describe('The blocks of the home page', () => {
     expect(isEmpty(block({ type: 'categories', categoryIds: [3] }), shop)).toBe(true)
     expect(isEmpty(block({ type: 'collection', collectionId: 9 }), shop)).toBe(true)
     expect(isEmpty(block({ shelf }), shop)).toBe(true)
-    // Its products are still on their way.
+    expect(isEmpty(block({ type: 'article', html: '' }), shop)).toBe(true)
+    // Its products are still on their way, or its text is.
     expect(isEmpty(block({}), shop)).toBe(false)
+    expect(isEmpty(block({ type: 'article', html: null }), shop)).toBe(false)
   })
 })
 
@@ -75,6 +79,9 @@ it('shares a page with the first picture that staff chose', () => {
   expect(firstPicture([block({}), picture, block({ banners: [banner] })])).toBe('workshop')
   expect(firstPicture([block({ banners: [banner] }), picture])).toBe('hero')
   expect(firstPicture([block({})])).toBeUndefined()
+  const id = '6f1a0f9e-6b3f-4b7e-9d53-0d3b1f0f3c11'
+  const html = `<p>Xưởng</p><figure><img src="/images/${id}" alt=""/></figure>`
+  expect(firstPicture([block({ type: 'article', html }), picture])).toBe(id)
 })
 
 it('shows the page without what only a newer website has', () => {

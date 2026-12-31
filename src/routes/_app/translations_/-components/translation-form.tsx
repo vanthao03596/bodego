@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { Controller, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -14,6 +13,7 @@ import { withSeen } from '../../../../lib/crud/seen'
 import { m } from '../../../../lib/text'
 import type { Language } from '../../../../lib/text'
 import { useZodForm } from '../../../../lib/use-zod-form'
+import { Original, Outdated, Pair } from './beside'
 
 const schema = z.object({
   translatedTitle: z.string().trim().max(200),
@@ -172,36 +172,5 @@ export function TranslationForm({
         onDiscard={discard}
       />
     </form>
-  )
-}
-
-const Pair = ({ children }: { children: ReactNode }) => (
-  <div className="grid gap-4 lg:grid-cols-2">{children}</div>
-)
-
-function Original({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid min-w-0 content-start gap-1.5 text-sm">
-      <p className="text-[0.8125rem] font-medium text-muted-foreground">{label}</p>
-      {children}
-    </div>
-  )
-}
-
-/** Says that the original is another one now, for someone to look at the translation again. */
-function Outdated({
-  text,
-  disabled,
-  onKeep,
-}: {
-  text: string
-  disabled: boolean
-  onKeep: () => void
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-warning">
-      <p>{text}</p>
-      {!disabled && <Button onClick={onKeep}>{m.translations_is_still_right()}</Button>}
-    </div>
   )
 }

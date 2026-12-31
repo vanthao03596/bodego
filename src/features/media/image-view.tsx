@@ -190,7 +190,7 @@ function ImageTools({
             </Toggle>
           ))}
         </ToggleGroup>
-        <ToolbarSeparator className="max-md:hidden" />
+        <ToolbarSeparator className="@max-[30rem]:hidden" />
         <Menu>
           <ToolbarButton
             render={<MenuTrigger variant="ghost" />}
@@ -211,7 +211,7 @@ function ImageTools({
           </MenuContent>
         </Menu>
         {/* Below a tall image, the caption can be out of sight. */}
-        <ToolbarButton className="max-md:hidden" onClick={onCaption}>
+        <ToolbarButton className="@max-[30rem]:hidden" onClick={onCaption}>
           {m.caption()}
         </ToolbarButton>
         <Popover open={describing} onOpenChange={setDescribing}>
@@ -242,7 +242,7 @@ function ImageTools({
             <PopoverClose>{m.products_done()}</PopoverClose>
           </PopoverContent>
         </Popover>
-        <ToolbarSeparator className="max-md:hidden" />
+        <ToolbarSeparator className="@max-[30rem]:hidden" />
         <ToolbarButton
           aria-label={m.products_remove_image()}
 

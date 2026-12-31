@@ -15,11 +15,18 @@ export const blockTypes = [
   'products',
   'picture',
   'text',
+  'article',
   'promises',
 ] as const
 export type BlockType = (typeof blockTypes)[number]
 
 export type LinkKind = 'none' | 'all' | 'newest' | 'category' | 'collection' | 'product' | 'page'
+
+interface PreviewImage {
+  id: string
+  width: number | null
+  height: number | null
+}
 
 /** A block as the website's API gives it, without its products: the website finds those itself. */
 export interface PreviewBlock {
@@ -43,12 +50,16 @@ export interface PreviewBlock {
   look: 'grid' | 'band'
   count: number
   /** Of a picture with texts. Null until staff have chosen one. */
-  image: { id: string; width: number | null; height: number | null } | null
+  image: PreviewImage | null
   side: 'left' | 'right'
   body: string
   button: string
   link: LinkKind
   slug: string
+  /** Of an article. */
+  html: string | null
+  /** The ones in it whose size is known. */
+  images: Array<PreviewImage>
 }
 
 /** The panel sends all of this at every change. */
@@ -91,7 +102,8 @@ export type ShortcutKey = 'undo' | 'redo' | 'save'
 export function shortcutOf(event: KeyboardEvent): ShortcutKey | undefined {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return undefined
   const key = event.key.toLowerCase()
-  if (key === 's') return 'save'
+  // With Shift, it strikes out what is selected in an article.
+  if (key === 's') return event.shiftKey ? undefined : 'save'
   if (key === 'y' || (key === 'z' && event.shiftKey)) return 'redo'
   return key === 'z' ? 'undo' : undefined
 }

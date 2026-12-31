@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
-import { useId } from 'react'
+import { Suspense, lazy, useId } from 'react'
 
 import {
   CheckboxGroup,
@@ -10,6 +10,7 @@ import {
   TextField,
   TextareaField,
 } from '../../../components/form-fields'
+import { Skeleton } from '../../../components/ui'
 import { allCategoriesQuery } from '../../../features/categories/api'
 import {
   pictureSideLabels,
@@ -27,6 +28,13 @@ import { BannerSettings } from './website-banners'
 import type { SettingsProps } from './website-banners'
 import { Choice, CollectionField, LinkField } from './website-fields'
 import { WebsiteImageField } from './website-image'
+
+// As large as the rest of the editor, and most pages have no article.
+const RichTextField = lazy(() =>
+  import('../../../features/media/rich-text-field').then((file) => ({
+    default: file.RichTextField,
+  })),
+)
 
 /** Everything that can be changed about one block. */
 export function BlockSettings({
@@ -64,6 +72,8 @@ export function BlockSettings({
       )
     case 'text':
       return <WordSettings {...props} />
+    case 'article':
+      return <ArticleSettings {...props} />
     case 'promises':
       return <PromiseSettings />
   }
@@ -250,6 +260,21 @@ function WordSettings({ block, editor, problems, readOnly }: SettingsProps) {
         />
       )}
     </>
+  )
+}
+
+function ArticleSettings({ block, editor, problems, readOnly }: SettingsProps) {
+  return (
+    <Suspense fallback={<Skeleton className="h-80" />}>
+      <RichTextField
+        inPage
+        label={m.website_block_article()}
+        value={block.html}
+        onValueChange={(html) => editor.setBlock(block.id, { html }, 'html')}
+        disabled={readOnly}
+        error={problems.find(({ field }) => field === 'html')?.message}
+      />
+    </Suspense>
   )
 }
 

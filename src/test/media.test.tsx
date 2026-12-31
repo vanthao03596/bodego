@@ -230,7 +230,7 @@ describe('choosing from the library', () => {
     const shown = (n: number) => `<figure><img src="/images/${id(n)}" alt=""></figure>`
 
     await user.click(await button('Chèn ảnh'))
-    const dialog = await screen.findByRole('dialog', { name: 'Chèn ảnh vào mô tả' })
+    const dialog = await screen.findByRole('dialog', { name: 'Chèn ảnh từ thư viện' })
     await user.click(await within(dialog).findByRole('option', { name: 'Bảng size' }))
     await user.click(within(dialog).getByRole('button', { name: 'Thêm ảnh đã chọn' }))
     // The new image is selected, with its caption below it and its tools over it.

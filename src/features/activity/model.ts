@@ -76,6 +76,7 @@ const subjects = {
   'return-settings': m.noun_return_settings,
   'website-settings': m.noun_website_settings,
   'website-pages': m.noun_website_page,
+  'website-articles': m.noun_article,
   suppliers: m.noun_supplier,
   'purchase-orders': m.noun_purchase_order,
   // Only exported: they have a history of their own.
@@ -305,6 +306,8 @@ const fieldLabels: Record<string, string> = {
   button: m.website_button(),
   link: m.website_link(),
   linkTitle: m.website_leads_to(),
+  html: m.website_body(),
+  translatedHtml: m.activity_translated_article(),
   quantity: m.quantity(),
   lines: m.products(),
   charges: m.activity_costs_and_discounts(),

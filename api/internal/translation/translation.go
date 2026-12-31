@@ -8,7 +8,19 @@ import (
 
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/text"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
+
+// Other refuses the shop's own language: there's nothing to translate into it. It returns that one.
+func Other(ctx context.Context, db rest.DB, language text.Language) (shop text.Language, err error) {
+	if err := db.QueryRow(ctx, `SELECT language FROM regional_setting`).Scan(&shop); err != nil {
+		return shop, err
+	}
+	if language == shop {
+		return shop, rest.Invalid("language", msg.TranslateIntoAnotherLanguage())
+	}
+	return shop, nil
+}
 
 // Names collects where the names are, to look them all up at once. A nil one leaves everything in the shop's
 // language.
@@ -23,6 +35,9 @@ type Names struct {
 	titles      []*string
 	described   int64
 	description *string
+
+	articles []int64
+	htmls    []*string
 }
 
 type variant struct {
@@ -74,6 +89,13 @@ func (n *Names) Description(id int64, html *string) {
 	}
 }
 
+// Article is a block of the website.
+func (n *Names) Article(block int64, html *string) {
+	if n != nil {
+		n.articles, n.htmls = append(n.articles, block), append(n.htmls, html)
+	}
+}
+
 // Apply looks everything up. What has no translation stays as it is.
 func (n *Names) Apply(ctx context.Context, db rest.DB) error {
 	if n == nil {
@@ -119,5 +141,24 @@ func (n *Names) Apply(ctx context.Context, db rest.DB) error {
 	if p := own[n.described]; p.Described != "" {
 		*n.description = p.Described
 	}
-	return nil
+	return n.applyArticles(ctx, db)
+}
+
+func (n *Names) applyArticles(ctx context.Context, db rest.DB) error {
+	if len(n.articles) == 0 {
+		return nil
+	}
+	type article struct {
+		BlockID int64
+		HTML    string `db:"html"`
+	}
+	found, err := rest.Rows[article](ctx, db, `SELECT block_id, html FROM article_translation WHERE language = $1 AND block_id = ANY ($2)`, n.language, n.articles)
+	for _, a := range found {
+		for i, id := range n.articles {
+			if id == a.BlockID {
+				*n.htmls[i] = a.HTML
+			}
+		}
+	}
+	return err
 }

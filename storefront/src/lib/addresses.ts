@@ -127,6 +127,21 @@ export const publicSearch = (search: string, language = getLocale()) =>
   renameSearch(search, translateTo(language))
 
 /**
+ * A link that staff wrote, "/san-pham" or with the website's whole address, leads to the page in the reader's
+ * language. Nothing if it leads to another website, or to what isn't a page.
+ */
+export function ownPath(href: string, site: string) {
+  // While developing, the website may not know its address.
+  const own = URL.parse(site) ?? new URL('http://shop.invalid')
+  const url = URL.parse(href, own)
+  if (url?.origin !== own.origin) return undefined
+  const [, first] = split(url.pathname)[1].split('/')
+  if (first && !Object.hasOwn(vi.paths, toRoute('paths', first))) return undefined
+  const { pathname, search, hash } = rewrite.output({ url: rewrite.input({ url }) })
+  return pathname + search + hash
+}
+
+/**
  * Lets the router show `/products?sort=price` where the code says `/san-pham?sap=gia-tang`. A page
  * that is opened by the words of another language moves to the right address.
  */

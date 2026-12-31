@@ -12,8 +12,10 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/richtext"
 	"github.com/vanthao03596/bodego/api/internal/text"
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
+	"github.com/vanthao03596/bodego/api/internal/translation"
 )
 
 // Word is a name or a short text in the shop's language and another one. Products share them.
@@ -65,7 +67,7 @@ type TranslatedProduct struct {
 
 // ToTranslate counts what customers still read in the shop's language.
 type ToTranslate struct {
-	Kind  string `json:"kind" enum:"product,category,collection,option,spec,delivery,banner"`
+	Kind  string `json:"kind" enum:"product,article,category,collection,option,spec,delivery,banner"`
 	Count int64  `json:"count" doc:"Products that aren't done, or names without a translation."`
 }
 
@@ -113,17 +115,6 @@ type LanguageQuery struct {
 	Language text.Language `query:"language" required:"true"`
 }
 
-// check refuses the shop's own language, and returns that.
-func (l language) check(ctx context.Context, db rest.DB) (shop text.Language, err error) {
-	if err := db.QueryRow(ctx, `SELECT language FROM regional_setting`).Scan(&shop); err != nil {
-		return shop, err
-	}
-	if text.Language(l) == shop {
-		return shop, rest.Invalid("language", msg.TranslateIntoAnotherLanguage())
-	}
-	return shop, nil
-}
-
 // suggest fills in the words that the program knows by itself.
 func (l language) suggest(shop text.Language, list []Word) {
 	for i := range list {
@@ -135,12 +126,14 @@ func (l language) suggest(shop text.Language, list []Word) {
 
 func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 	rest.Handle(api, http.MethodGet, "/v1/translations", "Count what isn't translated", func(ctx context.Context, in *LanguageQuery) (*rest.Output[[]ToTranslate], error) {
-		if _, err := language(in.Language).check(ctx, pool); err != nil {
+		if _, err := translation.Other(ctx, pool, in.Language); err != nil {
 			return nil, err
 		}
 		return rest.Reply(rest.Rows[ToTranslate](ctx, pool, `
 			SELECT 'product' AS kind, count(*) FROM product p LEFT JOIN product_translation t ON t.product_id = p.id AND t.language = @language
 			WHERE p.status <> 'archived' AND `+productStates+` <> 'done'
+			UNION ALL SELECT 'article', count(*) FROM website_block b LEFT JOIN article_translation t ON t.block_id = b.id AND t.language = @language
+			WHERE b.type = 'article' AND (t.html IS NULL OR t.html_from <> md5(b.html))
 			UNION ALL SELECT k.kind, count(w.id) FROM unnest(ARRAY['category', 'collection', 'option', 'spec', 'delivery', 'banner']) k (kind)
 			LEFT JOIN (`+selectWords+` GROUP BY w.kind, w.name, t.text) w ON w.kind = k.kind AND w.text = '' AND NOT w.same GROUP BY k.kind`,
 			pgx.NamedArgs{"language": in.Language}))
@@ -151,7 +144,7 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 		LanguageQuery
 		Todo bool `query:"todo" doc:"Only what isn't done."`
 	}) (*rest.Output[rest.Page[TranslatedProduct]], error) {
-		if _, err := language(in.Language).check(ctx, pool); err != nil {
+		if _, err := translation.Other(ctx, pool, in.Language); err != nil {
 			return nil, err
 		}
 		return rest.Reply(rest.Find[TranslatedProduct](ctx, pool, in.ListQuery, rest.List{
@@ -170,7 +163,7 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 		Kind string `query:"kind" required:"true" enum:"category,collection,option,spec,delivery,banner"`
 		Todo bool   `query:"todo" doc:"Only what isn't translated."`
 	}) (*rest.Output[rest.Page[Word]], error) {
-		shop, err := language(in.Language).check(ctx, pool)
+		shop, err := translation.Other(ctx, pool, in.Language)
 		if err != nil {
 			return nil, err
 		}
@@ -191,7 +184,7 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 		}
 	}) (*struct{}, error) {
 		to := language(in.Body.Language)
-		if _, err := to.check(ctx, pool); err != nil {
+		if _, err := translation.Other(ctx, pool, in.Body.Language); err != nil {
 			return nil, err
 		}
 		return nil, pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
@@ -223,7 +216,7 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 	}) (*rest.Output[ProductTranslation], error) {
 		return activity.Update(ctx, pool, "products", "product", in.ID.ID, in.Body.Seen, func(tx pgx.Tx) (int64, error) {
 			clean := in.Body.TranslatedDescription
-			clean.Value = cleanHTML(clean.Value)
+			clean.Value = richtext.Clean(clean.Value)
 			for field, value := range map[string]rest.Field[string]{"title": in.Body.TranslatedTitle, "description": clean} {
 				if !value.Sent {
 					continue
@@ -245,7 +238,7 @@ func registerTranslations(api huma.API, pool *pgxpool.Pool) {
 }
 
 func (l language) product(ctx context.Context, db rest.DB, id int64) (ProductTranslation, error) {
-	shop, err := l.check(ctx, db)
+	shop, err := translation.Other(ctx, db, text.Language(l))
 	if err != nil {
 		return ProductTranslation{}, err
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/richtext"
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
@@ -137,6 +138,9 @@ func (d document[T]) saveDraft(ctx context.Context, tx pgx.Tx, id int64, next T)
 		if *id != nil {
 			images = append(images, **id)
 		}
+	}
+	for _, b := range *parts.blocks {
+		images = append(images, richtext.Images(b.HTML)...)
 	}
 	_, err = tx.Exec(ctx, `UPDATE `+d.table+` SET draft = $2, draft_at = now(), draft_by = $3, draft_image_ids = $4 WHERE id = $1`, id, next, auth.User(ctx).Name, images)
 	return err
@@ -266,6 +270,9 @@ func renew(ctx context.Context, db rest.DB, p parts) error {
 			kept = append(kept, **id)
 		}
 	}
+	for _, b := range blocks {
+		kept = append(kept, richtext.Images(b.HTML)...)
+	}
 	type image struct{ Was, Now uuid.UUID }
 	files, err := rest.Rows[image](ctx, db, `SELECT id AS was, id AS now FROM image WHERE id = ANY ($1) UNION ALL SELECT old_id, image_id FROM image_link WHERE old_id = ANY ($1)`, kept)
 	if err != nil {
@@ -279,6 +286,13 @@ func renew(ctx context.Context, db rest.DB, p parts) error {
 		if *id = nil; at >= 0 {
 			*id = &files[at].Now
 		}
+	}
+	now := map[uuid.UUID]uuid.UUID{}
+	for _, f := range files {
+		now[f.Was] = f.Now
+	}
+	for i := range blocks {
+		blocks[i].HTML = richtext.WithImages(blocks[i].HTML, now)
 	}
 	return nil
 }

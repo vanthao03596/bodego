@@ -276,7 +276,7 @@ func TestImagesInDescriptions(t *testing.T) {
 		return out[field].(string)
 	}
 
-	odd := `<img src="https://example.com/a.png" alt="x"><img src="/v1/me"><img src="/images/` + front.ID + `/../x"><img alt="y"><img src="data:image/png;base64,AA=="><a href="/images/x">z</a>`
+	odd := `<img src="https://example.com/a.png" alt="x"><img src="/v1/me"><img src="/images/` + front.ID + `/../x"><img alt="y"><img src="data:image/png;base64,AA=="><a href="//example.com/x">z</a>`
 	want := "<p>Soft</p>" + tag(front.ID) + "z"
 	if got := describe(path, "description", strings.Replace("<p>Soft</p>"+tag(front.ID)+odd, "<img ", `<img onerror="x()" style="width:1px" `, 1)); got != want {
 		t.Errorf("saved %s\nwant  %s", got, want)

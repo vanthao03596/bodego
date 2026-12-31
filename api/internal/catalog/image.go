@@ -2,12 +2,9 @@ package catalog
 
 import (
 	"context"
-	"regexp"
-	"strings"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/microcosm-cc/bluemonday"
 )
 
 // ProductImage is an image of a product. Its file is at /images/{id}, and a small
@@ -33,36 +30,6 @@ func saveImages(ctx context.Context, tx pgx.Tx, productID int64, images []Produc
 	_, err := tx.Exec(ctx, `UPDATE product_variant SET image_ids = ARRAY(SELECT x FROM unnest(image_ids) WITH ORDINALITY u (x, place)
 		WHERE x IN (SELECT image_id FROM product_image WHERE product_id = $1) ORDER BY place) WHERE product_id = $1 AND image_ids <> '{}'`, productID)
 	return err
-}
-
-var descriptionPolicy = func() *bluemonday.Policy {
-	p := bluemonday.NewPolicy()
-	p.AllowElements("p", "br", "strong", "em", "u", "s", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "hr")
-	p.AllowAttrs("href").Matching(regexp.MustCompile(`(?i)^(https?|mailto|tel):`)).OnElements("a")
-	p.AllowURLSchemes("http", "https", "mailto", "tel")
-	p.RequireNoFollowOnLinks(true)
-	// Only images of the library. Others would be gone one day, or tell another website who reads this one.
-	p.AllowRelativeURLs(true)
-	p.AllowAttrs("src").Matching(regexp.MustCompile(`^/images/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)).OnElements("img")
-	p.AllowAttrs("alt").OnElements("img")
-	// Its caption, and how it stands in the text. The stylesheets of the panel and the website know these values.
-	p.AllowElements("figure", "figcaption")
-	p.AllowAttrs("data-align").Matching(regexp.MustCompile(`^(left|right)$`)).OnElements("figure")
-	p.AllowAttrs("data-width").Matching(regexp.MustCompile(`^(25|50|75)$`)).OnElements("figure")
-	return p
-}()
-
-var imageTag = regexp.MustCompile(`<img\b[^>]*>`)
-
-// cleanHTML takes out everything but simple formatting and images of the library: this
-// text ends up on the shop's website.
-func cleanHTML(html string) string {
-	return imageTag.ReplaceAllStringFunc(descriptionPolicy.Sanitize(html), func(tag string) string {
-		if !strings.Contains(tag, ` src="/images/`) {
-			return ""
-		}
-		return tag
-	})
 }
 
 // saveDescribed remembers which images the descriptions of products show, in any language, for the library to keep them.

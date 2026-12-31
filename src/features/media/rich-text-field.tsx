@@ -1,19 +1,17 @@
 import { Selection } from '@tiptap/pm/state'
-import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
+import { EditorContent, createDocument, useEditor } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { Toggle } from '@ui-sdk/react/toggle'
-import { ToolbarButton, Toolbar as UiToolbar } from '@ui-sdk/react/toolbar'
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { Button } from '../../components/button'
-import { TextField } from '../../components/form-fields'
 import { toast } from '../../components/toaster'
 import { m } from '../../lib/text'
 import { cn } from '../../lib/utils'
 import { hasOtherImages, ImageNode, insertImages } from './image-node'
 import { Editable } from './image-view'
+import { tidy } from './pasted'
 import { MediaPicker } from './picker'
+import { RichTextToolbar } from './rich-text-toolbar'
 
 /** How many images can be inserted at once. */
 const MAX_IMAGES = 20
@@ -26,11 +24,14 @@ interface RichTextFieldProps {
   onBlur?: () => void
   disabled?: boolean
   error?: string
+  /** A part of a page in the website's editor: in a narrow column, and with changes that the page undoes. */
+  inPage?: boolean
 }
 
-/** What the API keeps of a description; it takes out anything else. */
-const extensions = [
+/** What the API keeps of a text; it takes out anything else. */
+const extensionsWith = (undo: object | false) => [
   StarterKit.configure({
+    undoRedo: undo,
     heading: { levels: [2, 3] },
     code: false,
     codeBlock: false,
@@ -42,10 +43,30 @@ const extensions = [
   }),
   ImageNode,
 ]
+const extensions = extensionsWith({})
+const extensionsInPage = extensionsWith(false)
 
 /** Without the empty paragraph that the editor keeps at the end, to go on writing below a list or an image. */
 const htmlOf = (editor: Editor) =>
   editor.isEmpty ? '' : editor.getHTML().replace(/(<p><\/p>)+$/, '')
+
+/** Changes only what differs, so that the cursor and the images stay where they are. */
+function follow(editor: Editor, value: string) {
+  const { state, schema } = editor
+  let next = createDocument(value, schema)
+  if (next.lastChild?.type.name !== 'paragraph') {
+    next = next.copy(next.content.addToEnd(schema.nodes.paragraph.create()))
+  }
+  const start = state.doc.content.findDiffStart(next.content)
+  const end = state.doc.content.findDiffEnd(next.content)
+  if (start === null || !end) return
+  // The same letter twice can count for both ends.
+  const shared = Math.max(0, start - Math.min(end.a, end.b))
+  const { tr } = state
+  tr.replace(start, end.a + shared, next.slice(start, end.b + shared))
+  if (!tr.doc.eq(next)) editor.commands.setContent(value, { emitUpdate: false })
+  else editor.view.dispatch(tr.setMeta('preventUpdate', true).setMeta('addToHistory', false))
+}
 
 /** The images among files that are dropped or pasted. Says which ones aren't. */
 function imagesIn({ files }: DataTransfer) {
@@ -63,16 +84,20 @@ export function RichTextField({
   onBlur,
   disabled = false,
   error,
+  inPage = false,
 }: RichTextFieldProps) {
   const labelId = useId()
+  const errorId = useId()
   /** The value this editor shows. The API may write the same text in another way. */
   const shown = useRef(value)
   /** The same in this editor's way. Only another text is a change: a click alone can update the editor. */
   const written = useRef('')
+  /** The last value from outside, in both ways: whoever takes back what they typed has changed nothing. */
+  const given = useRef({ value, written: '' })
   /** The library is open, to upload these files or to choose from it. */
   const [picking, setPicking] = useState<ReadonlyArray<File>>()
   const editor = useEditor({
-    extensions,
+    extensions: inPage ? extensionsInPage : extensions,
     content: value,
     editable: !disabled,
     editorProps: {
@@ -80,11 +105,15 @@ export function RichTextField({
         role: 'textbox',
         'aria-multiline': 'true',
         'aria-labelledby': labelId,
-        class: 'rich-text min-h-32 px-3 py-2 text-sm outline-none',
+        ...(error && { 'aria-invalid': 'true', 'aria-describedby': errorId }),
+        class: cn(
+          'rich-text px-3 py-2 text-sm outline-none',
+          inPage ? 'min-h-[calc(100dvh-14.5rem)] md:min-h-[calc(100dvh-11.5rem)]' : 'min-h-32',
+        ),
       },
       transformPastedHTML: (html) => {
         if (hasOtherImages(html)) toast.error(m.images_left_out())
-        return html
+        return tidy(html)
       },
       handlePaste: (_view, { clipboardData: data }) => {
         // Word and Excel add a picture of the text that was copied.
@@ -106,15 +135,16 @@ export function RichTextField({
       },
     },
     onCreate: ({ editor: current }) => {
-      written.current = htmlOf(current)
+      written.current = given.current.written = htmlOf(current)
       // Adds the empty paragraph at the end now, not in the middle of the first tap: that one would be lost.
       current.view.dispatch(current.state.tr.setMeta('addToHistory', false))
     },
     onUpdate: ({ editor: current }) => {
       const html = htmlOf(current)
       if (html === written.current) return
-      written.current = shown.current = html
-      onValueChange(html)
+      written.current = html
+      shown.current = html === given.current.written ? given.current.value : html
+      onValueChange(shown.current)
     },
     onBlur,
   })
@@ -126,31 +156,48 @@ export function RichTextField({
   useEffect(() => {
     if (value === shown.current) return
     shown.current = value
-    editor.commands.setContent(value, { emitUpdate: false })
+    follow(editor, value)
     written.current = htmlOf(editor)
+    given.current = { value, written: written.current }
   }, [editor, value])
 
+  const problem = error && (
+    <p
+      id={errorId}
+      role="alert"
+      className={cn('text-[0.8125rem] text-danger', inPage && 'px-2 py-1')}
+    >
+      {error}
+    </p>
+  )
   return (
     <div className="flex flex-col gap-1">
-      <span id={labelId} className="text-[0.8125rem] font-medium">
+      <span id={labelId} className={inPage ? 'sr-only' : 'text-[0.8125rem] font-medium'}>
         {label}
       </span>
       <div
         className={cn(
           'rounded-md border border-input bg-surface focus-within:border-ring focus-within:outline-2 focus-within:outline-ring',
           error && 'border-danger',
+          inPage && '[--image-tools:6.25rem]',
         )}
       >
-        {!disabled && <Toolbar editor={editor} label={label} onImage={() => setPicking([])} />}
+        {!disabled && (
+          <RichTextToolbar
+            editor={editor}
+            label={label}
+            inPage={inPage}
+            onImage={() => setPicking([])}
+          >
+            {/* A text that is too long would hide it below. */}
+            {inPage && problem}
+          </RichTextToolbar>
+        )}
         <Editable value={!disabled}>
-          <EditorContent editor={editor} />
+          <EditorContent editor={editor} className="@container" />
         </Editable>
       </div>
-      {error && (
-        <p role="alert" className="text-[0.8125rem] text-danger">
-          {error}
-        </p>
-      )}
+      {!inPage && problem}
       {picking && (
         <MediaPicker
           title={m.insert_images()}
@@ -161,148 +208,6 @@ export function RichTextField({
           finalFocus={() => editor.view.dom}
         />
       )}
-    </div>
-  )
-}
-
-function Toolbar({
-  editor,
-  label,
-  onImage,
-}: {
-  editor: Editor
-  label: string
-  onImage: () => void
-}) {
-  const [asking, setAsking] = useState(false)
-  const active = useEditorState({
-    editor,
-    selector: ({ editor: current }) => ({
-      bold: current.isActive('bold'),
-      italic: current.isActive('italic'),
-      heading: current.isActive('heading', { level: 2 }),
-      subheading: current.isActive('heading', { level: 3 }),
-      bullets: current.isActive('bulletList'),
-      numbers: current.isActive('orderedList'),
-      link: current.isActive('link'),
-      // A link needs text to be on.
-      canLink:
-        current.isActive('link') ||
-        (!current.state.selection.empty && !current.isActive(ImageNode.name)),
-    }),
-  })
-  const run = () => editor.chain().focus()
-  const tools = [
-    { name: m.bold(), on: active.bold, press: () => run().toggleBold().run() },
-    { name: m.italic(), on: active.italic, press: () => run().toggleItalic().run() },
-    {
-      name: m.heading(),
-      on: active.heading,
-      press: () => run().toggleHeading({ level: 2 }).run(),
-    },
-    {
-      name: m.subheading(),
-      on: active.subheading,
-      press: () => run().toggleHeading({ level: 3 }).run(),
-    },
-    { name: m.bullets(), on: active.bullets, press: () => run().toggleBulletList().run() },
-    { name: m.numbers(), on: active.numbers, press: () => run().toggleOrderedList().run() },
-  ]
-
-  return (
-    <div className="rounded-t-md border-b border-border bg-surface p-1 md:sticky md:top-0 md:z-10">
-      <UiToolbar aria-label={m.formatting_for({ label })} className="border-0 p-0">
-        {tools.map(({ name, on, press }) => (
-          <ToolButton key={name} pressed={on} onPressedChange={press}>
-            {name}
-          </ToolButton>
-        ))}
-        <ToolButton
-          pressed={active.link}
-          disabled={!active.canLink}
-          onPressedChange={() => (active.link ? run().unsetLink().run() : setAsking(true))}
-        >
-          {active.link ? m.remove_link() : m.link()}
-        </ToolButton>
-        <ToolbarButton onMouseDown={keepSelection} onClick={onImage}>
-          {m.insert_image()}
-        </ToolbarButton>
-      </UiToolbar>
-      {asking && (
-        <LinkForm
-          onCancel={() => {
-            setAsking(false)
-            run().run()
-          }}
-          onApply={(href) => {
-            setAsking(false)
-            run().setLink({ href }).run()
-          }}
-        />
-      )}
-    </div>
-  )
-}
-
-/** Pressing a button of the toolbar leaves the selection in the text. */
-const keepSelection = (event: React.MouseEvent) => event.preventDefault()
-
-const ToolButton = (props: React.ComponentProps<typeof Toggle>) => (
-  <Toggle onMouseDown={keepSelection} {...props} />
-)
-
-/** "shop.vn/sale" to "https://shop.vn/sale"; undefined if it can't be a link. */
-export function toLink(text: string) {
-  const clean = text.trim()
-  if (/^(mailto|tel):\S+$/i.test(clean)) return clean
-  const url = URL.parse(/^[a-z][a-z\d+.-]*:/i.test(clean) ? clean : `https://${clean}`)
-  return url && /^https?:$/.test(url.protocol) && url.hostname.includes('.') ? url.href : undefined
-}
-
-/** For a box the person just asked for. Outside the component, so it only runs once. */
-const focus = (input: HTMLInputElement | null) => input?.focus()
-
-function LinkForm({
-  onApply,
-  onCancel,
-}: {
-  onApply: (href: string) => void
-  onCancel: () => void
-}) {
-  const [text, setText] = useState('')
-  const [failed, setFailed] = useState(false)
-  const apply = () => {
-    const href = toLink(text)
-    if (href) onApply(href)
-    else setFailed(true)
-  }
-  return (
-    <div className="flex flex-wrap items-start gap-2 p-2">
-      <TextField
-        label={m.web_address()}
-        type="url"
-        autoComplete="off"
-        ref={focus}
-        className="min-w-48 flex-1"
-        error={failed ? m.enter_address_such_as_https() : undefined}
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value)
-          setFailed(false)
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== 'Escape') return
-          event.preventDefault() // Doesn't submit the form around it.
-          if (event.key === 'Enter') apply()
-          else onCancel()
-        }}
-      />
-      <Button className="mt-label" onClick={apply}>
-        {m.add_link()}
-      </Button>
-      <Button variant="ghost" className="mt-label" onClick={onCancel}>
-        {m.cancel()}
-      </Button>
     </div>
   )
 }

@@ -111,7 +111,7 @@ language and goes into addresses and requests, and `label` is the one to show.
 ## Home page
 
 It's a list of blocks (`website_block` in the database): banners, a collection, categories, products,
-an image with texts, texts alone and what the shop promises. `GET /v1/store/home` has all of them with
+an image with texts, texts alone, articles and what the shop promises. `GET /v1/store/home` has all of them with
 their products in one answer, and `components/home.tsx` draws each. A block with nothing to show, such
 as a collection without products on sale, is left out, and so is a kind that only a newer website has.
 
@@ -138,6 +138,10 @@ To add a kind of block:
    `translateBlocks` in `api/internal/storefront/translate.go`.
 
 If it shows images, the media library has to know as well: see `api/README.md`.
+
+An article is HTML that the API has cleaned. `lib/article.ts` adds the size of its images, and makes links
+to this website (`SHOP_URL`) lead to the page in the language of the reader. Its look is `prose-article` in
+`src/styles.css`. It's written in the panel's rich text field, the same as descriptions of products.
 
 ### Pages of the shop's own
 

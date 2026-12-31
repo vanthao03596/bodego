@@ -18,6 +18,7 @@ export const blockTypeLabels: Record<BlockType, string> = {
   promises: m.website_block_promises(),
   picture: m.website_block_picture(),
   text: m.website_block_text(),
+  article: m.website_block_article(),
 }
 export const blockTypeHints: Record<BlockType, string> = {
   banner: m.website_block_banner_hint(),
@@ -27,6 +28,7 @@ export const blockTypeHints: Record<BlockType, string> = {
   promises: m.website_block_promises_hint(),
   picture: m.website_block_picture_hint(),
   text: m.website_block_text_hint(),
+  article: m.website_block_article_hint(),
 }
 
 export const productSources = ['popular', 'newest', 'collection'] as const
@@ -131,6 +133,7 @@ const blockSchema = z.object({
   body: z.string(),
   button: z.string(),
   ...linkSchema.shape,
+  html: z.string(),
 })
 
 type Block = z.infer<typeof blockSchema>
@@ -240,6 +243,7 @@ export const MAX_PAGES = 100
 export const MAX_BLOCKS = 20
 export const MAX_BANNERS = 6
 const MAX_BODY = 1000
+const MAX_HTML = 50_000
 
 const chosenSchema = z.object({ id: z.number(), title: z.string() })
 /** A category, a collection, a product or a page that staff chose. */
@@ -267,6 +271,14 @@ const bannerFormSchema = z
   .refine(hasTarget, noTarget)
 export type BannerForm = z.input<typeof bannerFormSchema>
 
+/** The words of a formatted text on one line, also of one that was cut off. */
+function wordsIn(html: string) {
+  const text = html.replaceAll(/<[^>]*(>|$)/g, ' ')
+  const { body } = new DOMParser().parseFromString(text, 'text/html')
+  return body.textContent.replaceAll(/\s+/g, ' ').trim()
+}
+const hasImage = (html: string) => html.includes('<img ')
+
 /** The kinds of blocks whose texts are all staff's own. */
 const hasWords = (type: BlockType) => type === 'picture' || type === 'text'
 
@@ -292,6 +304,7 @@ const blockFormSchema = z
       .max(MAX_BODY, m.enter_up_to_characters({ max: counted(MAX_BODY) })),
     button: z.string().trim().max(40),
     ...linkFormSchema.shape,
+    html: z.string().max(MAX_HTML, m.website_article_too_long()),
   })
   .refine(
     ({ type, source, collection }) =>
@@ -313,6 +326,10 @@ const blockFormSchema = z
   .refine(({ type, title, body }) => !hasWords(type) || title !== '' || body !== '', {
     path: ['title'],
     error: m.website_enter_words(),
+  })
+  .refine(({ type, html }) => type !== 'article' || wordsIn(html) !== '' || hasImage(html), {
+    path: ['html'],
+    error: m.website_write_article(),
   })
   .refine(hasTarget, noTarget)
 export type BlockForm = z.input<typeof blockFormSchema>
@@ -468,6 +485,7 @@ export const newBlock = (type: BlockType): BlockForm => ({
   button: '',
   link: 'none',
   target: null,
+  html: '',
 })
 export const copyBlock = (block: BlockForm): BlockForm => ({
   ...block,
@@ -478,6 +496,7 @@ export const copyBlock = (block: BlockForm): BlockForm => ({
 /** What a new page can start with. The texts and images are still to be filled in. */
 export const pageStarts = {
   blank: { showTitle: true, blocks: [] },
+  article: { showTitle: true, blocks: ['article'] },
   about: { showTitle: true, blocks: ['picture', 'text', 'picture', 'promises'] },
   landing: { showTitle: false, blocks: ['banner', 'products', 'picture', 'promises'] },
 } as const satisfies Record<string, { showTitle: boolean; blocks: Array<BlockType> }>
@@ -545,6 +564,12 @@ export function blockSummary({ type, banners, collection, ...block }: BlockForm)
     case 'picture':
     case 'text':
       return block.title || block.body || m.website_no_words()
+    case 'article':
+      // Only its first words fit there.
+      return (
+        wordsIn(block.html.slice(0, 1000)).slice(0, 100) ||
+        (hasImage(block.html) ? m.image() : m.website_no_words())
+      )
   }
 }
 
@@ -602,5 +627,7 @@ export function toPreviewBlock(block: BlockForm): PreviewBlock {
     body,
     button: block.button.trim(),
     ...toPreviewLink(block),
+    html: block.html,
+    images: [],
   }
 }
