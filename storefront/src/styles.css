@@ -309,6 +309,48 @@
     border: 0;
     border-top: 1px solid var(--ui-border);
   }
+  /*
+   * On a phone, a table is as wide as what's in it, so that "64 – 68" stays on one line, and moves sideways when that's
+   * too much. The widest a cell asks for leaves room for the short ones beside a long text.
+   */
+  & .table-box {
+    overflow-x: auto;
+    container-type: inline-size;
+  }
+  & table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375em;
+    font-variant-numeric: tabular-nums;
+  }
+  & :is(th, td) {
+    max-width: 9rem;
+    /* The least, so that an empty row is as high as one with text. */
+    height: 2.75rem;
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--ui-border);
+    text-align: start;
+    vertical-align: top;
+    & > * + * {
+      margin-top: 0.375rem;
+    }
+  }
+  @container (width >= 40rem) {
+    & table {
+      width: 100%;
+    }
+    & :is(th, td) {
+      min-width: 4.5rem;
+      max-width: 16rem;
+    }
+  }
+  & th {
+    font-weight: 500;
+  }
+  & tr:first-child > th {
+    background: var(--ui-muted);
+  }
   & img {
     max-width: 100%;
     height: auto;

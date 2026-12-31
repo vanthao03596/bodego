@@ -67,6 +67,11 @@ export const NumbersIcon = (props: Props) => (
     <path d="M10 6h10M10 12h10M10 18h10M4 4.5h1V10M4 10h2M6 19.5H4c0-1.6 2-2 2-3.3S4.3 14.7 4 15.7" />
   </Icon>
 )
+export const TableIcon = (props: Props) => (
+  <Icon {...props}>
+    <path d="M4 5h16v14H4zM4 10h16M4 14.5h16M12 10v9" />
+  </Icon>
+)
 export const BoldIcon = (props: Props) => (
   <Icon {...props}>
     <path strokeWidth="2.25" d="M7 5h5.5a3.5 3.5 0 0 1 0 7H7zM7 12h6.5a3.5 3.5 0 0 1 0 7H7z" />

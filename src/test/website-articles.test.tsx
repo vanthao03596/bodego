@@ -48,6 +48,11 @@ const paste = async (html: string) =>
   fireEvent.paste(await text(), {
     clipboardData: { files: [], getData: (type: string) => (type === 'text/html' ? html : '') },
   })
+const putCursor = async (node: Node, offset: number) => {
+  ;(await text()).focus()
+  document.getSelection()!.collapse(node, offset)
+  fireEvent(document, new Event('selectionchange'))
+}
 const open = async () => {
   const user = userEvent.setup({ pointerEventsCheck: 0 })
   await openApp('/website/pages/1')
@@ -66,6 +71,50 @@ describe('An article in the page editor', () => {
     const [{ blocks }] = api.sent('PATCH') as [{ blocks: OwnPage['blocks'] }]
     // The title of the page is the only one of its size.
     expect(blocks[0].html).toContain('<h2>Đo &amp; chọn</h2><h3>Nhỏ</h3><p>Dùng thước')
+  })
+
+  it('has tables, with rows and columns to add and delete', async () => {
+    const user = await open()
+    await paste('<table><tr><td>S</td><td>84</td></tr></table>')
+    const cells = async () =>
+      [...(await text()).querySelectorAll('tr')].map((row) =>
+        [...row.cells].map((cell) => cell.textContent).join('|'),
+      )
+    const choose = async (name: string) => {
+      await putCursor((await text()).querySelector('tr:last-child > :last-child > p')!, 0)
+      await user.click(await button('Sửa bảng'))
+      await user.click(await screen.findByRole('menuitem', { name }))
+    }
+    await choose('Thêm hàng phía dưới')
+    expect(await cells()).toEqual(['S|84', '|'])
+    await choose('Thêm cột bên trái')
+    expect(await cells()).toEqual(['S||84', '||'])
+    await choose('Xóa cột')
+    expect(await cells()).toEqual(['S|', '|'])
+    await putCursor((await text()).querySelector('td > p')!.firstChild!, 1)
+    await user.click(await button('Sửa bảng'))
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Hàng đầu là tiêu đề' }))
+    await user.keyboard('{Escape}')
+    await user.click(await button('Đăng'))
+    await waitFor(() => expect(api.sent('PATCH')).toHaveLength(1))
+    const [{ blocks }] = api.sent('PATCH') as [{ blocks: OwnPage['blocks'] }]
+    expect(blocks[0].html).toContain(
+      '<table><tbody><tr><th><p>S</p></th><th><p></p></th></tr><tr><td><p></p></td><td><p></p></td></tr></tbody></table>',
+    )
+    await choose('Xóa bảng')
+    expect(await cells()).toEqual([])
+    expect(await button('Chèn bảng')).toBeTruthy()
+  })
+
+  it('can be written in above a table that it begins with', async () => {
+    sizes.blocks[0].html = '<table><tbody><tr><td><p>Cỡ S</p></td></tr></tbody></table>'
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    await openApp('/website/pages/1')
+    await user.click(await screen.findByText('Cỡ S'))
+    await putCursor((await text()).querySelector('td > p')!.firstChild!, 0)
+    fireEvent.keyDown(await text(), { key: 'Enter' })
+    const [first, second] = (await text()).children
+    expect([first.localName, second.className]).toEqual(['p', 'table-box'])
   })
 
   it('leaves undoing to the page, which then has nothing to save', async () => {
@@ -96,15 +145,8 @@ describe('An article in the page editor', () => {
 
   it('shows where a link leads, to change it or take it away', async () => {
     const user = await open()
-    const box = await text()
-    const link = box.querySelector('a')!
-    box.focus()
-    const range = document.createRange()
-    range.setStart(link.firstChild!, 2)
-    range.collapse(true)
-    document.getSelection()!.removeAllRanges()
-    document.getSelection()!.addRange(range)
-    fireEvent(document, new Event('selectionchange'))
+    const link = (await text()).querySelector('a')!
+    await putCursor(link.firstChild!, 2)
     await waitFor(async () =>
       expect((await button('Liên kết')).getAttribute('aria-pressed')).toBe('true'),
     )

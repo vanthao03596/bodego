@@ -38,6 +38,23 @@ func TestLinks(t *testing.T) {
 	}
 }
 
+func TestTables(t *testing.T) {
+	for text, want := range map[string]string{
+		`<table><tbody><tr><th><p>Cỡ</p></th></tr><tr><td colspan="2"><p>S</p></td></tr></tbody></table>`:                                                                                              `<table><tbody><tr><th><p>Cỡ</p></th></tr><tr><td colspan="2"><p>S</p></td></tr></tbody></table>`,
+		`<table border="1" style="width:9px"><colgroup><col width="9"></colgroup><thead><tr><th scope="col" onclick="x()">Cỡ</th></tr></thead><tr><td colspan="1" rowspan="65000">S</td></tr></table>`: `<table><tbody><tr><th>Cỡ</th></tr><tr><td>S</td></tr></tbody></table>`,
+		// Without the end of the table, or of anything.
+		`<p>A</p><table><tr><td><strong>S`:   `<p>A</p><table><tbody><tr><td><strong>S</strong></td></tr></tbody></table>`,
+		`<td>S</td></table><p>A &amp; B</p>`: `S<p>A &amp; B</p>`,
+	} {
+		if got := Clean(text); got != want {
+			t.Errorf("%s\n got %s\nwant %s", text, got, want)
+		}
+		if got := Clean(Clean(text)); got != Clean(text) {
+			t.Errorf("%s changes when it's saved again: %s", text, got)
+		}
+	}
+}
+
 func TestIsEmpty(t *testing.T) {
 	for text, want := range map[string]bool{
 		``: true, `<p></p>`: true, `<p> &nbsp;<br/></p>`: true, `<p>&lt;</p>`: false, `<h2>Vải</h2>`: false, image(one): false,

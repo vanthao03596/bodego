@@ -6,6 +6,7 @@ import type { ButtonStyleProps } from './styles'
 
 export {
   Menu,
+  MenuCheckboxItem,
   MenuContent,
   MenuContextTrigger,
   MenuGroup,

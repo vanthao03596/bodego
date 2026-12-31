@@ -19,6 +19,8 @@ import {
   SubheadingIcon,
 } from './icons'
 import { ImageNode } from './image-node'
+import { TableMenu } from './table-menu'
+import { tableIn } from './table-node'
 
 /** What can be done with the text. In a narrow column the tools are icons, in one row. */
 export function RichTextToolbar({
@@ -56,6 +58,7 @@ export function RichTextToolbar({
       numbers: current.isActive('orderedList'),
       link: current.isActive('link'),
       image: current.isActive(ImageNode.name),
+      table: tableIn(current) !== undefined,
     }),
   })
   const run = () => editor.chain().focus()
@@ -78,12 +81,14 @@ export function RichTextToolbar({
       name: m.heading(),
       icon: <HeadingIcon />,
       on: active.heading,
+      disabled: active.table,
       press: () => run().toggleHeading({ level: 2 }).run(),
     },
     {
       name: m.subheading(),
       icon: <SubheadingIcon />,
       on: active.subheading,
+      disabled: active.table,
       press: () => run().toggleHeading({ level: 3 }).run(),
     },
     {
@@ -125,7 +130,7 @@ export function RichTextToolbar({
           'border-0 p-0',
           // Fingers need larger buttons: these share one row, however narrow.
           inPage &&
-            'gap-0.5 pointer-coarse:flex pointer-coarse:flex-nowrap pointer-coarse:*:min-w-0 pointer-coarse:*:shrink',
+            'gap-0.5 pointer-coarse:flex pointer-coarse:flex-nowrap pointer-coarse:*:h-control pointer-coarse:*:min-w-0 pointer-coarse:*:flex-1 pointer-coarse:*:px-0',
         )}
       >
         {tools.map(({ name, keys, icon, on, disabled, press }) => (
@@ -147,6 +152,7 @@ export function RichTextToolbar({
         >
           {inPage ? <AddImageIcon /> : m.insert_image()}
         </ToolbarButton>
+        <TableMenu editor={editor} iconOnly={inPage} onMouseDown={keepSelection} />
       </Toolbar>
       {asking !== undefined && (
         <LinkForm

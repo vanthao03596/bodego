@@ -13,15 +13,21 @@ const letters: Record<string, string> = {
   '&gt;': '>',
 }
 
-/** Links to pages of this website lead to them in the reader's language. */
-export const withOwnLinks = (html: string, site: string) =>
-  html.replaceAll(/<a href="([^"]+)" rel="nofollow"/g, (tag, href: string) => {
-    const path = ownPath(
-      href.replaceAll(/&[#\w]+;/g, (letter) => letters[letter] ?? letter),
-      site,
-    )
-    return path === undefined ? tag : `<a href="${path.replaceAll('&', '&amp;')}"`
-  })
+/**
+ * What staff wrote, for this website. Links to its pages lead to them in the reader's language, and a table that is
+ * wider than the screen moves sideways by itself.
+ */
+export const textHtml = (html: string, site: string) =>
+  html
+    .replaceAll('<table>', '<div class="table-box"><table>')
+    .replaceAll('</table>', '</table></div>')
+    .replaceAll(/<a href="([^"]+)" rel="nofollow"/g, (tag, href: string) => {
+      const path = ownPath(
+        href.replaceAll(/&[#\w]+;/g, (letter) => letters[letter] ?? letter),
+        site,
+      )
+      return path === undefined ? tag : `<a href="${path.replaceAll('&', '&amp;')}"`
+    })
 
 /**
  * An article as its page shows it. The API has taken out everything unsafe, and always writes a tag the same way.
@@ -30,7 +36,7 @@ export const articleHtml = (
   { html, images }: Pick<Block, 'html' | 'images'>,
   { site, first }: { site: string; first: boolean },
 ) =>
-  withOwnLinks(html ?? '', site).replaceAll(
+  textHtml(html ?? '', site).replaceAll(
     /<img src="\/images\/([\da-f-]{36})"/g,
     (tag, id: string, at: number) => {
       const size = images.find((image) => image.id === id)
