@@ -223,9 +223,8 @@ const available = `CASE WHEN i.tracked AND NOT v.oversell THEN
 const colorOption = `SELECT id, name, display FROM product_option WHERE product_id = card.id AND display IN ('color', 'image')
 	ORDER BY display = 'image', position, id LIMIT 1`
 
-// cardColumns are what a Card needs of shown. Photos and colors are only looked up here, for the products that are
-// shown.
-const cardColumns = `card.id, p.handle, p.title, price, compare_at_price, ranges, photo.image_id, coalesce(photo.alt, '') AS image_alt, sold_out,
+// cardColumns are what a Card needs of shown.
+const cardColumns = `card.id, p.handle, p.title, offer.price, offer.compare_at_price, offer.ranges, photo.image_id, coalesce(photo.alt, '') AS image_alt, offer.sold_out,
 	(SELECT m.image_id FROM product_image m WHERE m.product_id = card.id AND m.image_id <> photo.image_id
 	   AND NOT EXISTS (` + colorOption + `)
 	   AND NOT EXISTS (SELECT 1 FROM product_variant v WHERE v.product_id = card.id AND m.image_id = ANY (v.image_ids))
@@ -242,8 +241,10 @@ const cardColumns = `card.id, p.handle, p.title, price, compare_at_price, ranges
 	            FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id JOIN variant_option_value y ON y.variant_id = v.id
 	            WHERE v.product_id = card.id GROUP BY y.option_value_id) s ON s.option_value_id = x.id) AS colors`
 
-// shown goes after "card", which has some of the products of cards.
-const shown = ` JOIN product p ON p.id = card.id LEFT JOIN LATERAL (SELECT image_id, alt FROM product_image WHERE product_id = card.id ORDER BY position LIMIT 1) photo ON true`
+// shown goes after "card", which has the few products of cards to show. It leaves out those that aren't on sale anymore,
+// and adds what they are and cost now.
+var shown = ` JOIN product p ON p.id = card.id AND p.status = 'active' AND on_channel(p.id, @channel) JOIN LATERAL (` + offers(`WHERE v.product_id = card.id`) + `) offer ON true
+	LEFT JOIN LATERAL (SELECT image_id, alt FROM product_image WHERE product_id = card.id ORDER BY position LIMIT 1) photo ON true`
 
 // photoOf is the first one of the product with this ID.
 func photoOf(id string) string {
@@ -302,7 +303,7 @@ func (s *service) registerProducts(api huma.API) {
 
 func (s *service) menu(ctx context.Context) (Shop, error) {
 	out := Shop{PayWithin: int64(s.PayWithin / time.Minute), Emails: s.Emails}
-	m, err := s.catalog(ctx)
+	m, err := s.market(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -427,7 +428,7 @@ func (s *service) facets(ctx context.Context, with string, args pgx.NamedArgs) (
 
 // filters gives the facets alone, in the language of the page. They stay the same whatever is chosen.
 func (s *service) filters(ctx context.Context, in Within) ([]Facet, error) {
-	m, err := s.catalog(ctx)
+	m, err := s.market(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -460,7 +461,7 @@ const chosen = `, choice AS (SELECT * FROM unnest(@names::text[], @values::text[
 
 func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	out := Listing{Items: []Card{}, Facets: []Facet{}}
-	m, err := s.catalog(ctx)
+	m, err := s.market(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -490,6 +491,7 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 		with, from = with+chosen, "hit"
 	}
 	args["limit"], args["offset"] = in.PageSize, (in.Page-1)*in.PageSize
+	// The cards choose the page, and in it the order is that of the prices and stock that customers read.
 	rows, err := rest.Rows[struct {
 		Total int
 		Card
@@ -520,9 +522,6 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 
 // handles are for search engines, the newest first.
 func (s *service) handles(ctx context.Context) ([]string, error) {
-	if _, err := s.catalog(ctx); err != nil {
-		return nil, err
-	}
 	rows, err := s.pool.Query(ctx, `SELECT p.handle FROM (`+cards+`) card JOIN product p ON p.id = card.id ORDER BY `+sorts["newest"])
 	if err != nil {
 		return nil, err
@@ -531,7 +530,7 @@ func (s *service) handles(ctx context.Context) ([]string, error) {
 }
 
 func (s *service) product(ctx context.Context, handle string) (Product, error) {
-	m, err := s.catalog(ctx)
+	m, err := s.market(ctx)
 	if err != nil {
 		return Product{}, err
 	}

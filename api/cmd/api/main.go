@@ -195,11 +195,11 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 		Workers: workers,
 		PeriodicJobs: []*river.PeriodicJob{
 			every(time.Hour, auth.CleanupArgs{}),
-			every(time.Hour, storefront.CardsArgs{}),
 			every(10*time.Minute, media.PreviewsArgs{}), // For images from before there were small ones, and those that the previous version took in during a release.
 			every(10*time.Minute, media.MoveArgs{}),     // For images from before the settings changed.
 			every(time.Minute, order.CleanupArgs{}),     // So that orders are cancelled at the time that their customers were told.
 			every(time.Minute, design.TurnArgs{}),       // For what failed, or was due while the API was down. There is a job for each time.
+			every(time.Minute, storefront.CardsArgs{}),
 			every(time.Minute, payment.CheckArgs{}),
 			every(time.Minute, payment.TransferArgs{}),
 			// One for each, so that nobody waits for a carrier that is down.

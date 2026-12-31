@@ -176,7 +176,7 @@ func (s *service) ownPages(ctx context.Context, names *translation.Names, footer
 
 // filled are the blocks of a page with their products. The names in them are still to be translated.
 func (s *service) filled(ctx context.Context, names *translation.Names, page int64) ([]Block, error) {
-	m, err := s.catalog(ctx)
+	m, err := s.market(ctx)
 	if err != nil {
 		return nil, err
 	}

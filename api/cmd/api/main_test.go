@@ -22,6 +22,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/auth/fakeidp"
 	"github.com/vanthao03596/bodego/api/internal/config"
 	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
+	"github.com/vanthao03596/bodego/api/internal/storefront"
 )
 
 // testApp is the whole API, wired as in production, with a real database and a
@@ -83,7 +84,16 @@ func (a *testApp) start(t *testing.T, change ...func(*config.Config)) {
 		t.Fatal(err)
 	}
 	a.jobs = jobs
-	srv.Config.Handler = handler
+	cards := storefront.NewCardsWorker(a.pool, cfg.Shop.WebChannel)
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Customers can wait a minute for new products in a list. Tests don't.
+		if strings.HasPrefix(r.URL.Path, "/v1/store/") {
+			if err := cards.Work(r.Context(), nil); err != nil {
+				t.Error(err)
+			}
+		}
+		handler.ServeHTTP(w, r)
+	})
 	srv.Start()
 	t.Cleanup(srv.Close)
 }
