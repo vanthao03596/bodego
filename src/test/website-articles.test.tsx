@@ -20,6 +20,7 @@ beforeEach(() => {
     description: '',
     showTitle: true,
     inFooter: true,
+    policy: '',
     visible: true,
     publishedAt: '2026-12-01T00:00:00Z',
     draft: null,

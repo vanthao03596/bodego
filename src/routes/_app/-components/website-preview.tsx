@@ -30,12 +30,14 @@ type Shown = Omit<ToPreview, 'from' | 'scale' | 'texts'>
 export function WebsitePreview({
   webUrl,
   device,
+  tabIndex,
   onMessage,
   ...shown
 }: Shown & {
   /** Empty if the shop has no website yet. */
   webUrl: string
   device: Device
+  tabIndex?: number
   onMessage: (message: FromPreview) => void
 }) {
   /** Counts up to load the page once more. */
@@ -46,6 +48,7 @@ export function WebsitePreview({
       key={tries}
       page={new URL(previewPath, webUrl)}
       device={device}
+      tabIndex={tabIndex}
       onMessage={onMessage}
       onRetry={() => setTries(tries + 1)}
       shown={shown}
@@ -56,12 +59,14 @@ export function WebsitePreview({
 function Frame({
   page,
   device,
+  tabIndex,
   onMessage,
   onRetry,
   shown,
 }: {
   page: URL
   device: Device
+  tabIndex?: number
   onMessage: (message: FromPreview) => void
   onRetry: () => void
   shown: Shown
@@ -127,6 +132,7 @@ function Frame({
           <iframe
             ref={frame}
             title={m.website_preview_frame()}
+            tabIndex={tabIndex}
             src={page.href}
             sandbox="allow-scripts allow-same-origin"
             className={cn('block origin-top-left border-0', answer !== 'ready' && 'invisible')}

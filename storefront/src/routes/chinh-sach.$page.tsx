@@ -1,22 +1,33 @@
 import { ParaglideMessage } from '@inlang/paraglide-js-react'
-import { Link, createFileRoute, notFound } from '@tanstack/react-router'
+import { Link, createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import { formatMinutes, howLong } from '../lib/format'
 import { pageHead } from '../lib/head'
 import { hasVietQR } from '../lib/payment'
 import type { PaymentMethod } from '../lib/payment'
-import { isPolicy, policyTitles } from '../lib/policies'
+import { isPolicy, ownPolicy, policies } from '../lib/policies'
 import type { Policy } from '../lib/policies'
 import { useMoney, useShop } from '../lib/use-shop'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 
-const titleOf = (page: string) => (isPolicy(page) ? policyTitles[page]() : undefined)
+const titleOf = (page: string) => (isPolicy(page) ? policies[page].title() : undefined)
 
 export const Route = createFileRoute('/chinh-sach/$page')({
-  loader: ({ params }) => {
-    if (!isPolicy(params.page)) throw notFound()
+  loader: async ({ params: { page }, parentMatchPromise }) => {
+    if (!isPolicy(page)) throw notFound()
+    const { loaderData } = await parentMatchPromise
+    const own = ownPolicy(loaderData?.shop.pages ?? [], page)
+    if (own) {
+      throw redirect({
+        to: '/trang/$handle',
+        params: { handle: own.handle },
+        statusCode: 302,
+        // Staff can hide theirs again.
+        headers: { 'cache-control': 'no-store' },
+      })
+    }
   },
   head: ({ matches, params }) =>
     pageHead(matches, { title: titleOf(params.page), path: `/chinh-sach/${params.page}` }),
@@ -25,7 +36,7 @@ export const Route = createFileRoute('/chinh-sach/$page')({
 
 /**
  * What they say comes from what the site does and from the settings. The shop still has to read them
- * and add its own rules before it opens.
+ * before it opens. If it has rules of its own, staff write a page that takes the place of one of these.
  */
 const texts: Record<Policy, () => ReactNode> = {
   'giao-hang': Delivery,

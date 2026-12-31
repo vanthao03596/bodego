@@ -120,8 +120,10 @@ function PagesPage() {
                     {page.draft && state !== 'new' && (
                       <Badge tone="blue">{m.website_has_draft()}</Badge>
                     )}
-                    {page.inFooter && state === 'visible' && (
-                      <Badge>{m.website_page_in_footer()}</Badge>
+                    {state === 'visible' && (page.policy !== '' || page.inFooter) && (
+                      <Badge>
+                        {page.policy === '' ? m.website_page_in_footer() : m.website_policy_page()}
+                      </Badge>
                     )}
                   </span>
                 )
@@ -147,7 +149,7 @@ function PagesPage() {
           ]}
         />
       )}
-      {adding && <NewPageDialog onClose={() => setAdding(false)} />}
+      {adding && <NewPageDialog webUrl={webUrl} onClose={() => setAdding(false)} />}
       {asking?.about === 'hide' && <HidePageDialog page={asking.page} onClose={close} />}
       {asking?.about === 'delete' && <DeletePageDialog page={asking.page} onClose={close} />}
     </div>

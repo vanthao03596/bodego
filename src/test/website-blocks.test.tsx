@@ -19,6 +19,7 @@ beforeEach(() => {
     description: '',
     showTitle: true,
     inFooter: true,
+    policy: '',
     visible: true,
     publishedAt: '2026-12-01T00:00:00Z',
     draft: null,
@@ -64,7 +65,7 @@ describe('Questions', () => {
   it('open one by one, and each needs an answer', async () => {
     own.blocks = [
       block(3, 'questions', {
-        title: 'Hỏi đáp',
+        title: 'Câu hỏi thường gặp',
         items: [question(8, 'Phí ship?', 'Miễn phí.'), question(9, 'Đổi hàng?', 'Trong 7 ngày.')],
       }),
     ]

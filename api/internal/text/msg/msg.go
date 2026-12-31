@@ -873,6 +873,9 @@ func PageAddressTaken() *text.Message { return text.New("page_address_taken") }
 // PageOrder: /don-hang/
 func PageOrder() *text.Message { return text.New("page_order") }
 
+// PagePolicyTaken: Trang “{title}” đang thay cho trang này. Hãy ẩn trang đó, hoặc bỏ chọn ở đó trước.
+func PagePolicyTaken(title any) *text.Message { return text.New("page_policy_taken", "title", title) }
+
 // PageTrackOrder: /tra-cuu-don?ma=
 func PageTrackOrder() *text.Message { return text.New("page_track_order") }
 

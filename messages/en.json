@@ -3908,11 +3908,194 @@
   "website_page_start": "Start with",
   "website_start_blank": "Blank page",
   "website_start_blank_hint": "Add the blocks yourself",
-  "website_start_article_hint": "Size guide, policies, news",
+  "website_start_article_hint": "An empty one, for you to write",
   "website_start_about": "About us",
-  "website_start_about_hint": "Two images with text, a text, and the promises",
-  "website_start_landing": "Landing page",
-  "website_start_landing_hint": "A banner, products, an image with text, and the promises",
+  "website_start_about_hint": "The story of the shop and who is behind it",
+  "website_start_sale": "Sale landing page",
+  "website_start_sale_hint": "A banner, a countdown, products, questions",
+  "website_start_returns": "Return policy",
+  "website_start_returns_hint": "How long, what, how to send it back, refunds",
+  "website_start_sizes": "Size guide",
+  "website_start_sizes_hint": "How to measure, and a size chart",
+  "website_start_questions": "Questions and answers",
+  "website_start_questions_hint": "About payment, delivery and returns",
+  "website_start_facts": "The texts say what your payment, delivery and return settings say. What is in [square brackets] is for you to fill in.",
+  "website_blanks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} place to fill in",
+        "countPlural=other": "{count} places to fill in"
+      }
+    }
+  ],
+  "website_fill_in": "Fill in",
+  "website_blanks_question": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} place isn’t filled in. Publish anyway?",
+        "countPlural=other": "{count} places aren’t filled in. Publish anyway?"
+      }
+    }
+  ],
+  "website_blanks_hint": "Customers would read {example} just like that.",
+  "website_publish_anyway": "Publish anyway",
+  "website_policy": "Takes the place of",
+  "website_policy_hint": "The website has these pages already, written from your settings. Choose one, and customers read yours instead: from the footer, the product pages and the checkout.",
+  "website_policy_none": "None of the website’s pages",
+  "website_policy_delivery": "Delivery",
+  "website_policy_returns": "Returns and refunds",
+  "website_policy_payment": "Payment",
+  "website_policy_privacy": "Privacy",
+  "website_policy_terms": "Terms of sale",
+  "website_policy_page": "Policy page",
+
+  "website_template_contact": "Call or email us. You’ll find both at the bottom of the page.",
+  "website_template_see_products": "See our products",
+  "website_template_story_title": "Our story",
+  "website_template_story": "[Name of the shop] opened in [year], when [why you started it].",
+  "website_template_story_now": "At first we only had [the first thing you sold]. Today you’ll find [what you sell].",
+  "website_template_belief_title": "What we stand by",
+  "website_template_belief": "[A sentence or two about what you always do, such as choosing every item yourself.]",
+  "website_template_people_title": "The people behind the shop",
+  "website_template_people": "[Name] chooses what we sell. [Name] packs your order and answers your messages.",
+  "website_template_sale_name": "Sale",
+  "website_template_sale_banner": "[Name of the sale]: up to [number]% off",
+  "website_template_sale_dates": "From [first day] to [last day], on [what is on sale].",
+  "website_template_sale_buy": "Shop the sale",
+  "website_template_sale_ends": "The sale ends in",
+  "website_template_sale_before": "Order before then to get the sale price.",
+  "website_template_sale_products": "On sale now [choose a collection for this block]",
+  "website_template_sale_questions": "About the sale",
+  "website_template_sale_until": "How long does the sale last?",
+  "website_template_sale_until_answer": "Until the end of [last day], or while stocks last.",
+  "website_template_sale_codes": "Can I use a discount code as well?",
+  "website_template_sale_codes_answer": "[Whether they can, and which codes.]",
+  "website_template_sale_returns": "Can I return something from the sale?",
+  "website_template_sale_returns_answer": [
+    {
+      "declarations": ["input days", "local daysPlural = days: plural"],
+      "selectors": ["daysPlural"],
+      "match": {
+        "daysPlural=one": "Yes, within {days} day of getting it, like everything else.",
+        "daysPlural=other": "Yes, within {days} days of getting it, like everything else."
+      }
+    }
+  ],
+  "website_template_returns_open": "[Whether they can, and within how many days.]",
+  "website_template_how_long": "When will my order arrive?",
+  "website_template_delivery_days": [
+    {
+      "declarations": [
+        "input name",
+        "input range",
+        "input most",
+        "local mostPlural = most: plural"
+      ],
+      "selectors": ["mostPlural"],
+      "match": {
+        "mostPlural=one": "{name}: {range} day.",
+        "mostPlural=other": "{name}: {range} days."
+      }
+    }
+  ],
+  "website_template_delivery_open": "[How many days delivery takes.]",
+  "website_template_delivery_fee": "How much is delivery?",
+  "website_template_fee": "{name}: {fee}.",
+  "website_template_fee_free": "{name}: free.",
+  "website_template_fee_free_from": "{name}: {fee}, free on orders from {amount}.",
+  "website_template_fee_note": "You see the fee before you order, as it can depend on where you live.",
+  "website_template_fee_open": "[What delivery costs.]",
+  "website_template_ordering": "Ordering and paying",
+  "website_template_account": "Do I need an account?",
+  "website_template_account_answer": "No. Choose what you like, enter your address and order. We have your order once the page shows its number.",
+  "website_template_paying": "How can I pay?",
+  "website_template_pay_cod": "In cash, when you get your order.",
+  "website_template_pay_transfer": "By bank transfer, after you’ve ordered.",
+  "website_template_pay_online": "By card or e-wallet, right after you’ve ordered.",
+  "website_template_pay_open": "[The ways to pay.]",
+  "website_template_find_order": "Where can I see my order?",
+  "website_template_find_order_answer": "Open Track your order. You’ll find the link at the bottom of the page.",
+  "website_template_change_order": "Can I change the address, or cancel my order?",
+  "website_template_change_order_answer": "Yes, as long as we haven’t sent it. Call or email us with your order number. You’ll find both at the bottom of the page.",
+  "website_template_delivery": "Delivery",
+  "website_template_returns": "Returns and exchanges",
+  "website_template_can_return": "Can I return something?",
+  "website_template_can_return_answer": [
+    {
+      "declarations": ["input days", "local daysPlural = days: plural"],
+      "selectors": ["daysPlural"],
+      "match": {
+        "daysPlural=one": "Yes, within {days} day of getting it.",
+        "daysPlural=other": "Yes, within {days} days of getting it."
+      }
+    }
+  ],
+  "website_template_how_return": "How do I return or exchange something?",
+  "website_template_how_return_online": "Open Track your order at the bottom of the page, find your order and choose what you want to return or exchange. Wait for our approval before you send it back.",
+  "website_template_how_return_contact": "Contact us with your order number before you send it back.",
+  "website_template_when_refund": "When do I get my money back?",
+  "website_template_when_refund_answer": "Within [number] working days, once we have the items back and have checked them.",
+  "website_template_period": "How long you have",
+  "website_template_period_days": [
+    {
+      "declarations": ["input days", "local daysPlural = days: plural"],
+      "selectors": ["daysPlural"],
+      "match": {
+        "daysPlural=one": "You can return or exchange something within {days} day of getting it.",
+        "daysPlural=other": "You can return or exchange something within {days} days of getting it."
+      }
+    }
+  ],
+  "website_template_period_open": "You can return or exchange something within [number] days of getting it.",
+  "website_template_accepted": "What you can return",
+  "website_template_accepted_new": "Items as you got them: unused, unwashed, with their tags and labels.",
+  "website_template_accepted_faulty": "Items that are faulty or not what you ordered, even if you’ve opened them.",
+  "website_template_refused": "What you can’t return",
+  "website_template_refused_open": "[What you don’t take back, such as underwear or custom orders. Delete this part if there’s nothing.]",
+  "website_template_steps": "How to return something",
+  "website_template_order_page": "Track your order",
+  "website_template_step_online": "Open {link}, find your order and choose what you want to return or exchange.",
+  "website_template_step_contact": "Send us your order number, what you want to return or exchange and why, with photos if it’s faulty.",
+  "website_template_step_wait": "Wait for our approval. We answer within [number] working days.",
+  "website_template_step_send": "Pack the items, write your order number on the parcel and send it to [address for returns].",
+  "website_template_postage": "Return postage",
+  "website_template_reason": "Reason",
+  "website_template_who_pays": "Who pays",
+  "website_template_reason_faulty": "Faulty, or the wrong item",
+  "website_template_shop_pays": "We do",
+  "website_template_reason_other": "Another size or color, or a change of mind",
+  "website_template_pays_open": "[You or the customer]",
+  "website_template_refund": "Refunds",
+  "website_template_refund_when": "We refund you within [number] working days, once we have the items back and have checked them. You get your money the way you paid.",
+  "website_template_refund_cash": "If you paid in cash on delivery, we send you a bank transfer.",
+  "website_template_help": "Any questions?",
+  "website_template_measure": "How to measure",
+  "website_template_measure_how": "Measure close to the body without pulling the tape tight, and compare with the chart below. Between two sizes, take the larger one.",
+  "website_template_chest": "Chest",
+  "website_template_chest_how": "Chest: around the fullest part, with the tape level.",
+  "website_template_waist": "Waist",
+  "website_template_waist_how": "Waist: around the narrowest part, breathing normally.",
+  "website_template_hips": "Hips",
+  "website_template_hips_how": "Hips: around the fullest part, with your feet together.",
+  "website_template_chart": "Size chart (cm)",
+  "website_template_size": "Size",
+  "website_template_between": "Still not sure?",
+  "website_template_ask_size": "Send us your height, your weight and the item you’re looking at. You’ll find our phone number and email at the bottom of the page.",
+  "website_template_wrong_size": [
+    {
+      "declarations": ["input days", "local daysPlural = days: plural"],
+      "selectors": ["daysPlural"],
+      "match": {
+        "daysPlural=one": "If it doesn’t fit, you can exchange it within {days} day of getting it.",
+        "daysPlural=other": "If it doesn’t fit, you can exchange it within {days} days of getting it."
+      }
+    }
+  ],
+
   "website_create_page": "Create page",
   "website_page_created": "Page created. Customers don’t see it until you publish it.",
   "website_copy_of": "{name} (copy)",

@@ -25,6 +25,7 @@ type Page struct {
 	Description string  `json:"description" doc:"For search engines, and where people share it."`
 	ShowTitle   bool    `json:"showTitle" doc:"Above the blocks."`
 	InFooter    bool    `json:"inFooter" doc:"The footer of every page has a link to it."`
+	Policy      string  `json:"policy" enum:",delivery,returns,payment,privacy,terms" doc:"The page of the website that this one takes the place of, also in the footer. Empty: none."`
 	Blocks      []Block `json:"blocks" nullable:"false" doc:"From top to bottom."`
 }
 
@@ -46,6 +47,7 @@ type PageRow struct {
 	Handle      string     `json:"handle"`
 	Visible     bool       `json:"visible"`
 	InFooter    bool       `json:"inFooter"`
+	Policy      string     `json:"policy"`
 	PublishedAt *time.Time `json:"publishedAt" doc:"Null: customers have never seen it."`
 	Draft       bool       `json:"draft" doc:"There are changes that customers don't see."`
 }
@@ -57,6 +59,7 @@ type PageFields struct {
 	Description rest.Field[string] `json:"description,omitzero" maxLength:"300"`
 	ShowTitle   rest.Field[bool]   `json:"showTitle,omitzero"`
 	InFooter    rest.Field[bool]   `json:"inFooter,omitzero"`
+	Policy      rest.Field[string] `json:"policy,omitzero" enum:",delivery,returns,payment,privacy,terms"`
 	Blocks      *[]SavedBlock      `json:"blocks,omitempty" maxItems:"20" doc:"All of them."`
 	Seen        rest.Seen          `json:"seen,omitempty"`
 }
@@ -65,7 +68,7 @@ var page = document[Page]{
 	table: "website_page",
 	page:  true,
 	live: func(ctx context.Context, db rest.DB, id int64) (Page, error) {
-		return rest.Row[Page](ctx, db, `SELECT title, handle, description, show_title, in_footer, `+blocksWhere("w.page_id = p.id")+` AS blocks FROM website_page p WHERE id = $1`, id)
+		return rest.Row[Page](ctx, db, `SELECT title, handle, description, show_title, in_footer, policy, `+blocksWhere("w.page_id = p.id")+` AS blocks FROM website_page p WHERE id = $1`, id)
 	},
 	store: storePage,
 	parts: func(p *Page) parts { return parts{blocks: &p.Blocks} },
@@ -77,7 +80,7 @@ func (p Page) with(in PageFields) (Page, error) {
 		name string
 		sent rest.Field[string]
 		to   *string
-	}{{"title", in.Title, &p.Title}, {"handle", in.Handle, &p.Handle}, {"description", in.Description, &p.Description}} {
+	}{{"title", in.Title, &p.Title}, {"handle", in.Handle, &p.Handle}, {"description", in.Description, &p.Description}, {"policy", in.Policy, &p.Policy}} {
 		if f.sent.Null {
 			return p, rest.Invalid(f.name, msg.CantBeEmpty())
 		}
@@ -113,8 +116,8 @@ func storePage(ctx context.Context, tx pgx.Tx, id int64, next Page) error {
 	if err := tx.QueryRow(ctx, `SELECT handle, published_at IS NOT NULL FROM website_page WHERE id = $1`, id).Scan(&before, &seen); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE website_page SET title = $2, handle = $3, description = $4, show_title = $5, in_footer = $6, visible = true WHERE id = $1`,
-		id, next.Title, next.Handle, next.Description, next.ShowTitle, next.InFooter); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE website_page SET title = $2, handle = $3, description = $4, show_title = $5, in_footer = $6, policy = $7, visible = true WHERE id = $1`,
+		id, next.Title, next.Handle, next.Description, next.ShowTitle, next.InFooter, next.Policy); err != nil {
 		return err
 	}
 	if seen && before != next.Handle {
@@ -196,8 +199,13 @@ func publishPage(ctx context.Context, tx pgx.Tx, id int64, in PageFields) error 
 		}
 	}
 	var visible bool
-	if err := tx.QueryRow(ctx, `SELECT visible FROM website_page WHERE id = $1`, id).Scan(&visible); err != nil {
+	var taken *string // The other page that is in this one's place.
+	if err := tx.QueryRow(ctx, `SELECT visible, (SELECT o.title FROM website_page o WHERE o.visible AND o.policy = $2 AND o.policy <> '' AND o.id <> $1) FROM website_page WHERE id = $1`,
+		id, next.Policy).Scan(&visible, &taken); err != nil {
 		return err
+	}
+	if taken != nil {
+		return rest.NewProblem(http.StatusConflict, "policy", msg.PagePolicyTaken(*taken))
 	}
 	before, after, err := page.publish(ctx, tx, id, next)
 	if err != nil {
@@ -240,7 +248,7 @@ func (s *service) registerPages(api huma.API) {
 	rest.Handle(api, http.MethodGet, "/v1/website-pages", "List the pages of the shop's own", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[PageRow]], error) {
 		return rest.Reply(rest.Find[PageRow](ctx, s.pool, *in, rest.List{
 			SQL: `SELECT * FROM (SELECT id, coalesce(CASE WHEN published_at IS NULL THEN nullif(draft->>'title', '') END, title) AS title,
-				coalesce(CASE WHEN published_at IS NULL THEN nullif(draft->>'handle', '') END, handle) AS handle, visible, in_footer, published_at, draft IS NOT NULL AS draft FROM website_page) p
+				coalesce(CASE WHEN published_at IS NULL THEN nullif(draft->>'handle', '') END, handle) AS handle, visible, in_footer, policy, published_at, draft IS NOT NULL AS draft FROM website_page) p
 				WHERE ` + rest.Found(`title || ' ' || handle`),
 			Sorts: map[string]string{"": rest.ByText("title"), "title": rest.ByText("title")},
 		}))

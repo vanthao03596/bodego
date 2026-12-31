@@ -4,6 +4,7 @@ import { session } from '../auth/session'
 import { ApiError } from './errors'
 import type { QueryParams } from './types'
 import { m } from '../text'
+import type { Language } from '../text'
 
 /*
  * The one place that talks to the backend. Every response is validated with a
@@ -21,6 +22,8 @@ export interface RequestOptions {
   /** Sent as JSON, except for a file (`Blob`), which goes as it is. */
   body?: unknown
   signal?: AbortSignal
+  /** For what customers are told, in a language of theirs. */
+  language?: Language
   /** Skips the 401 handling. For asking who is signed in, where 401 means nobody. */
   public?: boolean
 }
@@ -103,8 +106,9 @@ function toSearchParams(query: QueryParams = {}) {
 }
 
 async function send(method: HttpMethod, path: string, options: RequestOptions = {}) {
-  const { body, signal } = options
+  const { body, signal, language } = options
   const headers = new Headers({ Accept: 'application/json' })
+  if (language) headers.set('Accept-Language', language)
   const isFile = body instanceof Blob
   if (isFile) headers.set('Content-Type', 'application/octet-stream')
   else if (body !== undefined) headers.set('Content-Type', 'application/json')

@@ -224,6 +224,8 @@ export interface BlockEditor {
 export function useWebsiteEditor<T extends object>(
   record: Edited<T>,
   fields: ReadonlyArray<keyof T>,
+  /** What is being saved is known a moment before `onSaved`, which keeps the steps. */
+  saving: boolean,
 ) {
   const [history, send] = useReducer(step<T>, null, () => open(record, fields))
   const { now, saved, past, future } = history
@@ -231,7 +233,7 @@ export function useWebsiteEditor<T extends object>(
   // Not the one in the history: that is newer for a moment, right after it was saved.
   const [known, setKnown] = useState(record)
   // Someone else saved something. With changes of one's own, the API says so when they are saved.
-  if (record !== known && !dirty) {
+  if (record !== known && !dirty && !saving) {
     setKnown(record)
     send({ type: 'open', record })
   }

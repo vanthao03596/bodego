@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { ContentInput, OwnPage, PageDetails, PageRow } from '../features/website/model'
-import { button, fakeApi, openApp, page, problem, staff } from './app'
+import { button, choose, fakeApi, openApp, page, problem, staff } from './app'
 import { block } from './website'
 
 const about: OwnPage = {
@@ -14,6 +14,7 @@ const about: OwnPage = {
   description: '',
   showTitle: true,
   inFooter: true,
+  policy: '',
   visible: true,
   publishedAt: '2026-12-01T00:00:00Z',
   draft: null,
@@ -36,7 +37,16 @@ beforeEach(() => {
     draft: null,
     webUrl: 'https://shop.example',
   })
-  api.on['GET /v1/website-versions/0'] = () => ({ ...look, blocks: [] })
+  api.on['GET /v1/website-versions/0'] = () => ({
+    ...look,
+    blocks: [block(3, 'picture', { imageId: 'linen' })],
+  })
+  api.on['GET /v1/store/shop'] = () => ({
+    returnDays: 7,
+    returnsOnline: true,
+    deliveries: [],
+    paymentMethods: ['cod'],
+  })
   api.on['GET /v1/website-pages'] = () => page(pages.map(rowOf))
   api.on['GET /v1/website-pages/1'] = () => pages.find(({ id }) => id === 1) ?? problem(404, '')
   api.on['GET /v1/website-pages/2'] = () => pages.find(({ id }) => id === 2) ?? problem(404, '')
@@ -53,7 +63,9 @@ beforeEach(() => {
       visible: false,
       publishedAt: null,
       draft: { savedAt: '2026-12-30T07:05:00Z', savedBy: 'Grace' },
-      blocks: blocks.map(({ type }, index) => block(-1 - index, type)),
+      blocks: blocks.map(({ type, title, body, items, html }, index) =>
+        block(-1 - index, type, { title, body, items, html }),
+      ),
     }
     pages.push(one)
     return one
@@ -74,7 +86,7 @@ const type = async (name: string, value: string) =>
 const publish = async (user: ReturnType<typeof userEvent.setup>) => user.click(await button('Đăng'))
 
 describe("The shop's own pages", () => {
-  it('start with a name and ready blocks, and nobody sees them yet', async () => {
+  it('start with a template, and nobody sees them yet', async () => {
     const user = userEvent.setup()
     const { router } = await openApp('/website/pages')
     await screen.findByRole('link', { name: 'Giới thiệu' })
@@ -87,8 +99,14 @@ describe("The shop's own pages", () => {
     await user.click(within(dialog).getByRole('button', { name: 'Tạo trang' }))
     within(dialog).getByText('Nhập tên trang.')
     expect(api.sent('POST')).toEqual([])
-    await user.type(within(dialog).getByRole('textbox', { name: 'Tên trang' }), 'Ngày hội linen')
-    await user.click(within(dialog).getByRole('radio', { name: /^Landing page/ }))
+    // Each comes with a name, until someone types another one.
+    const name = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Tên trang' })
+    await user.click(within(dialog).getByRole('radio', { name: /^Chính sách đổi trả/ }))
+    expect(name.value).toBe('Chính sách đổi trả')
+    await user.clear(name)
+    await user.type(name, 'Ngày hội linen')
+    await user.click(within(dialog).getByRole('radio', { name: /^Landing page sale/ }))
+    expect(name.value).toBe('Ngày hội linen')
     await user.click(within(dialog).getByRole('button', { name: 'Tạo trang' }))
 
     await screen.findByText('Bản nháp, khách chưa thấy. Grace lưu 14:05 30/12/2026')
@@ -98,9 +116,10 @@ describe("The shop's own pages", () => {
         title: 'Ngày hội linen',
         showTitle: false,
         blocks: [
-          { id: 0, type: 'banner' },
+          { id: 0, type: 'banner', banners: [{ id: 0, imageId: 'linen' }] },
+          { id: 0, type: 'countdown' },
           { id: 0, type: 'products' },
-          { id: 0, type: 'picture' },
+          { id: 0, type: 'questions' },
           { id: 0, type: 'promises' },
         ],
       },
@@ -110,6 +129,72 @@ describe("The shop's own pages", () => {
     const row = await screen.findByRole('row', { name: /Ngày hội linen/ })
     within(row).getByText('Chưa đăng')
     expect(within(row).queryByRole('link', { name: '/trang/ngay-hoi-linen' })).toBeNull()
+  })
+
+  it('ask for what a template left open, until customers have seen it', async () => {
+    const user = userEvent.setup()
+    const open = block(1, 'text', { title: 'Từ năm [năm]', body: '[Tên] và [tên]' })
+    pages = [{ ...about, visible: false, publishedAt: null, blocks: [open] }]
+    await openApp('/website/pages/1')
+    await screen.findByText('Còn 3 chỗ cần điền')
+    await publish(user)
+    await screen.findByRole('alertdialog', { name: 'Còn 3 chỗ chưa điền. Vẫn đăng?' })
+    screen.getByText('Khách sẽ đọc nguyên văn những chỗ như [năm].')
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Điền tiếp' }),
+    )
+    const title = await box('Tiêu đề')
+    await waitFor(() => expect(document.activeElement).toBe(title))
+    expect(title.value.slice(title.selectionStart ?? 0, title.selectionEnd ?? 0)).toBe('[năm]')
+    await type('Tiêu đề', 'Từ năm 2019')
+    screen.getByText('Còn 2 chỗ cần điền')
+    expect(api.sent('PATCH')).toEqual([])
+
+    await publish(user)
+    await user.click(await button('Vẫn đăng'))
+    await screen.findByText(/^Đã đăng/)
+    expect(api.sent('PATCH')).toMatchObject([{ blocks: [{ title: 'Từ năm 2019' }] }])
+  })
+
+  it('have nothing left to save once a draft was published as it is', async () => {
+    const user = userEvent.setup()
+    const page = { ...about, blocks: [block(1, 'text', { title: 'Từ 2019' })] }
+    pages = [{ ...page, visible: false, publishedAt: null }]
+    // Publishing a draft gives new ids to its blocks.
+    api.on['PATCH /v1/website-pages/1'] = () => {
+      pages = [{ ...page, visible: true, blocks: [block(7, 'text', { title: 'Từ 2019' })] }]
+      // The editor knows the page before the saving is done, which waits for the list.
+      api.on['GET /v1/website-pages'] = () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve(pages.map(rowOf)), 50)
+        })
+      return pages[0]
+    }
+    await openApp('/website/pages/1')
+    await publish(user)
+    await screen.findByText(/^Đã đăng/)
+    screen.getByText('Khách đang thấy bản này')
+    expect(await button('Đăng')).toHaveProperty('disabled', true)
+  })
+
+  it('can take the place of what the website says about the settings', async () => {
+    const user = userEvent.setup()
+    await openApp('/website/pages/1')
+    await user.click(await screen.findByRole('tab', { name: 'Thông tin trang' }))
+    screen.getByRole('checkbox', { name: 'Thêm link ở chân trang' })
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: 'Thay cho trang có sẵn' }),
+      'Đổi trả và hoàn tiền',
+    )
+    // It's there anyway.
+    expect(screen.queryByRole('checkbox', { name: 'Thêm link ở chân trang' })).toBeNull()
+    await publish(user)
+    await screen.findByText(/^Đã đăng/)
+    expect(api.sent('PATCH')).toMatchObject([{ policy: 'returns', seen: { policy: '' } }])
+    await user.click(screen.getByRole('button', { name: 'Đổi trang: Giới thiệu' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Quản lý trang riêng' }))
+    within(await screen.findByRole('row', { name: /Giới thiệu/ })).getByText('Trang chính sách')
   })
 
   it('have an address that follows the name until customers know it', async () => {
@@ -201,6 +286,7 @@ describe("The shop's own pages", () => {
 
   it('are only shown to people who may not change them', async () => {
     api.signedIn = staff(8, 'Heidi', 'viewer')
+    pages = [{ ...about, publishedAt: null, blocks: [block(1, 'text', { title: '[Tên]' })] }]
     const { router } = await openApp('/website/pages')
     const link = await screen.findByRole('link', { name: 'Giới thiệu' })
     expect(screen.queryByRole('button', { name: 'Thêm trang' })).toBeNull()
@@ -208,6 +294,7 @@ describe("The shop's own pages", () => {
     await userEvent.click(link)
     await userEvent.click(await screen.findByRole('tab', { name: 'Thông tin trang' }))
     expect(await box('Tên trang')).toHaveProperty('disabled', true)
+    expect(screen.queryByRole('button', { name: 'Điền tiếp' })).toBeNull()
     expect(router.state.location.pathname).toBe('/website/pages/1')
   })
 })

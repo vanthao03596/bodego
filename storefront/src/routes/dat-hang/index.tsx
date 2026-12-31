@@ -13,6 +13,7 @@ import { useCart } from '../../components/cart-provider'
 import { ShopName } from '../../components/header'
 import { BackIcon } from '../../components/icons'
 import { Photo } from '../../components/photo'
+import { PolicyLink } from '../../components/policy-link'
 import { Message } from '../../components/problem-page'
 import { addressFields, addressProblem, findState } from '../../lib/address'
 import type { AddressField, Part } from '../../lib/address'
@@ -23,7 +24,6 @@ import { sameQuantities, withAsked } from '../../lib/line-changes'
 import type { Asked } from '../../lib/line-changes'
 import { hasVietQR } from '../../lib/payment'
 import type { PaymentMethod } from '../../lib/payment'
-import type { Policy } from '../../lib/policies'
 import { detailsSchema } from '../../lib/shop'
 import type { Cart, Details } from '../../lib/shop'
 import { useDates, useMoney, useShop } from '../../lib/use-shop'
@@ -430,8 +430,16 @@ function Checkout({ cart }: { cart: Cart }) {
               <ParaglideMessage
                 message={m.checkout_consent}
                 markup={{
-                  terms: ({ children }) => <PolicyLink page="dieu-kien">{children}</PolicyLink>,
-                  privacy: ({ children }) => <PolicyLink page="bao-mat">{children}</PolicyLink>,
+                  terms: ({ children }) => (
+                    <PolicyLink page="dieu-kien" target="_blank">
+                      {children}
+                    </PolicyLink>
+                  ),
+                  privacy: ({ children }) => (
+                    <PolicyLink page="bao-mat" target="_blank">
+                      {children}
+                    </PolicyLink>
+                  ),
                 }}
               />
             </p>
@@ -449,19 +457,6 @@ function Checkout({ cart }: { cart: Cart }) {
         </aside>
       </main>
     </>
-  )
-}
-
-function PolicyLink({ page, children }: { page: Policy; children?: ReactNode }) {
-  return (
-    <Link
-      to="/chinh-sach/$page"
-      params={{ page }}
-      target="_blank"
-      className="text-primary underline"
-    >
-      {children}
-    </Link>
   )
 }
 

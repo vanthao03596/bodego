@@ -29,6 +29,7 @@ type Page struct {
 type PageLink struct {
 	Handle string `json:"handle"`
 	Title  string `json:"title"`
+	Policy string `json:"policy" enum:",delivery,returns,payment,privacy,terms" doc:"The page of the website that this one takes the place of. Empty: none."`
 }
 
 // Block is a part of the home page, or of a page of the shop's own. Which of its fields count depends on its type.
@@ -166,7 +167,7 @@ func (s *service) ownPage(ctx context.Context, handle string) (out Page, err err
 
 // ownPages are the ones that customers can open.
 func (s *service) ownPages(ctx context.Context, names *translation.Names, footer bool) ([]PageLink, error) {
-	out, err := rest.Rows[PageLink](ctx, s.pool, `SELECT handle, title FROM website_page WHERE visible AND (in_footer OR NOT $1) ORDER BY id`, footer)
+	out, err := rest.Rows[PageLink](ctx, s.pool, `SELECT handle, title, policy FROM website_page WHERE visible AND (in_footer OR policy <> '' OR NOT $1) ORDER BY id`, footer)
 	for i := range out {
 		names.Word("banner", &out[i].Title)
 	}

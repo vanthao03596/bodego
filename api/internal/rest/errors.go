@@ -22,6 +22,7 @@ var taken = map[string]struct {
 	"inventory_item_sku_key":           {"variants", msg.SkuTaken()},
 	"collection_handle_key":            {"handle", msg.CollectionAddressTaken()},
 	"website_page_handle_key":          {"handle", msg.PageAddressTaken()},
+	"website_page_policy_key":          {"policy", msg.ChangedBySomeoneElse()},
 	"customer_email_ci":                {"email", msg.CustomerEmailTaken()},
 	"customer_phone_uq":                {"phone", msg.CustomerPhoneTaken()},
 	"customer_group_name_key":          {"name", msg.CustomerGroupNameTaken()},
