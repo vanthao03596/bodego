@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/richtext"
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
@@ -22,7 +23,7 @@ type Block struct {
 
 // BlockFields are the parts of a block that can be edited. Which of them count depends on its type.
 type BlockFields struct {
-	Type         string     `json:"type" enum:"banner,collection,categories,products,promises,picture,text"`
+	Type         string     `json:"type" enum:"banner,collection,categories,products,promises,picture,text,article"`
 	Visible      bool       `json:"visible"`
 	CollectionID *int64     `json:"collectionId" doc:"Of collection: null for the first one of the shop. Of products: the one that they're in, null once it's deleted."`
 	Title        string     `json:"title" maxLength:"100" doc:"Of products, empty: the website has words for it. A picture or a text has a title, a body or both."`
@@ -35,6 +36,7 @@ type BlockFields struct {
 	Button       string     `json:"button" maxLength:"40" doc:"Of picture and text. Empty: the website has a word for it."`
 	Link         string     `json:"link" enum:"none,all,newest,category,collection,product,page" doc:"Of picture and text: where the button leads. none: there is no button."`
 	LinkID       *int64     `json:"linkId" doc:"Of the category, collection, product or page. Null once that is deleted: there is no button then."`
+	HTML         string     `json:"html" maxLength:"50000" doc:"Of article. Anything but simple formatting and images of the library is taken out, so it's safe to show as is."`
 }
 
 // BlockCategory is a category that a block shows.
@@ -80,7 +82,7 @@ type SavedBanner struct {
 // blocksWhere has the blocks of a page, as JSON. where is a condition on w.page_id.
 func blocksWhere(where string) string {
 	return `(SELECT coalesce(json_agg(json_build_object('id', w.id, 'type', w.type, 'visible', w.visible, 'title', w.title, 'source', w.source, 'look', w.look, 'count', w.count,
-	   'imageId', w.image_id, 'side', w.side, 'body', w.body, 'button', w.button, 'link', w.link, 'linkId', coalesce(w.link_category_id, w.link_collection_id, w.link_product_id, w.link_page_id),
+	   'imageId', w.image_id, 'side', w.side, 'body', w.body, 'button', w.button, 'html', w.html, 'link', w.link, 'linkId', coalesce(w.link_category_id, w.link_collection_id, w.link_product_id, w.link_page_id),
 	   'linkTitle', coalesce((SELECT name FROM category WHERE id = w.link_category_id), (SELECT title FROM collection WHERE id = w.link_collection_id), (SELECT title FROM product WHERE id = w.link_product_id), (SELECT title FROM website_page WHERE id = w.link_page_id), ''),
 	   'collectionId', w.collection_id, 'collectionTitle', coalesce((SELECT title FROM collection WHERE id = w.collection_id), ''),
 	   'categories', (SELECT coalesce(json_agg(json_build_object('id', c.id, 'label', c.name) ORDER BY x.position), '[]')
@@ -100,6 +102,9 @@ func blocksOf(sent []SavedBlock) []Block {
 		b.Title, b.Body, b.Button = strings.TrimSpace(b.Title), strings.TrimSpace(b.Body), strings.TrimSpace(b.Button)
 		if !pointsAtOne(b.Link) {
 			b.LinkID = nil
+		}
+		if b.HTML = richtext.Clean(b.HTML); b.Type != "article" {
+			b.HTML = ""
 		}
 		list[i] = Block{ID: b.ID, BlockFields: b.BlockFields, Categories: []BlockCategory{}, Banners: make([]Banner, len(b.Banners))}
 		for _, id := range b.CategoryIDs {
@@ -127,18 +132,20 @@ func saveBlocks(ctx context.Context, tx pgx.Tx, page *int64, list []Block) error
 			return rest.Invalid("blocks", msg.ChooseBlockImage())
 		case (b.Type == "picture" || b.Type == "text") && b.Title == "" && b.Body == "":
 			return rest.Invalid("blocks", msg.EnterTitleOrText())
+		case b.Type == "article" && richtext.IsEmpty(b.HTML):
+			return rest.Invalid("blocks", msg.WriteArticle())
 		}
 		to, err := targetOf(b.Link, b.LinkID)
 		if err != nil {
 			return err
 		}
 		var id int64
-		const columns = `(position, visible, collection_id, title, source, look, count, image_id, side, body, button, link, link_category_id, link_collection_id, link_product_id, link_page_id, page_id, type)`
-		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $2`
-		if err := tx.QueryRow(ctx, `WITH there AS (UPDATE website_block SET `+columns+` = (`+placed+`) WHERE id = $1 AND type = $2 AND page_id IS NOT DISTINCT FROM $19 RETURNING id),
+		const columns = `(position, visible, collection_id, title, source, look, count, image_id, side, body, button, link, link_category_id, link_collection_id, link_product_id, link_page_id, html, page_id, type)`
+		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $2`
+		if err := tx.QueryRow(ctx, `WITH there AS (UPDATE website_block SET `+columns+` = (`+placed+`) WHERE id = $1 AND type = $2 AND page_id IS NOT DISTINCT FROM $20 RETURNING id),
 			  added AS (INSERT INTO website_block `+columns+` SELECT `+placed+` WHERE NOT EXISTS (SELECT 1 FROM there) RETURNING id)
 			SELECT id FROM there UNION ALL SELECT id FROM added`,
-			b.ID, b.Type, i, b.Visible, b.CollectionID, b.Title, b.Source, b.Look, b.Count, b.ImageID, b.Side, b.Body, b.Button, b.Link, to.category, to.collection, to.product, to.page, page).Scan(&id); err != nil {
+			b.ID, b.Type, i, b.Visible, b.CollectionID, b.Title, b.Source, b.Look, b.Count, b.ImageID, b.Side, b.Body, b.Button, b.Link, to.category, to.collection, to.product, to.page, b.HTML, page).Scan(&id); err != nil {
 			return err
 		}
 		kept = append(kept, id)
@@ -157,8 +164,10 @@ func saveBlocks(ctx context.Context, tx pgx.Tx, page *int64, list []Block) error
 			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `DELETE FROM website_block WHERE page_id IS NOT DISTINCT FROM $1 AND id <> ALL ($2)`, page, kept)
-	return err
+	if _, err := tx.Exec(ctx, `DELETE FROM website_block WHERE page_id IS NOT DISTINCT FROM $1 AND id <> ALL ($2)`, page, kept); err != nil {
+		return err
+	}
+	return saveArticleImages(ctx, tx, kept...)
 }
 
 // target is what a link leads to: one of them, or none.

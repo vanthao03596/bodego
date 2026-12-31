@@ -18,6 +18,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/richtext"
 	"github.com/vanthao03596/bodego/api/internal/text"
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
@@ -613,7 +614,7 @@ var formatted = regexp.MustCompile(`(?i)</?(p|br|div|span|strong|b|em|i|u|ul|ol|
 // in a file from another shop system.
 func descriptionHTML(text string) string {
 	if formatted.MatchString(text) {
-		return cleanHTML(text)
+		return richtext.Clean(text)
 	}
 	var out strings.Builder
 	for line := range strings.Lines(text) {
@@ -621,5 +622,5 @@ func descriptionHTML(text string) string {
 			out.WriteString("<p>" + html.EscapeString(line) + "</p>")
 		}
 	}
-	return cleanHTML(out.String())
+	return richtext.Clean(out.String())
 }

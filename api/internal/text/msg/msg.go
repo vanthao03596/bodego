@@ -1361,6 +1361,9 @@ func VariantTwice() *text.Message { return text.New("variant_twice") }
 // VariantsChanged: Người khác vừa sửa biến thể của sản phẩm này. Tải lại trang rồi thử lại.
 func VariantsChanged() *text.Message { return text.New("variants_changed") }
 
+// WriteArticle: Viết nội dung cho bài viết.
+func WriteArticle() *text.Message { return text.New("write_article") }
+
 // WrongImageType: Dùng ảnh JPEG, PNG, WebP hoặc GIF.
 func WrongImageType() *text.Message { return text.New("wrong_image_type") }
 

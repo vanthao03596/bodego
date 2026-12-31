@@ -42,7 +42,8 @@ type websiteBlock struct {
 	Banners                   []websiteBanner
 	Image                     *websiteImage
 	ImageID                   *string
-	Side, Body, Button        string
+	Side, Body, Button, HTML  string
+	Images                    []websiteImage
 	Link, LinkTitle, Slug     string
 	LinkID                    *int64
 	Shelf                     *struct {
@@ -69,7 +70,7 @@ func (b *browser) home(header ...string) []websiteBlock {
 	var shop struct{ Home []websiteBlock }
 	b.want(200, "GET", "/v1/store/shop", "", header...).decode(b.t, &shop)
 	for i, block := range page.Blocks {
-		block.Shelf = nil
+		block.Shelf, block.HTML, block.Images = nil, "", []websiteImage{}
 		if i >= len(shop.Home) || !reflect.DeepEqual(shop.Home[i], block) {
 			b.t.Errorf("the menu has another home page: %+v, want %+v", shop.Home, page.Blocks)
 		}
@@ -86,7 +87,7 @@ func (b *browser) saveLook(body string) (saved struct{ Blocks []websiteBlock }) 
 // block is one as the panel sends it.
 func block(id int64, kind, more string) string {
 	fields := map[string]any{"id": id, "type": kind, "visible": true, "collectionId": nil, "title": "", "source": "popular", "look": "grid", "count": 8, "categoryIds": []int64{}, "banners": []any{},
-		"imageId": nil, "side": "left", "body": "", "button": "", "link": "none", "linkId": nil}
+		"imageId": nil, "side": "left", "body": "", "html": "", "button": "", "link": "none", "linkId": nil}
 	if err := json.Unmarshal([]byte("{"+more+"}"), &fields); err != nil {
 		panic(err)
 	}

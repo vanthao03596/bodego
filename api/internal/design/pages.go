@@ -245,18 +245,18 @@ func (s *service) registerPages(api huma.API) {
 	}, auth.Everyone)
 	rest.Handle(api, http.MethodPost, "/v1/website-pages", "Add a page, as a draft", func(ctx context.Context, in *rest.Input[PageFields]) (*rest.Output[PageSettings], error) {
 		return rest.Save(ctx, s.pool, func(tx pgx.Tx) (int64, error) { return addPage(ctx, tx, in.Body) }, s.readPage)
-	}, rest.Created, edit)
+	}, rest.Created, edit, large)
 	rest.Handle(api, http.MethodGet, "/v1/website-pages/{id}", "Get a page, or the draft of it", func(ctx context.Context, in *rest.ID) (*rest.Output[PageSettings], error) {
 		return rest.Reply(s.readPage(ctx, s.pool, in.ID))
 	}, auth.Everyone)
-	rest.Handle(api, http.MethodPatch, "/v1/website-pages/{id}", "Show a page to customers, together with what is in the draft", save(publishPage), edit)
+	rest.Handle(api, http.MethodPatch, "/v1/website-pages/{id}", "Show a page to customers, together with what is in the draft", save(publishPage), edit, large)
 	rest.Handle(api, http.MethodPost, "/v1/website-pages/{id}/hide", "Hide a page from customers", func(ctx context.Context, in *rest.ID) (*rest.Output[PageSettings], error) {
 		return rest.Save(ctx, s.pool, func(tx pgx.Tx) (int64, error) { return in.ID, hidePage(ctx, tx, in.ID) }, s.readPage)
 	}, edit)
 	rest.Handle(api, http.MethodDelete, "/v1/website-pages/{id}", "Delete a page, with its older versions", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
 		return activity.DeleteRow(ctx, s.pool, "website-pages", "website_page", in.ID, s.readPage)
 	}, edit)
-	rest.Handle(api, http.MethodPatch, "/v1/website-pages/{id}/draft", "Change the draft of a page", save(savePageDraft), edit)
+	rest.Handle(api, http.MethodPatch, "/v1/website-pages/{id}/draft", "Change the draft of a page", save(savePageDraft), edit, large)
 	rest.Handle(api, http.MethodDelete, "/v1/website-pages/{id}/draft", "Throw the draft of a page away", func(ctx context.Context, in *struct {
 		rest.ID
 		Discard

@@ -28,6 +28,9 @@ func translateBlocks(names *translation.Names, list []Block) {
 		names.Word("banner", &list[i].Title)
 		names.Word("banner", &list[i].Body)
 		names.Word("banner", &list[i].Button)
+		if list[i].HTML != nil {
+			names.Article(list[i].ID, list[i].HTML)
+		}
 		for j := range list[i].Banners {
 			b := &list[i].Banners[j]
 			names.Word("banner", &b.Title)
