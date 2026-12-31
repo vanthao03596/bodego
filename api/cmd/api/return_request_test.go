@@ -91,6 +91,7 @@ func TestCustomersAskToReturn(t *testing.T) {
 	staff.want(200, "GET", "/v1/locations", "").decode(t, &locations)
 	home := locations.Items[0].ID
 	staff.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/adjustments", l.InventoryItemID), fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":1,"reason":"received"}`, uuid.New(), home))
+	visitor.says(409, "POST", cart+"/returns", "{"+ask(2, l.ID)+"}", "Chỉ còn 1 chiếc")
 	swap := "{" + ask(1, l.ID) + "}"
 	for range 2 { // The second time after the first answer got lost.
 		visitor.want(200, "POST", cart+"/returns", swap).decode(t, &seen)

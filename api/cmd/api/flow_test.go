@@ -8,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/vanthao03596/bodego/api/internal/order"
 )
@@ -340,6 +341,36 @@ func TestUnpaidOrdersAreCancelled(t *testing.T) {
 		}
 	}
 	stock(t, b, p.Variants[0].InventoryItemID, location.ID, [4]int64{7, 3, 0, 0})
+}
+
+// The job has its list of orders to cancel already when the customer of one opens the page to pay.
+func TestUnpaidOrderStaysWhileItsCustomerPays(t *testing.T) {
+	app := newTestApp(t)
+	b, p, _ := openShopIn(t, app)
+	id := place(t, b, strings.Replace(draft(p.Variants[0].ID, 1, 1, ""), `"cod"`, `"bank_transfer"`, 1)).ID
+	var link struct{ URL string }
+	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/payment-link", id), "").decode(t, &link)
+	app.exec(t, `UPDATE orders SET created_at = now() - interval '3 days'`)
+	cleanUp := func(meanwhile func(context.Context) error) {
+		t.Helper()
+		if err := order.NewCleanupWorker(app.pool, 48*time.Hour, meanwhile).Work(t.Context(), &river.Job[order.CleanupArgs]{}); err != nil {
+			t.Error(err)
+		}
+		if o := b.order(id); o.CancelledAt != nil {
+			t.Fatalf("cancelled while its customer pays: %+v", o)
+		}
+	}
+	if err := pgx.BeginFunc(t.Context(), app.pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `SELECT pg_advisory_xact_lock(hashtextextended('payment', $1))`, id)
+		cleanUp(noCatchUp) // The page is being opened.
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cleanUp(func(context.Context) error {
+		app.browser(t).want(200, "POST", strings.TrimPrefix(link.URL, app.url), "")
+		return nil
+	})
 }
 
 func TestOneUnpaidOrderDoesNotBlockTheOthers(t *testing.T) {

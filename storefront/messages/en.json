@@ -167,6 +167,7 @@
   "listing_clear_filters": "Clear filters",
   "listing_heading": "Products",
   "listing_nothing": "No products match.",
+  "listing_narrow_down": "Products left: {count}. Filter or search to see them.",
   "listing_more": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

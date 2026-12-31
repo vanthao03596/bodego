@@ -13,10 +13,10 @@ const shirt: Returnable = {
   imageId: null,
   quantity: 2,
   swaps: [
-    { variantId: 5, title: 'M', same: true, soldOut: false, difference: 0 },
-    { variantId: 6, title: 'L', same: false, soldOut: false, difference: 20_000 },
-    { variantId: 7, title: 'S', same: false, soldOut: false, difference: -10_000 },
-    { variantId: 8, title: 'XL', same: false, soldOut: true, difference: 0 },
+    { variantId: 5, title: 'M', same: true, soldOut: false, left: 9, difference: 0 },
+    { variantId: 6, title: 'L', same: false, soldOut: false, left: null, difference: 20_000 },
+    { variantId: 7, title: 'S', same: false, soldOut: false, left: 1, difference: -10_000 },
+    { variantId: 8, title: 'XL', same: false, soldOut: true, left: 0, difference: 0 },
   ],
 }
 const belt: Returnable = { ...shirt, lineId: 3, title: 'Thắt lưng', variantTitle: '' }
@@ -59,6 +59,10 @@ describe('a request to return something', () => {
     const gone = { ...choice, variantId: 8 }
     expect(problemsOf(gone, shirt).variantId).toBeDefined()
     expect(toItems([shirt], { [keyOf(shirt)]: gone })).toBeUndefined()
+    // Both of them come back, and there's one S.
+    const few = { ...choice, variantId: 7 }
+    expect(problemsOf(few, shirt).variantId).toContain('1 chiếc')
+    expect(problemsOf({ ...few, quantity: 1 }, shirt).variantId).toBeUndefined()
     // One of the two was returned in the meantime.
     const items = toItems([{ ...shirt, quantity: 1 }], { [keyOf(shirt)]: choice })
     expect(items?.[0].quantity).toBe(1)

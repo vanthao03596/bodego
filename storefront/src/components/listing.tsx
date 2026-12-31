@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectTrigger, SelectValue } from '@ui-sdk/react
 import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
-import { PAGE_SIZE, askedSearch, readChoices, writeChoices } from '../lib/listing-search'
+import { PAGE_SIZE, askedSearch, maxPages, readChoices, writeChoices } from '../lib/listing-search'
 import type { Choice, ListingSearch, Sort } from '../lib/listing-search'
 import { choiceText, valueText } from '../lib/facets'
 import type { Facet, Listing as Products, Place } from '../lib/shop'
@@ -199,7 +199,12 @@ export function Listing({ title, products, search, places, children }: ListingPr
               )}
             </div>
           )}
-          {left > 0 && (
+          {left > 0 && search.trang === maxPages && (
+            <p className="mt-4 text-center text-muted-foreground">
+              {m.listing_narrow_down({ count: left })}
+            </p>
+          )}
+          {left > 0 && search.trang !== maxPages && (
             <Link
               to="."
               search={(old) => ({ ...old, trang: (search.trang ?? 1) + 1 })}

@@ -54,6 +54,10 @@ func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 // maxWait is how much longer an order can keep its products, while nobody can say whether its money arrived.
 const maxWait = 24 * time.Hour
 
+// noOpenPage leaves an order "o" alone while someone may be paying right now, or have paid without the shop knowing.
+// The job payment_check finds out within an hour or so.
+const noOpenPage = `NOT EXISTS (SELECT 1 FROM payment_attempt a WHERE a.order_id = o.id AND a.state IN ('open', 'processing'))`
+
 // cancelUnpaid cancels orders that were to be paid before shipping and weren't. One that can't be
 // cancelled is logged and left for the next run: it isn't an error, because River would retry this
 // job for weeks, next to the new one of every minute.
@@ -68,8 +72,7 @@ func (w *CleanupWorker) cancelUnpaid(ctx context.Context) (n int, err error) {
 		       o.created_at < now() - $1::interval - $2::interval AS late
 		FROM orders o
 		WHERE o.created_at < now() - $1::interval AND `+store.AwaitsPayment+`
-		-- Someone may be paying right now, or have paid without the shop knowing. The job payment_check finds out within an hour or so.
-		AND NOT EXISTS (SELECT 1 FROM payment_attempt a WHERE a.order_id = o.id AND a.state IN ('open', 'processing'))
+		AND `+noOpenPage+`
 		ORDER BY o.id LIMIT 500`, w.cancelAfter, maxWait)
 	if err != nil {
 		return 0, err
@@ -84,10 +87,15 @@ func (w *CleanupWorker) cancelUnpaid(ctx context.Context) (n int, err error) {
 		}
 		cancelled := false
 		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-			// Looks again now that it's locked: it may have been paid or shipped meanwhile. If just that amount arrived
+			// payment.Start holds this lock while it opens a page to pay on. The next run sees the page.
+			var free bool
+			if err := tx.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock(hashtextextended('payment', $1))`, o.ID).Scan(&free); err != nil || !free {
+				return err
+			}
+			// Looks again now that it's locked: it may have been paid or shipped meanwhile, or have such a page. If just that amount arrived
 			// without the order's number, staff get a day to say what it's for.
 			tag, err := tx.Exec(ctx, `SELECT 1 FROM orders o WHERE id = $1 AND financial_status = 'pending' AND fulfillment_status IN ('unfulfilled', 'not_required')
-				AND cancelled_at IS NULL AND ($2 OR NOT EXISTS (SELECT 1 FROM bank_transfer t JOIN order_balance b ON b.balance = -t.amount
+				AND cancelled_at IS NULL AND `+noOpenPage+` AND ($2 OR NOT EXISTS (SELECT 1 FROM bank_transfer t JOIN order_balance b ON b.balance = -t.amount
 					WHERE b.order_id = o.id AND t.created_at >= o.created_at AND t.transaction_id IS NULL AND NOT t.ignored)) FOR UPDATE`, o.ID, o.Late || !o.Transfer)
 			if err != nil || tag.RowsAffected() == 0 {
 				return err

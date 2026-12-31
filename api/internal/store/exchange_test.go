@@ -14,8 +14,11 @@ type sold struct {
 func (s *Store) sell(t *testing.T, variant, quantity int64) sold {
 	t.Helper()
 	ctx, id := context.Background(), s.cart(t, "x@example.com", 1, nil, [2]int64{variant, quantity})
-	order := must[int64](t)(first(s.Checkout(ctx, id, s.quote(t, id).Quote.Total)))
-	must[int64](t)(s.MarkAsPaid(ctx, ManualPayment{OrderID: order, Key: uuid.New().String()}))
+	total := s.quote(t, id).Quote.Total
+	order := must[int64](t)(first(s.Checkout(ctx, id, total)))
+	if total > 0 {
+		must[int64](t)(s.MarkAsPaid(ctx, ManualPayment{OrderID: order, Key: uuid.New().String()}))
+	}
 	parcel := must[int64](t)(s.Fulfill(ctx, uuid.New().String(), Shipment{FulfillmentOrderID: s.fulfillmentOrderOf(t, order)}, 0))
 	return sold{order, parcel, s.lineOf(t, order)}
 }
@@ -136,6 +139,18 @@ func TestExchangePrices(t *testing.T) {
 		t.Errorf("lấy thêm món đã ngừng bán: %v", err)
 	}
 	s.checkBooks(t)
+}
+
+// Áo M được tặng, đổi lấy L đắt hơn 20.000: phần chênh vẫn chịu thuế như mọi món khác.
+func TestExchangeOfAFreeItem(t *testing.T) {
+	s, ctx := newStore(t), context.Background()
+	must[int64](t)(s.AdjustStock(ctx, uuid.New().String(), 2, 2, 1, "", 0))
+	s.exec(t, `UPDATE product_variant SET price = 170000 WHERE id = 2`)
+	s.exec(t, `UPDATE discount SET value = 10000, min_subtotal = NULL WHERE id = 2`)
+	o := s.sell(t, 1, 1)
+	if got := must[Settlement](t)(s.PreviewReturn(ctx, o.back(1, ExchangeItem{2, 1, 0}))); got.Exchanged != 22_000 {
+		t.Errorf("%+v", got)
+	}
 }
 
 func TestExchangeHoldsStock(t *testing.T) {

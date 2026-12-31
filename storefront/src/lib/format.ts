@@ -6,7 +6,7 @@ import type { Days } from './dates'
 
 /** How much less than before, in percent, rounded down so that it never promises too much. */
 export const percentOff = (price: number, before: number) =>
-  Math.floor(((before - price) / before) * 100)
+  Math.floor(((before - price) * 100) / before)
 
 /** "3–5 ngày". */
 export function howLong({ minDays, maxDays }: Days) {

@@ -122,6 +122,7 @@ function Checkout({ cart }: { cart: Cart }) {
   const router = useRouter()
   const form = useRef<HTMLFormElement>(null)
   const alert = useRef<HTMLDivElement>(null)
+  const send = useRef<HTMLButtonElement>(null)
   const address = Route.useLoaderData()
   const fields = useMemo(() => addressFields(address), [address])
   const states = fields.find((field) => field.name === 'state')?.options ?? []
@@ -273,7 +274,7 @@ function Checkout({ cart }: { cart: Cart }) {
           className="flex min-w-0 flex-col gap-8"
           onSubmit={(event) => {
             event.preventDefault()
-            void submit()
+            send.current?.click()
           }}
         >
           <h1 className="text-3xl">{m.checkout_title()}</h1>
@@ -421,11 +422,13 @@ function Checkout({ cart }: { cart: Cart }) {
                 {m.checkout_open_cart()}
               </Button>
             )}
-            <Button onClick={submit} disabled={!ready} className="w-full">
+            <Button ref={send} onClick={submit} disabled={!ready} className="w-full">
               {ready && !busy
                 ? m.checkout_order_total({ total: formatMoney(cart.total) })
                 : m.checkout_order()}
             </Button>
+            {/* Lets Enter send the form: it presses the button above, which keeps itself busy. */}
+            <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
             <p className="text-sm text-muted-foreground">
               <ParaglideMessage
                 message={m.checkout_consent}

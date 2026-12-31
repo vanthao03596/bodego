@@ -198,9 +198,10 @@ type cart struct {
 func loadCart(ctx context.Context, tx pgx.Tx, id string) (c cart, err error) {
 	var status string
 	var blocked bool
-	// Tìm khách giống hệt cách place_order tìm.
+	// Tìm khách giống hệt cách place_order tìm. Khách bị chặn thì chỉ đơn nháp báo ngay cho nhân viên: giỏ trên website
+	// vẫn phải mở được để sửa số điện thoại gõ nhầm, và place_order chặn khi đặt.
 	err = tx.QueryRow(ctx, `
-		SELECT c.status, coalesce(c.shipping_method_id, 0), k.id, coalesce(k.state = 'disabled', false)
+		SELECT c.status, coalesce(c.shipping_method_id, 0), k.id, c.draft AND coalesce(k.state = 'disabled', false)
 		FROM cart c LEFT JOIN customer k ON k.id = coalesce(c.customer_id, find_customer(c.email, c.phone))
 		WHERE c.id = $1`, id).Scan(&status, &c.shippingMethodID, &c.customerID, &blocked)
 	var pe *pgconn.PgError

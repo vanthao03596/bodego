@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -86,6 +87,10 @@ func TestStorefrontProducts(t *testing.T) {
 		}
 	}
 	visitor.want(404, "GET", "/v1/store/products?category=no-such", "")
+	staff.app.exec(t, `UPDATE product_option SET name = 'Size: 100%'`)
+	if got := list("values=" + url.QueryEscape("Size%3A 100%25:M")); got.Total != 1 {
+		t.Errorf("an option with a colon in its name: %+v", got)
+	}
 
 	var one struct {
 		Variants []struct {
@@ -455,6 +460,45 @@ func TestStorefrontCartKeepsUp(t *testing.T) {
 	// A draft that staff are writing isn't a customer's cart.
 	staff.app.exec(t, `UPDATE cart SET draft = true`)
 	visitor.want(404, "GET", path, "")
+}
+
+// Someone mistypes their phone number: it's the one of a customer who is blocked.
+func TestStorefrontCartOfABlockedCustomer(t *testing.T) {
+	staff, visitor, p := openWebsite(t)
+	var known ref
+	staff.want(201, "POST", "/v1/customers", `{"firstName":"X","phone":"0901234567"}`).decode(t, &known)
+	staff.want(200, "PATCH", fmt.Sprintf("/v1/customers/%d", known.ID), `{"state":"disabled"}`)
+	var c storeCart
+	visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, p.Variants[0].ID)).decode(t, &c)
+	path := "/v1/store/carts/" + c.ID
+	order := fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, receiver, c.Total)
+	visitor.want(200, "PUT", path+"/details", receiver)
+	visitor.want(200, "GET", path, "")
+	visitor.says(409, "POST", path+"/order", order, "nhắn shop")
+	visitor.want(200, "POST", path+"/order", strings.Replace(order, "0901 234 567", "0901 234 568", 1))
+}
+
+// Someone shares the phone number of a customer, or mistypes theirs. Staff know who it is.
+func TestCheckoutLeavesAKnownCustomerAlone(t *testing.T) {
+	staff, visitor, p := openWebsite(t)
+	var known ref
+	staff.want(201, "POST", "/v1/customers", `{"firstName":"Mai","phone":"0901234567"}`).decode(t, &known)
+	saved := func() (c struct {
+		Email     *string
+		Addresses []struct{ ID int64 }
+	}) {
+		t.Helper()
+		staff.want(200, "GET", fmt.Sprintf("/v1/customers/%d", known.ID), "").decode(t, &c)
+		return c
+	}
+	buyFor(t, visitor, p.Variants[0].ID, 1, strings.Replace(receiver, "{", `{"email":"stranger@example.com",`, 1), "cod")
+	if c := saved(); c.Email != nil || len(c.Addresses) != 0 {
+		t.Errorf("after the order of a stranger: %+v", c)
+	}
+	place(t, staff, draft(p.Variants[0].ID, 1, 1, ""))
+	if c := saved(); len(c.Addresses) != 1 {
+		t.Errorf("after an order that staff entered: %+v", c)
+	}
 }
 
 // Customers see when an unpaid transfer gets their order cancelled, and only then.

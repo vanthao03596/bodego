@@ -34,12 +34,19 @@ export function choiceOf(choices: Choices, item: Returnable, only: boolean): Cho
   return { ...choice, quantity: Math.min(choice.quantity, item.quantity) }
 }
 
-export function problemsOf({ reason, variantId }: Choice, { swaps }: Returnable): ChoiceProblems {
-  const wanted = swaps.find((swap) => swap.variantId === variantId)
-  return {
+export function problemsOf(
+  { reason, variantId, quantity }: Choice,
+  { swaps }: Returnable,
+): ChoiceProblems {
+  const problems: ChoiceProblems = {
     reason: reason === null ? m.returns_reason_missing() : undefined,
-    variantId: variantId !== 0 && (!wanted || wanted.soldOut) ? m.returns_swap_gone() : undefined,
   }
+  if (variantId === 0) return problems
+  const wanted = swaps.find((swap) => swap.variantId === variantId)
+  if (!wanted || wanted.soldOut) problems.variantId = m.returns_swap_gone()
+  else if (wanted.left !== null && quantity > wanted.left)
+    problems.variantId = m.cart_only_left({ count: wanted.left })
+  return problems
 }
 
 /** "Đổi sang L (+20.000đ)" */

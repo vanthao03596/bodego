@@ -260,7 +260,7 @@ var sorts = map[string]string{
 
 type listInput struct {
 	Within
-	Values   []string `query:"values,explode" maxItems:"50" doc:"Chosen values of options and specs, such as \"Size:M\". One of each option or spec is enough."`
+	Values   []string `query:"values,explode" maxItems:"50" doc:"Chosen values of options and specs, such as \"Size:M\". One of each option or spec is enough. In the name, a colon is %3A and a percent sign %25."`
 	Sort     string   `query:"sort" enum:"popular,newest,price,price-desc" default:"popular"`
 	Page     int      `query:"page" minimum:"1" maximum:"1000" default:"1"`
 	PageSize int      `query:"pageSize" minimum:"1" maximum:"960" default:"24"`
@@ -448,6 +448,9 @@ func (s *service) filters(ctx context.Context, in Within) ([]Facet, error) {
 	return out, names.Apply(ctx, s.pool)
 }
 
+// optionName reads the name in front of the colon in listInput.Values.
+var optionName = strings.NewReplacer("%3A", ":", "%25", "%")
+
 // chosen leaves the products that have what was chosen, as "hit": a chosen value of every spec chosen from, and one
 // variant that can be bought has one of every option. Without options, it can be sold out as in the whole list.
 const chosen = `, choice AS (SELECT * FROM unnest(@names::text[], @values::text[]) c (name, value)),
@@ -482,7 +485,7 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	options, values := []string{}, []string{}
 	for _, choice := range in.Values {
 		if name, value, ok := strings.Cut(choice, ":"); ok {
-			options, values = append(options, name), append(values, value)
+			options, values = append(options, optionName.Replace(name)), append(values, value)
 		}
 	}
 	from := "card"
