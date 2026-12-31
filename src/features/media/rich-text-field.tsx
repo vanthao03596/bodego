@@ -194,7 +194,7 @@ export function RichTextField({
           </RichTextToolbar>
         )}
         <Editable value={!disabled}>
-          <EditorContent editor={editor} />
+          <EditorContent editor={editor} className="@container" />
         </Editable>
       </div>
       {!inPage && problem}

@@ -121,7 +121,12 @@ export function RichTextToolbar({
     >
       <Toolbar
         aria-label={m.formatting_for({ label })}
-        className={cn('border-0 p-0', inPage && 'gap-0.5')}
+        className={cn(
+          'border-0 p-0',
+          // Fingers need larger buttons: these share one row, however narrow.
+          inPage &&
+            'gap-0.5 pointer-coarse:flex pointer-coarse:flex-nowrap pointer-coarse:*:min-w-0 pointer-coarse:*:shrink',
+        )}
       >
         {tools.map(({ name, keys, icon, on, disabled, press }) => (
           <Toggle
