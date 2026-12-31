@@ -143,7 +143,7 @@ To add a kind of block:
 
 If it shows images, the media library has to know as well: see `api/README.md`.
 
-An article is HTML that the API has cleaned. `lib/article.ts` adds the size of its images, and makes links
+An article is HTML that the API has cleaned. `lib/article.ts` adds the size and the copies of its images, and makes links
 to this website (`SHOP_URL`) lead to the page in the language of the reader. Its look is `prose-article` in
 `src/styles.css`. It's written in the panel's rich text field, the same as descriptions of products.
 
@@ -199,6 +199,9 @@ What stays the same with every choice:
 - Titles of pages and of their big parts are `h1` or have the class `heading`, which is in the first
   font of the pair. Everything else is in the second.
 - Photos are 4:5, so upload them like that. The home page's categories show the upper part of one.
+- Every image goes through `imageOf` in `src/lib/images.ts`, also one that isn't a `Photo`. It offers the browser the
+  copies that the API makes, and says how wide the image is on the screen (`card`, `half`, `large`), so that a phone
+  takes a file of about 30 KB for a card instead of 300. An image in a new place takes the name that fits its width best.
 - `src/assets/fabric.webp` is behind the newest products. `--band-image: none` takes it away.
 - A product or a category without a photo shows a small sign of one on the tile.
 
@@ -247,4 +250,4 @@ the drawers, which ui-sdk moves itself.
 - Put a proxy in front that limits how many requests one visitor can make, as [`deploy/`](../deploy/README.md)
   does.
 
-Not there yet: reviews that customers write themselves, smaller versions of photos.
+Not there yet: reviews that customers write themselves.

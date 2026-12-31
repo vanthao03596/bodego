@@ -178,7 +178,7 @@ function Tile({ small, ...props }: FileProps & { small: boolean }) {
       >
         <span data-picture className={cn(pictureLook, 'rounded-md')}>
           <img
-            src={`${imageUrl(image.id)}?size=preview`}
+            src={`${imageUrl(image.id)}?width=480`}
             alt=""
             decoding="async"
             draggable={false}

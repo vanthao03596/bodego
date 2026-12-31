@@ -85,7 +85,7 @@ export function ReplaceDialog({
         <div className="grid grid-cols-2 gap-3 text-sm">
           <figure className="grid content-start gap-1.5">
             <img
-              src={`${imageUrl(image.id)}?size=preview`}
+              src={`${imageUrl(image.id)}?width=480`}
               alt=""
               className={cn(look, 'border-border object-contain')}
             />

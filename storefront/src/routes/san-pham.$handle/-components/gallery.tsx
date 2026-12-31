@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { ChangingPhoto, Photo } from '../../../components/photo'
+import { ChangingPhoto, NoPhoto } from '../../../components/photo'
 import { gently } from '../../../lib/motion'
 import type { Product } from '../../../lib/shop'
 import { m } from '../../../paraglide/messages'
@@ -42,7 +42,7 @@ export function Gallery({ title, images, several, note }: GalleryProps) {
   if (images.length === 0) {
     return (
       <div className="mx-2 aspect-square rounded-md bg-tile md:mx-0">
-        <Photo id={null} alt="" />
+        <NoPhoto />
       </div>
     )
   }
@@ -67,12 +67,19 @@ export function Gallery({ title, images, several, note }: GalleryProps) {
           <li
             // By place, so that the next color fades in over this one.
             key={index}
-            className={`relative shrink-0 snap-start overflow-hidden rounded-md bg-tile ${size} ${index === 0 || (index === images.length - 1 && index % 2 === 1) ? 'md:col-span-2 md:aspect-square' : ''}`}
+            // Until the first one is there, its copy from the card that led here, which the browser still has.
+            style={
+              index === 0 && image.id
+                ? { backgroundImage: `url("/images/${image.id}?width=480")` }
+                : undefined
+            }
+            className={`relative shrink-0 snap-start overflow-hidden rounded-md bg-tile bg-cover bg-center ${size} ${index === 0 || (index === images.length - 1 && index % 2 === 1) ? 'md:col-span-2 md:aspect-square' : ''}`}
           >
             {image.id && (
               <ChangingPhoto
                 id={image.id}
                 alt={image.alt || m.product_photo({ title, number: index + 1 })}
+                size={index === 0 ? 'large' : 'half'}
                 first={index === 0}
               />
             )}
@@ -98,7 +105,7 @@ export function Gallery({ title, images, several, note }: GalleryProps) {
                 onClick={() => show(index, gently())}
                 className="relative block h-18 w-15 pressable overflow-hidden rounded-sm border-2 border-transparent bg-tile [--pressed:0.95] aria-[current=true]:border-primary"
               >
-                {image.id && <ChangingPhoto id={image.id} alt="" />}
+                {image.id && <ChangingPhoto id={image.id} alt="" size="thumb" />}
               </button>
             </li>
           ))}

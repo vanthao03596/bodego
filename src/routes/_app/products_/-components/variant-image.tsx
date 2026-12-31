@@ -141,7 +141,7 @@ export function VariantImageDialog({
               <span className="grid aspect-square w-full place-items-center overflow-hidden rounded-sm bg-muted">
                 {images.length > 0 && (
                   <img
-                    src={`${imageUrl(images[0].id)}?size=preview`}
+                    src={`${imageUrl(images[0].id)}?width=480`}
                     alt=""
                     className="size-full object-cover opacity-40"
                   />
@@ -179,7 +179,7 @@ export function VariantImageDialog({
                   className={cn(tile, 'relative')}
                 >
                   <img
-                    src={`${imageUrl(id)}?size=preview`}
+                    src={`${imageUrl(id)}?width=480`}
                     alt=""
                     className="aspect-square w-full rounded-sm object-cover"
                   />

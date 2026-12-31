@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
-	"net/http"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -53,7 +52,7 @@ type movable struct {
 	ID          uuid.UUID
 	Store       string
 	ContentType string
-	HasPreview  bool
+	Widths      []int16
 	CreatedAt   time.Time
 }
 
@@ -78,7 +77,7 @@ func (w *MoveWorker) Work(ctx context.Context, job *river.Job[MoveArgs]) error {
 		}
 	}()
 	for start := time.Now(); ; {
-		rows, err := w.files.pool.Query(ctx, `SELECT id, store, content_type, coalesce(has_preview, false) AS has_preview, created_at FROM image
+		rows, err := w.files.pool.Query(ctx, `SELECT id, store, content_type, widths, created_at FROM image
 			WHERE store = ANY ($1) AND ($2::timestamptz IS NULL OR (created_at, id) < ($2, $3)) ORDER BY created_at DESC, id DESC LIMIT 32`,
 			slices.DeleteFunc(w.files.known(), func(one string) bool { return one == w.files.store }), at.Before, at.ID)
 		if err != nil {
@@ -125,45 +124,53 @@ func (w *MoveWorker) Work(ctx context.Context, job *river.Job[MoveArgs]) error {
 	return nil
 }
 
-// move reports whether the file is in the new place now, so that the old one can go.
+// copied is a copy of an image, and its place in image_copy.
+type copied struct {
+	Width int16
+	Data  []byte
+}
+
+// move reports whether the file is in the new place now, so that the old one can go. Its copies come along.
 func (w *MoveWorker) move(ctx context.Context, one movable) (done bool, err error) {
 	f := w.files
-	var data, preview []byte
-	if one.Store == inDatabase {
-		err = f.pool.QueryRow(ctx, `SELECT data, preview FROM image WHERE id = $1 AND store = $2`, one.ID, one.Store).Scan(&data, &preview)
-	} else {
-		data, err = f.get(ctx, one.Store, one.ID.String())
-		if err == nil && one.HasPreview {
-			preview, err = f.get(ctx, one.Store, previewOf(one.ID))
-		}
+	files := []copied{{}} // The image itself, and then its copies.
+	for _, width := range one.Widths {
+		files = append(files, copied{Width: width})
 	}
-	if errors.Is(err, pgx.ErrNoRows) { // Deleted, or moved by another server.
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	if to := f.places[f.store]; to != nil {
-		if err := to.put(ctx, one.ID.String(), one.ContentType, data); err != nil {
+	for i, file := range files {
+		if _, files[i].Data, err = f.read(ctx, one.ID, file.Width); errors.Is(err, pgx.ErrNoRows) { // Deleted.
+			return false, nil
+		} else if err != nil {
 			return false, err
 		}
-		if one.HasPreview {
-			if err := to.put(ctx, previewOf(one.ID), http.DetectContentType(preview), preview); err != nil {
+	}
+	to := f.places[f.store]
+	if to != nil {
+		for _, file := range files {
+			kind := copyType
+			if file.Width == 0 {
+				kind = one.ContentType
+			}
+			if err := to.put(ctx, fileOf(one.ID, file.Width), kind, file.Data); err != nil {
 				return false, err
 			}
 		}
-		data, preview = nil, nil
+		files[0].Data = nil
 	}
 	err = pgx.BeginFunc(ctx, f.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE image SET store = $3, data = $4, preview = $5 WHERE id = $1 AND store = $2 AND coalesce(has_preview, false) = $6`,
-			one.ID, one.Store, f.store, data, preview, one.HasPreview)
+		tag, err := tx.Exec(ctx, `UPDATE image SET store = $3, data = $4 WHERE id = $1 AND store = $2 AND widths IS NOT DISTINCT FROM $5`,
+			one.ID, one.Store, f.store, files[0].Data, one.Widths)
 		if err != nil {
 			return err
 		}
 		if done = tag.RowsAffected() > 0; done {
-			return nil
+			if to == nil {
+				return keepCopies(ctx, tx, one.ID, files[1:])
+			}
+			_, err := tx.Exec(ctx, `DELETE FROM image_copy WHERE image_id = $1`, one.ID)
+			return err
 		}
-		// If its preview was made meanwhile, it's for the next round. If it was deleted, the copy goes too.
+		// If its copies were made meanwhile, it's for the next round. If it was deleted, the files here go too.
 		var there bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM image WHERE id = $1)`, one.ID).Scan(&there); err != nil || there {
 			return err
@@ -171,6 +178,16 @@ func (w *MoveWorker) move(ctx context.Context, one movable) (done bool, err erro
 		return deleteFiles(ctx, tx, river.ClientFromContext[pgx.Tx](ctx), f.store, one.ID)
 	})
 	return done && err == nil, err
+}
+
+// keepCopies puts the copies of an image in the database.
+func keepCopies(ctx context.Context, tx pgx.Tx, id uuid.UUID, copies []copied) error {
+	for _, one := range copies {
+		if _, err := tx.Exec(ctx, `INSERT INTO image_copy (image_id, width, data) VALUES ($1, $2, $3) ON CONFLICT (image_id, width) DO UPDATE SET data = excluded.data`, id, one.Width, one.Data); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeleteFilesArgs is the job that deletes the files of images that are gone from a place.
@@ -225,7 +242,11 @@ func (w *DeleteFilesWorker) Work(ctx context.Context, job *river.Job[DeleteFiles
 	group.SetLimit(filesAtOnce)
 	for _, id := range ids {
 		group.Go(func() error {
-			return errors.Join(from.remove(ctx, id.String()), from.remove(ctx, previewOf(id)))
+			err := from.remove(ctx, fileOf(id, 0))
+			for _, width := range copyWidths {
+				err = errors.Join(err, from.remove(ctx, fileOf(id, width)))
+			}
+			return err
 		})
 	}
 	return group.Wait()
@@ -238,17 +259,21 @@ func (f *Files) waiting(ctx context.Context) (waiting, stuck int, err error) {
 	return waiting, stuck, err
 }
 
-// read returns a file of an image. It may be moved between looking up where it is and reading it, so it looks twice.
-func (f *Files) read(ctx context.Context, id uuid.UUID, column, name string) (kind string, data []byte, err error) {
+// read returns the file of an image, or of its copy that is this wide. It may be moved between looking up where it is and
+// reading it, so it looks twice.
+func (f *Files) read(ctx context.Context, id uuid.UUID, width int16) (kind string, data []byte, err error) {
 	for range 2 {
 		var store string
-		// column comes from the code, never from the request.
-		if err = f.pool.QueryRow(ctx, `SELECT store, content_type, `+column+` FROM image WHERE id = $1`, id).Scan(&store, &kind, &data); err != nil || store == inDatabase {
-			return kind, data, err
+		if err = f.pool.QueryRow(ctx, `SELECT store, content_type, CASE $2::smallint WHEN 0 THEN data ELSE
+			(SELECT c.data FROM image_copy c WHERE c.image_id = i.id AND c.width = $2) END FROM image i WHERE id = $1`, id, width).Scan(&store, &kind, &data); err != nil || store == inDatabase {
+			break
 		}
-		if data, err = f.get(ctx, store, name); !errors.Is(err, fs.ErrNotExist) {
-			return kind, data, err
+		if data, err = f.get(ctx, store, fileOf(id, width)); !errors.Is(err, fs.ErrNotExist) {
+			break
 		}
+	}
+	if width != 0 {
+		kind = copyType
 	}
 	return kind, data, err
 }

@@ -253,8 +253,10 @@ func TestReplaceImage(t *testing.T) {
 		}
 	}
 	visitor.c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	if got := visitor.want(302, "GET", "/images/"+old.ID+"?size=thumb", ""); got.header.Get("Location") != "/images/"+last.ID+"?size=thumb" || strings.Contains(got.header.Get("Cache-Control"), "immutable") {
-		t.Errorf("leads to %v", got.header)
+	for _, small := range []string{"?size=thumb", "?width=480"} {
+		if got := visitor.want(302, "GET", "/images/"+old.ID+small, ""); got.header.Get("Location") != "/images/"+last.ID+small || strings.Contains(got.header.Get("Cache-Control"), "immutable") {
+			t.Errorf("leads to %v", got.header)
+		}
 	}
 	b.want(404, "POST", "/v1/images/"+old.ID+"/replace", pictureOf(t, 7, 7), "Content-Type", "image/png")
 	b.want(415, "POST", "/v1/images/"+last.ID+"/replace", "<svg/>", "Content-Type", "image/png")
@@ -383,12 +385,12 @@ func TestSmallCopies(t *testing.T) {
 	// Until the job has run, the image itself stands in. Asking for a small one
 	// makes nothing: anyone can do that.
 	visitor := b.app.browser(t)
-	for _, size := range []string{"thumb", "preview"} {
-		if full := visitor.want(200, "GET", "/images/"+good+"?size="+size, ""); full.body != picture || full.header.Get("Cache-Control") != "public, max-age=60" {
+	for _, size := range []string{"size=thumb", "width=480"} {
+		if full := visitor.want(200, "GET", "/images/"+good+"?"+size, ""); full.body != picture || full.header.Get("Cache-Control") != "public, max-age=60" {
 			t.Errorf("%s before the job: %d bytes, %v", size, len(full.body), full.header)
 		}
 	}
-	if left := count(`SELECT count(*) FROM image WHERE thumb IS NULL AND has_preview IS NULL`); left != 2 {
+	if left := count(`SELECT count(*) FROM image WHERE thumb IS NULL AND widths IS NULL`); left != 2 {
 		t.Errorf("%d images without small copies, want 2", left)
 	}
 
@@ -397,7 +399,7 @@ func TestSmallCopies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// As if it was from before there were previews.
+	// As if it was from before there were copies.
 	b.app.exec(t, `UPDATE image SET hash = NULL, size = 0, width = NULL, height = NULL`)
 	var wg sync.WaitGroup
 	for range 2 {
@@ -408,36 +410,53 @@ func TestSmallCopies(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	for size, want := range map[string]image.Point{"thumb": {120, 120}, "preview": {400, 200}} {
-		got := visitor.want(200, "GET", "/images/"+good+"?size="+size, "")
+	for _, c := range []struct {
+		size, format  string
+		width, height int
+	}{
+		{"size=thumb", "jpeg", 120, 120},
+		{"width=1", "webp", 160, 80},
+		{"width=160", "webp", 160, 80},
+		{"width=161", "webp", 480, 240}, // The next larger one.
+		{"width=800", "png", 600, 300},  // There is no larger one than the image itself.
+		{"width=-1", "png", 600, 300},
+		{"width=wide", "png", 600, 300},
+	} {
+		got := visitor.want(200, "GET", "/images/"+good+"?"+c.size, "")
 		is, format, err := image.DecodeConfig(strings.NewReader(got.body))
-		if err != nil || format != "jpeg" || is.Width != want.X || is.Height != want.Y {
-			t.Errorf("%s: %v %s %v", size, is, format, err)
+		if err != nil || format != c.format || is.Width != c.width || is.Height != c.height {
+			t.Errorf("%s: %v %s %v", c.size, is, format, err)
 		}
-		if got.header.Get("Content-Type") != "image/jpeg" || !strings.Contains(got.header.Get("Cache-Control"), "immutable") {
-			t.Errorf("%s: %v", size, got.header)
+		if got.header.Get("Content-Type") != "image/"+c.format || !strings.Contains(got.header.Get("Cache-Control"), "immutable") {
+			t.Errorf("%s: %v", c.size, got.header)
 		}
-		// The image itself stands in for what can't be read.
-		if full := visitor.want(200, "GET", "/images/"+broken+"?size="+size, ""); full.body != picture[:len(picture)/2] || full.header.Get("Content-Type") != "image/png" {
+	}
+	// The image itself stands in for what can't be read.
+	for _, size := range []string{"size=thumb", "width=480"} {
+		if full := visitor.want(200, "GET", "/images/"+broken+"?"+size, ""); full.body != picture[:len(picture)/2] || full.header.Get("Content-Type") != "image/png" || full.header.Get("Cache-Control") != "public, max-age=86400" {
 			t.Errorf("%s of a broken image: %d bytes, %v", size, len(full.body), full.header)
 		}
 	}
 	if full := visitor.want(200, "GET", "/images/"+good, ""); full.body != picture {
 		t.Error("the image changed")
 	}
-	if left := count(`SELECT count(*) FROM image WHERE has_preview IS NULL`); left != 0 {
+	if left := count(`SELECT count(*) FROM image WHERE widths IS NULL`); left != 0 {
 		t.Errorf("%d images are tried again", left)
 	}
 	if again := b.addImage("", 0, picture); !again.Existing || again.Size != len(picture) || again.Width != 600 {
 		t.Errorf("what the job found out: %+v", again)
 	}
 	visitor.want(404, "GET", "/images/6f1a0f9e-6b3f-4b7e-9d53-0d3b1f0f3c11?size=thumb", "")
-	visitor.want(404, "GET", "/images/nope?size=preview", "")
+	visitor.want(404, "GET", "/images/nope?width=480", "")
 
 	// The real queue does it too, shortly after the upload.
 	b.app.startJobs(t)
 	b.upload(photo(t, 600, 300, 2))
-	until(t, "the small copies", func() bool { return count(`SELECT count(*) FROM image WHERE length(preview) > 0`) == 2 })
+	until(t, "the small copies", func() bool { return count(`SELECT count(*) FROM image_copy`) == 4 })
+	b.want(200, "POST", "/v1/images/delete", fmt.Sprintf(`{"ids":%s}`, idList(good)))
+	if left := count(`SELECT count(*) FROM image_copy`); left != 2 {
+		t.Errorf("%d copies are left, want those of the other image", left)
+	}
 }
 
 func TestImagesMoveBetweenPlaces(t *testing.T) {
@@ -479,13 +498,14 @@ func TestImagesMoveBetweenPlaces(t *testing.T) {
 			break
 		}
 		until(t, "moving to "+store, func() bool {
-			done := get[bool](t, app, `SELECT count(*) = 3 AND bool_and(store = $1 AND has_preview) FROM image`, store)
+			done := get[bool](t, app, `SELECT count(*) = 3 AND bool_and(store = $1 AND widths = '{160,480}') FROM image`, store) &&
+				get[int](t, app, `SELECT count(*) FROM image_copy`) == map[bool]int{true: 6}[store == "database"]
 			files, objects := 0, 0
 			if store == "local" {
-				files = 6
+				files = 9
 			}
 			if store == "s3" {
-				objects = 6
+				objects = 9
 			}
 			return done && onDisk() == files && len(bucket.Files()) == objects
 		})
@@ -494,11 +514,12 @@ func TestImagesMoveBetweenPlaces(t *testing.T) {
 			if got := visitor.want(200, "GET", "/images/"+id, ""); got.body != picture || got.header.Get("Content-Type") != "image/png" {
 				t.Errorf("%s: %d bytes of %d, %v", store, len(got.body), len(picture), got.header)
 			}
-			if got := visitor.want(200, "GET", "/images/"+id+"?size=preview", ""); got.header.Get("Content-Type") != "image/jpeg" {
-				t.Errorf("%s: preview %v", store, got.header)
+			got := visitor.want(200, "GET", "/images/"+id+"?width=480", "")
+			if is, format, _ := image.DecodeConfig(strings.NewReader(got.body)); got.header.Get("Content-Type") != "image/webp" || format != "webp" || is.Width != 480 {
+				t.Errorf("%s: a copy of %d pixels, %v", store, is.Width, got.header)
 			}
-			if store == "s3" && (bucket.Kind(id) != "image/png" || bucket.Kind(id+"-preview") != "image/jpeg") {
-				t.Errorf("the bucket has %s, %s", bucket.Kind(id), bucket.Kind(id+"-preview"))
+			if store == "s3" && (bucket.Kind(id) != "image/png" || bucket.Kind(id+"-480") != "image/webp") {
+				t.Errorf("the bucket has %s, %s", bucket.Kind(id), bucket.Kind(id+"-480"))
 			}
 		}
 		staff.says(200, "GET", "/v1/image-storage", "", fmt.Sprintf(`"store":%q`, store))
@@ -512,7 +533,7 @@ func TestDeletedWhileItsSmallCopyIsMade(t *testing.T) {
 	bucket := s3test.New(t)
 	arrives, letIn, stored := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "-preview") {
+		if r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "-480") {
 			close(arrives)
 			<-letIn
 			defer close(stored)

@@ -269,7 +269,7 @@ function Values({
           >
             {photo ? (
               <span className="aspect-4/5 w-full">
-                <Photo id={photo} alt="" />
+                <Photo id={photo} alt="" size="thumb" />
               </span>
             ) : (
               label

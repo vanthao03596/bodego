@@ -123,7 +123,7 @@ function ComparePage() {
                     aria-label={title}
                     className="block aspect-4/5 max-h-72 w-full overflow-hidden rounded-md bg-tile"
                   >
-                    <Photo id={images.at(0)?.id ?? null} alt="" first />
+                    <Photo id={images.at(0)?.id ?? null} alt="" size="card" first />
                   </Link>
                   <button
                     type="button"

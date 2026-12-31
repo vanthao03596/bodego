@@ -136,7 +136,7 @@ function Categories({ places }: { places: Array<Place> }) {
               className="group flex flex-col gap-2.5 rounded-md"
             >
               <span className="block aspect-square overflow-hidden rounded-md bg-tile transition-[scale] duration-150 ease-out *:object-top motion-safe:group-active:scale-[0.985]">
-                <Photo id={place.imageId} alt="" />
+                <Photo id={place.imageId} alt="" size="card" />
               </span>
               <span className="heading text-xl group-hover:underline md:text-[1.375rem]">
                 {place.title}
@@ -239,12 +239,14 @@ function Collection({ place, shelf, first }: CollectionProps) {
   // Until it's known, 100.000đ or $100.00, which take as much room as most prices.
   const usual = currencyDigits > 0 ? 100 * 10 ** currencyDigits : 100_000
   const photos: Array<ReactElement | undefined> = shelf
-    ? shelf.items.map((product) => (
+    ? shelf.items.map((product, index) => (
         <Photo
           key={product.id}
           id={product.imageId}
           alt={product.imageAlt || product.title}
-          first={first}
+          size="half"
+          // A phone doesn't show the other one, and doesn't load it as long as it can wait.
+          first={first && index === 0}
         />
       ))
     : [undefined, undefined]

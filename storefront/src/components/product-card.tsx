@@ -107,13 +107,14 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
                 ? `${product.title}, ${color.label}`
                 : product.imageAlt || product.title
             }
+            size="card"
             first={first}
           />
           {next && over !== undefined && (
             <div
               className={`absolute inset-0 transition-opacity duration-200 ease-[ease] motion-reduce:transition-none ${over && !active ? 'delay-75' : 'opacity-0'}`}
             >
-              <Photo key={next} id={next} alt="" fade />
+              <Photo key={next} id={next} alt="" size="card" fade />
             </div>
           )}
           {badge && (
@@ -271,7 +272,7 @@ function Look({ color, inPhotos, chosen }: { color: Color; inPhotos: boolean; ch
     return (
       <span className={`${ring} aspect-square w-full overflow-hidden rounded-sm bg-tile`}>
         <span className="absolute inset-0">
-          <Photo id={color.imageId} alt="" small />
+          <Photo id={color.imageId} alt="" size="thumb" />
         </span>
         {color.soldOut && <Strike edged className="inset-0" />}
       </span>

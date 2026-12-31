@@ -506,7 +506,7 @@ function Items({ cart, asked }: { cart: Cart; asked: Asked }) {
           className={`${asked.get(line.id) === 0 ? 'hidden' : 'grid'} grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3`}
         >
           <div className="aspect-4/5 overflow-hidden rounded-sm bg-background">
-            <Photo id={line.imageId} alt="" />
+            <Photo id={line.imageId} alt="" size="thumb" />
           </div>
           <div className="min-w-0 text-sm">
             <p className="line-clamp-3 font-medium">{line.title}</p>

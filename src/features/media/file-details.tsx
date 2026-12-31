@@ -82,7 +82,7 @@ export function FileDetails({ image, folders, canEdit, onAct, plain = false }: F
           className="aspect-4/3 h-auto w-full overflow-hidden border-border bg-muted p-0"
         >
           <img
-            src={`${imageUrl(image.id)}?size=preview`}
+            src={`${imageUrl(image.id)}?width=480`}
             alt=""
             className="size-full object-contain"
           />
