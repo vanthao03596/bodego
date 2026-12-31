@@ -20,6 +20,8 @@ import type { FieldProps } from './form-fields'
 export interface GroupOption {
   key: string
   label: string
+  /** What else to know about it, such as that it's hidden. */
+  note?: string
 }
 
 /** Finds one thing by typing, among groups of them that the caller searches. */
@@ -86,6 +88,9 @@ export function GroupPicker<T extends GroupOption>({
               const rows = items.map((item) => (
                 <ComboboxItem key={item.key} value={item.key} label={item.label}>
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.note && (
+                    <span className="shrink-0 text-xs text-muted-foreground">{item.note}</span>
+                  )}
                   <ComboboxItemIndicator />
                 </ComboboxItem>
               ))

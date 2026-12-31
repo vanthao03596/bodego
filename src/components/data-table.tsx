@@ -77,6 +77,8 @@ interface DataTableProps<TRow, TSortKey extends string> {
   className?: string
 }
 
+const ownAction = 'a, button, input, select, textarea, label, [role="menu"], [data-select-cell]'
+
 /**
  * A press anywhere in a row does what its `data-row-action` (a `RowLink`, or a button) does,
  * including opening a new tab with Ctrl, Cmd or the middle button.
@@ -87,7 +89,7 @@ function pressRow(event: MouseEvent<HTMLElement>) {
   // Dialogs opened from a row are its children in React, but not on the page.
   if (!row.contains(target)) return
   // The row's other controls do their own thing, and selecting text to copy isn't a press.
-  if (target.closest('a, button, input, select, textarea, label, [data-select-cell]')) return
+  if (target.closest(ownAction)) return
   if (window.getSelection()?.isCollapsed === false) return
   const middle = event.button === 1
   if (event.button !== 0 && !middle) return

@@ -19,7 +19,7 @@ export function WebsiteBar({
   children,
 }: {
   back: ReactNode
-  title: string
+  title: ReactNode
   status: string
   /** None on a phone, which only shows its own width. */
   device: Device | undefined
@@ -30,7 +30,7 @@ export function WebsiteBar({
     <header className="flex min-h-14 items-center gap-2 border-b border-border bg-surface px-2 pt-[env(safe-area-inset-top)] sm:px-3">
       {back}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-sm font-semibold">{title}</h1>
+        <h1 className="flex text-sm font-semibold">{title}</h1>
         <p role="status" title={status} className="truncate text-xs text-muted-foreground">
           {status}
         </p>

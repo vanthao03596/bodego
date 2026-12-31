@@ -97,8 +97,10 @@ import { Route as AppTranslationsProductIdRouteImport } from './routes/_app/tran
 import { Route as AppUsersIndexRouteImport } from './routes/_app/users/index'
 import { Route as AppUsersUserIdRouteRouteImport } from './routes/_app/users_/$userId/route'
 import { Route as AppUsersNewRouteImport } from './routes/_app/users_/new'
+import { Route as AppWebsitePagesRouteImport } from './routes/_app/website_/pages'
 import { Route as AppUsersUserIdIndexRouteImport } from './routes/_app/users_/$userId/index'
 import { Route as AppUsersUserIdEditRouteImport } from './routes/_app/users_/$userId/edit'
+import { Route as AppWebsitePagesPageIdRouteImport } from './routes/_app/website_/pages_/$pageId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -543,6 +545,11 @@ const AppUsersNewRoute = AppUsersNewRouteImport.update({
   path: '/users/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWebsitePagesRoute = AppWebsitePagesRouteImport.update({
+  id: '/website_/pages',
+  path: '/website/pages',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppUsersUserIdIndexRoute = AppUsersUserIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -552,6 +559,11 @@ const AppUsersUserIdEditRoute = AppUsersUserIdEditRouteImport.update({
   id: '/edit',
   path: '/edit',
   getParentRoute: () => AppUsersUserIdRouteRoute,
+} as any)
+const AppWebsitePagesPageIdRoute = AppWebsitePagesPageIdRouteImport.update({
+  id: '/website_/pages_/$pageId',
+  path: '/website/pages/$pageId',
+  getParentRoute: () => AppRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -626,6 +638,7 @@ export interface FileRoutesByFullPath {
   '/transfers/new': typeof AppTransfersNewRoute
   '/translations/$productId': typeof AppTranslationsProductIdRoute
   '/users/new': typeof AppUsersNewRoute
+  '/website/pages': typeof AppWebsitePagesRoute
   '/activity/': typeof AppActivityIndexRoute
   '/bank-transfers/': typeof AppBankTransfersIndexRoute
   '/collections/': typeof AppCollectionsIndexRoute
@@ -643,6 +656,7 @@ export interface FileRoutesByFullPath {
   '/translations/': typeof AppTranslationsIndexRoute
   '/users/': typeof AppUsersIndexRoute
   '/users/$userId/edit': typeof AppUsersUserIdEditRoute
+  '/website/pages/$pageId': typeof AppWebsitePagesPageIdRoute
   '/users/$userId/': typeof AppUsersUserIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -701,6 +715,7 @@ export interface FileRoutesByTo {
   '/transfers/new': typeof AppTransfersNewRoute
   '/translations/$productId': typeof AppTranslationsProductIdRoute
   '/users/new': typeof AppUsersNewRoute
+  '/website/pages': typeof AppWebsitePagesRoute
   '/activity': typeof AppActivityIndexRoute
   '/bank-transfers': typeof AppBankTransfersIndexRoute
   '/collections': typeof AppCollectionsIndexRoute
@@ -718,6 +733,7 @@ export interface FileRoutesByTo {
   '/translations': typeof AppTranslationsIndexRoute
   '/users': typeof AppUsersIndexRoute
   '/users/$userId/edit': typeof AppUsersUserIdEditRoute
+  '/website/pages/$pageId': typeof AppWebsitePagesPageIdRoute
   '/users/$userId': typeof AppUsersUserIdIndexRoute
 }
 export interface FileRoutesById {
@@ -794,6 +810,7 @@ export interface FileRoutesById {
   '/_app/transfers_/new': typeof AppTransfersNewRoute
   '/_app/translations_/$productId': typeof AppTranslationsProductIdRoute
   '/_app/users_/new': typeof AppUsersNewRoute
+  '/_app/website_/pages': typeof AppWebsitePagesRoute
   '/_app/activity/': typeof AppActivityIndexRoute
   '/_app/bank-transfers/': typeof AppBankTransfersIndexRoute
   '/_app/collections/': typeof AppCollectionsIndexRoute
@@ -811,6 +828,7 @@ export interface FileRoutesById {
   '/_app/translations/': typeof AppTranslationsIndexRoute
   '/_app/users/': typeof AppUsersIndexRoute
   '/_app/users_/$userId/edit': typeof AppUsersUserIdEditRoute
+  '/_app/website_/pages_/$pageId': typeof AppWebsitePagesPageIdRoute
   '/_app/users_/$userId/': typeof AppUsersUserIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -887,6 +905,7 @@ export interface FileRouteTypes {
     | '/transfers/new'
     | '/translations/$productId'
     | '/users/new'
+    | '/website/pages'
     | '/activity/'
     | '/bank-transfers/'
     | '/collections/'
@@ -904,6 +923,7 @@ export interface FileRouteTypes {
     | '/translations/'
     | '/users/'
     | '/users/$userId/edit'
+    | '/website/pages/$pageId'
     | '/users/$userId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -962,6 +982,7 @@ export interface FileRouteTypes {
     | '/transfers/new'
     | '/translations/$productId'
     | '/users/new'
+    | '/website/pages'
     | '/activity'
     | '/bank-transfers'
     | '/collections'
@@ -979,6 +1000,7 @@ export interface FileRouteTypes {
     | '/translations'
     | '/users'
     | '/users/$userId/edit'
+    | '/website/pages/$pageId'
     | '/users/$userId'
   id:
     | '__root__'
@@ -1054,6 +1076,7 @@ export interface FileRouteTypes {
     | '/_app/transfers_/new'
     | '/_app/translations_/$productId'
     | '/_app/users_/new'
+    | '/_app/website_/pages'
     | '/_app/activity/'
     | '/_app/bank-transfers/'
     | '/_app/collections/'
@@ -1071,6 +1094,7 @@ export interface FileRouteTypes {
     | '/_app/translations/'
     | '/_app/users/'
     | '/_app/users_/$userId/edit'
+    | '/_app/website_/pages_/$pageId'
     | '/_app/users_/$userId/'
   fileRoutesById: FileRoutesById
 }
@@ -1700,6 +1724,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUsersNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/website_/pages': {
+      id: '/_app/website_/pages'
+      path: '/website/pages'
+      fullPath: '/website/pages'
+      preLoaderRoute: typeof AppWebsitePagesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/users_/$userId/': {
       id: '/_app/users_/$userId/'
       path: '/'
@@ -1713,6 +1744,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/users/$userId/edit'
       preLoaderRoute: typeof AppUsersUserIdEditRouteImport
       parentRoute: typeof AppUsersUserIdRouteRoute
+    }
+    '/_app/website_/pages_/$pageId': {
+      id: '/_app/website_/pages_/$pageId'
+      path: '/website/pages/$pageId'
+      fullPath: '/website/pages/$pageId'
+      preLoaderRoute: typeof AppWebsitePagesPageIdRouteImport
+      parentRoute: typeof AppRoute
     }
   }
 }
@@ -1971,7 +2009,9 @@ interface AppRouteChildren {
   AppTransfersNewRoute: typeof AppTransfersNewRoute
   AppTranslationsProductIdRoute: typeof AppTranslationsProductIdRoute
   AppUsersNewRoute: typeof AppUsersNewRoute
+  AppWebsitePagesRoute: typeof AppWebsitePagesRoute
   AppReportsIndexRoute: typeof AppReportsIndexRoute
+  AppWebsitePagesPageIdRoute: typeof AppWebsitePagesPageIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -2042,7 +2082,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppTransfersNewRoute: AppTransfersNewRoute,
   AppTranslationsProductIdRoute: AppTranslationsProductIdRoute,
   AppUsersNewRoute: AppUsersNewRoute,
+  AppWebsitePagesRoute: AppWebsitePagesRoute,
   AppReportsIndexRoute: AppReportsIndexRoute,
+  AppWebsitePagesPageIdRoute: AppWebsitePagesPageIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

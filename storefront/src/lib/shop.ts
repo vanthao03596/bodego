@@ -29,9 +29,12 @@ const picture = z.object({
   height: z.number().nullable(),
 })
 
-/** Where something leads. The slug is empty for all but the last three. */
+/** Where something leads. The slug is empty for the first three. */
 const link = {
-  link: z.enum(['none', 'all', 'newest', 'category', 'collection', 'product']),
+  link: z
+    .enum(['none', 'all', 'newest', 'category', 'collection', 'product', 'page'])
+    // One that this website doesn't have yet: the API is always replaced first.
+    .catch('none'),
   slug: z.string(),
 }
 
@@ -85,7 +88,7 @@ const card = z.object({
 })
 export type Card = z.infer<typeof card>
 
-/** What a block of the home page shows of the products it's about. */
+/** What a block shows of the products it's about. */
 const shelf = z.object({
   /** The collection, if they are from one that has any on sale. */
   place: place.nullable(),
@@ -97,7 +100,7 @@ const shelf = z.object({
 })
 export type Shelf = z.infer<typeof shelf>
 
-/** A part of the home page. Which of its fields count depends on its type: see `components/home.tsx`. */
+/** A part of the home page, or of a page of the shop's own. Which of its fields count depends on its type: see `components/home.tsx`. */
 export const blockSchema = z.object({
   id,
   type: z.enum(['banner', 'collection', 'categories', 'products', 'promises', 'picture', 'text']),
@@ -120,7 +123,7 @@ export const blockSchema = z.object({
   /** Empty: `home_banner_button`. */
   button: z.string(),
   ...link,
-  /** Null until it's known: only the home page's own answer has it. */
+  /** Null until it's known: only the page's own answer has it. */
   shelf: shelf.nullable(),
 })
 export type Block = z.infer<typeof blockSchema>
@@ -135,6 +138,19 @@ export const blocksSchema = z.preprocess(
 )
 
 export const homeSchema = z.object({ blocks: blocksSchema })
+
+const pageLink = z.object({ handle: z.string(), title: z.string() })
+export const pageLinksSchema = z.array(pageLink)
+
+/** A page of the shop's own, such as about us. */
+export const pageSchema = pageLink.extend({
+  /** For search engines, and where people share it. */
+  description: z.string(),
+  /** Above the blocks. */
+  showTitle: z.boolean(),
+  blocks: blocksSchema,
+})
+export type Page = z.infer<typeof pageSchema>
 
 export const panelSchema = z.object({ url: z.string() })
 
@@ -182,6 +198,8 @@ export const shopSchema = z.object({
   look: lookSchema,
   /** The home page without its products, to have something to show meanwhile. */
   home: blocksSchema,
+  /** Of the shop's own, the ones for the footer. */
+  pages: pageLinksSchema,
 })
 export type Shop = z.infer<typeof shopSchema>
 

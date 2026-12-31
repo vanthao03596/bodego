@@ -22,7 +22,7 @@ export interface BlockActions {
 /** The button that opens a block, to put the focus there from elsewhere. */
 export const blockButtonId = (id: number) => `website-block-${id}`
 
-/** The home page as a list, from top to bottom. */
+/** The page as a list, from top to bottom. */
 export function BlockList({
   blocks,
   chosen,
@@ -30,7 +30,8 @@ export function BlockList({
   onChoose,
   onOver,
   onReorder,
-  onLook,
+  top,
+  onTop,
   actions,
 }: {
   blocks: ReadonlyArray<BlockForm>
@@ -40,7 +41,9 @@ export function BlockList({
   onChoose: (id: number) => void
   onOver: (id: number | null) => void
   onReorder: (blocks: Array<BlockForm>) => void
-  onLook: () => void
+  /** What is above the blocks, and a click on it. */
+  top: string
+  onTop: () => void
   /** None for people who may only look. */
   actions: BlockActions | undefined
 }) {
@@ -49,10 +52,10 @@ export function BlockList({
     <div className="grid grid-cols-[minmax(0,1fr)] gap-1 p-3">
       <button
         type="button"
-        onClick={onLook}
+        onClick={onTop}
         className="rounded-md px-3 py-2 text-start text-sm text-muted-foreground hover:bg-muted pointer-coarse:py-3"
       >
-        {m.website_header()}
+        {top}
       </button>
       <Sortable
         label={m.website_order_of_blocks()}

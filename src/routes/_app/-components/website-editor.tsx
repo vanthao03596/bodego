@@ -1,0 +1,707 @@
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { Tabs, TabsList, TabsTab } from '@ui-sdk/react/tabs'
+import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
+
+import { Button } from '../../../components/button'
+import { ConfirmDialog } from '../../../components/confirm-dialog'
+import {
+  ArrowLeftIcon,
+  ChevronLeftIcon,
+  ExternalIcon,
+  MoreIcon,
+  RedoIcon,
+  UndoIcon,
+} from '../../../components/icons'
+import { ButtonAnchor } from '../../../components/links'
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../../components/menu'
+import { toast } from '../../../components/toaster'
+import { BusyLabel } from '../../../components/ui'
+import { UnsavedChangesGuard } from '../../../components/unsaved-changes-guard'
+import type { EditorApi } from '../../../features/website/api'
+import { changesOf, looksSame, seenOf, useWebsiteEditor } from '../../../features/website/editor'
+import {
+  MAX_BLOCKS,
+  blockTypeLabels,
+  copyBlock,
+  newBlock,
+  toForm,
+  toPreviewBlock,
+} from '../../../features/website/model'
+import type { ContentForm, Edited, Problem } from '../../../features/website/model'
+import { shortcutOf } from '../../../features/website/preview'
+import type { FromPreview, ShortcutKey, ToPreview } from '../../../features/website/preview'
+import { useCan } from '../../../lib/auth/auth'
+import { ApiError } from '../../../lib/api/errors'
+import { isOutdated, withSeen } from '../../../lib/crud/seen'
+import { formatDateTime } from '../../../lib/format'
+import { m } from '../../../lib/text'
+import { useIsPhone } from '../../../lib/use-is-phone'
+import { cn, errorMessage } from '../../../lib/utils'
+import { AddBlockDialog } from './website-add-block'
+import { WebsiteBar } from './website-bar'
+import { BlockSettings } from './website-block-settings'
+import { BlockList, BlockMenu, VisibleButton, blockButtonId } from './website-blocks'
+import type { BlockActions } from './website-blocks'
+import { PageSwitcher } from './website-page-switcher'
+import { WebsitePreview } from './website-preview'
+import type { Device } from './website-preview'
+import { ExitButton, side } from './website-skeleton'
+import { VersionList, versionName } from './website-versions'
+
+const settingsId = 'website-settings'
+const menuId = 'website-menu'
+/** The last message about the page takes the place of the ones before. */
+const ABOUT = 'website'
+const WRONG = 'website-wrong'
+
+/** Room for the list and the settings beside each other. */
+const wideQuery = () => window.matchMedia?.('(width >= 90rem)')
+const useIsWide = () =>
+  useSyncExternalStore(
+    (onChange) => {
+      const media = wideQuery()
+      media?.addEventListener('change', onChange)
+      return () => media?.removeEventListener('change', onChange)
+    },
+    () => wideQuery()?.matches ?? false,
+  )
+
+/** Not at once: what was just opened takes a moment to be there. */
+const goTo = (find: () => HTMLElement | null | undefined) => setTimeout(() => find()?.focus())
+const inSettings = (selector: string) =>
+  document.querySelector<HTMLElement>(`#${settingsId} ${selector}`)
+
+/** The first field that is wrong, or the button of an image that is missing. */
+function wrongField() {
+  const wrong = inSettings(':is([aria-invalid="true"], [role="alert"])')
+  return wrong?.closest('[role="group"]')?.querySelector('button') ?? wrong
+}
+
+export interface PageStatus {
+  /** What people read when nothing waits to be saved or published. */
+  long: string
+  /** On a phone. */
+  short: string
+}
+
+/** What can be changed besides the blocks, in a tab of its own. */
+export interface DetailsProps<T> {
+  page: ContentForm<T>
+  onChange: (changes: Partial<T>, field?: string) => void
+  problems: ReadonlyArray<Problem>
+  onUploading: (uploading: boolean) => void
+  readOnly: boolean
+}
+
+/** Puts a page together from blocks: the home page with the look of the website, or one of the shop's own. */
+export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
+  record,
+  api,
+  title,
+  pageId,
+  url,
+  hidden,
+  seen = true,
+  check,
+  detailsLabel,
+  detailsHint,
+  details,
+  wrongDetails,
+  lookOf,
+  headingOf,
+  menu,
+}: {
+  record: TRecord
+  api: EditorApi<T, TRecord>
+  /** What the page is called. */
+  title: string
+  /** None: the home page. */
+  pageId?: number
+  /** Where customers see it, if they do. */
+  url?: string
+  /** Customers can't open it until it's published. */
+  hidden?: PageStatus
+  /** Whether customers have ever seen it. */
+  seen?: boolean
+  /** Everything that has to be mended before customers can see it. */
+  check: (page: ContentForm<T>) => Array<Problem>
+  detailsLabel: string
+  /** What the list of blocks says about them, at its top. */
+  detailsHint: string
+  details: (props: DetailsProps<T>) => ReactNode
+  /** Said when something in them is wrong. */
+  wrongDetails: string
+  lookOf: (page: ContentForm<T>) => ToPreview['look']
+  /** The title above the blocks, if there is one. */
+  headingOf?: (page: ContentForm<T>) => string | null
+  /** More that can be done with the page. */
+  menu?: ReactNode
+}) {
+  const canEdit = useCan('settings.edit')
+  const editor = useWebsiteEditor<T>(record, api.fields)
+  const { page, dirty, setBlocks } = editor
+  const { draft } = editor.history.record
+  const publish = useMutation(api.publish)
+  const saveDraft = useMutation(api.saveDraft)
+  const discard = useMutation(api.discardDraft)
+  const busy = publish.isPending || saveDraft.isPending || discard.isPending
+  const phone = useIsPhone()
+  const wide = useIsWide()
+  const [uploads, setUploads] = useState(0)
+  const [tab, setTab] = useState<'blocks' | 'details'>('blocks')
+  const [chosen, setChosen] = useState<number | null>(null)
+  const [banner, setBanner] = useState<number | null>(null)
+  const [over, setOver] = useState<number | null>(null)
+  const [scrolls, setScrolls] = useState(0)
+  const [device, setDevice] = useState<Device>('computer')
+  /** On a phone there's only room for one of the two. */
+  const [looking, setLooking] = useState(false)
+  /** The place of the block that is being added. */
+  const [adding, setAdding] = useState<number | null>(null)
+  const [conflict, setConflict] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
+  /** What customers saw before, while someone looks at that instead of editing. */
+  const [version, setVersion] = useState<number | null>(null)
+  /** Someone tried to publish: what is wrong shows from then on, until all of it is right. */
+  const [checked, setChecked] = useState(false)
+  /** What only the API can tell, such as an address that another page has. */
+  const [refused, setRefused] = useState<{ field: keyof T; value: unknown; message: string }>()
+
+  const index = page.blocks.findIndex(({ id }) => id === chosen)
+  const block = index < 0 ? undefined : page.blocks[index]
+  const problems = checked ? check(page) : []
+  if (checked && problems.length === 0) setChecked(false)
+  if (refused && page[refused.field] === refused.value) {
+    problems.push({ field: String(refused.field), message: refused.message, always: false })
+  }
+  useEffect(() => (checked ? () => toast.dismiss(WRONG) : undefined), [checked])
+  const full = page.blocks.length >= MAX_BLOCKS
+  const onUploading = (uploading: boolean) => setUploads((count) => count + (uploading ? 1 : -1))
+
+  /** Opens the settings of a block, at one of its banners. */
+  const open = (id: number, blocks = page.blocks, at?: number) => {
+    setTab('blocks')
+    setChosen(id)
+    if (at !== undefined || id !== chosen) {
+      setBanner(at ?? blocks.find((one) => one.id === id)?.banners.at(0)?.id ?? null)
+    }
+  }
+  const openAndScroll = (id: number, blocks = page.blocks, at?: number) => {
+    open(id, blocks, at)
+    setScrolls(scrolls + 1)
+  }
+  const insert = (place: number, added: (typeof page.blocks)[number]) => {
+    setBlocks((all) => all.toSpliced(place, 0, added))
+    setLooking(false)
+    openAndScroll(added.id, [added])
+    goTo(() => inSettings('h2'))
+  }
+  const actions: BlockActions = {
+    onToggle: (id) =>
+      setBlocks((all) =>
+        all.map((one) => (one.id === id ? { ...one, visible: !one.visible } : one)),
+      ),
+    onCopy: (id) => {
+      const place = page.blocks.findIndex((one) => one.id === id)
+      insert(place + 1, copyBlock(page.blocks[place]))
+    },
+    onRemove: (id) => {
+      const place = page.blocks.findIndex((one) => one.id === id)
+      const next = page.blocks.at(place + 1) ?? page.blocks.at(place - 1)
+      if (id === chosen) setChosen(null)
+      setBlocks((all) => all.filter((one) => one.id !== id))
+      toast.success(m.website_block_deleted(), ABOUT)
+      goTo(() => (next ? document.getElementById(blockButtonId(next.id)) : null))
+    },
+    onAdd: setAdding,
+  }
+
+  const showProblem = ({ block: id, banner: at }: Problem) => {
+    setLooking(false)
+    const wrong = page.blocks.find((one) => one.id === id)
+    if (wrong) {
+      openAndScroll(wrong.id, page.blocks, at)
+      toast.error(m.website_name_incomplete({ name: blockTypeLabels[wrong.type] }), WRONG)
+      goTo(wrongField)
+    } else {
+      setTab('details')
+      toast.error(wrongDetails, WRONG)
+      goTo(wrongField)
+    }
+  }
+  const ready = canEdit && uploads === 0 && !busy
+  const canSaveDraft = ready && dirty
+  const canPublish = ready && (dirty || draft !== null || hidden !== undefined)
+  const onSaved = (message: string) => (saved: TRecord) => {
+    editor.onSaved(saved, page)
+    toast.success(message, ABOUT)
+  }
+  const onError = (error: Error) => {
+    if (isOutdated(error)) {
+      setConflict(true)
+      return
+    }
+    const wrong = error instanceof ApiError ? error.fieldErrors : {}
+    const field = api.fields.find((one) => typeof one === 'string' && one in wrong)
+    if (field) {
+      setRefused({ field, value: page[field], message: wrong[String(field)] })
+      setLooking(false)
+      setTab('details')
+      goTo(wrongField)
+    }
+    toast.error(
+      m.couldnt_save({ error: field ? wrong[String(field)] : errorMessage(error) }),
+      field ? WRONG : ABOUT,
+    )
+  }
+  /** Shows what is in the way, if anything is. */
+  const passes = (wrong: Array<Problem>) => {
+    setChecked(wrong.length > 0)
+    if (wrong.length > 0) showProblem(wrong[0])
+    return wrong.length === 0
+  }
+  const submitDraft = () => {
+    if (!canSaveDraft || !passes(check(page).filter(({ always }) => always))) return
+    saveDraft.mutate(withSeen(changesOf<T>(editor.history), editor.history.record), {
+      onSuccess: onSaved(m.website_draft_saved()),
+      onError,
+    })
+  }
+  const submit = () => {
+    if (!canPublish || !passes(check(page))) return
+    // Nobody publishes what someone else has put into the draft without seeing it.
+    publish.mutate(
+      { ...changesOf<T>(editor.history), seen: seenOf<T>(editor.history) },
+      { onSuccess: onSaved(m.website_published()), onError },
+    )
+  }
+
+  const looksBack = version !== null
+  const { data: versions } = useQuery({ ...api.versions, enabled: looksBack })
+  const { data: older, isPlaceholderData: loadsOlder } = useQuery({
+    ...api.version(version ?? 0),
+    enabled: looksBack,
+    placeholderData: keepPreviousData,
+  })
+  const olderPage = useMemo(() => older && toForm<T>(older, api.fields), [older, api])
+  const shownPage = looksBack && olderPage ? olderPage : page
+  const nameOfVersion = versions
+    ?.filter(({ id }) => id === version)
+    .map(versionName)
+    .join('')
+  const closeVersions = () => {
+    setVersion(null)
+    setLooking(false)
+    goTo(() => document.getElementById(menuId))
+  }
+  const restore = (restored: ContentForm<T>) => {
+    const incomplete = check(restored).length > 0
+    editor.restore(restored)
+    closeVersions()
+    setChosen(null)
+    setTab('blocks')
+    setChecked(incomplete)
+    if (incomplete) toast.error(m.website_restored_incomplete(), WRONG)
+    else toast.success(m.website_restored(), ABOUT)
+  }
+
+  const press = (key: ShortcutKey) => {
+    if (version !== null) return
+    if (key === 'save') submitDraft()
+    else if (canEdit) editor[key]()
+  }
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    const key = shortcutOf(event)
+    if (!key) return
+    // A dialog over the page has its own fields.
+    if (event.target instanceof Element && event.target.closest('[role$="dialog"]')) return
+    event.preventDefault()
+    press(key)
+  })
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => onKey(event)
+    window.addEventListener('keydown', listen)
+    return () => window.removeEventListener('keydown', listen)
+  }, [])
+
+  const onMessage = (message: FromPreview) => {
+    if (version !== null) return
+    if (message.type === 'key') press(message.key)
+    else if (message.type === 'add') {
+      if (!canEdit || full) return
+      const { after } = message
+      const place = page.blocks.findIndex((one) => one.id === after)
+      setAdding(place < 0 ? page.blocks.length : place + 1)
+    } else if (message.type === 'choose') {
+      setLooking(false)
+      if (typeof message.block === 'number') open(message.block)
+      // The logo isn't part of a page of the shop's own.
+      else if (message.block === (headingOf ? 'title' : 'look')) {
+        setChosen(null)
+        setTab('details')
+      }
+    }
+  }
+
+  const { blocks } = shownPage
+  const look = useMemo(() => lookOf(shownPage), [lookOf, shownPage])
+  const shown = useMemo(() => blocks.filter(({ visible }) => visible).map(toPreviewBlock), [blocks])
+  const status = !canEdit
+    ? draft
+      ? m.website_view_only_draft()
+      : m.website_view_only()
+    : uploads > 0
+      ? m.website_uploading()
+      : dirty
+        ? phone
+          ? m.website_unsaved_short()
+          : m.website_unsaved()
+        : draft && !phone
+          ? m.website_draft_of({ name: draft.savedBy, time: formatDateTime(draft.savedAt) })
+          : draft && !hidden
+            ? m.website_draft()
+            : phone
+              ? (hidden?.short ?? m.website_live_short())
+              : (hidden?.long ?? m.website_no_changes())
+  const slides = block?.banners.filter(({ visible }) => visible) ?? []
+
+  const replaces = tab === 'blocks' && !wide && block !== undefined
+  const blockSettings = block && (
+    <section id={settingsId} aria-label={m.website_block_settings()}>
+      <div className="sticky top-0 z-10 flex min-h-12 items-center gap-1 border-b border-border bg-surface px-2">
+        {!wide && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={m.website_back_to_blocks()}
+            onClick={() => {
+              setChosen(null)
+              goTo(() => document.getElementById(blockButtonId(block.id)))
+            }}
+          >
+            <ChevronLeftIcon />
+          </Button>
+        )}
+        <h2
+          tabIndex={-1}
+          className={cn(
+            'min-w-0 flex-1 truncate text-sm font-semibold outline-none',
+            wide && 'pl-2',
+          )}
+        >
+          {blockTypeLabels[block.type]}
+        </h2>
+        {canEdit && (
+          <>
+            <VisibleButton block={block} onToggle={actions.onToggle} />
+            <BlockMenu block={block} index={index} full={full} {...actions} />
+          </>
+        )}
+      </div>
+      {!block.visible && (
+        <p className="border-b border-border bg-muted px-4 py-2.5 text-sm">
+          {m.website_hidden_block()}
+        </p>
+      )}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 p-4">
+        <BlockSettings
+          key={block.id}
+          block={block}
+          editor={editor}
+          problems={problems.filter((one) => one.block === block.id)}
+          onUploading={onUploading}
+          readOnly={!canEdit}
+          banner={banner}
+          onBanner={setBanner}
+        />
+      </div>
+    </section>
+  )
+
+  return (
+    <div data-whole-screen className="flex h-dvh flex-col">
+      {looksBack ? (
+        <WebsiteBar
+          back={
+            <Button
+              variant="ghost"
+              aria-label={m.website_back_to_editing()}
+              title={m.website_back_to_editing()}
+              onClick={closeVersions}
+            >
+              <ArrowLeftIcon />
+            </Button>
+          }
+          title={<span className="truncate">{m.website_versions()}</span>}
+          status={nameOfVersion ? m.website_looking_at({ version: nameOfVersion }) : m.loading()}
+          device={phone ? undefined : device}
+          onDevice={setDevice}
+        >
+          {canEdit && (
+            <Button
+              variant="primary"
+              disabled={!olderPage || loadsOlder || looksSame(olderPage, page)}
+              onClick={() => olderPage && restore(olderPage)}
+            >
+              {m.website_restore()}
+            </Button>
+          )}
+        </WebsiteBar>
+      ) : (
+        <WebsiteBar
+          back={<ExitButton />}
+          title={<PageSwitcher title={title} pageId={pageId} />}
+          status={status}
+          device={phone ? undefined : device}
+          onDevice={setDevice}
+        >
+          {url && !phone && (
+            <ButtonAnchor
+              variant="ghost"
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={m.website_open()}
+              title={m.website_open()}
+            >
+              <ExternalIcon />
+            </ButtonAnchor>
+          )}
+          {canEdit && (
+            <>
+              <Button
+                variant="ghost"
+                aria-label={m.undo()}
+                title={`${m.undo()} (Ctrl+Z)`}
+                disabled={!editor.canUndo}
+                onClick={editor.undo}
+              >
+                <UndoIcon />
+              </Button>
+              <Button
+                variant="ghost"
+                aria-label={m.website_redo()}
+                title={`${m.website_redo()} (Ctrl+Shift+Z)`}
+                disabled={!editor.canRedo}
+                onClick={editor.redo}
+              >
+                <RedoIcon />
+              </Button>
+            </>
+          )}
+          <Menu>
+            <MenuTrigger id={menuId} variant="ghost" aria-label={m.website_more()}>
+              <MoreIcon />
+            </MenuTrigger>
+            <MenuContent align="end">
+              {phone && canEdit && (
+                <MenuItem disabled={!canSaveDraft} onSelect={submitDraft}>
+                  {m.save_draft()}
+                </MenuItem>
+              )}
+              <MenuItem
+                disabled={!seen}
+                onSelect={() => {
+                  setVersion(0)
+                  setLooking(false)
+                }}
+              >
+                {m.website_versions()}
+              </MenuItem>
+              {menu}
+              {canEdit && draft && seen && (
+                <>
+                  <MenuSeparator />
+                  <MenuItem
+                    disabled={!ready}
+                    onSelect={() => setDiscarding(true)}
+                    className="text-danger"
+                  >
+                    {m.website_discard_draft()}
+                  </MenuItem>
+                </>
+              )}
+            </MenuContent>
+          </Menu>
+          {canEdit && (
+            <>
+              {!phone && (
+                <Button
+                  disabled={!canSaveDraft}
+                  title={`${m.save_draft()} (Ctrl+S)`}
+                  onClick={submitDraft}
+                  className="ml-1"
+                >
+                  <BusyLabel busy={saveDraft.isPending}>{m.save_draft()}</BusyLabel>
+                </Button>
+              )}
+              <Button variant="primary" disabled={!canPublish} onClick={submit} className="ml-1">
+                <BusyLabel busy={publish.isPending}>{m.website_publish()}</BusyLabel>
+              </Button>
+            </>
+          )}
+        </WebsiteBar>
+      )}
+      <div className="flex min-h-0 flex-1">
+        <aside
+          aria-label={m.website_what_to_edit()}
+          className={cn(side, 'md:border-r', phone && looking && 'hidden')}
+        >
+          {looksBack && (
+            <VersionList
+              query={api.versions}
+              live={!hidden}
+              chosen={version}
+              onChoose={(next) => {
+                setVersion(next)
+                setLooking(true)
+              }}
+            />
+          )}
+          <div className={cn((replaces || looksBack) && 'hidden')}>
+            <Tabs
+              value={tab}
+              onValueChange={(next) => setTab(next === 'details' ? 'details' : 'blocks')}
+              className="sticky top-0 z-10 border-b border-border bg-surface px-3 pt-1"
+            >
+              <TabsList aria-label={m.website_what_to_edit()} className="border-0">
+                <TabsTab value="blocks">{m.website_blocks()}</TabsTab>
+                <TabsTab value="details">{detailsLabel}</TabsTab>
+              </TabsList>
+            </Tabs>
+            {tab === 'blocks' ? (
+              <BlockList
+                blocks={page.blocks}
+                chosen={chosen}
+                incomplete={new Set(problems.flatMap((one) => one.block ?? []))}
+                onChoose={(id) => {
+                  openAndScroll(id)
+                  if (!wide) goTo(() => inSettings('h2'))
+                }}
+                onOver={setOver}
+                onReorder={(next) => setBlocks(() => next)}
+                top={detailsHint}
+                onTop={() => setTab('details')}
+                actions={canEdit ? actions : undefined}
+              />
+            ) : (
+              <div id={settingsId}>
+                {details({
+                  page,
+                  onChange: editor.set,
+                  problems: problems.filter((one) => one.block === undefined),
+                  onUploading,
+                  readOnly: !canEdit,
+                })}
+              </div>
+            )}
+          </div>
+          {replaces && !looksBack && blockSettings}
+        </aside>
+        <main
+          className={cn('min-w-0 flex-1 bg-canvas *:max-w-none', phone && !looking && 'hidden')}
+        >
+          <WebsitePreview
+            webUrl={record.webUrl}
+            device={phone ? 'phone' : device}
+            look={look}
+            title={headingOf?.(shownPage) ?? null}
+            blocks={shown}
+            chosen={tab === 'blocks' && !looksBack ? chosen : null}
+            over={looksBack ? null : over}
+            slide={Math.max(
+              0,
+              slides.findIndex(({ id }) => id === banner),
+            )}
+            scrolls={scrolls}
+            canAdd={canEdit && !full && !looksBack}
+            still={looksBack}
+            onMessage={onMessage}
+          />
+        </main>
+        {wide && tab === 'blocks' && !looksBack && (
+          <aside aria-label={m.website_block_settings()} className={cn(side, 'border-l')}>
+            {blockSettings ?? (
+              <p className="p-6 text-sm text-muted-foreground">{m.website_choose_block()}</p>
+            )}
+          </aside>
+        )}
+      </div>
+      {phone && (
+        <nav
+          aria-label={m.website_edit_or_preview()}
+          className="grid grid-cols-2 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
+        >
+          {[
+            { label: looksBack ? m.website_versions() : m.edit(), preview: false },
+            { label: m.website_preview(), preview: true },
+          ].map(({ label, preview }) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={looking === preview}
+              onClick={() => {
+                setLooking(preview)
+                if (preview) setScrolls(scrolls + 1)
+              }}
+              className={cn(
+                'min-h-12 border-t-2 text-sm font-medium',
+                looking === preview
+                  ? 'border-primary text-link'
+                  : 'border-transparent text-muted-foreground',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
+      {adding !== null && (
+        <AddBlockDialog
+          onPick={(type) => {
+            setAdding(null)
+            insert(adding, newBlock(type))
+          }}
+          onClose={() => setAdding(null)}
+        />
+      )}
+      {discarding && draft && (
+        <ConfirmDialog
+          title={m.website_discard_draft_question()}
+          description={m.website_discard_draft_hint()}
+          confirmLabel={m.website_discard_draft()}
+          cancelLabel={m.keep_editing()}
+          onConfirm={() => {
+            setDiscarding(false)
+            discard.mutate(draft.savedAt, {
+              onSuccess: (live) => {
+                editor.onDiscarded(live)
+                setChecked(false)
+                toast.success(m.website_draft_discarded(), ABOUT)
+              },
+              onError,
+            })
+          }}
+          onCancel={() => setDiscarding(false)}
+        />
+      )}
+      {conflict && (
+        <ConfirmDialog
+          title={m.website_conflict()}
+          description={m.website_conflict_hint()}
+          confirmLabel={m.discard_my_changes_and_show()}
+          cancelLabel={m.keep_editing()}
+          onConfirm={() => {
+            setConflict(false)
+            setChosen(null)
+            setChecked(false)
+            editor.open(record)
+          }}
+          onCancel={() => setConflict(false)}
+        />
+      )}
+      <UnsavedChangesGuard dirty={dirty || uploads > 0} saving={busy} />
+    </div>
+  )
+}

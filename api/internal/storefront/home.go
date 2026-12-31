@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/translation"
 )
 
 // Home is the first page.
@@ -13,7 +14,23 @@ type Home struct {
 	Blocks []Block `json:"blocks" nullable:"false" doc:"From top to bottom, without the hidden ones."`
 }
 
-// Block is a part of the home page. Which of its fields count depends on its type.
+// Page is one of the shop's own, such as about us.
+type Page struct {
+	ID          int64   `json:"-"`
+	Handle      string  `json:"handle" doc:"Its address now. Someone can ask for the one it had before."`
+	Title       string  `json:"title"`
+	Description string  `json:"description" doc:"For search engines, and where people share it."`
+	ShowTitle   bool    `json:"showTitle" doc:"Above the blocks."`
+	Blocks      []Block `json:"blocks" db:"-" nullable:"false" doc:"From top to bottom, without the hidden ones."`
+}
+
+// PageLink leads to a page of the shop's own.
+type PageLink struct {
+	Handle string `json:"handle"`
+	Title  string `json:"title"`
+}
+
+// Block is a part of the home page, or of a page of the shop's own. Which of its fields count depends on its type.
 type Block struct {
 	ID           int64    `json:"id"`
 	Type         string   `json:"type" enum:"banner,collection,categories,products,promises,picture,text"`
@@ -28,9 +45,9 @@ type Block struct {
 	Side         string   `json:"side" enum:"left,right" doc:"Of picture: where the image is, on a wide screen."`
 	Body         string   `json:"body" doc:"Of picture and text."`
 	Button       string   `json:"button" doc:"Empty: the website says it its own way."`
-	Link         string   `json:"link" enum:"none,all,newest,category,collection,product" doc:"Of picture and text: where the button leads. none, and no button, also if that isn't on sale now."`
-	Slug         string   `json:"slug" doc:"Of the category, collection or product."`
-	Shelf        *Shelf   `json:"shelf" db:"-" doc:"Of collection and products. Null if this isn't the answer of /home."`
+	Link         string   `json:"link" enum:"none,all,newest,category,collection,product,page" doc:"Of picture and text: where the button leads. none, and no button, also if that isn't on sale now."`
+	Slug         string   `json:"slug" doc:"Of the category, collection, product or page."`
+	Shelf        *Shelf   `json:"shelf" db:"-" doc:"Of collection and products. Null in the answer of /shop."`
 }
 
 // Banner is a large picture that leads somewhere.
@@ -41,8 +58,8 @@ type Banner struct {
 	Title        string     `json:"title"`
 	Body         string     `json:"body"`
 	Button       string     `json:"button" doc:"Empty: the website says it its own way."`
-	Link         string     `json:"link" enum:"none,all,newest,category,collection,product" doc:"none also if what it led to isn't on sale now."`
-	Slug         string     `json:"slug" doc:"Of the category, collection or product."`
+	Link         string     `json:"link" enum:"none,all,newest,category,collection,product,page" doc:"none also if what it led to isn't on sale now."`
+	Slug         string     `json:"slug" doc:"Of the category, collection, product or page."`
 }
 
 // Shelf is what a block shows of the products it's about.
@@ -63,23 +80,26 @@ const (
 	ofCollection = 2 // Photos of a collection.
 )
 
-// slugOf is the address of the category, collection or product that a row leads to, if customers can buy anything there.
+// slugOf is the address of the category, collection, product or page that a row leads to, if customers can open it and
+// buy what it's about.
 // before is how the names of its columns start.
 func slugOf(row, before string) string {
 	column := row + "." + before
 	return `CASE ` + row + `.link
 		WHEN 'category' THEN (SELECT slug FROM ` + categories + ` c WHERE c.id = ` + column + `category_id AND EXISTS (SELECT 1 FROM card WHERE category_id = c.id))
 		WHEN 'collection' THEN (SELECT handle FROM collection c WHERE c.id = ` + column + `collection_id AND EXISTS (SELECT 1 FROM card JOIN collection_product y ON y.product_id = card.id WHERE y.collection_id = c.id))
-		WHEN 'product' THEN (SELECT handle FROM card WHERE card.id = ` + column + `product_id) END`
+		WHEN 'product' THEN (SELECT handle FROM card WHERE card.id = ` + column + `product_id)
+		WHEN 'page' THEN (SELECT handle FROM website_page p WHERE p.id = ` + column + `page_id AND p.visible) END`
 }
 
 // linkOf is none for one that would lead nowhere.
 const linkOf = `CASE WHEN link IN ('none', 'all', 'newest') OR slug IS NOT NULL THEN link ELSE 'none' END`
 
-// blocks are the visible ones, without their products, and without the links to what customers can't buy.
-func (s *service) blocks(ctx context.Context, m market) ([]Block, error) {
+// blocks are the visible ones of a page, 0 for the home page, without their products, and without the links to what
+// customers can't open.
+func (s *service) blocks(ctx context.Context, m market, page int64) ([]Block, error) {
 	args := m.args()
-	args["photos"], args["band"] = ofCollection, inBand
+	args["photos"], args["band"], args["page"] = ofCollection, inBand, page
 	return rest.Rows[Block](ctx, s.pool, `WITH card AS (`+cards+`)
 		SELECT w.id, w.type, w.collection_id, w.title, w.source, w.look, CASE WHEN w.type = 'collection' THEN @photos WHEN w.look = 'band' THEN @band ELSE w.count END AS count,
 		ARRAY(SELECT category_id FROM website_block_category WHERE block_id = w.id ORDER BY position) AS category_ids,
@@ -88,32 +108,69 @@ func (s *service) blocks(ctx context.Context, m market) ([]Block, error) {
 		 FROM (SELECT *, `+slugOf("x", "")+` AS slug FROM website_banner x WHERE block_id = w.id AND visible) b) AS banners,
 		(SELECT json_build_object('id', i.id, 'width', i.width, 'height', i.height) FROM image i WHERE i.id = w.image_id) AS image,
 		w.side, w.body, w.button, `+linkOf+` AS link, coalesce(slug, '') AS slug
-		FROM (SELECT *, `+slugOf("x", "link_")+` AS slug FROM website_block x WHERE visible) w ORDER BY position`, args)
+		FROM (SELECT *, `+slugOf("x", "link_")+` AS slug FROM website_block x WHERE visible AND coalesce(page_id, 0) = @page) w ORDER BY position`, args)
 }
 
 // home has everything that the page shows, so that the website asks only once.
-func (s *service) home(ctx context.Context) (Home, error) {
-	out := Home{}
-	m, err := s.market(ctx)
+func (s *service) home(ctx context.Context) (out Home, err error) {
+	names, err := s.names(ctx)
 	if err != nil {
 		return out, err
 	}
-	if out.Blocks, err = s.blocks(ctx, m); err != nil {
+	if out.Blocks, err = s.filled(ctx, names, 0); err != nil {
 		return out, err
 	}
-	collections, err := s.collections(ctx, m)
+	return out, names.Apply(ctx, s.pool)
+}
+
+// ownPage finds one that customers can open by its address, or by one that it had before.
+func (s *service) ownPage(ctx context.Context, handle string) (out Page, err error) {
+	out, err = rest.Row[Page](ctx, s.pool, `SELECT id, handle, title, description, show_title FROM website_page WHERE visible AND id = coalesce(
+		(SELECT id FROM website_page WHERE handle = $1 AND visible), (SELECT page_id FROM website_page_address WHERE handle = $1))`, handle)
 	if err != nil {
-		return out, err
-	}
-	if err := s.fill(ctx, m, out.Blocks, collections); err != nil {
 		return out, err
 	}
 	names, err := s.names(ctx)
 	if err != nil {
 		return out, err
 	}
-	translateBlocks(names, out.Blocks)
-	return out, names.Apply(ctx, s.pool)
+	names.Word("banner", &out.Title)
+	names.Word("banner", &out.Description)
+	if out.Blocks, err = s.filled(ctx, names, out.ID); err != nil {
+		return out, err
+	}
+	err = names.Apply(ctx, s.pool)
+	return out, err
+}
+
+// ownPages are the ones that customers can open.
+func (s *service) ownPages(ctx context.Context, names *translation.Names, footer bool) ([]PageLink, error) {
+	out, err := rest.Rows[PageLink](ctx, s.pool, `SELECT handle, title FROM website_page WHERE visible AND (in_footer OR NOT $1) ORDER BY id`, footer)
+	for i := range out {
+		names.Word("banner", &out[i].Title)
+	}
+	return out, err
+}
+
+// filled are the blocks of a page with their products. The names in them are still to be translated.
+func (s *service) filled(ctx context.Context, names *translation.Names, page int64) ([]Block, error) {
+	m, err := s.market(ctx)
+	if err != nil {
+		return nil, err
+	}
+	blocks, err := s.blocks(ctx, m, page)
+	if err != nil {
+		return nil, err
+	}
+	collections, err := s.collections(ctx, m)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.fill(ctx, m, blocks, collections); err != nil {
+		return nil, err
+	}
+	translateBlocks(names, blocks)
+	return blocks, nil
 }
 
 // fill gives the blocks their products, with one query for all of them.

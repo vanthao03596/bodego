@@ -1,8 +1,8 @@
 import type { Colors, FontPair } from './look'
 
 /**
- * What the panel and the website tell each other while staff edit the home page. The panel shows the
- * website's own page for it in a frame, which draws whatever it's told.
+ * What the panel and the website tell each other while staff edit the home page or a page of
+ * the shop's own. The panel shows the website's page for it in a frame, which draws whatever it's told.
  */
 
 /** The website's page for this: `storefront/src/routes/xem-truoc.tsx`. */
@@ -19,7 +19,7 @@ export const blockTypes = [
 ] as const
 export type BlockType = (typeof blockTypes)[number]
 
-export type LinkKind = 'none' | 'all' | 'newest' | 'category' | 'collection' | 'product'
+export type LinkKind = 'none' | 'all' | 'newest' | 'category' | 'collection' | 'product' | 'page'
 
 /** A block as the website's API gives it, without its products: the website finds those itself. */
 export interface PreviewBlock {
@@ -55,6 +55,8 @@ export interface PreviewBlock {
 export interface ToPreview {
   from: 'panel'
   look: Colors & { logo: string | null; fonts: FontPair }
+  /** Of a page that shows it above its blocks. */
+  title: string | null
   /** Without the hidden ones. */
   blocks: Array<PreviewBlock>
   chosen: number | null
@@ -77,8 +79,8 @@ export interface ToPreview {
 export type FromPreview =
   /** It waits for the first `ToPreview`. */
   | { from: 'preview'; type: 'ready' }
-  /** Someone clicked on a block, or on the header with the logo. */
-  | { from: 'preview'; type: 'choose'; block: number | 'look' }
+  /** Someone clicked on a block, on the header with the logo, or on the title of the page. */
+  | { from: 'preview'; type: 'choose'; block: number | 'look' | 'title' }
   /** They want to add one after this block, or the first one. */
   | { from: 'preview'; type: 'add'; after: number | null }
   | { from: 'preview'; type: 'key'; key: ShortcutKey }

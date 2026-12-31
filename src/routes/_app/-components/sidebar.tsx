@@ -184,6 +184,7 @@ export function Navigation({
                 <Link
                   key={page.to}
                   to={page.to}
+                  activeOptions={{ exact: pages.some(({ to }) => to.startsWith(`${page.to}/`)) }}
                   className={cn(linkStyles, 'pl-9 font-normal')}
                   onClick={onNavigate}
                 >

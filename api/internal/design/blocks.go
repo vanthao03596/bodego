@@ -10,13 +10,13 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
-// Block is a part of the home page.
+// Block is a part of the home page, or of a page of the shop's own.
 type Block struct {
 	ID int64 `json:"id" doc:"0 for one that has only been in a draft."`
 	BlockFields
 	CollectionTitle string          `json:"collectionTitle"`
 	Categories      []BlockCategory `json:"categories" nullable:"false" doc:"Of categories: the ones to show. Empty: all of them."`
-	LinkTitle       string          `json:"linkTitle" doc:"What the category, collection or product that the button leads to is called."`
+	LinkTitle       string          `json:"linkTitle" doc:"What the category, collection, product or page that the button leads to is called."`
 	Banners         []Banner        `json:"banners" nullable:"false" doc:"Of banner. Customers go through several one by one."`
 }
 
@@ -33,8 +33,8 @@ type BlockFields struct {
 	Side         string     `json:"side" enum:"left,right" doc:"Of picture: where the image is, on a wide screen."`
 	Body         string     `json:"body" maxLength:"1000" doc:"Of picture and text."`
 	Button       string     `json:"button" maxLength:"40" doc:"Of picture and text. Empty: the website has a word for it."`
-	Link         string     `json:"link" enum:"none,all,newest,category,collection,product" doc:"Of picture and text: where the button leads. none: there is no button."`
-	LinkID       *int64     `json:"linkId" doc:"Of the category, collection or product. Null once that is deleted: there is no button then."`
+	Link         string     `json:"link" enum:"none,all,newest,category,collection,product,page" doc:"Of picture and text: where the button leads. none: there is no button."`
+	LinkID       *int64     `json:"linkId" doc:"Of the category, collection, product or page. Null once that is deleted: there is no button then."`
 }
 
 // BlockCategory is a category that a block shows.
@@ -55,7 +55,7 @@ type SavedBlock struct {
 type Banner struct {
 	ID int64 `json:"id" doc:"0 for one that has only been in a draft."`
 	BannerFields
-	LinkTitle string `json:"linkTitle" doc:"What the category, collection or product is called."`
+	LinkTitle string `json:"linkTitle" doc:"What the category, collection, product or page is called."`
 }
 
 // BannerFields are the parts of a banner that can be edited.
@@ -67,8 +67,8 @@ type BannerFields struct {
 	Title        string     `json:"title" maxLength:"100" doc:"Empty only in a draft. Of a picture: what it says, for people who can't see it."`
 	Body         string     `json:"body" maxLength:"300"`
 	Button       string     `json:"button" maxLength:"40" doc:"Empty: the website has a word for it."`
-	Link         string     `json:"link" enum:"none,all,newest,category,collection,product" doc:"Where it leads. all and newest are lists of all products."`
-	LinkID       *int64     `json:"linkId" doc:"Of the category, collection or product. Null once that is deleted: the banner leads nowhere then."`
+	Link         string     `json:"link" enum:"none,all,newest,category,collection,product,page" doc:"Where it leads. all and newest are lists of all products."`
+	LinkID       *int64     `json:"linkId" doc:"Of the category, collection, product or page. Null once that is deleted: the banner leads nowhere then."`
 }
 
 // SavedBanner is a banner as the panel sends it. One without an ID is new.
@@ -77,18 +77,21 @@ type SavedBanner struct {
 	BannerFields
 }
 
-// blocks are all of them, as JSON.
-const blocks = `(SELECT coalesce(json_agg(json_build_object('id', w.id, 'type', w.type, 'visible', w.visible, 'title', w.title, 'source', w.source, 'look', w.look, 'count', w.count,
-	   'imageId', w.image_id, 'side', w.side, 'body', w.body, 'button', w.button, 'link', w.link, 'linkId', coalesce(w.link_category_id, w.link_collection_id, w.link_product_id),
-	   'linkTitle', coalesce((SELECT name FROM category WHERE id = w.link_category_id), (SELECT title FROM collection WHERE id = w.link_collection_id), (SELECT title FROM product WHERE id = w.link_product_id), ''),
+// blocksWhere has the blocks of a page, as JSON. where is a condition on w.page_id.
+func blocksWhere(where string) string {
+	return `(SELECT coalesce(json_agg(json_build_object('id', w.id, 'type', w.type, 'visible', w.visible, 'title', w.title, 'source', w.source, 'look', w.look, 'count', w.count,
+	   'imageId', w.image_id, 'side', w.side, 'body', w.body, 'button', w.button, 'link', w.link, 'linkId', coalesce(w.link_category_id, w.link_collection_id, w.link_product_id, w.link_page_id),
+	   'linkTitle', coalesce((SELECT name FROM category WHERE id = w.link_category_id), (SELECT title FROM collection WHERE id = w.link_collection_id), (SELECT title FROM product WHERE id = w.link_product_id), (SELECT title FROM website_page WHERE id = w.link_page_id), ''),
 	   'collectionId', w.collection_id, 'collectionTitle', coalesce((SELECT title FROM collection WHERE id = w.collection_id), ''),
 	   'categories', (SELECT coalesce(json_agg(json_build_object('id', c.id, 'label', c.name) ORDER BY x.position), '[]')
 	     FROM website_block_category x JOIN category c ON c.id = x.category_id WHERE x.block_id = w.id),
 	   'banners', (SELECT coalesce(json_agg(json_build_object('id', b.id, 'visible', b.visible, 'layout', b.layout, 'imageId', b.image_id, 'phoneImageId', b.phone_image_id,
-	       'title', b.title, 'body', b.body, 'button', b.button, 'link', b.link, 'linkId', coalesce(b.category_id, b.collection_id, b.product_id),
-	       'linkTitle', coalesce(c.name, l.title, p.title, '')) ORDER BY b.position), '[]')
-	     FROM website_banner b LEFT JOIN category c ON c.id = b.category_id LEFT JOIN collection l ON l.id = b.collection_id LEFT JOIN product p ON p.id = b.product_id WHERE b.block_id = w.id)
-	 ) ORDER BY w.position), '[]') FROM website_block w)`
+	       'title', b.title, 'body', b.body, 'button', b.button, 'link', b.link, 'linkId', coalesce(b.category_id, b.collection_id, b.product_id, b.page_id),
+	       'linkTitle', coalesce(c.name, l.title, p.title, s.title, '')) ORDER BY b.position), '[]')
+	     FROM website_banner b LEFT JOIN category c ON c.id = b.category_id LEFT JOIN collection l ON l.id = b.collection_id LEFT JOIN product p ON p.id = b.product_id LEFT JOIN website_page s ON s.id = b.page_id
+	       WHERE b.block_id = w.id)
+	 ) ORDER BY w.position), '[]') FROM website_block w WHERE ` + where + `)`
+}
 
 // blocksOf are the ones that the panel sent, still without the names of what they're about.
 func blocksOf(sent []SavedBlock) []Block {
@@ -114,7 +117,7 @@ func blocksOf(sent []SavedBlock) []Block {
 }
 
 // saveBlocks keeps the ones that are there already, so that the log says what changed about them.
-func saveBlocks(ctx context.Context, tx pgx.Tx, list []Block) error {
+func saveBlocks(ctx context.Context, tx pgx.Tx, page *int64, list []Block) error {
 	kept := []int64{}
 	for i, b := range list {
 		switch {
@@ -130,12 +133,12 @@ func saveBlocks(ctx context.Context, tx pgx.Tx, list []Block) error {
 			return err
 		}
 		var id int64
-		const columns = `(position, visible, collection_id, title, source, look, count, image_id, side, body, button, link, link_category_id, link_collection_id, link_product_id, type)`
-		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $2`
-		if err := tx.QueryRow(ctx, `WITH there AS (UPDATE website_block SET `+columns+` = (`+placed+`) WHERE id = $1 AND type = $2 RETURNING id),
+		const columns = `(position, visible, collection_id, title, source, look, count, image_id, side, body, button, link, link_category_id, link_collection_id, link_product_id, link_page_id, page_id, type)`
+		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $2`
+		if err := tx.QueryRow(ctx, `WITH there AS (UPDATE website_block SET `+columns+` = (`+placed+`) WHERE id = $1 AND type = $2 AND page_id IS NOT DISTINCT FROM $19 RETURNING id),
 			  added AS (INSERT INTO website_block `+columns+` SELECT `+placed+` WHERE NOT EXISTS (SELECT 1 FROM there) RETURNING id)
 			SELECT id FROM there UNION ALL SELECT id FROM added`,
-			b.ID, b.Type, i, b.Visible, b.CollectionID, b.Title, b.Source, b.Look, b.Count, b.ImageID, b.Side, b.Body, b.Button, b.Link, to.category, to.collection, to.product).Scan(&id); err != nil {
+			b.ID, b.Type, i, b.Visible, b.CollectionID, b.Title, b.Source, b.Look, b.Count, b.ImageID, b.Side, b.Body, b.Button, b.Link, to.category, to.collection, to.product, to.page, page).Scan(&id); err != nil {
 			return err
 		}
 		kept = append(kept, id)
@@ -154,16 +157,16 @@ func saveBlocks(ctx context.Context, tx pgx.Tx, list []Block) error {
 			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `DELETE FROM website_block WHERE id <> ALL ($1)`, kept)
+	_, err := tx.Exec(ctx, `DELETE FROM website_block WHERE page_id IS NOT DISTINCT FROM $1 AND id <> ALL ($2)`, page, kept)
 	return err
 }
 
 // target is what a link leads to: one of them, or none.
-type target struct{ category, collection, product *int64 }
+type target struct{ category, collection, product, page *int64 }
 
 // pointsAtOne tells links to one of many from links to a list of all products.
 func pointsAtOne(link string) bool {
-	return link == "category" || link == "collection" || link == "product"
+	return link == "category" || link == "collection" || link == "product" || link == "page"
 }
 
 func targetOf(link string, id *int64) (to target, err error) {
@@ -174,6 +177,8 @@ func targetOf(link string, id *int64) (to target, err error) {
 		to.collection = id
 	case "product":
 		to.product = id
+	case "page":
+		to.page = id
 	default:
 		return to, nil
 	}
@@ -197,12 +202,12 @@ func saveBanners(ctx context.Context, tx pgx.Tx, block int64, banners []Banner) 
 			return err
 		}
 		var id int64
-		const columns = `(position, visible, layout, image_id, phone_image_id, title, body, button, link, category_id, collection_id, product_id, block_id)`
-		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $2`
+		const columns = `(position, visible, layout, image_id, phone_image_id, title, body, button, link, category_id, collection_id, product_id, page_id, block_id)`
+		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $2`
 		if err := tx.QueryRow(ctx, `WITH there AS (UPDATE website_banner SET `+columns+` = (`+placed+`) WHERE id = $1 AND block_id = $2 RETURNING id),
 			  added AS (INSERT INTO website_banner `+columns+` SELECT `+placed+` WHERE NOT EXISTS (SELECT 1 FROM there) RETURNING id)
 			SELECT id FROM there UNION ALL SELECT id FROM added`,
-			b.ID, block, i, b.Visible, b.Layout, b.ImageID, b.PhoneImageID, b.Title, b.Body, b.Button, b.Link, to.category, to.collection, to.product).Scan(&id); err != nil {
+			b.ID, block, i, b.Visible, b.Layout, b.ImageID, b.PhoneImageID, b.Title, b.Body, b.Button, b.Link, to.category, to.collection, to.product, to.page).Scan(&id); err != nil {
 			return err
 		}
 		kept = append(kept, id)

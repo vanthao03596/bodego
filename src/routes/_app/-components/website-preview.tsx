@@ -106,10 +106,10 @@ function Frame({
       clearTimeout(timer)
     }
   }, [])
-  const { look, blocks, chosen, over, slide, scrolls, canAdd, still } = shown
+  const { look, title, blocks, chosen, over, slide, scrolls, canAdd, still } = shown
   useEffect(() => {
     if (answer === 'ready') send()
-  }, [answer, look, blocks, chosen, over, slide, scrolls, canAdd, still, scale])
+  }, [answer, look, title, blocks, chosen, over, slide, scrolls, canAdd, still, scale])
 
   return (
     <div className={cn('size-full', phone ? 'p-3 sm:py-5' : 'sm:p-4')}>
@@ -125,7 +125,7 @@ function Frame({
         >
           <iframe
             ref={frame}
-            title={m.website_preview_of_home()}
+            title={m.website_preview_frame()}
             src={page.href}
             sandbox="allow-scripts allow-same-origin"
             className={cn('block origin-top-left border-0', answer !== 'ready' && 'invisible')}

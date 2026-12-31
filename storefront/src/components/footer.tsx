@@ -2,10 +2,17 @@ import { Link } from '@tanstack/react-router'
 
 import { policyTitles } from '../lib/policies'
 import { m } from '../paraglide/messages'
+import type { Page } from '../lib/shop'
 import type { Site } from '../server/env.server'
 import { LanguageLinks } from './languages'
 
-export function Footer({ site }: { site: Site }) {
+interface FooterProps {
+  site: Site
+  /** Of the shop's own, the ones that staff want here. */
+  pages: Array<Pick<Page, 'handle' | 'title'>>
+}
+
+export function Footer({ site, pages }: FooterProps) {
   const item = 'flex min-h-11 items-center hover:underline'
   return (
     <footer className="mt-auto on-brand pt-8 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] md:pt-10">
@@ -42,6 +49,13 @@ export function Footer({ site }: { site: Site }) {
                 {m.track_order()}
               </Link>
             </li>
+            {pages.map(({ handle, title }) => (
+              <li key={handle} className="max-w-64">
+                <Link to="/trang/$handle" params={{ handle }} className={item}>
+                  {title}
+                </Link>
+              </li>
+            ))}
             {Object.entries(policyTitles).map(([page, title]) => (
               <li key={page}>
                 <Link to="/chinh-sach/$page" params={{ page }} className={item}>

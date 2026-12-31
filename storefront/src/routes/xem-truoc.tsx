@@ -6,7 +6,7 @@ import { shortcutOf } from '../../../src/features/website/preview'
 import type { FromPreview, ToPreview } from '../../../src/features/website/preview'
 import { Footer } from '../components/footer'
 import { Header } from '../components/header'
-import { HomeBlock, homeLook } from '../components/home'
+import { HomeBlock, PageTitle, homeLook } from '../components/home'
 import { pageHead } from '../lib/head'
 import { isEmpty } from '../lib/home'
 import { lookStyles } from '../lib/look'
@@ -18,7 +18,7 @@ import styles from '../preview.css?url'
 import { getPanel } from '../shop/shop.functions'
 
 /**
- * The home page while staff put it together, for the frame in the panel. It draws what the panel
+ * The home page, or one of the shop's own, while staff put it together, for the frame in the panel. It draws what the panel
  * tells it, and tells the panel what was clicked. By itself it shows nothing.
  */
 export const Route = createFileRoute('/xem-truoc')({
@@ -64,6 +64,8 @@ function Preview() {
         tell({ from: 'preview', type: 'add', after: after ? Number(after) : null })
       } else if (block) {
         tell({ from: 'preview', type: 'choose', block: Number(block.dataset.block) })
+      } else if (event.target.closest('[data-title]')) {
+        tell({ from: 'preview', type: 'choose', block: 'title' })
       } else if (event.target.closest('header')) {
         tell({ from: 'preview', type: 'choose', block: 'look' })
       }
@@ -103,14 +105,14 @@ function Preview() {
         <div className="flex flex-1 flex-col">
           <Blocks state={state} shop={shop} />
         </div>
-        <Footer site={about.site} />
+        <Footer site={about.site} pages={shop.pages} />
       </div>
     </>
   )
 }
 
 function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
-  const { chosen, over, slide, scrolls, canAdd, still, texts } = state
+  const { title, chosen, over, slide, scrolls, canAdd, still, texts } = state
   const blocks = useShelves(state.blocks, shop)
   // Which banner each block shows, from 1. The panel says so, and the arrows below them work too.
   const [pages, setPages] = useState<Record<number, number>>({})
@@ -127,6 +129,13 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
     const atOnce = scrolled.current === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches
     if (bringIntoView(chosen, atOnce ? 'instant' : 'smooth')) scrolled.current = scrolls
   }, [scrolls, chosen])
+  // Who changes the title wants to see it.
+  const titled = useRef(title)
+  useEffect(() => {
+    if (titled.current === title) return
+    titled.current = title
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [title])
   // As wide as another device now, everything is elsewhere.
   useEffect(() => {
     if (chosen === null) return
@@ -137,6 +146,11 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
 
   return (
     <main className={homeLook}>
+      {title !== null && (
+        <div data-title className="edited-title">
+          <PageTitle>{title}</PageTitle>
+        </div>
+      )}
       {blocks.map((block, index) => (
         <div
           key={block.id}
@@ -155,6 +169,7 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
             <HomeBlock
               block={block}
               first={index === 0}
+              below={title !== null}
               paging={{
                 page: pages[block.id] ?? 1,
                 onPageChange: (page) => setPages((all) => ({ ...all, [block.id]: page })),

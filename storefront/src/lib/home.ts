@@ -13,6 +13,13 @@ export function collectionOf(block: Block, { collections }: Shop): Place | undef
 export const categoriesOf = ({ categoryIds }: Block, { categories }: Shop) =>
   categoryIds.length > 0 ? categories.filter(({ id }) => categoryIds.includes(id)) : categories
 
+/** The first picture that staff chose, for where people share the page. */
+export const firstPicture = (blocks: Array<Block>) =>
+  blocks.flatMap(({ banners, image }) => [
+    ...banners.map(({ imageId }) => imageId),
+    ...(image ? [image.id] : []),
+  ])[0] as string | undefined
+
 /** Whether there's nothing to show. Customers don't see such a block. */
 export function isEmpty(block: Block, shop: Shop) {
   const { type, source, shelf } = block

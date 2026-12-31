@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { changesOf, open, step } from './editor'
-import { checkWebsite, newBlock, toPreviewBlock, toWebsiteForm } from './model'
-import type { BlockForm, WebsiteSettings } from './model'
+import { changesOf, open as openRecord, step } from './editor'
+import { checkWebsite, lookFields, newBlock, toForm, toPreviewBlock } from './model'
+import type { BlockForm, WebsiteLook, WebsiteSettings } from './model'
 
 type Block = WebsiteSettings['blocks'][number]
 const block = (id: number, title: string, changes: Partial<Block> = {}): Block => ({
@@ -36,6 +36,7 @@ const settings: WebsiteSettings = {
   webUrl: '',
 }
 
+const open = (record: WebsiteSettings) => openRecord<WebsiteLook>(record, lookFields)
 type History = ReturnType<typeof open>
 const change = (
   history: History,
@@ -140,7 +141,7 @@ describe('The steps of the home page', () => {
     let history = open(settings)
     history = step(history, {
       type: 'change',
-      change: (page) => ({ ...page, fonts: 'soft' }),
+      change: (page) => ({ ...page, fonts: 'soft' as const }),
       at: 0,
     })
     const record = { ...settings, fonts: 'soft' as const, blocks: [block(7, 'Của người khác')] }
@@ -165,7 +166,7 @@ describe('The steps of the home page', () => {
   it('sends only what differs', () => {
     const history = step(open(settings), {
       type: 'change',
-      change: (page) => ({ ...page, fonts: 'soft' }),
+      change: (page) => ({ ...page, fonts: 'soft' as const }),
       at: 0,
     })
     expect(sentOf(history)).toEqual({ fonts: 'soft' })
@@ -174,7 +175,7 @@ describe('The steps of the home page', () => {
 
 describe('What can be saved', () => {
   const problemsOf = (blocks: Array<Block>) =>
-    checkWebsite(toWebsiteForm({ ...settings, blocks })).map(({ field }) => field)
+    checkWebsite(toForm<WebsiteLook>({ ...settings, blocks }, lookFields)).map(({ field }) => field)
 
   it('needs what each kind of block is about', () => {
     expect(problemsOf([block(1, '', { source: 'collection' })])).toEqual(['collection'])

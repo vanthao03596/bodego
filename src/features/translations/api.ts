@@ -30,7 +30,7 @@ export const translationKindLabels: Record<TranslationKind, string> = {
   option: m.options(),
   spec: m.specs(),
   delivery: m.ways_to_ship(),
-  banner: m.website_home(),
+  banner: m.translations_page_texts(),
 }
 
 const wordSchema = z.object({

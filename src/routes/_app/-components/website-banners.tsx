@@ -7,7 +7,7 @@ import { ChevronRightIcon, PlusIcon } from '../../../components/icons'
 import { Grip, Sortable } from '../../../components/sortable'
 import { Badge } from '../../../components/ui'
 import { imageUrl } from '../../../features/products/model'
-import type { WebsiteEditor } from '../../../features/website/editor'
+import type { BlockEditor } from '../../../features/website/editor'
 import {
   MAX_BANNERS,
   bannerLayoutLabels,
@@ -27,7 +27,7 @@ const layoutOptions = bannerLayouts.map((value) => ({ value, label: bannerLayout
 /** What the settings of every kind of block need. */
 export interface SettingsProps {
   block: BlockForm
-  editor: Pick<WebsiteEditor, 'setBlock' | 'setBanner'>
+  editor: Pick<BlockEditor, 'setBlock' | 'setBanner'>
   /** What is wrong with this block. */
   problems: ReadonlyArray<Problem>
   /** Saving has to wait until it's `false` again. */

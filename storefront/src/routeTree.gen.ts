@@ -22,6 +22,7 @@ import { Route as DanhMucSlugRouteImport } from './routes/danh-muc.$slug'
 import { Route as DatHangIndexRouteImport } from './routes/dat-hang/index'
 import { Route as ImagesIdRouteImport } from './routes/images.$id'
 import { Route as SanPhamIndexRouteImport } from './routes/san-pham.index'
+import { Route as TrangHandleRouteImport } from './routes/trang.$handle'
 import { Route as DonHangIdIndexRouteImport } from './routes/don-hang.$id/index'
 import { Route as SanPhamHandleIndexRouteImport } from './routes/san-pham.$handle/index'
 
@@ -90,6 +91,11 @@ const SanPhamIndexRoute = SanPhamIndexRouteImport.update({
   path: '/san-pham/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TrangHandleRoute = TrangHandleRouteImport.update({
+  id: '/trang/$handle',
+  path: '/trang/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DonHangIdIndexRoute = DonHangIdIndexRouteImport.update({
   id: '/don-hang/$id/',
   path: '/don-hang/$id/',
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/chinh-sach/$page': typeof ChinhSachPageRoute
   '/danh-muc/$slug': typeof DanhMucSlugRoute
   '/images/$id': typeof ImagesIdRoute
+  '/trang/$handle': typeof TrangHandleRoute
   '/dat-hang/': typeof DatHangIndexRoute
   '/san-pham/': typeof SanPhamIndexRoute
   '/don-hang/$id/': typeof DonHangIdIndexRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/chinh-sach/$page': typeof ChinhSachPageRoute
   '/danh-muc/$slug': typeof DanhMucSlugRoute
   '/images/$id': typeof ImagesIdRoute
+  '/trang/$handle': typeof TrangHandleRoute
   '/dat-hang': typeof DatHangIndexRoute
   '/san-pham': typeof SanPhamIndexRoute
   '/don-hang/$id': typeof DonHangIdIndexRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/chinh-sach/$page': typeof ChinhSachPageRoute
   '/danh-muc/$slug': typeof DanhMucSlugRoute
   '/images/$id': typeof ImagesIdRoute
+  '/trang/$handle': typeof TrangHandleRoute
   '/dat-hang/': typeof DatHangIndexRoute
   '/san-pham/': typeof SanPhamIndexRoute
   '/don-hang/$id/': typeof DonHangIdIndexRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/chinh-sach/$page'
     | '/danh-muc/$slug'
     | '/images/$id'
+    | '/trang/$handle'
     | '/dat-hang/'
     | '/san-pham/'
     | '/don-hang/$id/'
@@ -184,6 +194,7 @@ export interface FileRouteTypes {
     | '/chinh-sach/$page'
     | '/danh-muc/$slug'
     | '/images/$id'
+    | '/trang/$handle'
     | '/dat-hang'
     | '/san-pham'
     | '/don-hang/$id'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/chinh-sach/$page'
     | '/danh-muc/$slug'
     | '/images/$id'
+    | '/trang/$handle'
     | '/dat-hang/'
     | '/san-pham/'
     | '/don-hang/$id/'
@@ -219,6 +231,7 @@ export interface RootRouteChildren {
   ChinhSachPageRoute: typeof ChinhSachPageRoute
   DanhMucSlugRoute: typeof DanhMucSlugRoute
   ImagesIdRoute: typeof ImagesIdRoute
+  TrangHandleRoute: typeof TrangHandleRoute
   DatHangIndexRoute: typeof DatHangIndexRoute
   SanPhamIndexRoute: typeof SanPhamIndexRoute
   DonHangIdIndexRoute: typeof DonHangIdIndexRoute
@@ -318,6 +331,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SanPhamIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/trang/$handle': {
+      id: '/trang/$handle'
+      path: '/trang/$handle'
+      fullPath: '/trang/$handle'
+      preLoaderRoute: typeof TrangHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/don-hang/$id/': {
       id: '/don-hang/$id/'
       path: '/don-hang/$id'
@@ -347,6 +367,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChinhSachPageRoute: ChinhSachPageRoute,
   DanhMucSlugRoute: DanhMucSlugRoute,
   ImagesIdRoute: ImagesIdRoute,
+  TrangHandleRoute: TrangHandleRoute,
   DatHangIndexRoute: DatHangIndexRoute,
   SanPhamIndexRoute: SanPhamIndexRoute,
   DonHangIdIndexRoute: DonHangIdIndexRoute,

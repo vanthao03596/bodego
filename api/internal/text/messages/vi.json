@@ -188,6 +188,8 @@
 
   "product_address_taken": "Đường dẫn này đã dùng cho sản phẩm khác.",
   "collection_address_taken": "Đường dẫn này đã dùng cho bộ sưu tập khác.",
+  "page_address_taken": "Đường dẫn này đã dùng cho trang khác.",
+  "too_many_pages": "Đã có {max} trang. Hãy xóa bớt trang không dùng nữa.",
   "sku_taken": "Một trong các SKU này đã dùng cho biến thể khác.",
   "customer_email_taken": "Email này đã thuộc về khách hàng khác.",
   "customer_phone_taken": "Số điện thoại này đã thuộc về khách hàng khác.",
@@ -416,7 +418,7 @@
   "choose_block_image": "Chọn ảnh cho khối.",
   "choose_banner_image": "Chọn ảnh cho banner.",
   "enter_title_or_text": "Nhập tiêu đề hoặc nội dung.",
-  "chosen_is_gone": "Danh mục, bộ sưu tập hoặc sản phẩm vừa chọn không còn nữa. Chọn mục khác.",
+  "chosen_is_gone": "Danh mục, bộ sưu tập, sản phẩm hoặc trang vừa chọn không còn nữa. Chọn mục khác.",
 
   "country_not_supported": "Chưa dùng được cho nước này.",
   "currency_not_supported": "Chưa dùng được tiền tệ này.",

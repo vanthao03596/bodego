@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { blockTypes } from '../../../src/features/website/preview'
-import { categoriesOf, collectionOf, isEmpty } from './home'
+import { categoriesOf, collectionOf, firstPicture, isEmpty } from './home'
 import { toPreviewSchema } from './preview'
 import { blocksSchema } from './shop'
 import type { Block, Place, Shop } from './shop'
@@ -68,10 +68,21 @@ describe('The blocks of the home page', () => {
   })
 })
 
-it('shows the page without a kind of block that only a newer website has', () => {
+it('shares a page with the first picture that staff chose', () => {
+  const image = { id: 'workshop', width: 800, height: 600 }
+  const banner = { imageId: 'hero' } as Block['banners'][number]
+  const picture = block({ type: 'picture', image })
+  expect(firstPicture([block({}), picture, block({ banners: [banner] })])).toBe('workshop')
+  expect(firstPicture([block({ banners: [banner] }), picture])).toBe('hero')
+  expect(firstPicture([block({})])).toBeUndefined()
+})
+
+it('shows the page without what only a newer website has', () => {
   const blocks = [block({ id: 1 }), { id: 2, type: 'video', url: 'x' }, block({ id: 3 })]
   expect(blocksSchema.parse(blocks).map(({ id }) => id)).toEqual([1, 3])
   expect(blocksSchema.safeParse([{ id: 1, type: 'text' }]).success).toBe(false)
+  const button = { ...block({ type: 'text' }), link: 'blog' }
+  expect(blocksSchema.parse([button])).toMatchObject([{ link: 'none' }])
 })
 
 describe('What the panel tells the preview', () => {
@@ -80,6 +91,7 @@ describe('What the panel tells the preview', () => {
   const message = {
     from: 'panel',
     look: { logo: null, brandColor: '#2b3a63', groundColor: '#f3f1ec', fonts: 'modern' },
+    title: null,
     blocks: [products],
     chosen: null,
     over: null,

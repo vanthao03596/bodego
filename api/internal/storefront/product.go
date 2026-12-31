@@ -74,6 +74,7 @@ type Shop struct {
 	Deliveries     []Delivery    `json:"deliveries" nullable:"false" doc:"Within its country, the cheapest first."`
 	Look           Look          `json:"look"`
 	Home           []Block       `json:"home" nullable:"false" doc:"What the home page has, without its products."`
+	Pages          []PageLink    `json:"pages" nullable:"false" doc:"Of the shop's own, the ones for the footer."`
 }
 
 // Swatch is a value of an option, with what it looks like if it's a color.
@@ -286,6 +287,14 @@ func (s *service) registerProducts(api huma.API) {
 	handle(s, api, http.MethodGet, "/home", "Get the home page", func(ctx context.Context, _ *struct{}) (*rest.Output[Home], error) {
 		return rest.Reply(s.home(ctx))
 	})
+	handle(s, api, http.MethodGet, "/pages", "List the pages of the shop's own", func(ctx context.Context, _ *struct{}) (*rest.Output[[]PageLink], error) {
+		return rest.Reply(s.ownPages(ctx, nil, false))
+	})
+	handle(s, api, http.MethodGet, "/pages/{handle}", "Get a page of the shop's own", func(ctx context.Context, in *struct {
+		Handle string `path:"handle" maxLength:"200"`
+	}) (*rest.Output[Page], error) {
+		return rest.Reply(s.ownPage(ctx, in.Handle))
+	})
 	handle(s, api, http.MethodGet, "/panel", "Get the address of the admin panel", func(context.Context, *struct{}) (*rest.Output[Panel], error) {
 		return &rest.Output[Panel]{Body: Panel{s.PanelURL}}, nil
 	})
@@ -335,7 +344,7 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 		(SELECT json_build_object('id', id, 'width', width, 'height', height) FROM image WHERE id = logo_image_id) AS logo FROM website_setting`); err != nil {
 		return out, err
 	}
-	if out.Home, err = s.blocks(ctx, m); err != nil {
+	if out.Home, err = s.blocks(ctx, m, 0); err != nil {
 		return out, err
 	}
 	names, err := s.names(ctx)
@@ -343,6 +352,9 @@ func (s *service) menu(ctx context.Context) (Shop, error) {
 		return out, err
 	}
 	translateBlocks(names, out.Home)
+	if out.Pages, err = s.ownPages(ctx, names, true); err != nil {
+		return out, err
+	}
 	out.Look.Banners = []Banner{}
 	if i := slices.IndexFunc(out.Home, func(b Block) bool { return len(b.Banners) > 0 }); i >= 0 {
 		out.Look.Banners = out.Home[i].Banners

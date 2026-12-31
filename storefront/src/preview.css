@@ -71,6 +71,9 @@
 .edited-add:focus-visible {
   opacity: 1;
 }
+.edited-title:hover {
+  outline: calc(2px * var(--k)) solid rgb(29 78 216 / 0.55);
+}
 /* The dots below several banners are in the gap: they are above what is clicked there, the frame
    goes around them, and the button is below. */
 .edited

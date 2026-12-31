@@ -197,6 +197,8 @@
 
   "product_address_taken": "Another product already has this address.",
   "collection_address_taken": "Another collection already has this address.",
+  "page_address_taken": "Another page already has this address.",
+  "too_many_pages": "There are {max} pages already. Delete one that you don't use anymore.",
   "sku_taken": "Another variant already has one of these SKUs.",
   "customer_email_taken": "Another customer already has this email address.",
   "customer_phone_taken": "Another customer already has this phone number.",
@@ -461,7 +463,7 @@
   "choose_block_image": "Choose an image for the block.",
   "choose_banner_image": "Choose an image for the banner.",
   "enter_title_or_text": "Enter a title or a text.",
-  "chosen_is_gone": "The category, collection or product that you chose no longer exists. Choose another one.",
+  "chosen_is_gone": "The category, collection, product or page that you chose no longer exists. Choose another one.",
 
   "country_not_supported": "This country isn't supported yet.",
   "currency_not_supported": "This currency isn't supported yet.",

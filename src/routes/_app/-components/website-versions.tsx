@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { Button } from '../../../components/button'
 import { Badge, ListSkeleton } from '../../../components/ui'
-import { websiteVersionsQuery } from '../../../features/website/api'
+import type { websiteApi } from '../../../features/website/api'
 import type { WebsiteVersion } from '../../../features/website/model'
 import { formatDateTime } from '../../../lib/format'
 import { m } from '../../../lib/text'
@@ -14,13 +14,18 @@ export const versionName = ({ publishedAt }: WebsiteVersion) =>
 
 /** Everything that customers saw so far, from now to the first page. */
 export function VersionList({
+  query,
+  live,
   chosen,
   onChoose,
 }: {
+  query: typeof websiteApi.versions
+  /** Customers see the newest one, not that it's hidden. */
+  live: boolean
   chosen: number
   onChoose: (id: number) => void
 }) {
-  const { data: versions, error, refetch } = useQuery(websiteVersionsQuery)
+  const { data: versions, error, refetch } = useQuery(query)
   if (!versions) {
     return error ? (
       <div role="alert" className="grid justify-items-start gap-3 p-4 text-sm">
@@ -55,7 +60,12 @@ export function VersionList({
                   </span>
                 )}
               </span>
-              {version.id === 0 && <Badge tone="green">{m.website_live_version()}</Badge>}
+              {version.id === 0 &&
+                (live ? (
+                  <Badge tone="green">{m.website_live_version()}</Badge>
+                ) : (
+                  <Badge>{m.website_page_hidden()}</Badge>
+                ))}
             </button>
           </li>
         ))}

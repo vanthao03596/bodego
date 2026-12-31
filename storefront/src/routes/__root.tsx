@@ -103,7 +103,7 @@ function Layout() {
           </p>
         </div>
         <CompareBar path={path} />
-        {!ordering && <Footer site={site} />}
+        {!ordering && <Footer site={site} pages={shop.pages} />}
       </div>
       <CartDrawer />
     </CartProvider>

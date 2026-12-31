@@ -9,6 +9,8 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
@@ -28,87 +30,157 @@ type versionID struct {
 	ID int64 `path:"id" minimum:"0" doc:"0: what customers see now."`
 }
 
-func versions(ctx context.Context, db rest.DB) ([]Version, error) {
-	return rest.Rows[Version](ctx, db, `SELECT * FROM (SELECT 0::bigint AS id, published_at, published_by FROM website_setting
-		UNION ALL SELECT id, published_at, published_by FROM website_version) v ORDER BY id = 0 DESC, id DESC`)
+// document is one of the two things that staff edit as a whole: what the website looks like together with its home
+// page, or a page of the shop's own. T is what's in it, as JSON in its draft and its older versions.
+type document[T any] struct {
+	table string // It has the draft, and who published last.
+	page  bool   // One of the shop's own.
+	live  func(context.Context, rest.DB, int64) (T, error)
+	store func(context.Context, pgx.Tx, int64, T) error
+	parts func(*T) parts
 }
 
-func version(ctx context.Context, db rest.DB, id int64) (look Look, err error) {
-	if id == 0 {
-		return live(ctx, db)
-	}
-	if err := db.QueryRow(ctx, `SELECT look FROM website_version WHERE id = $1`, id).Scan(&look); err != nil {
-		return look, err
-	}
-	return look, renew(ctx, db, &look)
+// parts are what can change elsewhere while a document is kept as JSON.
+type parts struct {
+	blocks *[]Block
+	images []**uuid.UUID // The ones that aren't in a block.
 }
 
-// keepVersion puts what customers saw until now with the older ones.
-func keepVersion(ctx context.Context, tx pgx.Tx, before Look) error {
-	if _, err := tx.Exec(ctx, `INSERT INTO website_version (look, published_at, published_by) SELECT $1, published_at, published_by FROM website_setting`, before); err != nil {
-		return err
+// pageID is what blocks and versions call the document: null is the home page.
+func (d document[T]) pageID(id int64) *int64 {
+	if d.page {
+		return &id
 	}
-	if _, err := tx.Exec(ctx, `UPDATE website_setting SET published_at = now(), published_by = $1`, auth.User(ctx).Name); err != nil {
-		return err
-	}
-	_, err := tx.Exec(ctx, `DELETE FROM website_version WHERE id <= (SELECT id FROM website_version ORDER BY id DESC OFFSET $1 LIMIT 1)`, maxVersions)
-	return err
+	return nil
 }
 
-func dropDraft(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, `UPDATE website_setting SET draft = NULL, draft_at = NULL, draft_by = '', draft_image_ids = '{}'`)
+// read has the draft, or else what customers see.
+func (d document[T]) read(ctx context.Context, db rest.DB, id int64) (out T, _ *Draft, err error) {
+	var draft *T
+	var at *time.Time
+	var by string
+	if err := db.QueryRow(ctx, `SELECT draft, draft_at, draft_by FROM `+d.table+` WHERE id = $1`, id).Scan(&draft, &at, &by); err != nil {
+		return out, nil, err
+	}
+	if draft == nil {
+		out, err = d.live(ctx, db, id)
+		return out, nil, err
+	}
+	return *draft, &Draft{*at, by}, renew(ctx, db, d.parts(draft))
+}
+
+// change is what staff go on from, with their changes. Nobody else can save meanwhile.
+func (d document[T]) change(ctx context.Context, tx pgx.Tx, id int64, seen rest.Seen, with func(T) (T, error)) (now T, err error) {
+	read := func(ctx context.Context, db rest.DB, id int64) (T, error) {
+		out, _, err := d.read(ctx, db, id)
+		return out, err
+	}
+	if err := activity.Unchanged(ctx, tx, d.table, id, seen, read); err != nil {
+		return now, err
+	}
+	if now, err = read(ctx, tx, id); err != nil {
+		return now, err
+	}
+	return with(now)
+}
+
+// publish shows it to customers instead of what they saw until now, and keeps that. It returns both.
+func (d document[T]) publish(ctx context.Context, tx pgx.Tx, id int64, next T) (before, after T, err error) {
+	if before, err = d.live(ctx, tx, id); err != nil {
+		return before, after, err
+	}
+	if err := d.store(ctx, tx, id, next); err != nil {
+		return before, after, err
+	}
+	if err := d.dropDraft(ctx, tx, id); err != nil {
+		return before, after, err
+	}
+	if after, err = d.live(ctx, tx, id); err != nil {
+		return before, after, err
+	}
+	changed := !reflect.DeepEqual(before, after)
+	if changed {
+		// Nobody has seen a new page before.
+		if _, err := tx.Exec(ctx, `INSERT INTO website_version (look, page_id, published_at, published_by)
+			SELECT $2, $3, published_at, published_by FROM `+d.table+` WHERE id = $1 AND (published_at IS NOT NULL OR $3::bigint IS NULL)`, id, before, d.pageID(id)); err != nil {
+			return before, after, err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM website_version WHERE page_id IS NOT DISTINCT FROM $1
+			AND id <= (SELECT id FROM website_version WHERE page_id IS NOT DISTINCT FROM $1 ORDER BY id DESC OFFSET $2 LIMIT 1)`, d.pageID(id), maxVersions); err != nil {
+			return before, after, err
+		}
+	}
+	_, err = tx.Exec(ctx, `UPDATE `+d.table+` SET published_at = now(), published_by = $2 WHERE id = $1 AND ($3 OR $4 AND published_at IS NULL)`, id, auth.User(ctx).Name, changed, d.page)
+	return before, after, err
+}
+
+func (d document[T]) dropDraft(ctx context.Context, tx pgx.Tx, id int64) error {
+	_, err := tx.Exec(ctx, `UPDATE `+d.table+` SET draft = NULL, draft_at = NULL, draft_by = '', draft_image_ids = '{}' WHERE id = $1`, id)
 	return err
 }
 
 // saveDraft takes what isn't finished too. A draft that says the same as what customers see is none.
-func (s *service) saveDraft(ctx context.Context, tx pgx.Tx, in Fields) error {
-	next, err := s.change(ctx, tx, in)
-	if err != nil {
+func (d document[T]) saveDraft(ctx context.Context, tx pgx.Tx, id int64, next T) error {
+	parts := d.parts(&next)
+	if err := renew(ctx, tx, parts); err != nil {
 		return err
 	}
-	if err := renew(ctx, tx, &next); err != nil {
-		return err
-	}
-	now, err := live(ctx, tx)
+	now, err := d.live(ctx, tx, id)
 	if err != nil {
 		return err
 	}
 	if reflect.DeepEqual(next, now) {
-		return dropDraft(ctx, tx)
+		return d.dropDraft(ctx, tx, id)
 	}
 	images := []uuid.UUID{}
-	for _, id := range next.images() {
+	for _, id := range parts.pictures() {
 		if *id != nil {
 			images = append(images, **id)
 		}
 	}
-	_, err = tx.Exec(ctx, `UPDATE website_setting SET draft = $1, draft_at = now(), draft_by = $2, draft_image_ids = $3`, next, auth.User(ctx).Name, images)
+	_, err = tx.Exec(ctx, `UPDATE `+d.table+` SET draft = $2, draft_at = now(), draft_by = $3, draft_image_ids = $4 WHERE id = $1`, id, next, auth.User(ctx).Name, images)
 	return err
 }
 
-func (s *service) discard(ctx context.Context, savedAt time.Time) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+func (d document[T]) discard(ctx context.Context, pool *pgxpool.Pool, id int64, savedAt time.Time) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		var at *time.Time
-		if err := tx.QueryRow(ctx, `SELECT draft_at FROM website_setting WHERE id = $1 FOR UPDATE`, only).Scan(&at); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT draft_at FROM `+d.table+` WHERE id = $1 FOR UPDATE`, id).Scan(&at); err != nil {
 			return err
 		}
 		if at != nil && !at.Equal(savedAt) {
 			return rest.NewProblem(http.StatusConflict, "seen", msg.ChangedBySomeoneElse())
 		}
-		return dropDraft(ctx, tx)
+		return d.dropDraft(ctx, tx, id)
 	})
 }
 
-// link is where a look says what something is about. The ID is null when it's about nothing.
+// versions leaves out a page that customers have never seen.
+func (d document[T]) versions(ctx context.Context, db rest.DB, id int64) ([]Version, error) {
+	return rest.Rows[Version](ctx, db, `SELECT * FROM (SELECT 0::bigint AS id, published_at, published_by FROM `+d.table+` WHERE id = $1 AND (published_at IS NOT NULL OR $2::bigint IS NULL)
+		UNION ALL SELECT id, published_at, published_by FROM website_version WHERE page_id IS NOT DISTINCT FROM $2) v ORDER BY id = 0 DESC, id DESC`, id, d.pageID(id))
+}
+
+func (d document[T]) version(ctx context.Context, db rest.DB, id, version int64) (out T, err error) {
+	if version == 0 {
+		return d.live(ctx, db, id)
+	}
+	if err := db.QueryRow(ctx, `SELECT look FROM website_version WHERE id = $1 AND page_id IS NOT DISTINCT FROM $2`, version, d.pageID(id)).Scan(&out); err != nil {
+		return out, err
+	}
+	return out, renew(ctx, db, d.parts(&out))
+}
+
+// link is where a block says what something is about. The ID is null when it's about nothing.
 type link struct {
 	kind string
 	id   **int64
 	name *string
 }
 
-func (l *Look) links() (all []link) {
-	for i := range l.Blocks {
-		b := &l.Blocks[i]
+func (p parts) links() (all []link) {
+	for i := range *p.blocks {
+		b := &(*p.blocks)[i]
 		all = append(all, link{"collection", &b.CollectionID, &b.CollectionTitle}, link{b.Link, &b.LinkID, &b.LinkTitle})
 		for j := range b.Banners {
 			x := &b.Banners[j]
@@ -118,32 +190,33 @@ func (l *Look) links() (all []link) {
 	return all
 }
 
-func (l *Look) images() []**uuid.UUID {
-	all := []**uuid.UUID{&l.LogoImageID}
-	for i := range l.Blocks {
-		all = append(all, &l.Blocks[i].ImageID)
-		for j := range l.Blocks[i].Banners {
-			all = append(all, &l.Blocks[i].Banners[j].ImageID, &l.Blocks[i].Banners[j].PhoneImageID)
+func (p parts) pictures() []**uuid.UUID {
+	all := slices.Clone(p.images)
+	for i := range *p.blocks {
+		b := &(*p.blocks)[i]
+		all = append(all, &b.ImageID)
+		for j := range b.Banners {
+			all = append(all, &b.Banners[j].ImageID, &b.Banners[j].PhoneImageID)
 		}
 	}
 	return all
 }
 
-// renew brings a look that was kept as JSON up to date: what it's about can have another name by now, or another image,
-// or be gone. A field that Look gets later is empty in the ones from before, so it needs its first value here.
-func renew(ctx context.Context, db rest.DB, look *Look) error {
+// renew brings what was kept as JSON up to date: what it's about can have another name by now, or another image, or be
+// gone. A field that Look, Page or Block gets later is empty in the ones from before, so it needs its first value here.
+func renew(ctx context.Context, db rest.DB, p parts) error {
 	type thing struct {
 		Kind string
 		ID   int64
 	}
-	links, images := look.links(), look.images()
+	blocks, links, images := *p.blocks, p.links(), p.pictures()
 	var ids []int64
 	for _, l := range links {
 		if *l.id != nil {
 			ids = append(ids, **l.id)
 		}
 	}
-	for _, b := range look.Blocks {
+	for _, b := range blocks {
 		for _, c := range b.Categories {
 			ids = append(ids, c.ID)
 		}
@@ -153,7 +226,8 @@ func renew(ctx context.Context, db rest.DB, look *Look) error {
 		Name string
 	}
 	rows, err := rest.Rows[named](ctx, db, `SELECT 'category' AS kind, id, name FROM category WHERE id = ANY ($1)
-		UNION ALL SELECT 'collection', id, title FROM collection WHERE id = ANY ($1) UNION ALL SELECT 'product', id, title FROM product WHERE id = ANY ($1)`, ids)
+		UNION ALL SELECT 'collection', id, title FROM collection WHERE id = ANY ($1) UNION ALL SELECT 'product', id, title FROM product WHERE id = ANY ($1)
+		UNION ALL SELECT 'page', id, title FROM website_page WHERE id = ANY ($1)`, ids)
 	if err != nil {
 		return err
 	}
@@ -161,9 +235,9 @@ func renew(ctx context.Context, db rest.DB, look *Look) error {
 	for _, row := range rows {
 		names[row.thing] = row.Name
 	}
-	for i := range look.Blocks {
+	for i := range blocks {
 		// As when it's deleted while customers see the block: it's hidden, instead of showing something that nobody chose.
-		b := &look.Blocks[i]
+		b := &blocks[i]
 		if b.CollectionID != nil && b.Type == "collection" {
 			_, there := names[thing{"collection", *b.CollectionID}]
 			b.Visible = b.Visible && there

@@ -248,7 +248,7 @@ func ChooseStateFromList() *text.Message { return text.New("choose_state_from_li
 // ChooseWard: Chọn phường, xã.
 func ChooseWard() *text.Message { return text.New("choose_ward") }
 
-// ChosenIsGone: Danh mục, bộ sưu tập hoặc sản phẩm vừa chọn không còn nữa. Chọn mục khác.
+// ChosenIsGone: Danh mục, bộ sưu tập, sản phẩm hoặc trang vừa chọn không còn nữa. Chọn mục khác.
 func ChosenIsGone() *text.Message { return text.New("chosen_is_gone") }
 
 // CodeAlreadyUsed: Bạn đã dùng mã này rồi.
@@ -852,6 +852,9 @@ func OrderWithNumber(number any) *text.Message {
 	return text.New("order_with_number", "number", number)
 }
 
+// PageAddressTaken: Đường dẫn này đã dùng cho trang khác.
+func PageAddressTaken() *text.Message { return text.New("page_address_taken") }
+
 // PageOrder: /don-hang/
 func PageOrder() *text.Message { return text.New("page_order") }
 
@@ -1303,6 +1306,9 @@ func TooManyLookups() *text.Message { return text.New("too_many_lookups") }
 func TooManyOfOneProduct(max any) *text.Message {
 	return text.New("too_many_of_one_product", "max", max)
 }
+
+// TooManyPages: Đã có {max} trang. Hãy xóa bớt trang không dùng nữa.
+func TooManyPages(max any) *text.Message { return text.New("too_many_pages", "max", max) }
 
 // TooManyProductsToExport: Có hơn 10.000 sản phẩm. Hãy chọn từng danh mục.
 func TooManyProductsToExport() *text.Message { return text.New("too_many_products_to_export") }

@@ -18,6 +18,7 @@ import {
   InventoryIcon,
   LocationsIcon,
   OrdersIcon,
+  PagesIcon,
   PaymentsIcon,
   PriceListsIcon,
   ProductsIcon,
@@ -139,6 +140,7 @@ const reportsNavigation = linkOptions([
 const settingsNavigation = linkOptions([
   { to: '/channels', label: m.sales_channels(), icon: ChannelsIcon },
   { to: '/website', label: m.website(), icon: WebsiteIcon },
+  { to: '/website/pages', label: m.website_pages(), icon: PagesIcon },
   { to: '/shipping', label: m.shipping(), icon: ShippingIcon },
   { to: '/locations', label: m.locations(), icon: LocationsIcon },
   { to: '/payments', label: m.payments(), icon: PaymentsIcon },

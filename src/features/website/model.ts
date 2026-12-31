@@ -59,18 +59,19 @@ export const pictureSideLabels: Record<PictureSide, string> = {
   right: m.website_side_right(),
 }
 
-const linkKinds = ['none', 'all', 'newest', 'category', 'collection', 'product'] as const
+const linkKinds = ['none', 'all', 'newest', 'category', 'collection', 'product', 'page'] as const
 export const linkKindLabels: Record<LinkKind, string> = {
   all: m.website_link_all(),
   newest: m.website_link_newest(),
   category: m.website_link_category(),
   collection: m.website_link_collection(),
   product: m.website_link_product(),
+  page: m.website_link_page(),
   none: m.website_link_none(),
 }
 /** Links to one of many, which has to be chosen too. */
 export const pointsAtOne = (link: LinkKind) =>
-  link === 'category' || link === 'collection' || link === 'product'
+  link === 'category' || link === 'collection' || link === 'product' || link === 'page'
 
 export const fontPairLabels: Record<FontPair, string> = {
   modern: m.website_fonts_modern(),
@@ -92,7 +93,7 @@ export const palettes: ReadonlyArray<Colors & { name: string }> = [
 
 const linkSchema = z.object({
   link: z.enum(linkKinds),
-  /** Null once the category, collection or product is deleted. */
+  /** Null once the category, collection, product or page is deleted. */
   linkId: z.number().int().nullable(),
   linkTitle: z.string(),
 })
@@ -132,24 +133,96 @@ const blockSchema = z.object({
   ...linkSchema.shape,
 })
 
-/** Everything that staff choose: what customers see, a draft, or an older version. */
-export const websiteLookSchema = z.object({
+type Block = z.infer<typeof blockSchema>
+
+/** What is edited and published as a whole: `T` is everything in it besides the blocks. */
+export type Content<T> = T & { blocks: Array<Block> }
+
+/** The look of the whole website, with its home page. */
+export const websiteContentSchema = z.object({
   logoImageId: z.string().nullable(),
   brandColor: z.string(),
   groundColor: z.string(),
   fonts: z.enum(fontPairs),
   blocks: z.array(blockSchema),
 })
-export type WebsiteLook = z.infer<typeof websiteLookSchema>
+export type WebsiteLook = Omit<z.infer<typeof websiteContentSchema>, 'blocks'>
+export const lookFields = [
+  'logoImageId',
+  'brandColor',
+  'groundColor',
+  'fonts',
+] as const satisfies Array<keyof WebsiteLook>
 
-/** What staff go on from: their draft, or what customers see. */
-export const websiteSettingsSchema = websiteLookSchema.extend({
+/** A page of the shop's own, such as about us. */
+export const pageContentSchema = z.object({
+  title: z.string(),
+  handle: z.string(),
+  description: z.string(),
+  /** Whether it's above the blocks. */
+  showTitle: z.boolean(),
+  inFooter: z.boolean(),
+  blocks: z.array(blockSchema),
+})
+export type PageDetails = Omit<z.infer<typeof pageContentSchema>, 'blocks'>
+export const pageFields = [
+  'title',
+  'handle',
+  'description',
+  'showTitle',
+  'inFooter',
+] as const satisfies Array<keyof PageDetails>
+
+const editedShape = {
   /** Null: customers see all of this. */
   draft: z.object({ savedAt: z.string(), savedBy: z.string() }).nullable(),
   /** Empty if the shop has no website yet. */
   webUrl: z.string(),
-})
+}
+/** What staff go on from: their draft, or what customers see. */
+export type Edited<T> = Content<T> & z.infer<z.ZodObject<typeof editedShape>>
+
+export const websiteSettingsSchema = websiteContentSchema.extend(editedShape)
 export type WebsiteSettings = z.infer<typeof websiteSettingsSchema>
+
+export const pageSchema = pageContentSchema.extend({
+  ...editedShape,
+  id: z.number().int(),
+  visible: z.boolean(),
+  /** What customers open. A draft can have another handle. */
+  address: z.string(),
+  /** Null: customers have never seen it. */
+  publishedAt: z.string().nullable(),
+})
+export type OwnPage = z.infer<typeof pageSchema>
+
+/** A page in the list. */
+export const pageRowSchema = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  handle: z.string(),
+  visible: z.boolean(),
+  inFooter: z.boolean(),
+  publishedAt: z.string().nullable(),
+  /** There are changes that customers don't see. */
+  draft: z.boolean(),
+})
+export type PageRow = z.infer<typeof pageRowSchema>
+
+export type PageState = 'visible' | 'hidden' | 'new'
+export const pageStateOf = ({
+  visible,
+  publishedAt,
+}: Pick<PageRow, 'visible' | 'publishedAt'>): PageState =>
+  visible ? 'visible' : publishedAt ? 'hidden' : 'new'
+export const pageStateLabels: Record<PageState, string> = {
+  visible: m.website_page_visible(),
+  hidden: m.website_page_hidden(),
+  new: m.website_page_new(),
+}
+
+/** Where the website has a page: `storefront/src/routes/trang.$handle.tsx`. */
+export const pagePath = (handle: string) => `/trang/${handle}`
 
 export const websiteVersionsSchema = z.array(
   z.object({
@@ -163,12 +236,13 @@ export const websiteVersionsSchema = z.array(
 export type WebsiteVersion = z.infer<typeof websiteVersionsSchema>[number]
 
 /** As many as the API takes. */
+export const MAX_PAGES = 100
 export const MAX_BLOCKS = 20
 export const MAX_BANNERS = 6
 const MAX_BODY = 1000
 
 const chosenSchema = z.object({ id: z.number(), title: z.string() })
-/** A category, a collection or a product that staff chose. */
+/** A category, a collection, a product or a page that staff chose. */
 export type Chosen = z.infer<typeof chosenSchema>
 
 const linkFormSchema = z.object({ link: z.enum(linkKinds), target: chosenSchema.nullable() })
@@ -260,8 +334,25 @@ const websiteFormSchema = z
     path: ['brandColor'],
     error: m.website_brand_too_close(),
   })
-/** The look and the home page while they are edited. */
-export type WebsiteForm = z.input<typeof websiteFormSchema>
+
+const MAX_DESCRIPTION = 300
+const pageFormSchema = z.object({
+  title: z.string().trim().min(1, m.website_enter_page_title()).max(100),
+  // Without one, the API makes it from the title.
+  handle: z.string().regex(/^([a-z0-9]+(-[a-z0-9]+)*)?$/, m.website_handle_format()),
+  description: z
+    .string()
+    .trim()
+    .max(MAX_DESCRIPTION, m.enter_up_to_characters({ max: counted(MAX_DESCRIPTION) })),
+  showTitle: z.boolean(),
+  inFooter: z.boolean(),
+  blocks: z.array(blockFormSchema),
+})
+
+/** The same while it's edited. */
+export type ContentForm<T> = T & { blocks: Array<BlockForm> }
+export type WebsiteForm = ContentForm<WebsiteLook>
+export type PageForm = ContentForm<PageDetails>
 
 const toChosen = (id: number | null, title: string): Chosen | null =>
   id === null ? null : { id, title }
@@ -274,26 +365,26 @@ let added = 0
 /** For a block or banner that the API has no id for. */
 const newId = () => --added
 
-export const toWebsiteForm = ({
-  logoImageId,
-  brandColor,
-  groundColor,
-  fonts,
-  blocks,
-}: WebsiteLook): WebsiteForm => ({
-  logoImageId,
-  brandColor,
-  groundColor,
-  fonts,
-  blocks: blocks.map(({ collectionId, collectionTitle, categories, banners, ...block }) => ({
-    ...withTarget(block),
-    id: block.id || newId(),
-    collection: toChosen(collectionId, collectionTitle),
-    categories:
-      categories.length > 0 ? categories.map(({ id, label }) => ({ id, title: label })) : null,
-    banners: banners.map((banner) => ({ ...withTarget(banner), id: banner.id || newId() })),
-  })),
+const toBlockForm = ({
+  collectionId,
+  collectionTitle,
+  categories,
+  banners,
+  ...block
+}: Block): BlockForm => ({
+  ...withTarget(block),
+  id: block.id || newId(),
+  collection: toChosen(collectionId, collectionTitle),
+  categories:
+    categories.length > 0 ? categories.map(({ id, label }) => ({ id, title: label })) : null,
+  banners: banners.map((banner) => ({ ...withTarget(banner), id: banner.id || newId() })),
 })
+/** `fields` are the ones besides the blocks: the API's answer has more than can be edited. */
+export const toForm = <T extends object>(content: Content<T>, fields: ReadonlyArray<keyof T>) =>
+  ({
+    ...Object.fromEntries(fields.map((field) => [field, content[field]])),
+    blocks: content.blocks.map(toBlockForm),
+  }) as ContentForm<T>
 
 const toWords = <T extends LinkForm & Record<'title' | 'body' | 'button', string>>({
   target,
@@ -305,21 +396,20 @@ const toWords = <T extends LinkForm & Record<'title' | 'body' | 'button', string
   button: rest.button.trim(),
   linkId: pointsAtOne(rest.link) && target ? target.id : null,
 })
-/** What the API gets, whether it's finished or not. */
-export const toWebsiteInput = ({ blocks, ...look }: WebsiteForm) => ({
-  ...look,
-  blocks: blocks.map(({ collection, categories, banners, ...block }) => ({
-    ...toWords(block),
-    collectionId: collection?.id ?? null,
-    categoryIds: categories?.map(({ id }) => id) ?? [],
-    banners: banners.map((banner) => toWords(banner)),
-  })),
+const toBlockInput = ({ collection, categories, banners, ...block }: BlockForm) => ({
+  ...toWords(block),
+  collectionId: collection?.id ?? null,
+  categoryIds: categories?.map(({ id }) => id) ?? [],
+  banners: banners.map((banner) => toWords(banner)),
 })
-export type WebsiteInput = ReturnType<typeof toWebsiteInput>
+/** What the API gets, whether it's finished or not. */
+export const toInput = <T extends object>({ blocks, ...rest }: ContentForm<T>) =>
+  ({ ...rest, blocks: blocks.map(toBlockInput) }) as unknown as ContentInput<T>
+export type ContentInput<T> = T & { blocks: Array<ReturnType<typeof toBlockInput>> }
 
 /** Something that has to be mended before customers can see the page. */
 export interface Problem {
-  /** The id of the block that it's in, or nothing for the look of the whole website. */
+  /** The id of the block that it's in, or nothing for what isn't in one. */
   block?: number
   banner?: number
   field: string
@@ -328,12 +418,12 @@ export interface Problem {
   always: boolean
 }
 
-export function checkWebsite(form: WebsiteForm): Array<Problem> {
-  const { error } = websiteFormSchema.safeParse(form)
-  return (error?.issues ?? []).map(({ code, path, message }) => {
+const problemsOf = <T>(form: ContentForm<T>, error: z.ZodError | undefined) =>
+  (error?.issues ?? []).map(({ code, path, message }): Problem => {
     const [part, index, field, place, inside] = path
     // No categories at all would come back as all of them.
-    const problem = { message, always: code === 'too_big' || field === 'categories' }
+    const always = code === 'too_big' || code === 'invalid_format' || field === 'categories'
+    const problem = { message, always }
     if (part !== 'blocks') return { ...problem, field: String(part) }
     const block = form.blocks[Number(index)]
     return inside === undefined
@@ -345,7 +435,9 @@ export function checkWebsite(form: WebsiteForm): Array<Problem> {
           field: String(inside),
         }
   })
-}
+export const checkWebsite = (form: WebsiteForm) =>
+  problemsOf(form, websiteFormSchema.safeParse(form).error)
+export const checkPage = (form: PageForm) => problemsOf(form, pageFormSchema.safeParse(form).error)
 
 export const newBanner = (): BannerForm => ({
   id: newId(),
@@ -382,6 +474,41 @@ export const copyBlock = (block: BlockForm): BlockForm => ({
   id: newId(),
   banners: block.banners.map((banner) => ({ ...banner, id: newId() })),
 })
+
+/** What a new page can start with. The texts and images are still to be filled in. */
+export const pageStarts = {
+  blank: { showTitle: true, blocks: [] },
+  about: { showTitle: true, blocks: ['picture', 'text', 'picture', 'promises'] },
+  landing: { showTitle: false, blocks: ['banner', 'products', 'picture', 'promises'] },
+} as const satisfies Record<string, { showTitle: boolean; blocks: Array<BlockType> }>
+export type PageStart = keyof typeof pageStarts
+
+export function newPage(title: string, start: PageStart): Partial<ContentInput<PageDetails>> {
+  const { showTitle, blocks } = pageStarts[start]
+  const turned = blocks.map((type, index) => ({
+    ...newBlock(type),
+    // Not all images on one side.
+    side: index % 4 === 2 ? ('right' as const) : ('left' as const),
+  }))
+  return { title, ...asNew(toInput<{ showTitle: boolean }>({ showTitle, blocks: turned })) }
+}
+
+/** Without the ids of another page, or of the panel. */
+const asNew = <T extends { blocks: ContentInput<object>['blocks'] }>(input: T): T => ({
+  ...input,
+  blocks: input.blocks.map((block) => ({
+    ...block,
+    id: 0,
+    banners: block.banners.map((banner) => ({ ...banner, id: 0 })),
+  })),
+})
+
+/** A copy has an address of its own, and isn't in the footer twice. */
+export const copyOfPage = (page: OwnPage) => {
+  const { handle: _handle, ...input } = toInput(toForm<PageDetails>(page, pageFields))
+  const title = m.website_copy_of({ name: page.title })
+  return asNew({ ...input, title: title.slice(0, 100), inFooter: false })
+}
 
 /** What a banner opens, in words. */
 export const linkText = ({ link, target }: LinkForm) =>
@@ -420,6 +547,19 @@ export function blockSummary({ type, banners, collection, ...block }: BlockForm)
       return block.title || block.body || m.website_no_words()
   }
 }
+
+/** The look as the website's preview gets it. */
+export const toPreviewLook = ({
+  logoImageId: logo,
+  brandColor,
+  groundColor,
+  fonts,
+}: WebsiteLook) => ({
+  logo,
+  brandColor,
+  groundColor,
+  fonts,
+})
 
 /** What the website gets to know of a link. */
 const toPreviewLink = ({ link, target }: LinkForm) => ({

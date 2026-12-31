@@ -123,7 +123,7 @@ export function PendingPanel() {
   )
 }
 
-function FullScreenMessage({
+export function FullScreenMessage({
   title,
   description,
   action,

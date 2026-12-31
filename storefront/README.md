@@ -139,6 +139,14 @@ To add a kind of block:
 
 If it shows images, the media library has to know as well: see `api/README.md`.
 
+### Pages of the shop's own
+
+Staff put pages such as about us together from the same blocks: `/trang/$handle`. Their name, address and
+description are in `website_page`, their blocks in `website_block` with its `page_id`, and each has a
+draft and older versions like the home page. A new page, or one that staff have hidden, isn't found.
+An address that a page had before leads to it, until another page that customers can open gets it. The
+handle is the same in every language. Links to a page and buttons that lead there come and go with it.
+
 ## Theme
 
 Staff choose the logo, two colors and the fonts under Trang bán hàng in the admin panel,

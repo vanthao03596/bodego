@@ -11,7 +11,13 @@ import type { GroupOption } from '../../../components/group-picker'
 import { categoriesResource } from '../../../features/categories/api'
 import { collectionsResource } from '../../../features/collections/api'
 import { productsResource } from '../../../features/products/api'
-import { linkKindLabels, pointsAtOne } from '../../../features/website/model'
+import { pagesResource } from '../../../features/website/api'
+import {
+  linkKindLabels,
+  pageStateLabels,
+  pageStateOf,
+  pointsAtOne,
+} from '../../../features/website/model'
 import type { Chosen, LinkForm, LinkKind } from '../../../features/website/model'
 import { useCan } from '../../../lib/auth/auth'
 import { m } from '../../../lib/text'
@@ -102,17 +108,20 @@ export function LinkField({
   const categories = useQuery({ ...categoriesResource.queries.list(params), ...shared })
   const collections = useQuery({ ...collectionsResource.queries.list(params), ...ofProducts })
   const products = useQuery({ ...productsResource.queries.list(params), ...ofProducts })
-  const searches = seesProducts ? [categories, collections, products] : [categories]
+  const pages = useQuery({ ...pagesResource.queries.list(params), ...shared })
+  const searches = seesProducts ? [categories, collections, products, pages] : [categories, pages]
+  const ofPage = value.link === 'page'
+  const hint = ofButton
+    ? ofPage
+      ? m.website_button_page_hint()
+      : m.website_button_hint()
+    : ofPage
+      ? m.website_target_page_hint()
+      : m.website_target_hint()
   return (
     <GroupPicker
       label={ofButton ? m.website_button_link() : m.website_link()}
-      hint={
-        pointsAtOne(value.link)
-          ? ofButton
-            ? m.website_button_hint()
-            : m.website_target_hint()
-          : undefined
-      }
+      hint={pointsAtOne(value.link) ? hint : undefined}
       error={error}
       placeholder={m.website_find_target()}
       value={toLink(value.link, value.target)}
@@ -139,6 +148,15 @@ export function LinkField({
           items: (products.data?.items ?? []).map(({ id, title }) =>
             toLink('product', { id, title }),
           ),
+        },
+        {
+          label: m.website_pages(),
+          items: (pages.data?.items ?? []).map((page) => {
+            const { id, title } = page
+            const state = pageStateOf(page)
+            const note = state === 'visible' ? undefined : pageStateLabels[state]
+            return { ...toLink('page', { id, title }), note }
+          }),
         },
       ]}
       disabled={disabled}
