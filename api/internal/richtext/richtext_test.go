@@ -23,6 +23,21 @@ func TestWithImages(t *testing.T) {
 	}
 }
 
+func TestLinks(t *testing.T) {
+	for address, stays := range map[string]bool{
+		"https://a.vn/b?c=1": true, "mailto:a@b.vn": true, "tel:0901": true, "/": true, "/trang/chon-co#nguc": true,
+		"//a.vn": false, `/\a.vn`: false, "javascript:x()": false, "data:text/html,x": false, "trang": false,
+	} {
+		want := "x"
+		if stays {
+			want = `<a href="` + address + `" rel="nofollow">x</a>`
+		}
+		if got := Clean(`<a href="` + address + `">x</a>`); got != want {
+			t.Errorf("%s: %s", address, got)
+		}
+	}
+}
+
 func TestIsEmpty(t *testing.T) {
 	for text, want := range map[string]bool{
 		``: true, `<p></p>`: true, `<p> &nbsp;<br/></p>`: true, `<p>&lt;</p>`: false, `<h2>Vải</h2>`: false, image(one): false,

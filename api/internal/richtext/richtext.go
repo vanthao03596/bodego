@@ -13,7 +13,8 @@ import (
 var policy = func() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
 	p.AllowElements("p", "br", "strong", "em", "u", "s", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "hr")
-	p.AllowAttrs("href").Matching(regexp.MustCompile(`(?i)^(https?|mailto|tel):`)).OnElements("a")
+	// "/san-pham" is a page of the shop, "//a.vn" another website.
+	p.AllowAttrs("href").Matching(regexp.MustCompile(`(?i)^((https?|mailto|tel):|/([^/\\]|$))`)).OnElements("a")
 	p.AllowURLSchemes("http", "https", "mailto", "tel")
 	p.RequireNoFollowOnLinks(true)
 	// Only images of the library. Others would be gone one day, or tell another website who reads this one.

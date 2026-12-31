@@ -13,6 +13,16 @@ const letters: Record<string, string> = {
   '&gt;': '>',
 }
 
+/** Links to pages of this website lead to them in the reader's language. */
+export const withOwnLinks = (html: string, site: string) =>
+  html.replaceAll(/<a href="([^"]+)" rel="nofollow"/g, (tag, href: string) => {
+    const path = ownPath(
+      href.replaceAll(/&[#\w]+;/g, (letter) => letters[letter] ?? letter),
+      site,
+    )
+    return path === undefined ? tag : `<a href="${path.replaceAll('&', '&amp;')}"`
+  })
+
 /**
  * An article as its page shows it. The API has taken out everything unsafe, and always writes a tag the same way.
  */
@@ -20,18 +30,13 @@ export const articleHtml = (
   { html, images }: Pick<Block, 'html' | 'images'>,
   { site, first }: { site: string; first: boolean },
 ) =>
-  (html ?? '')
-    .replaceAll(/<img src="\/images\/([\da-f-]{36})"/g, (tag, id: string, at: number) => {
+  withOwnLinks(html ?? '', site).replaceAll(
+    /<img src="\/images\/([\da-f-]{36})"/g,
+    (tag, id: string, at: number) => {
       const size = images.find((image) => image.id === id)
       // While staff write, images are drawn again and again: these two would make them flicker.
       if (!size?.width || !size.height) return tag
       const waits = first && at < AT_THE_TOP ? '' : ' loading="lazy"'
       return `${tag} width="${size.width}" height="${size.height}" decoding="async"${waits}`
-    })
-    .replaceAll(/<a href="([^"]+)" rel="nofollow"/g, (tag, href: string) => {
-      const path = ownPath(
-        href.replaceAll(/&[#\w]+;/g, (letter) => letters[letter] ?? letter),
-        site,
-      )
-      return path === undefined ? tag : `<a href="${path.replaceAll('&', '&amp;')}"`
-    })
+    },
+  )
