@@ -174,6 +174,9 @@ func ChannelNameTaken() *text.Message { return text.New("channel_name_taken") }
 // CheckCountdownYear: Xem lại năm kết thúc của đồng hồ đếm ngược.
 func CheckCountdownYear() *text.Message { return text.New("check_countdown_year") }
 
+// CheckYear: Xem lại năm.
+func CheckYear() *text.Message { return text.New("check_year") }
+
 // CheckoutAddressNotServed: Shop chưa giao được tới địa chỉ này. Hãy nhắn shop để được giúp.
 func CheckoutAddressNotServed() *text.Message { return text.New("checkout_address_not_served") }
 
@@ -226,6 +229,9 @@ func ChooseCarrierWard(carrier any) *text.Message {
 
 // ChooseCountdownEnd: Chọn lúc kết thúc của đồng hồ đếm ngược.
 func ChooseCountdownEnd() *text.Message { return text.New("choose_countdown_end") }
+
+// ChooseLaterTime: Chọn một lúc sau bây giờ.
+func ChooseLaterTime() *text.Message { return text.New("choose_later_time") }
 
 // ChooseLink: Chọn trang để dẫn tới.
 func ChooseLink() *text.Message { return text.New("choose_link") }
@@ -698,6 +704,9 @@ func InvalidStructure() *text.Message { return text.New("invalid_structure") }
 // IsMissing: Thiếu {field}.
 func IsMissing(field any) *text.Message { return text.New("is_missing", "field", field) }
 
+// ItHasToEndAfterItStarts: Giờ kết thúc phải sau giờ bắt đầu.
+func ItHasToEndAfterItStarts() *text.Message { return text.New("it_has_to_end_after_it_starts") }
+
 // LinkedDataIsGoneOrInUse: Dữ liệu liên quan không còn tồn tại hoặc vẫn đang được dùng.
 func LinkedDataIsGoneOrInUse() *text.Message { return text.New("linked_data_is_gone_or_in_use") }
 
@@ -1074,6 +1083,12 @@ func RoleNameTaken() *text.Message { return text.New("role_name_taken") }
 
 // SavedViewNameTaken: Bạn đã có tab khác dùng tên này.
 func SavedViewNameTaken() *text.Message { return text.New("saved_view_name_taken") }
+
+// ScheduleHasMovedOn: Bản hẹn giờ vừa được đổi, đăng, kết thúc hoặc hủy. Xem lại rồi thử lần nữa.
+func ScheduleHasMovedOn() *text.Message { return text.New("schedule_has_moved_on") }
+
+// ScheduleIsRunning: Bản hẹn giờ đang hiện với khách. Chờ hết đợt hoặc kết thúc nó trước khi hẹn bản khác.
+func ScheduleIsRunning() *text.Message { return text.New("schedule_is_running") }
 
 // SecretsKeyIsMissing: Máy chủ chưa có SECRETS_KEY nên chưa giữ được khóa của dịch vụ khác. Hãy nhờ người cài đặt máy chủ thêm vào.
 func SecretsKeyIsMissing() *text.Message { return text.New("secrets_key_is_missing") }

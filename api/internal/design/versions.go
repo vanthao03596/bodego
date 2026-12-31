@@ -34,11 +34,25 @@ type versionID struct {
 // document is one of the two things that staff edit as a whole: what the website looks like together with its home
 // page, or a page of the shop's own. T is what's in it, as JSON in its draft and its older versions.
 type document[T any] struct {
-	table string // It has the draft, and who published last.
-	page  bool   // One of the shop's own.
-	live  func(context.Context, rest.DB, int64) (T, error)
-	store func(context.Context, pgx.Tx, int64, T) error
-	parts func(*T) parts
+	table   string // It has the draft, and who published last.
+	subject string // What the log calls it.
+	page    bool   // One of the shop's own.
+	live    func(context.Context, rest.DB, int64) (T, error)
+	store   func(context.Context, pgx.Tx, int64, T) error
+	parts   func(*T) parts
+	// check refuses what customers can't see like this.
+	check func(context.Context, pgx.Tx, int64, *T) error
+	// settle gives up what another page has taken since it was checked.
+	settle func(context.Context, pgx.Tx, int64, *T) error
+	// logged is what the log compares.
+	logged func(T, state) any
+}
+
+// state is what the log says about a document besides what's in it.
+type state struct {
+	Visible   bool       `json:"visible"`
+	PublishAt *time.Time `json:"publishAt"`
+	ReturnAt  *time.Time `json:"returnAt"`
 }
 
 // parts are what can change elsewhere while a document is kept as JSON.
@@ -85,15 +99,13 @@ func (d document[T]) change(ctx context.Context, tx pgx.Tx, id int64, seen rest.
 	return with(now)
 }
 
-// publish shows it to customers instead of what they saw until now, and keeps that. It returns both.
+// publish shows it to customers instead of what they saw until now, and keeps that. It returns both, and leaves the
+// draft alone.
 func (d document[T]) publish(ctx context.Context, tx pgx.Tx, id int64, next T) (before, after T, err error) {
 	if before, err = d.live(ctx, tx, id); err != nil {
 		return before, after, err
 	}
 	if err := d.store(ctx, tx, id, next); err != nil {
-		return before, after, err
-	}
-	if err := d.dropDraft(ctx, tx, id); err != nil {
 		return before, after, err
 	}
 	if after, err = d.live(ctx, tx, id); err != nil {
@@ -133,16 +145,7 @@ func (d document[T]) saveDraft(ctx context.Context, tx pgx.Tx, id int64, next T)
 	if reflect.DeepEqual(next, now) {
 		return d.dropDraft(ctx, tx, id)
 	}
-	images := []uuid.UUID{}
-	for _, id := range parts.pictures() {
-		if *id != nil {
-			images = append(images, **id)
-		}
-	}
-	for _, b := range *parts.blocks {
-		images = append(images, richtext.Images(b.HTML)...)
-	}
-	_, err = tx.Exec(ctx, `UPDATE `+d.table+` SET draft = $2, draft_at = now(), draft_by = $3, draft_image_ids = $4 WHERE id = $1`, id, next, auth.User(ctx).Name, images)
+	_, err = tx.Exec(ctx, `UPDATE `+d.table+` SET draft = $2, draft_at = now(), draft_by = $3, draft_image_ids = $4 WHERE id = $1`, id, next, auth.User(ctx).Name, parts.library())
 	return err
 }
 
@@ -209,6 +212,20 @@ func (p parts) pictures() []**uuid.UUID {
 	return all
 }
 
+// library has the images of the media library that are in it.
+func (p parts) library() []uuid.UUID {
+	images := []uuid.UUID{}
+	for _, id := range p.pictures() {
+		if *id != nil {
+			images = append(images, **id)
+		}
+	}
+	for _, b := range *p.blocks {
+		images = append(images, richtext.Images(b.HTML)...)
+	}
+	return images
+}
+
 // renew brings what was kept as JSON up to date: what it's about can have another name by now, or another image, or be
 // gone. A field that Look, Page or Block gets later is empty in the ones from before, so it needs its first value here.
 func renew(ctx context.Context, db rest.DB, p parts) error {
@@ -270,17 +287,8 @@ func renew(ctx context.Context, db rest.DB, p parts) error {
 		}
 	}
 
-	var kept []uuid.UUID
-	for _, id := range images {
-		if *id != nil {
-			kept = append(kept, **id)
-		}
-	}
-	for _, b := range blocks {
-		kept = append(kept, richtext.Images(b.HTML)...)
-	}
 	type image struct{ Was, Now uuid.UUID }
-	files, err := rest.Rows[image](ctx, db, `SELECT id AS was, id AS now FROM image WHERE id = ANY ($1) UNION ALL SELECT old_id, image_id FROM image_link WHERE old_id = ANY ($1)`, kept)
+	files, err := rest.Rows[image](ctx, db, `SELECT id AS was, id AS now FROM image WHERE id = ANY ($1) UNION ALL SELECT old_id, image_id FROM image_link WHERE old_id = ANY ($1)`, p.library())
 	if err != nil {
 		return err
 	}

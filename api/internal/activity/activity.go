@@ -36,7 +36,7 @@ func Log(ctx context.Context, db rest.DB, e Entry) error {
 	return err
 }
 
-const insertEntry = `INSERT INTO activity (actor_id, actor, action, subject, subject_id, title, details) VALUES ($1, $2, $3, $4, nullif($5, 0), $6, $7)`
+const insertEntry = `INSERT INTO activity (actor_id, actor, action, subject, subject_id, title, details) VALUES (nullif($1::bigint, 0), $2, $3, $4, nullif($5, 0), $6, $7)`
 
 func (e Entry) args(ctx context.Context) []any {
 	who := auth.User(ctx)

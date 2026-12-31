@@ -19,6 +19,7 @@ const settings: WebsiteSettings = {
   fonts: 'modern',
   blocks: [block(1, 'banner', { banners: [banner] }), block(2, 'products'), block(3, 'promises')],
   draft: null,
+  schedule: null,
   webUrl: 'https://shop.example',
 }
 
@@ -106,7 +107,7 @@ describe('The home page', () => {
       { id: 3, type: 'promises', visible: false },
     ])
     // The colors that were on screen are published with it.
-    const { webUrl: _webUrl, draft: _draft, ...seen } = settings
+    const { webUrl: _webUrl, draft: _draft, schedule: _schedule, ...seen } = settings
     expect(saved().seen).toEqual(seen)
 
     await user.click(screen.getByRole('button', { name: 'Hoàn tác' }))

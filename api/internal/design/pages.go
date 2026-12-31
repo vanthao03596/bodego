@@ -37,10 +37,11 @@ type PageSettings struct {
 	Address     string     `json:"address" doc:"The handle that customers use now. A draft can have another one."`
 	PublishedAt *time.Time `json:"publishedAt" doc:"Null: customers have never seen it."`
 	Draft       *Draft     `json:"draft" doc:"Null: this is what customers see, if it's visible."`
+	Schedule    *Schedule  `json:"schedule" doc:"Null: nothing is scheduled."`
 	WebURL      string     `json:"webUrl" doc:"Where the website is. Empty if the shop has none yet."`
 }
 
-// PageRow is a page in the list. What it's called is from the draft as long as customers haven't seen it.
+// PageRow is a page in the list. What it's called is from what they'll see, as long as customers haven't seen it.
 type PageRow struct {
 	ID          int64      `json:"id"`
 	Title       string     `json:"title"`
@@ -50,6 +51,7 @@ type PageRow struct {
 	Policy      string     `json:"policy"`
 	PublishedAt *time.Time `json:"publishedAt" doc:"Null: customers have never seen it."`
 	Draft       bool       `json:"draft" doc:"There are changes that customers don't see."`
+	Schedule    *Schedule  `json:"schedule" doc:"Null: nothing is scheduled."`
 }
 
 // PageFields are the parts of a page that were edited.
@@ -65,13 +67,22 @@ type PageFields struct {
 }
 
 var page = document[Page]{
-	table: "website_page",
-	page:  true,
+	table:   "website_page",
+	subject: "website-pages",
+	page:    true,
 	live: func(ctx context.Context, db rest.DB, id int64) (Page, error) {
 		return rest.Row[Page](ctx, db, `SELECT title, handle, description, show_title, in_footer, policy, `+blocksWhere("w.page_id = p.id")+` AS blocks FROM website_page p WHERE id = $1`, id)
 	},
-	store: storePage,
-	parts: func(p *Page) parts { return parts{blocks: &p.Blocks} },
+	store:  storePage,
+	parts:  func(p *Page) parts { return parts{blocks: &p.Blocks} },
+	check:  checkPage,
+	settle: settlePage,
+	logged: func(p Page, s state) any {
+		return struct {
+			Page
+			state
+		}{p, s}
+	},
 }
 
 // with is the page after the changes.
@@ -137,14 +148,11 @@ func (s *service) readPage(ctx context.Context, db rest.DB, id int64) (PageSetti
 	if err != nil {
 		return out, err
 	}
-	out.Page, out.Draft, err = page.read(ctx, db, id)
+	if out.Page, out.Draft, err = page.read(ctx, db, id); err != nil {
+		return out, err
+	}
+	out.Schedule, err = page.schedule(ctx, db, id)
 	return out, err
-}
-
-// shown is what the log compares.
-type shown struct {
-	Page
-	Visible bool `json:"visible"`
 }
 
 func addPage(ctx context.Context, tx pgx.Tx, in PageFields) (id int64, err error) {
@@ -177,19 +185,15 @@ func addPage(ctx context.Context, tx pgx.Tx, in PageFields) (id int64, err error
 	if err := page.saveDraft(ctx, tx, id, next); err != nil {
 		return 0, err
 	}
-	return id, activity.Changed(ctx, tx, "website-pages", id, nil, shown{Page: next})
+	return id, activity.Changed(ctx, tx, page.subject, id, nil, page.logged(next, state{}))
 }
 
 func changePage(ctx context.Context, tx pgx.Tx, id int64, in PageFields) (Page, error) {
 	return page.change(ctx, tx, id, in.Seen, func(now Page) (Page, error) { return now.with(in) })
 }
 
-// publishPage is also how a hidden one gets back.
-func publishPage(ctx context.Context, tx pgx.Tx, id int64, in PageFields) error {
-	next, err := changePage(ctx, tx, id, in)
-	if err != nil {
-		return err
-	}
+// checkPage also gives the page an address, if it has none yet.
+func checkPage(ctx context.Context, tx pgx.Tx, id int64, next *Page) (err error) {
 	if next.Title == "" {
 		return rest.Invalid("title", msg.CantBeEmpty())
 	}
@@ -198,20 +202,36 @@ func publishPage(ctx context.Context, tx pgx.Tx, id int64, in PageFields) error 
 			return err
 		}
 	}
-	var visible bool
+	var there bool
 	var taken *string // The other page that is in this one's place.
-	if err := tx.QueryRow(ctx, `SELECT visible, (SELECT o.title FROM website_page o WHERE o.visible AND o.policy = $2 AND o.policy <> '' AND o.id <> $1) FROM website_page WHERE id = $1`,
-		id, next.Policy).Scan(&visible, &taken); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM website_page WHERE handle = $2 AND id <> $1), (SELECT title FROM website_page WHERE visible AND policy = $3 AND policy <> '' AND id <> $1)`,
+		id, next.Handle, next.Policy).Scan(&there, &taken); err != nil {
 		return err
+	}
+	if there {
+		return rest.NewProblem(http.StatusConflict, "handle", msg.PageAddressTaken())
 	}
 	if taken != nil {
 		return rest.NewProblem(http.StatusConflict, "policy", msg.PagePolicyTaken(*taken))
 	}
-	before, after, err := page.publish(ctx, tx, id, next)
+	return checkBlocks(next.Blocks)
+}
+
+// settlePage lets the page stay at its address when another one has the new one by now, and in no policy's place when
+// another one is there.
+func settlePage(ctx context.Context, tx pgx.Tx, id int64, next *Page) error {
+	return tx.QueryRow(ctx, `SELECT CASE WHEN EXISTS (SELECT 1 FROM website_page WHERE handle = $2 AND id <> $1) THEN handle ELSE $2 END,
+		CASE WHEN EXISTS (SELECT 1 FROM website_page WHERE visible AND policy = $3 AND id <> $1) THEN '' ELSE $3 END FROM website_page WHERE id = $1`,
+		id, next.Handle, next.Policy).Scan(&next.Handle, &next.Policy)
+}
+
+// publishPage is also how a hidden one gets back.
+func publishPage(ctx context.Context, tx pgx.Tx, id int64, in PageFields) error {
+	next, err := changePage(ctx, tx, id, in)
 	if err != nil {
 		return err
 	}
-	return activity.Changed(ctx, tx, "website-pages", id, shown{before, visible}, shown{after, true})
+	return page.show(ctx, tx, id, next)
 }
 
 func savePageDraft(ctx context.Context, tx pgx.Tx, id int64, in PageFields) error {
@@ -224,8 +244,7 @@ func savePageDraft(ctx context.Context, tx pgx.Tx, id int64, in PageFields) erro
 
 // hidePage leaves its draft alone.
 func hidePage(ctx context.Context, tx pgx.Tx, id int64) error {
-	var visible bool
-	if err := tx.QueryRow(ctx, `SELECT visible FROM website_page WHERE id = $1 FOR UPDATE`, id).Scan(&visible); err != nil || !visible {
+	if visible, err := page.visible(ctx, tx, id); err != nil || !visible {
 		return err
 	}
 	now, err := page.live(ctx, tx, id)
@@ -235,7 +254,7 @@ func hidePage(ctx context.Context, tx pgx.Tx, id int64) error {
 	if _, err := tx.Exec(ctx, `UPDATE website_page SET visible = false WHERE id = $1`, id); err != nil {
 		return err
 	}
-	return activity.Changed(ctx, tx, "website-pages", id, shown{now, true}, shown{now, false})
+	return activity.Changed(ctx, tx, page.subject, id, page.logged(now, state{Visible: true}), page.logged(now, state{}))
 }
 
 func (s *service) registerPages(api huma.API) {
@@ -247,8 +266,9 @@ func (s *service) registerPages(api huma.API) {
 	}
 	rest.Handle(api, http.MethodGet, "/v1/website-pages", "List the pages of the shop's own", func(ctx context.Context, in *rest.ListQuery) (*rest.Output[rest.Page[PageRow]], error) {
 		return rest.Reply(rest.Find[PageRow](ctx, s.pool, *in, rest.List{
-			SQL: `SELECT * FROM (SELECT id, coalesce(CASE WHEN published_at IS NULL THEN nullif(draft->>'title', '') END, title) AS title,
-				coalesce(CASE WHEN published_at IS NULL THEN nullif(draft->>'handle', '') END, handle) AS handle, visible, in_footer, policy, published_at, draft IS NOT NULL AS draft FROM website_page) p
+			SQL: `SELECT * FROM (SELECT p.id, coalesce(CASE WHEN published_at IS NULL THEN coalesce(nullif(draft->>'title', ''), look->>'title') END, title) AS title,
+				coalesce(CASE WHEN published_at IS NULL THEN coalesce(nullif(draft->>'handle', ''), look->>'handle') END, handle) AS handle, visible, in_footer, policy, published_at,
+				draft IS NOT NULL AS draft, CASE WHEN s.id IS NOT NULL THEN ` + scheduleJSON + ` END AS schedule FROM website_page p LEFT JOIN website_schedule s ON s.page_id = p.id) p
 				WHERE ` + rest.Found(`title || ' ' || handle`),
 			Sorts: map[string]string{"": rest.ByText("title"), "title": rest.ByText("title")},
 		}))
@@ -264,7 +284,7 @@ func (s *service) registerPages(api huma.API) {
 		return rest.Save(ctx, s.pool, func(tx pgx.Tx) (int64, error) { return in.ID, hidePage(ctx, tx, in.ID) }, s.readPage)
 	}, edit)
 	rest.Handle(api, http.MethodDelete, "/v1/website-pages/{id}", "Delete a page, with its older versions", func(ctx context.Context, in *rest.ID) (*struct{}, error) {
-		return activity.DeleteRow(ctx, s.pool, "website-pages", "website_page", in.ID, s.readPage)
+		return activity.DeleteRow(ctx, s.pool, page.subject, "website_page", in.ID, s.readPage)
 	}, edit)
 	rest.Handle(api, http.MethodPatch, "/v1/website-pages/{id}/draft", "Change the draft of a page", save(savePageDraft), edit, large)
 	rest.Handle(api, http.MethodDelete, "/v1/website-pages/{id}/draft", "Throw the draft of a page away", func(ctx context.Context, in *struct {

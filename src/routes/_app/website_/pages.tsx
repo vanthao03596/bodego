@@ -11,10 +11,17 @@ import { toast } from '../../../components/toaster'
 import { Badge, EmptyState, ListSkeleton, PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { allPagesQuery, copyPage, websiteSettingsQuery } from '../../../features/website/api'
-import { MAX_PAGES, pagePath, pageStateLabels, pageStateOf } from '../../../features/website/model'
+import {
+  MAX_PAGES,
+  pagePath,
+  pageStateLabels,
+  pageStateOf,
+  turnsAt,
+  untilTurn,
+} from '../../../features/website/model'
 import type { PageRow, PageState } from '../../../features/website/model'
 import { useCan } from '../../../lib/auth/auth'
-import { counted } from '../../../lib/format'
+import { counted, formatDateTime } from '../../../lib/format'
 import { loadQuery } from '../../../lib/route-loading'
 import { m } from '../../../lib/text'
 import { errorMessage } from '../../../lib/utils'
@@ -41,7 +48,12 @@ const stateTones: Record<PageState, 'green' | 'gray' | 'amber'> = {
 
 /** The pages of the shop's own. Each opens in the same editor as the home page. */
 function PagesPage() {
-  const { data } = useSuspenseQuery(allPagesQuery)
+  const { data } = useSuspenseQuery({
+    ...allPagesQuery,
+    // The page that changes by itself next.
+    refetchInterval: ({ state }) =>
+      Math.min(...(state.data?.items ?? []).map(({ schedule }) => untilTurn(schedule) || Infinity)),
+  })
   const { webUrl } = useSuspenseQuery(websiteSettingsQuery).data
   const canEdit = useCan('settings.edit')
   const [adding, setAdding] = useState(false)
@@ -117,6 +129,15 @@ function PagesPage() {
                 return (
                   <span className="inline-flex flex-wrap gap-1.5">
                     <Badge tone={stateTones[state]}>{pageStateLabels[state]}</Badge>
+                    {page.schedule && (
+                      <Badge tone="blue">
+                        {page.schedule.running
+                          ? m.website_page_until({ time: formatDateTime(turnsAt(page.schedule)) })
+                          : m.website_page_scheduled({
+                              time: formatDateTime(turnsAt(page.schedule)),
+                            })}
+                      </Badge>
+                    )}
                     {page.draft && state !== 'new' && (
                       <Badge tone="blue">{m.website_has_draft()}</Badge>
                     )}

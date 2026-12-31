@@ -226,8 +226,13 @@ export function useWebsiteEditor<T extends object>(
   fields: ReadonlyArray<keyof T>,
   /** What is being saved is known a moment before `onSaved`, which keeps the steps. */
   saving: boolean,
+  /** What someone hadn't saved yet when the page changed under them. */
+  carried?: ContentForm<T>,
 ) {
-  const [history, send] = useReducer(step<T>, null, () => open(record, fields))
+  const [history, send] = useReducer(step<T>, null, () => {
+    const fresh = open(record, fields)
+    return carried ? step(fresh, { type: 'change', change: () => carried, at: 0 }) : fresh
+  })
   const { now, saved, past, future } = history
   const dirty = !isSame(now, saved)
   // Not the one in the history: that is newer for a moment, right after it was saved.

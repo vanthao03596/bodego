@@ -208,6 +208,7 @@ export function fakeApi() {
         fonts: 'modern',
         blocks: [],
         draft: null,
+        schedule: null,
         webUrl: '',
       }),
       'GET /v1/regional-settings': () => vietnam,

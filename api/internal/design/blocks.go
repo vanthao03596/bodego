@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/richtext"
+	"github.com/vanthao03596/bodego/api/internal/text"
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
@@ -175,28 +176,55 @@ func blocksOf(sent []SavedBlock) ([]Block, error) {
 	return list, nil
 }
 
+// checkBlocks finds what isn't finished. What was chosen can be deleted later: a block without it is kept, and
+// customers don't see that part.
+func checkBlocks(list []Block) error {
+	wrong := func(m *text.Message) error { return rest.Invalid("blocks", m) }
+	for _, b := range list {
+		switch {
+		case b.Type == "products" && b.Source == "collection" && b.CollectionID == nil:
+			return wrong(msg.ChooseBlockCollection())
+		case b.Type == "picture" && b.ImageID == nil:
+			return wrong(msg.ChooseBlockImage())
+		case (b.Type == "picture" || b.Type == "text" || b.Type == "countdown") && b.Title == "" && b.Body == "":
+			return wrong(msg.EnterTitleOrText())
+		case b.Type == "article" && richtext.IsEmpty(b.HTML):
+			return wrong(msg.WriteArticle())
+		case b.Type == "video" && !strings.HasPrefix(b.Video, "https://"):
+			return wrong(msg.PasteVideoLink())
+		case b.Type == "countdown" && b.EndsAt == nil:
+			return wrong(msg.ChooseCountdownEnd())
+		case pointsAtOne(b.Link) && b.LinkID == nil:
+			return wrong(msg.ChooseLink())
+		}
+		for _, x := range b.Banners {
+			switch {
+			case x.ImageID == nil:
+				return wrong(msg.ChooseBannerImage())
+			case x.Title == "":
+				return wrong(msg.CantBeEmpty())
+			case pointsAtOne(x.Link) && x.LinkID == nil:
+				return wrong(msg.ChooseLink())
+			}
+		}
+		for _, x := range b.Items {
+			if x.Title != "" && x.Body != "" {
+				continue
+			}
+			if b.Type == "questions" {
+				return wrong(msg.FinishQuestion())
+			}
+			return wrong(msg.FinishReview())
+		}
+	}
+	return nil
+}
+
 // saveBlocks keeps the ones that are there already, so that the log says what changed about them.
 func saveBlocks(ctx context.Context, tx pgx.Tx, page *int64, list []Block) error {
 	kept := []int64{}
 	for i, b := range list {
-		switch {
-		case b.Type == "products" && b.Source == "collection" && b.CollectionID == nil:
-			return rest.Invalid("blocks", msg.ChooseBlockCollection())
-		case b.Type == "picture" && b.ImageID == nil:
-			return rest.Invalid("blocks", msg.ChooseBlockImage())
-		case (b.Type == "picture" || b.Type == "text" || b.Type == "countdown") && b.Title == "" && b.Body == "":
-			return rest.Invalid("blocks", msg.EnterTitleOrText())
-		case b.Type == "article" && richtext.IsEmpty(b.HTML):
-			return rest.Invalid("blocks", msg.WriteArticle())
-		case b.Type == "video" && !strings.HasPrefix(b.Video, "https://"):
-			return rest.Invalid("blocks", msg.PasteVideoLink())
-		case b.Type == "countdown" && b.EndsAt == nil:
-			return rest.Invalid("blocks", msg.ChooseCountdownEnd())
-		}
-		to, err := targetOf(b.Link, b.LinkID)
-		if err != nil {
-			return err
-		}
+		to := targetOf(b.Link, b.LinkID)
 		var id int64
 		const columns = `(position, visible, collection_id, title, source, look, count, image_id, side, body, button, link, link_category_id, link_collection_id, link_product_id, link_page_id, html, video, ends_at, page_id, type)`
 		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $2`
@@ -239,7 +267,7 @@ func pointsAtOne(link string) bool {
 	return link == "category" || link == "collection" || link == "product" || link == "page"
 }
 
-func targetOf(link string, id *int64) (to target, err error) {
+func targetOf(link string, id *int64) (to target) {
 	switch link {
 	case "category":
 		to.category = id
@@ -249,28 +277,14 @@ func targetOf(link string, id *int64) (to target, err error) {
 		to.product = id
 	case "page":
 		to.page = id
-	default:
-		return to, nil
 	}
-	if id == nil {
-		return to, rest.Invalid("blocks", msg.ChooseLink())
-	}
-	return to, nil
+	return to
 }
 
 func saveBanners(ctx context.Context, tx pgx.Tx, block int64, banners []Banner) error {
 	kept := []int64{}
 	for i, b := range banners {
-		switch {
-		case b.ImageID == nil:
-			return rest.Invalid("blocks", msg.ChooseBannerImage())
-		case b.Title == "":
-			return rest.Invalid("blocks", msg.CantBeEmpty())
-		}
-		to, err := targetOf(b.Link, b.LinkID)
-		if err != nil {
-			return err
-		}
+		to := targetOf(b.Link, b.LinkID)
 		var id int64
 		const columns = `(position, visible, layout, image_id, phone_image_id, title, body, button, link, category_id, collection_id, product_id, page_id, block_id)`
 		const placed = `$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $2`
@@ -289,12 +303,6 @@ func saveBanners(ctx context.Context, tx pgx.Tx, block int64, banners []Banner) 
 func saveItems(ctx context.Context, tx pgx.Tx, block int64, b Block) error {
 	kept := []int64{}
 	for i, x := range b.Items {
-		if x.Title == "" || x.Body == "" {
-			if b.Type == "questions" {
-				return rest.Invalid("blocks", msg.FinishQuestion())
-			}
-			return rest.Invalid("blocks", msg.FinishReview())
-		}
 		var id int64
 		const columns = `(position, title, body, detail, rating, image_id, block_id)`
 		const placed = `$3, $4, $5, $6, $7, $8, $2`
