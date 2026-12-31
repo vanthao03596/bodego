@@ -128,8 +128,19 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
   useLayoutEffect(() => {
     if (scrolled.current === scrolls || chosen === null) return
     const atOnce = scrolled.current === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (bringIntoView(chosen, atOnce ? 'instant' : 'smooth')) scrolled.current = scrolls
+    if (bringIntoView(blockOf(chosen), atOnce ? 'instant' : 'smooth')) scrolled.current = scrolls
   }, [scrolls, chosen])
+  // Who opens another question or review wants to see that one.
+  const opened = useRef({ chosen, slide })
+  useEffect(() => {
+    const before = opened.current
+    opened.current = { chosen, slide }
+    if (chosen === null || before.chosen !== chosen || before.slide === slide) return
+    bringIntoView(
+      `${blockOf(chosen)} :is(details, li):nth-of-type(${slide + 1})`,
+      matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    )
+  }, [chosen, slide])
   // Who changes the title wants to see it.
   const titled = useRef(title)
   useEffect(() => {
@@ -140,7 +151,7 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
   // As wide as another device now, everything is elsewhere.
   useEffect(() => {
     if (chosen === null) return
-    const onResize = () => bringIntoView(chosen, 'instant')
+    const onResize = () => bringIntoView(blockOf(chosen), 'instant')
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [chosen])
@@ -211,11 +222,13 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
 /** The website's own header stays at the top and covers what is under it. */
 const HEADER = 72
 
-/** Scrolls to a block that isn't all visible. False if there is none like it. */
-function bringIntoView(id: number, behavior: 'instant' | 'smooth') {
-  const block = document.querySelector(`[data-block="${id}"]`)
-  if (!block) return false
-  const { top, bottom } = block.getBoundingClientRect()
+const blockOf = (id: number) => `[data-block="${id}"]`
+
+/** Scrolls to what isn't all visible. False if there is nothing like it. */
+function bringIntoView(selector: string, behavior: 'instant' | 'smooth') {
+  const target = document.querySelector(selector)
+  if (!target) return false
+  const { top, bottom } = target.getBoundingClientRect()
   if (top < HEADER || bottom > window.innerHeight) {
     window.scrollTo({ top: window.scrollY + top - HEADER - 40, behavior })
   }

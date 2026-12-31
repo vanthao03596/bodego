@@ -70,6 +70,7 @@ export function PartList<T extends { id: number }>({
   children,
 }: PartListProps<T>) {
   const add = useRef<HTMLButtonElement>(null)
+  const added = useRef<number>(null)
   const movable = !readOnly && parts.length > 1
   const remove = (part: T) => {
     flushSync(() => {
@@ -77,6 +78,13 @@ export function PartList<T extends { id: number }>({
       onOpen(null)
     })
     add.current?.focus()
+  }
+  // Whoever adds one goes on in its first field.
+  const start = (fields: HTMLElement | null) => {
+    if (!fields || added.current !== open) return
+    added.current = null
+    fields.scrollIntoView({ block: 'nearest' })
+    fields.querySelector<HTMLElement>('input, textarea, button')?.focus()
   }
   return (
     <>
@@ -100,7 +108,10 @@ export function PartList<T extends { id: number }>({
               onOpenChange={(opened) => onOpen(opened ? part.id : null)}
             />
             {part.id === open && (
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-border-strong p-3">
+              <div
+                ref={start}
+                className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-border-strong p-3"
+              >
                 {children(part, () => remove(part))}
               </div>
             )}
@@ -115,6 +126,7 @@ export function PartList<T extends { id: number }>({
           disabled={parts.length >= most}
           onClick={() => {
             const part = onNew()
+            added.current = part.id
             onPartsChange([...parts, part])
             onOpen(part.id)
           }}

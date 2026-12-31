@@ -76,6 +76,7 @@ describe('Questions', () => {
       'Phí ship?',
     )
     await user.click(await button('Thêm câu hỏi'))
+    expect(document.activeElement).toBe(await screen.findByRole('textbox', { name: 'Câu hỏi' }))
     // It's one line for customers.
     await write('Câu hỏi', 'Có COD\nkhông?')
     await user.click(await button('Đăng'))
