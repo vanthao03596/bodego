@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
 import { changesOf, open as openRecord, step } from './editor'
-import { blockSummary, checkWebsite, lookFields, newBlock, toForm, toPreviewBlock } from './model'
+import { halfDate } from '../../lib/date-text'
+import {
+  blockSummary,
+  checkWebsite,
+  copyBlock,
+  lookFields,
+  newBlock,
+  newItem,
+  toForm,
+  toInput,
+  toPreviewBlock,
+} from './model'
 import type { BlockForm, WebsiteLook, WebsiteSettings } from './model'
 
 type Block = WebsiteSettings['blocks'][number]
@@ -25,6 +36,9 @@ const block = (id: number, title: string, changes: Partial<Block> = {}): Block =
   linkId: null,
   linkTitle: '',
   html: '',
+  items: [],
+  video: '',
+  endsAt: null,
   ...changes,
 })
 const settings: WebsiteSettings = {
@@ -97,6 +111,25 @@ describe('The steps of the home page', () => {
     expect(history.now).toEqual(history.saved)
     history = change(history, (blocks) => blocks.toReversed())
     expect(sentOf(history).blocks?.map(({ id }) => id)).toEqual([3, 2, 1])
+  })
+
+  it('knows a question by its new id once it is saved, wherever it goes', () => {
+    const item = { title: 'Phí ship?', body: 'Có.', detail: '', rating: 0, imageId: null }
+    const asked = (...ids: Array<number>) => ({
+      ...settings,
+      blocks: [block(1, '', { type: 'questions', items: ids.map((id) => ({ ...item, id })) })],
+    })
+    let history = open(asked(5))
+    history = change(history, ([one]) => [
+      { ...one, items: [{ ...newItem(), title: 'Mới', body: 'Có.' }, ...one.items] },
+    ])
+    expect(sentOf(history).blocks?.[0].items.map(({ id }) => id)).toEqual([0, 5])
+    history = step(history, { type: 'saved', record: asked(6, 5), sent: history.now })
+    history = change(history, ([one]) => [{ ...one, items: one.items.toReversed() }])
+    expect(sentOf(history).blocks?.[0].items.map(({ id }) => id)).toEqual([5, 6])
+    // A copy has no id yet, and neither has any of its questions.
+    history = change(history, ([one]) => [one, copyBlock(one)])
+    expect(sentOf(history).blocks?.[1]).toMatchObject({ id: 0, items: [{ id: 0 }, { id: 0 }] })
   })
 
   it('adds a block anew that was deleted, saved and brought back', () => {
@@ -202,9 +235,84 @@ describe('What can be saved', () => {
     expect(problemsOf([block(1, '', { type: 'article', html: '<img src="/images/a">' })])).toEqual(
       [],
     )
+    expect(problemsOf([block(1, '', { type: 'video' })])).toEqual(['video'])
+    expect(problemsOf([block(1, '', { type: 'video', video: 'https://shop.vn' })])).toEqual([
+      'video',
+    ])
+    expect(problemsOf([block(1, '', { type: 'countdown' })])).toEqual(['title', 'endsAt'])
+    expect(problemsOf([block(1, '', { type: 'reviews' })])).toEqual(['items'])
+    expect(problemsOf([block(1, '', { type: 'reviews', visible: false })])).toEqual([])
     // Someone deleted the product that the button led to.
     expect(problemsOf([block(1, 'Chào', { type: 'text', link: 'product' })])).toEqual(['target'])
   })
+})
+
+describe('What is wrong with a question or a review', () => {
+  const wrong = (type: 'questions' | 'reviews', title: string, body: string) =>
+    checkWebsite(
+      toForm<WebsiteLook>(
+        {
+          ...settings,
+          blocks: [
+            block(1, '', {
+              type,
+              items: [
+                { id: 8, title: 'Một', body: 'Hai', detail: '', rating: 0, imageId: null },
+                { id: 9, title, body, detail: '', rating: 0, imageId: null },
+              ],
+            }),
+          ],
+        },
+        lookFields,
+      ),
+    ).map(({ part, field, message }) => [part, field, message])
+
+  it('is said where it is', () => {
+    expect(wrong('questions', ' ', '')).toEqual([
+      [9, 'title', 'Nhập câu hỏi.'],
+      [9, 'body', 'Nhập câu trả lời.'],
+    ])
+    expect(wrong('reviews', '', 'Đẹp')).toEqual([[9, 'title', 'Nhập tên khách.']])
+    expect(wrong('reviews', 'Lan', 'a'.repeat(501))).toEqual([
+      [9, 'body', 'Nhập tối đa 500 ký tự.'],
+    ])
+    expect(wrong('questions', 'Một?', 'a'.repeat(501))).toEqual([])
+    expect(wrong('questions', 'Một?', 'a'.repeat(2001))).toEqual([
+      [9, 'body', 'Nhập tối đa 2.000 ký tự.'],
+    ])
+  })
+})
+
+describe('A countdown', () => {
+  it('ends at the time of the shop, and the preview knows when it is over', () => {
+    const at = (endsAt: string) => ({ ...newBlock('countdown'), title: 'Sale', endsAt })
+    const [sent] = toInput<object>({ blocks: [at('2030-01-31T23:59')] }).blocks
+    expect(sent.endsAt).toBe('2030-01-31T16:59:00.000Z')
+    expect(toPreviewBlock(at('2030-01-31T23:59')).secondsLeft).toBeGreaterThan(0)
+    expect(blockSummary(at('2030-01-31T23:59'))).toBe('Sale')
+    expect(toPreviewBlock(at('2020-01-31T23:59')).secondsLeft).toBe(0)
+    expect(blockSummary(at('2020-01-31T23:59'))).toBe('Đã kết thúc')
+    expect(toPreviewBlock(at(halfDate))).toMatchObject({ endsAt: null, secondsLeft: 0 })
+  })
+
+  it('starts with a week, and keeps a half typed date from being saved', () => {
+    const form = (changes: object) => ({
+      ...toForm<WebsiteLook>(settings, lookFields),
+      blocks: [{ ...newBlock('countdown'), title: 'Sale', ...changes }],
+    })
+    expect(checkWebsite(form({}))).toEqual([])
+    expect(checkWebsite(form({ endsAt: '' }))).toMatchObject([{ field: 'endsAt', always: false }])
+    expect(checkWebsite(form({ endsAt: halfDate }))).toMatchObject([
+      { field: 'endsAt', always: true },
+    ])
+  })
+})
+
+it('sends the address of a video, whatever was pasted', () => {
+  const [sent] = toInput<object>({
+    blocks: [{ ...newBlock('video'), video: ' https://youtu.be/dQw4w9WgXcQ?si=abc ' }],
+  }).blocks
+  expect(sent.video).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
 })
 
 it('calls an article by its first words', () => {

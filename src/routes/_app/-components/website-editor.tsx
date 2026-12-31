@@ -24,6 +24,7 @@ import {
   MAX_BLOCKS,
   blockTypeLabels,
   copyBlock,
+  hasItems,
   newBlock,
   toForm,
   toPreviewBlock,
@@ -151,7 +152,8 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
   const [uploads, setUploads] = useState(0)
   const [tab, setTab] = useState<'blocks' | 'details'>('blocks')
   const [chosen, setChosen] = useState<number | null>(null)
-  const [banner, setBanner] = useState<number | null>(null)
+  /** The banner, question or review of the block that is open. */
+  const [part, setPart] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const [scrolls, setScrolls] = useState(0)
   const [device, setDevice] = useState<Device>('computer')
@@ -181,12 +183,13 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
   const full = page.blocks.length >= MAX_BLOCKS
   const onUploading = (uploading: boolean) => setUploads((count) => count + (uploading ? 1 : -1))
 
-  /** Opens the settings of a block, at one of its banners. */
+  /** Opens the settings of a block, at one of its banners, questions or reviews. */
   const open = (id: number, blocks = page.blocks, at?: number) => {
     setTab('blocks')
     setChosen(id)
     if (at !== undefined || id !== chosen) {
-      setBanner(at ?? blocks.find((one) => one.id === id)?.banners.at(0)?.id ?? null)
+      const found = blocks.find((one) => one.id === id)
+      setPart(at ?? found?.banners.at(0)?.id ?? found?.items.at(0)?.id ?? null)
     }
   }
   const openAndScroll = (id: number, blocks = page.blocks, at?: number) => {
@@ -219,7 +222,7 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
     onAdd: setAdding,
   }
 
-  const showProblem = ({ block: id, banner: at }: Problem) => {
+  const showProblem = ({ block: id, part: at }: Problem) => {
     setLooking(false)
     const wrong = page.blocks.find((one) => one.id === id)
     if (wrong) {
@@ -367,6 +370,14 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
               ? (hidden?.short ?? m.website_live_short())
               : (hidden?.long ?? m.website_no_changes())
   const slides = block?.banners.filter(({ visible }) => visible) ?? []
+  // Without one of them, there is a first banner anyway, and all questions are closed.
+  const slide =
+    block && hasItems(block.type)
+      ? block.items.findIndex(({ id }) => id === part)
+      : Math.max(
+          0,
+          slides.findIndex(({ id }) => id === part),
+        )
 
   const replaces = tab === 'blocks' && block !== undefined && takesOver(block)
   const blockSettings = block && (
@@ -414,8 +425,8 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
           problems={problems.filter((one) => one.block === block.id)}
           onUploading={onUploading}
           readOnly={!canEdit}
-          banner={banner}
-          onBanner={setBanner}
+          part={part}
+          onPart={setPart}
         />
       </div>
     </section>
@@ -621,10 +632,7 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
             blocks={shown}
             chosen={tab === 'blocks' && !looksBack ? chosen : null}
             over={looksBack ? null : over}
-            slide={Math.max(
-              0,
-              slides.findIndex(({ id }) => id === banner),
-            )}
+            slide={slide}
             scrolls={scrolls}
             canAdd={canEdit && !full && !looksBack}
             still={looksBack}

@@ -1,13 +1,6 @@
-import { useRef } from 'react'
-import { flushSync } from 'react-dom'
-
 import { Button } from '../../../components/button'
-import { CheckboxField, ErrorText, TextField, TextareaField } from '../../../components/form-fields'
-import { ChevronRightIcon, PlusIcon } from '../../../components/icons'
-import { Grip, Sortable } from '../../../components/sortable'
-import { Badge } from '../../../components/ui'
+import { CheckboxField, TextField, TextareaField } from '../../../components/form-fields'
 import { imageUrl } from '../../../features/products/model'
-import type { BlockEditor } from '../../../features/website/editor'
 import {
   MAX_BANNERS,
   bannerLayoutLabels,
@@ -15,146 +8,49 @@ import {
   linkText,
   newBanner,
 } from '../../../features/website/model'
-import type { BannerForm, BlockForm, Problem } from '../../../features/website/model'
+import type { BannerForm } from '../../../features/website/model'
 import { counted } from '../../../lib/format'
 import { m } from '../../../lib/text'
-import { cn } from '../../../lib/utils'
 import { Choice, LinkField } from './website-fields'
 import { WebsiteImageField } from './website-image'
+import { PartList } from './website-parts'
+import type { OpenPart, SettingsProps } from './website-parts'
 
 const layoutOptions = bannerLayouts.map((value) => ({ value, label: bannerLayoutLabels[value] }))
 
-/** What the settings of every kind of block need. */
-export interface SettingsProps {
-  block: BlockForm
-  editor: Pick<BlockEditor, 'setBlock' | 'setBanner'>
-  /** What is wrong with this block. */
-  problems: ReadonlyArray<Problem>
-  /** Saving has to wait until it's `false` again. */
-  onUploading: (uploading: boolean) => void
-  readOnly: boolean
-}
-
 /** The banners of a block, in order. The preview shows the one that is open. */
-export function BannerSettings({
-  open,
-  onOpen,
-  ...props
-}: SettingsProps & {
-  open: number | null
-  onOpen: (id: number | null) => void
-}) {
+export function BannerSettings({ open, onOpen, ...props }: SettingsProps & OpenPart) {
   const { block, editor, problems, readOnly } = props
-  const { banners } = block
-  const add = useRef<HTMLButtonElement>(null)
-  const setBanners = (next: Array<BannerForm>) => editor.setBlock(block.id, { banners: next })
   return (
     <>
       <p className="text-sm text-muted-foreground">
         {m.website_banners_hint({ max: counted(MAX_BANNERS) })}
       </p>
-      <Sortable
+      <PartList
+        parts={block.banners}
+        onPartsChange={(banners) => editor.setBlock(block.id, { banners })}
+        look={(banner) => ({
+          title: banner.title || m.website_untitled(),
+          note: linkText(banner),
+          hidden: !banner.visible,
+          image: (
+            <span className="aspect-12/7 w-14 shrink-0 overflow-hidden rounded-xs bg-muted">
+              {banner.imageId && (
+                <img src={imageUrl(banner.imageId)} alt="" className="size-full object-cover" />
+              )}
+            </span>
+          ),
+        })}
         label={m.website_order_of_banners()}
-        items={banners}
-        itemKey={({ id }) => String(id)}
-        itemLabel={({ title }) => title || m.website_untitled()}
-        onReorder={setBanners}
-        disabled={readOnly || banners.length < 2}
-        className="grid grid-cols-[minmax(0,1fr)] gap-2 empty:hidden"
-        itemClassName="rounded-md border border-border-strong"
+        most={MAX_BANNERS}
+        addLabel={m.website_add_banner()}
+        onNew={newBanner}
+        error={problems.find(({ field }) => field === 'banners')?.message}
+        {...{ open, onOpen, problems, readOnly }}
       >
-        {(banner) => (
-          <>
-            <BannerRow
-              banner={banner}
-              movable={!readOnly && banners.length > 1}
-              incomplete={problems.some((one) => one.banner === banner.id)}
-              open={banner.id === open}
-              onOpenChange={(opened) => onOpen(opened ? banner.id : null)}
-            />
-            {banner.id === open && (
-              <BannerFields
-                {...props}
-                banner={banner}
-                onRemove={() => {
-                  flushSync(() => {
-                    setBanners(banners.filter(({ id }) => id !== banner.id))
-                    onOpen(null)
-                  })
-                  add.current?.focus()
-                }}
-              />
-            )}
-          </>
-        )}
-      </Sortable>
-      <ErrorText>{problems.find(({ field }) => field === 'banners')?.message}</ErrorText>
-      {!readOnly && (
-        <Button
-          ref={add}
-          className="justify-self-start"
-          disabled={banners.length >= MAX_BANNERS}
-          onClick={() => {
-            const banner = newBanner()
-            setBanners([...banners, banner])
-            onOpen(banner.id)
-          }}
-        >
-          <PlusIcon />
-          {m.website_add_banner()}
-        </Button>
-      )}
+        {(banner, onRemove) => <BannerFields {...props} banner={banner} onRemove={onRemove} />}
+      </PartList>
     </>
-  )
-}
-
-function BannerRow({
-  banner,
-  movable,
-  incomplete,
-  open,
-  onOpenChange,
-}: {
-  banner: BannerForm
-  movable: boolean
-  incomplete: boolean
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  const title = banner.title || m.website_untitled()
-  return (
-    <div className="flex items-center gap-1 p-1.5">
-      {movable && <Grip label={m.drag_name({ name: title })} className="shrink-0" />}
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => onOpenChange(!open)}
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm p-1 text-start"
-      >
-        <span
-          className={cn(
-            'aspect-12/7 w-14 shrink-0 overflow-hidden rounded-xs bg-muted',
-            !banner.visible && 'opacity-50',
-          )}
-        >
-          {banner.imageId && (
-            <img src={imageUrl(banner.imageId)} alt="" className="size-full object-cover" />
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{title}</span>
-          <span className="block truncate text-xs text-muted-foreground">{linkText(banner)}</span>
-        </span>
-        {incomplete && <Badge tone="red">{m.website_incomplete()}</Badge>}
-        {!banner.visible && <Badge>{m.website_hidden()}</Badge>}
-        <ChevronRightIcon
-          className={cn(
-            'size-4 shrink-0 transition-[rotate] motion-reduce:transition-none',
-            open ? '-rotate-90' : 'rotate-90',
-          )}
-        />
-      </button>
-    </div>
   )
 }
 
@@ -170,10 +66,10 @@ function BannerFields({
   const picture = layout === 'picture'
   const set = (changes: Partial<BannerForm>, field?: string) => editor.setBanner(id, changes, field)
   const wrong = (field: keyof BannerForm) =>
-    problems.find((one) => one.banner === id && one.field === field)?.message
+    problems.find((one) => one.part === id && one.field === field)?.message
   const image = { onUploading, readOnly, disabled: readOnly }
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-border-strong p-3">
+    <>
       <Choice
         label={m.website_layout()}
         hint={picture ? m.website_layout_picture_hint() : m.website_layout_split_hint()}
@@ -242,6 +138,6 @@ function BannerFields({
           {m.website_delete_banner()}
         </Button>
       )}
-    </div>
+    </>
   )
 }

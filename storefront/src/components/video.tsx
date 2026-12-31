@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { videoOf } from '../../../src/features/website/video'
+import type { Video } from '../../../src/features/website/video'
 import type { Block } from '../lib/shop'
 import { m } from '../paraglide/messages'
 import { PlayIcon } from './icons'
 
-/** A video from another site. That site hears nothing of the customer until they play it. */
+/** A video from another site. That site gets no word of the customer until they play it. */
 export function VideoBlock({ block, first }: { block: Block; first: boolean }) {
   const { title, image } = block
   const video = videoOf(block.video)
@@ -19,33 +20,19 @@ export function VideoBlock({ block, first }: { block: Block; first: boolean }) {
         </h2>
       )}
       <div
-        className={`relative w-full overflow-hidden rounded-lg on-brand bg-(image:--band-image) bg-cover bg-center ${video.tall ? 'aspect-9/16 max-w-[22rem]' : 'aspect-video max-w-[64rem]'}`}
+        className={`relative w-full overflow-hidden rounded-lg bg-tile ${video.tall ? 'aspect-9/16 max-w-[22rem]' : 'aspect-video max-w-[64rem]'}`}
       >
         {playing === video.player ? (
           <Player address={video.player} title={title || m.video()} />
         ) : (
-          <a
-            href={video.url}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={title ? m.video_play_title({ title }) : m.video_play()}
-            onClick={(event) => {
-              event.preventDefault()
-              setPlaying(video.player)
-            }}
-            className="group absolute inset-0 flex items-center justify-center"
-          >
-            {image || video.stills.length > 0 ? (
-              <Cover
-                key={image?.id ?? video.url}
-                sources={image ? [`/images/${image.id}`] : video.stills}
-                first={first}
-              />
-            ) : null}
-            <span className="relative flex size-16 items-center justify-center rounded-full bg-background text-ink shadow-lg transition-[scale] duration-150 ease-out motion-safe:group-hover:scale-105 motion-safe:group-active:scale-95 md:size-20">
-              <PlayIcon width="45%" height="45%" />
-            </span>
-          </a>
+          <Cover
+            key={image?.id ?? video.url}
+            video={video}
+            pictures={image ? [`/images/${image.id}`] : video.stills}
+            title={title}
+            first={first}
+            onPlay={() => setPlaying(video.player)}
+          />
         )}
       </div>
     </section>
@@ -62,24 +49,33 @@ function Player({ address, title }: { address: string; title: string }) {
       src={address}
       title={title}
       allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-      allowFullScreen
-      // YouTube plays nothing for a page that it doesn't know.
+      // YouTube plays nothing for a page that doesn't say who it is.
       referrerPolicy="strict-origin-when-cross-origin"
       className="absolute inset-0 size-full border-0 bg-black"
     />
   )
 }
 
-/** YouTube answers with a grey picture this wide for one that it doesn't have. */
+/** YouTube has a grey picture this wide for one that it doesn't have. */
 const MISSING = 120
 
-/** The first of the pictures that there is. */
-function Cover({ sources, first }: { sources: Array<string>; first: boolean }) {
+interface CoverProps {
+  video: Video
+  /** The first one that there is covers it, or else the shop's fabric. */
+  pictures: Array<string>
+  title: string
+  first: boolean
+  onPlay: () => void
+}
+
+/** What people press to play it. Without scripts, it's a link to where the video is. */
+function Cover({ video, pictures, title, first, onPlay }: CoverProps) {
   const [index, setIndex] = useState(0)
   const image = useRef<HTMLImageElement>(null)
+  const picture = pictures.at(index)
   const next = () => setIndex(index + 1)
   const check = () => {
-    if (sources.length > 1 && image.current?.naturalWidth === MISSING) next()
+    if (pictures.length > 1 && image.current?.naturalWidth === MISSING) next()
   }
   // It may have arrived, or failed, before the page came to life.
   useEffect(() => {
@@ -87,18 +83,36 @@ function Cover({ sources, first }: { sources: Array<string>; first: boolean }) {
     if (image.current.naturalWidth === 0) next()
     else check()
   })
-  if (index >= sources.length) return null
   return (
-    <img
-      ref={image}
-      src={sources[index]}
-      alt=""
-      loading={first ? 'eager' : 'lazy'}
-      fetchPriority={first ? 'high' : 'auto'}
-      decoding="async"
-      onLoad={check}
-      onError={next}
-      className="absolute inset-0 size-full object-cover"
-    />
+    <a
+      href={video.url}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={title ? m.video_play_title({ title }) : m.video_play()}
+      onClick={(event) => {
+        event.preventDefault()
+        onPlay()
+      }}
+      className={`group absolute inset-0 flex items-center justify-center rounded-lg -outline-offset-4 ${picture ? '' : 'on-brand bg-(image:--band-image) bg-cover bg-center'}`}
+    >
+      {picture && (
+        <img
+          ref={image}
+          src={picture}
+          alt=""
+          loading={first ? 'eager' : 'lazy'}
+          fetchPriority={first ? 'high' : 'auto'}
+          decoding="async"
+          onLoad={check}
+          onError={next}
+          className="absolute inset-0 size-full object-cover"
+        />
+      )}
+      <span
+        className={`relative flex size-16 items-center justify-center rounded-full shadow-lg transition-[scale] duration-150 ease-out motion-safe:group-hover:scale-105 motion-safe:group-active:scale-95 md:size-20 ${picture ? 'bg-primary text-primary-foreground' : 'bg-background text-ink'}`}
+      >
+        <PlayIcon width="45%" height="45%" />
+      </span>
+    </a>
   )
 }
