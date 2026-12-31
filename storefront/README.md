@@ -54,8 +54,8 @@ the shipping zones.
   shows up in the same place.
 - The ways to pay are those that the shop turned on in the panel (`paymentMethods` of `/v1/store/shop`).
 - Bank transfers use a VietQR code made here (`src/lib/vietqr.ts`), with `DH` and the order's number
-  as the note. A shop whose prices aren't in đồng has its own instructions instead. Nothing checks the
-  bank account: the page changes when staff record the payment.
+  as the note. A shop whose prices aren't in đồng has its own instructions instead. The page
+  changes when ApiPay reports the money to the API, or when staff record the payment.
 - For cards and wallets the customer goes to the payment provider's page, right after ordering or later
   from the page of the order (`-components/pay-online.tsx`), and comes back to that.
 - An option is shown the way staff chose in the admin panel: buttons, a list, colors or photos. A color that isn't
@@ -244,4 +244,4 @@ the drawers, which ui-sdk moves itself.
 - Put a proxy in front that limits how many requests one visitor can make, as [`deploy/`](../deploy/README.md)
   does.
 
-Not there yet: size charts, reviews, smaller versions of photos.
+Not there yet: reviews that customers write themselves, smaller versions of photos.
