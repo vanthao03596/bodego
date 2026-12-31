@@ -12,13 +12,14 @@ import (
 type ownPage struct {
 	ID                                  int64
 	Title, Handle, Description, Address string
+	Policy                              string
 	ShowTitle, InFooter, Visible        bool
 	PublishedAt                         *string
 	Blocks                              []websiteBlock
 	Draft                               *struct{ SavedAt, SavedBy string }
 }
 
-type pageLink struct{ Handle, Title string }
+type pageLink struct{ Handle, Title, Policy string }
 
 const pages = "/v1/website-pages"
 
@@ -65,7 +66,7 @@ func TestWebsitePages(t *testing.T) {
 
 	// The list calls a page by its draft until customers have seen it.
 	staff.savePage("PATCH", path+"/draft", `{"title":"Về chúng tôi"}`)
-	staff.says(200, "GET", pages, "", `"title":"Về chúng tôi","handle":"gioi-thieu","visible":false,"inFooter":false,"publishedAt":null,"draft":true`)
+	staff.says(200, "GET", pages, "", `"title":"Về chúng tôi","handle":"gioi-thieu","visible":false,"inFooter":false,"policy":"","publishedAt":null,"draft":true`)
 	picture := block(0, "picture", fmt.Sprintf(`"title":"Xưởng","imageId":%q,"link":"product","linkId":%d`, image, tee.ID))
 	first := staff.savePage("PATCH", path, `{"title":"Giới thiệu","inFooter":true,"blocks":[`+picture+`,`+block(0, "products", "")+`,`+block(0, "text", `"title":"Ẩn","visible":false`)+`]}`)
 	if !first.Visible || first.PublishedAt == nil || first.Draft != nil || first.Blocks[0].ID == 0 || first.Blocks[0].LinkTitle != "Tee" {
@@ -75,7 +76,7 @@ func TestWebsitePages(t *testing.T) {
 	if got.Title != "Giới thiệu" || got.Description != "Về shop" || !got.ShowTitle || len(got.Blocks) != 2 || got.Blocks[0].Image == nil || got.Blocks[0].Slug != "tee" || got.Blocks[1].Shelf.Total != 1 {
 		t.Errorf("customers see %+v", got)
 	}
-	if links := visitor.footer(); !reflect.DeepEqual(links, []pageLink{{"gioi-thieu", "Giới thiệu"}}) {
+	if links := visitor.footer(); !reflect.DeepEqual(links, []pageLink{{"gioi-thieu", "Giới thiệu", ""}}) {
 		t.Errorf("the footer has %+v", links)
 	}
 	if now := visitor.home(); !reflect.DeepEqual(now, home) {
@@ -131,7 +132,7 @@ func TestWebsitePages(t *testing.T) {
 	if links := visitor.footer(); len(links) != 0 {
 		t.Errorf("the footer still has %+v", links)
 	}
-	visitor.says(200, "GET", "/v1/store/pages", "", `[{"handle":"gioi-thieu","title":"Giới thiệu"}]`)
+	visitor.says(200, "GET", "/v1/store/pages", "", `[{"handle":"gioi-thieu","title":"Giới thiệu","policy":""}]`)
 	if back := staff.savePage("PATCH", path, `{}`); !back.Visible || visitor.opens("ve-chung-toi").Description != "Mới" {
 		t.Errorf("shown again: %+v", back)
 	}
@@ -146,6 +147,46 @@ func TestWebsitePages(t *testing.T) {
 			t.Errorf("the log doesn't have %s: %s", part, log)
 		}
 	}
+}
+
+func TestPolicyPages(t *testing.T) {
+	staff, visitor, _ := openWebsite(t)
+	add := func(title, policy string) string {
+		t.Helper()
+		added := staff.savePage("POST", pages, fmt.Sprintf(`{"title":%q,"policy":%q}`, title, policy))
+		if added.Policy != policy {
+			t.Errorf("%s takes the place of %q", title, added.Policy)
+		}
+		return fmt.Sprintf("%s/%d", pages, added.ID)
+	}
+	footer := func(want ...pageLink) {
+		t.Helper()
+		if got := visitor.footer(); !slices.Equal(got, want) {
+			t.Errorf("the footer has %+v, want %+v", got, want)
+		}
+	}
+	staff.want(422, "POST", pages, `{"title":"A","policy":"cookies"}`)
+	first, second := add("Đổi trả", "returns"), add("Đổi hàng", "returns")
+	footer()
+	staff.savePage("PATCH", first, `{}`)
+	returns := pageLink{"doi-tra", "Đổi trả", "returns"}
+	// Also without being asked for there.
+	footer(returns)
+
+	// Only one of them at a time.
+	staff.says(409, "PATCH", second, `{}`, `"location":"body.policy","message":"Trang “Đổi trả” đang thay cho trang này.`)
+	footer(returns)
+	staff.savePage("PATCH", second, `{"policy":"delivery"}`)
+	footer(returns, pageLink{"doi-hang", "Đổi hàng", "delivery"})
+	staff.savePage("POST", first+"/hide", "")
+	staff.savePage("PATCH", second, `{"policy":"returns"}`)
+	footer(pageLink{"doi-hang", "Đổi hàng", "returns"})
+	staff.want(409, "PATCH", first, `{}`)
+	staff.savePage("PATCH", second, `{"policy":""}`)
+	footer()
+	staff.savePage("PATCH", first, `{}`)
+	footer(returns)
+	staff.says(200, "GET", first+"/versions/0", "", `"policy":"returns"`)
 }
 
 func TestWebsitePageVersions(t *testing.T) {

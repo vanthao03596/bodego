@@ -1,15 +1,17 @@
 import { Link } from '@tanstack/react-router'
 
-import { policyTitles } from '../lib/policies'
+import { ownPolicy, policies } from '../lib/policies'
+import type { Policy } from '../lib/policies'
 import { m } from '../paraglide/messages'
-import type { Page } from '../lib/shop'
+import type { PageLink } from '../lib/shop'
 import type { Site } from '../server/env.server'
 import { LanguageLinks } from './languages'
+import { PolicyLink } from './policy-link'
 
 interface FooterProps {
   site: Site
   /** Of the shop's own, the ones that staff want here. */
-  pages: Array<Pick<Page, 'handle' | 'title'>>
+  pages: Array<PageLink>
 }
 
 export function Footer({ site, pages }: FooterProps) {
@@ -49,18 +51,20 @@ export function Footer({ site, pages }: FooterProps) {
                 {m.track_order()}
               </Link>
             </li>
-            {pages.map(({ handle, title }) => (
-              <li key={handle} className="max-w-64">
-                <Link to="/trang/$handle" params={{ handle }} className={item}>
-                  {title}
-                </Link>
-              </li>
-            ))}
-            {Object.entries(policyTitles).map(([page, title]) => (
-              <li key={page}>
-                <Link to="/chinh-sach/$page" params={{ page }} className={item}>
-                  {title()}
-                </Link>
+            {pages
+              .filter(({ policy }) => policy === '')
+              .map(({ handle, title }) => (
+                <li key={handle} className="max-w-64">
+                  <Link to="/trang/$handle" params={{ handle }} className={item}>
+                    {title}
+                  </Link>
+                </li>
+              ))}
+            {(Object.keys(policies) as Array<Policy>).map((page) => (
+              <li key={page} className="max-w-64">
+                <PolicyLink page={page} className={item}>
+                  {ownPolicy(pages, page)?.title ?? policies[page].title()}
+                </PolicyLink>
               </li>
             ))}
             {site.zalo && (

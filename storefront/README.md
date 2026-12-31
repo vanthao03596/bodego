@@ -160,6 +160,14 @@ draft and older versions like the home page. A new page, or one that staff have 
 An address that a page had before leads to it, until another page that customers can open gets it. The
 handle is the same in every language. Links to a page and buttons that lead there come and go with it.
 
+`/chinh-sach/$page` writes the policies out of the shop's settings. A page of the shop's own can take
+the place of one (`policy` in `website_page`): the footer, the product pages and the checkout then link
+to that page (`policy-link.tsx`), and the policy's address leads there.
+
+A new page can start with a template: `../src/features/website/templates.ts` in the panel writes its
+texts from the shop's settings, in the shop's language. What staff have to add is in [square brackets],
+and the editor counts it until the page is published for the first time.
+
 ## Theme
 
 Staff choose the logo, two colors and the fonts under Trang bán hàng in the admin panel,
@@ -231,7 +239,8 @@ the drawers, which ui-sdk moves itself.
 - Choose under Thuế in the admin panel what the tax is called, its rates, and whether prices include
   it. The pages say so, or nothing if there's no tax.
 - Give the API a mail server, so that customers hear about their order: see Deploy in `api/README.md`.
-- Read and complete the shop's terms: the messages that start with `policy_`, in every language.
+- Read and complete the shop's terms: the messages that start with `policy_`, in every language, or
+  pages of the shop's own that take their place.
 - Put a proxy in front that limits how many requests one visitor can make.
 
 Not there yet: size charts, reviews, smaller versions of photos.

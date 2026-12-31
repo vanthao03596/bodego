@@ -31,6 +31,7 @@ import {
   blockTypeLabels,
   fontPairLabels,
   linkKindLabels,
+  pagePolicyLabels,
   pictureSideLabels,
   productLookLabels,
   productSourceLabels,
@@ -302,6 +303,7 @@ const fieldLabels: Record<string, string> = {
   'website-settings.categories': m.categories(),
   showTitle: m.website_show_title(),
   inFooter: m.website_page_in_footer(),
+  policy: m.website_policy(),
   visible: m.website_visible(),
   layout: m.website_layout(),
   phoneImageId: m.website_phone_image(),
@@ -339,6 +341,7 @@ const valueLabels: Record<string, Record<string, string>> = {
   source: productSourceLabels,
   look: productLookLabels,
   side: pictureSideLabels,
+  policy: pagePolicyLabels,
 }
 
 /** Of subjects whose statuses have the same names as others. */

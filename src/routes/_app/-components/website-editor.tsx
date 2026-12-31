@@ -29,18 +29,25 @@ import {
   toForm,
   toPreviewBlock,
 } from '../../../features/website/model'
-import type { BlockForm, ContentForm, Edited, Problem } from '../../../features/website/model'
+import type {
+  Blank,
+  BlockForm,
+  ContentForm,
+  Edited,
+  Problem,
+} from '../../../features/website/model'
 import { shortcutOf } from '../../../features/website/preview'
 import type { FromPreview, ShortcutKey, ToPreview } from '../../../features/website/preview'
 import { useCan } from '../../../lib/auth/auth'
 import { ApiError } from '../../../lib/api/errors'
 import { isOutdated, withSeen } from '../../../lib/crud/seen'
-import { formatDateTime } from '../../../lib/format'
+import { counted, formatDateTime } from '../../../lib/format'
 import { m } from '../../../lib/text'
 import { useIsPhone } from '../../../lib/use-is-phone'
 import { cn, errorMessage } from '../../../lib/utils'
 import { AddBlockDialog } from './website-add-block'
 import { WebsiteBar } from './website-bar'
+import { BlanksLeft, selectBlank } from './website-blanks'
 import { BlockSettings } from './website-block-settings'
 import { BlockList, BlockMenu, VisibleButton, blockButtonId } from './website-blocks'
 import type { BlockActions } from './website-blocks'
@@ -105,6 +112,7 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
   hidden,
   seen = true,
   check,
+  blanksOf,
   detailsLabel,
   detailsHint,
   details,
@@ -127,6 +135,8 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
   seen?: boolean
   /** Everything that has to be mended before customers can see it. */
   check: (page: ContentForm<T>) => Array<Problem>
+  /** What a template has left to fill in. Asked for until customers have seen the page. */
+  blanksOf?: (page: ContentForm<T>) => Array<Blank>
   detailsLabel: string
   /** What the list of blocks says about them, at its top. */
   detailsHint: string
@@ -140,13 +150,13 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
   menu?: ReactNode
 }) {
   const canEdit = useCan('settings.edit')
-  const editor = useWebsiteEditor<T>(record, api.fields)
-  const { page, dirty, setBlocks } = editor
-  const { draft } = editor.history.record
   const publish = useMutation(api.publish)
   const saveDraft = useMutation(api.saveDraft)
   const discard = useMutation(api.discardDraft)
   const busy = publish.isPending || saveDraft.isPending || discard.isPending
+  const editor = useWebsiteEditor<T>(record, api.fields, busy)
+  const { page, dirty, setBlocks } = editor
+  const { draft } = editor.history.record
   const phone = useIsPhone()
   const wide = useIsWide()
   const [uploads, setUploads] = useState(0)
@@ -163,6 +173,8 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
   const [adding, setAdding] = useState<number | null>(null)
   const [conflict, setConflict] = useState(false)
   const [discarding, setDiscarding] = useState(false)
+  /** Asks whether to publish it with something in brackets. */
+  const [unfilled, setUnfilled] = useState(false)
   /** What customers saw before, while someone looks at that instead of editing. */
   const [version, setVersion] = useState<number | null>(null)
   /** Someone tried to publish: what is wrong shows from then on, until all of it is right. */
@@ -177,6 +189,10 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
   if (refused && page[refused.field] === refused.value) {
     problems.push({ field: String(refused.field), message: refused.message, always: false })
   }
+  const blanks = useMemo(
+    () => (canEdit && !seen ? (blanksOf?.(page) ?? []) : []),
+    [canEdit, seen, blanksOf, page],
+  )
   useEffect(() => (checked ? () => toast.dismiss(WRONG) : undefined), [checked])
   /** Whether its settings are where the list was. An article needs more room than there is beside it. */
   const takesOver = ({ type }: BlockForm) => !wide || type === 'article'
@@ -235,6 +251,14 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
       goTo(wrongField)
     }
   }
+  /** Goes to the first place in brackets, to type over it. */
+  const fillIn = () => {
+    const [first] = blanks
+    setLooking(false)
+    if (first.block === undefined) setTab('details')
+    else openAndScroll(first.block, page.blocks, first.part)
+    setTimeout(() => selectBlank(() => document.getElementById(settingsId)))
+  }
   const ready = canEdit && uploads === 0 && !busy
   const canSaveDraft = ready && dirty
   const canPublish = ready && (dirty || draft !== null || hidden !== undefined)
@@ -273,8 +297,12 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
       onError,
     })
   }
-  const submit = () => {
+  const submit = (anyway = false) => {
     if (!canPublish || !passes(check(page))) return
+    if (blanks.length > 0 && !anyway) {
+      setUnfilled(true)
+      return
+    }
     // Nobody publishes what someone else has put into the draft without seeing it.
     publish.mutate(
       { ...changesOf<T>(editor.history), seen: seenOf<T>(editor.history) },
@@ -549,7 +577,12 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
                   <BusyLabel busy={saveDraft.isPending}>{m.save_draft()}</BusyLabel>
                 </Button>
               )}
-              <Button variant="primary" disabled={!canPublish} onClick={submit} className="ml-1">
+              <Button
+                variant="primary"
+                disabled={!canPublish}
+                onClick={() => submit()}
+                className="ml-1"
+              >
                 <BusyLabel busy={publish.isPending}>{m.website_publish()}</BusyLabel>
               </Button>
             </>
@@ -564,7 +597,7 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
             replaces && !looksBack && block.type === 'article'
               ? 'md:w-[min(32.5rem,50vw)]'
               : sideWidth,
-            'md:border-r',
+            'flex flex-col md:border-r',
             phone && looking && 'hidden',
           )}
         >
@@ -620,6 +653,9 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
             )}
           </div>
           {replaces && !looksBack && blockSettings}
+          {blanks.length > 0 && !looksBack && (
+            <BlanksLeft count={blanks.length} onFill={() => fillIn()} />
+          )}
         </aside>
         <main
           className={cn('min-w-0 flex-1 bg-canvas *:max-w-none', phone && !looking && 'hidden')}
@@ -706,6 +742,23 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
             })
           }}
           onCancel={() => setDiscarding(false)}
+        />
+      )}
+      {unfilled && blanks.length > 0 && (
+        <ConfirmDialog
+          title={m.website_blanks_question({ count: counted(blanks.length) })}
+          description={m.website_blanks_hint({ example: blanks[0].text })}
+          confirmLabel={m.website_publish_anyway()}
+          cancelLabel={m.website_fill_in()}
+          tone="primary"
+          onConfirm={() => {
+            setUnfilled(false)
+            submit(true)
+          }}
+          onCancel={() => {
+            setUnfilled(false)
+            fillIn()
+          }}
         />
       )}
       {conflict && (

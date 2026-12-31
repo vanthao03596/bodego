@@ -198,6 +198,7 @@
   "product_address_taken": "Another product already has this address.",
   "collection_address_taken": "Another collection already has this address.",
   "page_address_taken": "Another page already has this address.",
+  "page_policy_taken": "“{title}” takes its place already. Hide that page, or change this there first.",
   "too_many_pages": "There are {max} pages already. Delete one that you don't use anymore.",
   "sku_taken": "Another variant already has one of these SKUs.",
   "customer_email_taken": "Another customer already has this email address.",

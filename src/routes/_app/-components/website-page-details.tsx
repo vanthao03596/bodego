@@ -1,14 +1,24 @@
-import { CheckboxField, TextField, TextareaField } from '../../../components/form-fields'
+import {
+  CheckboxField,
+  SelectField,
+  TextField,
+  TextareaField,
+} from '../../../components/form-fields'
 import { toHandle } from '../../../features/products/model'
-import { pagePath } from '../../../features/website/model'
-import type { OwnPage, PageDetails } from '../../../features/website/model'
+import { pagePath, pagePolicyLabels } from '../../../features/website/model'
+import type { OwnPage, PageDetails, PagePolicy } from '../../../features/website/model'
 import { m } from '../../../lib/text'
 import type { DetailsProps } from './website-editor'
+
+const policyOptions = (Object.keys(pagePolicyLabels) as Array<PagePolicy>).map((value) => ({
+  value,
+  label: pagePolicyLabels[value],
+}))
 
 /** What a page of the shop's own has besides its blocks. */
 export function PageDetailsSettings({
   record: { address, publishedAt },
-  page: { title, handle, description, showTitle, inFooter },
+  page: { title, handle, description, showTitle, inFooter, policy },
   onChange,
   problems,
   readOnly,
@@ -62,13 +72,25 @@ export function PageDetailsSettings({
         disabled={readOnly}
         onChange={({ target }) => onChange({ description: target.value }, 'description')}
       />
-      <CheckboxField
-        label={m.website_in_footer()}
-        hint={m.website_in_footer_hint()}
-        checked={inFooter}
-        onCheckedChange={(next) => onChange({ inFooter: next })}
+      <SelectField<PagePolicy>
+        label={m.website_policy()}
+        hint={m.website_policy_hint()}
+        error={wrong('policy')}
+        options={policyOptions}
+        value={policy}
         disabled={readOnly}
+        onValueChange={(next) => onChange({ policy: next })}
       />
+      {/* The website has a link to each of its policies there anyway. */}
+      {policy === '' && (
+        <CheckboxField
+          label={m.website_in_footer()}
+          hint={m.website_in_footer_hint()}
+          checked={inFooter}
+          onCheckedChange={(next) => onChange({ inFooter: next })}
+          disabled={readOnly}
+        />
+      )}
     </div>
   )
 }

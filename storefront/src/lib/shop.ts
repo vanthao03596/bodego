@@ -181,7 +181,11 @@ export const blocksSchema = z.preprocess(
 export const homeSchema = z.object({ blocks: blocksSchema })
 
 const pageLink = z.object({ handle: z.string(), title: z.string() })
-export const pageLinksSchema = z.array(pageLink)
+export const pageLinksSchema = z.array(
+  // The page of this website that it takes the place of, see `policies.ts`.
+  pageLink.extend({ policy: z.enum(['', 'delivery', 'returns', 'payment', 'privacy', 'terms']) }),
+)
+export type PageLink = z.infer<typeof pageLinksSchema>[number]
 
 /** A page of the shop's own, such as about us. */
 export const pageSchema = pageLink.extend({

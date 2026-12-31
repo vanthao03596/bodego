@@ -8,6 +8,7 @@ import { MenuItem, MenuSeparator } from '../../../../components/menu'
 import { pageTitle } from '../../../../config/app'
 import { liveLookQuery, pageApi, pagesResource } from '../../../../features/website/api'
 import {
+  blanksOf,
   checkPage,
   pagePath,
   pageStateLabels,
@@ -90,6 +91,7 @@ function OwnPageEditor() {
         }
         seen={state !== 'new'}
         check={checkPage}
+        blanksOf={blanksOf}
         detailsLabel={m.website_page_details()}
         detailsHint={m.website_page_top()}
         details={(props) => <PageDetailsSettings {...props} record={page} />}

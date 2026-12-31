@@ -14,7 +14,7 @@ import { cn } from '../../../lib/utils'
  */
 
 /** The settings, on the left or on all of a phone. */
-export const side = 'w-full shrink-0 overflow-y-auto scroll-pt-16 border-border bg-surface'
+export const side = 'w-full shrink-0 overflow-y-auto scroll-py-16 border-border bg-surface'
 export const sideWidth = 'md:w-85'
 
 export function ExitButton() {

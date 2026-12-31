@@ -1,5 +1,4 @@
 import { ParaglideMessage } from '@inlang/paraglide-js-react'
-import { Link } from '@tanstack/react-router'
 import {
   Accordion,
   AccordionHeader,
@@ -11,6 +10,7 @@ import type { ReactNode } from 'react'
 
 import { Bar } from '../../../components/bar'
 import { CashIcon, SwapIcon, TruckIcon } from '../../../components/icons'
+import { PolicyLink } from '../../../components/policy-link'
 import { strong } from '../../../components/strong'
 import { beforeStop } from '../../../lib/dates'
 import { howLong, percentOff } from '../../../lib/format'
@@ -133,13 +133,7 @@ export function Frame({
                     {shop.returnDays > 0 && <li>{m.product_returns({ days: shop.returnDays })}</li>}
                   </ul>
                   <p>
-                    <Link
-                      to="/chinh-sach/$page"
-                      params={{ page: 'doi-tra' }}
-                      className="text-primary underline"
-                    >
-                      {m.product_how_to_return()}
-                    </Link>
+                    <PolicyLink page="doi-tra">{m.product_how_to_return()}</PolicyLink>
                   </p>
                 </div>
               </Fold>

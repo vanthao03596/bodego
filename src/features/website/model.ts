@@ -183,6 +183,18 @@ export const lookFields = [
   'fonts',
 ] as const satisfies Array<keyof WebsiteLook>
 
+/** The website's pages about the settings. One of the shop's own can take the place of each. */
+const policies = ['', 'delivery', 'returns', 'payment', 'privacy', 'terms'] as const
+export type PagePolicy = (typeof policies)[number]
+export const pagePolicyLabels: Record<PagePolicy, string> = {
+  '': m.website_policy_none(),
+  delivery: m.website_policy_delivery(),
+  returns: m.website_policy_returns(),
+  payment: m.website_policy_payment(),
+  privacy: m.website_policy_privacy(),
+  terms: m.website_policy_terms(),
+}
+
 /** A page of the shop's own, such as about us. */
 export const pageContentSchema = z.object({
   title: z.string(),
@@ -191,6 +203,7 @@ export const pageContentSchema = z.object({
   /** Whether it's above the blocks. */
   showTitle: z.boolean(),
   inFooter: z.boolean(),
+  policy: z.enum(policies),
   blocks: z.array(blockSchema),
 })
 export type PageDetails = Omit<z.infer<typeof pageContentSchema>, 'blocks'>
@@ -200,6 +213,7 @@ export const pageFields = [
   'description',
   'showTitle',
   'inFooter',
+  'policy',
 ] as const satisfies Array<keyof PageDetails>
 
 const editedShape = {
@@ -232,6 +246,7 @@ export const pageRowSchema = z.object({
   handle: z.string(),
   visible: z.boolean(),
   inFooter: z.boolean(),
+  policy: z.enum(policies),
   publishedAt: z.string().nullable(),
   /** There are changes that customers don't see. */
   draft: z.boolean(),
@@ -334,12 +349,16 @@ function wrongItem(type: BlockType, { title, body }: ItemForm) {
   }
 }
 
+const decoded = (text: string) =>
+  new DOMParser().parseFromString(text, 'text/html').body.textContent
 /** The words of a formatted text on one line, also of one that was cut off. */
-function wordsIn(html: string) {
-  const text = html.replaceAll(/<[^>]*(>|$)/g, ' ')
-  const { body } = new DOMParser().parseFromString(text, 'text/html')
-  return body.textContent.replaceAll(/\s+/g, ' ').trim()
-}
+const wordsIn = (html: string) =>
+  decoded(html.replaceAll(/<[^>]*(>|$)/g, ' '))
+    .replaceAll(/\s+/g, ' ')
+    .trim()
+/** The same with a line for each paragraph and cell. */
+const linesIn = (html: string) =>
+  decoded(html.replaceAll(/<\/?(strong|em|u|s|a)\b[^>]*>/g, '').replaceAll(/<[^>]*>/g, '\n'))
 const hasImage = (html: string) => html.includes('<img ')
 
 /** Whether the year of an end was typed wrong. */
@@ -473,6 +492,7 @@ const pageFormSchema = z.object({
     .max(MAX_DESCRIPTION, m.enter_up_to_characters({ max: counted(MAX_DESCRIPTION) })),
   showTitle: z.boolean(),
   inFooter: z.boolean(),
+  policy: z.enum(policies),
   blocks: z.array(blockFormSchema),
 })
 
@@ -648,27 +668,8 @@ export const copyBlock = (block: BlockForm): BlockForm => ({
   items: block.items.map((item) => ({ ...item, id: newId() })),
 })
 
-/** What a new page can start with. The texts and images are still to be filled in. */
-export const pageStarts = {
-  blank: { showTitle: true, blocks: [] },
-  article: { showTitle: true, blocks: ['article'] },
-  about: { showTitle: true, blocks: ['picture', 'text', 'picture', 'promises'] },
-  landing: { showTitle: false, blocks: ['banner', 'products', 'picture', 'promises'] },
-} as const satisfies Record<string, { showTitle: boolean; blocks: Array<BlockType> }>
-export type PageStart = keyof typeof pageStarts
-
-export function newPage(title: string, start: PageStart): Partial<ContentInput<PageDetails>> {
-  const { showTitle, blocks } = pageStarts[start]
-  const turned = blocks.map((type, index) => ({
-    ...newBlock(type),
-    // Not all images on one side.
-    side: index % 4 === 2 ? ('right' as const) : ('left' as const),
-  }))
-  return { title, ...asNew(toInput<{ showTitle: boolean }>({ showTitle, blocks: turned })) }
-}
-
 /** Without the ids of another page, or of the panel. */
-const asNew = <T extends { blocks: ContentInput<object>['blocks'] }>(input: T): T => ({
+export const asNew = <T extends { blocks: ContentInput<object>['blocks'] }>(input: T): T => ({
   ...input,
   blocks: input.blocks.map((block) => ({
     ...block,
@@ -678,11 +679,38 @@ const asNew = <T extends { blocks: ContentInput<object>['blocks'] }>(input: T): 
   })),
 })
 
-/** A copy has an address of its own, and isn't in the footer twice. */
+/** A copy has an address of its own, and doesn't take the place of the page that it's of. */
 export const copyOfPage = (page: OwnPage) => {
   const { handle: _handle, ...input } = toInput(toForm<PageDetails>(page, pageFields))
   const title = m.website_copy_of({ name: page.title })
-  return asNew({ ...input, title: title.slice(0, 100), inFooter: false })
+  return asNew({ ...input, title: title.slice(0, 100), inFooter: false, policy: '' as const })
+}
+
+/** Something in square brackets, which a template leaves for staff to fill in. */
+export const blank = /\[[^[\]\n]+\]/g
+export interface Blank {
+  /** The block that it's in, and the banner or question there. None: the page's own details. */
+  block?: number
+  part?: number
+  text: string
+}
+/** All that customers would see, from top to bottom. */
+export const blanksOf = ({ title, description, blocks }: PageForm): Array<Blank> => {
+  const inText = (text: string, at: Omit<Blank, 'text'> = {}) =>
+    (text.match(blank) ?? []).map((found) => ({ ...at, text: found }))
+  return [
+    ...[title, description].flatMap((text) => inText(text)),
+    ...blocks
+      .filter(({ visible }) => visible)
+      .flatMap(({ id, banners, items, ...block }) => [
+        ...[block.title, block.body, block.button].flatMap((text) => inText(text, { block: id })),
+        ...(block.html.includes('[') ? inText(linesIn(block.html), { block: id }) : []),
+        ...[...banners.filter(({ visible }) => visible), ...items].flatMap(
+          ({ id: part, title: name, body }) =>
+            [name, body].flatMap((text) => inText(text, { block: id, part })),
+        ),
+      ]),
+  ]
 }
 
 /** What a banner opens, in words. */
@@ -735,6 +763,8 @@ export function blockSummary({ type, banners, collection, items, ...block }: Blo
       )
     case 'questions':
     case 'reviews': {
+      // A page can have several of them, such as about delivery and about returns.
+      if (block.title && block.title !== blockTypeLabels[type]) return block.title
       const count = counted(items.length)
       const first = items.at(0)?.title.trim()
       const all =
