@@ -5,6 +5,8 @@ import type { BannerForm, BlockForm, Content, ContentForm, ContentInput, Edited 
 
 /** Typing in one field within this time is one step to undo, in milliseconds. */
 const ONE_STEP = 1200
+/** But an undo never takes back more than this, also of an article that someone writes without a pause. */
+const LONGEST_STEP = 6000
 const MOST_STEPS = 100
 
 /** What the API calls the blocks and banners now, by the ids that they have here. 0: nothing yet. */
@@ -23,8 +25,8 @@ interface History<T extends object> {
   now: ContentForm<T>
   past: ReadonlyArray<ContentForm<T>>
   future: ReadonlyArray<ContentForm<T>>
-  /** The field that was changed last, and when. More of the same joins that step. */
-  last?: { field: string; at: number }
+  /** The field that was changed last, when, and since when. More of the same joins that step. */
+  last?: { field: string; at: number; since: number }
 }
 
 type Action<T> =
@@ -94,13 +96,17 @@ export function step<T extends object>(history: History<T>, action: Action<T>): 
       const { change, field, at } = action
       const next = change(now)
       if (isSame(next, now)) return history
-      const joins = field !== undefined && last?.field === field && at - last.at < ONE_STEP
+      const joins =
+        field !== undefined &&
+        last?.field === field &&
+        at - last.at < ONE_STEP &&
+        at - last.since < LONGEST_STEP
       return {
         ...history,
         past: joins ? past : [...past, now].slice(-MOST_STEPS),
         now: next,
         future: [],
-        last: field === undefined ? undefined : { field, at },
+        last: field === undefined ? undefined : { field, at, since: joins ? last.since : at },
       }
     }
     case 'undo': {

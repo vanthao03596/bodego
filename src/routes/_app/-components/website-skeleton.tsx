@@ -14,7 +14,8 @@ import { cn } from '../../../lib/utils'
  */
 
 /** The settings, on the left or on all of a phone. */
-export const side = 'w-full shrink-0 overflow-y-auto scroll-pt-16 border-border bg-surface md:w-85'
+export const side = 'w-full shrink-0 overflow-y-auto scroll-pt-16 border-border bg-surface'
+export const sideWidth = 'md:w-85'
 
 export function ExitButton() {
   const router = useRouter()
@@ -47,7 +48,7 @@ export function WebsiteSkeleton({ title }: { title?: string }) {
         )}
       </header>
       <div className="flex min-h-0 flex-1">
-        <div className={cn(side, 'space-y-3 p-4 md:border-r')}>
+        <div className={cn(side, sideWidth, 'space-y-3 p-4 md:border-r')}>
           {[0, 1, 2, 3, 4, 5].map((row) => (
             <Skeleton key={row} className="h-12" />
           ))}

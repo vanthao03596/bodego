@@ -15,9 +15,10 @@ export const categoriesOf = ({ categoryIds }: Block, { categories }: Shop) =>
 
 /** The first picture that staff chose, for where people share the page. */
 export const firstPicture = (blocks: Array<Block>) =>
-  blocks.flatMap(({ banners, image }) => [
+  blocks.flatMap(({ banners, image, html }) => [
     ...banners.map(({ imageId }) => imageId),
     ...(image ? [image.id] : []),
+    ...(html?.match(/(?<=\/images\/)[0-9a-f-]{36}/)?.slice(0, 1) ?? []),
   ])[0] as string | undefined
 
 /** Whether there's nothing to show. Customers don't see such a block. */
@@ -36,6 +37,8 @@ export function isEmpty(block: Block, shop: Shop) {
     case 'picture':
     case 'text':
       return false
+    case 'article':
+      return block.html === ''
     case 'promises':
       return (
         shop.deliveries.length === 0 && shop.returnDays === 0 && shop.paymentMethods.length === 0

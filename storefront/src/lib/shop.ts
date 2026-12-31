@@ -103,7 +103,16 @@ export type Shelf = z.infer<typeof shelf>
 /** A part of the home page, or of a page of the shop's own. Which of its fields count depends on its type: see `components/home.tsx`. */
 export const blockSchema = z.object({
   id,
-  type: z.enum(['banner', 'collection', 'categories', 'products', 'promises', 'picture', 'text']),
+  type: z.enum([
+    'banner',
+    'collection',
+    'categories',
+    'products',
+    'promises',
+    'picture',
+    'text',
+    'article',
+  ]),
   banners: z.array(bannerSchema),
   /** The ones to show. None: all of them. */
   categoryIds: z.array(id),
@@ -123,6 +132,10 @@ export const blockSchema = z.object({
   /** Empty: `home_banner_button`. */
   button: z.string(),
   ...link,
+  /** Of an article, safe to show. Null until it's known, like the shelf: it can be long. */
+  html: z.string().nullable(),
+  /** The images in it. */
+  images: z.array(picture),
   /** Null until it's known: only the page's own answer has it. */
   shelf: shelf.nullable(),
 })

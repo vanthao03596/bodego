@@ -2551,8 +2551,9 @@
   "web_address": "Web address",
   "enter_address_such_as_https": "Enter an address, such as https://example.com.",
   "add_link": "Add link",
+  "change_link": "Change link",
   "insert_image": "Insert image",
-  "insert_images": "Insert images",
+  "insert_images": "Insert images from the library",
   "write_caption": "Write a caption",
   "caption": "Caption",
   "image_caption": "Image caption",
@@ -3362,6 +3363,7 @@
   ],
   "translated_name": "Translated name",
   "activity_translated_description": "Translated description",
+  "activity_translated_article": "Translated article",
   "translations_not_finished": "Not finished",
   "translations_original_changed": "Original changed",
   "translations_translated": "Translated",
@@ -3410,6 +3412,12 @@
   "translations_language_description": "{language} description",
   "translations_copy_original_to_translate_it": "Copy the original to translate it",
   "translations_original_description_has_changed_since": "The original description has changed since.",
+  "translations_original_article": "Original article",
+  "translations_language_article": "{language} article",
+  "translations_copy_article_to_translate_it": "Copy the original to translate it",
+  "translations_original_article_has_changed_since": "The original article has changed since.",
+  "translations_article_not_found": "Article not found",
+  "translations_article_not_found_hint": "This article isn’t on any page anymore.",
   "translations_other_names_on_product_page": "Other names on the product page",
   "translations_products_share_categories_options": "Products share categories, options and specs: a change here goes for every product with that name.",
   "translations_is_still_right": "The translation is still right",
@@ -3649,6 +3657,9 @@
   "website_block_picture_hint": "A story: the image on one side, the text on the other",
   "website_block_text": "Text",
   "website_block_text_hint": "A welcome, a notice, a short introduction",
+  "website_block_article": "Article",
+  "website_block_article_hint": "Long text with headings, lists, links and images",
+  "website_write_article": "Write something in the article.",
   "website_block_promises": "Promises",
   "website_block_promises_hint": "Delivery, returns and payment",
   "website_block_promises_summary": "Comes from the settings",
@@ -3802,6 +3813,7 @@
   "website_page_start": "Start with",
   "website_start_blank": "Blank page",
   "website_start_blank_hint": "Add the blocks yourself",
+  "website_start_article_hint": "Size guide, policies, news",
   "website_start_about": "About us",
   "website_start_about_hint": "Two images with text, a text, and the promises",
   "website_start_landing": "Landing page",
@@ -3851,6 +3863,13 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": { "countPlural=one": "page", "countPlural=other": "pages" }
+    }
+  ],
+  "noun_article": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "article", "countPlural=other": "articles" }
     }
   ],
   "noun_website_settings": [

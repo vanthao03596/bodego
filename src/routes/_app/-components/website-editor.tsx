@@ -28,7 +28,7 @@ import {
   toForm,
   toPreviewBlock,
 } from '../../../features/website/model'
-import type { ContentForm, Edited, Problem } from '../../../features/website/model'
+import type { BlockForm, ContentForm, Edited, Problem } from '../../../features/website/model'
 import { shortcutOf } from '../../../features/website/preview'
 import type { FromPreview, ShortcutKey, ToPreview } from '../../../features/website/preview'
 import { useCan } from '../../../lib/auth/auth'
@@ -46,7 +46,7 @@ import type { BlockActions } from './website-blocks'
 import { PageSwitcher } from './website-page-switcher'
 import { WebsitePreview } from './website-preview'
 import type { Device } from './website-preview'
-import { ExitButton, side } from './website-skeleton'
+import { ExitButton, side, sideWidth } from './website-skeleton'
 import { VersionList, versionName } from './website-versions'
 
 const settingsId = 'website-settings'
@@ -176,6 +176,8 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
     problems.push({ field: String(refused.field), message: refused.message, always: false })
   }
   useEffect(() => (checked ? () => toast.dismiss(WRONG) : undefined), [checked])
+  /** Whether its settings are where the list was. An article needs more room than there is beside it. */
+  const takesOver = ({ type }: BlockForm) => !wide || type === 'article'
   const full = page.blocks.length >= MAX_BLOCKS
   const onUploading = (uploading: boolean) => setUploads((count) => count + (uploading ? 1 : -1))
 
@@ -366,11 +368,11 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
               : (hidden?.long ?? m.website_no_changes())
   const slides = block?.banners.filter(({ visible }) => visible) ?? []
 
-  const replaces = tab === 'blocks' && !wide && block !== undefined
+  const replaces = tab === 'blocks' && block !== undefined && takesOver(block)
   const blockSettings = block && (
     <section id={settingsId} aria-label={m.website_block_settings()}>
       <div className="sticky top-0 z-10 flex min-h-12 items-center gap-1 border-b border-border bg-surface px-2">
-        {!wide && (
+        {replaces && (
           <Button
             variant="ghost"
             size="sm"
@@ -387,7 +389,7 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
           tabIndex={-1}
           className={cn(
             'min-w-0 flex-1 truncate text-sm font-semibold outline-none',
-            wide && 'pl-2',
+            !replaces && 'pl-2',
           )}
         >
           {blockTypeLabels[block.type]}
@@ -546,7 +548,14 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
       <div className="flex min-h-0 flex-1">
         <aside
           aria-label={m.website_what_to_edit()}
-          className={cn(side, 'md:border-r', phone && looking && 'hidden')}
+          className={cn(
+            side,
+            replaces && !looksBack && block.type === 'article'
+              ? 'md:w-[min(32.5rem,50vw)]'
+              : sideWidth,
+            'md:border-r',
+            phone && looking && 'hidden',
+          )}
         >
           {looksBack && (
             <VersionList
@@ -577,7 +586,9 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
                 incomplete={new Set(problems.flatMap((one) => one.block ?? []))}
                 onChoose={(id) => {
                   openAndScroll(id)
-                  if (!wide) goTo(() => inSettings('h2'))
+                  if (takesOver(page.blocks.find((one) => one.id === id)!)) {
+                    goTo(() => inSettings('h2'))
+                  }
                 }}
                 onOver={setOver}
                 onReorder={(next) => setBlocks(() => next)}
@@ -620,8 +631,11 @@ export function WebsiteEditor<T extends object, TRecord extends Edited<T>>({
             onMessage={onMessage}
           />
         </main>
-        {wide && tab === 'blocks' && !looksBack && (
-          <aside aria-label={m.website_block_settings()} className={cn(side, 'border-l')}>
+        {wide && tab === 'blocks' && !looksBack && !replaces && (
+          <aside
+            aria-label={m.website_block_settings()}
+            className={cn(side, sideWidth, 'border-l')}
+          >
             {blockSettings ?? (
               <p className="p-6 text-sm text-muted-foreground">{m.website_choose_block()}</p>
             )}

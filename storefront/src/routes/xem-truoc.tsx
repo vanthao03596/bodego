@@ -4,6 +4,7 @@ import type { CSSProperties } from 'react'
 
 import { shortcutOf } from '../../../src/features/website/preview'
 import type { FromPreview, ToPreview } from '../../../src/features/website/preview'
+import { articleColumn } from '../components/article'
 import { Footer } from '../components/footer'
 import { Header } from '../components/header'
 import { HomeBlock, PageTitle, homeLook } from '../components/home'
@@ -148,7 +149,7 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
     <main className={homeLook}>
       {title !== null && (
         <div data-title className="edited-title">
-          <PageTitle>{title}</PageTitle>
+          <PageTitle over={blocks.at(0)}>{title}</PageTitle>
         </div>
       )}
       {blocks.map((block, index) => (
@@ -160,7 +161,7 @@ function Blocks({ state, shop }: { state: ToPreview; shop: Shop }) {
           className="edited"
         >
           {isEmpty(block, shop) ? (
-            <p className="shell">
+            <p className={block.type === 'article' ? articleColumn : 'shell'}>
               <span className="block rounded-md border border-dashed border-input px-6 py-12 text-center text-muted-foreground">
                 {texts.nothing}
               </span>

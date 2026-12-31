@@ -5,6 +5,7 @@ import { categoriesOf, collectionOf, isEmpty } from '../lib/home'
 import type { Block, Card, Page, Place, Shelf } from '../lib/shop'
 import { useMoney, useShop } from '../lib/use-shop'
 import { m } from '../paraglide/messages'
+import { Article, articleColumn } from './article'
 import { Banners, panel } from './banners'
 import type { Paging } from './banners'
 import { Bar } from './bar'
@@ -29,15 +30,22 @@ export function Home({ blocks }: { blocks: Array<Block> }) {
 export function OwnPage({ page: { title, showTitle, blocks } }: { page: Page }) {
   return (
     <main className={homeLook}>
-      {showTitle ? <PageTitle>{title}</PageTitle> : <h1 className="sr-only">{title}</h1>}
+      {showTitle ? (
+        <PageTitle over={blocks.at(0)}>{title}</PageTitle>
+      ) : (
+        <h1 className="sr-only">{title}</h1>
+      )}
       <Blocks blocks={blocks} below={showTitle} />
     </main>
   )
 }
 
-export function PageTitle({ children }: { children: string }) {
+export function PageTitle({ children, over }: { children: string; over?: Block }) {
   return (
-    <h1 className="shell -mb-3 pt-5 text-[2.125rem] text-balance md:-mb-5 md:pt-8 md:text-[clamp(2.75rem,4.2vw,3.5rem)]">
+    <h1
+      // Starts where the first block does.
+      className={`${over?.type === 'article' ? articleColumn : 'shell'} -mb-3 pt-5 text-[2.125rem] text-balance md:-mb-5 md:pt-8 md:text-[clamp(2.75rem,4.2vw,3.5rem)]`}
+    >
       {children}
     </h1>
   )
@@ -96,6 +104,8 @@ function Content({ block, first, paging }: HomeBlockProps) {
       return <PictureWords block={block} first={first} />
     case 'text':
       return <Words block={block} />
+    case 'article':
+      return <Article block={block} first={first} />
   }
 }
 

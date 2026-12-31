@@ -33,6 +33,8 @@ Element.prototype.scrollIntoView = () => {}
 Element.prototype.scrollTo = () => {}
 Element.prototype.checkVisibility = () => true
 Element.prototype.getClientRects = () => [] as unknown as DOMRectList
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+Range.prototype.getBoundingClientRect = () => new DOMRect()
 document.elementFromPoint = () => null
 document.elementsFromPoint = () => []
 globalThis.ClipboardEvent ??= class extends Event {} as unknown as typeof ClipboardEvent

@@ -98,6 +98,7 @@ import { Route as AppUsersIndexRouteImport } from './routes/_app/users/index'
 import { Route as AppUsersUserIdRouteRouteImport } from './routes/_app/users_/$userId/route'
 import { Route as AppUsersNewRouteImport } from './routes/_app/users_/new'
 import { Route as AppWebsitePagesRouteImport } from './routes/_app/website_/pages'
+import { Route as AppTranslationsArticlesArticleIdRouteImport } from './routes/_app/translations_/articles/$articleId'
 import { Route as AppUsersUserIdIndexRouteImport } from './routes/_app/users_/$userId/index'
 import { Route as AppUsersUserIdEditRouteImport } from './routes/_app/users_/$userId/edit'
 import { Route as AppWebsitePagesPageIdRouteImport } from './routes/_app/website_/pages_/$pageId'
@@ -550,6 +551,12 @@ const AppWebsitePagesRoute = AppWebsitePagesRouteImport.update({
   path: '/website/pages',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTranslationsArticlesArticleIdRoute =
+  AppTranslationsArticlesArticleIdRouteImport.update({
+    id: '/translations_/articles/$articleId',
+    path: '/translations/articles/$articleId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppUsersUserIdIndexRoute = AppUsersUserIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -655,6 +662,7 @@ export interface FileRoutesByFullPath {
   '/transfers/': typeof AppTransfersIndexRoute
   '/translations/': typeof AppTranslationsIndexRoute
   '/users/': typeof AppUsersIndexRoute
+  '/translations/articles/$articleId': typeof AppTranslationsArticlesArticleIdRoute
   '/users/$userId/edit': typeof AppUsersUserIdEditRoute
   '/website/pages/$pageId': typeof AppWebsitePagesPageIdRoute
   '/users/$userId/': typeof AppUsersUserIdIndexRoute
@@ -732,6 +740,7 @@ export interface FileRoutesByTo {
   '/transfers': typeof AppTransfersIndexRoute
   '/translations': typeof AppTranslationsIndexRoute
   '/users': typeof AppUsersIndexRoute
+  '/translations/articles/$articleId': typeof AppTranslationsArticlesArticleIdRoute
   '/users/$userId/edit': typeof AppUsersUserIdEditRoute
   '/website/pages/$pageId': typeof AppWebsitePagesPageIdRoute
   '/users/$userId': typeof AppUsersUserIdIndexRoute
@@ -827,6 +836,7 @@ export interface FileRoutesById {
   '/_app/transfers/': typeof AppTransfersIndexRoute
   '/_app/translations/': typeof AppTranslationsIndexRoute
   '/_app/users/': typeof AppUsersIndexRoute
+  '/_app/translations_/articles/$articleId': typeof AppTranslationsArticlesArticleIdRoute
   '/_app/users_/$userId/edit': typeof AppUsersUserIdEditRoute
   '/_app/website_/pages_/$pageId': typeof AppWebsitePagesPageIdRoute
   '/_app/users_/$userId/': typeof AppUsersUserIdIndexRoute
@@ -922,6 +932,7 @@ export interface FileRouteTypes {
     | '/transfers/'
     | '/translations/'
     | '/users/'
+    | '/translations/articles/$articleId'
     | '/users/$userId/edit'
     | '/website/pages/$pageId'
     | '/users/$userId/'
@@ -999,6 +1010,7 @@ export interface FileRouteTypes {
     | '/transfers'
     | '/translations'
     | '/users'
+    | '/translations/articles/$articleId'
     | '/users/$userId/edit'
     | '/website/pages/$pageId'
     | '/users/$userId'
@@ -1093,6 +1105,7 @@ export interface FileRouteTypes {
     | '/_app/transfers/'
     | '/_app/translations/'
     | '/_app/users/'
+    | '/_app/translations_/articles/$articleId'
     | '/_app/users_/$userId/edit'
     | '/_app/website_/pages_/$pageId'
     | '/_app/users_/$userId/'
@@ -1731,6 +1744,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWebsitePagesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/translations_/articles/$articleId': {
+      id: '/_app/translations_/articles/$articleId'
+      path: '/translations/articles/$articleId'
+      fullPath: '/translations/articles/$articleId'
+      preLoaderRoute: typeof AppTranslationsArticlesArticleIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/users_/$userId/': {
       id: '/_app/users_/$userId/'
       path: '/'
@@ -2011,6 +2031,7 @@ interface AppRouteChildren {
   AppUsersNewRoute: typeof AppUsersNewRoute
   AppWebsitePagesRoute: typeof AppWebsitePagesRoute
   AppReportsIndexRoute: typeof AppReportsIndexRoute
+  AppTranslationsArticlesArticleIdRoute: typeof AppTranslationsArticlesArticleIdRoute
   AppWebsitePagesPageIdRoute: typeof AppWebsitePagesPageIdRoute
 }
 
@@ -2084,6 +2105,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppUsersNewRoute: AppUsersNewRoute,
   AppWebsitePagesRoute: AppWebsitePagesRoute,
   AppReportsIndexRoute: AppReportsIndexRoute,
+  AppTranslationsArticlesArticleIdRoute: AppTranslationsArticlesArticleIdRoute,
   AppWebsitePagesPageIdRoute: AppWebsitePagesPageIdRoute,
 }
 

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { toLink } from './rich-text-field'
+import { toLink } from './rich-text-toolbar'
 
 it.each([
   ['shop.vn/sale', 'https://shop.vn/sale'],

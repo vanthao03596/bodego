@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { changesOf, open as openRecord, step } from './editor'
-import { checkWebsite, lookFields, newBlock, toForm, toPreviewBlock } from './model'
+import { blockSummary, checkWebsite, lookFields, newBlock, toForm, toPreviewBlock } from './model'
 import type { BlockForm, WebsiteLook, WebsiteSettings } from './model'
 
 type Block = WebsiteSettings['blocks'][number]
@@ -24,6 +24,7 @@ const block = (id: number, title: string, changes: Partial<Block> = {}): Block =
   link: 'none',
   linkId: null,
   linkTitle: '',
+  html: '',
   ...changes,
 })
 const settings: WebsiteSettings = {
@@ -173,6 +174,13 @@ describe('The steps of the home page', () => {
   })
 })
 
+it('takes back an article that someone writes without a pause in parts', () => {
+  let history = open(settings)
+  for (let at = 0; at < 10_000; at += 500) history = write(history, `Lúc ${at}`, at)
+  history = step(history, { type: 'undo' })
+  expect(titles(history)).toEqual(['Lúc 5500', 'Hai'])
+})
+
 describe('What can be saved', () => {
   const problemsOf = (blocks: Array<Block>) =>
     checkWebsite(toForm<WebsiteLook>({ ...settings, blocks }, lookFields)).map(({ field }) => field)
@@ -188,9 +196,26 @@ describe('What can be saved', () => {
       'title',
     ])
     expect(problemsOf([block(1, '', { type: 'text', body: 'Chào bạn' })])).toEqual([])
+    expect(problemsOf([block(1, '', { type: 'article', html: '<p>&nbsp;</p><p></p>' })])).toEqual([
+      'html',
+    ])
+    expect(problemsOf([block(1, '', { type: 'article', html: '<img src="/images/a">' })])).toEqual(
+      [],
+    )
     // Someone deleted the product that the button led to.
     expect(problemsOf([block(1, 'Chào', { type: 'text', link: 'product' })])).toEqual(['target'])
   })
+})
+
+it('calls an article by its first words', () => {
+  const summary = (html: string) => blockSummary({ ...newBlock('article'), html })
+  expect(summary('<h2>Đo &amp; chọn</h2><p>Dùng <strong>thước</strong></p>')).toBe(
+    'Đo & chọn Dùng thước',
+  )
+  expect(summary('<figure><img src="/images/a" alt="x"></figure>')).toBe('Ảnh')
+  expect(summary('')).toBe('Chưa có chữ')
+  // Cut off in the middle of a tag, it doesn't show that tag.
+  expect(summary(`<p>${'a '.repeat(495)}</p><p><strong>`.slice(0, 1000))).not.toContain('<')
 })
 
 describe('What the preview draws', () => {

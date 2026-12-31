@@ -296,7 +296,7 @@
         justify-content: end;
       }
       [data-slot='toolbar'] {
-        @apply pointer-events-auto sticky top-16 w-max max-w-none shrink-0 flex-nowrap bg-surface shadow-md md:top-14;
+        @apply pointer-events-auto sticky top-(--image-tools,4rem) w-max max-w-none shrink-0 flex-nowrap bg-surface shadow-md md:top-(--image-tools,3.5rem);
       }
       /* All in one row on a phone. */
       [data-slot='toolbar'] button {

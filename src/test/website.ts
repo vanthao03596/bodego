@@ -35,5 +35,6 @@ export const block = (id: number, type: Block['type'], changes: Partial<Block> =
   link: 'none',
   linkId: null,
   linkTitle: '',
+  html: '',
   ...changes,
 })

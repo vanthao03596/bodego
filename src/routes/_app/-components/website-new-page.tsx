@@ -15,6 +15,7 @@ import { BlockPicture } from './website-block-picture'
 
 const labels: Record<PageStart, { label: string; hint: string }> = {
   blank: { label: m.website_start_blank(), hint: m.website_start_blank_hint() },
+  article: { label: m.website_block_article(), hint: m.website_start_article_hint() },
   about: { label: m.website_start_about(), hint: m.website_start_about_hint() },
   landing: { label: m.website_start_landing(), hint: m.website_start_landing_hint() },
 }
