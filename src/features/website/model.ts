@@ -342,6 +342,10 @@ function wordsIn(html: string) {
 }
 const hasImage = (html: string) => html.includes('<img ')
 
+/** Whether the year of an end was typed wrong. */
+const isOdd = (endsAt: string) =>
+  endsAt !== '' && endsAt !== halfDate && (endsAt < '2000' || endsAt > '2100')
+
 /** What is wrong with the link of a video, if there is one. */
 export const wrongVideo = (video: string) =>
   video.trim() === '' || videoOf(video)
@@ -421,6 +425,7 @@ const blockFormSchema = z
     path: ['endsAt'],
     error: m.website_choose_end(),
   })
+  .refine(({ endsAt }) => !isOdd(endsAt), { path: ['endsAt'], error: m.website_check_year() })
   .refine(({ type, visible, items }) => !hasItems(type) || !visible || items.length > 0, {
     path: ['items'],
     error: ({ input }) =>
@@ -571,8 +576,8 @@ const problemsOf = <T>(form: ContentForm<T>, error: z.ZodError | undefined) =>
       code === 'invalid_format' ||
       // None at all would come back as all of them.
       field === 'categories' ||
-      // What is typed of it would be gone.
-      (field === 'endsAt' && block?.endsAt === halfDate)
+      // What is typed of it would be gone, or the API refuses it.
+      (field === 'endsAt' && block?.endsAt !== '')
     const problem = { message, always }
     if (part !== 'blocks' || !block) return { ...problem, field: String(part) }
     return inside === undefined

@@ -66,9 +66,9 @@ export function Countdown({ block }: { block: Block }) {
         {parts.map(({ unit, value }) => (
           <div
             key={unit}
-            className="flex min-w-[4.25rem] flex-col items-center rounded-md bg-background px-2 py-2.5 text-ink md:min-w-24 md:py-4"
+            className="flex min-w-[clamp(3.25rem,17vw,4.25rem)] flex-col items-center rounded-md bg-background px-2 py-2.5 text-ink md:min-w-24 md:py-4"
           >
-            <span className="heading text-[2rem] leading-none tabular-nums md:text-[3rem]">
+            <span className="heading text-[clamp(1.5rem,8vw,2rem)] leading-none whitespace-nowrap tabular-nums md:text-[3rem]">
               {String(value).padStart(2, '0')}
             </span>{' '}
             <span className="mt-1.5 text-sm">{unit}</span>

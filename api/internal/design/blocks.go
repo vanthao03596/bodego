@@ -141,6 +141,10 @@ func blocksOf(sent []SavedBlock) ([]Block, error) {
 			b.EndsAt = nil
 		} else if b.EndsAt != nil {
 			b.EndsAt = new(b.EndsAt.UTC().Truncate(time.Second)) // As the query above writes it, to compare them.
+			// JSON has no years of five digits, and nobody means any of the others.
+			if year := b.EndsAt.Year(); year < 2000 || year > 2100 {
+				return nil, rest.Invalid("blocks", msg.CheckCountdownYear())
+			}
 		}
 		if b.Video = strings.TrimSpace(b.Video); b.Type != "video" {
 			b.Video = ""

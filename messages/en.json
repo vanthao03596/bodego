@@ -3740,6 +3740,7 @@
   "website_countdown_end": "Ends at",
   "website_countdown_end_hint": "In your shop's time zone. Customers don't see this block afterwards.",
   "website_choose_end": "Choose when it ends.",
+  "website_check_year": "Check the year.",
   "website_countdown_over": "Over",
   "website_countdown_over_hint": "It's over, so customers don't see this block. Choose another time to show it again.",
   "website_write_article": "Write something in the article.",

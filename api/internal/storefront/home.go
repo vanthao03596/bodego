@@ -127,7 +127,7 @@ func (s *service) blocks(ctx context.Context, m market, page int64, whole bool) 
 		(SELECT coalesce(json_agg(json_build_object('id', i.id, 'width', i.width, 'height', i.height)), '[]') FROM article_image a JOIN image i ON i.id = a.image_id WHERE a.block_id = w.id AND @whole) AS images,
 		CASE WHEN @whole THEN (SELECT coalesce(json_agg(json_build_object('title', title, 'body', body, 'detail', detail, 'rating', rating, 'imageId', image_id) ORDER BY position), '[]')
 		  FROM website_item WHERE block_id = w.id) END AS items,
-		w.video, w.ends_at, coalesce(ceil(extract(epoch FROM w.ends_at - now())), 0)::int AS seconds_left,
+		w.video, w.ends_at, coalesce(ceil(extract(epoch FROM w.ends_at - now())), 0)::bigint AS seconds_left,
 		w.side, w.body, CASE WHEN w.type = 'article' AND @whole THEN w.html END AS html, w.button, `+linkOf+` AS link, coalesce(slug, '') AS slug
 		FROM (SELECT *, `+slugOf("x", "link_")+` AS slug FROM website_block x WHERE visible AND coalesce(page_id, 0) = @page AND (type <> 'countdown' OR ends_at > now())) w ORDER BY position`, args)
 }

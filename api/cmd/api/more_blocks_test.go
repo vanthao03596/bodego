@@ -107,7 +107,8 @@ func TestVideoAndCountdown(t *testing.T) {
 	video := func(address string) string { return block(0, "video", fmt.Sprintf(`"video":%q`, address)) }
 	for body, says := range map[string]string{
 		video(""): "Dán link video", video("javascript:alert(1)"): "Dán link video", block(0, "countdown", `"title":"Sale"`): "Chọn lúc kết thúc",
-		block(0, "countdown", `"endsAt":"2030-01-01T00:00:00Z"`): "Nhập tiêu đề hoặc nội dung",
+		block(0, "countdown", `"endsAt":"2030-01-01T00:00:00Z"`):                     "Nhập tiêu đề hoặc nội dung",
+		block(0, "countdown", `"title":"Sale","endsAt":"9999-12-31T23:59:59-07:00"`): "Xem lại năm",
 	} {
 		staff.says(422, "PATCH", "/v1/website-settings", `{"blocks":[`+body+`]}`, says)
 	}
@@ -122,6 +123,11 @@ func TestVideoAndCountdown(t *testing.T) {
 	if len(got) != 2 || got[0].Video != "https://www.youtube.com/watch?v=dQw4w9WgXcQ" || got[1].EndsAt == nil || !got[1].EndsAt.Equal(ends) || got[1].SecondsLeft < 5390 || got[1].SecondsLeft > 5400 {
 		t.Errorf("customers get %+v", got)
 	}
+	staff.saveLook(`{"blocks":[` + at(time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)) + `]}`)
+	if got := visitor.home(); len(got) != 1 || got[0].SecondsLeft < 1<<31 {
+		t.Errorf("far away: %+v", got)
+	}
+	saved = staff.saveLook(all).Blocks
 	// The same once more, written in another time zone, is no draft.
 	for _, b := range saved {
 		all = strings.Replace(all, `"id":0`, fmt.Sprintf(`"id":%d`, b.ID), 1)

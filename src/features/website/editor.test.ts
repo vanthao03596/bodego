@@ -302,9 +302,9 @@ describe('A countdown', () => {
     })
     expect(checkWebsite(form({}))).toEqual([])
     expect(checkWebsite(form({ endsAt: '' }))).toMatchObject([{ field: 'endsAt', always: false }])
-    expect(checkWebsite(form({ endsAt: halfDate }))).toMatchObject([
-      { field: 'endsAt', always: true },
-    ])
+    for (const endsAt of [halfDate, '0027-01-31T23:59', '9999-01-31T23:59']) {
+      expect(checkWebsite(form({ endsAt }))).toMatchObject([{ field: 'endsAt', always: true }])
+    }
   })
 })
 

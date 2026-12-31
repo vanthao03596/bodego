@@ -171,6 +171,9 @@ func ChannelInUse() *text.Message { return text.New("channel_in_use") }
 // ChannelNameTaken: Đã có kênh khác dùng tên này.
 func ChannelNameTaken() *text.Message { return text.New("channel_name_taken") }
 
+// CheckCountdownYear: Xem lại năm kết thúc của đồng hồ đếm ngược.
+func CheckCountdownYear() *text.Message { return text.New("check_countdown_year") }
+
 // CheckoutAddressNotServed: Shop chưa giao được tới địa chỉ này. Hãy nhắn shop để được giúp.
 func CheckoutAddressNotServed() *text.Message { return text.New("checkout_address_not_served") }
 
