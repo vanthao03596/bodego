@@ -22,7 +22,8 @@ const countries = ['api/internal/address/countries.json']
 const apiTexts = ['api/internal/text/messages', 'api/project.inlang']
 const forStorefront = [
   'src/features/customers/vietnam-units.json',
-  'src/features/website/look.ts',
+  'src/features/website',
+  'src/lib/url.ts',
   ...apiTexts,
 ]
 const notCode = [':!*.md', ':!.github']

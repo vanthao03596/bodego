@@ -115,6 +115,9 @@ internal/postgres/    connection pool, migrations and test databases
 
 ## Deploy
 
+[`deploy/`](../deploy/README.md) runs all of it on one server, with https, backups and limits for visitors.
+What follows is for running the API another way, and for the services it can work with.
+
 One image holds the panel, the API and the migrations. Build it with `make image`.
 For each release, run the migration first, then the API:
 
@@ -137,8 +140,9 @@ docker run --env-file prod.env -p 8080:8080 shop-admin
 - Emails to customers go through any service with SMTP. Sign up with one, prove there that the domain of `EMAIL_FROM` is yours (it says which DNS records to add), and fill in `SMTP_*`, `EMAIL_FROM` and `SHOP_WEB_URL`. Port 465 is encrypted from the start; on others the password only goes out once the connection is.
 - `FIRST_ADMIN_EMAIL` becomes admin at the very first login. Add everyone else on the Staff page.
 - If the live database runs in Docker too, give it `--shm-size=256m` (`shm_size` in Compose). With Docker's 64 MB, big reports fail with "could not resize shared memory segment".
+- A request has to be there within ten seconds, uploading included. Let the proxy in front collect it first, as `deploy/proxy/rules.yaml` does, or photos fail on slow connections.
 - Use `/healthz` for liveness and `/readyz` for readiness checks.
 - Old and new versions overlap during a release, so keep migrations compatible with the previous version.
 - Shutdown takes up to 27 seconds. Kubernetes allows 30 by default, but `docker stop` allows only 10, so use `docker stop -t 30`.
 
-Not included: rate limiting, metrics and backups. Handle these in your gateway or platform, or add them when you need them.
+The API itself has no rate limiting, metrics or backups. `deploy/` has the first and the last; elsewhere, handle these in your gateway or platform.

@@ -76,17 +76,3 @@ jobs:
         with:
           job: vulnerabilities
       - run: make vuln
-
-  image:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/go
-        with:
-          job: image
-      # The build can read the cache but not write to it, so this fills it.
-      - if: github.ref == 'refs/heads/main'
-        run: CGO_ENABLED=0 go build -trimpath ./cmd/...
-      - run: mkdir -p ~/.cache/go-build
-      - run: make image BUILD_FLAGS="--build-context go-cache=$HOME/.cache/go-build"
