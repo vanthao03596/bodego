@@ -75,7 +75,8 @@ type ToTranslate struct {
 const alike = `w.name ~ '^([SMLX]{1,5}|[0-9][0-9 .,/x\u00D7%+-]*[A-Za-z]{0,3})$'`
 
 // words are the names that customers read, in SQL, with the product that has them. Every product has its own rows
-// for the same options. The ones that aren't of a product have none.
+// for the same options. The ones that aren't of a product have none. What is scheduled can be translated before
+// customers see it.
 const words = `(
 	SELECT 'category' AS kind, name, '' AS of, NULL::bigint AS product_id FROM category
 	UNION ALL SELECT 'category', c.name, '', p.id FROM product p JOIN category c ON c.id = p.category_id
@@ -85,6 +86,9 @@ const words = `(
 	UNION ALL SELECT 'banner', x, '', NULL FROM website_block, unnest(ARRAY[title, body, button]) x WHERE x <> ''
 	UNION ALL SELECT 'banner', x, '', NULL FROM website_item i JOIN website_block b ON b.id = i.block_id, unnest(ARRAY[CASE b.type WHEN 'questions' THEN i.title END, i.body, i.detail]) x WHERE x <> ''
 	UNION ALL SELECT 'banner', x, '', NULL FROM website_page, unnest(ARRAY[title, description]) x WHERE published_at IS NOT NULL AND x <> ''
+	UNION ALL SELECT 'banner', x #>> '{}', '', NULL FROM website_schedule, unnest(ARRAY['$.title', '$.description', '$.blocks[*].title', '$.blocks[*].body', '$.blocks[*].button',
+	    '$.blocks[*].banners[*].title', '$.blocks[*].banners[*].body', '$.blocks[*].banners[*].button',
+	    '$.blocks[*] ? (@.type == "questions").items[*].title', '$.blocks[*].items[*].body', '$.blocks[*].items[*].detail']::jsonpath[]) p, jsonb_path_query(look, p) x WHERE x <> '""'
 	UNION ALL SELECT 'option', name, '', product_id FROM product_option
 	UNION ALL SELECT 'option', v.name, o.name, o.product_id FROM product_option_value v JOIN product_option o ON o.id = v.option_id
 	UNION ALL SELECT 'spec', t.group_name, '', p.id FROM product p JOIN category_spec t ON t.category_id = p.category_id

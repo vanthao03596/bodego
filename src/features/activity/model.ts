@@ -305,6 +305,8 @@ const fieldLabels: Record<string, string> = {
   inFooter: m.website_page_in_footer(),
   policy: m.website_policy(),
   visible: m.website_visible(),
+  publishAt: m.activity_publish_at(),
+  returnAt: m.activity_return_at(),
   layout: m.website_layout(),
   phoneImageId: m.website_phone_image(),
   side: m.website_side(),

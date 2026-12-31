@@ -216,9 +216,38 @@ export const pageFields = [
   'policy',
 ] as const satisfies Array<keyof PageDetails>
 
+const scheduleSchema = z.object({
+  startsAt: z.string(),
+  /** Null: the version stays. */
+  endsAt: z.string().nullable(),
+  /** It has started. What waits is what customers see again afterwards. */
+  running: z.boolean(),
+  /** Nothing waits: the page is hidden again afterwards. */
+  hides: z.boolean(),
+  savedAt: z.string(),
+  savedBy: z.string(),
+})
+/** When customers see another version, and for how long. */
+export type Schedule = z.infer<typeof scheduleSchema>
+
+/** When the page changes by itself. */
+export const turnsAt = ({ running, endsAt, startsAt }: Schedule) =>
+  running && endsAt ? endsAt : startsAt
+
+/** It should have, a while ago. */
+export const isLate = (schedule: Schedule) => Date.parse(turnsAt(schedule)) < Date.now() - 60_000
+
+/** How long to wait before asking whether it has, in milliseconds. */
+export const untilTurn = (schedule: Schedule | null | undefined) =>
+  schedule
+    ? Math.min(Math.max(Date.parse(turnsAt(schedule)) - Date.now() + 2000, 5000), 3_600_000)
+    : false
+
 const editedShape = {
   /** Null: customers see all of this. */
   draft: z.object({ savedAt: z.string(), savedBy: z.string() }).nullable(),
+  /** Null: nothing is scheduled. */
+  schedule: scheduleSchema.nullable(),
   /** Empty if the shop has no website yet. */
   webUrl: z.string(),
 }
@@ -250,6 +279,7 @@ export const pageRowSchema = z.object({
   publishedAt: z.string().nullable(),
   /** There are changes that customers don't see. */
   draft: z.boolean(),
+  schedule: scheduleSchema.nullable(),
 })
 export type PageRow = z.infer<typeof pageRowSchema>
 
@@ -264,6 +294,10 @@ export const pageStateLabels: Record<PageState, string> = {
   hidden: m.website_page_hidden(),
   new: m.website_page_new(),
 }
+
+/** Customers haven't seen the page yet, and what they'll see is all there is of it. */
+export const onlyScheduled = ({ publishedAt, draft, schedule }: OwnPage) =>
+  publishedAt === null && draft === null && schedule !== null
 
 /** Where the website has a page: `storefront/src/routes/trang.$handle.tsx`. */
 export const pagePath = (handle: string) => `/trang/${handle}`
@@ -361,9 +395,9 @@ const linesIn = (html: string) =>
   decoded(html.replaceAll(/<\/?(strong|em|u|s|a)\b[^>]*>/g, '').replaceAll(/<[^>]*>/g, '\n'))
 const hasImage = (html: string) => html.includes('<img ')
 
-/** Whether the year of an end was typed wrong. */
-const isOdd = (endsAt: string) =>
-  endsAt !== '' && endsAt !== halfDate && (endsAt < '2000' || endsAt > '2100')
+/** Whether the year of a time was typed wrong. */
+export const isOdd = (time: string) =>
+  time !== '' && time !== halfDate && (time < '2000' || time > '2100')
 
 /** What is wrong with the link of a video, if there is one. */
 export const wrongVideo = (video: string) =>
@@ -633,11 +667,11 @@ export const newItem = (): ItemForm => ({
   rating: 0,
   imageId: null,
 })
-/** The end of the day, a week from now. */
-const inAWeek = () => {
+/** The day so many days from now. */
+export const dayIn = (days: number) => {
   const day = new Date(`${today()}T00:00:00Z`)
-  day.setUTCDate(day.getUTCDate() + 7)
-  return `${day.toISOString().slice(0, 10)}T23:59`
+  day.setUTCDate(day.getUTCDate() + days)
+  return day.toISOString().slice(0, 10)
 }
 export const newBlock = (type: BlockType): BlockForm => ({
   id: newId(),
@@ -659,7 +693,7 @@ export const newBlock = (type: BlockType): BlockForm => ({
   html: '',
   items: hasItems(type) ? [newItem()] : [],
   video: '',
-  endsAt: type === 'countdown' ? inAWeek() : '',
+  endsAt: type === 'countdown' ? `${dayIn(7)}T23:59` : '',
 })
 export const copyBlock = (block: BlockForm): BlockForm => ({
   ...block,

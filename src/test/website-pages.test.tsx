@@ -18,6 +18,7 @@ const about: OwnPage = {
   visible: true,
   publishedAt: '2026-12-01T00:00:00Z',
   draft: null,
+  schedule: null,
   webUrl: 'https://shop.example',
   blocks: [block(1, 'text', { title: 'Vì sao là linen' })],
 }
@@ -35,6 +36,7 @@ beforeEach(() => {
     ...look,
     blocks: [],
     draft: null,
+    schedule: null,
     webUrl: 'https://shop.example',
   })
   api.on['GET /v1/website-versions/0'] = () => ({

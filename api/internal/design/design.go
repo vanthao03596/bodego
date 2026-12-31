@@ -13,7 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/vanthao03596/bodego/api/internal/activity"
+	"github.com/riverqueue/river"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
@@ -31,8 +31,9 @@ type Look struct {
 // Settings are what staff go on from: their draft, or what customers see.
 type Settings struct {
 	Look
-	Draft  *Draft `json:"draft" doc:"Null: customers see all of this."`
-	WebURL string `json:"webUrl" doc:"Where the website is. Empty if the shop has none yet."`
+	Draft    *Draft    `json:"draft" doc:"Null: customers see all of this."`
+	Schedule *Schedule `json:"schedule" doc:"Null: nothing is scheduled."`
+	WebURL   string    `json:"webUrl" doc:"Where the website is. Empty if the shop has none yet."`
 }
 
 // Draft says who left the draft.
@@ -115,12 +116,14 @@ func (l Look) with(in Fields) (Look, error) {
 
 type service struct {
 	pool   *pgxpool.Pool
+	jobs   *river.Client[pgx.Tx]
 	webURL string
 }
 
 // look is what the website looks like, with its home page.
 var look = document[Look]{
-	table: "website_setting",
+	table:   "website_setting",
+	subject: "website-settings",
 	live: func(ctx context.Context, db rest.DB, id int64) (Look, error) {
 		return rest.Row[Look](ctx, db, `SELECT logo_image_id, brand_color, ground_color, fonts, `+blocksWhere("w.page_id IS NULL")+` AS blocks FROM website_setting WHERE id = $1`, id)
 	},
@@ -131,12 +134,34 @@ var look = document[Look]{
 		}
 		return saveBlocks(ctx, tx, nil, next.Blocks)
 	},
-	parts: func(l *Look) parts { return parts{&l.Blocks, []**uuid.UUID{&l.LogoImageID}} },
+	parts:  func(l *Look) parts { return parts{&l.Blocks, []**uuid.UUID{&l.LogoImageID}} },
+	check:  func(_ context.Context, _ pgx.Tx, _ int64, l *Look) error { return l.check() },
+	settle: func(context.Context, pgx.Tx, int64, *Look) error { return nil },
+	logged: func(l Look, s state) any {
+		return struct {
+			Look
+			state
+		}{l, s}
+	},
 }
 
-func (s *service) read(ctx context.Context, db rest.DB, id int64) (Settings, error) {
-	now, draft, err := look.read(ctx, db, id)
-	return Settings{now, draft, s.webURL}, err
+func (l *Look) check() error {
+	if light(l.GroundColor) < minLight {
+		return rest.Invalid("groundColor", msg.GroundColorTooDark())
+	}
+	if tooClose(l.BrandColor, l.GroundColor) {
+		return rest.Invalid("brandColor", msg.BrandColorTooClose())
+	}
+	return checkBlocks(l.Blocks)
+}
+
+func (s *service) read(ctx context.Context, db rest.DB, id int64) (out Settings, err error) {
+	out.WebURL = s.webURL
+	if out.Look, out.Draft, err = look.read(ctx, db, id); err != nil {
+		return out, err
+	}
+	out.Schedule, err = look.schedule(ctx, db, id)
+	return out, err
 }
 
 func change(ctx context.Context, tx pgx.Tx, in Fields) (Look, error) {
@@ -149,17 +174,7 @@ func publish(ctx context.Context, tx pgx.Tx, in Fields) error {
 	if err != nil {
 		return err
 	}
-	if light(next.GroundColor) < minLight {
-		return rest.Invalid("groundColor", msg.GroundColorTooDark())
-	}
-	if tooClose(next.BrandColor, next.GroundColor) {
-		return rest.Invalid("brandColor", msg.BrandColorTooClose())
-	}
-	before, after, err := look.publish(ctx, tx, only, next)
-	if err != nil {
-		return err
-	}
-	return activity.Changed(ctx, tx, "website-settings", only, before, after)
+	return look.show(ctx, tx, only, next)
 }
 
 func saveDraft(ctx context.Context, tx pgx.Tx, in Fields) error {
@@ -180,8 +195,8 @@ type Discard struct {
 
 // Register adds the routes for what the website looks like. Its images are in the library: see package media. webURL
 // is where the website is.
-func Register(api huma.API, pool *pgxpool.Pool, webURL string) {
-	s := &service{pool, webURL}
+func Register(api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], webURL string) {
+	s := &service{pool, jobs, webURL}
 	edit := auth.Needs(auth.SettingsEdit)
 	save := func(write func(context.Context, pgx.Tx, Fields) error) func(context.Context, *rest.Input[Fields]) (*rest.Output[Settings], error) {
 		return func(ctx context.Context, in *rest.Input[Fields]) (*rest.Output[Settings], error) {
@@ -202,6 +217,7 @@ func Register(api huma.API, pool *pgxpool.Pool, webURL string) {
 	rest.Handle(api, http.MethodGet, "/v1/website-versions/{id}", "Get what the website looked like", func(ctx context.Context, in *versionID) (*rest.Output[Look], error) {
 		return rest.Reply(look.version(ctx, pool, only, in.ID))
 	}, auth.Everyone)
+	s.registerSchedule(api)
 	s.registerPages(api)
 	s.registerArticles(api)
 }

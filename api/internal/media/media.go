@@ -58,7 +58,7 @@ type ID struct {
 
 // Use is a place that shows an image.
 type Use struct {
-	Kind  string `json:"kind" enum:"product,description,logo,banner,block,draft,page" doc:"description: the one of a product. banner, block: of the home page. draft: of what the website will look like. page: one of the shop's own, or its draft."`
+	Kind  string `json:"kind" enum:"product,description,logo,banner,block,draft,schedule,page" doc:"description: the one of a product. banner, block: of the home page. draft, schedule: of what the website will look like. page: one of the shop's own, also as a draft or for later."`
 	ID    int64  `json:"id" doc:"Of the product or page."`
 	Title string `json:"title" doc:"Of the product, page, banner or block."`
 }
@@ -89,13 +89,13 @@ const uses = `((SELECT count(*) FROM product_image m WHERE m.image_id = i.id) + 
 	+ (SELECT count(*) FROM website_setting w WHERE w.logo_image_id = i.id) + (SELECT count(*) FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id))
 	+ (SELECT count(*) FROM website_block b WHERE b.image_id = i.id) + (SELECT count(*) FROM website_setting w WHERE i.id = ANY (w.draft_image_ids))
 	+ (SELECT count(*) FROM website_page p WHERE i.id = ANY (p.draft_image_ids)) + (SELECT count(*) FROM article_image a WHERE a.image_id = i.id)
-	+ (SELECT count(*) FROM website_item x WHERE x.image_id = i.id))`
+	+ (SELECT count(*) FROM website_item x WHERE x.image_id = i.id) + (SELECT count(*) FROM website_schedule s WHERE i.id = ANY (s.image_ids)))`
 
 const unused = `NOT EXISTS (SELECT 1 FROM product_image m WHERE m.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM description_image d WHERE d.image_id = i.id)
 	AND NOT EXISTS (SELECT 1 FROM website_setting w WHERE w.logo_image_id = i.id) AND NOT EXISTS (SELECT 1 FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id))
 	AND NOT EXISTS (SELECT 1 FROM website_block b WHERE b.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM website_setting w WHERE i.id = ANY (w.draft_image_ids))
 	AND NOT EXISTS (SELECT 1 FROM website_page p WHERE i.id = ANY (p.draft_image_ids)) AND NOT EXISTS (SELECT 1 FROM article_image a WHERE a.image_id = i.id)
-	AND NOT EXISTS (SELECT 1 FROM website_item x WHERE x.image_id = i.id)`
+	AND NOT EXISTS (SELECT 1 FROM website_item x WHERE x.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM website_schedule s WHERE i.id = ANY (s.image_ids))`
 
 const columns = `i.id, i.name, i.folder_id, i.content_type, i.size, coalesce(i.width, 0) AS width, coalesce(i.height, 0) AS height, i.created_at, ` + uses + ` AS uses`
 
@@ -151,7 +151,9 @@ func detail(ctx context.Context, db rest.DB, id uuid.UUID) (out Detail, err erro
 		UNION ALL SELECT 2, CASE WHEN p.id IS NULL THEN 'block' ELSE 'page' END, coalesce(p.id, 0), coalesce(p.title, w.title)
 		  FROM website_item i JOIN website_block w ON w.id = i.block_id LEFT JOIN website_page p ON p.id = w.page_id WHERE i.image_id = $1
 		UNION ALL SELECT 2, 'page', id, title FROM website_page WHERE $1 = ANY (draft_image_ids)
+		UNION ALL SELECT 2, 'page', p.id, p.title FROM website_schedule s JOIN website_page p ON p.id = s.page_id WHERE $1 = ANY (s.image_ids)
 		UNION ALL SELECT 3, 'draft', 0, '' FROM website_setting WHERE $1 = ANY (draft_image_ids)
+		UNION ALL SELECT 3, 'schedule', 0, '' FROM website_schedule WHERE page_id IS NULL AND $1 = ANY (image_ids)
 		UNION ALL SELECT 4, 'product', p.id, p.title FROM product_image m JOIN product p ON p.id = m.product_id WHERE m.image_id = $1
 		UNION ALL SELECT 5, 'description', p.id, p.title FROM description_image m JOIN product p ON p.id = m.product_id WHERE m.image_id = $1
 		) x ORDER BY place, `+rest.ByText("title")+`, id LIMIT $2`, id, maxUses)
@@ -278,6 +280,7 @@ func (l *Library) replace(ctx context.Context, old uuid.UUID, data []byte) (out 
 			`UPDATE article_image SET image_id = $2 WHERE image_id = $1`,
 			`UPDATE website_setting SET draft_image_ids = array_replace(draft_image_ids, $1, $2) WHERE $1 = ANY (draft_image_ids)`, // The draft itself follows the link below.
 			`UPDATE website_page SET draft_image_ids = array_replace(draft_image_ids, $1, $2) WHERE $1 = ANY (draft_image_ids)`,
+			`UPDATE website_schedule SET image_ids = array_replace(image_ids, $1, $2) WHERE $1 = ANY (image_ids)`,
 			`UPDATE image_link SET image_id = $2 WHERE image_id = $1`,
 			`INSERT INTO image_link (old_id, image_id) VALUES ($1, $2)`,
 		} {

@@ -23,6 +23,7 @@ beforeEach(() => {
     visible: true,
     publishedAt: '2026-12-01T00:00:00Z',
     draft: null,
+    schedule: null,
     webUrl: 'https://shop.example',
     blocks: [],
   }

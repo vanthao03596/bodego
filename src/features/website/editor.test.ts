@@ -48,6 +48,7 @@ const settings: WebsiteSettings = {
   fonts: 'modern',
   blocks: [block(1, 'Một'), block(2, 'Hai')],
   draft: null,
+  schedule: null,
   webUrl: '',
 }
 

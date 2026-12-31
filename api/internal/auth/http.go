@@ -102,6 +102,11 @@ func isPublic(op *huma.Operation) bool {
 // User returns the logged-in user. It panics on Public operations, which have none.
 func User(ctx context.Context) Person { return ctx.Value(userKey{}).(Person) }
 
+// As is for a job that does what someone asked for earlier. Without an ID, they aren't on the staff anymore.
+func As(ctx context.Context, who Person) context.Context {
+	return context.WithValue(ctx, userKey{}, who)
+}
+
 // Profile is the logged-in user as shown to clients.
 type Profile struct {
 	ID    int64  `json:"id"`
