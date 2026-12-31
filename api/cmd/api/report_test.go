@@ -27,7 +27,7 @@ type salesReport struct {
 // and with the list of orders.
 func checkSalesReport(t *testing.T, _ *testApp, b *browser) {
 	t.Helper()
-	for _, period := range []string{"range=30d", "range=90d", "range=month&compare=year", "range=90d&channelId=1"} {
+	for _, period := range []string{"range=30d", "range=90d", "range=last_month&compare=year", "range=90d&channelId=1"} {
 		var overview struct {
 			Sales, Orders struct{ Current, Previous int64 }
 			Profit        struct{ Current, UnknownCost int64 }
