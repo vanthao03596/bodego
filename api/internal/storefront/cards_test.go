@@ -12,6 +12,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/demo"
 	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
 	"github.com/vanthao03596/bodego/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
 
 // cardShop is the example shop, with what a test does to it.
@@ -103,6 +104,48 @@ func TestListsShowWhatProductsAreNow(t *testing.T) {
 	}
 }
 
+// A search finds products by the words of their names, colors and sizes, in the customer's language too.
+func TestSearchByWord(t *testing.T) {
+	s := newCardShop(t)
+	s.exec(`DELETE FROM product_translation WHERE product_id = 6`) // Its colors are still translated.
+	s.exec(`UPDATE product SET title = 'Áo đen trơn' WHERE id = 4`)
+	s.recount()
+	for _, search := range []struct {
+		language text.Language
+		q        string
+		want     []int64 // The best first, and otherwise what sells most.
+	}{
+		{"vi", "áo thun đen", []int64{1}},
+		{"vi", "DEN, thun/ao", []int64{1}},
+		{"vi", "thun m", []int64{1}},
+		{"vi", "ao navy xl", []int64{3}},
+		{"vi", "thun đỏ", nil},
+		{"vi", "hun cotton", []int64{1}}, // In one piece it can begin in the middle of a word.
+		{"vi", "hun tron", nil},
+		{"vi", "%", nil},
+		{"vi", "linen kem", []int64{9}},
+		{"vi", "áo đen", []int64{4, 1}}, // The name says so itself.
+		{"vi", "black", nil},
+		{"en", "black t-shirt", []int64{1}},
+		{"en", "black thun", []int64{1}},
+		{"en", "chinos beige", []int64{6}},
+		{"en", "đen chinos", []int64{6}},
+	} {
+		ctx := text.With(t.Context(), search.language)
+		list, err := s.service.list(ctx, listInput{Within: Within{Q: search.q}, Sort: "best", Page: 1, PageSize: 24})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []int64
+		for _, card := range list.Items {
+			got = append(got, card.ID)
+		}
+		if !slices.Equal(got, search.want) {
+			t.Errorf("%s: %q finds %v, want %v", search.language, search.q, got, search.want)
+		}
+	}
+}
+
 // Which products a list has, and in what order, waits for the job.
 func TestCardsAreCountedAgain(t *testing.T) {
 	s := newCardShop(t)
@@ -126,6 +169,7 @@ func TestCardsAreCountedAgain(t *testing.T) {
 		{"it's old", `UPDATE orders SET created_at = now() - interval '61 days' WHERE id = (SELECT order_id FROM order_line WHERE quantity = 4000)`,
 			func() bool { return best() != 2 }},
 		{"a title", `UPDATE product SET title = 'Khăn đũi' WHERE id = 2`, has(Within{Q: "khan dui"}, 2)},
+		{"a color", `UPDATE product_option_value SET name = 'Tím than' WHERE name = 'Be' AND option_id IN (SELECT id FROM product_option WHERE product_id = 2)`, has(Within{Q: "khan tim"}, 2)},
 		{"a new product", `WITH p AS (INSERT INTO product (id, title, handle, status) OVERRIDING SYSTEM VALUE VALUES (500, 'Mũ', 'mu', 'active') RETURNING id),
 			i AS (INSERT INTO inventory_item (tracked) VALUES (false) RETURNING id), b AS (INSERT INTO product_publication (channel_id, product_id) SELECT 1, id FROM p)
 			INSERT INTO product_variant (product_id, inventory_item_id, price) SELECT p.id, i.id, 5000 FROM p, i`, has(Within{}, 500)},

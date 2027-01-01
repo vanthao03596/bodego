@@ -19,7 +19,14 @@ import { Select, SelectContent, SelectTrigger, SelectValue } from '@ui-sdk/react
 import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
-import { PAGE_SIZE, askedSearch, maxPages, readChoices, writeChoices } from '../lib/listing-search'
+import {
+  PAGE_SIZE,
+  askedSearch,
+  maxPages,
+  readChoices,
+  searchedColors,
+  writeChoices,
+} from '../lib/listing-search'
 import type { Choice, ListingSearch, Sort } from '../lib/listing-search'
 import { choiceText, valueText } from '../lib/facets'
 import type { Facet, Listing as Products, Place } from '../lib/shop'
@@ -38,19 +45,23 @@ interface ListingProps {
   /** Undefined while they are on their way. Then it's the same page with bars in their place. */
   products?: Products
   search: ListingSearch
+  /** What the customer searched for. */
+  query?: string
   /** The categories to switch between. */
   places?: Array<Place>
   children?: ReactNode
 }
 
 /** Products to narrow down and sort. Everything chosen is in the address, so it can be shared. */
-export function Listing({ title, products, search, places, children }: ListingProps) {
+export function Listing({ title, products, search, query, places, children }: ListingProps) {
   const navigate = useNavigate()
   const loading = useRouterState({ select: (state) => state.isLoading })
   // What was tapped last shows at once, while its products are still on their way.
   const loc = useRouterState({ select: (state) => askedSearch(state, search).loc })
   const sap = useRouterState({ select: (state) => askedSearch(state, search).sap })
   const choices = readChoices(loc)
+  const usual = query ? 'best' : 'ban-chay'
+  const names = query ? { best: m.listing_sort_best, ...sortNames } : sortNames
   const change = (next: Partial<ListingSearch>) =>
     navigate({
       to: '.',
@@ -71,6 +82,13 @@ export function Listing({ title, products, search, places, children }: ListingPr
   const chosenColors = readChoices(search.loc)
     .filter((choice) => colors.some(({ name }) => name === choice.name))
     .map(({ value }) => value)
+  const shownColors =
+    query && chosenColors.length === 0
+      ? searchedColors(
+          query,
+          colors.flatMap(({ values }) => values),
+        )
+      : chosenColors
   const filters = pending ? (
     <FiltersSkeleton />
   ) : (
@@ -102,11 +120,9 @@ export function Listing({ title, products, search, places, children }: ListingPr
             {count}
           </p>
           <Select
-            items={Object.entries(sortNames).map(([value, label]) => ({ value, label: label() }))}
-            value={sap ?? 'ban-chay'}
-            onValueChange={(next) =>
-              change({ sap: next === 'ban-chay' ? undefined : (next as Sort) })
-            }
+            items={Object.entries(names).map(([value, label]) => ({ value, label: label() }))}
+            value={sap ?? usual}
+            onValueChange={(next) => change({ sap: next === usual ? undefined : (next as Sort) })}
           >
             <SelectTrigger
               aria-label={m.listing_sort()}
@@ -176,11 +192,11 @@ export function Listing({ title, products, search, places, children }: ListingPr
               {items.map((product, index) => (
                 <li key={product.id}>
                   <ProductCard
-                    // Another filter counts for more than what was tapped before.
-                    key={chosenColors.join('~')}
+                    // Another filter or search counts for more than what was tapped before.
+                    key={shownColors.join('~')}
                     product={product}
                     first={index < 2}
-                    colors={chosenColors}
+                    colors={shownColors}
                   />
                 </li>
               ))}

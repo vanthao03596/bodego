@@ -105,6 +105,7 @@
   "countdown_minutes": "phút",
   "countdown_seconds": "giây",
   "countdown_ends": "Kết thúc: {moment}",
+  "listing_sort_best": "Phù hợp nhất",
   "listing_sort_popular": "Bán chạy",
   "listing_sort_newest": "Mới nhất",
   "listing_sort_price": "Giá thấp đến cao",

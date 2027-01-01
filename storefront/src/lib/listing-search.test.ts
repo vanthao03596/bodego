@@ -1,6 +1,13 @@
 import { expect, test } from 'vitest'
 
-import { askedSearch, listInput, listingSearch, readChoices, writeChoices } from './listing-search'
+import {
+  askedSearch,
+  listInput,
+  listingSearch,
+  readChoices,
+  searchedColors,
+  writeChoices,
+} from './listing-search'
 
 const at = (pathname: string, search: object = {}) => ({ pathname, search })
 const shown = { loc: 'Size:M', trang: 2 }
@@ -52,4 +59,19 @@ test('filters survive the trip through the address', () => {
     sort: 'popular',
     pageSize: 72,
   })
+  expect(listInput({}, 'áo')).toMatchObject({ q: 'áo', sort: 'best' })
+  expect(listInput({ sap: 'ban-chay' }, 'áo')).toMatchObject({ sort: 'popular' })
+})
+
+test('a search shows products in the colors it names', () => {
+  const colors = [
+    { name: 'Đen', label: 'Black' },
+    { name: 'Xanh', label: 'Blue' },
+    { name: 'Xanh đậm', label: 'Dark blue' },
+  ]
+  expect(searchedColors('ao thun ĐEN, size M', colors)).toEqual(['Đen'])
+  expect(searchedColors('quần jean xanh đậm', colors)).toEqual(['Xanh đậm'])
+  expect(searchedColors('quần jean xanh', colors)).toEqual(['Xanh'])
+  expect(searchedColors('black shirt', colors)).toEqual(['Đen'])
+  expect(searchedColors('denim', colors)).toEqual([])
 })
