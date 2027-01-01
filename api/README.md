@@ -35,8 +35,9 @@ internal/order/       orders and draft orders over HTTP
 internal/catalog/     products, collections, categories, specs, colors, sales channels, price lists
 internal/richtext/    the rules for texts that staff format
 internal/media/       the media library: images, folders, small copies, and their files in Postgres, a folder or S3
-internal/payment/     payment links and gateways, and bank transfers that ApiPay reports
+internal/payment/     payment links and gateways, and the orders that bank transfers are for
 internal/stripe/      a payment gateway: Stripe
+internal/apipay/      watches the bank account: ApiPay
 internal/carrier/     the shop's accounts at delivery companies: waybills, wards, delivery status
 internal/ghn/         a delivery company: Giao Hàng Nhanh (GHN)
 internal/ghtk/        a delivery company: Giao Hàng Tiết Kiệm (GHTK)
@@ -88,16 +89,16 @@ internal/postgres/    connection pool, migrations and test databases
 - **Sensitive data is left out by the API**, not just hidden in the panel. Without `contacts.view`, `customer.HidePhone` and its siblings mask contact details, and the search only finds complete numbers and addresses; without `costs.view` products come without `unitCost` and orders without their cost and profit. A new response with a customer's contact details has to call them too.
 - **Changes leave an entry in the `activity` table**: write with `activity.Save` and `activity.Delete` instead of `rest.Save`, and what differs before and after is found by itself. Orders and stock have their own history. The names of new fields go in `src/features/activity/model.ts`, for the panel's Nhật ký page. A customer's contact details are never copied into the log.
 - **Lists that can be saved as a file** are registered with `activity.List`, which adds `/export`: all rows at once, for people with the `export` permission, with an entry in the `activity` table.
-- **Online payments go through a `payment.Gateway`**, chosen with `PAYMENT_GATEWAY`: `stripe` (`internal/stripe`), or `fake`, whose page only pretends, so that anyone with a payment link can mark that order as paid. Customers pay on the provider's page, and no card number gets here. Each time someone goes to pay is a `payment_attempt`: an order that has an open one isn't cancelled, and a job asks the provider about those that it never reported. How to connect another provider is [below](#adding-a-delivery-company-or-a-payment-gateway). A refund of such a payment goes back through the gateway before it's recorded, unless staff say that they gave it back themselves; make refunds in the panel, since one made at Stripe isn't recorded here. Payments made another way, and their refunds, are records that staff enter.
-- **GHN and GHTK deliver parcels** once an admin connects the shop's accounts in the panel, under Cài đặt > Vận chuyển. A shop can have both, and staff choose for each parcel. `internal/carrier` has all that they share, and each company is a package of its own that describes it (`carrier.Company`) and talks to it (`carrier.Account`): how to add one is [below](#adding-a-delivery-company-or-a-payment-gateway). A waybill is made at the company first and recorded with the parcel after that, because a request to another server must not hold locks on the stock. Both know a waybill by our own code for it, and return the first one when asked again, so pressing again is safe, and one that can't be recorded is cancelled.
+- **Online payments go through a `payment.Gateway`**, chosen with `PAYMENT_GATEWAY`: `stripe` (`internal/stripe`), or `fake`, whose page only pretends, so that anyone with a payment link can mark that order as paid. Customers pay on the provider's page, and no card number gets here. Each time someone goes to pay is a `payment_attempt`: an order that has an open one isn't cancelled, and a job asks the provider about those that it never reported. How to connect another provider is [below](#adding-another-company). A refund of such a payment goes back through the gateway before it's recorded, unless staff say that they gave it back themselves; make refunds in the panel, since one made at Stripe isn't recorded here. Payments made another way, and their refunds, are records that staff enter.
+- **GHN and GHTK deliver parcels** once an admin connects the shop's accounts in the panel, under Cài đặt > Vận chuyển. A shop can have both, and staff choose for each parcel. `internal/carrier` has all that they share, and each company is a package of its own that describes it (`carrier.Company`) and talks to it (`carrier.Account`): how to add one is [below](#adding-another-company). A waybill is made at the company first and recorded with the parcel after that, because a request to another server must not hold locks on the stock. Both know a waybill by our own code for it, and return the first one when asked again, so pressing again is safe, and one that can't be recorded is cancelled.
 - **Each company reads addresses in its own way.** Customers choose one from our own list of wards. GHTK takes the names as they are. GHN wants those of its list (`carrier_ward`, which has one for each company that needs it, read again every day). A name has to be the same, accents included: Xã Tân Thành and Xã Tân Thạnh are both in Tây Ninh. For any other, staff choose the ward when they ship, and `carrier_ward_choice` remembers it.
 - **Parcels are followed until they have arrived or come back.** A job asks the companies about each one every half hour. Their reports to `/carriers/ghn` and `/carriers/ghtk` aren't signed, so they only make it ask sooner. The answer also says what the courier collects, which shops can change on the company's own page. Nobody tells a company that an order changed, so the order page warns about it: `waybill.ship_to` keeps where the parcel goes, to compare with the order. The status is always a word of GHN's: `internal/ghtk` turns GHTK's numbers into them. A parcel that is brought back opens a return, as when staff say that it was refused. The money that couriers collect isn't recorded by itself yet.
-- **Bank transfers can confirm themselves** through [ApiPay](https://docs.apipay.vn), which admins connect in the panel under Cài đặt > Thanh toán. ApiPay watches the shop's bank account and reports what arrives to `/payments/apipay`; the money goes straight to the bank. Each `bank_transfer` is recorded once by ApiPay's number for it. One that names exactly one order (`DH1042` or `Order 1042`, what `transfer_reference` on the website tells customers to write) pays for that, whatever the amount: too little leaves the rest to pay, too much is owed to the customer. Others wait under Đơn hàng > Tiền chuyển khoản until staff choose the order or say that it isn't for one. A transfer that staff recorded by hand first isn't counted twice. Reports can get lost, so a job asks ApiPay every ten minutes, or every minute when it can't reach this server, and unpaid orders are only cancelled after asking. What arrived while it was off is left to staff.
+- **Bank transfers can confirm themselves** through a `payment.Watcher`, which admins connect in the panel under Cài đặt > Thanh toán. So far there is one: [ApiPay](https://docs.apipay.vn) (`internal/apipay`). It watches the shop's bank account and reports what arrives to `/payments/apipay`; the money goes straight to the bank. `internal/payment` does the rest, and how to add another watcher is [below](#adding-another-company). Each `bank_transfer` is recorded once by the watcher's number for it. One that names exactly one order (`DH1042` or `Order 1042`, what `transfer_reference` on the website tells customers to write) pays for that, whatever the amount: too little leaves the rest to pay, too much is owed to the customer. Others wait under Đơn hàng > Tiền chuyển khoản until staff choose the order or say that it isn't for one. A transfer that staff recorded by hand first isn't counted twice. Reports can get lost, so a job asks the watcher every ten minutes, or every minute when it can't reach this server, and unpaid orders are only cancelled after asking. What arrived while it was off is left to staff.
 - **Keys that admins enter are encrypted** with `SECRETS_KEY` (`internal/secret`) and never leave the API again: the panel gets their last four characters. A copy of the database alone isn't enough to use them.
 - **How customers can pay is up to the shop** (`payment_setting`, one row, with a permission of its own: it says where the money goes). `Service.Methods` leaves out what can't be used now, such as a bank transfer without an account. VietQR codes are for shops with prices in đồng; any other writes down where to send a transfer.
 - **The website sells on the sales channel that has `website` set.** Every shop starts with it. Staff can give it another name, but not delete it.
 - **Carts and drafts are the same thing.** An order that staff are entering is a cart with `draft` set. Ones nobody touched for 90 days are dropped.
-- **Orders to be paid in advance are cancelled** when no payment is recorded within `SHOP_CANCEL_UNPAID_MINUTES` (a day by default, 0 for never), and their stock is freed. A job looks every minute. With ApiPay connected, transfers get up to a day more while it doesn't answer, or while money of exactly that amount waits for staff. The website shows customers the deadline. Cash orders are left alone.
+- **Orders to be paid in advance are cancelled** when no payment is recorded within `SHOP_CANCEL_UNPAID_MINUTES` (a day by default, 0 for never), and their stock is freed. A job looks every minute. With a watcher connected, transfers get up to a day more while it doesn't answer, or while money of exactly that amount waits for staff. The website shows customers the deadline. Cash orders are left alone.
 - **Customers get an email** when their order is placed, when a parcel is on its way, and when staff approve or decline a return or exchange, if the order has an address and `SMTP_HOST` is set. The SQL functions record these moments in `order_event`; `store.Store.Tell` queues a job for each in the same transaction, so one that is rolled back or repeated sends nothing. The email is written when it's sent, from what the database says then. A mail server that doesn't answer is tried again for about eleven hours. `order_event` then has `order_email_sent` or `order_email_failed`, which staff see on the order. To tell customers about something else, add its event to `internal/email`; a new function of `internal/store` has to call `tell`.
 - **An order finds its customer by email address, then by phone number** (`find_customer`), and adds a new one when there is none. What someone types at the checkout never changes a customer who is there already.
 - **Many products at once come from an Excel file** that the panel reads: `POST /v1/products/import` takes its rows as text, one per variant, and rows with the same title are one product. A product with a problem is left out whole and the others are added, in one transaction. One whose title is in the shop already is left out too, so the same file can be sent again after fixing it. `preview` says what would happen. It writes through `writeVariants`, as the product form does, in a few trips to the database: 5,000 rows have to fit in the request timeout.
@@ -118,10 +119,11 @@ internal/postgres/    connection pool, migrations and test databases
 
 `make test` starts a Postgres of its own for the tests, which keeps nothing. Each test gets a database in it. `make race` also looks for memory that is used from two places at once, as GitHub does for every pull request.
 
-## Adding a delivery company or a payment gateway
+## Adding another company
 
-Each one is a package that says everything about itself. The list in `cmd/api/main.go` is the only one: the
-database, the jobs, the panel and the website go by it, so adding one changes none of them.
+A delivery company, a payment gateway or a company that watches the bank account is a package that says everything
+about itself. The lists in `cmd/api/main.go` are the only ones: the database, the jobs, the panel and the website go
+by them, so adding one changes none of those.
 
 A **delivery company**, such as `internal/ghtk`:
 
@@ -144,8 +146,22 @@ A **payment gateway**, such as `internal/stripe`:
 2. Put its keys in `internal/config` and `.env.example`.
 3. Add it to `payments.Use` in `cmd/api/main.go`. `PAYMENT_GATEWAY` chooses it by its ID.
 
-`cmd/api/another_carrier_test.go` runs all tests with a company that only they know, and breaks when something else needs
-a list.
+A company that **watches the bank account**, such as `internal/apipay`:
+
+1. Write `internal/<id>/` with a function `Watcher() payment.Watcher`, which has its name and its website, and how the
+   keys for trying it start.
+2. Implement `payment.Watch`, which lists the shop's bank accounts and the money that arrived on one, and reads a
+   report. `Reported` must check that the company sent it. `Reference` can't be the same as another company's.
+3. Put what connecting needs and where to find the keys in `internal/text/messages/`, in each language, and run
+   `make generate`.
+4. Add it to `watchers` in `cmd/api/main.go`.
+
+A shop has one of them at a time, for the one account in its QR code. It enters an access key and a secret key: a company
+that gives it something else needs a change to the form too. A stand-in goes in
+`WATCHER_API_URLS='{"apipay":"http://localhost:12112"}'`.
+
+`cmd/api/another_carrier_test.go` and `another_watcher_test.go` have all tests run with companies that only they know, and
+break when something else needs a list.
 
 ## Deploy
 

@@ -32,7 +32,7 @@ type Config struct {
 	// Encrypts the keys that admins enter in the panel. Empty: they can't.
 	SecretsKey  []byte
 	CarrierURLs map[string]string // By the ID of the carrier. Those that aren't here are the real ones.
-	ApipayURL   string            // Empty for the real one.
+	WatcherURLs map[string]string // By the ID of the company that watches the bank account, in the same way.
 	Shop        Shop
 	Email       Email
 	Images      Images
@@ -101,7 +101,6 @@ func Load(getenv func(string) string) (Config, error) {
 		WebDir:           getenv("WEB_DIR"),
 		PaymentGateway:   getenv("PAYMENT_GATEWAY"),
 		Stripe:           Stripe{SecretKey: getenv("STRIPE_SECRET_KEY"), WebhookSecret: getenv("STRIPE_WEBHOOK_SECRET"), APIURL: getenv("STRIPE_API_URL")},
-		ApipayURL:        getenv("APIPAY_API_URL"),
 		Shop: Shop{
 			WebURL: strings.TrimRight(getenv("SHOP_WEB_URL"), "/"),
 		},
@@ -123,18 +122,22 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.PaymentGateway == "stripe" {
 		errs = append(errs, cfg.Stripe.check()...)
 	}
-	if urls := getenv("CARRIER_API_URLS"); urls != "" {
-		fine := json.Unmarshal([]byte(urls), &cfg.CarrierURLs) == nil
-		for _, address := range cfg.CarrierURLs {
+	addresses := func(key, example string) (all map[string]string) {
+		list := getenv(key)
+		if list == "" {
+			return nil
+		}
+		fine := json.Unmarshal([]byte(list), &all) == nil
+		for _, address := range all {
 			fine = fine && isWebAddress(address)
 		}
 		if !fine {
-			errs = append(errs, errors.New(`CARRIER_API_URLS must look like {"ghn": "http://localhost:12113"}`))
+			errs = append(errs, fmt.Errorf("%s must look like %s", key, example))
 		}
+		return all
 	}
-	if cfg.ApipayURL != "" && !isWebAddress(cfg.ApipayURL) {
-		errs = append(errs, errors.New("APIPAY_API_URL must look like http://localhost:12112"))
-	}
+	cfg.CarrierURLs = addresses("CARRIER_API_URLS", `{"ghn": "http://localhost:12113"}`)
+	cfg.WatcherURLs = addresses("WATCHER_API_URLS", `{"apipay": "http://localhost:12112"}`)
 	if cfg.Email.Host != "" {
 		errs = append(errs, cfg.loadEmail(getenv)...)
 	}

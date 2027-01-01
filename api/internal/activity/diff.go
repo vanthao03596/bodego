@@ -34,6 +34,7 @@ var derived = map[string]bool{
 	"bankBin": true, "currencyFixed": true, "currencyDigits": true, "locale": true,
 	"subtotal": true, "landedUnitCost": true, "received": true, "rejected": true, "cancelled": true,
 	"orderId": true, "titleOutdated": true, "descriptionOutdated": true, "htmlOutdated": true, "pageTitle": true, "suggested": true, "checkedAt": true, "problem": true,
+	"watcher": true, "reportTo": true,
 }
 
 // compare lists the fields that differ.

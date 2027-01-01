@@ -1,6 +1,7 @@
 // Package payment is about how customers pay on the website, and lets them pay online: on the website, or behind
 // a link that staff send. It hands the customer to a Gateway, records what the gateway says about the payment,
-// and gives money back the same way. It also finds the order for each bank transfer that ApiPay reports.
+// and gives money back the same way. It also finds the order for each bank transfer that a Watcher reports. The
+// packages stripe and apipay talk to one company each.
 package payment
 
 import (
@@ -139,13 +140,19 @@ type Service struct {
 	providers []Provider
 	gateway   *Provider // The one that the shop uses. Nil when online payments are off.
 
-	secrets   *secret.Box // Nil when admins can't connect ApiPay.
-	apipayURL string      // Empty for the real one.
+	secrets  *secret.Box
+	watchers []Watcher
+	requests *http.Client // To watchers.
 }
 
-// New returns the service. secrets may be nil.
-func New(pool *pgxpool.Pool, shop *store.Store, baseURL string, secrets *secret.Box, apipayURL string) *Service {
-	return &Service{pool: pool, shop: shop, baseURL: baseURL, secrets: secrets, apipayURL: apipayURL}
+// New returns the service. secrets may be nil: then admins can't connect a watcher. pretend has addresses to use
+// instead of the real ones, by the ID of the watcher, for trying the shop without an account there.
+func New(pool *pgxpool.Pool, shop *store.Store, baseURL string, secrets *secret.Box, pretend map[string]string, watchers ...Watcher) *Service {
+	watchers = slices.Clone(watchers)
+	for i, w := range watchers {
+		watchers[i].URL = cmp.Or(pretend[w.ID], w.URL)
+	}
+	return &Service{pool: pool, shop: shop, baseURL: baseURL, secrets: secrets, watchers: watchers, requests: &http.Client{Timeout: 8 * time.Second}}
 }
 
 // Use has customers pay online through the provider with this ID, and the shop give money back through it. The empty

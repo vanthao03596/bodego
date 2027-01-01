@@ -57,17 +57,11 @@ func AmountExceedsPaid(amount any) *text.Message {
 	return text.New("amount_exceeds_paid", "amount", amount)
 }
 
-// ApipayAccountIsOff: Tài khoản ngân hàng này chưa hoạt động trên Apipay. Bật nó ở my.apipay.vn hoặc chọn tài khoản khác.
-func ApipayAccountIsOff() *text.Message { return text.New("apipay_account_is_off") }
+// ApipayWhatItNeeds: Bạn cần một tài khoản ApiPay đã liên kết với tài khoản ngân hàng của cửa hàng.
+func ApipayWhatItNeeds() *text.Message { return text.New("apipay_what_it_needs") }
 
-// ApipayDidntAnswer: Apipay chưa trả lời. Hãy thử lại sau ít phút.
-func ApipayDidntAnswer() *text.Message { return text.New("apipay_didnt_answer") }
-
-// ApipayKeyIsWrong: Apipay không nhận khóa này. Kiểm tra lại Access Key và Secret Key.
-func ApipayKeyIsWrong() *text.Message { return text.New("apipay_key_is_wrong") }
-
-// ApipayNeedsAPlan: Tài khoản Apipay chưa có gói đang chạy. Vào my.apipay.vn, mục Bảng giá để bật gói.
-func ApipayNeedsAPlan() *text.Message { return text.New("apipay_needs_a_plan") }
+// ApipayWhereToFindKeys: Tạo khóa trên trang ApiPay (my.apipay.vn), mục API Keys, rồi dán hai phần của khóa vào đây. Khóa bắt đầu bằng ak_test_ là khóa thử.
+func ApipayWhereToFindKeys() *text.Message { return text.New("apipay_where_to_find_keys") }
 
 // ArticleTooLong: Bài viết quá dài. Hãy bớt chữ, hoặc tách thành hai khối.
 func ArticleTooLong() *text.Message { return text.New("article_too_long") }
@@ -1414,6 +1408,26 @@ func VariantTwice() *text.Message { return text.New("variant_twice") }
 
 // VariantsChanged: Người khác vừa sửa biến thể của sản phẩm này. Tải lại trang rồi thử lại.
 func VariantsChanged() *text.Message { return text.New("variants_changed") }
+
+// WatcherAccountIsOff: Tài khoản ngân hàng này chưa hoạt động trên {watcher}. Bật nó trên trang {watcher} hoặc chọn tài khoản khác.
+func WatcherAccountIsOff(watcher any) *text.Message {
+	return text.New("watcher_account_is_off", "watcher", watcher)
+}
+
+// WatcherDidntAnswer: {watcher} chưa trả lời. Hãy thử lại sau ít phút.
+func WatcherDidntAnswer(watcher any) *text.Message {
+	return text.New("watcher_didnt_answer", "watcher", watcher)
+}
+
+// WatcherKeyIsWrong: {watcher} không nhận khóa này. Kiểm tra lại Access Key và Secret Key.
+func WatcherKeyIsWrong(watcher any) *text.Message {
+	return text.New("watcher_key_is_wrong", "watcher", watcher)
+}
+
+// WatcherNeedsAPlan: Tài khoản {watcher} chưa có gói đang chạy. Hãy bật gói trên trang {watcher}.
+func WatcherNeedsAPlan(watcher any) *text.Message {
+	return text.New("watcher_needs_a_plan", "watcher", watcher)
+}
 
 // WriteArticle: Viết nội dung cho bài viết.
 func WriteArticle() *text.Message { return text.New("write_article") }

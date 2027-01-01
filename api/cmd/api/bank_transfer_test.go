@@ -12,10 +12,10 @@ import (
 	"uuid"
 
 	"github.com/riverqueue/river"
+	"github.com/vanthao03596/bodego/api/internal/apipay/apipaytest"
 	"github.com/vanthao03596/bodego/api/internal/config"
 	"github.com/vanthao03596/bodego/api/internal/order"
 	"github.com/vanthao03596/bodego/api/internal/payment"
-	"github.com/vanthao03596/bodego/api/internal/payment/apipaytest"
 	"github.com/vanthao03596/bodego/api/internal/secret"
 	"github.com/vanthao03596/bodego/api/internal/store"
 )
@@ -24,7 +24,7 @@ var secretsKey = bytes.Repeat([]byte{7}, 32)
 
 func withApipay(s *apipaytest.Server) func(*config.Config) {
 	return func(c *config.Config) {
-		c.SecretsKey, c.ApipayURL = secretsKey, s.URL
+		c.SecretsKey, c.WatcherURLs = secretsKey, map[string]string{"apipay": s.URL}
 	}
 }
 
@@ -32,14 +32,14 @@ const connectionPath = "/v1/bank-connection"
 
 type connection struct {
 	Available, Connected, Automatic, Test, Reports bool
-	Key, Account, Problem, ReportTo                string
+	Watcher, Key, Account, Problem, ReportTo       string
 	CheckedAt                                      *time.Time
 }
 
 // connectApipay is what an admin does in the panel. It returns the connection.
 func connectApipay(t *testing.T, b *browser, key, bank string) (c connection) {
 	t.Helper()
-	b.want(200, "PUT", connectionPath, fmt.Sprintf(`{"accessKey":%q,"secretKey":%q,"bankId":%q,"bankBin":"970422","bankName":"MB"}`, key, apipaytest.SecretKey, bank)).decode(t, &c)
+	b.want(200, "PUT", connectionPath, fmt.Sprintf(`{"watcher":"apipay","accessKey":%q,"secretKey":%q,"bankId":%q,"bankBin":"970422","bankName":"MB"}`, key, apipaytest.SecretKey, bank)).decode(t, &c)
 	return c
 }
 
@@ -78,7 +78,7 @@ func TestConnectingApipay(t *testing.T) {
 	b := app.login(t, "alice")
 	var c connection
 	b.want(200, "GET", connectionPath, "").decode(t, &c)
-	if !c.Available || c.Connected || c.ReportTo != app.url+"/payments/apipay" {
+	if !c.Available || c.Connected || c.Watcher != "" || c.ReportTo != "" {
 		t.Errorf("a new shop: %+v", c)
 	}
 	b.want(404, "PATCH", connectionPath, `{"automatic":true}`)
@@ -86,12 +86,12 @@ func TestConnectingApipay(t *testing.T) {
 	app.browser(t).want(404, "POST", "/payments/apipay", "{}")
 
 	accounts := func(key, secret string) string {
-		return b.do("POST", connectionPath+"/accounts", fmt.Sprintf(`{"accessKey":%q,"secretKey":%q}`, key, secret)).body
+		return b.do("POST", connectionPath+"/accounts", fmt.Sprintf(`{"watcher":"apipay","accessKey":%q,"secretKey":%q}`, key, secret)).body
 	}
 	for name, got := range map[string]string{
 		"a wrong key": accounts("other", apipaytest.SecretKey), "a wrong secret": accounts(apipaytest.Key, "other"), "half": accounts(apipaytest.Key, ""), "nothing yet": accounts("", ""),
 	} {
-		if !strings.Contains(got, "apipay_key_is_wrong") || !strings.Contains(got, "body.secretKey") {
+		if !strings.Contains(got, "watcher_key_is_wrong") || !strings.Contains(got, "body.secretKey") {
 			t.Errorf("%s: %s", name, got)
 		}
 	}
@@ -100,16 +100,16 @@ func TestConnectingApipay(t *testing.T) {
 		t.Errorf("accounts: %s", got)
 	}
 	bank.Break(403)
-	b.says(409, "POST", connectionPath+"/accounts", fmt.Sprintf(`{"accessKey":%q,"secretKey":%q}`, apipaytest.Key, apipaytest.SecretKey), "apipay_needs_a_plan")
+	b.says(409, "POST", connectionPath+"/accounts", fmt.Sprintf(`{"watcher":"apipay","accessKey":%q,"secretKey":%q}`, apipaytest.Key, apipaytest.SecretKey), "watcher_needs_a_plan")
 	bank.Break(502)
-	b.says(409, "POST", connectionPath+"/accounts", fmt.Sprintf(`{"accessKey":%q,"secretKey":%q}`, apipaytest.Key, apipaytest.SecretKey), "apipay_didnt_answer")
+	b.says(409, "POST", connectionPath+"/accounts", fmt.Sprintf(`{"watcher":"apipay","accessKey":%q,"secretKey":%q}`, apipaytest.Key, apipaytest.SecretKey), "watcher_didnt_answer")
 	bank.Break(0)
 
 	refuses := func(body, field string) {
 		t.Helper()
 		b.says(422, "PUT", connectionPath, body, "body."+field)
 	}
-	keys := fmt.Sprintf(`"accessKey":%q,"secretKey":%q`, apipaytest.Key, apipaytest.SecretKey)
+	keys := fmt.Sprintf(`"watcher":"apipay","accessKey":%q,"secretKey":%q`, apipaytest.Key, apipaytest.SecretKey)
 	refuses("{"+keys+`,"bankId":"bnk_off","bankBin":"970416","bankName":"ACB"}`, "bankId")
 	refuses("{"+keys+`,"bankId":"../webhooks","bankBin":"970416","bankName":"ACB"}`, "bankId")
 	refuses("{"+keys+`,"bankId":"bnk_mb","bankBin":"","bankName":""}`, "bankBin")
@@ -118,7 +118,7 @@ func TestConnectingApipay(t *testing.T) {
 	}
 
 	c = connectApipay(t, b, apipaytest.Key, apipaytest.Bank)
-	if !c.Connected || !c.Automatic || !c.Reports || c.Test || c.Key != "…1a2b" || c.Account != "VQRQ0001" {
+	if !c.Connected || !c.Automatic || !c.Reports || c.Test || c.Key != "…1a2b" || c.Account != "VQRQ0001" || c.Watcher != "apipay" || c.ReportTo != app.url+"/payments/apipay" {
 		t.Errorf("connected: %+v", c)
 	}
 	if hooks := bank.Webhooks(); len(hooks) != 1 || hooks[0].Address != app.url+"/payments/apipay" || !slices.Equal(hooks[0].Banks, []string{"bnk_mb"}) || !slices.Equal(hooks[0].Events, []string{"transaction.in"}) {
@@ -137,7 +137,7 @@ func TestConnectingApipay(t *testing.T) {
 	}
 
 	// Changing the account doesn't take the keys again.
-	b.want(200, "PUT", connectionPath, `{"accessKey":"","secretKey":"","bankId":"bnk_mb","bankBin":"970422","bankName":"MB"}`)
+	b.want(200, "PUT", connectionPath, `{"watcher":"apipay","accessKey":"","secretKey":"","bankId":"bnk_mb","bankBin":"970422","bankName":"MB"}`)
 	if hooks := bank.Webhooks(); len(hooks) != 1 {
 		t.Errorf("webhooks after connecting again: %+v", hooks)
 	}
@@ -196,7 +196,7 @@ func TestNoSecretsKey(t *testing.T) {
 	if c.Available {
 		t.Errorf("%+v", c)
 	}
-	b.says(409, "POST", connectionPath+"/accounts", `{"accessKey":"a","secretKey":"b"}`, "SECRETS_KEY")
+	b.says(409, "POST", connectionPath+"/accounts", `{"watcher":"apipay","accessKey":"a","secretKey":"b"}`, "SECRETS_KEY")
 }
 
 func TestTransfersPayForTheirOrder(t *testing.T) {
@@ -384,7 +384,7 @@ func TestLostReports(t *testing.T) {
 	connectApipay(t, b, apipaytest.Key, apipaytest.Bank)
 	work := func() {
 		t.Helper()
-		service := payment.New(app.pool, nil, app.url, nil, "")
+		service := payment.New(app.pool, nil, app.url, nil, nil, watchers...)
 		if err := payment.NewTransferWorker(service).Work(t.Context(), &river.Job[payment.TransferArgs]{}); err != nil {
 			t.Error(err)
 		}
@@ -430,7 +430,7 @@ func TestPaidOrdersAreNotCancelled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payments := payment.New(app.pool, &store.Store{DB: app.pool}, app.url, secrets, bank.URL)
+	payments := payment.New(app.pool, &store.Store{DB: app.pool}, app.url, secrets, map[string]string{"apipay": bank.URL}, watchers...)
 	cleanup := func() {
 		t.Helper()
 		if err := order.NewCleanupWorker(app.pool, 48*time.Hour, payments.CatchUp).Work(t.Context(), &river.Job[order.CleanupArgs]{}); err != nil {

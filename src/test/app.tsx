@@ -4,7 +4,7 @@ import type { UserEvent } from '@testing-library/user-event'
 import { onTestFinished, vi } from 'vitest'
 
 import type { Company } from '../features/carriers/model'
-import type { BankConnection } from '../features/payments/connection'
+import type { BankConnection, Watcher } from '../features/payments/connection'
 import type { User } from '../features/users/model'
 import type { Role } from '../features/roles/api'
 import { permissionGroups } from '../lib/auth/permissions'
@@ -77,7 +77,9 @@ export const vietnam = {
 /** What confirms bank transfers, in a shop that hasn't connected it. */
 export const noConnection: BankConnection = {
   available: true,
-  reportTo: 'https://admin.example/payments/apipay',
+  watcher: '',
+  name: '',
+  reportTo: '',
   connected: false,
   automatic: false,
   key: '',
@@ -88,6 +90,14 @@ export const noConnection: BankConnection = {
   reports: false,
   problem: '',
   checkedAt: null,
+}
+
+export const apipay: Watcher = {
+  id: 'apipay',
+  name: 'ApiPay',
+  website: 'https://my.apipay.vn',
+  whatItNeeds: 'Bạn cần một tài khoản ApiPay.',
+  whereToFindKeys: 'Tạo khóa trên trang ApiPay.',
 }
 
 /** A list as the API sends it, all on one page. */
@@ -239,6 +249,7 @@ export function fakeApi() {
         transferGuide: '',
       }),
       'GET /v1/bank-connection': () => noConnection,
+      'GET /v1/bank-connection/watchers': () => ({ items: [apipay] }),
       'GET /v1/payment-gateways': () => ({ items: [] }),
       'GET /v1/carriers/companies': () => ({ items: companies }),
       'GET /v1/return-settings': () => ({ days: 0, online: true }),

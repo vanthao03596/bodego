@@ -171,6 +171,18 @@ describe('The activity log', () => {
           currencyDigits: 0,
           details: {},
         },
+        {
+          id: 5,
+          createdAt: '2026-12-25T23:00:00Z',
+          actor: 'Kim',
+          action: 'create',
+          subject: 'bank-connection',
+          subjectId: 1,
+          title: 'ApiPay',
+          currency: 'VND',
+          currencyDigits: 0,
+          details: {},
+        },
       ])
     await openApp('/activity')
     const link = await screen.findByRole('link', { name: 'Áo thun' })
@@ -188,6 +200,7 @@ describe('The activity log', () => {
       'Giá vốn: 10,50 $ → 11,25 $',
       // The shop can have several of these.
       'Thêm kết nối vận chuyển GHN',
+      'Thêm kết nối ngân hàng ApiPay',
     ])
       expect(text).toContain(part)
   })

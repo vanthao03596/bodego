@@ -4,11 +4,36 @@ import { z } from 'zod'
 
 import { http } from '../../lib/api/http'
 
-/** The shop's account at ApiPay, which tells it about bank transfers. */
+const watcherSchema = z.object({
+  id: z.string(),
+  /** What people say, such as ApiPay. */
+  name: z.string(),
+  /** Where a shop has its account. */
+  website: z.string(),
+  whatItNeeds: z.string(),
+  whereToFindKeys: z.string(),
+})
+/** A company that can watch the shop's bank account, and tell it about transfers. */
+export type Watcher = z.infer<typeof watcherSchema>
+
+/** Every one that the server knows. Only for people who can change the payment settings. */
+export const watchersQuery = queryOptions({
+  queryKey: ['bank-watchers'],
+  queryFn: async ({ signal }) => {
+    const schema = z.object({ items: z.array(watcherSchema) })
+    return (await http.get('/bank-connection/watchers', schema, { signal })).items
+  },
+  staleTime: Infinity, // A part of the server's program.
+})
+
+/** The shop's account at a watcher. There is one at a time. */
 const connectionSchema = z.object({
   /** Whether the server can keep keys. It needs SECRETS_KEY for that. */
   available: z.boolean(),
-  /** The address where ApiPay reports transfers. The shop gives it to them by itself. */
+  /** The id of the watcher. Empty without a connection, like its name. */
+  watcher: z.string(),
+  name: z.string(),
+  /** The address where it reports transfers. The shop gives it to them by itself. */
   reportTo: z.string(),
   connected: z.boolean(),
   /** Transfers that arrive pay for their order. Otherwise staff record them. */
@@ -20,7 +45,7 @@ const connectionSchema = z.object({
   bank: z.string(),
   account: z.string(),
   holder: z.string(),
-  /** Otherwise ApiPay can't reach `reportTo`, and the server asks every minute. */
+  /** Otherwise the watcher can't reach `reportTo`, and the server asks every minute. */
   reports: z.boolean(),
   problem: z.enum(['', 'key', 'plan', 'account', 'inactive', 'failed']),
   /** When a check last worked. */
@@ -42,8 +67,9 @@ const accountsSchema = z.object({
 })
 export type BankAccounts = z.infer<typeof accountsSchema>
 
-/** What an admin copies from ApiPay. Empty: the ones that are connected. They never come back from the API. */
+/** What an admin copies from a watcher. Empty: the ones that are connected. They never come back from the API. */
 interface Keys {
+  watcher: string
   accessKey: string
   secretKey: string
 }

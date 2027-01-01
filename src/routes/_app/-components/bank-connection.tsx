@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -21,38 +21,50 @@ import {
   findAccounts,
   switchAutomatic,
 } from '../../../features/payments/connection'
-import type { BankAccounts, BankConnection } from '../../../features/payments/connection'
+import type { BankAccounts, BankConnection, Watcher } from '../../../features/payments/connection'
 import { formatDateTime } from '../../../lib/format'
 import { m } from '../../../lib/text'
 import { useZodForm } from '../../../lib/use-zod-form'
 import { errorMessage } from '../../../lib/utils'
 
-const DASHBOARD = 'https://my.apipay.vn'
+const problems: Record<
+  Exclude<BankConnection['problem'], ''>,
+  (values: { watcher: string }) => string
+> = {
+  key: m.payments_key_doesnt_work_anymore,
+  plan: m.payments_plan_ended,
+  account: m.payments_watcher_lost_account,
+  inactive: m.payments_account_is_off_at_watcher,
+  failed: m.payments_watcher_didnt_answer,
+}
 
-const problems: Record<Exclude<BankConnection['problem'], ''>, string> = {
-  key: m.payments_key_doesnt_work_anymore(),
-  plan: m.payments_apipay_plan_ended(),
-  account: m.payments_apipay_lost_account(),
-  inactive: m.payments_account_is_off_at_apipay(),
-  failed: m.payments_apipay_didnt_answer(),
+interface BankConnectionSectionProps extends DetailsProps {
+  watchers: ReadonlyArray<Watcher>
 }
 
 /**
- * Connects ApiPay, so that bank transfers pay for their order by themselves. What it changes is
- * saved right away, unlike the form around it.
+ * Connects a company that watches the bank account, so that transfers pay for their order by
+ * themselves. What it changes is saved right away, unlike the form around it.
  */
-export function BankConnectionSection({ connection, qrAccount }: DetailsProps) {
-  const [open, setOpen] = useState<'connect' | 'disconnect' | null>(null)
+export function BankConnectionSection({
+  connection,
+  watchers,
+  qrAccount,
+}: BankConnectionSectionProps) {
+  const [connecting, setConnecting] = useState<Watcher | null>(null)
+  /** The name of the watcher, which the connection loses before the dialog is gone. */
+  const [disconnecting, setDisconnecting] = useState('')
   const check = useMutation(checkConnection)
   const turn = useMutation(switchAutomatic)
   const disconnect = useMutation(disconnectBank)
   const failed = { onError: (error: Error) => toast.error(errorMessage(error)) }
-  const { available, connected, automatic, problem } = connection
+  const { available, connected, automatic, problem, name: watcher } = connection
+  const current = watchers.find(({ id }) => id === connection.watcher)
 
   return (
     <FormSection
       title={m.payments_confirm_transfers_by_themselves()}
-      description={m.payments_apipay_tells_shop_when_money_arrives()}
+      description={m.payments_what_confirming_does()}
       actions={connected && <Status connection={connection} />}
     >
       {connected && (
@@ -65,8 +77,8 @@ export function BankConnectionSection({ connection, qrAccount }: DetailsProps) {
                 check.mutate(undefined, {
                   ...failed,
                   onSuccess: (now) => {
-                    if (now.problem === '') toast.success(m.payments_connection_works())
-                    else toast.error(problems[now.problem])
+                    if (now.problem === '') toast.success(m.payments_connection_works({ watcher }))
+                    else toast.error(problems[now.problem]({ watcher }))
                   },
                 })
               }
@@ -87,8 +99,12 @@ export function BankConnectionSection({ connection, qrAccount }: DetailsProps) {
             >
               {automatic ? m.payments_turn_it_off() : m.payments_turn_it_on()}
             </Button>
-            <Button onClick={() => setOpen('connect')}>{m.payments_change_account_or_key()}</Button>
-            <Button className="text-danger" onClick={() => setOpen('disconnect')}>
+            {current && (
+              <Button onClick={() => setConnecting(current)}>
+                {m.payments_change_account_or_key()}
+              </Button>
+            )}
+            <Button className="text-danger" onClick={() => setDisconnecting(watcher)}>
               {m.payments_disconnect()}
             </Button>
           </div>
@@ -97,35 +113,46 @@ export function BankConnectionSection({ connection, qrAccount }: DetailsProps) {
       {!connected && !available && (
         <p className="text-sm text-muted-foreground">{m.payments_server_cant_keep_keys()}</p>
       )}
-      {!connected && available && (
-        <>
-          <p className="text-sm text-muted-foreground">{m.payments_what_connecting_needs()}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setOpen('connect')}>{m.payments_connect_apipay()}</Button>
-            <ButtonAnchor variant="ghost" href={DASHBOARD} target="_blank" rel="noreferrer">
-              {m.payments_open_apipay()}
-            </ButtonAnchor>
-          </div>
-        </>
+      {!connected &&
+        available &&
+        watchers.map((one) => (
+          <Fragment key={one.id}>
+            <p className="text-sm text-muted-foreground">{one.whatItNeeds}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => setConnecting(one)}>
+                {m.payments_connect_watcher({ watcher: one.name })}
+              </Button>
+              <ButtonAnchor variant="ghost" href={one.website} target="_blank" rel="noreferrer">
+                {m.payments_open_watcher({ watcher: one.name })}
+              </ButtonAnchor>
+            </div>
+          </Fragment>
+        ))}
+      {connecting && (
+        <ConnectDialog
+          watcher={connecting}
+          connected={connected && problem !== 'key'}
+          onClose={() => setConnecting(null)}
+        />
       )}
-      {open === 'connect' && (
-        <ConnectDialog connected={connected && problem !== 'key'} onClose={() => setOpen(null)} />
-      )}
-      {open === 'disconnect' && (
+      {disconnecting && (
         <ConfirmDialog
-          title={m.payments_disconnect_question()}
-          description={m.payments_shop_forgets_keys()}
+          title={m.payments_disconnect_question({ watcher: disconnecting })}
+          description={m.payments_shop_forgets_keys({ watcher: disconnecting })}
           confirmLabel={m.payments_disconnect()}
           pending={disconnect.isPending}
           error={disconnect.error ? errorMessage(disconnect.error) : undefined}
           onConfirm={() =>
             disconnect.mutate(
               undefined,
-              closeWith(() => setOpen(null), m.payments_disconnected()),
+              closeWith(
+                () => setDisconnecting(''),
+                m.payments_disconnected({ watcher: disconnecting }),
+              ),
             )
           }
           onCancel={() => {
-            setOpen(null)
+            setDisconnecting('')
             disconnect.reset()
           }}
         />
@@ -157,34 +184,45 @@ interface DetailsProps {
 
 function Details({ connection, qrAccount }: DetailsProps) {
   const { problem, test, bank, account, holder, key, checkedAt, reports, reportTo } = connection
+  const watcher = connection.name
   return (
     <>
       {problem !== '' && (
         <p role="alert" className="text-sm text-danger">
-          {problems[problem]}
+          {problems[problem]({ watcher })}
         </p>
       )}
-      {test && <p className="text-sm text-warning">{m.payments_test_key_records_too()}</p>}
+      {test && (
+        <p className="text-sm text-warning">{m.payments_test_key_records_too({ watcher })}</p>
+      )}
       {!test && qrAccount !== account && (
         <p role="alert" className="text-sm text-danger">
-          {m.payments_qr_code_has_another_account({ account })}
+          {m.payments_qr_code_has_another_account({ account, watcher })}
         </p>
       )}
       <dl className="grid gap-2 text-sm">
         <Row label={m.payments_reports_money_to()} value={`${bank} ${account}`} />
         <Row label={m.account_holder()} value={holder} />
-        <Row label={m.payments_apipay_key()} value={key} />
+        <Row label={m.payments_watcher_key({ watcher })} value={key} />
         {checkedAt && (
           <Row label={m.payments_last_check_that_worked()} value={formatDateTime(checkedAt)} />
         )}
         <Row
           label={m.payments_how_money_is_reported()}
-          value={reports ? m.payments_right_away() : m.payments_shop_asks_every_minute()}
+          value={
+            reports
+              ? m.payments_watcher_reports_right_away({ watcher })
+              : m.payments_shop_asks_every_minute({ watcher })
+          }
         />
       </dl>
       <TextField
         label={m.payments_address_for_reports()}
-        hint={reports ? m.payments_shop_gave_it_to_apipay() : m.payments_apipay_cant_reach_it()}
+        hint={
+          reports
+            ? m.payments_shop_gave_it_to_watcher({ watcher })
+            : m.payments_watcher_cant_reach_it({ watcher })
+        }
         readOnly
         value={reportTo}
         onFocus={(event) => event.target.select()}
@@ -200,8 +238,15 @@ const connectSchema = z.object({
   bankBin: z.string(),
 })
 
+interface ConnectDialogProps {
+  watcher: Watcher
+  /** The shop has working keys of this watcher. */
+  connected: boolean
+  onClose: () => void
+}
+
 /** Asks for the keys, then for one of the bank accounts that they open. */
-function ConnectDialog({ connected, onClose }: { connected: boolean; onClose: () => void }) {
+function ConnectDialog({ watcher, connected, onClose }: ConnectDialogProps) {
   const find = useMutation(findAccounts)
   const connect = useMutation(connectBank)
   const [accounts, setAccounts] = useState<BankAccounts | null>(null)
@@ -216,22 +261,20 @@ function ConnectDialog({ connected, onClose }: { connected: boolean; onClose: ()
     values: { accessKey: '', secretKey: '', bankId: '', bankBin: '' },
     serverError: accounts ? connect.error : find.error,
     onSubmit: ({ accessKey, secretKey, bankId, bankBin }) => {
+      const keys = { watcher: watcher.id, accessKey, secretKey }
       if (accounts) {
         connect.mutate(
-          { accessKey, secretKey, bankId, bankBin, bankName: bankName(bankBin) },
-          closeWith(onClose, m.payments_connected()),
+          { ...keys, bankId, bankBin, bankName: bankName(bankBin) },
+          closeWith(onClose, m.payments_connected({ watcher: watcher.name })),
         )
         return
       }
-      find.mutate(
-        { accessKey, secretKey },
-        {
-          onSuccess: (found) => {
-            setAccounts(found)
-            choose(found.items.find(({ active }) => active))
-          },
+      find.mutate(keys, {
+        onSuccess: (found) => {
+          setAccounts(found)
+          choose(found.items.find(({ active }) => active))
         },
-      )
+      })
     },
   })
   const bankId = useWatch({ control, name: 'bankId' })
@@ -242,7 +285,7 @@ function ConnectDialog({ connected, onClose }: { connected: boolean; onClose: ()
 
   return (
     <FormDialog
-      title={m.payments_connect_apipay()}
+      title={m.payments_connect_watcher({ watcher: watcher.name })}
       submitLabel={accounts ? m.payments_connect() : m.continue()}
       needsPerson
       wide
@@ -255,7 +298,7 @@ function ConnectDialog({ connected, onClose }: { connected: boolean; onClose: ()
       {accounts === null ? (
         <>
           <p className="text-sm text-muted-foreground">
-            {m.payments_where_to_find_keys()}
+            {watcher.whereToFindKeys}
             {connected && ` ${m.payments_leave_both_empty()}`}
           </p>
           <TextField
@@ -292,7 +335,7 @@ function ConnectDialog({ connected, onClose }: { connected: boolean; onClose: ()
           />
           {!accounts.items.some(({ active }) => active) && (
             <p role="alert" className="text-sm text-danger">
-              {m.payments_no_account_at_apipay()}
+              {m.payments_no_account_at_watcher({ watcher: watcher.name })}
             </p>
           )}
           {accounts.test ? (

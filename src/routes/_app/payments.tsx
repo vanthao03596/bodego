@@ -17,7 +17,7 @@ import {
   toPaymentForm,
 } from '../../features/payments/api'
 import { bankOptions } from '../../features/payments/banks'
-import { connectionQuery } from '../../features/payments/connection'
+import { connectionQuery, watchersQuery } from '../../features/payments/connection'
 import { useCan } from '../../lib/auth/auth'
 import { allows } from '../../lib/auth/session'
 import { withSeen } from '../../lib/crud/seen'
@@ -31,7 +31,11 @@ export const Route = createFileRoute('/_app/payments')({
     await Promise.all([
       loadQuery(queryClient, paymentSettingsQuery),
       loadQuery(queryClient, gatewaysQuery),
-      allows(auth.getUser(), 'payments.edit') && loadQuery(queryClient, connectionQuery),
+      allows(auth.getUser(), 'payments.edit') &&
+        Promise.all([
+          loadQuery(queryClient, connectionQuery),
+          loadQuery(queryClient, watchersQuery),
+        ]),
     ])
   },
   head: () => ({ meta: [{ title: pageTitle(m.payments()) }] }),
@@ -50,6 +54,7 @@ function PaymentsPage() {
   const gateway = useGateway()
   const canEdit = useCan('payments.edit')
   const { data: connection } = useQuery({ ...connectionQuery, enabled: canEdit })
+  const { data: watchers } = useQuery({ ...watchersQuery, enabled: canEdit })
   const save = useMutation(savePaymentSettings)
   const {
     register,
@@ -160,8 +165,12 @@ function PaymentsPage() {
               />
             </FormSection>
           )}
-          {vietQR && connection && (bankTransfer || connection.connected) && (
-            <BankConnectionSection connection={connection} qrAccount={settings.bankAccount} />
+          {vietQR && connection && watchers && (bankTransfer || connection.connected) && (
+            <BankConnectionSection
+              connection={connection}
+              watchers={watchers}
+              qrAccount={settings.bankAccount}
+            />
           )}
         </fieldset>
         <FormFooter

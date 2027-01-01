@@ -19,6 +19,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/vanthao03596/bodego/api/internal/activity"
+	"github.com/vanthao03596/bodego/api/internal/apipay"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/carrier"
 	"github.com/vanthao03596/bodego/api/internal/catalog"
@@ -139,6 +140,9 @@ func run() (err error) {
 // The companies that can deliver parcels. Each one is a package that says all that the rest needs to know about it.
 var carriers = []carrier.Company{ghn.Company(), ghtk.Company()}
 
+// The companies that can watch the shop's bank account, in the same way.
+var watchers = []payment.Watcher{apipay.Watcher()}
+
 // build connects the features.
 func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handler, *river.Client[pgx.Tx], error) {
 	shop := &store.Store{DB: pool}
@@ -146,7 +150,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	if err != nil {
 		return nil, nil, fmt.Errorf("SECRETS_KEY: %w", err)
 	}
-	payments := payment.New(pool, shop, cfg.BaseURL, secrets, cfg.ApipayURL)
+	payments := payment.New(pool, shop, cfg.BaseURL, secrets, cfg.WatcherURLs, watchers...)
 	if err := payments.Use(cfg.PaymentGateway, stripe.Provider(stripe.Config(cfg.Stripe), cfg.BaseURL), payment.Fake(cfg.BaseURL)); err != nil {
 		return nil, nil, fmt.Errorf("PAYMENT_GATEWAY: %w", err)
 	}
