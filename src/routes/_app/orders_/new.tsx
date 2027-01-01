@@ -400,9 +400,9 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                   })}
                 </ul>
               )}
-              {priced && quote && !quote.inStock && !short && (
+              {priced && quote && !quote.oneLocation && !short && (
                 <p role="status" className="text-sm text-warning">
-                  {m.orders_no_location_has_all()}
+                  {m.orders_several_locations()}
                 </p>
               )}
             </FormSection>

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -100,6 +101,21 @@ type Lookup struct {
 	Phone  string `json:"phone" minLength:"1" maxLength:"30"`
 }
 
+// lookupInput is a request that can be used to try phone numbers.
+type lookupInput[T any] struct {
+	ForwardedFor string `header:"X-Forwarded-For" doc:"Who is asking: the website passes on what its proxy says."`
+	Body         T
+}
+
+// visitor is the address that the nearest proxy saw. The ones before it are only what the visitor says.
+func (in *lookupInput[T]) visitor() string {
+	address, err := netip.ParseAddr(strings.TrimSpace(in.ForwardedFor[strings.LastIndex(in.ForwardedFor, ",")+1:]))
+	if err != nil {
+		return ""
+	}
+	return address.String()
+}
+
 func (s *service) registerOrders(api huma.API) {
 	handle(s, api, http.MethodGet, "/carts/{id}/order", "Get the order a cart became", func(ctx context.Context, in *cartID) (*rest.Output[Order], error) {
 		return rest.Reply(s.orderOf(ctx, in.ID))
@@ -111,14 +127,14 @@ func (s *service) registerOrders(api huma.API) {
 		url, err := s.payOnline(ctx, in.ID)
 		return rest.Reply(page{url}, err)
 	})
-	handle(s, api, http.MethodPost, "/orders/lookup", "Find an order by its number and phone number", func(ctx context.Context, in *rest.Input[Lookup]) (*rest.Output[Order], error) {
-		return rest.Reply(s.lookup(ctx, in.Body))
+	handle(s, api, http.MethodPost, "/orders/lookup", "Find an order by its number and phone number", func(ctx context.Context, in *lookupInput[Lookup]) (*rest.Output[Order], error) {
+		return rest.Reply(s.lookup(ctx, in.visitor(), in.Body))
 	})
 	handle(s, api, http.MethodPost, "/carts/{id}/order/returns", "Ask to return or exchange a part of the order a cart became", func(ctx context.Context, in *cartInput[ReturnRequest]) (*rest.Output[Order], error) {
 		return rest.Reply(s.askReturn(ctx, in.Body, func() (Order, error) { return s.orderOf(ctx, in.ID) }))
 	})
-	handle(s, api, http.MethodPost, "/orders/lookup/returns", "Ask to return or exchange a part of an order found by its number and phone number", func(ctx context.Context, in *rest.Input[lookupReturn]) (*rest.Output[Order], error) {
-		return rest.Reply(s.askReturn(ctx, in.Body.ReturnRequest, func() (Order, error) { return s.lookup(ctx, in.Body.Lookup) }))
+	handle(s, api, http.MethodPost, "/orders/lookup/returns", "Ask to return or exchange a part of an order found by its number and phone number", func(ctx context.Context, in *lookupInput[lookupReturn]) (*rest.Output[Order], error) {
+		return rest.Reply(s.askReturn(ctx, in.Body.ReturnRequest, func() (Order, error) { return s.lookup(ctx, in.visitor(), in.Body.Lookup) }))
 	})
 }
 
@@ -153,7 +169,7 @@ func (s *service) page(ctx context.Context, cart string) (string, error) {
 	return s.WebURL + language.Page(shop, msg.PageOrder().In(language)) + cart, err
 }
 
-func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
+func (s *service) lookup(ctx context.Context, visitor string, in Lookup) (Order, error) {
 	number := "#" + strings.TrimLeft(strings.TrimSpace(in.Number), "#")
 	shop, err := country.OfShop(ctx, s.pool)
 	if err != nil {
@@ -163,7 +179,8 @@ func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
 	if problem != nil {
 		return Order{}, invalid("phone", problem)
 	}
-	if !s.lookups.allow(number, time.Now()) {
+	mine := visitor + " " + number
+	if now := time.Now(); !s.lookups.allow(mine, maxLookups, now) || !s.lookups.allow(number, maxLookupsOfAll, now) {
 		return Order{}, refuse(http.StatusTooManyRequests, msg.TooManyLookups())
 	}
 	order, err := s.order(ctx, `o.number = $1 AND $2 IN (o.phone, o.shipping_address->>'phone')`, number, stored)
@@ -174,7 +191,7 @@ func (s *service) lookup(ctx context.Context, in Lookup) (Order, error) {
 		}
 		return Order{}, err
 	}
-	s.lookups.forget(number)
+	s.lookups.forget(mine)
 	order.Email, order.Transfer, order.PayOnline = "", nil, false
 	order.Address.Name, order.Address.Phone = "", ""
 	order.Address.Lines = address.Address{Ward: order.ShipTo.Ward, City: order.ShipTo.City, State: order.ShipTo.State, Country: order.ShipTo.Country}.Lines()
@@ -255,7 +272,10 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 
 const (
 	lookupWindow = 15 * time.Minute
-	maxLookups   = 10
+	// maxLookups is for one visitor and one order, so that nobody can keep the customer from looking theirs up.
+	maxLookups = 10
+	// maxLookupsOfAll is for one order, against someone with many addresses.
+	maxLookupsOfAll = 200
 )
 
 // limiter stops people from trying phone numbers until one fits an order. It is
@@ -267,8 +287,8 @@ type limiter struct {
 
 func newLimiter() *limiter { return &limiter{tries: map[string][]time.Time{}} }
 
-// allow counts one more try for key and says whether that is still fine.
-func (l *limiter) allow(key string, now time.Time) bool {
+// allow counts one more try for key, unless there were most of them already, and says which it is.
+func (l *limiter) allow(key string, most int, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.tries) > 10_000 { // Rather than growing without end.
@@ -284,7 +304,7 @@ func (l *limiter) allow(key string, now time.Time) bool {
 			recent = append(recent, at)
 		}
 	}
-	if len(recent) >= maxLookups {
+	if len(recent) >= most {
 		return false
 	}
 	l.tries[key] = append(recent, now)

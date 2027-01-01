@@ -1504,7 +1504,7 @@
   "orders_this_draft": "đơn nháp này",
   "orders_uses_this_channels_prices": "Áp dụng giá của kênh này, và chỉ đặt được sản phẩm đang bán trên kênh.",
   "none": "Không có",
-  "orders_no_location_has_all": "Không địa điểm nào có đủ tất cả sản phẩm này. Hãy chuyển kho trước, hoặc tách thành nhiều đơn.",
+  "orders_several_locations": "Không địa điểm nào có đủ tất cả sản phẩm này, nên đơn sẽ giao từ nhiều địa điểm, mỗi nơi một kiện. Muốn giao một kiện thì chuyển kho trước.",
   "orders_existing_customer_optional": "Khách hàng có sẵn (không bắt buộc)",
   "orders_how_they_get_it": "Cách nhận hàng",
   "orders_delivery_to_address": "Giao tận nơi",

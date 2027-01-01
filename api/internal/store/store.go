@@ -132,18 +132,32 @@ const AwaitsPayment = `(o.cancelled_at IS NULL AND o.closed_at IS NULL AND o.fin
 	            AND t.gateway NOT IN ('cod', 'cash', 'manual', 'other'))
 	AND NOT EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id))`
 
-// InStock says whether one location has everything in the cart, or the one where it's collected: the same test as in
-// place_order.
+// InStock says whether everything in the cart can be sent: each product as a whole from one location, or all of them from
+// the one where the order is collected. The same test as in allocate_order.
 func (s *Store) InStock(ctx context.Context, cartID string) (ok bool, err error) {
 	err = s.DB.QueryRow(ctx, `
 		WITH n AS (
-		  SELECT v.inventory_item_id, bool_or(v.oversell) AS oversell, sum(l.quantity) AS qty
+		  SELECT v.inventory_item_id, sum(l.quantity) AS qty
 		  FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id
-		  WHERE l.cart_id = $1 AND i.tracked GROUP BY v.inventory_item_id)
-		SELECT EXISTS (SELECT 1 FROM cart c JOIN location p ON c.pickup_location_id IS NULL OR p.id = c.pickup_location_id
+		  WHERE l.cart_id = $1 AND i.tracked GROUP BY v.inventory_item_id HAVING NOT bool_or(v.oversell))
+		SELECT EXISTS (SELECT 1 FROM location) AND NOT EXISTS (SELECT 1 FROM n WHERE NOT EXISTS (
+		  SELECT 1 FROM stock_level s JOIN cart c ON c.id = $1
+		  WHERE s.inventory_item_id = n.inventory_item_id AND s.available >= n.qty AND s.location_id = coalesce(c.pickup_location_id, s.location_id)))`,
+		cartID).Scan(&ok)
+	return ok, err
+}
+
+// OneLocation says whether one location can send everything in the cart. Otherwise several send a part of it each.
+func (s *Store) OneLocation(ctx context.Context, cartID string) (ok bool, err error) {
+	err = s.DB.QueryRow(ctx, `
+		WITH n AS (
+		  SELECT v.inventory_item_id, sum(l.quantity) AS qty
+		  FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id
+		  WHERE l.cart_id = $1 AND i.tracked GROUP BY v.inventory_item_id HAVING NOT bool_or(v.oversell))
+		SELECT EXISTS (SELECT 1 FROM cart c JOIN location p ON p.id = coalesce(c.pickup_location_id, p.id)
 		  WHERE c.id = $1 AND NOT EXISTS (
 		    SELECT 1 FROM n LEFT JOIN stock_level s ON s.location_id = p.id AND s.inventory_item_id = n.inventory_item_id
-		    WHERE NOT n.oversell AND coalesce(s.available, 0) < n.qty))`, cartID).Scan(&ok)
+		    WHERE coalesce(s.available, 0) < n.qty))`, cartID).Scan(&ok)
 	return ok, err
 }
 

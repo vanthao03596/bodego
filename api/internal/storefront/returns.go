@@ -132,7 +132,7 @@ func (s *service) askReturn(ctx context.Context, in ReturnRequest, find func() (
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return order, err
 	}
-	if !s.lookups.allow("return "+order.Number, time.Now()) {
+	if !s.lookups.allow("return "+order.Number, maxLookups, time.Now()) {
 		return Order{}, refuse(http.StatusTooManyRequests, msg.TooManyReturnRequests())
 	}
 	changed := conflict(msg.ReturnRequestOrderChanged())

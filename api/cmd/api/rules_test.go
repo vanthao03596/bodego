@@ -44,6 +44,33 @@ func TestLimitSetLaterCountsEarlierUses(t *testing.T) {
 	}
 }
 
+// Whoever cancels, the customer can use the code again.
+func TestCancelledOrderGivesItsCodeBack(t *testing.T) {
+	b, p, _ := openShop(t)
+	var d ref
+	b.want(201, "POST", "/v1/discounts", `{"title":"Once","method":"code","kind":"amount_off_order","valueType":"percentage","value":1000,
+		"getsAll":true,"codes":["ONCE"],"usageLimit":1,"oncePerCustomer":true,"startsAt":"2020-01-01T00:00:00Z"}`).decode(t, &d)
+	order := draft(p.Variants[0].ID, 1, 1, `"ONCE"`)
+	used := func(want int64) {
+		t.Helper()
+		var got struct{ UsedCount int64 }
+		if b.want(200, "GET", fmt.Sprintf("/v1/discounts/%d", d.ID), "").decode(t, &got); got.UsedCount != want {
+			t.Errorf("used %d times, want %d", got.UsedCount, want)
+		}
+	}
+	for range 2 {
+		o := place(t, b, order)
+		if o.Total != 129_000 {
+			t.Fatalf("without the code: %+v", o)
+		}
+		used(1)
+		cancel := fmt.Sprintf("/v1/orders/%d/cancel", o.ID)
+		b.want(200, "POST", cancel, `{"reason":"customer","restock":true}`)
+		b.do("POST", cancel, `{"reason":"customer","restock":true}`) // Once more changes nothing.
+		used(0)
+	}
+}
+
 func TestAddedItemFollowsThePriceRules(t *testing.T) {
 	b, p, _ := openShop(t)
 	variant := p.Variants[0].ID
@@ -192,7 +219,7 @@ func TestSoldBeforeItWasEverInStock(t *testing.T) {
 	path := "/v1/draft-orders/" + uuid.New().String()
 	var q quoteBody
 	b.want(200, "PUT", path, draft(variant, 2, 1, "")).decode(t, &q)
-	if !q.InStock {
+	if !q.OneLocation {
 		t.Error("the draft says it can't be ordered")
 	}
 	var o orderDetail
@@ -209,7 +236,7 @@ func TestSoldBeforeItWasEverInStock(t *testing.T) {
 
 	// What isn't sold without stock still needs it.
 	b.want(200, "PUT", "/v1/draft-orders/"+uuid.New().String(), draft(p.Variants[1].ID, 1, 1, "")).decode(t, &q)
-	if q.InStock {
+	if q.OneLocation {
 		t.Error("a product that was never in stock can be ordered")
 	}
 }

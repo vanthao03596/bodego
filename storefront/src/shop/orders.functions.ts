@@ -47,7 +47,9 @@ const lookupSchema = z.object({
 export const findOrder = createServerFn({ method: 'POST' })
   .validator(lookupSchema)
   .handler(({ data }) =>
-    attempt(() => api('/orders/lookup', orderSchema, { method: 'POST', body: data })),
+    attempt(() =>
+      api('/orders/lookup', orderSchema, { method: 'POST', body: data, visitor: true }),
+    ),
   )
 
 /** Asks to return or exchange something of the order that a cart became. */
@@ -67,6 +69,7 @@ export const askReturnOfFound = createServerFn({ method: 'POST' })
       api('/orders/lookup/returns', orderSchema, {
         method: 'POST',
         body: { ...lookup, ...request },
+        visitor: true,
       }),
     ),
   )

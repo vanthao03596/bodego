@@ -55,7 +55,7 @@ type Quote struct {
 	Codes           []QuoteCode     `json:"codes" nullable:"false"`
 	ShippingOptions []QuoteShipping `json:"shippingOptions" nullable:"false"`
 	NeedsShipping   bool            `json:"needsShipping" doc:"True until a shipping method that still exists is chosen."`
-	InStock         bool            `json:"inStock" doc:"Whether one location has everything, which it takes to place the order."`
+	OneLocation     bool            `json:"oneLocation" doc:"Whether one location can send everything. Otherwise several send a part of it each, if each product is somewhere."`
 }
 
 // QuoteLine is the price of one line.
@@ -219,6 +219,6 @@ func (h handlers) quote(ctx context.Context, cart string, res *pricing.Result, u
 		out.ShippingOptions = append(out.ShippingOptions, QuoteShipping{MethodID: o.MethodID, Name: o.Name, Price: o.Price})
 	}
 	var err error
-	out.InStock, err = h.shop.InStock(ctx, cart)
+	out.OneLocation, err = h.shop.OneLocation(ctx, cart)
 	return out, err
 }

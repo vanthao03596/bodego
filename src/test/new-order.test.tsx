@@ -166,14 +166,14 @@ describe('a new order', () => {
   it('says which product runs short', async () => {
     const { user } = await newOrder(api, ({ lines }) => ({
       ...quote,
-      inStock: lines[0].quantity <= 9,
+      oneLocation: lines[0].quantity <= 9,
     }))
     await screen.findByText(/, còn 9$/)
     const quantity = screen.getByLabelText('Số lượng Shirt, M')
     await user.type(quantity, '0')
     const warning = await screen.findByText('Không đủ hàng: chỉ còn 9 tại một địa điểm.')
     expect(quantity.getAttribute('aria-describedby')).toBe(warning.id)
-    expect(screen.queryByText(/Không địa điểm nào có đủ/)).toBeNull()
+    expect(screen.queryByText(/nhiều địa điểm/)).toBeNull()
   })
 
   it('says at once why the API refuses it', async () => {
@@ -186,9 +186,9 @@ describe('a new order', () => {
     expect(await screen.findByText('Tổng tiền quá lớn.')).toBeTruthy()
   })
 
-  it('says when no location has all the products', async () => {
-    await newOrder(api, () => ({ ...quote, inStock: false }))
-    expect(await screen.findByText(/Không địa điểm nào có đủ tất cả sản phẩm này/)).toBeTruthy()
+  it('says when it ships from several locations', async () => {
+    await newOrder(api, () => ({ ...quote, oneLocation: false }))
+    expect(await screen.findByText(/sẽ giao từ nhiều địa điểm/)).toBeTruthy()
   })
 
   it('starts with the cheapest delivery and follows the products until staff choose', async () => {

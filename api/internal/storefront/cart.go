@@ -48,7 +48,7 @@ type Cart struct {
 	TaxIncluded   bool          `json:"taxIncluded" doc:"Whether the tax is part of the prices, and not added to them."`
 	Total         int64         `json:"total"`
 	FreeFrom      *int64        `json:"freeFrom" doc:"The chosen way to deliver is free for this much, after discounts on the goods. Null if it never is."`
-	InStock       bool          `json:"inStock" doc:"False when no single location has everything."`
+	InStock       bool          `json:"inStock" doc:"False when no location has enough of one of the products."`
 	Notice        string        `json:"notice" doc:"What the shop changed in the cart, if anything."`
 	Problems      []CartProblem `json:"problems" nullable:"false" doc:"What can't be right in details that were just saved. Those parts aren't in the cart."`
 }

@@ -2067,7 +2067,7 @@
   "orders_this_draft": "this draft",
   "orders_uses_this_channels_prices": "Uses this channel's prices, and only products for sale there can be ordered.",
   "none": "None",
-  "orders_no_location_has_all": "No location has all of these products. Transfer stock first, or make several orders.",
+  "orders_several_locations": "No location has all of these products, so each one that has some sends a parcel. To send a single parcel, transfer stock first.",
   "orders_existing_customer_optional": "Existing customer (optional)",
   "orders_how_they_get_it": "How they get it",
   "orders_delivery_to_address": "Delivery",
