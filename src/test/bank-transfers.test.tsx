@@ -4,11 +4,14 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { BankTransfer } from '../features/bank-transfers/model'
 import type { BankConnection } from '../features/payments/connection'
-import { button, choose, fakeApi, noConnection, openApp, page, problem, staff } from './app'
+import { apipay, button, choose, fakeApi, noConnection, openApp, page, problem, staff } from './app'
 
 let api: ReturnType<typeof fakeApi>
 const on: BankConnection = {
   ...noConnection,
+  watcher: 'apipay',
+  name: 'ApiPay',
+  reportTo: 'https://admin.example/payments/apipay',
   connected: true,
   automatic: true,
   key: '…1a2b',
@@ -38,7 +41,7 @@ beforeEach(() => {
   api.on['GET /v1/bank-connection'] = () => connection
 })
 
-describe('Connecting ApiPay', () => {
+describe('Connecting a company that watches the bank account', () => {
   it('asks for the keys, then for the bank account', async () => {
     const user = userEvent.setup()
     api.on['POST /v1/bank-connection/accounts'] = (body) =>
@@ -85,7 +88,14 @@ describe('Connecting ApiPay', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Kết nối' }))
     await screen.findByText('Đã kết nối ApiPay.')
     expect(api.sent('PUT')).toEqual([
-      { accessKey: 'shop', secretKey: 'secret', bankId: 'c', bankBin: '970448', bankName: 'OCB' },
+      {
+        watcher: 'apipay',
+        accessKey: 'shop',
+        secretKey: 'secret',
+        bankId: 'c',
+        bankBin: '970448',
+        bankName: 'OCB',
+      },
     ])
     // The account in the form above follows.
     expect(screen.getByLabelText<HTMLInputElement>('Số tài khoản').value).toBe('555')
@@ -122,6 +132,38 @@ describe('Connecting ApiPay', () => {
     await button('Kết nối ApiPay')
   })
 
+  it('offers every one that the server knows, by its own words', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/bank-connection/watchers'] = () => ({
+      items: [
+        apipay,
+        {
+          id: 'ledger',
+          name: 'Ledger',
+          website: 'https://ledger.test',
+          whatItNeeds: 'Bạn cần một quyển sổ.',
+          whereToFindKeys: 'Khóa nằm ở trang bìa.',
+        },
+      ],
+    })
+    api.on['POST /v1/bank-connection/accounts'] = () => ({ test: false, items: [] })
+    await openApp('/payments')
+    await button('Kết nối ApiPay')
+    screen.getByText('Bạn cần một quyển sổ.')
+    expect(screen.getByRole('link', { name: 'Mở trang Ledger' })).toHaveProperty(
+      'href',
+      'https://ledger.test/',
+    )
+    await user.click(await button('Kết nối Ledger'))
+    const dialog = await screen.findByRole('dialog', { name: 'Kết nối Ledger' })
+    within(dialog).getByText('Khóa nằm ở trang bìa.')
+    await user.type(within(dialog).getByLabelText('Access Key'), 'a')
+    await user.type(within(dialog).getByLabelText('Secret Key'), 'b')
+    await user.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
+    await within(dialog).findByText(/Liên kết ngân hàng trên trang Ledger/)
+    expect(api.sent('POST')).toEqual([{ watcher: 'ledger', accessKey: 'a', secretKey: 'b' }])
+  })
+
   it('needs a server that can keep keys', async () => {
     connection = { ...noConnection, available: false }
     await openApp('/payments')
@@ -134,7 +176,7 @@ describe('Connecting ApiPay', () => {
     await openApp('/payments')
     await screen.findByRole('checkbox', { name: 'Chuyển khoản ngân hàng' })
     expect(screen.queryByText('Tự xác nhận chuyển khoản')).toBeNull()
-    expect(api.requests.map(({ path }) => path)).not.toContain('/v1/bank-connection')
+    expect(api.requests.map(({ path }) => path).join()).not.toContain('/v1/bank-connection')
   })
 })
 

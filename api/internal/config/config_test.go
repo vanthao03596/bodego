@@ -111,6 +111,8 @@ func TestPaymentSettings(t *testing.T) {
 		"a carrier to try it with":    {map[string]string{"CARRIER_API_URLS": `{"ghn": "http://localhost:12113"}`}, ""},
 		"a carrier without a name":    {map[string]string{"CARRIER_API_URLS": "http://localhost:12113"}, "CARRIER_API_URLS"},
 		"a carrier without http":      {map[string]string{"CARRIER_API_URLS": `{"ghn": "localhost"}`}, "CARRIER_API_URLS"},
+		"a watcher to try it with":    {map[string]string{"WATCHER_API_URLS": `{"apipay": "http://localhost:12112"}`}, ""},
+		"a watcher without http":      {map[string]string{"WATCHER_API_URLS": `{"apipay": "localhost"}`}, "WATCHER_API_URLS"},
 		"live with all that's needed": {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web, "STRIPE_SECRET_KEY": "sk_live_1", "STRIPE_WEBHOOK_SECRET": "whsec_1"}, ""},
 	} {
 		kv := valid()

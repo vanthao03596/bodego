@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -34,12 +35,12 @@ func orderNumbers(content string) []string {
 
 // record saves money that arrived, once however often it's reported. If it names one order it pays for that, and
 // otherwise staff find out what it's for. Only a shop that sells in đồng has any use for it.
-func (s *Service) record(ctx context.Context, m money) error {
+func (s *Service) record(ctx context.Context, m Money) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var id int64
 		err := tx.QueryRow(ctx, `INSERT INTO bank_transfer (reference, bank_reference, amount, content, sent_at)
 			SELECT $1, $2, $3, $4, $5 FROM regional_setting WHERE currency = 'VND' ON CONFLICT (reference) DO NOTHING RETURNING id`,
-			m.Reference, m.BankReference, m.Amount, m.Content, m.SentAt).Scan(&id)
+			m.Reference, plain(m.BankReference), m.Amount, plain(m.Content), m.SentAt).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -54,8 +55,11 @@ func (s *Service) record(ctx context.Context, m money) error {
 	})
 }
 
+// plain is without the zero bytes that Postgres refuses.
+func plain(text string) string { return strings.ReplaceAll(text, "\x00", "") }
+
 // recordNew records the transfers that the shop doesn't know yet.
-func (s *Service) recordNew(ctx context.Context, all []money) error {
+func (s *Service) recordNew(ctx context.Context, all []Money) error {
 	references := make([]string, len(all))
 	for i, m := range all {
 		references[i] = m.Reference
@@ -74,34 +78,44 @@ func (s *Service) recordNew(ctx context.Context, all []money) error {
 	return errors.Join(errs...)
 }
 
-func (s *Service) report(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
-	if err != nil {
-		http.Error(w, "too long", http.StatusBadRequest)
-		return
-	}
-	c, err := s.connected(r.Context())
-	if err == nil && c == nil {
-		http.NotFound(w, r)
-		return
-	}
-	if err == nil {
-		var keys apipayKeys
-		if keys, err = s.unlock(c); err == nil {
-			if !keys.signed(body, r.Header.Get("ApiPay-Signature")) {
-				http.Error(w, "wrong signature", http.StatusBadRequest)
-				return
-			}
-			var m *money
-			if m, err = keys.received(body, c.BankID); err == nil && m != nil && c.Since != nil {
-				err = s.record(r.Context(), *m)
-			}
+// report takes what a watcher says about money that arrived.
+func (s *Service) report(from Watcher) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		if err != nil {
+			http.Error(w, "too long", http.StatusBadRequest)
+			return
+		}
+		c, _, err := s.connected(r.Context())
+		if err == nil && (c == nil || c.Watcher != from.ID) {
+			http.NotFound(w, r)
+			return
+		}
+		if err == nil {
+			err = s.take(r.Context(), from, c, r.Header, body)
+		}
+		if errors.Is(err, ErrNotSigned) {
+			http.Error(w, "wrong signature", http.StatusBadRequest)
+			return
+		}
+		if err != nil { // The watcher sends it again, and CatchUp finds it later.
+			slog.ErrorContext(r.Context(), "report of a watcher", "watcher", from.ID, "err", err)
+			http.Error(w, "try again", http.StatusInternalServerError)
 		}
 	}
-	if err != nil { // ApiPay sends it again, and CatchUp finds it later.
-		slog.ErrorContext(r.Context(), "report from ApiPay", "err", err)
-		http.Error(w, "try again", http.StatusInternalServerError)
+}
+
+// take records the money that a report is about.
+func (s *Service) take(ctx context.Context, from Watcher, c *connected, header http.Header, body []byte) error {
+	keys, err := s.unlock(c)
+	if err != nil {
+		return err
 	}
+	m, err := s.watch(from, keys).Reported(header, body, c.BankID)
+	if err != nil || m == nil || c.Since == nil {
+		return err
+	}
+	return s.record(ctx, *m)
 }
 
 // ReceivedTransfer is money that arrived on the shop's account.
@@ -126,7 +140,9 @@ func readTransfer(ctx context.Context, db rest.DB, id int64) (ReceivedTransfer, 
 }
 
 func (s *Service) registerTransfers(mux *http.ServeMux, api huma.API) {
-	mux.HandleFunc("POST /payments/apipay", s.report)
+	for _, w := range s.watchers {
+		mux.HandleFunc("POST "+w.reportPath(), s.report(w))
+	}
 
 	type listInput struct {
 		rest.ListQuery

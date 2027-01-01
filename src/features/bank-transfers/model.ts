@@ -13,7 +13,7 @@ export const transferStateLabels: Record<TransferState, string> = {
 export const bankTransferSortKeys = ['sentAt', 'amount'] as const
 export type BankTransferSortKey = (typeof bankTransferSortKeys)[number]
 
-/** Money that arrived on the shop's bank account, as ApiPay reported it. */
+/** Money that arrived on the shop's bank account, as a watcher reported it. */
 export const bankTransferSchema = z.object({
   id: z.number().int(),
   sentAt: z.string(),
