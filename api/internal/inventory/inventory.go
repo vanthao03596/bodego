@@ -172,7 +172,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 				s.available, s.committed, s.on_hand, s.incoming, s.sold
 				FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id
 				` + Stock + `
-				WHERE i.tracked AND p.status <> 'archived' AND ` + rest.FoundIn(`concat_ws(' ', p.search, v.search, i.search)`) + `
+				WHERE i.tracked AND p.status <> 'archived' AND ` + rest.FoundByWord(`concat_ws(' ', p.search, v.search, i.search)`) + `
 				AND (NOT @low OR ` + Low + `) AND (NOT @idle OR s.idle)`,
 			Args:      pgx.NamedArgs{"location": in.LocationID, "low": in.Low, "idle": in.Idle},
 			Sorts:     map[string]string{"": rest.ByText("product_title"), "product": rest.ByText("product_title"), "sku": "sku", "available": "available", "onHand": "on_hand"},

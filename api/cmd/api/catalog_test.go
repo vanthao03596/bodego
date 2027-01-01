@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -207,13 +208,16 @@ func TestChannels(t *testing.T) {
 }
 
 // Staff find a product by its name now, its variant and its SKU, or a part across them, with or without accents.
+// They find it by its words too, in any order, but not by letters inside other words: the "m" of Đầm isn't a size.
 func TestFindProducts(t *testing.T) {
 	b, p, _ := openShop(t)
 	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"title":"Đầm Hè"}`)
 	for q, want := range map[string]int{
-		"đầm hè": 2, "DAM HE": 2, "a\u0302\u0300m h": 2, "am he l": 1, "he l tee-l": 1, "tee-m": 1, "áo": 0, "dam  he": 0, "%": 0,
+		"đầm hè": 2, "DAM HE": 2, "a\u0302\u0300m h": 2, "am he l": 1, "he l tee-l": 1, "tee-m": 1, "áo": 0, "%": 0,
+		"dam  he": 2, "hè đầm": 2, "Đầm Hè, L": 1, "m đầm": 1, "đầm hè đầm": 2, "l (tee) hè": 1, "đầ h": 2,
+		"đầm áo": 0, "am l": 0, "đầm m l": 0, "% ,": 0, "  ": 0,
 	} {
-		for _, path := range []string{"/v1/variants?", "/v1/inventory?", "/v1/purchase-items?"} {
+		for _, path := range []string{"/v1/variants?", "/v1/inventory?", "/v1/purchase-items?", "/v1/reports/stock-health?group=all&"} {
 			var list struct{ Total int }
 			b.want(200, "GET", path+"q="+url.QueryEscape(q), "").decode(t, &list)
 			if list.Total != want {
@@ -225,6 +229,59 @@ func TestFindProducts(t *testing.T) {
 		if n := len(slices.DeleteFunc(targets, func(x struct{ Type string }) bool { return x.Type != "variant" })); n != want {
 			t.Errorf("discounts find %d for %q, want %d", n, q, want)
 		}
+		var products struct{ Total int }
+		b.want(200, "GET", "/v1/products?q="+url.QueryEscape(q), "").decode(t, &products)
+		if products.Total != min(want, 1) {
+			t.Errorf("%d products for %q, want %d", products.Total, q, min(want, 1))
+		}
+	}
+}
+
+// What fits best comes first: the words in one piece, then the words, then longer ones. Someone who sorts a list gets that sort.
+func TestFindBestFirst(t *testing.T) {
+	b := newTestApp(t).login(t, "alice")
+	for i, title := range []string{"Áo cotton thun", "Áo len", "Váy áo thun", "Áo thun", "Mũ denim", "Tất đen"} {
+		b.want(201, "POST", "/v1/products", strings.NewReplacer(`"Tee"`, fmt.Sprintf("%q", title), `"tee"`, fmt.Sprintf(`"t%d"`, i), `TEE-`, fmt.Sprintf("T%d-", i)).Replace(product))
+	}
+	first, byName := []string{"Áo thun", "Váy áo thun", "Áo cotton thun"}, []string{"Áo cotton thun", "Áo thun", "Váy áo thun"}
+	black := []string{"Tất đen", "Mũ denim"}
+	for path, want := range map[string][]string{
+		"products?q=ao+thun": first, "products?q=ao+thun&sort=title": byName, "products?q=thun+ao": byName,
+		"variants?q=ao+thun": first, "purchase-items?q=ao+thun": first, "inventory?q=ao+thun&sort=product": byName,
+		"products?q=den": black, "variants?q=den": black, "purchase-items?q=%C4%91en": black,
+	} {
+		for page := 1; page <= len(want); page++ { // The order is the same from one page to the next.
+			var list struct {
+				Total int
+				Items []struct{ Title, ProductTitle string }
+			}
+			size := 1
+			if !strings.HasPrefix(path, "products") {
+				size = 2 // M and L.
+			}
+			b.want(200, "GET", fmt.Sprintf("/v1/%s&pageSize=%d&page=%d", path, size, page), "").decode(t, &list)
+			if list.Total != len(want)*size || len(list.Items) != size {
+				t.Fatalf("%s, page %d: %+v", path, page, list)
+			}
+			for _, item := range list.Items {
+				if got := cmp.Or(item.ProductTitle, item.Title); got != want[page-1] {
+					t.Errorf("%s, page %d: %s, want %s", path, page, got, want[page-1])
+				}
+			}
+		}
+	}
+	var targets []struct{ Type, Label string }
+	b.want(200, "GET", "/v1/discount-targets?q=ao+thun", "").decode(t, &targets)
+	var products, variants []string
+	for _, target := range targets {
+		if target.Type == "product" {
+			products = append(products, target.Label)
+		} else if name, _, _ := strings.Cut(target.Label, " / "); !slices.Contains(variants, name) {
+			variants = append(variants, name)
+		}
+	}
+	if !slices.Equal(products, first) || !slices.Equal(variants, first) {
+		t.Errorf("discounts: %q and %q", products, variants)
 	}
 }
 
