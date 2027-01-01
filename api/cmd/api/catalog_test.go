@@ -206,6 +206,28 @@ func TestChannels(t *testing.T) {
 	b.want(204, "DELETE", fmt.Sprintf("/v1/channels/%d", market.ID), "")
 }
 
+// Staff find a product by its name now, its variant and its SKU, or a part across them, with or without accents.
+func TestFindProducts(t *testing.T) {
+	b, p, _ := openShop(t)
+	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), `{"title":"Đầm Hè"}`)
+	for q, want := range map[string]int{
+		"đầm hè": 2, "DAM HE": 2, "a\u0302\u0300m h": 2, "am he l": 1, "he l tee-l": 1, "tee-m": 1, "áo": 0, "dam  he": 0, "%": 0,
+	} {
+		for _, path := range []string{"/v1/variants?", "/v1/inventory?", "/v1/purchase-items?"} {
+			var list struct{ Total int }
+			b.want(200, "GET", path+"q="+url.QueryEscape(q), "").decode(t, &list)
+			if list.Total != want {
+				t.Errorf("%s finds %d for %q, want %d", path, list.Total, q, want)
+			}
+		}
+		var targets []struct{ Type string }
+		b.want(200, "GET", "/v1/discount-targets?q="+url.QueryEscape(q), "").decode(t, &targets)
+		if n := len(slices.DeleteFunc(targets, func(x struct{ Type string }) bool { return x.Type != "variant" })); n != want {
+			t.Errorf("discounts find %d for %q, want %d", n, q, want)
+		}
+	}
+}
+
 func TestPriceListChangesWhatAGroupPays(t *testing.T) {
 	b, p, _ := openShop(t)
 	var group, buyer ref

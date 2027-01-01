@@ -180,9 +180,8 @@ func Register(api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) {
 				 LEFT JOIN stock_level s ON s.inventory_item_id = i.id WHERE v.product_id = p.id) AS available,
 				(SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1) AS image_id
 				FROM product p
-				WHERE (@q = '' OR strpos(search_text(p.title || ' ' || p.handle), search_text(@q)) > 0 OR EXISTS (
-					SELECT 1 FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id
-					WHERE v.product_id = p.id AND strpos(search_text(i.sku), search_text(@q)) > 0))
+				WHERE (` + rest.FoundIn(`p.search || ' ' || p.handle`) + ` OR p.id IN (
+					SELECT v.product_id FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE ` + rest.FoundIn(`i.search`) + `))
 				AND (cardinality(@status::text[]) = 0 OR p.status = ANY (@status))
 				AND (@channel = 0 OR EXISTS (SELECT 1 FROM product_publication x WHERE x.product_id = p.id AND x.channel_id = @channel))
 				AND (@category = 0 OR p.category_id = @category)`,
@@ -217,9 +216,10 @@ func Register(api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) {
 				WHERE CASE WHEN cardinality(@products::bigint[]) > 0 THEN p.id = ANY (@products) ELSE p.status = 'active'
 				-- on_channel, for all products at once.
 				AND (@channel::bigint = 0 OR p.id IN (SELECT product_id FROM product_publication WHERE channel_id = @channel AND publish_at <= now())) END
-				AND ` + rest.Found(`concat_ws(' ', p.title, v.title, i.sku)`),
-			Args:  pgx.NamedArgs{"channel": in.ChannelID, "products": append([]int64{}, in.ProductIDs...)},
-			Sorts: map[string]string{"": rest.ByText("product_title")},
+				AND ` + rest.FoundIn(`concat_ws(' ', p.search, v.search, i.search)`),
+			Args:      pgx.NamedArgs{"channel": in.ChannelID, "products": append([]int64{}, in.ProductIDs...)},
+			Sorts:     map[string]string{"": rest.ByText("product_title")},
+			PageFirst: true,
 		}))
 	}, auth.Needs(auth.ProductsView))
 
