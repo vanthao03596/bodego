@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/vanthao03596/bodego/api/internal/config"
 	"github.com/vanthao03596/bodego/api/internal/media"
 	"github.com/vanthao03596/bodego/api/internal/media/s3test"
@@ -553,6 +554,53 @@ func TestDeletedWhileItsSmallCopyIsMade(t *testing.T) {
 	close(letIn)
 	<-stored
 	until(t, "deleting the copy that came later", func() bool { return len(bucket.Files()) == 0 })
+}
+
+// Both jobs run when the API starts. An image whose small copies are made while it's being moved doesn't wait for the
+// next round, ten minutes later.
+func TestMovedWhileItsSmallCopiesAreMade(t *testing.T) {
+	bucket := s3test.New(t)
+	first := newTestApp(t)
+	first.login(t, "alice").addImage("A", 0, photo(t, 500, 300, 1))
+	var once sync.Once
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut {
+			once.Do(func() {
+				files, err := media.Open(first.pool, media.Config{Store: "database"})
+				if err == nil {
+					err = media.NewPreviewsWorker(files).Work(t.Context(), &river.Job[media.PreviewsArgs]{})
+				}
+				if err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		bucket.ServeHTTP(w, r)
+	}))
+	t.Cleanup(slow.Close)
+	files, err := media.Open(first.pool, media.Config{Store: "s3", S3: media.S3{Endpoint: slow.URL, Region: "us-east-1", Bucket: s3test.Bucket, AccessKeyID: s3test.KeyID, SecretAccessKey: s3test.Secret}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	workers := river.NewWorkers()
+	river.AddWorker(workers, media.NewMoveWorker(files))
+	river.AddWorker(workers, media.NewDeleteFilesWorker(files))
+	jobs, err := river.NewClient(riverpgxv5.New(first.pool), &river.Config{Workers: workers, Queues: map[string]river.QueueConfig{media.FilesQueue: {MaxWorkers: 1}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := jobs.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := jobs.Insert(t.Context(), media.MoveArgs{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	until(t, "moving the image with its copies", func() bool {
+		return get[bool](t, first, `SELECT store = 's3' AND widths = '{160,480}' FROM image`) && len(bucket.Files()) == 3
+	})
+	if err := jobs.Stop(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestPlaceForImagesIsDown(t *testing.T) {

@@ -157,6 +157,7 @@ func (w *MoveWorker) move(ctx context.Context, one movable) (done bool, err erro
 		}
 		files[0].Data = nil
 	}
+	again := false
 	err = pgx.BeginFunc(ctx, f.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE image SET store = $3, data = $4 WHERE id = $1 AND store = $2 AND widths IS NOT DISTINCT FROM $5`,
 			one.ID, one.Store, f.store, files[0].Data, one.Widths)
@@ -170,13 +171,19 @@ func (w *MoveWorker) move(ctx context.Context, one movable) (done bool, err erro
 			_, err := tx.Exec(ctx, `DELETE FROM image_copy WHERE image_id = $1`, one.ID)
 			return err
 		}
-		// If its copies were made meanwhile, it's for the next round. If it was deleted, the files here go too.
-		var there bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM image WHERE id = $1)`, one.ID).Scan(&there); err != nil || there {
+		// If it was deleted meanwhile, the files here go too. If its copies were made, they have to come along.
+		var store string
+		if err := tx.QueryRow(ctx, `SELECT store, widths FROM image WHERE id = $1`, one.ID).Scan(&store, &one.Widths); errors.Is(err, pgx.ErrNoRows) {
+			return deleteFiles(ctx, tx, river.ClientFromContext[pgx.Tx](ctx), f.store, one.ID)
+		} else if err != nil {
 			return err
 		}
-		return deleteFiles(ctx, tx, river.ClientFromContext[pgx.Tx](ctx), f.store, one.ID)
+		again = store == one.Store
+		return nil
 	})
+	if err == nil && again { // At once: the next round is in ten minutes. Both jobs run when the API starts, so this is common then.
+		return w.move(ctx, one)
+	}
 	return done && err == nil, err
 }
 

@@ -215,6 +215,7 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 		// The search: the texts and email addresses, and the phone numbers.
 		texts          string
 		emails, phones []string
+		byWord         bool
 	}{
 		{
 			path: "orders",
@@ -271,12 +272,13 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 				{"low", inventory.Low, []string{"true"}},
 				{"idle", `s.idle`, []string{"true"}},
 			},
-			texts: `concat_ws(' ', p.title, v.title, i.sku)`,
+			texts: `concat_ws(' ', p.title, v.title, i.sku)`, byWord: true,
 		},
 	}
 	searches := []string{"nguyen", "Trần", "an", "ao", "ÁO", "#1", "1", "zzzz", " ", "%", "'", "090", "example.com"}
 	contacts := get[[]string](t, app, `SELECT array_agg(x) FROM (SELECT unnest(ARRAY[replace(phone, '+84', '0'), upper(email)]) AS x FROM customer ORDER BY id LIMIT 4) c WHERE x IS NOT NULL`)
 	searches = append(searches, contacts...)
+	products := []string{"áo", "Áo thun", "den ao", "M, Áo", "ao (trang) s", "quan 30", "zzzz ao", "o", "ao %"}
 
 	// unmask puts the real contact back where someone who may not see it got a masked one.
 	unmask := func(shown *string, contact string) {
@@ -325,6 +327,9 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 				}
 				if random.IntN(3) == 0 {
 					q := pick(searches)
+					if list.byWord {
+						q = pick(products)
+					}
 					params.Set("q", q)
 					args["q"], args["phone"] = q, phone.Find(q, "VN").Part
 					if strings.HasPrefix(q, "0") && len(q) == 10 {
@@ -334,6 +339,11 @@ func checkRandomLists(t *testing.T, app *testApp, admin *browser) {
 						args["full_email"] = strings.ToLower(q)
 					}
 					found := `strpos(search_text(` + list.texts + `), search_text(@q)) > 0`
+					if list.byWord {
+						// The same in another way: a text and its words, each between spaces.
+						found += ` OR (SELECT bool_and(strpos(' ' || regexp_replace(search_text(` + list.texts + `), '[^a-z0-9]', ' ', 'g'), ' ' || w) > 0)
+							FROM regexp_split_to_table(search_text(@q), '[^a-z0-9]+') w WHERE w <> '')`
+					}
 					if list.emails != nil {
 						found += ` OR ` + customer.ContactMatches(list.emails, list.phones)
 					}

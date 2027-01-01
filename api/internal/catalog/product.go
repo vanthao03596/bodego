@@ -32,6 +32,7 @@ type ProductRow struct {
 	MaxPrice     *int64     `json:"maxPrice"`
 	Available    *int64     `json:"available" doc:"Units that can be sold, over all locations. Null when no variant tracks stock."`
 	ImageID      *uuid.UUID `json:"imageId" doc:"The first image, at /images/{id}."`
+	Fit          int        `json:"-"` // For rest.List.BestFirst.
 }
 
 // Product is a product with everything the edit page needs.
@@ -178,15 +179,17 @@ func Register(api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) {
 				(SELECT max(price) FROM product_variant v WHERE v.product_id = p.id) AS max_price,
 				(SELECT sum(coalesce(s.available, 0))::bigint FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id AND i.tracked
 				 LEFT JOIN stock_level s ON s.inventory_item_id = i.id WHERE v.product_id = p.id) AS available,
-				(SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1) AS image_id
+				(SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1) AS image_id,
+				` + rest.Fit(`p.search`) + ` AS fit
 				FROM product p
-				WHERE (` + rest.FoundIn(`p.search || ' ' || p.handle`) + ` OR p.id IN (
-					SELECT v.product_id FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE ` + rest.FoundIn(`i.search`) + `))
+				WHERE (@q = '' OR EXISTS (SELECT 1 FROM product x LEFT JOIN product_variant v ON v.product_id = x.id LEFT JOIN inventory_item i ON i.id = v.inventory_item_id
+					WHERE x.id = p.id AND ` + rest.FoundByWord(`concat_ws(' ', x.handle, x.search, v.search, i.search)`) + `))
 				AND (cardinality(@status::text[]) = 0 OR p.status = ANY (@status))
 				AND (@channel = 0 OR EXISTS (SELECT 1 FROM product_publication x WHERE x.product_id = p.id AND x.channel_id = @channel))
 				AND (@category = 0 OR p.category_id = @category)`,
-			Args:  pgx.NamedArgs{"status": append([]string{}, in.Status...), "channel": in.ChannelID, "category": in.CategoryID},
-			Sorts: map[string]string{"": rest.ByText("title"), "title": rest.ByText("title"), "price": "min_price", "available": "available", "id": "id"},
+			Args:      pgx.NamedArgs{"status": append([]string{}, in.Status...), "channel": in.ChannelID, "category": in.CategoryID},
+			Sorts:     map[string]string{"": rest.ByText("title"), "title": rest.ByText("title"), "price": "min_price", "available": "available", "id": "id"},
+			PageFirst: true, BestFirst: true,
 		}))
 	}, auth.Needs(auth.ProductsView))
 
@@ -200,7 +203,9 @@ func Register(api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) {
 		Available    int64      `json:"available"`
 		ImageID      *uuid.UUID `json:"imageId" doc:"The variant's own image, or else the product's first."`
 		Color        *Paint     `json:"color" doc:"What its color looks like, if an option shows as colors."`
+		Fit          int        `json:"-"` // For rest.List.BestFirst.
 	}
+	const variantText = `concat_ws(' ', p.search, v.search, i.search)`
 	type variantInput struct {
 		rest.ListQuery
 		ChannelID  int64   `query:"channelId" minimum:"0" doc:"Only what is on sale on this channel now."`
@@ -211,15 +216,15 @@ func Register(api huma.API, pool *pgxpool.Pool, jobs *river.Client[pgx.Tx]) {
 			SQL: `SELECT v.id, p.id AS product_id, p.title AS product_title, v.title, v.price, i.tracked,
 				(SELECT coalesce(sum(s.available), 0)::bigint FROM stock_level s WHERE s.inventory_item_id = i.id) AS available,
 				coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1)) AS image_id,
-				variant_color(v.id) AS color
+				variant_color(v.id) AS color, ` + rest.Fit(variantText) + ` AS fit
 				FROM product_variant v JOIN product p ON p.id = v.product_id JOIN inventory_item i ON i.id = v.inventory_item_id
 				WHERE CASE WHEN cardinality(@products::bigint[]) > 0 THEN p.id = ANY (@products) ELSE p.status = 'active'
 				-- on_channel, for all products at once.
 				AND (@channel::bigint = 0 OR p.id IN (SELECT product_id FROM product_publication WHERE channel_id = @channel AND publish_at <= now())) END
-				AND ` + rest.FoundIn(`concat_ws(' ', p.search, v.search, i.search)`),
+				AND ` + rest.FoundByWord(variantText),
 			Args:      pgx.NamedArgs{"channel": in.ChannelID, "products": append([]int64{}, in.ProductIDs...)},
 			Sorts:     map[string]string{"": rest.ByText("product_title")},
-			PageFirst: true,
+			PageFirst: true, BestFirst: true,
 		}))
 	}, auth.Needs(auth.ProductsView))
 

@@ -120,6 +120,7 @@ type Item struct {
 	UnitCost     *int64   `json:"unitCost" doc:"What this supplier asked for it the last time. If it never sold it, what it costs the shop now."`
 	TaxRateBps   *float64 `json:"taxRateBps" doc:"Null when this supplier never sold it."`
 	TaxIncluded  *bool    `json:"taxIncluded" doc:"Whether unitCost is with VAT. Null when this supplier never sold it."`
+	Fit          int      `json:"-"` // For rest.List.BestFirst.
 }
 
 const orderColumns = `o.id, '#PO' || o.id AS name, s.name AS supplier, l.name AS "to", o.reference, t.status, to_char(o.expected_on, 'YYYY-MM-DD') AS expected_on,
@@ -325,19 +326,21 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		rest.ListQuery
 		SupplierID int64 `query:"supplierId" minimum:"0"`
 	}
+	const itemText = `concat_ws(' ', p.search, v.search, i.search, search_text(b.supplier_sku))`
 	rest.Handle(api, http.MethodGet, "/v1/purchase-items", "Find products to order, those bought from the supplier before first", func(ctx context.Context, in *itemsInput) (*rest.Output[rest.Page[Item]], error) {
 		return rest.Reply(rest.Find[Item](ctx, pool, in.ListQuery, rest.List{
 			SQL: `SELECT i.id, p.title AS product_title, v.title AS variant_title, coalesce(i.sku, '') AS sku,
 				(SELECT coalesce(sum(on_hand), 0) FROM stock_level WHERE inventory_item_id = i.id) AS on_hand,
 				(SELECT coalesce(sum(incoming), 0) FROM stock_level WHERE inventory_item_id = i.id) AS incoming,
-				coalesce(b.supplier_sku, '') AS supplier_sku, coalesce(b.unit_cost, i.unit_cost) AS unit_cost, b.tax_rate_bps, b.tax_included
+				coalesce(b.supplier_sku, '') AS supplier_sku, coalesce(b.unit_cost, i.unit_cost) AS unit_cost, b.tax_rate_bps, b.tax_included,
+				` + rest.Fit(itemText) + ` AS fit
 				FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id
 				LEFT JOIN supplier_item b ON b.inventory_item_id = i.id AND b.supplier_id = @supplier
 				WHERE i.tracked AND p.status <> 'archived'
-				AND ` + rest.FoundIn(`concat_ws(' ', p.search, v.search, i.search, search_text(b.supplier_sku))`),
+				AND ` + rest.FoundByWord(itemText),
 			Args:      pgx.NamedArgs{"supplier": in.SupplierID},
 			Sorts:     map[string]string{"": "tax_rate_bps IS NULL, " + rest.ByText("product_title")},
-			PageFirst: true,
+			PageFirst: true, BestFirst: true,
 		}))
 	}, auth.Needs(auth.PurchasesEdit))
 }

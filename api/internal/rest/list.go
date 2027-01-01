@@ -20,13 +20,36 @@ func ByText(column string) string {
 // whatever the accents and capitals. Without a search it doesn't work out search_text for
 // every row, which is slow in a long list.
 func Found(text string) string {
-	return FoundIn(`search_text(` + text + `)`)
+	return `(@q = '' OR ` + inOnePiece(`search_text(`+text+`)`) + `)`
 }
 
-// FoundIn is Found for a text that has been through search_text already, such as the "search" columns of products.
-func FoundIn(text string) string {
+func inOnePiece(text string) string {
 	// In brackets, what to search for is worked out once instead of for every row.
-	return `(@q = '' OR strpos(` + text + `, (SELECT search_text(@q))) > 0)`
+	return `strpos(` + text + `, (SELECT search_text(@q))) > 0`
+}
+
+// eachWord is the condition that text has all words of @q, as these regular expressions write
+// one of them, w. It's NULL when there are none, as in "%".
+func eachWord(text, pattern string) string {
+	return text + ` ~ ALL ((SELECT array_agg(` + pattern + `) FROM unnest(search_words(@q)) w)::text[])`
+}
+
+// FoundByWord is for products, whose name, color, size and SKU are typed in any order. It's the
+// condition that text has all of @q in one piece, or else each of its words. Only the beginning
+// of a word counts then: the "m" of "ao den m" is a size, and not a letter of "premium". text has
+// been through search_text already, as the "search" columns of products have.
+func FoundByWord(text string) string {
+	// Most of a list doesn't even have the letters, and this finds out quickly. Without words it lets everything pass.
+	return `(@q = '' OR ` + text + ` LIKE ALL (ARRAY(SELECT '%' || w || '%' FROM unnest(search_words(@q)) w))
+		AND (` + inOnePiece(text) + ` OR ` + eachWord(text, `'(?:^|[^[:alnum:]])' || w`) + `))`
+}
+
+// Fit is how well a text that FoundByWord finds fits the search, for List.BestFirst. What has the
+// words themselves comes before what has longer ones: "den" is a color first, and denim after that.
+// Then what has them in one piece comes first.
+func Fit(text string) string {
+	return `CASE WHEN @q = '' THEN 0 ELSE 2 * coalesce(` + eachWord(text, `'(?:^|[^[:alnum:]])' || w || '(?:$|[^[:alnum:]])'`) + `, false)::int
+		+ (` + inOnePiece(text) + `)::int END`
 }
 
 // ListQuery is the query string every list accepts. Embed it and add filters.
@@ -64,6 +87,9 @@ type List struct {
 	// not when SQL has to read everything before it knows a row, as with GROUP BY,
 	// or when id isn't a table's own.
 	PageFirst bool
+	// BestFirst sorts what a search finds by how well it fits, unless the client asks for a sort.
+	// SQL has that in a column called "fit" (see Fit).
+	BestFirst bool
 }
 
 // Find reads the page that q asks for.
@@ -81,6 +107,9 @@ func Find[T any](ctx context.Context, db DB, q ListQuery, list List) (Page[T], e
 	maps.Copy(named, list.Args)
 	args := []any{named}
 	order := fmt.Sprintf("%s %s NULLS LAST, id %s", column, dir, dir)
+	if list.BestFirst && q.Q != "" && q.Sort == "" {
+		order = "fit DESC, " + order
+	}
 	sql := fmt.Sprintf("SELECT * FROM (%s) t ORDER BY %s LIMIT @limit OFFSET @offset", list.SQL, order)
 	if list.PageFirst {
 		sql = fmt.Sprintf(`SELECT t.* FROM (SELECT id AS page_id FROM (%[1]s) t ORDER BY %[2]s LIMIT @limit OFFSET @offset) p
