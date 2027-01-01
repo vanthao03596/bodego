@@ -756,7 +756,8 @@ func TestDemoShop(t *testing.T) {
 		if points == 0 {
 			points = len(s.Points)
 		}
-		if len(s.Points) != points || (s.Points[0].Hour != nil) != (period == "today") {
+		oneDay := period == "today" || period == "month" && strings.HasSuffix(shopDay(t, 0), "-01")
+		if len(s.Points) != points || (s.Points[0].Hour != nil) != oneDay {
 			t.Fatalf("%s: points = %+v", period, s.Points)
 		}
 		var sales, orders, previous int64

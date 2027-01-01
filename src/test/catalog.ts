@@ -5,7 +5,7 @@ import type { Channel } from '../features/channels/api'
 import type { Product } from '../features/products/model'
 import { button, fakeApi, page, staff } from './app'
 
-export const website: Channel = { id: 1, name: 'Website', productCount: 0 }
+export const website: Channel = { id: 1, name: 'Website', website: true, productCount: 0 }
 export const variant = {
   id: 5,
   imageIds: [],

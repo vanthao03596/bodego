@@ -22,7 +22,8 @@ beforeEach(() => {
   api.signedIn = staff(7, 'Grace')
   api.on['GET /v1/customer-groups'] = () => page([])
   api.on['GET /v1/categories'] = () => page([])
-  api.on['GET /v1/channels'] = () => page([{ id: 1, name: 'Website', productCount: 0 }])
+  api.on['GET /v1/channels'] = () =>
+    page([{ id: 1, name: 'Website', website: true, productCount: 0 }])
   // What's sent is all that matters here.
   api.on['POST /v1/discounts'] = api.on['POST /v1/products'] = () => problem(500, 'Đang bận.')
 })

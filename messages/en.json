@@ -1251,6 +1251,7 @@
   ],
   "channels_this_channels_price_list": "This channel's price list no longer applies. A channel with orders can't be deleted.",
   "channels_add_every_active_product_to": "Add every active product to {name}",
+  "channels_of_the_website": "The website's channel",
   "channels_products_for_sale_on": [
     {
       "declarations": ["input count", "input name", "local countPlural = count: plural"],
@@ -3506,6 +3507,9 @@
   "carrier_arrives_on": "should arrive {date}",
   "carrier_collects": "collects {amount}",
   "carrier_costs": "costs {amount}",
+  "carrier_collects_more_than_owed": "The courier still collects {cod}, but the customer only owes {owed}. Change the cash on delivery on {carrier}'s page, and the amount here follows.",
+  "carrier_collects_though_paid": "The courier still collects {cod}, but the customer owes nothing. Change the cash on delivery on {carrier}'s page, and the amount here follows.",
+  "carrier_has_the_old_address": "The address or phone number changed after the waybill was made, and {carrier} doesn't know. If nobody has told them, change it on {carrier}'s page, or cancel the waybill and make a new one.",
   "carrier_status_waiting_for_pickup": "Waiting for pickup",
   "carrier_status_picking_up": "Picking up",
   "carrier_status_moving": "On its way",

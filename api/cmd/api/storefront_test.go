@@ -48,11 +48,8 @@ func openWebsite(t *testing.T, change ...func(*config.Config)) (staff, visitor *
 	app := newTestApp(t, change...)
 	staff, p, _ = openShopIn(t, app)
 	visitor = app.browser(t)
-	visitor.want(503, "GET", "/v1/store/products", "")
-	var website ref
-	staff.want(201, "POST", "/v1/channels", `{"name":"Website"}`).decode(t, &website)
 	visitor.want(404, "GET", "/v1/store/products/tee", "")
-	staff.want(200, "POST", fmt.Sprintf("/v1/channels/%d/publish-all", website.ID), "")
+	staff.want(200, "POST", "/v1/channels/1/publish-all", "") // The website's, which every shop starts with.
 	return staff, visitor, p
 }
 

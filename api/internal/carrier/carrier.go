@@ -111,6 +111,7 @@ type Made struct {
 type State struct {
 	Status     string // One of GHN's words, or Cancelled.
 	ExpectedAt *time.Time
+	COD        *int64 // What the courier collects now: shops can change it on the company's page. Nil when it doesn't say.
 }
 
 // Label is what to print for a parcel: a page on the internet, or a file.

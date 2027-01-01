@@ -208,7 +208,7 @@ func (s *Server) detail(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusBadRequest, "USER_ERR_COMMON", "Đơn hàng không tồn tại")
 		return
 	}
-	answer(w, map[string]any{"order_code": b.Code, "status": b.Status, "leadtime": arrives})
+	answer(w, map[string]any{"order_code": b.Code, "status": b.Status, "leadtime": arrives, "cod_amount": b.Body["cod_amount"]})
 }
 
 func codes(r *http.Request) []string {
@@ -261,6 +261,13 @@ func (s *Server) Move(code, status string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.find(code).Status = status
+}
+
+// Collect changes what the courier takes from the customer, as the shop can on GHN's page.
+func (s *Server) Collect(code string, amount int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.find(code).Body["cod_amount"] = amount
 }
 
 // Rename gives a ward another name, as the government does now and then.

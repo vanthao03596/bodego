@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -73,6 +74,38 @@ func saveArticleImages(ctx context.Context, tx pgx.Tx, blocks ...int64) error {
 		gone AS (DELETE FROM article_image o WHERE block_id = ANY ($1)
 		  AND NOT EXISTS (SELECT 1 FROM shown s WHERE s.block_id = o.block_id AND s.image_id = o.image_id))
 		INSERT INTO article_image (block_id, image_id) SELECT block_id, image_id FROM shown ON CONFLICT DO NOTHING`, blocks)
+	return err
+}
+
+// renewTranslations does for the translations of an article that comes back what renew did for the article: an image in
+// them can be another one by now, or be gone.
+func renewTranslations(ctx context.Context, tx pgx.Tx, block int64) error {
+	type translated struct{ Language, HTML string }
+	list, err := rest.Rows[translated](ctx, tx, `SELECT language, html FROM article_translation WHERE block_id = $1`, block)
+	if err != nil {
+		return err
+	}
+	var images []uuid.UUID
+	for _, t := range list {
+		images = append(images, richtext.Images(t.HTML)...)
+	}
+	now, err := imagesNow(ctx, tx, images)
+	if err != nil {
+		return err
+	}
+	for _, t := range list {
+		if _, err := tx.Exec(ctx, `UPDATE article_translation SET html = $3 WHERE block_id = $1 AND language = $2`, block, t.Language, richtext.WithImages(t.HTML, now)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// forgetTranslations drops those of articles that can't come back, because no version or draft has them anymore.
+func forgetTranslations(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `DELETE FROM article_translation t WHERE NOT EXISTS (SELECT 1 FROM website_block WHERE id = t.block_id) AND NOT EXISTS (
+		SELECT 1 FROM (SELECT look FROM website_version UNION ALL SELECT look FROM website_schedule UNION ALL SELECT draft FROM website_setting UNION ALL SELECT draft FROM website_page) v
+		WHERE v.look @> jsonb_build_object('blocks', jsonb_build_array(jsonb_build_object('id', t.block_id))))`)
 	return err
 }
 

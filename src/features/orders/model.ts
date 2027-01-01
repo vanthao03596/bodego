@@ -179,6 +179,8 @@ export const orderSchema = z.object({
           cod: z.number().int(),
           fee: z.number().int(),
           expectedAt: z.string().nullable(),
+          /** The order's address is another one than when the waybill was made. */
+          addressChanged: z.boolean(),
         })
         .nullable(),
       /** The first moment too late for a return. Null without such a promise, or before it arrives. */

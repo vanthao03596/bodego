@@ -171,7 +171,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	river.AddWorker(workers, payment.NewTransferWorker(payments))
 	river.AddWorker(workers, carrier.NewFollowWorker(deliveries))
 	river.AddWorker(workers, carrier.NewCheckWorker(deliveries))
-	river.AddWorker(workers, storefront.NewCardsWorker(pool, cfg.Shop.WebChannel))
+	river.AddWorker(workers, storefront.NewCardsWorker(pool))
 	queues := map[string]river.QueueConfig{
 		river.QueueDefault:  {MaxWorkers: 10},
 		media.PreviewsQueue: {MaxWorkers: 1}, // Unpacking a photo takes much memory.
@@ -245,7 +245,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	inventory.Register(api, pool, shop)
 	purchasing.Register(api, pool, shop)
 	storefront.Register(api, pool, shop, payments, storefront.Config{
-		Channel: cfg.Shop.WebChannel, WebURL: cfg.Shop.WebURL, PanelURL: cfg.BaseURL, PayWithin: cfg.Shop.CancelUnpaidAfter, Emails: emails,
+		WebURL: cfg.Shop.WebURL, PanelURL: cfg.BaseURL, PayWithin: cfg.Shop.CancelUnpaidAfter, Emails: emails,
 	})
 	customer.Register(api, pool)
 	discount.Register(api, pool)

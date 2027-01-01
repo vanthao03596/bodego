@@ -122,6 +122,9 @@ func (d document[T]) publish(ctx context.Context, tx pgx.Tx, id int64, next T) (
 			AND id <= (SELECT id FROM website_version WHERE page_id IS NOT DISTINCT FROM $1 ORDER BY id DESC OFFSET $2 LIMIT 1)`, d.pageID(id), maxVersions); err != nil {
 			return before, after, err
 		}
+		if err := forgetTranslations(ctx, tx); err != nil {
+			return before, after, err
+		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE `+d.table+` SET published_at = now(), published_by = $2 WHERE id = $1 AND ($3 OR $4 AND published_at IS NULL)`, id, auth.User(ctx).Name, changed, d.page)
 	return before, after, err
@@ -287,8 +290,7 @@ func renew(ctx context.Context, db rest.DB, p parts) error {
 		}
 	}
 
-	type image struct{ Was, Now uuid.UUID }
-	files, err := rest.Rows[image](ctx, db, `SELECT id AS was, id AS now FROM image WHERE id = ANY ($1) UNION ALL SELECT old_id, image_id FROM image_link WHERE old_id = ANY ($1)`, p.library())
+	now, err := imagesNow(ctx, db, p.library())
 	if err != nil {
 		return err
 	}
@@ -296,17 +298,24 @@ func renew(ctx context.Context, db rest.DB, p parts) error {
 		if *id == nil {
 			continue
 		}
-		at := slices.IndexFunc(files, func(f image) bool { return f.Was == **id })
-		if *id = nil; at >= 0 {
-			*id = &files[at].Now
+		image, there := now[**id]
+		if *id = nil; there {
+			*id = &image
 		}
-	}
-	now := map[uuid.UUID]uuid.UUID{}
-	for _, f := range files {
-		now[f.Was] = f.Now
 	}
 	for i := range blocks {
 		blocks[i].HTML = richtext.WithImages(blocks[i].HTML, now)
 	}
 	return nil
+}
+
+// imagesNow says which image each of these is now. The ones that are gone aren't in it.
+func imagesNow(ctx context.Context, db rest.DB, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	type image struct{ Was, Now uuid.UUID }
+	files, err := rest.Rows[image](ctx, db, `SELECT id AS was, id AS now FROM image WHERE id = ANY ($1) UNION ALL SELECT old_id, image_id FROM image_link WHERE old_id = ANY ($1)`, ids)
+	now := map[uuid.UUID]uuid.UUID{}
+	for _, f := range files {
+		now[f.Was] = f.Now
+	}
+	return now, err
 }

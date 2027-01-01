@@ -7,7 +7,6 @@
   "yes": "Yes",
   "no": "No",
 
-  "shop_isnt_online": "This shop isn't open online yet.",
   "product_no_longer_sold": "This product is no longer available.",
   "product_sold_out": "This product has just sold out.",
   "product_not_in_cart": "This product is no longer in your cart.",
@@ -228,6 +227,7 @@
   "customer_group_in_use": "A discount is only for this group. Change that discount first.",
   "location_has_stock": "This location has stock records, so it can't be deleted.",
   "channel_in_use": "There are orders or carts from this channel, so it can't be deleted.",
+  "channel_of_website_stays": "This is the channel of the website, so it can't be deleted. You can rename it.",
   "image_is_gone": "One of the images no longer exists. Upload it again.",
   "folder_is_gone": "This folder no longer exists. Choose another one.",
   "variant_image_not_of_product": "A variant's image has to be one of the product's images.",

@@ -282,6 +282,7 @@ type detail struct {
 	Status   text   `json:"status"`
 	Fee      text   `json:"ship_money"`
 	Expected text   `json:"deliver_date"`
+	COD      text   `json:"pick_money"`
 }
 
 func (c *client) detail(ctx context.Context, code string) (detail, error) {
@@ -329,7 +330,11 @@ func (c *client) Follow(ctx context.Context, _ int64, code string) (carrier.Stat
 	if err != nil {
 		return carrier.State{}, err
 	}
-	return carrier.State{Status: cmp.Or(words[now.Status], "ghtk_"+string(now.Status)), ExpectedAt: now.Expected.moment()}, nil
+	state := carrier.State{Status: cmp.Or(words[now.Status], "ghtk_"+string(now.Status)), ExpectedAt: now.Expected.moment()}
+	if now.COD != "" {
+		state.COD = new(now.COD.amount())
+	}
+	return state, nil
 }
 
 // Label returns a file. GHTK only gives it to those who have the token, so there is no page to open.

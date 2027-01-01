@@ -25,7 +25,6 @@ import (
 
 // Config says how the website works.
 type Config struct {
-	Channel   string        // The name of the sales channel that it is.
 	WebURL    string        // Its address, where customers get back to after paying online.
 	PanelURL  string        // The address of the admin panel, which shows the home page while staff edit it.
 	PayWithin time.Duration // Orders to be paid in advance are cancelled after this. 0 = never.
@@ -79,12 +78,9 @@ func (m market) args() pgx.NamedArgs {
 	return pgx.NamedArgs{"channel": m.channel, "currency": m.currency}
 }
 
-// market reads it. Without a channel nothing is on sale.
+// market reads it. Every shop has the channel, whatever staff call it.
 func (s *service) market(ctx context.Context) (m market, err error) {
-	err = s.pool.QueryRow(ctx, `SELECT c.id, r.currency, r.language FROM channel c, regional_setting r WHERE c.name = $1`, s.Channel).Scan(&m.channel, &m.currency, &m.language)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return m, refuse(http.StatusServiceUnavailable, msg.ShopIsntOnline())
-	}
+	err = s.pool.QueryRow(ctx, `SELECT c.id, r.currency, r.language FROM channel c, regional_setting r WHERE c.website`).Scan(&m.channel, &m.currency, &m.language)
 	return m, err
 }
 

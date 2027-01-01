@@ -279,6 +279,7 @@ func (c *client) Follow(ctx context.Context, shop int64, code string) (carrier.S
 	var out struct {
 		Status   string `json:"status"`
 		Expected moment `json:"leadtime"`
+		COD      *int64 `json:"cod_amount"`
 	}
 	if err := c.call(ctx, "v2/shipping-order/detail?order_code="+url.QueryEscape(code), shop, nil, &out); err != nil {
 		return carrier.State{}, err
@@ -286,7 +287,7 @@ func (c *client) Follow(ctx context.Context, shop int64, code string) (carrier.S
 	if out.Status == "" {
 		return carrier.State{}, errors.New("GHN answered without a status")
 	}
-	return carrier.State{Status: out.Status, ExpectedAt: out.Expected.Time}, nil
+	return carrier.State{Status: out.Status, ExpectedAt: out.Expected.Time, COD: out.COD}, nil
 }
 
 // The pages with a label to print, by its size.

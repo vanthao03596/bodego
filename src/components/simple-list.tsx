@@ -26,6 +26,8 @@ interface SimpleListProps<T> {
   rows: ReadonlyArray<T>
   columns: ReadonlyArray<Column<T>>
   remove: (id: number) => MutationOptions<void, Error, void>
+  /** Whether this one can't be deleted. */
+  stays?: (record: T) => boolean
   deleteDescription: string
   /** The dialog for a new record (null) or an existing one. */
   form: (record: T | null, onClose: () => void) => ReactNode
@@ -46,6 +48,7 @@ export function SimpleList<T extends { id: number; name: string }>({
   rows,
   columns,
   remove,
+  stays,
   deleteDescription,
   form,
 }: SimpleListProps<T>) {
@@ -72,7 +75,7 @@ export function SimpleList<T extends { id: number; name: string }>({
             {m.edit()}
           </Button>
         )}
-        {canRemove && (
+        {canRemove && !stays?.(record) && (
           <Button
             variant="ghost"
             size="sm"

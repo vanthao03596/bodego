@@ -10,7 +10,8 @@ it('adds the products of a file, and keeps what is wrong with the others on scre
   api.signedIn = staff(7, 'Grace', 'editor')
   api.on['GET /v1/products'] = () => page([])
   api.on['GET /v1/categories'] = () => page([])
-  api.on['GET /v1/channels'] = () => page([{ id: 4, name: 'Website', productCount: 0 }])
+  api.on['GET /v1/channels'] = () =>
+    page([{ id: 4, name: 'Website', website: true, productCount: 0 }])
   api.on['GET /v1/locations'] = () =>
     page([
       { id: 1, name: 'Kho chính', priority: 1, pickup: false },

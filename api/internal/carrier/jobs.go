@@ -144,8 +144,8 @@ func (s *Service) follow(ctx context.Context, account Account, w waybill) error 
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx, `UPDATE waybill SET status = $2, expected_at = coalesce($3, expected_at), check_at = CASE WHEN $4 THEN NULL ELSE now() + interval '30 minutes' END WHERE code = $1`,
-			w.Code, w.Status, now.ExpectedAt, final[w.Status])
+		_, err := tx.Exec(ctx, `UPDATE waybill SET status = $2, expected_at = coalesce($3, expected_at), cod = coalesce($5, cod), check_at = CASE WHEN $4 THEN NULL ELSE now() + interval '30 minutes' END WHERE code = $1`,
+			w.Code, w.Status, now.ExpectedAt, final[w.Status], now.COD)
 		return err
 	})
 }

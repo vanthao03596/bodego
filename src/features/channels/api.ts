@@ -6,6 +6,8 @@ import { m } from '../../lib/text'
 const channelSchema = z.object({
   id: z.number().int(),
   name: z.string(),
+  /** Whether the shop's own website sells there. One channel is, and it can't be deleted. */
+  website: z.boolean(),
   /** Active products that are sold there. */
   productCount: z.number().int(),
 })

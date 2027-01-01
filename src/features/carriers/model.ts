@@ -119,6 +119,19 @@ export const isStuck = (status: string) =>
 export const trackingUrl = (carrier: Carrier, code: string) =>
   companies[carrier].tracking + encodeURIComponent(code)
 
+/** What couriers collect for the parcels with one of these statuses. */
+const codOf = (order: Order, ...statuses: Array<string>) =>
+  order.fulfillments
+    .filter(({ deliveryStatus }) => statuses.includes(deliveryStatus))
+    .reduce((sum, { waybill }) => sum + (waybill?.cod ?? 0), 0)
+
+const recordedCod = (order: Order) =>
+  order.transactions
+    .filter(({ kind, status, gateway }) => {
+      return kind === 'sale' && status === 'success' && gateway === 'cod'
+    })
+    .reduce((sum, { amount }) => sum + amount, 0)
+
 /**
  * What the courier of the next parcel still has to collect: what the customer owes, without what
  * the couriers of other parcels bring, whether staff have recorded that money yet or not.
@@ -126,13 +139,17 @@ export const trackingUrl = (carrier: Carrier, code: string) =>
 export function codLeft(order: Order) {
   if (!order.transactions.some(({ gateway }) => gateway === 'cod')) return 0
   const owed = Math.max(0, -order.balance)
-  const recorded = order.transactions
-    .filter(({ kind, status, gateway }) => {
-      return kind === 'sale' && status === 'success' && gateway === 'cod'
-    })
-    .reduce((sum, { amount }) => sum + amount, 0)
-  const elsewhere = order.fulfillments
-    .filter(({ deliveryStatus }) => deliveryStatus !== 'refused')
-    .reduce((sum, { waybill }) => sum + (waybill?.cod ?? 0), 0)
-  return Math.min(owed, MAX_COD, Math.max(0, owed - Math.max(0, elsewhere - recorded)))
+  const elsewhere = codOf(order, 'in_transit', 'delivered')
+  return Math.min(owed, MAX_COD, Math.max(0, owed - Math.max(0, elsewhere - recordedCod(order))))
+}
+
+/**
+ * What couriers are about to collect and what the customer still owes them, if that's less:
+ * they paid another way in the meantime, or the order got cheaper. Nobody tells the carrier.
+ */
+export function codTooHigh(order: Order) {
+  const cod = codOf(order, 'in_transit')
+  const waiting = Math.max(0, codOf(order, 'delivered') - recordedCod(order))
+  const owed = Math.max(0, -order.balance - waiting)
+  return cod > owed ? { cod, owed } : null
 }

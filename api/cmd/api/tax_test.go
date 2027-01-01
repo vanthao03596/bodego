@@ -112,7 +112,6 @@ func TestTaxSettings(t *testing.T) {
 	if s != (settings{RateBps: 1000}) {
 		t.Errorf("at first: %+v", s)
 	}
-	b.want(201, "POST", "/v1/channels", `{"name":"Website"}`)
 	added := place(t, b, draft(p.Variants[0].ID, 1, 1, ""))
 	menu := func(included, onTop bool) {
 		t.Helper()
@@ -218,7 +217,6 @@ func TestTaxOfCategories(t *testing.T) {
 	b.want(422, "PATCH", "/v1/tax-settings", fmt.Sprintf(`{"categoryRates":[{"id":%d,"rateBps":700},{"id":%[1]d,"rateBps":0}]}`, food.ID))
 	b.want(409, "PATCH", "/v1/tax-settings", `{"categoryRates":[],"seen":{"categoryRates":[]}}`)
 
-	b.want(201, "POST", "/v1/channels", `{"name":"Website"}`)
 	for _, path := range []string{"/v1/regional-settings", "/v1/store/shop"} {
 		s = settings{}
 		b.want(200, "GET", path, "").decode(t, &s)

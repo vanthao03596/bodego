@@ -54,8 +54,6 @@ type S3 struct {
 type Shop struct {
 	// Orders to be paid in advance are cancelled when they aren't by then. 0 = never.
 	CancelUnpaidAfter time.Duration
-	// The sales channel of the shop's website: what is on sale there, at which prices.
-	WebChannel string
 	// The address of the shop's website, without a slash at the end.
 	WebURL string
 }
@@ -107,8 +105,7 @@ func Load(getenv func(string) string) (Config, error) {
 		GHTKURL:          getenv("GHTK_API_URL"),
 		ApipayURL:        getenv("APIPAY_API_URL"),
 		Shop: Shop{
-			WebChannel: cmp.Or(getenv("SHOP_WEB_CHANNEL"), "Website"),
-			WebURL:     strings.TrimRight(getenv("SHOP_WEB_URL"), "/"),
+			WebURL: strings.TrimRight(getenv("SHOP_WEB_URL"), "/"),
 		},
 		Email: Email{Host: getenv("SMTP_HOST"), Username: getenv("SMTP_USERNAME"), Password: getenv("SMTP_PASSWORD")},
 		Images: Images{Store: cmp.Or(getenv("IMAGES_STORE"), "database"), Dir: getenv("IMAGES_DIR"), S3: S3{
