@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/vanthao03596/bodego/api/internal/clock"
@@ -119,7 +120,14 @@ func (c Choice) period(now time.Time) (period, error) {
 // zone is the name of the shop's time zone, for the database.
 func (p period) zone() string { return p.first.Location().String() }
 
-func (p period) daysBetween() int { return daysFrom(p.previousFirst, p.first) }
+// shift is the time between the periods, as an interval of the database: a day before stands for the one that long after
+// it. Whole months are of different lengths, and each stands for a whole one.
+func (p period) shift() string {
+	if p.unit == "month" && p.previousFirst.Day() == 1 && p.first.Day() == 1 {
+		return fmt.Sprintf("%d months", 12*(p.first.Year()-p.previousFirst.Year())+int(p.first.Month()-p.previousFirst.Month()))
+	}
+	return fmt.Sprintf("%d days", daysFrom(p.previousFirst, p.first))
+}
 
 // step is a Point without its numbers, and how the database writes its start.
 type step struct {

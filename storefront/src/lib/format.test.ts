@@ -12,6 +12,7 @@ import {
 
 test('how much less something costs', () => {
   expect(percentOff(459_000, 549_000)).toBe(16)
+  expect(percentOff(71_000, 100_000)).toBe(29)
 })
 
 test('how long a delivery takes', () => {

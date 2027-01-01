@@ -100,8 +100,9 @@ export function VariantTable({
   /** The groups that someone opened or closed. */
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
-  const [editing, setEditing] = useState<ReadonlyArray<number> | null>(null)
-  const [picturing, setPicturing] = useState<ReadonlyArray<number> | null>(null)
+  /** The variants in an open dialog, like `selected`: someone else can remove one meanwhile. */
+  const [editing, setEditing] = useState<ReadonlySet<string>>(new Set())
+  const [picturing, setPicturing] = useState<ReadonlySet<string>>(new Set())
   const [quick, setQuick] = useState(false)
   const table = useRef<HTMLTableElement>(null)
 
@@ -121,9 +122,15 @@ export function VariantTable({
           .filter(({ indexes }) => indexes.length > 0)
 
   // By their values: they can be renamed or removed while they're selected.
-  const chosen = all.filter((index) => selected.has(keyOf(fields[index].optionValues)))
+  const keysOf = (indexes: ReadonlyArray<number>) =>
+    new Set(indexes.map((index) => keyOf(fields[index].optionValues)))
+  const indexesOf = (keys: ReadonlySet<string>) =>
+    keys.size === 0 ? [] : all.filter((index) => keys.has(keyOf(fields[index].optionValues)))
+  const chosen = indexesOf(selected)
+  const edited = indexesOf(editing)
+  const pictured = indexesOf(picturing)
   const select = (indexes: ReadonlyArray<number>, checked: boolean) => {
-    const next = new Set(chosen.map((index) => keyOf(fields[index].optionValues)))
+    const next = keysOf(chosen)
     for (const index of indexes) {
       const key = keyOf(fields[index].optionValues)
       if (checked) next.add(key)
@@ -133,7 +140,7 @@ export function VariantTable({
   }
 
   const remove = (indexes: ReadonlyArray<number>) => {
-    const keys = new Set(indexes.map((index) => keyOf(fields[index].optionValues)))
+    const keys = keysOf(indexes)
     const buttons = () => [
       ...(table.current?.querySelectorAll<HTMLElement>('[data-remove-variant]') ?? []),
     ]
@@ -148,9 +155,9 @@ export function VariantTable({
 
   // The same on every render, for the rows in `memo`.
   const on = useLatest({
-    picture: (index: number) => setPicturing([index]),
+    picture: (index: number) => setPicturing(keysOf([index])),
     select: (index: number, checked: boolean) => select([index], checked),
-    edit: (index: number) => setEditing([index]),
+    edit: (index: number) => setEditing(keysOf([index])),
     remove: (index: number) => remove([index]),
   })
   const savedById = new Map(product?.variants.map((variant) => [variant.id, variant]))
@@ -190,8 +197,10 @@ export function VariantTable({
             <span role="status" className="mr-1 text-sm font-medium">
               {m.products_variants_selected({ count: counted(chosen.length) })}
             </span>
-            <Button onClick={() => setEditing(chosen)}>{m.products_edit_selected()}</Button>
-            <Button onClick={() => setPicturing(chosen)}>{m.products_choose_image()}</Button>
+            <Button onClick={() => setEditing(keysOf(chosen))}>{m.products_edit_selected()}</Button>
+            <Button onClick={() => setPicturing(keysOf(chosen))}>
+              {m.products_choose_image()}
+            </Button>
             <Button onClick={() => remove(chosen)}>{m.products_remove_selected()}</Button>
             <Button variant="ghost" onClick={() => setSelected(new Set())}>
               {m.products_clear_selection()}
@@ -270,9 +279,9 @@ export function VariantTable({
                 chosen={indexes.filter((index) => chosen.includes(index)).length}
                 onSelect={(checked) => select(indexes, checked)}
                 onPrice={(price) => onFill(indexes, { price })}
-                onEdit={() => setEditing(indexes)}
+                onEdit={() => setEditing(keysOf(indexes))}
                 images={images}
-                onPicture={() => setPicturing(indexes)}
+                onPicture={() => setPicturing(keysOf(indexes))}
               >
                 {open && rowsOf(indexes)}
               </VariantGroup>
@@ -288,31 +297,31 @@ export function VariantTable({
           onClose={() => setQuick(false)}
         />
       )}
-      {picturing && (
+      {pictured.length > 0 && (
         <VariantImageDialog
           title={
-            picturing.length === 1
-              ? m.products_image_of_name({ name: nameOf(fields[picturing[0]].optionValues) })
-              : m.products_image_for_variants({ count: counted(picturing.length) })
+            pictured.length === 1
+              ? m.products_image_of_name({ name: nameOf(fields[pictured[0]].optionValues) })
+              : m.products_image_for_variants({ count: counted(pictured.length) })
           }
           control={form.control}
           images={images}
-          indexes={picturing}
+          indexes={pictured}
           // From the form, not from this render: uploads finish later.
           onPick={(change) => {
-            const lists = picturing.map((index) => getVariants()[index].imageIds)
-            onFill(picturing, { imageIds: change(sharedImages(getImages(), lists) ?? []) })
+            const lists = pictured.map((index) => getVariants()[index].imageIds)
+            onFill(pictured, { imageIds: change(sharedImages(getImages(), lists) ?? []) })
           }}
           onImage={onImage}
           onUploading={onUploading}
-          onClose={() => setPicturing(null)}
+          onClose={() => setPicturing(new Set())}
         />
       )}
-      {editing && (
+      {edited.length > 0 && (
         <VariantDetailsDialog
-          variants={editing.map((index) => getVariants()[index])}
-          onApply={(changes) => onFill(editing, changes)}
-          onClose={() => setEditing(null)}
+          variants={edited.map((index) => getVariants()[index])}
+          onApply={(changes) => onFill(edited, changes)}
+          onClose={() => setEditing(new Set())}
         />
       )}
     </>

@@ -99,8 +99,8 @@ var groups = map[string]group{
 	},
 }
 
-// byTime needs the unit, the time zone and the days between the periods as well.
-var byTime = group{id: `to_char(date_trunc($9, o.created_at AT TIME ZONE $10 + CASE WHEN before THEN make_interval(days => $11::int) ELSE interval '0' END), 'YYYY-MM-DD HH24')`}
+// byTime needs the unit, the time zone and the shift of the period as well.
+var byTime = group{id: `to_char(date_trunc($9, o.created_at AT TIME ZONE $10 + CASE WHEN before THEN $11::interval ELSE interval '0' END), 'YYYY-MM-DD HH24')`}
 
 // columns are those of Subject.
 func (g group) columns() string {
@@ -232,7 +232,7 @@ func readSales(ctx context.Context, db rest.DB, p period, in *salesInput) (Sales
 func salesByTime(ctx context.Context, db rest.DB, p period, unit string, costs bool, args []any) ([]SalesRow, SalesNumbers, error) {
 	p.unit = unit
 	var total SalesNumbers
-	found, err := rest.Rows[salesRow](ctx, db, salesBy(byTime), append(args, unit, p.zone(), p.daysBetween())...)
+	found, err := rest.Rows[salesRow](ctx, db, salesBy(byTime), append(args, unit, p.zone(), p.shift())...)
 	if err != nil {
 		return nil, total, err
 	}

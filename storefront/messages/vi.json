@@ -121,6 +121,7 @@
   "listing_heading": "Sản phẩm",
   "listing_nothing": "Không có sản phẩm nào phù hợp.",
   "listing_more": "Xem thêm {count} sản phẩm",
+  "listing_narrow_down": "Còn {count} sản phẩm nữa. Hãy lọc hoặc tìm kiếm để thấy chúng.",
   "listing_show": "Xem {count} sản phẩm",
   "listing_show_none": "Không có sản phẩm nào",
   "listing_results": "Kết quả cho “{query}”",

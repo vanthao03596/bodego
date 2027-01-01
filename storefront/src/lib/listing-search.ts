@@ -4,7 +4,8 @@ import type { ListInput } from '../shop/products.functions'
 
 /** How many products a list shows at first, and adds with each press for more. */
 export const PAGE_SIZE = 24
-const maxPages = 40
+/** The API gives no more than 960 products at once. */
+export const maxPages = 40
 
 const sorts = {
   'ban-chay': 'popular',
@@ -55,18 +56,26 @@ export interface Choice {
   value: string
 }
 
+// Names and values can have the signs that keep choices apart: an option "Size: EU", a size "10~12kg".
+const codes: Record<string, string> = { '%': '%25', ':': '%3A', '~': '%7E' }
+const encode = (text: string, signs: RegExp) => text.replaceAll(signs, (sign) => codes[sign])
+const decode = (text: string) =>
+  text.replaceAll(/%(?:25|3A|7E)/g, (code) => decodeURIComponent(code))
+
 export const readChoices = (loc = ''): Array<Choice> =>
   loc
     .split('~')
     .map((one) => one.split(':'))
     .filter(([name, ...value]) => name && value.length > 0)
-    .map(([name, ...value]) => ({ name, value: value.join(':') }))
+    .map(([name, ...value]) => ({ name: decode(name), value: decode(value.join(':')) }))
 
 export const writeChoices = (choices: Array<Choice>) =>
-  choices.map(({ name, value }) => `${name}:${value}`).join('~') || undefined
+  choices
+    .map(({ name, value }) => `${encode(name, /[%:~]/g)}:${encode(value, /[%~]/g)}`)
+    .join('~') || undefined
 
 export const listInput = ({ loc, sap, trang = 1 }: ListingSearch): ListInput => ({
-  values: readChoices(loc).map(({ name, value }) => `${name}:${value}`),
+  values: readChoices(loc).map(({ name, value }) => `${encode(name, /[%:]/g)}:${value}`),
   sort: sorts[sap ?? 'ban-chay'],
   pageSize: trang * PAGE_SIZE,
 })

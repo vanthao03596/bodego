@@ -168,6 +168,17 @@ func TestStockReport(t *testing.T) {
 	if i := health.Items[0]; i.ID != item || i.Available != 4 || i.OnHand != 6 || i.Sold != 2 || *i.DaysLeft != 60 || i.LastSoldAt == nil {
 		t.Errorf("at the first location: %+v", i)
 	}
+	// After months without an order, staff add one to that of a customer.
+	app.exec(t, `UPDATE stock_movement SET created_at = created_at - interval '90 days'`)
+	b.want(200, "GET", "/v1/reports/stock-health?group=idle", "").decode(t, &health)
+	if len(health.Items) != 1 {
+		t.Errorf("not sold for months: %+v", health.Items)
+	}
+	b.want(200, "POST", fmt.Sprintf("/v1/orders/%d/items", o.ID), fmt.Sprintf(`{"key":"%s","variantId":%d,"quantity":1}`, uuid.New(), p.Variants[0].ID))
+	b.want(200, "GET", "/v1/reports/stock-health?group=all&sort=sold&dir=desc", "").decode(t, &health)
+	if i := health.Items[0]; health.Groups["idle"].Items != 0 || i.Sold != 1 || time.Since(*i.LastSoldAt) > time.Hour {
+		t.Errorf("sold again: %+v", health)
+	}
 }
 
 // The value of a period is at what things cost when it ended.

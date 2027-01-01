@@ -40,10 +40,16 @@ test('filters survive the trip through the address', () => {
   const choices = [
     { name: 'Size', value: 'M' },
     { name: 'Tỉ lệ', value: '1:2' },
+    { name: 'Size: EU', value: '10~12kg' },
+    { name: 'Vải', value: '100% cotton' },
   ]
   expect(readChoices(writeChoices(choices))).toEqual(choices)
   expect(writeChoices([])).toBeUndefined()
   expect(readChoices('~:~Size')).toEqual([])
-  const search = listingSearch.parse({ loc: 'Size:M', sap: 'nope', trang: 3 })
-  expect(listInput(search)).toEqual({ values: ['Size:M'], sort: 'popular', pageSize: 72 })
+  const search = listingSearch.parse({ loc: 'Size%3A EU:10%7E12kg', sap: 'nope', trang: 3 })
+  expect(listInput(search)).toEqual({
+    values: ['Size%3A EU:10~12kg'],
+    sort: 'popular',
+    pageSize: 72,
+  })
 })

@@ -11,6 +11,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/pricing"
 	"github.com/vanthao03596/bodego/api/internal/rest"
@@ -63,11 +64,11 @@ type draftID struct {
 
 var cartCustomer = `nullif(` + address.FullNameSQL("k.last_name", "k.first_name") + `, '')`
 
-// cartLines adds up the products of a cart "c", as "l".
+// cartLines adds up the products of a cart "c", as "l". The price goes by all units of a variant together, as in place_order.
 var cartLines = `CROSS JOIN LATERAL (SELECT coalesce(sum(x.quantity), 0) AS item_count,
 				    -- A price can go up after saveDraft looked at the total.
-				    least(coalesce(sum(x.quantity * variant_price(x.variant_id, x.quantity, c.currency, c.channel_id, c.customer_id)::numeric), 0), ` + strconv.Itoa(pricing.MaxMoney) + `)::bigint AS subtotal
-				  FROM cart_line x WHERE x.cart_id = c.id) l`
+				    least(coalesce(sum(x.quantity * variant_price(x.variant_id, x.together, c.currency, c.channel_id, c.customer_id)::numeric), 0), ` + strconv.Itoa(pricing.MaxMoney) + `)::bigint AS subtotal
+				  FROM (SELECT variant_id, quantity, sum(quantity) OVER (PARTITION BY variant_id) AS together FROM cart_line WHERE cart_id = c.id) x) l`
 
 // abandoned is whether a customer left a cart "c" behind that they can be reached about.
 // The orders are looked up in three steps, as an index can't serve them joined by OR. The one on
@@ -116,16 +117,23 @@ func registerSavedDrafts(api huma.API, h handlers) {
 			          'imageId', coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1))) ORDER BY l.id), '[]')
 			        FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN product p ON p.id = v.product_id WHERE l.cart_id = c.id) AS lines
 			FROM cart c LEFT JOIN customer k ON k.id = c.customer_id WHERE c.id = $1 AND c.status = 'active'`, in.ID)
+		if err != nil {
+			return nil, err
+		}
 		customer.HideName(ctx, &draft.CustomerName)
 		customer.HideEmail(ctx, &draft.Email)
 		customer.HidePhone(ctx, &draft.Phone)
 		customer.HideAddress(ctx, draft.Address)
 		customer.HideAddress(ctx, draft.BillingAddress)
 		customer.HideNote(ctx, &draft.Note)
-		for _, line := range draft.Lines {
-			hideProperties(ctx, line.Properties)
+		shop, err := country.OfShop(ctx, h.pool)
+		if err != nil {
+			return nil, err
 		}
-		return rest.Reply(draft, err)
+		for _, line := range draft.Lines {
+			hideProperties(ctx, shop, line.Properties)
+		}
+		return rest.Reply(draft, nil)
 	}, auth.Needs(auth.OrdersView))
 	rest.Handle(api, http.MethodDelete, "/v1/draft-orders/{id}", "Delete a draft", func(ctx context.Context, in *draftID) (*struct{}, error) {
 		return nil, rest.Changed(h.pool.Exec(ctx, `DELETE FROM cart WHERE id = $1 AND draft AND status = 'active'`, in.ID))

@@ -73,11 +73,12 @@ func read(ctx context.Context, db rest.DB, id int64) (Zone, error) {
 
 func saveParts(ctx context.Context, tx pgx.Tx, id int64, in ZoneFields) error {
 	if in.Regions != nil {
-		if _, err := tx.Exec(ctx, `DELETE FROM shipping_zone_region WHERE zone_id = $1`, id); err != nil {
+		// One at a time, so that two zones can't take the same place at once. Before anything that takes a weaker lock:
+		// two that have that would wait for each other.
+		if _, err := tx.Exec(ctx, `LOCK TABLE shipping_zone_region IN SHARE ROW EXCLUSIVE MODE`); err != nil {
 			return err
 		}
-		// One at a time, so that two zones can't take the same place at once.
-		if _, err := tx.Exec(ctx, `LOCK TABLE shipping_zone_region IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM shipping_zone_region WHERE zone_id = $1`, id); err != nil {
 			return err
 		}
 		for _, r := range *in.Regions {

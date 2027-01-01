@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -76,16 +77,46 @@ func HideNote(ctx context.Context, note *string) {
 	}
 }
 
-// Numbers of other countries than Vietnam have a plus or at least eight digits. A point or a comma in one
-// makes it an amount.
-var contactPattern = regexp.MustCompile(`(?:\+?84|0)(?:[ .()-]*[0-9]){8,10}|(?:\+|\b)[0-9](?:[ ()-]*[0-9]){7,14}|[^\s@]+@[^\s@]+\.[^\s@]+`)
+// What contacts look like. The groups are what looks like one and isn't: a date and, in Vietnam, digits that don't start
+// with 0, 84 or a plus.
+const (
+	datePart  = `\b([0-3]?[0-9][-/.][0-3]?[0-9][-/.](?:19|20)[0-9]{2}|(?:19|20)[0-9]{2}[-/.][01]?[0-9][-/.][0-3]?[0-9])\b`
+	emailPart = `[^\s@]+@[^\s@]+\.[^\s@]+`
+	localPart = `(?:\+?84|0)(?:[ .()-]*[0-9]){8,10}|0[0-9]{2,4}/ ?[0-9]{5,8}`
+)
+
+var (
+	// Excel takes the zero from 0901234567. An amount of nine digits ends with zeros.
+	contactInVietnam = regexp.MustCompile(datePart + `|` + emailPart + `|` + localPart + `|\+[0-9](?:[ ()-]*[0-9]){7,14}|([1-9][0-9]*000)\b|\b[35789][0-9]{8}\b|([1-9][0-9]*(?:[.,][0-9]{3}\b)*)`)
+	// Numbers of other countries have a plus or at least eight digits. A point or a comma in one makes it an amount, unless it
+	// ends with a group of four digits.
+	contactAnywhere = regexp.MustCompile(datePart + `|` + emailPart + `|` + localPart + `|(?:\+|\b)[0-9](?:[ ()-]*[0-9]){7,14}|(?:\+|\b)(?:[0-9]{1,4}\.){2,3}[0-9]{4}\b`)
+)
 
 // HideContacts takes the phone numbers and email addresses out of a text about
-// a product, such as why it came back. The rest is needed to handle it.
-func HideContacts(ctx context.Context, text *string) {
+// a product, such as why it came back. The rest is needed to handle it. Shop is the
+// country of the shop, or empty to hide every long number.
+func HideContacts(ctx context.Context, shop string, text *string) {
 	if text != nil && !auth.Can(ctx, auth.ContactsView) {
-		*text = contactPattern.ReplaceAllString(*text, dots)
+		*text = withoutContacts(shop, *text)
 	}
+}
+
+func withoutContacts(shop, text string) string {
+	pattern := contactAnywhere
+	if shop == "VN" {
+		pattern = contactInVietnam
+	}
+	var out strings.Builder
+	end := 0
+	for _, at := range pattern.FindAllStringSubmatchIndex(text, -1) {
+		if slices.Max(at[2:]) < 0 { // None of the groups.
+			out.WriteString(text[end:at[0]])
+			out.WriteString(dots)
+			end = at[1]
+		}
+	}
+	return out.String() + text[end:]
 }
 
 // TidyAddresses writes addresses the way they're stored. It refuses what can't be right in their country, and

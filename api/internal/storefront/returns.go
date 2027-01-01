@@ -34,6 +34,7 @@ type Swap struct {
 	Title      string `json:"title" doc:"Empty for a product without options."`
 	Same       bool   `json:"same" doc:"The one they have, for when something is wrong with it."`
 	SoldOut    bool   `json:"soldOut"`
+	Left       *int64 `json:"left" doc:"How many there are. Null when there's no limit."`
 	Difference int64  `json:"difference" doc:"What it costs more than the one they have, today. Below zero it costs less."`
 }
 
@@ -99,7 +100,7 @@ func (s *service) addReturns(ctx context.Context, o *Order) (err error) {
 		SELECT f.id AS parcel_id, r.fulfillment_order_line_id AS line_id, coalesce(x.product_id, 0) AS product_id, x.title, coalesce(x.variant_title, '') AS variant_title, r.returnable AS quantity, u.until,
 		       coalesce((SELECT image_id FROM product_variant WHERE id = x.variant_id), (SELECT image_id FROM product_image WHERE product_id = x.product_id ORDER BY position LIMIT 1)) AS image_id,
 		       (SELECT coalesce(json_agg(json_build_object('variantId', v.id, 'title', CASE WHEN v.title = 'Default Title' THEN '' ELSE v.title END, 'same', v.id = x.variant_id,
-		          'soldOut', coalesce(v.available, 1) = 0, 'difference', v.price - p.price) ORDER BY v.position, v.id), '[]')
+		          'soldOut', coalesce(v.available, 1) = 0, 'left', v.available, 'difference', v.price - p.price) ORDER BY v.position, v.id), '[]')
 		        FROM (SELECT v.id, v.title, v.position, `+available+` AS available, variant_price(v.id, x.quantity, o.currency, o.channel_id, c.id, o.id) AS price
 		              FROM product_variant v JOIN inventory_item i ON i.id = v.inventory_item_id WHERE v.product_id = x.product_id) v
 		        WHERE v.price IS NOT NULL AND p.price IS NOT NULL) AS swaps
@@ -150,13 +151,18 @@ func (s *service) askReturn(ctx context.Context, in ReturnRequest, find func() (
 		if item.VariantID == 0 {
 			continue
 		}
-		if !slices.ContainsFunc(order.Returnable[at].Swaps, func(swap Swap) bool { return swap.VariantID == item.VariantID && !swap.SoldOut }) {
+		swaps := order.Returnable[at].Swaps
+		wanted := slices.IndexFunc(swaps, func(swap Swap) bool { return swap.VariantID == item.VariantID && !swap.SoldOut })
+		if wanted < 0 {
 			return Order{}, conflict(msg.ReturnRequestExchangeSoldOut())
 		}
-		if known := slices.IndexFunc(request.Exchange, func(e store.ExchangeItem) bool { return e.VariantID == item.VariantID }); known >= 0 {
-			request.Exchange[known].Quantity += item.Quantity
-		} else {
-			request.Exchange = append(request.Exchange, store.ExchangeItem{VariantID: item.VariantID, Quantity: item.Quantity})
+		known := slices.IndexFunc(request.Exchange, func(e store.ExchangeItem) bool { return e.VariantID == item.VariantID })
+		if known < 0 {
+			known, request.Exchange = len(request.Exchange), append(request.Exchange, store.ExchangeItem{VariantID: item.VariantID})
+		}
+		request.Exchange[known].Quantity += item.Quantity
+		if left := swaps[wanted].Left; left != nil && request.Exchange[known].Quantity > *left {
+			return Order{}, conflict(msg.OnlyLeft(*left))
 		}
 	}
 	if _, err := s.shop.CreateReturn(ctx, in.Key, request, 0); err != nil {

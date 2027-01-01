@@ -73,20 +73,23 @@ const StatusBadge = ({ transfer: { status } }: { transfer: Transfer }) => (
 /** Whether a part of it came, so that only the rest can be cancelled. */
 const hasArrived = ({ received, rejected }: Transfer) => received + rejected > 0
 
+const useSave = (id: number) => useMutation(transfersResource.mutations.update(id))
+
 function TransferPage() {
   const { recordQuery } = Route.useRouteContext()
   const { data: transfer } = useSuspenseQuery(recordQuery)
+  // Not in DraftPage: once it's sent that page is gone, and nothing would say that it worked.
+  const save = useSave(transfer.id)
   return transfer.status === 'draft' ? (
-    <DraftPage key={transfer.id} transfer={transfer} />
+    <DraftPage key={transfer.id} transfer={transfer} save={save} />
   ) : (
     <SentPage key={transfer.id} transfer={transfer} />
   )
 }
 
-function DraftPage({ transfer }: { transfer: Transfer }) {
+function DraftPage({ transfer, save }: { transfer: Transfer; save: ReturnType<typeof useSave> }) {
   const { recordQuery } = Route.useRouteContext()
   const navigate = Route.useNavigate()
-  const save = useMutation(transfersResource.mutations.update(transfer.id))
   return (
     <div className="max-w-record space-y-page">
       <RecordHeader

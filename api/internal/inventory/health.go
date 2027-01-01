@@ -8,6 +8,10 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/rest"
 )
 
+// Ordered is whether a movement "m" of what's available took something for an order: a new one, a change of one or an
+// exchange.
+const Ordered = `(m.reference_type = 'order' AND m.delta < 0)`
+
 // Stock is the stock of an item "i" at @location, or of all locations if that is
 // 0, as "s". sold is what orders took of it in the last 30 days, without what was
 // cancelled. idle is whether nobody ordered any for 60 days though there was
@@ -19,7 +23,7 @@ const Stock = `
 		FROM stock_level WHERE inventory_item_id = i.id AND (@location = 0 OR location_id = @location)) l
 	CROSS JOIN LATERAL (
 		SELECT greatest(-coalesce(sum(m.delta) FILTER (WHERE m.reference_type = 'order' AND m.created_at > now() - interval '30 days'), 0), 0)::bigint AS sold,
-		       l.available > 0 AND count(*) FILTER (WHERE m.reason = 'order_created' OR (m.delta > 0 AND m.reference_type IS DISTINCT FROM 'order')) = 0 AS idle
+		       l.available > 0 AND count(*) FILTER (WHERE ` + Ordered + ` OR (m.delta > 0 AND m.reference_type IS DISTINCT FROM 'order')) = 0 AS idle
 		FROM stock_movement m WHERE m.inventory_item_id = i.id AND m.state = 'available'
 		AND m.created_at > now() - interval '60 days' AND (@location = 0 OR m.location_id = @location)) m
 	CROSS JOIN LATERAL (SELECT l.*, m.*) s`

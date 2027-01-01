@@ -2,6 +2,7 @@
 package phone
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/nyaruka/phonenumbers"
@@ -28,8 +29,16 @@ func Normalize(typed, country string) (stored string, problem *text.Message) {
 		number.GetItalianLeadingZero() && !phonenumbers.IsValidNumber(number) {
 		return "", msg.EnterPhoneSuchAs(example(country))
 	}
-	return phonenumbers.Format(number, phonenumbers.E164), nil
+	stored = phonenumbers.Format(number, phonenumbers.E164)
+	if number.GetCountryCode() == 84 && !vietnamese.MatchString(stored) {
+		return "", msg.PhoneHasWrongLength()
+	}
+	return stored, nil
 }
+
+// vietnamese is a mobile number, or a landline with its area code. Others of these lengths are possible to
+// phonenumbers, but a courier can't call one with a digit too many.
+var vietnamese = regexp.MustCompile(`^\+84([35789]\d{8}|2\d{9})$`)
 
 // compact leaves the digits and a plus in front. It isn't ok when there's anything but the usual separators.
 func compact(typed string) (digits string, ok bool) {

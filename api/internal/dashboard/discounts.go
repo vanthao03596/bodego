@@ -71,11 +71,13 @@ func registerDiscounts(api huma.API, pool *pgxpool.Pool) {
 			return r, err
 		}
 		r.Page, err = rest.Find[DiscountRow](ctx, pool, in.ListQuery, rest.List{
-			// A discount that was renamed is still the same one.
-			SQL: `SELECT concat_ws(' ', coalesce(u.discount_id::text, 'title ' || u.title), CASE WHEN @by = 'code' THEN lower(u.code) END) AS id,
-				u.discount_id, coalesce(max(d.title), max(u.title)) AS title, CASE WHEN @by = 'code' THEN max(u.code) END AS code, bool_and(u.code IS NULL) AS automatic,
-				count(DISTINCT order_id) AS orders, sum(products)::bigint AS products, sum(shipping)::bigint AS shipping, sum(products + shipping)::bigint AS amount, sum(goods)::bigint AS sales
-				FROM ` + used + ` LEFT JOIN discount d ON d.id = u.discount_id GROUP BY 1, 2`,
+			// A discount that was renamed is still the same one. An order can have a row twice, such as money off in two
+			// exchanges, and sold its goods once.
+			SQL: `SELECT u.id, u.discount_id, coalesce(max(d.title), max(u.title)) AS title, CASE WHEN @by = 'code' THEN max(u.code) END AS code, bool_and(u.automatic) AS automatic,
+				count(*) AS orders, sum(products)::bigint AS products, sum(shipping)::bigint AS shipping, sum(products + shipping)::bigint AS amount, sum(goods)::bigint AS sales
+				FROM (SELECT concat_ws(' ', coalesce(discount_id::text, 'title ' || title), CASE WHEN @by = 'code' THEN lower(code) END) AS id, discount_id,
+				             max(title) AS title, max(code) AS code, bool_and(code IS NULL) AS automatic, max(goods) AS goods, sum(products) AS products, sum(shipping) AS shipping
+				      FROM ` + used + ` GROUP BY order_id, 1, 2) u LEFT JOIN discount d ON d.id = u.discount_id GROUP BY 1, 2`,
 			Args: args,
 			Sorts: map[string]string{
 				"": "sales", "title": rest.ByText("title"), "code": "code", "orders": "orders", "products": "products", "shipping": "shipping", "amount": "amount", "sales": "sales",

@@ -45,7 +45,9 @@ export function PasteDialog({
       error={null}
       disabled={empty}
       onSubmit={() => {
-        onFill(address)
+        const { address1, ward, city, ...person } = address
+        // Without an address in the message, the one they typed stays.
+        onFill(address1 || ward || city ? address : person)
         onClose()
       }}
       onClose={onClose}

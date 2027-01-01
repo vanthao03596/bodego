@@ -114,6 +114,35 @@ func TestCountLosesConnection(t *testing.T) {
 	}
 }
 
+// Hai người cùng đếm lần đầu một món kho chưa từng có, cả hai đang thấy số 0: người sau phải xem lại.
+func TestFirstCountsAtOnce(t *testing.T) {
+	s, ctx := newStore(t), context.Background()
+	item := get[int64](t, s, `INSERT INTO inventory_item (sku) VALUES ('NEW') RETURNING id`)
+	const count = `SELECT count_stock(2, $2, $1::uuid, 0, 10, 'correction')`
+	first, err := s.DB.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Rollback(ctx) //nolint:errcheck // Commit đã xong thì thôi.
+	if _, err := first.Exec(ctx, count, uuid.New().String(), item); err != nil {
+		t.Fatal(err)
+	}
+	second := make(chan error, 1)
+	go func() {
+		_, err := s.DB.Exec(ctx, count, uuid.New().String(), item)
+		second <- businessError(err)
+	}()
+	for get[int](t, s, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) == 0 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err := first.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-second; code(err) != "STOCK_CHANGED" {
+		t.Errorf("người sau: %v", err)
+	}
+}
+
 // Đếm kho xuôi và ngược thứ tự trong lúc khách đặt hàng và hàng chuyển kho: không ai khoá chéo ai.
 // Kho mới (số lớn hơn) được giao hàng trước: đơn và phiếu chuyển vẫn khoá cùng một thứ tự.
 func TestCountWhileSelling(t *testing.T) {

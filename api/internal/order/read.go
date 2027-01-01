@@ -8,6 +8,7 @@ import (
 
 	"github.com/vanthao03596/bodego/api/internal/address"
 	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/country"
 	"github.com/vanthao03596/bodego/api/internal/customer"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 )
@@ -258,6 +259,10 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	customer.HideAddress(ctx, o.ShippingAddress)
 	customer.HideAddress(ctx, o.BillingAddress)
 	customer.HideNote(ctx, o.Note)
+	shop, err := country.OfShop(ctx, db)
+	if err != nil {
+		return o, err
+	}
 	if o.Lines, err = rest.Rows[Line](ctx, db, `
 		SELECT l.id, l.product_id,
 		       coalesce((SELECT v.image_id FROM product_variant v WHERE v.id = l.variant_id),
@@ -269,7 +274,7 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	}
 	canSeeCosts := auth.Can(ctx, auth.CostsView)
 	for i := range o.Lines {
-		hideProperties(ctx, o.Lines[i].Properties)
+		hideProperties(ctx, shop, o.Lines[i].Properties)
 		if !canSeeCosts {
 			o.Lines[i].UnitCost = nil
 		}
@@ -328,9 +333,9 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		return o, err
 	}
 	for _, r := range o.Returns {
-		customer.HideContacts(ctx, r.DeclineReason)
+		customer.HideContacts(ctx, shop, r.DeclineReason)
 		for _, line := range r.Lines {
-			customer.HideContacts(ctx, line.Note)
+			customer.HideContacts(ctx, shop, line.Note)
 		}
 	}
 	if o.Transactions, err = rest.Rows[Transaction](ctx, db, `
@@ -341,16 +346,16 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		SELECT e.id, e.type, u.name AS actor, e.payload, e.created_at
 		FROM order_event e LEFT JOIN users u ON u.id = e.actor_id WHERE e.order_id = $1 ORDER BY e.id DESC`, id)
 	for _, event := range o.Events {
-		hideProperties(ctx, event.Payload) // The reason for a refund, for one.
+		hideProperties(ctx, shop, event.Payload) // The reason for a refund, for one.
 	}
 	return o, err
 }
 
 // hideProperties is customer.HideContacts for each text in properties.
-func hideProperties(ctx context.Context, properties map[string]any) {
+func hideProperties(ctx context.Context, shop string, properties map[string]any) {
 	for name, value := range properties {
 		if text, ok := value.(string); ok {
-			customer.HideContacts(ctx, &text)
+			customer.HideContacts(ctx, shop, &text)
 			properties[name] = text
 		}
 	}

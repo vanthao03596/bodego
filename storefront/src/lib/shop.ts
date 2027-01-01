@@ -480,6 +480,8 @@ export const orderSchema = z.object({
           /** The one they have, for when something is wrong with it. */
           same: z.boolean(),
           soldOut: z.boolean(),
+          /** How many there are. Null when there's no limit. */
+          left: z.number().nullable(),
           /** What it costs more. Below zero it costs less. */
           difference: money,
         }),

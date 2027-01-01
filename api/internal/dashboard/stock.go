@@ -192,8 +192,8 @@ func registerStock(api huma.API, pool *pgxpool.Pool) {
 		}
 		sql := `SELECT i.id, p.title AS name, v.title AS variant, coalesce(i.sku, '') AS sku, s.available, s.incoming, s.on_hand, s.sold,
 			CASE WHEN s.available <= 0 THEN 0 ELSE s.available * 30 / nullif(s.sold, 0) END AS days_left,
-			(SELECT max(created_at) FROM stock_movement WHERE inventory_item_id = i.id AND reason = 'order_created'
-				AND (@location = 0 OR location_id = @location)) AS last_sold_at,
+			(SELECT max(m.created_at) FROM stock_movement m WHERE m.inventory_item_id = i.id AND m.state = 'available' AND ` + inventory.Ordered + `
+				AND (@location = 0 OR m.location_id = @location)) AS last_sold_at,
 			CASE WHEN @costs THEN s.on_hand * i.unit_cost END AS value, i.unit_cost IS NULL AND s.on_hand <> 0 AS unknown, ` + inventory.Low + ` AS low, s.idle
 			FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id ` + inventory.Stock + `
 			WHERE i.tracked AND p.status <> 'archived' AND (@category = 0 OR p.category_id = @category)

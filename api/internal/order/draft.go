@@ -165,8 +165,9 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 		}
 		// Before it's saved: the list of drafts couldn't show it either.
 		var tooMuch bool
-		if err := tx.QueryRow(ctx, `SELECT coalesce(sum(l.quantity * variant_price(l.variant_id, l.quantity, c.currency, c.channel_id, c.customer_id)::numeric), 0) > $2
-			FROM cart_line l JOIN cart c ON c.id = l.cart_id WHERE c.id = $1`, id, pricing.MaxMoney).Scan(&tooMuch); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT coalesce(sum(quantity * price::numeric), 0) > $2
+			FROM (SELECT l.quantity, variant_price(l.variant_id, sum(l.quantity) OVER (PARTITION BY l.variant_id), c.currency, c.channel_id, c.customer_id) AS price
+			      FROM cart_line l JOIN cart c ON c.id = l.cart_id WHERE c.id = $1) l`, id, pricing.MaxMoney).Scan(&tooMuch); err != nil {
 			return err
 		}
 		if tooMuch {

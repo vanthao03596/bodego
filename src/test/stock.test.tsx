@@ -252,6 +252,9 @@ describe('transfers', () => {
     const user = userEvent.setup()
     let saved: Transfer = { ...transfer, status: 'draft' }
     api.on['GET /v1/transfers/3'] = () => saved
+    // The page of the sent one is there before this answers.
+    const locations = api.on['GET /v1/locations']({}, new URLSearchParams())
+    api.on['GET /v1/locations'] = () => new Promise((resolve) => setTimeout(resolve, 20, locations))
     api.on['PATCH /v1/transfers/3'] = (body) => {
       const { draft, reference } = body as { draft: boolean; reference: string }
       return (saved = { ...saved, reference, status: draft ? 'draft' : 'in_transit' })
@@ -264,6 +267,7 @@ describe('transfers', () => {
     await screen.findByText('Đã lưu nháp phiếu chuyển #3.')
     await user.click(await button('Bắt đầu chuyển'))
     await button('Nhận hàng')
+    await screen.findByText('Phiếu chuyển #3 đang trên đường.')
     const sent = {
       fromLocationId: null,
       supplierId: 4,

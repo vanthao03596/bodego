@@ -200,6 +200,12 @@ func TestReturnDiscountAndCustomerReports(t *testing.T) {
 	if len(d.Items) != 1 || d.Items[0].Orders != 2 || d.Items[0].Code != nil || d.Items[0].Automatic {
 		t.Errorf("discounts together: %+v", d)
 	}
+	// Staff took something off in each of two exchanges.
+	app.exec(t, `INSERT INTO discount_application (order_id, index, title, value_type, value, allocation) SELECT $1, i, 'Exchange', 'fixed', 1000, 'across' FROM generate_series(8, 9) i`, sent.ID)
+	b.want(200, "GET", "/v1/reports/discounts?by=discount&sort=title&dir=asc", "").decode(t, &d)
+	if len(d.Items) != 2 || d.Items[0].Title != "Exchange" || d.Items[0].Orders != 1 || d.Items[0].Sales != 190_000 {
+		t.Errorf("twice in one order: %+v", d.Items)
+	}
 	var c buyerReport
 	b.want(200, "GET", "/v1/reports/customers?range=today", "").decode(t, &c)
 	if n := c.Totals; n.Buyers != 1 || n.New != 1 || n.Returning != 1 || n.FirstSales != 90_000 || n.RepeatSales != 190_000 {

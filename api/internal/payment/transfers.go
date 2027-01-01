@@ -121,7 +121,7 @@ const selectTransfer = `SELECT b.id, b.sent_at, b.amount, b.content, b.bank_refe
 
 func readTransfer(ctx context.Context, db rest.DB, id int64) (ReceivedTransfer, error) {
 	b, err := rest.Row[ReceivedTransfer](ctx, db, selectTransfer+` WHERE b.id = $1`, id)
-	customer.HideContacts(ctx, &b.Content)
+	customer.HideContacts(ctx, "", &b.Content) // Also the number of their account.
 	return b, err
 }
 
@@ -141,7 +141,7 @@ func (s *Service) registerTransfers(mux *http.ServeMux, api huma.API) {
 			Sorts: map[string]string{"": "sent_at", "sentAt": "sent_at", "amount": "amount"},
 		})
 		for i := range page.Items {
-			customer.HideContacts(ctx, &page.Items[i].Content)
+			customer.HideContacts(ctx, "", &page.Items[i].Content)
 		}
 		return rest.Reply(page, err)
 	}, auth.Needs(auth.OrdersView))
