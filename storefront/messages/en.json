@@ -152,6 +152,7 @@
   "countdown_minutes": "minutes",
   "countdown_seconds": "seconds",
   "countdown_ends": "Ends: {moment}",
+  "listing_sort_best": "Best match",
   "listing_sort_popular": "Best selling",
   "listing_sort_newest": "Newest",
   "listing_sort_price": "Price, low to high",

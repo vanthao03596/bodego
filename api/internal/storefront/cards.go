@@ -26,12 +26,22 @@ func offers(where string) string {
 	  ` + where + ` GROUP BY v.product_id`
 }
 
-// recount works out website_card again, and writes only what changed.
+// recount works out website_card again, and writes only what changed. "search" is what customers search: the title, a
+// new line, and the colors and sizes. In the other languages it has the translations too, in front.
 var recount = `
+	WITH value AS (SELECT o.product_id, x.name FROM product_option o JOIN product_option_value x ON x.option_id = o.id),
+	  choice AS (SELECT product_id, string_agg(name, ' ' ORDER BY name) AS names FROM value GROUP BY product_id),
+	  translated AS (
+	    SELECT product_id, jsonb_object_agg(language, search_text(concat_ws(' ', t.title, p.title, E'\n', w.names, c.names))) AS translations
+	    FROM (SELECT product_id, language, title FROM product_translation WHERE title <> '') t
+	    FULL JOIN (SELECT v.product_id, t.language, string_agg(t.text, ' ' ORDER BY t.text) AS names
+	               FROM value v JOIN word_translation t ON t.kind = 'option' AND md5(t.name) = md5(v.name) GROUP BY v.product_id, t.language) w USING (product_id, language)
+	    JOIN product p ON p.id = product_id LEFT JOIN choice c USING (product_id) GROUP BY product_id)
 	MERGE INTO website_card c USING (
-	  SELECT p.id AS product_id, p.category_id, b.publish_at AS since, o.price, o.sold_out, coalesce(s.sold, 0)::bigint AS sold, search_text(p.title) AS search,
-	         (SELECT coalesce(jsonb_object_agg(language, search_text(title)), '{}') FROM product_translation WHERE product_id = p.id AND title <> '') AS translations
+	  SELECT p.id AS product_id, p.category_id, b.publish_at AS since, o.price, o.sold_out, coalesce(s.sold, 0)::bigint AS sold,
+	         search_text(concat_ws(' ', p.title, E'\n', c.names)) AS search, coalesce(t.translations, '{}') AS translations
 	  FROM product p JOIN product_publication b ON b.product_id = p.id AND b.channel_id = @channel JOIN (` + offers("") + `) o ON o.product_id = p.id
+	  LEFT JOIN choice c ON c.product_id = p.id LEFT JOIN translated t ON t.product_id = p.id
 	  LEFT JOIN (SELECT l.product_id, sum(l.quantity) AS sold FROM orders o JOIN order_line l ON l.order_id = o.id
 	             WHERE o.cancelled_at IS NULL AND o.created_at > now() - interval '60 days' GROUP BY l.product_id) s ON s.product_id = p.id
 	  WHERE p.status = 'active') n ON n.product_id = c.product_id

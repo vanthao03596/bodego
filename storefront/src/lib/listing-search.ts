@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { ListInput } from '../shop/products.functions'
+import { plain } from './places'
 
 /** How many products a list shows at first, and adds with each press for more. */
 export const PAGE_SIZE = 24
@@ -74,8 +75,27 @@ export const writeChoices = (choices: Array<Choice>) =>
     .map(({ name, value }) => `${encode(name, /[%:~]/g)}:${encode(value, /[%~]/g)}`)
     .join('~') || undefined
 
-export const listInput = ({ loc, sap, trang = 1 }: ListingSearch): ListInput => ({
+const wordsOf = (text: string): Array<string> => plain(text).match(/[\p{L}\p{N}]+/gu) ?? []
+
+/**
+ * The colors that a search names, as "áo thun đen" does, in the shop's language or the customer's.
+ * "Xanh navy" is that color only, and not "Xanh" too.
+ */
+export function searchedColors(q: string, colors: Array<{ name: string; label: string }>) {
+  const asked = wordsOf(q)
+  const found = (text: string) => {
+    const words = wordsOf(text)
+    return words.every((word) => asked.includes(word)) ? words.length : 0
+  }
+  const fits = colors.map(({ name, label }) => Math.max(found(name), found(label)))
+  const best = Math.max(1, ...fits)
+  return colors.filter((_, index) => fits[index] === best).map(({ name }) => name)
+}
+
+/** A search begins with what fits it best, and other lists with what sells most. */
+export const listInput = ({ loc, sap, trang = 1 }: ListingSearch, q?: string): ListInput => ({
+  q,
   values: readChoices(loc).map(({ name, value }) => `${encode(name, /[%:]/g)}:${value}`),
-  sort: sorts[sap ?? 'ban-chay'],
+  sort: sap ? sorts[sap] : q ? 'best' : 'popular',
   pageSize: trang * PAGE_SIZE,
 })

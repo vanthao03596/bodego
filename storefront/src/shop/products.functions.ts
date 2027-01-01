@@ -14,7 +14,7 @@ const listInput = z.object({
   category: z.string().max(200).optional(),
   collection: z.string().max(200).optional(),
   values: z.array(z.string().max(200)).max(50).optional(),
-  sort: z.enum(['popular', 'newest', 'price', 'price-desc']).optional(),
+  sort: z.enum(['popular', 'best', 'newest', 'price', 'price-desc']).optional(),
   pageSize: z.number().int().min(1).max(960).optional(),
 })
 export type ListInput = z.infer<typeof listInput>

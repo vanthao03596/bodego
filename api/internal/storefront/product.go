@@ -252,7 +252,9 @@ func photoOf(id string) string {
 }
 
 var sorts = map[string]string{
-	"popular":    "sold_out, sold DESC, card.id",
+	"popular": "sold_out, sold DESC, card.id",
+	// First what fits with its name too: "đồ" finds "Đồ ngủ" and everything that comes in "Đỏ".
+	"best":       "sold_out, " + rest.Fit("card.search") + " DESC, " + rest.Fit(`split_part(card.search, E'\n', 1)`) + " DESC, sold DESC, card.id",
 	"newest":     "since DESC, card.id DESC",
 	"price":      "price, card.id",
 	"price-desc": "price DESC, card.id",
@@ -261,7 +263,7 @@ var sorts = map[string]string{
 type listInput struct {
 	Within
 	Values   []string `query:"values,explode" maxItems:"50" doc:"Chosen values of options and specs, such as \"Size:M\". One of each option or spec is enough. In the name, a colon is %3A and a percent sign %25."`
-	Sort     string   `query:"sort" enum:"popular,newest,price,price-desc" default:"popular"`
+	Sort     string   `query:"sort" enum:"popular,best,newest,price,price-desc" default:"popular" doc:"\"best\" has first what fits q best, and then what sells most."`
 	Page     int      `query:"page" minimum:"1" maximum:"1000" default:"1"`
 	PageSize int      `query:"pageSize" minimum:"1" maximum:"960" default:"24"`
 	NoFacets bool     `query:"noFacets" doc:"Leaves the facets empty, for who has them from /facets."`
@@ -396,10 +398,12 @@ func (s *service) find(ctx context.Context, m market, in Within) (title, with st
 	args = m.args()
 	args["place"], args["q"], args["language"] = place, strings.TrimSpace(in.Q), text.Asked(ctx)
 	if args["q"] != "" {
-		const words = `(SELECT search_text(@q))` // In brackets it's worked out only once.
-		where += ` AND (strpos(search, ` + words + `) > 0 OR strpos(translations ->> @language, ` + words + `) > 0)`
+		// Postgres expects next to nothing of a condition on every word, and would look up what thousands of products can be
+		// filtered by one at a time. It makes no guess about what is in a CASE.
+		where += ` AND CASE WHEN ` + rest.FoundByWord("search") + ` THEN true END`
 	}
-	return title, `WITH card AS (SELECT * FROM (` + cards + `) t` + where + `)`, args, err
+	return title, `WITH card AS (SELECT * FROM (SELECT id, category_id, price, sold_out, sold, since, coalesce(translations ->> @language, search) AS search
+		FROM (` + cards + `) t) t` + where + `)`, args, err
 }
 
 // facets are what the products of a place can be filtered by.

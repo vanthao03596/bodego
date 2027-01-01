@@ -14,7 +14,7 @@ export const Route = createFileRoute('/tim-kiem')({
     q: z.coerce.string().trim().max(100).optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => search,
-  loader: ({ deps: { q, ...rest } }) => getProducts({ data: { ...listInput(rest), q } }),
+  loader: ({ deps: { q, ...rest } }) => getProducts({ data: listInput(rest, q) }),
   head: ({ matches }) =>
     pageHead(matches, { title: m.layout_search(), path: '/tim-kiem', hidden: true }),
   component: SearchPage,
@@ -27,6 +27,7 @@ function SearchPage() {
       title={q ? m.listing_results({ query: q }) : m.layout_search()}
       products={Route.useLoaderData()}
       search={search}
+      query={q}
     >
       <SearchForm initial={q} focus={!q} className="flex max-w-xl" />
     </Listing>
