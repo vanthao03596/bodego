@@ -58,7 +58,11 @@ func NewFollowWorker(s *Service) *FollowWorker { return &FollowWorker{service: s
 
 // Work asks about each parcel that is due. What can't be found out now is asked again later.
 func (w *FollowWorker) Work(ctx context.Context, job *river.Job[FollowArgs]) error {
-	s, c := w.service, w.service.company(job.Args.Carrier)
+	s := w.service
+	c, err := s.company(job.Args.Carrier)
+	if err != nil {
+		return river.JobCancel(err) // Queued by a version that had this carrier.
+	}
 	account, test, err := s.connected(ctx, c)
 	if errors.Is(err, errNotConnected) {
 		return nil
@@ -110,7 +114,11 @@ func NewCheckWorker(s *Service) *CheckWorker { return &CheckWorker{service: s} }
 
 // Work does what the button on the settings page does.
 func (w *CheckWorker) Work(ctx context.Context, job *river.Job[CheckArgs]) error {
-	problem, err := w.service.check(ctx, w.service.company(job.Args.Carrier))
+	c, err := w.service.company(job.Args.Carrier)
+	if err != nil {
+		return river.JobCancel(err) // The same.
+	}
+	problem, err := w.service.check(ctx, c)
 	if problem == "failed" {
 		return errors.New("the connection to the carrier couldn't be checked") // The queue tries again soon.
 	}

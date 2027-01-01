@@ -40,7 +40,8 @@ type Order struct {
 	ShipTo        address.Address   `json:"-"`
 	Address       OrderAddress      `json:"address" db:"-" doc:"Only the ward, the city and the state for someone who looked the order up."`
 	Lines         []OrderLine       `json:"lines" nullable:"false"`
-	Parcels       []Parcel          `json:"parcels" nullable:"false"`
+	Sent          []sentParcel      `json:"-"`
+	Parcels       []Parcel          `json:"parcels" nullable:"false" db:"-"`
 	Shipped       bool              `json:"shipped" doc:"Whether everything is on its way, apart from what they get in exchange."`
 	ShippingName  string            `json:"shippingName"`
 	MinDays       *int64            `json:"minDays"`
@@ -85,6 +86,12 @@ type Parcel struct {
 	Status         string     `json:"status" enum:"in_transit,delivered,refused"`
 	SentAt         time.Time  `json:"sentAt"`
 	ChangedAt      *time.Time `json:"changedAt"`
+}
+
+// sentParcel is a Parcel as the database has it: only its carrier knows where to follow it.
+type sentParcel struct {
+	Parcel
+	Waybill *struct{ Carrier, Code string } // Nil without one that customers can follow.
 }
 
 // Lookup is what a customer knows about their order.
@@ -188,9 +195,9 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 		     FROM refund_line WHERE order_line_id = l.id) x
 		   WHERE l.order_id = o.id) AS lines,
 		  (SELECT coalesce(json_agg(json_build_object('carrier', coalesce(f.carrier, ''), 'trackingNumber', coalesce(f.tracking_number, ''),
-		     'trackingUrl', coalesce((SELECT CASE w.carrier WHEN 'ghn' THEN 'https://donhang.ghn.vn/?order_code=' ELSE 'https://i.ghtk.vn/' END || w.code FROM waybill w WHERE w.fulfillment_id = f.id AND w.cancelled_at IS NULL AND NOT w.test), ''),
+		     'waybill', (SELECT json_build_object('carrier', w.carrier, 'code', w.code) FROM waybill w WHERE w.fulfillment_id = f.id AND w.cancelled_at IS NULL AND NOT w.test),
 		     'status', f.delivery_status, 'sentAt', f.created_at, 'changedAt', f.delivery_changed_at) ORDER BY f.id), '[]')
-		   FROM fulfillment f WHERE f.order_id = o.id) AS parcels,
+		   FROM fulfillment f WHERE f.order_id = o.id) AS sent,
 		  o.fulfillment_status = 'fulfilled' OR (o.fulfillment_status = 'partially_fulfilled' AND NOT EXISTS (
 		    SELECT 1 FROM fulfillment_order f JOIN fulfillment_order_line w ON w.fulfillment_order_id = f.id
 		    WHERE f.order_id = o.id AND w.remaining_quantity > 0 AND NOT EXISTS (SELECT 1 FROM exchange_line WHERE order_line_id = w.order_line_id))) AS shipped, coalesce(x.title, '') AS shipping_name, m.min_days, m.max_days,
@@ -209,6 +216,13 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 	}
 	if err != nil {
 		return out, err
+	}
+	out.Parcels = make([]Parcel, len(out.Sent))
+	for i, p := range out.Sent {
+		if p.Waybill != nil {
+			p.TrackingURL = s.deliveries.TrackingURL(p.Waybill.Carrier, p.Waybill.Code)
+		}
+		out.Parcels[i] = p.Parcel
 	}
 	shop, err := country.OfShop(ctx, s.pool)
 	if err != nil {

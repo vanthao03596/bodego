@@ -1,4 +1,4 @@
-package payment
+package stripe
 
 import (
 	"strings"
@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/vanthao03596/bodego/api/internal/country"
-	"github.com/vanthao03596/bodego/api/internal/payment/stripetest"
+	"github.com/vanthao03596/bodego/api/internal/stripe/stripetest"
 )
 
 func TestStripeSignature(t *testing.T) {
@@ -46,23 +46,23 @@ func TestStripeAmounts(t *testing.T) {
 		if country.Digits(currency) == 2 {
 			want = 1234
 		}
-		got, err := stripeAmount(1234, currency)
+		got, err := toStripe(1234, currency)
 		if err != nil || got != want {
 			t.Errorf("%s: %d, want %d, %v", currency, got, want, err)
 		}
-		if back, err := amountFromStripe(got, currency); err != nil || back != 1234 {
+		if back, err := fromStripe(got, currency); err != nil || back != 1234 {
 			t.Errorf("%s comes back as %d, %v", currency, back, err)
 		}
 	}
 	for _, c := range country.All { // Every shop can use it.
-		if n, err := stripeAmount(990, c.Currency); err != nil || n < 990 {
+		if n, err := toStripe(990, c.Currency); err != nil || n < 990 {
 			t.Errorf("%s: %d, %v", c.Currency, n, err)
 		}
 	}
-	if _, err := amountFromStripe(1250, "HUF"); err == nil && country.Digits("HUF") == 0 {
+	if _, err := fromStripe(1250, "HUF"); err == nil && country.Digits("HUF") == 0 {
 		t.Error("12.5 forints were rounded")
 	}
-	if _, err := stripeAmount(1<<62, "HUF"); err == nil && country.Digits("HUF") == 0 {
+	if _, err := toStripe(1<<62, "HUF"); err == nil && country.Digits("HUF") == 0 {
 		t.Error("an amount that doesn't fit")
 	}
 }

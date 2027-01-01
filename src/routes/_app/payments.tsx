@@ -8,8 +8,7 @@ import { FormFooter, FormSection } from '../../components/record'
 import { toast } from '../../components/toaster'
 import { ListSkeleton, PageHeader } from '../../components/ui'
 import { pageTitle } from '../../config/app'
-import { gatewayQuery } from '../../features/orders/api'
-import { gatewayName } from '../../features/orders/model'
+import { gatewaysQuery, useGateway } from '../../features/orders/api'
 import {
   hasVietQR,
   paymentFormSchema,
@@ -31,7 +30,7 @@ export const Route = createFileRoute('/_app/payments')({
   loader: async ({ context: { queryClient, auth } }) => {
     await Promise.all([
       loadQuery(queryClient, paymentSettingsQuery),
-      loadQuery(queryClient, gatewayQuery),
+      loadQuery(queryClient, gatewaysQuery),
       allows(auth.getUser(), 'payments.edit') && loadQuery(queryClient, connectionQuery),
     ])
   },
@@ -40,17 +39,15 @@ export const Route = createFileRoute('/_app/payments')({
   component: PaymentsPage,
 })
 
-function onlineHint(gateway: string) {
-  if (gateway === '') {
-    return m.payments_no_payment_gateway_connected_yet()
-  }
-  if (gateway === 'fake') return m.payments_connected_to_test_gateway()
-  return m.payments_customers_pay_by_card({ gateway: gatewayName(gateway) })
+function onlineHint(gateway: ReturnType<typeof useGateway>) {
+  if (!gateway) return m.payments_no_payment_gateway_connected_yet()
+  if (gateway.test) return m.payments_connected_to_test_gateway()
+  return m.payments_customers_pay_by_card({ gateway: gateway.name })
 }
 
 function PaymentsPage() {
   const { data: settings } = useSuspenseQuery(paymentSettingsQuery)
-  const { data: gateway } = useSuspenseQuery(gatewayQuery)
+  const gateway = useGateway()
   const canEdit = useCan('payments.edit')
   const { data: connection } = useQuery({ ...connectionQuery, enabled: canEdit })
   const save = useMutation(savePaymentSettings)
@@ -84,7 +81,7 @@ function PaymentsPage() {
   /** The last one stays: without any, customers couldn't order. */
   const method = (name: 'cod' | 'bankTransfer' | 'online', checked: boolean) => ({
     checked,
-    disabled: (checked && chosen === 1) || (name === 'online' && gateway.name === '' && !checked),
+    disabled: (checked && chosen === 1) || (name === 'online' && !gateway && !checked),
     onCheckedChange: (next: boolean) => setValue(name, next, { shouldDirty: true }),
   })
 
@@ -115,7 +112,7 @@ function PaymentsPage() {
             />
             <CheckboxField
               label={m.online_payment()}
-              hint={onlineHint(gateway.name)}
+              hint={onlineHint(gateway)}
               {...method('online', online)}
             />
           </FormSection>

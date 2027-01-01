@@ -9,13 +9,8 @@ import { Thumbnail } from '../../../../features/products/thumbnail'
 import { DeliveryBadge } from '../../../../features/orders/badges'
 import { propertyLabel } from '../../../../features/orders/draft'
 import type { Order } from '../../../../features/orders/model'
-import {
-  codTooHigh,
-  companies,
-  isStuck,
-  trackingUrl,
-  waybillStatus,
-} from '../../../../features/carriers/model'
+import { useCompanies } from '../../../../features/carriers/api'
+import { codTooHigh, isStuck, waybillStatus } from '../../../../features/carriers/model'
 import { ParcelActions } from './parcel-actions'
 import { m } from '../../../../lib/text'
 
@@ -115,8 +110,11 @@ function ParcelDetail({
 }: {
   parcel: Parcel
 }) {
+  const companyOf = useCompanies()
   const sent = formatDate(createdAt)
-  if (waybill === null || waybill.test) {
+  const tracking = waybill && companyOf(waybill.carrier).tracking
+  // Parcels of a test account aren't on the carrier's page.
+  if (!tracking || waybill.test) {
     return [sent, [carrier, trackingNumber].filter(Boolean).join(' ')].filter(Boolean).join(', ')
   }
   return (
@@ -124,7 +122,7 @@ function ParcelDetail({
       {sent}, {carrier}{' '}
       <a
         className="text-foreground underline underline-offset-2"
-        href={trackingUrl(waybill.carrier, waybill.code)}
+        href={tracking + encodeURIComponent(waybill.code)}
         target="_blank"
         rel="noreferrer"
       >
@@ -138,11 +136,12 @@ type Waybill = NonNullable<Parcel['waybill']>
 
 /** Where its carrier says that a parcel is, and the money that goes with it. */
 function WaybillLine({ carrier, status, test, cod, fee, expectedAt }: Waybill) {
+  const { name } = useCompanies()(carrier)
   const arrived = ['delivered', 'returned'].includes(status)
   return (
     <p className="pt-2 text-muted-foreground">
       <span className={isStuck(status) ? 'font-medium text-danger' : 'text-foreground'}>
-        {companies[carrier].name}: {waybillStatus(status)}
+        {name}: {waybillStatus(status)}
       </span>
       {[
         '',
@@ -159,7 +158,7 @@ function WaybillLine({ carrier, status, test, cod, fee, expectedAt }: Waybill) {
 
 /** What the courier doesn't know: the order has changed since the waybill was made. */
 function OutOfDate({ order, waybill }: { order: Order; waybill: Waybill }) {
-  const carrier = companies[waybill.carrier].name
+  const { name: carrier } = useCompanies()(waybill.carrier)
   const money = waybill.cod > 0 && codTooHigh(order)
   return (
     <>

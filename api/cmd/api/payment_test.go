@@ -10,7 +10,7 @@ import (
 
 	"github.com/vanthao03596/bodego/api/internal/config"
 	"github.com/vanthao03596/bodego/api/internal/email/smtptest"
-	"github.com/vanthao03596/bodego/api/internal/payment/stripetest"
+	"github.com/vanthao03596/bodego/api/internal/stripe/stripetest"
 )
 
 // paying is an order as someone who still has to pay sees it.

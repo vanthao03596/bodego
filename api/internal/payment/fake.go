@@ -17,7 +17,10 @@ import (
 // payment link can mark that order as paid, so it is not for a live shop.
 type fake struct{ baseURL string }
 
-func (fake) Name() string { return "fake" }
+// Fake is the provider for trying online payments out. baseURL is where customers reach this API.
+func Fake(baseURL string) Provider {
+	return Provider{ID: "fake", Name: "Fake", Test: true, Gateway: fake{baseURL}}
+}
 
 func (f fake) Open(_ context.Context, a Attempt) (Page, error) {
 	return Page{ID: a.Reference, Expires: time.Now().Add(time.Hour), URL: f.baseURL + "/payments/fake?" + url.Values{
@@ -40,7 +43,7 @@ func (fake) Routes(mux *http.ServeMux, desk Desk) {
 		language := text.Language(q.Get("language"))
 		amount, err := strconv.ParseInt(q.Get("amount"), 10, 64)
 		if err != nil {
-			fail(w, r, language, ErrUnknownAttempt)
+			Fail(w, r, language, ErrUnknownAttempt)
 			return
 		}
 		render(w, r, http.StatusOK, "fake", struct {
@@ -59,7 +62,7 @@ func (fake) Routes(mux *http.ServeMux, desk Desk) {
 		}
 		next, err := desk.Settle(r.Context(), result)
 		if err != nil {
-			fail(w, r, text.Language(r.PostFormValue("language")), err)
+			Fail(w, r, text.Language(r.PostFormValue("language")), err)
 			return
 		}
 		http.Redirect(w, r, next, http.StatusSeeOther)

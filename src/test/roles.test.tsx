@@ -159,6 +159,18 @@ describe('The activity log', () => {
           currencyDigits: 2,
           details: { changes: [{ field: 'unitCost', kind: 'changed', from: 1050, to: 1125 }] },
         },
+        {
+          id: 4,
+          createdAt: '2026-12-26T00:00:00Z',
+          actor: 'Kim',
+          action: 'create',
+          subject: 'carriers',
+          subjectId: 1,
+          title: 'GHN',
+          currency: 'VND',
+          currencyDigits: 0,
+          details: {},
+        },
       ])
     await openApp('/activity')
     const link = await screen.findByRole('link', { name: 'Áo thun' })
@@ -174,6 +186,8 @@ describe('The activity log', () => {
       '1.200 dòng',
       // From before the shop changed its currency.
       'Giá vốn: 10,50 $ → 11,25 $',
+      // The shop can have several of these.
+      'Thêm kết nối vận chuyển GHN',
     ])
       expect(text).toContain(part)
   })

@@ -9,20 +9,23 @@ import { FormNumberField } from '../../../../components/number-input'
 import { FormRecordPicker } from '../../../../components/record-picker'
 import { Row } from '../../../../components/rows'
 import { toast } from '../../../../components/toaster'
-import { deliveryOptionsQuery, quoteQuery, waybillActions } from '../../../../features/carriers/api'
+import {
+  deliveryOptionsQuery,
+  quoteQuery,
+  useCompanies,
+  waybillActions,
+} from '../../../../features/carriers/api'
 import type { DeliveryOptions, Offer, ParcelContents } from '../../../../features/carriers/api'
 import {
   MAX_COD,
   MAX_SIZE,
   MAX_WEIGHT,
   codLeft,
-  companies,
   inspectionLabels,
   inspections,
   transportLabels,
   transports,
 } from '../../../../features/carriers/model'
-import type { Carrier } from '../../../../features/carriers/model'
 import { rememberCarrier } from '../../../../features/orders/carrier'
 import type { Order } from '../../../../features/orders/model'
 import { formatDate } from '../../../../lib/format'
@@ -65,6 +68,7 @@ export function useCarrier({
     ...deliveryOptionsQuery(order.id),
     enabled: locationId !== null,
   })
+  const companyOf = useCompanies()
   const offers =
     locationId === null
       ? []
@@ -72,9 +76,9 @@ export function useCarrier({
   // Whoever took the last parcel usually takes the next one.
   const usual =
     initial.trackingNumber === ''
-      ? offers.find((one) => ['', companies[one.carrier].name].includes(initial.carrier))
+      ? offers.find((one) => ['', companyOf(one.carrier).name].includes(initial.carrier))
       : undefined
-  const [picked, setPicked] = useState<Carrier | 'other' | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
   const chosen = picked ?? usual?.carrier ?? 'other'
   const offer = offers.find((one) => one.carrier === chosen)
   const [carrier, setCarrier] = useState(initial.carrier)
@@ -90,7 +94,7 @@ export function useCarrier({
 
   return {
     /** The name of the carrier that gets a waybill. Undefined when staff enter a number. */
-    booking: offer && companies[offer.carrier].name,
+    booking: offer && companyOf(offer.carrier).name,
     pending: waybill.pending,
     error: waybill.error,
     /** Nothing that can be typed here would let the carrier take it. */
@@ -107,7 +111,7 @@ export function useCarrier({
             options={[
               ...offers.map((one) => ({
                 value: one.carrier,
-                label: companies[one.carrier].fullName,
+                label: companyOf(one.carrier).fullName,
               })),
               { value: 'other', label: m.carrier_another_carrier() },
             ]}
@@ -116,7 +120,7 @@ export function useCarrier({
               setPicked(next)
               waybill.reset()
               // Those of the list aren't "another carrier".
-              const listed = offers.some((one) => companies[one.carrier].name === carrier)
+              const listed = offers.some((one) => companyOf(one.carrier).name === carrier)
               if (listed && trackingNumber === '') setCarrier('')
             }}
           />
@@ -176,7 +180,7 @@ function useWaybill({
 }) {
   const key = useOnceKey()
   const book = useMutation(waybillActions.book(order.id))
-  const company = companies[offer?.carrier ?? 'ghn']
+  const company = useCompanies()(offer?.carrier ?? '')
   const { name: carrier } = company
   const sum = (of: (lineId: number) => number | undefined) =>
     lines.reduce((total, { lineId, quantity }) => total + (of(lineId ?? 0) ?? 0) * quantity, 0)

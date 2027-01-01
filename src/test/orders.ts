@@ -180,7 +180,6 @@ export function ordersApi() {
   api.on['GET /v1/orders/1/carriers'] = () => noOffers
   api.signedIn = staff(7, 'Grace', 'editor')
   api.on['GET /v1/orders/1'] = () => order
-  api.on['GET /v1/payment-gateway'] = () => ({ name: '' })
   api.on['GET /v1/locations'] = () => page([])
   return api
 }

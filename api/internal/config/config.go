@@ -4,6 +4,7 @@ package config
 import (
 	"cmp"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -29,13 +30,12 @@ type Config struct {
 	PaymentGateway   string // Empty turns online payments off.
 	Stripe           Stripe
 	// Encrypts the keys that admins enter in the panel. Empty: they can't.
-	SecretsKey []byte
-	GHNURL     string // Empty for the real one, as the next.
-	GHTKURL    string
-	ApipayURL  string
-	Shop       Shop
-	Email      Email
-	Images     Images
+	SecretsKey  []byte
+	CarrierURLs map[string]string // By the ID of the carrier. Those that aren't here are the real ones.
+	ApipayURL   string            // Empty for the real one.
+	Shop        Shop
+	Email       Email
+	Images      Images
 }
 
 // Images says where the files of images are.
@@ -101,8 +101,6 @@ func Load(getenv func(string) string) (Config, error) {
 		WebDir:           getenv("WEB_DIR"),
 		PaymentGateway:   getenv("PAYMENT_GATEWAY"),
 		Stripe:           Stripe{SecretKey: getenv("STRIPE_SECRET_KEY"), WebhookSecret: getenv("STRIPE_WEBHOOK_SECRET"), APIURL: getenv("STRIPE_API_URL")},
-		GHNURL:           getenv("GHN_API_URL"),
-		GHTKURL:          getenv("GHTK_API_URL"),
 		ApipayURL:        getenv("APIPAY_API_URL"),
 		Shop: Shop{
 			WebURL: strings.TrimRight(getenv("SHOP_WEB_URL"), "/"),
@@ -125,9 +123,13 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.PaymentGateway == "stripe" {
 		errs = append(errs, cfg.Stripe.check()...)
 	}
-	for name, address := range map[string]string{"GHN_API_URL": cfg.GHNURL, "GHTK_API_URL": cfg.GHTKURL} {
-		if address != "" && !isWebAddress(address) {
-			errs = append(errs, fmt.Errorf("%s must look like http://localhost:12113", name))
+	if urls := getenv("CARRIER_API_URLS"); urls != "" {
+		fine := json.Unmarshal([]byte(urls), &cfg.CarrierURLs) == nil
+		for _, address := range cfg.CarrierURLs {
+			fine = fine && isWebAddress(address)
+		}
+		if !fine {
+			errs = append(errs, errors.New(`CARRIER_API_URLS must look like {"ghn": "http://localhost:12113"}`))
 		}
 	}
 	if cfg.ApipayURL != "" && !isWebAddress(cfg.ApipayURL) {

@@ -7,7 +7,7 @@ import { EmptyState, ListSkeleton, PageHeader } from '../../components/ui'
 import { pageTitle } from '../../config/app'
 import { allZonesQuery } from '../../features/shipping/api'
 import { describeMethod, describeRegions } from '../../features/shipping/model'
-import { connectionsQuery } from '../../features/carriers/api'
+import { companiesQuery, connectionsQuery } from '../../features/carriers/api'
 import { allLocationsQuery } from '../../features/inventory/api'
 import { regionQuery } from '../../features/regional/api'
 import { useCan } from '../../lib/auth/auth'
@@ -26,6 +26,7 @@ export const Route = createFileRoute('/_app/shipping')({
         if (country !== 'VN' || !allows(auth.getUser(), 'settings.edit')) return
         await Promise.all([
           loadQuery(queryClient, connectionsQuery),
+          loadQuery(queryClient, companiesQuery),
           loadQuery(queryClient, allLocationsQuery),
         ])
       }),

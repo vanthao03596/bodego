@@ -4,7 +4,7 @@ import type { BadgeTone } from '../../components/ui'
 import { lowerFirst, readable } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { addressSchema } from '../customers/model'
-import { carriers, waybillStatus } from '../carriers/model'
+import { waybillStatus } from '../carriers/model'
 import { languages, m } from '../../lib/text'
 
 /*
@@ -169,7 +169,7 @@ export const orderSchema = z.object({
       /** What its carrier says about it, if the shop is connected there. The code is the tracking number. */
       waybill: z
         .object({
-          carrier: z.enum(carriers),
+          carrier: z.string(),
           code: z.string(),
           /** A word of GHN, such as "delivering", whoever the carrier is. */
           status: z.string(),
@@ -370,8 +370,6 @@ export const gatewayLabels: Record<Gateway, string> = {
   card: m.orders_card(),
   other: m.other(),
 }
-const gatewayNames: Record<string, string> = { ...gatewayLabels, fake: m.orders_online_test() }
-export const gatewayName = (gateway: string) => gatewayNames[gateway] ?? readable(gateway)
 
 /** What the customer paid through a gateway and didn't get back yet. The gateway can return it. */
 export const paidThrough = ({ transactions }: Pick<Order, 'transactions'>, gateway: string) =>

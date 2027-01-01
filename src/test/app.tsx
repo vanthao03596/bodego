@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { onTestFinished, vi } from 'vitest'
 
+import type { Company } from '../features/carriers/model'
 import type { BankConnection } from '../features/payments/connection'
 import type { User } from '../features/users/model'
 import type { Role } from '../features/roles/api'
@@ -143,6 +144,44 @@ export const problem = (status: number, detail: string, fields: Record<string, s
 
 type Handler = (body: unknown, query: URLSearchParams) => unknown
 
+/* Two carriers, as the API describes them. */
+const ghn: Company = {
+  id: 'ghn',
+  name: 'GHN',
+  fullName: 'Giao Hàng Nhanh (GHN)',
+  accountPage: 'https://ghn.example',
+  whatItNeeds: 'Bạn cần token API của tài khoản GHN.',
+  whereToFindToken: 'Đăng nhập GHN rồi sao chép Token API.',
+  needsShopCode: false,
+  asksForSize: true,
+  asksForTransport: false,
+  inspections: ['CHOXEMHANGKHONGTHU', 'CHOTHUHANG', 'KHONGCHOXEMHANG'],
+  insurance: { min: 0, max: 5_000_000 },
+  labelSizes: ['a5', '80x80'],
+  tracking: 'https://ghn.example/?code=',
+}
+const ghtk: Company = {
+  ...ghn,
+  id: 'ghtk',
+  name: 'GHTK',
+  fullName: 'Giao Hàng Tiết Kiệm (GHTK)',
+  needsShopCode: true,
+  asksForSize: false,
+  asksForTransport: true,
+  inspections: ['CHOXEMHANGKHONGTHU', 'KHONGCHOXEMHANG'],
+  insurance: { min: 1, max: 100_000_000 },
+  labelSizes: ['a6', 'a5'],
+  tracking: 'https://ghtk.example/',
+}
+export const companies = [ghn, ghtk]
+
+/** What takes online payments, as the API describes it. */
+export const gateway =
+  (id: string, name: string, test = false) =>
+  () => ({
+    items: [{ id, name, test, used: true }],
+  })
+
 /** One user in the database, changeable by the test as if by another admin. */
 export function fakeApi() {
   const api = {
@@ -200,6 +239,8 @@ export function fakeApi() {
         transferGuide: '',
       }),
       'GET /v1/bank-connection': () => noConnection,
+      'GET /v1/payment-gateways': () => ({ items: [] }),
+      'GET /v1/carriers/companies': () => ({ items: companies }),
       'GET /v1/return-settings': () => ({ days: 0, online: true }),
       'GET /v1/website-settings': () => ({
         logoImageId: null,

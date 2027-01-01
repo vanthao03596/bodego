@@ -14,6 +14,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/activity"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/text"
 	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
@@ -28,19 +29,28 @@ type Pickup struct {
 // Defaults are what a new parcel starts with. Staff can change them for each one.
 type Defaults struct {
 	Inspection string `json:"inspection" enum:"CHOTHUHANG,CHOXEMHANGKHONGTHU,KHONGCHOXEMHANG" doc:"Whether the customer may try the products before paying, only look at them, or neither. The words are GHN's."`
-	Length     int64  `json:"length" minimum:"1" maximum:"200" doc:"In centimeters, as the two others. Only GHN asks for them."`
+	Length     int64  `json:"length" minimum:"1" maximum:"200" doc:"In centimeters, as the two others. Not every carrier asks for them."`
 	Width      int64  `json:"width" minimum:"1" maximum:"200"`
 	Height     int64  `json:"height" minimum:"1" maximum:"200"`
 }
 
+// Info is a carrier, as the panel needs to know it. Its texts are in the language of the person who asks.
+type Info struct {
+	About
+	FullName         string `json:"fullName"`
+	WhatItNeeds      string `json:"whatItNeeds" doc:"What to have at hand for connecting."`
+	WhereToFindToken string `json:"whereToFindToken"`
+}
+
 // Connection is the shop's account at a carrier.
 type Connection struct {
-	Carrier   string `json:"carrier" enum:"ghn,ghtk"`
+	Carrier   string `json:"carrier" doc:"The ID of the carrier."`
+	Name      string `json:"name" db:"-" doc:"What people call the carrier."`
 	Available bool   `json:"available" db:"-" doc:"Whether the server can keep the token. It needs SECRETS_KEY for that."`
-	ReportTo  string `json:"reportTo" db:"-" doc:"The address to give the carrier, so that it reports changes right away. Otherwise the server asks every half hour."`
+	ReportTo  string `json:"reportTo" db:"-" doc:"The address to give the carrier, so that it reports changes right away. Otherwise the server asks every half hour. Empty for one that doesn't report."`
 	Connected bool   `json:"connected"`
 	Token     string `json:"token" doc:"The end of it, to recognize it by."`
-	ShopCode  string `json:"shopCode" doc:"What GHTK calls the shop. Others don't have one."`
+	ShopCode  string `json:"shopCode" doc:"What the carrier calls the shop. Most don't ask for it."`
 	Test      bool   `json:"test" doc:"It's an account of the carrier's staging, where nobody picks parcels up."`
 	Defaults
 	Pickups   []Pickup   `json:"pickups" nullable:"false"`
@@ -54,9 +64,12 @@ func (s *Service) read(ctx context.Context, db rest.DB, c Company) (Connection, 
 		 FROM carrier_pickup p WHERE p.carrier = c.carrier) AS pickups
 		FROM carrier_connection c WHERE carrier = $1`, c.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		out, err = Connection{Carrier: c.ID, Pickups: []Pickup{}, Defaults: Defaults{"CHOXEMHANGKHONGTHU", 20, 20, 10}}, nil
+		out, err = Connection{Carrier: c.ID, Pickups: []Pickup{}, Defaults: Defaults{c.Inspections[0], 20, 20, 10}}, nil
 	}
-	out.Available, out.ReportTo = s.secrets != nil, s.baseURL+c.reportPath()
+	out.Name, out.Available = c.Name, s.secrets != nil
+	if c.Reported != nil {
+		out.ReportTo = s.baseURL + c.reportPath()
+	}
 	return out, err
 }
 
@@ -166,7 +179,7 @@ type Places struct {
 // Token is what an admin copies from the carrier.
 type Token struct {
 	Token    string `json:"token" maxLength:"200" doc:"Empty: the one that is connected."`
-	ShopCode string `json:"shopCode" maxLength:"100" required:"false" doc:"Only GHTK has one."`
+	ShopCode string `json:"shopCode" maxLength:"100" required:"false" doc:"For carriers with needsShopCode."`
 }
 
 // NewConnection connects an account, or changes how it's used.
@@ -176,9 +189,10 @@ type NewConnection struct {
 	Pickups []Pickup `json:"pickups" minItems:"1" maxItems:"100" nullable:"false" doc:"A location without one can't ship with the carrier."`
 }
 
-const only = 1 // Each carrier has one connection, and its own subject in the log.
-
-func (c Company) subject() string { return c.ID + "-settings" }
+const (
+	only    = 1 // Each carrier has one connection.
+	subject = "carriers"
+)
 
 func (s *Service) reader(c Company) func(context.Context, rest.DB, int64) (Connection, error) {
 	return func(ctx context.Context, db rest.DB, _ int64) (Connection, error) { return s.read(ctx, db, c) }
@@ -212,14 +226,14 @@ func (s *Service) connect(ctx context.Context, c Company, in NewConnection) (*re
 	if before.Connected {
 		id = only
 	}
-	return activity.Save(ctx, s.pool, c.subject(), id, func(tx pgx.Tx) (int64, error) {
+	return activity.Save(ctx, s.pool, subject, id, func(tx pgx.Tx) (int64, error) {
 		if c.Wards != nil {
 			if before.Test != account.Test { // The numbers of the other system can mean other wards.
-				if _, err := tx.Exec(ctx, `DELETE FROM ghn_ward`); err != nil {
+				if _, err := tx.Exec(ctx, `DELETE FROM carrier_ward WHERE carrier = $1`, c.ID); err != nil {
 					return 0, err
 				}
 			}
-			if err := saveWards(ctx, tx, wards); err != nil {
+			if err := saveWards(ctx, tx, c, wards); err != nil {
 				return 0, err
 			}
 		}
@@ -258,7 +272,7 @@ func (s *Service) check(ctx context.Context, c Company) (problem string, err err
 	if err == nil && len(places) > 0 && c.Wards != nil {
 		var wards []Ward
 		if wards, err = c.Wards(ctx, account, places[0].ID); err == nil {
-			err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error { return saveWards(ctx, tx, wards) })
+			err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error { return saveWards(ctx, tx, c, wards) })
 		}
 	}
 	return s.checked(ctx, c, err)
@@ -281,7 +295,10 @@ func (s *Service) checked(ctx context.Context, c Company, err error) (problem st
 
 type (
 	which struct {
-		Carrier string `path:"carrier" enum:"ghn,ghtk"`
+		Carrier string `path:"carrier" maxLength:"40"`
+	}
+	companies struct {
+		Items []Info `json:"items" nullable:"false"`
 	}
 	connections struct {
 		Items []Connection `json:"items" nullable:"false"`
@@ -289,7 +306,14 @@ type (
 )
 
 func (s *Service) registerConnections(api huma.API) {
-	rest.Handle(api, http.MethodGet, "/v1/carriers", "List the companies that can deliver parcels, and the shop's accounts there", func(ctx context.Context, _ *struct{}) (*rest.Output[connections], error) {
+	rest.Handle(api, http.MethodGet, "/v1/carriers/companies", "List the companies that can deliver parcels", func(ctx context.Context, _ *struct{}) (*rest.Output[companies], error) {
+		out, language := companies{}, text.Of(ctx)
+		for _, c := range s.companies {
+			out.Items = append(out.Items, Info{c.About, c.FullName.In(language), c.WhatItNeeds.In(language), c.WhereToFindToken.In(language)})
+		}
+		return rest.Reply(out, nil)
+	}, auth.Everyone)
+	rest.Handle(api, http.MethodGet, "/v1/carriers", "List the shop's account at each of these companies, connected or not", func(ctx context.Context, _ *struct{}) (*rest.Output[connections], error) {
 		out := connections{}
 		for _, c := range s.companies {
 			one, err := s.read(ctx, s.pool, c)
@@ -301,29 +325,43 @@ func (s *Service) registerConnections(api huma.API) {
 		return rest.Reply(out, nil)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPost, "/v1/carriers/{carrier}/places", "List where a carrier can pick parcels up", func(ctx context.Context, in *struct {
-		Carrier string `path:"carrier" enum:"ghn,ghtk"`
+		Carrier string `path:"carrier" maxLength:"40"`
 		Body    Token
 	}) (*rest.Output[Places], error) {
+		c, err := s.company(in.Carrier)
+		if err != nil {
+			return nil, err
+		}
 		in.Body.ShopCode = strings.TrimSpace(in.Body.ShopCode)
-		found, err := s.enter(ctx, s.company(in.Carrier), in.Body)
+		found, err := s.enter(ctx, c, in.Body)
 		return rest.Reply(Places{found.Test, append([]Place{}, found.Places...)}, err)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPut, "/v1/carriers/{carrier}", "Connect the shop's account at a carrier", func(ctx context.Context, in *struct {
-		Carrier string `path:"carrier" enum:"ghn,ghtk"`
+		Carrier string `path:"carrier" maxLength:"40"`
 		Body    NewConnection
 	}) (*rest.Output[Connection], error) {
-		return s.connect(ctx, s.company(in.Carrier), in.Body)
+		c, err := s.company(in.Carrier)
+		if err != nil {
+			return nil, err
+		}
+		return s.connect(ctx, c, in.Body)
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodPost, "/v1/carriers/{carrier}/check", "Check whether the connection to a carrier works", func(ctx context.Context, in *which) (*rest.Output[Connection], error) {
-		c := s.company(in.Carrier)
+		c, err := s.company(in.Carrier)
+		if err != nil {
+			return nil, err
+		}
 		if _, err := s.check(ctx, c); err != nil {
 			return nil, err
 		}
 		return rest.Reply(s.read(ctx, s.pool, c))
 	}, auth.Needs(auth.SettingsEdit))
 	rest.Handle(api, http.MethodDelete, "/v1/carriers/{carrier}", "Disconnect the shop's account at a carrier", func(ctx context.Context, in *which) (*struct{}, error) {
-		c := s.company(in.Carrier)
-		return activity.Delete(ctx, s.pool, c.subject(), only, func(tx pgx.Tx) error {
+		c, err := s.company(in.Carrier)
+		if err != nil {
+			return nil, err
+		}
+		return activity.Delete(ctx, s.pool, subject, only, func(tx pgx.Tx) error {
 			return rest.Changed(tx.Exec(ctx, `DELETE FROM carrier_connection WHERE carrier = $1`, c.ID))
 		}, s.reader(c))
 	}, auth.Needs(auth.SettingsEdit))

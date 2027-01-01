@@ -34,7 +34,6 @@ beforeEach(() => {
     bankHolder: 'NGUYEN THI AN',
     transferGuide: '',
   }
-  api.on['GET /v1/payment-gateway'] = () => ({ name: '' })
   api.on['GET /v1/payment-settings'] = () => settings
   api.on['GET /v1/bank-connection'] = () => connection
 })

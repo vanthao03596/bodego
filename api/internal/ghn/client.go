@@ -17,13 +17,22 @@ import (
 	"unicode/utf8"
 
 	"github.com/vanthao03596/bodego/api/internal/carrier"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
-// Company returns GHN as the shop uses it. apiURL is empty for the real one: any other address takes the place of its
-// staging, see https://developer.ghn.vn/en/docs/getting-started/overview.
-func Company(apiURL string) carrier.Company {
-	c := carrier.Company{
-		ID: "ghn", Name: "GHN", Live: "https://online-gateway.ghn.vn", Test: "https://dev-online-gateway.ghn.vn",
+// Company is GHN as the shop uses it. Test is its staging: https://developer.ghn.vn/en/docs/getting-started/overview.
+func Company() carrier.Company {
+	return carrier.Company{
+		About: carrier.About{
+			ID: "ghn", Name: "GHN", AccountPage: "https://developer.ghn.vn",
+			AsksForSize: true,
+			Inspections: []string{"CHOXEMHANGKHONGTHU", "CHOTHUHANG", "KHONGCHOXEMHANG"},
+			Insurance:   carrier.Insurance{Min: 0, Max: 5_000_000},
+			LabelSizes:  []string{"a5", "80x80", "52x70"},
+			Tracking:    "https://donhang.ghn.vn/?order_code=",
+		},
+		FullName: msg.GhnName(), WhatItNeeds: msg.GhnWhatItNeeds(), WhereToFindToken: msg.GhnWhereToFindToken(),
+		Live: "https://online-gateway.ghn.vn", Test: "https://dev-online-gateway.ghn.vn",
 		Open: func(in carrier.Login) carrier.Account { return &client{in.URL, in.Token, in.Requests} },
 		Wards: func(ctx context.Context, a carrier.Account, place int64) ([]carrier.Ward, error) {
 			return a.(*client).loadWards(ctx, place)
@@ -34,10 +43,6 @@ func Company(apiURL string) carrier.Company {
 			return body.OrderCode, err
 		},
 	}
-	if apiURL != "" {
-		c.Live, c.Test = "", apiURL
-	}
-	return c
 }
 
 // client talks to GHN with one token.
@@ -301,6 +306,5 @@ func (c *client) Label(ctx context.Context, shop int64, code, size string) (carr
 	if err := c.call(ctx, "v2/a5/gen-token", shop, map[string][]string{"order_codes": {code}}, &out); err != nil {
 		return carrier.Label{}, err
 	}
-	page := cmp.Or(labels[size], labels["a5"])
-	return carrier.Label{URL: c.url + "/a5/public-api/" + page + "?token=" + url.QueryEscape(out.Token)}, nil
+	return carrier.Label{URL: c.url + "/a5/public-api/" + labels[size] + "?token=" + url.QueryEscape(out.Token)}, nil
 }

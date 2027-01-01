@@ -675,6 +675,24 @@ func GatewayRefusedRefund(reason any) *text.Message {
 	return text.New("gateway_refused_refund", "reason", reason)
 }
 
+// GhnName: Giao Hàng Nhanh (GHN)
+func GhnName() *text.Message { return text.New("ghn_name") }
+
+// GhnWhatItNeeds: Bạn cần token API của tài khoản GHN. Muốn thử trước thì dùng tài khoản thử, tạo ở developer.ghn.dev.
+func GhnWhatItNeeds() *text.Message { return text.New("ghn_what_it_needs") }
+
+// GhnWhereToFindToken: Đăng nhập developer.ghn.vn, mở mục quản lý token rồi sao chép Token API.
+func GhnWhereToFindToken() *text.Message { return text.New("ghn_where_to_find_token") }
+
+// GhtkName: Giao Hàng Tiết Kiệm (GHTK)
+func GhtkName() *text.Message { return text.New("ghtk_name") }
+
+// GhtkWhatItNeeds: Bạn cần token API và mã shop của tài khoản GHTK. Muốn thử trước thì dùng tài khoản thử, tạo ở khachhang-staging.ghtklab.com.
+func GhtkWhatItNeeds() *text.Message { return text.New("ghtk_what_it_needs") }
+
+// GhtkWhereToFindToken: Đăng nhập khachhang.giaohangtietkiem.vn, mở Thông tin shop > Cấu hình API rồi tạo token có quyền tạo đơn, tính phí và lấy trạng thái. Mã shop là chữ S và dãy số, có trong thông tin shop.
+func GhtkWhereToFindToken() *text.Message { return text.New("ghtk_where_to_find_token") }
+
 // GroundColorTooDark: Chọn màu nền nhạt hơn để chữ trên nền dễ đọc.
 func GroundColorTooDark() *text.Message { return text.New("ground_color_too_dark") }
 

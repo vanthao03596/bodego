@@ -1,6 +1,8 @@
 // Package carrier has companies pick up the shop's parcels and deliver them. It makes waybills, finds the ward that a
 // company means by an address, and follows what becomes of a parcel. Admins connect the shop's accounts in the panel.
-// The packages ghn and ghtk talk to one company each.
+// The packages ghn and ghtk talk to one company each, and say everything about it that the shop needs to know. For
+// another one, write a package like them and add it in cmd/api/main.go: neither this package nor the panel nor the
+// website has a list of companies.
 package carrier
 
 import (
@@ -8,17 +10,45 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"slices"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/secret"
 	"github.com/vanthao03596/bodego/api/internal/store"
+	"github.com/vanthao03596/bodego/api/internal/text"
 )
+
+// About is how a company differs from the others, for people and for forms.
+type About struct {
+	ID   string `json:"id" doc:"In addresses and in the database, such as ghn."`
+	Name string `json:"name" doc:"What people say, such as GHN."`
+
+	AccountPage   string `json:"accountPage" doc:"Where a shop finds its token."`
+	NeedsShopCode bool   `json:"needsShopCode" doc:"It wants to hear whose token it is."`
+
+	AsksForSize      bool      `json:"asksForSize" doc:"It wants to know how big a parcel is."`
+	AsksForTransport bool      `json:"asksForTransport" doc:"The shop chooses between road and fly."`
+	Inspections      []string  `json:"inspections" nullable:"false" doc:"What the shop can let customers do before they pay, in the words of Defaults. New connections start with the first."`
+	Insurance        Insurance `json:"insurance"`
+	LabelSizes       []string  `json:"labelSizes" nullable:"false" doc:"The papers that it has labels for, such as a5 or 80x80 (in millimeters)."`
+	Tracking         string    `json:"tracking" doc:"Where anyone can follow a parcel, once its code is added at the end. Empty without such a page."`
+}
+
+// Insurance is what a shop can declare that a parcel is worth.
+type Insurance struct {
+	Min int64 `json:"min"`
+	Max int64 `json:"max"`
+}
 
 // Company is one that delivers parcels.
 type Company struct {
-	ID   string // In addresses and in the database, such as ghn.
-	Name string // What people say, such as GHN.
+	About
+	FullName         *text.Message // Such as Giao Hàng Nhanh (GHN).
+	WhatItNeeds      *text.Message // For a shop that wants to connect, such as a token.
+	WhereToFindToken *text.Message
 
 	// The addresses of its API. An account of Test is another one, whose parcels nobody picks up. An empty address
 	// isn't tried.
@@ -26,13 +56,11 @@ type Company struct {
 
 	Open func(Login) Account
 
-	// NeedsShopCode is for a company that wants to hear whose token it is.
-	NeedsShopCode bool
-
 	// Wards reads the company's list of wards, if it only delivers to addresses that are written as in there.
 	Wards func(ctx context.Context, a Account, place int64) ([]Ward, error)
 
-	// Reported finds out which waybill a report of the company is about.
+	// Reported finds out which waybill a report of the company is about. Nil for one that doesn't report: it's only
+	// asked every half hour.
 	Reported func(*http.Request) (code string, err error)
 }
 
@@ -103,7 +131,7 @@ type Quote struct {
 
 // Made is a new waybill.
 type Made struct {
-	Code string
+	Code string // Unlike those of any other company.
 	Quote
 }
 
@@ -151,17 +179,33 @@ type Service struct {
 	requests  *http.Client
 }
 
-// New returns the service. secrets may be nil: then nobody can connect.
-func New(pool *pgxpool.Pool, shop *store.Store, baseURL string, secrets *secret.Box, companies ...Company) *Service {
+// New returns the service. secrets may be nil: then nobody can connect. pretend has addresses to use instead of the
+// real ones, by the ID of the company, for trying the shop without an account there.
+func New(pool *pgxpool.Pool, shop *store.Store, baseURL string, secrets *secret.Box, pretend map[string]string, companies ...Company) *Service {
+	companies = slices.Clone(companies)
+	for i, c := range companies {
+		if pretend[c.ID] != "" {
+			companies[i].Live, companies[i].Test = "", pretend[c.ID]
+		}
+	}
 	return &Service{pool, shop, baseURL, secrets, companies, &http.Client{Timeout: 8 * time.Second}}
 }
 
-// company returns the one with an ID. The API's addresses only take those that exist.
-func (s *Service) company(id string) Company {
+// company returns the one with an ID, or pgx.ErrNoRows, which clients see as 404.
+func (s *Service) company(id string) (Company, error) {
 	for _, c := range s.companies {
 		if c.ID == id {
-			return c
+			return c, nil
 		}
 	}
-	return Company{}
+	return Company{}, pgx.ErrNoRows
+}
+
+// TrackingURL is where anyone can follow a parcel. Empty if the company has no such page, or isn't there anymore.
+func (s *Service) TrackingURL(company, code string) string {
+	c, err := s.company(company)
+	if err != nil || c.Tracking == "" {
+		return ""
+	}
+	return c.Tracking + url.QueryEscape(code)
 }

@@ -6,7 +6,7 @@ import type { Connection, DeliveryOptions, Offer } from '../features/carriers/ap
 import { codLeft, codTooHigh } from '../features/carriers/model'
 import { lastCarrier } from '../features/orders/carrier'
 import type { Order } from '../features/orders/model'
-import { button, choose, openApp, page, problem, staff } from './app'
+import { button, choose, companies, openApp, page, problem, staff } from './app'
 import { noOffers, order, ordersApi, parcel } from './orders'
 
 let api: ReturnType<typeof ordersApi>
@@ -35,7 +35,7 @@ const cod: Order = {
   transactions: [payment('pending', 330_000)],
 }
 const waybill = {
-  carrier: 'ghn' as const,
+  carrier: 'ghn',
   code: 'L1',
   status: 'ready_to_pick',
   test: false,
@@ -136,7 +136,7 @@ describe('Shipping with a carrier', () => {
     ])
     screen.getByText(/GHN: Chờ lấy hàng/)
     expect(screen.getByRole('link', { name: 'L1' }).getAttribute('href')).toBe(
-      'https://donhang.ghn.vn/?order_code=L1',
+      'https://ghn.example/?code=L1',
     )
   })
 
@@ -248,7 +248,7 @@ it('says what the courier does not know about the order', async () => {
 describe('Shipping with GHTK', () => {
   const byGhtk = {
     ...waybill,
-    carrier: 'ghtk' as const,
+    carrier: 'ghtk',
     code: 'S1.A1.7',
     status: 'compensated',
     expectedAt: null,
@@ -297,7 +297,7 @@ describe('Shipping with GHTK', () => {
     ])
     screen.getByText('GHTK: Mất hoặc hỏng, bên vận chuyển đền tiền')
     expect(screen.getByRole('link', { name: 'S1.A1.7' }).getAttribute('href')).toBe(
-      'https://i.ghtk.vn/S1.A1.7',
+      'https://ghtk.example/S1.A1.7',
     )
     expect(lastCarrier()).toBe('GHTK')
   })
@@ -321,6 +321,44 @@ describe('Shipping with GHTK', () => {
     expect(files[0].type).toBe('application/pdf')
     expect(files[0].size).toBe(4)
   })
+})
+
+it('takes carriers as the API describes them, also one that it no longer has', async () => {
+  const user = userEvent.setup()
+  const company = {
+    ...companies[0],
+    id: 'pigeons',
+    name: 'Bồ Câu',
+    fullName: 'Chuyển phát Bồ Câu',
+    asksForSize: false,
+    labelSizes: ['50x30', 'a7'],
+    tracking: '',
+  }
+  api.on['GET /v1/carriers/companies'] = () => ({ items: [company] })
+  api.on['GET /v1/orders/1'] = () => cod
+  api.on['GET /v1/orders/1/carriers'] = () => deliveredBy({ ...ghn, carrier: 'pigeons' })
+  api.on['POST /v1/orders/1/waybills/preview'] = () => ({ fee: 5_000, expectedAt: null })
+  const [sent] = booked.fulfillments
+  api.on['POST /v1/orders/1/waybills'] = () => ({
+    ...booked,
+    fulfillments: [
+      { ...sent, carrier: 'Bồ Câu', waybill: { ...waybill, carrier: 'pigeons' } },
+      { ...sent, id: 52, name: '#1001-F2', waybill: { ...waybill, carrier: 'owls', code: 'L2' } },
+    ],
+  })
+  await openApp('/orders/1')
+  await user.click(await button('Giao hàng'))
+  expect((await screen.findByRole('combobox', { name: 'Giao bằng' })).textContent).toContain(
+    'Chuyển phát Bồ Câu',
+  )
+  expect(screen.queryByLabelText('Dài (cm)')).toBeNull()
+  await user.click(await button('Tạo vận đơn Bồ Câu'))
+  await screen.findByText(/Bồ Câu: Chờ lấy hàng/)
+  screen.getByText(/owls: Chờ lấy hàng/)
+  expect(screen.queryByRole('link', { name: 'L1' })).toBeNull()
+  await user.click(await button('Thao tác với #1001-F1'))
+  await screen.findByRole('menuitem', { name: 'In nhãn 50 × 30 mm' })
+  screen.getByRole('menuitem', { name: 'In nhãn A7' })
 })
 
 it('has couriers collect what others do not bring already', () => {

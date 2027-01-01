@@ -13,9 +13,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/vanthao03596/bodego/api/internal/carrier"
 	"github.com/vanthao03596/bodego/api/internal/config"
-	"github.com/vanthao03596/bodego/api/internal/ghn"
 	"github.com/vanthao03596/bodego/api/internal/ghn/ghntest"
-	"github.com/vanthao03596/bodego/api/internal/ghtk"
 	"github.com/vanthao03596/bodego/api/internal/ghtk/ghtktest"
 	"github.com/vanthao03596/bodego/api/internal/secret"
 	"github.com/vanthao03596/bodego/api/internal/store"
@@ -67,13 +65,14 @@ type shippingShop struct {
 func openShippingShop(t *testing.T) shippingShop {
 	t.Helper()
 	fast, saving, key := ghntest.New(t), ghtktest.New(t), bytes.Repeat([]byte("k"), 32)
-	app := newTestApp(t, func(c *config.Config) { c.SecretsKey, c.GHNURL, c.GHTKURL = key, fast.URL, saving.URL })
+	pretend := map[string]string{"ghn": fast.URL, "ghtk": saving.URL}
+	app := newTestApp(t, func(c *config.Config) { c.SecretsKey, c.CarrierURLs = key, pretend })
 	b, p, location := openShopIn(t, app)
 	secrets, err := secret.NewBox(key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := carrier.New(app.pool, &store.Store{DB: app.pool}, app.url, secrets, ghn.Company(fast.URL), ghtk.Company(saving.URL))
+	service := carrier.New(app.pool, &store.Store{DB: app.pool}, app.url, secrets, pretend, carriers...)
 	s := shippingShop{b, fast, saving, service, p, location.ID}
 	b.want(200, "PUT", "/v1/carriers/ghn", s.connection(ghntest.Key, ghntest.Shop))
 	return s
@@ -127,8 +126,8 @@ func (s shippingShop) book(o *shippedOrder) {
 func (s shippingShop) follow(o *shippedOrder) {
 	s.t.Helper()
 	s.app.exec(s.t, `UPDATE waybill SET check_at = now() WHERE check_at IS NOT NULL`)
-	for _, id := range []string{"ghn", "ghtk"} {
-		if err := carrier.NewFollowWorker(s.service).Work(s.t.Context(), &river.Job[carrier.FollowArgs]{Args: carrier.FollowArgs{Carrier: id}}); err != nil {
+	for _, c := range carriers {
+		if err := carrier.NewFollowWorker(s.service).Work(s.t.Context(), &river.Job[carrier.FollowArgs]{Args: carrier.FollowArgs{Carrier: c.ID}}); err != nil {
 			s.t.Fatal(err)
 		}
 	}
@@ -169,13 +168,13 @@ func TestConnectGHN(t *testing.T) {
 	got.body = strings.ReplaceAll(got.body, `"length":20`, `"length":"20"`)
 	got.decode(t, &all)
 	response{body: string(all.Items[0])}.decode(t, &c)
-	if len(all.Items) != 2 || c.Carrier != "ghn" || !c.Connected || !c.Test || !c.Available || c.Token != "••••shop" || c.ReportTo != s.app.url+"/carriers/ghn" || len(c.Pickups) != 1 || c.Pickups[0].Name != "Kho Cầu Giấy" {
+	if len(all.Items) != len(carriers) || c.Carrier != "ghn" || !c.Connected || !c.Test || !c.Available || c.Token != "••••shop" || c.ReportTo != s.app.url+"/carriers/ghn" || len(c.Pickups) != 1 || c.Pickups[0].Name != "Kho Cầu Giấy" {
 		t.Errorf("connected: %+v", c)
 	}
 	if sealed := get[[]byte](t, s.app, `SELECT token FROM carrier_connection`); bytes.Contains(sealed, []byte(ghntest.Key)) {
 		t.Error("the token is in the database as it is")
 	}
-	if n := get[int](t, s.app, `SELECT count(*) FROM ghn_ward`); n != 9 {
+	if n := get[int](t, s.app, `SELECT count(*) FROM carrier_ward`); n != 9 {
 		t.Errorf("%d wards, want those in use", n)
 	}
 
@@ -190,7 +189,7 @@ func TestConnectGHN(t *testing.T) {
 	// What staff chose for a ward stays when GHN's list is read again, and a problem shows.
 	s.ghn.Rename("Hà Nội", "Phường Ba Đình", "Phường Ba Đình Mới")
 	s.says(200, "POST", "/v1/carriers/ghn/check", "", `"problem":""`)
-	if n := get[int](t, s.app, `SELECT count(*) FROM ghn_ward WHERE name LIKE 'Phường Ba Đình%'`); n != 1 {
+	if n := get[int](t, s.app, `SELECT count(*) FROM carrier_ward WHERE name LIKE 'Phường Ba Đình%'`); n != 1 {
 		t.Errorf("%d wards with the name", n)
 	}
 	s.ghn.Down(true)
@@ -327,7 +326,7 @@ func TestStaffChooseAWardOnce(t *testing.T) {
 		t.Fatalf("options: %+v", options)
 	}
 	s.says(422, "POST", o.path("/waybills"), o.booking(uuid.New(), 2, ""), "parcel.wardId")
-	hanoi := get[int64](t, s.app, `SELECT id FROM ghn_ward WHERE name = 'Phường Ba Đình'`)
+	hanoi := get[int64](t, s.app, `SELECT id FROM carrier_ward WHERE name = 'Phường Ba Đình'`)
 	s.want(422, "POST", o.path("/waybills"), o.booking(uuid.New(), 2, fmt.Sprintf(`,"wardId":%d`, hanoi)))
 	thanh := options.Wards[slices.IndexFunc(options.Wards, func(w struct {
 		ID   int64

@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/auth"
+	"github.com/vanthao03596/bodego/api/internal/carrier"
 	"github.com/vanthao03596/bodego/api/internal/payment"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
@@ -33,15 +34,16 @@ type Config struct {
 
 type service struct {
 	Config
-	pool     *pgxpool.Pool
-	shop     *store.Store
-	payments *payment.Service
-	lookups  *limiter
+	pool       *pgxpool.Pool
+	shop       *store.Store
+	payments   *payment.Service
+	deliveries *carrier.Service
+	lookups    *limiter
 }
 
 // Register adds the storefront's routes.
-func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, payments *payment.Service, config Config) {
-	s := &service{Config: config, pool: pool, shop: shop, payments: payments, lookups: newLimiter()}
+func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, payments *payment.Service, deliveries *carrier.Service, config Config) {
+	s := &service{Config: config, pool: pool, shop: shop, payments: payments, deliveries: deliveries, lookups: newLimiter()}
 	s.registerProducts(api)
 	s.registerCart(api)
 	s.registerOrders(api)

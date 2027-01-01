@@ -18,21 +18,26 @@ import (
 	"time"
 
 	"github.com/vanthao03596/bodego/api/internal/carrier"
+	"github.com/vanthao03596/bodego/api/internal/text/msg"
 )
 
-// Company returns GHTK as the shop uses it. apiURL is empty for the real one: any other address takes the place of its
-// staging, see https://api.ghtk.vn/docs/submit-order/logistic-overview.
-func Company(apiURL string) carrier.Company {
-	c := carrier.Company{
-		ID: "ghtk", Name: "GHTK", Live: "https://services.giaohangtietkiem.vn", Test: "https://services-staging.ghtklab.com",
-		NeedsShopCode: true,
-		Open:          func(in carrier.Login) carrier.Account { return &client{in} },
-		Reported:      reported,
+// Company is GHTK as the shop uses it. Test is its staging: https://api.ghtk.vn/docs/submit-order/logistic-overview.
+func Company() carrier.Company {
+	return carrier.Company{
+		About: carrier.About{
+			ID: "ghtk", Name: "GHTK", AccountPage: "https://khachhang.giaohangtietkiem.vn/web/thong-tin-shop/cau-hinh-api",
+			NeedsShopCode:    true,
+			AsksForTransport: true,
+			Inspections:      []string{"CHOXEMHANGKHONGTHU", "KHONGCHOXEMHANG"}, // It has no word for trying products on.
+			Insurance:        carrier.Insurance{Min: 1, Max: 100_000_000},
+			LabelSizes:       []string{"a6", "a5"},
+			Tracking:         "https://i.ghtk.vn/",
+		},
+		FullName: msg.GhtkName(), WhatItNeeds: msg.GhtkWhatItNeeds(), WhereToFindToken: msg.GhtkWhereToFindToken(),
+		Live: "https://services.giaohangtietkiem.vn", Test: "https://services-staging.ghtklab.com",
+		Open:     func(in carrier.Login) carrier.Account { return &client{in} },
+		Reported: reported,
 	}
-	if apiURL != "" {
-		c.Live, c.Test = "", apiURL
-	}
-	return c
 }
 
 // client talks to GHTK with one token.
@@ -339,11 +344,7 @@ func (c *client) Follow(ctx context.Context, _ int64, code string) (carrier.Stat
 
 // Label returns a file. GHTK only gives it to those who have the token, so there is no page to open.
 func (c *client) Label(ctx context.Context, _ int64, code, size string) (out carrier.Label, err error) {
-	paper := "A6"
-	if size == "a5" {
-		paper = "A5"
-	}
-	if err := c.call(ctx, http.MethodGet, "/services/label/"+url.PathEscape(code)+"?original=portrait&page_size="+paper, nil, &out.PDF); err != nil {
+	if err := c.call(ctx, http.MethodGet, "/services/label/"+url.PathEscape(code)+"?original=portrait&page_size="+strings.ToUpper(size), nil, &out.PDF); err != nil {
 		return out, err
 	}
 	if len(out.PDF) == 0 {

@@ -1,12 +1,45 @@
-import { mutationOptions, queryOptions, skipToken } from '@tanstack/react-query'
+import { mutationOptions, queryOptions, skipToken, useSuspenseQuery } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 
 import { ApiError } from '../../lib/api/errors'
 import { http } from '../../lib/api/http'
 import { ordersResource } from '../orders/api'
-import { carriers, inspections } from './model'
-import type { Carrier, Inspection, LabelSize, Transport } from './model'
+import { companySchema, inspections } from './model'
+import type { Company, Inspection, Transport } from './model'
+
+/** The companies that can pick parcels up for the shop, whether it has an account there or not. */
+export const companiesQuery = queryOptions({
+  queryKey: ['carrier-companies'],
+  queryFn: async ({ signal }) => {
+    const schema = z.object({ items: z.array(companySchema) })
+    return (await http.get('/carriers/companies', schema, { signal })).items
+  },
+  staleTime: Infinity, // A part of the server's program.
+})
+
+/** Finds one of them by its id. The route loads `companiesQuery`. */
+export function useCompanies() {
+  const { data } = useSuspenseQuery(companiesQuery)
+  return (id: string) => data.find((one) => one.id === id) ?? gone(id)
+}
+
+/** One that the server doesn't have anymore, though old parcels went with it. */
+const gone = (id: string): Company => ({
+  id,
+  name: id,
+  fullName: id,
+  accountPage: '',
+  whatItNeeds: '',
+  whereToFindToken: '',
+  needsShopCode: false,
+  asksForSize: false,
+  asksForTransport: false,
+  inspections: [...inspections],
+  insurance: { min: 0, max: 0 },
+  labelSizes: [],
+  tracking: '',
+})
 
 const defaultsSchema = z.object({
   inspection: z.enum(inspections),
@@ -19,10 +52,10 @@ export type ParcelDefaults = z.infer<typeof defaultsSchema>
 
 /** The shop's account at a company that delivers parcels. */
 const connectionSchema = defaultsSchema.extend({
-  carrier: z.enum(carriers),
+  carrier: z.string(),
   /** Whether the server can keep the token. It needs SECRETS_KEY for that. */
   available: z.boolean(),
-  /** The address to give the carrier, so that it reports changes right away. */
+  /** The address to give the carrier, so that it reports changes right away. Empty if it never does. */
   reportTo: z.string(),
   connected: z.boolean(),
   /** The end of it, to recognize it by. */
@@ -78,7 +111,7 @@ interface Login {
   shopCode: string
 }
 
-export const connectionActions = (carrier: Carrier) => ({
+export const connectionActions = (carrier: string) => ({
   findPlaces: mutationOptions({
     mutationFn: (login: Login) =>
       http.post(`/carriers/${carrier}/places`, placesSchema, { body: login }),
@@ -102,7 +135,7 @@ export const connectionActions = (carrier: Carrier) => ({
 const wardSchema = z.object({ id: z.number().int(), name: z.string(), province: z.string() })
 
 const offerSchema = z.object({
-  carrier: z.enum(carriers),
+  carrier: z.string(),
   test: z.boolean(),
   /** Where the address is in the carrier's list. Null when staff have to choose, or without such a list. */
   ward: wardSchema.nullable(),
@@ -154,7 +187,7 @@ interface Parcel {
   wardId: number
 }
 
-type Shipment = ParcelContents & { carrier: Carrier; parcel: Parcel }
+type Shipment = ParcelContents & { carrier: string; parcel: Parcel }
 
 /** What a carrier charges for a parcel. It doesn't make a waybill. */
 export const quoteQuery = (orderId: number, body: Shipment | null) =>
@@ -182,7 +215,7 @@ export const waybillActions = {
   /** A page to print from, which works for half an hour, or a PDF in base64. */
   label: (orderId: number) =>
     mutationOptions({
-      mutationFn: ({ code, size }: { code: string; size: LabelSize }) =>
+      mutationFn: ({ code, size }: { code: string; size: string }) =>
         http.post(
           `/orders/${orderId}/waybills/${encodeURIComponent(code)}/label`,
           z.object({

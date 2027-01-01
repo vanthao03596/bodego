@@ -10,7 +10,7 @@ import (
 	"uuid"
 
 	"github.com/vanthao03596/bodego/api/internal/email/smtptest"
-	"github.com/vanthao03596/bodego/api/internal/payment/stripetest"
+	"github.com/vanthao03596/bodego/api/internal/stripe/stripetest"
 )
 
 var vietnamese = regexp.MustCompile(`[À-ỹ]`)
