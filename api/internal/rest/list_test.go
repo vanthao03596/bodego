@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"reflect"
 	"testing"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/vanthao03596/bodego/api/internal/postgres/pgtest"
@@ -80,6 +81,28 @@ func TestPageFirst(t *testing.T) {
 		exec(change)
 		pool.Reset() // Only for the plain list: its prepared queries fail once after a change.
 		compare(50)
+	}
+}
+
+// The ids of images aren't numbers.
+func TestPageFirstWithUUIDs(t *testing.T) {
+	t.Parallel()
+	pool := pgtest.New(t)
+	type photo struct {
+		ID   uuid.UUID
+		Name string
+	}
+	list := rest.List{
+		SQL:   `SELECT id, name FROM photo WHERE ` + rest.Found(`name`),
+		Sorts: map[string]string{"": "name"}, PageFirst: true,
+	}
+	if _, err := pool.Exec(t.Context(), `CREATE TABLE photo (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text);
+		INSERT INTO photo (name) SELECT 'Áo ' || i FROM generate_series(1, 5) i`); err != nil {
+		t.Fatal(err)
+	}
+	page, err := rest.Find[photo](t.Context(), pool, rest.ListQuery{Q: "ao", Page: 2, PageSize: 2}, list)
+	if err != nil || page.Total != 5 || page.PageCount != 3 || len(page.Items) != 2 || page.Items[0].Name != "Áo 3" {
+		t.Errorf("got %+v, %v", page, err)
 	}
 }
 

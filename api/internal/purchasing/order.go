@@ -334,7 +334,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 				FROM inventory_item i JOIN product_variant v ON v.inventory_item_id = i.id JOIN product p ON p.id = v.product_id
 				LEFT JOIN supplier_item b ON b.inventory_item_id = i.id AND b.supplier_id = @supplier
 				WHERE i.tracked AND p.status <> 'archived'
-				AND (@q = '' OR strpos(search_text(concat_ws(' ', p.title, v.title, i.sku, b.supplier_sku)), search_text(@q)) > 0)`,
+				AND ` + rest.FoundIn(`concat_ws(' ', p.search, v.search, i.search, search_text(b.supplier_sku))`),
 			Args:      pgx.NamedArgs{"supplier": in.SupplierID},
 			Sorts:     map[string]string{"": "tax_rate_bps IS NULL, " + rest.ByText("product_title")},
 			PageFirst: true,

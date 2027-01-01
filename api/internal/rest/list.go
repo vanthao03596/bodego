@@ -20,7 +20,13 @@ func ByText(column string) string {
 // whatever the accents and capitals. Without a search it doesn't work out search_text for
 // every row, which is slow in a long list.
 func Found(text string) string {
-	return `(@q = '' OR strpos(search_text(` + text + `), search_text(@q)) > 0)`
+	return FoundIn(`search_text(` + text + `)`)
+}
+
+// FoundIn is Found for a text that has been through search_text already, such as the "search" columns of products.
+func FoundIn(text string) string {
+	// In brackets, what to search for is worked out once instead of for every row.
+	return `(@q = '' OR strpos(` + text + `, (SELECT search_text(@q))) > 0)`
 }
 
 // ListQuery is the query string every list accepts. Embed it and add filters.
@@ -53,9 +59,10 @@ type List struct {
 	// strings ever reach the query. "" is the default. Wrap names in ByText.
 	Sorts map[string]string
 	// PageFirst finds the ids of the page before it reads the other columns, so
-	// that those are worked out for these rows only. For long lists with columns
-	// that take time. It runs SQL twice, so not when SQL has to read everything
-	// before it knows a row, as with GROUP BY, or when id isn't a table's own.
+	// that those are worked out for these rows only, and a search reads the list
+	// only once. For long lists with columns that take time. It runs SQL twice, so
+	// not when SQL has to read everything before it knows a row, as with GROUP BY,
+	// or when id isn't a table's own.
 	PageFirst bool
 }
 
@@ -83,12 +90,27 @@ func Find[T any](ctx context.Context, db DB, q ListQuery, list List) (Page[T], e
 		// aren't even used. This mode plans each time.
 		args = []any{pgx.QueryExecModeCacheDescribe, named}
 	}
+	var err error
+	if list.PageFirst && q.Q != "" {
+		// A search reads every row to count what it finds, so it finds the page on the way.
+		// As text, because some ids are numbers and others UUIDs. page_total, because lists sort by a total of their own.
+		var ids string
+		if err := db.QueryRow(ctx, fmt.Sprintf(`SELECT coalesce(array_agg(id)::text, '{}'), coalesce(max(page_total), 0)
+			FROM (SELECT id, count(*) OVER () AS page_total FROM (%s) t ORDER BY %s LIMIT @limit OFFSET @offset) p`, list.SQL, order), args...).Scan(&ids, &page.Total); err != nil {
+			return page, err
+		}
+		if page.Total > 0 || q.Page == 1 { // Past the end, only the count below knows the total.
+			page.PageCount = (page.Total + q.PageSize - 1) / q.PageSize
+			named["ids"] = ids
+			page.Items, err = Rows[T](ctx, db, fmt.Sprintf("SELECT * FROM (%s) t WHERE id = ANY (@ids) ORDER BY %s", list.SQL, order), args...)
+			return page, err
+		}
+	}
 
 	if err := db.QueryRow(ctx, "SELECT count(*) FROM ("+list.SQL+") t", args...).Scan(&page.Total); err != nil {
 		return page, err
 	}
 	page.PageCount = (page.Total + q.PageSize - 1) / q.PageSize
-	var err error
 	page.Items, err = Rows[T](ctx, db, sql, args...)
 	return page, err
 }
