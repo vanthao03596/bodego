@@ -45,6 +45,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/staff"
 	"github.com/vanthao03596/bodego/api/internal/store"
 	"github.com/vanthao03596/bodego/api/internal/storefront"
+	"github.com/vanthao03596/bodego/api/internal/stripe"
 	"github.com/vanthao03596/bodego/api/internal/tax"
 	"github.com/vanthao03596/bodego/api/internal/telemetry"
 )
@@ -135,22 +136,21 @@ func run() (err error) {
 	return errors.Join(serveErr, jobs.Stop(stopCtx))
 }
 
+// The companies that can deliver parcels. Each one is a package that says all that the rest needs to know about it.
+var carriers = []carrier.Company{ghn.Company(), ghtk.Company()}
+
 // build connects the features.
 func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handler, *river.Client[pgx.Tx], error) {
-	gateway, err := payment.NewGateway(cfg.PaymentGateway, cfg.BaseURL, payment.StripeConfig(cfg.Stripe))
-	if err != nil {
-		return nil, nil, fmt.Errorf("PAYMENT_GATEWAY: %w", err)
-	}
-	if cfg.PaymentGateway == "fake" {
-		slog.WarnContext(ctx, "the fake payment gateway is on: anyone with a payment link can mark that order as paid")
-	}
 	shop := &store.Store{DB: pool}
 	secrets, err := secret.NewBox(cfg.SecretsKey)
 	if err != nil {
 		return nil, nil, fmt.Errorf("SECRETS_KEY: %w", err)
 	}
-	payments := payment.New(pool, shop, gateway, cfg.BaseURL, secrets, cfg.ApipayURL)
-	deliveries := carrier.New(pool, shop, cfg.BaseURL, secrets, ghn.Company(cfg.GHNURL), ghtk.Company(cfg.GHTKURL))
+	payments := payment.New(pool, shop, cfg.BaseURL, secrets, cfg.ApipayURL)
+	if err := payments.Use(cfg.PaymentGateway, stripe.Provider(stripe.Config(cfg.Stripe), cfg.BaseURL), payment.Fake(cfg.BaseURL)); err != nil {
+		return nil, nil, fmt.Errorf("PAYMENT_GATEWAY: %w", err)
+	}
+	deliveries := carrier.New(pool, shop, cfg.BaseURL, secrets, cfg.CarrierURLs, carriers...)
 	files, err := media.Open(pool, media.Config{Store: cfg.Images.Store, Dir: cfg.Images.Dir, S3: media.S3(cfg.Images.S3)})
 	if err != nil {
 		return nil, nil, fmt.Errorf("IMAGES_STORE: %w", err)
@@ -189,26 +189,20 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 		river.AddWorker(workers, worker)
 		queues[email.Queue] = river.QueueConfig{MaxWorkers: 2} // Mail servers don't like many connections.
 	}
-	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Logger:  slog.Default(),
-		Queues:  queues,
-		Workers: workers,
-		PeriodicJobs: []*river.PeriodicJob{
-			every(time.Hour, auth.CleanupArgs{}),
-			every(10*time.Minute, media.PreviewsArgs{}), // For images from before there were small ones, and those that the previous version took in during a release.
-			every(10*time.Minute, media.MoveArgs{}),     // For images from before the settings changed.
-			every(time.Minute, order.CleanupArgs{}),     // So that orders are cancelled at the time that their customers were told.
-			every(time.Minute, design.TurnArgs{}),       // For what failed, or was due while the API was down. There is a job for each time.
-			every(time.Minute, storefront.CardsArgs{}),
-			every(time.Minute, payment.CheckArgs{}),
-			every(time.Minute, payment.TransferArgs{}),
-			// One for each, so that nobody waits for a carrier that is down.
-			every(time.Minute, carrier.FollowArgs{Carrier: "ghn"}),
-			every(time.Minute, carrier.FollowArgs{Carrier: "ghtk"}),
-			every(24*time.Hour, carrier.CheckArgs{Carrier: "ghn"}),
-			every(24*time.Hour, carrier.CheckArgs{Carrier: "ghtk"}),
-		},
-	})
+	periodic := []*river.PeriodicJob{
+		every(time.Hour, auth.CleanupArgs{}),
+		every(10*time.Minute, media.PreviewsArgs{}), // For images from before there were small ones, and those that the previous version took in during a release.
+		every(10*time.Minute, media.MoveArgs{}),     // For images from before the settings changed.
+		every(time.Minute, order.CleanupArgs{}),     // So that orders are cancelled at the time that their customers were told.
+		every(time.Minute, design.TurnArgs{}),       // For what failed, or was due while the API was down. There is a job for each time.
+		every(time.Minute, storefront.CardsArgs{}),
+		every(time.Minute, payment.CheckArgs{}),
+		every(time.Minute, payment.TransferArgs{}),
+	}
+	for _, c := range carriers { // Each has its own, so that nobody waits for one that is down.
+		periodic = append(periodic, every(time.Minute, carrier.FollowArgs{Carrier: c.ID}), every(24*time.Hour, carrier.CheckArgs{Carrier: c.ID}))
+	}
+	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{Logger: slog.Default(), Queues: queues, Workers: workers, PeriodicJobs: periodic})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -244,7 +238,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	deliveries.Register(mux, api)
 	inventory.Register(api, pool, shop)
 	purchasing.Register(api, pool, shop)
-	storefront.Register(api, pool, shop, payments, storefront.Config{
+	storefront.Register(api, pool, shop, payments, deliveries, storefront.Config{
 		WebURL: cfg.Shop.WebURL, PanelURL: cfg.BaseURL, PayWithin: cfg.Shop.CancelUnpaidAfter, Emails: emails,
 	})
 	customer.Register(api, pool)

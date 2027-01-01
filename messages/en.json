@@ -381,18 +381,14 @@
       "match": { "countPlural=one": "payment settings", "countPlural=other": "payment settings" }
     }
   ],
-  "noun_ghn_settings": [
+  "noun_carrier_connection": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
-      "match": { "countPlural=one": "GHN connection", "countPlural=other": "GHN connections" }
-    }
-  ],
-  "noun_ghtk_settings": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": { "countPlural=one": "GHTK connection", "countPlural=other": "GHTK connections" }
+      "match": {
+        "countPlural=one": "carrier connection",
+        "countPlural=other": "carrier connections"
+      }
     }
   ],
   "noun_country_and_dates": [
@@ -2095,7 +2091,7 @@
   "orders_discounts": "Discounts",
   "orders_not_chosen": "Not chosen",
 
-  "payments_no_payment_gateway_connected_yet": "No payment gateway connected yet. Whoever runs the server adds the shop's Stripe account to the .env file, under PAYMENT_GATEWAY.",
+  "payments_no_payment_gateway_connected_yet": "No payment gateway connected yet. Whoever runs the server adds the keys of a payment gateway to the .env file, and chooses it under PAYMENT_GATEWAY.",
   "payments_connected_to_test_gateway": "Connected to the test gateway: no real money is moved.",
   "payments_customers_pay_by_card": "Customers pay by card or wallet on {gateway}'s page. The order records the payment by itself.",
   "payments_saved_payment_settings": "Saved the payment settings.",
@@ -3438,9 +3434,7 @@
   "orders_customers_language": "Customer's language",
   "orders_for_this_orders_emails": "For this order's emails and payment page.",
   "orders_customer_sees_payment_page_in": "The customer sees the payment page in {language}.",
-  "ghn_name": "Giao Hàng Nhanh (GHN)",
   "carrier_what_it_does": "Make waybills right from the order. {carrier} picks the parcels up, and their status follows by itself.",
-  "ghn_what_connecting_needs": "You need the API token of a GHN account. To try it first, use a test account from developer.ghn.dev.",
   "carrier_server_cant_keep_token": "The server has no SECRETS_KEY, so it can't keep the token yet. Ask whoever set up the server to add it.",
   "carrier_connect": "Connect {carrier}",
   "carrier_connect_now": "Connect",
@@ -3460,7 +3454,6 @@
   "carrier_what_disconnecting_does": "The shop forgets the token. {carrier} still delivers what it has, but the status here stops following.",
   "carrier_disconnected": "Disconnected {carrier}.",
   "carrier_token": "API token",
-  "ghn_where_to_find_token": "Sign in at developer.ghn.vn, open the page for tokens, and copy the API token.",
   "carrier_leave_token_empty": "Leave it empty to keep the one in use.",
   "carrier_token_is_encrypted": "It's encrypted when it's saved, and never shown again.",
   "carrier_last_check": "Last check that worked",
@@ -3533,9 +3526,6 @@
   "carrier_by_road": "By road",
   "carrier_by_air": "By air",
   "carrier_status_compensated": "Lost or damaged, the carrier pays for it",
-  "ghtk_name": "Giao Hàng Tiết Kiệm (GHTK)",
-  "ghtk_what_connecting_needs": "You need the API token and the shop code of a GHTK account. To try it first, use a test account from khachhang-staging.ghtklab.com.",
-  "ghtk_where_to_find_token": "Sign in at khachhang.giaohangtietkiem.vn, open Thông tin shop > Cấu hình API, and make a token that may create orders, get fees and get statuses. The shop code is an S and digits, and is in the shop's details.",
   "payments_customers_scan_and_order_records": "Customers scan a QR code that has the amount and the reference. When the money arrives, the order records the payment by itself.",
   "payments_confirm_transfers_by_themselves": "Confirm transfers automatically",
   "payments_apipay_tells_shop_when_money_arrives": "ApiPay tells the shop when money arrives in the bank account. The order whose number is in the reference records the payment by itself. Changes in this part are saved right away.",

@@ -1,8 +1,10 @@
+import { z } from 'zod'
+
 import type { Order } from '../orders/model'
 import { readable } from '../../lib/format'
 import { m } from '../../lib/text'
 
-/** What the customer may do before they pay the courier. The words are GHN's. */
+/** What the customer may do before they pay the courier. The words are GHN's, for every carrier. */
 export const inspections = ['CHOXEMHANGKHONGTHU', 'CHOTHUHANG', 'KHONGCHOXEMHANG'] as const
 export type Inspection = (typeof inspections)[number]
 
@@ -14,70 +16,42 @@ export const transportLabels: Record<Transport, string> = {
   fly: m.carrier_by_air(),
 }
 
-/** The companies that can pick parcels up for the shop. */
-export const carriers = ['ghn', 'ghtk'] as const
-export type Carrier = (typeof carriers)[number]
-
-interface Company {
-  /** What people say, and what parcels say. */
-  name: string
-  fullName: string
-  /** Where people get a token, and how. */
-  developers: string
-  whatConnectingNeeds: string
-  whereToFindToken: string
-  /** It wants to know whose token it is. */
-  hasShopCode: boolean
-  /** It wants to know how big a parcel is. */
-  asksForSize: boolean
-  /** The shop chooses how a parcel travels. */
-  asksForTransport: boolean
-  inspections: ReadonlyArray<Inspection>
-  /** What it pays at most for a lost parcel, and the least that the shop has to declare. */
-  insurance: { min: number; max: number }
-  labelSizes: ReadonlyArray<LabelSize>
-  /** Where anyone can follow a parcel, before its code. Those of a test account aren't there. */
-  tracking: string
-}
-
-export type LabelSize = 'a5' | 'a6' | '80x80' | '52x70'
-
-export const companies: Record<Carrier, Company> = {
-  ghn: {
-    name: 'GHN',
-    fullName: m.ghn_name(),
-    developers: 'https://developer.ghn.vn',
-    whatConnectingNeeds: m.ghn_what_connecting_needs(),
-    whereToFindToken: m.ghn_where_to_find_token(),
-    hasShopCode: false,
-    asksForSize: true,
-    asksForTransport: false,
-    inspections,
-    insurance: { min: 0, max: 5_000_000 },
-    labelSizes: ['a5', '80x80', '52x70'],
-    tracking: 'https://donhang.ghn.vn/?order_code=',
-  },
-  ghtk: {
-    name: 'GHTK',
-    fullName: m.ghtk_name(),
-    developers: 'https://khachhang.giaohangtietkiem.vn/web/thong-tin-shop/cau-hinh-api',
-    whatConnectingNeeds: m.ghtk_what_connecting_needs(),
-    whereToFindToken: m.ghtk_where_to_find_token(),
-    hasShopCode: true,
-    asksForSize: false,
-    asksForTransport: true,
-    // It has no word for trying products on.
-    inspections: ['CHOXEMHANGKHONGTHU', 'KHONGCHOXEMHANG'],
-    insurance: { min: 1, max: 100_000_000 },
-    labelSizes: ['a6', 'a5'],
-    tracking: 'https://i.ghtk.vn/',
-  },
-}
 export const inspectionLabels: Record<Inspection, string> = {
   CHOXEMHANGKHONGTHU: m.carrier_look_only(),
   CHOTHUHANG: m.carrier_try_on(),
   KHONGCHOXEMHANG: m.carrier_no_looking(),
 }
+
+/** What a carrier says about itself. Another one is added in the API, in `cmd/api/main.go`. */
+export const companySchema = z.object({
+  id: z.string(),
+  /** What people say, and what parcels say. */
+  name: z.string(),
+  fullName: z.string(),
+  /** Where people get a token, and how. */
+  accountPage: z.string(),
+  whatItNeeds: z.string(),
+  whereToFindToken: z.string(),
+  /** It wants to know whose token it is. */
+  needsShopCode: z.boolean(),
+  /** It wants to know how big a parcel is. */
+  asksForSize: z.boolean(),
+  /** The shop chooses how a parcel travels. */
+  asksForTransport: z.boolean(),
+  /** One or more. The first is what the shop starts with. */
+  inspections: z.array(z.enum(inspections)).nonempty(),
+  /** What it pays at most for a lost parcel, and the least that the shop has to declare. */
+  insurance: z.object({ min: z.number().int(), max: z.number().int() }),
+  /** The paper that it has labels for, such as "a5" or "80x80", in millimeters. */
+  labelSizes: z.array(z.string()),
+  /** Where anyone can follow a parcel, before its code. Empty without such a page. */
+  tracking: z.string(),
+})
+export type Company = z.infer<typeof companySchema>
+
+/** A label's size as people buy the paper: "A5", "80 × 80 mm". */
+export const sizeName = (size: string) =>
+  /^\d+x\d+$/.test(size) ? `${size.replace('x', ' × ')} mm` : size.toUpperCase()
 
 /** The most that carriers take. */
 export const MAX_WEIGHT = 50_000
@@ -115,9 +89,6 @@ export const waybillStatus = (status: string) => statuses[status] ?? readable(st
 /** Whether someone has to call the carrier about it. */
 export const isStuck = (status: string) =>
   ['exception', 'damage', 'lost', 'scrap', 'return_fail', 'compensated'].includes(status)
-
-export const trackingUrl = (carrier: Carrier, code: string) =>
-  companies[carrier].tracking + encodeURIComponent(code)
 
 /** What couriers collect for the parcels with one of these statuses. */
 const codOf = (order: Order, ...statuses: Array<string>) =>

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,7 +23,7 @@ import (
 // Parcel is what a carrier has to know about one, besides where it goes.
 type Parcel struct {
 	Defaults
-	Transport string `json:"transport" enum:"road,fly" required:"false" doc:"Only GHTK lets the shop choose. By road if it's empty."`
+	Transport string `json:"transport" enum:"road,fly" required:"false" doc:"For carriers with asksForTransport. By road if it's empty."`
 	Weight    int64  `json:"weight" minimum:"1" maximum:"50000" doc:"In grams."`
 	COD       int64  `json:"cod" minimum:"0" maximum:"50000000" doc:"What the courier collects from the customer."`
 	Insurance int64  `json:"insurance" minimum:"0" maximum:"100000000" doc:"What the carrier pays at most when it loses the parcel. It can cost extra."`
@@ -39,7 +40,7 @@ type Contents struct {
 
 // Preview asks what a parcel would cost.
 type Preview struct {
-	Carrier string `json:"carrier" enum:"ghn,ghtk"`
+	Carrier string `json:"carrier" maxLength:"40"`
 	Contents
 	Parcel Parcel `json:"parcel"`
 }
@@ -58,7 +59,7 @@ type Weight struct {
 
 // Offer is how one carrier can deliver an order.
 type Offer struct {
-	Carrier   string   `json:"carrier" enum:"ghn,ghtk"`
+	Carrier   string   `json:"carrier"`
 	Test      bool     `json:"test"`
 	Ward      *Ward    `json:"ward" doc:"Where the address is in the carrier's list. Null when staff have to choose, or when it takes any name."`
 	ByName    bool     `json:"byName" doc:"The carrier finds the ward by its name. Otherwise staff chose it, and can choose another."`
@@ -103,7 +104,7 @@ func (s *Service) options(ctx context.Context, id int64) (Options, error) {
 		}
 		offer := Offer{Carrier: c.ID, Test: account.Test, ByName: true, Wards: []Ward{}, Locations: []int64{}, Defaults: account.Defaults}
 		if c.Wards != nil {
-			place, err := find(ctx, s.pool, to.ShipTo)
+			place, err := find(ctx, s.pool, c, to.ShipTo)
 			if err != nil {
 				return out, err
 			}
@@ -172,7 +173,7 @@ func (s *Service) shipment(ctx context.Context, c Company, id int64, to destinat
 	}
 	ward := &Ward{Name: strings.TrimSpace(to.ShipTo.Ward), Province: strings.TrimSpace(to.ShipTo.City)}
 	if c.Wards != nil {
-		place, err := find(ctx, s.pool, to.ShipTo)
+		place, err := find(ctx, s.pool, c, to.ShipTo)
 		if err != nil {
 			return out, err
 		}
@@ -206,7 +207,10 @@ func filled(parts ...string) (list []string) {
 }
 
 func (s *Service) preview(ctx context.Context, id int64, in Preview) (out Quote, err error) {
-	c := s.company(in.Carrier)
+	c, err := s.company(in.Carrier)
+	if err != nil {
+		return out, err
+	}
 	to, err := s.destination(ctx, id)
 	if err != nil {
 		return out, err
@@ -233,7 +237,10 @@ func (s *Service) book(ctx context.Context, id int64, in Booking) error {
 	if err != nil || booked {
 		return err
 	}
-	c := s.company(in.Carrier)
+	c, err := s.company(in.Carrier)
+	if err != nil {
+		return err
+	}
 	to, err := s.destination(ctx, id)
 	if err != nil {
 		return err
@@ -328,7 +335,7 @@ func record(ctx context.Context, tx pgx.Tx, fulfillment int64, c Company, w wayb
 	if ward == 0 || c.Wards == nil {
 		return nil
 	}
-	return remember(ctx, tx, to, ward)
+	return remember(ctx, tx, c, to, ward)
 }
 
 // event writes on the order what happened to a waybill. actor is 0 when the carrier did it.
@@ -346,7 +353,9 @@ func (s *Service) of(ctx context.Context, id int64, code string) (w waybill, c C
 	if w, err = rest.Row[waybill](ctx, s.pool, `SELECT `+waybillColumns+` WHERE f.order_id = $1 AND w.code = $2 AND w.cancelled_at IS NULL`, id, code); err != nil {
 		return w, c, nil, err
 	}
-	c = s.company(w.Carrier)
+	if c, err = s.company(w.Carrier); err != nil {
+		return w, c, nil, err
+	}
 	account, test, err := s.connected(ctx, c)
 	if err == nil && test != w.Test {
 		err = errNotConnected
@@ -417,12 +426,15 @@ func (s *Service) registerWaybills(api huma.API) {
 		ID   int64  `path:"id" minimum:"1"`
 		Code string `path:"code" maxLength:"100"`
 		Body struct {
-			Size string `json:"size" enum:"a5,a6,80x80,52x70" doc:"A6 is only for GHTK, and the two small ones for GHN."`
+			Size string `json:"size" maxLength:"20" doc:"One of the carrier's labelSizes."`
 		}
 	}) (*rest.Output[Label], error) {
 		w, c, account, err := s.of(ctx, in.ID, in.Code)
 		if err != nil {
 			return nil, err
+		}
+		if !slices.Contains(c.LabelSizes, in.Body.Size) {
+			return nil, pgx.ErrNoRows
 		}
 		label, err := account.Label(ctx, w.PlaceID, w.Code, in.Body.Size)
 		if err != nil {
@@ -437,6 +449,8 @@ func (s *Service) Register(mux *http.ServeMux, api huma.API) {
 	s.registerConnections(api)
 	s.registerWaybills(api)
 	for _, c := range s.companies {
-		mux.HandleFunc("POST "+c.reportPath(), s.report(c))
+		if c.Reported != nil {
+			mux.HandleFunc("POST "+c.reportPath(), s.report(c))
+		}
 	}
 }

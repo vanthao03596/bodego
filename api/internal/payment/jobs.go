@@ -49,7 +49,7 @@ func takeLate(ctx context.Context, pool *pgxpool.Pool) ([]attempt, error) {
 }
 
 func (s *Service) check(ctx context.Context, a attempt) error {
-	if s.gateway == nil || a.Gateway != s.gateway.Name() || a.PageID == nil { // The shop has changed to another one.
+	if s.gateway == nil || a.Gateway != s.gateway.ID || a.PageID == nil { // The shop has changed to another one.
 		return s.finish(ctx, a.Reference, Closed, "")
 	}
 	res, err := s.gateway.Look(ctx, *a.PageID)

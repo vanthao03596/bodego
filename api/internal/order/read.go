@@ -103,7 +103,7 @@ type Fulfillment struct {
 
 // Waybill is a parcel at a carrier. Its code is the parcel's tracking number.
 type Waybill struct {
-	Carrier    string     `json:"carrier" doc:"ghn or ghtk"`
+	Carrier    string     `json:"carrier" doc:"The ID of the carrier, such as ghn."`
 	Code       string     `json:"code"`
 	Status     string     `json:"status" doc:"A word of GHN, such as delivering, whoever the carrier is: https://developer.ghn.vn/en/docs/master-data/order-status."`
 	Test       bool       `json:"test" doc:"It's at the carrier's staging, so nobody picks it up."`

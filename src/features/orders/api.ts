@@ -1,13 +1,16 @@
-import { mutationOptions, queryOptions } from '@tanstack/react-query'
+import { mutationOptions, queryOptions, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
 import { ApiError } from '../../lib/api/errors'
 import { http } from '../../lib/api/http'
 import { createResource } from '../../lib/crud/resource'
-import type { addressFormSchema } from '../customers/model'
+import { readable } from '../../lib/format'
+import { m } from '../../lib/text'
 import type { Language } from '../../lib/text'
+import type { addressFormSchema } from '../customers/model'
 import {
   batchSchema,
+  gatewayLabels,
   orderCountsSchema,
   orderRowSchema,
   orderSchema,
@@ -253,12 +256,39 @@ export const updateTracking = (id: number, fulfillmentId: number) =>
     onSuccess: (order, _body, _onMutateResult, { client }) => ordersResource.saved(client, order),
   })
 
-/** Which gateway takes online payments. No name: the shop has none. */
-export const gatewayQuery = queryOptions({
-  queryKey: ['payment-gateway'],
-  queryFn: ({ signal }) => http.get('/payment-gateway', z.object({ name: z.string() }), { signal }),
+const gatewaySchema = z.object({
+  /** What payments through it have as their gateway. */
+  id: z.string(),
+  name: z.string(),
+  /** It only pretends: no money moves. */
+  test: z.boolean(),
+  /** New payments go through it. Older ones can have gone through another one. */
+  used: z.boolean(),
+})
+
+/** What customers can pay online through. Another one is added in the API, in `cmd/api/main.go`. */
+export const gatewaysQuery = queryOptions({
+  queryKey: ['payment-gateways'],
+  queryFn: async ({ signal }) => {
+    const schema = z.object({ items: z.array(gatewaySchema) })
+    return (await http.get('/payment-gateways', schema, { signal })).items
+  },
   staleTime: Infinity, // A setting of the server.
 })
+
+/** The one that takes online payments. Undefined when the shop has none. */
+export const useGateway = () => useQuery(gatewaysQuery).data?.find(({ used }) => used)
+
+/** Names the way in which an order was paid, online or not. */
+export function useGatewayName() {
+  const { data } = useQuery(gatewaysQuery)
+  const labels: Record<string, string> = gatewayLabels
+  return (id: string) => {
+    const online = data?.find((one) => one.id === id)
+    if (online?.test) return m.orders_online_test()
+    return online?.name ?? labels[id] ?? readable(id)
+  }
+}
 
 /** An order always has the same link. */
 export const makePaymentLink = (id: number) =>

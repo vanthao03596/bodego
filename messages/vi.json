@@ -239,9 +239,8 @@
   "noun_payment_settings": [
     { "declarations": ["input count"], "match": { "count=*": "cài đặt thanh toán" } }
   ],
-  "noun_ghn_settings": [{ "declarations": ["input count"], "match": { "count=*": "kết nối GHN" } }],
-  "noun_ghtk_settings": [
-    { "declarations": ["input count"], "match": { "count=*": "kết nối GHTK" } }
+  "noun_carrier_connection": [
+    { "declarations": ["input count"], "match": { "count=*": "kết nối vận chuyển" } }
   ],
   "noun_country_and_dates": [
     { "declarations": ["input count"], "match": { "count=*": "quốc gia và ngày giờ" } }
@@ -1529,7 +1528,7 @@
   "orders_discounts": "Khuyến mãi",
   "orders_not_chosen": "Chưa chọn",
 
-  "payments_no_payment_gateway_connected_yet": "Chưa nối cổng thanh toán. Người cài đặt máy chủ thêm tài khoản Stripe của cửa hàng vào file .env, ở mục PAYMENT_GATEWAY.",
+  "payments_no_payment_gateway_connected_yet": "Chưa nối cổng thanh toán. Người cài đặt máy chủ thêm khóa của một cổng thanh toán vào file .env, rồi chọn cổng đó ở mục PAYMENT_GATEWAY.",
   "payments_connected_to_test_gateway": "Đang nối với cổng thử: không có tiền thật nào được chuyển.",
   "payments_customers_pay_by_card": "Khách trả bằng thẻ hoặc ví điện tử trên trang của {gateway}. Đơn hàng tự ghi nhận đã thu tiền.",
   "payments_saved_payment_settings": "Đã lưu cài đặt thanh toán.",
@@ -2374,9 +2373,7 @@
   "orders_customers_language": "Ngôn ngữ của khách",
   "orders_for_this_orders_emails": "Dùng cho email và trang thanh toán của đơn này.",
   "orders_customer_sees_payment_page_in": "Khách thấy trang thanh toán bằng {language}.",
-  "ghn_name": "Giao Hàng Nhanh (GHN)",
   "carrier_what_it_does": "Tạo vận đơn ngay từ đơn hàng. {carrier} tới lấy hàng, và trạng thái giao tự cập nhật.",
-  "ghn_what_connecting_needs": "Bạn cần token API của tài khoản GHN. Muốn thử trước thì dùng tài khoản thử, tạo ở developer.ghn.dev.",
   "carrier_server_cant_keep_token": "Máy chủ chưa có SECRETS_KEY nên chưa giữ được token. Hãy nhờ người cài đặt máy chủ thêm vào.",
   "carrier_connect": "Kết nối {carrier}",
   "carrier_connect_now": "Kết nối",
@@ -2396,7 +2393,6 @@
   "carrier_what_disconnecting_does": "Cửa hàng sẽ quên token. Vận đơn đã tạo vẫn còn ở {carrier}, nhưng trạng thái ở đây không tự cập nhật nữa.",
   "carrier_disconnected": "Đã ngắt kết nối với {carrier}.",
   "carrier_token": "Token API",
-  "ghn_where_to_find_token": "Đăng nhập developer.ghn.vn, mở mục quản lý token rồi sao chép Token API.",
   "carrier_leave_token_empty": "Để trống để giữ token đang dùng.",
   "carrier_token_is_encrypted": "Được mã hóa khi lưu, và không hiện lại nữa.",
   "carrier_last_check": "Lần kiểm tra được gần nhất",
@@ -2469,9 +2465,6 @@
   "carrier_by_road": "Đường bộ",
   "carrier_by_air": "Đường bay",
   "carrier_status_compensated": "Mất hoặc hỏng, bên vận chuyển đền tiền",
-  "ghtk_name": "Giao Hàng Tiết Kiệm (GHTK)",
-  "ghtk_what_connecting_needs": "Bạn cần token API và mã shop của tài khoản GHTK. Muốn thử trước thì dùng tài khoản thử, tạo ở khachhang-staging.ghtklab.com.",
-  "ghtk_where_to_find_token": "Đăng nhập khachhang.giaohangtietkiem.vn, mở Thông tin shop > Cấu hình API rồi tạo token có quyền tạo đơn, tính phí và lấy trạng thái. Mã shop là chữ S và dãy số, có trong thông tin shop.",
   "payments_customers_scan_and_order_records": "Khách quét mã QR có sẵn số tiền và nội dung. Khi tiền về, đơn tự được ghi nhận thanh toán.",
   "payments_confirm_transfers_by_themselves": "Tự xác nhận chuyển khoản",
   "payments_apipay_tells_shop_when_money_arrives": "ApiPay báo cho cửa hàng khi có tiền vào tài khoản ngân hàng. Đơn có mã trong nội dung chuyển khoản tự được ghi nhận thanh toán. Các thay đổi ở phần này được lưu ngay.",

@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
@@ -13,14 +13,13 @@ import { useOnceKey } from '../../../../lib/use-once-key'
 import { variantName } from '../../../../features/products/model'
 import type { VariantRow } from '../../../../features/products/model'
 import { VariantPicker } from '../../../../features/products/variant-picker'
-import { gatewayQuery, orderActions, updateTracking } from '../../../../features/orders/api'
+import { orderActions, updateTracking, useGateway } from '../../../../features/orders/api'
 import { lastCarrier, rememberCarrier } from '../../../../features/orders/carrier'
 import {
   cancelReasonLabels,
   cancelReasons,
   expectedGateway,
   gatewayLabels,
-  gatewayName,
   gateways,
   paidThrough,
 } from '../../../../features/orders/model'
@@ -435,10 +434,10 @@ export function CancelDialog({ order, onClose }: DialogProps) {
 
 /** Money that the shop's gateway can give back. Undefined if there is none. */
 export function useOnlineMoney(order: Order) {
-  const { data } = useQuery(gatewayQuery)
-  const amount = data?.name ? paidThrough(order, data.name) : 0
-  if (!data || amount <= 0) return undefined
-  const gateway = data.name === 'fake' ? m.orders_test_gateway() : gatewayName(data.name)
+  const used = useGateway()
+  const amount = used ? paidThrough(order, used.id) : 0
+  if (!used || amount <= 0) return undefined
+  const gateway = used.test ? m.orders_test_gateway() : used.name
   return { gateway, amount, mixed: amount < order.paid - order.refunded }
 }
 

@@ -10,7 +10,7 @@ import type { ListColumn } from '../../../components/list'
 import { EmptyState, ListSkeleton, PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { allChannelsQuery } from '../../../features/channels/api'
-import { gatewayName } from '../../../features/orders/model'
+import { gatewaysQuery, useGatewayName } from '../../../features/orders/api'
 import { unpaidReport } from '../../../features/reports/api'
 import { moneyColumn } from '../../../features/reports/columns'
 import { unpaidGroups } from '../../../features/reports/model'
@@ -42,6 +42,7 @@ export const Route = createFileRoute('/_app/reports/unpaid')({
   loaderDeps: ({ search: { q: _q, view: _view, ...query } }) => ({ query }),
   loader: async ({ context: { queryClient }, deps: { query } }) => {
     deferQuery(queryClient, allChannelsQuery)
+    deferQuery(queryClient, gatewaysQuery)
     await loadQuery(queryClient, unpaidReport.query(query))
   },
   head: () => ({ meta: [{ title: pageTitle(m.unpaid_orders()) }] }),
@@ -70,6 +71,7 @@ function UnpaidPage() {
   const { query } = Route.useLoaderDeps()
   const { data: report } = useSuspenseQuery(unpaidReport.query(query))
   const { data: channels } = useQuery(allChannelsQuery)
+  const gatewayName = useGatewayName()
   const can = usePermissions()
   const canExport = useCanExport()
   const { group, channelId } = query

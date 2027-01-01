@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { button, fakeApi, openApp, staff } from './app'
+import { button, fakeApi, gateway, openApp, staff } from './app'
 import { more, order, ordersApi } from './orders'
 
 let api: ReturnType<typeof fakeApi>
@@ -18,7 +18,7 @@ const settings = {
 }
 beforeEach(() => {
   api = fakeApi()
-  api.on['GET /v1/payment-gateway'] = () => ({ name: 'stripe' })
+  api.on['GET /v1/payment-gateways'] = gateway('stripe', 'Stripe')
   api.on['PATCH /v1/payment-settings'] = (body) => ({ ...settings, ...(body as object) })
   api.signedIn = staff(1, 'Ada', 'admin')
 })
@@ -89,7 +89,7 @@ describe('How customers pay', () => {
   })
 
   it('says how to get a gateway, and leaves the settings to who may change them', async () => {
-    api.on['GET /v1/payment-gateway'] = () => ({ name: '' })
+    api.on['GET /v1/payment-gateways'] = () => ({ items: [] })
     api.signedIn = staff(7, 'Grace', 'viewer')
     await openApp('/payments')
     const online = await box('Thanh toán online')
@@ -98,6 +98,13 @@ describe('How customers pay', () => {
     expect(screen.queryByRole('button', { name: 'Lưu thay đổi' })).toBeNull()
     within(screen.getByRole('main')).getByText('Trả tiền khi nhận hàng')
   })
+})
+
+it('names a gateway as the API does', async () => {
+  api.on['GET /v1/payment-gateways'] = gateway('vnpay', 'VNPAY')
+  await openApp('/payments')
+  await screen.findByText(/trên trang của VNPAY/)
+  expect(await box('Thanh toán online')).toHaveProperty('disabled', false)
 })
 
 describe('Money that came through the gateway', () => {
@@ -111,7 +118,7 @@ describe('Money that came through the gateway', () => {
   })
   const paid = (...transactions: Array<ReturnType<typeof sale>>) => {
     api = ordersApi()
-    api.on['GET /v1/payment-gateway'] = () => ({ name: 'stripe' })
+    api.on['GET /v1/payment-gateways'] = gateway('stripe', 'Stripe')
     const shown = { ...order, financialStatus: 'paid', paid: 330_000, balance: 0, transactions }
     api.on['GET /v1/orders/1'] = () => shown
     api.on['POST /v1/orders/1/refunds'] = () => shown

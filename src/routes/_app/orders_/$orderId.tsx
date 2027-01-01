@@ -14,7 +14,13 @@ import { Badge, Card, CardHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { addressLines } from '../../../features/customers/model'
 import type { Address } from '../../../features/customers/model'
-import { orderActionPermissions, orderActions, ordersResource } from '../../../features/orders/api'
+import {
+  gatewaysQuery,
+  orderActionPermissions,
+  orderActions,
+  ordersResource,
+  useGatewayName,
+} from '../../../features/orders/api'
 import { FinancialBadge, FulfillmentBadge, ReturnBadge } from '../../../features/orders/badges'
 import { DetailsDialog } from './-components/details-dialog'
 import {
@@ -34,7 +40,6 @@ import {
   cancelReasonName,
   describeEvent,
   expectedGateway,
-  gatewayName,
   orderOrigin,
 } from '../../../features/orders/model'
 import type { Order } from '../../../features/orders/model'
@@ -42,7 +47,7 @@ import { OrderItems, unshipped } from './-components/order-items'
 import { PackingSlips } from '../../../features/orders/packing-slips'
 import { PaymentLinkButton } from './-components/payment-link'
 import { neighbours } from '../../../features/orders/queue'
-import { deliveryOptionsQuery } from '../../../features/carriers/api'
+import { companiesQuery, deliveryOptionsQuery } from '../../../features/carriers/api'
 import { usePermissions } from '../../../lib/auth/auth'
 import { allows } from '../../../lib/auth/session'
 import type { Permission } from '../../../lib/auth/permissions'
@@ -59,12 +64,17 @@ import { m } from '../../../lib/text'
 export const Route = createFileRoute('/_app/orders_/$orderId')({
   params: idParam('orderId'),
   context: ({ params }) => ({ orderQuery: ordersResource.queries.detail(params.orderId) }),
-  loader: ({ context: { queryClient, auth, orderQuery }, params }) => {
+  loader: async ({ context: { queryClient, auth, orderQuery }, params }) => {
     // For the dialogs, which would change under someone's hands if they had to wait for it.
     if (allows(auth.getUser(), 'orders.ship')) {
       deferQuery(queryClient, deliveryOptionsQuery(params.orderId))
     }
-    return loadQuery(queryClient, orderQuery)
+    deferQuery(queryClient, gatewaysQuery)
+    const [order] = await Promise.all([
+      loadQuery(queryClient, orderQuery),
+      loadQuery(queryClient, companiesQuery),
+    ])
+    return order
   },
   head: ({ loaderData }) => ({
     meta: [{ title: pageTitle(loaderData?.number ?? m.order(), m.orders()) }],
@@ -356,6 +366,7 @@ function OrderPage() {
 
 function PaymentCard({ order }: { order: Order }) {
   const can = usePermissions()
+  const gatewayName = useGatewayName()
   const shipping = order.shippingLines.map(({ title }) => title).join(', ')
   // Payments that were only expected are clutter once they're settled.
   const transactions = order.transactions.filter(({ status }) => status !== 'pending')

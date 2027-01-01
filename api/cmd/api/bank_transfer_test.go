@@ -384,7 +384,7 @@ func TestLostReports(t *testing.T) {
 	connectApipay(t, b, apipaytest.Key, apipaytest.Bank)
 	work := func() {
 		t.Helper()
-		service := payment.New(app.pool, nil, nil, app.url, nil, "")
+		service := payment.New(app.pool, nil, app.url, nil, "")
 		if err := payment.NewTransferWorker(service).Work(t.Context(), &river.Job[payment.TransferArgs]{}); err != nil {
 			t.Error(err)
 		}
@@ -430,7 +430,7 @@ func TestPaidOrdersAreNotCancelled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payments := payment.New(app.pool, &store.Store{DB: app.pool}, nil, app.url, secrets, bank.URL)
+	payments := payment.New(app.pool, &store.Store{DB: app.pool}, app.url, secrets, bank.URL)
 	cleanup := func() {
 		t.Helper()
 		if err := order.NewCleanupWorker(app.pool, 48*time.Hour, payments.CatchUp).Work(t.Context(), &river.Job[order.CleanupArgs]{}); err != nil {

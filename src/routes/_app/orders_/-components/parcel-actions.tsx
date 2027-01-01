@@ -15,9 +15,8 @@ import { toast } from '../../../../components/toaster'
 import { orderActions } from '../../../../features/orders/api'
 import { deliveryLabels } from '../../../../features/orders/model'
 import type { DeliveryStatus, Order } from '../../../../features/orders/model'
-import { waybillActions } from '../../../../features/carriers/api'
-import { companies } from '../../../../features/carriers/model'
-import type { LabelSize } from '../../../../features/carriers/model'
+import { useCompanies, waybillActions } from '../../../../features/carriers/api'
+import { sizeName } from '../../../../features/carriers/model'
 import { errorMessage } from '../../../../lib/utils'
 import { m } from '../../../../lib/text'
 
@@ -34,6 +33,7 @@ export function ParcelActions({
   const [refusing, setRefusing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const { waybill } = parcel
+  const companyOf = useCompanies()
   const print = usePrintLabel(order.id)
   const deliver = useMutation(orderActions.deliver(order.id, parcel.id))
   const say = (status: DeliveryStatus) =>
@@ -81,9 +81,9 @@ export function ParcelActions({
           {waybill ? (
             <>
               <MenuSeparator />
-              {companies[waybill.carrier].labelSizes.map((size) => (
+              {companyOf(waybill.carrier).labelSizes.map((size) => (
                 <MenuItem key={size} value={size} onSelect={() => print(waybill.code, size)}>
-                  {m.carrier_print_label({ size: sizeNames[size] })}
+                  {m.carrier_print_label({ size: sizeName(size) })}
                 </MenuItem>
               ))}
               {parcel.deliveryStatus === 'in_transit' && (
@@ -103,7 +103,7 @@ export function ParcelActions({
         <CancelWaybill
           orderId={order.id}
           code={waybill.code}
-          carrier={companies[waybill.carrier].name}
+          carrier={companyOf(waybill.carrier).name}
           onClose={() => setCancelling(false)}
         />
       )}
@@ -130,18 +130,10 @@ export function ParcelActions({
   )
 }
 
-/** As people buy the paper. */
-const sizeNames: Record<LabelSize, string> = {
-  a5: 'A5',
-  a6: 'A6',
-  '80x80': '80 × 80 mm',
-  '52x70': '52 × 70 mm',
-}
-
 /** Opens the label in a new tab, to print it from there. */
 function usePrintLabel(orderId: number) {
   const label = useMutation(waybillActions.label(orderId))
-  return (code: string, size: LabelSize) => {
+  return (code: string, size: string) => {
     // Browsers only let a press open a tab, not the answer that comes later.
     const tab = window.open('', '_blank')
     if (tab) tab.opener = null

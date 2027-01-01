@@ -108,6 +108,9 @@ func TestPaymentSettings(t *testing.T) {
 		"to keep keys":                {map[string]string{"SECRETS_KEY": strings.Repeat("A", 43) + "="}, ""},
 		"a short key to keep them":    {map[string]string{"SECRETS_KEY": "c2hvcnQ="}, "SECRETS_KEY"},
 		"a key that isn't base64":     {map[string]string{"SECRETS_KEY": "my secret"}, "SECRETS_KEY"},
+		"a carrier to try it with":    {map[string]string{"CARRIER_API_URLS": `{"ghn": "http://localhost:12113"}`}, ""},
+		"a carrier without a name":    {map[string]string{"CARRIER_API_URLS": "http://localhost:12113"}, "CARRIER_API_URLS"},
+		"a carrier without http":      {map[string]string{"CARRIER_API_URLS": `{"ghn": "localhost"}`}, "CARRIER_API_URLS"},
 		"live with all that's needed": {map[string]string{"PAYMENT_GATEWAY": "stripe", "SHOP_WEB_URL": web, "STRIPE_SECRET_KEY": "sk_live_1", "STRIPE_WEBHOOK_SECRET": "whsec_1"}, ""},
 	} {
 		kv := valid()

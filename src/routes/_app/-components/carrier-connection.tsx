@@ -12,14 +12,9 @@ import { FormNumberField } from '../../../components/number-input'
 import { FormSection } from '../../../components/record'
 import { toast } from '../../../components/toaster'
 import { Badge, BusyLabel } from '../../../components/ui'
-import { connectionActions } from '../../../features/carriers/api'
+import { connectionActions, useCompanies } from '../../../features/carriers/api'
 import type { Connection, Places } from '../../../features/carriers/api'
-import {
-  MAX_SIZE,
-  companies,
-  inspectionLabels,
-  inspections,
-} from '../../../features/carriers/model'
+import { MAX_SIZE, inspectionLabels, inspections } from '../../../features/carriers/model'
 import { formatDateTime } from '../../../lib/format'
 import { wholeField, wholeText } from '../../../lib/money'
 import { m } from '../../../lib/text'
@@ -44,7 +39,7 @@ export function CarrierConnection({ connection, locations }: CarrierConnectionPr
   const check = useMutation(actions.check)
   const disconnect = useMutation(actions.disconnect)
   const { available, connected } = connection
-  const { name: carrier, fullName, whatConnectingNeeds, developers } = companies[connection.carrier]
+  const { name: carrier, fullName, whatItNeeds, accountPage } = useCompanies()(connection.carrier)
   const checkNow = () =>
     check.mutate(undefined, {
       onSuccess: ({ problem }) => {
@@ -79,10 +74,10 @@ export function CarrierConnection({ connection, locations }: CarrierConnectionPr
       )}
       {!connected && available && (
         <>
-          <p className="text-sm text-muted-foreground">{whatConnectingNeeds}</p>
+          <p className="text-sm text-muted-foreground">{whatItNeeds}</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setOpen('connect')}>{m.carrier_connect({ carrier })}</Button>
-            <ButtonAnchor variant="ghost" href={developers} target="_blank" rel="noreferrer">
+            <ButtonAnchor variant="ghost" href={accountPage} target="_blank" rel="noreferrer">
               {m.carrier_open_developers()}
             </ButtonAnchor>
           </div>
@@ -133,7 +128,7 @@ function Status({ connection: { test, problem } }: { connection: Connection }) {
 
 function Details({ connection, locations }: CarrierConnectionProps) {
   const { problem, test, token, shopCode, checkedAt, pickups, reportTo } = connection
-  const { name: carrier } = companies[connection.carrier]
+  const { name: carrier } = useCompanies()(connection.carrier)
   const rows = [
     ...locations.map(({ id, name }) => {
       const pickup = pickups.find(({ locationId }) => locationId === id)
@@ -165,13 +160,15 @@ function Details({ connection, locations }: CarrierConnectionProps) {
           </div>
         ))}
       </dl>
-      <TextField
-        label={m.carrier_address_for_reports()}
-        hint={m.carrier_where_to_put_address({ carrier })}
-        readOnly
-        value={reportTo}
-        onFocus={(event) => event.target.select()}
-      />
+      {reportTo !== '' && (
+        <TextField
+          label={m.carrier_address_for_reports()}
+          hint={m.carrier_where_to_put_address({ carrier })}
+          readOnly
+          value={reportTo}
+          onFocus={(event) => event.target.select()}
+        />
+      )}
     </>
   )
 }
@@ -194,7 +191,7 @@ function ConnectDialog({
   locations,
   onClose,
 }: CarrierConnectionProps & { onClose: () => void }) {
-  const company = companies[connection.carrier]
+  const company = useCompanies()(connection.carrier)
   const { name: carrier } = company
   const actions = connectionActions(connection.carrier)
   const find = useMutation(actions.findPlaces)
@@ -207,7 +204,7 @@ function ConnectDialog({
     setValue,
     formState: { errors },
   } = useZodForm({
-    schema: company.hasShopCode
+    schema: company.needsShopCode
       ? connectSchema.extend({
           shopCode: connectSchema.shape.shopCode.min(1, m.carrier_enter_shop_code()),
         })
@@ -284,7 +281,7 @@ function ConnectDialog({
             error={errors.token?.message}
             {...register('token')}
           />
-          {company.hasShopCode && (
+          {company.needsShopCode && (
             <TextField
               label={m.carrier_shop_code()}
               autoComplete="off"

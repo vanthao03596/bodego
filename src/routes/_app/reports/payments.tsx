@@ -14,7 +14,8 @@ import { pageTitle } from '../../../config/app'
 import { allChannelsQuery } from '../../../features/channels/api'
 import { daysText, periodDefaults, periodSearch } from '../../../features/dashboard/model'
 import { PeriodPicker } from '../../../features/dashboard/period-picker'
-import { gatewayLabels, gatewayName, gateways } from '../../../features/orders/model'
+import { gatewaysQuery, useGatewayName } from '../../../features/orders/api'
+import { gatewayLabels, gateways } from '../../../features/orders/model'
 import { paymentList, paymentReport } from '../../../features/reports/api'
 import { Change, TOTAL, minus, moneyColumn } from '../../../features/reports/columns'
 import { paymentGroups } from '../../../features/reports/model'
@@ -48,6 +49,7 @@ export const Route = createFileRoute('/_app/reports/payments')({
   loaderDeps: ({ search: { q: _q, view: _view, ...query } }) => ({ query }),
   loader: async ({ context: { queryClient }, deps: { query } }) => {
     deferQuery(queryClient, allChannelsQuery)
+    deferQuery(queryClient, gatewaysQuery)
     if (query.by === 'entry') await loadQuery(queryClient, paymentList.query(query))
     else await loadQuery(queryClient, paymentReport.query(query))
   },
@@ -72,6 +74,7 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
   const { by, gateway } = Route.useSearch()
   const { from, to, previousFrom, previousTo } = shown
   const canExport = useCanExport()
+  const gatewayName = useGatewayName()
   const known: ReadonlyArray<string> = gateways
   const labels: Record<string, string> = gatewayLabels
   return (
@@ -144,9 +147,14 @@ const nothing = (
 function Sums({ by }: { by: SalesUnit | 'gateway' }) {
   const { query } = Route.useLoaderDeps()
   const { data: report } = useSuspenseQuery(paymentReport.query(query))
+  const gatewayName = useGatewayName()
   const { totals } = report
   const list = 'report-payments'
 
+  const rowName = ({ id, from, to }: PaymentRow) => {
+    if (id === TOTAL) return m.total()
+    return by === 'gateway' ? gatewayName(id) : stepName(by, from ?? '', to ?? '')
+  }
   /** The payments that a row adds up. */
   const entriesOf = (row: PaymentRow) => {
     if (row.payments === 0) return undefined
@@ -167,10 +175,10 @@ function Sums({ by }: { by: SalesUnit | 'gateway' }) {
       id: 'name',
       header: by === 'gateway' ? m.paid_by() : subjectHeaders[by],
       className: 'min-w-32',
-      value: (row) => rowName(by, row),
+      value: rowName,
       cell: (row) => {
         const link = entriesOf(row)
-        return link ? <RowLink {...link}>{rowName(by, row)}</RowLink> : rowName(by, row)
+        return link ? <RowLink {...link}>{rowName(row)}</RowLink> : rowName(row)
       },
     },
     {
@@ -230,12 +238,6 @@ function Sums({ by }: { by: SalesUnit | 'gateway' }) {
   )
 }
 
-function rowName(by: SalesUnit | 'gateway', { id, from, to }: PaymentRow) {
-  if (id === TOTAL) return m.total()
-  if (by === 'gateway') return gatewayName(id)
-  return stepName(by, from ?? '', to ?? '')
-}
-
 interface PaymentChartProps {
   by: SalesUnit
   report: PaymentReport
@@ -272,6 +274,7 @@ function PaymentChart({ by, report, entriesOf }: PaymentChartProps) {
 function Entries() {
   const { query } = Route.useLoaderDeps()
   const { data: payments } = useSuspenseQuery(paymentList.query(query))
+  const gatewayName = useGatewayName()
   const can = usePermissions()
   const list = 'report-payment-entries'
   const columns: Array<ListColumn<Payment, 'at' | 'amount'>> = [

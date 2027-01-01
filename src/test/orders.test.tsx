@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Order } from '../features/orders/model'
-import { button, choose, openApp, page, staff } from './app'
+import { button, choose, gateway, openApp, page, staff } from './app'
 import { more, openReturn, order, ordersApi, parcel, shirt } from './orders'
 
 let api: ReturnType<typeof ordersApi>
@@ -15,7 +15,7 @@ describe('an order', () => {
   it('gives a payment link when the shop has a gateway', async () => {
     const user = userEvent.setup()
     const url = 'https://shop.example/pay/abc'
-    api.on['GET /v1/payment-gateway'] = () => ({ name: 'fake' })
+    api.on['GET /v1/payment-gateways'] = gateway('fake', 'Fake', true)
     api.on['POST /v1/orders/1/payment-link'] = () => ({ url })
     await openApp('/orders/1')
     await user.click(await button('Link thanh toán'))
@@ -28,7 +28,7 @@ describe('an order', () => {
 
   it('says what a customer reads who reads something else than the shop', async () => {
     const user = userEvent.setup()
-    api.on['GET /v1/payment-gateway'] = () => ({ name: 'fake' })
+    api.on['GET /v1/payment-gateways'] = gateway('fake', 'Fake', true)
     api.on['POST /v1/orders/1/payment-link'] = () => ({ url: 'https://shop.example/pay/abc' })
     api.on['PATCH /v1/orders/1'] = (body) => ({ ...order, ...(body as Partial<Order>) })
     await openApp('/orders/1')
@@ -48,7 +48,7 @@ describe('an order', () => {
     await openApp('/orders/1')
     await button('Giao hàng')
     await waitFor(() =>
-      expect(api.requests.some(({ path }) => path === '/v1/payment-gateway')).toBe(true),
+      expect(api.requests.some(({ path }) => path === '/v1/payment-gateways')).toBe(true),
     )
     expect(screen.queryByRole('button', { name: 'Link thanh toán' })).toBeNull()
   })
