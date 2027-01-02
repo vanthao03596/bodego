@@ -115,6 +115,8 @@ type Card struct {
 	SoldOut        bool         `json:"soldOut"`
 	Photos         int          `json:"photos" doc:"How many it has. With the options, it tells what its page will look like."`
 	Options        int          `json:"options" doc:"How many options there are to choose from."`
+	ReviewCount    int64        `json:"reviewCount" doc:"How many customers said something about it."`
+	Rating         float64      `json:"rating" doc:"Their stars on average, to one decimal. 0 when nobody did."`
 }
 
 // Facet is an option or a spec to filter by.
@@ -189,6 +191,7 @@ type Product struct {
 	Variants     []Variant   `json:"variants" nullable:"false"`
 	Specs        []SpecGroup `json:"specs" nullable:"false" doc:"Only what is filled in."`
 	Related      []Card      `json:"related" nullable:"false" db:"-" doc:"Popular ones from other categories."`
+	Reviews      Reviews     `json:"reviews" db:"-"`
 }
 
 // categories are all of them, with their address: "Váy đầm" is vay-dam. Another one with the same letters, or one
@@ -231,6 +234,7 @@ const cardColumns = `card.id, p.handle, p.title, offer.price, offer.compare_at_p
 	 ORDER BY m.position LIMIT 1) AS next_image_id,
 	(SELECT count(*) FROM product_image WHERE product_id = card.id) AS photos,
 	(SELECT count(*) FROM product_option WHERE product_id = card.id) AS options,
+	` + stars + `,
 	(SELECT json_build_object('label', name, 'display', display) FROM (` + colorOption + `) o) AS color_option,
 	(SELECT coalesce(json_agg(json_build_object('name', x.name, 'label', x.name, 'hex', k.hex, 'hex2', k.hex2, 'imageId', s.image_id, 'nextImageId', s.next_image_id, 'soldOut', s.available IS NOT TRUE) ORDER BY x.position, x.id), '[]')
 	 FROM (` + colorOption + `) o
@@ -574,6 +578,9 @@ func (s *service) product(ctx context.Context, handle string) (Product, error) {
 		  ORDER BY place, sold DESC, id LIMIT 4) card`+shown+`
 		ORDER BY place, sold DESC, card.id`, args)
 	if err != nil {
+		return out, err
+	}
+	if out.Reviews, err = s.readReviews(ctx, out.ID); err != nil {
 		return out, err
 	}
 	names, err := s.names(ctx)

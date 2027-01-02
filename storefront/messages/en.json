@@ -146,6 +146,75 @@
   "video_play": "Play the video",
   "video_play_title": "Play the video: {title}",
   "reviews_stars": "{rating} out of 5 stars",
+  "reviews": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} review",
+        "countPlural=other": "{count} reviews"
+      }
+    }
+  ],
+  "reviews_score": [
+    {
+      "declarations": ["input count", "input rating", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{rating} ({count} review)",
+        "countPlural=other": "{rating} ({count} reviews)"
+      }
+    }
+  ],
+  "reviews_title": "What customers say",
+  "reviews_from": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} review from a customer",
+        "countPlural=other": "{count} reviews from customers"
+      }
+    }
+  ],
+  "reviews_rating": [
+    {
+      "declarations": ["input rating", "local countPlural = rating: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{rating} star",
+        "countPlural=other": "{rating} stars"
+      }
+    }
+  ],
+  "reviews_write": "Write a review",
+  "reviews_write_hint": "For people who received their order. You need its number and the phone number you ordered with.",
+  "reviews_filter": "Filter reviews",
+  "reviews_all": "All",
+  "reviews_with_photos": "With photos ({count})",
+  "reviews_low": "3 stars and below",
+  "reviews_more": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Show {count} more review",
+        "countPlural=other": "Show {count} more reviews"
+      }
+    }
+  ],
+  "reviews_nameless": "A customer",
+  "reviews_bought": "bought {what}",
+  "reviews_fits_tight": "fits tight",
+  "reviews_fits_right": "fits well",
+  "reviews_fits_loose": "fits loose",
+  "reviews_whole": "Read all of it",
+  "reviews_reply": "The shop's reply",
+  "reviews_open_photo": "Open photo {number} by {name}",
+  "reviews_photo": "Photo {number} of {count} by {name}",
+  "reviews_photo_before": "Previous photo",
+  "reviews_photo_after": "Next photo",
+  "reviews_close_photo": "Close photo",
   "countdown_left": "Time left",
   "countdown_days": "days",
   "countdown_hours": "hours",
@@ -437,6 +506,47 @@
   "lookup_phone": "Phone number you ordered with",
   "lookup_phone_missing": "Enter the phone number you ordered with.",
   "lookup_find": "View order",
+  "review_title": "How do you like it?",
+  "review_hint": "Tap a star to rate. What you say helps others choose.",
+  "review_sent": "Thank you. Once the shop has read it, it shows on the product's page.",
+  "review_rate": "Rate {title}",
+  "review_waiting": "Waiting for the shop to read it.",
+  "review_published": "Shown on the product's page.",
+  "review_declined": "The shop doesn't publish this review.",
+  "review_declined_spam": "The shop doesn't publish this review because it contains advertising.",
+  "review_declined_rude": "The shop doesn't publish this review because its language is abusive.",
+  "review_declined_obscene": "The shop doesn't publish this review because its photos are obscene.",
+  "review_declined_private": "The shop doesn't publish this review because it contains personal details.",
+  "review_declined_illegal": "The shop doesn't publish this review because its content is against the law.",
+  "review_edit": "Edit",
+  "review_edit_of": "Edit your review of {title}",
+  "review_form": "Review a product",
+  "review_close": "Close",
+  "review_stars_1": "Very bad",
+  "review_stars_2": "Not satisfied",
+  "review_stars_3": "It's OK",
+  "review_stars_4": "Satisfied",
+  "review_stars_5": "Very satisfied",
+  "review_stars_missing": "Choose the stars first.",
+  "review_fit": "How does it fit?",
+  "review_fit_tight": "Tight",
+  "review_fit_right": "Just right",
+  "review_fit_loose": "Loose",
+  "review_body": "Your review",
+  "review_body_hint": "Quality, color compared with the photos, what you like or don't",
+  "review_body_hint_fit": "Fabric, color compared with the photos, your height and weight",
+  "review_photos": "Photos",
+  "review_photos_hint": "(5 at most)",
+  "review_photos_most": "A review can have 5 photos.",
+  "review_photo": "Photo {number}",
+  "review_photo_add": "Add photos",
+  "review_photo_remove": "Remove photo {number}",
+  "review_photo_unreadable": "This photo can't be opened. Choose another one.",
+  "review_photo_lost": "The photo didn't arrive. Check your connection and add it again.",
+  "review_uploading": "Uploading photos",
+  "review_author": "Your name on the website",
+  "review_policy": "The shop reads it first. Reviews with few stars are published too.",
+  "review_send": "Send review",
   "returns_title": "Returns and exchanges",
   "returns_ask": "Return or exchange something",
   "returns_ask_more": "Return or exchange something else",

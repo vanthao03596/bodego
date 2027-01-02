@@ -5,7 +5,13 @@ import { z } from 'zod'
 import { MOST } from '../lib/compare'
 import type { Compared } from '../lib/compare'
 import { PAGE_SIZE } from '../lib/listing-search'
-import { facetsSchema, listingSchema, productSchema } from '../lib/shop'
+import {
+  facetsSchema,
+  listingSchema,
+  productSchema,
+  reviewFilters,
+  reviewPageSchema,
+} from '../lib/shop'
 import { api, orNotFound } from '../server/api.server'
 import { shared } from '../server/shared.server'
 
@@ -51,6 +57,13 @@ const readProduct = (one: string) =>
 export const getProduct = createServerFn()
   .validator(z.object({ handle }))
   .handler(({ data }) => readProduct(data.handle))
+
+/** More of what customers say about a product. Its page has the first of them. */
+export const getReviews = createServerFn()
+  .validator(z.object({ handle, only: reviewFilters, page: z.number().int().min(1).max(1000) }))
+  .handler(({ data: { handle: one, ...asked } }) =>
+    api(`/products/${encodeURIComponent(one)}/reviews?${queryOf(asked)}`, reviewPageSchema),
+  )
 
 /** The products to compare. Leaves out the ones that aren't on sale any more. */
 export const getCompared = createServerFn()

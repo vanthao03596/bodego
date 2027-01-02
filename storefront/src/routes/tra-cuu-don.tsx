@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { Button, buttonLook } from '../components/button'
 import { ChatIcon } from '../components/icons'
 import { OrderReturns } from '../components/order-returns'
+import { OrderReviews } from '../components/order-reviews'
 import {
   OrderAddress,
   OrderItems,
@@ -114,12 +115,19 @@ function LookupPage() {
           {problem}
         </p>
       </form>
-      {found && <Found order={found.order} ask={ask} />}
+      {found && (
+        <Found {...found} ask={ask} onSent={(order) => setFound({ order, by: found.by })} />
+      )}
     </main>
   )
 }
 
-function Found({ order, ask }: ComponentProps<typeof OrderReturns>) {
+function Found({
+  order,
+  by,
+  ask,
+  onSent,
+}: ComponentProps<typeof OrderReturns> & ComponentProps<typeof OrderReviews>) {
   const { site } = useShop()
   const state = orderState(order)
   const when = useOrderArrival(order)
@@ -132,6 +140,7 @@ function Found({ order, ask }: ComponentProps<typeof OrderReturns>) {
         )}
       </div>
       <OrderTimeline order={order} />
+      <OrderReviews order={order} by={by} onSent={onSent} />
       <OrderReturns order={order} ask={ask} />
       <OrderItems order={order} />
       <OrderAddress address={order.address} />

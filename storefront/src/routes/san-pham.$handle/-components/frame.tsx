@@ -31,6 +31,8 @@ interface FrameProps {
   category: ReactNode
   gallery: ReactNode
   title: ReactNode
+  /** What customers give it, if any did. */
+  score?: ReactNode
   /** Undefined while it's on its way. */
   price?: Price
   options: ReactNode
@@ -53,6 +55,7 @@ export function Frame({
   category,
   gallery,
   title,
+  score,
   price,
   options,
   buy,
@@ -80,6 +83,7 @@ export function Frame({
           <div className="shell flex flex-col gap-6 pt-5 md:sticky md:top-24 md:px-0 md:pt-0">
             <div>
               <h1 className="text-[1.875rem] md:text-[clamp(1.875rem,3.1vw,2.625rem)]">{title}</h1>
+              {score}
               <p aria-live="polite" className="mt-2 flex flex-wrap items-baseline gap-x-2.5">
                 <Amount price={price} />
               </p>

@@ -26,3 +26,17 @@ test('days and times are written the way the shop chose', () => {
   expect(moment('dd-MM-yyyy')).toBe('27-12, 7:30 CH')
   expect(moment('yyyy-MM-dd')).toBe('12-27, 7:30 CH')
 })
+
+test('a day long ago has its year', () => {
+  const past = (dateFormat: Shop['dateFormat'], now: string) =>
+    createDates({ timezone: 'Asia/Ho_Chi_Minh', timeFormat: '24h', dateFormat }).formatPast(
+      '2026-12-31T16:30:00Z', // Half an hour before the new year there.
+      new Date(now),
+    )
+  expect(past('dd/MM/yyyy', '2026-12-31T16:59:00Z')).toBe('31/12')
+  expect(past('dd/MM/yyyy', '2026-12-31T17:00:00Z')).toBe('31/12/2026')
+  expect(past('MM/dd/yyyy', '2027-06-01T00:00:00Z')).toBe('12/31/2026')
+  expect(past('dd.MM.yyyy', '2027-06-01T00:00:00Z')).toBe('31.12.2026')
+  expect(past('dd-MM-yyyy', '2027-06-01T00:00:00Z')).toBe('31-12-2026')
+  expect(past('yyyy-MM-dd', '2027-06-01T00:00:00Z')).toBe('2026-12-31')
+})

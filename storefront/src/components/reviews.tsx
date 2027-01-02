@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 
 import type { Block, Item } from '../lib/shop'
-import { m } from '../paraglide/messages'
 import { Bar } from './bar'
 import { Photo } from './photo'
+import { Stars } from './stars'
 
 interface ReviewsProps {
   block: Block
@@ -77,24 +77,5 @@ function Review({ title, body, detail, rating, imageId }: Item) {
         </div>
       </div>
     </>
-  )
-}
-
-function Stars({ rating }: { rating: number }) {
-  return (
-    <span role="img" aria-label={m.reviews_stars({ rating })} className="flex gap-0.5">
-      {[1, 2, 3, 4, 5].map((star) => (
-        <svg
-          key={star}
-          viewBox="0 0 20 20"
-          className={`size-[1.125rem] text-primary ${star > rating ? 'opacity-25' : ''}`}
-        >
-          <path
-            fill="currentColor"
-            d="m10 1.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"
-          />
-        </svg>
-      ))}
-    </span>
   )
 }

@@ -34,6 +34,7 @@ export const permissionGroups = [
       'products.view': m.see_products_and_collections(),
       'products.edit': m.add_and_edit_products_collections(),
       'products.delete': m.delete_products_variants_still(),
+      'reviews.edit': m.approve_and_reply_to_reviews(),
     },
   },
   {
@@ -97,6 +98,7 @@ const needs: Partial<Record<Permission, ReadonlyArray<Permission>>> = {
   'costs.view': ['products.view'],
   'products.edit': ['products.view'],
   'products.delete': ['products.view'],
+  'reviews.edit': ['products.view'],
   'inventory.view': ['products.view'],
   'inventory.adjust': ['inventory.view', 'products.view'],
   'inventory.transfer': ['inventory.view', 'products.view'],

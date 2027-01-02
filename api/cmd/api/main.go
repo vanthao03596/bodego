@@ -41,6 +41,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/purchasing"
 	"github.com/vanthao03596/bodego/api/internal/regional"
 	"github.com/vanthao03596/bodego/api/internal/returns"
+	"github.com/vanthao03596/bodego/api/internal/review"
 	"github.com/vanthao03596/bodego/api/internal/secret"
 	"github.com/vanthao03596/bodego/api/internal/shipping"
 	"github.com/vanthao03596/bodego/api/internal/staff"
@@ -170,6 +171,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	river.AddWorker(workers, media.NewPreviewsWorker(files))
 	river.AddWorker(workers, media.NewMoveWorker(files))
 	river.AddWorker(workers, media.NewDeleteFilesWorker(files))
+	river.AddWorker(workers, media.NewLeftPhotosWorker(files))
 	river.AddWorker(workers, order.NewCleanupWorker(shop, cfg.Shop.CancelUnpaidAfter, payments.CatchUp))
 	river.AddWorker(workers, payment.NewCheckWorker(payments))
 	river.AddWorker(workers, payment.NewTransferWorker(payments))
@@ -197,8 +199,9 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 		every(time.Hour, auth.CleanupArgs{}),
 		every(10*time.Minute, media.PreviewsArgs{}), // For images from before there were small ones, and those that the previous version took in during a release.
 		every(10*time.Minute, media.MoveArgs{}),     // For images from before the settings changed.
-		every(time.Minute, order.CleanupArgs{}),     // So that orders are cancelled at the time that their customers were told.
-		every(time.Minute, design.TurnArgs{}),       // For what failed, or was due while the API was down. There is a job for each time.
+		every(time.Hour, media.LeftPhotosArgs{}),
+		every(time.Minute, order.CleanupArgs{}), // So that orders are cancelled at the time that their customers were told.
+		every(time.Minute, design.TurnArgs{}),   // For what failed, or was due while the API was down. There is a job for each time.
 		every(time.Minute, storefront.CardsArgs{}),
 		every(time.Minute, payment.CheckArgs{}),
 		every(time.Minute, payment.TransferArgs{}),
@@ -242,7 +245,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	deliveries.Register(mux, api)
 	inventory.Register(api, pool, shop)
 	purchasing.Register(api, pool, shop)
-	storefront.Register(api, pool, shop, payments, deliveries, storefront.Config{
+	storefront.Register(api, pool, shop, payments, deliveries, media.NewPhotos(files, jobs), storefront.Config{
 		WebURL: cfg.Shop.WebURL, PanelURL: cfg.BaseURL, PayWithin: cfg.Shop.CancelUnpaidAfter, Emails: emails,
 	})
 	customer.Register(api, pool)
@@ -251,6 +254,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	tax.Register(api, pool)
 	regional.Register(api, pool)
 	returns.Register(api, pool)
+	review.Register(api, pool)
 	design.Register(api, pool, jobs, cfg.Shop.WebURL)
 	staff.Register(api, pool)
 	activity.Register(api, pool)

@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vanthao03596/bodego/api/internal/auth"
 	"github.com/vanthao03596/bodego/api/internal/carrier"
+	"github.com/vanthao03596/bodego/api/internal/media"
 	"github.com/vanthao03596/bodego/api/internal/payment"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
@@ -38,26 +39,28 @@ type service struct {
 	shop       *store.Store
 	payments   *payment.Service
 	deliveries *carrier.Service
+	photos     *media.Photos
 	lookups    *limiter
 }
 
 // Register adds the storefront's routes.
-func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, payments *payment.Service, deliveries *carrier.Service, config Config) {
-	s := &service{Config: config, pool: pool, shop: shop, payments: payments, deliveries: deliveries, lookups: newLimiter()}
+func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store, payments *payment.Service, deliveries *carrier.Service, photos *media.Photos, config Config) {
+	s := &service{Config: config, pool: pool, shop: shop, payments: payments, deliveries: deliveries, photos: photos, lookups: newLimiter()}
 	s.registerProducts(api)
 	s.registerCart(api)
 	s.registerOrders(api)
+	s.registerReviews(api)
 }
 
 // handle registers a public operation that explains errors to customers, in the language of Accept-Language: the
 // one of the page that they're on.
-func handle[I, O any](s *service, api huma.API, method, path, summary string, handler func(context.Context, *I) (*O, error)) {
+func handle[I, O any](s *service, api huma.API, method, path, summary string, handler func(context.Context, *I) (*O, error), options ...func(*huma.Operation)) {
 	rest.Handle(api, method, "/v1/store"+path, summary, func(ctx context.Context, in *I) (*O, error) {
 		out, err := handler(ctx, in)
 		return out, s.explain(ctx, err)
-	}, func(op *huma.Operation) {
+	}, append(options, func(op *huma.Operation) {
 		op.Security, op.Middlewares = auth.Public, append(op.Middlewares, hear)
-	})
+	})...)
 }
 
 // hear remembers the language that the website asks for.

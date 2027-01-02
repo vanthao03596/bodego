@@ -21,6 +21,7 @@ import {
 } from '../discounts/model'
 import { productStatusLabels } from '../products/model'
 import { purchaseStatusLabels } from '../purchase-orders/model'
+import { declineReasonLabels, reviewStatusLabels } from '../reviews/model'
 import { rateBasisLabels } from '../shipping/model'
 import { languageLabels } from '../regional/api'
 import { specTypeLabels } from '../specs/api'
@@ -60,6 +61,7 @@ const subjects = {
   categories: m.noun_category,
   specs: m.noun_spec,
   colors: m.noun_color,
+  reviews: m.noun_review,
   images: m.noun_image,
   'image-folders': m.noun_image_folder,
   translations: m.noun_translation,
@@ -318,6 +320,8 @@ const fieldLabels: Record<string, string> = {
   quantity: m.quantity(),
   lines: m.products(),
   charges: m.activity_costs_and_discounts(),
+  reason: m.reason(),
+  reply: m.reviews_reply(),
 }
 
 const permissionLabels = Object.assign(
@@ -343,12 +347,14 @@ const valueLabels: Record<string, Record<string, string>> = {
   look: productLookLabels,
   side: pictureSideLabels,
   policy: pagePolicyLabels,
+  reason: declineReasonLabels,
 }
 
 /** Of subjects whose statuses have the same names as others. */
 const statusLabels: Record<string, Record<string, string>> = {
   users: userStatusLabels,
   'purchase-orders': purchaseStatusLabels,
+  reviews: reviewStatusLabels,
 }
 
 const money = new Set([

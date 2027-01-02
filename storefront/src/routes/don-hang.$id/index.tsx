@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { ButtonLink } from '../../components/button'
 import { CheckIcon } from '../../components/icons'
 import { OrderReturns } from '../../components/order-returns'
+import { OrderReviews } from '../../components/order-reviews'
 import {
   OrderAddress,
   OrderItems,
@@ -132,6 +133,16 @@ function OrderPage() {
           </div>
         )}
         {!fresh && <OrderTimeline order={order} />}
+        <OrderReviews
+          order={order}
+          by={{ id }}
+          onSent={() =>
+            router.invalidate({
+              filter: (match) => match.routeId === '/don-hang/$id/',
+              sync: true,
+            })
+          }
+        />
         <OrderReturns
           order={order}
           ask={async (request) => {

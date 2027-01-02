@@ -11,6 +11,7 @@ import (
 	"github.com/vanthao03596/bodego/api/internal/inventory"
 	"github.com/vanthao03596/bodego/api/internal/order"
 	"github.com/vanthao03596/bodego/api/internal/rest"
+	"github.com/vanthao03596/bodego/api/internal/review"
 )
 
 // Comparison is a number for the chosen period, and for the one it is compared
@@ -46,6 +47,8 @@ type Point struct {
 type Todo struct {
 	Orders *order.Todo       `json:"orders" doc:"Null for people who may not see orders."`
 	Stock  *inventory.Health `json:"stock" doc:"Null for people who may not see the stock."`
+
+	Reviews *int64 `json:"reviews" doc:"What customers said and nobody has read yet. Null for people who may not publish it."`
 }
 
 // BestSeller is a product and what it sold in the period.
@@ -146,6 +149,13 @@ func readTodo(ctx context.Context, db rest.DB) (Todo, error) {
 			return t, err
 		}
 		t.Stock = &stock
+	}
+	if auth.Can(ctx, auth.ReviewsEdit) {
+		waiting, err := review.Waiting(ctx, db)
+		if err != nil {
+			return t, err
+		}
+		t.Reviews = &waiting
 	}
 	return t, nil
 }

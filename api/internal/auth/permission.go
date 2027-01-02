@@ -40,6 +40,8 @@ const (
 	ProductsEdit   Permission = "products.edit" // Also categories and colors.
 	ProductsDelete Permission = "products.delete"
 
+	ReviewsEdit Permission = "reviews.edit" // Choosing which reviews of customers the website shows, and replying.
+
 	CostsView Permission = "costs.view" // Seeing what products cost the shop, and with products.edit changing it.
 
 	InventoryView     Permission = "inventory.view"
@@ -79,6 +81,7 @@ var needs = map[Permission][]Permission{
 	CostsView:         {ProductsView},
 	ProductsEdit:      {ProductsView},
 	ProductsDelete:    {ProductsView},
+	ReviewsEdit:       {ProductsView},
 	InventoryView:     {ProductsView},
 	InventoryAdjust:   {InventoryView, ProductsView},
 	InventoryTransfer: {InventoryView, ProductsView},

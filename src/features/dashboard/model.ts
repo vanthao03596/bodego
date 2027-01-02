@@ -160,5 +160,7 @@ export const dashboardTodoSchema = z.object({
       idleValue: z.number().nullable(),
     })
     .nullable(),
+  /** Of customers, that nobody has read yet. */
+  reviews: z.number().nullable(),
 })
 export type DashboardTodo = z.infer<typeof dashboardTodoSchema>

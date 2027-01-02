@@ -10,6 +10,7 @@ import { Bar } from './bar'
 import { CardCompare } from './compare'
 import { ChangingPhoto, Photo } from './photo'
 import { QuickAddButton, QuickAddStrip, stripTitle, useQuickAdd } from './quick-add'
+import { Star, useScore } from './stars'
 import { Strike } from './strike'
 
 interface ProductCardProps {
@@ -158,6 +159,7 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
                 {formatMoney(before)}
               </s>
             )}
+            {product.reviewCount > 0 && <Score {...product} />}
           </p>
         </div>
         {!product.soldOut && !strip && (
@@ -190,6 +192,22 @@ export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
       </div>
       <CardCompare product={product} />
     </div>
+  )
+}
+
+/** What customers give it. It's beside the price, or below where there's no room. */
+function Score({ rating, reviewCount }: Pick<Card, 'rating' | 'reviewCount'>) {
+  const score = useScore()
+  return (
+    <span className="text-sm whitespace-nowrap text-muted-foreground">
+      <span className="sr-only">
+        {m.reviews_stars({ rating: score(rating) })}, {m.reviews({ count: reviewCount })}
+      </span>
+      <span aria-hidden="true">
+        <Star className="mr-1 inline size-3.5 align-[-0.125em] text-primary" />
+        {score(rating)} ({reviewCount})
+      </span>
+    </span>
   )
 }
 

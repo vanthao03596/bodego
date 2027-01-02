@@ -211,6 +211,15 @@ export const ProductsIcon = (props: IconProps) => (
   </Icon>
 )
 
+export const ReviewsIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8z" />
+  </Icon>
+)
+
+/** Filled, for how many a customer gave. */
+export const StarIcon = (props: IconProps) => <ReviewsIcon fill="currentColor" {...props} />
+
 export const ImagesIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM21 16l-5-5-9 9M8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />

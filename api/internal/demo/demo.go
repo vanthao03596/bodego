@@ -94,7 +94,7 @@ func Fill(ctx context.Context, pool *pgxpool.Pool, s *store.Store) error {
 		return ErrNotEmpty
 	}
 	d := &shop{Store: s, random: rand.New(rand.NewPCG(1, 2))} //nolint:gosec // Repeatable on purpose.
-	for _, step := range []func(context.Context) error{d.settings, d.templates, d.products, d.collections, d.customers, d.priceLists, d.discounts, d.orders, d.unfinished, d.translate} {
+	for _, step := range []func(context.Context) error{d.settings, d.templates, d.products, d.collections, d.customers, d.priceLists, d.discounts, d.orders, d.unfinished, d.reviews, d.translate} {
 		if err := step(ctx); err != nil {
 			return err
 		}
@@ -423,6 +423,75 @@ func (d *shop) ask(ctx context.Context) error {
 	}
 	_, err := d.CreateReturn(ctx, uuid.New().String(), store.NewReturn{OrderID: id, Requested: true, Online: true, Items: []store.ReturnItem{item}}, 0)
 	return err
+}
+
+// reviews has customers say something about more than half of what arrived. Nobody has read the last ones yet.
+func (d *shop) reviews(ctx context.Context) error {
+	words := [][]string{
+		{"Nhận hàng bị rách một đường ở mép, mình đã nhắn shop để đổi."},
+		{"Đường may bên trong còn chỉ thừa, mình phải tự cắt.", "Vải mỏng hơn mình nghĩ."},
+		{"Tạm được. Màu ngoài đời đậm hơn trong ảnh một chút."},
+		{"Đẹp, đúng mô tả. Trừ một sao vì giao chậm hơn dự kiến một ngày.", "", "Ổn so với giá tiền. Giặt hai lần vẫn chưa phai màu."},
+		{"Chất dày dặn, may chắc chắn, màu y như hình.", "Mua lần thứ hai rồi, lần nào cũng ưng.", "", "Giao nhanh, gói cẩn thận. Hàng đúng như ảnh.",
+			"Mình phân vân mãi mới đặt, nhận hàng thì ưng ngay.\nĐi làm hay đi chơi đều hợp, giặt máy vẫn giữ dáng. Sẽ mua thêm màu khác.", "Chất lượng tốt hơn mình nghĩ với giá này."},
+	}
+	replies := map[int]string{1: "Shop xin lỗi bạn. Shop đã gửi cái khác, bạn không mất thêm phí nào nhé.", 2: "Shop xin lỗi bạn, shop sẽ kiểm tra kỹ hơn trước khi gửi."}
+	found, err := d.DB.Query(ctx, `SELECT l.order_id, l.product_id, min(p.title), coalesce(min(split_part(l.variant_title, ' / ', 1)), ''), min(c.first_name) || ' ' || left(min(c.last_name), 1) || '.',
+		  coalesce(bool_or(l.variant_title ~ '(^| / )(S|M|L|XL|[0-9]{2})$'), false)
+		FROM order_line l JOIN orders o ON o.id = l.order_id JOIN product p ON p.id = l.product_id JOIN customer c ON c.id = o.customer_id
+		WHERE EXISTS (SELECT 1 FROM fulfillment f WHERE f.order_id = o.id AND f.delivery_status = 'delivered') GROUP BY 1, 2 ORDER BY min(o.created_at), 2`)
+	if err != nil {
+		return err
+	}
+	type bought struct {
+		Order, Product       int64
+		Title, Color, Author string
+		Sized                bool
+	}
+	all, err := pgx.CollectRows(found, pgx.RowToStructByPos[bought])
+	if err != nil {
+		return err
+	}
+	for i, b := range all {
+		if i%5 > 2 {
+			continue
+		}
+		rating := []int{5, 5, 4, 5, 3, 5, 5, 4, 5, 2, 5, 4, 5, 5, 1, 5, 4}[i%17]
+		body, status, fit := words[rating-1][i/5%len(words[rating-1])], "published", ""
+		switch left := len(all) - i; {
+		case left <= 8:
+			status = "waiting"
+		case left <= 13:
+			body, status, rating = "Nhận dạy lái xe, học phí ưu đãi, gọi ngay 0900 000 000.", "declined", 5
+		}
+		if b.Sized {
+			fit = []string{"right", "right", "tight", "right", "right", "loose", ""}[i%7]
+		}
+		if i%11 == 0 {
+			b.Author = ""
+		}
+		var id int64
+		if err := d.id(ctx, &id, `INSERT INTO product_review (order_id, product_id, rating, fit, body, author, status, reason, reply, written_at)
+			SELECT $1, $2, $3, nullif($4, ''), $5, $6, $7, CASE $7 WHEN 'declined' THEN 'spam' END, CASE $7 WHEN 'published' THEN $8 ELSE '' END,
+			  least(now() - make_interval(mins => $9), max(delivery_changed_at) + make_interval(hours => $9 % 90)) FROM fulfillment WHERE order_id = $1 RETURNING id`,
+			b.Order, b.Product, rating, fit, body, b.Author, status, replies[rating], 20+37*(len(all)-i)); err != nil {
+			return err
+		}
+		if i%4 != 0 || status == "declined" {
+			continue
+		}
+		for n := range 1 + i%3 {
+			data, err := picture(b.Title, b.Color, 1.15+0.3*float64(n))
+			if err != nil {
+				return err
+			}
+			if err := d.exec(ctx, `WITH i AS (INSERT INTO image (content_type, data, size, from_customer) VALUES ('image/png', $2::bytea, octet_length($2::bytea), true) RETURNING id)
+				INSERT INTO review_image (review_id, position, image_id) SELECT $1, $3, id FROM i`, id, data, n+1); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // purchases orders three times: one arrived today, one is on its way and one is still a draft.

@@ -26,9 +26,11 @@ import {
 } from '../../lib/variants'
 import { m } from '../../paraglide/messages'
 import { getProduct } from '../../shop/products.functions'
+import { CustomerReviews } from './-components/customer-reviews'
 import { Alert, Fold, Frame } from './-components/frame'
 import { Gallery } from './-components/gallery'
 import { OptionPicker } from './-components/option-picker'
+import { Score } from './-components/score'
 import { SpecTable } from './-components/spec-table'
 
 export const Route = createFileRoute('/san-pham/$handle/')({
@@ -149,6 +151,11 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
         />
       }
       title={product.title}
+      score={
+        product.reviews.count > 0 && (
+          <Score rating={product.reviews.average} reviewCount={product.reviews.count} />
+        )
+      }
       price={{ now: price, before, from }}
       options={
         product.options.length > 0 ? (
@@ -207,6 +214,7 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
         // Everything in it is JSON, and "<" can't end the script.
         dangerouslySetInnerHTML={{ __html: structuredData(product, site.url, shop) }}
       />
+      <CustomerReviews product={product} />
       {product.related.length > 0 && (
         <section className="shell mt-10 md:mt-16">
           <h2 className="heading mb-4 text-[1.625rem] md:mb-5 md:text-[2.125rem]">
@@ -225,8 +233,9 @@ function Details({ product, asked, color }: { product: Product; asked?: number; 
   )
 }
 
-/** What Google needs to show the price and stock in its results. */
+/** What Google needs to show the price, the stock and the stars in its results. */
 function structuredData(product: Product, url: string, shop: Shop) {
+  const { reviews } = product
   const data = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -246,6 +255,20 @@ function structuredData(product: Product, url: string, shop: Shop) {
       availability: `https://schema.org/${variant.available === 0 ? 'OutOfStock' : 'InStock'}`,
       url: url ? `${url}${publicPath(`/san-pham/${product.handle}`)}?v=${variant.id}` : undefined,
     })),
+    ...(reviews.count > 0 && {
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: reviews.average,
+        reviewCount: reviews.count,
+      },
+      review: reviews.items.map(({ rating, author, at, body }) => ({
+        '@type': 'Review',
+        reviewRating: { '@type': 'Rating', ratingValue: rating },
+        author: { '@type': 'Person', name: author || m.reviews_nameless() },
+        datePublished: at.slice(0, 10),
+        reviewBody: body || undefined,
+      })),
+    }),
   }
   return JSON.stringify(data).replaceAll('<', String.raw`\u003c`)
 }

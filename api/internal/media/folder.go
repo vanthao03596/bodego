@@ -138,7 +138,7 @@ func registerFolders(api huma.API, pool *pgxpool.Pool, view, edit func(*huma.Ope
 			LEFT JOIN (SELECT folder_id, count(*) FROM image WHERE folder_id IS NOT NULL GROUP BY folder_id) i ON i.folder_id = f.id ORDER BY `+rest.ByText("f.name")+`, f.id`); err != nil {
 			return nil, err
 		}
-		err = pool.QueryRow(ctx, `SELECT count(*), coalesce(sum(size), 0), count(*) FILTER (WHERE folder_id IS NULL) FROM image`).Scan(&out.Count, &out.Size, &out.Loose)
+		err = pool.QueryRow(ctx, `SELECT count(*), coalesce(sum(size), 0), count(*) FILTER (WHERE folder_id IS NULL) FROM image WHERE NOT from_customer`).Scan(&out.Count, &out.Size, &out.Loose)
 		if err != nil {
 			return nil, err
 		}

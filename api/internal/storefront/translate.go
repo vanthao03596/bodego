@@ -112,6 +112,7 @@ func translateProduct(names *translation.Names, p *Product) {
 		}
 	}
 	translateCards(names, p.Related)
+	translateReviews(names, p.Reviews.Items)
 }
 
 // translateOrder is for everything on its page.
@@ -127,6 +128,13 @@ func translateOrder(names *translation.Names, o *Order) {
 		names.Variant(&item.VariantTitle)
 		for j := range item.Swaps {
 			names.Variant(&item.Swaps[j].Title)
+		}
+	}
+	for i := range o.Reviewable {
+		item := &o.Reviewable[i]
+		names.Product(item.ProductID, &item.Title)
+		for j := range item.Variants {
+			names.Variant(&item.Variants[j])
 		}
 	}
 	for _, r := range o.Returns {

@@ -55,6 +55,10 @@ the shipping zones.
 - On both pages customers can ask to return or exchange what they got, as long as the shop's days for
   it last (`components/order-returns.tsx`). Nothing happens until staff approve it, and the answer
   shows up in the same place.
+- There they can also review what has arrived (`components/order-reviews.tsx`): stars, and if they like a text,
+  photos and whether it fits. The browser makes the photos smaller before it sends them (`src/lib/shrink.ts`).
+  Once staff have published a review it's on the product's page, and its stars are on the cards and in
+  what search engines read. A product without any shows nothing about reviews.
 - The ways to pay are those that the shop turned on in the panel (`paymentMethods` of `/v1/store/shop`).
 - Bank transfers use a VietQR code made here (`src/lib/vietqr.ts`), with `DH` and the order's number
   as the note. A shop whose prices aren't in đồng has its own instructions instead. The page
@@ -250,5 +254,3 @@ the drawers, which ui-sdk moves itself.
 - Put a proxy in front that limits how many requests one visitor can make and says who they are in
   `X-Forwarded-For`, as [`deploy/`](../deploy/README.md) does. Without that header, ten wrong tries to
   look up an order lock it for everyone for 15 minutes.
-
-Not there yet: reviews that customers write themselves.

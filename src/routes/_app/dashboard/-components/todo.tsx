@@ -10,7 +10,7 @@ import { cn } from '../../../../lib/utils'
 import { m } from '../../../../lib/text'
 
 /** What's waiting right now, whatever the period below. */
-export function Todo({ todo: { orders, stock } }: { todo: DashboardTodo }) {
+export function Todo({ todo: { orders, stock, reviews } }: { todo: DashboardTodo }) {
   const items: Array<TodoItemProps> = []
   if (orders) {
     items.push(
@@ -90,6 +90,14 @@ export function Todo({ todo: { orders, stock } }: { todo: DashboardTodo }) {
       label: m.dashboard_low_or_out_of_stock(),
       count: stock.low,
       link: { to: '/inventory', search: { low: 'true' } },
+    })
+  }
+  // Not every shop has any.
+  if (reviews) {
+    items.push({
+      label: m.dashboard_reviews_to_answer(),
+      count: reviews,
+      link: { to: '/reviews', search: {} },
     })
   }
   if (items.length === 0) return null
