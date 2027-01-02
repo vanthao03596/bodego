@@ -7,7 +7,7 @@ import { ColumnChart } from '../../../components/column-chart'
 import { ColumnPicker } from '../../../components/column-picker'
 import { ExportButton, useCanExport } from '../../../components/export-button'
 import { RowLink, ViewLink } from '../../../components/links'
-import { ListResults, SelectFilter } from '../../../components/list'
+import { ListResults } from '../../../components/list'
 import type { ListColumn } from '../../../components/list'
 import { Card, CardHeader, EmptyState, ListSkeleton, PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
@@ -15,7 +15,7 @@ import { allChannelsQuery } from '../../../features/channels/api'
 import { daysText, periodDefaults, periodSearch } from '../../../features/dashboard/model'
 import { PeriodPicker } from '../../../features/dashboard/period-picker'
 import { gatewaysQuery, useGatewayName } from '../../../features/orders/api'
-import { gatewayLabels, gateways } from '../../../features/orders/model'
+import { GatewayFilter } from '../../../features/orders/gateway-filter'
 import { paymentList, paymentReport } from '../../../features/reports/api'
 import { Change, TOTAL, minus, moneyColumn } from '../../../features/reports/columns'
 import { paymentGroups } from '../../../features/reports/model'
@@ -74,9 +74,6 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
   const { by, gateway } = Route.useSearch()
   const { from, to, previousFrom, previousTo } = shown
   const canExport = useCanExport()
-  const gatewayName = useGatewayName()
-  const known: ReadonlyArray<string> = gateways
-  const labels: Record<string, string> = gatewayLabels
   return (
     <div className="space-y-page">
       <PageHeader
@@ -120,12 +117,9 @@ function Layout({ shown, exportButton, columnPicker, children }: LayoutProps) {
         </ReportTabs>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <PeriodPicker shown={shown} comparable={by !== 'entry'}>
-            <SelectFilter
+            <GatewayFilter
               label={m.reports_way_to_pay()}
               emptyLabel={m.reports_all_ways_to_pay()}
-              param="gateway"
-              options={gateway && !known.includes(gateway) ? [...known, gateway] : known}
-              labels={gateway ? { ...labels, [gateway]: gatewayName(gateway) } : labels}
               value={gateway}
             />
           </PeriodPicker>

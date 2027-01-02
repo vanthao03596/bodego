@@ -266,7 +266,7 @@ var sorts = map[string]string{
 
 type listInput struct {
 	Within
-	Values   []string `query:"values,explode" maxItems:"50" doc:"Chosen values of options and specs, such as \"Size:M\". One of each option or spec is enough. In the name, a colon is %3A and a percent sign %25."`
+	Values   []string `query:"values,explode" maxItems:"50" doc:"Chosen values of options and specs, such as \"Size:M\", in upper or lower case. One of each option or spec is enough. In the name, a colon is %3A and a percent sign %25."`
 	Sort     string   `query:"sort" enum:"popular,best,newest,price,price-desc" default:"popular" doc:"\"best\" has first what fits q best, and then what sells most."`
 	Page     int      `query:"page" minimum:"1" maximum:"1000" default:"1"`
 	PageSize int      `query:"pageSize" minimum:"1" maximum:"960" default:"24"`
@@ -410,15 +410,17 @@ func (s *service) find(ctx context.Context, m market, in Within) (title, with st
 		FROM (` + cards + `) t) t` + where + `)`, args, err
 }
 
-// facets are what the products of a place can be filtered by.
+// facets are what the products of a place can be filtered by. "Xám" and "xám" are one value, in the spelling that most
+// products have.
 func (s *service) facets(ctx context.Context, with string, args pgx.NamedArgs) ([]Facet, error) {
 	// Names and colors are only looked up for what is left of thousands of products.
 	return rest.Rows[Facet](ctx, s.pool, with+`
-		SELECT name, name AS label, bool_and(spec) AS spec, coalesce(min(display), CASE WHEN count(yes) > 0 THEN 'boolean' ELSE 'buttons' END) AS display,
+		SELECT (array_agg(name ORDER BY uses DESC, name COLLATE "C"))[1] AS name, (array_agg(name ORDER BY uses DESC, name COLLATE "C"))[1] AS label, bool_and(spec) AS spec, coalesce(min(display), CASE WHEN count(yes) > 0 THEN 'boolean' ELSE 'buttons' END) AS display,
 		       json_agg(json_build_object('name', value, 'label', value, 'hex', hex, 'hex2', hex2) ORDER BY size, rank, value) AS values, count(*) > 1 OR bool_or(yes) IS TRUE AS useful
-		FROM (SELECT name, value, sum(ranks) / sum(uses) AS rank,
+		FROM (SELECT color_key(name) AS key, (array_agg(name ORDER BY uses DESC, name COLLATE "C"))[1] AS name, (array_agg(value ORDER BY uses DESC, value COLLATE "C"))[1] AS value,
+		             sum(uses) AS uses, sum(ranks) / sum(uses) AS rank,
 		             -- 29, 30, 31 come from fewer products than S, M, L and would end up between them.
-		             CASE WHEN value ~ '^[0-9]{1,6}$' THEN value::int ELSE 0 END AS size, min(position) AS position, min(display) AS display, min(hex) AS hex, min(hex2) AS hex2, bool_and(spec) AS spec, bool_or(yes) AS yes
+		             min(CASE WHEN value ~ '^[0-9]{1,6}$' THEN value::int ELSE 0 END) AS size, min(position) AS position, min(display) AS display, min(hex) AS hex, min(hex2) AS hex2, bool_and(spec) AS spec, bool_or(yes) AS yes
 		      FROM (SELECT l.*, k.hex, k.hex2, false AS spec, NULL::boolean AS yes
 		            FROM (SELECT o.name, x.name AS value, sum(x.position) AS ranks, count(*) AS uses, min(o.position) AS position, min(o.display) FILTER (WHERE o.display IN ('color', 'image')) AS display
 		                  FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id GROUP BY o.name, x.name) l
@@ -430,8 +432,8 @@ func (s *service) facets(ctx context.Context, with string, args pgx.NamedArgs) (
 		                  FROM card JOIN product_spec x ON x.product_id = card.id LEFT JOIN category_spec t ON t.category_id = card.category_id AND t.spec_id = x.spec_id
 		                  WHERE x.spec_id IN (SELECT id FROM spec WHERE filter AND type IN ('choice', 'choices', 'boolean')) GROUP BY x.spec_id, x.value_id, x.yes) l
 		            JOIN spec s ON s.id = l.spec_id LEFT JOIN spec_value v ON v.id = l.value_id) l
-		      GROUP BY name, value) f
-		GROUP BY name ORDER BY min(position), name`, args)
+		      GROUP BY color_key(name), color_key(value)) f
+		GROUP BY key ORDER BY min(position), name`, args)
 }
 
 // filters gives the facets alone, in the language of the page. They stay the same whatever is chosen.
@@ -461,14 +463,42 @@ var optionName = strings.NewReplacer("%3A", ":", "%25", "%")
 
 // chosen leaves the products that have what was chosen, as "hit": a chosen value of every spec chosen from, and one
 // variant that can be bought has one of every option. Without options, it can be sold out as in the whole list.
-const chosen = `, choice AS (SELECT * FROM unnest(@names::text[], @values::text[]) c (name, value)),
-	by_spec AS (SELECT s.product_id, array_agg(DISTINCT s.name) AS names FROM card JOIN (` + specValues + ` AND s.name = ANY (@names)) s ON s.product_id = card.id
+const chosen = `, choice AS (SELECT * FROM unnest(@keys::text[], @names::text[], @values::text[]) c (key, name, value)),
+	by_spec AS (SELECT s.product_id, array_agg(DISTINCT key) AS keys FROM card JOIN (` + specValues + ` AND s.name = ANY (@names)) s ON s.product_id = card.id
 	  JOIN choice USING (name, value) GROUP BY s.product_id),
-	by_option AS (SELECT y.product_id, y.variant_id, array_agg(DISTINCT o.name) AS names FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id
+	by_option AS (SELECT y.product_id, y.variant_id, array_agg(DISTINCT key) AS keys FROM card JOIN product_option o ON o.product_id = card.id JOIN product_option_value x ON x.option_id = o.id
 	  JOIN choice c ON c.name = o.name AND c.value = x.name JOIN variant_option_value y ON y.product_id = o.product_id AND y.option_id = o.id AND y.option_value_id = x.id GROUP BY y.product_id, y.variant_id),
-	hit AS (SELECT * FROM card WHERE id IN (SELECT product_id FROM by_spec WHERE names @> @names::text[]) OR id IN (
+	hit AS (SELECT * FROM card WHERE id IN (SELECT product_id FROM by_spec WHERE keys @> @keys::text[]) OR id IN (
 	  SELECT b.product_id FROM by_option b LEFT JOIN by_spec s ON s.product_id = b.product_id JOIN product_variant v ON v.id = b.variant_id JOIN inventory_item i ON i.id = v.inventory_item_id
-	  WHERE b.names || coalesce(s.names, '{}') @> @names::text[] AND coalesce(` + available + `, 1) > 0))`
+	  WHERE b.keys || coalesce(s.keys, '{}') @> @keys::text[] AND coalesce(` + available + `, 1) > 0))`
+
+// choose reads listInput.Values for chosen. Other products can write the same option and value another way, as "xám" for
+// "Xám": "keys" has the name that all of them share. What nothing is called stays in it, and finds nothing.
+func (s *service) choose(ctx context.Context, values []string, args pgx.NamedArgs) (bool, error) {
+	var options, wanted []string
+	for _, choice := range values {
+		if name, value, ok := strings.Cut(choice, ":"); ok {
+			options, wanted = append(options, optionName.Replace(name)), append(wanted, value)
+		}
+	}
+	if len(options) == 0 {
+		return false, nil
+	}
+	// The names are looked up first, for Postgres to know how few there are when it looks for products.
+	spelled, err := rest.Rows[struct{ Key, Name, Value string }](ctx, s.pool, `
+		SELECT color_key(c.name) AS key, coalesce(n.name, '') AS name, coalesce(v.name, '') AS value FROM unnest($1::text[], $2::text[]) c (name, value)
+		LEFT JOIN (SELECT name FROM product_option UNION SELECT name FROM spec) n ON color_key(n.name) = color_key(c.name)
+		LEFT JOIN (SELECT name FROM product_option_value UNION SELECT name FROM spec_value UNION VALUES ('yes'), ('no')) v ON color_key(v.name) = color_key(c.value)`, options, wanted)
+	if err != nil {
+		return false, err
+	}
+	keys, names, found := make([]string, len(spelled)), make([]string, len(spelled)), make([]string, len(spelled))
+	for i, one := range spelled {
+		keys[i], names[i], found[i] = one.Key, one.Name, one.Value
+	}
+	args["keys"], args["names"], args["values"] = keys, names, found
+	return true, nil
+}
 
 func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 	out := Listing{Items: []Card{}, Facets: []Facet{}}
@@ -490,15 +520,10 @@ func (s *service) list(ctx context.Context, in listInput) (Listing, error) {
 			return out, err
 		}
 	}
-	options, values := []string{}, []string{}
-	for _, choice := range in.Values {
-		if name, value, ok := strings.Cut(choice, ":"); ok {
-			options, values = append(options, optionName.Replace(name)), append(values, value)
-		}
-	}
 	from := "card"
-	if len(options) > 0 {
-		args["names"], args["values"] = options, values
+	if narrowed, err := s.choose(ctx, in.Values, args); err != nil {
+		return out, err
+	} else if narrowed {
 		with, from = with+chosen, "hit"
 	}
 	args["limit"], args["offset"] = in.PageSize, (in.Page-1)*in.PageSize

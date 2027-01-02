@@ -214,6 +214,23 @@ describe('the payment report', () => {
 })
 
 describe('the orders that are not paid', () => {
+  const unarrived = (id: number, fulfillmentStatus: string, deliveryStatus: string | null) => ({
+    id,
+    number: `#100${id}`,
+    customer: null,
+    channel: null,
+    gateway: 'cod',
+    createdAt: '2026-12-10T03:00:00Z',
+    days: 3,
+    fulfillmentStatus,
+    deliveryStatus,
+    delivered: false,
+    deliveredAt: null,
+    total: 200_000,
+    paid: 0,
+    owed: 200_000,
+    arrivedOwed: 0,
+  })
   it('shows a group of them, without names for people who may not see orders', async () => {
     const user = userEvent.setup()
     api.signedIn = staff(7, 'Grace', ['reports.view'])
@@ -230,6 +247,8 @@ describe('the orders that are not paid', () => {
             gateway: 'cod',
             createdAt: '2026-12-01T03:00:00Z',
             days: 12,
+            fulfillmentStatus: 'fulfilled',
+            deliveryStatus: 'in_transit',
             delivered: true,
             deliveredAt: null,
             total: 500_000,
@@ -237,6 +256,9 @@ describe('the orders that are not paid', () => {
             owed: 300_000,
             arrivedOwed: 120_000,
           },
+          unarrived(5, 'fulfilled', 'in_transit'),
+          unarrived(6, 'fulfilled', 'refused'),
+          unarrived(7, 'unfulfilled', null),
         ]),
         groups: {
           all: { orders: 5, amount: 900_000 },
@@ -249,6 +271,15 @@ describe('the orders that are not paid', () => {
     await openApp('/reports/unpaid')
     await user.click(await screen.findByRole('link', { name: /^Đã giao, chưa thu/ }))
     await waitFor(() => expect(groups.at(-1)).toBe('delivered'))
+    const delivery = (number: string) =>
+      within(screen.getByRole('row', { name: new RegExp(number) })).getAllByRole('cell')[2]
+        .textContent
+    expect(['#1004', '#1005', '#1006', '#1007'].map(delivery)).toEqual([
+      'Đã giao',
+      'Đang giao',
+      'Khách không nhận',
+      'Chưa giao',
+    ])
     expect(screen.getByText(/đã 12 ngày/)).toBeTruthy()
     expect(screen.getByText(/120\.000.*của kiện đã giao/)).toBeTruthy()
     expect(screen.queryByRole('link', { name: '#1004' })).toBeNull()

@@ -24,6 +24,7 @@ import {
   orderActions,
   updateTracking,
   useGateway,
+  useGatewayName,
 } from '../../../../features/orders/api'
 import { lastCarrier, rememberCarrier } from '../../../../features/orders/carrier'
 import {
@@ -35,6 +36,7 @@ import {
   gateways,
   nextPayment,
   paidThrough,
+  paysFirst,
   toldReasons,
 } from '../../../../features/orders/model'
 import { lineName } from '../../../../features/orders/draft'
@@ -131,6 +133,8 @@ export function ShipDialog({
     'all',
   )
   const ship = useMutation(orderActions.ship(order.id))
+  const gatewayName = useGatewayName()
+  const chosen = expectedGateway(order)
   const delivered = shipment.deliveryMethod === 'shipping'
   const items = quantities.picked.map(({ row, quantity }) => ({
     fulfillmentOrderLineId: row.key,
@@ -191,6 +195,14 @@ export function ShipDialog({
       onSubmit={carrier.submit}
       onClose={onClose}
     >
+      {chosen && paysFirst(chosen) && order.balance < 0 && (
+        <p role="status" className="text-sm text-warning">
+          {m.orders_chose_to_pay_first({
+            gateway: gatewayName(chosen),
+            amount: formatMoney(-order.balance),
+          })}
+        </p>
+      )}
       <ComingStock shipment={shipment} />
       <ScanField quantities={quantities} />
       <Quantities quantities={quantities} />

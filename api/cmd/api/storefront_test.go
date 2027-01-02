@@ -124,6 +124,35 @@ func TestStorefrontProducts(t *testing.T) {
 	}
 }
 
+// Customers see one size, and not two, when products write it in upper and in lower case.
+func TestStorefrontSpellings(t *testing.T) {
+	staff, visitor, _ := openWebsite(t)
+	for _, title := range []string{"Hat", "Cap"} {
+		staff.want(201, "POST", "/v1/products", strings.NewReplacer(`"Tee"`, `"`+title+`"`, `"tee"`, `"`+strings.ToLower(title)+`"`, "TEE-", title+"-", `"Size"`, `"size"`, `"M"`, `"m"`, `"tracked":true`, `"tracked":false`).Replace(product))
+	}
+	staff.want(200, "POST", "/v1/channels/1/publish-all", "")
+	var facets []struct {
+		Name   string
+		Useful bool
+		Values []struct{ Name string }
+	}
+	visitor.want(200, "GET", "/v1/store/facets", "").decode(t, &facets)
+	// As most of them write it.
+	if got := fmt.Sprint(facets); got != "[{size true [{m} {L}]}]" {
+		t.Errorf("to filter by: %s", got)
+	}
+	// Tee has no L left.
+	for query, want := range map[string]int{
+		"Size:M": 3, "Size:m": 3, "size:M": 3, "SIZE:%20m": 3, "size:l": 2, "Size:M&values=size:m": 3, "size:m&values=Size:L": 3, "size:xl": 0, "size:m&values=Color:m": 0,
+	} {
+		var list struct{ Total int }
+		visitor.want(200, "GET", "/v1/store/products?values="+query, "").decode(t, &list)
+		if list.Total != want {
+			t.Errorf("%s: %d products, want %d", query, list.Total, want)
+		}
+	}
+}
+
 // The website asks for a list and for what it can be filtered by separately.
 func TestStorefrontListsInParts(t *testing.T) {
 	staff, visitor, _ := openWebsite(t)

@@ -206,6 +206,7 @@ describe('Money without an order', () => {
     fulfillmentStatus: 'unfulfilled',
     returnStatus: 'no_return',
     deliveryStatus: null,
+    gateway: 'bank_transfer',
     cancelledAt: null,
     closedAt: null,
     channel: null,

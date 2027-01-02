@@ -63,12 +63,20 @@ const encode = (text: string, signs: RegExp) => text.replaceAll(signs, (sign) =>
 const decode = (text: string) =>
   text.replaceAll(/%(?:25|3A|7E)/g, (code) => decodeURIComponent(code))
 
+const plainWord = (text: string) => text.trim().normalize('NFC').toLowerCase()
+/** Products can write a color or a size each in its way. "Xám" and "xám" are one, as in the API. */
+export const sameWord = (a: string, b: string) => plainWord(a) === plainWord(b)
+export const sameChoice = (a: Choice, b: Choice) =>
+  sameWord(a.name, b.name) && sameWord(a.value, b.value)
+
+/** An old address can have both "Xám" and "xám", which were two choices once. */
 export const readChoices = (loc = ''): Array<Choice> =>
   loc
     .split('~')
     .map((one) => one.split(':'))
     .filter(([name, ...value]) => name && value.length > 0)
     .map(([name, ...value]) => ({ name: decode(name), value: decode(value.join(':')) }))
+    .filter((one, index, all) => all.findIndex((other) => sameChoice(one, other)) === index)
 
 export const writeChoices = (choices: Array<Choice>) =>
   choices

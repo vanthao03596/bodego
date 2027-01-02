@@ -3,7 +3,12 @@ import { Outlet, createFileRoute, stripSearchParams } from '@tanstack/react-rout
 import { z } from 'zod'
 
 import { allChannelsQuery } from '../../../features/channels/api'
-import { orderCountsQuery, orderStaffQuery, ordersResource } from '../../../features/orders/api'
+import {
+  orderCountsQuery,
+  orderStaffQuery,
+  ordersResource,
+  useGatewayName,
+} from '../../../features/orders/api'
 import { AddLink } from '../../../components/links'
 import {
   DateRangeFilter,
@@ -29,6 +34,7 @@ import {
   orderStates,
 } from '../../../features/orders/model'
 import type { DeliveryStatus, OrderNeed } from '../../../features/orders/model'
+import { GatewayFilter } from '../../../features/orders/gateway-filter'
 import { useCan } from '../../../lib/auth/auth'
 import { formatDay } from '../../../lib/format'
 import { useOpenView } from '../../../lib/list-settings'
@@ -47,6 +53,7 @@ const search = createListSearch({
     financial: z.enum(financialStatuses).optional().catch(undefined),
     fulfillment: z.enum(fulfillmentStatuses).optional().catch(undefined),
     delivery: z.enum(deliveryStatuses).optional().catch(undefined),
+    gateway: z.string().max(40).optional().catch(undefined),
     channelId: z.number().int().positive().optional().catch(undefined),
     staffId: z.number().int().positive().optional().catch(undefined),
     // Only the reports link to these: the orders behind a row.
@@ -77,10 +84,11 @@ function describeDays(from: string | undefined, to: string | undefined) {
 }
 
 function OrdersLayout() {
-  const { state, needs, financial, fulfillment, delivery, channelId, staffId, from, to } =
+  const { state, needs, financial, fulfillment, delivery, gateway, channelId, staffId, from, to } =
     Route.useSearch()
   const canEdit = useCan('orders.edit')
   const columns = useOrderColumns()
+  const gatewayName = useGatewayName()
   const { data: channels } = useQuery(allChannelsQuery)
   const { data: staff } = useQuery(orderStaffQuery)
   const { data: counts } = useQuery(orderCountsQuery)
@@ -122,6 +130,13 @@ function OrdersLayout() {
       label: m.orders_payment(),
       value: financialLabels[financial],
       params: ['financial'],
+    })
+  }
+  if (gateway) {
+    applied.push({
+      label: m.reports_ways_to_pay(),
+      value: gatewayName(gateway),
+      params: ['gateway'],
     })
   }
   if (fulfillment) {
@@ -191,6 +206,7 @@ function OrdersLayout() {
                 labels={financialLabels}
                 value={financial}
               />
+              <GatewayFilter label={m.reports_ways_to_pay()} value={gateway} />
               <SelectFilter
                 label={m.orders_shipping()}
                 param="fulfillment"

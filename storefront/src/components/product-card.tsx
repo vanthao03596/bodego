@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import type { PointerEvent } from 'react'
 
 import { optionValue, percentOff } from '../lib/format'
+import { sameWord } from '../lib/listing-search'
 import type { Card, Color, Swatch } from '../lib/shop'
 import { useMoney } from '../lib/use-shop'
 import { m } from '../paraglide/messages'
@@ -27,7 +28,9 @@ interface ProductCardProps {
 export function ProductCard({ product, first, colors = [] }: ProductCardProps) {
   const { formatMoney } = useMoney()
   const { price, compareAtPrice: before } = product
-  const asked = product.colors.find(({ name, imageId }) => imageId && colors.includes(name))
+  const asked = product.colors.find(
+    ({ name, imageId }) => imageId && colors.some((color) => sameWord(color, name)),
+  )
   const [color, setColor] = useState(
     asked ?? product.colors.find(({ imageId }) => imageId && imageId === product.imageId),
   )

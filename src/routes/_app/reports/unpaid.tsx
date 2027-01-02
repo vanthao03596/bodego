@@ -11,6 +11,7 @@ import { EmptyState, ListSkeleton, PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { allChannelsQuery } from '../../../features/channels/api'
 import { gatewaysQuery, useGatewayName } from '../../../features/orders/api'
+import { fulfillmentBadge } from '../../../features/orders/model'
 import { unpaidReport } from '../../../features/reports/api'
 import { moneyColumn } from '../../../features/reports/columns'
 import { unpaidGroups } from '../../../features/reports/model'
@@ -60,10 +61,11 @@ const tabs = [
 const waiting = (days: number) =>
   days === 0 ? m.reports_today() : m.reports_days({ count: counted(days) })
 
-function delivery({ delivered, deliveredAt }: Unpaid) {
-  if (!delivered) return null
-  return deliveredAt
-    ? m.reports_delivered_date({ date: formatDate(deliveredAt) })
+/** When a parcel arrived, or else what the list of orders says. */
+function delivery(order: Unpaid) {
+  if (!order.delivered) return fulfillmentBadge(order)[0]
+  return order.deliveredAt
+    ? m.reports_delivered_date({ date: formatDate(order.deliveredAt) })
     : m.reports_delivered()
 }
 
@@ -125,7 +127,11 @@ function UnpaidPage() {
       className: 'whitespace-nowrap',
       value: delivery,
       cell: (row) =>
-        delivery(row) ?? <span className="text-muted-foreground">{m.reports_not_delivered()}</span>,
+        row.deliveryStatus ? (
+          delivery(row)
+        ) : (
+          <span className="text-muted-foreground">{delivery(row)}</span>
+        ),
     },
     {
       id: 'gateway',

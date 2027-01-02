@@ -62,6 +62,8 @@ export const orderRowSchema = z.object({
   returnStatus: z.string(),
   /** Null before anything ships. */
   deliveryStatus: z.string().nullable(),
+  /** How the customer chose to pay, whatever they paid with in the end. */
+  gateway: z.string().nullable(),
   cancelledAt: z.string().nullable(),
   closedAt: z.string().nullable(),
   channel: z.string().nullable(),
@@ -333,9 +335,13 @@ export const batchSchema = z.object({
   results: z.array(z.object({ orderId: z.number().int(), error: z.string().nullable() })),
 })
 
-/** The way the customer chose to pay, while that payment is still expected. */
+/** The way the customer chose to pay. Once they have, it's still there. */
 export const expectedGateway = (order: Order) =>
   order.transactions.find(({ status }) => status === 'pending')?.gateway
+
+/** Whether the money comes before the parcel. Cash is paid on delivery or at the counter. */
+export const paysFirst = (gateway: string | null | undefined) =>
+  !['cod', 'cash', null, undefined].includes(gateway)
 
 /** What the customer pays next: for the parcels that arrived if others haven't yet, or else everything. */
 export const nextPayment = ({

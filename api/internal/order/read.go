@@ -29,6 +29,7 @@ type Row struct {
 	FulfillmentStatus string     `json:"fulfillmentStatus"`
 	ReturnStatus      string     `json:"returnStatus"`
 	DeliveryStatus    *string    `json:"deliveryStatus" doc:"in_transit while a parcel is on its way, else refused if one was, else delivered. Null before anything ships."`
+	Gateway           *string    `json:"gateway" doc:"How the customer chose to pay, whatever they paid with in the end."`
 	CancelledAt       *time.Time `json:"cancelledAt"`
 	ClosedAt          *time.Time `json:"closedAt"`
 	Channel           *string    `json:"channel"`
@@ -259,13 +260,17 @@ var CustomerName = `coalesce(nullif(` + address.FullNameSQL("c.last_name", "c.fi
 // staffName is who made the order "o", as they are called now.
 const staffName = `coalesce((SELECT name FROM users WHERE id = o.staff_id), o.staff_name)`
 
-const deliveryStatus = `(SELECT CASE WHEN bool_or(f.delivery_status = 'in_transit') THEN 'in_transit' WHEN bool_or(f.delivery_status = 'refused') THEN 'refused'
+// Gateway is how the customer of the order "o" chose to pay. The payment that was expected then stays, also once it's paid.
+const Gateway = `(SELECT gateway FROM payment_transaction t WHERE t.order_id = o.id AND t.kind = 'sale' AND t.status = 'pending' ORDER BY t.id LIMIT 1)`
+
+// DeliveryStatus is how the parcels of the order "o" are doing: see Row.
+const DeliveryStatus = `(SELECT CASE WHEN bool_or(f.delivery_status = 'in_transit') THEN 'in_transit' WHEN bool_or(f.delivery_status = 'refused') THEN 'refused'
 	WHEN count(*) > 0 THEN 'delivered' END FROM fulfillment f WHERE f.order_id = o.id)`
 
 // Read returns an order as its page shows it.
 func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `
-		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status, `+deliveryStatus+` AS delivery_status,
+		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status, `+DeliveryStatus+` AS delivery_status,
 		       ch.name AS channel, `+staffName+` AS staff, o.channel_id, o.currency, o.note, o.customer_id, `+CustomerName+` AS customer_name, o.email, o.phone, coalesce(o.language, (SELECT language FROM regional_setting)) AS language, o.shipping_address, o.billing_address,
 		       o.subtotal, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.expected::bigint, b.balance::bigint, arrived_due(o.id, -b.balance) AS arrived_due
 		FROM orders o JOIN order_balance b ON b.order_id = o.id

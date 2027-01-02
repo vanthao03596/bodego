@@ -9,10 +9,10 @@ import { ButtonLink } from '../../../../components/links'
 import { buttonLook } from '../../../../components/styles'
 import { Skeleton } from '../../../../components/ui'
 import { addressLines } from '../../../../features/customers/model'
-import { ordersResource } from '../../../../features/orders/api'
+import { ordersResource, useGatewayName } from '../../../../features/orders/api'
 import { DeliveryBadge, OrderStatus } from '../../../../features/orders/badges'
 import { lineName } from '../../../../features/orders/draft'
-import { discountUpTo, orderOrigin } from '../../../../features/orders/model'
+import { discountUpTo, expectedGateway, orderOrigin } from '../../../../features/orders/model'
 import type { Order, OrderRow } from '../../../../features/orders/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { formatCount, formatDateTime } from '../../../../lib/format'
@@ -115,6 +115,7 @@ export function OrderPeek({ order, orders, onChange }: OrderPeekProps) {
 
 function Details({ id }: { id: number }) {
   const { data: order, error } = useQuery(ordersResource.queries.detail(id))
+  const gatewayName = useGatewayName()
   if (error && !order) {
     return (
       <p role="alert" className="text-danger">
@@ -124,6 +125,7 @@ function Details({ id }: { id: number }) {
   }
   if (!order) return <Skeleton className="h-48" />
   const paid = order.paid - order.refunded
+  const chosen = expectedGateway(order)
   return (
     <>
       <Section title={m.products()}>
@@ -157,7 +159,12 @@ function Details({ id }: { id: number }) {
           <Amount label={m.total()} value={order.currentTotal} />
           <Amount label={m.paid()} value={paid} />
           {order.balance < 0 && (
-            <Amount label={m.orders_still_to_collect()} value={-order.balance} strong />
+            <Amount
+              label={m.orders_still_to_collect()}
+              hint={chosen && m.orders_pays_by({ gateway: gatewayName(chosen) })}
+              value={-order.balance}
+              strong
+            />
           )}
           {order.balance > 0 && (
             <Amount label={m.orders_to_refund_to_customer()} value={order.balance} strong />
@@ -202,10 +209,20 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Amount({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+interface AmountProps {
+  label: string
+  hint?: string
+  value: number
+  strong?: boolean
+}
+
+function Amount({ label, hint, value, strong }: AmountProps) {
   return (
     <div className={strong ? 'flex justify-between font-semibold' : 'flex justify-between'}>
-      <dt>{label}</dt>
+      <dt>
+        {label}
+        {hint && <span className="block font-normal text-muted-foreground">{hint}</span>}
+      </dt>
       <dd className="tabular-nums">{formatMoney(value)}</dd>
     </div>
   )

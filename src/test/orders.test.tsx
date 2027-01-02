@@ -99,6 +99,31 @@ describe('an order', () => {
     })
   })
 
+  const choosing = (chosen: string): Order => ({
+    ...order,
+    transactions: [{ ...inTwoParcels.transactions[0], amount: 330_000, gateway: chosen }],
+  })
+
+  it('says that the money of a transfer has not come, also when it is shipped', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/orders/1'] = () => choosing('bank_transfer')
+    await openApp('/orders/1')
+    await screen.findByText('Cách trả: Chuyển khoản')
+    await more(user, 'Giao hàng')
+    const said = await screen.findByText(/^Khách chọn trả trước/)
+    expect(said.textContent).toMatch(/\(Chuyển khoản\) nhưng shop chưa nhận được 330\.000/)
+  })
+
+  it('ships without a word about money that comes with the parcel', async () => {
+    const user = userEvent.setup()
+    api.on['GET /v1/orders/1'] = () => choosing('cod')
+    await openApp('/orders/1')
+    await screen.findByText('Cách trả: Thu hộ (COD)')
+    await user.click(await button('Giao hàng'))
+    await button('Xác nhận đã gửi')
+    expect(screen.queryByText(/^Khách chọn trả trước/)).toBeNull()
+  })
+
   it('says which emails the customer got, and which not', async () => {
     const email = (id: number, type: string, about: string) => ({
       id,

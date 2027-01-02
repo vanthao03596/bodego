@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Order } from '../features/orders/model'
-import { button, choose, openApp, page, problem } from './app'
+import { button, choose, gateway, openApp, page, problem } from './app'
 import { customer, noCounts, order, orderRow, ordersApi } from './orders'
 
 let api: ReturnType<typeof ordersApi>
@@ -168,6 +168,55 @@ describe('lists', () => {
       },
       { key: expect.any(String), carrier: 'GHN', items: [{ orderId: 2, trackingNumber: '' }] },
     ])
+  })
+
+  it('say which orders are not paid though they should be first, and can leave them out', async () => {
+    const waiting = (id: number, gateway: string, balance: number) => ({
+      ...orderRow(id),
+      fulfillmentStatus: 'unfulfilled',
+      gateway,
+      balance,
+    })
+    api.on['GET /v1/orders'] = () =>
+      page([
+        waiting(1, 'bank_transfer', -330_000),
+        waiting(2, 'bank_transfer', 0),
+        waiting(3, 'cod', -330_000),
+      ])
+    api.on['POST /v1/orders/batch/shipments'] = () => ({
+      results: [2, 3].map((orderId) => ({ orderId, error: null })),
+    })
+    const user = userEvent.setup()
+    await openApp('/orders')
+    await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
+    await user.click(await button('Giao hàng (3)'))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Giao 3 đơn hàng' }))
+    dialog.getByText(/^1 đơn khách chọn trả trước/)
+    expect(dialog.getAllByText(/^Chuyển khoản, chưa nhận 330\.000/)).toHaveLength(1)
+
+    await user.click(dialog.getByRole('button', { name: 'Để lại 1 đơn đó' }))
+    await screen.findByRole('dialog', { name: 'Giao 2 đơn hàng' })
+    expect(dialog.queryByText(/chọn trả trước|chưa nhận/)).toBeNull()
+    await user.click(dialog.getByRole('button', { name: 'Xác nhận đã gửi' }))
+    await screen.findByText('Đã gửi 2 đơn.')
+    expect(api.sent('POST')).toMatchObject([{ items: [{ orderId: 2 }, { orderId: 3 }] }])
+  })
+
+  it('can show only those with one way to pay', async () => {
+    const asked: Array<string | null> = []
+    api.on['GET /v1/payment-gateways'] = gateway('stripe', 'Stripe')
+    api.on['GET /v1/orders'] = (_body, query) => {
+      asked.push(query.get('gateway'))
+      return page([orderRow(1)])
+    }
+    const user = userEvent.setup()
+    const { router } = await openApp('/orders')
+    await user.click(await button('Thêm bộ lọc'))
+    await choose(user, await screen.findByLabelText('Cách trả'), 'Stripe')
+    await waitFor(() => expect(asked.at(-1)).toBe('stripe'))
+    await user.keyboard('{Escape}')
+    await user.click(await screen.findByRole('link', { name: /^Bỏ lọc Cách trả: Stripe/ }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
   })
 
   it('record what each order has to pay now: nothing for a parcel that is still to come', async () => {
