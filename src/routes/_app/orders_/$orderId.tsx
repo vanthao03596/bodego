@@ -44,6 +44,7 @@ import {
   describeEvent,
   expectedGateway,
   orderOrigin,
+  paysFirst,
 } from '../../../features/orders/model'
 import type { Order } from '../../../features/orders/model'
 import { OrderItems, unshipped } from './-components/order-items'
@@ -135,7 +136,7 @@ function orderSteps(order: Order) {
     }))
 
   // Whoever chose to pay first waits for nothing but their money.
-  const payFirst = !['cod', 'cash', undefined].includes(expectedGateway(order))
+  const payFirst = paysFirst(expectedGateway(order))
   const refused = order.deliveryStatus === 'refused'
   const [next, ...others] = [
     ...(refused ? receive : []),
@@ -385,6 +386,7 @@ function PaymentCard({ order }: { order: Order }) {
   const shipping = order.shippingLines.map(({ title }) => title).join(', ')
   // Payments that were only expected are clutter once they're settled.
   const transactions = order.transactions.filter(({ status }) => status !== 'pending')
+  const chosen = expectedGateway(order)
   return (
     <Card>
       <CardHeader title={m.orders_payment()} />
@@ -447,7 +449,20 @@ function PaymentCard({ order }: { order: Order }) {
           />
         )}
         {order.balance < 0 && (
-          <Row label={m.orders_still_to_collect()} value={formatMoney(-order.balance)} strong />
+          <Row
+            label={
+              <>
+                {m.orders_still_to_collect()}
+                {chosen && (
+                  <span className="block font-normal text-muted-foreground">
+                    {m.orders_pays_by({ gateway: gatewayName(chosen) })}
+                  </span>
+                )}
+              </>
+            }
+            value={formatMoney(-order.balance)}
+            strong
+          />
         )}
         {order.balance > 0 && (
           <Row label={m.orders_to_refund_to_customer()} value={formatMoney(order.balance)} strong />

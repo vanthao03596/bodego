@@ -14,9 +14,9 @@ import { formatMoney } from '../../../../lib/money'
 import type { BulkSelection } from '../../../../lib/use-list-selection'
 import { useOnceKey } from '../../../../lib/use-once-key'
 import { cn, errorMessage } from '../../../../lib/utils'
-import { batchActions, getOrders } from '../../../../features/orders/api'
+import { batchActions, getOrders, useGatewayName } from '../../../../features/orders/api'
 import { lastCarrier, rememberCarrier } from '../../../../features/orders/carrier'
-import { gatewayLabels, gateways, nextPayment } from '../../../../features/orders/model'
+import { gatewayLabels, gateways, nextPayment, paysFirst } from '../../../../features/orders/model'
 import type { Gateway, Order, OrderRow } from '../../../../features/orders/model'
 import { PackingSlips } from '../../../../features/orders/packing-slips'
 import { m } from '../../../../lib/text'
@@ -24,6 +24,8 @@ import { m } from '../../../../lib/text'
 const canShip = (order: OrderRow) =>
   !order.cancelledAt && ['unfulfilled', 'partially_fulfilled'].includes(order.fulfillmentStatus)
 const onItsWay = (order: OrderRow) => order.deliveryStatus === 'in_transit'
+/** Their customers wanted to pay before anything is sent, and haven't yet. */
+const owesFirst = ({ gateway, balance }: OrderRow) => paysFirst(gateway) && balance < 0
 const canPay = (order: OrderRow) => !order.cancelledAt && order.balance < 0
 /** Archiving takes an order out of the way, so it has to be finished. */
 const canArchive = (order: OrderRow) =>
@@ -213,9 +215,12 @@ function Partly({ worked, left, said }: { worked: number; left: number; said: st
   )
 }
 
-function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
+function ShipManyDialog({ orders: selected, onDone, onClose }: ManyDialogProps) {
   const key = useOnceKey()
+  const [orders, setOrders] = useState(selected)
   const { left, worked, errorOf, take } = useLeft(orders)
+  const gatewayName = useGatewayName()
+  const unpaid = left.filter(owesFirst)
   const [carrier, setCarrier] = useState(lastCarrier)
   const [numbers, setNumbers] = useState<Record<number, string>>({})
   const setNumber = useCallback(
@@ -259,6 +264,18 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
         said={m.orders_shipped_orders({ count: counted(worked) })}
       />
       <p className="text-sm text-muted-foreground">{m.orders_ships_everything_thats_left()}</p>
+      {unpaid.length > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <p className="text-warning">
+            {m.orders_chose_to_pay_first_count({ count: counted(unpaid.length) })}
+          </p>
+          {unpaid.length < left.length && (
+            <Button onClick={() => setOrders(orders.filter((order) => !owesFirst(order)))}>
+              {m.orders_leave_out_count({ count: counted(unpaid.length) })}
+            </Button>
+          )}
+        </div>
+      )}
       <TextField
         label={m.orders_carrier()}
         maxLength={100}
@@ -271,6 +288,14 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
             key={order.id}
             order={order}
             error={errorOf(order.id)}
+            hint={
+              order.gateway && owesFirst(order)
+                ? m.orders_way_not_received({
+                    gateway: gatewayName(order.gateway),
+                    amount: formatMoney(-order.balance),
+                  })
+                : undefined
+            }
             value={numbers[order.id] ?? ''}
             onChange={setNumber}
           />
@@ -284,11 +309,13 @@ function ShipManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
 const ParcelNumber = memo(function ParcelNumber({
   order,
   error,
+  hint,
   value,
   onChange,
 }: {
   order: OrderRow
   error: string | undefined
+  hint: string | undefined
   value: string
   onChange: (id: number, text: string) => void
 }) {
@@ -299,6 +326,7 @@ const ParcelNumber = memo(function ParcelNumber({
         autoComplete="off"
         maxLength={100}
         error={error}
+        hint={hint}
         value={value}
         onChange={(event) => onChange(order.id, event.target.value)}
       />

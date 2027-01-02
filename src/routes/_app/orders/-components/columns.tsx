@@ -6,6 +6,7 @@ import { formatDateTime } from '../../../../lib/format'
 import { amountCell, formatMoney } from '../../../../lib/money'
 import { formatPhone } from '../../../../lib/phone'
 import { placeName, shopPlaceLabel } from '../../../../features/customers/address'
+import { useGatewayName } from '../../../../features/orders/api'
 import { orderStatusNames } from '../../../../features/orders/model'
 import type { OrderRow, OrderSortKey } from '../../../../features/orders/model'
 import { createdColumn } from '../../../../components/list'
@@ -121,7 +122,17 @@ const columns: Array<ListColumn<OrderRow, OrderSortKey>> = [
 export function useOrderColumns() {
   const costs = useCan('costs.view')
   const place = shopPlaceLabel()
+  const gatewayName = useGatewayName()
+  const way = ({ gateway }: OrderRow) => gateway && gatewayName(gateway)
+  const gatewayColumn: (typeof columns)[number] = {
+    id: 'gateway',
+    header: m.reports_ways_to_pay(),
+    startsHidden: true,
+    value: way,
+    cell: way,
+  }
   return columns
+    .flatMap((column) => (column.id === 'profit' ? [gatewayColumn, column] : column))
     .filter(({ id }) => (id !== 'profit' || costs) && (id !== 'city' || place))
     .map((column) => (column.id === 'city' && place ? { ...column, header: place } : column))
 }

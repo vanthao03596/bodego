@@ -26,6 +26,7 @@ test('says it in the language of the page, whose address has the names of the sh
     values: [{ name: 'Đỏ', label: 'Red', hex: '#ff0000', hex2: null }],
   }
   expect(choiceText([color], { name: 'Màu', value: 'Đỏ' })).toBe('Color Red')
+  expect(choiceText([color], { name: 'màu', value: 'đỏ' })).toBe('Color Red')
   // An old address can have one that no product has any more.
   expect(choiceText([color], { name: 'Màu', value: 'Tím' })).toBe('Color Tím')
 })

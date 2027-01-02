@@ -24,6 +24,8 @@ import {
   askedSearch,
   maxPages,
   readChoices,
+  sameChoice,
+  sameWord,
   searchedColors,
   writeChoices,
 } from '../lib/listing-search'
@@ -71,7 +73,7 @@ export function Listing({ title, products, search, query, places, children }: Li
     })
   const choose = (next: Array<Choice>) => change({ loc: writeChoices(next) })
   const toggle = (choice: Choice) => {
-    const others = choices.filter((one) => !same(one, choice))
+    const others = choices.filter((one) => !sameChoice(one, choice))
     return choose(others.length < choices.length ? others : [...choices, choice])
   }
   const pending = !products
@@ -80,7 +82,7 @@ export function Listing({ title, products, search, query, places, children }: Li
   const colors = all.filter(({ display }) => display === 'color' || display === 'image')
   // Of the products that are shown, and not of the ones that are on their way.
   const chosenColors = readChoices(search.loc)
-    .filter((choice) => colors.some(({ name }) => name === choice.name))
+    .filter((choice) => colors.some(({ name }) => sameWord(name, choice.name)))
     .map(({ value }) => value)
   const shownColors =
     query && chosenColors.length === 0
@@ -307,8 +309,6 @@ const sortNames: Record<Sort, () => string> = {
   'gia-giam': m.listing_sort_price_desc,
 }
 
-const same = (a: Choice, b: Choice) => a.name === b.name && a.value === b.value
-
 interface FiltersProps {
   facets: Array<Facet>
   choices: Array<Choice>
@@ -321,7 +321,7 @@ const OPEN = 2
 function Filters({ facets, choices, onToggle }: FiltersProps) {
   const options = facets.filter(({ spec }) => !spec)
   const specs = facets.filter(({ spec }) => spec)
-  const isChosen = (name: string) => choices.some((choice) => choice.name === name)
+  const isChosen = (name: string) => choices.some((choice) => sameWord(choice.name, name))
   const names = specs.map(({ name }) => name)
   return (
     <div className="flex flex-col">
@@ -402,7 +402,7 @@ function FacetValues({
           <li key={value.name}>
             <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.9375rem] text-foreground md:min-h-10">
               <Checkbox
-                checked={choices.some((one) => same(one, choice))}
+                checked={choices.some((one) => sameChoice(one, choice))}
                 onCheckedChange={() => onToggle(choice)}
                 className="mt-0 size-[1.125rem] rounded-[0.25rem]"
               >

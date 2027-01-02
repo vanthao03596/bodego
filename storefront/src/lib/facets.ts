@@ -1,4 +1,5 @@
 import { m } from '../paraglide/messages'
+import { sameWord } from './listing-search'
 import type { Choice } from './listing-search'
 import type { Facet } from './shop'
 
@@ -8,11 +9,11 @@ import type { Facet } from './shop'
  */
 export function valueText(facet: Facet | undefined, value: string) {
   if (facet?.display === 'boolean') return value === 'yes' ? m.yes() : m.no()
-  return facet?.values.find(({ name }) => name === value)?.label ?? value
+  return facet?.values.find(({ name }) => sameWord(name, value))?.label ?? value
 }
 
 /** "Size M", but "Kiểu cổ: Cổ tròn". */
 export function choiceText(facets: ReadonlyArray<Facet>, { name, value }: Choice) {
-  const facet = facets.find((one) => one.name === name)
+  const facet = facets.find((one) => sameWord(one.name, name))
   return `${facet?.label ?? name}${facet?.spec ? ':' : ''} ${valueText(facet, value)}`
 }

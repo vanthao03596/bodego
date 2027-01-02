@@ -63,6 +63,13 @@ test('filters survive the trip through the address', () => {
   expect(listInput({ sap: 'ban-chay' }, 'áo')).toMatchObject({ sort: 'popular' })
 })
 
+test('a value is one choice in upper and lower case, as in old addresses', () => {
+  expect(readChoices('Màu:Xám~Màu:xám~màu: XÁM ~Size:M')).toEqual([
+    { name: 'Màu', value: 'Xám' },
+    { name: 'Size', value: 'M' },
+  ])
+})
+
 test('a search shows products in the colors it names', () => {
   const colors = [
     { name: 'Đen', label: 'Black' },

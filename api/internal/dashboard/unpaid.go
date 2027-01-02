@@ -16,19 +16,21 @@ import (
 
 // Unpaid is an order that the customer still has to pay, all or in part.
 type Unpaid struct {
-	ID          int64      `json:"id"`
-	Number      string     `json:"number"`
-	Customer    *string    `json:"customer" doc:"Null for people who may not see orders."`
-	Channel     *string    `json:"channel"`
-	Gateway     *string    `json:"gateway" doc:"How the customer said they would pay."`
-	CreatedAt   time.Time  `json:"createdAt"`
-	Days        int64      `json:"days" doc:"Since it was placed."`
-	DeliveredAt *time.Time `json:"deliveredAt" doc:"When its last parcel arrived. Null if none has, or nobody noted when."`
-	Delivered   bool       `json:"delivered" doc:"A parcel has arrived."`
-	Total       int64      `json:"total" doc:"What the order is worth now."`
-	Paid        int64      `json:"paid"`
-	Owed        int64      `json:"owed"`
-	ArrivedOwed int64      `json:"arrivedOwed" doc:"How much of that is for parcels that arrived."`
+	ID                int64      `json:"id"`
+	Number            string     `json:"number"`
+	Customer          *string    `json:"customer" doc:"Null for people who may not see orders."`
+	Channel           *string    `json:"channel"`
+	Gateway           *string    `json:"gateway" doc:"How the customer chose to pay."`
+	CreatedAt         time.Time  `json:"createdAt"`
+	Days              int64      `json:"days" doc:"Since it was placed."`
+	FulfillmentStatus string     `json:"fulfillmentStatus"`
+	DeliveryStatus    *string    `json:"deliveryStatus" doc:"How its parcels are doing, as in the list of orders. Null before anything ships."`
+	DeliveredAt       *time.Time `json:"deliveredAt" doc:"When its last parcel arrived. Null if none has, or nobody noted when."`
+	Delivered         bool       `json:"delivered" doc:"A parcel has arrived."`
+	Total             int64      `json:"total" doc:"What the order is worth now."`
+	Paid              int64      `json:"paid"`
+	Owed              int64      `json:"owed"`
+	ArrivedOwed       int64      `json:"arrivedOwed" doc:"How much of that is for parcels that arrived."`
 }
 
 // Owed is how much is still to come.
@@ -62,7 +64,7 @@ func registerUnpaid(api huma.API, pool *pgxpool.Pool) {
 		// The same orders as those behind "to be paid" on the overview.
 		sql := `SELECT o.id, o.number, CASE WHEN @orders THEN ` + order.CustomerName + ` END AS customer,
 			(SELECT name FROM channel WHERE id = o.channel_id) AS channel,
-			(SELECT gateway FROM payment_transaction t WHERE t.order_id = o.id AND t.kind = 'sale' AND t.status = 'pending' ORDER BY t.id LIMIT 1) AS gateway,
+			` + order.Gateway + ` AS gateway, o.fulfillment_status, ` + order.DeliveryStatus + ` AS delivery_status,
 			o.created_at, ((now() AT TIME ZONE @timezone)::date - (o.created_at AT TIME ZONE @timezone)::date)::bigint AS days,
 			f.delivered_at, f.delivered, b.current_total::bigint AS total, (b.paid - b.refunded)::bigint AS paid, -b.balance::bigint AS owed, arrived_due(o.id, -b.balance) AS arrived_owed
 			FROM orders o LEFT JOIN customer c ON c.id = o.customer_id JOIN order_balance b ON b.order_id = o.id

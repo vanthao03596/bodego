@@ -141,11 +141,15 @@ const unpaidSchema = z.object({
   /** Null for people who may not see orders. */
   customer: z.string().nullable(),
   channel: z.string().nullable(),
-  /** How the customer said they would pay. */
+  /** How the customer chose to pay. */
   gateway: z.string().nullable(),
   createdAt: z.string(),
   /** Since it was placed. */
   days: z.number(),
+  fulfillmentStatus: z.string(),
+  /** Null before anything ships. */
+  deliveryStatus: z.string().nullable(),
+  /** A parcel has arrived. */
   delivered: z.boolean(),
   deliveredAt: z.string().nullable(),
   total: z.number(),

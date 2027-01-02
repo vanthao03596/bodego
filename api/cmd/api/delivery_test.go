@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"uuid"
 )
@@ -33,10 +34,22 @@ func TestDelivery(t *testing.T) {
 	if found("in_transit") != 1 || found("delivered") != 0 {
 		t.Error("the filter doesn't find the parcel that is on its way")
 	}
+	reported := func(fulfillment, delivery string) {
+		t.Helper()
+		var report struct {
+			Items []struct{ FulfillmentStatus, DeliveryStatus string }
+		}
+		b.want(200, "GET", "/v1/reports/unpaid", "").decode(t, &report)
+		if len(report.Items) != 1 || report.Items[0].FulfillmentStatus != fulfillment || report.Items[0].DeliveryStatus != delivery {
+			t.Errorf("the report of unpaid orders: %+v, not %s and %s", report, fulfillment, delivery)
+		}
+	}
+	reported("fulfilled", "in_transit")
 
 	say("delivered")
 	say("refused")
 	say("refused") // A double click opens one return.
+	reported("fulfilled", "refused")
 	if len(o.Returns) != 1 || o.Returns[0].Status != "open" || o.Returns[0].Lines[0].Quantity != 2 {
 		t.Fatalf("after refusing: %+v", o.Returns)
 	}
@@ -81,4 +94,30 @@ func TestRefusingAPaidParcel(t *testing.T) {
 	if o.Balance != 110_000 {
 		t.Errorf("the shop owes %d", o.Balance)
 	}
+}
+
+// The list says how the customer chose to pay, whatever they paid with.
+func TestOrdersByWayToPay(t *testing.T) {
+	b, p, location := openShop(t)
+	transfer := place(t, b, strings.Replace(draft(p.Variants[0].ID, 1, location.ID, ""), `"cod"`, `"bank_transfer"`, 1))
+	place(t, b, draft(p.Variants[0].ID, 1, location.ID, ""))
+	found := func() {
+		t.Helper()
+		for gateway, want := range map[string]int{"": 2, "bank_transfer": 1, "cod": 1, "card": 0} {
+			var list struct {
+				Total int
+				Items []struct {
+					ID      int64
+					Gateway string
+				}
+			}
+			b.want(200, "GET", "/v1/orders?gateway="+gateway, "").decode(t, &list)
+			if list.Total != want || gateway != "" && want > 0 && (list.Items[0].Gateway != gateway || (list.Items[0].ID == transfer.ID) != (gateway == "bank_transfer")) {
+				t.Errorf("gateway=%s: %+v", gateway, list)
+			}
+		}
+	}
+	found()
+	b.act(&transfer, "/payments", `{"key":"%s","amount":%d,"gateway":"cash"}`, uuid.New(), transfer.Total)
+	found()
 }

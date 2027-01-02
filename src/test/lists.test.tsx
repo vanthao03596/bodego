@@ -160,12 +160,13 @@ describe('columns', () => {
         'status',
         'items',
         'total',
+        'gateway',
         'channel',
         'staff',
         'city',
         'note',
       ],
-      hidden: ['channel', 'staff', 'note', 'createdAt'],
+      hidden: ['gateway', 'channel', 'staff', 'note', 'createdAt'],
     })
 
     await user.click(within(picker).getByRole('button', { name: 'Về mặc định' }))

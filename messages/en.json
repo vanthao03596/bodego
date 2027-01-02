@@ -795,7 +795,6 @@
   "orders_refunded": "Refunded",
   "orders_nothing_to_pay": "Nothing to pay",
   "orders_not_shipped": "Not shipped",
-  "reports_not_delivered": "Not delivered",
   "orders_partly_shipped": "Partly shipped",
   "orders_shipped": "Shipped",
   "no_shipping_needed": "No shipping needed",
@@ -1800,6 +1799,28 @@
     }
   ],
   "orders_ships_everything_thats_left": "Ships everything that's left in each order. You can leave tracking numbers empty and fill them in later.",
+  "orders_chose_to_pay_first": "The customer chose to pay first ({gateway}), but {amount} hasn't arrived yet.",
+  "orders_chose_to_pay_first_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} order isn't fully paid though its customer chose to pay first. It has a note below.",
+        "countPlural=other": "{count} orders aren't fully paid though their customers chose to pay first. Each has a note below."
+      }
+    }
+  ],
+  "orders_leave_out_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Leave out {count} order",
+        "countPlural=other": "Leave out {count} orders"
+      }
+    }
+  ],
+  "orders_way_not_received": "{gateway}, {amount} not received yet",
   "orders_carrier": "Carrier",
   "orders_tracking_number_of": "Tracking number of {number}, {customer}",
   "orders_record_payment_of_orders": [
@@ -1847,6 +1868,7 @@
   "orders_below": "Order below",
   "orders_open_order": "Open the order",
   "orders_still_to_collect": "Still to collect",
+  "orders_pays_by": "Way to pay: {gateway}",
   "orders_to_refund_to_customer": "To refund to the customer",
   "orders_parcels": "Parcels",
   "orders_no_name": "No name",

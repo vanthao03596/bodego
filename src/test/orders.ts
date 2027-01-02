@@ -133,6 +133,7 @@ export const orderRow = (id: number): OrderRow => ({
   fulfillmentStatus: 'fulfilled',
   returnStatus: 'no_return',
   deliveryStatus: null,
+  gateway: 'cod',
   cancelledAt: null,
   closedAt: null,
   channel: 'Facebook',

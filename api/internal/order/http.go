@@ -259,6 +259,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		Financial   []string `query:"financial,explode" enum:"pending,partially_paid,paid,partially_refunded,refunded,voided"`
 		Fulfillment []string `query:"fulfillment,explode" enum:"unfulfilled,partially_fulfilled,fulfilled,not_required"`
 		Delivery    string   `query:"delivery" enum:"in_transit,delivered,refused" doc:"Orders with a parcel that is on its way, arrived or was refused."`
+		Gateway     string   `query:"gateway" maxLength:"40" doc:"Orders whose customer chose to pay this way, such as bank_transfer."`
 		Needs       string   `query:"needs" enum:"shipping,payment,refund,return,answer" doc:"The orders behind the counts on the dashboard. With payment, delivery=delivered means those with an arrived parcel that isn't paid."`
 		Due         int64    `query:"due" minimum:"0" doc:"Orders with exactly this left to pay."`
 		CustomerID  int64    `query:"customerId" minimum:"0"`
@@ -281,7 +282,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			return nil, err
 		}
 		maps.Copy(args, pgx.NamedArgs{
-			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "due": in.Due, "customer": in.CustomerID, "channel": in.ChannelID, "staff": in.StaffID,
+			"state": in.State, "needs": in.Needs, "delivery": in.Delivery, "gateway": in.Gateway, "due": in.Due, "customer": in.CustomerID, "channel": in.ChannelID, "staff": in.StaffID,
 			"product": in.ProductID, "variant": in.VariantID, "category": in.CategoryID, "city": in.City, "from": in.From, "to": in.To, "timezone": zone.String(), "costs": auth.Can(ctx, auth.CostsView),
 			"financial": append([]string{}, in.Financial...), "fulfillment": append([]string{}, in.Fulfillment...),
 		})
@@ -306,7 +307,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		args["cities"] = cities
 		page, err := rest.Find[Row](ctx, db, in.ListQuery, rest.List{
 			SQL: `SELECT o.id, o.number, o.created_at, ` + CustomerName + ` AS customer,
-				coalesce(o.phone, nullif(o.shipping_address->>'phone', ''), c.phone) AS phone, o.financial_status, o.fulfillment_status, o.return_status, ` + deliveryStatus + ` AS delivery_status,
+				coalesce(o.phone, nullif(o.shipping_address->>'phone', ''), c.phone) AS phone, o.financial_status, o.fulfillment_status, o.return_status, ` + DeliveryStatus + ` AS delivery_status, ` + Gateway + ` AS gateway,
 				o.cancelled_at, o.closed_at, (SELECT name FROM channel WHERE id = o.channel_id) AS channel, ` + staffName + ` AS staff, nullif(address_place(o.shipping_address), '') AS city, nullif(o.note, '') AS note,
 				(SELECT current_total::bigint FROM order_balance b WHERE b.order_id = o.id) AS total,
 				(SELECT balance::bigint FROM order_balance b WHERE b.order_id = o.id) AS balance,
@@ -323,6 +324,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 				AND (cardinality(@financial::text[]) = 0 OR o.financial_status = ANY (@financial))
 				AND (cardinality(@fulfillment::text[]) = 0 OR o.fulfillment_status = ANY (@fulfillment))
 				AND (@delivery = '' OR ` + hasParcel("@delivery") + `)
+				AND (@gateway = '' OR ` + Gateway + ` = @gateway)
 				AND CASE @needs
 					WHEN 'shipping' THEN ` + needsShipping + `
 					WHEN 'payment' THEN CASE WHEN @delivery = 'delivered' THEN ` + needsPaymentNow + ` ELSE ` + needsPayment + ` END
