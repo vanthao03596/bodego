@@ -132,6 +132,7 @@ export const noCounts = { shipping: 0, payment: 0, inTransit: 0, refund: 0, retu
 export const quote: Quote = {
   subtotal: 300_000,
   discountTotal: 0,
+  manualTotal: 0,
   shippingTotal: 0,
   taxTotal: 0,
   taxIncluded: true,

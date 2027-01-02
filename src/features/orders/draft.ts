@@ -13,9 +13,15 @@ import {
   toPhoneForm,
 } from '../customers/model'
 import type { Draft } from './api'
+import {
+  discountValueProblem,
+  discountValueText,
+  parseDiscountValue,
+  valueTypes,
+} from '../discounts/model'
 import { variantName } from '../products/model'
 import { gateways } from './model'
-import type { Order, Quote, SavedDraft } from './model'
+import type { ManualDiscount, Order, Quote, SavedDraft } from './model'
 import { languages, m } from '../../lib/text'
 import type { Language } from '../../lib/text'
 
@@ -41,6 +47,33 @@ export function lineName(order: Order, lineId: number) {
 const filled = <T extends object>(address: T) =>
   Object.values(address).some(Boolean) ? address : null
 
+/** Nothing is taken off until there's an amount, or a reason that lacks one. */
+const manualDiscountForm = z
+  .object({
+    type: z.enum(valueTypes),
+    value: z.string(),
+    reason: z.string().trim().max(200),
+  })
+  .transform((form, context): ManualDiscount | null => {
+    if (form.value.trim() === '' && form.reason === '') return null
+    const value = parseDiscountValue(form.type, form.value)
+    if (Number.isNaN(value)) {
+      const message = discountValueProblem(form.type)
+      context.addIssue({ code: 'custom', path: ['value'], message })
+    }
+    return { ...form, value }
+  })
+  .nullable()
+export type ManualDiscountForm = NonNullable<z.input<typeof manualDiscountForm>>
+
+export const blankManualDiscount = (): ManualDiscountForm => ({
+  type: 'fixed',
+  value: '',
+  reason: '',
+})
+const toManualDiscountForm = (saved: ManualDiscount | null): ManualDiscountForm | null =>
+  saved && { ...saved, value: discountValueText(saved.type, saved.value) }
+
 const draftFields = z
   .object({
     lines: z
@@ -54,6 +87,7 @@ const draftFields = z
           /** Anything else a customer's cart says about it. */
           properties: z.record(z.string(), z.unknown()).nullable(),
           quantity: wholeField(1, 100_000, m.enter_quantity()),
+          discount: manualDiscountForm,
         }),
       )
       .min(1, m.add_at_least_one_product()),
@@ -68,6 +102,8 @@ const draftFields = z
     billing: addressFormSchema,
     /** Separated by spaces. */
     codes: z.string(),
+    /** Off the whole order. */
+    discount: manualDiscountForm,
     shippingMethodId: z.number().nullable(),
     paymentMethod: z.enum(gateways),
     note: z.string().trim().max(1000),
@@ -78,9 +114,10 @@ const draftFields = z
     address: filled(address),
     billingAddress: sameBilling ? null : filled(billing),
     codes: codes.split(/[\s,]+/).filter(Boolean),
-    lines: lines.map(({ variantId, quantity, note, properties }) => ({
+    lines: lines.map(({ variantId, quantity, discount, note, properties }) => ({
       variantId,
       quantity,
+      discount,
       ...((note || properties) && {
         properties: { ...properties, ...(note && { [noteProperty]: note }) },
       }),
@@ -126,6 +163,7 @@ export const blankDraft = (): DraftForm => ({
   sameBilling: true,
   billing: toAddressForm(null),
   codes: '',
+  discount: null,
   shippingMethodId: null,
   paymentMethod: 'cod',
   note: '',
@@ -142,6 +180,7 @@ export const toDraftForm = (saved: SavedDraft): DraftForm => ({
       quantity: String(line.quantity),
       note: typeof note === 'string' ? note : '',
       properties: Object.keys(properties).length > 0 ? properties : null,
+      discount: toManualDiscountForm(line.discount),
     }
   }),
   customer: saved.customerId === null ? null : { id: saved.customerId, name: saved.customerName },
@@ -154,6 +193,7 @@ export const toDraftForm = (saved: SavedDraft): DraftForm => ({
   sameBilling: saved.billingAddress === null,
   billing: toAddressForm(saved.billingAddress),
   codes: saved.codes.join(' '),
+  discount: toManualDiscountForm(saved.discount),
   shippingMethodId: saved.shippingMethodId,
   // A customer may have chosen to pay online, which staff can't do for them.
   paymentMethod: gateways.find((gateway) => gateway === saved.paymentMethod) ?? 'cod',

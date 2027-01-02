@@ -1123,6 +1123,9 @@ func RoleCantDeleteStockedVariants() *text.Message {
 	return text.New("role_cant_delete_stocked_variants")
 }
 
+// RoleCantDiscount: Vai trò của bạn không được bớt thêm tiền. Hãy bỏ khoản bớt, hoặc nhờ người có quyền sửa đơn này.
+func RoleCantDiscount() *text.Message { return text.New("role_cant_discount") }
+
 // RoleCantEnterStock: Vai trò của bạn không được nhập tồn kho. Hãy để trống số lượng ban đầu.
 func RoleCantEnterStock() *text.Message { return text.New("role_cant_enter_stock") }
 

@@ -141,7 +141,16 @@ export const orderSchema = z.object({
   ),
   shippingLines: z.array(z.object({ title: z.string() })),
   discounts: z.array(
-    z.object({ title: z.string(), code: z.string().nullable(), amount: z.number().int() }),
+    z.object({
+      /** Of one that staff gave, the reason, which can be empty. */
+      title: z.string(),
+      code: z.string().nullable(),
+      amount: z.number().int(),
+      /** Who took it off while entering the order. Null for the shop's own discounts. */
+      staff: z.string().nullable(),
+      /** The only line that they took it off. Null for the whole order. */
+      lineId: z.number().int().nullable(),
+    }),
   ),
   fulfillmentOrders: z.array(
     z.object({
@@ -520,6 +529,8 @@ export const quoteReason = (reason: string) => quoteReasons[reason] ?? readable(
 export const quoteSchema = z.object({
   subtotal: z.number().int(),
   discountTotal: z.number().int(),
+  /** The part of it that staff took off. */
+  manualTotal: z.number().int(),
   shippingTotal: z.number().int(),
   taxTotal: z.number().int(),
   /** The tax is part of the prices, and not added to them. */
@@ -563,6 +574,16 @@ export const savedDraftRowSchema = z.object({
 })
 export type SavedDraftRow = z.infer<typeof savedDraftRowSchema>
 
+const manualDiscountSchema = z.object({
+  type: z.enum(['percentage', 'fixed']),
+  /** An amount, or hundredths of a percent. */
+  value: z.number().int(),
+  /** For staff only. */
+  reason: z.string(),
+})
+/** What staff take off an order that they enter, without a code. */
+export type ManualDiscount = z.infer<typeof manualDiscountSchema>
+
 export const savedDraftSchema = z.object({
   id: z.string(),
   /** False for a customer's own cart, which staff can copy but not change. */
@@ -580,6 +601,8 @@ export const savedDraftSchema = z.object({
   paymentMethod: z.string(),
   note: z.string(),
   codes: z.array(z.string()),
+  /** Off the whole order. */
+  discount: manualDiscountSchema.nullable(),
   lines: z.array(
     z.object({
       variantId: z.number().int(),
@@ -588,6 +611,8 @@ export const savedDraftSchema = z.object({
       quantity: z.number().int(),
       imageId: z.string().nullable(),
       properties: z.record(z.string(), z.unknown()).nullable(),
+      /** An amount is for each of them. */
+      discount: manualDiscountSchema.nullable(),
     }),
   ),
 })

@@ -99,6 +99,47 @@ func TestDiscountThatRaisesTheTotal(t *testing.T) {
 	}
 }
 
+// Nhân viên bớt trên số tiền còn lại sau mã và chương trình, và không làm mã nào mất tác dụng vì không được dùng chung.
+func TestManualDiscount(t *testing.T) {
+	ten, fifty := ManualDiscount{Percentage, 1000}, ManualDiscount{Fixed, 50000}
+	lines := func(tees, polos ManualDiscount) []Line {
+		a, b := line(1, tee, 2, 100000), line(2, polo, 1, 200000)
+		a.Manual, b.Manual = tees, polos
+		return []Line{a, b}
+	}
+	none := ManualDiscount{}
+	alone := Discount{ID: 7, Code: "ALONE", Kind: AmountOffOrder, ValueType: Percentage, Value: 1000}
+	half := Discount{ID: 8, Code: "HALF", Kind: AmountOffProducts, ValueType: Percentage, Value: 5000, Gets: Targets{ProductIDs: []int64{tee}}}
+	for _, c := range []struct {
+		name          string
+		lines         []Line
+		staff         ManualDiscount
+		discounts     []Discount
+		total, manual int64 // tổng giảm, và phần nhân viên bớt
+		allocations   [2][]int64
+	}{
+		{"một số tiền cho cả đơn, chia theo giá trị", lines(none, none), fifty, nil, 50000, 50000, [2][]int64{{25000}, {25000}}},
+		{"phần trăm cho cả đơn", lines(none, none), ten, nil, 40000, 40000, [2][]int64{{20000}, {20000}}},
+		{"số tiền trên dòng là của từng món", lines(ManualDiscount{Fixed, 15000}, none), none, nil, 30000, 30000, [2][]int64{{30000}, {0}}},
+		{"không bớt quá giá", lines(ManualDiscount{Fixed, 100001}, none), ManualDiscount{Fixed, 9e14}, nil, 400000, 400000, [2][]int64{{200000, 0}, {0, 200000}}},
+		{"cả dòng và cả đơn: đơn tính sau", lines(none, fifty), ten, nil, 85000, 85000, [2][]int64{{0, 20000}, {50000, 15000}}},
+		{"cùng mã không cộng dồn được", lines(none, ten), fifty, []Discount{alone}, 108000, 70000, [2][]int64{{20000, 0, 26316}, {18000, 20000, 23684}}},
+		{"cùng mã của đúng món đó: trên số còn lại", lines(ten, none), none, []Discount{half}, 110000, 10000, [2][]int64{{100000, 10000}, {0, 0}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			q := calculate(t, Input{Lines: c.lines, Manual: c.staff, Discounts: c.discounts, ShippingMethodID: standard}).Quote
+			if q.DiscountTotal != c.total || q.ManualTotal != c.manual {
+				t.Errorf("giảm %d, nhân viên bớt %d, muốn %d và %d", q.DiscountTotal, q.ManualTotal, c.total, c.manual)
+			}
+			for i, l := range q.Lines {
+				if !slices.Equal(l.Allocations, c.allocations[i]) {
+					t.Errorf("dòng %d: %v, muốn %v", i, l.Allocations, c.allocations[i])
+				}
+			}
+		})
+	}
+}
+
 func TestReasons(t *testing.T) {
 	one := []Line{line(1, tee, 1, 150000)}
 	expired := vip15
@@ -318,6 +359,7 @@ func TestRejectsBadInput(t *testing.T) {
 		"giảm hơn 100%":    {Lines: []Line{line(1, hihi, 1, 1)}, Discounts: []Discount{{ValueType: Percentage, Value: 10001}}},
 		"tối đa âm":        {Lines: []Line{line(1, hihi, 1, 1)}, Discounts: []Discount{{ValueType: Percentage, Value: 1, MaxDiscount: -1}}},
 		"thiếu loại giảm":  {Lines: []Line{line(1, hihi, 1, 1)}, Discounts: []Discount{{Value: 5}}},
+		"bớt quá 100%":     {Lines: []Line{line(1, hihi, 1, 1)}, Manual: ManualDiscount{Percentage, 10001}},
 		"quá nhiều mã một": {Lines: []Line{line(1, hihi, 1, 1)}, Discounts: make([]Discount, maxDiscounts+1)},
 	} {
 		if _, err := Calculate(in, ship); err == nil {
@@ -345,6 +387,12 @@ func checkInvariants(t *testing.T, in Input, r *Result) {
 		for k, a := range l.Allocations {
 			byDiscount[k] += a
 			d := kind[q.Discounts[k].DiscountID]
+			if d == nil {
+				if only := q.Discounts[k].CartLineID; a > 0 && only != 0 && only != l.CartLineID {
+					t.Fatalf("bớt cho dòng %d mà trừ vào dòng %d", only, l.CartLineID)
+				}
+				continue
+			}
 			if a > 0 && d.Class() == ClassProduct {
 				product++
 			}
@@ -377,28 +425,39 @@ func checkInvariants(t *testing.T, in Input, r *Result) {
 	if q.TaxIncluded != in.TaxIncluded || q.Subtotal != sub || q.DiscountTotal != off || q.TaxTotal != tax || q.Total != sub-off+q.ShippingTotal+added {
 		t.Fatalf("tổng không khớp từng dòng: %+v", q)
 	}
+	var staff int64
 	for i, a := range q.Discounts {
 		if byDiscount[i] == 0 {
 			t.Fatalf("mã %d được ghi nhận dù không giảm đồng nào", a.DiscountID)
+		}
+		if a.DiscountID == 0 {
+			staff += byDiscount[i]
+			continue
 		}
 		if most := kind[a.DiscountID].MaxDiscount; most > 0 && byDiscount[i] > most {
 			t.Fatalf("mã %d giảm %d, quá mức tối đa %d", a.DiscountID, byDiscount[i], most)
 		}
 		for _, b := range q.Discounts[i+1:] {
-			if !combinable(kind[a.DiscountID], kind[b.DiscountID]) {
+			if b.DiscountID != 0 && !combinable(kind[a.DiscountID], kind[b.DiscountID]) {
 				t.Fatalf("mã %d và %d không được dùng chung", a.DiscountID, b.DiscountID)
 			}
 		}
+	}
+	if q.ManualTotal != staff {
+		t.Fatalf("nhân viên bớt %d, các khoản cộng lại là %d", q.ManualTotal, staff)
 	}
 }
 
 func randomInput(r *rand.Rand, discounts int) Input {
 	coin := func() bool { return r.IntN(2) == 0 }
-	in := Input{TaxIncluded: coin(), ShippingMethodID: int64(r.IntN(3))}
+	staff := func() ManualDiscount {
+		return []ManualDiscount{{}, {}, {}, {Percentage, 1 + r.Int64N(10000)}, {Fixed, 1 + r.Int64N(300000)}}[r.IntN(5)]
+	}
+	in := Input{TaxIncluded: coin(), ShippingMethodID: int64(r.IntN(3)), Manual: staff()}
 	for i := range 1 + r.IntN(5) {
 		in.Lines = append(in.Lines, Line{ID: int64(i + 1), VariantID: int64(r.IntN(6)), ProductID: int64(r.IntN(4)), CollectionIDs: []int64{int64(r.IntN(3))},
 			Quantity: 1 + r.Int64N(7), UnitPrice: r.Int64N(200000), Taxable: r.IntN(5) > 0,
-			TaxRateBps: []float64{0, 700, 887.5, 1900}[r.IntN(4)], RequiresShipping: r.IntN(5) > 0})
+			TaxRateBps: []float64{0, 700, 887.5, 1900}[r.IntN(4)], RequiresShipping: r.IntN(5) > 0, Manual: staff()})
 	}
 	targets := func() Targets {
 		switch r.IntN(4) {

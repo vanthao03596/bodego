@@ -208,6 +208,15 @@ func TestChangesBetweenQuoteAndOrder(t *testing.T) {
 			}
 		})
 	}
+	// Khoản nhân viên bớt bị sửa ở tab khác: đơn không được ghi mức cũ với lý do mới.
+	s.exec(t, `UPDATE cart_line SET discount_type = 'fixed', discount_value = 1000, discount_staff_id = 1 WHERE cart_id = $1`, openCart)
+	q := s.quote(t, openCart).Quote
+	s.exec(t, `UPDATE cart_line SET discount_value = 2000 WHERE cart_id = $1`, openCart)
+	if _, err := s.DB.Exec(ctx, `SELECT place_order($1, $2)`, openCart, q); err == nil || !strings.Contains(err.Error(), "CART_CHANGED") {
+		t.Errorf("khoản bớt đã đổi: %v", err)
+	}
+	s.exec(t, `UPDATE cart_line SET discount_type = NULL, discount_value = NULL, discount_staff_id = NULL`)
+
 	s.exec(t, `UPDATE stock_level SET available = 0`)
 	var oe *OrderError
 	if _, _, err := s.Checkout(ctx, openCart, 445500); !errors.As(err, &oe) || oe.Code != "OUT_OF_STOCK" {
@@ -302,7 +311,7 @@ func TestRandomCartsAreAcceptedByPlaceOrder(t *testing.T) {
 	s.exec(t, `UPDATE product SET category_id = 70 WHERE id = 2`)
 	s.exec(t, `INSERT INTO tax_category_rate VALUES (70, 700)`)
 
-	placed, withDiscount, several := 0, 0, 0
+	placed, withDiscount, several, byHand := 0, 0, 0, 0
 	for i := range 400 {
 		var lines [][2]int64
 		for range 1 + r.IntN(4) {
@@ -314,6 +323,12 @@ func TestRandomCartsAreAcceptedByPlaceOrder(t *testing.T) {
 		}
 		s.taxIncluded(t, r.IntN(2) == 0)
 		id := s.cart(t, fmt.Sprintf("k%d@example.com", r.IntN(60)), []int64{1, 2, 3, 9}[r.IntN(4)], use, lines...)
+		if r.IntN(3) == 0 { // đơn nháp mà nhân viên bớt thêm
+			s.exec(t, `UPDATE cart SET draft = true, discount_type = 'percentage', discount_value = $2, discount_staff_id = 1 WHERE id = $1`, id, 1+r.IntN(10000))
+		}
+		if r.IntN(3) == 0 {
+			s.exec(t, `UPDATE cart_line SET discount_type = 'fixed', discount_value = $2, discount_staff_id = 1 WHERE cart_id = $1 AND (quantity % 2 = 0 OR variant_id = 1)`, id, 1+r.IntN(200000))
+		}
 		q := s.quote(t, id)
 		if q.NeedsShipping { // cách 9 không nhận đơn từ 900.000đ
 			continue
@@ -323,6 +338,9 @@ func TestRandomCartsAreAcceptedByPlaceOrder(t *testing.T) {
 			t.Fatalf("giỏ %d bị từ chối: %v\n%+v", i, err, q.Quote)
 		}
 		placed++
+		if q.Quote.ManualTotal > 0 {
+			byHand++
+		}
 		if n := len(q.Quote.Discounts); n > 0 {
 			withDiscount++
 			if n > 1 {
@@ -333,8 +351,8 @@ func TestRandomCartsAreAcceptedByPlaceOrder(t *testing.T) {
 			t.Fatalf("giỏ %d: đơn %d, báo giá %d", i, got, q.Quote.Total)
 		}
 	}
-	t.Logf("%d đơn, %d đơn có khuyến mãi, %d đơn dùng từ hai khuyến mãi", placed, withDiscount, several)
-	if placed < 300 || several < 50 {
+	t.Logf("%d đơn, %d đơn có khuyến mãi, %d đơn dùng từ hai khuyến mãi, %d đơn nhân viên bớt", placed, withDiscount, several, byHand)
+	if placed < 300 || several < 50 || byHand < 100 {
 		t.Error("dữ liệu ngẫu nhiên chưa đủ đa dạng để kết luận")
 	}
 	if !get[bool](t, s, `SELECT bool_and(o.discount_total = coalesce(a.amount, 0) AND o.tax_total = coalesce(x.amount, 0) + coalesce(h.tax, 0) AND (o.tax_included OR coalesce(h.tax, 0) = 0))

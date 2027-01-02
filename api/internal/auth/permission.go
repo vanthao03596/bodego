@@ -25,6 +25,10 @@ const (
 	OrdersCancel Permission = "orders.cancel" // Also removing products that haven't shipped.
 	OrdersRefund Permission = "orders.refund"
 
+	// Taking money off an order while entering it, without a code. Discounts that are there already, such as codes, and
+	// money off in an exchange don't need it.
+	OrdersDiscount Permission = "orders.discount"
+
 	CustomersView   Permission = "customers.view"
 	CustomersEdit   Permission = "customers.edit"
 	CustomersDelete Permission = "customers.delete"
@@ -66,6 +70,7 @@ var needs = map[Permission][]Permission{
 	OrdersReturn:      {OrdersView},
 	OrdersCancel:      {OrdersView},
 	OrdersRefund:      {OrdersView},
+	OrdersDiscount:    {OrdersEdit, OrdersView, CustomersView, ProductsView, ContactsView},
 	CustomersView:     nil,
 	CustomersEdit:     {CustomersView, ContactsView},
 	CustomersDelete:   {CustomersView},

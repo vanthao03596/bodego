@@ -9,20 +9,23 @@ import (
 
 // evaluation là kết quả tính giá khi áp đúng một nhóm khuyến mãi cho trước.
 type evaluation struct {
-	set       uint64    // các chương trình THỰC SỰ giảm được tiền
-	alloc     [][]int64 // alloc[khuyến mãi][dòng]
-	shipOff   []int64   // shipOff[khuyến mãi]
-	tax       []int64
-	shipTax   int64 // chỉ khi giá đã gồm thuế
-	goods     int64 // tiền hàng sau giảm giá, chưa thuế
-	shipping  int64 // phí ship trước giảm giá
-	shipFound bool
-	options   []ShippingOption
-	total     int64
-	why       []Reason // vì sao chương trình không giảm được gì
+	set         uint64    // các chương trình THỰC SỰ giảm được tiền
+	alloc       [][]int64 // alloc[khuyến mãi][dòng]
+	shipOff     []int64   // shipOff[khuyến mãi]
+	manualLine  []int64   // nhân viên bớt riêng từng dòng
+	manualOrder []int64   // phần của từng dòng trong khoản nhân viên bớt cho cả đơn
+	tax         []int64
+	shipTax     int64 // chỉ khi giá đã gồm thuế
+	goods       int64 // tiền hàng sau giảm giá, chưa thuế
+	shipping    int64 // phí ship trước giảm giá
+	shipFound   bool
+	options     []ShippingOption
+	total       int64
+	why         []Reason // vì sao chương trình không giảm được gì
 }
 
 // evaluate áp nhóm khuyến mãi theo thứ tự: giảm theo sản phẩm, giảm cả đơn, phí ship, rồi thuế.
+// Nhân viên bớt từng món ngay sau bước một, và bớt cho cả đơn ngay sau bước hai.
 func (c *calc) evaluate(set uint64) *evaluation {
 	if e, ok := c.memo[set]; ok {
 		return e
@@ -35,7 +38,16 @@ func (c *calc) evaluate(set uint64) *evaluation {
 	left := slices.Clone(c.gross) // tiền còn lại của từng dòng
 
 	c.applyProduct(set, e, left)
+	e.manualLine = make([]int64, m)
+	for l, line := range c.in.Lines {
+		e.manualLine[l] = line.Manual.off(left[l], line.Quantity)
+		left[l] -= e.manualLine[l]
+	}
 	c.applyOrder(set, e, left)
+	e.manualOrder = spread(c.in.Manual.off(sum(left), 1), left)
+	for l, off := range e.manualOrder {
+		left[l] -= off
+	}
 
 	e.goods = sum(left)
 	c.applyShipping(set, e)
@@ -282,6 +294,27 @@ func (c *calc) applyOrder(set uint64, e *evaluation, left []int64) {
 			}
 		}
 	}
+}
+
+func (d ManualDiscount) valid() bool {
+	switch d.ValueType {
+	case Percentage:
+		return d.Value >= 0 && d.Value <= 10000
+	case Fixed:
+		return d.Value >= 0
+	}
+	return d == ManualDiscount{}
+}
+
+// off là số tiền bớt trên số tiền còn lại left của times món, không bao giờ quá left.
+func (d ManualDiscount) off(left, times int64) int64 {
+	switch {
+	case d.ValueType == Percentage:
+		return percent(left, d.Value)
+	case d.Value > left/times: // so trước khi nhân để không tràn số
+		return left
+	}
+	return d.Value * times
 }
 
 func (c *calc) applyShipping(set uint64, e *evaluation) {

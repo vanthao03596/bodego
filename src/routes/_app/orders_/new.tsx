@@ -57,6 +57,7 @@ import {
 } from '../../../features/orders/draft'
 import { gatewayLabels, gateways, quoteReason } from '../../../features/orders/model'
 import type { Quote, SavedDraft } from '../../../features/orders/model'
+import type { ManualDiscountForm } from '../../../features/orders/draft'
 import { variantName } from '../../../features/products/model'
 import type { VariantRow } from '../../../features/products/model'
 import { VariantPicker } from '../../../features/products/variant-picker'
@@ -70,6 +71,7 @@ import { useDebounced } from '../../../lib/use-debounced'
 import { useZodForm } from '../../../lib/use-zod-form'
 import { cn, errorMessage } from '../../../lib/utils'
 import { DraftLine } from './-components/draft-line'
+import { AddManualDiscount, ManualDiscountFields } from './-components/manual-discount'
 import { m } from '../../../lib/text'
 
 export const Route = createFileRoute('/_app/orders_/new')({
@@ -227,6 +229,11 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
   const setAddress = (name: 'address' | 'billing', fields: Partial<AddressForm>) =>
     setValue(name, { ...getValues(name), ...fields }, { shouldDirty: true })
 
+  const setDiscount = (
+    name: 'discount' | `lines.${number}.discount`,
+    discount: ManualDiscountForm | null,
+  ) => setValue(name, discount, { shouldDirty: true })
+
   const shopLanguage = shopRegion().region.language
   /** What staff typed before they picked the customer stays, here and for the address. */
   const fillContact = ({ email, phone, language }: Customer) => {
@@ -282,9 +289,11 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
   }
 
   const addVariant = (variant: VariantRow) => {
-    // One with a note is another thing: the next one may need another engraving.
+    // One with a note is another thing: the next one may need another engraving. And the next one
+    // may not have the scratch that money was taken off for.
     const index = getValues('lines').findIndex(
-      ({ variantId, note, properties }) => variantId === variant.id && !note && !properties,
+      ({ variantId, note, properties, discount }) =>
+        variantId === variant.id && !note && !properties && !discount,
     )
     if (index >= 0) {
       const quantity = Number(getValues(`lines.${index}.quantity`)) || 0
@@ -302,6 +311,7 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
         quantity: '1',
         note: '',
         properties: null,
+        discount: null,
       },
       { shouldFocus: false },
     )
@@ -392,8 +402,9 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                         control={control}
                         index={index}
                         quantityInvalid={errors.lines?.[index]?.quantity !== undefined}
-                        note={register(`lines.${index}.note`)}
+                        register={register}
                         noteError={errors.lines?.[index]?.note?.message}
+                        onDiscount={(discount) => setDiscount(`lines.${index}.discount`, discount)}
                         onRemove={() => lines.remove(index)}
                       />
                     )
@@ -576,6 +587,17 @@ function NewOrder({ saved: loaded }: { saved: SavedDraft | null }) {
                       {code}: {quoteReason(reason)}
                     </p>
                   ))}
+              <AddManualDiscount
+                control={control}
+                name="discount"
+                onChange={(discount) => setDiscount('discount', discount)}
+              />
+              <ManualDiscountFields
+                control={control}
+                register={register}
+                name="discount"
+                onChange={(discount) => setDiscount('discount', discount)}
+              />
               <TextareaField
                 label={m.note()}
                 rows={2}
@@ -679,9 +701,11 @@ function ShippingOptions({
 }
 
 function Totals({ quote, className }: { quote: Quote; className?: string }) {
+  const discounts = quote.discountTotal - quote.manualTotal
   const rows = [
     [m.subtotal(), quote.subtotal],
-    ...(quote.discountTotal > 0 ? ([[m.orders_discounts(), -quote.discountTotal]] as const) : []),
+    ...(discounts > 0 ? ([[m.orders_discounts(), -discounts]] as const) : []),
+    ...(quote.manualTotal > 0 ? ([[m.orders_manual_discount(), -quote.manualTotal]] as const) : []),
     [m.shipping(), quote.needsShipping ? null : quote.shippingTotal],
     ...(quote.taxTotal > 0 && !quote.taxIncluded ? ([[m.tax(), quote.taxTotal]] as const) : []),
   ] as const

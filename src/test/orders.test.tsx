@@ -147,6 +147,22 @@ describe('an order', () => {
     expect(screen.queryByText(/^Khách nhận email/)).toBeNull()
   })
 
+  it('says who took money off it, for what and why', async () => {
+    const discount = { title: '', code: null, amount: 20_000, staff: null, lineId: null }
+    api.on['GET /v1/orders/1'] = () => ({
+      ...order,
+      discounts: [
+        { ...discount, title: 'Mười', code: 'TEN' },
+        { ...discount, title: 'Khách quen', staff: 'Lan' },
+        { ...discount, staff: 'Minh', lineId: order.lines[0].id },
+      ],
+    })
+    await openApp('/orders/1')
+    await screen.findByText('Mười (TEN)')
+    expect(screen.getByText('Khách quen').parentElement?.textContent).toMatch(/^Lan bớt/)
+    screen.getByText(/^Minh bớt cho Shirt/)
+  })
+
   it('shows a viewer the order without the buttons', async () => {
     api.signedIn = staff(9, 'Vera', 'viewer')
     await openApp('/orders/1')

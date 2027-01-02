@@ -12,6 +12,7 @@ export const permissionGroups = [
     permissions: {
       'orders.view': m.see_orders(),
       'orders.edit': m.create_and_edit_orders(),
+      'orders.discount': m.take_money_off_new_orders(),
       'orders.pay': m.record_payments(),
       'orders.ship': m.ship_orders(),
       'orders.return': m.handle_returns_and_exchanges(),
@@ -79,6 +80,13 @@ export type Permission = KeysOf<(typeof permissionGroups)[number]['permissions']
 /** What a permission is useless without. The API adds these by itself. */
 const needs: Partial<Record<Permission, ReadonlyArray<Permission>>> = {
   'orders.edit': ['orders.view', 'customers.view', 'products.view', 'contacts.view'],
+  'orders.discount': [
+    'orders.edit',
+    'orders.view',
+    'customers.view',
+    'products.view',
+    'contacts.view',
+  ],
   'orders.pay': ['orders.view'],
   'orders.ship': ['orders.view'],
   'orders.return': ['orders.view'],

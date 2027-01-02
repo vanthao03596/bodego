@@ -55,6 +55,9 @@ const tabs = [
   { by: 'discount', label: m.reports_discount() },
 ] as const
 
+const discount = ({ manual, title }: DiscountRow) =>
+  manual ? m.reports_taken_off_by({ staff: title || m.staff_member() }) : title
+
 const average = ({ sales, orders }: DiscountRow) =>
   orders === 0 ? null : Math.round(sales / orders)
 
@@ -66,7 +69,7 @@ function DiscountsReportPage() {
   const can = usePermissions()
   const canExport = useCanExport()
 
-  const name = ({ id, code, title }: DiscountRow) => (id === TOTAL ? m.total() : (code ?? title))
+  const name = (row: DiscountRow) => (row.id === TOTAL ? m.total() : (row.code ?? discount(row)))
   const columns: Array<ListColumn<DiscountRow, DiscountSortKey>> = [
     {
       id: 'name',
@@ -75,8 +78,8 @@ function DiscountsReportPage() {
       className: 'min-w-40',
       value:
         by === 'code'
-          ? { [m.code()]: ({ code }) => code, [m.reports_discount()]: ({ title }) => title }
-          : ({ title }) => title,
+          ? { [m.code()]: ({ code }) => code, [m.reports_discount()]: discount }
+          : discount,
       cell: (row) => {
         const { discountId, code, title, automatic } = row
         const details = [code && title, automatic && row.id !== TOTAL && m.automatic()]
@@ -168,6 +171,7 @@ function DiscountsReportPage() {
           title: '',
           code: null,
           automatic: false,
+          manual: false,
         }}
         empty={
           <EmptyState

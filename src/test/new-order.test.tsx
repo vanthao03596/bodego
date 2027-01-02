@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { SavedDraft } from '../features/orders/model'
 import type { Draft } from '../features/orders/api'
-import { button, openApp, page, problem } from './app'
+import { button, openApp, page, problem, staff } from './app'
 import { newOrder, order, ordersApi, quote } from './orders'
 
 let api: ReturnType<typeof ordersApi>
@@ -37,8 +37,10 @@ describe('drafts', () => {
         quantity: 2,
         imageId: null,
         properties: { Name: 'Mai', Note: 'Gift wrap' },
+        discount: null,
       },
     ],
+    discount: null,
   }
   const path = `/v1/draft-orders/${saved.id}`
   const puts = () => api.requests.filter(({ method }) => method === 'PUT')
@@ -92,6 +94,29 @@ describe('drafts', () => {
     await screen.findByText('Đã xóa đơn nháp này.')
     expect(router.state.location.pathname).toBe('/drafts')
     expect(stored).toBe(false)
+  })
+
+  it('only let staff who may not take money off keep what others took off, or stop it', async () => {
+    const user = userEvent.setup()
+    const given = { type: 'percentage', value: 1250, reason: 'Khách quen' } as const
+    const first = { type: 'fixed', value: 20_000, reason: '' } as const
+    api.signedIn = staff(7, 'Grace', ['orders.view', 'orders.edit', 'products.view'])
+    const lines = [
+      { ...saved.lines[0], discount: first },
+      { ...saved.lines[0], properties: null },
+    ]
+    api.on[`GET ${path}`] = () => ({ ...saved, lines, discount: given })
+    api.on[`PUT ${path}`] = () => quote
+    await openApp(`/orders/new?draft=${saved.id}`)
+    await screen.findByText('Bớt 12,5%: Khách quen')
+    screen.getByText(/^Bớt 20\.000.+ mỗi cái$/)
+    expect(screen.queryByRole('button', { name: /^Bớt tiền/ })).toBeNull()
+    expect(screen.queryByLabelText(/^Lý do bớt/)).toBeNull()
+    await waitFor(() => expect(puts()[0].body).toMatchObject({ discount: given }))
+    expect((puts()[0].body as Draft).lines.map(({ discount }) => discount)).toEqual([first, null])
+
+    await user.click(await button('Không bớt nữa'))
+    await waitFor(() => expect(puts().at(-1)?.body).toMatchObject({ discount: null }))
   })
 
   it('stay on the abandoned carts when the search is cleared', async () => {
@@ -161,6 +186,47 @@ describe('a new order', () => {
     await user.keyboard('For An')
     await add()
     expect(screen.getAllByLabelText('Số lượng Shirt, M')).toHaveLength(2)
+  })
+
+  it('can have money taken off one product and off the whole order', async () => {
+    const { user, add } = await newOrder(api, ({ discount, lines }) => ({
+      ...quote,
+      discountTotal: discount ? 45_000 : 0,
+      manualTotal: discount ? 30_000 : 0,
+      lines: lines.map(() => quote.lines[0]),
+    }))
+    await user.click(await button('Bớt tiền cho Shirt, M'))
+    // The button is gone, so the focus has to be somewhere else.
+    expect(document.activeElement).toBe(screen.getByLabelText('Số tiền bớt mỗi cái'))
+    await user.keyboard('20000')
+    const line = screen.getByRole('group', { name: 'Bớt tiền cho Shirt, M' })
+    await user.type(within(line).getByLabelText(/^Lý do bớt/), 'Hộp móp')
+    // The next one may have a good box.
+    await add()
+    await waitFor(() =>
+      expect(lastDraft().lines.map(({ discount }) => discount)).toEqual([
+        { type: 'fixed', value: 20_000, reason: 'Hộp móp' },
+        null,
+      ]),
+    )
+
+    await user.click(await button('Bớt tiền cho cả đơn'))
+    const whole = within(screen.getByRole('group', { name: 'Bớt tiền cho cả đơn' }))
+    // An amount that's typed doesn't become a percentage.
+    await user.keyboard('50000')
+    await user.click(whole.getByRole('combobox', { name: 'Bớt theo' }))
+    await user.click(await screen.findByRole('option', { name: 'Phần trăm' }))
+    await user.type(whole.getByLabelText('Phần trăm bớt'), '7,5')
+    await waitFor(() =>
+      expect(lastDraft().discount).toEqual({ type: 'percentage', value: 750, reason: '' }),
+    )
+    const row = (await screen.findByText('Nhân viên bớt')).parentElement
+    expect(row?.textContent).toContain('30.000')
+    expect(row?.previousElementSibling?.textContent).toContain('15.000')
+
+    await user.click(whole.getByRole('button', { name: 'Không bớt nữa' }))
+    expect(document.activeElement).toBe(await button('Bớt tiền cho cả đơn'))
+    await waitFor(() => expect(lastDraft().discount).toBeNull())
   })
 
   it('says which product runs short', async () => {

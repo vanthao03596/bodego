@@ -39,12 +39,18 @@ func (c *calc) prepare() error {
 		return fmt.Errorf("tối đa %d khuyến mãi cùng lúc", maxDiscounts)
 	}
 	var total int64
+	if !c.in.Manual.valid() {
+		return fmt.Errorf("nhân viên bớt %d (%s) cho cả đơn", c.in.Manual.Value, c.in.Manual.ValueType)
+	}
 	for _, l := range c.in.Lines {
 		if l.Quantity <= 0 || l.UnitPrice < 0 || (l.UnitPrice > 0 && l.Quantity > MaxMoney/l.UnitPrice) {
 			return fmt.Errorf("dòng %d có số lượng %d, đơn giá %d", l.ID, l.Quantity, l.UnitPrice)
 		}
 		if l.TaxRateBps < 0 || l.TaxRateBps > 10000 {
 			return fmt.Errorf("dòng %d có thuế %g bps", l.ID, l.TaxRateBps)
+		}
+		if !l.Manual.valid() {
+			return fmt.Errorf("nhân viên bớt %d (%s) cho dòng %d", l.Manual.Value, l.Manual.ValueType, l.ID)
 		}
 		c.gross = append(c.gross, l.Quantity*l.UnitPrice)
 		c.all = append(c.all, true)
@@ -200,6 +206,29 @@ func (c *calc) result(e *evaluation) *Result {
 		}
 		r.Codes = append(r.Codes, st)
 	}
+	for l, line := range c.in.Lines {
+		if off := e.manualLine[l]; off > 0 {
+			alloc := make([]int64, len(c.in.Lines))
+			alloc[l] = off
+			q.addManual(QuoteDiscount{Allocation: "each", CartLineID: line.ID, ValueType: line.Manual.ValueType, Value: line.Manual.Value}, alloc)
+		}
+	}
+	if sum(e.manualOrder) > 0 {
+		q.addManual(QuoteDiscount{Allocation: "across", ValueType: c.in.Manual.ValueType, Value: c.in.Manual.Value}, e.manualOrder)
+	}
 	r.Quote = q
 	return r
+}
+
+// addManual ghi một khoản nhân viên bớt sau các chương trình, alloc là phần của từng dòng.
+func (q *Quote) addManual(d QuoteDiscount, alloc []int64) {
+	q.Discounts = append(q.Discounts, d)
+	for l, off := range alloc {
+		q.Lines[l].Allocations = append(q.Lines[l].Allocations, off)
+		q.DiscountTotal += off
+		q.ManualTotal += off
+	}
+	if q.Shipping != nil {
+		q.Shipping.Allocations = append(q.Shipping.Allocations, 0)
+	}
 }

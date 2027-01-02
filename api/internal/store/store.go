@@ -59,7 +59,7 @@ func (s *Store) Quote(ctx context.Context, cartID string) (*pricing.Result, erro
 	if err != nil {
 		return nil, err
 	}
-	in.ShippingMethodID = c.shippingMethodID
+	in.ShippingMethodID, in.Manual = c.shippingMethodID, c.manual
 	if in.Lines, err = loadLines(ctx, tx, cartID); err != nil {
 		return nil, err
 	}
@@ -207,6 +207,7 @@ func businessError(err error) error {
 type cart struct {
 	shippingMethodID int64
 	customerID       *int64
+	manual           pricing.ManualDiscount
 }
 
 func loadCart(ctx context.Context, tx pgx.Tx, id string) (c cart, err error) {
@@ -215,9 +216,10 @@ func loadCart(ctx context.Context, tx pgx.Tx, id string) (c cart, err error) {
 	// Tìm khách giống hệt cách place_order tìm. Khách bị chặn thì chỉ đơn nháp báo ngay cho nhân viên: giỏ trên website
 	// vẫn phải mở được để sửa số điện thoại gõ nhầm, và place_order chặn khi đặt.
 	err = tx.QueryRow(ctx, `
-		SELECT c.status, coalesce(c.shipping_method_id, 0), k.id, c.draft AND coalesce(k.state = 'disabled', false)
+		SELECT c.status, coalesce(c.shipping_method_id, 0), k.id, c.draft AND coalesce(k.state = 'disabled', false),
+		       coalesce(c.discount_type, ''), coalesce(c.discount_value, 0)
 		FROM cart c LEFT JOIN customer k ON k.id = coalesce(c.customer_id, find_customer(c.email, c.phone))
-		WHERE c.id = $1`, id).Scan(&status, &c.shippingMethodID, &c.customerID, &blocked)
+		WHERE c.id = $1`, id).Scan(&status, &c.shippingMethodID, &c.customerID, &blocked, &c.manual.ValueType, &c.manual.Value)
 	var pe *pgconn.PgError
 	switch {
 	case errors.Is(err, pgx.ErrNoRows), errors.As(err, &pe) && pe.Code == "22P02": // không phải uuid
@@ -240,7 +242,8 @@ func loadLines(ctx context.Context, tx pgx.Tx, cartID string) ([]pricing.Line, e
 		SELECT l.id, l.variant_id, v.product_id, l.quantity,
 		       variant_price(l.variant_id, sum(l.quantity) OVER (PARTITION BY l.variant_id), c.currency, c.channel_id, c.customer_id),
 		       v.taxable, tax_rate(p.id), i.requires_shipping AND c.pickup_location_id IS NULL, p.status = 'active' AND on_channel(p.id, c.channel_id),
-		       ARRAY(SELECT collection_id FROM collection_product WHERE product_id = p.id)
+		       ARRAY(SELECT collection_id FROM collection_product WHERE product_id = p.id),
+		       coalesce(l.discount_type, ''), coalesce(l.discount_value, 0)
 		FROM cart_line l
 		JOIN cart c ON c.id = l.cart_id
 		JOIN product_variant v ON v.id = l.variant_id
@@ -256,7 +259,8 @@ func loadLines(ctx context.Context, tx pgx.Tx, cartID string) ([]pricing.Line, e
 	for rows.Next() {
 		var l pricing.Line
 		var onSale bool
-		if err := rows.Scan(&l.ID, &l.VariantID, &l.ProductID, &l.Quantity, &l.UnitPrice, &l.Taxable, &l.TaxRateBps, &l.RequiresShipping, &onSale, &l.CollectionIDs); err != nil {
+		if err := rows.Scan(&l.ID, &l.VariantID, &l.ProductID, &l.Quantity, &l.UnitPrice, &l.Taxable, &l.TaxRateBps, &l.RequiresShipping, &onSale, &l.CollectionIDs,
+			&l.Manual.ValueType, &l.Manual.Value); err != nil {
 			return nil, err
 		}
 		if !onSale {

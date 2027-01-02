@@ -18,6 +18,8 @@ const inUse = `(EXISTS (SELECT 1 FROM orders) OR EXISTS (SELECT 1 FROM purchase_
 // amounts are the columns that can have an amount before the currency is inUse. TestAmountsAreComplete fails when
 // one is missing.
 var amounts = []struct{ table, column, where string }{
+	{"cart", "discount_value", "discount_type = 'fixed'"},
+	{"cart_line", "discount_value", "discount_type = 'fixed'"},
 	{"collection_condition", "value", "field = 'price'"}, // As text.
 	{"discount", "value", "value_type = 'fixed'"},
 	{"discount", "min_subtotal", "true"},

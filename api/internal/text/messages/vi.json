@@ -163,6 +163,7 @@
   "role_cant_delete_stocked_variants": "Vai trò của bạn không được xóa biến thể còn hàng trong kho. Hãy thêm lại biến thể đó, hoặc nhờ người có quyền xóa sản phẩm.",
   "role_cant_change_shipping": "Vai trò của bạn không được sửa cách giao hàng.",
   "role_cant_change_website": "Vai trò của bạn không được sửa giao diện trang bán hàng.",
+  "role_cant_discount": "Vai trò của bạn không được bớt thêm tiền. Hãy bỏ khoản bớt, hoặc nhờ người có quyền sửa đơn này.",
   "role_cant_refund": "Vai trò của bạn không được hoàn tiền. Hãy nhận hàng trước rồi nhờ người có quyền hoàn tiền.",
 
   "not_found": "Không tìm thấy.",
