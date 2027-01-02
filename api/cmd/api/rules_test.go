@@ -44,6 +44,36 @@ func TestLimitSetLaterCountsEarlierUses(t *testing.T) {
 	}
 }
 
+func TestPercentageUpToAnAmount(t *testing.T) {
+	b, p, _ := openShop(t)
+	var d struct {
+		ID          int64
+		MaxDiscount *int64
+	}
+	b.want(201, "POST", "/v1/discounts", `{"title":"Ten","method":"code","kind":"amount_off_order","valueType":"percentage","value":1000,"maxDiscount":15000,
+		"getsAll":true,"codes":["TEN"],"startsAt":"2020-01-01T00:00:00Z"}`).decode(t, &d)
+	if d.MaxDiscount == nil || *d.MaxDiscount != 15_000 {
+		t.Fatalf("saved %+v", d)
+	}
+	path := fmt.Sprintf("/v1/discounts/%d", d.ID)
+	off := func(quantity, want int64) { // Of shirts of 100.000.
+		t.Helper()
+		id := place(t, b, draft(p.Variants[0].ID, quantity, 1, `"TEN"`)).ID
+		if got := get[int64](t, b.app, fmt.Sprintf(`SELECT discount_total FROM orders WHERE id = %d`, id)); got != want {
+			t.Errorf("%d for %d, want %d", got, quantity, want)
+		}
+	}
+	off(1, 10_000)
+	off(3, 15_000)
+
+	// An amount is a limit already. Free shipping has another one.
+	for _, body := range []string{`{"valueType":"fixed"}`, `{"kind":"free_shipping"}`, `{"maxDiscount":0}`} {
+		b.want(422, "PATCH", path, body)
+	}
+	b.want(200, "PATCH", path, `{"maxDiscount":null}`)
+	off(3, 30_000)
+}
+
 // Whoever cancels, the customer can use the code again.
 func TestCancelledOrderGivesItsCodeBack(t *testing.T) {
 	b, p, _ := openShop(t)

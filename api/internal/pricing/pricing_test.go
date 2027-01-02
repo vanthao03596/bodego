@@ -201,6 +201,45 @@ func TestOrderDiscounts(t *testing.T) {
 	}
 }
 
+// "Giảm 20%, tối đa 100.000đ": mức tối đa tính cho cả đơn, không phải cho từng dòng.
+func TestMaxDiscount(t *testing.T) {
+	lines := []Line{line(1, tee, 2, 150_000), line(2, polo, 1, 300_000), line(3, heavy, 1, 400_000)}
+	mk := func(kind Kind, bps, most int64, gets ...int64) Discount {
+		return Discount{ID: 1, Code: "X", Kind: kind, ValueType: Percentage, Value: bps, MaxDiscount: most, Gets: Targets{All: gets == nil, ProductIDs: gets},
+			Buys: Targets{ProductIDs: []int64{tee}}, BuysQuantity: 1, GetsQuantity: 1, CombinesProduct: true, CombinesOrder: true}
+	}
+	other := mk(AmountOffOrder, 1000, 0)
+	other.ID, other.Code = 2, "Y"
+	for _, c := range []struct {
+		name string
+		ds   []Discount
+		off  []int64
+	}{
+		{"không giới hạn", []Discount{mk(AmountOffOrder, 2000, 0)}, []int64{60_000, 60_000, 80_000}},
+		{"cả đơn", []Discount{mk(AmountOffOrder, 2000, 100_000)}, []int64{30_000, 30_000, 40_000}},
+		{"vừa bằng mức tối đa", []Discount{mk(AmountOffOrder, 2000, 200_000)}, []int64{60_000, 60_000, 80_000}},
+		{"theo sản phẩm", []Discount{mk(AmountOffProducts, 2000, 70_000, tee, heavy)}, []int64{30_000, 0, 40_000}},
+		{"phần lẻ không làm vượt mức", []Discount{mk(AmountOffProducts, 2000, 10, tee, polo, heavy)}, []int64{3, 3, 4}},
+		{"mua áo, giảm nửa giá polo", []Discount{mk(BuyXGetY, 5000, 100_000, polo)}, []int64{0, 100_000, 0}},
+		{"mã kia tính trên tiền còn lại, không bị giới hạn theo", []Discount{mk(AmountOffProducts, 5000, 100_000, heavy), other}, []int64{30_000, 30_000, 130_000}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			for l, q := range calculate(t, Input{Lines: lines, Discounts: c.ds, ShippingMethodID: standard}).Quote.Lines {
+				if got := sum(q.Allocations); got != c.off[l] {
+					t.Errorf("dòng %d giảm %d, muốn %d", l+1, got, c.off[l])
+				}
+			}
+		})
+	}
+
+	// 50% nghe lợi hơn 20%, nhưng bị giới hạn nên thua: khách được mã lợi hơn.
+	half, fifth := mk(AmountOffOrder, 5000, 50_000), mk(AmountOffOrder, 2000, 0)
+	half.CombinesOrder, fifth.ID, fifth.Code = false, 2, "Y"
+	if r := calculate(t, Input{Lines: lines, Discounts: []Discount{half, fifth}, ShippingMethodID: standard}); r.Quote.DiscountTotal != 200_000 || r.Codes[0].Reason != ReasonBetterChosen {
+		t.Errorf("giảm %d, mã %+v", r.Quote.DiscountTotal, r.Codes)
+	}
+}
+
 // Giá đã gồm thuế: khách trả đúng giá, thuế = tiền × thuế suất / (1 + thuế suất).
 func TestTaxIncluded(t *testing.T) {
 	for _, c := range []struct {
@@ -277,6 +316,7 @@ func TestRejectsBadInput(t *testing.T) {
 		"thuế âm":          {Lines: []Line{{ID: 1, Quantity: 1, TaxRateBps: -1}}},
 		"tràn số":          {Lines: []Line{line(1, tee, 1<<40, 1<<40)}},
 		"giảm hơn 100%":    {Lines: []Line{line(1, hihi, 1, 1)}, Discounts: []Discount{{ValueType: Percentage, Value: 10001}}},
+		"tối đa âm":        {Lines: []Line{line(1, hihi, 1, 1)}, Discounts: []Discount{{ValueType: Percentage, Value: 1, MaxDiscount: -1}}},
 		"thiếu loại giảm":  {Lines: []Line{line(1, hihi, 1, 1)}, Discounts: []Discount{{Value: 5}}},
 		"quá nhiều mã một": {Lines: []Line{line(1, hihi, 1, 1)}, Discounts: make([]Discount, maxDiscounts+1)},
 	} {
@@ -341,6 +381,9 @@ func checkInvariants(t *testing.T, in Input, r *Result) {
 		if byDiscount[i] == 0 {
 			t.Fatalf("mã %d được ghi nhận dù không giảm đồng nào", a.DiscountID)
 		}
+		if most := kind[a.DiscountID].MaxDiscount; most > 0 && byDiscount[i] > most {
+			t.Fatalf("mã %d giảm %d, quá mức tối đa %d", a.DiscountID, byDiscount[i], most)
+		}
 		for _, b := range q.Discounts[i+1:] {
 			if !combinable(kind[a.DiscountID], kind[b.DiscountID]) {
 				t.Fatalf("mã %d và %d không được dùng chung", a.DiscountID, b.DiscountID)
@@ -375,6 +418,8 @@ func randomInput(r *rand.Rand, discounts int) Input {
 			CombinesProduct: r.IntN(3) > 0, CombinesOrder: r.IntN(3) > 0, CombinesShipping: r.IntN(3) > 0}
 		if coin() {
 			d.ValueType, d.Value = Fixed, 1+r.Int64N(100000)
+		} else if d.Kind != FreeShipping && coin() {
+			d.MaxDiscount = 1 + r.Int64N(100000)
 		}
 		if r.IntN(3) == 0 {
 			d.MinSubtotal, d.MinQuantity = r.Int64N(400000), r.Int64N(6)

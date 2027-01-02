@@ -58,6 +58,8 @@ type Discount struct {
 	ValueType ValueType
 	Value     int64
 	PerItem   bool // chỉ cho amount_off_products + fixed: trừ từng món thay vì một lần cho cả đơn
+	// MaxDiscount là số tiền tối đa mà mức phần trăm được giảm trong cả đơn, 0 = không giới hạn. Không dùng cho free_shipping.
+	MaxDiscount int64
 
 	MinSubtotal      int64 // 0 = không yêu cầu
 	MinQuantity      int64

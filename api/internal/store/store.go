@@ -286,7 +286,7 @@ func loadDiscounts(ctx context.Context, tx pgx.Tx, cartID string, c cart) (ds []
 		  (SELECT id, '', NULL FROM discount
 		   WHERE method = 'automatic' AND starts_at <= now() AND (ends_at IS NULL OR ends_at > now()) ORDER BY id LIMIT $3)
 		)
-		SELECT d.id, k.code, d.kind, d.value_type, d.value, d.per_item,
+		SELECT d.id, k.code, d.kind, d.value_type, d.value, d.per_item, coalesce(d.max_discount, 0),
 		       coalesce(d.min_subtotal, 0), coalesce(d.min_quantity, 0), d.max_shipping_price,
 		       coalesce(d.buys_quantity, 0), coalesce(d.gets_quantity, 0), coalesce(d.uses_per_order, 0),
 		       d.combines_product, d.combines_order, d.combines_shipping,
@@ -320,7 +320,7 @@ func loadDiscounts(ctx context.Context, tx pgx.Tx, cartID string, c cart) (ds []
 	seen := map[int64]bool{}
 	for rows.Next() {
 		var d pricing.Discount
-		if err := rows.Scan(&d.ID, &d.Code, &d.Kind, &d.ValueType, &d.Value, &d.PerItem,
+		if err := rows.Scan(&d.ID, &d.Code, &d.Kind, &d.ValueType, &d.Value, &d.PerItem, &d.MaxDiscount,
 			&d.MinSubtotal, &d.MinQuantity, &d.MaxShippingPrice,
 			&d.BuysQuantity, &d.GetsQuantity, &d.UsesPerOrder,
 			&d.CombinesProduct, &d.CombinesOrder, &d.CombinesShipping, &d.Blocked,

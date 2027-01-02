@@ -22,6 +22,7 @@ var amounts = []struct{ table, column, where string }{
 	{"discount", "value", "value_type = 'fixed'"},
 	{"discount", "min_subtotal", "true"},
 	{"discount", "max_shipping_price", "true"},
+	{"discount", "max_discount", "true"},
 	{"inventory_cost_change", "cost_before", "true"},
 	{"inventory_item", "unit_cost", "true"},
 	{"price_list_price", "price", "true"},
