@@ -59,9 +59,11 @@ type ShippingLine struct {
 
 // AppliedDiscount is a discount as it was when the order was placed.
 type AppliedDiscount struct {
-	Title  string  `json:"title"`
+	Title  string  `json:"title" doc:"Of one that staff gave, the reason. Empty if they gave none."`
 	Code   *string `json:"code"`
 	Amount int64   `json:"amount"`
+	Staff  *string `json:"staff" doc:"Who took it off while entering the order. Null for the shop's own discounts."`
+	LineID *int64  `json:"lineId" doc:"The only line that staff took it off. Null if it's off the whole order."`
 }
 
 // ShipmentLine is one product to ship.
@@ -290,9 +292,17 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		return o, err
 	}
 	if o.Discounts, err = rest.Rows[AppliedDiscount](ctx, db, `
-		SELECT d.title, d.code, (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.order_id = d.order_id AND a.index = d.index) AS amount
+		SELECT d.title, d.code, (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.order_id = d.order_id AND a.index = d.index) AS amount,
+		       CASE WHEN d.staff_id IS NOT NULL THEN coalesce((SELECT name FROM users WHERE id = d.staff_id), d.staff_name, '') END AS staff,
+		       -- An exchange can have brought it to a later line too.
+		       CASE WHEN d.staff_id IS NOT NULL AND d.allocation = 'each' THEN (SELECT min(a.order_line_id) FROM discount_allocation a WHERE a.order_id = d.order_id AND a.index = d.index) END AS line_id
 		FROM discount_application d WHERE d.order_id = $1 ORDER BY d.index`, id); err != nil {
 		return o, err
+	}
+	for i := range o.Discounts {
+		if o.Discounts[i].Staff != nil {
+			customer.HideContacts(ctx, shop, &o.Discounts[i].Title)
+		}
 	}
 	if o.FulfillmentOrders, err = rest.Rows[FulfillmentOrder](ctx, db, `
 		SELECT f.id, f.location_id, l.name AS location, f.delivery_method,

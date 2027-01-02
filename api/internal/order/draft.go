@@ -34,19 +34,22 @@ type Draft struct {
 	ShippingMethodID *int64           `json:"shippingMethodId" required:"false"`
 	PaymentMethod    string           `json:"paymentMethod" enum:"cash,bank_transfer,cod,card,other"`
 	Note             string           `json:"note" maxLength:"1000" required:"false"`
+	Discount         *ManualDiscount  `json:"discount,omitempty" doc:"Off all products together, after every other discount. Not off the delivery."`
 }
 
 // DraftLine is one product in a draft.
 type DraftLine struct {
-	VariantID  int64          `json:"variantId" minimum:"1"`
-	Quantity   int32          `json:"quantity" minimum:"1" maximum:"100000"`
-	Properties map[string]any `json:"properties,omitempty" doc:"What the customer asked for, such as a name to engrave."`
+	VariantID  int64           `json:"variantId" minimum:"1"`
+	Quantity   int32           `json:"quantity" minimum:"1" maximum:"100000"`
+	Properties map[string]any  `json:"properties,omitempty" doc:"What the customer asked for, such as a name to engrave."`
+	Discount   *ManualDiscount `json:"discount,omitempty" doc:"Off this line. An amount is for each unit."`
 }
 
 // Quote is what a draft costs right now.
 type Quote struct {
 	Subtotal        int64           `json:"subtotal"`
 	DiscountTotal   int64           `json:"discountTotal"`
+	ManualTotal     int64           `json:"manualTotal" doc:"The part of discountTotal that staff took off."`
 	ShippingTotal   int64           `json:"shippingTotal"`
 	TaxTotal        int64           `json:"taxTotal"`
 	TaxIncluded     bool            `json:"taxIncluded" doc:"Whether the tax is part of the prices, and not added to them."`
@@ -132,18 +135,28 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 			return nil, rest.Invalid("pickupLocationId", msg.NoPickupAtLocation())
 		}
 	}
+	if err := in.tidyDiscounts(); err != nil {
+		return nil, err
+	}
 	err = pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
+		givers, err := discountGivers(ctx, tx, id, in)
+		if err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `
 			INSERT INTO cart (id, customer_id, currency, email, phone, shipping_address, shipping_method_id, payment_method, note,
-			  billing_address, channel_id, pickup_location_id, language, draft)
-			VALUES ($1, $2, (SELECT currency FROM regional_setting), nullif(lower($3), ''), nullif($4, ''), $5, $6, $7, nullif($8, ''), $9, $10, $11, nullif($12, ''), true)
+			  billing_address, channel_id, pickup_location_id, language, discount_type, discount_value, discount_reason, discount_staff_id, draft)
+			VALUES ($1, $2, (SELECT currency FROM regional_setting), nullif(lower($3), ''), nullif($4, ''), $5, $6, $7, nullif($8, ''), $9, $10, $11, nullif($12, ''),
+			  $13, $14, $15, $16, true)
 			ON CONFLICT (id) DO UPDATE SET customer_id = EXCLUDED.customer_id, email = EXCLUDED.email, phone = EXCLUDED.phone,
 			  shipping_address = EXCLUDED.shipping_address, shipping_method_id = EXCLUDED.shipping_method_id,
 			  payment_method = EXCLUDED.payment_method, note = EXCLUDED.note,
-			  billing_address = EXCLUDED.billing_address, channel_id = EXCLUDED.channel_id, pickup_location_id = EXCLUDED.pickup_location_id, language = EXCLUDED.language, updated_at = now()
+			  billing_address = EXCLUDED.billing_address, channel_id = EXCLUDED.channel_id, pickup_location_id = EXCLUDED.pickup_location_id, language = EXCLUDED.language,
+			  discount_type = EXCLUDED.discount_type, discount_value = EXCLUDED.discount_value, discount_reason = EXCLUDED.discount_reason, discount_staff_id = EXCLUDED.discount_staff_id,
+			  updated_at = now()
 			WHERE cart.status = 'active' AND cart.draft`, // Never a customer's own cart.
-			id, in.CustomerID, strings.TrimSpace(in.Email), phone, in.Address, in.ShippingMethodID, in.PaymentMethod, in.Note,
-			in.BillingAddress, in.ChannelID, in.PickupLocationID, in.Language)
+			append([]any{id, in.CustomerID, strings.TrimSpace(in.Email), phone, in.Address, in.ShippingMethodID, in.PaymentMethod, in.Note,
+				in.BillingAddress, in.ChannelID, in.PickupLocationID, in.Language}, in.Discount.columns(givers.order)...)...)
 		if err != nil {
 			return err
 		}
@@ -156,10 +169,11 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 		if _, err := tx.Exec(ctx, `DELETE FROM cart_discount_code WHERE cart_id = $1`, id); err != nil {
 			return err
 		}
-		for _, line := range in.Lines {
-			if _, err := tx.Exec(ctx, `INSERT INTO cart_line (cart_id, variant_id, quantity, properties) VALUES ($1, $2, $3, coalesce($4::jsonb, '{}'))
+		for i, line := range in.Lines {
+			if _, err := tx.Exec(ctx, `INSERT INTO cart_line (cart_id, variant_id, quantity, properties, discount_type, discount_value, discount_reason, discount_staff_id)
+				VALUES ($1, $2, $3, coalesce($4::jsonb, '{}'), $5, $6, $7, $8)
 				ON CONFLICT (cart_id, variant_id, properties_hash) DO UPDATE SET quantity = cart_line.quantity + EXCLUDED.quantity`,
-				id, line.VariantID, line.Quantity, line.Properties); err != nil {
+				append([]any{id, line.VariantID, line.Quantity, line.Properties}, line.Discount.columns(givers.lines[i])...)...); err != nil {
 				return err
 			}
 		}
@@ -191,7 +205,7 @@ func (h handlers) saveDraft(ctx context.Context, id string, in Draft) (unknown [
 func (h handlers) quote(ctx context.Context, cart string, res *pricing.Result, unknown []string) (Quote, error) {
 	q := res.Quote
 	out := Quote{
-		Subtotal: q.Subtotal, DiscountTotal: q.DiscountTotal, ShippingTotal: q.ShippingTotal, TaxTotal: q.TaxTotal, TaxIncluded: q.TaxIncluded, Total: q.Total,
+		Subtotal: q.Subtotal, DiscountTotal: q.DiscountTotal, ManualTotal: q.ManualTotal, ShippingTotal: q.ShippingTotal, TaxTotal: q.TaxTotal, TaxIncluded: q.TaxIncluded, Total: q.Total,
 		Lines: []QuoteLine{}, Codes: []QuoteCode{}, ShippingOptions: []QuoteShipping{}, NeedsShipping: res.NeedsShipping,
 	}
 	for _, line := range q.Lines {

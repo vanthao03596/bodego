@@ -39,6 +39,14 @@ type Line struct {
 	Taxable          bool
 	TaxRateBps       float64 // của danh mục, hoặc của cả shop; chỉ dùng khi Taxable. 887.5 là 8,875%
 	RequiresShipping bool
+	Manual           ManualDiscount // bớt cho riêng dòng này; số tiền là của từng món
+}
+
+// ManualDiscount là khoản nhân viên tự bớt cho một đơn nháp, không cần mã. Value = 0 là không bớt.
+// Nó dùng được cùng mọi mã và chương trình, và tính trên số tiền còn lại sau chúng.
+type ManualDiscount struct {
+	ValueType ValueType
+	Value     int64
 }
 
 // Targets nói một chương trình áp cho hàng nào. All thắng mọi danh sách;
@@ -105,6 +113,8 @@ type Input struct {
 	// Phí ship chịu thuế như hàng đi cùng: hàng có nhiều thuế suất thì chia theo giá trị.
 	// false: thuế cộng thêm vào tiền hàng; phí ship không tính thuế.
 	TaxIncluded bool
+	// Manual là khoản bớt cho tiền hàng của cả đơn, sau mọi khoản giảm khác. Không bớt phí ship.
+	Manual ManualDiscount
 }
 
 // Reason là lý do một mã chưa có tác dụng.
@@ -134,6 +144,7 @@ type CodeStatus struct {
 type Quote struct {
 	Subtotal      int64           `json:"subtotal"`
 	DiscountTotal int64           `json:"discount_total"`
+	ManualTotal   int64           `json:"manual_total"` // phần của DiscountTotal do nhân viên bớt
 	ShippingTotal int64           `json:"shipping_total"`
 	TaxTotal      int64           `json:"tax_total"`
 	TaxIncluded   bool            `json:"tax_included"` // thuế đã nằm trong Total
@@ -143,10 +154,16 @@ type Quote struct {
 	Lines         []QuoteLine     `json:"lines"`
 }
 
+// QuoteDiscount là một chương trình, hoặc một khoản nhân viên bớt: khi đó DiscountID = 0.
 type QuoteDiscount struct {
-	DiscountID int64   `json:"discount_id"`
+	DiscountID int64   `json:"discount_id,omitempty"`
 	Code       *string `json:"code"`
 	Allocation string  `json:"allocation"` // across: chia một khoản; each: tính riêng từng món
+
+	// Chỉ cho khoản nhân viên bớt. CartLineID = 0 là bớt cho cả đơn.
+	CartLineID int64     `json:"cart_line_id,omitempty"`
+	ValueType  ValueType `json:"value_type,omitempty"`
+	Value      int64     `json:"value,omitempty"`
 }
 
 type QuoteShipping struct {

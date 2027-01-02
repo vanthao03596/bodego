@@ -163,6 +163,7 @@
   "role_cant_delete_stocked_variants": "Your role can't delete variants that are still in stock. Add the variant back, or ask someone who can delete products.",
   "role_cant_change_shipping": "Your role can't change ways to ship.",
   "role_cant_change_website": "Your role can't change what the website looks like.",
+  "role_cant_discount": "Your role can't take more money off an order. Remove the discount, or ask someone who can to edit this order.",
   "role_cant_refund": "Your role can't refund money. Receive the goods first, then ask someone who can refund.",
 
   "not_found": "Not found.",

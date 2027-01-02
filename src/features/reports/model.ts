@@ -367,10 +367,13 @@ const discountRowSchema = z.object({
   id: z.string(),
   /** Null if it was deleted since. */
   discountId: z.number().int().nullable(),
+  /** Of money off by hand, who took it off. */
   title: z.string(),
   code: z.string().nullable(),
   /** Customers don't enter a code. */
   automatic: z.boolean(),
+  /** Not a discount of the shop: a staff member took money off orders that they entered. */
+  manual: z.boolean(),
   ...discountNumbers,
 })
 export type DiscountRow = z.infer<typeof discountRowSchema>

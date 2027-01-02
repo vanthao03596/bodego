@@ -79,7 +79,7 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
   scheduled publishing, import from Excel, translations
 - **Images**: one library with folders for products, pages and descriptions, to crop and replace them
 - **Prices**: discount codes and automatic discounts, buy X get Y, free shipping, price lists per
-  sales channel or customer group
+  sales channel or customer group, money that staff take off an order with a reason
 - **Stock**: several locations, counts, transfers, suppliers and purchase orders, average cost
 - **Reports**: sales and gross profit, payments, tax, stock, returns, customers; all of them can be
   saved as Excel files

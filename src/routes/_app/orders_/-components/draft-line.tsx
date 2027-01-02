@@ -1,19 +1,20 @@
 import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { Control, UseFormRegisterReturn } from 'react-hook-form'
+import type { Control, UseFormRegister } from 'react-hook-form'
 
 import { Button } from '../../../../components/button'
 import { TextField } from '../../../../components/form-fields'
 import { CloseIcon } from '../../../../components/icons'
 import { FormNumberInput } from '../../../../components/number-input'
 import { propertyLabel } from '../../../../features/orders/draft'
-import type { DraftForm } from '../../../../features/orders/draft'
+import type { DraftForm, ManualDiscountForm } from '../../../../features/orders/draft'
 import type { Draft } from '../../../../features/orders/api'
 import type { Quote } from '../../../../features/orders/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { counted } from '../../../../lib/format'
 import { formatMoney } from '../../../../lib/money'
 import { m } from '../../../../lib/text'
+import { AddManualDiscount, ManualDiscountFields } from './manual-discount'
 
 interface DraftLineProps {
   line: DraftForm['lines'][number]
@@ -25,8 +26,9 @@ interface DraftLineProps {
   /** Of the line in the form. */
   index: number
   quantityInvalid: boolean
-  note: UseFormRegisterReturn
+  register: UseFormRegister<DraftForm>
   noteError: string | undefined
+  onDiscount: (discount: ManualDiscountForm | null) => void
   onRemove: () => void
 }
 
@@ -37,14 +39,22 @@ export function DraftLine({
   control,
   index,
   quantityInvalid,
-  note,
+  register,
   noteError,
+  onDiscount,
   onRemove,
 }: DraftLineProps) {
   const [noting, setNoting] = useState(line.note !== '')
   const item = useRef<HTMLLIElement>(null)
   const shortageId = useId()
   const available = price?.available ?? null
+  const note = register(`lines.${index}.note`)
+  const discount = {
+    control,
+    name: `lines.${index}.discount`,
+    onChange: onDiscount,
+    item: line.label,
+  } as const
   const short = available !== null && wanted > available
 
   const openNote = () => {
@@ -76,17 +86,20 @@ export function DraftLine({
               ? m.orders_out_of_stock_sentence()
               : m.orders_not_enough_stock({ count: counted(available) }))}
         </p>
-        {!noting && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="flush-l"
-            aria-label={m.orders_add_note_for({ name: line.label })}
-            onClick={openNote}
-          >
-            {m.orders_add_note()}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-x-2">
+          {!noting && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="flush-l"
+              aria-label={m.orders_add_note_for({ name: line.label })}
+              onClick={openNote}
+            >
+              {m.orders_add_note()}
+            </Button>
+          )}
+          <AddManualDiscount {...discount} />
+        </div>
       </div>
       <FormNumberInput
         aria-label={m.quantity_of({ name: line.label })}
@@ -115,6 +128,7 @@ export function DraftLine({
           {...note}
         />
       )}
+      <ManualDiscountFields {...discount} register={register} className="w-full" />
     </li>
   )
 }

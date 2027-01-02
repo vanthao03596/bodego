@@ -39,6 +39,20 @@ export const discountMethodLabels: Record<DiscountMethod, string> = {
 export const valueTypes = ['percentage', 'fixed'] as const
 export const valueTypeLabels = { percentage: m.discounts_percentage(), fixed: m.amount() }
 
+export type ValueType = (typeof valueTypes)[number]
+
+/** What's typed for a percentage, in hundredths, or an amount. NaN when it can't be taken off. */
+export function parseDiscountValue(type: ValueType, text: string) {
+  const value =
+    type === 'percentage' ? Math.round((numberOf('percent', text) ?? NaN) * 100) : parseMoney(text)
+  return value > 0 && (type === 'fixed' || value <= 10_000) ? value : NaN
+}
+export const discountValueProblem = (type: ValueType) =>
+  type === 'percentage' ? m.discounts_enter_percentage_up_to_100() : amountProblem()
+/** And back. */
+export const discountValueText = (type: ValueType, value: number) =>
+  type === 'percentage' ? percentText(value) : moneyText(value)
+
 export const discountStatuses = ['active', 'scheduled', 'expired'] as const
 export type DiscountStatus = (typeof discountStatuses)[number]
 export const discountStatusLabels: Record<DiscountStatus, string> = {
@@ -184,14 +198,8 @@ export const discountFormSchema = z
     let value = 10_000
     const valueType = kind === 'free_shipping' ? ('percentage' as const) : form.valueType
     if (kind !== 'free_shipping') {
-      if (valueType === 'percentage') {
-        value = Math.round((numberOf('percent', form.value) ?? NaN) * 100)
-        if (!(value > 0 && value <= 10_000))
-          issue('value', m.discounts_enter_percentage_up_to_100())
-      } else {
-        value = parseMoney(form.value)
-        if (!(value > 0)) issue('value', amountProblem())
-      }
+      value = parseDiscountValue(valueType, form.value)
+      if (Number.isNaN(value)) issue('value', discountValueProblem(valueType))
     }
     let maxDiscount: number | null = null
     if (canCap(form) && form.maxDiscount.trim() !== '') {
@@ -280,8 +288,7 @@ export const toDiscountForm = (discount: Discount): DiscountForm => ({
   method: discount.method,
   kind: discount.kind,
   valueType: discount.valueType,
-  value:
-    discount.valueType === 'percentage' ? percentText(discount.value) : moneyText(discount.value),
+  value: discountValueText(discount.valueType, discount.value),
   perItem: discount.perItem,
   maxDiscount: moneyText(discount.maxDiscount),
   maxShippingPrice: moneyText(discount.maxShippingPrice),

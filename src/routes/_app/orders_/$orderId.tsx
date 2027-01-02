@@ -22,6 +22,7 @@ import {
   useGatewayName,
 } from '../../../features/orders/api'
 import { FinancialBadge, FulfillmentBadge, ReturnBadge } from '../../../features/orders/badges'
+import { lineName } from '../../../features/orders/draft'
 import { DetailsDialog } from './-components/details-dialog'
 import {
   AddDialog,
@@ -378,11 +379,7 @@ function PaymentCard({ order }: { order: Order }) {
         {order.discounts.map((discount, index) => (
           <Row
             key={index}
-            label={
-              discount.code && discount.code !== discount.title
-                ? `${discount.title} (${discount.code})`
-                : discount.title
-            }
+            label={<DiscountLabel order={order} {...discount} />}
             value={formatMoney(-discount.amount)}
           />
         ))}
@@ -444,6 +441,25 @@ function PaymentCard({ order }: { order: Order }) {
         {can('orders.pay') && order.balance < 0 && <PaymentLinkButton order={order} />}
       </Rows>
     </Card>
+  )
+}
+
+function DiscountLabel({
+  order,
+  title,
+  code,
+  staff,
+  lineId,
+}: Order['discounts'][number] & { order: Order }) {
+  if (staff === null) return code && code !== title ? `${title} (${code})` : title
+  const who = { staff: staff || m.staff_member() }
+  return (
+    <>
+      {lineId === null
+        ? m.orders_taken_off_by(who)
+        : m.orders_taken_off_by_for({ ...who, name: lineName(order, lineId) })}
+      {title && <span className="block text-muted-foreground">{title}</span>}
+    </>
   )
 }
 

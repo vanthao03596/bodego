@@ -24,6 +24,7 @@ import type {
   CancelReason,
   DeliveryStatus,
   Gateway,
+  ManualDiscount,
   Order,
   OrderRow,
   ReturnReason,
@@ -317,8 +318,16 @@ export interface Draft {
   address: AddressInput | null
   /** Null: the same as the delivery address. */
   billingAddress: AddressInput | null
-  lines: Array<{ variantId: number; quantity: number; properties?: Record<string, unknown> }>
+  lines: Array<{
+    variantId: number
+    quantity: number
+    properties?: Record<string, unknown>
+    /** An amount is for each of them. */
+    discount: ManualDiscount | null
+  }>
   codes: Array<string>
+  /** Off the whole order, on top of everything else. */
+  discount: ManualDiscount | null
   shippingMethodId: number | null
   paymentMethod: Gateway
   note: string

@@ -45,17 +45,19 @@ type SavedDraft struct {
 	PaymentMethod    string           `json:"paymentMethod"`
 	Note             string           `json:"note"`
 	Codes            []string         `json:"codes" nullable:"false"`
+	Discount         *ManualDiscount  `json:"discount" doc:"What staff took off the whole order."`
 	Lines            []SavedLine      `json:"lines" nullable:"false"`
 }
 
 // SavedLine is one product in a SavedDraft.
 type SavedLine struct {
-	VariantID    int64          `json:"variantId"`
-	ProductTitle string         `json:"productTitle"`
-	VariantTitle string         `json:"variantTitle"`
-	Quantity     int64          `json:"quantity"`
-	Properties   map[string]any `json:"properties"`
-	ImageID      *uuid.UUID     `json:"imageId" doc:"The variant's own image, or else the product's first."`
+	VariantID    int64           `json:"variantId"`
+	ProductTitle string          `json:"productTitle"`
+	VariantTitle string          `json:"variantTitle"`
+	Quantity     int64           `json:"quantity"`
+	Properties   map[string]any  `json:"properties"`
+	Discount     *ManualDiscount `json:"discount" doc:"What staff took off this line."`
+	ImageID      *uuid.UUID      `json:"imageId" doc:"The variant's own image, or else the product's first."`
 }
 
 type draftID struct {
@@ -113,7 +115,8 @@ func registerSavedDrafts(api huma.API, h handlers) {
 			       c.shipping_address AS address, c.billing_address, c.channel_id, c.pickup_location_id, c.shipping_method_id,
 			       coalesce(c.payment_method, '') AS payment_method, coalesce(c.note, '') AS note,
 			       ARRAY(SELECT d.code FROM cart_discount_code x JOIN discount_code d ON d.id = x.discount_code_id WHERE x.cart_id = c.id ORDER BY d.id) AS codes,
-			       (SELECT coalesce(json_agg(json_build_object('variantId', l.variant_id, 'productTitle', p.title, 'variantTitle', v.title, 'quantity', l.quantity, 'properties', l.properties,
+			       `+discountJSON("c")+` AS discount,
+			       (SELECT coalesce(json_agg(json_build_object('variantId', l.variant_id, 'productTitle', p.title, 'variantTitle', v.title, 'quantity', l.quantity, 'properties', l.properties, 'discount', `+discountJSON("l")+`,
 			          'imageId', coalesce(v.image_id, (SELECT m.image_id FROM product_image m WHERE m.product_id = p.id ORDER BY m.position LIMIT 1))) ORDER BY l.id), '[]')
 			        FROM cart_line l JOIN product_variant v ON v.id = l.variant_id JOIN product p ON p.id = v.product_id WHERE l.cart_id = c.id) AS lines
 			FROM cart c LEFT JOIN customer k ON k.id = c.customer_id WHERE c.id = $1 AND c.status = 'active'`, in.ID)
@@ -130,8 +133,14 @@ func registerSavedDrafts(api huma.API, h handlers) {
 		if err != nil {
 			return nil, err
 		}
+		if draft.Discount != nil {
+			customer.HideContacts(ctx, shop, &draft.Discount.Reason)
+		}
 		for _, line := range draft.Lines {
 			hideProperties(ctx, shop, line.Properties)
+			if line.Discount != nil {
+				customer.HideContacts(ctx, shop, &line.Discount.Reason)
+			}
 		}
 		return rest.Reply(draft, nil)
 	}, auth.Needs(auth.OrdersView))

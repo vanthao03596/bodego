@@ -479,11 +479,27 @@ describe('the report on returns', () => {
 
 describe('the report on discounts', () => {
   it('counts orders with two codes once in the total', async () => {
-    const used = { orders: 2, products: 20_000, shipping: 0, amount: 20_000, sales: 300_000 }
+    const used = {
+      orders: 2,
+      products: 20_000,
+      shipping: 0,
+      amount: 20_000,
+      sales: 300_000,
+      manual: false,
+    }
     api.on['GET /v1/reports/discounts'] = () => ({
       ...page([
         { ...used, id: '1 ten', discountId: 1, title: 'Mười', code: 'TEN', automatic: false },
         { ...used, id: '2', discountId: null, title: 'Đã xóa', code: null, automatic: true },
+        {
+          ...used,
+          id: 'staff 3',
+          discountId: null,
+          title: 'Lan',
+          code: null,
+          automatic: false,
+          manual: true,
+        },
       ]),
       from: '2026-12-01',
       to: '2026-12-02',
@@ -496,6 +512,7 @@ describe('the report on discounts', () => {
     // Nothing to open.
     expect(screen.queryByRole('link', { name: 'Đã xóa' })).toBeNull()
     expect(screen.getByText('Đã xóa').closest('tr')?.textContent).toContain('Tự động')
+    screen.getByText('Lan bớt khi tạo đơn')
     expect(screen.getByText('TEN').closest('tr')?.textContent).toMatch(/150\.000/)
   })
 })
