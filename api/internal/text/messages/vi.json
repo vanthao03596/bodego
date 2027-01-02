@@ -68,6 +68,9 @@
   "too_many_return_requests": "Bạn đã gửi nhiều yêu cầu. Hãy đợi 15 phút, hoặc nhắn shop để được giúp.",
   "return_request_order_changed": "Đơn này vừa thay đổi. Xem lại rồi gửi lại.",
   "return_request_exchange_sold_out": "Loại bạn muốn đổi sang vừa hết hàng. Chọn loại khác rồi gửi lại.",
+  "review_after_delivery": "Bạn viết đánh giá được sau khi nhận hàng.",
+  "review_photo_gone": "Có ảnh không còn nữa. Hãy bỏ ảnh đó ra rồi thêm lại.",
+  "not_a_photo": "Không mở được ảnh này. Hãy chọn ảnh khác.",
 
   "email_order_received": "Đã nhận đơn {number}",
   "email_order_awaits_transfer": "Đơn {number} đang chờ chuyển khoản",
@@ -287,6 +290,8 @@
   "watcher_account_is_off": "Tài khoản ngân hàng này chưa hoạt động trên {watcher}. Bật nó trên trang {watcher} hoặc chọn tài khoản khác.",
   "watcher_didnt_answer": "{watcher} chưa trả lời. Hãy thử lại sau ít phút.",
   "bank_transfer_has_order": "Khoản chuyển khoản này đã được ghi cho một đơn hàng rồi.",
+  "review_was_changed": "Khách vừa sửa đánh giá này. Tải lại trang để đọc bản mới.",
+  "choose_reason_to_decline": "Chọn lý do không đăng.",
   "nothing_left_to_ship": "Không còn gì để giao.",
   "nothing_to_refund": "Cửa hàng không nợ khách khoản nào. Nếu vẫn muốn hoàn tiền, hãy nhập số tiền.",
   "amount_exceeds_balance": "Khách chỉ còn nợ {amount}.",

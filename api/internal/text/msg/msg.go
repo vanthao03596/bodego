@@ -245,6 +245,9 @@ func ChooseProductsToDiscount() *text.Message { return text.New("choose_products
 // ChooseProvince: Chọn tỉnh, thành phố.
 func ChooseProvince() *text.Message { return text.New("choose_province") }
 
+// ChooseReasonToDecline: Chọn lý do không đăng.
+func ChooseReasonToDecline() *text.Message { return text.New("choose_reason_to_decline") }
+
 // ChooseRestockLocation: Chọn nơi nhập lại hàng.
 func ChooseRestockLocation() *text.Message { return text.New("choose_restock_location") }
 
@@ -869,6 +872,9 @@ func NoLocationHasEnoughOf(product any) *text.Message {
 // NoPickupAtLocation: Không nhận hàng được tại địa điểm này.
 func NoPickupAtLocation() *text.Message { return text.New("no_pickup_at_location") }
 
+// NotAPhoto: Không mở được ảnh này. Hãy chọn ảnh khác.
+func NotAPhoto() *text.Message { return text.New("not_a_photo") }
+
 // NotAValueOfOption: {value} không phải là giá trị của {option}.
 func NotAValueOfOption(option any, value any) *text.Message {
 	return text.New("not_a_value_of_option", "option", option, "value", value)
@@ -1111,6 +1117,15 @@ func ReturnRequestExchangeSoldOut() *text.Message {
 
 // ReturnRequestOrderChanged: Đơn này vừa thay đổi. Xem lại rồi gửi lại.
 func ReturnRequestOrderChanged() *text.Message { return text.New("return_request_order_changed") }
+
+// ReviewAfterDelivery: Bạn viết đánh giá được sau khi nhận hàng.
+func ReviewAfterDelivery() *text.Message { return text.New("review_after_delivery") }
+
+// ReviewPhotoGone: Có ảnh không còn nữa. Hãy bỏ ảnh đó ra rồi thêm lại.
+func ReviewPhotoGone() *text.Message { return text.New("review_photo_gone") }
+
+// ReviewWasChanged: Khách vừa sửa đánh giá này. Tải lại trang để đọc bản mới.
+func ReviewWasChanged() *text.Message { return text.New("review_was_changed") }
 
 // RoleCantChangeShipping: Vai trò của bạn không được sửa cách giao hàng.
 func RoleCantChangeShipping() *text.Message { return text.New("role_cant_change_shipping") }

@@ -10,6 +10,7 @@ import { appConfig } from '../../../config/app'
 import { homeLink, navigationFor } from '../../../config/navigation'
 import { storagePrefix } from '../../../config/storage'
 import { orderCountsQuery } from '../../../features/orders/api'
+import { reviewCountsQuery } from '../../../features/reviews/api'
 import { allows } from '../../../lib/auth/session'
 import type { SessionUser } from '../../../lib/auth/session'
 import { counted, formatCount } from '../../../lib/format'
@@ -92,6 +93,29 @@ function GroupAnchor({
 
 const GroupLink = createLink(GroupAnchor)
 
+interface Waiting {
+  count: number
+  label: string
+}
+
+/** What waits for this person, by the page where they do it. Every change to one counts them again. */
+function useWaiting(user: SessionUser) {
+  const orders = useQuery({ ...orderCountsQuery, enabled: allows(user, 'orders.view') })
+  const reviews = useQuery({ ...reviewCountsQuery, enabled: allows(user, 'reviews.edit') })
+  const toShip = orders.data?.shipping ?? 0
+  const toAnswer = reviews.data?.waiting ?? 0
+  const waiting = new Map<string, Waiting>()
+  if (toShip > 0) {
+    const label = m.layout_orders_to_ship({ count: counted(toShip) })
+    waiting.set('/orders', { count: toShip, label })
+  }
+  if (toAnswer > 0) {
+    const label = m.reviews_to_answer({ count: counted(toAnswer) })
+    waiting.set('/reviews', { count: toAnswer, label })
+  }
+  return waiting
+}
+
 interface NavigationProps {
   user: SessionUser
   /** Shows the pages of every group, not only of the open one. */
@@ -108,9 +132,7 @@ export function Navigation({
   onNavigate,
 }: NavigationProps) {
   const { pathname } = useLocation()
-  // Kept up to date by every change to an order, like any list.
-  const { data } = useQuery({ ...orderCountsQuery, enabled: allows(user, 'orders.view') })
-  const toShip = data?.shipping ?? 0
+  const waiting = useWaiting(user)
   const { groups, settings } = navigationFor(user)
   const menu = [
     ...groups.map(([first, ...pages]) => ({ first, label: first.label, icon: first.icon, pages })),
@@ -132,13 +154,17 @@ export function Navigation({
       {menu.map(({ first, label, icon: Icon, pages }) => {
         const open = isOpen(first.to) || pages.some(({ to }) => isOpen(to))
         const own = !pages.some(({ to }) => to === first.to)
-        const waiting = first.to === '/orders' ? toShip : 0
-        const waitingLabel = m.layout_orders_to_ship({ count: counted(waiting) })
+        const shown = !collapsed && (open || expanded) ? pages : []
+        // What waits on a page that isn't shown, its group says.
+        const here = [first, ...pages].find(
+          ({ to }) => waiting.has(to) && !shown.some((page) => page.to === to),
+        )
+        const news = here && waiting.get(here.to)
         const EntryLink = own ? Link : GroupLink
 
         if (collapsed)
           return (
-            <Hint key={label} label={waiting > 0 ? `${label}, ${waitingLabel}` : label}>
+            <Hint key={label} label={news ? `${label}, ${news.label}` : label}>
               <TooltipTrigger
                 className={cn(
                   'relative size-9 shrink-0 text-muted-foreground hover:text-foreground',
@@ -148,7 +174,7 @@ export function Navigation({
                 render={<EntryLink to={first.to} />}
               >
                 <Icon />
-                {waiting > 0 && (
+                {news && (
                   <span
                     aria-hidden="true"
                     className="absolute top-1 right-1 size-2 rounded-full bg-primary"
@@ -169,32 +195,39 @@ export function Navigation({
             >
               <Icon />
               {label}
-              {waiting > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="ml-auto rounded-full bg-primary px-1.5 text-xs leading-5 font-medium text-primary-foreground tabular-nums"
-                >
-                  {formatCount(waiting)}
-                </span>
-              )}
-              {waiting > 0 && <span className="sr-only"> {waitingLabel}</span>}
+              <WaitingCount waiting={news} />
             </EntryLink>
-            {(open || expanded) &&
-              pages.map((page) => (
-                <Link
-                  key={page.to}
-                  to={page.to}
-                  activeOptions={{ exact: pages.some(({ to }) => to.startsWith(`${page.to}/`)) }}
-                  className={cn(linkStyles, 'pl-9 font-normal')}
-                  onClick={onNavigate}
-                >
-                  {page.label}
-                </Link>
-              ))}
+            {shown.map((page) => (
+              <Link
+                key={page.to}
+                to={page.to}
+                activeOptions={{ exact: pages.some(({ to }) => to.startsWith(`${page.to}/`)) }}
+                className={cn(linkStyles, 'pl-9 font-normal')}
+                onClick={onNavigate}
+              >
+                {page.label}
+                <WaitingCount waiting={waiting.get(page.to)} />
+              </Link>
+            ))}
           </div>
         )
       })}
     </nav>
+  )
+}
+
+function WaitingCount({ waiting }: { waiting: Waiting | undefined }) {
+  if (!waiting) return null
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="ml-auto rounded-full bg-primary px-1.5 text-xs leading-5 font-medium text-primary-foreground tabular-nums"
+      >
+        {formatCount(waiting.count)}
+      </span>
+      <span className="sr-only"> {waiting.label}</span>
+    </>
   )
 }
 

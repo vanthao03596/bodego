@@ -25,6 +25,7 @@ import {
   PurchaseOrdersIcon,
   ReportsIcon,
   ReturnsIcon,
+  ReviewsIcon,
   RolesIcon,
   ShippingIcon,
   SpecsIcon,
@@ -72,6 +73,7 @@ const ordersNavigation = linkOptions([
 
 const productsNavigation = linkOptions([
   { to: '/products', label: m.products(), icon: ProductsIcon, needs: 'products.view' },
+  { to: '/reviews', label: m.reviews(), icon: ReviewsIcon, needs: 'products.view' },
   {
     to: '/media',
     label: m.media_library(),

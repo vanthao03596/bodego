@@ -83,6 +83,7 @@ const todo: DashboardTodo = {
     abandonedAmount: 700_000,
   },
   stock: { low: 5, idle: 2, idleValue: 1_000_000 },
+  reviews: 0,
 }
 
 let api: ReturnType<typeof fakeApi>
@@ -174,6 +175,7 @@ describe('what is waiting', () => {
     api.on['GET /v1/dashboard/todo'] = () => ({
       orders: { ...todo.orders, unmatchedTransfers: 2, unmatchedAmount: 500_000 },
       stock: null,
+      reviews: null,
     })
     const { router } = await openApp('/')
     await screen.findByRole('link', { name: 'Đơn chờ giao' })

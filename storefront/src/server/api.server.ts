@@ -8,7 +8,7 @@ import { getLocale } from '../paraglide/runtime'
 import { apiUrl } from './env.server'
 
 /** An answer other than 2xx from the Go API. */
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,

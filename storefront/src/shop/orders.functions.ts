@@ -3,11 +3,18 @@ import { createServerFn } from '@tanstack/react-start'
 import { setResponseHeader } from '@tanstack/react-start/server'
 import { z } from 'zod'
 
-import { orderSchema, returnRequestSchema } from '../lib/shop'
+import {
+  lookupSchema,
+  orderKeySchema,
+  orderSchema,
+  returnRequestSchema,
+  reviewRequestSchema,
+} from '../lib/shop'
+import type { OrderKey } from '../lib/shop'
 import { transferCode } from '../lib/vietqr'
 import { shopLanguage } from '../lib/language'
 import { m } from '../paraglide/messages'
-import { api, attempt, orNotFound } from '../server/api.server'
+import { ApiError, api, attempt, orNotFound } from '../server/api.server'
 
 /** The order that a cart became, and how to pay for it by bank transfer. */
 export const getOrder = createServerFn()
@@ -38,12 +45,6 @@ export const openPayment = createServerFn({ method: 'POST' })
     }),
   )
 
-/** What someone knows about an order that isn't in their browser. */
-const lookupSchema = z.object({
-  number: z.string().min(1).max(20),
-  phone: z.string().min(1).max(30),
-})
-
 export const findOrder = createServerFn({ method: 'POST' })
   .validator(lookupSchema)
   .handler(({ data }) =>
@@ -72,4 +73,39 @@ export const askReturnOfFound = createServerFn({ method: 'POST' })
         visitor: true,
       }),
     ),
+  )
+
+/** Sends something about an order, however the customer got to it. */
+const tell = <T>(by: OrderKey, what: string, body: object, schema: z.ZodType<T>) =>
+  'id' in by
+    ? api(`/carts/${by.id}/order/${what}`, schema, { method: 'POST', body })
+    : api(`/orders/lookup/${what}`, schema, {
+        method: 'POST',
+        body: { ...by, ...body },
+        visitor: true,
+      })
+
+/** Says what the customer thinks of something that arrived, in place of what they said before. */
+export const sendReview = createServerFn({ method: 'POST' })
+  .validator(z.object({ by: orderKeySchema, review: reviewRequestSchema }))
+  .handler(({ data: { by, review } }) => attempt(() => tell(by, 'reviews', review, orderSchema)))
+
+/** What the browser makes of a photo is far smaller: see `lib/shrink.ts`. */
+const MOST_BYTES = 4 * 1024 * 1024
+
+/** Hands over a photo for a review. Nobody sees it before the review is published. */
+export const addReviewPhoto = createServerFn({ method: 'POST' })
+  .validator((data: unknown) => {
+    const form = z.instanceof(FormData).parse(data)
+    return {
+      by: orderKeySchema.parse(JSON.parse(z.string().parse(form.get('by')))),
+      photo: z.instanceof(Blob).parse(form.get('photo')),
+    }
+  })
+  .handler(({ data: { by, photo } }) =>
+    attempt(async () => {
+      if (photo.size > MOST_BYTES) throw new ApiError(422, m.review_photo_unreadable())
+      const file = Buffer.from(await photo.arrayBuffer()).toString('base64')
+      return tell(by, 'photos', { photo: file }, z.object({ id: z.string() }))
+    }),
   )

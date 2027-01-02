@@ -18,6 +18,7 @@ export function createDates({
   const reader = new Intl.DateTimeFormat('en-US', {
     timeZone: timezone,
     hourCycle: 'h23',
+    year: 'numeric',
     month: 'numeric',
     day: 'numeric',
     hour: 'numeric',
@@ -25,6 +26,17 @@ export function createDates({
   })
   const read = (date: Date) =>
     Object.fromEntries(reader.formatToParts(date).map(({ type, value }) => [type, value]))
+
+  /** "27/12/2025", or "27/12" while it's that year: for what can be long ago. */
+  function formatPast(iso: string, now = new Date()) {
+    const date = new Date(iso)
+    const { year } = read(date)
+    const day = formatDay(date)
+    if (year === read(now).year) return day
+    return dateFormat === 'yyyy-MM-dd'
+      ? `${year}-${day}`
+      : [beforeStop(day), year].join(dateFormat[2])
+  }
 
   /** "27/12". The year goes without saying. The emails write it the same: see `email/news.go`. */
   function formatDay(date: Date) {
@@ -64,7 +76,7 @@ export function createDates({
     return first === last ? after(last) : `${after(first)} – ${after(last)}`
   }
 
-  return { formatDay, formatMoment, arrival }
+  return { formatDay, formatPast, formatMoment, arrival }
 }
 
 /** For the end of a sentence: in Germany a day has a full stop of its own. */

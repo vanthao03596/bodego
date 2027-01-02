@@ -1065,6 +1065,7 @@
   "delete_customers": "Delete customers",
   "see_products_and_collections": "See products and collections",
   "add_and_edit_products_collections": "Add and edit products, collections, categories and colors",
+  "approve_and_reply_to_reviews": "Approve and reply to customers' reviews",
   "delete_products_variants_still": "Delete products, variants still in stock, collections, categories and colors",
   "inventory_group": "Inventory",
   "see_stock": "See stock",
@@ -3626,6 +3627,78 @@
   "bank_transfers_connect_first": "Once a service that reports transfers is connected in Settings > Payments, money that arrives in the bank account shows here.",
   "filename_bank_transfers": "bank-transfers",
   "dashboard_transfers_without_order": "Transfers without an order",
+  "review": "Review",
+  "reviews": "Reviews",
+  "noun_review": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "review", "countPlural=other": "reviews" }
+    }
+  ],
+  "filename_reviews": "reviews",
+  "reviews_description": "What buyers say about your products. Published ones show on the product's page.",
+  "reviews_by_status": "By status",
+  "reviews_waiting": "To approve",
+  "reviews_published": "Published",
+  "reviews_declined": "Not published",
+  "reviews_to_answer": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} review to approve",
+        "countPlural=other": "{count} reviews to approve"
+      }
+    }
+  ],
+  "reviews_text_product_order": "Text, product, order number",
+  "reviews_any_stars": "Any number of stars",
+  "reviews_stars": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "{count} star", "countPlural=other": "{count} stars" }
+    }
+  ],
+  "reviews_with_photos": "With photos",
+  "reviews_none_waiting": "No reviews to approve",
+  "reviews_none_yet": "No reviews yet",
+  "reviews_where_they_come_from": "Customers can write one once they have their order, on its page or on the order lookup page of the website.",
+  "reviews_written_at": "Written",
+  "reviews_buyer": "Buyer",
+  "reviews_no_name": "Customer without a name",
+  "reviews_order": "Order {number}",
+  "reviews_fit": "Fit",
+  "reviews_fit_tight": "Too tight",
+  "reviews_fit_right": "Fits well",
+  "reviews_fit_loose": "Too loose",
+  "reviews_show_all": "Show all",
+  "reviews_show_less": "Show less",
+  "reviews_open_photo": "Open photo {number} of {name}",
+  "reviews_photo": "Photo {number}/{count} of {name}",
+  "reviews_publish": "Publish",
+  "reviews_decline": "Don't publish",
+  "reviews_why_decline": "Why not publish it?",
+  "reviews_reason_spam": "Advertising or spam",
+  "reviews_reason_rude": "Rude or insulting",
+  "reviews_reason_obscene": "Offensive photo",
+  "reviews_reason_private": "Shows private details",
+  "reviews_reason_illegal": "Against the law",
+  "reviews_few_stars_is_no_reason": "Few stars aren't a reason. A reply can tell later buyers more.",
+  "reviews_now_published": "Review published.",
+  "reviews_now_declined": "This review doesn't show on the website.",
+  "reviews_reply": "The shop's reply",
+  "reviews_write_reply": "Reply",
+  "reviews_edit_reply": "Edit reply",
+  "reviews_reply_to": "Reply to {name}",
+  "reviews_reply_hint": "Everyone sees it below the review, on the product's page.",
+  "reviews_reply_empty_to_remove": "Clear the text to remove the reply.",
+  "reviews_publish_with_reply": "Publish with reply",
+  "reviews_published_with_reply": "Review and reply published.",
+  "reviews_reply_saved": "Reply saved.",
+  "reviews_reply_removed": "Reply removed.",
+  "dashboard_reviews_to_answer": "Reviews to approve",
   "noun_bank_transfer": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

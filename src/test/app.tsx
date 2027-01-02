@@ -222,7 +222,9 @@ export function fakeApi() {
         refund: 0,
         return: 0,
       }),
-      'GET /v1/dashboard/todo': () => ({ orders: null, stock: null }),
+      // And how many reviews there are to approve.
+      'GET /v1/reviews/counts': () => ({ waiting: 0 }),
+      'GET /v1/dashboard/todo': () => ({ orders: null, stock: null, reviews: null }),
       'GET /v1/roles': () => page(roles),
       // The product form finds the colors of option values in it.
       'GET /v1/colors': () => page([]),

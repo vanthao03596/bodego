@@ -66,6 +66,7 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
 - Cash on delivery, bank transfer, or cards and digital wallets through Stripe
 - A page to follow the order, and to ask for a return or an exchange
 - Emails when the order is placed, on its way, or its return is approved or declined
+- Reviews with stars and photos, by people who bought the product
 
 **For staff**
 
@@ -77,6 +78,7 @@ get is at <http://localhost:8025>, and the API's documentation at <http://localh
   return and exchange
 - **Products**: variants, color swatches, collections that fill themselves, specs per category,
   scheduled publishing, import from Excel, translations
+- **Reviews**: approve what customers write, and reply to it
 - **Images**: one library with folders for products, pages and descriptions, to crop and replace them
 - **Prices**: discount codes and automatic discounts, buy X get Y, free shipping, price lists per
   sales channel or customer group, money that staff take off an order with a reason
@@ -166,7 +168,6 @@ come. To take cards, set `PAYMENT_GATEWAY` to `stripe`. Never use `fake`, which 
 - Electronic invoices
 - Sales tax across the US: there is one rate for each category, wherever the customer is
 - More languages than Vietnamese and English
-- Reviews that customers write themselves: staff enter the ones on the website
 
 ## Contributing
 

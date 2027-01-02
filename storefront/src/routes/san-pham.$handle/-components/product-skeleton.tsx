@@ -8,6 +8,7 @@ import { m } from '../../../paraglide/messages'
 import { Fold, Frame } from './frame'
 import { Gallery } from './gallery'
 import { OptionPicker, textValues } from './option-picker'
+import { Score } from './score'
 
 interface ProductSkeletonProps {
   handle: string
@@ -48,6 +49,7 @@ export function ProductSkeleton({ handle, known, color: asked }: ProductSkeleton
           )
         }
         title={title || <Bar className="w-4/5" />}
+        score={known?.reviewCount ? <Score {...known} /> : undefined}
         price={
           price === undefined
             ? undefined

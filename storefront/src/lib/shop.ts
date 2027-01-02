@@ -85,6 +85,9 @@ const card = z.object({
   /** How many there are, for the skeleton of its page. */
   photos: z.number(),
   options: z.number(),
+  /** How many customers said something about it, and their stars on average. */
+  reviewCount: z.number(),
+  rating: z.number(),
 })
 export type Card = z.infer<typeof card>
 
@@ -274,6 +277,33 @@ export type Listing = z.infer<typeof listingSchema> & { facets: Array<Facet> }
 
 export const handlesSchema = z.array(z.string())
 
+const fit = z.enum(['', 'tight', 'right', 'loose'])
+export type Fit = z.infer<typeof fit>
+export type ReviewPhoto = z.infer<typeof picture>
+
+const review = z.object({
+  id,
+  rating: z.number(),
+  /** Empty when they didn't say. */
+  fit,
+  /** With line breaks. Empty when they only gave stars. */
+  body: z.string(),
+  author: z.string(),
+  /** What they bought. */
+  variants: z.array(z.string()),
+  photos: z.array(picture),
+  /** What the shop says to it. */
+  reply: z.string(),
+  at: z.string(),
+})
+export type Review = z.infer<typeof review>
+
+/** `low` is three stars and fewer. */
+export const reviewFilters = z.enum(['all', 'photos', '5', '4', 'low'])
+export type ReviewFilter = z.infer<typeof reviewFilters>
+
+export const reviewPageSchema = z.object({ items: z.array(review), total: z.number() })
+
 export const productSchema = z.object({
   id,
   handle: z.string(),
@@ -320,6 +350,20 @@ export const productSchema = z.object({
     }),
   ),
   related: z.array(card),
+  /** What customers who bought it say, as far as the shop has read it. */
+  reviews: z.object({
+    count: z.number(),
+    average: z.number(),
+    /** How many gave one star, two, and so on. */
+    stars: z.array(z.number()).length(5),
+    tight: z.number(),
+    right: z.number(),
+    loose: z.number(),
+    /** How many have photos. */
+    photos: z.number(),
+    /** The newest of them. */
+    items: z.array(review),
+  }),
 })
 export type Product = z.infer<typeof productSchema>
 export type SpecGroup = Product['specs'][number]
@@ -501,10 +545,59 @@ export const orderSchema = z.object({
       exchangeSent: z.boolean(),
     }),
   ),
+  /** What has arrived, for the customer to say something about. */
+  reviewable: z.array(
+    z.object({
+      productId: id,
+      title: z.string(),
+      variants: z.array(z.string()),
+      imageId,
+      /** Whether it comes in sizes to wear. */
+      askFit: z.boolean(),
+      review: z
+        .object({
+          rating: z.number(),
+          fit,
+          body: z.string(),
+          author: z.string(),
+          photos: z.array(picture),
+          status: z.enum(['waiting', 'published', 'declined']),
+          /** Why it was declined. */
+          reason: z.enum(['', 'spam', 'rude', 'obscene', 'private', 'illegal']),
+          reply: z.string(),
+        })
+        .nullable(),
+    }),
+  ),
+  /** What to call them on the website, if they agree. */
+  reviewAs: z.string(),
 })
 export type Order = z.infer<typeof orderSchema>
 export type Returnable = Order['returnable'][number]
 export type OrderReturn = Order['returns'][number]
+export type Reviewable = Order['reviewable'][number]
+export type OwnReview = NonNullable<Reviewable['review']>
+
+/** What someone knows about an order that isn't in their browser. */
+export const lookupSchema = z.object({
+  number: z.string().min(1).max(20),
+  phone: z.string().min(1).max(30),
+})
+/** How a customer gets to an order: by the cart that it was, or by looking it up. */
+export const orderKeySchema = z.union([z.object({ id: z.uuid() }), lookupSchema])
+export type OrderKey = z.infer<typeof orderKeySchema>
+
+export const reviewLimits = { body: 2000, author: 50, photos: 5 }
+
+/** What a customer says about something that they bought. The API checks it again. */
+export const reviewRequestSchema = z.object({
+  productId: id,
+  rating: z.number().int().min(1).max(5),
+  fit,
+  body: z.string().max(reviewLimits.body),
+  author: z.string().max(reviewLimits.author),
+  photoIds: z.array(z.uuid()).max(reviewLimits.photos),
+})
 
 export const returnReasons = [
   'too_small',

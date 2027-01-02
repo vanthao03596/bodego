@@ -68,6 +68,9 @@
   "too_many_return_requests": "You have sent many requests. Wait 15 minutes, or contact us for help.",
   "return_request_order_changed": "This order has just changed. Please check it and send your request again.",
   "return_request_exchange_sold_out": "What you want instead has just sold out. Choose something else and send your request again.",
+  "review_after_delivery": "You can write a review once you have received it.",
+  "review_photo_gone": "One of the photos is gone. Take it out and add it again.",
+  "not_a_photo": "This photo can't be opened. Choose another one.",
 
   "email_order_received": "We've received your order {number}",
   "email_order_awaits_transfer": "Order {number} is waiting for your bank transfer",
@@ -296,6 +299,8 @@
   "watcher_account_is_off": "This bank account isn't active at {watcher}. Turn it on at {watcher}'s website, or choose another one.",
   "watcher_didnt_answer": "{watcher} didn't answer. Try again in a few minutes.",
   "bank_transfer_has_order": "This bank transfer already counts for an order.",
+  "review_was_changed": "The customer has just changed this review. Reload the page to read the new one.",
+  "choose_reason_to_decline": "Choose why it isn't published.",
   "nothing_left_to_ship": "There is nothing left to ship.",
   "nothing_to_refund": "The shop doesn't owe the customer anything. To refund money anyway, enter the amount.",
   "amount_exceeds_balance": "The customer only owes {amount}.",

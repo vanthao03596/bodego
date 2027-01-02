@@ -91,7 +91,7 @@ const uses = `((SELECT count(*) FROM product_image m WHERE m.image_id = i.id) + 
 	+ (SELECT count(*) FROM website_page p WHERE i.id = ANY (p.draft_image_ids)) + (SELECT count(*) FROM article_image a WHERE a.image_id = i.id)
 	+ (SELECT count(*) FROM website_item x WHERE x.image_id = i.id) + (SELECT count(*) FROM website_schedule s WHERE i.id = ANY (s.image_ids)))`
 
-const unused = `NOT EXISTS (SELECT 1 FROM product_image m WHERE m.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM description_image d WHERE d.image_id = i.id)
+const unused = `NOT i.from_customer AND NOT EXISTS (SELECT 1 FROM product_image m WHERE m.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM description_image d WHERE d.image_id = i.id)
 	AND NOT EXISTS (SELECT 1 FROM website_setting w WHERE w.logo_image_id = i.id) AND NOT EXISTS (SELECT 1 FROM website_banner b WHERE i.id IN (b.image_id, b.phone_image_id))
 	AND NOT EXISTS (SELECT 1 FROM website_block b WHERE b.image_id = i.id) AND NOT EXISTS (SELECT 1 FROM website_setting w WHERE i.id = ANY (w.draft_image_ids))
 	AND NOT EXISTS (SELECT 1 FROM website_page p WHERE i.id = ANY (p.draft_image_ids)) AND NOT EXISTS (SELECT 1 FROM article_image a WHERE a.image_id = i.id)
@@ -106,7 +106,7 @@ type Filter struct {
 }
 
 func (f Filter) where(search string) string {
-	where := ` FROM image i WHERE ` + rest.Found("i.name")
+	where := ` FROM image i WHERE NOT i.from_customer AND ` + rest.Found("i.name")
 	switch {
 	case f.FolderID != 0 && search != "":
 		where += ` AND i.folder_id IN (WITH RECURSIVE below AS (SELECT @folder::bigint AS id UNION SELECT f.id FROM image_folder f JOIN below ON f.parent_id = below.id) SELECT id FROM below)`
@@ -132,7 +132,7 @@ type Library struct {
 }
 
 func read(ctx context.Context, db rest.DB, id uuid.UUID) (Image, error) {
-	return rest.Row[Image](ctx, db, `SELECT `+columns+` FROM image i WHERE id = $1`, id)
+	return rest.Row[Image](ctx, db, `SELECT `+columns+` FROM image i WHERE id = $1 AND NOT from_customer`, id)
 }
 
 func detail(ctx context.Context, db rest.DB, id uuid.UUID) (out Detail, err error) {
@@ -177,8 +177,8 @@ func check(data []byte) (file, error) {
 }
 
 // store puts the file in its place, and then the row in the database: a file that nothing leads to does no harm. row
-// adds what else belongs to it.
-func (l *Library) store(ctx context.Context, f file, row func(tx pgx.Tx, id uuid.UUID) error) (uuid.UUID, error) {
+// adds what else belongs to it. staff is who uploaded it, or 0 for a customer.
+func (l *Library) store(ctx context.Context, f file, staff int64, row func(tx pgx.Tx, id uuid.UUID) error) (uuid.UUID, error) {
 	id := uuid.New()
 	data := f.data
 	to := l.files.places[l.files.store]
@@ -191,8 +191,8 @@ func (l *Library) store(ctx context.Context, f file, row func(tx pgx.Tx, id uuid
 	}
 	width, height := measure(f.data)
 	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO image (id, content_type, data, store, size, hash, width, height, staff_id) VALUES ($1, $2, $3, $4, $5, $6, nullif($7, 0), nullif($8, 0), $9)`,
-			id, f.kind, data, l.files.store, len(f.data), f.hash[:], width, height, auth.User(ctx).ID); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO image (id, content_type, data, store, size, hash, width, height, staff_id, from_customer) VALUES ($1, $2, $3, $4, $5, $6, nullif($7, 0), nullif($8, 0), nullif($9::bigint, 0), $9 = 0)`,
+			id, f.kind, data, l.files.store, len(f.data), f.hash[:], width, height, staff); err != nil {
 			return err
 		}
 		if err := row(tx, id); err != nil {
@@ -222,12 +222,12 @@ func (l *Library) add(ctx context.Context, data []byte, source, name string, fol
 	if len(from) > 0 {
 		hashes = append(hashes, from)
 	}
-	err = l.pool.QueryRow(ctx, `SELECT id FROM image WHERE hash = ANY ($1) OR source_hash = ANY ($1) ORDER BY created_at LIMIT 1`, hashes).Scan(&out.ID)
+	err = l.pool.QueryRow(ctx, `SELECT id FROM image WHERE (hash = ANY ($1) OR source_hash = ANY ($1)) AND NOT from_customer ORDER BY created_at LIMIT 1`, hashes).Scan(&out.ID)
 	switch {
 	case err == nil:
 		out.Existing = true
 	case errors.Is(err, pgx.ErrNoRows):
-		if out.ID, err = l.store(ctx, f, func(tx pgx.Tx, id uuid.UUID) error {
+		if out.ID, err = l.store(ctx, f, auth.User(ctx).ID, func(tx pgx.Tx, id uuid.UUID) error {
 			_, err := tx.Exec(ctx, `UPDATE image SET name = $2, folder_id = nullif($3::bigint, 0), source_hash = nullif($4::bytea, '') WHERE id = $1`, id, clean(name), folderID, from)
 			return err
 		}); err != nil {
@@ -252,7 +252,7 @@ func (l *Library) replace(ctx context.Context, old uuid.UUID, data []byte) (out 
 	if _, err := read(ctx, l.pool, old); err != nil {
 		return out, err
 	}
-	id, err := l.store(ctx, f, func(tx pgx.Tx, id uuid.UUID) error {
+	id, err := l.store(ctx, f, auth.User(ctx).ID, func(tx pgx.Tx, id uuid.UUID) error {
 		var store, name string
 		if err := tx.QueryRow(ctx, `SELECT store, name FROM image WHERE id = $1 FOR UPDATE`, old).Scan(&store, &name); err != nil {
 			return err
@@ -401,7 +401,7 @@ func Register(mux *http.ServeMux, api huma.API, files *Files, jobs *river.Client
 		if name == "" {
 			return nil, rest.Invalid("name", msg.CantBeEmpty())
 		}
-		if err := rest.Changed(l.pool.Exec(ctx, `UPDATE image SET name = $2 WHERE id = $1`, in.ImageID, name)); err != nil {
+		if err := rest.Changed(l.pool.Exec(ctx, `UPDATE image SET name = $2 WHERE id = $1 AND NOT from_customer`, in.ImageID, name)); err != nil {
 			return nil, err
 		}
 		return rest.Reply(read(ctx, l.pool, in.ImageID))
@@ -415,7 +415,7 @@ func Register(mux *http.ServeMux, api huma.API, files *Files, jobs *river.Client
 		Count int `json:"count" doc:"How many it was done to."`
 	}
 	rest.Handle(api, http.MethodPost, "/v1/images/move", "Move images to a folder", func(ctx context.Context, in *rest.Input[move]) (*rest.Output[counted], error) {
-		tag, err := l.pool.Exec(ctx, `UPDATE image SET folder_id = $2 WHERE id IN (SELECT id FROM image WHERE id = ANY ($1) ORDER BY id FOR UPDATE)`, in.Body.IDs, in.Body.FolderID)
+		tag, err := l.pool.Exec(ctx, `UPDATE image SET folder_id = $2 WHERE id IN (SELECT id FROM image WHERE id = ANY ($1) AND NOT from_customer ORDER BY id FOR UPDATE)`, in.Body.IDs, in.Body.FolderID)
 		return rest.Reply(counted{int(tag.RowsAffected())}, err)
 	}, edit)
 	type remove struct {

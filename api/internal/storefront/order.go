@@ -57,6 +57,8 @@ type Order struct {
 	ReturnUntil   *time.Time        `json:"returnUntil" db:"-" doc:"When the time to ask for what is in returnable is over."`
 	Returnable    []Returnable      `json:"returnable" nullable:"false" db:"-" doc:"What the customer can ask to return now."`
 	Returns       []Return          `json:"returns" nullable:"false" db:"-"`
+	Reviewable    []Reviewable      `json:"reviewable" nullable:"false" db:"-" doc:"What has arrived, for the customer to say something about."`
+	ReviewAs      string            `json:"reviewAs" db:"-" doc:"What to call them then, if they agree. Empty for someone who looked the order up."`
 }
 
 // OrderAddress is where the order goes, written the way people there do.
@@ -193,7 +195,7 @@ func (s *service) lookup(ctx context.Context, visitor string, in Lookup) (Order,
 	}
 	s.lookups.forget(mine)
 	order.Email, order.Transfer, order.PayOnline = "", nil, false
-	order.Address.Name, order.Address.Phone = "", ""
+	order.Address.Name, order.Address.Phone, order.ReviewAs = "", "", ""
 	order.Address.Lines = address.Address{Ward: order.ShipTo.Ward, City: order.ShipTo.City, State: order.ShipTo.State, Country: order.ShipTo.Country}.Lines()
 	return order, nil
 }
@@ -260,6 +262,9 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 		out.Address.Country = out.ShipTo.Country
 	}
 	if err := s.addReturns(ctx, &out); err != nil {
+		return out, err
+	}
+	if err := s.addReviews(ctx, &out); err != nil {
 		return out, err
 	}
 	names, err := s.names(ctx)
