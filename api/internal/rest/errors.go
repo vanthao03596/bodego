@@ -176,6 +176,7 @@ func translateOrder(err *store.OrderError) error {
 		Item      string `json:"item"`
 	}
 	_ = json.Unmarshal([]byte(err.Detail), &detail)
+	detail.Available = max(detail.Available, 0) // Orders can wait for more than a location has.
 	switch err.Code {
 	case "STOCK_BELOW_ZERO":
 		return Invalid("delta", msg.StockCantGoBelowZero(text.Count(detail.OnHand)))

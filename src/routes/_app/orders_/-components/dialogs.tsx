@@ -212,13 +212,14 @@ export function MoveDialog({
   const there = (id: number) =>
     destination?.lines.find(({ fulfillmentOrderLineId }) => fulfillmentOrderLineId === id)
   const readyOf = (id: number) => there(id)?.ready ?? 0
+  const mostOf = (id: number) => (canTransfer ? (there(id)?.movable ?? 0) : readyOf(id))
 
   const open = shipment.lines.filter(({ remaining }) => remaining > 0)
   const quantities = useQuantities(
     open.map(({ id, lineId, remaining }) => ({
       key: id,
       label: lineName(order, lineId),
-      max: destination ? (canTransfer ? (there(id)?.movable ?? 0) : readyOf(id)) : remaining,
+      max: destination ? mostOf(id) : remaining,
     })),
     'all',
   )
@@ -226,7 +227,8 @@ export function MoveDialog({
     (sum, { row, quantity }) => sum + Math.max(0, quantity - readyOf(row.key)),
     0,
   )
-  const short = open.some(({ id, remaining }) => readyOf(id) < remaining)
+  const stays = destination && open.some(({ id, remaining }) => mostOf(id) < remaining)
+  const places = { from: shipment.location, to: destination?.location ?? '' }
 
   return (
     <FormDialog
@@ -296,16 +298,21 @@ export function MoveDialog({
           )
         }
       />
-      {destination && (missing > 0 || (short && !canTransfer)) && (
-        <p role="status" className="text-sm text-warning">
-          {missing > 0
-            ? m.orders_transfer_brings_the_rest({
-                count: counted(missing),
-                from: shipment.location,
-                to: destination.location,
-              })
-            : m.orders_only_what_is_there({ location: destination.location })}
-        </p>
+      {(missing > 0 || stays) && (
+        <div role="status" className="space-y-2 text-sm text-warning">
+          {missing > 0 && (
+            <p>{m.orders_transfer_brings_the_rest({ count: counted(missing), ...places })}</p>
+          )}
+          {stays && (
+            <p>
+              {!canTransfer
+                ? m.orders_only_what_is_there({ location: places.to })
+                : shipment.coming.some(({ quantity }) => quantity > 0)
+                  ? m.orders_rest_is_on_its_way(places)
+                  : m.orders_both_lack_stock(places)}
+            </p>
+          )}
+        </div>
       )}
     </FormDialog>
   )

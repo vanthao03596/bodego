@@ -39,8 +39,8 @@ type orderDetail struct {
 		Movable        bool
 		Lines          []struct{ ID, Remaining int64 }
 		Coming         []struct {
-			TransferID, Quantity int64
-			From                 string
+			TransferID, Quantity, Missing int64
+			From                          string
 		}
 	}
 	Fulfillments []struct {

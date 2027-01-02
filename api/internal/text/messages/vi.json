@@ -307,6 +307,7 @@
   "choose_restock_location": "Chọn nơi nhập lại hàng.",
   "order_has_no_carrier": "Đơn này không giao qua đơn vị vận chuyển. Mở đơn để giao cho khách.",
   "order_ships_from_several_locations": "Đơn này giao từ nhiều địa điểm nên cần nhiều mã vận đơn. Mở đơn để giao từng kiện.",
+  "order_waits_for_stock": "Đơn này còn chờ hàng chuyển kho về. Mở đơn để giao.",
   "only_shipped_products_move": "Chỉ đổi được kho giao cho hàng gửi đến khách. Hàng khách đến lấy thì giữ nguyên nơi đã hẹn.",
   "quantity_no_longer_valid": "Một trong các số lượng không còn hợp lệ. Có thể người khác vừa sửa đơn này; hãy tải lại và kiểm tra.",
   "enter_amount_above_zero": "Nhập số tiền lớn hơn 0.",

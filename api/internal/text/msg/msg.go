@@ -955,6 +955,9 @@ func OrderShipsFromSeveralLocations() *text.Message {
 // OrderTotalTooLarge: Tổng tiền quá lớn. Kiểm tra lại số lượng và giá.
 func OrderTotalTooLarge() *text.Message { return text.New("order_total_too_large") }
 
+// OrderWaitsForStock: Đơn này còn chờ hàng chuyển kho về. Mở đơn để giao.
+func OrderWaitsForStock() *text.Message { return text.New("order_waits_for_stock") }
+
 // OrderWithNumber: Đơn hàng {number}
 func OrderWithNumber(number any) *text.Message {
 	return text.New("order_with_number", "number", number)

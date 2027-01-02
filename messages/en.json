@@ -1958,6 +1958,23 @@
       }
     }
   ],
+  "orders_stock_wont_come": [
+    {
+      "declarations": [
+        "input count",
+        "input from",
+        "input location",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{location} is {count} item short, because not everything came from {from}. Change the location or transfer more stock.",
+        "countPlural=other": "{location} is {count} items short, because not everything came from {from}. Change the location or transfer more stock."
+      }
+    }
+  ],
+  "orders_rest_is_on_its_way": "Some items have to stay for now, because stock for them is still on its way to {from}. To move everything, receive or cancel the transfer first.",
+  "orders_both_lack_stock": "Some items have to stay for now, because neither {from} nor {to} has enough of them.",
   "orders_tracking_number": "Tracking number",
   "orders_added_products": "Added the products.",
   "orders_at_this_customers_prices_today": "At this customer's prices today, without discounts. The total goes up, and what isn't paid yet is shown under Payment.",
@@ -3332,6 +3349,7 @@
   "transfers_cancel_this_transfer": "Cancel this transfer?",
   "transfers_what_hasnt_arrived_no_longer": "What hasn't arrived no longer counts as incoming. This can't be undone.",
   "transfers_what_hasnt_arrived_goes_back": "What hasn't arrived goes back into stock at {from}. This can't be undone.",
+  "transfers_order_may_wait_for_it": "What hasn't arrived goes back into stock at {from}. If order {number} still needs it, change where it ships from on the order's page. This can't be undone.",
   "transfers_cancelled_rest": "Cancelled the rest.",
   "transfers_cancelled_transfer": "Cancelled the transfer.",
 

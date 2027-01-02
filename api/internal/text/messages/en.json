@@ -316,6 +316,7 @@
   "choose_restock_location": "Choose where the goods go back into stock.",
   "order_has_no_carrier": "This order doesn't go with a carrier. Open it to hand it to the customer.",
   "order_ships_from_several_locations": "This order ships from several locations, so it needs several tracking numbers. Open it to ship each parcel.",
+  "order_waits_for_stock": "Stock for this order is still on its way between locations. Open it to ship.",
   "only_shipped_products_move": "Only products that are shipped to the customer can ship from another location. What they pick up stays where you told them.",
   "quantity_no_longer_valid": "One of the quantities is no longer valid. Someone else may have changed this order; reload the page and check.",
   "enter_amount_above_zero": "Enter an amount above 0.",

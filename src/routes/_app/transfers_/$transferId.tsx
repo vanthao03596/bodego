@@ -342,7 +342,9 @@ function CancelDialog({ transfer, onClose }: { transfer: Transfer; onClose: () =
       description={
         transfer.from === null
           ? m.transfers_what_hasnt_arrived_no_longer()
-          : m.transfers_what_hasnt_arrived_goes_back({ from: transfer.from })
+          : transfer.orderId
+            ? m.transfers_order_may_wait_for_it({ from: transfer.from, number: transfer.reference })
+            : m.transfers_what_hasnt_arrived_goes_back({ from: transfer.from })
       }
       cancelLabel={m.set_aside()}
       confirmLabel={

@@ -168,12 +168,15 @@ export const orderSchema = z.object({
           remaining: z.number().int(),
         }),
       ),
-      /** Stock transfers that bring products for this order, and haven't arrived. */
+      /** Stock transfers for this order that it waits for, or that didn't bring everything. */
       coming: z.array(
         z.object({
           transferId: z.number().int(),
           from: z.string(),
+          /** Units still to come. */
           quantity: z.number().int(),
+          /** Units that won't come, and that the location lacks. */
+          missing: z.number().int(),
         }),
       ),
     }),

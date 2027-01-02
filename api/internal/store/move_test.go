@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 	"uuid"
 )
 
@@ -165,5 +166,55 @@ func TestMoveItemsWithATransfer(t *testing.T) {
 	}
 	if n := get[int](t, s, `SELECT count(*) FROM stock_level WHERE (available, committed, incoming) <> (0, 0, 0)`); n != 0 {
 		t.Errorf("%d levels aren't empty", n)
+	}
+}
+
+// Stock of an order in two locations goes back on sale while a transfer of the same products starts. Neither may wait
+// for what the other has locked.
+func TestGivingStockBackDuringATransfer(t *testing.T) {
+	s, ctx := newStore(t), context.Background()
+	for name, giveBack := range map[string]string{
+		"cancelling the order":   `SELECT cancel_order($1)`,
+		"cancelling an exchange": `SELECT drop_exchange($1, (SELECT max(id) FROM order_return WHERE order_id = $1), NULL)`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Location 2 comes first, and it has the product that comes last.
+			s.exec(t, `UPDATE stock_level SET committed = 0, available = CASE WHEN (location_id, inventory_item_id) IN ((1, 1), (2, 2)) THEN 5 ELSE 0 END`)
+			cart := s.cart(t, "x@example.com", 1, nil, [2]int64{1, 1}, [2]int64{2, 1})
+			order, _, err := s.Checkout(ctx, cart, s.quote(t, cart).Quote.Total)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.exec(t, `WITH r AS (INSERT INTO order_return (order_id, name, idempotency_key) VALUES ($1, gen_random_uuid()::text, gen_random_uuid()) RETURNING id)
+				INSERT INTO exchange_line (return_id, inventory_item_id, location_id, title, quantity, unit_price)
+				SELECT r.id, x.item, x.location, 'New', 1, 1 FROM r, (VALUES (1, 1), (2, 2)) AS x(item, location)`, order)
+
+			transfer, err := s.DB.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer transfer.Rollback(ctx) //nolint:errcheck // It may be over already.
+			if _, err := transfer.Exec(ctx, `SELECT lock_stock(1, 1, 2)`); err != nil {
+				t.Fatal(err)
+			}
+			given := make(chan error, 1)
+			go func() { given <- s.do(ctx, giveBack, order) }()
+			for get[int](t, s, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) == 0 {
+				select {
+				case err := <-given:
+					t.Fatalf("it waited for nothing: %v", err)
+				case <-time.After(5 * time.Millisecond):
+				}
+			}
+			if _, err := transfer.Exec(ctx, `SELECT lock_stock(2, 1, 2)`); err != nil {
+				t.Errorf("the transfer: %v", err)
+			}
+			if err := transfer.Rollback(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-given; err != nil {
+				t.Error(err)
+			}
+		})
 	}
 }

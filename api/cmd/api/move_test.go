@@ -138,3 +138,54 @@ func TestOfferedMovesWork(t *testing.T) {
 		}
 	}
 }
+
+// The order says what it still waits for, and what won't come.
+func TestWhatAMovedOrderWaitsFor(t *testing.T) {
+	app := newTestApp(t)
+	b, p, main := openShopIn(t, app)
+	item := p.Variants[0].InventoryItemID
+	var shop ref
+	b.want(201, "POST", "/v1/locations", `{"name":"Shop","priority":2}`).decode(t, &shop)
+	o := placeOrder(t, b, p.Variants[0].ID, 3)
+	b.move(200, o, shop.ID, 3, true).decode(t, &o)
+	path, lot := fmt.Sprintf("/v1/orders/%d", o.ID), o.FulfillmentOrders[0]
+	transfer := lot.Coming[0].TransferID
+	waits := func(coming, missing int64) {
+		t.Helper()
+		b.want(200, "GET", path, "").decode(t, &o)
+		var got [2]int64
+		for _, c := range o.FulfillmentOrders[0].Coming {
+			got = [2]int64{c.Quantity, c.Missing}
+		}
+		if want := [2]int64{coming, missing}; got != want || len(o.FulfillmentOrders[0].Coming) != int(min(coming+missing, 1)) {
+			t.Errorf("waits for %+v, want %v", o.FulfillmentOrders[0].Coming, want)
+		}
+	}
+	batch := func(text string) {
+		t.Helper()
+		b.says(200, "POST", "/v1/orders/batch/shipments", fmt.Sprintf(`{"key":"%s","items":[{"orderId":%d}]}`, uuid.New(), o.ID), text)
+	}
+	waits(3, 0)
+	batch("Đơn này còn chờ hàng chuyển kho về.")
+	b.says(409, "POST", "/v1/transfers", fmt.Sprintf(`{"key":"%s","fromLocationId":%d,"toLocationId":%d,"items":[{"inventoryItemId":%d,"quantity":1}]}`, uuid.New(), shop.ID, main.ID, item), "Ở đó chỉ còn 0 Tee, M.")
+
+	b.want(200, "POST", path+"/removals", fmt.Sprintf(`{"key":"%s","items":[{"fulfillmentOrderLineId":%d,"quantity":1}],"restock":true,"reason":"customer"}`, uuid.New(), lot.Lines[0].ID))
+	waits(2, 0) // The third one is for the shelf.
+	line := get[int64](t, app, `SELECT id FROM stock_transfer_line WHERE transfer_id = $1`, transfer)
+	b.want(200, "POST", fmt.Sprintf("/v1/transfers/%d/receive", transfer),
+		fmt.Sprintf(`{"key":"%s","items":[{"lineId":%d,"quantity":1,"rejected":1}]}`, uuid.New(), line))
+	waits(1, 0) // The broken one isn't needed.
+	b.want(200, "POST", fmt.Sprintf("/v1/transfers/%d/cancel", transfer), "")
+	waits(0, 1)
+	// Another order waits for its own, and this one still lacks something until more is there.
+	other := placeOrder(t, b, p.Variants[0].ID, 2)
+	b.move(200, other, shop.ID, 2, true)
+	b.want(201, "POST", "/v1/transfers", fmt.Sprintf(`{"key":"%s","fromLocationId":%d,"toLocationId":%d,"items":[{"inventoryItemId":%d,"quantity":1}]}`, uuid.New(), main.ID, shop.ID, item))
+	waits(0, 1)
+	adjust := func(delta int) {
+		b.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/adjustments", item), fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":%d,"reason":"received"}`, uuid.New(), shop.ID, delta))
+	}
+	adjust(1) // Found one.
+	waits(0, 0)
+	batch(`"error":null`)
+}

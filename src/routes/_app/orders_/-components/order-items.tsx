@@ -134,11 +134,12 @@ export function OrderItems({
   )
 }
 
-/** What is on its way to where the products ship from: they can't leave there before it arrives. */
-export function ComingStock({ shipment: { coming } }: { shipment: Shipment }) {
-  return coming.map(({ transferId, from, quantity }) => (
+/** What is on its way to where the products ship from, and what won't come. They can't leave there without it. */
+export function ComingStock({ shipment: { location, coming } }: { shipment: Shipment }) {
+  return coming.map(({ transferId, from, quantity, missing }) => (
     <p key={transferId} className="pt-2 text-sm text-warning">
-      {m.orders_waits_for_stock({ count: counted(quantity), from })}{' '}
+      {quantity > 0 && m.orders_waits_for_stock({ count: counted(quantity), from })}{' '}
+      {missing > 0 && m.orders_stock_wont_come({ count: counted(missing), from, location })}{' '}
       <AreaLink
         needs="inventory.view"
         to="/transfers/$transferId"

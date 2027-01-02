@@ -1358,6 +1358,9 @@
   "orders_changed_location": "Đã đổi kho giao sang {location}.",
   "orders_changed_location_and_transferred": "Đã đổi kho giao sang {location} và tạo phiếu chuyển kho.",
   "orders_waits_for_stock": "{count} món còn đang chuyển từ {from}.",
+  "orders_stock_wont_come": "{location} còn thiếu {count} món, vì hàng từ {from} không về đủ. Hãy đổi kho giao hoặc chuyển thêm hàng.",
+  "orders_rest_is_on_its_way": "Có món chưa đổi hết được, vì hàng còn đang chuyển tới {from}. Muốn đổi hết, hãy nhận hàng hoặc hủy phiếu chuyển trước.",
+  "orders_both_lack_stock": "Có món chưa đổi hết được, vì cả {from} và {to} đều không đủ hàng.",
   "orders_tracking_number": "Mã vận đơn",
   "orders_added_products": "Đã thêm sản phẩm.",
   "orders_at_this_customers_prices_today": "Tính theo giá hôm nay của khách này, không áp dụng khuyến mãi. Tổng tiền sẽ tăng, phần chưa trả hiện trong mục Thanh toán.",
@@ -2282,6 +2285,7 @@
   "transfers_cancel_this_transfer": "Hủy phiếu chuyển này?",
   "transfers_what_hasnt_arrived_no_longer": "Hàng chưa đến sẽ không còn tính là sắp về. Không thể hoàn tác thao tác này.",
   "transfers_what_hasnt_arrived_goes_back": "Hàng chưa đến được trả về kho tại {from}. Không thể hoàn tác thao tác này.",
+  "transfers_order_may_wait_for_it": "Hàng chưa đến được trả về kho tại {from}. Nếu đơn {number} vẫn cần số hàng này, hãy đổi kho giao ở trang đơn. Không thể hoàn tác thao tác này.",
   "transfers_cancelled_rest": "Đã hủy phần còn lại.",
   "transfers_cancelled_transfer": "Đã hủy phiếu chuyển.",
 

@@ -48,7 +48,7 @@ describe('changing where products ship from', () => {
         {
           ...shop,
           lines: [...shop.lines, { id: 33, lineId: 11, remaining: 2 }],
-          coming: [{ transferId: 8, from: 'Warehouse', quantity: 1 }],
+          coming: [{ transferId: 8, from: 'Warehouse', quantity: 1, missing: 0 }],
         },
       ],
     })
@@ -121,6 +121,35 @@ describe('changing where products ship from', () => {
       items: [{ fulfillmentOrderLineId: 31, quantity: 1 }],
       transfer: false,
     })
+  })
+
+  it.each([
+    [0, 'Có món chưa đổi hết được, vì cả Warehouse và Shop đều không đủ hàng.'],
+    [1, /^Có món chưa đổi hết được, vì hàng còn đang chuyển tới Warehouse\./],
+  ])('says why products stay while %i are on their way', async (quantity, text) => {
+    const coming = [{ transferId: 8, from: 'Shop', quantity, missing: 1 }]
+    api.on['GET /v1/orders/1'] = () => ({
+      ...split,
+      fulfillmentOrders: [{ ...warehouse, coming }, shop],
+    })
+    const [, one] = destinations
+    api.on['GET /v1/orders/1/moves'] = () => ({
+      items: [{ ...one, lines: [{ fulfillmentOrderLineId: 31, ready: 1, movable: 1 }] }],
+    })
+    const { dialog } = await change()
+    await dialog.findByText(text)
+    expect(dialog.getByLabelText('Shirt, M')).toHaveProperty('value', '1')
+  })
+
+  it('says what a transfer will not bring any more', async () => {
+    const coming = [{ transferId: 8, from: 'Shop', quantity: 0, missing: 2 }]
+    api.on['GET /v1/orders/1'] = () => ({ ...order, fulfillmentOrders: [{ ...warehouse, coming }] })
+    await openApp('/orders/1')
+    const text = /^Warehouse còn thiếu 2 món, vì hàng từ Shop không về đủ\./
+    await screen.findByText(text)
+    expect(screen.queryByText(/còn đang chuyển/)).toBeNull()
+    await userEvent.click(await button('Giao hàng'))
+    within(await screen.findByRole('dialog')).getByText(text)
   })
 
   it("isn't offered where nothing can move", async () => {
