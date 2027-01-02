@@ -433,7 +433,7 @@ func TestPaidOrdersAreNotCancelled(t *testing.T) {
 	payments := payment.New(app.pool, &store.Store{DB: app.pool}, app.url, secrets, map[string]string{"apipay": bank.URL}, watchers...)
 	cleanup := func() {
 		t.Helper()
-		if err := order.NewCleanupWorker(app.pool, 48*time.Hour, payments.CatchUp).Work(t.Context(), &river.Job[order.CleanupArgs]{}); err != nil {
+		if err := order.NewCleanupWorker(&store.Store{DB: app.pool}, 48*time.Hour, payments.CatchUp).Work(t.Context(), &river.Job[order.CleanupArgs]{}); err != nil {
 			t.Fatal(err)
 		}
 	}

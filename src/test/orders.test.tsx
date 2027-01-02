@@ -121,6 +121,32 @@ describe('an order', () => {
     )
   })
 
+  it('says what the customer reads about a cancelled order, if they get an email', async () => {
+    const user = userEvent.setup()
+    const shown = { ...order, email: 'mai@example.com' }
+    api.on['GET /v1/orders/1'] = () => shown
+    api.on['POST /v1/orders/1/cancel'] = () => shown
+    await openApp('/orders/1')
+    await more(user, 'Hủy đơn')
+    await screen.findByText('Khách nhận email báo hủy đơn, có ghi lý do này.')
+    await choose(user, screen.getByLabelText('Lý do'), 'Nghi ngờ gian lận')
+    await screen.findByText('Khách nhận email báo hủy đơn, không ghi lý do này.')
+    await user.click(await button('Hủy đơn'))
+    await screen.findByText('Đã hủy đơn #1001.')
+    expect(api.sent('POST')[0]).toEqual({ reason: 'fraud', restock: true })
+  })
+
+  it('promises no email to a customer without an address', async () => {
+    const user = userEvent.setup()
+    await openApp('/orders/1')
+    await more(user, 'Hủy đơn')
+    await screen.findByLabelText('Lý do')
+    await waitFor(() =>
+      expect(api.requests.some(({ path }) => path === '/v1/orders/emails')).toBe(true),
+    )
+    expect(screen.queryByText(/^Khách nhận email/)).toBeNull()
+  })
+
   it('shows a viewer the order without the buttons', async () => {
     api.signedIn = staff(9, 'Vera', 'viewer')
     await openApp('/orders/1')

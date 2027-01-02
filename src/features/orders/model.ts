@@ -386,6 +386,8 @@ export const cancelReasons = [
   'other',
 ] as const
 export type CancelReason = (typeof cancelReasons)[number]
+/** The ones that the customer reads in the email about it: `writeCancelled` in the API. */
+export const toldReasons: readonly CancelReason[] = ['customer', 'inventory', 'declined']
 export const cancelReasonLabels: Record<CancelReason, string> = {
   customer: m.orders_changed_their_mind(),
   inventory: m.orders_out_of_stock(),
@@ -468,6 +470,8 @@ const emailTexts: Record<string, string> = {
   order_placed: m.orders_about_order(),
   order_sale_success: m.orders_about_order(),
   order_fulfillment_success: m.orders_about_parcel(),
+  order_cancelled: m.orders_about_cancelled_order(),
+  order_refund_success: m.orders_about_refund(),
   order_return_approved: m.orders_about_approved_return(),
   order_return_declined: m.orders_about_declined_return(),
 }
