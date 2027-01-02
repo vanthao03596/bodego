@@ -54,8 +54,8 @@ func (c *calc) prepare() error {
 		}
 	}
 	for _, d := range c.in.Discounts {
-		if d.Value < 0 || (d.ValueType != Percentage && d.ValueType != Fixed) || (d.ValueType == Percentage && d.Value > 10000) {
-			return fmt.Errorf("khuyến mãi %d có mức giảm %d (%s)", d.ID, d.Value, d.ValueType)
+		if d.Value < 0 || d.MaxDiscount < 0 || (d.ValueType != Percentage && d.ValueType != Fixed) || (d.ValueType == Percentage && d.Value > 10000) {
+			return fmt.Errorf("khuyến mãi %d có mức giảm %d (%s), tối đa %d", d.ID, d.Value, d.ValueType, d.MaxDiscount)
 		}
 	}
 	return nil

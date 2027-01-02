@@ -20,16 +20,17 @@ import (
 
 // Row is a discount in the list.
 type Row struct {
-	ID        int64      `json:"id"`
-	Title     string     `json:"title"`
-	Method    string     `json:"method" enum:"code,automatic"`
-	Kind      string     `json:"kind" enum:"amount_off_products,amount_off_order,buy_x_get_y,free_shipping"`
-	ValueType string     `json:"valueType" enum:"percentage,fixed"`
-	Value     int64      `json:"value"`
-	Status    string     `json:"status" enum:"scheduled,active,expired"`
-	UsedCount int64      `json:"usedCount"`
-	StartsAt  time.Time  `json:"startsAt"`
-	EndsAt    *time.Time `json:"endsAt"`
+	ID          int64      `json:"id"`
+	Title       string     `json:"title"`
+	Method      string     `json:"method" enum:"code,automatic"`
+	Kind        string     `json:"kind" enum:"amount_off_products,amount_off_order,buy_x_get_y,free_shipping"`
+	ValueType   string     `json:"valueType" enum:"percentage,fixed"`
+	Value       int64      `json:"value"`
+	MaxDiscount *int64     `json:"maxDiscount"`
+	Status      string     `json:"status" enum:"scheduled,active,expired"`
+	UsedCount   int64      `json:"usedCount"`
+	StartsAt    time.Time  `json:"startsAt"`
+	EndsAt      *time.Time `json:"endsAt"`
 }
 
 // Target is a product, variant or collection that a discount refers to.
@@ -48,6 +49,7 @@ type Discount struct {
 	ValueType        string     `json:"valueType" enum:"percentage,fixed"`
 	Value            int64      `json:"value" doc:"Basis points for a percentage (1000 = 10%), otherwise an amount."`
 	PerItem          bool       `json:"perItem"`
+	MaxDiscount      *int64     `json:"maxDiscount" doc:"The most that a percentage takes off one order. Null for no limit."`
 	MaxShippingPrice *int64     `json:"maxShippingPrice"`
 	MinSubtotal      *int64     `json:"minSubtotal"`
 	MinQuantity      *int64     `json:"minQuantity"`
@@ -79,6 +81,7 @@ type Fields struct {
 	ValueType        rest.Field[string]    `json:"valueType,omitzero" enum:"percentage,fixed"`
 	Value            rest.Field[int64]     `json:"value,omitzero" minimum:"0"`
 	PerItem          rest.Field[bool]      `json:"perItem,omitzero"`
+	MaxDiscount      rest.Field[int64]     `json:"maxDiscount,omitzero" minimum:"1" doc:"Only for a percentage, and not for free shipping."`
 	MaxShippingPrice rest.Field[int64]     `json:"maxShippingPrice,omitzero" minimum:"0"`
 	MinSubtotal      rest.Field[int64]     `json:"minSubtotal,omitzero" minimum:"0"`
 	MinQuantity      rest.Field[int64]     `json:"minQuantity,omitzero" minimum:"1"`
@@ -117,7 +120,7 @@ func read(ctx context.Context, db rest.DB, id int64) (Discount, error) {
 			WHERE t.discount_id = d.id AND t.role = '` + role + `')`
 	}
 	return rest.Row[Discount](ctx, db, `
-		SELECT d.id, d.title, d.method, d.kind, d.value_type, d.value, d.per_item, d.max_shipping_price, d.min_subtotal, d.min_quantity,
+		SELECT d.id, d.title, d.method, d.kind, d.value_type, d.value, d.per_item, d.max_discount, d.max_shipping_price, d.min_subtotal, d.min_quantity,
 		       d.buys_quantity, d.gets_quantity, d.uses_per_order, d.buys_all, d.gets_all, d.usage_limit, d.once_per_customer,
 		       d.combines_product, d.combines_order, d.combines_shipping, d.starts_at, d.ends_at,
 		       `+status+` AS status, `+used+` AS used_count,
@@ -145,6 +148,7 @@ func columns(in Fields) *rest.Columns {
 	c.Add("value_type", in.ValueType)
 	c.Add("value", in.Value)
 	c.Add("per_item", in.PerItem)
+	c.Add("max_discount", in.MaxDiscount)
 	c.Add("max_shipping_price", in.MaxShippingPrice)
 	c.Add("min_subtotal", in.MinSubtotal)
 	c.Add("min_quantity", in.MinQuantity)
@@ -252,7 +256,7 @@ func Register(api huma.API, pool *pgxpool.Pool) {
 	}
 	activity.List(api, pool, "/v1/discounts", "List discounts", func(ctx context.Context, in *listInput) (*rest.Output[rest.Page[Row]], error) {
 		return rest.Reply(rest.Find[Row](ctx, pool, in.ListQuery, rest.List{
-			SQL: `SELECT d.id, d.title, d.method, d.kind, d.value_type, d.value, d.starts_at, d.ends_at, ` + status + ` AS status, ` + used + ` AS used_count
+			SQL: `SELECT d.id, d.title, d.method, d.kind, d.value_type, d.value, d.max_discount, d.starts_at, d.ends_at, ` + status + ` AS status, ` + used + ` AS used_count
 				FROM discount d
 				WHERE (` + rest.Found(`d.title`) + ` OR EXISTS (SELECT 1 FROM discount_code k WHERE k.discount_id = d.id AND ` + rest.Found(`k.code`) + `))
 				AND (@method = '' OR d.method = @method) AND (cardinality(@status::text[]) = 0 OR ` + status + ` = ANY (@status))`,

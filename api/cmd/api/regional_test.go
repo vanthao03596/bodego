@@ -56,7 +56,7 @@ func TestCountry(t *testing.T) {
 		INSERT INTO shipping_rate SELECT id, v, 20000 FROM shipping_method, unnest(ARRAY[0, 5000, 500000]) v WHERE name = 'By amount'`)
 	b.want(201, "POST", "/v1/price-lists", `{"name":"All","adjustmentBps":0,"assignments":[],"prices":[]}`)
 	b.want(201, "POST", "/v1/discounts", `{"title":"Less","method":"code","codes":["LESS"],"kind":"amount_off_order","valueType":"fixed","value":10000,"startsAt":"2026-01-01T00:00:00Z","minSubtotal":50000}`)
-	b.want(201, "POST", "/v1/discounts", `{"title":"Tenth","method":"code","codes":["TENTH"],"kind":"amount_off_order","valueType":"percentage","value":1000,"startsAt":"2026-01-01T00:00:00Z"}`)
+	b.want(201, "POST", "/v1/discounts", `{"title":"Tenth","method":"code","codes":["TENTH"],"kind":"amount_off_order","valueType":"percentage","value":1000,"maxDiscount":30000,"startsAt":"2026-01-01T00:00:00Z"}`)
 
 	var countries []struct{ Code, Currency, Timezone, DateFormat, TimeFormat string }
 	b.want(200, "GET", "/v1/countries", "").decode(t, &countries)
@@ -90,6 +90,7 @@ func TestCountry(t *testing.T) {
 		"10000.00":  `SELECT value FROM discount WHERE title = 'Less'`,
 		"50000.00":  `SELECT min_subtotal FROM discount WHERE title = 'Less'`,
 		"10.00":     `SELECT value FROM discount WHERE title = 'Tenth'`,
+		"30000.00":  `SELECT max_discount FROM discount WHERE title = 'Tenth'`,
 		"900000.00": `SELECT free_from FROM shipping_method WHERE name = 'By amount'`,
 		"505000.00": `SELECT sum(from_value) FROM shipping_rate`,
 	} {

@@ -62,6 +62,7 @@ export const discountRowSchema = z.object({
   kind: z.enum(discountKinds),
   valueType: z.enum(valueTypes),
   value: z.number().int(),
+  maxDiscount: z.number().int().nullable(),
   status: z.enum(discountStatuses),
   usedCount: z.number().int(),
   startsAt: z.string(),
@@ -69,12 +70,17 @@ export const discountRowSchema = z.object({
 })
 export type DiscountRow = z.infer<typeof discountRowSchema>
 
-/** "Giảm 10% cho đơn hàng". */
-export function describeDiscount({
-  kind,
-  valueType,
-  value,
-}: Pick<DiscountRow, 'kind' | 'valueType' | 'value'>) {
+type Described = Pick<DiscountRow, 'kind' | 'valueType' | 'value' | 'maxDiscount'>
+
+/** "Giảm 20% cho đơn hàng, tối đa 100.000 ₫". */
+export function describeDiscount(discount: Described) {
+  const text = describeValue(discount)
+  return discount.maxDiscount === null
+    ? text
+    : m.discounts_up_to({ discount: text, amount: formatMoney(discount.maxDiscount) })
+}
+
+function describeValue({ kind, valueType, value }: Described) {
   if (kind === 'free_shipping') return m.discounts_free_shipping()
   const amount = valueType === 'percentage' ? `${percentText(value)}%` : formatMoney(value)
   if (kind === 'buy_x_get_y') {
@@ -103,6 +109,8 @@ export const discountSchema = z.object({
   /** Hundredths of a percent, or an amount. */
   value: z.number().int(),
   perItem: z.boolean(),
+  /** The most that a percentage takes off one order. */
+  maxDiscount: z.number().int().nullable(),
   maxShippingPrice: z.number().int().nullable(),
   minSubtotal: z.number().int().nullable(),
   minQuantity: z.number().int().nullable(),
@@ -131,6 +139,10 @@ export type Discount = z.infer<typeof discountSchema>
 const endOf = (text: string) =>
   new Date(fromLocalInput(text).getTime() + (text.endsWith('T23:59') ? 59_999 : 0))
 
+/** Whether the discount can have a most that it takes off. An amount is the most already. */
+export const canCap = ({ kind, valueType }: Pick<Discount, 'kind' | 'valueType'>) =>
+  valueType === 'percentage' && kind !== 'free_shipping'
+
 export const discountFormSchema = z
   .object({
     title: z.string().trim().min(1, m.enter_name()).max(200),
@@ -139,6 +151,7 @@ export const discountFormSchema = z
     valueType: z.enum(valueTypes),
     value: z.string(),
     perItem: z.boolean(),
+    maxDiscount: z.string(),
     maxShippingPrice: optionalMoney,
     minSubtotal: optionalMoney,
     minQuantity: optionalWhole(),
@@ -180,6 +193,11 @@ export const discountFormSchema = z
         if (!(value > 0)) issue('value', amountProblem())
       }
     }
+    let maxDiscount: number | null = null
+    if (canCap(form) && form.maxDiscount.trim() !== '') {
+      maxDiscount = parseMoney(form.maxDiscount)
+      if (!(maxDiscount > 0)) issue('maxDiscount', amountProblem())
+    }
     const codes =
       form.method === 'code'
         ? form.codes
@@ -210,6 +228,7 @@ export const discountFormSchema = z
       valueType,
       codes,
       perItem: kind === 'amount_off_products' && valueType === 'fixed' && form.perItem,
+      maxDiscount,
       maxShippingPrice: kind === 'free_shipping' ? form.maxShippingPrice : null,
       minSubtotal: isBuy ? null : form.minSubtotal,
       minQuantity: isBuy ? null : form.minQuantity,
@@ -234,6 +253,7 @@ export const blankDiscount = (): DiscountForm => ({
   valueType: 'percentage',
   value: '',
   perItem: false,
+  maxDiscount: '',
   maxShippingPrice: '',
   minSubtotal: '',
   minQuantity: '',
@@ -263,6 +283,7 @@ export const toDiscountForm = (discount: Discount): DiscountForm => ({
   value:
     discount.valueType === 'percentage' ? percentText(discount.value) : moneyText(discount.value),
   perItem: discount.perItem,
+  maxDiscount: moneyText(discount.maxDiscount),
   maxShippingPrice: moneyText(discount.maxShippingPrice),
   minSubtotal: moneyText(discount.minSubtotal),
   minQuantity: wholeText(discount.minQuantity),

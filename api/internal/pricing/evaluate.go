@@ -149,7 +149,15 @@ func (c *calc) amountOff(d *Discount, ok func(int) bool) []int64 {
 			off[l] = min(d.Value, line.UnitPrice) * line.Quantity
 		}
 	}
-	return off
+	return d.capped(off)
+}
+
+// capped giữ tổng tiền giảm trong mức tối đa của chương trình; khi vượt thì mỗi dòng bớt đi theo cùng tỷ lệ.
+func (d *Discount) capped(off []int64) []int64 {
+	if d.MaxDiscount == 0 || sum(off) <= d.MaxDiscount {
+		return off
+	}
+	return spread(d.MaxDiscount, off)
 }
 
 type bxgyResult struct {
@@ -224,6 +232,7 @@ func (c *calc) bxgy(d *Discount, taken []bool) bxgyResult {
 			break
 		}
 	}
+	r.off = d.capped(r.off)
 	if sum(r.off) > 0 {
 		r.why = ""
 	} else {
@@ -260,6 +269,9 @@ func (c *calc) applyOrder(set uint64, e *evaluation, left []int64) {
 			amount := d.Value
 			if vt == Percentage {
 				amount = percent(sum(base), d.Value)
+				if d.MaxDiscount > 0 {
+					amount = min(amount, d.MaxDiscount)
+				}
 			}
 			e.alloc[i] = spread(amount, left)
 			for l, off := range e.alloc[i] {

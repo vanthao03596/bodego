@@ -17,6 +17,7 @@ import { GroupsField } from '../../../../features/customers/groups-field'
 import { createCollection } from '../../../../features/collections/collection-dialog'
 import { targetSearch } from '../../../../features/discounts/api'
 import {
+  canCap,
   discountFormSchema,
   discountKindLabels,
   discountKinds,
@@ -111,6 +112,15 @@ export function DiscountForm({
                     kind={valueType === 'percentage' ? 'percent' : 'money'}
                   />
                 </>
+              )}
+              {canCap({ kind, valueType }) && (
+                <FormNumberField
+                  label={m.maximum_discount()}
+                  hint={m.discounts_maximum_is_per_order()}
+                  control={control}
+                  name="maxDiscount"
+                  kind="money"
+                />
               )}
             </div>
             {method === 'code' && (

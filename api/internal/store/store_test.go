@@ -279,14 +279,18 @@ func TestRandomCartsAreAcceptedByPlaceOrder(t *testing.T) {
 		if coin() {
 			vt, v = "fixed", int64(1+r.IntN(90000))
 		}
+		var most *int64
+		if vt == "percentage" && k[1] != "shipping" && coin() {
+			most = new(int64(1 + r.IntN(60000)))
+		}
 		method := "code"
 		if i >= 18 {
 			method = "automatic"
 		}
 		id := get[int64](t, s, `INSERT INTO discount (title, method, kind, class, value_type, value, per_item, min_subtotal, buys_quantity, gets_quantity, uses_per_order, buys_all, gets_all,
-				combines_product, combines_order, combines_shipping, starts_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, 1, $9, true, $10, $11, $12, $13, now() - interval '1 day') RETURNING id`,
-			fmt.Sprint("R", i), method, k[0], k[1], vt, v, coin(), r.IntN(3)*150000, 1+r.IntN(3), coin(), r.IntN(3) > 0, r.IntN(3) > 0, r.IntN(3) > 0)
+				combines_product, combines_order, combines_shipping, max_discount, starts_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, 1, $9, true, $10, $11, $12, $13, $14, now() - interval '1 day') RETURNING id`,
+			fmt.Sprint("R", i), method, k[0], k[1], vt, v, coin(), r.IntN(3)*150000, 1+r.IntN(3), coin(), r.IntN(3) > 0, r.IntN(3) > 0, r.IntN(3) > 0, most)
 		s.exec(t, `INSERT INTO discount_target (discount_id, role, variant_id) SELECT id, 'gets', $2 FROM discount WHERE id = $1 AND NOT gets_all`, id, 1+r.IntN(3))
 		if method == "code" {
 			codes = append(codes, fmt.Sprint("R", i))
