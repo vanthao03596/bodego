@@ -269,6 +269,16 @@ func (s *Service) book(ctx context.Context, id int64, in Booking) error {
 	}
 	if in.FulfillmentID != 0 {
 		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `SELECT lock_order($1)`, id); err != nil {
+				return err
+			}
+			var gone bool // Staff can have cancelled the parcel while the carrier was thinking.
+			if err := tx.QueryRow(ctx, `SELECT delivery_status = 'cancelled' FROM fulfillment WHERE id = $1`, in.FulfillmentID).Scan(&gone); err != nil {
+				return err
+			}
+			if gone {
+				return &store.OrderError{Code: "PARCEL_CANCELLED"}
+			}
 			if err := also(ctx, tx, in.FulfillmentID); err != nil {
 				return err
 			}
@@ -399,6 +409,28 @@ func (s *Service) cancelled(ctx context.Context, w waybill, actor int64) error {
 	})
 }
 
+// cancelParcel puts the products of a parcel that is still in the shop back to what is left to ship. Its waybill is cancelled
+// first: a courier who has the parcel already refuses that, and then it stays as it is.
+func (s *Service) cancelParcel(ctx context.Context, id, parcel int64) error {
+	if err := s.pool.QueryRow(ctx, `SELECT 1 FROM fulfillment WHERE id = $1 AND order_id = $2`, parcel, id).Scan(new(int)); err != nil {
+		return err
+	}
+	actor := auth.User(ctx).ID
+	err := s.shop.CancelFulfillment(ctx, parcel, actor)
+	var no *store.OrderError
+	if !errors.As(err, &no) || no.Code != "PARCEL_HAS_WAYBILL" {
+		return err
+	}
+	var code string
+	if err := s.pool.QueryRow(ctx, `SELECT code FROM waybill WHERE fulfillment_id = $1 AND cancelled_at IS NULL`, parcel).Scan(&code); err != nil {
+		return err
+	}
+	if err := s.cancel(ctx, id, code); err != nil {
+		return err
+	}
+	return s.shop.CancelFulfillment(ctx, parcel, actor)
+}
+
 func (s *Service) registerWaybills(api huma.API) {
 	ship := auth.Needs(auth.OrdersShip)
 	rest.Handle(api, http.MethodGet, "/v1/orders/{id}/carriers", "Get how the connected carriers can deliver an order", func(ctx context.Context, in *rest.ID) (*rest.Output[Options], error) {
@@ -418,6 +450,15 @@ func (s *Service) registerWaybills(api huma.API) {
 		Code string `path:"code" maxLength:"100"`
 	}) (*rest.Output[order.Order], error) {
 		if err := s.cancel(ctx, in.ID, in.Code); err != nil {
+			return nil, err
+		}
+		return rest.Reply(order.Read(ctx, s.pool, in.ID))
+	}, ship)
+	rest.Handle(api, http.MethodPost, "/v1/orders/{id}/fulfillments/{fulfillmentId}/cancel", "Cancel a shipment that is still in the shop, and its waybill", func(ctx context.Context, in *struct {
+		ID            int64 `path:"id" minimum:"1"`
+		FulfillmentID int64 `path:"fulfillmentId" minimum:"1"`
+	}) (*rest.Output[order.Order], error) {
+		if err := s.cancelParcel(ctx, in.ID, in.FulfillmentID); err != nil {
 			return nil, err
 		}
 		return rest.Reply(order.Read(ctx, s.pool, in.ID))

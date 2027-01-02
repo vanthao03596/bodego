@@ -263,7 +263,7 @@ func (w *Worker) writeShipped(ctx context.Context, n news) (*letter, error) {
 		Due                         int64 // What they still have to pay for this parcel.
 	}](ctx, w.pool, `
 		SELECT coalesce(f.carrier, '') AS carrier, coalesce(f.tracking_number, '') AS tracking_number, f.delivery_status = 'in_transit' AS moving, m.more, coalesce((SELECT due FROM order_parcels(f.order_id) WHERE fulfillment_id = f.id), 0) AS due,
-		       m.more OR EXISTS (SELECT 1 FROM fulfillment WHERE order_id = f.order_id AND id <> f.id) AS part,
+		       m.more OR EXISTS (SELECT 1 FROM fulfillment WHERE order_id = f.order_id AND id <> f.id AND delivery_status <> 'cancelled') AS part,
 		       NOT EXISTS (SELECT 1 FROM fulfillment_line x JOIN fulfillment_order_line o ON o.id = x.fulfillment_order_line_id
 		                   WHERE x.fulfillment_id = f.id AND NOT EXISTS (SELECT 1 FROM exchange_line WHERE order_line_id = o.order_line_id)) AS swapped
 		FROM fulfillment f CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM fulfillment_order o JOIN fulfillment_order_line x ON x.fulfillment_order_id = o.id
@@ -272,7 +272,7 @@ func (w *Worker) writeShipped(ctx context.Context, n news) (*letter, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !p.Moving { // They have it already, for example because they came to collect it.
+	if !p.Moving { // They have it already, for example because they came to collect it. Or staff cancelled it.
 		return nil, nil
 	}
 	if err := w.translate(ctx, n, nil, products); err != nil {

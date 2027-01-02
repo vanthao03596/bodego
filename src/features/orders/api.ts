@@ -199,6 +199,9 @@ export const orderActions = {
     >(id, 'refunds'),
   deliver: (id: number, fulfillmentId: number) =>
     action<{ status: DeliveryStatus }>(id, `fulfillments/${fulfillmentId}/delivery`),
+  /** Its waybill goes too, if the carrier still can. */
+  cancelShipment: (id: number, fulfillmentId: number) =>
+    action<void>(id, `fulfillments/${fulfillmentId}/cancel`),
   archive: (id: number) => action<{ archived: boolean }>(id, 'archive'),
 }
 

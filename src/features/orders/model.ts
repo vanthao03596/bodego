@@ -227,6 +227,8 @@ export const orderSchema = z.object({
         .nullable(),
       /** The first moment too late for a return. Null without such a promise, or before it arrives. */
       returnUntil: z.string().nullable(),
+      /** It can go back to what has to ship, if it is still in the shop. */
+      cancellable: z.boolean(),
       lines: z.array(
         z.object({
           fulfillmentOrderLineId: z.number().int(),
@@ -520,6 +522,7 @@ const eventTexts: Record<string, string> = {
   order_sale_success: m.orders_payment_received(),
   order_sale_failure: m.orders_payment_failed(),
   order_fulfillment_success: m.orders_shipped(),
+  order_fulfillment_cancelled: m.shipment_cancelled(),
   order_delivery_in_transit: m.orders_on_its_way_again(),
   order_delivery_delivered: m.orders_delivered_to_customer(),
   order_delivery_refused: m.refused_by_customer(),

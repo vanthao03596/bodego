@@ -19,16 +19,19 @@ import { useCompanies, waybillActions } from '../../../../features/carriers/api'
 import { sizeName } from '../../../../features/carriers/model'
 import { errorMessage } from '../../../../lib/utils'
 import { m } from '../../../../lib/text'
+import { useEmailed } from './dialogs'
 
 /** Says what became of a parcel after it was handed to the carrier. */
 export function ParcelActions({
   order,
   parcel,
   onEdit,
+  onCancel,
 }: {
   order: Order
   parcel: Order['fulfillments'][number]
   onEdit: () => void
+  onCancel: () => void
 }) {
   const [refusing, setRefusing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
@@ -95,6 +98,11 @@ export function ParcelActions({
           ) : (
             <MenuItem value="tracking" onSelect={onEdit}>
               {m.orders_edit_tracking()}
+            </MenuItem>
+          )}
+          {parcel.cancellable && (
+            <MenuItem value="cancel" destructive onSelect={onCancel}>
+              {m.orders_cancel_shipment()}
             </MenuItem>
           )}
         </MenuContent>
@@ -181,6 +189,53 @@ function CancelWaybill({
       error={cancel.error ? errorMessage(cancel.error) : undefined}
       onConfirm={() =>
         cancel.mutate(undefined, closeWith(onClose, m.carrier_cancelled_waybill({ code })))
+      }
+      onCancel={onClose}
+    />
+  )
+}
+
+/** Has what's in a parcel wait to ship again. */
+export function CancelShipmentDialog({
+  order,
+  parcel,
+  onClose,
+}: {
+  order: Order
+  parcel: Order['fulfillments'][number]
+  onClose: () => void
+}) {
+  const { name, trackingNumber, waybill } = parcel
+  const companyOf = useCompanies()
+  // What customers collect at the shop has no email of its own.
+  const emailed = useEmailed(order) && parcel.deliveryStatus === 'in_transit'
+  const cancel = useMutation(orderActions.cancelShipment(order.id, parcel.id))
+  return (
+    <ConfirmDialog
+      title={m.orders_cancel_shipment_question({ name })}
+      description={
+        <div className="space-y-2">
+          <p>{m.orders_what_cancelling_shipment_does()}</p>
+          {waybill ? (
+            <p>
+              {m.carrier_waybill_goes_too({
+                code: waybill.code,
+                carrier: companyOf(waybill.carrier).name,
+              })}
+            </p>
+          ) : (
+            trackingNumber && <p>{m.orders_tell_the_carrier_too({ code: trackingNumber })}</p>
+          )}
+          {emailed && <p>{m.orders_cancelled_shipment_has_no_email()}</p>}
+        </div>
+      }
+      confirmLabel={m.orders_cancel_shipment()}
+      // "Cancel" could be either of the two.
+      cancelLabel={m.close()}
+      pending={cancel.isPending}
+      error={cancel.error ? errorMessage(cancel.error) : undefined}
+      onConfirm={() =>
+        cancel.mutate(undefined, closeWith(onClose, m.orders_cancelled_shipment({ name })))
       }
       onCancel={onClose}
     />

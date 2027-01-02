@@ -39,11 +39,13 @@ export function OrderItems({
   order,
   onMove,
   onEditParcel,
+  onCancelParcel,
 }: {
   order: Order
-  /** Both are left out for people who can't. */
+  /** They are left out for people who can't. */
   onMove?: (shipment: Shipment) => void
   onEditParcel?: (id: number) => void
+  onCancelParcel?: (parcel: Order['fulfillments'][number]) => void
 }) {
   const placed = new Map<number, number>()
   const partOf = ({ lineId, quantity, returned }: Omit<Part, 'discount'>): Part => {
@@ -104,11 +106,13 @@ export function OrderItems({
             detail={<ParcelDetail parcel={parcel} />}
             badge={<DeliveryBadge status={parcel.deliveryStatus} />}
             action={
-              onEditParcel && (
+              onEditParcel &&
+              onCancelParcel && (
                 <ParcelActions
                   order={order}
                   parcel={parcel}
                   onEdit={() => onEditParcel(parcel.id)}
+                  onCancel={() => onCancelParcel(parcel)}
                 />
               )
             }

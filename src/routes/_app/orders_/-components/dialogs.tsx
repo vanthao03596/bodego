@@ -506,7 +506,7 @@ export function DeclineDialog({
 }
 
 /** Whether the customer gets an email about what is done here. */
-function useEmailed(order: Order) {
+export function useEmailed(order: Order) {
   const { data: on } = useQuery(emailsQuery)
   return Boolean(on && order.email)
 }

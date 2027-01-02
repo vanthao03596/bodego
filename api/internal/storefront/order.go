@@ -234,12 +234,12 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 		     'status', f.delivery_status, 'sentAt', f.created_at, 'changedAt', f.delivery_changed_at, 'due', coalesce(p.due, 0),
 		     'items', (SELECT json_agg(json_build_object('line', `+lineIndex+`, 'quantity', y.quantity) ORDER BY w.order_line_id)
 		       FROM fulfillment_line y JOIN fulfillment_order_line w ON w.id = y.fulfillment_order_line_id WHERE y.fulfillment_id = f.id)) ORDER BY f.id), '[]')
-		   FROM fulfillment f LEFT JOIN order_parcels(o.id) p ON p.fulfillment_id = f.id WHERE f.order_id = o.id) AS sent,
+		   FROM fulfillment f LEFT JOIN order_parcels(o.id) p ON p.fulfillment_id = f.id WHERE f.order_id = o.id AND f.delivery_status <> 'cancelled') AS sent,
 		  (SELECT json_build_object('items', json_agg(json_build_object('line', `+lineIndex+`, 'quantity', w.quantity) ORDER BY w.order_line_id),
 		     'due', (SELECT coalesce(sum(due), 0) FROM order_parcels(o.id) WHERE fulfillment_id IS NULL))
 		   FROM (SELECT w.order_line_id, sum(w.remaining_quantity) AS quantity FROM fulfillment_order f JOIN fulfillment_order_line w ON w.fulfillment_order_id = f.id
 		     WHERE f.order_id = o.id AND f.delivery_method <> 'none' AND w.remaining_quantity > 0 GROUP BY 1) w
-		   WHERE EXISTS (SELECT 1 FROM fulfillment WHERE order_id = o.id) HAVING count(*) > 0) AS to_send,
+		   WHERE EXISTS (SELECT 1 FROM fulfillment WHERE order_id = o.id AND delivery_status <> 'cancelled') HAVING count(*) > 0) AS to_send,
 		  o.fulfillment_status = 'fulfilled' OR (o.fulfillment_status = 'partially_fulfilled' AND NOT EXISTS (
 		    SELECT 1 FROM fulfillment_order f JOIN fulfillment_order_line w ON w.fulfillment_order_id = f.id
 		    WHERE f.order_id = o.id AND w.remaining_quantity > 0 AND NOT EXISTS (SELECT 1 FROM exchange_line WHERE order_line_id = w.order_line_id))) AS shipped, coalesce(x.title, '') AS shipping_name, m.min_days, m.max_days,

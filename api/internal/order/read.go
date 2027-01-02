@@ -106,7 +106,7 @@ type ShippedLine struct {
 	Returned               int64 `json:"returned" doc:"Units of this parcel that the shop has back."`
 }
 
-// Fulfillment is a parcel that has shipped.
+// Fulfillment is a parcel that has shipped. Cancelled ones are left out: they are in the events.
 type Fulfillment struct {
 	ID             int64         `json:"id"`
 	Name           string        `json:"name"`
@@ -116,6 +116,7 @@ type Fulfillment struct {
 	DeliveryStatus string        `json:"deliveryStatus" doc:"in_transit, delivered or refused"`
 	Parcel         *int64        `json:"parcel" doc:"Which parcel of the order it is, counted from 1 over those that still wait too. Null when it needed no shipping and went with the others."`
 	Due            int64         `json:"due" doc:"What the customer still pays for it. With a waybill, what its courier collects."`
+	Cancellable    bool          `json:"cancellable" doc:"Its products can go back to what is left to ship, unless it has left the shop already. What customers pick up counts as delivered, and can too."`
 	Waybill        *Waybill      `json:"waybill" doc:"What its carrier says about it, when the shop is connected there."`
 	ReturnUntil    *time.Time    `json:"returnUntil" doc:"When the customer's time to return it is over. Null when the shop promises nothing, or they don't have it."`
 	Lines          []ShippedLine `json:"lines" nullable:"false"`
@@ -265,7 +266,7 @@ const Gateway = `(SELECT gateway FROM payment_transaction t WHERE t.order_id = o
 
 // DeliveryStatus is how the parcels of the order "o" are doing: see Row.
 const DeliveryStatus = `(SELECT CASE WHEN bool_or(f.delivery_status = 'in_transit') THEN 'in_transit' WHEN bool_or(f.delivery_status = 'refused') THEN 'refused'
-	WHEN count(*) > 0 THEN 'delivered' END FROM fulfillment f WHERE f.order_id = o.id)`
+	WHEN count(*) > 0 THEN 'delivered' END FROM fulfillment f WHERE f.order_id = o.id AND f.delivery_status <> 'cancelled')`
 
 // Read returns an order as its page shows it.
 func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
@@ -354,6 +355,7 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	}
 	if o.Fulfillments, err = rest.Rows[Fulfillment](ctx, db, `
 		SELECT f.id, f.name, f.carrier, f.tracking_number, f.created_at, f.delivery_status, p.number AS parcel, coalesce(p.due, 0) AS due,
+		       fulfillment_stays(f.id) IS NULL AS cancellable,
 		       CASE WHEN f.delivery_status = 'delivered' THEN return_until(coalesce(f.delivery_changed_at, f.created_at)) END AS return_until,
 		       (SELECT json_agg(json_build_object('fulfillmentOrderLineId', x.fulfillment_order_line_id, 'lineId', r.order_line_id,
 		          'quantity', x.quantity, 'returnable', r.returnable,
@@ -364,7 +366,8 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		       (SELECT json_build_object('carrier', w.carrier, 'code', w.code, 'status', w.status, 'test', w.test, 'cod', w.cod, 'fee', w.fee, 'expectedAt', w.expected_at,
 		          'addressChanged', coalesce(w.ship_to <> `+ShipTo+`, false))
 		        FROM waybill w WHERE w.fulfillment_id = f.id AND w.cancelled_at IS NULL) AS waybill
-		FROM fulfillment f JOIN orders o ON o.id = f.order_id LEFT JOIN order_parcels($1) p ON p.fulfillment_id = f.id WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
+		FROM fulfillment f JOIN orders o ON o.id = f.order_id LEFT JOIN order_parcels($1) p ON p.fulfillment_id = f.id
+		WHERE f.order_id = $1 AND f.delivery_status <> 'cancelled' ORDER BY f.id`, id); err != nil {
 		return o, err
 	}
 	if o.Returns, err = rest.Rows[Return](ctx, db, `

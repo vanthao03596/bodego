@@ -38,6 +38,7 @@ import {
   TrackingDialog,
 } from './-components/dialogs'
 import { ReturnCard } from './-components/return-card'
+import { CancelShipmentDialog } from './-components/parcel-actions'
 import { ExchangeDialog, ReceiveDialog, ReturnDialog } from './-components/return-dialogs'
 import {
   cancelReasonName,
@@ -102,8 +103,9 @@ export const Route = createFileRoute('/_app/orders_/$orderId')({
 type Open =
   | { name: 'pay' | 'refund' | 'add' | 'remove' | 'cancel' | 'return' | 'details' }
   | { name: 'ship' | 'tracking' | 'receive' | 'exchange' | 'approve' | 'decline'; id: number }
-  /** What moves is gone from the order before its dialog can say that it worked. */
+  /** What these are about is gone from the order before they can say that it worked. */
   | { name: 'move'; shipment: Order['fulfillmentOrders'][number] }
+  | { name: 'unship'; parcel: Order['fulfillments'][number] }
 
 type Step = { label: string; open: Open; needs: Permission }
 
@@ -329,6 +331,9 @@ function OrderPage() {
             onEditParcel={
               can('orders.ship') ? (id) => setOpen({ name: 'tracking', id }) : undefined
             }
+            onCancelParcel={
+              can('orders.ship') ? (parcel) => setOpen({ name: 'unship', parcel }) : undefined
+            }
           />
 
           {order.returns.map((record) => (
@@ -370,6 +375,9 @@ function OrderPage() {
       {shipping && <ShipDialog order={order} shipment={shipping} onClose={close} />}
       {open?.name === 'move' && (
         <MoveDialog order={order} shipment={open.shipment} onClose={close} />
+      )}
+      {open?.name === 'unship' && (
+        <CancelShipmentDialog order={order} parcel={open.parcel} onClose={close} />
       )}
       {receiving && <ReceiveDialog order={order} record={receiving} onClose={close} />}
       {exchanging && <ExchangeDialog order={order} record={exchanging} onClose={close} />}
