@@ -81,6 +81,7 @@
   "show_results": "Show results",
   "clear_filters": "Clear filters",
   "no_noun_found": "No {noun} found",
+  "no_noun_yet": "No {noun} yet",
   "nothing_matches_this_search": "Nothing matches this search and these filters.",
   "ascending": "ascending",
   "descending": "descending",
@@ -1606,6 +1607,7 @@
   "product_or_sku": "Product or SKU",
   "location": "Location",
   "inventory_all_locations": "All locations",
+  "inventory_over_a_year": "Over a year",
   "inventory_runs_out_within_14_days": "Runs out within 14 days",
   "inventory_slow_stock": "Slow stock",
 

@@ -103,6 +103,31 @@ describe('saved tabs', () => {
   })
 })
 
+describe('an empty list', () => {
+  const clear = () => screen.queryAllByRole('link', { name: 'Xóa bộ lọc' })
+  beforeEach(() => {
+    api.on['GET /v1/orders'] = () => page([])
+    api.on['GET /v1/draft-orders'] = () => page([])
+  })
+
+  it('has nothing to clear in a new shop, in a tab neither', async () => {
+    await openApp('/orders')
+    await screen.findByText('Chưa có đơn hàng nào')
+    expect(clear()).toHaveLength(0)
+
+    cleanup()
+    await openApp('/drafts?kind=abandoned')
+    await screen.findByText('Chưa có giỏ hàng bỏ dở nào')
+    expect(clear()).toHaveLength(0)
+  })
+
+  it.each(['q=mai', 'state=open', 'needs=refund'])('offers to clear %s', async (search) => {
+    await openApp(`/orders?${search}`)
+    await screen.findByText('Không có đơn hàng nào')
+    expect(clear().length).toBeGreaterThan(0)
+  })
+})
+
 describe('columns', () => {
   const headers = () => screen.getAllByRole('columnheader').map(({ textContent }) => textContent)
 

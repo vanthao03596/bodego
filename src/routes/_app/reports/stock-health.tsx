@@ -11,6 +11,7 @@ import { EmptyState, ListSkeleton, PageHeader } from '../../../components/ui'
 import { pageTitle } from '../../../config/app'
 import { allCategoriesQuery } from '../../../features/categories/api'
 import { allLocationsQuery } from '../../../features/inventory/api'
+import { DaysLeft } from '../../../features/inventory/days-left'
 import { variantName } from '../../../features/products/model'
 import { stockHealth } from '../../../features/reports/api'
 import { moneyColumn, ownVariant, sortedCount } from '../../../features/reports/columns'
@@ -113,7 +114,7 @@ function StockHealthPage() {
       sortFirst: 'asc',
       phone: 'aside',
       value: { [m.reports_lasts_days()]: ({ daysLeft }) => daysLeft },
-      cell: ({ daysLeft }) => (daysLeft === null ? '–' : m.days({ count: counted(daysLeft) })),
+      cell: ({ daysLeft }) => <DaysLeft days={daysLeft} />,
     }),
     sortedCount('incoming', m.incoming(), ({ incoming }) => incoming),
     {

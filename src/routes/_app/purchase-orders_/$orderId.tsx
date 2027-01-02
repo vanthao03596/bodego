@@ -251,7 +251,7 @@ function OrderedPage({ order }: { order: PurchaseOrder }) {
           </>
         }
       />
-      <div className="grid items-start gap-page lg:grid-cols-aside">
+      <div className="grid items-start gap-page xl:grid-cols-aside">
         <div className="min-w-0 space-y-page">
           <DataTable
             caption={m.products()}

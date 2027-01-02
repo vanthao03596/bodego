@@ -1,6 +1,7 @@
 import { RowLink } from '../../../../components/links'
 import { variantName } from '../../../../features/products/model'
-import { counted, formatCount } from '../../../../lib/format'
+import { formatCount } from '../../../../lib/format'
+import { DaysLeft } from '../../../../features/inventory/days-left'
 import { daysLeft } from '../../../../features/inventory/model'
 import type { InventorySortKey, StockRow } from '../../../../features/inventory/model'
 import type { ListColumn } from '../../../../components/list'
@@ -24,7 +25,8 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
     sortKey: 'sku',
     className: 'text-muted-foreground',
     value: ({ sku }) => sku,
-    cell: (item) => item.sku,
+    // Whole on one line, unless it would push the numbers out of view.
+    cell: (item) => <span className="block w-max max-w-40 break-words">{item.sku}</span>,
   },
   {
     id: 'available',
@@ -42,11 +44,9 @@ export const columns: Array<ListColumn<StockRow, InventorySortKey>> = [
     id: 'daysLeft',
     header: m.lasts(),
     align: 'right',
+    className: 'whitespace-nowrap',
     value: daysLeft,
-    cell: (item) => {
-      const days = daysLeft(item)
-      return days === null ? '–' : m.days({ count: counted(days) })
-    },
+    cell: (item) => <DaysLeft days={daysLeft(item)} />,
   },
   {
     id: 'committed',

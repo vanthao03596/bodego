@@ -307,6 +307,45 @@ describe('transfers', () => {
   })
 })
 
+it('says for how long the stock lasts, without days past a year', async () => {
+  const lasting = (id: number, available: number, sold: number) => ({ ...row, id, available, sold })
+  api.on['GET /v1/inventory'] = () =>
+    page([
+      lasting(1, 0, 5),
+      lasting(2, 1, 8),
+      lasting(3, 14, 30),
+      lasting(4, 365, 30),
+      lasting(5, 366, 30),
+      lasting(6, 5, 0),
+    ])
+  await openApp('/inventory')
+  const table = await screen.findByRole('table')
+  const index = within(table)
+    .getAllByRole('columnheader')
+    .findIndex(({ textContent }) => textContent === 'Đủ bán')
+  const cells = within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((line) => within(line).getAllByRole('cell')[index])
+  expect(cells.map(({ textContent }) => textContent)).toEqual([
+    '0 ngày',
+    '3 ngày',
+    '14 ngày',
+    '365 ngày',
+    'Hơn 1 năm',
+    '–',
+  ])
+  // Only what runs out within two weeks stands out.
+  expect(cells.map((cell) => cell.querySelector('.text-warning') !== null)).toEqual([
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ])
+})
+
 describe('stock set aside', () => {
   it('goes back on sale, but never more than there is', async () => {
     const user = userEvent.setup()

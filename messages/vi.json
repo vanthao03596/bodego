@@ -72,6 +72,7 @@
   "show_results": "Xem kết quả",
   "clear_filters": "Xóa bộ lọc",
   "no_noun_found": "Không có {noun} nào",
+  "no_noun_yet": "Chưa có {noun} nào",
   "nothing_matches_this_search": "Không có kết quả nào khớp với từ khóa và bộ lọc.",
   "ascending": "tăng dần",
   "descending": "giảm dần",
@@ -1186,6 +1187,7 @@
   "product_or_sku": "Sản phẩm hoặc SKU",
   "location": "Địa điểm",
   "inventory_all_locations": "Tất cả địa điểm",
+  "inventory_over_a_year": "Hơn 1 năm",
   "inventory_runs_out_within_14_days": "Hết trong 14 ngày",
   "inventory_slow_stock": "Hàng tồn lâu",
 
