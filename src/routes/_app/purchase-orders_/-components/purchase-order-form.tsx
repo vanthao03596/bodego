@@ -274,7 +274,7 @@ export function PurchaseOrderForm({
     >
       <fieldset
         disabled={saving || !canEdit}
-        className="grid min-w-0 items-start gap-page lg:grid-cols-aside"
+        className="grid min-w-0 items-start gap-page xl:grid-cols-aside"
       >
         <div className="min-w-0 space-y-page">
           <FormSection title={m.products()}>

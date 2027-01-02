@@ -104,7 +104,7 @@ export function Todo({ todo: { orders, stock, reviews } }: { todo: DashboardTodo
   return (
     <Card>
       <CardHeader title={m.to_do()} />
-      <ul className="grid px-2 pt-2 pb-2 lg:auto-cols-fr lg:grid-flow-col lg:pt-1 lg:pb-3">
+      <ul className="grid px-2 pt-2 pb-2 lg:grid-cols-[repeat(auto-fit,minmax(22%,1fr))] lg:pt-1 lg:pb-3 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
         {items.map((item) => (
           <TodoItem key={item.label} {...item} />
         ))}

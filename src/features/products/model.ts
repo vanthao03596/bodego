@@ -19,7 +19,7 @@ export const productStatusLabels: Record<ProductStatus, string> = {
 export const productStatusTones: Record<ProductStatus, BadgeTone> = {
   draft: 'gray',
   active: 'green',
-  archived: 'amber',
+  archived: 'gray',
 }
 
 export const productSortKeys = ['title', 'price', 'available', 'id'] as const

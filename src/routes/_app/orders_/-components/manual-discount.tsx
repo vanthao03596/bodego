@@ -45,7 +45,7 @@ export function AddManualDiscount({
     <Button
       variant="ghost"
       size="sm"
-      className="flush-l"
+      className="flush-l justify-self-start"
       aria-label={item && m.orders_take_money_off_name({ name: item })}
       data-discount={name}
       onClick={({ currentTarget }) =>

@@ -301,6 +301,19 @@ function FilterDrawer({ active, view, children }: FilterDrawerProps) {
   )
 }
 
+/** The search params of every list that don't change which rows it has. */
+const ownParams = new Set(['sort', 'dir', 'page', 'pageSize', 'view'])
+
+/** Whether the list is searched or filtered, by more than what clearing the filters keeps. */
+function useIsFiltered(kept: object = {}) {
+  return Object.entries(useSearch({ strict: false })).some(
+    ([param, value]) =>
+      !ownParams.has(param) &&
+      !(param in kept) &&
+      (Array.isArray(value) ? value.length > 0 : value !== undefined && value !== ''),
+  )
+}
+
 /** Clears the filters but keeps how the list is sorted and paged. */
 function ClearFilters({ variant, view }: { variant?: 'ghost'; view?: object }) {
   const { sort, dir, pageSize } = useSearch({ strict: false })
@@ -462,7 +475,7 @@ interface ListResultsProps<TRow, TSortKey extends string> {
   summary?: TRow
   /** False for a list that is always whole, and has no page links. */
   paged?: boolean
-  /** Shown when there are no rows, if a cleared filter wouldn't bring any. */
+  /** Shown when there are no rows, instead of the words that fit most lists. */
   empty?: ReactNode
   /** What clearing the filters keeps, as for `ListToolbar`. */
   view?: object
@@ -486,6 +499,7 @@ export function ListResults<TRow extends { id: Key }, TSortKey extends string>({
   const refreshing = useIsRefreshing()
   const { ordered, hidden } = useColumns(list, columns)
   const phone = useIsPhone()
+  const filtered = useIsFiltered(view)
 
   // A bookmarked page number can outlive the data behind it.
   if (data.pageCount > 0 && data.page > data.pageCount) {
@@ -494,6 +508,7 @@ export function ListResults<TRow extends { id: Key }, TSortKey extends string>({
 
   if (data.items.length === 0) {
     if (empty) return empty
+    if (!filtered) return <EmptyState title={m.no_noun_yet({ noun: noun({ count: 2 }) })} />
     return (
       <EmptyState
         title={m.no_noun_found({ noun: noun({ count: 2 }) })}
