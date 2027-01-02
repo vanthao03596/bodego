@@ -36,7 +36,12 @@ type orderDetail struct {
 		ID             int64
 		Location       string
 		DeliveryMethod string
+		Movable        bool
 		Lines          []struct{ ID, Remaining int64 }
+		Coming         []struct {
+			TransferID, Quantity, Missing int64
+			From                          string
+		}
 	}
 	Fulfillments []struct {
 		ID             int64

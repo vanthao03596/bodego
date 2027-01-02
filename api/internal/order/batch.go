@@ -123,11 +123,14 @@ func (h handlers) shipRest(ctx context.Context, key string, id int64, carrier, t
 	type part struct {
 		ID             int64
 		DeliveryMethod string
+		Waits          bool
 		Items          []store.Item
 	}
 	parts, err := rest.Rows[part](ctx, h.pool, `
-		SELECT f.id, f.delivery_method, json_agg(json_build_object('fulfillment_order_line_id', l.id, 'quantity', l.remaining_quantity) ORDER BY l.id) AS items
-		FROM fulfillment_order f JOIN fulfillment_order_line l ON l.fulfillment_order_id = f.id
+		SELECT f.id, f.delivery_method, json_agg(json_build_object('fulfillment_order_line_id', l.id, 'quantity', l.remaining_quantity) ORDER BY l.id) AS items,
+		       bool_or(EXISTS (SELECT 1 FROM stock_transfer t JOIN stock_transfer_line x ON x.transfer_id = t.id
+		                       WHERE t.order_id = f.order_id AND t.to_location_id = f.location_id AND x.inventory_item_id = o.inventory_item_id AND x.remaining > 0)) AS waits
+		FROM fulfillment_order f JOIN fulfillment_order_line l ON l.fulfillment_order_id = f.id JOIN order_line o ON o.id = l.order_line_id
 		WHERE f.order_id = $1 AND l.remaining_quantity > 0 GROUP BY f.id ORDER BY f.id`, id)
 	if err != nil {
 		return err
@@ -138,6 +141,9 @@ func (h handlers) shipRest(ctx context.Context, key string, id int64, carrier, t
 	for _, p := range parts {
 		if p.DeliveryMethod != "shipping" {
 			return rest.Conflict(msg.OrderHasNoCarrier())
+		}
+		if p.Waits {
+			return rest.Conflict(msg.OrderWaitsForStock())
 		}
 	}
 	if len(parts) > 1 && trackingNumber != "" {

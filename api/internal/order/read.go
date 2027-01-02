@@ -79,7 +79,17 @@ type FulfillmentOrder struct {
 	LocationID     int64          `json:"locationId"`
 	Location       string         `json:"location"`
 	DeliveryMethod string         `json:"deliveryMethod"`
+	Movable        bool           `json:"movable" doc:"It could ship from another location."`
 	Lines          []ShipmentLine `json:"lines" nullable:"false"`
+	Coming         []Coming       `json:"coming" nullable:"false" doc:"Stock transfers for this order that it waits for, or that didn't bring everything."`
+}
+
+// Coming is a stock transfer that brings products of a fulfillment order.
+type Coming struct {
+	TransferID int64  `json:"transferId"`
+	From       string `json:"from"`
+	Quantity   int64  `json:"quantity" doc:"Units still to come that haven't shipped yet."`
+	Missing    int64  `json:"missing" doc:"Units that won't come, and that the location lacks for what is left to ship."`
 }
 
 // ShippedLine is one product in a parcel.
@@ -122,13 +132,14 @@ const ShipTo = `jsonb_strip_nulls(coalesce(o.shipping_address, '{}') || jsonb_bu
 
 // ReturnLine is one product the customer sends back.
 type ReturnLine struct {
-	ID            int64   `json:"id"`
-	LineID        int64   `json:"lineId"`
-	Quantity      int64   `json:"quantity"`
-	Received      int64   `json:"received"`
-	Reason        string  `json:"reason"`
-	Note          *string `json:"note"`
-	RestockingFee int64   `json:"restockingFee"`
+	ID                     int64   `json:"id"`
+	LineID                 int64   `json:"lineId"`
+	FulfillmentOrderLineID int64   `json:"fulfillmentOrderLineId"`
+	Quantity               int64   `json:"quantity"`
+	Received               int64   `json:"received"`
+	Reason                 string  `json:"reason"`
+	Note                   *string `json:"note"`
+	RestockingFee          int64   `json:"restockingFee"`
 }
 
 // ExchangeLine is one product the customer gets for what they send back.
@@ -144,7 +155,7 @@ type ExchangeLine struct {
 	ExtraDiscount int64   `json:"extraDiscount" doc:"What staff took off for this exchange, for all of them together."`
 	Total         int64   `json:"total" doc:"What they pay for it, with the tax."`
 	KeepsPrice    bool    `json:"keepsPrice" doc:"It has the price of the product it replaces, and not today's."`
-	Location      *string `json:"location" doc:"Where it is held for them, or ships from. Null while it isn't."`
+	Location      *string `json:"location" doc:"Where it is held for them until it's part of the order. Null while it isn't."`
 }
 
 // Return is a request to send products back.
@@ -307,8 +318,22 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	}
 	if o.FulfillmentOrders, err = rest.Rows[FulfillmentOrder](ctx, db, `
 		SELECT f.id, f.location_id, l.name AS location, f.delivery_method,
+		       f.delivery_method = 'shipping' AND EXISTS (SELECT 1 FROM location WHERE id <> f.location_id) AS movable,
 		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', x.order_line_id, 'remaining', x.remaining_quantity) ORDER BY x.id)
-		        FROM fulfillment_order_line x WHERE x.fulfillment_order_id = f.id) AS lines
+		        FROM fulfillment_order_line x WHERE x.fulfillment_order_id = f.id) AS lines,
+		       (SELECT coalesce(json_agg(json_build_object('transferId', w.id, 'from', w.name, 'quantity', w.coming, 'missing', w.missing) ORDER BY w.id), '[]')
+		        FROM (SELECT t.id, s.name, sum(least(x.remaining, n.units)) AS coming,
+		                     -- What other orders wait for comes with their own transfers.
+		                     sum(CASE WHEN x.rejected + x.cancelled > 0 THEN least(x.rejected + x.cancelled, n.units, greatest(0, -c.available - (
+		                       SELECT coalesce(sum(y.remaining), 0) FROM stock_transfer u JOIN stock_transfer_line y ON y.transfer_id = u.id
+		                       WHERE u.order_id IS NOT NULL AND u.status = 'in_transit' AND u.to_location_id = f.location_id AND y.inventory_item_id = x.inventory_item_id)))
+		                     ELSE 0 END) AS missing
+		              FROM stock_transfer t JOIN location s ON s.id = t.from_location_id JOIN stock_transfer_line x ON x.transfer_id = t.id
+		              JOIN stock_level c ON c.location_id = t.to_location_id AND c.inventory_item_id = x.inventory_item_id
+		              JOIN (SELECT o.inventory_item_id, sum(l.remaining_quantity) AS units FROM fulfillment_order_line l JOIN order_line o ON o.id = l.order_line_id
+		                    WHERE l.fulfillment_order_id = f.id GROUP BY 1) n ON n.inventory_item_id = x.inventory_item_id
+		              WHERE t.order_id = f.order_id AND t.to_location_id = f.location_id GROUP BY t.id, s.name) w
+		        WHERE w.coming + w.missing > 0) AS coming
 		FROM fulfillment_order f JOIN location l ON l.id = f.location_id WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
 		return o, err
 	}
@@ -338,7 +363,7 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		          'total', e.unit_price * e.quantity - e.kept_discount - e.extra_discount + CASE WHEN o.tax_included THEN 0 ELSE e.tax END,
 		          'keepsPrice', e.replaces_line_id IS NOT NULL, 'location', (SELECT name FROM location WHERE id = e.location_id)) ORDER BY e.id), '[]')
 		        FROM exchange_line e WHERE e.return_id = r.id) AS exchange,
-		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', l.order_line_id, 'quantity', x.quantity, 'reason', x.reason, 'note', x.note,
+		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', l.order_line_id, 'fulfillmentOrderLineId', l.id, 'quantity', x.quantity, 'reason', x.reason, 'note', x.note,
 		          'restockingFee', x.restocking_fee,
 		          'received', (SELECT coalesce(sum(quantity), 0) FROM refund_line WHERE return_line_id = x.id)) ORDER BY x.id)
 		        FROM return_line x JOIN fulfillment_order_line l ON l.id = x.fulfillment_order_line_id WHERE x.return_id = r.id) AS lines

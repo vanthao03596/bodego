@@ -34,6 +34,7 @@ const transfer: Transfer = {
   to: 'Shop',
   toLocationId: 2,
   purchaseOrderId: null,
+  orderId: null,
   reference: 'INV-7',
   status: 'in_transit',
   expectedOn: null,
@@ -282,6 +283,20 @@ describe('transfers', () => {
       { ...sent, draft: true, seen: { ...seen, reference: 'INV-7' } },
       { ...sent, draft: false, seen: { ...seen, reference: 'INV-7B' } },
     ])
+  })
+
+  it('say which order may wait for them before they are cancelled', async () => {
+    api.on['GET /v1/transfers/3'] = () => ({
+      ...transfer,
+      from: 'Warehouse',
+      supplier: null,
+      orderId: 1,
+      reference: '#1001',
+    })
+    await openApp('/transfers/3')
+    await userEvent.click(await button('Hủy phiếu chuyển'))
+    const dialog = within(await screen.findByRole('alertdialog'))
+    expect(dialog.getByText(/Nếu đơn #1001 vẫn cần số hàng này, hãy đổi kho giao/)).toBeTruthy()
   })
 
   it('show a viewer no buttons', async () => {

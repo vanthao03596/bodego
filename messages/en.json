@@ -739,6 +739,7 @@
   "inventory_shipped": "Shipped",
   "order_cancelled": "Order cancelled",
   "inventory_order_edited": "Order edited",
+  "inventory_order_moved": "Order ships from elsewhere",
   "inventory_put_back_in_stock": "Put back in stock",
   "inventory_kept_for_exchange": "Kept for an exchange",
   "inventory_no_longer_kept_for_exchange": "No longer kept for an exchange",
@@ -822,6 +823,21 @@
   "orders_on_its_way_again": "On its way again",
   "orders_delivered_to_customer": "Delivered to the customer",
   "orders_products_removed": "Products removed",
+  "orders_moved_items": [
+    {
+      "declarations": [
+        "input count",
+        "input from",
+        "input to",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} item ships from {to} instead of {from}",
+        "countPlural=other": "{count} items ship from {to} instead of {from}"
+      }
+    }
+  ],
   "orders_added": "Added",
   "orders_contact_or_address_changed": "Contact or address changed",
   "orders_tracking_changed": "Tracking changed",
@@ -1907,6 +1923,58 @@
   "orders_mark_as_done": "Mark as done",
   "orders_marked_as_shipped": "Marked as shipped.",
   "orders_marked_as_done": "Marked as done.",
+
+  "orders_change_location": "Change location",
+  "orders_change_location_and_transfer": "Change location and transfer",
+  "orders_ship_from_instead": "Ship from",
+  "orders_ships_from_now": "Ships from {from} now.",
+  "orders_goes_with_the_rest": "Ships from {from} now. This location ships other items of the order too, so they can go in one parcel.",
+  "orders_location_has": "{location} has {count}",
+  "orders_transfer_brings_the_rest": [
+    {
+      "declarations": [
+        "input count",
+        "input from",
+        "input to",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{to} is {count} item short. A stock transfer from {from} starts for it. Once it arrives, you can ship.",
+        "countPlural=other": "{to} is {count} items short. A stock transfer from {from} starts for them. Once they arrive, you can ship."
+      }
+    }
+  ],
+  "orders_only_what_is_there": "You can only change this for what {location} has. For the rest, ask someone who can transfer stock.",
+  "orders_changed_location": "Ships from {location} now.",
+  "orders_changed_location_and_transferred": "Ships from {location} now, and the stock transfer has started.",
+  "orders_waits_for_stock": [
+    {
+      "declarations": ["input count", "input from", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} item is still on its way from {from}.",
+        "countPlural=other": "{count} items are still on their way from {from}."
+      }
+    }
+  ],
+  "orders_stock_wont_come": [
+    {
+      "declarations": [
+        "input count",
+        "input from",
+        "input location",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{location} is {count} item short, because not everything came from {from}. Change the location or transfer more stock.",
+        "countPlural=other": "{location} is {count} items short, because not everything came from {from}. Change the location or transfer more stock."
+      }
+    }
+  ],
+  "orders_rest_is_on_its_way": "Some items have to stay for now, because stock for them is still on its way to {from}. To move everything, receive or cancel the transfer first.",
+  "orders_both_lack_stock": "Some items have to stay for now, because neither {from} nor {to} has enough of them.",
   "orders_tracking_number": "Tracking number",
   "orders_added_products": "Added the products.",
   "orders_at_this_customers_prices_today": "At this customer's prices today, without discounts. The total goes up, and what isn't paid yet is shown under Payment.",
@@ -2095,7 +2163,7 @@
   "orders_this_draft": "this draft",
   "orders_uses_this_channels_prices": "Uses this channel's prices, and only products for sale there can be ordered.",
   "none": "None",
-  "orders_several_locations": "No location has all of these products, so each one that has some sends a parcel. To send a single parcel, transfer stock first.",
+  "orders_several_locations": "No location has all of these products, so each one that has some sends a parcel. To send a single parcel, press Change location on the order once it's placed.",
   "orders_existing_customer_optional": "Existing customer (optional)",
   "orders_how_they_get_it": "How they get it",
   "orders_delivery_to_address": "Delivery",
@@ -3281,6 +3349,7 @@
   "transfers_cancel_this_transfer": "Cancel this transfer?",
   "transfers_what_hasnt_arrived_no_longer": "What hasn't arrived no longer counts as incoming. This can't be undone.",
   "transfers_what_hasnt_arrived_goes_back": "What hasn't arrived goes back into stock at {from}. This can't be undone.",
+  "transfers_order_may_wait_for_it": "What hasn't arrived goes back into stock at {from}. If order {number} still needs it, change where it ships from on the order's page. This can't be undone.",
   "transfers_cancelled_rest": "Cancelled the rest.",
   "transfers_cancelled_transfer": "Cancelled the transfer.",
 

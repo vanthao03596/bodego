@@ -58,6 +58,21 @@ func (s *Store) SetDelivery(ctx context.Context, fulfillmentID int64, status str
 	return s.do(ctx, `SELECT set_delivery($1, $2, nullif($3::bigint, 0))`, fulfillmentID, status, actorID)
 }
 
+// Move đổi kho giao cho những món chưa giao của một kho. Items rỗng = tất cả món còn lại của kho đó.
+type Move struct {
+	FulfillmentOrderID int64
+	LocationID         int64 // kho mới
+	Items              []Item
+	// Transfer: kho mới thiếu bao nhiêu thì lập luôn phiếu chuyển kho bấy nhiêu từ kho cũ. Mặc định (false) thì từ chối.
+	Transfer bool
+}
+
+// MoveItems đổi kho giao: kho cũ bán lại được số đang giữ, kho mới giữ thay.
+func (s *Store) MoveItems(ctx context.Context, key string, orderID int64, m Move, actorID int64) error {
+	return s.do(ctx, `SELECT move_items($1, nullif($2, '')::uuid, $3, $4, $5::jsonb, $6, nullif($7::bigint, 0))`,
+		orderID, key, m.FulfillmentOrderID, m.LocationID, list(m.Items), m.Transfer, actorID)
+}
+
 // RemoveItems bỏ món chưa giao khỏi đơn, trả về refund.id. restock = false khi hàng hỏng hoặc mất.
 func (s *Store) RemoveItems(ctx context.Context, key string, orderID int64, items []Item, restock bool, reason string, actorID int64) (int64, error) {
 	return s.call(ctx, `SELECT remove_items($1, nullif($2, '')::uuid, $3::jsonb, $4, nullif($5, ''), nullif($6::bigint, 0))`,

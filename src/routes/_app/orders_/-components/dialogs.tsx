@@ -2,7 +2,12 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
-import { CheckboxField, ChoiceField, TextField } from '../../../../components/form-fields'
+import {
+  CheckboxField,
+  ChoiceField,
+  RecordField,
+  TextField,
+} from '../../../../components/form-fields'
 import { NumberField } from '../../../../components/number-input'
 import { PickedList } from '../../../../components/search-picker'
 import { toast } from '../../../../components/toaster'
@@ -14,6 +19,7 @@ import { variantName } from '../../../../features/products/model'
 import type { VariantRow } from '../../../../features/products/model'
 import { VariantPicker } from '../../../../features/products/variant-picker'
 import {
+  destinationsQuery,
   emailsQuery,
   orderActions,
   updateTracking,
@@ -32,7 +38,9 @@ import {
 import { lineName } from '../../../../features/orders/draft'
 import type { CancelReason, Gateway, Order } from '../../../../features/orders/model'
 import { m } from '../../../../lib/text'
+import { useCan } from '../../../../lib/auth/auth'
 import { useCarrier } from './carrier'
+import { ComingStock, unshipped } from './order-items'
 
 /*
  * One dialog per thing that can be done to an order. They only collect the
@@ -168,9 +176,144 @@ export function ShipDialog({
       onSubmit={carrier.submit}
       onClose={onClose}
     >
+      <ComingStock shipment={shipment} />
       <ScanField quantities={quantities} />
       <Quantities quantities={quantities} />
       {delivered && carrier.fields}
+    </FormDialog>
+  )
+}
+
+/** Ships products from another location, such as the one that the rest of the order ships from. */
+export function MoveDialog({
+  order,
+  shipment,
+  onClose,
+}: DialogProps & { shipment: Order['fulfillmentOrders'][number] }) {
+  const key = useOnceKey()
+  const canTransfer = useCan('inventory.transfer')
+  const move = useMutation(orderActions.move(order.id))
+  const { data, error, refetch } = useQuery({
+    ...destinationsQuery(order.id),
+    // Once it worked there is nothing left to ask about.
+    enabled: move.isIdle || move.isError,
+  })
+  const destinations = (data ?? []).filter((one) => one.fulfillmentOrderId === shipment.id)
+  const others = unshipped(order).filter(({ deliveryMethod }) => deliveryMethod === 'shipping')
+  const joins = (locationId: number) => others.some((one) => one.locationId === locationId)
+  const readyAt = ({ lines }: (typeof destinations)[number]) =>
+    lines.reduce((sum, { ready }) => sum + ready, 0)
+  const [chosen, setChosen] = useState<number>()
+  // One parcel for the whole order is why most of them move.
+  const destination =
+    destinations.find(({ locationId }) => locationId === chosen) ??
+    destinations.find(({ locationId }) => joins(locationId)) ??
+    destinations.toSorted((a, b) => readyAt(b) - readyAt(a)).at(0)
+  const there = (id: number) =>
+    destination?.lines.find(({ fulfillmentOrderLineId }) => fulfillmentOrderLineId === id)
+  const readyOf = (id: number) => there(id)?.ready ?? 0
+  const mostOf = (id: number) => (canTransfer ? (there(id)?.movable ?? 0) : readyOf(id))
+
+  const open = shipment.lines.filter(({ remaining }) => remaining > 0)
+  const quantities = useQuantities(
+    open.map(({ id, lineId, remaining }) => ({
+      key: id,
+      label: lineName(order, lineId),
+      max: destination ? mostOf(id) : remaining,
+    })),
+    'all',
+  )
+  const missing = quantities.picked.reduce(
+    (sum, { row, quantity }) => sum + Math.max(0, quantity - readyOf(row.key)),
+    0,
+  )
+  const stays = destination && open.some(({ id, remaining }) => mostOf(id) < remaining)
+  const places = { from: shipment.location, to: destination?.location ?? '' }
+
+  return (
+    <FormDialog
+      title={m.orders_change_location()}
+      submitLabel={
+        missing > 0 ? m.orders_change_location_and_transfer() : m.orders_change_location()
+      }
+      wide
+      pending={move.isPending}
+      error={move.error ?? error}
+      disabled={!destination || quantities.picked.length === 0}
+      onSubmit={() =>
+        destination &&
+        move.mutate(
+          {
+            key,
+            fulfillmentOrderId: shipment.id,
+            locationId: destination.locationId,
+            items: quantities.picked.map(({ row, quantity }) => ({
+              fulfillmentOrderLineId: row.key,
+              quantity,
+            })),
+            transfer: missing > 0,
+          },
+          {
+            ...closeWith(
+              onClose,
+              missing > 0
+                ? m.orders_changed_location_and_transferred({ location: destination.location })
+                : m.orders_changed_location({ location: destination.location }),
+            ),
+            onError: () => void refetch(),
+          },
+        )
+      }
+      onClose={onClose}
+    >
+      <RecordField
+        label={m.orders_ship_from_instead()}
+        hint={
+          destination && joins(destination.locationId)
+            ? m.orders_goes_with_the_rest({ from: shipment.location })
+            : m.orders_ships_from_now({ from: shipment.location })
+        }
+        options={destinations.map(({ locationId, location }) => ({
+          id: locationId,
+          name: location,
+        }))}
+        value={destination?.locationId}
+        onValueChange={(id) => {
+          if (id === null) return
+          setChosen(id)
+          quantities.stopCounting() // Each location has others of them.
+        }}
+      />
+      <Quantities
+        quantities={quantities}
+        footer={({ key: id }) =>
+          destination &&
+          readyOf(id) < (open.find((line) => line.id === id)?.remaining ?? 0) && (
+            <p className="text-sm text-muted-foreground">
+              {m.orders_location_has({
+                location: destination.location,
+                count: counted(readyOf(id)),
+              })}
+            </p>
+          )
+        }
+      />
+      {(missing > 0 || stays) && (
+        <div role="status" className="space-y-2 text-sm text-warning">
+          {missing > 0 && (
+            <p>{m.orders_transfer_brings_the_rest({ count: counted(missing), ...places })}</p>
+          )}
+          {stays && (
+            <p>
+              {!canTransfer
+                ? m.orders_only_what_is_there({ location: places.to })
+                : shipment.coming.some(({ quantity }) => quantity > 0)
+                  ? m.orders_rest_is_on_its_way(places)
+                  : m.orders_both_lack_stock(places)}
+            </p>
+          )}
+        </div>
+      )}
     </FormDialog>
   )
 }

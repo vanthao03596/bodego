@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { Button } from '../../../../components/button'
 import { AreaLink } from '../../../../components/links'
 import { Card, CardHeader } from '../../../../components/ui'
 import { counted, formatCount, formatDate } from '../../../../lib/format'
@@ -26,7 +27,8 @@ type Part = {
 export const unshipped = (order: Order) =>
   order.fulfillmentOrders.filter(({ lines }) => lines.some(({ remaining }) => remaining > 0))
 
-function shipmentTitle({ deliveryMethod, location }: Order['fulfillmentOrders'][number]) {
+type Shipment = Order['fulfillmentOrders'][number]
+function shipmentTitle({ deliveryMethod, location }: Shipment) {
   if (deliveryMethod === 'shipping') return m.orders_to_ship_from({ location })
   if (deliveryMethod === 'pickup') return m.orders_to_be_picked_up_at({ location })
   return m.orders_to_hand_over()
@@ -35,10 +37,12 @@ function shipmentTitle({ deliveryMethod, location }: Order['fulfillmentOrders'][
 /** Every product once for each place it's in: waiting, in a parcel, or taken off the order. */
 export function OrderItems({
   order,
+  onMove,
   onEditParcel,
 }: {
   order: Order
-  /** Left out for people who can't. */
+  /** Both are left out for people who can't. */
+  onMove?: (shipment: Shipment) => void
   onEditParcel?: (id: number) => void
 }) {
   const placed = new Map<number, number>()
@@ -71,7 +75,24 @@ export function OrderItems({
       <CardHeader title={m.products()} />
       <div className="space-y-4 px-card pt-3 pb-3 text-sm">
         {waiting.map((shipment) => (
-          <Group key={shipment.id} title={shipmentTitle(shipment)}>
+          <Group
+            key={shipment.id}
+            title={shipmentTitle(shipment)}
+            action={
+              onMove &&
+              shipment.movable && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="flush-r"
+                  onClick={() => onMove(shipment)}
+                >
+                  {m.orders_change_location()}
+                </Button>
+              )
+            }
+          >
+            <ComingStock shipment={shipment} />
             <Parts order={order} parts={shipment.parts} />
           </Group>
         ))}
@@ -111,6 +132,24 @@ export function OrderItems({
       </div>
     </Card>
   )
+}
+
+/** What is on its way to where the products ship from, and what won't come. They can't leave there without it. */
+export function ComingStock({ shipment: { location, coming } }: { shipment: Shipment }) {
+  return coming.map(({ transferId, from, quantity, missing }) => (
+    <p key={transferId} className="pt-2 text-sm text-warning">
+      {quantity > 0 && m.orders_waits_for_stock({ count: counted(quantity), from })}{' '}
+      {missing > 0 && m.orders_stock_wont_come({ count: counted(missing), from, location })}{' '}
+      <AreaLink
+        needs="inventory.view"
+        to="/transfers/$transferId"
+        params={{ transferId }}
+        className="underline underline-offset-2"
+      >
+        {m.transfers_transfer_id({ id: transferId })}
+      </AreaLink>
+    </p>
+  ))
 }
 
 type Parcel = Order['fulfillments'][number]

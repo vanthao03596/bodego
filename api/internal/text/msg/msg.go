@@ -817,6 +817,9 @@ func LocationHasStock() *text.Message { return text.New("location_has_stock") }
 // LocationHasTransfers: Đã có phiếu chuyển kho từ hoặc đến địa điểm này nên không xóa được.
 func LocationHasTransfers() *text.Message { return text.New("location_has_transfers") }
 
+// LocationIsGone: Địa điểm này không còn nữa. Tải lại trang rồi chọn địa điểm khác.
+func LocationIsGone() *text.Message { return text.New("location_is_gone") }
+
 // LocationShipsExchanges: Có hàng đổi giao từ địa điểm này nên không xóa được.
 func LocationShipsExchanges() *text.Message { return text.New("location_ships_exchanges") }
 
@@ -909,6 +912,9 @@ func OnlyLeftAndInCart(inCart any, left any) *text.Message {
 	return text.New("only_left_and_in_cart", "inCart", inCart, "left", left)
 }
 
+// OnlyShippedProductsMove: Chỉ đổi được kho giao cho hàng gửi đến khách. Hàng khách đến lấy thì giữ nguyên nơi đã hẹn.
+func OnlyShippedProductsMove() *text.Message { return text.New("only_shipped_products_move") }
+
 // OptionNameTwice: Hai phân loại trùng tên.
 func OptionNameTwice() *text.Message { return text.New("option_name_twice") }
 
@@ -948,6 +954,9 @@ func OrderShipsFromSeveralLocations() *text.Message {
 
 // OrderTotalTooLarge: Tổng tiền quá lớn. Kiểm tra lại số lượng và giá.
 func OrderTotalTooLarge() *text.Message { return text.New("order_total_too_large") }
+
+// OrderWaitsForStock: Đơn này còn chờ hàng chuyển kho về. Mở đơn để giao.
+func OrderWaitsForStock() *text.Message { return text.New("order_waits_for_stock") }
 
 // OrderWithNumber: Đơn hàng {number}
 func OrderWithNumber(number any) *text.Message {
@@ -1164,6 +1173,9 @@ func RoleCantSeeCustomers() *text.Message { return text.New("role_cant_see_custo
 
 // RoleCantSeeStock: Vai trò của bạn không được xem tồn kho.
 func RoleCantSeeStock() *text.Message { return text.New("role_cant_see_stock") }
+
+// RoleCantTransferStock: Vai trò của bạn không được chuyển kho.
+func RoleCantTransferStock() *text.Message { return text.New("role_cant_transfer_stock") }
 
 // RoleIsGoneOrInUse: Vai trò này không còn nữa, hoặc vẫn có nhân viên giữ nó.
 func RoleIsGoneOrInUse() *text.Message { return text.New("role_is_gone_or_in_use") }

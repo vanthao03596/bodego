@@ -52,6 +52,15 @@ type UnshippedItem struct {
 	Quantity               int64 `json:"quantity" minimum:"1" maximum:"1000000"`
 }
 
+// Move ships products from another location than the one that keeps them for the order.
+type Move struct {
+	Once
+	FulfillmentOrderID int64           `json:"fulfillmentOrderId" minimum:"1" doc:"Where they ship from now."`
+	LocationID         int64           `json:"locationId" minimum:"1" doc:"Where they ship from after this."`
+	Items              []UnshippedItem `json:"items" minItems:"1" maxItems:"500" nullable:"false"`
+	Transfer           bool            `json:"transfer" required:"false" doc:"Starts a stock transfer for what the location doesn't have. Needs the permission to transfer stock. Left out, such a move is refused."`
+}
+
 // Removal takes products off the order before they ship.
 type Removal struct {
 	Once
@@ -397,6 +406,21 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		}, actor)
 		return err
 	})
+	operation(h, api, "/moves", "Ship products from another location", auth.OrdersShip, func(ctx context.Context, id, actor int64, in Move) error {
+		if in.Transfer && !auth.Can(ctx, auth.InventoryTransfer) {
+			return rest.Forbidden(msg.RoleCantTransferStock())
+		}
+		return shop.MoveItems(ctx, in.Key, id, store.Move{
+			FulfillmentOrderID: in.FulfillmentOrderID, LocationID: in.LocationID, Items: items(in.Items), Transfer: in.Transfer,
+		}, actor)
+	})
+	type destinations struct {
+		Items []Destination `json:"items" nullable:"false"`
+	}
+	rest.Handle(api, http.MethodGet, "/v1/orders/{id}/moves", "Say where else the products could ship from", func(ctx context.Context, in *rest.ID) (*rest.Output[destinations], error) {
+		items, err := findDestinations(ctx, pool, in.ID)
+		return rest.Reply(destinations{items}, err)
+	}, auth.Needs(auth.OrdersShip))
 	operation(h, api, "/removals", "Remove products that haven't shipped", auth.OrdersCancel, func(ctx context.Context, id, actor int64, in Removal) error {
 		_, err := shop.RemoveItems(ctx, in.Key, id, items(in.Items), in.Restock, in.Reason, actor)
 		return err

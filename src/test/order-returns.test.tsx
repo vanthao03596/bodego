@@ -29,6 +29,7 @@ describe('returns and exchanges', () => {
       {
         id: 61,
         lineId: 11,
+        fulfillmentOrderLineId: 31,
         quantity: 2,
         received: 0,
         reason: 'too_small',
