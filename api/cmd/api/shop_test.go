@@ -30,7 +30,7 @@ type orderDetail struct {
 	Note, Phone, DeliveryStatus                      string
 	ShippingAddress, BillingAddress                  map[string]string
 	Lines                                            []struct {
-		ID, Quantity, Removed, Returned int64
+		ID, Quantity, Removed, Returned, Discount int64
 	}
 	FulfillmentOrders []struct {
 		ID             int64

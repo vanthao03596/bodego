@@ -131,6 +131,8 @@ export const orderSchema = z.object({
       variantTitle: z.string().nullable(),
       sku: z.string().nullable(),
       unitPrice: z.number().int(),
+      /** What was off all of them together, with their share of what was off the whole order. */
+      discount: z.number().int(),
       /** What one cost the shop when it was ordered. */
       unitCost: z.number().int().nullable(),
       quantity: z.number().int(),

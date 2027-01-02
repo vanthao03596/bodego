@@ -87,6 +87,16 @@ func TestManualDiscount(t *testing.T) {
 		whole.Title != "Regular" || whole.Amount != 50_000 || value(whole.Staff) != "hoa" || whole.LineID != nil {
 		t.Errorf("discounts: %+v", o.Discounts)
 	}
+	// The order says what was off each line, as the draft did, with its share of what was off the whole order.
+	off := int64(0)
+	for i, l := range o.Lines {
+		if off += l.Discount; l.Discount != q.Lines[i].Discount {
+			t.Errorf("line %d: %d off, and %d in the draft", i, l.Discount, q.Lines[i].Discount)
+		}
+	}
+	if off != 70_000 {
+		t.Errorf("off all lines: %d", off)
+	}
 
 	// A percentage grows with the order, so Lan can't add to one.
 	path = "/v1/draft-orders/" + uuid.New().String()

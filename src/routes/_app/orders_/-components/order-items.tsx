@@ -14,7 +14,7 @@ import { codTooHigh, isStuck, waybillStatus } from '../../../../features/carrier
 import { ParcelActions } from './parcel-actions'
 import { m } from '../../../../lib/text'
 
-type Part = { lineId: number; quantity: number }
+type Part = { lineId: number; quantity: number; discount: number }
 
 export const unshipped = (order: Order) =>
   order.fulfillmentOrders.filter(({ lines }) => lines.some(({ remaining }) => remaining > 0))
@@ -34,27 +34,30 @@ export function OrderItems({
   /** Left out for people who can't. */
   onEditParcel?: (id: number) => void
 }) {
+  const placed = new Map<number, number>()
+  /** Rounding runs on from part to part, as in the API's line_share(), so that they add up to the line. */
+  const partOf = ({ lineId, quantity }: { lineId: number; quantity: number }): Part => {
+    const line = order.lines.find(({ id }) => id === lineId)
+    const before = placed.get(lineId) ?? 0
+    placed.set(lineId, before + quantity)
+    const upTo = (units: number) => (line ? Math.round((line.discount * units) / line.quantity) : 0)
+    return { lineId, quantity, discount: upTo(before + quantity) - upTo(before) }
+  }
+
+  const removed = order.lines
+    .filter((line) => line.removed > 0)
+    .map((line) => partOf({ lineId: line.id, quantity: line.removed }))
   const waiting = unshipped(order).map((shipment) => ({
     ...shipment,
     parts: shipment.lines
       .filter(({ remaining }) => remaining > 0)
-      .map(({ lineId, remaining }) => ({ lineId, quantity: remaining })),
+      .map(({ lineId, remaining }) => partOf({ lineId, quantity: remaining })),
   }))
-  const removed = order.lines
-    .filter((line) => line.removed > 0)
-    .map((line) => ({ lineId: line.id, quantity: line.removed }))
-
-  const placed = new Map<number, number>()
-  for (const { lineId, quantity } of [
-    ...waiting.flatMap(({ parts }) => parts),
-    ...order.fulfillments.flatMap(({ lines }) => lines),
-    ...removed,
-  ]) {
-    placed.set(lineId, (placed.get(lineId) ?? 0) + quantity)
-  }
+  const parcels = order.fulfillments.map((parcel) => ({ parcel, parts: parcel.lines.map(partOf) }))
   const rest = order.lines
     .map((line) => ({ lineId: line.id, quantity: line.quantity - (placed.get(line.id) ?? 0) }))
     .filter(({ quantity }) => quantity > 0)
+    .map(partOf)
 
   return (
     <Card>
@@ -65,7 +68,7 @@ export function OrderItems({
             <Parts order={order} parts={shipment.parts} />
           </Group>
         ))}
-        {order.fulfillments.map((parcel) => (
+        {parcels.map(({ parcel, parts }) => (
           <Group
             key={parcel.id}
             title={m.orders_parcel_name({ name: parcel.name })}
@@ -85,7 +88,7 @@ export function OrderItems({
             {parcel.waybill && parcel.deliveryStatus === 'in_transit' && (
               <OutOfDate order={order} waybill={parcel.waybill} />
             )}
-            <Parts order={order} parts={parcel.lines} />
+            <Parts order={order} parts={parts} />
           </Group>
         ))}
         {rest.length > 0 && (
@@ -209,7 +212,7 @@ function Group({
 function Parts({ order, parts }: { order: Order; parts: ReadonlyArray<Part> }) {
   return (
     <ul className="divide-y divide-divider">
-      {parts.map(({ lineId, quantity }, index) => {
+      {parts.map(({ lineId, quantity, discount }, index) => {
         const line = order.lines.find(({ id }) => id === lineId)
         return (
           line && (
@@ -217,6 +220,7 @@ function Parts({ order, parts }: { order: Order; parts: ReadonlyArray<Part> }) {
               key={`${lineId}-${index}`}
               line={line}
               quantity={quantity}
+              discount={discount}
               costs={order.profit !== null}
             />
           )
@@ -229,10 +233,12 @@ function Parts({ order, parts }: { order: Order; parts: ReadonlyArray<Part> }) {
 function Item({
   line,
   quantity,
+  discount,
   costs,
 }: {
   line: Order['lines'][number]
   quantity: number
+  discount: number
   /** Whether this person may see them. */
   costs: boolean
 }) {
@@ -277,6 +283,11 @@ function Item({
         <p className="text-muted-foreground">
           {formatMoney(line.unitPrice)} × {formatCount(quantity)}
         </p>
+        {discount > 0 && (
+          <p className="text-muted-foreground">
+            {m.orders_reduced_by({ amount: formatMoney(discount) })}
+          </p>
+        )}
       </div>
     </li>
   )

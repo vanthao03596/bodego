@@ -163,6 +163,35 @@ describe('an order', () => {
     screen.getByText(/^Minh bớt cho Shirt/)
   })
 
+  it('says how much each product was reduced, and divides it over its parcels', async () => {
+    const shirts = { ...order.lines[0], quantity: 3, discount: 20_000, removed: 1 }
+    const hat = { ...order.lines[0], id: 12, title: 'Hat', variantTitle: null, quantity: 1 }
+    api.on['GET /v1/orders/1'] = () => ({
+      ...order,
+      lines: [shirts, hat],
+      fulfillmentOrders: [
+        {
+          ...order.fulfillmentOrders[0],
+          lines: [
+            { id: 31, lineId: 11, remaining: 1 },
+            { id: 32, lineId: 12, remaining: 1 },
+          ],
+        },
+      ],
+      fulfillments: [{ ...parcel, lines: [{ ...parcel.lines[0], quantity: 1 }] }],
+    })
+    await openApp('/orders/1')
+    const off = (await screen.findAllByText(/^Giảm [\d.]+/)).map(
+      (text) => `${text.closest('li')?.querySelector('p')?.textContent}: ${text.textContent}`,
+    )
+    // Together 20.000, and nothing beside the hat.
+    expect(off).toEqual([
+      expect.stringMatching(/^Shirt, M: Giảm 6\.666/),
+      expect.stringMatching(/^Shirt, M: Giảm 6\.667/),
+      expect.stringMatching(/^Shirt, M: Giảm 6\.667/),
+    ])
+  })
+
   it('shows a viewer the order without the buttons', async () => {
     api.signedIn = staff(9, 'Vera', 'viewer')
     await openApp('/orders/1')

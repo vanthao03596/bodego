@@ -45,6 +45,7 @@ type Line struct {
 	VariantTitle *string        `json:"variantTitle"`
 	SKU          *string        `json:"sku"`
 	UnitPrice    int64          `json:"unitPrice"`
+	Discount     int64          `json:"discount" doc:"What was off all of them together, with their share of what was off the whole order."`
 	UnitCost     *int64         `json:"unitCost" doc:"What one cost the shop when it was ordered. Null when that isn't known, or for people who may not see costs."`
 	Quantity     int64          `json:"quantity"`
 	Removed      int64          `json:"removed" doc:"Units taken off the order before shipping."`
@@ -269,6 +270,7 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		SELECT l.id, l.product_id,
 		       coalesce((SELECT v.image_id FROM product_variant v WHERE v.id = l.variant_id),
 		         (SELECT m.image_id FROM product_image m WHERE m.product_id = l.product_id ORDER BY m.position LIMIT 1))::text AS image_id, l.title, l.variant_title, l.sku, l.unit_price, l.unit_cost, l.quantity, l.properties,
+		       (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.order_line_id = l.id) AS discount,
 		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NULL) AS removed,
 		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NOT NULL) AS returned
 		FROM order_line l WHERE l.order_id = $1 ORDER BY l.id`, id); err != nil {

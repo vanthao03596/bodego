@@ -51,6 +51,7 @@ export const order: Order = {
       variantTitle: 'M',
       sku: null,
       unitPrice: 150_000,
+      discount: 0,
       unitCost: null,
       quantity: 2,
       removed: 0,
