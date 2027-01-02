@@ -199,6 +199,7 @@ describe('Money without an order', () => {
     phone: null,
     total: 330_000,
     balance,
+    arrivedDue: 0,
     profit: null,
     itemCount: 1,
     financialStatus: 'pending',

@@ -19,7 +19,7 @@ import { ReportTabs } from '../../../features/reports/report-tabs'
 import { usePermissions } from '../../../lib/auth/auth'
 import { createListSearch } from '../../../lib/crud/list-search'
 import { counted, formatCount, formatDate } from '../../../lib/format'
-import { formatMoney } from '../../../lib/money'
+import { amountCell, formatMoney } from '../../../lib/money'
 import { deferQuery, loadQuery } from '../../../lib/route-loading'
 import { m } from '../../../lib/text'
 
@@ -142,7 +142,24 @@ function UnpaidPage() {
     },
     moneyColumn('total', m.reports_order_value(), ({ total }) => total, { sortKey: 'total' }),
     moneyColumn('paid', m.paid(), ({ paid }) => paid),
-    moneyColumn('owed', m.reports_owed(), ({ owed }) => owed, { sortKey: 'owed', phone: 'aside' }),
+    moneyColumn('owed', m.reports_owed(), ({ owed }) => owed, {
+      sortKey: 'owed',
+      phone: 'aside',
+      value: {
+        [m.reports_owed()]: ({ owed }) => amountCell(owed),
+        [m.reports_owed_for_arrived()]: ({ arrivedOwed }) => amountCell(arrivedOwed),
+      },
+      cell: ({ owed, arrivedOwed }) => (
+        <>
+          {formatMoney(owed)}
+          {arrivedOwed > 0 && arrivedOwed < owed && (
+            <span className="block text-muted-foreground">
+              {m.reports_amount_for_arrived({ amount: formatMoney(arrivedOwed) })}
+            </span>
+          )}
+        </>
+      ),
+    }),
   ]
 
   return (

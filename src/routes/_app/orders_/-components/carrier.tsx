@@ -20,7 +20,7 @@ import {
   MAX_COD,
   MAX_SIZE,
   MAX_WEIGHT,
-  codLeft,
+  codOfParcel,
   inspectionLabels,
   inspections,
   transportLabels,
@@ -43,6 +43,8 @@ interface Tracking {
 
 interface CarrierOptions {
   order: Order
+  /** What the customer still has to pay for the parcel. */
+  due: number
   /** Where the parcel leaves from. Null when no connected carrier can take it. */
   locationId: number | null
   contents: ParcelContents
@@ -57,6 +59,7 @@ interface CarrierOptions {
 /** Who delivers a parcel: a connected carrier, which gets a waybill, or anyone else, with the number they gave. */
 export function useCarrier({
   order,
+  due,
   locationId,
   contents,
   lines,
@@ -85,6 +88,7 @@ export function useCarrier({
   const [trackingNumber, setTrackingNumber] = useState(initial.trackingNumber)
   const waybill = useWaybill({
     order,
+    due,
     offer,
     weights: options?.weights ?? [],
     contents,
@@ -168,17 +172,19 @@ const parcelSchema = z.object({
 
 function useWaybill({
   order,
+  due,
   offer,
   weights,
   contents,
   lines,
   onClose,
-}: Pick<CarrierOptions, 'order' | 'contents' | 'lines' | 'onClose'> & {
+}: Pick<CarrierOptions, 'order' | 'due' | 'contents' | 'lines' | 'onClose'> & {
   /** Of the carrier that should take it. */
   offer: Offer | undefined
   weights: DeliveryOptions['weights']
 }) {
   const key = useOnceKey()
+  const owed = Math.max(0, -order.balance)
   const book = useMutation(waybillActions.book(order.id))
   const company = useCompanies()(offer?.carrier ?? '')
   const { name: carrier } = company
@@ -213,7 +219,7 @@ function useWaybill({
       length: wholeText(offer?.defaults.length),
       width: wholeText(offer?.defaults.width),
       height: wholeText(offer?.defaults.height),
-      cod: moneyText(codLeft(order)),
+      cod: moneyText(codOfParcel(order, due)),
       // Those that have to hear a value get the right one.
       insurance: moneyText(min > 0 ? Math.min(max, Math.max(min, worth)) : 0),
       inspection: inspection ?? company.inspections[0],
@@ -321,7 +327,14 @@ function useWaybill({
           <FormNumberField
             kind="money"
             label={m.carrier_cod()}
-            hint={m.carrier_customer_owes({ amount: formatMoney(Math.max(0, -order.balance)) })}
+            hint={
+              due < owed
+                ? m.carrier_parcel_of_order({
+                    amount: formatMoney(due),
+                    total: formatMoney(owed),
+                  })
+                : m.carrier_customer_owes({ amount: formatMoney(owed) })
+            }
             control={control}
             name="cod"
           />

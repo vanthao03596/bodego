@@ -103,16 +103,9 @@ const recordedCod = (order: Order) =>
     })
     .reduce((sum, { amount }) => sum + amount, 0)
 
-/**
- * What the courier of the next parcel still has to collect: what the customer owes, without what
- * the couriers of other parcels bring, whether staff have recorded that money yet or not.
- */
-export function codLeft(order: Order) {
-  if (!order.transactions.some(({ gateway }) => gateway === 'cod')) return 0
-  const owed = Math.max(0, -order.balance)
-  const elsewhere = codOf(order, 'in_transit', 'delivered')
-  return Math.min(owed, MAX_COD, Math.max(0, owed - Math.max(0, elsewhere - recordedCod(order))))
-}
+/** What the courier of a parcel collects, for which the customer still has to pay `due`. */
+export const codOfParcel = (order: Order, due: number) =>
+  order.transactions.some(({ gateway }) => gateway === 'cod') ? Math.min(due, MAX_COD) : 0
 
 /**
  * What couriers are about to collect and what the customer still owes them, if that's less:

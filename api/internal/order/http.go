@@ -230,9 +230,11 @@ type Makers struct {
 const (
 	needsShipping = `(o.cancelled_at IS NULL AND o.closed_at IS NULL AND o.fulfillment_status IN ('unfulfilled', 'partially_fulfilled'))`
 	needsPayment  = `((SELECT balance FROM order_balance b WHERE b.order_id = o.id) < 0)`
-	needsRefund   = `((SELECT balance FROM order_balance b WHERE b.order_id = o.id) > 0)`
-	needsReturn   = `EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status IN ('open', 'requested'))`
-	needsAnswer   = `EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status = 'requested')`
+	// needsPaymentNow is for a parcel that has arrived. An order can have others that are still to come.
+	needsPaymentNow = `((SELECT arrived_due(o.id, -balance) FROM order_balance b WHERE b.order_id = o.id) > 0)`
+	needsRefund     = `((SELECT balance FROM order_balance b WHERE b.order_id = o.id) > 0)`
+	needsReturn     = `EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status IN ('open', 'requested'))`
+	needsAnswer     = `EXISTS (SELECT 1 FROM order_return r WHERE r.order_id = o.id AND r.status = 'requested')`
 )
 
 // hasParcel is whether an order "o" has a parcel with this delivery status, itself SQL.
@@ -257,7 +259,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 		Financial   []string `query:"financial,explode" enum:"pending,partially_paid,paid,partially_refunded,refunded,voided"`
 		Fulfillment []string `query:"fulfillment,explode" enum:"unfulfilled,partially_fulfilled,fulfilled,not_required"`
 		Delivery    string   `query:"delivery" enum:"in_transit,delivered,refused" doc:"Orders with a parcel that is on its way, arrived or was refused."`
-		Needs       string   `query:"needs" enum:"shipping,payment,refund,return,answer" doc:"The orders behind the counts on the dashboard."`
+		Needs       string   `query:"needs" enum:"shipping,payment,refund,return,answer" doc:"The orders behind the counts on the dashboard. With payment, delivery=delivered means those with an arrived parcel that isn't paid."`
 		Due         int64    `query:"due" minimum:"0" doc:"Orders with exactly this left to pay."`
 		CustomerID  int64    `query:"customerId" minimum:"0"`
 		ChannelID   int64    `query:"channelId" minimum:"0"`
@@ -308,6 +310,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 				o.cancelled_at, o.closed_at, (SELECT name FROM channel WHERE id = o.channel_id) AS channel, ` + staffName + ` AS staff, nullif(address_place(o.shipping_address), '') AS city, nullif(o.note, '') AS note,
 				(SELECT current_total::bigint FROM order_balance b WHERE b.order_id = o.id) AS total,
 				(SELECT balance::bigint FROM order_balance b WHERE b.order_id = o.id) AS balance,
+				(SELECT arrived_due(o.id, -balance) FROM order_balance b WHERE b.order_id = o.id) AS arrived_due,
 				CASE WHEN @costs THEN (SELECT goods - cost FROM order_profit p WHERE p.order_id = o.id) END AS profit,
 				(SELECT coalesce(sum(quantity), 0) FROM order_line l WHERE l.order_id = o.id) AS item_count
 				FROM orders o LEFT JOIN customer c ON c.id = o.customer_id
@@ -322,7 +325,7 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 				AND (@delivery = '' OR ` + hasParcel("@delivery") + `)
 				AND CASE @needs
 					WHEN 'shipping' THEN ` + needsShipping + `
-					WHEN 'payment' THEN ` + needsPayment + `
+					WHEN 'payment' THEN CASE WHEN @delivery = 'delivered' THEN ` + needsPaymentNow + ` ELSE ` + needsPayment + ` END
 					WHEN 'refund' THEN ` + needsRefund + `
 					WHEN 'return' THEN ` + needsReturn + `
 					WHEN 'answer' THEN ` + needsAnswer + `

@@ -235,11 +235,12 @@ describe('the orders that are not paid', () => {
             total: 500_000,
             paid: 200_000,
             owed: 300_000,
+            arrivedOwed: 120_000,
           },
         ]),
         groups: {
           all: { orders: 5, amount: 900_000 },
-          delivered: { orders: 1, amount: 300_000 },
+          delivered: { orders: 1, amount: 120_000 },
           week: { orders: 1, amount: 300_000 },
           month: { orders: 0, amount: 0 },
         },
@@ -249,6 +250,7 @@ describe('the orders that are not paid', () => {
     await user.click(await screen.findByRole('link', { name: /^Đã giao, chưa thu/ }))
     await waitFor(() => expect(groups.at(-1)).toBe('delivered'))
     expect(screen.getByText(/đã 12 ngày/)).toBeTruthy()
+    expect(screen.getByText(/120\.000.*của kiện đã giao/)).toBeTruthy()
     expect(screen.queryByRole('link', { name: '#1004' })).toBeNull()
     expect(screen.queryByRole('columnheader', { name: 'Khách hàng' })).toBeNull()
   })

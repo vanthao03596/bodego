@@ -783,6 +783,12 @@
   "orders_slip_phone": "Phone",
   "orders_cash_to_collect": "Cash to collect",
   "orders_still_to_pay": "Still to pay",
+  "orders_slip_parcel": "Parcel {number} of {count}",
+  "orders_slip_from": "Ships from {location}",
+  "orders_slip_rest_elsewhere": "The other items of this order come in another parcel.",
+  "orders_slip_parcel_cash": "Cash to collect for this parcel",
+  "orders_slip_parcel_to_pay": "Still to pay for this parcel",
+  "orders_slip_parcel_free": "Nothing to collect for this parcel",
 
   "orders_partly_refunded": "Partly refunded",
   "orders_refunded": "Refunded",
@@ -1826,6 +1832,7 @@
     }
   ],
   "orders_for_money_you_have_received_in_full": "For money you have received in full outside this system. Customers aren't charged.",
+  "orders_more_when_the_rest_arrives": "{amount} more when the rest arrives.",
   "paid_by": "Paid by",
 
   "order": "Order",
@@ -1908,6 +1915,7 @@
   "orders_recorded_payment_of": "Recorded a payment of {amount}.",
   "orders_for_money_you_have_received": "For money you have received outside this system. The customer isn't charged.",
   "orders_amount_still_to_collect": "{amount} still to collect.",
+  "orders_arrived_part_of_order": "{amount} for what has arrived. {total} still to collect for the whole order.",
   "orders_ship_from": "Ship from {location}",
   "orders_hand_over_at": "Hand over at {location}",
   "orders_ship_of_items": [
@@ -2053,6 +2061,9 @@
   "orders_to_be_picked_up_at": "To be picked up at {location}",
   "orders_to_hand_over": "To hand over",
   "orders_parcel_name": "Parcel {name}",
+  "orders_parcel_to_collect": "Parcel {number} of {count}, {amount} to collect on delivery.",
+  "orders_parcel_free": "Parcel {number} of {count}, nothing to collect on delivery.",
+  "orders_parcel_not_paid": "Parcel {number} of {count}, delivered with {amount} still to collect.",
   "orders_removed_from_order": "Removed from the order",
   "orders_no_cost_yet": "No cost yet",
   "cost_amount": "Cost {amount}",
@@ -3172,6 +3183,8 @@
   "reports_ways_to_pay": "Ways to pay",
   "reports_order_value": "Order value",
   "reports_owed": "Owed",
+  "reports_owed_for_arrived": "Owed for what has arrived",
+  "reports_amount_for_arrived": "{amount} for what has arrived",
   "reports_no_orders": "No orders",
   "reports_no_order_in_this_group": "No order in this group still has money to come in.",
 
@@ -3575,6 +3588,7 @@
   "carrier_height": "Height (cm)",
   "carrier_cod": "Cash to collect (COD)",
   "carrier_customer_owes": "The customer owes {amount}.",
+  "carrier_parcel_of_order": "{amount} for this parcel. The customer owes {total} for the whole order.",
   "carrier_declared_value": "Declared value",
   "carrier_what_declared_value_does": "{carrier} pays up to this if it loses the parcel, and may charge for it.",
   "carrier_enter_up_to": "Enter {amount} at most.",

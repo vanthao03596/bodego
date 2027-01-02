@@ -260,8 +260,9 @@ func (w *Worker) writeShipped(ctx context.Context, n news) (*letter, error) {
 	p, err := rest.Row[struct {
 		Carrier, TrackingNumber     string
 		Moving, Part, More, Swapped bool
+		Due                         int64 // What they still have to pay for this parcel.
 	}](ctx, w.pool, `
-		SELECT coalesce(f.carrier, '') AS carrier, coalesce(f.tracking_number, '') AS tracking_number, f.delivery_status = 'in_transit' AS moving, m.more,
+		SELECT coalesce(f.carrier, '') AS carrier, coalesce(f.tracking_number, '') AS tracking_number, f.delivery_status = 'in_transit' AS moving, m.more, coalesce((SELECT due FROM order_parcels(f.order_id) WHERE fulfillment_id = f.id), 0) AS due,
 		       m.more OR EXISTS (SELECT 1 FROM fulfillment WHERE order_id = f.order_id AND id <> f.id) AS part,
 		       NOT EXISTS (SELECT 1 FROM fulfillment_line x JOIN fulfillment_order_line o ON o.id = x.fulfillment_order_line_id
 		                   WHERE x.fulfillment_id = f.id AND NOT EXISTS (SELECT 1 FROM exchange_line WHERE order_line_id = o.order_line_id)) AS swapped
@@ -292,8 +293,15 @@ func (w *Worker) writeShipped(ctx context.Context, n news) (*letter, error) {
 		sent += " " + say(msg.EmailRestFollows())
 	}
 	l.Text = append(l.Text, sent)
-	if n.Due > 0 && n.PaymentMethod == "cod" {
-		l.Text = append(l.Text, say(msg.EmailStillToPayCourier(n.money(n.Due))))
+	if n.PaymentMethod == "cod" {
+		switch {
+		case p.Due > 0 && p.Part:
+			l.Text = append(l.Text, say(msg.EmailParcelToPay(n.money(p.Due))))
+		case p.Due > 0:
+			l.Text = append(l.Text, say(msg.EmailStillToPayCourier(n.money(p.Due))))
+		case n.Due > 0 && p.Part:
+			l.Text = append(l.Text, say(msg.EmailParcelNothingToPay()))
+		}
 	}
 	if p.Carrier != "" {
 		l.Facts = append(l.Facts, row{Name: say(msg.EmailCarrier()), Value: p.Carrier})

@@ -16,7 +16,7 @@ import { useOnceKey } from '../../../../lib/use-once-key'
 import { cn, errorMessage } from '../../../../lib/utils'
 import { batchActions, getOrders } from '../../../../features/orders/api'
 import { lastCarrier, rememberCarrier } from '../../../../features/orders/carrier'
-import { gatewayLabels, gateways } from '../../../../features/orders/model'
+import { gatewayLabels, gateways, nextPayment } from '../../../../features/orders/model'
 import type { Gateway, Order, OrderRow } from '../../../../features/orders/model'
 import { PackingSlips } from '../../../../features/orders/packing-slips'
 import { m } from '../../../../lib/text'
@@ -311,7 +311,7 @@ function PayManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
   const { left, worked, errorOf, take } = useLeft(orders)
   const [gateway, setGateway] = useState<Gateway>('cod')
   const pay = useMutation(batchActions.pay())
-  const total = left.reduce((sum, { balance }) => sum - balance, 0)
+  const total = left.reduce((sum, order) => sum + nextPayment(order), 0)
   return (
     <FormDialog
       title={m.orders_record_payment_of_orders({ count: counted(orders.length) })}
@@ -327,7 +327,7 @@ function PayManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
           {
             key,
             gateway,
-            items: left.map(({ id, balance }) => ({ orderId: id, amount: -balance })),
+            items: left.map((order) => ({ orderId: order.id, amount: nextPayment(order) })),
           },
           {
             onSuccess: ({ results }) => {
@@ -362,8 +362,15 @@ function PayManyDialog({ orders, onDone, onClose }: ManyDialogProps) {
               <span className="min-w-0">
                 {order.number}, {order.customer}
               </span>
-              <span className="shrink-0 tabular-nums">{formatMoney(-order.balance)}</span>
+              <span className="shrink-0 tabular-nums">{formatMoney(nextPayment(order))}</span>
             </span>
+            {nextPayment(order) < -order.balance && (
+              <span className="text-muted-foreground">
+                {m.orders_more_when_the_rest_arrives({
+                  amount: formatMoney(-order.balance - nextPayment(order)),
+                })}
+              </span>
+            )}
             {errorOf(order.id) && (
               <span role="alert" className="text-danger">
                 {errorOf(order.id)}

@@ -480,8 +480,16 @@ func EmailOrderReceived(number any) *text.Message {
 // EmailOrderSent: Đơn {number} đang trên đường tới bạn
 func EmailOrderSent(number any) *text.Message { return text.New("email_order_sent", "number", number) }
 
+// EmailParcelNothingToPay: Kiện này bạn không phải trả tiền.
+func EmailParcelNothingToPay() *text.Message { return text.New("email_parcel_nothing_to_pay") }
+
 // EmailParcelSent: Shop vừa gửi hàng cho bạn.
 func EmailParcelSent() *text.Message { return text.New("email_parcel_sent") }
+
+// EmailParcelToPay: Khi nhận kiện này, bạn trả {amount} cho người giao.
+func EmailParcelToPay(amount any) *text.Message {
+	return text.New("email_parcel_to_pay", "amount", amount)
+}
 
 // EmailPayBefore: Hãy chuyển trước {time}. Sau lúc đó, đơn chưa trả tiền sẽ tự huỷ.
 func EmailPayBefore(time any) *text.Message { return text.New("email_pay_before", "time", time) }

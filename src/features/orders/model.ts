@@ -52,6 +52,8 @@ export const orderRowSchema = z.object({
   total: z.number().int(),
   /** Above zero the shop owes the customer; below zero the customer still has to pay. */
   balance: z.number().int(),
+  /** How much of what they have to pay is for parcels that arrived. Zero before one does. */
+  arrivedDue: z.number().int(),
   /** Null when a cost isn't known, or for people who may not see costs. */
   profit: z.number().int().nullable(),
   itemCount: z.number().int(),
@@ -114,6 +116,8 @@ export const orderSchema = z.object({
   expected: z.number().int(),
   /** With `expected` taken off already. */
   balance: z.number().int(),
+  /** How much of what the customer has to pay is for parcels that arrived. Zero before one does. */
+  arrivedDue: z.number().int(),
   /** What the products bring in and cost, after returns. Null for people who may not see costs. */
   profit: z
     .object({
@@ -161,11 +165,20 @@ export const orderSchema = z.object({
       deliveryMethod: z.string(),
       /** It could ship from another location. */
       movable: z.boolean(),
+      /**
+       * Which parcel of the order it becomes, counted from 1. Null when nothing is left to ship, or
+       * it needs no shipping and goes with the others.
+       */
+      parcel: z.number().int().nullable(),
+      /** What the customer pays when it arrives, if all of it ships at once. */
+      due: z.number().int(),
       lines: z.array(
         z.object({
           id: z.number().int(),
           lineId: z.number().int(),
           remaining: z.number().int(),
+          /** What the customer pays for what remains. */
+          worth: z.number().int(),
         }),
       ),
       /** Stock transfers for this order that it waits for, or that didn't bring everything. */
@@ -189,6 +202,10 @@ export const orderSchema = z.object({
       trackingNumber: z.string().nullable(),
       createdAt: z.string(),
       deliveryStatus: z.string(),
+      /** Which parcel of the order it is. Null when it needed no shipping and went with the others. */
+      parcel: z.number().int().nullable(),
+      /** What the customer still pays for it. */
+      due: z.number().int(),
       /** What its carrier says about it, if the shop is connected there. The code is the tracking number. */
       waybill: z
         .object({
@@ -319,6 +336,30 @@ export const batchSchema = z.object({
 /** The way the customer chose to pay, while that payment is still expected. */
 export const expectedGateway = (order: Order) =>
   order.transactions.find(({ status }) => status === 'pending')?.gateway
+
+/** What the customer pays next: for the parcels that arrived if others haven't yet, or else everything. */
+export const nextPayment = ({
+  balance,
+  arrivedDue,
+}: Pick<OrderRow, 'balance' | 'arrivedDue'>): number =>
+  arrivedDue > 0 ? arrivedDue : Math.max(0, -balance)
+
+/** In how many parcels an order is sent, as far as anyone knows now. */
+export const parcelCount = ({ fulfillmentOrders, fulfillments }: Order) =>
+  [...fulfillmentOrders, ...fulfillments].filter(({ parcel }) => parcel !== null).length
+
+/** What the customer pays for a parcel with only some of what waits at a location. */
+export function dueFor(
+  { due, lines }: Order['fulfillmentOrders'][number],
+  quantityOf: (lineId: number) => number,
+) {
+  const stays = lines.reduce(
+    (sum, { id, remaining, worth }) =>
+      remaining > 0 ? sum + Math.round((worth * (remaining - quantityOf(id))) / remaining) : sum,
+    0,
+  )
+  return Math.max(0, due - stays)
+}
 
 type StatusBadge = readonly [label: string, tone: BadgeTone]
 const returnStatuses: Record<string, StatusBadge> = {

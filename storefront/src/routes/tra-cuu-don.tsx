@@ -9,14 +9,8 @@ import { Button, buttonLook } from '../components/button'
 import { ChatIcon } from '../components/icons'
 import { OrderReturns } from '../components/order-returns'
 import { OrderReviews } from '../components/order-reviews'
-import {
-  OrderAddress,
-  OrderItems,
-  OrderTimeline,
-  orderState,
-  orderStateText,
-  useOrderArrival,
-} from '../components/order-view'
+import { OrderAddress, OrderItems, OrderTimeline, useOrderArrival } from '../components/order-view'
+import { orderState, orderStateText } from '../lib/order-state'
 import { phoneProblem } from '../lib/format'
 import { pageHead } from '../lib/head'
 import type { Order, ReturnRequest } from '../lib/shop'

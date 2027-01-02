@@ -83,6 +83,8 @@
   "email_still_to_pay": "There is still {amount} to pay.",
   "email_payment_received": "We have received your payment.",
   "email_still_to_pay_courier": "There is still {amount} to pay, to the courier when it arrives.",
+  "email_parcel_to_pay": "Pay the courier {amount} when you get this parcel.",
+  "email_parcel_nothing_to_pay": "There's nothing to pay for this parcel.",
   "email_view_order": "View your order",
   "email_quantity": "Quantity {count}",
   "email_subtotal": "Subtotal",

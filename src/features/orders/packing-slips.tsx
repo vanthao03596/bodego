@@ -10,10 +10,10 @@ import type { PlainMessage } from '../../lib/text'
 import { variantName } from '../products/model'
 import { addressLines } from '../customers/model'
 import { propertyLabel } from './draft'
-import { expectedGateway } from './model'
+import { expectedGateway, parcelCount } from './model'
 import type { Order } from './model'
 
-/** Prints a page for each order when mounted. On screen there's nothing to see. */
+/** Prints a page for each parcel when mounted. On screen there's nothing to see. */
 export function PackingSlips({
   orders,
   onDone,
@@ -34,36 +34,87 @@ export function PackingSlips({
 
   return createPortal(
     <div className="print-sheets">
-      {orders.map((order) => (
-        <Slip key={order.id} order={order} />
-      ))}
+      {orders.flatMap((order) =>
+        sheetsOf(order).map((sheet, index) => (
+          <Slip key={`${order.id}-${index}`} order={order} sheet={sheet} />
+        )),
+      )}
     </div>,
     document.body,
   )
 }
 
-/** What's still to ship, or everything once it all went out. */
-function contents(order: Order) {
-  const waiting = new Map<number, number>()
-  for (const { lines } of order.fulfillmentOrders) {
-    for (const { lineId, remaining } of lines) {
-      if (remaining > 0) waiting.set(lineId, (waiting.get(lineId) ?? 0) + remaining)
-    }
-  }
-  return order.lines
-    .map((line) => ({
-      ...line,
-      toPack: waiting.size > 0 ? (waiting.get(line.id) ?? 0) : line.quantity - line.removed,
+interface Sheet {
+  /** Which parcel of the order it's for. Null for what needs no shipping. */
+  number: number | null
+  /** Where it leaves from. */
+  location: string
+  /** What the customer still has to pay for it. */
+  due: number
+  /** How much of each line of the order is in it. */
+  contents: ReadonlyArray<{ lineId: number; quantity: number }>
+}
+
+/** One for each parcel that still waits to be sent, or for all of them once none does. */
+function sheetsOf(order: Order): Array<Sheet> {
+  const waiting = order.fulfillmentOrders
+    .map(({ parcel, location, due, lines }): Sheet => ({
+      number: parcel,
+      location,
+      due,
+      contents: lines
+        .filter(({ remaining }) => remaining > 0)
+        .map(({ lineId, remaining }) => ({ lineId, quantity: remaining })),
     }))
-    .filter(({ toPack }) => toPack > 0)
+    .filter(({ contents }) => contents.length > 0)
+  const sent = order.fulfillments.map(({ parcel, due, lines }): Sheet => {
+    const from = order.fulfillmentOrders.find((one) =>
+      one.lines.some(({ id }) => id === lines[0].fulfillmentOrderLineId),
+    )
+    return { number: parcel, location: from?.location ?? '', due, contents: lines }
+  })
+  const ships = ({ number }: Sheet) => number !== null
+  const all = waiting.some(ships) ? waiting : [...sent, ...waiting]
+  const parcels = all.filter(ships)
+  if (parcels.length === 0) {
+    const contents = order.lines.map(({ id, quantity, removed }) => ({
+      lineId: id,
+      quantity: quantity - removed,
+    }))
+    return [{ number: null, location: '', due: Math.max(0, -order.balance), contents }]
+  }
+  // What needs no shipping goes along with the first one.
+  const along = all.filter((sheet) => !ships(sheet)).flatMap(({ contents }) => contents)
+  return parcels.map((sheet, index) =>
+    index === 0 ? { ...sheet, contents: [...sheet.contents, ...along] } : sheet,
+  )
+}
+
+/** What to collect, when the order is sent in `count` parcels. */
+function moneyLabel(order: Order, { due }: Sheet, count: number) {
+  const cod = expectedGateway(order) === 'cod'
+  if (due === 0) return order.balance < 0 ? m.orders_slip_parcel_free : m.orders_paid
+  if (count > 1) return cod ? m.orders_slip_parcel_cash : m.orders_slip_parcel_to_pay
+  return cod ? m.orders_cash_to_collect : m.orders_still_to_pay
 }
 
 /** It goes into the parcel, so it's in the language of the shop's customers, whoever prints it. */
-function Slip({ order }: { order: Order }) {
+function Slip({ order, sheet }: { order: Order; sheet: Sheet }) {
   const address = order.shippingAddress
   const phone = address?.phone || order.phone
   const { language } = shopRegion().region
   const say = (message: PlainMessage) => message({}, { locale: language })
+  const { number, location, due } = sheet
+  const count = parcelCount(order)
+  const several = number !== null && count > 1
+  const lines = order.lines
+    .map((line) => ({
+      ...line,
+      toPack: sheet.contents
+        .filter(({ lineId }) => lineId === line.id)
+        .reduce((sum, { quantity }) => sum + quantity, 0),
+    }))
+    .filter(({ toPack }) => toPack > 0)
   return (
     <section className="print-sheet text-sm">
       <header className="flex items-start justify-between gap-6 border-b border-current pb-3">
@@ -73,7 +124,17 @@ function Slip({ order }: { order: Order }) {
             {say(m.order)} {order.number}
           </p>
         </div>
-        <p>{formatDate(order.createdAt)}</p>
+        <div className="text-right">
+          <p>{formatDate(order.createdAt)}</p>
+          {several && (
+            <>
+              <p className="text-base font-semibold">
+                {m.orders_slip_parcel({ number, count }, { locale: language })}
+              </p>
+              <p>{m.orders_slip_from({ location }, { locale: language })}</p>
+            </>
+          )}
+        </div>
       </header>
       <div className="py-4">
         <h2 className="font-semibold">{say(m.orders_slip_recipient)}</h2>
@@ -99,7 +160,7 @@ function Slip({ order }: { order: Order }) {
           </tr>
         </thead>
         <tbody>
-          {contents(order).map((line) => (
+          {lines.map((line) => (
             <tr key={line.id} className="border-b border-current/20 align-top">
               <td className="py-1.5 pr-4">
                 {variantName(line.title, line.variantTitle)}
@@ -115,15 +176,15 @@ function Slip({ order }: { order: Order }) {
           ))}
         </tbody>
       </table>
+      {several && <p className="pt-2">{say(m.orders_slip_rest_elsewhere)}</p>}
       {order.note && (
         <p className="pt-4 whitespace-pre-wrap">
           {say(m.note)}: {order.note}
         </p>
       )}
       <p className="pt-4 text-base font-semibold">
-        {order.balance < 0
-          ? `${expectedGateway(order) === 'cod' ? say(m.orders_cash_to_collect) : say(m.orders_still_to_pay)}: ${formatMoney(-order.balance)}`
-          : say(m.orders_paid)}
+        {say(moneyLabel(order, sheet, count))}
+        {due > 0 && `: ${formatMoney(due)}`}
       </p>
     </section>
   )

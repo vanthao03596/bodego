@@ -9,7 +9,7 @@ import { variantName } from '../../../../features/products/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { DeliveryBadge } from '../../../../features/orders/badges'
 import { propertyLabel } from '../../../../features/orders/draft'
-import { discountUpTo } from '../../../../features/orders/model'
+import { discountUpTo, expectedGateway, parcelCount } from '../../../../features/orders/model'
 import type { Order } from '../../../../features/orders/model'
 import { useCompanies } from '../../../../features/carriers/api'
 import { codTooHigh, isStuck, waybillStatus } from '../../../../features/carriers/model'
@@ -92,6 +92,7 @@ export function OrderItems({
               )
             }
           >
+            <ParcelMoney order={order} parcel={shipment} />
             <ComingStock shipment={shipment} />
             <Parts order={order} parts={shipment.parts} />
           </Group>
@@ -113,6 +114,7 @@ export function OrderItems({
             }
           >
             {parcel.waybill && <WaybillLine {...parcel.waybill} />}
+            <ParcelMoney order={order} parcel={parcel} status={parcel.deliveryStatus} />
             {parcel.waybill && parcel.deliveryStatus === 'in_transit' && (
               <OutOfDate order={order} waybill={parcel.waybill} />
             )}
@@ -131,6 +133,34 @@ export function OrderItems({
         )}
       </div>
     </Card>
+  )
+}
+
+/** Which of the order's parcels it is, and what to collect for it. Nothing when it's the only one. */
+function ParcelMoney({
+  order,
+  parcel: { parcel: number, due },
+  status = 'waiting',
+}: {
+  order: Order
+  parcel: { parcel: number | null; due: number }
+  status?: string
+}) {
+  const count = parcelCount(order)
+  if (number === null || count < 2) return null
+  const arrived = ['delivered', 'refused'].includes(status)
+  const asks = order.balance < 0 && expectedGateway(order) === 'cod' && !arrived
+  const amount = formatMoney(due)
+  return (
+    <p className="pt-2 text-muted-foreground">
+      {status === 'delivered' && due > 0
+        ? m.orders_parcel_not_paid({ number, count, amount })
+        : asks && due > 0
+          ? m.orders_parcel_to_collect({ number, count, amount })
+          : asks
+            ? m.orders_parcel_free({ number, count })
+            : m.orders_slip_parcel({ number, count })}
+    </p>
   )
 }
 

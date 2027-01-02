@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Connection, DeliveryOptions, Offer } from '../features/carriers/api'
-import { codLeft, codTooHigh } from '../features/carriers/model'
+import { codTooHigh } from '../features/carriers/model'
 import { lastCarrier } from '../features/orders/carrier'
 import type { Order } from '../features/orders/model'
 import { button, choose, companies, openApp, page, problem, staff } from './app'
@@ -48,9 +48,16 @@ const booked: Order = {
   ...cod,
   fulfillmentStatus: 'fulfilled',
   fulfillmentOrders: [
-    { ...order.fulfillmentOrders[0], lines: [{ id: 31, lineId: 11, remaining: 0 }] },
+    {
+      ...order.fulfillmentOrders[0],
+      parcel: null,
+      due: 0,
+      lines: [{ id: 31, lineId: 11, remaining: 0, worth: 0 }],
+    },
   ],
-  fulfillments: [{ ...parcel, trackingNumber: 'L1', deliveryStatus: 'in_transit', waybill }],
+  fulfillments: [
+    { ...parcel, trackingNumber: 'L1', deliveryStatus: 'in_transit', due: 330_000, waybill },
+  ],
 }
 const ghn: Offer = {
   carrier: 'ghn',
@@ -361,27 +368,38 @@ it('takes carriers as the API describes them, also one that it no longer has', a
   screen.getByRole('menuitem', { name: 'In nhãn A7' })
 })
 
-it('has couriers collect what others do not bring already', () => {
+it('has couriers collect what their parcel costs', async () => {
+  const user = userEvent.setup()
+  // Two locations: the delivery fee goes with the first.
+  const [first] = cod.fulfillmentOrders
+  const second = { ...first, id: 22, locationId: 3, location: 'Shop', parcel: 2, due: 150_000 }
+  api.on['GET /v1/orders/1'] = () => ({
+    ...cod,
+    fulfillmentOrders: [
+      { ...first, due: 180_000, lines: [{ id: 31, lineId: 11, remaining: 2, worth: 150_000 }] },
+      { ...second, lines: [{ id: 32, lineId: 11, remaining: 1, worth: 150_000 }] },
+    ],
+  })
+  api.on['GET /v1/orders/1/carriers'] = () => deliveredBy({ ...ghn, locations: [2, 3] })
+  await openApp('/orders/1')
+  await user.click(await button('Giao hàng từ Warehouse'))
+  const amount = await screen.findByLabelText('Thu hộ (COD)')
+  expect(amount).toHaveProperty('value', '180.000')
+  screen.getByText(/Kiện này 180\.000.*Cả đơn khách còn nợ 330\.000/)
+  // Half of the products stay, with what they cost.
+  const quantity = screen.getByRole('textbox', { name: 'Shirt, M' })
+  await user.clear(quantity)
+  await user.type(quantity, '1')
+  expect(amount).toHaveProperty('value', '105.000')
+})
+
+it('warns when couriers collect too much', () => {
   const sent = (deliveryStatus: string, amount: number) => ({
     ...parcel,
     deliveryStatus,
     waybill: { ...waybill, cod: amount },
   })
-  expect(codLeft(cod)).toBe(330_000)
-  expect(codLeft({ ...cod, transactions: [payment('pending', 330_000, 'bank_transfer')] })).toBe(0)
-  expect(codLeft({ ...cod, fulfillments: [sent('in_transit', 100_000)] })).toBe(230_000)
-  expect(codLeft({ ...cod, fulfillments: [sent('refused', 100_000)] })).toBe(330_000)
-  // The first courier brought the money, and staff recorded it.
-  expect(
-    codLeft({
-      ...cod,
-      balance: -230_000,
-      transactions: [payment('success', 100_000)],
-      fulfillments: [sent('delivered', 100_000)],
-    }),
-  ).toBe(230_000)
-
-  // Too much is on its way: without what a courier has brought that isn't recorded yet.
+  // Without what a courier has brought that isn't recorded yet.
   const way = (balance: number, ...fulfillments: Order['fulfillments']) =>
     codTooHigh({ ...cod, balance, fulfillments })
   expect(way(-330_000, sent('in_transit', 330_000))).toBeNull()

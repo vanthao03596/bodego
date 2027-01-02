@@ -43,6 +43,7 @@ type Order struct {
 	Lines         []OrderLine       `json:"lines" nullable:"false"`
 	Sent          []sentParcel      `json:"-"`
 	Parcels       []Parcel          `json:"parcels" nullable:"false" db:"-"`
+	ToSend        *Rest             `json:"toSend" doc:"What is still to be sent. Null if nothing is, and before the first parcel."`
 	Shipped       bool              `json:"shipped" doc:"Whether everything is on its way, apart from what they get in exchange."`
 	ShippingName  string            `json:"shippingName"`
 	MinDays       *int64            `json:"minDays"`
@@ -83,12 +84,27 @@ type OrderLine struct {
 
 // Parcel is a part of the order that was sent.
 type Parcel struct {
-	Carrier        string     `json:"carrier"`
-	TrackingNumber string     `json:"trackingNumber"`
-	TrackingURL    string     `json:"trackingUrl" doc:"Where the carrier says how far it is. Empty when the shop doesn't know such a page."`
-	Status         string     `json:"status" enum:"in_transit,delivered,refused"`
-	SentAt         time.Time  `json:"sentAt"`
-	ChangedAt      *time.Time `json:"changedAt"`
+	Number         int64        `json:"number" doc:"Which parcel of the order it is, counted from 1 over those that still wait too, as on its packing slip. 0 when what is in it needed no shipping and went with the others."`
+	Carrier        string       `json:"carrier"`
+	TrackingNumber string       `json:"trackingNumber"`
+	TrackingURL    string       `json:"trackingUrl" doc:"Where the carrier says how far it is. Empty when the shop doesn't know such a page."`
+	Status         string       `json:"status" enum:"in_transit,delivered,refused"`
+	SentAt         time.Time    `json:"sentAt"`
+	ChangedAt      *time.Time   `json:"changedAt"`
+	Items          []ParcelItem `json:"items" nullable:"false"`
+	Due            int64        `json:"due" doc:"What they pay when it arrives. Delivery is paid with the first parcel."`
+}
+
+// Rest is the part of an order that was sent without it.
+type Rest struct {
+	Items []ParcelItem `json:"items" nullable:"false"`
+	Due   int64        `json:"due" doc:"What they pay when it arrives."`
+}
+
+// ParcelItem is a product in a part of an order.
+type ParcelItem struct {
+	Line     int   `json:"line" doc:"Which of the order's lines it is, counted from 0."`
+	Quantity int64 `json:"quantity"`
 }
 
 // sentParcel is a Parcel as the database has it: only its carrier knows where to follow it.
@@ -213,10 +229,17 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 		   CROSS JOIN LATERAL (SELECT coalesce(sum(quantity) FILTER (WHERE return_line_id IS NOT NULL), 0) AS returned, coalesce(sum(quantity) FILTER (WHERE return_line_id IS NULL), 0) AS removed
 		     FROM refund_line WHERE order_line_id = l.id) x
 		   WHERE l.order_id = o.id) AS lines,
-		  (SELECT coalesce(json_agg(json_build_object('carrier', coalesce(f.carrier, ''), 'trackingNumber', coalesce(f.tracking_number, ''),
+		  (SELECT coalesce(json_agg(json_build_object('number', coalesce(p.number, 0), 'carrier', coalesce(f.carrier, ''), 'trackingNumber', coalesce(f.tracking_number, ''),
 		     'waybill', (SELECT json_build_object('carrier', w.carrier, 'code', w.code) FROM waybill w WHERE w.fulfillment_id = f.id AND w.cancelled_at IS NULL AND NOT w.test),
-		     'status', f.delivery_status, 'sentAt', f.created_at, 'changedAt', f.delivery_changed_at) ORDER BY f.id), '[]')
-		   FROM fulfillment f WHERE f.order_id = o.id) AS sent,
+		     'status', f.delivery_status, 'sentAt', f.created_at, 'changedAt', f.delivery_changed_at, 'due', coalesce(p.due, 0),
+		     'items', (SELECT json_agg(json_build_object('line', `+lineIndex+`, 'quantity', y.quantity) ORDER BY w.order_line_id)
+		       FROM fulfillment_line y JOIN fulfillment_order_line w ON w.id = y.fulfillment_order_line_id WHERE y.fulfillment_id = f.id)) ORDER BY f.id), '[]')
+		   FROM fulfillment f LEFT JOIN order_parcels(o.id) p ON p.fulfillment_id = f.id WHERE f.order_id = o.id) AS sent,
+		  (SELECT json_build_object('items', json_agg(json_build_object('line', `+lineIndex+`, 'quantity', w.quantity) ORDER BY w.order_line_id),
+		     'due', (SELECT coalesce(sum(due), 0) FROM order_parcels(o.id) WHERE fulfillment_id IS NULL))
+		   FROM (SELECT w.order_line_id, sum(w.remaining_quantity) AS quantity FROM fulfillment_order f JOIN fulfillment_order_line w ON w.fulfillment_order_id = f.id
+		     WHERE f.order_id = o.id AND f.delivery_method <> 'none' AND w.remaining_quantity > 0 GROUP BY 1) w
+		   WHERE EXISTS (SELECT 1 FROM fulfillment WHERE order_id = o.id) HAVING count(*) > 0) AS to_send,
 		  o.fulfillment_status = 'fulfilled' OR (o.fulfillment_status = 'partially_fulfilled' AND NOT EXISTS (
 		    SELECT 1 FROM fulfillment_order f JOIN fulfillment_order_line w ON w.fulfillment_order_id = f.id
 		    WHERE f.order_id = o.id AND w.remaining_quantity > 0 AND NOT EXISTS (SELECT 1 FROM exchange_line WHERE order_line_id = w.order_line_id))) AS shipped, coalesce(x.title, '') AS shipping_name, m.min_days, m.max_days,
@@ -274,6 +297,9 @@ func (s *service) order(ctx context.Context, where string, args ...any) (Order, 
 	translateOrder(names, &out)
 	return out, names.Apply(ctx, s.pool)
 }
+
+// lineIndex is the SQL for which of an order's lines the order_line_id of "w" is.
+const lineIndex = `(SELECT count(*) FROM order_line n WHERE n.order_id = o.id AND n.id < w.order_line_id)`
 
 const (
 	lookupWindow = 15 * time.Minute

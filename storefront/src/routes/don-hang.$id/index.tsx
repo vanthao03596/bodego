@@ -10,9 +10,9 @@ import {
   OrderAddress,
   OrderItems,
   OrderTimeline,
-  orderStateText,
   useOrderArrival,
 } from '../../components/order-view'
+import { orderStateText } from '../../lib/order-state'
 import { strong } from '../../components/strong'
 import { beforeStop } from '../../lib/dates'
 import { pageHead } from '../../lib/head'
