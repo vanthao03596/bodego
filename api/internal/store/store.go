@@ -126,7 +126,8 @@ func (s *Store) CheckoutDraft(ctx context.Context, cartID string, seenTotal, sta
 }
 
 // AwaitsPayment is the SQL condition for an order o that has to be paid before it's shipped and
-// isn't yet. Cash orders are paid on delivery or at the counter, so they never match.
+// isn't yet. Cash orders are paid on delivery or at the counter, so they never match. Neither does one that staff shipped
+// without the money, also after they cancelled that parcel.
 const AwaitsPayment = `(o.cancelled_at IS NULL AND o.closed_at IS NULL AND o.financial_status = 'pending'
 	AND EXISTS (SELECT 1 FROM payment_transaction t WHERE t.order_id = o.id AND t.kind = 'sale' AND t.status = 'pending'
 	            AND t.gateway NOT IN ('cod', 'cash', 'manual', 'other'))

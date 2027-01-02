@@ -158,6 +158,7 @@ export const parcel: Order['fulfillments'][number] = {
   due: 0,
   waybill: null,
   returnUntil: '2026-01-10T17:00:00Z',
+  cancellable: false,
   lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2, returned: 0 }],
 }
 

@@ -77,8 +77,8 @@ const documents = `
 	    WHERE x.fulfillment_id = f.id) g
 	  CROSS JOIN LATERAL (
 	    SELECT coalesce(sum(h.price - (SELECT coalesce(sum(amount), 0) FROM discount_allocation WHERE shipping_line_id = h.id)), 0) AS amount, coalesce(sum(h.tax), 0) AS tax
-	    FROM order_shipping_line h WHERE h.order_id = o.id AND NOT EXISTS (SELECT 1 FROM fulfillment e WHERE e.order_id = o.id AND e.id < f.id)) s
-	  WHERE f.created_at >= @first AND f.created_at < @until AND (@channel = 0 OR o.channel_id = @channel)
+	    FROM order_shipping_line h WHERE h.order_id = o.id AND NOT EXISTS (SELECT 1 FROM fulfillment e WHERE e.order_id = o.id AND e.id < f.id AND e.delivery_status <> 'cancelled')) s
+	  WHERE f.delivery_status <> 'cancelled' AND f.created_at >= @first AND f.created_at < @until AND (@channel = 0 OR o.channel_id = @channel)
 	  UNION ALL
 	  SELECT 'r' || r.id, r.created_at, 'return', n.name, r.order_id, 0, 0, l.amount - l.tax, -l.tax, r.adjustment
 	  FROM refund r JOIN order_return n ON n.id = r.return_id JOIN orders o ON o.id = r.order_id
@@ -88,7 +88,7 @@ const documents = `
 	  -- Before anything has left there is no revenue to change yet, so it counts with the first parcel.
 	  SELECT 'r' || r.id, greatest(r.created_at, e.at), 'adjustment', o.number, r.order_id, 0, 0, 0, 0, r.adjustment
 	  FROM refund r JOIN orders o ON o.id = r.order_id
-	  CROSS JOIN LATERAL (SELECT min(created_at) AS at FROM fulfillment WHERE order_id = o.id) e
+	  CROSS JOIN LATERAL (SELECT min(created_at) AS at FROM fulfillment WHERE order_id = o.id AND delivery_status <> 'cancelled') e
 	  WHERE r.return_id IS NULL AND r.adjustment <> 0 AND greatest(r.created_at, e.at) >= @first AND greatest(r.created_at, e.at) < @until AND e.at IS NOT NULL
 	    AND (@channel = 0 OR o.channel_id = @channel)) d`
 

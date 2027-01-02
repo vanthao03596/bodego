@@ -78,6 +78,8 @@ func (s *Store) checkBooks(t *testing.T) {
 			  + (SELECT coalesce(sum(quantity), 0) FROM refund_line WHERE order_line_id = o.id AND return_line_id IS NULL)`,
 		"kho nào cũng có món để giao": `SELECT count(*) FROM fulfillment_order f LEFT JOIN fulfillment_order_line l ON l.fulfillment_order_id = f.id
 			WHERE l.id IS NULL OR (f.status = 'closed' AND l.remaining_quantity > 0)`,
+		"chỉ kiện đã hủy giao mới không có món nào": `SELECT count(*) FROM fulfillment f
+			WHERE (f.delivery_status = 'cancelled') <> NOT EXISTS (SELECT 1 FROM fulfillment_line WHERE fulfillment_id = f.id)`,
 		"không trả lại quá số đã giao":        `SELECT count(*) FROM returnable_line WHERE returnable < 0`,
 		"không nhận về quá số ghi trên phiếu": `SELECT count(*) FROM return_line r WHERE r.quantity < (SELECT coalesce(sum(quantity), 0) FROM refund_line WHERE return_line_id = r.id)`,
 		"không hoàn quá số đã thu":            `SELECT count(*) FROM order_balance WHERE refunded > paid OR current_total < 0`,
@@ -486,7 +488,7 @@ func TestRandomOperationsConcurrently(t *testing.T) {
 	for w := range 8 {
 		wg.Go(func() {
 			r := rand.New(rand.NewPCG(uint64(w), seed))
-			for range 270 {
+			for range 330 {
 				order := orders[r.IntN(len(orders))]
 				name, err := s.randomOperation(ctx, r, order)
 				mu.Lock()
@@ -505,7 +507,7 @@ func TestRandomOperationsConcurrently(t *testing.T) {
 	wg.Wait()
 	t.Logf("thành công %v", done)
 	t.Logf("bị từ chối %v", refused)
-	for _, n := range []string{"giao", "bỏ món", "huỷ", "tạo phiếu trả", "nhận hàng trả", "đóng phiếu", "thu tiền", "trả tiền", "đổi kho giao", "đưa hàng đổi vào đơn", "đổi món khác", "trả lời yêu cầu", "báo kiện đến nơi", "lập vận đơn"} {
+	for _, n := range []string{"giao", "bỏ món", "huỷ", "tạo phiếu trả", "nhận hàng trả", "đóng phiếu", "thu tiền", "trả tiền", "đổi kho giao", "đưa hàng đổi vào đơn", "đổi món khác", "trả lời yêu cầu", "báo kiện đến nơi", "lập vận đơn", "hủy giao"} {
 		if done[n] < 5 {
 			t.Errorf("%q mới chạy được %d lần, chưa đủ để kết luận", n, done[n])
 		}
@@ -542,7 +544,7 @@ func (s *Store) randomOperation(ctx context.Context, r *rand.Rand, order int64) 
 		}
 		return items
 	}
-	switch r.IntN(31) { // những việc với hàng đổi chọn phiếu của mọi đơn, vì mỗi đơn có ít phiếu
+	switch r.IntN(33) { // những việc với hàng đổi chọn phiếu của mọi đơn, vì mỗi đơn có ít phiếu
 	case 24, 25, 26:
 		return "đổi kho giao", s.MoveItems(ctx, uuid.New().String(), order, Move{
 			FulfillmentOrderID: pick(ids(`SELECT id FROM fulfillment_order WHERE order_id = $1 AND delivery_method = 'shipping'`, order)),
@@ -551,9 +553,11 @@ func (s *Store) randomOperation(ctx context.Context, r *rand.Rand, order int64) 
 	case 27, 28, 29:
 		f := pick(ids(`SELECT id FROM fulfillment WHERE order_id = $1`, order))
 		return "báo kiện đến nơi", s.SetDelivery(ctx, f, []string{"in_transit", "delivered", "delivered", "refused"}[r.IntN(4)], 0)
+	case 31, 32:
+		return "hủy giao", s.CancelFulfillment(ctx, pick(ids(`SELECT id FROM fulfillment WHERE order_id = $1`, order)), 0)
 	case 30:
 		_, err := s.DB.Exec(ctx, `INSERT INTO waybill (code, carrier, fulfillment_id, place_id, test, status, cod, fee)
-			SELECT id::text, 'ghn', id, 1, false, 'ready_to_pick', $2, 0 FROM fulfillment f WHERE order_id = $1 ORDER BY f.id DESC LIMIT 1 ON CONFLICT DO NOTHING`, order, r.IntN(4)*150_000)
+			SELECT id::text, 'ghn', id, 1, false, 'ready_to_pick', $2, 0 FROM fulfillment f WHERE order_id = $1 AND delivery_status <> 'cancelled' ORDER BY f.id DESC LIMIT 1 ON CONFLICT DO NOTHING`, order, r.IntN(4)*150_000)
 		return "lập vận đơn", err
 	case 20:
 		return "đưa hàng đổi vào đơn", s.SendExchange(ctx, pick(ids(`SELECT id FROM order_return WHERE status = 'open'`)), 0)

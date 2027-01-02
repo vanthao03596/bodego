@@ -102,6 +102,7 @@ const movementReasons: Record<string, string> = {
   initial: m.inventory_first_stock(),
   order_created: m.inventory_ordered(),
   order_fulfilled: m.inventory_shipped(),
+  order_unfulfilled: m.shipment_cancelled(),
   order_cancelled: m.order_cancelled(),
   order_edited: m.inventory_order_edited(),
   order_moved: m.inventory_order_moved(),

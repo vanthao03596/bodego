@@ -53,9 +53,15 @@ func (s *Store) Fulfill(ctx context.Context, key string, p Shipment, actorID int
 	return id, businessError(err)
 }
 
-// SetDelivery ghi kiện hàng ra sao sau khi gửi: in_transit, delivered hoặc refused. Khách không nhận thì tự mở phiếu trả cho cả kiện.
+// SetDelivery ghi kiện hàng ra sao sau khi gửi: in_transit, delivered hoặc refused (cancelled thì xem CancelFulfillment). Khách không nhận thì tự mở phiếu trả cho cả kiện.
 func (s *Store) SetDelivery(ctx context.Context, fulfillmentID int64, status string, actorID int64) error {
 	return s.do(ctx, `SELECT set_delivery($1, $2, nullif($3::bigint, 0))`, fulfillmentID, status, actorID)
+}
+
+// CancelFulfillment hủy giao một kiện còn ở cửa hàng: món của nó về lại phần chưa giao và vẫn được giữ cho đơn. Kiện có
+// vận đơn thì bên vận chuyển phải hủy trước (PARCEL_HAS_WAYBILL). Gọi lần hai không làm gì thêm.
+func (s *Store) CancelFulfillment(ctx context.Context, fulfillmentID, actorID int64) error {
+	return s.do(ctx, `SELECT cancel_fulfillment($1, nullif($2::bigint, 0))`, fulfillmentID, actorID)
 }
 
 // Move đổi kho giao cho những món chưa giao của một kho. Items rỗng = tất cả món còn lại của kho đó.

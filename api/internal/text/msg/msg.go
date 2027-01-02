@@ -952,7 +952,7 @@ func OrderNotFound() *text.Message { return text.New("order_not_found") }
 // OrderNotShipped: Đơn này còn hàng chưa giao nên chưa lưu trữ được. Hãy giao hoặc bớt các sản phẩm đó trước.
 func OrderNotShipped() *text.Message { return text.New("order_not_shipped") }
 
-// OrderPartlyShipped: Đơn hàng đã giao một phần nên không hủy được. Hãy bớt các sản phẩm chưa giao.
+// OrderPartlyShipped: Đơn hàng đã có kiện gửi đi nên không hủy được. Hãy hủy giao hàng trước, hoặc bớt các sản phẩm chưa giao.
 func OrderPartlyShipped() *text.Message { return text.New("order_partly_shipped") }
 
 // OrderShipsFromSeveralLocations: Đơn này giao từ nhiều địa điểm nên cần nhiều mã vận đơn. Mở đơn để giao từng kiện.
@@ -986,8 +986,20 @@ func PageTrackOrder() *text.Message { return text.New("page_track_order") }
 // ParcelAlreadyShipped: Phần hàng này đã gửi đi rồi. Tải lại trang để xem đơn hàng lúc này.
 func ParcelAlreadyShipped() *text.Message { return text.New("parcel_already_shipped") }
 
+// ParcelArrived: Kiện hàng này đã tới khách nên không hủy giao được. Nếu bấm nhầm, hãy chuyển lại thành đang giao trước.
+func ParcelArrived() *text.Message { return text.New("parcel_arrived") }
+
 // ParcelCameBack: Hàng của kiện này đã về cửa hàng nên không đổi được trạng thái.
 func ParcelCameBack() *text.Message { return text.New("parcel_came_back") }
+
+// ParcelHasReturn: Kiện hàng này đã có phiếu trả hàng nên không hủy giao được nữa. Hãy nhận hàng về bằng phiếu trả hàng.
+func ParcelHasReturn() *text.Message { return text.New("parcel_has_return") }
+
+// ParcelHasWaybill: Kiện hàng này vừa có vận đơn mới. Tải lại trang rồi thử lại.
+func ParcelHasWaybill() *text.Message { return text.New("parcel_has_waybill") }
+
+// ParcelIsCancelled: Kiện hàng này đã hủy giao. Tải lại trang để xem đơn hàng lúc này.
+func ParcelIsCancelled() *text.Message { return text.New("parcel_is_cancelled") }
 
 // PasteVideoLink: Dán link video YouTube, Vimeo hoặc TikTok.
 func PasteVideoLink() *text.Message { return text.New("paste_video_link") }

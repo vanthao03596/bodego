@@ -49,6 +49,7 @@ type orderDetail struct {
 		ID             int64
 		TrackingNumber string
 		DeliveryStatus string
+		Cancellable    bool
 		Parcel         *int64
 		Due            int64
 		Lines          []struct{ Quantity, Returned int64 }
