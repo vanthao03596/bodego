@@ -66,7 +66,22 @@ func (s *Store) RemoveItems(ctx context.Context, key string, orderID int64, item
 
 // Cancel huỷ đơn chưa giao món nào. Đã thu tiền thì gọi RefundPayment để trả. Gọi lần hai không làm gì thêm.
 func (s *Store) Cancel(ctx context.Context, orderID int64, reason string, restock bool, actorID int64) error {
-	return s.do(ctx, `SELECT cancel_order($1, coalesce(nullif($2, ''), 'other'), $3, nullif($4::bigint, 0))`, orderID, reason, restock, actorID)
+	return businessError(pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		return s.cancel(ctx, tx, orderID, reason, restock, actorID)
+	}))
+}
+
+// CancelUnpaid cancels an order that wasn't paid in time, and puts its products back in stock. It runs in tx, because
+// the order has to be looked at under a lock first.
+func (s *Store) CancelUnpaid(ctx context.Context, tx pgx.Tx, orderID int64) error {
+	return businessError(s.cancel(ctx, tx, orderID, "unpaid", true, 0))
+}
+
+func (s *Store) cancel(ctx context.Context, tx pgx.Tx, orderID int64, reason string, restock bool, actorID int64) error {
+	if _, err := tx.Exec(ctx, `SELECT cancel_order($1, coalesce(nullif($2, ''), 'other'), $3, nullif($4::bigint, 0))`, orderID, reason, restock, actorID); err != nil {
+		return err
+	}
+	return s.tell(ctx, tx, orderID)
 }
 
 type ReturnItem struct {
@@ -189,7 +204,10 @@ func (s *Store) ProcessReturn(ctx context.Context, key string, r Receipt, actorI
 		if err := tx.QueryRow(ctx, `SELECT order_id FROM refund WHERE id = $1`, id).Scan(&orderID); err != nil {
 			return err
 		}
-		return s.payBack(ctx, tx, orderID, false)
+		if err := s.payBack(ctx, tx, orderID, false); err != nil {
+			return err
+		}
+		return s.tell(ctx, tx, orderID)
 	})
 	return id, businessError(err)
 }
@@ -281,7 +299,10 @@ func (s *Store) RefundPayment(ctx context.Context, key string, p Refund, actorID
 			p.OrderID, key, p.Amount, !p.KeepOwing, p.Reason, actorID).Scan(&id); err != nil {
 			return err
 		}
-		return s.payBack(ctx, tx, p.OrderID, p.Outside)
+		if err := s.payBack(ctx, tx, p.OrderID, p.Outside); err != nil {
+			return err
+		}
+		return s.tell(ctx, tx, p.OrderID)
 	})
 	return id, businessError(err)
 }

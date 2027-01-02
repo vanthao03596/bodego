@@ -170,7 +170,7 @@ func build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Han
 	river.AddWorker(workers, media.NewPreviewsWorker(files))
 	river.AddWorker(workers, media.NewMoveWorker(files))
 	river.AddWorker(workers, media.NewDeleteFilesWorker(files))
-	river.AddWorker(workers, order.NewCleanupWorker(pool, cfg.Shop.CancelUnpaidAfter, payments.CatchUp))
+	river.AddWorker(workers, order.NewCleanupWorker(shop, cfg.Shop.CancelUnpaidAfter, payments.CatchUp))
 	river.AddWorker(workers, payment.NewCheckWorker(payments))
 	river.AddWorker(workers, payment.NewTransferWorker(payments))
 	river.AddWorker(workers, carrier.NewFollowWorker(deliveries))

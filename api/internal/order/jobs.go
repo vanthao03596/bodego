@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/vanthao03596/bodego/api/internal/rest"
 	"github.com/vanthao03596/bodego/api/internal/store"
@@ -24,21 +23,21 @@ func (CleanupArgs) Kind() string { return "order_cleanup" }
 // CleanupWorker runs CleanupArgs jobs.
 type CleanupWorker struct {
 	river.WorkerDefaults[CleanupArgs]
-	pool        *pgxpool.Pool
+	shop        *store.Store
 	cancelAfter time.Duration
 	catchUp     func(context.Context) error
 }
 
-// NewCleanupWorker returns a worker that uses pool. Orders that should have been
+// NewCleanupWorker returns a worker for shop. Orders that should have been
 // paid in advance are cancelled after cancelAfter; 0 leaves them alone. Before that
 // catchUp records the money that arrived for them.
-func NewCleanupWorker(pool *pgxpool.Pool, cancelAfter time.Duration, catchUp func(context.Context) error) *CleanupWorker {
-	return &CleanupWorker{pool: pool, cancelAfter: cancelAfter, catchUp: catchUp}
+func NewCleanupWorker(shop *store.Store, cancelAfter time.Duration, catchUp func(context.Context) error) *CleanupWorker {
+	return &CleanupWorker{shop: shop, cancelAfter: cancelAfter, catchUp: catchUp}
 }
 
 // Work closes old carts and cancels unpaid orders, which puts their products back in stock.
 func (w *CleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) error {
-	if _, err := w.pool.Exec(ctx, `UPDATE cart SET status = 'expired' WHERE status = 'active' AND updated_at < now() - $1::interval`, cartLifetime); err != nil {
+	if _, err := w.shop.DB.Exec(ctx, `UPDATE cart SET status = 'expired' WHERE status = 'active' AND updated_at < now() - $1::interval`, cartLifetime); err != nil {
 		return err
 	}
 	if w.cancelAfter <= 0 {
@@ -62,7 +61,7 @@ const noOpenPage = `NOT EXISTS (SELECT 1 FROM payment_attempt a WHERE a.order_id
 // cancelled is logged and left for the next run: it isn't an error, because River would retry this
 // job for weeks, next to the new one of every minute.
 func (w *CleanupWorker) cancelUnpaid(ctx context.Context) (n int, err error) {
-	pool := w.pool
+	pool := w.shop.DB
 	orders, err := rest.Rows[struct {
 		ID       int64
 		Transfer bool // The customer was going to pay by bank transfer.
@@ -101,8 +100,7 @@ func (w *CleanupWorker) cancelUnpaid(ctx context.Context) (n int, err error) {
 				return err
 			}
 			cancelled = true
-			_, err = tx.Exec(ctx, `SELECT cancel_order($1, 'unpaid')`, o.ID)
-			return err
+			return w.shop.CancelUnpaid(ctx, tx, o.ID)
 		})
 		if err != nil {
 			// Without a database, or out of time, the other orders would fail too.

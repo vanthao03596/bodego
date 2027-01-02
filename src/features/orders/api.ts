@@ -290,6 +290,14 @@ export function useGatewayName() {
   }
 }
 
+/** Whether customers with an email address hear about what happens to their orders. */
+export const emailsQuery = queryOptions({
+  queryKey: ['order-emails'],
+  queryFn: async ({ signal }) =>
+    (await http.get('/orders/emails', z.object({ on: z.boolean() }), { signal })).on,
+  staleTime: Infinity, // A setting of the server.
+})
+
 /** An order always has the same link. */
 export const makePaymentLink = (id: number) =>
   mutationOptions({

@@ -251,6 +251,7 @@ export function fakeApi() {
       'GET /v1/bank-connection': () => noConnection,
       'GET /v1/bank-connection/watchers': () => ({ items: [apipay] }),
       'GET /v1/payment-gateways': () => ({ items: [] }),
+      'GET /v1/orders/emails': () => ({ on: true }),
       'GET /v1/carriers/companies': () => ({ items: companies }),
       'GET /v1/return-settings': () => ({ days: 0, online: true }),
       'GET /v1/website-settings': () => ({

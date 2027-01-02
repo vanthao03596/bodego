@@ -62,7 +62,7 @@ type Removal struct {
 
 // Cancellation cancels an order that hasn't shipped.
 type Cancellation struct {
-	Reason  string `json:"reason" enum:"customer,inventory,fraud,declined,staff,other"`
+	Reason  string `json:"reason" enum:"customer,inventory,fraud,declined,staff,other" doc:"The email to the customer gives the reasons customer, inventory and declined, and not the others."`
 	Restock bool   `json:"restock"`
 }
 
@@ -176,7 +176,7 @@ type Refund struct {
 	Once
 	Amount        int64  `json:"amount" minimum:"1" maximum:"1000000000000000"`
 	KeepOwing     bool   `json:"keepOwing" doc:"When refunding less than the shop owes: true keeps the rest as a debt, false settles it."`
-	Reason        string `json:"reason" maxLength:"500" required:"false"`
+	Reason        string `json:"reason" maxLength:"500" required:"false" doc:"For staff only."`
 	RefundOutside bool   `json:"refundOutside" required:"false" doc:"The money came through the payment gateway, but staff gave it back in another way. Without this, the gateway sends it back."`
 }
 
@@ -354,6 +354,13 @@ func Register(api huma.API, pool *pgxpool.Pool, shop *store.Store) {
 			count(*) FILTER (WHERE b.balance > 0) AS refund,
 			count(*) FILTER (WHERE `+needsReturn+`) AS return
 			FROM orders o JOIN `+balances+` b ON b.order_id = o.id`))
+	}, auth.Needs(auth.OrdersView))
+
+	type emails struct {
+		On bool `json:"on" doc:"Customers with an email address hear about what happens to their orders. Off without a mail server."`
+	}
+	rest.Handle(api, http.MethodGet, "/v1/orders/emails", "Say whether customers get emails about their orders", func(context.Context, *struct{}) (*rest.Output[emails], error) {
+		return rest.Reply(emails{shop.Tell != nil}, nil)
 	}, auth.Needs(auth.OrdersView))
 
 	type several struct {

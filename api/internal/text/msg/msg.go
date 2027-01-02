@@ -372,6 +372,24 @@ func EmailArrangeReturn(number any) *text.Message {
 // EmailArrivesAround: nhận khoảng {day}
 func EmailArrivesAround(day any) *text.Message { return text.New("email_arrives_around", "day", day) }
 
+// EmailCancelledAsAsked: Shop đã huỷ đơn này theo yêu cầu của bạn.
+func EmailCancelledAsAsked() *text.Message { return text.New("email_cancelled_as_asked") }
+
+// EmailCancelledByShop: Rất tiếc, shop đã phải huỷ đơn này.
+func EmailCancelledByShop() *text.Message { return text.New("email_cancelled_by_shop") }
+
+// EmailCancelledItems: Món đã huỷ
+func EmailCancelledItems() *text.Message { return text.New("email_cancelled_items") }
+
+// EmailCancelledOutOfStock: Rất tiếc, shop không còn đủ hàng nên phải huỷ đơn này.
+func EmailCancelledOutOfStock() *text.Message { return text.New("email_cancelled_out_of_stock") }
+
+// EmailCancelledPaymentFailed: Shop không nhận được tiền vì thanh toán bị lỗi, nên đã huỷ đơn này.
+func EmailCancelledPaymentFailed() *text.Message { return text.New("email_cancelled_payment_failed") }
+
+// EmailCancelledUnpaid: Shop chưa nhận được tiền đúng hạn, nên đơn này đã tự huỷ.
+func EmailCancelledUnpaid() *text.Message { return text.New("email_cancelled_unpaid") }
+
 // EmailCarrier: Đơn vị vận chuyển
 func EmailCarrier() *text.Message { return text.New("email_carrier") }
 
@@ -386,6 +404,9 @@ func EmailDeliveryMethod() *text.Message { return text.New("email_delivery_metho
 
 // EmailDiscount: Giảm giá
 func EmailDiscount() *text.Message { return text.New("email_discount") }
+
+// EmailDontTransfer: Bạn đừng chuyển tiền cho đơn này nữa. Nếu đã chuyển rồi, hãy liên hệ shop.
+func EmailDontTransfer() *text.Message { return text.New("email_dont_transfer") }
 
 // EmailExchangeApproved: Shop đã duyệt yêu cầu đổi hàng {number}
 func EmailExchangeApproved(number any) *text.Message {
@@ -419,12 +440,28 @@ func EmailIncludesTax(amount any, name any) *text.Message {
 	return text.New("email_includes_tax", "amount", amount, "name", name)
 }
 
+// EmailMoreRefundFollows: Shop còn hoàn thêm {amount} nữa, và gửi email báo khi hoàn xong.
+func EmailMoreRefundFollows(amount any) *text.Message {
+	return text.New("email_more_refund_follows", "amount", amount)
+}
+
+// EmailNothingToPay: Bạn không phải trả gì.
+func EmailNothingToPay() *text.Message { return text.New("email_nothing_to_pay") }
+
 // EmailNothingToSendBack: Bạn không cần gửi hàng về. Nếu có gì chưa rõ, hãy liên hệ shop.
 func EmailNothingToSendBack() *text.Message { return text.New("email_nothing_to_send_back") }
+
+// EmailOrderAgain: Nếu vẫn muốn mua, bạn đặt lại đơn mới trên website.
+func EmailOrderAgain() *text.Message { return text.New("email_order_again") }
 
 // EmailOrderAwaitsTransfer: Đơn {number} đang chờ chuyển khoản
 func EmailOrderAwaitsTransfer(number any) *text.Message {
 	return text.New("email_order_awaits_transfer", "number", number)
+}
+
+// EmailOrderCancelled: Đơn {number} đã huỷ
+func EmailOrderCancelled(number any) *text.Message {
+	return text.New("email_order_cancelled", "number", number)
 }
 
 // EmailOrderPartlySent: Một phần đơn {number} đang trên đường tới bạn
@@ -476,6 +513,26 @@ func EmailReferenceOnPage() *text.Message { return text.New("email_reference_on_
 
 // EmailRefundAfterCheck: Shop hoàn tiền sau khi nhận lại và kiểm tra hàng.
 func EmailRefundAfterCheck() *text.Message { return text.New("email_refund_after_check") }
+
+// EmailRefundFollows: Shop sẽ hoàn lại {amount} cho bạn, và gửi email báo khi hoàn xong.
+func EmailRefundFollows(amount any) *text.Message {
+	return text.New("email_refund_follows", "amount", amount)
+}
+
+// EmailRefunded: Shop đã hoàn {amount} cho đơn {number}
+func EmailRefunded(amount any, number any) *text.Message {
+	return text.New("email_refunded", "amount", amount, "number", number)
+}
+
+// EmailRefundedByHand: Shop đã trả lại bạn {amount}. Nếu bạn chưa nhận được, hãy liên hệ shop.
+func EmailRefundedByHand(amount any) *text.Message {
+	return text.New("email_refunded_by_hand", "amount", amount)
+}
+
+// EmailRefundedOnline: {amount} được chuyển về thẻ hoặc tài khoản mà bạn đã dùng để trả, sau khoảng 5 đến 10 ngày làm việc.
+func EmailRefundedOnline(amount any) *text.Message {
+	return text.New("email_refunded_online", "amount", amount)
+}
 
 // EmailRepliesArentRead: Hộp thư này không nhận trả lời.
 func EmailRepliesArentRead() *text.Message { return text.New("email_replies_arent_read") }

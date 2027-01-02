@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { FormDialog, closeWith } from '../../../../components/form-dialog'
@@ -13,7 +13,12 @@ import { useOnceKey } from '../../../../lib/use-once-key'
 import { variantName } from '../../../../features/products/model'
 import type { VariantRow } from '../../../../features/products/model'
 import { VariantPicker } from '../../../../features/products/variant-picker'
-import { orderActions, updateTracking, useGateway } from '../../../../features/orders/api'
+import {
+  emailsQuery,
+  orderActions,
+  updateTracking,
+  useGateway,
+} from '../../../../features/orders/api'
 import { lastCarrier, rememberCarrier } from '../../../../features/orders/carrier'
 import {
   cancelReasonLabels,
@@ -22,6 +27,7 @@ import {
   gatewayLabels,
   gateways,
   paidThrough,
+  toldReasons,
 } from '../../../../features/orders/model'
 import { lineName } from '../../../../features/orders/draft'
 import type { CancelReason, Gateway, Order } from '../../../../features/orders/model'
@@ -328,8 +334,14 @@ export function DeclineDialog({
   )
 }
 
+/** Whether the customer gets an email about what is done here. */
+function useEmailed(order: Order) {
+  const { data: on } = useQuery(emailsQuery)
+  return Boolean(on && order.email)
+}
+
 /** Why products leave an order, and whether they go back into stock. */
-function useRemoval() {
+function useRemoval(emailed = false) {
   const [reason, setReason] = useState<CancelReason>('customer')
   const [restock, setRestock] = useState(true)
   return {
@@ -338,6 +350,13 @@ function useRemoval() {
       <>
         <ChoiceField
           label={m.reason()}
+          hint={
+            emailed
+              ? toldReasons.includes(reason)
+                ? m.orders_email_gives_this_reason()
+                : m.orders_email_leaves_out_this_reason()
+              : undefined
+          }
           options={cancelReasons}
           labels={cancelReasonLabels}
           value={reason}
@@ -404,7 +423,7 @@ export function RemoveDialog({ order, onClose }: DialogProps) {
 
 export function CancelDialog({ order, onClose }: DialogProps) {
   const online = useOnlineMoney(order)
-  const { removal, removalFields } = useRemoval()
+  const { removal, removalFields } = useRemoval(useEmailed(order))
   const cancel = useMutation(orderActions.cancel(order.id))
   return (
     <FormDialog
@@ -450,6 +469,7 @@ export function RefundDialog({ order, onClose }: DialogProps) {
   const refund = useMutation(orderActions.refund(order.id))
   const online = useOnlineMoney(order)
   const [outside, setOutside] = useState(false)
+  const emailed = useEmailed(order)
   const through = online && !outside
   const less = amount > 0 && amount < owed
   return (
@@ -515,6 +535,7 @@ export function RefundDialog({ order, onClose }: DialogProps) {
       )}
       <TextField
         label={m.reason()}
+        hint={emailed ? m.orders_email_has_amount_only() : m.orders_only_for_your_own_records()}
         maxLength={500}
         value={reason}
         onChange={(event) => setReason(event.target.value)}

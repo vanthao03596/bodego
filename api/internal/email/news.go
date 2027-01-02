@@ -24,16 +24,18 @@ type news struct {
 	Type          string
 	Parcel        string // The name of the fulfillment it is about.
 	Return        string // The name of the return it is about.
+	CancelReason  string // One of store.Cancel's. Empty unless the order was cancelled.
 	OrderID       int64
 	Number        string
 	Email         string
 	Currency      string
 	Country       string // The shop's.
 	PaymentMethod string
-	Online        bool // They wanted to pay on the website.
-	Paid          bool // Money has arrived, and with it an event of its own.
-	Welcomed      bool // They had the email about placing it.
-	Due           int64
+	Online        bool       // They wanted to pay on the website.
+	Paid          bool       // Money has arrived, and with it an event of its own.
+	Welcomed      bool       // They had the email about placing it.
+	Due           int64      // What they still have to pay.
+	Owed          int64      // What the shop still has to give back.
 	UnpaidSince   *time.Time // When it was placed, if it still has to be paid in advance.
 	PageID        *uuid.UUID // Of the order's page on the website. Orders that staff enter have none.
 	HasPhone      bool
@@ -45,18 +47,18 @@ type news struct {
 }
 
 // read finds what an event is about, or pgx.ErrNoRows when there's nothing to tell anymore: the order was
-// cancelled, the news is old, or the email is out already.
+// cancelled meanwhile, the news is old, or the email is out already.
 func (w *Worker) read(ctx context.Context, event int64) (news, error) {
 	return rest.Row[news](ctx, w.pool, `
-		SELECT e.id, e.type, coalesce(e.payload->>'fulfillment', '') AS parcel, coalesce(e.payload->>'return', '') AS return,
+		SELECT e.id, e.type, coalesce(e.payload->>'fulfillment', '') AS parcel, coalesce(e.payload->>'return', '') AS return, coalesce(o.cancel_reason, '') AS cancel_reason,
 		       o.id AS order_id, o.number, o.email, o.currency, coalesce(c.payment_method, '') AS payment_method, `+payment.ChoseOnline+` AS online,
 		       EXISTS (SELECT 1 FROM order_event s WHERE s.order_id = o.id AND s.type = 'order_sale_success') AS paid,
-		       EXISTS (SELECT 1 FROM order_event s WHERE s.order_id = o.id AND s.type = 'order_email_sent' AND s.payload->>'about' IN ('order_placed', 'order_sale_success')) AS welcomed, greatest(0, -b.balance)::bigint AS due,
+		       EXISTS (SELECT 1 FROM order_event s WHERE s.order_id = o.id AND s.type = 'order_email_sent' AND s.payload->>'about' IN ('order_placed', 'order_sale_success')) AS welcomed, greatest(0, -b.balance)::bigint AS due, greatest(0, b.balance)::bigint AS owed,
 		       CASE WHEN `+store.AwaitsPayment+` THEN o.created_at END AS unpaid_since, CASE WHEN NOT c.draft THEN c.id END AS page_id,
 		       coalesce(o.phone, nullif(o.shipping_address->>'phone', '')) IS NOT NULL AS has_phone, z.country, coalesce(o.language, z.language) AS language, z.language AS shop_language, z.timezone, z.date_format, z.time_format
 		FROM order_event e JOIN orders o ON o.id = e.order_id JOIN order_balance b ON b.order_id = o.id LEFT JOIN cart c ON c.id = o.cart_id
 		CROSS JOIN regional_setting z
-		WHERE e.id = $1 AND o.email IS NOT NULL AND o.cancelled_at IS NULL AND e.created_at > now() - interval '2 days'
+		WHERE e.id = $1 AND o.email IS NOT NULL AND (o.cancelled_at IS NULL OR e.type IN ('order_cancelled', 'order_refund_success')) AND e.created_at > now() - interval '2 days'
 		AND NOT EXISTS (SELECT 1 FROM order_event s WHERE s.order_id = o.id AND s.type = 'order_email_sent' AND (s.payload->>'event')::bigint = e.id)`, event)
 }
 
@@ -76,6 +78,14 @@ func (w *Worker) write(ctx context.Context, n news) (l *letter, err error) {
 		l, err = w.writePlaced(ctx, n)
 	case shipped:
 		l, err = w.writeShipped(ctx, n)
+	case cancelled:
+		// They left the page to pay, so they never got an email about this order. They may have ordered again since.
+		if n.Online && !n.Paid && n.CancelReason == "unpaid" {
+			return nil, nil
+		}
+		l, err = w.writeCancelled(ctx, n)
+	case refunded:
+		l, err = w.writeRefunded(ctx, n)
 	case approved, declined:
 		l, err = w.writeReturn(ctx, n)
 	}
@@ -290,6 +300,79 @@ func (w *Worker) writeShipped(ctx context.Context, n news) (*letter, error) {
 	}
 	if p.TrackingNumber != "" {
 		l.Facts = append(l.Facts, row{Name: say(msg.EmailTrackingNumber()), Value: p.TrackingNumber})
+	}
+	return l, nil
+}
+
+func (w *Worker) writeCancelled(ctx context.Context, n news) (*letter, error) {
+	// Without what was taken off the order before, which they know about.
+	products, err := rest.Rows[product](ctx, w.pool, `SELECT `+title+`, l.quantity - x.gone AS quantity, 0::bigint AS amount, `+image+` AS image_id
+		FROM order_event e JOIN order_line l ON l.order_id = e.order_id
+		CROSS JOIN LATERAL (SELECT coalesce(sum(r.quantity), 0)::bigint AS gone FROM refund_line r JOIN refund f ON f.id = r.refund_id WHERE r.order_line_id = l.id AND f.created_at < e.created_at) x
+		WHERE e.id = $1 AND l.quantity > x.gone ORDER BY l.id`, n.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := w.translate(ctx, n, nil, products); err != nil {
+		return nil, err
+	}
+	say := n.say
+	var why string
+	switch n.CancelReason {
+	case "customer":
+		why = say(msg.EmailCancelledAsAsked())
+	case "inventory":
+		why = say(msg.EmailCancelledOutOfStock())
+	case "declined":
+		why = say(msg.EmailCancelledPaymentFailed())
+	case "unpaid":
+		why = say(msg.EmailCancelledUnpaid())
+	default: // Suspected fraud and the shop's own mistakes are for staff only.
+		why = say(msg.EmailCancelledByShop())
+	}
+	var money string
+	switch {
+	case n.Owed > 0:
+		money = say(msg.EmailRefundFollows(n.money(n.Owed)))
+	case n.Paid: // They got it back already, and an email about that.
+	case n.PaymentMethod == "bank_transfer":
+		money = say(msg.EmailDontTransfer())
+	default:
+		money = say(msg.EmailNothingToPay())
+	}
+	l := &letter{Subject: say(msg.EmailOrderCancelled(n.Number)), Text: []string{join(" ", why, money)}}
+	if n.CancelReason == "unpaid" {
+		l.Text = append(l.Text, say(msg.EmailOrderAgain()))
+	}
+	if len(products) > 0 {
+		l.Lists = []list{{Title: say(msg.EmailCancelledItems()), Items: w.list(n, products, false)}}
+	}
+	return l, nil
+}
+
+func (w *Worker) writeRefunded(ctx context.Context, n news) (*letter, error) {
+	// A refund through the gateway has a reference there. Staff gave back the rest themselves.
+	r, err := rest.Row[struct{ Online, ByHand int64 }](ctx, w.pool, `
+		SELECT coalesce(sum(t.amount) FILTER (WHERE t.gateway_reference IS NOT NULL), 0)::bigint AS online, coalesce(sum(t.amount) FILTER (WHERE t.gateway_reference IS NULL), 0)::bigint AS by_hand
+		FROM order_event e JOIN payment_transaction t ON t.refund_id = (e.payload->>'refund_id')::bigint AND t.kind = 'refund' AND t.status = 'success'
+		WHERE e.id = $1`, n.ID)
+	if err != nil {
+		return nil, err
+	}
+	total := r.Online + r.ByHand
+	if total == 0 { // The gateway couldn't give it back after all, so staff have to do it again.
+		return nil, nil
+	}
+	say := n.say
+	l := &letter{Subject: say(msg.EmailRefunded(n.money(total), n.Number))}
+	if r.Online > 0 {
+		l.Text = append(l.Text, say(msg.EmailRefundedOnline(n.money(r.Online))))
+	}
+	if r.ByHand > 0 {
+		l.Text = append(l.Text, say(msg.EmailRefundedByHand(n.money(r.ByHand))))
+	}
+	if n.Owed > 0 {
+		l.Text = append(l.Text, say(msg.EmailMoreRefundFollows(n.money(n.Owed))))
 	}
 	return l, nil
 }
