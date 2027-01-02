@@ -41,6 +41,7 @@ export const order: Order = {
   refunded: 0,
   expected: 0,
   balance: -330_000,
+  arrivedDue: 0,
   profit: null,
   lines: [
     {
@@ -67,7 +68,9 @@ export const order: Order = {
       location: 'Warehouse',
       deliveryMethod: 'shipping',
       movable: true,
-      lines: [{ id: 31, lineId: 11, remaining: 2 }],
+      parcel: 1,
+      due: 330_000,
+      lines: [{ id: 31, lineId: 11, remaining: 2, worth: 300_000 }],
       coming: [],
     },
   ],
@@ -75,6 +78,48 @@ export const order: Order = {
   returns: [],
   transactions: [],
   events: [],
+}
+
+/** The same order with a hat that ships from another location, all of it to be paid on delivery. */
+export const inTwoParcels: Order = {
+  ...order,
+  subtotal: 400_000,
+  total: 430_000,
+  currentTotal: 430_000,
+  balance: -430_000,
+  lines: [
+    ...order.lines,
+    {
+      ...order.lines[0],
+      id: 12,
+      title: 'Hat',
+      variantTitle: null,
+      unitPrice: 100_000,
+      quantity: 1,
+    },
+  ],
+  fulfillmentOrders: [
+    ...order.fulfillmentOrders,
+    {
+      ...order.fulfillmentOrders[0],
+      id: 22,
+      locationId: 3,
+      location: 'Shop',
+      parcel: 2,
+      due: 100_000,
+      lines: [{ id: 32, lineId: 12, remaining: 1, worth: 100_000 }],
+    },
+  ],
+  transactions: [
+    {
+      id: 1,
+      kind: 'sale',
+      status: 'pending',
+      gateway: 'cod',
+      amount: 430_000,
+      createdAt: order.createdAt,
+    },
+  ],
 }
 
 /** An order as the list shows it: paid and shipped. */
@@ -97,6 +142,7 @@ export const orderRow = (id: number): OrderRow => ({
   itemCount: 2,
   total: 330_000,
   balance: 0,
+  arrivedDue: 0,
   profit: null,
 })
 
@@ -107,6 +153,8 @@ export const parcel: Order['fulfillments'][number] = {
   trackingNumber: 'G1',
   createdAt: '2026-01-03T00:00:00Z',
   deliveryStatus: 'delivered',
+  parcel: 1,
+  due: 0,
   waybill: null,
   returnUntil: '2026-01-10T17:00:00Z',
   lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2, returned: 0 }],

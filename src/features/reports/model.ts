@@ -151,6 +151,8 @@ const unpaidSchema = z.object({
   total: z.number(),
   paid: z.number(),
   owed: z.number(),
+  /** How much of that is for parcels that arrived. */
+  arrivedOwed: z.number(),
 })
 export type Unpaid = z.infer<typeof unpaidSchema>
 const owedSchema = z.object({ orders: z.number(), amount: z.number() })

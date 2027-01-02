@@ -83,6 +83,8 @@
   "email_still_to_pay": "Đơn còn {amount} chưa trả.",
   "email_payment_received": "Shop đã nhận được tiền.",
   "email_still_to_pay_courier": "Đơn còn {amount}, bạn trả cho người giao khi nhận hàng.",
+  "email_parcel_to_pay": "Khi nhận kiện này, bạn trả {amount} cho người giao.",
+  "email_parcel_nothing_to_pay": "Kiện này bạn không phải trả tiền.",
   "email_view_order": "Xem đơn hàng",
   "email_quantity": "Số lượng {count}",
   "email_subtotal": "Tiền hàng",

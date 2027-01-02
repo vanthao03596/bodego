@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { button, choose, openApp, page, staff } from './app'
-import { openReturn, order, ordersApi } from './orders'
+import { inTwoParcels, openReturn, order, ordersApi } from './orders'
 
 let api: ReturnType<typeof ordersApi>
 beforeEach(() => {
@@ -11,20 +11,8 @@ beforeEach(() => {
 })
 
 describe('changing where products ship from', () => {
-  const hat = { ...order.lines[0], id: 12, title: 'Hat', variantTitle: null, quantity: 1 }
-  const [warehouse] = order.fulfillmentOrders
-  const shop = {
-    ...warehouse,
-    id: 22,
-    locationId: 3,
-    location: 'Shop',
-    lines: [{ id: 32, lineId: 12, remaining: 1 }],
-  }
-  const split = {
-    ...order,
-    lines: [...order.lines, hat],
-    fulfillmentOrders: [warehouse, shop],
-  }
+  const split = inTwoParcels
+  const [warehouse, shop] = split.fulfillmentOrders
   /** Where the two shirts could ship from: the shop has one of them, and the depot both. */
   const destinations = [
     {
@@ -47,7 +35,7 @@ describe('changing where products ship from', () => {
       fulfillmentOrders: [
         {
           ...shop,
-          lines: [...shop.lines, { id: 33, lineId: 11, remaining: 2 }],
+          lines: [...shop.lines, { id: 33, lineId: 11, remaining: 2, worth: 300_000 }],
           coming: [{ transferId: 8, from: 'Warehouse', quantity: 1, missing: 0 }],
         },
       ],
@@ -198,8 +186,8 @@ describe('changing where products ship from', () => {
     api.on['GET /v1/orders/1'] = () => ({
       ...order,
       fulfillmentOrders: [
-        { ...warehouse, lines: [{ id: 31, lineId: 11, remaining: 0 }] },
-        { ...shop, lines: [{ id: 32, lineId: 11, remaining: 0 }] },
+        { ...warehouse, lines: [{ id: 31, lineId: 11, remaining: 0, worth: 0 }] },
+        { ...shop, lines: [{ id: 32, lineId: 11, remaining: 0, worth: 0 }] },
       ],
       returns: [
         { ...openReturn, lines: [{ ...line, fulfillmentOrderLineId: 32, restockingFee: 0 }] },

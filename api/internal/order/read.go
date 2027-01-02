@@ -22,6 +22,7 @@ type Row struct {
 	Phone             *string    `json:"phone" doc:"The order's, or else the recipient's or the customer's."`
 	Total             int64      `json:"total" doc:"What the order is worth now, after removals and returns."`
 	Balance           int64      `json:"balance" doc:"Above zero the shop owes the customer; below zero the customer still has to pay."`
+	ArrivedDue        int64      `json:"arrivedDue" doc:"How much of what the customer still has to pay is for parcels that arrived. Zero before one does."`
 	Profit            *int64     `json:"profit" doc:"What is left of the products' price after their cost. Null when a cost isn't known, or for people who may not see costs."`
 	ItemCount         int64      `json:"itemCount"`
 	FinancialStatus   string     `json:"financialStatus"`
@@ -71,6 +72,7 @@ type ShipmentLine struct {
 	ID        int64 `json:"id"`
 	LineID    int64 `json:"lineId"`
 	Remaining int64 `json:"remaining"`
+	Worth     int64 `json:"worth" doc:"What the customer pays for what remains."`
 }
 
 // FulfillmentOrder is what one location still has to ship.
@@ -80,6 +82,8 @@ type FulfillmentOrder struct {
 	Location       string         `json:"location"`
 	DeliveryMethod string         `json:"deliveryMethod"`
 	Movable        bool           `json:"movable" doc:"It could ship from another location."`
+	Parcel         *int64         `json:"parcel" doc:"Which parcel of the order it becomes, counted from 1. Null when nothing is left to ship, or it needs no shipping and goes with the others."`
+	Due            int64          `json:"due" doc:"What the customer still pays when it arrives, if all of it ships at once."`
 	Lines          []ShipmentLine `json:"lines" nullable:"false"`
 	Coming         []Coming       `json:"coming" nullable:"false" doc:"Stock transfers for this order that it waits for, or that didn't bring everything."`
 }
@@ -109,6 +113,8 @@ type Fulfillment struct {
 	TrackingNumber *string       `json:"trackingNumber"`
 	CreatedAt      time.Time     `json:"createdAt"`
 	DeliveryStatus string        `json:"deliveryStatus" doc:"in_transit, delivered or refused"`
+	Parcel         *int64        `json:"parcel" doc:"Which parcel of the order it is, counted from 1 over those that still wait too. Null when it needed no shipping and went with the others."`
+	Due            int64         `json:"due" doc:"What the customer still pays for it. With a waybill, what its courier collects."`
 	Waybill        *Waybill      `json:"waybill" doc:"What its carrier says about it, when the shop is connected there."`
 	ReturnUntil    *time.Time    `json:"returnUntil" doc:"When the customer's time to return it is over. Null when the shop promises nothing, or they don't have it."`
 	Lines          []ShippedLine `json:"lines" nullable:"false"`
@@ -233,6 +239,7 @@ type Order struct {
 	Refunded          int64            `json:"refunded"`
 	Expected          int64            `json:"expected" doc:"What the customer won't have to pay because products are on their way back, for which they got others already."`
 	Balance           int64            `json:"balance" doc:"Above zero the shop owes the customer; below zero the customer still has to pay. After expected."`
+	ArrivedDue        int64            `json:"arrivedDue" doc:"How much of what the customer still has to pay is for parcels that arrived. Zero before one does."`
 
 	Profit            *Profit            `json:"profit" db:"-" doc:"Null for people who may not see costs."`
 	Lines             []Line             `json:"lines" nullable:"false" db:"-"`
@@ -260,7 +267,7 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 	o, err := rest.Row[Order](ctx, db, `
 		SELECT o.id, o.number, o.created_at, o.cancelled_at, o.cancel_reason, o.closed_at, o.financial_status, o.fulfillment_status, o.return_status, `+deliveryStatus+` AS delivery_status,
 		       ch.name AS channel, `+staffName+` AS staff, o.channel_id, o.currency, o.note, o.customer_id, `+CustomerName+` AS customer_name, o.email, o.phone, coalesce(o.language, (SELECT language FROM regional_setting)) AS language, o.shipping_address, o.billing_address,
-		       o.subtotal, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.expected::bigint, b.balance::bigint
+		       o.subtotal, o.shipping_total, o.tax_total, o.tax_included, o.total, b.current_total::bigint, b.paid::bigint, b.refunded::bigint, b.expected::bigint, b.balance::bigint, arrived_due(o.id, -b.balance) AS arrived_due
 		FROM orders o JOIN order_balance b ON b.order_id = o.id
 		LEFT JOIN customer c ON c.id = o.customer_id LEFT JOIN channel ch ON ch.id = o.channel_id
 		WHERE o.id = $1`, id)
@@ -317,10 +324,12 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		}
 	}
 	if o.FulfillmentOrders, err = rest.Rows[FulfillmentOrder](ctx, db, `
+		WITH waiting AS (SELECT * FROM parcel_lines($1) WHERE fulfillment_id IS NULL)
 		SELECT f.id, f.location_id, l.name AS location, f.delivery_method,
 		       f.delivery_method = 'shipping' AND EXISTS (SELECT 1 FROM location WHERE id <> f.location_id) AS movable,
-		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', x.order_line_id, 'remaining', x.remaining_quantity) ORDER BY x.id)
-		        FROM fulfillment_order_line x WHERE x.fulfillment_order_id = f.id) AS lines,
+		       p.number AS parcel, coalesce(p.due, 0) AS due,
+		       (SELECT json_agg(json_build_object('id', x.id, 'lineId', x.order_line_id, 'remaining', x.remaining_quantity, 'worth', coalesce(w.worth, 0)) ORDER BY x.id)
+		        FROM fulfillment_order_line x LEFT JOIN waiting w ON w.fulfillment_order_line_id = x.id WHERE x.fulfillment_order_id = f.id) AS lines,
 		       (SELECT coalesce(json_agg(json_build_object('transferId', w.id, 'from', w.name, 'quantity', w.coming, 'missing', w.missing) ORDER BY w.id), '[]')
 		        FROM (SELECT t.id, s.name, sum(least(x.remaining, n.units)) AS coming,
 		                     -- What other orders wait for comes with their own transfers.
@@ -334,11 +343,12 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		                    WHERE l.fulfillment_order_id = f.id GROUP BY 1) n ON n.inventory_item_id = x.inventory_item_id
 		              WHERE t.order_id = f.order_id AND t.to_location_id = f.location_id GROUP BY t.id, s.name) w
 		        WHERE w.coming + w.missing > 0) AS coming
-		FROM fulfillment_order f JOIN location l ON l.id = f.location_id WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
+		FROM fulfillment_order f JOIN location l ON l.id = f.location_id
+		LEFT JOIN order_parcels($1) p ON p.fulfillment_order_id = f.id AND p.fulfillment_id IS NULL WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
 		return o, err
 	}
 	if o.Fulfillments, err = rest.Rows[Fulfillment](ctx, db, `
-		SELECT f.id, f.name, f.carrier, f.tracking_number, f.created_at, f.delivery_status,
+		SELECT f.id, f.name, f.carrier, f.tracking_number, f.created_at, f.delivery_status, p.number AS parcel, coalesce(p.due, 0) AS due,
 		       CASE WHEN f.delivery_status = 'delivered' THEN return_until(coalesce(f.delivery_changed_at, f.created_at)) END AS return_until,
 		       (SELECT json_agg(json_build_object('fulfillmentOrderLineId', x.fulfillment_order_line_id, 'lineId', r.order_line_id,
 		          'quantity', x.quantity, 'returnable', r.returnable,
@@ -349,7 +359,7 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		       (SELECT json_build_object('carrier', w.carrier, 'code', w.code, 'status', w.status, 'test', w.test, 'cod', w.cod, 'fee', w.fee, 'expectedAt', w.expected_at,
 		          'addressChanged', coalesce(w.ship_to <> `+ShipTo+`, false))
 		        FROM waybill w WHERE w.fulfillment_id = f.id AND w.cancelled_at IS NULL) AS waybill
-		FROM fulfillment f JOIN orders o ON o.id = f.order_id WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
+		FROM fulfillment f JOIN orders o ON o.id = f.order_id LEFT JOIN order_parcels($1) p ON p.fulfillment_id = f.id WHERE f.order_id = $1 ORDER BY f.id`, id); err != nil {
 		return o, err
 	}
 	if o.Returns, err = rest.Rows[Return](ctx, db, `

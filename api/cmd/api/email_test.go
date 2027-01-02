@@ -101,7 +101,7 @@ func TestCustomersHearAboutTheirOrder(t *testing.T) {
 	for range 2 {
 		staff.want(200, "POST", path+"/fulfillments", first)
 	}
-	says(t, server.Next(t), to, "Một phần đơn "+placed.Number+" đang trên đường tới bạn", "Số lượng 1", "GHN1", "Những món còn lại", "Đơn còn 360.000 ₫")
+	says(t, server.Next(t), to, "Một phần đơn "+placed.Number+" đang trên đường tới bạn", "Số lượng 1", "GHN1", "Những món còn lại", "Khi nhận kiện này, bạn trả 140.000 ₫ cho người giao")
 	staff.want(200, "POST", path+"/fulfillments", ship(2, "GHN2")).decode(t, &o)
 	says(t, server.Next(t), to, "Một phần đơn "+placed.Number+" đang trên đường tới bạn", "Số lượng 2", "GHN2", "!Những món còn lại")
 

@@ -170,6 +170,34 @@ describe('lists', () => {
     ])
   })
 
+  it('record what each order has to pay now: nothing for a parcel that is still to come', async () => {
+    const owes = { financialStatus: 'pending', balance: -330_000 }
+    api.on['GET /v1/orders'] = () =>
+      page([
+        { ...orderRow(1), ...owes },
+        { ...orderRow(2), ...owes, arrivedDue: 200_000 },
+      ])
+    api.on['POST /v1/orders/batch/payments'] = () => ({
+      results: [1, 2].map((orderId) => ({ orderId, error: null })),
+    })
+    const user = userEvent.setup()
+    await openApp('/orders')
+    await user.click(await screen.findByRole('checkbox', { name: 'Chọn tất cả trên trang này' }))
+    await user.click(await button('Ghi nhận thanh toán (2)'))
+    await screen.findByText(/Thêm 130\.000.*khi phần còn lại tới nơi/)
+    await user.click(await button(/Đã nhận 530\.000/))
+    await waitFor(() =>
+      expect(api.sent('POST')).toMatchObject([
+        {
+          items: [
+            { orderId: 1, amount: 330_000 },
+            { orderId: 2, amount: 200_000 },
+          ],
+        },
+      ]),
+    )
+  })
+
   it('keep each tracking number with its order, after a paste and a refusal too', async () => {
     const waiting = [1, 2, 3, 4].map((id) => ({
       ...orderRow(id),

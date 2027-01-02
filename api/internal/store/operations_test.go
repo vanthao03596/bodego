@@ -95,6 +95,20 @@ func (s *Store) checkBooks(t *testing.T) {
 			  - (SELECT coalesce(sum(a.amount), 0) FROM discount_allocation a WHERE a.order_id = o.id AND a.order_line_id IS NOT NULL)
 			  - (SELECT coalesce(sum(r.subtotal - r.discount), 0) FROM refund_line r JOIN order_line l ON l.id = r.order_line_id WHERE l.order_id = o.id)
 			  + CASE WHEN o.tax_included THEN 0 ELSE t.tax END`,
+		"các phần của một dòng cộng lại đúng bằng dòng đó": `SELECT count(*) FROM order_line l JOIN orders o ON o.id = l.order_id
+			WHERE (SELECT coalesce(sum(worth), 0) FROM parcel_lines(o.id) p WHERE p.order_line_id = l.id) <>
+			  l.unit_price * l.quantity - (SELECT coalesce(sum(amount), 0) FROM discount_allocation WHERE order_line_id = l.id)
+			  + CASE WHEN o.tax_included THEN 0 ELSE (SELECT coalesce(sum(amount), 0) FROM tax_line WHERE order_line_id = l.id) END
+			  - (SELECT coalesce(sum(amount), 0) FROM refund_line WHERE order_line_id = l.id)`,
+		"các kiện cộng lại không thu quá số khách còn nợ": `SELECT count(*) FROM order_balance b
+			WHERE (SELECT sum(due) FROM order_parcels(b.order_id)) > greatest(0, -b.balance)`,
+		"còn kiện chưa gửi, hoặc không có vận đơn, thì các kiện thu đủ số khách còn nợ, trừ kiện khách từ chối": `SELECT count(*) FROM order_balance b
+			WHERE EXISTS (SELECT 1 FROM parcel_lines(b.order_id) l JOIN fulfillment_order f ON f.id = l.fulfillment_order_id WHERE l.quantity > 0 AND f.delivery_method <> 'none')
+			AND (EXISTS (SELECT 1 FROM order_parcels(b.order_id) WHERE status = 'waiting')
+			  OR NOT EXISTS (SELECT 1 FROM waybill w JOIN fulfillment f ON f.id = w.fulfillment_id WHERE f.order_id = b.order_id))
+			AND NOT EXISTS (SELECT 1 FROM order_parcels(b.order_id) WHERE status = 'refused')
+			AND (SELECT sum(due) FROM order_parcels(b.order_id)) <> greatest(0, -b.balance)`,
+		"không kiện nào thu số âm": `SELECT count(*) FROM orders o JOIN LATERAL order_parcels(o.id) p ON p.due < 0`,
 		"đơn huỷ: khách không còn nợ, không còn gì phải giao": `SELECT count(*) FROM orders o JOIN order_balance b ON b.order_id = o.id WHERE o.cancelled_at IS NOT NULL
 			AND (b.balance < 0 OR EXISTS (SELECT 1 FROM fulfillment_order_line l JOIN fulfillment_order f ON f.id = l.fulfillment_order_id WHERE f.order_id = o.id AND l.remaining_quantity > 0))`,
 	} {
@@ -472,7 +486,7 @@ func TestRandomOperationsConcurrently(t *testing.T) {
 	for w := range 8 {
 		wg.Go(func() {
 			r := rand.New(rand.NewPCG(uint64(w), seed))
-			for range 220 {
+			for range 270 {
 				order := orders[r.IntN(len(orders))]
 				name, err := s.randomOperation(ctx, r, order)
 				mu.Lock()
@@ -491,7 +505,7 @@ func TestRandomOperationsConcurrently(t *testing.T) {
 	wg.Wait()
 	t.Logf("thành công %v", done)
 	t.Logf("bị từ chối %v", refused)
-	for _, n := range []string{"giao", "bỏ món", "huỷ", "tạo phiếu trả", "nhận hàng trả", "đóng phiếu", "thu tiền", "trả tiền", "đổi kho giao", "đưa hàng đổi vào đơn", "đổi món khác", "trả lời yêu cầu"} {
+	for _, n := range []string{"giao", "bỏ món", "huỷ", "tạo phiếu trả", "nhận hàng trả", "đóng phiếu", "thu tiền", "trả tiền", "đổi kho giao", "đưa hàng đổi vào đơn", "đổi món khác", "trả lời yêu cầu", "báo kiện đến nơi", "lập vận đơn"} {
 		if done[n] < 5 {
 			t.Errorf("%q mới chạy được %d lần, chưa đủ để kết luận", n, done[n])
 		}
@@ -528,12 +542,19 @@ func (s *Store) randomOperation(ctx context.Context, r *rand.Rand, order int64) 
 		}
 		return items
 	}
-	switch r.IntN(27) { // những việc với hàng đổi chọn phiếu của mọi đơn, vì mỗi đơn có ít phiếu
+	switch r.IntN(31) { // những việc với hàng đổi chọn phiếu của mọi đơn, vì mỗi đơn có ít phiếu
 	case 24, 25, 26:
 		return "đổi kho giao", s.MoveItems(ctx, uuid.New().String(), order, Move{
 			FulfillmentOrderID: pick(ids(`SELECT id FROM fulfillment_order WHERE order_id = $1 AND delivery_method = 'shipping'`, order)),
 			LocationID:         int64(1 + r.IntN(2)), Items: lines(), Transfer: r.IntN(2) == 0,
 		}, 0)
+	case 27, 28, 29:
+		f := pick(ids(`SELECT id FROM fulfillment WHERE order_id = $1`, order))
+		return "báo kiện đến nơi", s.SetDelivery(ctx, f, []string{"in_transit", "delivered", "delivered", "refused"}[r.IntN(4)], 0)
+	case 30:
+		_, err := s.DB.Exec(ctx, `INSERT INTO waybill (code, carrier, fulfillment_id, place_id, test, status, cod, fee)
+			SELECT id::text, 'ghn', id, 1, false, 'ready_to_pick', $2, 0 FROM fulfillment f WHERE order_id = $1 ORDER BY f.id DESC LIMIT 1 ON CONFLICT DO NOTHING`, order, r.IntN(4)*150_000)
+		return "lập vận đơn", err
 	case 20:
 		return "đưa hàng đổi vào đơn", s.SendExchange(ctx, pick(ids(`SELECT id FROM order_return WHERE status = 'open'`)), 0)
 	case 21, 22:

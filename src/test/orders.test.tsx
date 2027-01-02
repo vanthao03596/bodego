@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Order } from '../features/orders/model'
 import { button, choose, gateway, openApp, page, staff } from './app'
-import { more, openReturn, order, ordersApi, parcel, shirt } from './orders'
+import { inTwoParcels, more, openReturn, order, ordersApi, parcel, shirt } from './orders'
 
 let api: ReturnType<typeof ordersApi>
 beforeEach(() => {
@@ -173,8 +173,8 @@ describe('an order', () => {
         {
           ...order.fulfillmentOrders[0],
           lines: [
-            { id: 31, lineId: 11, remaining: 1 },
-            { id: 32, lineId: 12, remaining: 1 },
+            { id: 31, lineId: 11, remaining: 1, worth: 150_000 },
+            { id: 32, lineId: 12, remaining: 1, worth: 150_000 },
           ],
         },
       ],
@@ -295,6 +295,109 @@ describe('the next step', () => {
     await more(user, 'In phiếu giao hàng')
     await waitFor(() => expect(print).toHaveBeenCalledOnce())
     await waitFor(() => expect(document.querySelector('.print-sheets')).toBeNull())
+  })
+})
+
+/** What is on each page that pressing "In phiếu giao hàng" prints. */
+async function printed() {
+  const pages: Array<string> = []
+  vi.stubGlobal('print', () => {
+    pages.push(...[...document.querySelectorAll('.print-sheet')].map((one) => one.textContent))
+    window.dispatchEvent(new Event('afterprint'))
+  })
+  await openApp('/orders/1')
+  await more(userEvent.setup(), 'In phiếu giao hàng')
+  await waitFor(() => expect(pages).not.toHaveLength(0))
+  return pages
+}
+
+describe('an order from two locations', () => {
+  const [shirts, hat] = inTwoParcels.fulfillmentOrders
+  const gone = {
+    ...shirts,
+    parcel: null,
+    due: 0,
+    lines: [{ ...shirts.lines[0], remaining: 0, worth: 0 }],
+  }
+  /** The shirts have arrived, and nobody noted the money yet. */
+  const half: Order = {
+    ...inTwoParcels,
+    arrivedDue: 330_000,
+    fulfillmentOrders: [gone, hat],
+    fulfillments: [{ ...parcel, due: 330_000 }],
+  }
+
+  it('has a packing slip for each parcel, with its own items and money', async () => {
+    api.on['GET /v1/orders/1'] = () => inTwoParcels
+    const pages = await printed()
+    expect(pages).toHaveLength(2)
+    expect(pages[0]).toMatch(
+      /Kiện 1\/2Gửi từ Warehouse.*Shirt, M2Những món khác.*Thu hộ kiện này: 330\.000/s,
+    )
+    expect(pages[0]).not.toContain('Hat')
+    expect(pages[1]).toMatch(/Kiện 2\/2Gửi từ Shop.*Hat1Những món khác.*Thu hộ kiện này: 100\.000/s)
+    expect(pages[1]).not.toContain('Shirt')
+  })
+
+  it('only prints what still waits, and says when there is nothing to collect for it', async () => {
+    api.on['GET /v1/orders/1'] = () => ({
+      ...half,
+      fulfillmentOrders: [
+        gone,
+        { ...hat, due: 0 },
+        // A gift card goes along.
+        {
+          ...hat,
+          id: 23,
+          deliveryMethod: 'none',
+          parcel: null,
+          due: 0,
+          lines: [{ ...hat.lines[0], id: 33, lineId: 11 }],
+        },
+      ],
+    })
+    const pages = await printed()
+    expect(pages).toHaveLength(1)
+    expect(pages[0]).toMatch(/Kiện 2\/2.*Shirt, M1Hat1.*Kiện này không thu tiền$/s)
+  })
+
+  it('prints every parcel again once they all left', async () => {
+    api.on['GET /v1/orders/1'] = () => ({
+      ...half,
+      fulfillmentOrders: [
+        gone,
+        { ...gone, id: 22, location: 'Shop', lines: [{ ...gone.lines[0], id: 32, lineId: 12 }] },
+      ],
+      fulfillments: [
+        { ...parcel, due: 0 },
+        {
+          ...parcel,
+          id: 52,
+          name: '#1001-F2',
+          parcel: 2,
+          due: 100_000,
+          lines: [{ ...parcel.lines[0], fulfillmentOrderLineId: 32, lineId: 12, quantity: 1 }],
+        },
+      ],
+    })
+    const pages = await printed()
+    expect(pages.map((one) => /Gửi từ (\w+?)Người/.exec(one)?.[1])).toEqual(['Warehouse', 'Shop'])
+    expect(pages[1]).toContain('Thu hộ kiện này: 100.000')
+  })
+
+  it('says what to collect for each parcel, and takes the payment of the one that arrived', async () => {
+    api.on['GET /v1/orders/1'] = () => half
+    api.on['POST /v1/orders/1/payments'] = () => half
+    const user = userEvent.setup()
+    await openApp('/orders/1')
+    await screen.findByText(/Kiện 1\/2, đã giao nhưng chưa thu 330\.000/)
+    screen.getByText(/Kiện 2\/2, thu 100\.000.*khi giao/)
+    await more(user, 'Ghi nhận thanh toán')
+    await screen.findByText(/Kiện đã giao: 330\.000.*Cả đơn còn phải thu 430\.000/)
+    await user.click(await button('Ghi nhận thanh toán'))
+    await waitFor(() =>
+      expect(api.sent('POST')).toEqual([expect.objectContaining({ amount: 330_000 })]),
+    )
   })
 })
 

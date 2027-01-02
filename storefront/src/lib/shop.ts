@@ -434,6 +434,9 @@ const returnedItem = z.object({
   quantity: z.number(),
 })
 
+/** Which of the order's lines are in a part of it, counted from 0. */
+const parcelItems = z.array(z.object({ line: z.number(), quantity: z.number() }))
+
 export const orderSchema = z.object({
   number: z.string(),
   placedAt: z.string(),
@@ -482,6 +485,8 @@ export const orderSchema = z.object({
   ),
   parcels: z.array(
     z.object({
+      /** As on its packing slip. 0 for what needed no shipping and went with the others. */
+      number: z.number(),
       carrier: z.string(),
       trackingNumber: z.string(),
       /** Where the carrier says how far it is. Empty when there's no such page. */
@@ -489,8 +494,14 @@ export const orderSchema = z.object({
       status: z.enum(['in_transit', 'delivered', 'refused']),
       sentAt: z.string(),
       changedAt: z.string().nullable(),
+      items: parcelItems,
+      /** What they pay when it arrives. */
+      due: money,
     }),
   ),
+  /** Null if nothing is, and before the first parcel. */
+  toSend: z.object({ items: parcelItems, due: money }).nullable(),
+  /** Everything is on its way, apart from what they get in exchange. */
   shipped: z.boolean(),
   shippingName: z.string(),
   minDays: z.number().nullable(),

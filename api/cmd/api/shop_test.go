@@ -23,7 +23,7 @@ type orderDetail struct {
 	Number                                           string
 	FinancialStatus, FulfillmentStatus, ReturnStatus string
 	Total, CurrentTotal, Paid, Refunded, Balance     int64
-	Expected                                         int64
+	Expected, ArrivedDue                             int64
 	CustomerID                                       *int64
 	Channel                                          *string
 	CancelledAt                                      *string
@@ -37,7 +37,9 @@ type orderDetail struct {
 		Location       string
 		DeliveryMethod string
 		Movable        bool
-		Lines          []struct{ ID, Remaining int64 }
+		Parcel         *int64
+		Due            int64
+		Lines          []struct{ ID, Remaining, Worth int64 }
 		Coming         []struct {
 			TransferID, Quantity, Missing int64
 			From                          string
@@ -47,6 +49,8 @@ type orderDetail struct {
 		ID             int64
 		TrackingNumber string
 		DeliveryStatus string
+		Parcel         *int64
+		Due            int64
 		Lines          []struct{ Quantity, Returned int64 }
 	}
 	Returns []struct {

@@ -28,6 +28,7 @@ type Unpaid struct {
 	Total       int64      `json:"total" doc:"What the order is worth now."`
 	Paid        int64      `json:"paid"`
 	Owed        int64      `json:"owed"`
+	ArrivedOwed int64      `json:"arrivedOwed" doc:"How much of that is for parcels that arrived."`
 }
 
 // Owed is how much is still to come.
@@ -39,7 +40,7 @@ type Owed struct {
 // UnpaidGroups overlap: an order can be in several.
 type UnpaidGroups struct {
 	All       Owed `json:"all"`
-	Delivered Owed `json:"delivered"`
+	Delivered Owed `json:"delivered" doc:"With a parcel that arrived and isn't paid. The amount is without what is still to come."`
 	Week      Owed `json:"week" doc:"Placed more than 7 days ago."`
 	Month     Owed `json:"month" doc:"Placed more than 30 days ago."`
 }
@@ -63,7 +64,7 @@ func registerUnpaid(api huma.API, pool *pgxpool.Pool) {
 			(SELECT name FROM channel WHERE id = o.channel_id) AS channel,
 			(SELECT gateway FROM payment_transaction t WHERE t.order_id = o.id AND t.kind = 'sale' AND t.status = 'pending' ORDER BY t.id LIMIT 1) AS gateway,
 			o.created_at, ((now() AT TIME ZONE @timezone)::date - (o.created_at AT TIME ZONE @timezone)::date)::bigint AS days,
-			f.delivered_at, f.delivered, b.current_total::bigint AS total, (b.paid - b.refunded)::bigint AS paid, -b.balance::bigint AS owed
+			f.delivered_at, f.delivered, b.current_total::bigint AS total, (b.paid - b.refunded)::bigint AS paid, -b.balance::bigint AS owed, arrived_due(o.id, -b.balance) AS arrived_owed
 			FROM orders o LEFT JOIN customer c ON c.id = o.customer_id JOIN order_balance b ON b.order_id = o.id
 			CROSS JOIN LATERAL (SELECT max(delivery_changed_at) AS delivered_at, count(*) > 0 AS delivered FROM fulfillment
 			                    WHERE order_id = o.id AND delivery_status = 'delivered') f
@@ -75,7 +76,7 @@ func registerUnpaid(api huma.API, pool *pgxpool.Pool) {
 		args := pgx.NamedArgs{"timezone": zone.String(), "channel": in.ChannelID, "group": in.Group, "orders": auth.Can(ctx, auth.OrdersView)}
 		g, err := rest.Row[struct{ AllOrders, AllAmount, DeliveredOrders, DeliveredAmount, WeekOrders, WeekAmount, MonthOrders, MonthAmount int64 }](ctx, pool, `
 			SELECT count(*) AS all_orders, coalesce(sum(owed), 0)::bigint AS all_amount,
-			       count(*) FILTER (WHERE delivered) AS delivered_orders, coalesce(sum(owed) FILTER (WHERE delivered), 0)::bigint AS delivered_amount,
+			       count(*) FILTER (WHERE arrived_owed > 0) AS delivered_orders, coalesce(sum(arrived_owed), 0)::bigint AS delivered_amount,
 			       count(*) FILTER (WHERE days > 7) AS week_orders, coalesce(sum(owed) FILTER (WHERE days > 7), 0)::bigint AS week_amount,
 			       count(*) FILTER (WHERE days > 30) AS month_orders, coalesce(sum(owed) FILTER (WHERE days > 30), 0)::bigint AS month_amount
 			FROM (`+sql+`) t`, args)
@@ -84,7 +85,7 @@ func registerUnpaid(api huma.API, pool *pgxpool.Pool) {
 		}
 		r.Groups = UnpaidGroups{Owed{g.AllOrders, g.AllAmount}, Owed{g.DeliveredOrders, g.DeliveredAmount}, Owed{g.WeekOrders, g.WeekAmount}, Owed{g.MonthOrders, g.MonthAmount}}
 		r.Page, err = rest.Find[Unpaid](ctx, pool, in.ListQuery, rest.List{
-			SQL:   `SELECT * FROM (` + sql + `) u WHERE CASE @group WHEN 'delivered' THEN delivered WHEN 'week' THEN days > 7 WHEN 'month' THEN days > 30 ELSE true END`,
+			SQL:   `SELECT * FROM (` + sql + `) u WHERE CASE @group WHEN 'delivered' THEN arrived_owed > 0 WHEN 'week' THEN days > 7 WHEN 'month' THEN days > 30 ELSE true END`,
 			Args:  args,
 			Sorts: map[string]string{"": "created_at", "createdAt": "created_at", "deliveredAt": "delivered_at", "total": "total", "owed": "owed"},
 		})

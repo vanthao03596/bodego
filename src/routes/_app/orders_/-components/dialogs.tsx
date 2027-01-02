@@ -29,9 +29,11 @@ import { lastCarrier, rememberCarrier } from '../../../../features/orders/carrie
 import {
   cancelReasonLabels,
   cancelReasons,
+  dueFor,
   expectedGateway,
   gatewayLabels,
   gateways,
+  nextPayment,
   paidThrough,
   toldReasons,
 } from '../../../../features/orders/model'
@@ -63,7 +65,9 @@ function useAmount(initial: number) {
 
 export function PayDialog({ order, onClose }: DialogProps) {
   const key = useOnceKey()
-  const { amount, field } = useAmount(Math.max(0, -order.balance))
+  const owed = Math.max(0, -order.balance)
+  const next = nextPayment(order)
+  const { amount, field } = useAmount(next)
   const expected = expectedGateway(order)
   const [gateway, setGateway] = useState<Gateway>(
     gateways.find((known) => known === expected) ?? 'cash',
@@ -88,7 +92,14 @@ export function PayDialog({ order, onClose }: DialogProps) {
       <p className="text-sm text-muted-foreground">{m.orders_for_money_you_have_received()}</p>
       <NumberField
         label={m.amount()}
-        hint={m.orders_amount_still_to_collect({ amount: formatMoney(-order.balance) })}
+        hint={
+          next < owed
+            ? m.orders_arrived_part_of_order({
+                amount: formatMoney(next),
+                total: formatMoney(owed),
+              })
+            : m.orders_amount_still_to_collect({ amount: formatMoney(owed) })
+        }
         {...field}
       />
       <ChoiceField
@@ -127,6 +138,10 @@ export function ShipDialog({
   }))
   const carrier = useCarrier({
     order,
+    due: dueFor(
+      shipment,
+      (id) => quantities.picked.find(({ row }) => row.key === id)?.quantity ?? 0,
+    ),
     locationId: delivered ? shipment.locationId : null,
     contents: { fulfillmentOrderId: shipment.id, items },
     lines: quantities.picked.map(({ row, quantity }) => ({
@@ -377,6 +392,7 @@ export function TrackingDialog({
   )
   const carrier = useCarrier({
     order,
+    due: parcel.due,
     // Carriers only take what hasn't arrived yet.
     locationId: (parcel.deliveryStatus === 'in_transit' && from?.locationId) || null,
     contents: { fulfillmentId: parcel.id },

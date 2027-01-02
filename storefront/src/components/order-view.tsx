@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { formatCountry } from '../lib/format'
+import { awaitedPayment, orderState, restOf } from '../lib/order-state'
 import { isPrepaid } from '../lib/payment'
 import type { Order } from '../lib/shop'
 import { useDates, useMoney, useShop } from '../lib/use-shop'
@@ -86,46 +87,11 @@ export function OrderAddress({ address }: { address: Order['address'] }) {
   )
 }
 
-const delivered = (order: Order) =>
-  order.shipped && order.parcels.every((parcel) => parcel.status === 'delivered')
-
 /** What the shop waits for. */
 const awaits = {
   transfer: m.order_awaits_transfer,
   online: m.order_awaits_online,
   processing: m.order_awaits_processing,
-}
-
-/** Which of `awaits` it is, if any. */
-function awaitedPayment(order: Order): keyof typeof awaits | undefined {
-  if (!isPrepaid(order) || order.due === 0) return undefined
-  if (order.paymentMethod === 'bank_transfer') return 'transfer'
-  return order.processing ? 'processing' : 'online'
-}
-
-/** The state of the whole order. */
-const states = {
-  cancelled: m.order_is_cancelled,
-  refused: m.order_is_refused,
-  delivered: m.order_is_delivered,
-  inTransit: m.order_is_in_transit,
-  transfer: m.order_is_transfer,
-  online: m.order_is_online,
-  processing: m.order_is_processing,
-  preparing: m.order_is_preparing,
-}
-
-/** "Đơn #1142 đang giao" */
-export const orderStateText = (order: Order) => states[orderState(order)]({ number: order.number })
-
-export function orderState(order: Order): keyof typeof states {
-  if (order.cancelledAt) return 'cancelled'
-  if (order.parcels.length > 0 && order.parcels.every((parcel) => parcel.status === 'refused')) {
-    return 'refused'
-  }
-  if (delivered(order)) return 'delivered'
-  if (order.parcels.some((parcel) => parcel.status === 'in_transit')) return 'inTransit'
-  return awaitedPayment(order) ?? 'preparing'
 }
 
 /** What has happened to the order so far and what comes next. */
@@ -135,7 +101,21 @@ export function OrderTimeline({ order }: { order: Order }) {
   const { parcels } = order
   const prepaid = isPrepaid(order)
   const awaited = awaitedPayment(order)
-  const lastParcel = parcels.at(-1)
+  const delivered = orderState(order) === 'delivered'
+  const rest = restOf(order)
+  const several = parcels.length + (rest ? 1 : 0) > 1
+  // Nothing more will arrive, and not all of it did.
+  const missed =
+    parcels.length > 0 &&
+    !rest &&
+    !delivered &&
+    parcels.every(({ status }) => status !== 'in_transit')
+  const lastArrival = parcels
+    .map(({ changedAt }) => changedAt ?? '')
+    .toSorted()
+    .at(-1)
+  const payOnDelivery = (due: number) =>
+    !prepaid && due > 0 && m.order_pay_on_delivery({ amount: formatMoney(due) })
   return (
     <ol>
       <Event title={m.order_placed()} done last={Boolean(order.cancelledAt)}>
@@ -164,15 +144,10 @@ export function OrderTimeline({ order }: { order: Order }) {
               // Parcels are never taken out of an order.
               key={index}
               done
-              title={
-                parcel.status === 'refused'
-                  ? m.order_refused()
-                  : parcels.length > 1
-                    ? m.order_sent_parcel({ number: index + 1 })
-                    : m.order_sent()
-              }
+              last={missed && index === parcels.length - 1}
+              title={parcelTitle(parcel, several)}
             >
-              {formatMoment(parcel.sentAt)}
+              {formatMoment((parcel.status === 'delivered' && parcel.changedAt) || parcel.sentAt)}
               {(parcel.carrier || parcel.trackingNumber) && (
                 <span className="block break-words">
                   {[
@@ -183,6 +158,8 @@ export function OrderTimeline({ order }: { order: Order }) {
                     .join(', ')}
                 </span>
               )}
+              {several && <Contents lines={order.lines} items={parcel.items} />}
+              {several && parcel.status === 'in_transit' && payOnDelivery(parcel.due)}
               {parcel.trackingUrl && (
                 <a
                   className="flex min-h-11 w-fit items-center font-medium text-foreground underline underline-offset-2"
@@ -195,17 +172,49 @@ export function OrderTimeline({ order }: { order: Order }) {
               )}
             </Event>
           ))}
-          <Event title={m.order_delivered()} done={delivered(order)} last>
-            {delivered(order)
-              ? lastParcel?.changedAt && formatMoment(lastParcel.changedAt)
-              : !prepaid &&
-                order.due > 0 &&
-                m.order_pay_on_delivery({ amount: formatMoney(order.due) })}
-          </Event>
+          {rest && (
+            <Event title={m.order_preparing_rest()}>
+              <Contents lines={order.lines} items={rest.items} />
+              {payOnDelivery(rest.due)}
+            </Event>
+          )}
+          {!missed && (
+            <Event title={m.order_delivered()} done={delivered} last>
+              {delivered
+                ? lastArrival && formatMoment(lastArrival)
+                : !several && payOnDelivery(order.due)}
+            </Event>
+          )}
         </>
       )}
     </ol>
   )
+}
+
+/** With its number when there are others. */
+function parcelTitle({ status, number }: Order['parcels'][number], several: boolean) {
+  if (several && number > 0) {
+    if (status === 'refused') return m.order_refused_parcel({ number })
+    return status === 'delivered'
+      ? m.order_delivered_parcel({ number })
+      : m.order_sent_parcel({ number })
+  }
+  return status === 'refused' ? m.order_refused() : m.order_sent()
+}
+
+/** What is in one of several parcels. */
+function Contents({
+  lines,
+  items,
+}: {
+  lines: Order['lines']
+  items: Order['parcels'][number]['items']
+}) {
+  return items.map(({ line, quantity }) => (
+    <span key={line} className="block text-foreground">
+      {[lines[line]?.title, lines[line]?.variantTitle].filter(Boolean).join(', ')} × {quantity}
+    </span>
+  ))
 }
 
 function Event({
