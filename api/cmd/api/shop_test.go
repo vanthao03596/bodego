@@ -30,7 +30,7 @@ type orderDetail struct {
 	Note, Phone, DeliveryStatus                      string
 	ShippingAddress, BillingAddress                  map[string]string
 	Lines                                            []struct {
-		ID, Quantity, Removed, Returned int64
+		ID, Quantity, Removed, Discount int64
 	}
 	FulfillmentOrders []struct {
 		ID             int64
@@ -42,6 +42,7 @@ type orderDetail struct {
 		ID             int64
 		TrackingNumber string
 		DeliveryStatus string
+		Lines          []struct{ Quantity, Returned int64 }
 	}
 	Returns []struct {
 		ID, Value      int64
@@ -174,8 +175,10 @@ func TestOrderFromDraftToRefund(t *testing.T) {
 	}
 	b.want(409, "POST", path+"/payments", strings.Replace(pay, "250000", "1000", 1))
 
-	b.act(&o, "/fulfillments", `{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":2}],"carrier":"GHN","trackingNumber":"X1"}`,
-		uuid.New(), o.FulfillmentOrders[0].ID, line)
+	for _, parcel := range []string{"X1", "X2"} {
+		b.act(&o, "/fulfillments", `{"key":"%s","fulfillmentOrderId":%d,"items":[{"fulfillmentOrderLineId":%d,"quantity":1}],"carrier":"GHN","trackingNumber":"%s"}`,
+			uuid.New(), o.FulfillmentOrders[0].ID, line, parcel)
+	}
 	if o.FulfillmentStatus != "fulfilled" || o.FulfillmentOrders[0].Lines[0].Remaining != 0 {
 		t.Fatalf("after shipping: %+v", o)
 	}
@@ -186,8 +189,11 @@ func TestOrderFromDraftToRefund(t *testing.T) {
 	returned := fmt.Sprintf("/returns/%d", o.Returns[0].ID)
 	b.act(&o, returned+"/receipts", `{"key":"%s","locationId":%d,"items":[{"returnLineId":%d,"quantity":1,"restock":true}]}`,
 		uuid.New(), location.ID, o.Returns[0].Lines[0].ID)
-	if o.Balance != 110_000 || o.Returns[0].Status != "closed" || o.Lines[0].Returned != 1 || o.Lines[0].Removed != 1 {
+	if o.Balance != 110_000 || o.Returns[0].Status != "closed" || o.Lines[0].Removed != 1 {
 		t.Fatalf("after the return: %+v", o)
+	}
+	if o.Fulfillments[0].Lines[0].Returned != 1 || o.Fulfillments[1].Lines[0].Returned != 0 {
+		t.Fatalf("returned from the other parcel: %+v", o.Fulfillments)
 	}
 
 	// A return of one order can't be reached through another.

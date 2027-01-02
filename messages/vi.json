@@ -1408,6 +1408,7 @@
   "orders_only_staff_see_reason": "Chỉ nhân viên thấy.",
   "orders_stop_taking_money_off": "Không bớt nữa",
   "orders_stop_taking_money_off_name": "Không bớt cho {name} nữa",
+  "orders_reduced_by": "Giảm {amount}",
   "orders_taken_off": "Bớt {amount}",
   "orders_taken_off_each": "Bớt {amount} mỗi cái",
   "orders_manual_discount": "Nhân viên bớt",

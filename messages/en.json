@@ -1971,6 +1971,7 @@
   "orders_only_staff_see_reason": "Only staff see it.",
   "orders_stop_taking_money_off": "Remove this discount",
   "orders_stop_taking_money_off_name": "Remove the discount on {name}",
+  "orders_reduced_by": "{amount} off",
   "orders_taken_off": "{amount} off",
   "orders_taken_off_each": "{amount} off each",
   "orders_manual_discount": "Taken off by staff",

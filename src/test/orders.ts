@@ -51,10 +51,10 @@ export const order: Order = {
       variantTitle: 'M',
       sku: null,
       unitPrice: 150_000,
+      discount: 0,
       unitCost: null,
       quantity: 2,
       removed: 0,
-      returned: 0,
       properties: null,
     },
   ],
@@ -107,7 +107,7 @@ export const parcel: Order['fulfillments'][number] = {
   deliveryStatus: 'delivered',
   waybill: null,
   returnUntil: '2026-01-10T17:00:00Z',
-  lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2 }],
+  lines: [{ fulfillmentOrderLineId: 31, lineId: 11, quantity: 2, returnable: 2, returned: 0 }],
 }
 
 export const openReturn: Order['returns'][number] = {
