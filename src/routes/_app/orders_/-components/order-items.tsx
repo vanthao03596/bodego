@@ -8,13 +8,20 @@ import { variantName } from '../../../../features/products/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { DeliveryBadge } from '../../../../features/orders/badges'
 import { propertyLabel } from '../../../../features/orders/draft'
+import { discountUpTo } from '../../../../features/orders/model'
 import type { Order } from '../../../../features/orders/model'
 import { useCompanies } from '../../../../features/carriers/api'
 import { codTooHigh, isStuck, waybillStatus } from '../../../../features/carriers/model'
 import { ParcelActions } from './parcel-actions'
 import { m } from '../../../../lib/text'
 
-type Part = { lineId: number; quantity: number; discount: number }
+type Part = {
+  lineId: number
+  quantity: number
+  discount: number
+  /** Of a parcel: what the customer sent back from it. */
+  returned?: number
+}
 
 export const unshipped = (order: Order) =>
   order.fulfillmentOrders.filter(({ lines }) => lines.some(({ remaining }) => remaining > 0))
@@ -35,13 +42,13 @@ export function OrderItems({
   onEditParcel?: (id: number) => void
 }) {
   const placed = new Map<number, number>()
-  /** Rounding runs on from part to part, as in the API's line_share(), so that they add up to the line. */
-  const partOf = ({ lineId, quantity }: { lineId: number; quantity: number }): Part => {
+  const partOf = ({ lineId, quantity, returned }: Omit<Part, 'discount'>): Part => {
     const line = order.lines.find(({ id }) => id === lineId)
     const before = placed.get(lineId) ?? 0
-    placed.set(lineId, before + quantity)
-    const upTo = (units: number) => (line ? Math.round((line.discount * units) / line.quantity) : 0)
-    return { lineId, quantity, discount: upTo(before + quantity) - upTo(before) }
+    const after = before + quantity
+    placed.set(lineId, after)
+    const discount = line ? discountUpTo(line, after) - discountUpTo(line, before) : 0
+    return { lineId, quantity, discount, returned }
   }
 
   const removed = order.lines
@@ -212,15 +219,14 @@ function Group({
 function Parts({ order, parts }: { order: Order; parts: ReadonlyArray<Part> }) {
   return (
     <ul className="divide-y divide-divider">
-      {parts.map(({ lineId, quantity, discount }, index) => {
-        const line = order.lines.find(({ id }) => id === lineId)
+      {parts.map((part, index) => {
+        const line = order.lines.find(({ id }) => id === part.lineId)
         return (
           line && (
             <Item
-              key={`${lineId}-${index}`}
+              key={`${part.lineId}-${index}`}
               line={line}
-              quantity={quantity}
-              discount={discount}
+              part={part}
               costs={order.profit !== null}
             />
           )
@@ -232,13 +238,11 @@ function Parts({ order, parts }: { order: Order; parts: ReadonlyArray<Part> }) {
 
 function Item({
   line,
-  quantity,
-  discount,
+  part: { quantity, discount, returned = 0 },
   costs,
 }: {
   line: Order['lines'][number]
-  quantity: number
-  discount: number
+  part: Part
   /** Whether this person may see them. */
   costs: boolean
 }) {
@@ -272,10 +276,8 @@ function Item({
             {propertyLabel(key)}: {String(value)}
           </p>
         ))}
-        {line.returned > 0 && (
-          <p className="text-warning">
-            {m.orders_count_returned({ count: counted(line.returned) })}
-          </p>
+        {returned > 0 && (
+          <p className="text-warning">{m.orders_count_returned({ count: counted(returned) })}</p>
         )}
       </div>
       <div className="shrink-0 text-right tabular-nums">

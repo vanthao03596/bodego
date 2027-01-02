@@ -49,7 +49,6 @@ type Line struct {
 	UnitCost     *int64         `json:"unitCost" doc:"What one cost the shop when it was ordered. Null when that isn't known, or for people who may not see costs."`
 	Quantity     int64          `json:"quantity"`
 	Removed      int64          `json:"removed" doc:"Units taken off the order before shipping."`
-	Returned     int64          `json:"returned"`
 	Properties   map[string]any `json:"properties"`
 }
 
@@ -89,6 +88,7 @@ type ShippedLine struct {
 	LineID                 int64 `json:"lineId"`
 	Quantity               int64 `json:"quantity"`
 	Returnable             int64 `json:"returnable"`
+	Returned               int64 `json:"returned" doc:"Units of this parcel that the shop has back."`
 }
 
 // Fulfillment is a parcel that has shipped.
@@ -271,8 +271,7 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		       coalesce((SELECT v.image_id FROM product_variant v WHERE v.id = l.variant_id),
 		         (SELECT m.image_id FROM product_image m WHERE m.product_id = l.product_id ORDER BY m.position LIMIT 1))::text AS image_id, l.title, l.variant_title, l.sku, l.unit_price, l.unit_cost, l.quantity, l.properties,
 		       (SELECT coalesce(sum(a.amount), 0)::bigint FROM discount_allocation a WHERE a.order_line_id = l.id) AS discount,
-		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NULL) AS removed,
-		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NOT NULL) AS returned
+		       (SELECT coalesce(sum(r.quantity), 0) FROM refund_line r WHERE r.order_line_id = l.id AND r.return_line_id IS NULL) AS removed
 		FROM order_line l WHERE l.order_id = $1 ORDER BY l.id`, id); err != nil {
 		return o, err
 	}
@@ -317,7 +316,9 @@ func Read(ctx context.Context, db rest.DB, id int64) (Order, error) {
 		SELECT f.id, f.name, f.carrier, f.tracking_number, f.created_at, f.delivery_status,
 		       CASE WHEN f.delivery_status = 'delivered' THEN return_until(coalesce(f.delivery_changed_at, f.created_at)) END AS return_until,
 		       (SELECT json_agg(json_build_object('fulfillmentOrderLineId', x.fulfillment_order_line_id, 'lineId', r.order_line_id,
-		          'quantity', x.quantity, 'returnable', r.returnable) ORDER BY x.fulfillment_order_line_id)
+		          'quantity', x.quantity, 'returnable', r.returnable,
+		          'returned', (SELECT coalesce(sum(b.quantity), 0) FROM refund_line b JOIN return_line t ON t.id = b.return_line_id
+		             WHERE t.fulfillment_id = x.fulfillment_id AND t.fulfillment_order_line_id = x.fulfillment_order_line_id)) ORDER BY x.fulfillment_order_line_id)
 		        FROM fulfillment_line x JOIN returnable_line r ON r.fulfillment_id = x.fulfillment_id AND r.fulfillment_order_line_id = x.fulfillment_order_line_id
 		        WHERE x.fulfillment_id = f.id) AS lines,
 		       (SELECT json_build_object('carrier', w.carrier, 'code', w.code, 'status', w.status, 'test', w.test, 'cod', w.cod, 'fee', w.fee, 'expectedAt', w.expected_at,

@@ -192,6 +192,23 @@ describe('an order', () => {
     ])
   })
 
+  it('says under each parcel what came back from it', async () => {
+    const [line] = parcel.lines
+    api.on['GET /v1/orders/1'] = () => ({
+      ...order,
+      fulfillmentOrders: [],
+      fulfillments: [
+        { ...parcel, lines: [{ ...line, quantity: 1, returned: 1 }] },
+        { ...parcel, id: 52, name: '#1001-F2', lines: [{ ...line, quantity: 1 }] },
+      ],
+    })
+    await openApp('/orders/1')
+    const back = await screen.findAllByText('Khách đã trả 1')
+    expect(back.map((text) => text.closest('section')?.querySelector('h3')?.textContent)).toEqual([
+      'Kiện hàng #1001-F1',
+    ])
+  })
+
   it('shows a viewer the order without the buttons', async () => {
     api.signedIn = staff(9, 'Vera', 'viewer')
     await openApp('/orders/1')

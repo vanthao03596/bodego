@@ -12,7 +12,7 @@ import { addressLines } from '../../../../features/customers/model'
 import { ordersResource } from '../../../../features/orders/api'
 import { DeliveryBadge, OrderStatus } from '../../../../features/orders/badges'
 import { lineName } from '../../../../features/orders/draft'
-import { orderOrigin } from '../../../../features/orders/model'
+import { discountUpTo, orderOrigin } from '../../../../features/orders/model'
 import type { Order, OrderRow } from '../../../../features/orders/model'
 import { Thumbnail } from '../../../../features/products/thumbnail'
 import { formatCount, formatDateTime } from '../../../../lib/format'
@@ -130,18 +130,26 @@ function Details({ id }: { id: number }) {
         <ul className="grid gap-3">
           {order.lines
             .filter(({ quantity, removed }) => quantity > removed)
-            .map((line) => (
-              <li key={line.id} className="flex items-center gap-3">
-                <Thumbnail imageId={line.imageId} />
-                <span className="min-w-0 flex-1">{lineName(order, line.id)}</span>
-                <span className="shrink-0 text-right tabular-nums">
-                  {formatMoney(line.unitPrice)}
-                  <span className="block text-muted-foreground">
-                    × {formatCount(line.quantity - line.removed)}
+            .map((line) => {
+              const discount = line.discount - discountUpTo(line, line.removed)
+              return (
+                <li key={line.id} className="flex items-start gap-3">
+                  <Thumbnail imageId={line.imageId} />
+                  <span className="min-w-0 flex-1">{lineName(order, line.id)}</span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    {formatMoney(line.unitPrice)}
+                    <span className="block text-muted-foreground">
+                      × {formatCount(line.quantity - line.removed)}
+                    </span>
+                    {discount > 0 && (
+                      <span className="block text-muted-foreground">
+                        {m.orders_reduced_by({ amount: formatMoney(discount) })}
+                      </span>
+                    )}
                   </span>
-                </span>
-              </li>
-            ))}
+                </li>
+              )
+            })}
         </ul>
       </Section>
       <Section title={m.orders_payment()}>

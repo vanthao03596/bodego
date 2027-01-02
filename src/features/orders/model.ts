@@ -137,7 +137,6 @@ export const orderSchema = z.object({
       unitCost: z.number().int().nullable(),
       quantity: z.number().int(),
       removed: z.number().int(),
-      returned: z.number().int(),
       properties: z.record(z.string(), z.unknown()).nullable(),
     }),
   ),
@@ -202,6 +201,8 @@ export const orderSchema = z.object({
           lineId: z.number().int(),
           quantity: z.number().int(),
           returnable: z.number().int(),
+          /** Of this parcel. */
+          returned: z.number().int(),
         }),
       ),
     }),
@@ -274,6 +275,13 @@ export const orderSchema = z.object({
   ),
 })
 export type Order = z.infer<typeof orderSchema>
+
+/**
+ * What was off the first `units` of a line. Rounding runs on from unit to unit, as in the API's
+ * line_share(), so that the parts of a line add up to all of it.
+ */
+export const discountUpTo = ({ discount, quantity }: Order['lines'][number], units: number) =>
+  Math.round((discount * units) / quantity)
 
 /** What a return does to the money. */
 export const settlementSchema = z.object({

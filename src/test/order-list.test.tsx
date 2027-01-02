@@ -258,6 +258,17 @@ describe('lists', () => {
     expect(router.state.location.search).toMatchObject({ financial: 'paid' })
   })
 
+  it('say at a quick look how much was off the products that are still in an order', async () => {
+    const shirts = { ...order.lines[0], quantity: 3, removed: 1, discount: 20_000 }
+    api.on['GET /v1/orders'] = () => page([orderRow(1)])
+    api.on['GET /v1/orders/1'] = () => ({ ...order, lines: [shirts] })
+    const user = userEvent.setup()
+    await openApp('/orders')
+    await user.click(await button('Xem nhanh #1001'))
+    const panel = await screen.findByRole('dialog', { name: '#1001' })
+    expect((await within(panel).findByText(/^Giảm/)).textContent).toMatch(/^Giảm 13\.333/)
+  })
+
   it('have a tab for each thing to do, with its number of orders', async () => {
     const asked: Array<string> = []
     api.on['GET /v1/orders/counts'] = () => ({ ...noCounts, shipping: 12, inTransit: 1200 })
