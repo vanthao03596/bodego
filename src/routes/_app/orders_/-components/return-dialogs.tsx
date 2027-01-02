@@ -427,7 +427,7 @@ export function ReceiveDialog({ order, record, onClose }: DialogProps & { record
   const waiting = record.lines.filter(({ quantity, received }) => quantity > received)
   // Most products go back to where they came from.
   const sentFrom = order.fulfillmentOrders.find(({ lines }) =>
-    lines.some(({ lineId }) => lineId === waiting[0]?.lineId),
+    lines.some(({ id }) => id === waiting[0]?.fulfillmentOrderLineId),
   )?.locationId
   const known = locations?.items ?? []
   const locationId = chosen ?? (known.find(({ id }) => id === sentFrom) ?? known[0])?.id

@@ -34,6 +34,7 @@ const transfer: Transfer = {
   to: 'Shop',
   toLocationId: 2,
   purchaseOrderId: null,
+  orderId: null,
   reference: 'INV-7',
   status: 'in_transit',
   expectedOn: null,

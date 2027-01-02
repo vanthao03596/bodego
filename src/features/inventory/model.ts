@@ -104,6 +104,7 @@ const movementReasons: Record<string, string> = {
   order_fulfilled: m.inventory_shipped(),
   order_cancelled: m.order_cancelled(),
   order_edited: m.inventory_order_edited(),
+  order_moved: m.inventory_order_moved(),
   restock: m.inventory_put_back_in_stock(),
   exchange_held: m.inventory_kept_for_exchange(),
   exchange_dropped: m.inventory_no_longer_kept_for_exchange(),

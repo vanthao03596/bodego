@@ -9,8 +9,8 @@ import (
 )
 
 // Ordered is whether a movement "m" of what's available took something for an order: a new one, a change of one or an
-// exchange.
-const Ordered = `(m.reference_type = 'order' AND m.delta < 0)`
+// exchange. That an order ships from another location is news there, and not for the shop.
+const Ordered = `(m.reference_type = 'order' AND m.delta < 0 AND (@location <> 0 OR m.reason <> 'order_moved'))`
 
 // Stock is the stock of an item "i" at @location, or of all locations if that is
 // 0, as "s". sold is what orders took of it in the last 30 days, without what was

@@ -70,10 +70,14 @@ func (s *Store) checkBooks(t *testing.T) {
 		"tổng đơn = cộng các dòng": `SELECT count(*) FROM orders o WHERE
 			o.subtotal <> (SELECT coalesce(sum(unit_price * quantity), 0) FROM order_line WHERE order_id = o.id)
 			OR o.discount_total <> (SELECT coalesce(sum(amount), 0) FROM discount_allocation WHERE order_id = o.id)`,
-		"mỗi dòng đơn: đã giao + đã bỏ + còn lại = đã đặt": `SELECT count(*) FROM order_line o JOIN fulfillment_order_line l ON l.order_line_id = o.id
-			WHERE o.quantity <> l.remaining_quantity
-			  + (SELECT coalesce(sum(quantity), 0) FROM fulfillment_line WHERE fulfillment_order_line_id = l.id)
+		"mỗi dòng đơn: đã giao + đã bỏ + còn lại = đã đặt": `SELECT count(*) FROM order_line o
+			CROSS JOIN LATERAL (SELECT sum(l.quantity) AS quantity, sum(l.remaining_quantity) AS remaining,
+			                           sum((SELECT coalesce(sum(quantity), 0) FROM fulfillment_line WHERE fulfillment_order_line_id = l.id)) AS shipped
+			                    FROM fulfillment_order_line l WHERE l.order_line_id = o.id) l
+			WHERE o.quantity <> l.quantity OR o.quantity <> l.remaining + l.shipped
 			  + (SELECT coalesce(sum(quantity), 0) FROM refund_line WHERE order_line_id = o.id AND return_line_id IS NULL)`,
+		"kho nào cũng có món để giao": `SELECT count(*) FROM fulfillment_order f LEFT JOIN fulfillment_order_line l ON l.fulfillment_order_id = f.id
+			WHERE l.id IS NULL OR (f.status = 'closed' AND l.remaining_quantity > 0)`,
 		"không trả lại quá số đã giao":        `SELECT count(*) FROM returnable_line WHERE returnable < 0`,
 		"không nhận về quá số ghi trên phiếu": `SELECT count(*) FROM return_line r WHERE r.quantity < (SELECT coalesce(sum(quantity), 0) FROM refund_line WHERE return_line_id = r.id)`,
 		"không hoàn quá số đã thu":            `SELECT count(*) FROM order_balance WHERE refunded > paid OR current_total < 0`,
@@ -487,7 +491,7 @@ func TestRandomOperationsConcurrently(t *testing.T) {
 	wg.Wait()
 	t.Logf("thành công %v", done)
 	t.Logf("bị từ chối %v", refused)
-	for _, n := range []string{"giao", "bỏ món", "huỷ", "tạo phiếu trả", "nhận hàng trả", "đóng phiếu", "thu tiền", "trả tiền", "đưa hàng đổi vào đơn", "đổi món khác", "trả lời yêu cầu"} {
+	for _, n := range []string{"giao", "bỏ món", "huỷ", "tạo phiếu trả", "nhận hàng trả", "đóng phiếu", "thu tiền", "trả tiền", "đổi kho giao", "đưa hàng đổi vào đơn", "đổi món khác", "trả lời yêu cầu"} {
 		if done[n] < 5 {
 			t.Errorf("%q mới chạy được %d lần, chưa đủ để kết luận", n, done[n])
 		}
@@ -524,7 +528,12 @@ func (s *Store) randomOperation(ctx context.Context, r *rand.Rand, order int64) 
 		}
 		return items
 	}
-	switch r.IntN(24) { // những việc với hàng đổi chọn phiếu của mọi đơn, vì mỗi đơn có ít phiếu
+	switch r.IntN(27) { // những việc với hàng đổi chọn phiếu của mọi đơn, vì mỗi đơn có ít phiếu
+	case 24, 25, 26:
+		return "đổi kho giao", s.MoveItems(ctx, uuid.New().String(), order, Move{
+			FulfillmentOrderID: pick(ids(`SELECT id FROM fulfillment_order WHERE order_id = $1 AND delivery_method = 'shipping'`, order)),
+			LocationID:         int64(1 + r.IntN(2)), Items: lines(), Transfer: r.IntN(2) == 0,
+		}, 0)
 	case 20:
 		return "đưa hàng đổi vào đơn", s.SendExchange(ctx, pick(ids(`SELECT id FROM order_return WHERE status = 'open'`)), 0)
 	case 21, 22:

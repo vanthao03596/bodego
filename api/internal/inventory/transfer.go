@@ -39,6 +39,7 @@ type Transfer struct {
 	FromLocationID *int64         `json:"fromLocationId"`
 	ToLocationID   int64          `json:"toLocationId"`
 	SupplierID     *int64         `json:"supplierId"`
+	OrderID        *int64         `json:"orderId" doc:"The order that it brings products for. Its number is the reference."`
 	Actor          *string        `json:"actor" doc:"Who entered it."`
 	Lines          []TransferLine `json:"lines" nullable:"false" db:"-"`
 	Receipts       []Receipt      `json:"receipts" nullable:"false" db:"-" doc:"What arrived when, the latest first."`
@@ -119,7 +120,7 @@ const transferTables = ` FROM stock_transfer t LEFT JOIN location a ON a.id = t.
 	                    coalesce(sum(cancelled), 0) AS cancelled FROM stock_transfer_line l WHERE l.transfer_id = t.id) x`
 
 func readTransfer(ctx context.Context, db rest.DB, id int64) (Transfer, error) {
-	t, err := rest.Row[Transfer](ctx, db, `SELECT `+transferColumns+`, t.from_location_id, t.to_location_id, t.supplier_id,
+	t, err := rest.Row[Transfer](ctx, db, `SELECT `+transferColumns+`, t.from_location_id, t.to_location_id, t.supplier_id, t.order_id,
 		(SELECT name FROM users WHERE id = t.actor_id) AS actor`+transferTables+` WHERE t.id = $1`, id)
 	if err != nil {
 		return t, err

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import type { BadgeTone } from '../../components/ui'
-import { lowerFirst, readable } from '../../lib/format'
+import { counted, lowerFirst, readable } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { addressSchema } from '../customers/model'
 import { waybillStatus } from '../carriers/model'
@@ -159,11 +159,21 @@ export const orderSchema = z.object({
       locationId: z.number().int(),
       location: z.string(),
       deliveryMethod: z.string(),
+      /** It could ship from another location. */
+      movable: z.boolean(),
       lines: z.array(
         z.object({
           id: z.number().int(),
           lineId: z.number().int(),
           remaining: z.number().int(),
+        }),
+      ),
+      /** Stock transfers that bring products for this order, and haven't arrived. */
+      coming: z.array(
+        z.object({
+          transferId: z.number().int(),
+          from: z.string(),
+          quantity: z.number().int(),
         }),
       ),
     }),
@@ -225,6 +235,7 @@ export const orderSchema = z.object({
         z.object({
           id: z.number().int(),
           lineId: z.number().int(),
+          fulfillmentOrderLineId: z.number().int(),
           quantity: z.number().int(),
           received: z.number().int(),
           reason: z.string(),
@@ -248,7 +259,7 @@ export const orderSchema = z.object({
           total: z.number().int(),
           /** The price of the product it replaces, and not today's. */
           keepsPrice: z.boolean(),
-          /** Where it's held for them, or ships from. */
+          /** Where it's held for them until it's part of the order. */
           location: z.string().nullable(),
         }),
       ),
@@ -508,6 +519,13 @@ export function describeEvent({ type, payload }: Order['events'][number]) {
     return type === 'order_email_failed'
       ? m.orders_couldnt_send_email_to({ about, to })
       : m.orders_sent_email_to({ about, to })
+  }
+  if (type === 'order_items_moved' && payload) {
+    return m.orders_moved_items({
+      count: counted(Number(payload.quantity)),
+      from: String(payload.from),
+      to: String(payload.to),
+    })
   }
   if (type === 'order_waybill_problem' && payload) {
     return `${text}: ${String(payload.fulfillment)}, ${lowerFirst(waybillStatus(String(payload.status)))}`

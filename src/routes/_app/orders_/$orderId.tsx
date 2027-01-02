@@ -15,6 +15,7 @@ import { pageTitle } from '../../../config/app'
 import { addressLines } from '../../../features/customers/model'
 import type { Address } from '../../../features/customers/model'
 import {
+  destinationsQuery,
   gatewaysQuery,
   orderActionPermissions,
   orderActions,
@@ -29,6 +30,7 @@ import {
   ApproveDialog,
   CancelDialog,
   DeclineDialog,
+  MoveDialog,
   PayDialog,
   RefundDialog,
   RemoveDialog,
@@ -67,7 +69,8 @@ export const Route = createFileRoute('/_app/orders_/$orderId')({
   context: ({ params }) => ({ orderQuery: ordersResource.queries.detail(params.orderId) }),
   loader: async ({ context: { queryClient, auth, orderQuery }, params }) => {
     // For the dialogs, which would change under someone's hands if they had to wait for it.
-    if (allows(auth.getUser(), 'orders.ship')) {
+    const ships = allows(auth.getUser(), 'orders.ship')
+    if (ships) {
       deferQuery(queryClient, deliveryOptionsQuery(params.orderId))
     }
     deferQuery(queryClient, gatewaysQuery)
@@ -75,6 +78,9 @@ export const Route = createFileRoute('/_app/orders_/$orderId')({
       loadQuery(queryClient, orderQuery),
       loadQuery(queryClient, companiesQuery),
     ])
+    if (ships && unshipped(order).some(({ movable }) => movable)) {
+      deferQuery(queryClient, destinationsQuery(order.id))
+    }
     return order
   },
   head: ({ loaderData }) => ({
@@ -95,6 +101,8 @@ export const Route = createFileRoute('/_app/orders_/$orderId')({
 type Open =
   | { name: 'pay' | 'refund' | 'add' | 'remove' | 'cancel' | 'return' | 'details' }
   | { name: 'ship' | 'tracking' | 'receive' | 'exchange' | 'approve' | 'decline'; id: number }
+  /** What moves is gone from the order before its dialog can say that it worked. */
+  | { name: 'move'; shipment: Order['fulfillmentOrders'][number] }
 
 type Step = { label: string; open: Open; needs: Permission }
 
@@ -314,6 +322,9 @@ function OrderPage() {
         <div className="min-w-0 space-y-page">
           <OrderItems
             order={order}
+            onMove={
+              can('orders.ship') ? (shipment) => setOpen({ name: 'move', shipment }) : undefined
+            }
             onEditParcel={
               can('orders.ship') ? (id) => setOpen({ name: 'tracking', id }) : undefined
             }
@@ -356,6 +367,9 @@ function OrderPage() {
       {open?.name === 'cancel' && <CancelDialog order={order} onClose={close} />}
       {open?.name === 'return' && <ReturnDialog order={order} onClose={close} />}
       {shipping && <ShipDialog order={order} shipment={shipping} onClose={close} />}
+      {open?.name === 'move' && (
+        <MoveDialog order={order} shipment={open.shipment} onClose={close} />
+      )}
       {receiving && <ReceiveDialog order={order} record={receiving} onClose={close} />}
       {exchanging && <ExchangeDialog order={order} record={exchanging} onClose={close} />}
       {approving && <ApproveDialog order={order} record={approving} onClose={close} />}

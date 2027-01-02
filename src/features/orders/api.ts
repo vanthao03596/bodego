@@ -144,6 +144,17 @@ export const orderActions = {
         trackingNumber: string
       }
     >(id, 'fulfillments'),
+  /** Ships them from another location. */
+  move: (id: number) =>
+    action<
+      Once & {
+        fulfillmentOrderId: number
+        locationId: number
+        items: Array<Unshipped>
+        /** Starts a stock transfer for what the location doesn't have. */
+        transfer: boolean
+      }
+    >(id, 'moves'),
   addItem: (id: number) => action<Once & { variantId: number; quantity: number }>(id, 'items'),
   removeItems: (id: number) =>
     action<Once & { items: Array<Unshipped>; restock: boolean; reason: CancelReason }>(
@@ -190,6 +201,33 @@ export const orderActions = {
     action<{ status: DeliveryStatus }>(id, `fulfillments/${fulfillmentId}/delivery`),
   archive: (id: number) => action<{ archived: boolean }>(id, 'archive'),
 }
+
+const destinationsSchema = z.object({
+  items: z.array(
+    z.object({
+      fulfillmentOrderId: z.number().int(),
+      locationId: z.number().int(),
+      location: z.string(),
+      lines: z.array(
+        z.object({
+          fulfillmentOrderLineId: z.number().int(),
+          /** Units that could move right away. */
+          ready: z.number().int(),
+          /** With a stock transfer for those that the location doesn't have. */
+          movable: z.number().int(),
+        }),
+      ),
+    }),
+  ),
+})
+
+/** Where else the products of an order could ship from. Under its key, so that a change to the order asks again. */
+export const destinationsQuery = (orderId: number) =>
+  queryOptions({
+    queryKey: [...ordersResource.keys.all, 'moves', orderId],
+    queryFn: async ({ signal }) =>
+      (await http.get(`/orders/${orderId}/moves`, destinationsSchema, { signal })).items,
+  })
 
 const settlement = (path: string, body: object) =>
   queryOptions({

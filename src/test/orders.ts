@@ -66,7 +66,9 @@ export const order: Order = {
       locationId: 2,
       location: 'Warehouse',
       deliveryMethod: 'shipping',
+      movable: true,
       lines: [{ id: 31, lineId: 11, remaining: 2 }],
+      coming: [],
     },
   ],
   fulfillments: [],
@@ -179,6 +181,7 @@ export async function more(user: UserEvent, name: string) {
 export function ordersApi() {
   const api = fakeApi()
   api.on['GET /v1/orders/1/carriers'] = () => noOffers
+  api.on['GET /v1/orders/1/moves'] = () => ({ items: [] })
   api.signedIn = staff(7, 'Grace', 'editor')
   api.on['GET /v1/orders/1'] = () => order
   api.on['GET /v1/locations'] = () => page([])

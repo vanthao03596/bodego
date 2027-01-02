@@ -233,7 +233,20 @@ function SentPage({ transfer }: { transfer: Transfer }) {
                 </AreaLink>
               ),
             ],
-            [m.reference(), transfer.reference],
+            [
+              transfer.orderId ? m.order() : m.reference(),
+              transfer.orderId ? (
+                <AreaLink
+                  needs="orders.view"
+                  to="/orders/$orderId"
+                  params={{ orderId: transfer.orderId }}
+                >
+                  {transfer.reference}
+                </AreaLink>
+              ) : (
+                transfer.reference
+              ),
+            ],
             [m.expected(), transfer.expectedOn && formatDayLong(transfer.expectedOn)],
             [
               m.created(),

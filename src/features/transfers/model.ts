@@ -53,6 +53,8 @@ export const transferSchema = transferRowSchema.extend({
   fromLocationId: z.number().int().nullable(),
   toLocationId: z.number().int(),
   supplierId: z.number().int().nullable(),
+  /** The order that waits for it. */
+  orderId: z.number().int().nullable(),
   actor: z.string().nullable(),
   lines: z.array(
     z.object({
