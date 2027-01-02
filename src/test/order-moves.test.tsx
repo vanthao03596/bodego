@@ -155,7 +155,8 @@ describe('changing where products ship from', () => {
       ],
     })
     await openApp('/orders/1')
-    await screen.findByText('Đã đổi kho giao 2 món, từ Warehouse sang Shop')
+    const text = 'Đã đổi kho giao 2 món, từ Warehouse sang Shop'
+    expect((await screen.findByText(text)).closest('li')?.textContent).toContain('Grace')
   })
 
   it('takes a return back to where that part of a product came from', async () => {
