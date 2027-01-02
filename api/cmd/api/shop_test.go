@@ -34,6 +34,7 @@ type orderDetail struct {
 	}
 	FulfillmentOrders []struct {
 		ID             int64
+		Location       string
 		DeliveryMethod string
 		Lines          []struct{ ID, Remaining int64 }
 	}
@@ -60,7 +61,7 @@ type orderDetail struct {
 
 type quoteBody struct {
 	Subtotal, DiscountTotal, ShippingTotal, TaxTotal, Total int64
-	NeedsShipping, InStock                                  bool
+	NeedsShipping, OneLocation                              bool
 	Lines                                                   []struct{ Available *int64 }
 	Codes                                                   []struct {
 		Code, Reason string
@@ -221,7 +222,7 @@ func TestOrderFromDraftToRefund(t *testing.T) {
 	}
 }
 
-// Placing an order takes one location that has everything.
+// A draft says whether one location can send everything.
 func TestDraftStock(t *testing.T) {
 	b, p, _ := openShop(t)
 	path := "/v1/draft-orders/" + uuid.New().String()
@@ -235,10 +236,10 @@ func TestDraftStock(t *testing.T) {
 		b.want(200, "PUT", path, `{"paymentMethod":"cod","lines":[`+strings.Join(lines, ",")+`]}`).decode(t, &q)
 		return q
 	}
-	if q := quote(10); !q.InStock || *q.Lines[0].Available != 10 {
+	if q := quote(10); !q.OneLocation || *q.Lines[0].Available != 10 {
 		t.Errorf("10 of 10: %+v", q)
 	}
-	if q := quote(11); q.InStock || *q.Lines[0].Available != 10 {
+	if q := quote(11); q.OneLocation || *q.Lines[0].Available != 10 {
 		t.Errorf("11 of 10: %+v", q)
 	}
 	var second ref
@@ -247,20 +248,42 @@ func TestDraftStock(t *testing.T) {
 		b.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/adjustments", p.Variants[i].InventoryItemID),
 			fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":%d,"reason":"received"}`, uuid.New(), second.ID, delta))
 	}
-	if q := quote(11); q.InStock || *q.Lines[0].Available != 10 {
+	if q := quote(11); q.OneLocation || *q.Lines[0].Available != 10 {
 		t.Errorf("11 of 10 + 4: %+v", q)
 	}
-	if q := quote(4, 3); !q.InStock {
+	if q := quote(4, 3); !q.OneLocation {
 		t.Errorf("all in the second: %+v", q)
 	}
-	if q := quote(5, 3); q.InStock || *q.Lines[0].Available != 10 || *q.Lines[1].Available != 3 {
+	if q := quote(5, 3); q.OneLocation || *q.Lines[0].Available != 10 || *q.Lines[1].Available != 3 {
 		t.Errorf("in two places: %+v", q)
 	}
 	// Only what's there can be collected there.
 	var q quoteBody
 	b.want(200, "PUT", path, fmt.Sprintf(`{"paymentMethod":"cash","pickupLocationId":%d,"lines":[{"variantId":%d,"quantity":5}]}`, second.ID, p.Variants[0].ID)).decode(t, &q)
-	if q.InStock || *q.Lines[0].Available != 4 {
+	if q.OneLocation || *q.Lines[0].Available != 4 {
 		t.Errorf("5 of 4 at the counter: %+v", q)
+	}
+}
+
+// Ordering, buying and moving a product refer to it. Saving it meanwhile has to
+// go on, as the two could also wait for each other.
+func TestSaveProductWhileItIsReferredTo(t *testing.T) {
+	app := newTestApp(t)
+	b, p, _ := openShopIn(t, app)
+	tx, err := app.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(t.Context()) }()
+	for _, sql := range []string{`SET idle_in_transaction_session_timeout = '3s'`, `SELECT 1 FROM inventory_item FOR KEY SHARE`} { // As a foreign key does.
+		if _, err := tx.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.want(200, "PATCH", fmt.Sprintf("/v1/products/%d", p.ID), fmt.Sprintf(`{"options":[{"name":"Size","values":["M"]}],"variants":[
+		{"id":%d,"optionValues":["M"],"price":100000,"sku":"TEE-MEDIUM","tracked":true,"requiresShipping":true,"taxable":true,"oversell":false,"weightG":200}]}`, p.Variants[0].ID))
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Errorf("saving the product waited: %v", err)
 	}
 }
 

@@ -418,7 +418,41 @@ func TestStorefrontOrder(t *testing.T) {
 	for range 10 {
 		visitor.says(404, "POST", "/v1/store/orders/lookup", fmt.Sprintf(`{"number":%q,"phone":"0901234568"}`, number), "Không tìm thấy đơn")
 	}
-	visitor.want(429, "POST", "/v1/store/orders/lookup", fmt.Sprintf(`{"number":%q,"phone":"0901234567"}`, number))
+	mine := fmt.Sprintf(`{"number":%q,"phone":"0901234567"}`, number)
+	visitor.want(429, "POST", "/v1/store/orders/lookup", mine)
+
+	// Someone else's tries don't count, and saying that one is someone else doesn't help.
+	visitor.want(200, "POST", "/v1/store/orders/lookup", mine, "X-Forwarded-For", "203.0.113.7")
+	wrong := strings.Replace(mine, "4567", "4568", 1)
+	for i := range 10 {
+		visitor.want(404, "POST", "/v1/store/orders/lookup", wrong, "X-Forwarded-For", fmt.Sprintf("198.51.100.%d, 203.0.113.8", i))
+	}
+	visitor.want(429, "POST", "/v1/store/orders/lookup", mine, "X-Forwarded-For", "203.0.113.8")
+	visitor.want(200, "POST", "/v1/store/orders/lookup", mine, "X-Forwarded-For", "203.0.113.7")
+}
+
+// What the website says can be ordered can be, also when no location has it all.
+func TestStorefrontOrderFromTwoLocations(t *testing.T) {
+	staff, visitor, p := openWebsite(t)
+	var second ref
+	staff.want(201, "POST", "/v1/locations", `{"name":"Second","priority":2,"pickup":true}`).decode(t, &second)
+	staff.want(200, "POST", fmt.Sprintf("/v1/inventory/%d/adjustments", p.Variants[1].InventoryItemID),
+		fmt.Sprintf(`{"key":"%s","locationId":%d,"delta":1,"reason":"received"}`, uuid.New(), second.ID))
+	var c storeCart
+	visitor.want(200, "POST", "/v1/store/carts", fmt.Sprintf(`{"variantId":%d,"quantity":2}`, p.Variants[0].ID)).decode(t, &c)
+	path := "/v1/store/carts/" + c.ID
+	visitor.want(200, "POST", path+"/lines", fmt.Sprintf(`{"variantId":%d,"quantity":1}`, p.Variants[1].ID)).decode(t, &c)
+	if !c.InStock {
+		t.Fatalf("cart: %+v", c)
+	}
+	visitor.want(200, "POST", path+"/order", fmt.Sprintf(`{"details":%s,"paymentMethod":"cod","total":%d}`, receiver, c.Total))
+	var list struct{ Items []ref }
+	staff.want(200, "GET", "/v1/orders", "").decode(t, &list)
+	var o orderDetail
+	staff.want(200, "GET", fmt.Sprintf("/v1/orders/%d", list.Items[0].ID), "").decode(t, &o)
+	if f := o.FulfillmentOrders; len(f) != 2 || f[0].Location == "Second" || f[0].Lines[0].Remaining != 2 || f[1].Location != "Second" || f[1].Lines[0].Remaining != 1 {
+		t.Errorf("shipped from %+v", f)
+	}
 }
 
 func TestStorefrontCartKeepsUp(t *testing.T) {

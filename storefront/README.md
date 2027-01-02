@@ -247,7 +247,8 @@ the drawers, which ui-sdk moves itself.
 - Give the API a mail server, so that customers hear about their order: see Deploy in `api/README.md`.
 - Read and complete the shop's terms: the messages that start with `policy_`, in every language, or
   pages of the shop's own that take their place.
-- Put a proxy in front that limits how many requests one visitor can make, as [`deploy/`](../deploy/README.md)
-  does.
+- Put a proxy in front that limits how many requests one visitor can make and says who they are in
+  `X-Forwarded-For`, as [`deploy/`](../deploy/README.md) does. Without that header, ten wrong tries to
+  look up an order lock it for everyone for 15 minutes.
 
 Not there yet: reviews that customers write themselves.

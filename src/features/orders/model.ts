@@ -536,7 +536,7 @@ export const quoteSchema = z.object({
   ),
   needsShipping: z.boolean(),
   /** Whether one location has everything, which it takes to place the order. */
-  inStock: z.boolean(),
+  oneLocation: z.boolean(),
 })
 export type Quote = z.infer<typeof quoteSchema>
 

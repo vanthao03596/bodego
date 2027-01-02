@@ -1,4 +1,5 @@
 import { notFound } from '@tanstack/react-router'
+import { getRequestHeader } from '@tanstack/react-start/server'
 import { z } from 'zod'
 
 import type { Result } from '../lib/shop'
@@ -25,20 +26,24 @@ const problemSchema = z.object({
 interface Request {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
+  /** Passes on who is asking, for what the API limits by visitor. */
+  visitor?: boolean
 }
 
 /** Calls the Go API. `path` starts after `/v1/store`. */
 export async function api<T>(
   path: string,
   schema: z.ZodType<T>,
-  { method = 'GET', body }: Request = {},
+  { method = 'GET', body, visitor }: Request = {},
 ): Promise<T> {
+  const address = visitor && getRequestHeader('x-forwarded-for')
   const response = await fetch(`${apiUrl()}/v1/store${path}`, {
     method,
     headers: {
       // Its refusals are in the language of the page.
       'accept-language': getLocale(),
       ...(body !== undefined && { 'content-type': 'application/json' }),
+      ...(address && { 'x-forwarded-for': address }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),

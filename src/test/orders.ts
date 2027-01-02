@@ -140,7 +140,7 @@ export const quote: Quote = {
   codes: [],
   shippingOptions: [],
   needsShipping: false,
-  inStock: true,
+  oneLocation: true,
 }
 export const shirt: VariantRow = {
   id: 5,

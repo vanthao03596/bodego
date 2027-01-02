@@ -130,7 +130,8 @@ func TestSameAsShopifyOperations(t *testing.T) {
 	check("#1005 đã trả tiền", s.statuses(t, 2), "refunded not_required no_return cancelled closed")
 	check("#1005 giao dịch", txs(2), "sale:pending:297000 sale:success:297000:sale-pending refund:success:297000:sale-success")
 	check("kho không cộng hai lần", s.stock(t, 2), "6/1/7")
-	check("lượt dùng mã không được trả lại", s.row(t, `SELECT count(*)::text FROM discount_redemption WHERE order_id IN (2, 3)`), "2")
+	// Khác Shopify: ở đó mã của đơn đã huỷ coi như đã dùng.
+	check("lượt dùng mã được trả lại", s.row(t, `SELECT count(*)::text FROM discount_redemption WHERE order_id IN (2, 3)`), "0")
 
 	// Trả thiếu 100.000đ khi nợ 148.500đ: dựng lại trên một đơn 2 áo mới, giao 1, trả 1
 	order := must[int64](t)(first(s.Checkout(ctx, s.cart(t, "x@example.com", 1, nil, [2]int64{1, 2}), 297000)))

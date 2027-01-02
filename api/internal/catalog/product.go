@@ -372,6 +372,11 @@ func checkVariants(options []Option, variants []Variant) error {
 // inventory items stay, because orders and the stock history refer to them, but
 // give up their SKU so that a new variant can use it.
 func deleteVariants(ctx context.Context, tx pgx.Tx, productID int64, keep []int64) error {
+	// In the order in which receive_transfer changes what items cost, or the two could wait for each other.
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM inventory_item WHERE id IN (SELECT inventory_item_id FROM product_variant WHERE product_id = $1)
+		ORDER BY id FOR NO KEY UPDATE`, productID); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `
 		WITH gone AS (DELETE FROM product_variant WHERE product_id = $1 AND id <> ALL (coalesce($2::bigint[], '{}')) RETURNING inventory_item_id)
 		UPDATE inventory_item SET sku = NULL WHERE id IN (SELECT inventory_item_id FROM gone)`, productID, keep)
